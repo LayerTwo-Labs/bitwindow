@@ -221,6 +221,8 @@ func TestStripPlatformSuffix(t *testing.T) {
 
 		// Direct releases (no version, just platform) — "-latest" is stripped
 		{"bip300301-enforcer-latest-x86_64-unknown-linux-gnu", "bip300301-enforcer"},
+		{"bip360p-enforcer-latest-aarch64-apple-darwin", "bip360p-enforcer"},
+		{"bip360p-enforcer-latest-x86_64-pc-windows-gnu", "bip360p-enforcer"},
 		{"L1-bitcoin-patched-latest-x86_64-apple-darwin", "L1-bitcoin-patched"},
 
 		// Already clean

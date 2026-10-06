@@ -22,6 +22,7 @@ import 'package:bitwindow/providers/fast_withdrawal_provider.dart';
 import 'package:bitwindow/providers/backend_swap_provider.dart';
 import 'package:bitwindow/providers/ecash_migration_provider.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
+import 'package:bitwindow/providers/bip360p_provider.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/network_provider.dart';
 import 'package:bitwindow/providers/check_provider.dart';
@@ -206,6 +207,12 @@ Future<(Directory, File, Logger)> init(String arguments) async {
       port: Environment.bitwindowdPort.value,
     ),
   );
+  GetIt.I.registerSingleton<Bip360pEnforcerRPC>(
+    Bip360pEnforcerLive(
+      host: Environment.bitwindowdHost.value,
+      port: Environment.bitwindowdPort.value,
+    ),
+  );
   // Shared system boundary for runtime and wallet flows used across apps.
   final orchestrator = OrchestratorRPC(
     host: Environment.orchestratorHost.value,
@@ -286,6 +293,7 @@ Future<(Directory, File, Logger)> init(String arguments) async {
   NetworkScopedRegistry.enrolLazy<SyncProvider>();
   GetIt.I.registerLazySingleton<DownloadProvider>(() => DownloadProvider());
   NetworkScopedRegistry.register<BlockchainProvider>(BlockchainProvider());
+  NetworkScopedRegistry.register<Bip360pProvider>(Bip360pProvider());
   GetIt.I.registerSingleton<NetworkProvider>(NetworkProvider());
   NetworkScopedRegistry.register<TransactionProvider>(TransactionProvider());
 
@@ -859,6 +867,7 @@ Future<void> bootBitwindowBackend(Logger log) async {
   // 4. Stream binary logs and start watching state.
   streamBinaryLogs(orchestrator, 'bitcoind', BinaryType.BINARY_TYPE_BITCOIND, log);
   streamBinaryLogs(orchestrator, 'enforcer', BinaryType.BINARY_TYPE_ENFORCER, log);
+  streamBinaryLogs(orchestrator, 'bip360p-enforcer', BinaryType.BINARY_TYPE_BIP360P_ENFORCER, log);
 
   log.i('STARTUP: starting backend state watch');
   backendState.startWatching();
@@ -1123,6 +1132,7 @@ class SubWindowTypes {
 List<Binary> initalBinaries() {
   return [
     ...coreBinaries,
+    ...optionalBinaries,
     ...sidechainBinaries,
     resolveFromConfig(BinaryType.BINARY_TYPE_GRPCURL, () => GRPCurl()),
   ];

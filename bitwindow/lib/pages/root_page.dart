@@ -85,6 +85,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
     if (_confProvider.drivechainFeaturesAvailable)
       (id: TabIndices.sidechains, route: SidechainsRoute(), nav: TopNavRoute(label: 'Sidechains')),
     (id: TabIndices.mining, route: MiningRoute(), nav: TopNavRoute(label: 'Mining')),
+    (id: TabIndices.cusf2, route: Cusf2Route(), nav: TopNavRoute(label: 'CUSF II')),
     (id: TabIndices.learn, route: LearnRoute(), nav: TopNavRoute(label: 'Learn')),
     (id: TabIndices.console, route: ConsoleRoute(), nav: TopNavRoute(label: 'Console')),
     (id: TabIndices.chat, route: ChatRoute(), nav: TopNavRoute(label: 'Chat')),

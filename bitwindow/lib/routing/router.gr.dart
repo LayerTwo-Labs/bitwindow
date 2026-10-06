@@ -287,6 +287,22 @@ class CreateTimestampRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
+/// [Cusf2Page]
+class Cusf2Route extends PageRouteInfo<void> {
+  const Cusf2Route({List<PageRouteInfo>? children})
+    : super(Cusf2Route.name, initialChildren: children);
+
+  static const String name = 'Cusf2Route';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const Cusf2Page();
+    },
+  );
+}
+
+/// generated route for
 /// [LearnPage]
 class LearnRoute extends PageRouteInfo<void> {
   const LearnRoute({List<PageRouteInfo>? children})

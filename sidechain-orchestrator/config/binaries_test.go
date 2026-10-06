@@ -260,3 +260,19 @@ func TestFreebankPath(t *testing.T) {
 		t.Errorf("FreeBank eCash datadir = %q, want %q", p, want)
 	}
 }
+
+func TestBip360pEnforcerPath(t *testing.T) {
+	p := Bip360pEnforcerDirs.RootDir()
+	var want string
+	switch runtime.GOOS {
+	case "darwin":
+		want = filepath.Join(home(), "Library", "Application Support", "bip360p_enforcer")
+	case "windows":
+		want = filepath.Join(home(), "AppData", "Roaming", "bip360p_enforcer")
+	default:
+		want = filepath.Join(home(), ".local", "share", "bip360p_enforcer")
+	}
+	if p != want {
+		t.Errorf("bip360p enforcer path = %q, want %q", p, want)
+	}
+}

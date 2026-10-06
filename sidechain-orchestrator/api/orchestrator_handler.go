@@ -589,6 +589,8 @@ func binaryTypeFromName(name string) pb.BinaryType {
 		return pb.BinaryType_BINARY_TYPE_BITCOIND
 	case "enforcer":
 		return pb.BinaryType_BINARY_TYPE_ENFORCER
+	case "bip360p-enforcer":
+		return pb.BinaryType_BINARY_TYPE_BIP360P_ENFORCER
 	case "bitwindowd":
 		return pb.BinaryType_BINARY_TYPE_BITWINDOWD
 	case "bbc":
@@ -816,6 +818,8 @@ func resetBinaryFromType(t pb.BinaryType) orchestrator.ResetBinary {
 		return orchestrator.ResetBinaryBitcoind
 	case pb.BinaryType_BINARY_TYPE_ENFORCER:
 		return orchestrator.ResetBinaryEnforcer
+	case pb.BinaryType_BINARY_TYPE_BIP360P_ENFORCER:
+		return orchestrator.ResetBinaryBip360pEnforcer
 	case pb.BinaryType_BINARY_TYPE_BITWINDOWD:
 		return orchestrator.ResetBinaryBitwindowd
 	case pb.BinaryType_BINARY_TYPE_THUNDER:
@@ -853,6 +857,8 @@ func binaryTypeFromResetBinary(binary orchestrator.ResetBinary) pb.BinaryType {
 		return pb.BinaryType_BINARY_TYPE_BITCOIND
 	case orchestrator.ResetBinaryEnforcer:
 		return pb.BinaryType_BINARY_TYPE_ENFORCER
+	case orchestrator.ResetBinaryBip360pEnforcer:
+		return pb.BinaryType_BINARY_TYPE_BIP360P_ENFORCER
 	case orchestrator.ResetBinaryBitwindowd:
 		return pb.BinaryType_BINARY_TYPE_BITWINDOWD
 	case orchestrator.ResetBinaryThunder:

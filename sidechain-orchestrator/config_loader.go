@@ -238,21 +238,22 @@ func parseConfigJSON(data []byte) ([]BinaryConfig, error) {
 
 // jsonKeyToName maps JSON keys to internal binary names.
 var jsonKeyToName = map[string]string{
-	"bitcoincore": "bitcoind",
-	"bitwindow":   "bitwindowd",
-	"enforcer":    "enforcer",
-	"grpcurl":     "grpcurl",
-	"drivechaind": "drivechaind",
-	"zsided":      "zsided",
-	"thunder":     "thunder",
-	"bitnames":    "bitnames",
-	"bitassets":   "bitassets",
-	"truthcoin":   "truthcoin",
-	"photon":      "photon",
-	"coinshift":   "coinshift",
-	"zside":       "zside",
-	"bbc":         "bbc",
-	"freebank":    "freebank",
+	"bitcoincore":      "bitcoind",
+	"bitwindow":        "bitwindowd",
+	"enforcer":         "enforcer",
+	"grpcurl":          "grpcurl",
+	"drivechaind":      "drivechaind",
+	"zsided":           "zsided",
+	"thunder":          "thunder",
+	"bitnames":         "bitnames",
+	"bitassets":        "bitassets",
+	"truthcoin":        "truthcoin",
+	"photon":           "photon",
+	"coinshift":        "coinshift",
+	"zside":            "zside",
+	"bbc":              "bbc",
+	"freebank":         "freebank",
+	"bip360p-enforcer": "bip360p-enforcer",
 }
 
 func jsonToBinaryConfig(key string, jb jsonBinaryConf) BinaryConfig {

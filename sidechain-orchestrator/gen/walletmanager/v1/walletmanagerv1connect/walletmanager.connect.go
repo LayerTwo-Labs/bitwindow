@@ -37,6 +37,9 @@ const (
 	// WalletManagerServiceGetWalletStatusProcedure is the fully-qualified name of the
 	// WalletManagerService's GetWalletStatus RPC.
 	WalletManagerServiceGetWalletStatusProcedure = "/walletmanager.v1.WalletManagerService/GetWalletStatus"
+	// WalletManagerServiceGetP2QhStatusProcedure is the fully-qualified name of the
+	// WalletManagerService's GetP2qhStatus RPC.
+	WalletManagerServiceGetP2QhStatusProcedure = "/walletmanager.v1.WalletManagerService/GetP2qhStatus"
 	// WalletManagerServiceListSidechainDepositsProcedure is the fully-qualified name of the
 	// WalletManagerService's ListSidechainDeposits RPC.
 	WalletManagerServiceListSidechainDepositsProcedure = "/walletmanager.v1.WalletManagerService/ListSidechainDeposits"
@@ -253,6 +256,8 @@ const (
 type WalletManagerServiceClient interface {
 	// Wallet lifecycle
 	GetWalletStatus(context.Context, *connect.Request[v1.GetWalletStatusRequest]) (*connect.Response[v1.GetWalletStatusResponse], error)
+	// The BIP360+ enforcer's view of the active wallet's post-quantum keys.
+	GetP2QhStatus(context.Context, *connect.Request[v1.GetP2QhStatusRequest]) (*connect.Response[v1.GetP2QhStatusResponse], error)
 	// How much of Bitcoin this install runs. The frontend asks the user before
 	// it boots anything, and blocks until GetNodeMode reports a mode.
 	// Deposits this install made to a sidechain treasury. An M5 is an ordinary
@@ -390,6 +395,12 @@ func NewWalletManagerServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+WalletManagerServiceGetWalletStatusProcedure,
 			connect.WithSchema(walletManagerServiceMethods.ByName("GetWalletStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		getP2QhStatus: connect.NewClient[v1.GetP2QhStatusRequest, v1.GetP2QhStatusResponse](
+			httpClient,
+			baseURL+WalletManagerServiceGetP2QhStatusProcedure,
+			connect.WithSchema(walletManagerServiceMethods.ByName("GetP2qhStatus")),
 			connect.WithClientOptions(opts...),
 		),
 		listSidechainDeposits: connect.NewClient[v1.ListSidechainDepositsRequest, v1.ListSidechainDepositsResponse](
@@ -818,6 +829,7 @@ func NewWalletManagerServiceClient(httpClient connect.HTTPClient, baseURL string
 // walletManagerServiceClient implements WalletManagerServiceClient.
 type walletManagerServiceClient struct {
 	getWalletStatus              *connect.Client[v1.GetWalletStatusRequest, v1.GetWalletStatusResponse]
+	getP2QhStatus                *connect.Client[v1.GetP2QhStatusRequest, v1.GetP2QhStatusResponse]
 	listSidechainDeposits        *connect.Client[v1.ListSidechainDepositsRequest, v1.ListSidechainDepositsResponse]
 	getSidechainDepositTotals    *connect.Client[v1.GetSidechainDepositTotalsRequest, v1.GetSidechainDepositTotalsResponse]
 	getNodeMode                  *connect.Client[v1.GetNodeModeRequest, v1.GetNodeModeResponse]
@@ -893,6 +905,11 @@ type walletManagerServiceClient struct {
 // GetWalletStatus calls walletmanager.v1.WalletManagerService.GetWalletStatus.
 func (c *walletManagerServiceClient) GetWalletStatus(ctx context.Context, req *connect.Request[v1.GetWalletStatusRequest]) (*connect.Response[v1.GetWalletStatusResponse], error) {
 	return c.getWalletStatus.CallUnary(ctx, req)
+}
+
+// GetP2QhStatus calls walletmanager.v1.WalletManagerService.GetP2qhStatus.
+func (c *walletManagerServiceClient) GetP2QhStatus(ctx context.Context, req *connect.Request[v1.GetP2QhStatusRequest]) (*connect.Response[v1.GetP2QhStatusResponse], error) {
+	return c.getP2QhStatus.CallUnary(ctx, req)
 }
 
 // ListSidechainDeposits calls walletmanager.v1.WalletManagerService.ListSidechainDeposits.
@@ -1251,6 +1268,8 @@ func (c *walletManagerServiceClient) WatchWalletData(ctx context.Context, req *c
 type WalletManagerServiceHandler interface {
 	// Wallet lifecycle
 	GetWalletStatus(context.Context, *connect.Request[v1.GetWalletStatusRequest]) (*connect.Response[v1.GetWalletStatusResponse], error)
+	// The BIP360+ enforcer's view of the active wallet's post-quantum keys.
+	GetP2QhStatus(context.Context, *connect.Request[v1.GetP2QhStatusRequest]) (*connect.Response[v1.GetP2QhStatusResponse], error)
 	// How much of Bitcoin this install runs. The frontend asks the user before
 	// it boots anything, and blocks until GetNodeMode reports a mode.
 	// Deposits this install made to a sidechain treasury. An M5 is an ordinary
@@ -1384,6 +1403,12 @@ func NewWalletManagerServiceHandler(svc WalletManagerServiceHandler, opts ...con
 		WalletManagerServiceGetWalletStatusProcedure,
 		svc.GetWalletStatus,
 		connect.WithSchema(walletManagerServiceMethods.ByName("GetWalletStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	walletManagerServiceGetP2QhStatusHandler := connect.NewUnaryHandler(
+		WalletManagerServiceGetP2QhStatusProcedure,
+		svc.GetP2QhStatus,
+		connect.WithSchema(walletManagerServiceMethods.ByName("GetP2qhStatus")),
 		connect.WithHandlerOptions(opts...),
 	)
 	walletManagerServiceListSidechainDepositsHandler := connect.NewUnaryHandler(
@@ -1810,6 +1835,8 @@ func NewWalletManagerServiceHandler(svc WalletManagerServiceHandler, opts ...con
 		switch r.URL.Path {
 		case WalletManagerServiceGetWalletStatusProcedure:
 			walletManagerServiceGetWalletStatusHandler.ServeHTTP(w, r)
+		case WalletManagerServiceGetP2QhStatusProcedure:
+			walletManagerServiceGetP2QhStatusHandler.ServeHTTP(w, r)
 		case WalletManagerServiceListSidechainDepositsProcedure:
 			walletManagerServiceListSidechainDepositsHandler.ServeHTTP(w, r)
 		case WalletManagerServiceGetSidechainDepositTotalsProcedure:
@@ -1961,6 +1988,10 @@ type UnimplementedWalletManagerServiceHandler struct{}
 
 func (UnimplementedWalletManagerServiceHandler) GetWalletStatus(context.Context, *connect.Request[v1.GetWalletStatusRequest]) (*connect.Response[v1.GetWalletStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("walletmanager.v1.WalletManagerService.GetWalletStatus is not implemented"))
+}
+
+func (UnimplementedWalletManagerServiceHandler) GetP2QhStatus(context.Context, *connect.Request[v1.GetP2QhStatusRequest]) (*connect.Response[v1.GetP2QhStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("walletmanager.v1.WalletManagerService.GetP2qhStatus is not implemented"))
 }
 
 func (UnimplementedWalletManagerServiceHandler) ListSidechainDeposits(context.Context, *connect.Request[v1.ListSidechainDepositsRequest]) (*connect.Response[v1.ListSidechainDepositsResponse], error) {

@@ -32,6 +32,7 @@ type Config struct {
 
 	EnforcerHost        string `long:"enforcer.host" description:"host:port for connecting to the enforcer server" default:"localhost:50051"`
 	EnforcerJSONRPCAddr string `long:"enforcer.jsonrpc.addr" description:"host:port for the enforcer's JSON-RPC endpoint" default:"localhost:8122"`
+	Bip360pEnforcerHost string `long:"bip360p-enforcer.host" description:"host:port for connecting to the BIP360+ enforcer" default:"localhost:50061"`
 	OrchestratorAddr    string `long:"orchestrator.addr" description:"URL for connecting to the orchestrator daemon" default:"http://localhost:30400"`
 
 	ThunderAddr   string `long:"thunder.addr" description:"host:port for connecting to the thunder sidechain" default:"localhost:6009"`

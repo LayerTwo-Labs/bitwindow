@@ -11,8 +11,12 @@ test *args:
 lint:
     go vet ./...
 
-gen: gen-cusf
+gen: gen-cusf gen-bip360p
     buf generate --template buf.go.gen.yaml .
+
+# Only the BIP360+ service: its common types are the cusf ones already generated.
+gen-bip360p:
+    buf generate --template buf.go.gen.yaml --path proto/cusf/mainchain/v1/bip360.proto https://github.com/LayerTwo-Labs/bip360p_enforcer.git
 
 # The enforcer holds the cusf protos it serves. cusf_sidechain_proto is stale,
 # and a generation from it deletes every method the enforcer added since.

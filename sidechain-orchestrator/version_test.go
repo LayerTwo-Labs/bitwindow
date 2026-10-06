@@ -57,6 +57,12 @@ func TestParseBinaryVersion(t *testing.T) {
 			want:   "0.9.1",
 		},
 		{
+			name:   "bip360p enforcer version + commit",
+			config: BinaryConfig{BinaryName: "bip360p-enforcer"},
+			output: "bip360p_enforcer_lib 0.3.4\ncommit: 33d5050",
+			want:   "0.3.4 (33d5050)",
+		},
+		{
 			name:   "enforcer banner without lib line falls back to first line",
 			config: enforcer,
 			output: "unexpected banner\ncommit: dead",

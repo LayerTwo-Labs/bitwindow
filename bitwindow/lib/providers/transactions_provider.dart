@@ -61,6 +61,15 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
   List<wmpb.AddressType> get addressTypes => _walletReader.activeWallet?.receiveAddressTypes ?? const [];
   List<WalletTransaction> walletTransactions = [];
   List<UnspentOutput> utxos = [];
+
+  /// Ordinary coins the wallet can spend itself.
+  List<UnspentOutput> get standardUtxos => utxos.where((u) => isStandardUtxo(u)).toList();
+
+  /// Post-quantum P2QH coins, keyed by the BIP360+ enforcer.
+  List<UnspentOutput> get p2qhUtxos => utxos.where((u) => u.kind == UtxoKind.UTXO_KIND_P2QH).toList();
+
+  /// Coins in the vault or waiting out a withdrawal.
+  List<UnspentOutput> get vaultUtxos => utxos.where((u) => u.kind == UtxoKind.UTXO_KIND_VAULT).toList();
   List<ReceiveAddress> receiveAddresses = [];
   bool initialized = false;
   String? error;
@@ -219,6 +228,7 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
                     splittable: utxo.hasSplittable() ? utxo.splittable : null,
                     inputWeightUnits: utxo.inputWeightUnits,
                     confirmations: utxo.confirmations,
+                    kind: UtxoKind.valueOf(utxo.kind.value) ?? UtxoKind.UTXO_KIND_STANDARD,
                   ),
                 )
                 .toList();
@@ -265,6 +275,11 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
             bitwindowd,
             satoshiToBTC(balance.confirmedSats.round()),
             satoshiToBTC(balance.unconfirmedSats.round()),
+          );
+          balanceProvider.setProtected(
+            bitwindowd,
+            satoshiToBTC(balance.p2qhSats.round()),
+            satoshiToBTC(balance.vaultedSats.round()),
           );
           return false;
         }(),
@@ -363,3 +378,7 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
     super.dispose();
   }
 }
+
+/// Whether an ordinary send can spend [utxo]. Enforcer-held coins cannot.
+bool isStandardUtxo(UnspentOutput utxo) =>
+    utxo.kind == UtxoKind.UTXO_KIND_STANDARD || utxo.kind == UtxoKind.UTXO_KIND_UNSPECIFIED;

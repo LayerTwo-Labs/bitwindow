@@ -81,6 +81,22 @@ final $typed_data.Uint8List addressTypeDescriptor = $convert.base64Decode(
     'CgtBZGRyZXNzVHlwZRIcChhBRERSRVNTX1RZUEVfVU5TUEVDSUZJRUQQABIXChNBRERSRVNTX1'
     'RZUEVfU0VHV0lUEAESGAoUQUREUkVTU19UWVBFX1RBUFJPT1QQAg==');
 
+@$core.Deprecated('Use utxoKindDescriptor instead')
+const UtxoKind$json = {
+  '1': 'UtxoKind',
+  '2': [
+    {'1': 'UTXO_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'UTXO_KIND_STANDARD', '2': 1},
+    {'1': 'UTXO_KIND_P2QH', '2': 2},
+    {'1': 'UTXO_KIND_VAULT', '2': 3},
+  ],
+};
+
+/// Descriptor for `UtxoKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List utxoKindDescriptor = $convert.base64Decode(
+    'CghVdHhvS2luZBIZChVVVFhPX0tJTkRfVU5TUEVDSUZJRUQQABIWChJVVFhPX0tJTkRfU1RBTk'
+    'RBUkQQARISCg5VVFhPX0tJTkRfUDJRSBACEhMKD1VUWE9fS0lORF9WQVVMVBAD');
+
 @$core.Deprecated('Use decodedFormDescriptor instead')
 const DecodedForm$json = {
   '1': 'DecodedForm',
@@ -1138,13 +1154,17 @@ const GetBalanceResponse$json = {
   '2': [
     {'1': 'confirmed_sats', '3': 1, '4': 1, '5': 1, '10': 'confirmedSats'},
     {'1': 'unconfirmed_sats', '3': 2, '4': 1, '5': 1, '10': 'unconfirmedSats'},
+    {'1': 'p2qh_sats', '3': 3, '4': 1, '5': 1, '10': 'p2qhSats'},
+    {'1': 'vaulted_sats', '3': 4, '4': 1, '5': 1, '10': 'vaultedSats'},
   ],
 };
 
 /// Descriptor for `GetBalanceResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getBalanceResponseDescriptor = $convert.base64Decode(
     'ChJHZXRCYWxhbmNlUmVzcG9uc2USJQoOY29uZmlybWVkX3NhdHMYASABKAFSDWNvbmZpcm1lZF'
-    'NhdHMSKQoQdW5jb25maXJtZWRfc2F0cxgCIAEoAVIPdW5jb25maXJtZWRTYXRz');
+    'NhdHMSKQoQdW5jb25maXJtZWRfc2F0cxgCIAEoAVIPdW5jb25maXJtZWRTYXRzEhsKCXAycWhf'
+    'c2F0cxgDIAEoAVIIcDJxaFNhdHMSIQoMdmF1bHRlZF9zYXRzGAQgASgBUgt2YXVsdGVkU2F0cw'
+    '==');
 
 @$core.Deprecated('Use getNewAddressRequestDescriptor instead')
 const GetNewAddressRequest$json = {
@@ -1922,6 +1942,7 @@ const UnspentOutput$json = {
     {'1': 'derivation_path', '3': 12, '4': 1, '5': 9, '10': 'derivationPath'},
     {'1': 'splittable', '3': 13, '4': 1, '5': 8, '9': 0, '10': 'splittable', '17': true},
     {'1': 'input_weight_units', '3': 14, '4': 1, '5': 5, '10': 'inputWeightUnits'},
+    {'1': 'kind', '3': 15, '4': 1, '5': 14, '6': '.walletmanager.v1.UtxoKind', '10': 'kind'},
   ],
   '8': [
     {'1': '_splittable'},
@@ -1938,7 +1959,8 @@ final $typed_data.Uint8List unspentOutputDescriptor = $convert.base64Decode(
     'dhbGxldElkEjsKC3JlY2VpdmVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFt'
     'cFIKcmVjZWl2ZWRBdBInCg9kZXJpdmF0aW9uX3BhdGgYDCABKAlSDmRlcml2YXRpb25QYXRoEi'
     'MKCnNwbGl0dGFibGUYDSABKAhIAFIKc3BsaXR0YWJsZYgBARIsChJpbnB1dF93ZWlnaHRfdW5p'
-    'dHMYDiABKAVSEGlucHV0V2VpZ2h0VW5pdHNCDQoLX3NwbGl0dGFibGU=');
+    'dHMYDiABKAVSEGlucHV0V2VpZ2h0VW5pdHMSLgoEa2luZBgPIAEoDjIaLndhbGxldG1hbmFnZX'
+    'IudjEuVXR4b0tpbmRSBGtpbmRCDQoLX3NwbGl0dGFibGU=');
 
 @$core.Deprecated('Use listUnspentResponseDescriptor instead')
 const ListUnspentResponse$json = {

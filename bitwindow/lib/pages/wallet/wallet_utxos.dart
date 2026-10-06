@@ -185,6 +185,7 @@ class _UTXOTableState extends State<UTXOTable> {
   static const _columns = [
     'frozen',
     'date',
+    'type',
     'output',
     'address',
     'path',
@@ -257,6 +258,10 @@ class _UTXOTableState extends State<UTXOTable> {
         case 'frozen':
           aValue = _coinSelection.isFrozen(a.output) ? 1 : 0;
           bValue = _coinSelection.isFrozen(b.output) ? 1 : 0;
+          break;
+        case 'type':
+          aValue = a.kind.value;
+          bValue = b.kind.value;
           break;
         case 'date':
           aValue = a.receivedAt.toDateTime();
@@ -428,6 +433,12 @@ class _UTXOTableState extends State<UTXOTable> {
               if (_coinSelection.isFrozen(utxo.output)) {
                 return theme.colors.divider.withValues(alpha: 0.3);
               }
+              if (utxo.kind == UtxoKind.UTXO_KIND_P2QH) {
+                return theme.colors.success.withValues(alpha: 0.08);
+              }
+              if (utxo.kind == UtxoKind.UTXO_KIND_VAULT) {
+                return theme.colors.info.withValues(alpha: 0.08);
+              }
               return isDenied(utxo) ? theme.colors.success.withValues(alpha: 0.1) : null;
             },
             getRowId: (index) => sortedEntries[index].output,
@@ -438,6 +449,7 @@ class _UTXOTableState extends State<UTXOTable> {
                 onSort: () => onSort('date'),
                 filterWidget: DateFilter(range: widget.model.dateRange, onChanged: widget.model.setDateRange),
               ),
+              SailTableHeaderCell(name: 'Type', onSort: () => onSort('type')),
               SailTableHeaderCell(name: 'Output', onSort: () => onSort('output')),
               SailTableHeaderCell(name: 'Address', onSort: () => onSort('address')),
               SailTableHeaderCell(name: 'Path', onSort: () => onSort('path')),
@@ -464,6 +476,14 @@ class _UTXOTableState extends State<UTXOTable> {
                       ? 'Pending'
                       : (utxo.hasReceivedAt() ? formatDate(utxo.receivedAt.toDateTime().toLocal()) : '—'),
                   textColor: utxo.confirmations == 0 ? theme.colors.orange : null,
+                ),
+                SailTableCell(
+                  value: utxoKindLabel(utxo.kind),
+                  textColor: switch (utxo.kind) {
+                    UtxoKind.UTXO_KIND_P2QH => theme.colors.success,
+                    UtxoKind.UTXO_KIND_VAULT => theme.colors.info,
+                    _ => null,
+                  },
                 ),
                 SailTableCell(
                   value: '',
@@ -515,6 +535,10 @@ class _UTXOTableState extends State<UTXOTable> {
             contextMenuItems: (rowId) {
               final utxo = sortedEntries.firstWhere((u) => u.output == rowId);
               final isFrozen = _coinSelection.isFrozen(rowId);
+              // Enforcer-held coins have no coin-control state on bitwindowd.
+              if (!isStandardUtxo(utxo)) {
+                return [];
+              }
 
               return [
                 SailMenuItem(
@@ -633,3 +657,10 @@ class _OutputCell extends StatelessWidget {
 }
 
 /// Dialog for consolidating small UTXOs
+
+/// Column text for a coin's kind.
+String utxoKindLabel(UtxoKind kind) => switch (kind) {
+  UtxoKind.UTXO_KIND_P2QH => 'Quantum',
+  UtxoKind.UTXO_KIND_VAULT => 'Vault',
+  _ => 'Standard',
+};

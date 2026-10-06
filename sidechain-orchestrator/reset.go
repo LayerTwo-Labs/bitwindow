@@ -54,6 +54,7 @@ const (
 	ResetBinaryZSided
 	ResetBinaryBbc
 	ResetBinaryFreebank
+	ResetBinaryBip360pEnforcer
 
 	// resetBinaryCount bounds iteration over the values above.
 	resetBinaryCount
@@ -87,6 +88,8 @@ func (b ResetBinary) processName() string {
 		return "bitcoind"
 	case ResetBinaryEnforcer:
 		return "enforcer"
+	case ResetBinaryBip360pEnforcer:
+		return "bip360p-enforcer"
 	case ResetBinaryBitwindowd:
 		return "bitwindowd"
 	case ResetBinaryThunder:
@@ -124,6 +127,8 @@ func (b ResetBinary) dirConfig() (config.BinaryDirConfig, bool) {
 		return config.BitcoinCoreDirs, true
 	case ResetBinaryEnforcer:
 		return config.EnforcerDirs, true
+	case ResetBinaryBip360pEnforcer:
+		return config.Bip360pEnforcerDirs, true
 	case ResetBinaryBitwindowd:
 		return config.BitWindowDirs, true
 	case ResetBinaryThunder:
@@ -390,6 +395,7 @@ var resetStopOrder = []ResetBinary{
 	ResetBinaryPhoton,
 	ResetBinaryCoinShift,
 	ResetBinaryBitwindowd,
+	ResetBinaryBip360pEnforcer,
 	ResetBinaryEnforcer,
 	ResetBinaryBitcoind,
 }
@@ -397,6 +403,7 @@ var resetStopOrder = []ResetBinary{
 var resetStartOrder = []ResetBinary{
 	ResetBinaryBitcoind,
 	ResetBinaryEnforcer,
+	ResetBinaryBip360pEnforcer,
 	ResetBinaryBitwindowd,
 	ResetBinaryBbc,
 	ResetBinaryFreebank,
@@ -414,7 +421,7 @@ const resetRestartTimeout = 5 * time.Minute
 func resetDescendants(binary ResetBinary) []ResetBinary {
 	switch binary {
 	case ResetBinaryBitcoind:
-		return append([]ResetBinary{ResetBinaryEnforcer}, resetSidechainBinaries...)
+		return append([]ResetBinary{ResetBinaryEnforcer, ResetBinaryBip360pEnforcer}, resetSidechainBinaries...)
 	case ResetBinaryEnforcer:
 		return resetSidechainBinaries
 	default:
@@ -642,6 +649,7 @@ func (o *Orchestrator) restartResetBinary(ctx context.Context, binary ResetBinar
 	case ResetBinaryBitwindowd:
 		o.startTargetOnly(ctx, cfg, opts, ch, nil)
 	default:
+		o.prepareBip360pArgs(cfg, &opts)
 		walletID, err := o.alignSidechainState(cfg)
 		if err != nil {
 			startErr = err

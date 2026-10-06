@@ -12,6 +12,7 @@ class TabIndices {
   static const int wallet = 1;
   static const int sidechains = 2;
   static const int mining = 3;
+  static const int cusf2 = 8;
   static const int learn = 4;
   static const int console = 5;
   static const int chat = 6;

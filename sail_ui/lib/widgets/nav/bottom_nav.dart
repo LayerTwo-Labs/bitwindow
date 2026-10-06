@@ -109,6 +109,8 @@ class BottomNav extends StatelessWidget {
                 return BalanceDisplay(
                   balance: model.balance,
                   pendingBalance: model.pendingBalance,
+                  p2qhBalance: model.p2qhBalance,
+                  vaultedBalance: model.vaultedBalance,
                   balanceSyncing: model.balanceSyncing,
                   showUnconfirmed: model.showUnconfirmed,
                   onToggleUnconfirmed: model.toggleUnconfirmed,
@@ -809,6 +811,12 @@ class ChainLoader extends StatelessWidget {
 class BalanceDisplay extends StatelessWidget {
   final double balance;
   final double pendingBalance;
+
+  /// Quantum-resistant (P2QH) coins, shown in the total but not spendable by a send.
+  final double p2qhBalance;
+
+  /// Coins in the vault, likewise.
+  final double vaultedBalance;
   final bool balanceSyncing;
   final bool showUnconfirmed;
   final VoidCallback onToggleUnconfirmed;
@@ -818,11 +826,25 @@ class BalanceDisplay extends StatelessWidget {
     super.key,
     required this.balance,
     required this.pendingBalance,
+    this.p2qhBalance = 0,
+    this.vaultedBalance = 0,
     required this.balanceSyncing,
     required this.showUnconfirmed,
     required this.onToggleUnconfirmed,
     required this.usdBalance,
   });
+
+  double get _total => balance + p2qhBalance + vaultedBalance;
+
+  String get _confirmedTooltip {
+    if (p2qhBalance <= 0 && vaultedBalance <= 0) {
+      return 'Confirmed balance';
+    }
+    return 'Confirmed balance\n'
+        'Spendable: ${formatBitcoin(balance)}\n'
+        'Quantum-resistant: ${formatBitcoin(p2qhBalance)}\n'
+        'Vaulted: ${formatBitcoin(vaultedBalance)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -833,7 +855,7 @@ class BalanceDisplay extends StatelessWidget {
         child: SailRow(
           children: [
             Tooltip(
-              message: 'Confirmed balance',
+              message: _confirmedTooltip,
               child: SailRow(
                 spacing: SailStyleValues.padding08,
                 children: [
@@ -847,7 +869,7 @@ class BalanceDisplay extends StatelessWidget {
                     description: 'Syncing wallet..',
                     enabled: balanceSyncing,
                     child: SailText.secondary12(
-                      '${formatBitcoin(balance)} ${usdBalance != null ? '(\$${formatWithThousandSpacers(usdBalance!.toInt())})' : ''}',
+                      '${formatBitcoin(_total)} ${usdBalance != null ? '(\$${formatWithThousandSpacers(usdBalance!.toInt())})' : ''}',
                     ),
                   ),
                 ],
@@ -893,6 +915,8 @@ class BalanceDisplayViewModel extends BaseViewModel with ChangeTrackingMixin {
   void _onChange() {
     track('balance', balance);
     track('pendingBalance', pendingBalance);
+    track('p2qhBalance', p2qhBalance);
+    track('vaultedBalance', vaultedBalance);
     track('balanceSyncing', balanceSyncing);
     track('showUnconfirmed', showUnconfirmed);
     notifyIfChanged();
@@ -900,9 +924,11 @@ class BalanceDisplayViewModel extends BaseViewModel with ChangeTrackingMixin {
 
   double get balance => _balanceProvider.balance;
   double get pendingBalance => _balanceProvider.pendingBalance;
+  double get p2qhBalance => _balanceProvider.p2qhBalance;
+  double get vaultedBalance => _balanceProvider.vaultedBalance;
   bool get balanceSyncing => !_balanceProvider.initialized;
   bool get showUnconfirmed => _showUnconfirmed;
-  double? get usdBalance => _priceProvider.btcToUsd(balance);
+  double? get usdBalance => _priceProvider.btcToUsd(_balanceProvider.totalBalance);
 
   void toggleUnconfirmed() {
     _showUnconfirmed = !_showUnconfirmed;

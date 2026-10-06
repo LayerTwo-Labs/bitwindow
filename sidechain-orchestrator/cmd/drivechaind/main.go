@@ -457,6 +457,12 @@ func run(cctx *cli.Context) error {
 	router := wallet.NewBackendRouter(walletSvc, chainBackend, electrumBackend)
 	walletEngine := wallet.NewWalletEngine(walletSvc, router, netParams, log)
 	walletEngine.OnNetworkReset(func(dir string) { bip47SendStore.Rebind(dir) })
+	// A network swap changes the coin type, so the bip360p enforcer needs
+	// the root for the new network.
+	walletEngine.OnNetworkReset(func(string) {
+		orch.ResetP2qhRootCache()
+		go orch.EnsureP2qhRoot(context.Background())
+	})
 	orch.SetWalletEngine(walletEngine)
 	walletHandler.SetEngine(walletEngine)
 	multisigLoungeHandler.SetEngine(walletEngine)

@@ -175,6 +175,7 @@ export 'rpcs/bitassets_rpc.dart';
 export 'rpcs/bitnames_rpc.dart';
 export 'rpcs/bitwindow_api.dart';
 export 'rpcs/coinshift_rpc.dart';
+export 'rpcs/bip360p_enforcer_rpc.dart';
 export 'rpcs/enforcer_rpc.dart';
 export 'rpcs/freebank_rpc.dart';
 export 'rpcs/keepalive_http_client.dart';

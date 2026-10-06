@@ -278,6 +278,7 @@ func realMain(ctx context.Context, cancelCtx context.CancelFunc) error {
 
 		OrchestratorAddr:    conf.OrchestratorAddr,
 		EnforcerJSONRPCAddr: conf.EnforcerJSONRPCAddr,
+		Bip360pEnforcerHost: conf.Bip360pEnforcerHost,
 		BitwindowDir:        bitwindowDir,
 	}
 

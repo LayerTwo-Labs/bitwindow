@@ -86,6 +86,25 @@ class AddressType extends $pb.ProtobufEnum {
   const AddressType._($core.int v, $core.String n) : super(v, n);
 }
 
+class UtxoKind extends $pb.ProtobufEnum {
+  static const UtxoKind UTXO_KIND_UNSPECIFIED = UtxoKind._(0, _omitEnumNames ? '' : 'UTXO_KIND_UNSPECIFIED');
+  static const UtxoKind UTXO_KIND_STANDARD = UtxoKind._(1, _omitEnumNames ? '' : 'UTXO_KIND_STANDARD');
+  static const UtxoKind UTXO_KIND_P2QH = UtxoKind._(2, _omitEnumNames ? '' : 'UTXO_KIND_P2QH');
+  static const UtxoKind UTXO_KIND_VAULT = UtxoKind._(3, _omitEnumNames ? '' : 'UTXO_KIND_VAULT');
+
+  static const $core.List<UtxoKind> values = <UtxoKind> [
+    UTXO_KIND_UNSPECIFIED,
+    UTXO_KIND_STANDARD,
+    UTXO_KIND_P2QH,
+    UTXO_KIND_VAULT,
+  ];
+
+  static final $core.Map<$core.int, UtxoKind> _byValue = $pb.ProtobufEnum.initByValue(values);
+  static UtxoKind? valueOf($core.int value) => _byValue[value];
+
+  const UtxoKind._($core.int v, $core.String n) : super(v, n);
+}
+
 /// DecodedForm reports which artifact the input was recognized as.
 class DecodedForm extends $pb.ProtobufEnum {
   static const DecodedForm DECODED_FORM_UNSPECIFIED = DecodedForm._(0, _omitEnumNames ? '' : 'DECODED_FORM_UNSPECIFIED');

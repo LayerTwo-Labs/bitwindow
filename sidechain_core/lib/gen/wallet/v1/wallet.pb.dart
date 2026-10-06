@@ -701,6 +701,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     $core.int? height,
     $core.int? inputWeightUnits,
     $core.int? confirmations,
+    UtxoKind? kind,
   }) {
     final $result = create();
     if (output != null) {
@@ -739,6 +740,9 @@ class UnspentOutput extends $pb.GeneratedMessage {
     if (confirmations != null) {
       $result.confirmations = confirmations;
     }
+    if (kind != null) {
+      $result.kind = kind;
+    }
     return $result;
   }
   UnspentOutput._() : super();
@@ -758,6 +762,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     ..a<$core.int>(10, _omitFieldNames ? '' : 'height', $pb.PbFieldType.O3)
     ..a<$core.int>(11, _omitFieldNames ? '' : 'inputWeightUnits', $pb.PbFieldType.O3)
     ..a<$core.int>(12, _omitFieldNames ? '' : 'confirmations', $pb.PbFieldType.O3)
+    ..e<UtxoKind>(13, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OE, defaultOrMaker: UtxoKind.UTXO_KIND_UNSPECIFIED, valueOf: UtxoKind.valueOf, enumValues: UtxoKind.values)
     ..hasRequiredFields = false
   ;
 
@@ -907,6 +912,17 @@ class UnspentOutput extends $pb.GeneratedMessage {
   $core.bool hasConfirmations() => $_has(11);
   @$pb.TagNumber(12)
   void clearConfirmations() => clearField(12);
+
+  /// What kind of coin this is. P2QH and vault coins are held by the BIP360+
+  /// enforcer and are not spendable by an ordinary send.
+  @$pb.TagNumber(13)
+  UtxoKind get kind => $_getN(12);
+  @$pb.TagNumber(13)
+  set kind(UtxoKind v) { setField(13, v); }
+  @$pb.TagNumber(13)
+  $core.bool hasKind() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearKind() => clearField(13);
 }
 
 class ListUnspentResponse extends $pb.GeneratedMessage {

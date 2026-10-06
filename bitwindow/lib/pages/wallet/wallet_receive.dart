@@ -1,6 +1,7 @@
 import 'package:bitwindow/models/burn_ecx_amount.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/hd_wallet_provider.dart';
+import 'package:bitwindow/providers/bip360p_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/widgets/burn_ecx_card.dart';
@@ -12,6 +13,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/bip360p/cusf/mainchain/v1/bip360.pb.dart' as b360;
 import 'package:stacked/stacked.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -70,24 +72,17 @@ class ReceiveTab extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // A wallet that derives one kind has nothing to choose.
-                              if (model.addressTypes.length > 1)
-                                SailDropdownButton<wmpb.AddressType>(
-                                  value: model.addressType,
-                                  onChanged: (type) {
-                                    if (type != null) {
-                                      model.setAddressType(type);
-                                    }
-                                  },
-                                  items: model.addressTypes
-                                      .map(
-                                        (type) => SailDropdownItem<wmpb.AddressType>(
-                                          value: type,
-                                          label: addressTypeLabel(type),
-                                        ),
-                                      )
-                                      .toList(),
-                                ),
+                              SailDropdownButton<ReceiveKind>(
+                                value: model.kind,
+                                onChanged: (kind) {
+                                  if (kind != null) {
+                                    model.setKind(kind);
+                                  }
+                                },
+                                items: model.kinds
+                                    .map((kind) => SailDropdownItem<ReceiveKind>(value: kind, label: kind.label))
+                                    .toList(),
+                              ),
                               LayoutBuilder(
                                 builder: (context, addressConstraints) {
                                   final pathBesideAddress =
@@ -149,7 +144,7 @@ class ReceiveTab extends StatelessWidget {
                                   );
                                 },
                               ),
-                              if (model.address.isEmpty)
+                              if (model.address.isEmpty || model.kind.isQuantum)
                                 SailButton(label: 'Generate new address', onPressed: model.generateNewAddress),
                             ],
                           ),
@@ -234,6 +229,8 @@ String receiveAddressType(String address) {
           return 'Segwit';
         case 'p':
           return 'Taproot';
+        case 'z':
+          return 'Quantum';
         default:
           return '';
       }
@@ -446,6 +443,37 @@ String addressTypeLabel(wmpb.AddressType type) => switch (type) {
   _ => 'Segwit (bech32)',
 };
 
+/// What the Receive tab hands out: a wallet address type, or a
+/// quantum-resistant P2QH address of one scheme from the BIP360+ enforcer.
+class ReceiveKind {
+  final wmpb.AddressType? type;
+  final b360.P2qhScheme? scheme;
+
+  const ReceiveKind.regular(wmpb.AddressType this.type) : scheme = null;
+  const ReceiveKind.quantum(b360.P2qhScheme this.scheme) : type = null;
+
+  bool get isQuantum => scheme != null;
+
+  String get label => switch (scheme) {
+    b360.P2qhScheme.P2QH_SCHEME_MLDSA => 'Quantum-resistant (ML-DSA-44)',
+    b360.P2qhScheme.P2QH_SCHEME_SLH => 'Quantum-resistant (SLH-DSA)',
+    b360.P2qhScheme.P2QH_SCHEME_HYBRID_EC_SLH => 'Quantum-resistant (Hybrid EC+SLH)',
+    _ => addressTypeLabel(type!),
+  };
+
+  static const quantumKinds = [
+    ReceiveKind.quantum(b360.P2qhScheme.P2QH_SCHEME_MLDSA),
+    ReceiveKind.quantum(b360.P2qhScheme.P2QH_SCHEME_SLH),
+    ReceiveKind.quantum(b360.P2qhScheme.P2QH_SCHEME_HYBRID_EC_SLH),
+  ];
+
+  @override
+  bool operator ==(Object other) => other is ReceiveKind && other.type == type && other.scheme == scheme;
+
+  @override
+  int get hashCode => Object.hash(type, scheme);
+}
+
 class ReceivePageViewModel extends BaseViewModel {
   final AddressBookProvider _addressBookProvider = GetIt.I<AddressBookProvider>();
   final BitwindowRPC _bitwindowRPC = GetIt.I<BitwindowRPC>();
@@ -455,13 +483,43 @@ class ReceivePageViewModel extends BaseViewModel {
   @override
   String? modelError;
 
-  String get address => transactionsProvider.address;
-  String get addressDerivationPath => transactionsProvider.addressDerivationPath;
+  Bip360pProvider get _bip360 => GetIt.I<Bip360pProvider>();
+
+  /// Regular wallet addresses unless the user picked a quantum kind.
+  ReceiveKind? _quantum;
+
+  String get address => _quantum != null ? (_bip360.receiveAddress?.address ?? '') : transactionsProvider.address;
+  String get addressDerivationPath {
+    if (_quantum == null) {
+      return transactionsProvider.addressDerivationPath;
+    }
+    final minted = _bip360.receiveAddress;
+    if (minted == null) {
+      return '';
+    }
+    return minted.hasIndex() ? 'P2QH #${minted.index.value}' : 'P2QH';
+  }
+
   String get bip47PaymentCode => _hdWalletProvider.bip47PaymentCode;
 
   wmpb.AddressType get addressType => transactionsProvider.addressType;
   List<wmpb.AddressType> get addressTypes => transactionsProvider.addressTypes;
-  Future<void> setAddressType(wmpb.AddressType type) => transactionsProvider.setAddressType(type);
+
+  ReceiveKind get kind => _quantum ?? ReceiveKind.regular(addressType);
+  List<ReceiveKind> get kinds => [...addressTypes.map(ReceiveKind.regular), ...ReceiveKind.quantumKinds];
+
+  Future<void> setKind(ReceiveKind kind) async {
+    if (kind.isQuantum) {
+      _quantum = kind;
+      notifyListeners();
+      await generateNewAddress();
+      return;
+    }
+    _quantum = null;
+    modelError = null;
+    notifyListeners();
+    await transactionsProvider.setAddressType(kind.type!);
+  }
 
   /// Hide the BIP47 card for the wallets the backend derives no code for, so
   /// the receive tab shows no row that can never fill.
@@ -487,6 +545,7 @@ class ReceivePageViewModel extends BaseViewModel {
     // regenerate an address!
     _bitwindowRPC.addListener(generateNewAddress);
     transactionsProvider.addListener(notifyListeners);
+    _bip360.addListener(notifyListeners);
     _addressBookProvider.addListener(notifyListeners);
     _hdWalletProvider.addListener(notifyListeners);
     if (!_hdWalletProvider.isInitialized) {
@@ -497,6 +556,7 @@ class ReceivePageViewModel extends BaseViewModel {
 
   @override
   void dispose() {
+    _bip360.removeListener(notifyListeners);
     transactionsProvider.removeListener(notifyListeners);
     _addressBookProvider.removeListener(notifyListeners);
     _hdWalletProvider.removeListener(notifyListeners);
@@ -506,6 +566,12 @@ class ReceivePageViewModel extends BaseViewModel {
   Future<void> generateNewAddress() async {
     try {
       modelError = null;
+      final quantum = _quantum;
+      if (quantum != null) {
+        await _bip360.newReceiveAddress(quantum.scheme!);
+        notifyListeners();
+        return;
+      }
       await transactionsProvider.fetch();
     } catch (e) {
       if (e.toString() != modelError) {

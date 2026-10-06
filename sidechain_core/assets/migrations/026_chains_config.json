@@ -1,0 +1,64 @@
+{
+  "version": 26,
+  "migration": "patch",
+  "binaries": {
+    "bip360p-enforcer": {
+      "type": "core",
+      "name": "BIP360+ Enforcer",
+      "version": "0.3.4",
+      "description": "Enforces P2MR post-quantum spends and the OP_VAULT, OP_CTV and OP_CAT covenant opcodes",
+      "repo_url": "https://github.com/LayerTwo-Labs/bip360p_enforcer",
+      "port": 50061,
+      "chain_layer": 1,
+      "color": "purple",
+      "health_check": {
+        "type": "tcp"
+      },
+      "dependencies": ["bitcoind"],
+      "startup_log_patterns": [
+        "Starting up bip360p_enforcer",
+        "verified mainchain REST server is enabled",
+        "created mainchain JSON-RPC client",
+        "Connected to mainchain client network=\\w+ blocks=\\d+",
+        "Created validator DBs in",
+        "Instantiating \\w+ wallet",
+        "wallet inner: wired together components",
+        "Listening for JSON-RPC on",
+        "Listening for gRPC on",
+        "Connected to ZMQ server",
+        "Reached main tip at height \\d+!",
+        "Synced \\d+ headers in",
+        "Synced \\d+ blocks in",
+        "enforcer synced to tip!",
+        "Initial mempool sync complete"
+      ],
+      "directories": {
+        "binary": {
+          "default": {
+            "linux": "bip360p_enforcer",
+            "macos": "bip360p_enforcer",
+            "windows": "bip360p_enforcer"
+          }
+        },
+        "flutter_frontend": {
+          "linux": "",
+          "macos": "",
+          "windows": ""
+        }
+      },
+      "download": {
+        "binary": "bip360p-enforcer",
+        "files": {
+          "default": {
+            "base_url": "https://releases.drivechain.info/",
+            "linux-x86_64": "bip360p-enforcer-latest-x86_64-unknown-linux-gnu.zip",
+            "macos-x86_64": "bip360p-enforcer-latest-x86_64-apple-darwin.zip",
+            "macos-arm64": "bip360p-enforcer-latest-aarch64-apple-darwin.zip",
+            "windows-x86_64": "bip360p-enforcer-latest-x86_64-pc-windows-gnu.zip"
+          }
+        }
+      },
+      "hashes": {}
+    }
+  }
+}

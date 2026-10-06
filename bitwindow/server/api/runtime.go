@@ -366,6 +366,9 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config, networkID
 		register(path, h)
 	}
 	rt.mux.Handle("/enforcer/jsonrpc", localauth.Middleware(s.svcs.BitwindowDir, enforcerproxy.JSONRPC(s.svcs.EnforcerJSONRPCAddr)))
+	if err := registerBip360pBridge(rt.mux, s.svcs.BitwindowDir, s.svcs.Bip360pEnforcerHost); err != nil {
+		return nil, fmt.Errorf("bip360p enforcer bridge: %w", err)
+	}
 
 	// gRPC reflection. Each runtime mux gets its own reflector so listing
 	// stays accurate after a recycle (set is identical across runtimes,
@@ -661,4 +664,33 @@ func activeSidechainSlots(ctx context.Context, enforcer *service.Service[validat
 		slots = append(slots, sc.GetSidechainNumber().GetValue())
 	}
 	return slots
+}
+
+// bip360pBridgePrefix routes the BIP360+ enforcer's services, which share
+// their names with the bip300301 enforcer's.
+const bip360pBridgePrefix = "/bip360p"
+
+// bip360pServices are the BIP360+ enforcer services the frontend reaches.
+var bip360pServices = []string{
+	"cusf.mainchain.v1.ValidatorService",
+	"cusf.mainchain.v1.Bip360Service",
+	"cusf.mainchain.v1.MiningService",
+}
+
+// registerBip360pBridge reverse-proxies the BIP360+ enforcer under
+// bip360pBridgePrefix. The enforcer is optional, so an unreachable
+// upstream only fails the calls that reach it.
+func registerBip360pBridge(mux *http.ServeMux, authDir, host string) error {
+	if host == "" {
+		return nil
+	}
+	bridge, err := enforcerproxy.Connect("http://"+host, nil)
+	if err != nil {
+		return err
+	}
+	handler := localauth.Middleware(authDir, http.StripPrefix(bip360pBridgePrefix, bridge))
+	for _, svc := range bip360pServices {
+		mux.Handle(bip360pBridgePrefix+"/"+svc+"/", handler)
+	}
+	return nil
 }

@@ -32,6 +32,22 @@ final $typed_data.Uint8List addressTypeDescriptor = $convert.base64Decode(
     'CgtBZGRyZXNzVHlwZRIcChhBRERSRVNTX1RZUEVfVU5TUEVDSUZJRUQQABIXChNBRERSRVNTX1'
     'RZUEVfU0VHV0lUEAESGAoUQUREUkVTU19UWVBFX1RBUFJPT1QQAg==');
 
+@$core.Deprecated('Use utxoKindDescriptor instead')
+const UtxoKind$json = {
+  '1': 'UtxoKind',
+  '2': [
+    {'1': 'UTXO_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'UTXO_KIND_STANDARD', '2': 1},
+    {'1': 'UTXO_KIND_P2QH', '2': 2},
+    {'1': 'UTXO_KIND_VAULT', '2': 3},
+  ],
+};
+
+/// Descriptor for `UtxoKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List utxoKindDescriptor = $convert.base64Decode(
+    'CghVdHhvS2luZBIZChVVVFhPX0tJTkRfVU5TUEVDSUZJRUQQABIWChJVVFhPX0tJTkRfU1RBTk'
+    'RBUkQQARISCg5VVFhPX0tJTkRfUDJRSBACEhMKD1VUWE9fS0lORF9WQVVMVBAD');
+
 @$core.Deprecated('Use sweepAddressKindDescriptor instead')
 const SweepAddressKind$json = {
   '1': 'SweepAddressKind',
@@ -248,6 +264,7 @@ const UnspentOutput$json = {
     {'1': 'height', '3': 10, '4': 1, '5': 5, '10': 'height'},
     {'1': 'input_weight_units', '3': 11, '4': 1, '5': 5, '10': 'inputWeightUnits'},
     {'1': 'confirmations', '3': 12, '4': 1, '5': 5, '10': 'confirmations'},
+    {'1': 'kind', '3': 13, '4': 1, '5': 14, '6': '.wallet.v1.UtxoKind', '10': 'kind'},
   ],
   '8': [
     {'1': '_denial_info'},
@@ -265,7 +282,8 @@ final $typed_data.Uint8List unspentOutputDescriptor = $convert.base64Decode(
     'Rlcml2YXRpb25fcGF0aBgIIAEoCVIOZGVyaXZhdGlvblBhdGgSIwoKc3BsaXR0YWJsZRgJIAEo'
     'CEgBUgpzcGxpdHRhYmxliAEBEhYKBmhlaWdodBgKIAEoBVIGaGVpZ2h0EiwKEmlucHV0X3dlaW'
     'dodF91bml0cxgLIAEoBVIQaW5wdXRXZWlnaHRVbml0cxIkCg1jb25maXJtYXRpb25zGAwgASgF'
-    'Ug1jb25maXJtYXRpb25zQg4KDF9kZW5pYWxfaW5mb0INCgtfc3BsaXR0YWJsZQ==');
+    'Ug1jb25maXJtYXRpb25zEicKBGtpbmQYDSABKA4yEy53YWxsZXQudjEuVXR4b0tpbmRSBGtpbm'
+    'RCDgoMX2RlbmlhbF9pbmZvQg0KC19zcGxpdHRhYmxl');
 
 @$core.Deprecated('Use listUnspentResponseDescriptor instead')
 const ListUnspentResponse$json = {

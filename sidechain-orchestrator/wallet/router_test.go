@@ -135,3 +135,23 @@ func TestBackendRouterRefusesElectrumWithoutChainSource(t *testing.T) {
 	_, ok := router.Bip47BackendFor(elec.ID)
 	assert.False(t, ok)
 }
+
+// The local node serves an electrum wallet on a network with no chain source
+// (regtest): same seed, same descriptors.
+func TestBackendRouterFallsBackToCoreWithoutChainSource(t *testing.T) {
+	svc := newTestService(t)
+	elec, err := svc.CreateElectrumWallet("Electrum", nil, nil, "", "", "", "", 0, "")
+	require.NoError(t, err)
+
+	log := zerolog.New(zerolog.NewTestWriter(t))
+	params := StaticParams(&chaincfg.RegressionNetParams)
+	source := NewNetworkChainSource(func() ChainTarget {
+		return ChainTarget{Network: "regtest", Params: params()}
+	}, log)
+	chainFake := &fakeBackend{name: "chain"}
+	router := NewBackendRouter(svc, chainFake, NewElectrumBackend(svc, source, params, log))
+
+	_, _, err = router.Balance(context.Background(), elec.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Balance:" + elec.ID}, chainFake.calls)
+}

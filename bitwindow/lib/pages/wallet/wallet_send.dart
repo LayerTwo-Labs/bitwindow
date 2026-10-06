@@ -563,8 +563,9 @@ class SendPageViewModel extends BaseViewModel {
   TextEditingController selectedUTXOs = TextEditingController();
   late TextEditingController feeController;
 
-  /// All UTXOs from wallet (including frozen)
-  List<UnspentOutput> get allUtxos => transactionsProvider.utxos.sorted(
+  /// All spendable-kind UTXOs from wallet (including frozen). Enforcer-held
+  /// P2QH and vault coins cannot fund an ordinary send.
+  List<UnspentOutput> get allUtxos => transactionsProvider.standardUtxos.sorted(
     (a, b) {
       final dateCompare = b.receivedAt.toDateTime().compareTo(a.receivedAt.toDateTime());
       if (dateCompare != 0) {

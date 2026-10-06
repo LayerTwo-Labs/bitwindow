@@ -1126,6 +1126,11 @@ List<Binary> get coreBinaries => [
   resolveFromConfig(BinaryType.BINARY_TYPE_DRIVECHAIND, () => Drivechaind()),
 ];
 
+/// L1 binaries the user downloads and starts on demand.
+List<Binary> get optionalBinaries => [
+  resolveFromConfig(BinaryType.BINARY_TYPE_BIP360P_ENFORCER, () => Bip360pEnforcer()),
+];
+
 List<Binary> get sidechainBinaries => [
   resolveFromConfig(BinaryType.BINARY_TYPE_THUNDER, () => Thunder()),
   resolveFromConfig(BinaryType.BINARY_TYPE_TRUTHCOIN, () => Truthcoin()),

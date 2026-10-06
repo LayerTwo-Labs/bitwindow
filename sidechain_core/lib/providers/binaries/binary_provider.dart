@@ -648,6 +648,7 @@ class BinaryProvider extends ChangeNotifier {
     return switch (binary) {
       var b when b is BitcoinCore => _getRegistered<BitcoindConnection>(),
       var b when b is Enforcer => _getRegistered<EnforcerRPC>(),
+      var b when b is Bip360pEnforcer => _getRegistered<Bip360pEnforcerRPC>(),
       var b when b is BitWindow => _getRegistered<BitwindowRPC>(),
       var b when b is Thunder => _getRegistered<ThunderRPC>(),
       var b when b is Truthcoin => _getRegistered<TruthcoinRPC>(),
@@ -669,6 +670,7 @@ class BinaryProvider extends ChangeNotifier {
     return switch (binary) {
       BitcoinCore() => 'bitcoind',
       Enforcer() => 'enforcer',
+      Bip360pEnforcer() => 'bip360p-enforcer',
       Thunder() => 'thunder',
       ZSide() => 'zside',
       BitWindow() => 'bitwindowd',

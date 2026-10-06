@@ -23,6 +23,9 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
   late final RPCConnection mainConnection;
 
   final Map<RPCConnection, (double confirmed, double pending)> _balances = {};
+  // Coins the wallet shows but cannot spend with an ordinary send: P2QH
+  // outputs and vaulted coins held by the BIP360+ enforcer.
+  final Map<RPCConnection, (double p2qh, double vaulted)> _protected = {};
   String? error;
 
   final Set<RPCConnection> _reported = {};
@@ -54,6 +57,13 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
   double get sidechainPendingBalance => _otherConnections.fold(0.0, (sum, rpc) => sum + balanceFor(rpc).$2);
 
   Iterable<RPCConnection> get _otherConnections => connections.where((rpc) => rpc != mainConnection);
+
+  double get p2qhBalance => _protected.values.fold(0.0, (sum, b) => sum + b.$1);
+  double get vaultedBalance => _protected.values.fold(0.0, (sum, b) => sum + b.$2);
+  double get protectedBalance => p2qhBalance + vaultedBalance;
+
+  /// Every coin the wallet holds; [balance] alone is what a send can use.
+  double get totalBalance => balance + protectedBalance;
 
   // Get balance for specific RPC
   (double confirmed, double pending) balanceFor(RPCConnection rpc) => _balances[rpc] ?? (0.0, 0.0);
@@ -99,12 +109,21 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
     }
   }
 
+  void setProtected(RPCConnection rpc, double p2qh, double vaulted) {
+    if (_protected[rpc] == (p2qh, vaulted)) {
+      return;
+    }
+    _protected[rpc] = (p2qh, vaulted);
+    notifyListeners();
+  }
+
   void clear() {
     for (final rpc in connections) {
       _balances[rpc] = (0.0, 0.0);
     }
     _reported.clear();
     _loggedError.clear();
+    _protected.clear();
     _lastWalletId = _walletReader?.activeWalletId;
     error = null;
     notifyListeners();

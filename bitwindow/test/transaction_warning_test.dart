@@ -92,6 +92,9 @@ class _Balance extends ChangeNotifier implements BalanceProvider {
   void setBalance(RPCConnection rpc, double confirmed, double pending) {}
 
   @override
+  void setProtected(RPCConnection rpc, double p2qh, double vaulted) {}
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

@@ -25,6 +25,7 @@ Binary defaultBinaryFor(BinaryType type) => switch (type) {
   BinaryType.BINARY_TYPE_BITCOIND => BitcoinCore(),
   BinaryType.BINARY_TYPE_BITWINDOWD => BitWindow(),
   BinaryType.BINARY_TYPE_ENFORCER => Enforcer(),
+  BinaryType.BINARY_TYPE_BIP360P_ENFORCER => Bip360pEnforcer(),
   BinaryType.BINARY_TYPE_ZSIDE => ZSide(),
   BinaryType.BINARY_TYPE_THUNDER => Thunder(),
   BinaryType.BINARY_TYPE_BITNAMES => BitNames(),
@@ -768,6 +769,101 @@ class Enforcer extends Binary {
   }
 }
 
+class Bip360pEnforcer extends Binary {
+  Bip360pEnforcer({
+    super.name = 'BIP360+ Enforcer',
+    super.version = '0.3.4',
+    super.description = 'Enforces P2QH post-quantum spends and the OP_VAULT, OP_CTV and OP_CAT covenant opcodes',
+    super.repoUrl = 'https://github.com/LayerTwo-Labs/bip360p_enforcer',
+    DirectoryConfig? directories,
+    MetadataConfig? metadata,
+    int? port,
+    super.chainLayer = 1,
+    super.downloadInfo = const DownloadInfo(),
+    super.extraBootArgs,
+  }) : super(
+         directories:
+             directories ??
+             DirectoryConfig(
+               binary: allNetworks({
+                 OS.linux: 'bip360p_enforcer',
+                 OS.macos: 'bip360p_enforcer',
+                 OS.windows: 'bip360p_enforcer',
+               }),
+               flutterFrontend: {
+                 OS.linux: '',
+                 OS.macos: '',
+                 OS.windows: '',
+               },
+             ),
+         metadata:
+             metadata ??
+             MetadataConfig(
+               downloadConfig: DownloadConfig(
+                 baseUrls: allNetworksUrl('https://releases.drivechain.info/'),
+                 binary: 'bip360p-enforcer',
+                 files: allNetworks({
+                   OS.linux: 'bip360p-enforcer-latest-x86_64-unknown-linux-gnu.zip',
+                   OS.macos: 'bip360p-enforcer-latest-x86_64-apple-darwin.zip',
+                   OS.windows: 'bip360p-enforcer-latest-x86_64-pc-windows-gnu.zip',
+                 }),
+               ),
+               remoteTimestamp: null,
+               downloadedTimestamp: null,
+               binaryPath: null,
+               updateable: false,
+             ),
+         port: port ?? 50061,
+       );
+
+  @override
+  BinaryType get type => BinaryType.BINARY_TYPE_BIP360P_ENFORCER;
+
+  @override
+  Color get color => SailColorScheme.purple;
+
+  @override
+  List<RegExp> get startupLogPatterns => [
+    RegExp(r'Starting up bip360p_enforcer'),
+    RegExp(r'Connected to mainchain client network=\w+ blocks=\d+'),
+    RegExp(r'Created validator DBs in'),
+    RegExp(r'Instantiating \w+ wallet'),
+    RegExp(r'wallet inner: wired together components'),
+    RegExp(r'Listening for gRPC on'),
+    RegExp(r'Connected to ZMQ server'),
+    RegExp(r'Reached main tip at height \d+!'),
+    RegExp(r'Synced \d+ headers in'),
+    RegExp(r'Synced \d+ blocks in'),
+    RegExp(r'enforcer synced to tip!'),
+    RegExp(r'Initial mempool sync complete'),
+  ];
+
+  @override
+  Bip360pEnforcer copyWith({
+    String? version,
+    String? description,
+    String? repoUrl,
+    DirectoryConfig? directories,
+    MetadataConfig? metadata,
+    String? binary,
+    int? port,
+    int? chainLayer,
+    DownloadInfo? downloadInfo,
+  }) {
+    return Bip360pEnforcer(
+      name: name,
+      version: version ?? this.version,
+      description: description ?? this.description,
+      repoUrl: repoUrl ?? this.repoUrl,
+      directories: directories ?? this.directories,
+      metadata: metadata ?? this.metadata,
+      port: port ?? this.port,
+      chainLayer: chainLayer ?? this.chainLayer,
+      downloadInfo: downloadInfo ?? this.downloadInfo,
+    );
+  }
+}
+
 class GRPCurl extends Binary {
   GRPCurl({
     super.name = 'grpcurl',
@@ -896,6 +992,7 @@ String? flutterFrontendDirFor(BinaryType type, OS os, String home) {
     },
     BinaryType.BINARY_TYPE_BITCOIND ||
     BinaryType.BINARY_TYPE_ENFORCER ||
+    BinaryType.BINARY_TYPE_BIP360P_ENFORCER ||
     BinaryType.BINARY_TYPE_GRPCURL ||
     BinaryType.BINARY_TYPE_DRIVECHAIND ||
     BinaryType.BINARY_TYPE_ZSIDED => null,
@@ -947,71 +1044,38 @@ extension BinaryPaths on Binary {
       // Core-derived, so the bitcoind layout: debug.log under the network dir,
       // not the versioned-directory logs the Rust sidechains write.
       BinaryType.BINARY_TYPE_BBC || BinaryType.BINARY_TYPE_FREEBANK => filePath([datadirNetwork(), 'debug.log']),
-      BinaryType.BINARY_TYPE_ENFORCER => _findLatestEnforcerLog(),
+      BinaryType.BINARY_TYPE_ENFORCER => _findLatestEnforcerLog('bip300301_enforcer.log'),
+      BinaryType.BINARY_TYPE_BIP360P_ENFORCER => _findLatestEnforcerLog('bip360p_enforcer.log'),
       BinaryType.BINARY_TYPE_GRPCURL || BinaryType.BINARY_TYPE_DRIVECHAIND || BinaryType.BINARY_TYPE_ZSIDED => '',
       BinaryType.BINARY_TYPE_UNSPECIFIED => _unsupportedBinaryType(type),
       _ => _unsupportedBinaryType(type),
     };
   }
 
-  String _findLatestEnforcerLog() {
+  /// Newest rotated log of an enforcer binary, `<logName>.YYYY-MM-DD.N`.
+  String _findLatestEnforcerLog(String logName) {
     final logsDir = Directory(filePath([datadirNetwork(), 'logs']));
-
+    final fallback = filePath([datadirNetwork(), logName]);
     if (!logsDir.existsSync()) {
-      return filePath([
-        datadirNetwork(),
-        'bip300301_enforcer.log',
-      ]); // Fallback to original
+      return fallback;
     }
-
-    // Find all enforcer log files matching the pattern: bip300301_enforcer.log.YYYY-MM-DD.N
+    final pattern = RegExp('^${RegExp.escape(logName)}\\.(\\d{4}-\\d{2}-\\d{2})\\.(\\d+)\$');
     final logFiles = logsDir.listSync().whereType<File>().where((file) {
-      final fileName = file.path.split(Platform.pathSeparator).last;
-      return fileName.startsWith('bip300301_enforcer.log.') &&
-          RegExp(
-            r'bip300301_enforcer\.log\.\d{4}-\d{2}-\d{2}\.\d+$',
-          ).hasMatch(fileName);
+      return pattern.hasMatch(file.path.split(Platform.pathSeparator).last);
     }).toList();
-
     if (logFiles.isEmpty) {
-      return filePath([
-        datadirNetwork(),
-        'bip300301_enforcer.log',
-      ]); // Fallback to original
+      return fallback;
     }
-
-    // Sort by date and sequence number (latest first)
+    // Newest date first, then highest sequence.
     logFiles.sort((a, b) {
-      final aFileName = a.path.split(Platform.pathSeparator).last;
-      final bFileName = b.path.split(Platform.pathSeparator).last;
-
-      // Extract date and sequence number from filename
-      final aMatch = RegExp(
-        r'bip300301_enforcer\.log\.(\d{4}-\d{2}-\d{2})\.(\d+)$',
-      ).firstMatch(aFileName);
-      final bMatch = RegExp(
-        r'bip300301_enforcer\.log\.(\d{4}-\d{2}-\d{2})\.(\d+)$',
-      ).firstMatch(bFileName);
-
-      if (aMatch == null || bMatch == null) {
-        return 0;
-      }
-
-      final aDate = aMatch.group(1)!;
-      final bDate = bMatch.group(1)!;
-      final aSeq = int.parse(aMatch.group(2)!);
-      final bSeq = int.parse(bMatch.group(2)!);
-
-      // First compare by date (descending)
-      final dateComparison = bDate.compareTo(aDate);
+      final aMatch = pattern.firstMatch(a.path.split(Platform.pathSeparator).last)!;
+      final bMatch = pattern.firstMatch(b.path.split(Platform.pathSeparator).last)!;
+      final dateComparison = bMatch.group(1)!.compareTo(aMatch.group(1)!);
       if (dateComparison != 0) {
         return dateComparison;
       }
-
-      // If dates are equal, compare by sequence number (descending)
-      return bSeq.compareTo(aSeq);
+      return int.parse(bMatch.group(2)!).compareTo(int.parse(aMatch.group(2)!));
     });
-
     return logFiles.first.path;
   }
 
@@ -1140,6 +1204,9 @@ extension BinaryPaths on Binary {
         final customDir = provider.currentConfig?.getSetting('datadir');
         return customDir ?? rootDir();
 
+      case BinaryType.BINARY_TYPE_BIP360P_ENFORCER:
+        return rootDir();
+
       case BinaryType.BINARY_TYPE_THUNDER:
       case BinaryType.BINARY_TYPE_BITNAMES:
       case BinaryType.BINARY_TYPE_BITASSETS:
@@ -1193,6 +1260,7 @@ extension BinaryPaths on Binary {
         return path.join(baseDir, network.toReadableNet());
 
       case BinaryType.BINARY_TYPE_ENFORCER:
+      case BinaryType.BINARY_TYPE_BIP360P_ENFORCER:
       case BinaryType.BINARY_TYPE_THUNDER:
       case BinaryType.BINARY_TYPE_BITNAMES:
       case BinaryType.BINARY_TYPE_BITASSETS:
@@ -1808,6 +1876,7 @@ BinaryType _binaryTypeFromJsonKey(String key) {
     'bitcoincore' => BinaryType.BINARY_TYPE_BITCOIND,
     'bitwindow' => BinaryType.BINARY_TYPE_BITWINDOWD,
     'enforcer' => BinaryType.BINARY_TYPE_ENFORCER,
+    'bip360p-enforcer' => BinaryType.BINARY_TYPE_BIP360P_ENFORCER,
     'grpcurl' => BinaryType.BINARY_TYPE_GRPCURL,
     'drivechaind' => BinaryType.BINARY_TYPE_DRIVECHAIND,
     'zsided' => BinaryType.BINARY_TYPE_ZSIDED,
@@ -1830,6 +1899,7 @@ String binaryTypeToJsonKey(BinaryType type) {
     BinaryType.BINARY_TYPE_BITCOIND => 'bitcoincore',
     BinaryType.BINARY_TYPE_BITWINDOWD => 'bitwindow',
     BinaryType.BINARY_TYPE_ENFORCER => 'enforcer',
+    BinaryType.BINARY_TYPE_BIP360P_ENFORCER => 'bip360p-enforcer',
     BinaryType.BINARY_TYPE_GRPCURL => 'grpcurl',
     BinaryType.BINARY_TYPE_DRIVECHAIND => 'drivechaind',
     BinaryType.BINARY_TYPE_ZSIDED => 'zsided',
@@ -1905,6 +1975,16 @@ Binary binaryFromJson(String key, Map<String, dynamic> json) {
       chainLayer: chainLayer,
     ),
     BinaryType.BINARY_TYPE_ENFORCER => Enforcer(
+      name: name,
+      version: version,
+      description: description,
+      repoUrl: repoUrl,
+      directories: directories,
+      metadata: metadata,
+      port: port,
+      chainLayer: chainLayer,
+    ),
+    BinaryType.BINARY_TYPE_BIP360P_ENFORCER => Bip360pEnforcer(
       name: name,
       version: version,
       description: description,

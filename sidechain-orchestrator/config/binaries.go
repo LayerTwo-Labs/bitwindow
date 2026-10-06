@@ -267,18 +267,19 @@ func MustDirConfig(jsonKey string) BinaryDirConfig {
 
 // Package-level accessors that read from JSON. These replace the old hardcoded vars.
 var (
-	BitcoinCoreDirs = MustDirConfig("bitcoincore")
-	BitWindowDirs   = MustDirConfig("bitwindow")
-	EnforcerDirs    = MustDirConfig("enforcer")
-	ThunderDirs     = MustDirConfig("thunder")
-	BitNamesDirs    = MustDirConfig("bitnames")
-	BitAssetsDirs   = MustDirConfig("bitassets")
-	ZSideDirs       = MustDirConfig("zside")
-	TruthcoinDirs   = MustDirConfig("truthcoin")
-	PhotonDirs      = MustDirConfig("photon")
-	CoinShiftDirs   = MustDirConfig("coinshift")
-	BbcDirs         = MustDirConfig("bbc")
-	FreebankDirs    = MustDirConfig("freebank")
+	BitcoinCoreDirs     = MustDirConfig("bitcoincore")
+	BitWindowDirs       = MustDirConfig("bitwindow")
+	EnforcerDirs        = MustDirConfig("enforcer")
+	ThunderDirs         = MustDirConfig("thunder")
+	BitNamesDirs        = MustDirConfig("bitnames")
+	BitAssetsDirs       = MustDirConfig("bitassets")
+	ZSideDirs           = MustDirConfig("zside")
+	TruthcoinDirs       = MustDirConfig("truthcoin")
+	PhotonDirs          = MustDirConfig("photon")
+	CoinShiftDirs       = MustDirConfig("coinshift")
+	BbcDirs             = MustDirConfig("bbc")
+	FreebankDirs        = MustDirConfig("freebank")
+	Bip360pEnforcerDirs = MustDirConfig("bip360p-enforcer")
 )
 
 // DirConfigByName returns the BinaryDirConfig for a given binary name.
@@ -371,7 +372,7 @@ func (b BinaryDirConfig) GetBlockchainDataPaths(networkDir string, network Netwo
 		// fixed filename can't catch them. They are large and re-downloadable.
 		return append(paths, GetMatchingFilesInDir(networkDir, utxoSnapshotPattern, log)...)
 
-	case "bip300301-enforcer":
+	case "bip300301-enforcer", "bip360p-enforcer":
 		networkName := EnforcerNetworkName(network)
 		return GetExistingFilesInDir(b.RootDir(), []string{filepath.Join("validator", networkName), networkName}, log)
 
@@ -520,8 +521,8 @@ func (b BinaryDirConfig) GetWalletPaths(networkDir string, network Network, log 
 	var paths []string
 
 	switch b.layoutKey() {
-	case "bip300301-enforcer":
-		walletDir := EnforcerWalletDir(network)
+	case "bip300301-enforcer", "bip360p-enforcer":
+		walletDir := filepath.Join(b.RootDir(), "wallet", EnforcerNetworkName(network))
 		if _, err := os.Stat(walletDir); err == nil {
 			paths = append(paths, walletDir)
 		}
@@ -634,8 +635,8 @@ func (b BinaryDirConfig) GetLogPaths(networkDir string, log zerolog.Logger) []st
 	case "bitcoind":
 		paths = append(paths, GetExistingFilesInDir(networkDir, []string{"debug.log"}, log)...)
 
-	case "bip300301-enforcer":
-		paths = append(paths, GetExistingFilesInDir(networkDir, []string{"bip300301_enforcer.log", "logs"}, log)...)
+	case "bip300301-enforcer", "bip360p-enforcer":
+		paths = append(paths, GetExistingFilesInDir(networkDir, []string{enforcerLogName(b.BinaryName), "logs"}, log)...)
 
 	case "bitwindowd":
 		paths = append(paths, GetExistingFilesInDir(networkDir, []string{"miner.log", "server.log"}, log)...)
@@ -670,8 +671,8 @@ func (b BinaryDirConfig) LogPath(networkDir string) string {
 	case "bitwindowd":
 		return logfile.Path(BitWindowDirs.RootDir())
 
-	case "bip300301-enforcer":
-		return findLatestEnforcerLog(networkDir)
+	case "bip300301-enforcer", "bip360p-enforcer":
+		return findLatestEnforcerLog(networkDir, enforcerLogName(b.BinaryName))
 
 	case "thunder", "bitnames", "bitassets", "thunder-orchard", "truthcoin", "photon", "coinshift":
 		return findLatestDirVersionedLog(networkDir)
@@ -681,18 +682,23 @@ func (b BinaryDirConfig) LogPath(networkDir string) string {
 	}
 }
 
+// enforcerLogName is the rotating log file an enforcer binary writes.
+func enforcerLogName(binaryName string) string {
+	return strings.ReplaceAll(binaryName, "-", "_") + ".log"
+}
+
 // findLatestEnforcerLog finds the latest enforcer log file.
 // Dart: _findLatestEnforcerLog (L1394-1437)
-func findLatestEnforcerLog(datadirNetwork string) string {
+func findLatestEnforcerLog(datadirNetwork, logName string) string {
 	logsDir := filepath.Join(datadirNetwork, "logs")
-	fallback := filepath.Join(datadirNetwork, "bip300301_enforcer.log")
+	fallback := filepath.Join(datadirNetwork, logName)
 
 	entries, err := os.ReadDir(logsDir)
 	if err != nil {
 		return fallback
 	}
 
-	pattern := regexp.MustCompile(`^bip300301_enforcer\.log\.(\d{4}-\d{2}-\d{2})\.(\d+)$`)
+	pattern := regexp.MustCompile(`^` + regexp.QuoteMeta(logName) + `\.(\d{4}-\d{2}-\d{2})\.(\d+)$`)
 	type logEntry struct {
 		path string
 		date string

@@ -772,6 +772,7 @@ func (s *Server) listUnspentElectrum(ctx context.Context, walletId string, getLa
 	utxos := make([]*pb.UnspentOutput, 0, len(raw))
 	for _, u := range raw {
 		utxos = append(utxos, &pb.UnspentOutput{
+			Kind:      pb.UtxoKind_UTXO_KIND_STANDARD,
 			Output:    fmt.Sprintf("%s:%d", u.Txid, u.Vout),
 			Address:   u.Address,
 			Label:     getLabel(u.Address),
@@ -809,6 +810,7 @@ func (s *Server) listUnspentBitcoinCore(ctx context.Context, walletId string, ge
 		valueSats := uint64(utxo.Amount * 100000000)
 
 		utxosWithInfo = append(utxosWithInfo, &pb.UnspentOutput{
+			Kind:       pb.UtxoKind_UTXO_KIND_STANDARD,
 			Output:     fmt.Sprintf("%s:%d", utxo.Txid, utxo.Vout),
 			Address:    utxo.Address,
 			Label:      getLabel(utxo.Address),

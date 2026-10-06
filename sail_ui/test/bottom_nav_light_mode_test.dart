@@ -106,6 +106,15 @@ class _Balance extends ChangeNotifier implements BalanceProvider {
   double sidechainPendingBalance = 0.75;
 
   @override
+  double get p2qhBalance => 0;
+
+  @override
+  double get vaultedBalance => 0;
+
+  @override
+  double get totalBalance => balance;
+
+  @override
   bool get initialized => true;
 
   @override

@@ -175,6 +175,13 @@ func (p *CoreBackend) Ensure(ctx context.Context, walletID string) (string, erro
 	switch targetWallet.WalletType {
 	case WalletTypeBitcoinCore:
 		err = p.createCoreWallet(ctx, walletName, targetWallet)
+	case WalletTypeElectrum:
+		// Routed here on a network with no chain source: same seed, same
+		// descriptors, served by the local node.
+		if targetWallet.IsWatchOnly() {
+			return "", fmt.Errorf("watch-only electrum wallet %s has no chain source on this network", walletID)
+		}
+		err = p.createCoreWallet(ctx, walletName, targetWallet)
 	default:
 		return "", fmt.Errorf("wallet type %s does not use Bitcoin Core", targetWallet.WalletType)
 	}
@@ -188,7 +195,7 @@ func (p *CoreBackend) Ensure(ctx context.Context, walletID string) (string, erro
 	}
 
 	// A failed notification import does not stop the load; a later call retries it.
-	if targetWallet.WalletType == WalletTypeBitcoinCore && !targetWallet.IsWatchOnly() {
+	if !targetWallet.IsWatchOnly() {
 		if perr := p.ensureBip47NotificationDescriptor(ctx, walletID, walletName, targetWallet.Master.SeedHex); perr != nil {
 			// This call reaches the wallet itself, so a "not loaded" answer means
 			// the load did not take. Caching the name here would point every
@@ -1639,6 +1646,11 @@ func Bip47RescanFrom(w *WalletData) int64 {
 // importTimestamp is what Core rescans from: the seed's birth, or genesis when
 // the seed is restored or its birth is unknown.
 func importTimestamp(w *WalletData) any {
+	// An electrum wallet lands here only on a network with no chain source,
+	// where the local chain may already hold its coins.
+	if w != nil && w.WalletType == WalletTypeElectrum {
+		return int64(0)
+	}
 	return Bip47RescanFrom(w)
 }
 

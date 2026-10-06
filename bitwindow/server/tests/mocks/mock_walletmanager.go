@@ -523,6 +523,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) GetNodeMode(arg0, arg1 any
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetNodeMode", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetNodeMode), arg0, arg1)
 }
 
+// GetP2QhStatus mocks base method.
+func (m *MockWalletManagerServiceClient) GetP2QhStatus(arg0 context.Context, arg1 *connect.Request[walletmanagerv1.GetP2QhStatusRequest]) (*connect.Response[walletmanagerv1.GetP2QhStatusResponse], error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetP2QhStatus", arg0, arg1)
+	ret0, _ := ret[0].(*connect.Response[walletmanagerv1.GetP2QhStatusResponse])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetP2QhStatus indicates an expected call of GetP2QhStatus.
+func (mr *MockWalletManagerServiceClientMockRecorder) GetP2QhStatus(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetP2QhStatus", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetP2QhStatus), arg0, arg1)
+}
+
 // GetSidechainDepositTotals mocks base method.
 func (m *MockWalletManagerServiceClient) GetSidechainDepositTotals(arg0 context.Context, arg1 *connect.Request[walletmanagerv1.GetSidechainDepositTotalsRequest]) (*connect.Response[walletmanagerv1.GetSidechainDepositTotalsResponse], error) {
 	m.ctrl.T.Helper()
@@ -1610,6 +1625,21 @@ func (m *MockWalletManagerServiceHandler) GetNodeMode(arg0 context.Context, arg1
 func (mr *MockWalletManagerServiceHandlerMockRecorder) GetNodeMode(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetNodeMode", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetNodeMode), arg0, arg1)
+}
+
+// GetP2QhStatus mocks base method.
+func (m *MockWalletManagerServiceHandler) GetP2QhStatus(arg0 context.Context, arg1 *connect.Request[walletmanagerv1.GetP2QhStatusRequest]) (*connect.Response[walletmanagerv1.GetP2QhStatusResponse], error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetP2QhStatus", arg0, arg1)
+	ret0, _ := ret[0].(*connect.Response[walletmanagerv1.GetP2QhStatusResponse])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetP2QhStatus indicates an expected call of GetP2QhStatus.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) GetP2QhStatus(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetP2QhStatus", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetP2QhStatus), arg0, arg1)
 }
 
 // GetSidechainDepositTotals mocks base method.

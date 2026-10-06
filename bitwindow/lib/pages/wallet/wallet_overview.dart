@@ -102,6 +102,34 @@ class OverviewTab extends StatelessWidget {
                           ),
                         ),
                         Expanded(
+                          child: ListenableBuilder(
+                            listenable: GetIt.I.get<BalanceProvider>(),
+                            builder: (context, _) => WalletStats(
+                              title: 'Quantum-resistant',
+                              value: formatter
+                                  .formatSats((GetIt.I.get<BalanceProvider>().p2qhBalance * 100000000).round())
+                                  .replaceAll(' ${formatter.currentUnit.symbol}', ''),
+                              subtitle: 'P2QH coins held by the BIP360+ enforcer',
+                              bitcoinAmount: true,
+                              icon: SailSVGAsset.coins,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: ListenableBuilder(
+                            listenable: GetIt.I.get<BalanceProvider>(),
+                            builder: (context, _) => WalletStats(
+                              title: 'Vaulted',
+                              value: formatter
+                                  .formatSats((GetIt.I.get<BalanceProvider>().vaultedBalance * 100000000).round())
+                                  .replaceAll(' ${formatter.currentUnit.symbol}', ''),
+                              subtitle: 'In the vault or waiting out a withdrawal',
+                              bitcoinAmount: true,
+                              icon: SailSVGAsset.wallet,
+                            ),
+                          ),
+                        ),
+                        Expanded(
                           child: WalletStats(
                             title: 'Last activity',
                             value: model.stats?.hasLastTxAt() ?? false

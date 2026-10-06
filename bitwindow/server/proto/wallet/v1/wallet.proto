@@ -138,6 +138,13 @@ message ListTransactionsResponse {
   repeated WalletTransaction transactions = 1;
 }
 
+enum UtxoKind {
+  UTXO_KIND_UNSPECIFIED = 0;
+  UTXO_KIND_STANDARD = 1;
+  UTXO_KIND_P2QH = 2;
+  UTXO_KIND_VAULT = 3;
+}
+
 message UnspentOutput {
   // The vout:index of the utxo
   string output = 1;
@@ -165,6 +172,9 @@ message UnspentOutput {
   int32 input_weight_units = 11;
   // Blocks that bury the output. 0 while it waits in the mempool.
   int32 confirmations = 12;
+  // What kind of coin this is. P2QH and vault coins are held by the BIP360+
+  // enforcer and are not spendable by an ordinary send.
+  UtxoKind kind = 13;
 }
 
 message ListUnspentResponse {

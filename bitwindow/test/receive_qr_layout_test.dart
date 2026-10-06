@@ -1,5 +1,6 @@
 import 'package:bitwindow/pages/wallet/wallet_receive.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
+import 'package:bitwindow/providers/bip360p_provider.dart';
 import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/widgets/burn_ecx_card.dart';
@@ -63,6 +64,11 @@ class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
   @override
   Future<void> fetch() async {}
 
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeBip360p extends ChangeNotifier implements Bip360pProvider {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -136,6 +142,7 @@ Future<void> _pumpReceiveTab(
   GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
   GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
   GetIt.I.registerSingleton<BitcoinConfProvider>(conf ?? _FakeConf());
+  GetIt.I.registerSingleton<Bip360pProvider>(_FakeBip360p());
 
   await tester.pumpSailPage(const ReceiveTab());
   await tester.pump();
@@ -241,16 +248,16 @@ void main() {
 
     final dropdown = find.descendant(
       of: _addressCard(),
-      matching: find.byType(SailDropdownButton<wmpb.AddressType>),
+      matching: find.byType(SailDropdownButton<ReceiveKind>),
     );
     expect(dropdown, findsOneWidget);
     expect(tester.getTopLeft(dropdown).dy, lessThan(tester.getTopLeft(_addressField()).dy));
   });
 
-  testWidgets('a wallet with one address type shows no dropdown', (tester) async {
+  testWidgets('a wallet with one address type still offers the quantum kinds', (tester) async {
     await _pumpReceiveTab(tester);
 
-    expect(find.byType(SailDropdownButton<wmpb.AddressType>), findsNothing);
+    expect(find.byType(SailDropdownButton<ReceiveKind>), findsOneWidget);
   });
 
   testWidgets('the derivation path sits beside the copy button', (tester) async {

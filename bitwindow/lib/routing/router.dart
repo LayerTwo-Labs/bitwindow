@@ -14,6 +14,7 @@ import 'package:bitwindow/pages/success_page.dart';
 import 'package:bitwindow/pages/settings_page.dart';
 import 'package:bitwindow/pages/sidechain_activation_management_page.dart';
 import 'package:bitwindow/pages/sidechain_proposal_page.dart';
+import 'package:bitwindow/pages/cusf2/cusf2_page.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/pages/wallet/cash_check_page.dart';
 import 'package:bitwindow/pages/wallet/cash_check_success_page.dart';
@@ -79,6 +80,10 @@ class AppRouter extends RootStackRouter {
         AutoRoute(
           path: 'mining',
           page: MiningRoute.page,
+        ),
+        AutoRoute(
+          path: 'cusf2',
+          page: Cusf2Route.page,
         ),
         AutoRoute(
           path: 'console',

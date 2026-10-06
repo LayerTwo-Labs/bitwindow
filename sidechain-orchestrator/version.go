@@ -57,10 +57,11 @@ func parseBinaryVersion(config BinaryConfig, output string) string {
 	}
 	lines := strings.Split(output, "\n")
 
-	if config.BinaryName == "bip300301-enforcer" {
+	if config.BinaryName == "bip300301-enforcer" || config.BinaryName == "bip360p-enforcer" {
+		libName := strings.ReplaceAll(config.BinaryName, "-", "_") + "_lib"
 		var versionLine, commitLine string
 		for _, l := range lines {
-			if strings.Contains(l, "bip300301_enforcer_lib") {
+			if strings.Contains(l, libName) {
 				versionLine = l
 			}
 			if strings.HasPrefix(strings.TrimSpace(l), "commit:") {

@@ -1937,6 +1937,8 @@ String _binaryTypeName(BinaryType type) {
       return 'Bitcoin Core';
     case BinaryType.BINARY_TYPE_ENFORCER:
       return 'Enforcer';
+    case BinaryType.BINARY_TYPE_BIP360P_ENFORCER:
+      return 'BIP360+ Enforcer';
     case BinaryType.BINARY_TYPE_BITWINDOWD:
       return 'BitWindow';
     case BinaryType.BINARY_TYPE_THUNDER:

@@ -9,6 +9,8 @@ import "google/protobuf/timestamp.proto";
 service WalletManagerService {
   // Wallet lifecycle
   rpc GetWalletStatus(GetWalletStatusRequest) returns (GetWalletStatusResponse);
+  // The BIP360+ enforcer's view of the active wallet's post-quantum keys.
+  rpc GetP2qhStatus(GetP2qhStatusRequest) returns (GetP2qhStatusResponse);
   // How much of Bitcoin this install runs. The frontend asks the user before
   // it boots anything, and blocks until GetNodeMode reports a mode.
   // Deposits this install made to a sidechain treasury. An M5 is an ordinary
@@ -150,6 +152,19 @@ service WalletManagerService {
 // ============================================================================
 // Status
 // ============================================================================
+
+message GetP2qhStatusRequest {}
+message GetP2qhStatusResponse {
+  bool enforcer_running = 1;
+  // The wallet's root is installed in the enforcer.
+  bool root_installed = 2;
+  // A recovery scan of the derived keys is running.
+  bool recovering = 3;
+  // Derived keys the last completed scan found holding coins.
+  uint32 recovered_outputs = 4;
+  // Spends queued for the enforcer's block template, not yet mined.
+  uint32 pending_spends = 5;
+}
 
 message GetWalletStatusRequest {}
 
@@ -647,6 +662,10 @@ message EstimateFeeResponse {
 message GetBalanceResponse {
   double confirmed_sats = 1;
   double unconfirmed_sats = 2;
+  // Confirmed post-quantum (P2QH) coins, not spendable by an ordinary send.
+  double p2qh_sats = 3;
+  // Coins in the vault or waiting out a withdrawal delay.
+  double vaulted_sats = 4;
 }
 
 enum AddressType {
@@ -990,6 +1009,22 @@ message UnspentOutput {
   // from the output's descriptor, so it covers every script kind the wallet
   // holds. 0 when the backend cannot report a descriptor.
   int32 input_weight_units = 14;
+  // What kind of coin this is. P2QH and vault coins are held by the BIP360+
+  // enforcer and are not spendable by an ordinary send.
+  UtxoKind kind = 15;
+  // A spend of this output queued for the BIP360+ enforcer's block template
+  // and not yet mined.
+  string pending_spend_txid = 16;
+}
+
+enum UtxoKind {
+  UTXO_KIND_UNSPECIFIED = 0;
+  // An ordinary wallet coin.
+  UTXO_KIND_STANDARD = 1;
+  // A post-quantum P2QH output (BIP 360) keyed by the BIP360+ enforcer.
+  UTXO_KIND_P2QH = 2;
+  // A coin sitting in, or leaving, the BIP 345 vault.
+  UTXO_KIND_VAULT = 3;
 }
 
 message ListUnspentResponse {

@@ -170,6 +170,11 @@ type Orchestrator struct {
 	WalletSvc      *wallet.Service   // for seed injection into sidechain/enforcer args
 	NetParams      wallet.ParamsFunc // chain params of the active network
 
+	// p2qhRootSent names the wallet and network whose P2QH root the bip360p
+	// enforcer already holds; nil until EnsureP2qhRoot succeeds.
+	p2qhRootMu   sync.Mutex
+	p2qhRootSent *p2qhRootKey
+
 	Settings *SettingsStore
 
 	// forkEngine is the single source of truth for eCash fork state; wired by
@@ -983,6 +988,7 @@ func (o *Orchestrator) StartWithL1(ctx context.Context, target string, opts Star
 			}
 			o.prepareEnforcerArgs(&opts)
 		}
+		o.prepareBip360pArgs(config, &opts)
 		walletID, err := o.alignSidechainState(config)
 		if err != nil {
 			mon := o.getOrCreateMonitor(config.Name, NewHealthChecker(config), nil)
@@ -1092,6 +1098,54 @@ func (o *Orchestrator) prepareEnforcerArgs(opts *StartOpts) {
 	}
 	opts.EnforcerArgs = o.EnforcerConf.GetCliArgs()
 	o.log.Info().Strs("enforcer_args", opts.EnforcerArgs).Msg("auto-built enforcer args from config")
+}
+
+// bip360pName is the orchestrator name of the BIP360+ enforcer.
+const bip360pName = "bip360p-enforcer"
+
+// bip360pJSONRPCPort keeps the BIP360+ enforcer's JSON-RPC off the
+// bip300301 enforcer's 8122.
+const bip360pJSONRPCPort = 8123
+
+// prepareBip360pArgs builds the BIP360+ enforcer's launch args: the node
+// settings the bip300301 enforcer uses, its own ports, and no wallet. Like
+// the bip300301 enforcer it serves block templates and pays the reward to
+// the starter wallet; P2QH and vault keys live in the enforcer itself.
+func (o *Orchestrator) prepareBip360pArgs(cfg BinaryConfig, opts *StartOpts) {
+	if cfg.Name != bip360pName || o.EnforcerConf == nil || o.BitcoinConf == nil {
+		return
+	}
+	args := []string{
+		fmt.Sprintf("--serve-grpc-addr=127.0.0.1:%d", cfg.Port),
+		fmt.Sprintf("--serve-rpc-addr=127.0.0.1:%d", bip360pJSONRPCPort),
+		"--enable-mempool",
+		"--enable-block-template-server",
+	}
+	if o.WalletSvc != nil {
+		if recipient, err := o.WalletSvc.CoinbaseRecipient(o.NetParams.Resolve()); err == nil {
+			args = append(args, fmt.Sprintf("--coinbase-recipient=%s", recipient))
+		} else {
+			o.log.Warn().Err(err).Msg("bip360p enforcer starts without a coinbase recipient")
+		}
+	}
+	node := o.EnforcerConf.GetExpectedNodeRpcSettings()
+	for _, key := range []string{"node-rpc-user", "node-rpc-pass", "node-rpc-cookie-path", "node-rpc-addr", "node-zmq-addr-sequence"} {
+		if v := node[key]; v != "" {
+			args = append(args, fmt.Sprintf("--%s=%s", key, v))
+		}
+	}
+	for _, arg := range args {
+		if !hasCLIFlag(opts.TargetArgs, arg) {
+			opts.TargetArgs = append(opts.TargetArgs, arg)
+		}
+	}
+	if opts.TargetEnv == nil {
+		opts.TargetEnv = map[string]string{}
+	}
+	for k, v := range enforcerEnv() {
+		opts.TargetEnv[k] = v
+	}
+	o.log.Info().Strs("args", opts.TargetArgs).Msg("auto-built bip360p enforcer args from config")
 }
 
 // injectSidechainStarter writes the sidechain seed to a temp file and appends
@@ -1742,6 +1796,7 @@ func (o *Orchestrator) RestartDaemon(ctx context.Context, name string, options .
 			ch <- StartupProgress{Stage: "done", Message: fmt.Sprintf("%s started", config.DisplayName), Done: true}
 
 		default:
+			o.prepareBip360pArgs(config, &opts)
 			walletID, err := o.alignSidechainState(config)
 			if err != nil {
 				mon := o.getOrCreateMonitor(config.Name, NewHealthChecker(config), nil)
@@ -2014,6 +2069,15 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 				return
 			}
 		}
+	}
+	if config.Name == bip360pName {
+		// The wallet's P2QH root goes in as soon as the enforcer answers, so
+		// derived keys are ready before the first sweep.
+		targetMon.SetOnChange(func() {
+			if targetMon.Connected() {
+				go o.EnsureP2qhRoot(context.Background())
+			}
+		})
 	}
 
 	// Keep the target monitor alive even if the frontend asked us to start
@@ -2419,8 +2483,8 @@ func (o *Orchestrator) stopBinaryViaRPC(_ context.Context, name string) bool {
 	switch name {
 	case "bitcoind":
 		rpcErr = o.callBitcoindStopRPC()
-	case "enforcer":
-		rpcErr = o.callEnforcerStopRPC()
+	case "enforcer", bip360pName:
+		rpcErr = o.callEnforcerStopRPC(name)
 	default:
 		cfg, err := o.getConfig(name)
 		if err != nil || !cfg.IsSidechain() || cfg.Port == 0 {
@@ -2490,10 +2554,10 @@ func (o *Orchestrator) callSidechainStopRPC(cfg BinaryConfig) error {
 	return node.Stop(rpcCtx)
 }
 
-func (o *Orchestrator) callEnforcerStopRPC() error {
-	cfg, ok := o.Configs()["enforcer"]
+func (o *Orchestrator) callEnforcerStopRPC(name string) error {
+	cfg, ok := o.Configs()[name]
 	if !ok || cfg.Port == 0 {
-		return fmt.Errorf("enforcer RPC stop: %w: no config", errNoStopClient)
+		return fmt.Errorf("%s RPC stop: %w: no config", name, errNoStopClient)
 	}
 	httpClient := &http.Client{
 		Transport: &http2.Transport{
@@ -4193,8 +4257,8 @@ func orderForShutdown(names []string) []string {
 		switch name {
 		case "bitcoind":
 			l1 = append([]string{name}, l1...) // bitcoind last in l1
-		case "enforcer":
-			l1 = append(l1, name) // enforcer before bitcoind
+		case "enforcer", bip360pName:
+			l1 = append(l1, name) // enforcers before bitcoind
 		default:
 			if name == "bitwindowd" {
 				other = append(other, name)

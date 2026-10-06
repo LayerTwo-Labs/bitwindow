@@ -91,6 +91,16 @@ func (h *WalletHandler) SetOrchestrator(orch *orchestrator.Orchestrator) {
 	h.orch = orch
 }
 
+// ensureP2qhRoot hands the P2QH root of the wallet the sidechains load,
+// which may just have changed, to the bip360p enforcer in the background.
+func (h *WalletHandler) ensureP2qhRoot() {
+	if h.orch == nil {
+		return
+	}
+	h.orch.ResetP2qhRootCache()
+	go h.orch.EnsureP2qhRoot(context.Background())
+}
+
 // walletSeedHex returns the master seed hex for a wallet, or "" if not found.
 func (h *WalletHandler) walletSeedHex(walletID string) string {
 	for _, w := range h.svc.GetAllWallets() {
@@ -125,6 +135,25 @@ func (h *WalletHandler) GetWalletStatus(ctx context.Context, req *connect.Reques
 	}), nil
 }
 
+// GetP2QhStatus reports the BIP360+ enforcer's view of the active wallet's
+// post-quantum keys. Quiet, with EnforcerRunning false, when it is not running.
+func (h *WalletHandler) GetP2QhStatus(ctx context.Context, req *connect.Request[pb.GetP2QhStatusRequest]) (*connect.Response[pb.GetP2QhStatusResponse], error) {
+	if h.orch == nil {
+		return connect.NewResponse(&pb.GetP2QhStatusResponse{}), nil
+	}
+	status, err := h.orch.P2qhStatus(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, err)
+	}
+	return connect.NewResponse(&pb.GetP2QhStatusResponse{
+		EnforcerRunning:  status.EnforcerRunning,
+		RootInstalled:    status.RootInstalled,
+		Recovering:       status.Recovering,
+		RecoveredOutputs: status.RecoveredOutputs,
+		PendingSpends:    status.PendingSpends,
+	}), nil
+}
+
 func (h *WalletHandler) GenerateWallet(ctx context.Context, req *connect.Request[pb.GenerateWalletRequest]) (*connect.Response[pb.GenerateWalletResponse], error) {
 	account, path, err := wallet.ResolveCreateDerivationPath(req.Msg.Account, req.Msg.DerivationPath)
 	if err != nil {
@@ -137,6 +166,7 @@ func (h *WalletHandler) GenerateWallet(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	h.ensureP2qhRoot()
 	return connect.NewResponse(&pb.GenerateWalletResponse{
 		WalletId: w.ID,
 		Mnemonic: w.Master.Mnemonic,
@@ -147,6 +177,7 @@ func (h *WalletHandler) UnlockWallet(ctx context.Context, req *connect.Request[p
 	if err := h.svc.UnlockWallet(req.Msg.Password); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	h.ensureP2qhRoot()
 	return connect.NewResponse(&pb.UnlockWalletResponse{}), nil
 }
 
@@ -264,6 +295,7 @@ func (h *WalletHandler) SwitchWallet(ctx context.Context, req *connect.Request[p
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 	h.ensureL1ForWallet(req.Msg.WalletId)
+	h.ensureP2qhRoot()
 	return connect.NewResponse(&pb.SwitchWalletResponse{}), nil
 }
 
@@ -319,6 +351,7 @@ func (h *WalletHandler) DeleteWallet(ctx context.Context, req *connect.Request[p
 	if err := h.engine.DeleteWallet(ctx, req.Msg.WalletId); err != nil {
 		return nil, rpcError(err)
 	}
+	h.ensureP2qhRoot()
 	return connect.NewResponse(&pb.DeleteWalletResponse{}), nil
 }
 
@@ -347,6 +380,7 @@ func (h *WalletHandler) RestoreWalletBackup(ctx context.Context, req *connect.Re
 	if err := h.svc.RestoreWalletBackup(req.Msg.BackupId, req.Msg.Password); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	h.ensureP2qhRoot()
 	return connect.NewResponse(&pb.RestoreWalletBackupResponse{}), nil
 }
 
@@ -394,6 +428,7 @@ func (h *WalletHandler) RestoreWalletBackupStream(ctx context.Context, req *conn
 	if sendErr != nil {
 		return sendErr
 	}
+	h.ensureP2qhRoot()
 
 	return stream.Send(&pb.RestoreWalletBackupProgressResponse{
 		Status: &pb.RestoreWalletBackupProgressStatus{
@@ -782,9 +817,20 @@ func (h *WalletHandler) GetBalance(ctx context.Context, req *connect.Request[pb.
 	unconfirmedSats := btcToSats(unconfirmed)
 	_ = h.svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, walletID, uint64(math.Round(confirmedSats)), uint64(math.Round(unconfirmedSats)), "Bitcoin")
 
+	p2qh, vault := h.bip360Coins(ctx, walletID)
+	var p2qhSats, vaultedSats float64
+	for _, c := range p2qh {
+		p2qhSats += float64(c.ValueSats)
+	}
+	for _, c := range vault {
+		vaultedSats += float64(c.ValueSats)
+	}
+
 	return connect.NewResponse(&pb.GetBalanceResponse{
 		ConfirmedSats:   confirmedSats,
 		UnconfirmedSats: unconfirmedSats,
+		P2QhSats:        p2qhSats,
+		VaultedSats:     vaultedSats,
 	}), nil
 }
 
@@ -1134,6 +1180,7 @@ func (h *WalletHandler) ListUnspent(ctx context.Context, req *connect.Request[pb
 			WalletId:       walletID,
 			ReceivedAt:     receivedAt(u, txTimes),
 			DerivationPath: u.HDPath,
+			Kind:           pb.UtxoKind_UTXO_KIND_STANDARD,
 		}
 		// A descriptor gives the exact script, so the input's weight is a
 		// calculation. A backend without one leaves the field at zero, and the
@@ -1151,9 +1198,80 @@ func (h *WalletHandler) ListUnspent(ctx context.Context, req *connect.Request[pb
 		return out
 	})
 
+	pbUTXOs = append(pbUTXOs, h.bip360UnspentRows(ctx, walletID)...)
+
 	return connect.NewResponse(&pb.ListUnspentResponse{
 		Utxos: pbUTXOs,
 	}), nil
+}
+
+// bip360Coins is the P2QH and vault coins of the wallet the sidechains load,
+// as the BIP360+ enforcer reports them. Empty for any other wallet, when no
+// orchestrator is wired, or when the enforcer is down: those coins are extra,
+// never a reason to fail the wallet's own listing.
+func (h *WalletHandler) bip360Coins(ctx context.Context, walletID string) ([]orchestrator.P2qhCoin, []orchestrator.VaultCoin) {
+	if h.orch == nil {
+		return nil, nil
+	}
+	if h.svc.SidechainWalletID() != walletID {
+		return nil, nil
+	}
+	p2qh, err := h.orch.ListMineP2qh(ctx)
+	if err != nil {
+		h.svc.Log().Warn().Err(err).Msg("bip360p enforcer: P2QH outputs unavailable")
+	}
+	vault, err := h.orch.VaultCoins(ctx)
+	if err != nil {
+		h.svc.Log().Warn().Err(err).Msg("bip360p enforcer: vault outputs unavailable")
+	}
+	return p2qh, vault
+}
+
+// bip360UnspentRows renders the enforcer-held coins as unspendable rows of
+// the wallet's UTXO list.
+func (h *WalletHandler) bip360UnspentRows(ctx context.Context, walletID string) []*pb.UnspentOutput {
+	p2qh, vault := h.bip360Coins(ctx, walletID)
+	rows := make([]*pb.UnspentOutput, 0, len(p2qh)+len(vault))
+	for _, c := range p2qh {
+		label := "Quantum-resistant (" + c.Scheme + ")"
+		if c.Index != nil {
+			label = fmt.Sprintf("%s #%d", label, *c.Index)
+		}
+		rows = append(rows, &pb.UnspentOutput{
+			Txid:             c.Txid,
+			Vout:             int32(c.Vout),
+			Address:          c.Address,
+			Amount:           float64(c.ValueSats) / 1e8,
+			AmountSats:       int64(c.ValueSats),
+			Confirmations:    1,
+			Label:            label,
+			WalletId:         walletID,
+			Kind:             pb.UtxoKind_UTXO_KIND_P2QH,
+			PendingSpendTxid: c.PendingSpendTxid,
+		})
+	}
+	for _, c := range vault {
+		label := "Vaulted"
+		if c.Unvaulting {
+			label = "Unvaulting"
+		}
+		var confirmations int32
+		if c.ConfirmedHeight > 0 {
+			confirmations = 1
+		}
+		rows = append(rows, &pb.UnspentOutput{
+			Txid:          c.Txid,
+			Vout:          int32(c.Vout),
+			Address:       c.Address,
+			Amount:        float64(c.ValueSats) / 1e8,
+			AmountSats:    int64(c.ValueSats),
+			Confirmations: confirmations,
+			Label:         label,
+			WalletId:      walletID,
+			Kind:          pb.UtxoKind_UTXO_KIND_VAULT,
+		})
+	}
+	return rows
 }
 
 // receivedAt prefers the provider-supplied per-UTXO time, falling back to

@@ -8,6 +8,7 @@ import 'package:sidechain_core/classes/rpc_connection.dart';
 import 'package:sidechain_core/config/binaries.dart';
 import 'package:sidechain_core/gen/orchestrator/v1/orchestrator.pb.dart';
 import 'package:sidechain_core/providers/binaries/binary_provider.dart';
+import 'package:sidechain_core/rpcs/bip360p_enforcer_rpc.dart';
 import 'package:sidechain_core/rpcs/bitassets_rpc.dart';
 import 'package:sidechain_core/rpcs/bitnames_rpc.dart';
 import 'package:sidechain_core/rpcs/coinshift_rpc.dart';
@@ -220,6 +221,7 @@ class BackendStateProvider extends ChangeNotifier {
     return switch (name) {
       'bitcoind' => GetIt.I.isRegistered<BitcoindConnection>() ? GetIt.I.get<BitcoindConnection>() : null,
       'enforcer' => GetIt.I.isRegistered<EnforcerRPC>() ? GetIt.I.get<EnforcerRPC>() : null,
+      'bip360p-enforcer' => GetIt.I.isRegistered<Bip360pEnforcerRPC>() ? GetIt.I.get<Bip360pEnforcerRPC>() : null,
       // bitwindowd state is managed by BinaryProvider (daemon binary), not the orchestrator stream.
       'thunder' => GetIt.I.isRegistered<ThunderRPC>() ? GetIt.I.get<ThunderRPC>() : null,
       'zside' => GetIt.I.isRegistered<ZSideRPC>() ? GetIt.I.get<ZSideRPC>() : null,
@@ -239,6 +241,8 @@ class BackendStateProvider extends ChangeNotifier {
         return BinaryType.BINARY_TYPE_BITCOIND;
       case 'enforcer':
         return BinaryType.BINARY_TYPE_ENFORCER;
+      case 'bip360p-enforcer':
+        return BinaryType.BINARY_TYPE_BIP360P_ENFORCER;
       case 'thunder':
         return BinaryType.BINARY_TYPE_THUNDER;
       case 'zside':

@@ -67,6 +67,8 @@ type Services struct {
 	// EnforcerJSONRPCAddr is the enforcer's JSON-RPC endpoint (host:port),
 	// served to the frontend via the /enforcer/jsonrpc passthrough.
 	EnforcerJSONRPCAddr string
+	// Bip360pEnforcerHost is the BIP360+ enforcer's gRPC endpoint (host:port).
+	Bip360pEnforcerHost string
 
 	// BitwindowDir is the base data dir (pre-network-suffix) holding wallet.json
 	// and .auth.cookie. Used to build the local-auth interceptor for both the

@@ -4870,6 +4870,8 @@ class GetBalanceResponse extends $pb.GeneratedMessage {
   factory GetBalanceResponse({
     $core.double? confirmedSats,
     $core.double? unconfirmedSats,
+    $core.double? p2qhSats,
+    $core.double? vaultedSats,
   }) {
     final $result = create();
     if (confirmedSats != null) {
@@ -4877,6 +4879,12 @@ class GetBalanceResponse extends $pb.GeneratedMessage {
     }
     if (unconfirmedSats != null) {
       $result.unconfirmedSats = unconfirmedSats;
+    }
+    if (p2qhSats != null) {
+      $result.p2qhSats = p2qhSats;
+    }
+    if (vaultedSats != null) {
+      $result.vaultedSats = vaultedSats;
     }
     return $result;
   }
@@ -4887,6 +4895,8 @@ class GetBalanceResponse extends $pb.GeneratedMessage {
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetBalanceResponse', package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'), createEmptyInstance: create)
     ..a<$core.double>(1, _omitFieldNames ? '' : 'confirmedSats', $pb.PbFieldType.OD)
     ..a<$core.double>(2, _omitFieldNames ? '' : 'unconfirmedSats', $pb.PbFieldType.OD)
+    ..a<$core.double>(3, _omitFieldNames ? '' : 'p2qhSats', $pb.PbFieldType.OD)
+    ..a<$core.double>(4, _omitFieldNames ? '' : 'vaultedSats', $pb.PbFieldType.OD)
     ..hasRequiredFields = false
   ;
 
@@ -4928,6 +4938,26 @@ class GetBalanceResponse extends $pb.GeneratedMessage {
   $core.bool hasUnconfirmedSats() => $_has(1);
   @$pb.TagNumber(2)
   void clearUnconfirmedSats() => clearField(2);
+
+  /// Confirmed post-quantum (P2QH) coins, not spendable by an ordinary send.
+  @$pb.TagNumber(3)
+  $core.double get p2qhSats => $_getN(2);
+  @$pb.TagNumber(3)
+  set p2qhSats($core.double v) { $_setDouble(2, v); }
+  @$pb.TagNumber(3)
+  $core.bool hasP2qhSats() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearP2qhSats() => clearField(3);
+
+  /// Coins in the vault or waiting out a withdrawal delay.
+  @$pb.TagNumber(4)
+  $core.double get vaultedSats => $_getN(3);
+  @$pb.TagNumber(4)
+  set vaultedSats($core.double v) { $_setDouble(3, v); }
+  @$pb.TagNumber(4)
+  $core.bool hasVaultedSats() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearVaultedSats() => clearField(4);
 }
 
 class GetNewAddressRequest extends $pb.GeneratedMessage {
@@ -8409,6 +8439,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     $core.String? derivationPath,
     $core.bool? splittable,
     $core.int? inputWeightUnits,
+    UtxoKind? kind,
   }) {
     final $result = create();
     if (txid != null) {
@@ -8453,6 +8484,9 @@ class UnspentOutput extends $pb.GeneratedMessage {
     if (inputWeightUnits != null) {
       $result.inputWeightUnits = inputWeightUnits;
     }
+    if (kind != null) {
+      $result.kind = kind;
+    }
     return $result;
   }
   UnspentOutput._() : super();
@@ -8474,6 +8508,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     ..aOS(12, _omitFieldNames ? '' : 'derivationPath')
     ..aOB(13, _omitFieldNames ? '' : 'splittable')
     ..a<$core.int>(14, _omitFieldNames ? '' : 'inputWeightUnits', $pb.PbFieldType.O3)
+    ..e<UtxoKind>(15, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OE, defaultOrMaker: UtxoKind.UTXO_KIND_UNSPECIFIED, valueOf: UtxoKind.valueOf, enumValues: UtxoKind.values)
     ..hasRequiredFields = false
   ;
 
@@ -8634,6 +8669,17 @@ class UnspentOutput extends $pb.GeneratedMessage {
   $core.bool hasInputWeightUnits() => $_has(13);
   @$pb.TagNumber(14)
   void clearInputWeightUnits() => clearField(14);
+
+  /// What kind of coin this is. P2QH and vault coins are held by the BIP360+
+  /// enforcer and are not spendable by an ordinary send.
+  @$pb.TagNumber(15)
+  UtxoKind get kind => $_getN(14);
+  @$pb.TagNumber(15)
+  set kind(UtxoKind v) { setField(15, v); }
+  @$pb.TagNumber(15)
+  $core.bool hasKind() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearKind() => clearField(15);
 }
 
 class ListUnspentResponse extends $pb.GeneratedMessage {
