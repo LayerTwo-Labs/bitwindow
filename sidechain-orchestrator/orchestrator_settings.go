@@ -47,6 +47,9 @@ type OrchestratorSettings struct {
 	TorProxy string `json:"tor_proxy"`
 	// Stratum is where the Stratum server sends its miners' work.
 	Stratum StratumSettings `json:"stratum"`
+	// Bip360pEnabled runs the BIP360+ enforcer with the L1 stack. Nil means
+	// the network default: on for signet and regtest, off elsewhere.
+	Bip360pEnabled *bool `json:"bip360p_enabled,omitempty"`
 }
 
 // StratumSettings is the work target of the Stratum server.
@@ -238,6 +241,27 @@ func (s *SettingsStore) SetElectrumServerURL(url string) (string, error) {
 func (s *SettingsStore) TorConfig() (bool, string) {
 	g := s.Get()
 	return g.TorEnabled, g.TorProxy
+}
+
+// Bip360pEnabled returns the BIP360+ enforcer preference, nil when unset.
+func (s *SettingsStore) Bip360pEnabled() *bool {
+	return s.Get().Bip360pEnabled
+}
+
+// SetBip360pEnabled persists the BIP360+ enforcer preference.
+func (s *SettingsStore) SetBip360pEnabled(enabled bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current.Bip360pEnabled != nil && *s.current.Bip360pEnabled == enabled {
+		return nil
+	}
+	next := s.current
+	next.Bip360pEnabled = &enabled
+	if err := SaveSettings(s.bitwindowDir, next); err != nil {
+		return err
+	}
+	s.current = next
+	return nil
 }
 
 // SetTorConfig persists the Tor routing preference and returns the previous

@@ -42,6 +42,8 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
   $async.Future<$3.GetMainchainBlockchainInfoResponse> getMainchainBlockchainInfo($pb.ServerContext ctx, $3.GetMainchainBlockchainInfoRequest request);
   $async.Future<$3.GetEnforcerBlockchainInfoResponse> getEnforcerBlockchainInfo($pb.ServerContext ctx, $3.GetEnforcerBlockchainInfoRequest request);
   $async.Future<$3.GetSyncStatusResponse> getSyncStatus($pb.ServerContext ctx, $3.GetSyncStatusRequest request);
+  $async.Future<$3.GetBip360pConfigResponse> getBip360pConfig($pb.ServerContext ctx, $3.GetBip360pConfigRequest request);
+  $async.Future<$3.SetBip360pConfigResponse> setBip360pConfig($pb.ServerContext ctx, $3.SetBip360pConfigRequest request);
   $async.Future<$3.GetDownloadStatusResponse> getDownloadStatus($pb.ServerContext ctx, $3.GetDownloadStatusRequest request);
   $async.Future<$3.GetMainchainBalanceResponse> getMainchainBalance($pb.ServerContext ctx, $3.GetMainchainBalanceRequest request);
   $async.Future<$3.GetSidechainBalanceResponse> getSidechainBalance($pb.ServerContext ctx, $3.GetSidechainBalanceRequest request);
@@ -82,6 +84,8 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
       case 'GetMainchainBlockchainInfo': return $3.GetMainchainBlockchainInfoRequest();
       case 'GetEnforcerBlockchainInfo': return $3.GetEnforcerBlockchainInfoRequest();
       case 'GetSyncStatus': return $3.GetSyncStatusRequest();
+      case 'GetBip360pConfig': return $3.GetBip360pConfigRequest();
+      case 'SetBip360pConfig': return $3.SetBip360pConfigRequest();
       case 'GetDownloadStatus': return $3.GetDownloadStatusRequest();
       case 'GetMainchainBalance': return $3.GetMainchainBalanceRequest();
       case 'GetSidechainBalance': return $3.GetSidechainBalanceRequest();
@@ -125,6 +129,8 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
       case 'GetMainchainBlockchainInfo': return this.getMainchainBlockchainInfo(ctx, request as $3.GetMainchainBlockchainInfoRequest);
       case 'GetEnforcerBlockchainInfo': return this.getEnforcerBlockchainInfo(ctx, request as $3.GetEnforcerBlockchainInfoRequest);
       case 'GetSyncStatus': return this.getSyncStatus(ctx, request as $3.GetSyncStatusRequest);
+      case 'GetBip360pConfig': return this.getBip360pConfig(ctx, request as $3.GetBip360pConfigRequest);
+      case 'SetBip360pConfig': return this.setBip360pConfig(ctx, request as $3.SetBip360pConfigRequest);
       case 'GetDownloadStatus': return this.getDownloadStatus(ctx, request as $3.GetDownloadStatusRequest);
       case 'GetMainchainBalance': return this.getMainchainBalance(ctx, request as $3.GetMainchainBalanceRequest);
       case 'GetSidechainBalance': return this.getSidechainBalance(ctx, request as $3.GetSidechainBalanceRequest);

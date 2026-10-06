@@ -27,6 +27,24 @@ extension type WalletManagerServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// The BIP360+ enforcer's view of the active wallet's post-quantum keys.
+  Future<walletmanagerv1walletmanager.GetP2qhStatusResponse> getP2qhStatus(
+    walletmanagerv1walletmanager.GetP2qhStatusRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.getP2qhStatus,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// How much of Bitcoin this install runs. The frontend asks the user before
   /// it boots anything, and blocks until GetNodeMode reports a mode.
   /// Deposits this install made to a sidechain treasury. An M5 is an ordinary

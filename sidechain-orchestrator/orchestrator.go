@@ -260,6 +260,7 @@ type Orchestrator struct {
 	bitcoindInfo      *CachedConnection[*MainchainBlockchainInfo]
 	bitcoindSync      Connection[*ChainSyncResult]
 	enforcerSync      *CachedConnection[*ChainSyncResult]
+	bip360pSync       *CachedConnection[*ChainSyncResult]
 	sidechainSyncs    map[string]*CachedConnection[*ChainSyncResult]
 	chainStates       *CachedConnection[*CoreChainStates]
 	chainSourceHeight *CachedConnection[int]
@@ -1030,6 +1031,9 @@ func (o *Orchestrator) StartWithL1(ctx context.Context, target string, opts Star
 
 			if needsEnforcer {
 				o.startEnforcerWhenReady(ctx, opts, enforcerPrefetch)
+				if config.Name != bip360pName {
+					go o.startBip360p(ctx)
+				}
 			}
 
 			// Wait for enforcer's gRPC port to actually accept dials before
@@ -2801,7 +2805,8 @@ func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error 
 
 	bitcoindWasRunning := o.process.IsRunning("bitcoind")
 	enforcerWasRunning := o.process.IsRunning("enforcer")
-	// Read before the stops below, which make both daemons read as stopped.
+	bip360pWasRunning := o.process.IsRunning(bip360pName)
+	// Read before the stops below, which make the daemons read as stopped.
 	restartL1 := o.owedRestartL1()
 
 	var runningL2 []string
@@ -2818,6 +2823,11 @@ func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error 
 	}
 	if err := o.closeRemoteEnforcer(); err != nil {
 		return err
+	}
+	if bip360pWasRunning {
+		if err := o.stopForNetworkSwap(ctx, bip360pName); err != nil {
+			return err
+		}
 	}
 	if enforcerWasRunning {
 		if err := o.stopForNetworkSwap(ctx, "enforcer"); err != nil {
@@ -2874,7 +2884,7 @@ type pendingNetworkSwap struct {
 //
 // Call it with swapNetworkMu held.
 func (o *Orchestrator) owedRestartL1() bool {
-	if o.process.IsRunning("bitcoind") || o.process.IsRunning("enforcer") {
+	if o.process.IsRunning("bitcoind") || o.process.IsRunning("enforcer") || o.process.IsRunning(bip360pName) {
 		return true
 	}
 	return o.pendingSwap != nil && o.pendingSwap.restartL1
@@ -3147,6 +3157,7 @@ func (o *Orchestrator) clearNetworkSwapCaches() {
 	o.bitcoindInfo = nil
 	o.bitcoindSync = nil
 	o.enforcerSync = nil
+	o.bip360pSync = nil
 	o.sidechainSyncs = nil
 	o.chainStates = nil
 	o.chainSourceHeight = nil
@@ -3175,6 +3186,11 @@ func (o *Orchestrator) clearNetworkSwapCaches() {
 // hand-orchestrate stop/start itself. Stops are guarded by IsRunning, so a
 // not-running daemon is skipped rather than treated as an error.
 func (o *Orchestrator) RestartL1(ctx context.Context) error {
+	if o.process.IsRunning(bip360pName) {
+		if err := o.stopForNetworkSwap(ctx, bip360pName); err != nil {
+			return err
+		}
+	}
 	if o.process.IsRunning("enforcer") {
 		if err := o.stopForNetworkSwap(ctx, "enforcer"); err != nil {
 			return err
@@ -3570,6 +3586,25 @@ func (c *enforcerSyncConnection) Fetch(ctx context.Context) (*ChainSyncResult, e
 	}, nil
 }
 
+// bip360pSyncConnection is the GetChainTip probe against the BIP360+ enforcer.
+type bip360pSyncConnection struct{ o *Orchestrator }
+
+func (c *bip360pSyncConnection) Fetch(ctx context.Context) (*ChainSyncResult, error) {
+	client, err := c.o.bip360pValidator()
+	if err != nil {
+		return nil, err
+	}
+	rpcCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	resp, err := client.GetChainTip(rpcCtx, connect.NewRequest(&enforcerpb.GetChainTipRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return &ChainSyncResult{
+		Blocks: int64(resp.Msg.GetBlockHeaderInfo().GetHeight()),
+	}, nil
+}
+
 // sidechainSyncConnection is the JSON-RPC `getblockcount` probe for one L2
 // sidechain. Headers stay zero — the GetSyncStatus merge step fills them
 // from the public explorer.
@@ -3672,6 +3707,14 @@ func (o *Orchestrator) syncConnectionFor(name string) Connection[*ChainSyncResul
 			}
 		}
 		return o.enforcerSync
+	case bip360pName:
+		if o.bip360pSync == nil {
+			o.bip360pSync = &CachedConnection[*ChainSyncResult]{
+				inner: &bip360pSyncConnection{o: o},
+				ttl:   chainSyncCacheTTL,
+			}
+		}
+		return o.bip360pSync
 	default:
 		if o.sidechainSyncs == nil {
 			o.sidechainSyncs = make(map[string]*CachedConnection[*ChainSyncResult])
@@ -3723,6 +3766,7 @@ type ChainSyncResult struct {
 type SyncStatus struct {
 	Mainchain  *ChainSyncResult
 	Enforcer   *ChainSyncResult
+	Bip360p    *ChainSyncResult
 	Sidechains map[string]*ChainSyncResult
 	// ChainSource is the tip the wallet chain source reports. An electrum
 	// wallet runs no local node, so this is the only height it has.
@@ -3742,6 +3786,7 @@ func (o *Orchestrator) GetSyncStatus(ctx context.Context) (*SyncStatus, error) {
 	out := &SyncStatus{
 		Mainchain:   &ChainSyncResult{},
 		Enforcer:    &ChainSyncResult{},
+		Bip360p:     &ChainSyncResult{},
 		Sidechains:  make(map[string]*ChainSyncResult),
 		ChainSource: &ChainSyncResult{},
 	}
@@ -3792,6 +3837,22 @@ func (o *Orchestrator) GetSyncStatus(ctx context.Context) (*SyncStatus, error) {
 					return "enforcer not configured"
 				}
 				if !o.enforcerReachable() {
+					return "not running"
+				}
+				return ""
+			},
+		},
+		{
+			slot: out.Bip360p,
+			conn: o.syncConnectionFor(bip360pName),
+			validate: func() string {
+				if !o.Bip360pAvailable() {
+					return "needs a local node"
+				}
+				if !o.Bip360pEnabled() {
+					return "disabled"
+				}
+				if !o.bip360Reachable() {
 					return "not running"
 				}
 				return ""
@@ -3893,11 +3954,14 @@ func (o *Orchestrator) GetSyncStatus(ctx context.Context) (*SyncStatus, error) {
 	// Headers fan-out: dependent chains measure progress against bitcoind's
 	// tip. Errored slots are skipped so we don't overwrite their zero state
 	// with stale mainchain numbers.
-	if out.Enforcer.Error == "" {
+	for _, slot := range []*ChainSyncResult{out.Enforcer, out.Bip360p} {
+		if slot.Error != "" {
+			continue
+		}
 		if out.Mainchain.Error == "" {
-			out.Enforcer.Headers = out.Mainchain.Headers
+			slot.Headers = out.Mainchain.Headers
 		} else {
-			out.Enforcer.Headers = out.Enforcer.Blocks
+			slot.Headers = slot.Blocks
 		}
 	}
 	// Sidechain headers come from the public explorer (fetched in parallel
@@ -3940,6 +4004,11 @@ func (o *Orchestrator) invalidateSyncConnectionCacheForTest(name string) {
 		c.mu.Unlock()
 	case "enforcer":
 		c := o.enforcerSync
+		c.mu.Lock()
+		c.fetched = time.Now().Add(-time.Hour)
+		c.mu.Unlock()
+	case bip360pName:
+		c := o.bip360pSync
 		c.mu.Lock()
 		c.fetched = time.Now().Add(-time.Hour)
 		c.mu.Unlock()

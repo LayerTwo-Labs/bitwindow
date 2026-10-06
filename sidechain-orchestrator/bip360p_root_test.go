@@ -42,8 +42,16 @@ func (f *fakeBip360) Roots() []string {
 // serveFakeBip360 serves the fake over h2c and returns its port.
 func serveFakeBip360(t *testing.T, f *fakeBip360) int {
 	t.Helper()
+	path, handler := enforcerrpc.NewBip360ServiceHandler(f)
+	f.port = serveH2c(t, path, handler)
+	return f.port
+}
+
+// serveH2c serves one connect handler over h2c and returns its port.
+func serveH2c(t *testing.T, path string, handler http.Handler) int {
+	t.Helper()
 	mux := http.NewServeMux()
-	mux.Handle(enforcerrpc.NewBip360ServiceHandler(f))
+	mux.Handle(path, handler)
 	protocols := new(http.Protocols)
 	protocols.SetUnencryptedHTTP2(true)
 	srv := &http.Server{Handler: mux, Protocols: protocols}
@@ -51,8 +59,7 @@ func serveFakeBip360(t *testing.T, f *fakeBip360) int {
 	require.NoError(t, err)
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
-	f.port = ln.Addr().(*net.TCPAddr).Port
-	return f.port
+	return ln.Addr().(*net.TCPAddr).Port
 }
 
 func newRootTestOrchestrator(t *testing.T, port int) (*Orchestrator, *wallet.Service) {

@@ -211,7 +211,7 @@
       "type": "core",
       "name": "BIP360+ Enforcer",
       "version": "0.3.4",
-      "description": "Enforces P2MR post-quantum spends and the OP_VAULT, OP_CTV and OP_CAT covenant opcodes",
+      "description": "Enforces P2QH post-quantum spends and the OP_VAULT, OP_CTV and OP_CAT covenant opcodes",
       "repo_url": "https://github.com/LayerTwo-Labs/bip360p_enforcer",
       "port": 50061,
       "chain_layer": 1,

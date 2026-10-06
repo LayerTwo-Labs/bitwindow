@@ -96,6 +96,12 @@ const (
 	// OrchestratorServiceGetSyncStatusProcedure is the fully-qualified name of the
 	// OrchestratorService's GetSyncStatus RPC.
 	OrchestratorServiceGetSyncStatusProcedure = "/orchestrator.v1.OrchestratorService/GetSyncStatus"
+	// OrchestratorServiceGetBip360PConfigProcedure is the fully-qualified name of the
+	// OrchestratorService's GetBip360pConfig RPC.
+	OrchestratorServiceGetBip360PConfigProcedure = "/orchestrator.v1.OrchestratorService/GetBip360pConfig"
+	// OrchestratorServiceSetBip360PConfigProcedure is the fully-qualified name of the
+	// OrchestratorService's SetBip360pConfig RPC.
+	OrchestratorServiceSetBip360PConfigProcedure = "/orchestrator.v1.OrchestratorService/SetBip360pConfig"
 	// OrchestratorServiceGetDownloadStatusProcedure is the fully-qualified name of the
 	// OrchestratorService's GetDownloadStatus RPC.
 	OrchestratorServiceGetDownloadStatusProcedure = "/orchestrator.v1.OrchestratorService/GetDownloadStatus"
@@ -230,6 +236,9 @@ type OrchestratorServiceClient interface {
 	// Backend fans out to all three in parallel so the three numbers are taken
 	// at the same wall-clock instant — no two cards in the UI can ever disagree.
 	GetSyncStatus(context.Context, *connect.Request[v1.GetSyncStatusRequest]) (*connect.Response[v1.GetSyncStatusResponse], error)
+	// Whether the BIP360+ enforcer runs with the L1 stack.
+	GetBip360PConfig(context.Context, *connect.Request[v1.GetBip360PConfigRequest]) (*connect.Response[v1.GetBip360PConfigResponse], error)
+	SetBip360PConfig(context.Context, *connect.Request[v1.SetBip360PConfigRequest]) (*connect.Response[v1.SetBip360PConfigResponse], error)
 	// Snapshot of every binary the orchestrator is currently downloading.
 	// Reads from the in-memory DownloadManager state — light, polled by the
 	// frontend's DownloadProvider on a fast (100ms) cadence while a download
@@ -421,6 +430,18 @@ func NewOrchestratorServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(orchestratorServiceMethods.ByName("GetSyncStatus")),
 			connect.WithClientOptions(opts...),
 		),
+		getBip360PConfig: connect.NewClient[v1.GetBip360PConfigRequest, v1.GetBip360PConfigResponse](
+			httpClient,
+			baseURL+OrchestratorServiceGetBip360PConfigProcedure,
+			connect.WithSchema(orchestratorServiceMethods.ByName("GetBip360pConfig")),
+			connect.WithClientOptions(opts...),
+		),
+		setBip360PConfig: connect.NewClient[v1.SetBip360PConfigRequest, v1.SetBip360PConfigResponse](
+			httpClient,
+			baseURL+OrchestratorServiceSetBip360PConfigProcedure,
+			connect.WithSchema(orchestratorServiceMethods.ByName("SetBip360pConfig")),
+			connect.WithClientOptions(opts...),
+		),
 		getDownloadStatus: connect.NewClient[v1.GetDownloadStatusRequest, v1.GetDownloadStatusResponse](
 			httpClient,
 			baseURL+OrchestratorServiceGetDownloadStatusProcedure,
@@ -543,6 +564,8 @@ type orchestratorServiceClient struct {
 	getMainchainBlockchainInfo      *connect.Client[v1.GetMainchainBlockchainInfoRequest, v1.GetMainchainBlockchainInfoResponse]
 	getEnforcerBlockchainInfo       *connect.Client[v1.GetEnforcerBlockchainInfoRequest, v1.GetEnforcerBlockchainInfoResponse]
 	getSyncStatus                   *connect.Client[v1.GetSyncStatusRequest, v1.GetSyncStatusResponse]
+	getBip360PConfig                *connect.Client[v1.GetBip360PConfigRequest, v1.GetBip360PConfigResponse]
+	setBip360PConfig                *connect.Client[v1.SetBip360PConfigRequest, v1.SetBip360PConfigResponse]
 	getDownloadStatus               *connect.Client[v1.GetDownloadStatusRequest, v1.GetDownloadStatusResponse]
 	getMainchainBalance             *connect.Client[v1.GetMainchainBalanceRequest, v1.GetMainchainBalanceResponse]
 	getSidechainBalance             *connect.Client[v1.GetSidechainBalanceRequest, v1.GetSidechainBalanceResponse]
@@ -666,6 +689,16 @@ func (c *orchestratorServiceClient) GetEnforcerBlockchainInfo(ctx context.Contex
 // GetSyncStatus calls orchestrator.v1.OrchestratorService.GetSyncStatus.
 func (c *orchestratorServiceClient) GetSyncStatus(ctx context.Context, req *connect.Request[v1.GetSyncStatusRequest]) (*connect.Response[v1.GetSyncStatusResponse], error) {
 	return c.getSyncStatus.CallUnary(ctx, req)
+}
+
+// GetBip360PConfig calls orchestrator.v1.OrchestratorService.GetBip360pConfig.
+func (c *orchestratorServiceClient) GetBip360PConfig(ctx context.Context, req *connect.Request[v1.GetBip360PConfigRequest]) (*connect.Response[v1.GetBip360PConfigResponse], error) {
+	return c.getBip360PConfig.CallUnary(ctx, req)
+}
+
+// SetBip360PConfig calls orchestrator.v1.OrchestratorService.SetBip360pConfig.
+func (c *orchestratorServiceClient) SetBip360PConfig(ctx context.Context, req *connect.Request[v1.SetBip360PConfigRequest]) (*connect.Response[v1.SetBip360PConfigResponse], error) {
+	return c.setBip360PConfig.CallUnary(ctx, req)
 }
 
 // GetDownloadStatus calls orchestrator.v1.OrchestratorService.GetDownloadStatus.
@@ -833,6 +866,9 @@ type OrchestratorServiceHandler interface {
 	// Backend fans out to all three in parallel so the three numbers are taken
 	// at the same wall-clock instant — no two cards in the UI can ever disagree.
 	GetSyncStatus(context.Context, *connect.Request[v1.GetSyncStatusRequest]) (*connect.Response[v1.GetSyncStatusResponse], error)
+	// Whether the BIP360+ enforcer runs with the L1 stack.
+	GetBip360PConfig(context.Context, *connect.Request[v1.GetBip360PConfigRequest]) (*connect.Response[v1.GetBip360PConfigResponse], error)
+	SetBip360PConfig(context.Context, *connect.Request[v1.SetBip360PConfigRequest]) (*connect.Response[v1.SetBip360PConfigResponse], error)
 	// Snapshot of every binary the orchestrator is currently downloading.
 	// Reads from the in-memory DownloadManager state — light, polled by the
 	// frontend's DownloadProvider on a fast (100ms) cadence while a download
@@ -1020,6 +1056,18 @@ func NewOrchestratorServiceHandler(svc OrchestratorServiceHandler, opts ...conne
 		connect.WithSchema(orchestratorServiceMethods.ByName("GetSyncStatus")),
 		connect.WithHandlerOptions(opts...),
 	)
+	orchestratorServiceGetBip360PConfigHandler := connect.NewUnaryHandler(
+		OrchestratorServiceGetBip360PConfigProcedure,
+		svc.GetBip360PConfig,
+		connect.WithSchema(orchestratorServiceMethods.ByName("GetBip360pConfig")),
+		connect.WithHandlerOptions(opts...),
+	)
+	orchestratorServiceSetBip360PConfigHandler := connect.NewUnaryHandler(
+		OrchestratorServiceSetBip360PConfigProcedure,
+		svc.SetBip360PConfig,
+		connect.WithSchema(orchestratorServiceMethods.ByName("SetBip360pConfig")),
+		connect.WithHandlerOptions(opts...),
+	)
 	orchestratorServiceGetDownloadStatusHandler := connect.NewUnaryHandler(
 		OrchestratorServiceGetDownloadStatusProcedure,
 		svc.GetDownloadStatus,
@@ -1160,6 +1208,10 @@ func NewOrchestratorServiceHandler(svc OrchestratorServiceHandler, opts ...conne
 			orchestratorServiceGetEnforcerBlockchainInfoHandler.ServeHTTP(w, r)
 		case OrchestratorServiceGetSyncStatusProcedure:
 			orchestratorServiceGetSyncStatusHandler.ServeHTTP(w, r)
+		case OrchestratorServiceGetBip360PConfigProcedure:
+			orchestratorServiceGetBip360PConfigHandler.ServeHTTP(w, r)
+		case OrchestratorServiceSetBip360PConfigProcedure:
+			orchestratorServiceSetBip360PConfigHandler.ServeHTTP(w, r)
 		case OrchestratorServiceGetDownloadStatusProcedure:
 			orchestratorServiceGetDownloadStatusHandler.ServeHTTP(w, r)
 		case OrchestratorServiceGetMainchainBalanceProcedure:
@@ -1283,6 +1335,14 @@ func (UnimplementedOrchestratorServiceHandler) GetEnforcerBlockchainInfo(context
 
 func (UnimplementedOrchestratorServiceHandler) GetSyncStatus(context.Context, *connect.Request[v1.GetSyncStatusRequest]) (*connect.Response[v1.GetSyncStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orchestrator.v1.OrchestratorService.GetSyncStatus is not implemented"))
+}
+
+func (UnimplementedOrchestratorServiceHandler) GetBip360PConfig(context.Context, *connect.Request[v1.GetBip360PConfigRequest]) (*connect.Response[v1.GetBip360PConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orchestrator.v1.OrchestratorService.GetBip360pConfig is not implemented"))
+}
+
+func (UnimplementedOrchestratorServiceHandler) SetBip360PConfig(context.Context, *connect.Request[v1.SetBip360PConfigRequest]) (*connect.Response[v1.SetBip360PConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("orchestrator.v1.OrchestratorService.SetBip360pConfig is not implemented"))
 }
 
 func (UnimplementedOrchestratorServiceHandler) GetDownloadStatus(context.Context, *connect.Request[v1.GetDownloadStatusRequest]) (*connect.Response[v1.GetDownloadStatusResponse], error) {

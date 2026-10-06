@@ -3,12 +3,14 @@ package orchestrator
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 	commonpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/common/v1"
 	enforcerpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1"
 	enforcerrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1/mainchainv1connect"
@@ -59,6 +61,80 @@ func (o *Orchestrator) bip360Client() (enforcerrpc.Bip360ServiceClient, bool) {
 		return nil, false
 	}
 	return enforcerrpc.NewBip360ServiceClient(o.enforcerHTTP(), cfg.RPCURL(), connect.WithGRPC()), true
+}
+
+// bip360pValidator is the BIP360+ enforcer's validator client.
+func (o *Orchestrator) bip360pValidator() (enforcerrpc.ValidatorServiceClient, error) {
+	cfg, ok := o.Configs()[bip360pName]
+	if !ok || cfg.Port == 0 {
+		return nil, errors.New("bip360p enforcer not configured")
+	}
+	return enforcerrpc.NewValidatorServiceClient(o.enforcerHTTP(), cfg.RPCURL(), connect.WithGRPC()), nil
+}
+
+// bip360pDefaultEnabled reports whether the BIP360+ enforcer runs on a
+// network with no preference set: the networks where its rules are active.
+func bip360pDefaultEnabled(network string) bool {
+	return network == string(config.NetworkSignet) || network == string(config.NetworkRegtest)
+}
+
+// Bip360pEnabled reports whether the BIP360+ enforcer runs with the L1 stack.
+func (o *Orchestrator) Bip360pEnabled() bool {
+	if o.Settings != nil {
+		if v := o.Settings.Bip360pEnabled(); v != nil {
+			return *v
+		}
+	}
+	return bip360pDefaultEnabled(o.CurrentNetwork())
+}
+
+// Bip360pAvailable reports whether this install can run the BIP360+
+// enforcer: it is configured and a local node runs.
+func (o *Orchestrator) Bip360pAvailable() bool {
+	_, ok := o.Configs()[bip360pName]
+	return ok && o.NodeMode() != NodeModeLight
+}
+
+// SetBip360pEnabled persists the preference and starts or stops the enforcer
+// to match, when the L1 stack runs.
+func (o *Orchestrator) SetBip360pEnabled(ctx context.Context, enabled bool) error {
+	if o.Settings == nil {
+		return errors.New("orchestrator settings not initialised")
+	}
+	if err := o.Settings.SetBip360pEnabled(enabled); err != nil {
+		return err
+	}
+	if !enabled {
+		if o.process.IsRunning(bip360pName) {
+			return o.Stop(ctx, bip360pName, false)
+		}
+		return nil
+	}
+	if o.Bip360pAvailable() && o.process.IsRunning("bitcoind") {
+		o.startBip360p(context.Background())
+	}
+	return nil
+}
+
+// startBip360p boots the BIP360+ enforcer next to the running L1 stack and
+// logs the outcome. Quiet when it is disabled or unavailable.
+func (o *Orchestrator) startBip360p(ctx context.Context) {
+	if !o.Bip360pEnabled() || !o.Bip360pAvailable() {
+		return
+	}
+	cfg := o.Configs()[bip360pName]
+	opts := o.startOptsFor(StartOpts{})
+	o.prepareBip360pArgs(cfg, &opts)
+	ch := make(chan StartupProgress, 100)
+	go func() {
+		for p := range ch {
+			if p.Error != nil {
+				o.log.Error().Err(p.Error).Msg("bip360p enforcer boot failed")
+			}
+		}
+	}()
+	o.startTargetOnly(ctx, cfg, opts, ch, o.prefetchBinary(ctx, cfg, false))
+	close(ch)
 }
 
 // bip360Reachable reports whether the BIP360+ enforcer answers RPC.

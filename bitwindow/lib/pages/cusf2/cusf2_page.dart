@@ -8,8 +8,7 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 /// The BIP360+ enforcer page: quantum-resistant outputs, the vault, and the
-/// covenant opcodes. The enforcer is optional, so the page also downloads
-/// and launches it.
+/// covenant opcodes.
 @RoutePage()
 class Cusf2Page extends StatelessWidget {
   const Cusf2Page({super.key});
@@ -91,7 +90,8 @@ class _NetworkNote extends StatelessWidget {
   }
 }
 
-/// Download, start and stop the enforcer. Collapses to one row once it runs.
+/// One row with the enforcer's state. drivechaind runs it with the L1 stack
+/// when the setting is on.
 class _EnforcerGate extends StatelessWidget {
   final Bip360pEnforcerRPC rpc;
   final Bip360pProvider provider;
@@ -111,14 +111,20 @@ class _EnforcerGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final progress = downloadProvider?.statusFor(binary.type);
-    final running = binaryProvider.isSidechainUp(binary);
+    final running = rpc.connected;
     final initializing = binaryProvider.isInitializing(binary);
     final stopping = binaryProvider.isStopping(binary);
     final error = rpc.connectionError ?? rpc.startupError;
 
     final String status;
     final Color statusColor;
-    if (progress != null) {
+    if (!provider.available) {
+      status = 'Needs a local node';
+      statusColor = theme.colors.textSecondary;
+    } else if (!provider.enabled) {
+      status = 'Off';
+      statusColor = theme.colors.textSecondary;
+    } else if (progress != null) {
       status = progress.mbTotal > 0
           ? 'Downloading ${formatDataSizeFromMB(progress.mbDownloaded.toDouble())} of ${formatDataSizeFromMB(progress.mbTotal.toDouble())}'
           : 'Downloading ${formatDataSizeFromMB(progress.mbDownloaded.toDouble())}';
@@ -138,23 +144,24 @@ class _EnforcerGate extends StatelessWidget {
     } else if (initializing) {
       status = 'Launching';
       statusColor = theme.colors.orange;
-    } else if (!binary.isDownloaded) {
-      status = 'Not downloaded';
-      statusColor = theme.colors.textSecondary;
     } else {
-      status = 'Stopped';
-      statusColor = theme.colors.textSecondary;
+      status = 'Starting with the Bitcoin node';
+      statusColor = theme.colors.orange;
     }
 
     return SailCard(
       title: binary.name,
-      subtitle: running ? null : 'Optional. Download and start it to use this page.',
+      subtitle: provider.enabled ? null : 'Turn it on under Settings → Network to use this page.',
       error: error,
       widgetHeaderEnd: SailRow(
         spacing: SailStyleValues.padding12,
         children: [
           SailText.secondary13(status, color: statusColor),
-          _button(context, progress != null, running, initializing, stopping),
+          if (provider.available)
+            SailToggle(
+              value: provider.enabled,
+              onChanged: (v) => provider.settingBusy ? null : provider.setEnabled(v),
+            ),
         ],
       ),
       child: _body(running),
@@ -174,41 +181,5 @@ class _EnforcerGate extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return ChainLoader(name: binary.name, syncInfo: syncInfo, expanded: false);
-  }
-
-  Widget _button(BuildContext context, bool downloading, bool running, bool initializing, bool stopping) {
-    if (downloading || initializing || stopping) {
-      return SailButton(
-        label: downloading
-            ? 'Downloading...'
-            : stopping
-            ? 'Stopping...'
-            : 'Launching...',
-        variant: ButtonVariant.outline,
-        onPressed: null,
-        loading: true,
-        small: true,
-      );
-    }
-    if (running) {
-      return SailButton(
-        label: 'Stop',
-        variant: ButtonVariant.outline,
-        small: true,
-        onPressed: () => binaryProvider.stop(binary),
-      );
-    }
-    if (!binary.isDownloaded) {
-      return SailButton(
-        label: 'Download',
-        small: true,
-        onPressed: () => binaryProvider.download(binary),
-      );
-    }
-    return SailButton(
-      label: 'Start',
-      small: true,
-      onPressed: () => binaryProvider.start(binary),
-    );
   }
 }

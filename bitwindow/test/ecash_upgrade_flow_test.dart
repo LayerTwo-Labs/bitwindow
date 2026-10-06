@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bitwindow/pages/settings/network_swap_page.dart';
 import 'package:bitwindow/pages/settings/settings_network.dart';
+import 'package:bitwindow/providers/bip360p_provider.dart';
 import 'package:bitwindow/widgets/ecash_migration_dialog.dart';
 import 'package:bitwindow/widgets/ecash_upgrade_banner.dart';
 import 'package:fixnum/fixnum.dart';
@@ -225,6 +226,32 @@ class _FakeTor extends ChangeNotifier implements TorConfigProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakeBip360p extends ChangeNotifier implements Bip360pProvider {
+  @override
+  bool enabled = true;
+
+  @override
+  bool available = true;
+
+  @override
+  bool settingBusy = false;
+
+  final List<bool> set = [];
+
+  @override
+  Future<void> fetchConfig() async {}
+
+  @override
+  Future<void> setEnabled(bool value) async {
+    set.add(value);
+    enabled = value;
+    notifyListeners();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _FakeWalletReader extends ChangeNotifier implements WalletReaderProvider {
   @override
   String? get activeWalletId => null;
@@ -285,6 +312,7 @@ void main() {
     GetIt.I.registerSingleton<CoreVariantProvider>(_FakeVariants());
     GetIt.I.registerSingleton<ElectrumServerProvider>(_FakeElectrum());
     GetIt.I.registerSingleton<TorConfigProvider>(_FakeTor());
+    GetIt.I.registerSingleton<Bip360pProvider>(_FakeBip360p());
     GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
   });
 
@@ -683,6 +711,30 @@ void main() {
     watcher.dispose();
     await tester.tap(_button('Close'));
     await _flush(tester);
+  });
+
+  testWidgets('the BIP360+ enforcer toggle sets the daemon preference', (tester) async {
+    final bip360p = GetIt.I.get<Bip360pProvider>() as _FakeBip360p;
+    await tester.pumpSailPage(const SettingsNetwork());
+    await _flush(tester);
+
+    final toggle = find.ancestor(
+      of: find.text('Run with the Bitcoin node'),
+      matching: find.byType(SailSettingsRow),
+    );
+    expect(toggle, findsOneWidget);
+    await tester.tap(find.descendant(of: toggle, matching: find.byType(SailToggle)));
+    await _flush(tester);
+    expect(bip360p.set, [false]);
+
+    bip360p.available = false;
+    bip360p.notifyListeners();
+    await _flush(tester);
+    expect(find.text('Needs a local Bitcoin node'), findsOneWidget);
+    await tester.tap(find.descendant(of: toggle, matching: find.byType(SailToggle)));
+    await _flush(tester);
+    expect(bip360p.set, [false], reason: 'no change without a local node');
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('settings shows an empty state when no upgrade or saved job exists', (tester) async {

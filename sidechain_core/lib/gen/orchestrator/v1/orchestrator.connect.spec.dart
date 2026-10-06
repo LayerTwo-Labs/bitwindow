@@ -218,6 +218,21 @@ abstract final class OrchestratorService {
     orchestratorv1orchestrator.GetSyncStatusResponse.new,
   );
 
+  /// Whether the BIP360+ enforcer runs with the L1 stack.
+  static const getBip360pConfig = connect.Spec(
+    '/$name/GetBip360pConfig',
+    connect.StreamType.unary,
+    orchestratorv1orchestrator.GetBip360pConfigRequest.new,
+    orchestratorv1orchestrator.GetBip360pConfigResponse.new,
+  );
+
+  static const setBip360pConfig = connect.Spec(
+    '/$name/SetBip360pConfig',
+    connect.StreamType.unary,
+    orchestratorv1orchestrator.SetBip360pConfigRequest.new,
+    orchestratorv1orchestrator.SetBip360pConfigResponse.new,
+  );
+
   /// Snapshot of every binary the orchestrator is currently downloading.
   /// Reads from the in-memory DownloadManager state — light, polled by the
   /// frontend's DownloadProvider on a fast (100ms) cadence while a download

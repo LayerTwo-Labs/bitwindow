@@ -3183,6 +3183,7 @@ class GetSyncStatusResponse extends $pb.GeneratedMessage {
     $core.Iterable<SidechainStatus>? sidechains,
     $core.String? walletSyncStatus,
     ChainSync? chainSource,
+    ChainSync? bip360pEnforcer,
   }) {
     final $result = create();
     if (mainchain != null) {
@@ -3200,6 +3201,9 @@ class GetSyncStatusResponse extends $pb.GeneratedMessage {
     if (chainSource != null) {
       $result.chainSource = chainSource;
     }
+    if (bip360pEnforcer != null) {
+      $result.bip360pEnforcer = bip360pEnforcer;
+    }
     return $result;
   }
   GetSyncStatusResponse._() : super();
@@ -3212,6 +3216,7 @@ class GetSyncStatusResponse extends $pb.GeneratedMessage {
     ..pc<SidechainStatus>(3, _omitFieldNames ? '' : 'sidechains', $pb.PbFieldType.PM, subBuilder: SidechainStatus.create)
     ..aOS(4, _omitFieldNames ? '' : 'walletSyncStatus')
     ..aOM<ChainSync>(6, _omitFieldNames ? '' : 'chainSource', subBuilder: ChainSync.create)
+    ..aOM<ChainSync>(7, _omitFieldNames ? '' : 'bip360pEnforcer', subBuilder: ChainSync.create)
     ..hasRequiredFields = false
   ;
 
@@ -3290,6 +3295,198 @@ class GetSyncStatusResponse extends $pb.GeneratedMessage {
   void clearChainSource() => clearField(6);
   @$pb.TagNumber(6)
   ChainSync ensureChainSource() => $_ensure(4);
+
+  /// BIP360+ enforcer. Its error reads "disabled" or "needs a local node"
+  /// when it is not meant to run.
+  @$pb.TagNumber(7)
+  ChainSync get bip360pEnforcer => $_getN(5);
+  @$pb.TagNumber(7)
+  set bip360pEnforcer(ChainSync v) { setField(7, v); }
+  @$pb.TagNumber(7)
+  $core.bool hasBip360pEnforcer() => $_has(5);
+  @$pb.TagNumber(7)
+  void clearBip360pEnforcer() => clearField(7);
+  @$pb.TagNumber(7)
+  ChainSync ensureBip360pEnforcer() => $_ensure(5);
+}
+
+class GetBip360pConfigRequest extends $pb.GeneratedMessage {
+  factory GetBip360pConfigRequest() => create();
+  GetBip360pConfigRequest._() : super();
+  factory GetBip360pConfigRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory GetBip360pConfigRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetBip360pConfigRequest', package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'), createEmptyInstance: create)
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
+  'Will be removed in next major version')
+  GetBip360pConfigRequest clone() => GetBip360pConfigRequest()..mergeFromMessage(this);
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
+  'Will be removed in next major version')
+  GetBip360pConfigRequest copyWith(void Function(GetBip360pConfigRequest) updates) => super.copyWith((message) => updates(message as GetBip360pConfigRequest)) as GetBip360pConfigRequest;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static GetBip360pConfigRequest create() => GetBip360pConfigRequest._();
+  GetBip360pConfigRequest createEmptyInstance() => create();
+  static $pb.PbList<GetBip360pConfigRequest> createRepeated() => $pb.PbList<GetBip360pConfigRequest>();
+  @$core.pragma('dart2js:noInline')
+  static GetBip360pConfigRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetBip360pConfigRequest>(create);
+  static GetBip360pConfigRequest? _defaultInstance;
+}
+
+class GetBip360pConfigResponse extends $pb.GeneratedMessage {
+  factory GetBip360pConfigResponse({
+    $core.bool? enabled,
+    $core.bool? available,
+  }) {
+    final $result = create();
+    if (enabled != null) {
+      $result.enabled = enabled;
+    }
+    if (available != null) {
+      $result.available = available;
+    }
+    return $result;
+  }
+  GetBip360pConfigResponse._() : super();
+  factory GetBip360pConfigResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory GetBip360pConfigResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetBip360pConfigResponse', package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'), createEmptyInstance: create)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..aOB(2, _omitFieldNames ? '' : 'available')
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
+  'Will be removed in next major version')
+  GetBip360pConfigResponse clone() => GetBip360pConfigResponse()..mergeFromMessage(this);
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
+  'Will be removed in next major version')
+  GetBip360pConfigResponse copyWith(void Function(GetBip360pConfigResponse) updates) => super.copyWith((message) => updates(message as GetBip360pConfigResponse)) as GetBip360pConfigResponse;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static GetBip360pConfigResponse create() => GetBip360pConfigResponse._();
+  GetBip360pConfigResponse createEmptyInstance() => create();
+  static $pb.PbList<GetBip360pConfigResponse> createRepeated() => $pb.PbList<GetBip360pConfigResponse>();
+  @$core.pragma('dart2js:noInline')
+  static GetBip360pConfigResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetBip360pConfigResponse>(create);
+  static GetBip360pConfigResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool v) { $_setBool(0, v); }
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => clearField(1);
+
+  /// False in light mode or when no BIP360+ enforcer is configured.
+  @$pb.TagNumber(2)
+  $core.bool get available => $_getBF(1);
+  @$pb.TagNumber(2)
+  set available($core.bool v) { $_setBool(1, v); }
+  @$pb.TagNumber(2)
+  $core.bool hasAvailable() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAvailable() => clearField(2);
+}
+
+class SetBip360pConfigRequest extends $pb.GeneratedMessage {
+  factory SetBip360pConfigRequest({
+    $core.bool? enabled,
+  }) {
+    final $result = create();
+    if (enabled != null) {
+      $result.enabled = enabled;
+    }
+    return $result;
+  }
+  SetBip360pConfigRequest._() : super();
+  factory SetBip360pConfigRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory SetBip360pConfigRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetBip360pConfigRequest', package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'), createEmptyInstance: create)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
+  'Will be removed in next major version')
+  SetBip360pConfigRequest clone() => SetBip360pConfigRequest()..mergeFromMessage(this);
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
+  'Will be removed in next major version')
+  SetBip360pConfigRequest copyWith(void Function(SetBip360pConfigRequest) updates) => super.copyWith((message) => updates(message as SetBip360pConfigRequest)) as SetBip360pConfigRequest;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SetBip360pConfigRequest create() => SetBip360pConfigRequest._();
+  SetBip360pConfigRequest createEmptyInstance() => create();
+  static $pb.PbList<SetBip360pConfigRequest> createRepeated() => $pb.PbList<SetBip360pConfigRequest>();
+  @$core.pragma('dart2js:noInline')
+  static SetBip360pConfigRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SetBip360pConfigRequest>(create);
+  static SetBip360pConfigRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool v) { $_setBool(0, v); }
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => clearField(1);
+}
+
+class SetBip360pConfigResponse extends $pb.GeneratedMessage {
+  factory SetBip360pConfigResponse() => create();
+  SetBip360pConfigResponse._() : super();
+  factory SetBip360pConfigResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory SetBip360pConfigResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetBip360pConfigResponse', package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'), createEmptyInstance: create)
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
+  'Will be removed in next major version')
+  SetBip360pConfigResponse clone() => SetBip360pConfigResponse()..mergeFromMessage(this);
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
+  'Will be removed in next major version')
+  SetBip360pConfigResponse copyWith(void Function(SetBip360pConfigResponse) updates) => super.copyWith((message) => updates(message as SetBip360pConfigResponse)) as SetBip360pConfigResponse;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SetBip360pConfigResponse create() => SetBip360pConfigResponse._();
+  SetBip360pConfigResponse createEmptyInstance() => create();
+  static $pb.PbList<SetBip360pConfigResponse> createRepeated() => $pb.PbList<SetBip360pConfigResponse>();
+  @$core.pragma('dart2js:noInline')
+  static SetBip360pConfigResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SetBip360pConfigResponse>(create);
+  static SetBip360pConfigResponse? _defaultInstance;
 }
 
 class SidechainStatus extends $pb.GeneratedMessage {
@@ -6888,6 +7085,12 @@ class OrchestratorServiceApi {
   ;
   $async.Future<GetSyncStatusResponse> getSyncStatus($pb.ClientContext? ctx, GetSyncStatusRequest request) =>
     _client.invoke<GetSyncStatusResponse>(ctx, 'OrchestratorService', 'GetSyncStatus', request, GetSyncStatusResponse())
+  ;
+  $async.Future<GetBip360pConfigResponse> getBip360pConfig($pb.ClientContext? ctx, GetBip360pConfigRequest request) =>
+    _client.invoke<GetBip360pConfigResponse>(ctx, 'OrchestratorService', 'GetBip360pConfig', request, GetBip360pConfigResponse())
+  ;
+  $async.Future<SetBip360pConfigResponse> setBip360pConfig($pb.ClientContext? ctx, SetBip360pConfigRequest request) =>
+    _client.invoke<SetBip360pConfigResponse>(ctx, 'OrchestratorService', 'SetBip360pConfig', request, SetBip360pConfigResponse())
   ;
   $async.Future<GetDownloadStatusResponse> getDownloadStatus($pb.ClientContext? ctx, GetDownloadStatusRequest request) =>
     _client.invoke<GetDownloadStatusResponse>(ctx, 'OrchestratorService', 'GetDownloadStatus', request, GetDownloadStatusResponse())

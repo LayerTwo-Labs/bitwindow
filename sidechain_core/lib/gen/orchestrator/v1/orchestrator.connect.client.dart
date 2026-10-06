@@ -426,6 +426,41 @@ extension type OrchestratorServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// Whether the BIP360+ enforcer runs with the L1 stack.
+  Future<orchestratorv1orchestrator.GetBip360pConfigResponse> getBip360pConfig(
+    orchestratorv1orchestrator.GetBip360pConfigRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.OrchestratorService.getBip360pConfig,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  Future<orchestratorv1orchestrator.SetBip360pConfigResponse> setBip360pConfig(
+    orchestratorv1orchestrator.SetBip360pConfigRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.OrchestratorService.setBip360pConfig,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Snapshot of every binary the orchestrator is currently downloading.
   /// Reads from the in-memory DownloadManager state — light, polled by the
   /// frontend's DownloadProvider on a fast (100ms) cadence while a download

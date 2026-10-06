@@ -19,6 +19,14 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.GetWalletStatusResponse.new,
   );
 
+  /// The BIP360+ enforcer's view of the active wallet's post-quantum keys.
+  static const getP2qhStatus = connect.Spec(
+    '/$name/GetP2qhStatus',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.GetP2qhStatusRequest.new,
+    walletmanagerv1walletmanager.GetP2qhStatusResponse.new,
+  );
+
   /// How much of Bitcoin this install runs. The frontend asks the user before
   /// it boots anything, and blocks until GetNodeMode reports a mode.
   /// Deposits this install made to a sidechain treasury. An M5 is an ordinary

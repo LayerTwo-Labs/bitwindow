@@ -22,6 +22,148 @@ import 'walletmanager.pbenum.dart';
 
 export 'walletmanager.pbenum.dart';
 
+class GetP2qhStatusRequest extends $pb.GeneratedMessage {
+  factory GetP2qhStatusRequest() => create();
+  GetP2qhStatusRequest._() : super();
+  factory GetP2qhStatusRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory GetP2qhStatusRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetP2qhStatusRequest', package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'), createEmptyInstance: create)
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
+  'Will be removed in next major version')
+  GetP2qhStatusRequest clone() => GetP2qhStatusRequest()..mergeFromMessage(this);
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
+  'Will be removed in next major version')
+  GetP2qhStatusRequest copyWith(void Function(GetP2qhStatusRequest) updates) => super.copyWith((message) => updates(message as GetP2qhStatusRequest)) as GetP2qhStatusRequest;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static GetP2qhStatusRequest create() => GetP2qhStatusRequest._();
+  GetP2qhStatusRequest createEmptyInstance() => create();
+  static $pb.PbList<GetP2qhStatusRequest> createRepeated() => $pb.PbList<GetP2qhStatusRequest>();
+  @$core.pragma('dart2js:noInline')
+  static GetP2qhStatusRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetP2qhStatusRequest>(create);
+  static GetP2qhStatusRequest? _defaultInstance;
+}
+
+class GetP2qhStatusResponse extends $pb.GeneratedMessage {
+  factory GetP2qhStatusResponse({
+    $core.bool? enforcerRunning,
+    $core.bool? rootInstalled,
+    $core.bool? recovering,
+    $core.int? recoveredOutputs,
+    $core.int? pendingSpends,
+  }) {
+    final $result = create();
+    if (enforcerRunning != null) {
+      $result.enforcerRunning = enforcerRunning;
+    }
+    if (rootInstalled != null) {
+      $result.rootInstalled = rootInstalled;
+    }
+    if (recovering != null) {
+      $result.recovering = recovering;
+    }
+    if (recoveredOutputs != null) {
+      $result.recoveredOutputs = recoveredOutputs;
+    }
+    if (pendingSpends != null) {
+      $result.pendingSpends = pendingSpends;
+    }
+    return $result;
+  }
+  GetP2qhStatusResponse._() : super();
+  factory GetP2qhStatusResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory GetP2qhStatusResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetP2qhStatusResponse', package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'), createEmptyInstance: create)
+    ..aOB(1, _omitFieldNames ? '' : 'enforcerRunning')
+    ..aOB(2, _omitFieldNames ? '' : 'rootInstalled')
+    ..aOB(3, _omitFieldNames ? '' : 'recovering')
+    ..a<$core.int>(4, _omitFieldNames ? '' : 'recoveredOutputs', $pb.PbFieldType.OU3)
+    ..a<$core.int>(5, _omitFieldNames ? '' : 'pendingSpends', $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
+  'Will be removed in next major version')
+  GetP2qhStatusResponse clone() => GetP2qhStatusResponse()..mergeFromMessage(this);
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
+  'Will be removed in next major version')
+  GetP2qhStatusResponse copyWith(void Function(GetP2qhStatusResponse) updates) => super.copyWith((message) => updates(message as GetP2qhStatusResponse)) as GetP2qhStatusResponse;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static GetP2qhStatusResponse create() => GetP2qhStatusResponse._();
+  GetP2qhStatusResponse createEmptyInstance() => create();
+  static $pb.PbList<GetP2qhStatusResponse> createRepeated() => $pb.PbList<GetP2qhStatusResponse>();
+  @$core.pragma('dart2js:noInline')
+  static GetP2qhStatusResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetP2qhStatusResponse>(create);
+  static GetP2qhStatusResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enforcerRunning => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enforcerRunning($core.bool v) { $_setBool(0, v); }
+  @$pb.TagNumber(1)
+  $core.bool hasEnforcerRunning() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnforcerRunning() => clearField(1);
+
+  /// The wallet's root is installed in the enforcer.
+  @$pb.TagNumber(2)
+  $core.bool get rootInstalled => $_getBF(1);
+  @$pb.TagNumber(2)
+  set rootInstalled($core.bool v) { $_setBool(1, v); }
+  @$pb.TagNumber(2)
+  $core.bool hasRootInstalled() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRootInstalled() => clearField(2);
+
+  /// A recovery scan of the derived keys is running.
+  @$pb.TagNumber(3)
+  $core.bool get recovering => $_getBF(2);
+  @$pb.TagNumber(3)
+  set recovering($core.bool v) { $_setBool(2, v); }
+  @$pb.TagNumber(3)
+  $core.bool hasRecovering() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRecovering() => clearField(3);
+
+  /// Derived keys the last completed scan found holding coins.
+  @$pb.TagNumber(4)
+  $core.int get recoveredOutputs => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set recoveredOutputs($core.int v) { $_setUnsignedInt32(3, v); }
+  @$pb.TagNumber(4)
+  $core.bool hasRecoveredOutputs() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRecoveredOutputs() => clearField(4);
+
+  /// Spends queued for the enforcer's block template, not yet mined.
+  @$pb.TagNumber(5)
+  $core.int get pendingSpends => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set pendingSpends($core.int v) { $_setUnsignedInt32(4, v); }
+  @$pb.TagNumber(5)
+  $core.bool hasPendingSpends() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPendingSpends() => clearField(5);
+}
+
 class GetWalletStatusRequest extends $pb.GeneratedMessage {
   factory GetWalletStatusRequest() => create();
   GetWalletStatusRequest._() : super();
@@ -8440,6 +8582,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     $core.bool? splittable,
     $core.int? inputWeightUnits,
     UtxoKind? kind,
+    $core.String? pendingSpendTxid,
   }) {
     final $result = create();
     if (txid != null) {
@@ -8487,6 +8630,9 @@ class UnspentOutput extends $pb.GeneratedMessage {
     if (kind != null) {
       $result.kind = kind;
     }
+    if (pendingSpendTxid != null) {
+      $result.pendingSpendTxid = pendingSpendTxid;
+    }
     return $result;
   }
   UnspentOutput._() : super();
@@ -8509,6 +8655,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     ..aOB(13, _omitFieldNames ? '' : 'splittable')
     ..a<$core.int>(14, _omitFieldNames ? '' : 'inputWeightUnits', $pb.PbFieldType.O3)
     ..e<UtxoKind>(15, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OE, defaultOrMaker: UtxoKind.UTXO_KIND_UNSPECIFIED, valueOf: UtxoKind.valueOf, enumValues: UtxoKind.values)
+    ..aOS(16, _omitFieldNames ? '' : 'pendingSpendTxid')
     ..hasRequiredFields = false
   ;
 
@@ -8680,6 +8827,17 @@ class UnspentOutput extends $pb.GeneratedMessage {
   $core.bool hasKind() => $_has(14);
   @$pb.TagNumber(15)
   void clearKind() => clearField(15);
+
+  /// A spend of this output queued for the BIP360+ enforcer's block template
+  /// and not yet mined.
+  @$pb.TagNumber(16)
+  $core.String get pendingSpendTxid => $_getSZ(15);
+  @$pb.TagNumber(16)
+  set pendingSpendTxid($core.String v) { $_setString(15, v); }
+  @$pb.TagNumber(16)
+  $core.bool hasPendingSpendTxid() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearPendingSpendTxid() => clearField(16);
 }
 
 class ListUnspentResponse extends $pb.GeneratedMessage {
@@ -12774,6 +12932,9 @@ class WalletManagerServiceApi {
 
   $async.Future<GetWalletStatusResponse> getWalletStatus($pb.ClientContext? ctx, GetWalletStatusRequest request) =>
     _client.invoke<GetWalletStatusResponse>(ctx, 'WalletManagerService', 'GetWalletStatus', request, GetWalletStatusResponse())
+  ;
+  $async.Future<GetP2qhStatusResponse> getP2qhStatus($pb.ClientContext? ctx, GetP2qhStatusRequest request) =>
+    _client.invoke<GetP2qhStatusResponse>(ctx, 'WalletManagerService', 'GetP2qhStatus', request, GetP2qhStatusResponse())
   ;
   $async.Future<ListSidechainDepositsResponse> listSidechainDeposits($pb.ClientContext? ctx, ListSidechainDepositsRequest request) =>
     _client.invoke<ListSidechainDepositsResponse>(ctx, 'WalletManagerService', 'ListSidechainDeposits', request, ListSidechainDepositsResponse())

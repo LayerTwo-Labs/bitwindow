@@ -1,4 +1,5 @@
 import 'package:bitwindow/pages/settings/network_swap_page.dart';
+import 'package:bitwindow/providers/bip360p_provider.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/widgets/ecash_migration_dialog.dart';
 import 'package:bitwindow/widgets/ecash_upgrade_banner.dart';
@@ -22,6 +23,7 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
   CoreVariantProvider get _variantProvider => GetIt.I.get<CoreVariantProvider>();
   ElectrumServerProvider get _electrumProvider => GetIt.I.get<ElectrumServerProvider>();
   TorConfigProvider get _torProvider => GetIt.I.get<TorConfigProvider>();
+  Bip360pProvider get _bip360p => GetIt.I.get<Bip360pProvider>();
   WalletReaderProvider get _walletReader => GetIt.I.get<WalletReaderProvider>();
   BinaryProvider get _binaryProvider => GetIt.I.get<BinaryProvider>();
   Logger get _log => GetIt.I.get<Logger>();
@@ -48,8 +50,10 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
     _electrumProvider.addListener(_onElectrumChanged);
     _torProvider.addListener(_onTorChanged);
     _walletReader.addListener(setstate);
+    _bip360p.addListener(setstate);
     // Pick up live edits to chains_config.json since the last refresh.
     _variantProvider.refresh();
+    _bip360p.fetchConfig();
     if (_isElectrumWallet) {
       _electrumProvider.refresh();
       _torProvider.refresh();
@@ -102,6 +106,7 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
     _electrumProvider.removeListener(_onElectrumChanged);
     _torProvider.removeListener(_onTorChanged);
     _walletReader.removeListener(setstate);
+    _bip360p.removeListener(setstate);
     _electrumServerController.dispose();
     _torProxyController.dispose();
     _snapshotController.dispose();
@@ -503,6 +508,21 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
                   ],
                 ),
                 _snapshotError,
+              ),
+            ),
+          ],
+        ),
+        SailSettingsGroup(
+          title: 'BIP360+ enforcer',
+          children: [
+            SailSettingsRow(
+              label: 'Run with the Bitcoin node',
+              description: _bip360p.available
+                  ? 'Enforces P2QH post-quantum spends and the vault, CTV and CAT covenants'
+                  : 'Needs a local Bitcoin node',
+              trailing: SailToggle(
+                value: _bip360p.enabled,
+                onChanged: (v) => _bip360p.available && !_bip360p.settingBusy ? _bip360p.setEnabled(v) : null,
               ),
             ),
           ],

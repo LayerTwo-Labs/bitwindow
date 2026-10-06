@@ -156,6 +156,9 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
     if (connectionWantsAggressivePoll(enforcerSyncInfo, enforcerError)) {
       return true;
     }
+    if (connectionWantsAggressivePoll(bip360pSyncInfo, bip360pError)) {
+      return true;
+    }
     if (connectionWantsAggressivePoll(bitwindowdSyncInfo, bitwindowdError)) {
       return true;
     }
@@ -184,6 +187,14 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
 
   SyncInfo? enforcerSyncInfo;
   String? enforcerError;
+
+  /// BIP360+ enforcer. [bip360pError] reads "disabled" or "needs a local
+  /// node" when it is not meant to run.
+  SyncInfo? bip360pSyncInfo;
+  String? bip360pError;
+
+  /// Whether the BIP360+ enforcer is meant to run on this install.
+  bool get bip360pWanted => bip360pError != 'disabled' && bip360pError != 'needs a local node';
 
   /// Tip the wallet chain source reports (esplora or electrum). An electrum
   /// wallet runs no local node, so this is the only height it has.
@@ -263,6 +274,8 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
     chainSourceError = null;
     enforcerSyncInfo = null;
     enforcerError = null;
+    bip360pSyncInfo = null;
+    bip360pError = null;
     sidechains = const {};
     sidechainErrors = const {};
     bitwindowdSyncInfo = null;
@@ -364,6 +377,13 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
         changed = true;
       }
 
+      final newBip360p = _toSyncInfo(resp.bip360pEnforcer);
+      if (_diff(bip360pSyncInfo, newBip360p) || bip360pError != _errOrNull(resp.bip360pEnforcer)) {
+        bip360pSyncInfo = newBip360p;
+        bip360pError = _errOrNull(resp.bip360pEnforcer);
+        changed = true;
+      }
+
       final newChainSource = _toSyncInfo(resp.chainSource);
       if (_diff(chainSourceSyncInfo, newChainSource) || chainSourceError != _errOrNull(resp.chainSource)) {
         chainSourceSyncInfo = newChainSource;
@@ -395,6 +415,10 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
       }
       if (enforcerError != orchErr) {
         enforcerError = orchErr;
+        changed = true;
+      }
+      if (bip360pError != orchErr) {
+        bip360pError = orchErr;
         changed = true;
       }
       if (sidechainErrors.values.any((e) => e != orchErr)) {
@@ -498,6 +522,8 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
     chainSourceError = null;
     enforcerSyncInfo = null;
     enforcerError = null;
+    bip360pSyncInfo = null;
+    bip360pError = null;
     bitwindowdSyncInfo = null;
     bitwindowdError = null;
     sidechains = const {};

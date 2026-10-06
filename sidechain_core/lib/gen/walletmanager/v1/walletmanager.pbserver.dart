@@ -23,6 +23,7 @@ export 'walletmanager.pb.dart';
 
 abstract class WalletManagerServiceBase extends $pb.GeneratedService {
   $async.Future<$19.GetWalletStatusResponse> getWalletStatus($pb.ServerContext ctx, $19.GetWalletStatusRequest request);
+  $async.Future<$19.GetP2qhStatusResponse> getP2qhStatus($pb.ServerContext ctx, $19.GetP2qhStatusRequest request);
   $async.Future<$19.ListSidechainDepositsResponse> listSidechainDeposits($pb.ServerContext ctx, $19.ListSidechainDepositsRequest request);
   $async.Future<$19.GetSidechainDepositTotalsResponse> getSidechainDepositTotals($pb.ServerContext ctx, $19.GetSidechainDepositTotalsRequest request);
   $async.Future<$19.GetNodeModeResponse> getNodeMode($pb.ServerContext ctx, $19.GetNodeModeRequest request);
@@ -97,6 +98,7 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'GetWalletStatus': return $19.GetWalletStatusRequest();
+      case 'GetP2qhStatus': return $19.GetP2qhStatusRequest();
       case 'ListSidechainDeposits': return $19.ListSidechainDepositsRequest();
       case 'GetSidechainDepositTotals': return $19.GetSidechainDepositTotalsRequest();
       case 'GetNodeMode': return $19.GetNodeModeRequest();
@@ -174,6 +176,7 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
   $async.Future<$pb.GeneratedMessage> handleCall($pb.ServerContext ctx, $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'GetWalletStatus': return this.getWalletStatus(ctx, request as $19.GetWalletStatusRequest);
+      case 'GetP2qhStatus': return this.getP2qhStatus(ctx, request as $19.GetP2qhStatusRequest);
       case 'ListSidechainDeposits': return this.listSidechainDeposits(ctx, request as $19.ListSidechainDepositsRequest);
       case 'GetSidechainDepositTotals': return this.getSidechainDepositTotals(ctx, request as $19.GetSidechainDepositTotalsRequest);
       case 'GetNodeMode': return this.getNodeMode(ctx, request as $19.GetNodeModeRequest);

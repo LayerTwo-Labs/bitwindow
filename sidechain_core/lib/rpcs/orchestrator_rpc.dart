@@ -206,6 +206,14 @@ class OrchestratorRPC {
     return _unaryClient.getSyncStatus(GetSyncStatusRequest());
   }
 
+  Future<GetBip360pConfigResponse> getBip360pConfig() {
+    return _unaryClient.getBip360pConfig(GetBip360pConfigRequest());
+  }
+
+  Future<void> setBip360pConfig(bool enabled) {
+    return _unaryClient.setBip360pConfig(SetBip360pConfigRequest(enabled: enabled));
+  }
+
   /// Snapshot of every binary the orchestrator is currently downloading.
   /// Empty list is the steady state — drives the [DownloadProvider]'s
   /// passive-vs-aggressive cadence.

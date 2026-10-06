@@ -325,6 +325,15 @@ class BottomNav extends StatelessWidget {
                         navigateToLogs: model.navigateToLogs,
                         onOpenConfConfigurator: onOpenEnforcerConfConfigurator,
                       ),
+                    if (model.showBip360p)
+                      DaemonConnectionCard(
+                        connection: model.bip360p!,
+                        syncInfo: model.syncProvider.bip360pSyncInfo,
+                        infoMessage: !model.enforcer.connected ? 'Waiting for the enforcer' : null,
+                        restartDaemon: () => binaryProvider.restart(model.bip360p!.binary),
+                        stopDaemon: () => binaryProvider.stop(model.bip360p!.binary),
+                        navigateToLogs: model.navigateToLogs,
+                      ),
                     if (showAdditional)
                       Builder(
                         builder: (context) {
@@ -434,6 +443,8 @@ class BottomNavViewModel extends BaseViewModel with ChangeTrackingMixin {
   // Required connections
   BitcoindConnection get mainchain => GetIt.I.get<BitcoindConnection>();
   EnforcerRPC get enforcer => GetIt.I.get<EnforcerRPC>();
+  Bip360pEnforcerRPC? get bip360p =>
+      GetIt.I.isRegistered<Bip360pEnforcerRPC>() ? GetIt.I.get<Bip360pEnforcerRPC>() : null;
   SyncProvider get syncProvider => GetIt.I.get<SyncProvider>();
   BinaryProvider get binaryProvider => GetIt.I.get<BinaryProvider>();
   DownloadProvider? get downloadProvider =>
@@ -456,6 +467,7 @@ class BottomNavViewModel extends BaseViewModel with ChangeTrackingMixin {
     // Add listeners for required connections
     mainchain.addListener(_onChange);
     enforcer.addListener(_onChange);
+    bip360p?.addListener(_onChange);
     additionalConnection.rpc.addListener(_onChange);
     syncProvider.addListener(_onChange);
     downloadProvider?.addListener(_onChange);
@@ -488,11 +500,16 @@ class BottomNavViewModel extends BaseViewModel with ChangeTrackingMixin {
     track('connectionStatus', connectionStatus);
     track('mainchainSyncInfo', syncProvider.mainchainSyncInfo);
     track('enforcerSyncInfo', syncProvider.enforcerSyncInfo);
+    track('bip360pSyncInfo', syncProvider.bip360pSyncInfo);
+    track('showBip360p', showBip360p);
     track('additionalSyncInfo', additionalSyncInfo);
     notifyIfChanged(); // Use change tracking for normal updates
   }
 
   bool get needsBackends => !GetIt.I.isRegistered<WalletReaderProvider>() || NodeModeProvider.runsLocalBackends;
+
+  /// The BIP360+ enforcer card shows while the daemon is meant to run.
+  bool get showBip360p => bip360p != null && needsBackends && syncProvider.bip360pWanted;
 
   bool get needsEnforcer =>
       needsBackends || additionalConnection.rpc.binary.chainLayer == 2 || (nodeMode?.usesEnforcer ?? false);
@@ -509,6 +526,7 @@ class BottomNavViewModel extends BaseViewModel with ChangeTrackingMixin {
   bool get allConnected =>
       (!needsBackends || mainchain.connected) &&
       (!needsEnforcer || enforcer.connected) &&
+      (!showBip360p || bip360p!.connected) &&
       (!needsAdditional || additionalConnection.connected) &&
       (drivechaind?.connected ?? true);
   bool get initializingAny =>
@@ -529,6 +547,7 @@ class BottomNavViewModel extends BaseViewModel with ChangeTrackingMixin {
     // initializingBinary on an already-connected daemon are ignored.
     if ((needsBackends && mainchain.connectionError != null) ||
         (needsEnforcer && !enforcerIsRemote && enforcer.connectionError != null) ||
+        (showBip360p && bip360p!.connectionError != null) ||
         (needsAdditional && additionalConnection.connectionError != null) ||
         drivechaind?.connectionError != null) {
       return SailColorScheme.red;
@@ -547,6 +566,10 @@ class BottomNavViewModel extends BaseViewModel with ChangeTrackingMixin {
     }
 
     if (needsEnforcer && !(syncProvider.enforcerSyncInfo?.isSynced ?? false)) {
+      return SailColorScheme.orange;
+    }
+
+    if (showBip360p && !(syncProvider.bip360pSyncInfo?.isSynced ?? false)) {
       return SailColorScheme.orange;
     }
 
@@ -640,6 +663,10 @@ class BottomNavViewModel extends BaseViewModel with ChangeTrackingMixin {
       return 'Syncing enforcer blocks';
     }
 
+    if (showBip360p && !(syncProvider.bip360pSyncInfo?.isSynced ?? false)) {
+      return 'Syncing BIP360+ enforcer blocks';
+    }
+
     if (needsAdditionalSync && !(additionalSyncInfo?.isSynced ?? false)) {
       final info = additionalSyncInfo;
       if (info != null && info.mainchainSyncing) {
@@ -685,6 +712,7 @@ class BottomNavViewModel extends BaseViewModel with ChangeTrackingMixin {
   void dispose() {
     mainchain.removeListener(_onChange);
     enforcer.removeListener(_onChange);
+    bip360p?.removeListener(_onChange);
     additionalConnection.rpc.removeListener(_onChange);
     syncProvider.removeListener(_onChange);
     drivechaind?.dispose();

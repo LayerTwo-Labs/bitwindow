@@ -1817,6 +1817,15 @@ class MockSyncProvider implements SyncProvider {
   SyncInfo? enforcerSyncInfo;
 
   @override
+  String? bip360pError;
+
+  @override
+  SyncInfo? bip360pSyncInfo;
+
+  @override
+  bool get bip360pWanted => false;
+
+  @override
   String? mainchainError;
 
   @override

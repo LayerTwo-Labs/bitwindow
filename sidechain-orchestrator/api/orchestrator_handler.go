@@ -193,6 +193,20 @@ func (h *Handler) RestartL1(ctx context.Context, req *connect.Request[pb.Restart
 	return connect.NewResponse(&pb.RestartL1Response{}), nil
 }
 
+func (h *Handler) GetBip360PConfig(ctx context.Context, req *connect.Request[pb.GetBip360PConfigRequest]) (*connect.Response[pb.GetBip360PConfigResponse], error) {
+	return connect.NewResponse(&pb.GetBip360PConfigResponse{
+		Enabled:   h.orch.Bip360pEnabled(),
+		Available: h.orch.Bip360pAvailable(),
+	}), nil
+}
+
+func (h *Handler) SetBip360PConfig(ctx context.Context, req *connect.Request[pb.SetBip360PConfigRequest]) (*connect.Response[pb.SetBip360PConfigResponse], error) {
+	if err := h.orch.SetBip360pEnabled(context.Background(), req.Msg.Enabled); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&pb.SetBip360PConfigResponse{}), nil
+}
+
 // ApplyUTXOSnapshot loads a snapshot into the running Bitcoin Core, streaming
 // progress. Core's own rejection message is relayed as the RPC error so the
 // user sees why a snapshot was refused.
@@ -492,6 +506,7 @@ func (h *Handler) GetSyncStatus(ctx context.Context, req *connect.Request[pb.Get
 	return connect.NewResponse(&pb.GetSyncStatusResponse{
 		Mainchain:        chainSyncToProto(s.Mainchain),
 		Enforcer:         chainSyncToProto(s.Enforcer),
+		Bip360PEnforcer:  chainSyncToProto(s.Bip360p),
 		ChainSource:      chainSyncToProto(s.ChainSource),
 		Sidechains:       sidechains,
 		WalletSyncStatus: walletSyncStatus,

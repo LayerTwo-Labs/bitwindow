@@ -805,6 +805,7 @@ const GetSyncStatusResponse$json = {
     {'1': 'sidechains', '3': 3, '4': 3, '5': 11, '6': '.orchestrator.v1.SidechainStatus', '10': 'sidechains'},
     {'1': 'wallet_sync_status', '3': 4, '4': 1, '5': 9, '10': 'walletSyncStatus'},
     {'1': 'chain_source', '3': 6, '4': 1, '5': 11, '6': '.orchestrator.v1.ChainSync', '10': 'chainSource'},
+    {'1': 'bip360p_enforcer', '3': 7, '4': 1, '5': 11, '6': '.orchestrator.v1.ChainSync', '10': 'bip360pEnforcer'},
   ],
   '9': [
     {'1': 5, '2': 6},
@@ -819,8 +820,53 @@ final $typed_data.Uint8List getSyncStatusResponseDescriptor = $convert.base64Dec
     'dG9yLnYxLkNoYWluU3luY1IIZW5mb3JjZXISQAoKc2lkZWNoYWlucxgDIAMoCzIgLm9yY2hlc3'
     'RyYXRvci52MS5TaWRlY2hhaW5TdGF0dXNSCnNpZGVjaGFpbnMSLAoSd2FsbGV0X3N5bmNfc3Rh'
     'dHVzGAQgASgJUhB3YWxsZXRTeW5jU3RhdHVzEj0KDGNoYWluX3NvdXJjZRgGIAEoCzIaLm9yY2'
-    'hlc3RyYXRvci52MS5DaGFpblN5bmNSC2NoYWluU291cmNlSgQIBRAGUg9lbmZvcmNlcl93YWxs'
-    'ZXQ=');
+    'hlc3RyYXRvci52MS5DaGFpblN5bmNSC2NoYWluU291cmNlEkUKEGJpcDM2MHBfZW5mb3JjZXIY'
+    'ByABKAsyGi5vcmNoZXN0cmF0b3IudjEuQ2hhaW5TeW5jUg9iaXAzNjBwRW5mb3JjZXJKBAgFEA'
+    'ZSD2VuZm9yY2VyX3dhbGxldA==');
+
+@$core.Deprecated('Use getBip360pConfigRequestDescriptor instead')
+const GetBip360pConfigRequest$json = {
+  '1': 'GetBip360pConfigRequest',
+};
+
+/// Descriptor for `GetBip360pConfigRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBip360pConfigRequestDescriptor = $convert.base64Decode(
+    'ChdHZXRCaXAzNjBwQ29uZmlnUmVxdWVzdA==');
+
+@$core.Deprecated('Use getBip360pConfigResponseDescriptor instead')
+const GetBip360pConfigResponse$json = {
+  '1': 'GetBip360pConfigResponse',
+  '2': [
+    {'1': 'enabled', '3': 1, '4': 1, '5': 8, '10': 'enabled'},
+    {'1': 'available', '3': 2, '4': 1, '5': 8, '10': 'available'},
+  ],
+};
+
+/// Descriptor for `GetBip360pConfigResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBip360pConfigResponseDescriptor = $convert.base64Decode(
+    'ChhHZXRCaXAzNjBwQ29uZmlnUmVzcG9uc2USGAoHZW5hYmxlZBgBIAEoCFIHZW5hYmxlZBIcCg'
+    'lhdmFpbGFibGUYAiABKAhSCWF2YWlsYWJsZQ==');
+
+@$core.Deprecated('Use setBip360pConfigRequestDescriptor instead')
+const SetBip360pConfigRequest$json = {
+  '1': 'SetBip360pConfigRequest',
+  '2': [
+    {'1': 'enabled', '3': 1, '4': 1, '5': 8, '10': 'enabled'},
+  ],
+};
+
+/// Descriptor for `SetBip360pConfigRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setBip360pConfigRequestDescriptor = $convert.base64Decode(
+    'ChdTZXRCaXAzNjBwQ29uZmlnUmVxdWVzdBIYCgdlbmFibGVkGAEgASgIUgdlbmFibGVk');
+
+@$core.Deprecated('Use setBip360pConfigResponseDescriptor instead')
+const SetBip360pConfigResponse$json = {
+  '1': 'SetBip360pConfigResponse',
+};
+
+/// Descriptor for `SetBip360pConfigResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setBip360pConfigResponseDescriptor = $convert.base64Decode(
+    'ChhTZXRCaXAzNjBwQ29uZmlnUmVzcG9uc2U=');
 
 @$core.Deprecated('Use sidechainStatusDescriptor instead')
 const SidechainStatus$json = {
@@ -1538,6 +1584,8 @@ const $core.Map<$core.String, $core.dynamic> OrchestratorServiceBase$json = {
     {'1': 'GetMainchainBlockchainInfo', '2': '.orchestrator.v1.GetMainchainBlockchainInfoRequest', '3': '.orchestrator.v1.GetMainchainBlockchainInfoResponse'},
     {'1': 'GetEnforcerBlockchainInfo', '2': '.orchestrator.v1.GetEnforcerBlockchainInfoRequest', '3': '.orchestrator.v1.GetEnforcerBlockchainInfoResponse'},
     {'1': 'GetSyncStatus', '2': '.orchestrator.v1.GetSyncStatusRequest', '3': '.orchestrator.v1.GetSyncStatusResponse'},
+    {'1': 'GetBip360pConfig', '2': '.orchestrator.v1.GetBip360pConfigRequest', '3': '.orchestrator.v1.GetBip360pConfigResponse'},
+    {'1': 'SetBip360pConfig', '2': '.orchestrator.v1.SetBip360pConfigRequest', '3': '.orchestrator.v1.SetBip360pConfigResponse'},
     {'1': 'GetDownloadStatus', '2': '.orchestrator.v1.GetDownloadStatusRequest', '3': '.orchestrator.v1.GetDownloadStatusResponse'},
     {'1': 'GetMainchainBalance', '2': '.orchestrator.v1.GetMainchainBalanceRequest', '3': '.orchestrator.v1.GetMainchainBalanceResponse'},
     {'1': 'GetSidechainBalance', '2': '.orchestrator.v1.GetSidechainBalanceRequest', '3': '.orchestrator.v1.GetSidechainBalanceResponse'},
@@ -1607,6 +1655,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> Orchestrat
   '.orchestrator.v1.GetSyncStatusResponse': GetSyncStatusResponse$json,
   '.orchestrator.v1.ChainSync': ChainSync$json,
   '.orchestrator.v1.SidechainStatus': SidechainStatus$json,
+  '.orchestrator.v1.GetBip360pConfigRequest': GetBip360pConfigRequest$json,
+  '.orchestrator.v1.GetBip360pConfigResponse': GetBip360pConfigResponse$json,
+  '.orchestrator.v1.SetBip360pConfigRequest': SetBip360pConfigRequest$json,
+  '.orchestrator.v1.SetBip360pConfigResponse': SetBip360pConfigResponse$json,
   '.orchestrator.v1.GetDownloadStatusRequest': GetDownloadStatusRequest$json,
   '.orchestrator.v1.GetDownloadStatusResponse': GetDownloadStatusResponse$json,
   '.orchestrator.v1.DownloadStatus': DownloadStatus$json,
@@ -1688,35 +1740,39 @@ final $typed_data.Uint8List orchestratorServiceDescriptor = $convert.base64Decod
     'LkdldEVuZm9yY2VyQmxvY2tjaGFpbkluZm9SZXF1ZXN0GjIub3JjaGVzdHJhdG9yLnYxLkdldE'
     'VuZm9yY2VyQmxvY2tjaGFpbkluZm9SZXNwb25zZRJeCg1HZXRTeW5jU3RhdHVzEiUub3JjaGVz'
     'dHJhdG9yLnYxLkdldFN5bmNTdGF0dXNSZXF1ZXN0GiYub3JjaGVzdHJhdG9yLnYxLkdldFN5bm'
-    'NTdGF0dXNSZXNwb25zZRJqChFHZXREb3dubG9hZFN0YXR1cxIpLm9yY2hlc3RyYXRvci52MS5H'
-    'ZXREb3dubG9hZFN0YXR1c1JlcXVlc3QaKi5vcmNoZXN0cmF0b3IudjEuR2V0RG93bmxvYWRTdG'
-    'F0dXNSZXNwb25zZRJwChNHZXRNYWluY2hhaW5CYWxhbmNlEisub3JjaGVzdHJhdG9yLnYxLkdl'
-    'dE1haW5jaGFpbkJhbGFuY2VSZXF1ZXN0Giwub3JjaGVzdHJhdG9yLnYxLkdldE1haW5jaGFpbk'
-    'JhbGFuY2VSZXNwb25zZRJwChNHZXRTaWRlY2hhaW5CYWxhbmNlEisub3JjaGVzdHJhdG9yLnYx'
-    'LkdldFNpZGVjaGFpbkJhbGFuY2VSZXF1ZXN0Giwub3JjaGVzdHJhdG9yLnYxLkdldFNpZGVjaG'
-    'FpbkJhbGFuY2VSZXNwb25zZRJwChNHYXRoZXJGaWxlc1RvRGVsZXRlEisub3JjaGVzdHJhdG9y'
-    'LnYxLkdhdGhlckZpbGVzVG9EZWxldGVSZXF1ZXN0Giwub3JjaGVzdHJhdG9yLnYxLkdhdGhlck'
-    'ZpbGVzVG9EZWxldGVSZXNwb25zZRJaCgtEZWxldGVGaWxlcxIjLm9yY2hlc3RyYXRvci52MS5E'
-    'ZWxldGVGaWxlc1JlcXVlc3QaJC5vcmNoZXN0cmF0b3IudjEuRGVsZXRlRmlsZXNSZXNwb25zZT'
-    'ABElgKC1JlamVjdEJsb2NrEiMub3JjaGVzdHJhdG9yLnYxLlJlamVjdEJsb2NrUmVxdWVzdBok'
-    'Lm9yY2hlc3RyYXRvci52MS5SZWplY3RCbG9ja1Jlc3BvbnNlElgKC0FjY2VwdEJsb2NrEiMub3'
-    'JjaGVzdHJhdG9yLnYxLkFjY2VwdEJsb2NrUmVxdWVzdBokLm9yY2hlc3RyYXRvci52MS5BY2Nl'
-    'cHRCbG9ja1Jlc3BvbnNlEl0KDFJlc2V0VG9CbG9jaxIkLm9yY2hlc3RyYXRvci52MS5SZXNldF'
-    'RvQmxvY2tSZXF1ZXN0GiUub3JjaGVzdHJhdG9yLnYxLlJlc2V0VG9CbG9ja1Jlc3BvbnNlMAES'
-    'bQoSR2V0Q29yZU1lbXBvb2xJbmZvEioub3JjaGVzdHJhdG9yLnYxLkdldENvcmVNZW1wb29sSW'
-    '5mb1JlcXVlc3QaKy5vcmNoZXN0cmF0b3IudjEuR2V0Q29yZU1lbXBvb2xJbmZvUmVzcG9uc2US'
-    'XgoNR2V0Qm1tQ29udGV4dBIlLm9yY2hlc3RyYXRvci52MS5HZXRCbW1Db250ZXh0UmVxdWVzdB'
-    'omLm9yY2hlc3RyYXRvci52MS5HZXRCbW1Db250ZXh0UmVzcG9uc2USWAoLQ29yZVJhd0NhbGwS'
-    'Iy5vcmNoZXN0cmF0b3IudjEuQ29yZVJhd0NhbGxSZXF1ZXN0GiQub3JjaGVzdHJhdG9yLnYxLk'
-    'NvcmVSYXdDYWxsUmVzcG9uc2USXgoNR2V0Rm9ya1N0YXR1cxIlLm9yY2hlc3RyYXRvci52MS5H'
-    'ZXRGb3JrU3RhdHVzUmVxdWVzdBomLm9yY2hlc3RyYXRvci52MS5HZXRGb3JrU3RhdHVzUmVzcG'
-    '9uc2USdgoVUHJldmlld0VDYXNoTWlncmF0aW9uEi0ub3JjaGVzdHJhdG9yLnYxLlByZXZpZXdF'
-    'Q2FzaE1pZ3JhdGlvblJlcXVlc3QaLi5vcmNoZXN0cmF0b3IudjEuUHJldmlld0VDYXNoTWlncm'
-    'F0aW9uUmVzcG9uc2UScAoTU3RhcnRFQ2FzaE1pZ3JhdGlvbhIrLm9yY2hlc3RyYXRvci52MS5T'
-    'dGFydEVDYXNoTWlncmF0aW9uUmVxdWVzdBosLm9yY2hlc3RyYXRvci52MS5TdGFydEVDYXNoTW'
-    'lncmF0aW9uUmVzcG9uc2USfAoXR2V0RUNhc2hNaWdyYXRpb25TdGF0dXMSLy5vcmNoZXN0cmF0'
-    'b3IudjEuR2V0RUNhc2hNaWdyYXRpb25TdGF0dXNSZXF1ZXN0GjAub3JjaGVzdHJhdG9yLnYxLk'
-    'dldEVDYXNoTWlncmF0aW9uU3RhdHVzUmVzcG9uc2USagoRR2V0RGF0YWRpck5ldHdvcmsSKS5v'
-    'cmNoZXN0cmF0b3IudjEuR2V0RGF0YWRpck5ldHdvcmtSZXF1ZXN0Gioub3JjaGVzdHJhdG9yLn'
-    'YxLkdldERhdGFkaXJOZXR3b3JrUmVzcG9uc2U=');
+    'NTdGF0dXNSZXNwb25zZRJnChBHZXRCaXAzNjBwQ29uZmlnEigub3JjaGVzdHJhdG9yLnYxLkdl'
+    'dEJpcDM2MHBDb25maWdSZXF1ZXN0Gikub3JjaGVzdHJhdG9yLnYxLkdldEJpcDM2MHBDb25maW'
+    'dSZXNwb25zZRJnChBTZXRCaXAzNjBwQ29uZmlnEigub3JjaGVzdHJhdG9yLnYxLlNldEJpcDM2'
+    'MHBDb25maWdSZXF1ZXN0Gikub3JjaGVzdHJhdG9yLnYxLlNldEJpcDM2MHBDb25maWdSZXNwb2'
+    '5zZRJqChFHZXREb3dubG9hZFN0YXR1cxIpLm9yY2hlc3RyYXRvci52MS5HZXREb3dubG9hZFN0'
+    'YXR1c1JlcXVlc3QaKi5vcmNoZXN0cmF0b3IudjEuR2V0RG93bmxvYWRTdGF0dXNSZXNwb25zZR'
+    'JwChNHZXRNYWluY2hhaW5CYWxhbmNlEisub3JjaGVzdHJhdG9yLnYxLkdldE1haW5jaGFpbkJh'
+    'bGFuY2VSZXF1ZXN0Giwub3JjaGVzdHJhdG9yLnYxLkdldE1haW5jaGFpbkJhbGFuY2VSZXNwb2'
+    '5zZRJwChNHZXRTaWRlY2hhaW5CYWxhbmNlEisub3JjaGVzdHJhdG9yLnYxLkdldFNpZGVjaGFp'
+    'bkJhbGFuY2VSZXF1ZXN0Giwub3JjaGVzdHJhdG9yLnYxLkdldFNpZGVjaGFpbkJhbGFuY2VSZX'
+    'Nwb25zZRJwChNHYXRoZXJGaWxlc1RvRGVsZXRlEisub3JjaGVzdHJhdG9yLnYxLkdhdGhlckZp'
+    'bGVzVG9EZWxldGVSZXF1ZXN0Giwub3JjaGVzdHJhdG9yLnYxLkdhdGhlckZpbGVzVG9EZWxldG'
+    'VSZXNwb25zZRJaCgtEZWxldGVGaWxlcxIjLm9yY2hlc3RyYXRvci52MS5EZWxldGVGaWxlc1Jl'
+    'cXVlc3QaJC5vcmNoZXN0cmF0b3IudjEuRGVsZXRlRmlsZXNSZXNwb25zZTABElgKC1JlamVjdE'
+    'Jsb2NrEiMub3JjaGVzdHJhdG9yLnYxLlJlamVjdEJsb2NrUmVxdWVzdBokLm9yY2hlc3RyYXRv'
+    'ci52MS5SZWplY3RCbG9ja1Jlc3BvbnNlElgKC0FjY2VwdEJsb2NrEiMub3JjaGVzdHJhdG9yLn'
+    'YxLkFjY2VwdEJsb2NrUmVxdWVzdBokLm9yY2hlc3RyYXRvci52MS5BY2NlcHRCbG9ja1Jlc3Bv'
+    'bnNlEl0KDFJlc2V0VG9CbG9jaxIkLm9yY2hlc3RyYXRvci52MS5SZXNldFRvQmxvY2tSZXF1ZX'
+    'N0GiUub3JjaGVzdHJhdG9yLnYxLlJlc2V0VG9CbG9ja1Jlc3BvbnNlMAESbQoSR2V0Q29yZU1l'
+    'bXBvb2xJbmZvEioub3JjaGVzdHJhdG9yLnYxLkdldENvcmVNZW1wb29sSW5mb1JlcXVlc3QaKy'
+    '5vcmNoZXN0cmF0b3IudjEuR2V0Q29yZU1lbXBvb2xJbmZvUmVzcG9uc2USXgoNR2V0Qm1tQ29u'
+    'dGV4dBIlLm9yY2hlc3RyYXRvci52MS5HZXRCbW1Db250ZXh0UmVxdWVzdBomLm9yY2hlc3RyYX'
+    'Rvci52MS5HZXRCbW1Db250ZXh0UmVzcG9uc2USWAoLQ29yZVJhd0NhbGwSIy5vcmNoZXN0cmF0'
+    'b3IudjEuQ29yZVJhd0NhbGxSZXF1ZXN0GiQub3JjaGVzdHJhdG9yLnYxLkNvcmVSYXdDYWxsUm'
+    'VzcG9uc2USXgoNR2V0Rm9ya1N0YXR1cxIlLm9yY2hlc3RyYXRvci52MS5HZXRGb3JrU3RhdHVz'
+    'UmVxdWVzdBomLm9yY2hlc3RyYXRvci52MS5HZXRGb3JrU3RhdHVzUmVzcG9uc2USdgoVUHJldm'
+    'lld0VDYXNoTWlncmF0aW9uEi0ub3JjaGVzdHJhdG9yLnYxLlByZXZpZXdFQ2FzaE1pZ3JhdGlv'
+    'blJlcXVlc3QaLi5vcmNoZXN0cmF0b3IudjEuUHJldmlld0VDYXNoTWlncmF0aW9uUmVzcG9uc2'
+    'UScAoTU3RhcnRFQ2FzaE1pZ3JhdGlvbhIrLm9yY2hlc3RyYXRvci52MS5TdGFydEVDYXNoTWln'
+    'cmF0aW9uUmVxdWVzdBosLm9yY2hlc3RyYXRvci52MS5TdGFydEVDYXNoTWlncmF0aW9uUmVzcG'
+    '9uc2USfAoXR2V0RUNhc2hNaWdyYXRpb25TdGF0dXMSLy5vcmNoZXN0cmF0b3IudjEuR2V0RUNh'
+    'c2hNaWdyYXRpb25TdGF0dXNSZXF1ZXN0GjAub3JjaGVzdHJhdG9yLnYxLkdldEVDYXNoTWlncm'
+    'F0aW9uU3RhdHVzUmVzcG9uc2USagoRR2V0RGF0YWRpck5ldHdvcmsSKS5vcmNoZXN0cmF0b3Iu'
+    'djEuR2V0RGF0YWRpck5ldHdvcmtSZXF1ZXN0Gioub3JjaGVzdHJhdG9yLnYxLkdldERhdGFkaX'
+    'JOZXR3b3JrUmVzcG9uc2U=');
 

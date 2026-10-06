@@ -31,11 +31,15 @@ class Bip360pProvider extends ChangeNotifier implements NetworkScoped {
   TransactionProvider get _transactions => GetIt.I.get<TransactionProvider>();
   SyncProvider get _sync => GetIt.I.get<SyncProvider>();
 
-  /// Height the enforcer's validator has reached, once it reports one.
-  int? tipHeight;
-
   /// The validator is still syncing headers and answers nothing else yet.
   bool headerSync = false;
+
+  /// Whether drivechaind runs the enforcer with the L1 stack.
+  bool enabled = false;
+
+  /// False in light mode or when no enforcer is configured.
+  bool available = false;
+  bool settingBusy = false;
 
   b360.GetVaultInfoResponse? vault;
   String? error;
@@ -49,32 +53,48 @@ class Bip360pProvider extends ChangeNotifier implements NetworkScoped {
   Bip360pProvider() {
     rpc.addListener(fetch);
     fetch();
+    fetchConfig();
     if (!Environment.isInTest) {
       _timer = Timer.periodic(const Duration(seconds: 5), (_) => fetch());
     }
   }
 
-  /// Enforcer height against bitcoind's, for the sync bar.
-  SyncInfo? get syncInfo {
-    if (!rpc.connected) {
-      return null;
-    }
-    return SyncInfo(
-      progressCurrent: (tipHeight ?? 0).toDouble(),
-      progressGoal: _sync.mainchainSyncInfo?.progressCurrent ?? 0,
-      lastBlockAt: null,
-    );
-  }
+  /// Enforcer height against bitcoind's, from drivechaind's sync status.
+  SyncInfo? get syncInfo => _sync.bip360pSyncInfo;
 
   bool get synced => syncInfo?.isSynced ?? false;
 
+  Future<void> fetchConfig() async {
+    try {
+      final cfg = await _orchestrator.getBip360pConfig();
+      enabled = cfg.enabled;
+      available = cfg.available;
+    } catch (e) {
+      log.w('bip360p config: $e');
+    }
+    notifyListeners();
+  }
+
+  /// Turn the enforcer on or off; drivechaind starts or stops it to match.
+  Future<void> setEnabled(bool value) async {
+    settingBusy = true;
+    notifyListeners();
+    try {
+      await _orchestrator.setBip360pConfig(value);
+      await fetchConfig();
+    } finally {
+      settingBusy = false;
+      notifyListeners();
+    }
+  }
+
   @override
   Future<void> onNetworkChanged() async {
-    tipHeight = null;
     headerSync = false;
     vault = null;
     error = null;
     notifyListeners();
+    await fetchConfig();
   }
 
   Future<void> fetch() async {
@@ -84,8 +104,7 @@ class Bip360pProvider extends ChangeNotifier implements NetworkScoped {
     _fetching = true;
     try {
       try {
-        final tip = await rpc.validator.getChainTip(b360v.GetChainTipRequest());
-        tipHeight = tip.blockHeaderInfo.height;
+        await rpc.validator.getChainTip(b360v.GetChainTipRequest());
         headerSync = false;
       } catch (e) {
         if (!e.toString().toLowerCase().contains('not synced')) {

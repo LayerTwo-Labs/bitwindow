@@ -106,6 +106,10 @@ service OrchestratorService {
   // at the same wall-clock instant — no two cards in the UI can ever disagree.
   rpc GetSyncStatus(GetSyncStatusRequest) returns (GetSyncStatusResponse);
 
+  // Whether the BIP360+ enforcer runs with the L1 stack.
+  rpc GetBip360pConfig(GetBip360pConfigRequest) returns (GetBip360pConfigResponse);
+  rpc SetBip360pConfig(SetBip360pConfigRequest) returns (SetBip360pConfigResponse);
+
   // Snapshot of every binary the orchestrator is currently downloading.
   // Reads from the in-memory DownloadManager state — light, polled by the
   // frontend's DownloadProvider on a fast (100ms) cadence while a download
@@ -545,7 +549,24 @@ message GetSyncStatusResponse {
   // Tip the wallet chain source reports (esplora or electrum). An electrum
   // wallet runs no local node, so this is the only height it has.
   ChainSync chain_source = 6;
+  // BIP360+ enforcer. Its error reads "disabled" or "needs a local node"
+  // when it is not meant to run.
+  ChainSync bip360p_enforcer = 7;
 }
+
+message GetBip360pConfigRequest {}
+
+message GetBip360pConfigResponse {
+  bool enabled = 1;
+  // False in light mode or when no BIP360+ enforcer is configured.
+  bool available = 2;
+}
+
+message SetBip360pConfigRequest {
+  bool enabled = 1;
+}
+
+message SetBip360pConfigResponse {}
 
 // SidechainType keeps the response strongly-typed so callers don't have to
 // match magic strings. UNSPECIFIED is reserved for forwards-compat — when

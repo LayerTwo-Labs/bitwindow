@@ -47,6 +47,10 @@ class _Daemon extends _Connection {
   _Daemon() : super(Thunder());
 }
 
+class _Bip360p extends _Connection implements Bip360pEnforcerRPC {
+  _Bip360p() : super(Bip360pEnforcer());
+}
+
 class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   @override
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_SIGNET;
@@ -253,6 +257,49 @@ void main() {
       );
     });
   }
+
+  group('the BIP360+ enforcer', () {
+    late _Bip360p bip360p;
+
+    setUp(() {
+      bip360p = _Bip360p();
+      GetIt.I.registerSingleton<Bip360pEnforcerRPC>(bip360p);
+      GetIt.I.get<NodeModeProvider>().mode = wmpb.NodeMode.NODE_MODE_FULL;
+      (GetIt.I.get<BitcoindConnection>() as _Core).connected = true;
+      sync.mainchainSyncInfo = SyncInfo(progressCurrent: 42, progressGoal: 42, lastBlockAt: null);
+      sync.bip360pSyncInfo = SyncInfo(progressCurrent: 42, progressGoal: 42, lastBlockAt: null);
+    });
+
+    test('shows in full mode while it is meant to run', () {
+      expect(model.showBip360p, isTrue);
+      expect(model.allConnected, isTrue);
+
+      bip360p.connected = false;
+      expect(model.allConnected, isFalse);
+      bip360p.connectionError = 'exited';
+      expect(model.connectionColor, SailColorScheme.red);
+    });
+
+    test('is left out when disabled or without a local node', () {
+      sync.bip360pError = 'disabled';
+      bip360p.connected = false;
+      expect(model.showBip360p, isFalse);
+      expect(model.allConnected, isTrue);
+
+      sync.bip360pError = 'needs a local node';
+      expect(model.showBip360p, isFalse);
+
+      sync.bip360pError = null;
+      GetIt.I.get<NodeModeProvider>().mode = wmpb.NodeMode.NODE_MODE_LIGHT;
+      expect(model.showBip360p, isFalse);
+    });
+
+    test('holds the status at syncing until it catches up', () {
+      sync.bip360pSyncInfo = SyncInfo(progressCurrent: 40, progressGoal: 42, lastBlockAt: null);
+      expect(model.connectionColor, SailColorScheme.orange);
+      expect(model.connectionStatus, 'Syncing BIP360+ enforcer blocks');
+    });
+  });
 
   test('light mode connects without local Core', () {
     expect(model.needsBackends, isFalse);
