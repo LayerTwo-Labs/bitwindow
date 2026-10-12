@@ -119,8 +119,30 @@ func (b BinaryDirConfig) DatadirNetwork(network Network, bitcoinOverride string)
 		return filepath.Join(baseDir, network.CoreChainDir())
 	case "bitwindowd":
 		return filepath.Join(baseDir, network.ReadableName())
+	case "bip360p-enforcer":
+		return Bip360pChainDir(baseDir, network)
 	default:
 		return baseDir
+	}
+}
+
+// Bip360pChainDir is the BIP360+ enforcer's `<fork>/<chain>` directory under
+// its data dir. A custom signet's directory carries its magic, so the one
+// that exists is taken.
+func Bip360pChainDir(root string, network Network) string {
+	fork := filepath.Join(root, "bitcoin")
+	switch network {
+	case NetworkMainnet, NetworkECash:
+		return filepath.Join(fork, "mainnet")
+	case NetworkTestnet:
+		return filepath.Join(fork, "testnet3")
+	case NetworkSignet:
+		if matches, _ := filepath.Glob(filepath.Join(fork, "signet_*")); len(matches) > 0 {
+			return matches[0]
+		}
+		return filepath.Join(fork, "signet")
+	default:
+		return filepath.Join(fork, "regtest")
 	}
 }
 
@@ -372,9 +394,12 @@ func (b BinaryDirConfig) GetBlockchainDataPaths(networkDir string, network Netwo
 		// fixed filename can't catch them. They are large and re-downloadable.
 		return append(paths, GetMatchingFilesInDir(networkDir, utxoSnapshotPattern, log)...)
 
-	case "bip300301-enforcer", "bip360p-enforcer":
+	case "bip300301-enforcer":
 		networkName := EnforcerNetworkName(network)
 		return GetExistingFilesInDir(b.RootDir(), []string{filepath.Join("validator", networkName), networkName}, log)
+
+	case "bip360p-enforcer":
+		return GetExistingFilesInDir(networkDir, []string{"validator", "bip360"}, log)
 
 	case "bitwindowd":
 		return GetExistingFilesInDir(networkDir, []string{"bitdrive", "bitwindow.db"}, log)
@@ -521,11 +546,14 @@ func (b BinaryDirConfig) GetWalletPaths(networkDir string, network Network, log 
 	var paths []string
 
 	switch b.layoutKey() {
-	case "bip300301-enforcer", "bip360p-enforcer":
+	case "bip300301-enforcer":
 		walletDir := filepath.Join(b.RootDir(), "wallet", EnforcerNetworkName(network))
 		if _, err := os.Stat(walletDir); err == nil {
 			paths = append(paths, walletDir)
 		}
+
+	case "bip360p-enforcer":
+		paths = append(paths, GetExistingFilesInDir(networkDir, []string{"wallet"}, log)...)
 
 	case "bitcoind":
 		// Wallets directory

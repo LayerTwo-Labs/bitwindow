@@ -1,9 +1,13 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func home() string {
@@ -275,4 +279,20 @@ func TestBip360pEnforcerPath(t *testing.T) {
 	if p != want {
 		t.Errorf("bip360p enforcer path = %q, want %q", p, want)
 	}
+}
+
+func TestBip360pChainDir(t *testing.T) {
+	root := t.TempDir()
+	assert.Equal(t, filepath.Join(root, "bitcoin", "regtest"), Bip360pChainDir(root, NetworkRegtest))
+	assert.Equal(t, filepath.Join(root, "bitcoin", "mainnet"), Bip360pChainDir(root, NetworkMainnet))
+	// Without a custom signet directory the stock name is used.
+	assert.Equal(t, filepath.Join(root, "bitcoin", "signet"), Bip360pChainDir(root, NetworkSignet))
+	// A custom signet's directory carries its magic.
+	custom := filepath.Join(root, "bitcoin", "signet_0a1b2c3d")
+	require.NoError(t, os.MkdirAll(custom, 0o755))
+	assert.Equal(t, custom, Bip360pChainDir(root, NetworkSignet))
+
+	dc := Bip360pEnforcerDirs
+	networkDir := dc.DatadirNetwork(NetworkRegtest, "")
+	assert.Equal(t, filepath.Join(dc.RootDir(), "bitcoin", "regtest"), networkDir)
 }
