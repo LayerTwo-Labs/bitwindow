@@ -8,6 +8,7 @@ import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/env.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sidechain_core/gen/bip360p/cusf/mainchain/v1/bip360.pb.dart' as b360;
 import 'package:sidechain_core/gen/bip360p/cusf/mainchain/v1/validator.pb.dart' as b360v;
 import 'package:sidechain_core/gen/bip360p/cusf/common/v1/common.pb.dart' as b360c;
@@ -44,11 +45,21 @@ class Bip360pProvider extends ChangeNotifier implements NetworkScoped {
   b360.GetVaultInfoResponse? vault;
   String? error;
 
+  /// The enforcer's view of the wallet's post-quantum keys.
+  wmpb.GetP2qhStatusResponse? status;
+
+  /// Default Key #2, delay menu and the vault recorded for the wallet.
+  wmpb.GetVaultDefaultsResponse? vaultDefaults;
+
+  bool get recovering => status?.recovering ?? false;
+  int get recoveredOutputs => status?.recoveredOutputs ?? 0;
+  int get pendingSpends => status?.pendingSpends ?? 0;
+
   /// The quantum-resistant address the Receive tab currently shows.
   b360.CreateP2qhAddressResponse? receiveAddress;
 
   Timer? _timer;
-  bool _fetching = false;
+  Future<void>? _inflight;
 
   Bip360pProvider() {
     rpc.addListener(fetch);
@@ -92,16 +103,22 @@ class Bip360pProvider extends ChangeNotifier implements NetworkScoped {
   Future<void> onNetworkChanged() async {
     headerSync = false;
     vault = null;
+    status = null;
+    vaultDefaults = null;
     error = null;
     notifyListeners();
     await fetchConfig();
   }
 
-  Future<void> fetch() async {
-    if (!rpc.connected || _fetching) {
-      return;
+  /// Refresh from the enforcer; a call made while one runs joins it.
+  Future<void> fetch() {
+    if (!rpc.connected) {
+      return Future.value();
     }
-    _fetching = true;
+    return _inflight ??= _fetch().whenComplete(() => _inflight = null);
+  }
+
+  Future<void> _fetch() async {
     try {
       try {
         await rpc.validator.getChainTip(b360v.GetChainTipRequest());
@@ -116,13 +133,32 @@ class Bip360pProvider extends ChangeNotifier implements NetworkScoped {
         return;
       }
       vault = await rpc.bip360.getVaultInfo(b360.GetVaultInfoRequest());
+      status = await _orchestrator.wallet.getP2qhStatus();
       error = null;
     } catch (e) {
       error = e.toString();
     } finally {
-      _fetching = false;
       notifyListeners();
     }
+    await fetchVaultDefaults();
+  }
+
+  Future<void> fetchVaultDefaults() async {
+    try {
+      vaultDefaults = await _orchestrator.wallet.getVaultDefaults();
+    } catch (e) {
+      log.d('vault defaults: $e');
+      vaultDefaults = null;
+    }
+    notifyListeners();
+  }
+
+  /// Walk the derived keys again for coins the enforcer missed.
+  Future<int> rescan() async {
+    final res = await rpc.bip360.rescanP2qh(b360.RescanP2qhRequest());
+    await _transactions.fetch();
+    await fetch();
+    return res.recoveredOutputs;
   }
 
   String get _walletId {
@@ -180,10 +216,12 @@ class Bip360pProvider extends ChangeNotifier implements NetworkScoped {
     return res.txid.hex.value;
   }
 
+  /// Configure the vault in the enforcer and record it in the wallet file.
   Future<void> configureVault(String recoveryKey, int spendDelayBlocks) async {
     await rpc.bip360.configureVault(
       b360.ConfigureVaultRequest(recoveryKey: recoveryKey, spendDelayBlocks: spendDelayBlocks),
     );
+    await _orchestrator.wallet.setVaultConfig(recoveryKey, spendDelayBlocks);
     await fetch();
   }
 

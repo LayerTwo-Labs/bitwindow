@@ -1,7 +1,10 @@
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:connectrpc/connect.dart' as connect;
 import 'package:logger/logger.dart';
+import 'package:sidechain_core/gen/bip360p/cusf/mainchain/v1/bip360.connect.client.dart' as b360;
+import 'package:sidechain_core/gen/bip360p/cusf/mainchain/v1/validator.connect.client.dart' as b360v;
 import 'package:sidechain_core/gen/notification/v1/notification.pb.dart';
 import 'package:sidechain_core/sidechain_core.dart';
 
@@ -2004,4 +2007,78 @@ class MockBinaryProvider extends BinaryProvider {
 
   @override
   bool get hasListeners => false;
+}
+
+/// A Connect transport that answers each procedure from a scripted handler
+/// and records every call, for provider tests that talk to a daemon.
+class ScriptedTransport implements connect.Transport {
+  /// Handlers keyed by procedure path, e.g. "/cusf.mainchain.v1.Bip360Service/GetVaultInfo".
+  final Map<String, Object Function(Object input)> handlers = {};
+
+  /// Every request made, in order.
+  final List<(String, Object)> calls = [];
+
+  /// Script one procedure by its method name.
+  void on(String service, String method, Object Function(Object input) handler) {
+    handlers['/$service/$method'] = handler;
+  }
+
+  @override
+  Future<connect.UnaryResponse<I, O>> unary<I extends Object, O extends Object>(
+    connect.Spec<I, O> spec,
+    I input, [
+    connect.CallOptions? options,
+  ]) async {
+    calls.add((spec.procedure, input));
+    final handler = handlers[spec.procedure];
+    if (handler == null) {
+      throw connect.ConnectException(connect.Code.unimplemented, 'unscripted ${spec.procedure}');
+    }
+    return connect.UnaryResponse(spec, connect.Headers(), handler(input) as O, connect.Headers());
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A BIP360+ enforcer connection whose services answer from a [ScriptedTransport].
+class MockBip360pEnforcerRPC extends Bip360pEnforcerRPC {
+  final ScriptedTransport transport = ScriptedTransport();
+
+  bool _connected = true;
+
+  @override
+  bool get connected => _connected;
+
+  @override
+  bool get initializingBinary => false;
+
+  @override
+  bool get stoppingBinary => false;
+
+  @override
+  String? get connectionError => null;
+
+  void setConnected(bool value) {
+    _connected = value;
+    notifyListeners();
+  }
+
+  @override
+  b360v.ValidatorServiceClient get validator => b360v.ValidatorServiceClient(transport);
+
+  @override
+  b360.Bip360ServiceClient get bip360 => b360.Bip360ServiceClient(transport);
+
+  @override
+  Future<void> stopRPC() async {}
+
+  @override
+  Future<(double, double)> balance() async => (0.0, 0.0);
+
+  @override
+  Future<List<String>> binaryArgs() async => [];
+
+  @override
+  Future<BlockchainInfo> getBlockchainInfo() => throw UnimplementedError();
 }

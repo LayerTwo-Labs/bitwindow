@@ -229,6 +229,7 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
                     inputWeightUnits: utxo.inputWeightUnits,
                     confirmations: utxo.confirmations,
                     kind: UtxoKind.valueOf(utxo.kind.value) ?? UtxoKind.UTXO_KIND_STANDARD,
+                    pendingSpendTxid: utxo.pendingSpendTxid,
                   ),
                 )
                 .toList();

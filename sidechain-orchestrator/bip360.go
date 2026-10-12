@@ -14,6 +14,7 @@ import (
 	commonpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/common/v1"
 	enforcerpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1"
 	enforcerrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1/mainchainv1connect"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 )
 
 // bip360Timeout bounds one call to the BIP360+ enforcer.
@@ -189,6 +190,64 @@ func (o *Orchestrator) EnsureP2qhRoot(ctx context.Context) {
 	o.p2qhRootSent = &key
 	o.log.Info().Str("wallet", walletID).Uint32("recovered_outputs", res.Msg.RecoveredOutputs).
 		Msg("P2QH root set")
+	go o.restoreVault(context.Background(), client, walletID)
+}
+
+// restoreVault configures the wallet's vault in an enforcer that has none:
+// from the wallet file when it records one, else by probing the default
+// Key #2 with each menu delay and taking the first that already holds coins.
+func (o *Orchestrator) restoreVault(ctx context.Context, client enforcerrpc.Bip360ServiceClient, walletID string) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	info, err := client.GetVaultInfo(ctx, connect.NewRequest(&enforcerpb.GetVaultInfoRequest{}))
+	if err != nil {
+		o.log.Warn().Err(err).Msg("vault restore: could not read the enforcer's vault")
+		return
+	}
+	if info.Msg.Config != nil {
+		return
+	}
+	configure := func(key string, delay uint32, probe bool) (*enforcerpb.ConfigureVaultResponse, error) {
+		res, err := client.ConfigureVault(ctx, connect.NewRequest(&enforcerpb.ConfigureVaultRequest{
+			RecoveryKey:      key,
+			SpendDelayBlocks: delay,
+			Probe:            probe,
+		}))
+		if err != nil {
+			return nil, err
+		}
+		return res.Msg, nil
+	}
+	if cfg := o.WalletSvc.VaultConfig(walletID); cfg != nil {
+		if _, err := configure(cfg.RecoveryKey, cfg.SpendDelayBlocks, false); err != nil {
+			o.log.Warn().Err(err).Msg("vault restore: could not configure the recorded vault")
+		}
+		return
+	}
+	addr, _, err := o.WalletSvc.VaultDefaults(o.NetParams.Resolve())
+	if err != nil {
+		o.log.Debug().Err(err).Msg("vault restore: no default recovery address")
+		return
+	}
+	for _, delay := range wallet.VaultDelayMenu {
+		res, err := configure(addr, delay, true)
+		if err != nil {
+			o.log.Warn().Err(err).Uint32("delay", delay).Msg("vault restore: probe failed")
+			return
+		}
+		if res.DiscoveredOutputs == 0 {
+			continue
+		}
+		if _, err := configure(addr, delay, false); err != nil {
+			o.log.Warn().Err(err).Msg("vault restore: could not configure the discovered vault")
+			return
+		}
+		if err := o.WalletSvc.SetVaultConfig(walletID, wallet.VaultConfig{RecoveryKey: addr, SpendDelayBlocks: delay}); err != nil {
+			o.log.Warn().Err(err).Msg("vault restore: could not record the vault")
+		}
+		o.log.Info().Uint32("delay", delay).Uint32("outputs", res.DiscoveredOutputs).Msg("vault restored")
+		return
+	}
 }
 
 // P2qhStatus reports the enforcer's view of the installed root. Only

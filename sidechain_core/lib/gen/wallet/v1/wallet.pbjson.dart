@@ -265,6 +265,7 @@ const UnspentOutput$json = {
     {'1': 'input_weight_units', '3': 11, '4': 1, '5': 5, '10': 'inputWeightUnits'},
     {'1': 'confirmations', '3': 12, '4': 1, '5': 5, '10': 'confirmations'},
     {'1': 'kind', '3': 13, '4': 1, '5': 14, '6': '.wallet.v1.UtxoKind', '10': 'kind'},
+    {'1': 'pending_spend_txid', '3': 14, '4': 1, '5': 9, '10': 'pendingSpendTxid'},
   ],
   '8': [
     {'1': '_denial_info'},
@@ -283,7 +284,8 @@ final $typed_data.Uint8List unspentOutputDescriptor = $convert.base64Decode(
     'CEgBUgpzcGxpdHRhYmxliAEBEhYKBmhlaWdodBgKIAEoBVIGaGVpZ2h0EiwKEmlucHV0X3dlaW'
     'dodF91bml0cxgLIAEoBVIQaW5wdXRXZWlnaHRVbml0cxIkCg1jb25maXJtYXRpb25zGAwgASgF'
     'Ug1jb25maXJtYXRpb25zEicKBGtpbmQYDSABKA4yEy53YWxsZXQudjEuVXR4b0tpbmRSBGtpbm'
-    'RCDgoMX2RlbmlhbF9pbmZvQg0KC19zcGxpdHRhYmxl');
+    'QSLAoScGVuZGluZ19zcGVuZF90eGlkGA4gASgJUhBwZW5kaW5nU3BlbmRUeGlkQg4KDF9kZW5p'
+    'YWxfaW5mb0INCgtfc3BsaXR0YWJsZQ==');
 
 @$core.Deprecated('Use listUnspentResponseDescriptor instead')
 const ListUnspentResponse$json = {

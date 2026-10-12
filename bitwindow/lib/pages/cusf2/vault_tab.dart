@@ -14,7 +14,19 @@ class VaultTab extends StatefulWidget {
   State<VaultTab> createState() => _VaultTabState();
 }
 
-enum _ExitSpeed { twoWeeks, custom }
+enum _KeyTwoChoice { wallet, custom }
+
+/// The delay menu, in blocks; `null` is the custom entry.
+const List<int?> _delayMenu = [144, 1008, 2016, 4032, null];
+
+String _delayLabel(int? blocks) => switch (blocks) {
+  null => 'Custom',
+  144 => '1 day (144 blocks)',
+  1008 => '1 week (1008 blocks)',
+  2016 => '2 weeks (2016 blocks, recommended)',
+  4032 => '4 weeks (4032 blocks)',
+  _ => '$blocks blocks',
+};
 
 class _VaultTabState extends State<VaultTab> {
   Bip360pProvider get _provider => GetIt.I.get<Bip360pProvider>();
@@ -22,7 +34,8 @@ class _VaultTabState extends State<VaultTab> {
 
   final _recoveryKey = TextEditingController();
   final _customDelay = TextEditingController(text: '$defaultSpendDelayBlocks');
-  _ExitSpeed _exitSpeed = _ExitSpeed.twoWeeks;
+  _KeyTwoChoice _keyTwo = _KeyTwoChoice.wallet;
+  int? _delayChoice = defaultSpendDelayBlocks;
   bool _seeded = false;
 
   @override
@@ -32,16 +45,24 @@ class _VaultTabState extends State<VaultTab> {
     _seedFromConfig();
   }
 
+  /// The wallet's first BIP86 address, Key #2 unless the user picks another.
+  String get _defaultKey => _provider.vaultDefaults?.recoveryAddress ?? '';
+
   /// Fill the form from the enforcer's config the first time it arrives.
   void _seedFromConfig() {
     final config = _provider.vault?.config;
-    if (_seeded || config == null || !config.hasRecoveryKey()) {
+    if (_seeded || config == null || !config.hasRecoveryKey() || _defaultKey.isEmpty) {
       return;
     }
     _seeded = true;
-    _recoveryKey.text = config.recoveryKey;
-    if (config.spendDelayBlocks != defaultSpendDelayBlocks) {
-      _exitSpeed = _ExitSpeed.custom;
+    if (config.recoveryKey != _defaultKey) {
+      _keyTwo = _KeyTwoChoice.custom;
+      _recoveryKey.text = config.recoveryKey;
+    }
+    if (_delayMenu.contains(config.spendDelayBlocks)) {
+      _delayChoice = config.spendDelayBlocks;
+    } else {
+      _delayChoice = null;
       _customDelay.text = '${config.spendDelayBlocks}';
     }
     if (mounted) {
@@ -57,8 +78,9 @@ class _VaultTabState extends State<VaultTab> {
     super.dispose();
   }
 
-  int get _spendDelay =>
-      _exitSpeed == _ExitSpeed.twoWeeks ? defaultSpendDelayBlocks : int.tryParse(_customDelay.text.trim()) ?? 0;
+  String get _recoveryKeyValue => _keyTwo == _KeyTwoChoice.wallet ? _defaultKey : _recoveryKey.text.trim();
+
+  int get _spendDelay => _delayChoice ?? int.tryParse(_customDelay.text.trim()) ?? 0;
 
   @override
   Widget build(BuildContext context) {
@@ -77,11 +99,17 @@ class _VaultTabState extends State<VaultTab> {
               children: [
                 _Balances(vault: vault, unvaultedBtc: _balances.balance, error: _provider.error),
                 _KeyOne(pubkey: vault?.config.triggerPubkey.hex.value ?? ''),
-                _KeyTwo(controller: _recoveryKey, address: vault?.config.recoveryAddress ?? ''),
+                _KeyTwo(
+                  choice: _keyTwo,
+                  defaultKey: _defaultKey,
+                  controller: _recoveryKey,
+                  address: vault?.config.recoveryAddress ?? '',
+                  onChanged: (v) => setState(() => _keyTwo = v),
+                ),
                 _ExitSpeedRow(
-                  speed: _exitSpeed,
+                  choice: _delayChoice,
                   customDelay: _customDelay,
-                  onChanged: (v) => setState(() => _exitSpeed = v),
+                  onChanged: (v) => setState(() => _delayChoice = v),
                 ),
                 SailRow(
                   spacing: SailStyleValues.padding12,
@@ -125,9 +153,19 @@ class _VaultTabState extends State<VaultTab> {
       showSnackBar(context, 'Exit speed must be between 1 and 65535 blocks');
       return;
     }
+    final key = _recoveryKeyValue;
+    if (key.isEmpty) {
+      showSnackBar(context, 'Enter Key #2 or pick the current wallet');
+      return;
+    }
     try {
-      await _provider.configureVault(_recoveryKey.text, _spendDelay);
-      if (mounted) {
+      await _provider.configureVault(key, _spendDelay);
+      if (!mounted) {
+        return;
+      }
+      if (_keyTwo == _KeyTwoChoice.custom) {
+        await _showBackup(vaultBackupString(key, _spendDelay));
+      } else {
         showSnackBar(context, 'Vault configured');
       }
     } catch (e) {
@@ -135,6 +173,24 @@ class _VaultTabState extends State<VaultTab> {
         showSnackBar(context, 'Could not configure vault: $e');
       }
     }
+  }
+
+  /// A custom Key #2 is not in the 12 words, so the user keeps this line.
+  Future<void> _showBackup(String backup) {
+    return widgetDialog<void>(
+      context: context,
+      title: 'Vault configured',
+      subtitle:
+          'Your 12 words do not hold this Key #2. Keep this line with your backup; '
+          'a restore needs it to find the vault.',
+      child: SailRow(
+        spacing: SailStyleValues.padding08,
+        children: [
+          Flexible(child: SailText.primary13(backup, monospace: true)),
+          CopyButton(text: backup),
+        ],
+      ),
+    );
   }
 
   Future<void> _deposit() async {
@@ -203,6 +259,9 @@ class _VaultTabState extends State<VaultTab> {
 }
 
 Int64 _btcToSats(String btc) => Int64((double.parse(btc.trim()) * 100000000).round());
+
+/// The one line that restores a vault with a custom Key #2.
+String vaultBackupString(String recoveryKey, int spendDelayBlocks) => '$recoveryKey/$spendDelayBlocks';
 
 class _Balances extends StatelessWidget {
   final b360.GetVaultInfoResponse? vault;
@@ -292,13 +351,23 @@ class _KeyOne extends StatelessWidget {
 }
 
 class _KeyTwo extends StatelessWidget {
+  final _KeyTwoChoice choice;
+  final String defaultKey;
   final TextEditingController controller;
   final String address;
+  final ValueChanged<_KeyTwoChoice> onChanged;
 
-  const _KeyTwo({required this.controller, required this.address});
+  const _KeyTwo({
+    required this.choice,
+    required this.defaultKey,
+    required this.controller,
+    required this.address,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final custom = choice == _KeyTwoChoice.custom;
     return SailCard(
       title: 'Key #2 -- Extraction Key',
       child: SailColumn(
@@ -306,12 +375,35 @@ class _KeyTwo extends StatelessWidget {
         children: [
           SizedBox(
             width: 420,
-            child: SailTextField(
-              controller: controller,
-              hintText: 'xpub, descriptor or address',
-              helperText: address.isEmpty ? null : 'Recovers to $address',
-              monospace: true,
+            child: SailDropdownButton<_KeyTwoChoice>(
+              value: choice,
+              items: const [
+                SailDropdownItem(value: _KeyTwoChoice.wallet, label: 'Current wallet (recommended)'),
+                SailDropdownItem(value: _KeyTwoChoice.custom, label: 'Custom key'),
+              ],
+              onChanged: (v) {
+                if (v != null) {
+                  onChanged(v);
+                }
+              },
             ),
+          ),
+          SizedBox(
+            width: 420,
+            child: custom
+                ? SailTextField(
+                    controller: controller,
+                    hintText: 'xpub, descriptor or address',
+                    helperText: address.isEmpty ? null : 'Recovers to $address',
+                    monospace: true,
+                  )
+                : SailTextField(
+                    controller: TextEditingController(text: defaultKey),
+                    hintText: 'Waiting for the wallet',
+                    helperText: 'The first taproot address of this wallet; restored by your 12 words.',
+                    readOnly: true,
+                    monospace: true,
+                  ),
           ),
           SailText.secondary13(
             "This key can cancel an attacker's slow withdrawal from your vault.\n"
@@ -325,11 +417,11 @@ class _KeyTwo extends StatelessWidget {
 }
 
 class _ExitSpeedRow extends StatelessWidget {
-  final _ExitSpeed speed;
+  final int? choice;
   final TextEditingController customDelay;
-  final ValueChanged<_ExitSpeed> onChanged;
+  final ValueChanged<int?> onChanged;
 
-  const _ExitSpeedRow({required this.speed, required this.customDelay, required this.onChanged});
+  const _ExitSpeedRow({required this.choice, required this.customDelay, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -340,28 +432,24 @@ class _ExitSpeedRow extends StatelessWidget {
           spacing: SailStyleValues.padding16,
           children: [
             SailText.primary13('Vault Exit Speed:', bold: true),
-            SailRadioButton<_ExitSpeed>(
-              value: _ExitSpeed.twoWeeks,
-              groupValue: speed,
-              label: '2 weeks (recommended)',
-              onChanged: onChanged,
-            ),
-            SailRadioButton<_ExitSpeed>(
-              value: _ExitSpeed.custom,
-              groupValue: speed,
-              label: 'Custom',
-              onChanged: onChanged,
-            ),
             SizedBox(
-              width: 160,
-              child: SailTextField(
-                controller: customDelay,
-                hintText: 'Blocks',
-                suffix: 'blocks',
-                enabled: speed == _ExitSpeed.custom,
-                textFieldType: TextFieldType.number,
+              width: 300,
+              child: SailDropdownButton<int?>(
+                value: choice,
+                items: [for (final d in _delayMenu) SailDropdownItem(value: d, label: _delayLabel(d))],
+                onChanged: onChanged,
               ),
             ),
+            if (choice == null)
+              SizedBox(
+                width: 160,
+                child: SailTextField(
+                  controller: customDelay,
+                  hintText: 'Blocks',
+                  suffix: 'blocks',
+                  textFieldType: TextFieldType.number,
+                ),
+              ),
           ],
         ),
         SailRow(

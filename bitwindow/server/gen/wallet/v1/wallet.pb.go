@@ -824,9 +824,12 @@ type UnspentOutput struct {
 	Confirmations int32 `protobuf:"varint,12,opt,name=confirmations,proto3" json:"confirmations,omitempty"`
 	// What kind of coin this is. P2QH and vault coins are held by the BIP360+
 	// enforcer and are not spendable by an ordinary send.
-	Kind          UtxoKind `protobuf:"varint,13,opt,name=kind,proto3,enum=wallet.v1.UtxoKind" json:"kind,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Kind UtxoKind `protobuf:"varint,13,opt,name=kind,proto3,enum=wallet.v1.UtxoKind" json:"kind,omitempty"`
+	// Set while a spend of this P2QH coin waits in the BIP360+ enforcer's block
+	// template.
+	PendingSpendTxid string `protobuf:"bytes,14,opt,name=pending_spend_txid,json=pendingSpendTxid,proto3" json:"pending_spend_txid,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *UnspentOutput) Reset() {
@@ -948,6 +951,13 @@ func (x *UnspentOutput) GetKind() UtxoKind {
 		return x.Kind
 	}
 	return UtxoKind_UTXO_KIND_UNSPECIFIED
+}
+
+func (x *UnspentOutput) GetPendingSpendTxid() string {
+	if x != nil {
+		return x.PendingSpendTxid
+	}
+	return ""
 }
 
 type ListUnspentResponse struct {
@@ -4468,7 +4478,7 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	"\x11confirmed_satoshi\x18\x01 \x01(\x04R\x10confirmedSatoshi\x12'\n" +
 	"\x0fpending_satoshi\x18\x02 \x01(\x04R\x0ependingSatoshi\"\\\n" +
 	"\x18ListTransactionsResponse\x12@\n" +
-	"\ftransactions\x18\x01 \x03(\v2\x1c.wallet.v1.WalletTransactionR\ftransactions\"\x93\x04\n" +
+	"\ftransactions\x18\x01 \x03(\v2\x1c.wallet.v1.WalletTransactionR\ftransactions\"\xc1\x04\n" +
 	"\rUnspentOutput\x12\x16\n" +
 	"\x06output\x18\x01 \x01(\tR\x06output\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x14\n" +
@@ -4488,7 +4498,8 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	" \x01(\x05R\x06height\x12,\n" +
 	"\x12input_weight_units\x18\v \x01(\x05R\x10inputWeightUnits\x12$\n" +
 	"\rconfirmations\x18\f \x01(\x05R\rconfirmations\x12'\n" +
-	"\x04kind\x18\r \x01(\x0e2\x13.wallet.v1.UtxoKindR\x04kindB\x0e\n" +
+	"\x04kind\x18\r \x01(\x0e2\x13.wallet.v1.UtxoKindR\x04kind\x12,\n" +
+	"\x12pending_spend_txid\x18\x0e \x01(\tR\x10pendingSpendTxidB\x0e\n" +
 	"\f_denial_infoB\r\n" +
 	"\v_splittable\"E\n" +
 	"\x13ListUnspentResponse\x12.\n" +

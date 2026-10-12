@@ -33,6 +33,7 @@ class Cusf2Page extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!activated) _NetworkNote(network: network),
+            if (_provider.recovering) _RecoveryNote(found: _provider.recoveredOutputs),
             _EnforcerGate(
               rpc: _rpc,
               provider: _provider,
@@ -81,6 +82,33 @@ class _NetworkNote extends StatelessWidget {
           Expanded(
             child: SailText.primary13(
               "Note: This CUSF hasn't activated on ${network.toDisplayName()} yet -- only L2L-Signet.",
+              overflow: TextOverflow.visible,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shown while the enforcer scans the derived keys for coins.
+class _RecoveryNote extends StatelessWidget {
+  final int found;
+
+  const _RecoveryNote({required this.found});
+
+  @override
+  Widget build(BuildContext context) {
+    return SailCard(
+      padding: true,
+      bottomPadding: true,
+      child: SailRow(
+        spacing: SailStyleValues.padding08,
+        children: [
+          const SizedBox(width: 16, height: 16, child: LoadingIndicator()),
+          Expanded(
+            child: SailText.primary13(
+              'Recovering quantum addresses… found $found',
               overflow: TextOverflow.visible,
             ),
           ),

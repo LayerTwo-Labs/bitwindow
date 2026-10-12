@@ -24,6 +24,8 @@ export 'walletmanager.pb.dart';
 abstract class WalletManagerServiceBase extends $pb.GeneratedService {
   $async.Future<$19.GetWalletStatusResponse> getWalletStatus($pb.ServerContext ctx, $19.GetWalletStatusRequest request);
   $async.Future<$19.GetP2qhStatusResponse> getP2qhStatus($pb.ServerContext ctx, $19.GetP2qhStatusRequest request);
+  $async.Future<$19.GetVaultDefaultsResponse> getVaultDefaults($pb.ServerContext ctx, $19.GetVaultDefaultsRequest request);
+  $async.Future<$19.SetVaultConfigResponse> setVaultConfig($pb.ServerContext ctx, $19.SetVaultConfigRequest request);
   $async.Future<$19.ListSidechainDepositsResponse> listSidechainDeposits($pb.ServerContext ctx, $19.ListSidechainDepositsRequest request);
   $async.Future<$19.GetSidechainDepositTotalsResponse> getSidechainDepositTotals($pb.ServerContext ctx, $19.GetSidechainDepositTotalsRequest request);
   $async.Future<$19.GetNodeModeResponse> getNodeMode($pb.ServerContext ctx, $19.GetNodeModeRequest request);
@@ -99,6 +101,8 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
     switch (methodName) {
       case 'GetWalletStatus': return $19.GetWalletStatusRequest();
       case 'GetP2qhStatus': return $19.GetP2qhStatusRequest();
+      case 'GetVaultDefaults': return $19.GetVaultDefaultsRequest();
+      case 'SetVaultConfig': return $19.SetVaultConfigRequest();
       case 'ListSidechainDeposits': return $19.ListSidechainDepositsRequest();
       case 'GetSidechainDepositTotals': return $19.GetSidechainDepositTotalsRequest();
       case 'GetNodeMode': return $19.GetNodeModeRequest();
@@ -177,6 +181,8 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
     switch (methodName) {
       case 'GetWalletStatus': return this.getWalletStatus(ctx, request as $19.GetWalletStatusRequest);
       case 'GetP2qhStatus': return this.getP2qhStatus(ctx, request as $19.GetP2qhStatusRequest);
+      case 'GetVaultDefaults': return this.getVaultDefaults(ctx, request as $19.GetVaultDefaultsRequest);
+      case 'SetVaultConfig': return this.setVaultConfig(ctx, request as $19.SetVaultConfigRequest);
       case 'ListSidechainDeposits': return this.listSidechainDeposits(ctx, request as $19.ListSidechainDepositsRequest);
       case 'GetSidechainDepositTotals': return this.getSidechainDepositTotals(ctx, request as $19.GetSidechainDepositTotalsRequest);
       case 'GetNodeMode': return this.getNodeMode(ctx, request as $19.GetNodeModeRequest);

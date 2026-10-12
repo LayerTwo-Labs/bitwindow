@@ -40,6 +40,12 @@ const (
 	// WalletManagerServiceGetP2QhStatusProcedure is the fully-qualified name of the
 	// WalletManagerService's GetP2qhStatus RPC.
 	WalletManagerServiceGetP2QhStatusProcedure = "/walletmanager.v1.WalletManagerService/GetP2qhStatus"
+	// WalletManagerServiceGetVaultDefaultsProcedure is the fully-qualified name of the
+	// WalletManagerService's GetVaultDefaults RPC.
+	WalletManagerServiceGetVaultDefaultsProcedure = "/walletmanager.v1.WalletManagerService/GetVaultDefaults"
+	// WalletManagerServiceSetVaultConfigProcedure is the fully-qualified name of the
+	// WalletManagerService's SetVaultConfig RPC.
+	WalletManagerServiceSetVaultConfigProcedure = "/walletmanager.v1.WalletManagerService/SetVaultConfig"
 	// WalletManagerServiceListSidechainDepositsProcedure is the fully-qualified name of the
 	// WalletManagerService's ListSidechainDeposits RPC.
 	WalletManagerServiceListSidechainDepositsProcedure = "/walletmanager.v1.WalletManagerService/ListSidechainDeposits"
@@ -258,6 +264,10 @@ type WalletManagerServiceClient interface {
 	GetWalletStatus(context.Context, *connect.Request[v1.GetWalletStatusRequest]) (*connect.Response[v1.GetWalletStatusResponse], error)
 	// The BIP360+ enforcer's view of the active wallet's post-quantum keys.
 	GetP2QhStatus(context.Context, *connect.Request[v1.GetP2QhStatusRequest]) (*connect.Response[v1.GetP2QhStatusResponse], error)
+	// The vault settings a wallet starts from, and the record of the vault it
+	// configured so a backup restores it.
+	GetVaultDefaults(context.Context, *connect.Request[v1.GetVaultDefaultsRequest]) (*connect.Response[v1.GetVaultDefaultsResponse], error)
+	SetVaultConfig(context.Context, *connect.Request[v1.SetVaultConfigRequest]) (*connect.Response[v1.SetVaultConfigResponse], error)
 	// How much of Bitcoin this install runs. The frontend asks the user before
 	// it boots anything, and blocks until GetNodeMode reports a mode.
 	// Deposits this install made to a sidechain treasury. An M5 is an ordinary
@@ -401,6 +411,18 @@ func NewWalletManagerServiceClient(httpClient connect.HTTPClient, baseURL string
 			httpClient,
 			baseURL+WalletManagerServiceGetP2QhStatusProcedure,
 			connect.WithSchema(walletManagerServiceMethods.ByName("GetP2qhStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		getVaultDefaults: connect.NewClient[v1.GetVaultDefaultsRequest, v1.GetVaultDefaultsResponse](
+			httpClient,
+			baseURL+WalletManagerServiceGetVaultDefaultsProcedure,
+			connect.WithSchema(walletManagerServiceMethods.ByName("GetVaultDefaults")),
+			connect.WithClientOptions(opts...),
+		),
+		setVaultConfig: connect.NewClient[v1.SetVaultConfigRequest, v1.SetVaultConfigResponse](
+			httpClient,
+			baseURL+WalletManagerServiceSetVaultConfigProcedure,
+			connect.WithSchema(walletManagerServiceMethods.ByName("SetVaultConfig")),
 			connect.WithClientOptions(opts...),
 		),
 		listSidechainDeposits: connect.NewClient[v1.ListSidechainDepositsRequest, v1.ListSidechainDepositsResponse](
@@ -830,6 +852,8 @@ func NewWalletManagerServiceClient(httpClient connect.HTTPClient, baseURL string
 type walletManagerServiceClient struct {
 	getWalletStatus              *connect.Client[v1.GetWalletStatusRequest, v1.GetWalletStatusResponse]
 	getP2QhStatus                *connect.Client[v1.GetP2QhStatusRequest, v1.GetP2QhStatusResponse]
+	getVaultDefaults             *connect.Client[v1.GetVaultDefaultsRequest, v1.GetVaultDefaultsResponse]
+	setVaultConfig               *connect.Client[v1.SetVaultConfigRequest, v1.SetVaultConfigResponse]
 	listSidechainDeposits        *connect.Client[v1.ListSidechainDepositsRequest, v1.ListSidechainDepositsResponse]
 	getSidechainDepositTotals    *connect.Client[v1.GetSidechainDepositTotalsRequest, v1.GetSidechainDepositTotalsResponse]
 	getNodeMode                  *connect.Client[v1.GetNodeModeRequest, v1.GetNodeModeResponse]
@@ -910,6 +934,16 @@ func (c *walletManagerServiceClient) GetWalletStatus(ctx context.Context, req *c
 // GetP2QhStatus calls walletmanager.v1.WalletManagerService.GetP2qhStatus.
 func (c *walletManagerServiceClient) GetP2QhStatus(ctx context.Context, req *connect.Request[v1.GetP2QhStatusRequest]) (*connect.Response[v1.GetP2QhStatusResponse], error) {
 	return c.getP2QhStatus.CallUnary(ctx, req)
+}
+
+// GetVaultDefaults calls walletmanager.v1.WalletManagerService.GetVaultDefaults.
+func (c *walletManagerServiceClient) GetVaultDefaults(ctx context.Context, req *connect.Request[v1.GetVaultDefaultsRequest]) (*connect.Response[v1.GetVaultDefaultsResponse], error) {
+	return c.getVaultDefaults.CallUnary(ctx, req)
+}
+
+// SetVaultConfig calls walletmanager.v1.WalletManagerService.SetVaultConfig.
+func (c *walletManagerServiceClient) SetVaultConfig(ctx context.Context, req *connect.Request[v1.SetVaultConfigRequest]) (*connect.Response[v1.SetVaultConfigResponse], error) {
+	return c.setVaultConfig.CallUnary(ctx, req)
 }
 
 // ListSidechainDeposits calls walletmanager.v1.WalletManagerService.ListSidechainDeposits.
@@ -1270,6 +1304,10 @@ type WalletManagerServiceHandler interface {
 	GetWalletStatus(context.Context, *connect.Request[v1.GetWalletStatusRequest]) (*connect.Response[v1.GetWalletStatusResponse], error)
 	// The BIP360+ enforcer's view of the active wallet's post-quantum keys.
 	GetP2QhStatus(context.Context, *connect.Request[v1.GetP2QhStatusRequest]) (*connect.Response[v1.GetP2QhStatusResponse], error)
+	// The vault settings a wallet starts from, and the record of the vault it
+	// configured so a backup restores it.
+	GetVaultDefaults(context.Context, *connect.Request[v1.GetVaultDefaultsRequest]) (*connect.Response[v1.GetVaultDefaultsResponse], error)
+	SetVaultConfig(context.Context, *connect.Request[v1.SetVaultConfigRequest]) (*connect.Response[v1.SetVaultConfigResponse], error)
 	// How much of Bitcoin this install runs. The frontend asks the user before
 	// it boots anything, and blocks until GetNodeMode reports a mode.
 	// Deposits this install made to a sidechain treasury. An M5 is an ordinary
@@ -1409,6 +1447,18 @@ func NewWalletManagerServiceHandler(svc WalletManagerServiceHandler, opts ...con
 		WalletManagerServiceGetP2QhStatusProcedure,
 		svc.GetP2QhStatus,
 		connect.WithSchema(walletManagerServiceMethods.ByName("GetP2qhStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	walletManagerServiceGetVaultDefaultsHandler := connect.NewUnaryHandler(
+		WalletManagerServiceGetVaultDefaultsProcedure,
+		svc.GetVaultDefaults,
+		connect.WithSchema(walletManagerServiceMethods.ByName("GetVaultDefaults")),
+		connect.WithHandlerOptions(opts...),
+	)
+	walletManagerServiceSetVaultConfigHandler := connect.NewUnaryHandler(
+		WalletManagerServiceSetVaultConfigProcedure,
+		svc.SetVaultConfig,
+		connect.WithSchema(walletManagerServiceMethods.ByName("SetVaultConfig")),
 		connect.WithHandlerOptions(opts...),
 	)
 	walletManagerServiceListSidechainDepositsHandler := connect.NewUnaryHandler(
@@ -1837,6 +1887,10 @@ func NewWalletManagerServiceHandler(svc WalletManagerServiceHandler, opts ...con
 			walletManagerServiceGetWalletStatusHandler.ServeHTTP(w, r)
 		case WalletManagerServiceGetP2QhStatusProcedure:
 			walletManagerServiceGetP2QhStatusHandler.ServeHTTP(w, r)
+		case WalletManagerServiceGetVaultDefaultsProcedure:
+			walletManagerServiceGetVaultDefaultsHandler.ServeHTTP(w, r)
+		case WalletManagerServiceSetVaultConfigProcedure:
+			walletManagerServiceSetVaultConfigHandler.ServeHTTP(w, r)
 		case WalletManagerServiceListSidechainDepositsProcedure:
 			walletManagerServiceListSidechainDepositsHandler.ServeHTTP(w, r)
 		case WalletManagerServiceGetSidechainDepositTotalsProcedure:
@@ -1992,6 +2046,14 @@ func (UnimplementedWalletManagerServiceHandler) GetWalletStatus(context.Context,
 
 func (UnimplementedWalletManagerServiceHandler) GetP2QhStatus(context.Context, *connect.Request[v1.GetP2QhStatusRequest]) (*connect.Response[v1.GetP2QhStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("walletmanager.v1.WalletManagerService.GetP2qhStatus is not implemented"))
+}
+
+func (UnimplementedWalletManagerServiceHandler) GetVaultDefaults(context.Context, *connect.Request[v1.GetVaultDefaultsRequest]) (*connect.Response[v1.GetVaultDefaultsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("walletmanager.v1.WalletManagerService.GetVaultDefaults is not implemented"))
+}
+
+func (UnimplementedWalletManagerServiceHandler) SetVaultConfig(context.Context, *connect.Request[v1.SetVaultConfigRequest]) (*connect.Response[v1.SetVaultConfigResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("walletmanager.v1.WalletManagerService.SetVaultConfig is not implemented"))
 }
 
 func (UnimplementedWalletManagerServiceHandler) ListSidechainDeposits(context.Context, *connect.Request[v1.ListSidechainDepositsRequest]) (*connect.Response[v1.ListSidechainDepositsResponse], error) {

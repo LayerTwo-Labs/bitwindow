@@ -1,4 +1,5 @@
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
+import 'package:bitwindow/pages/cusf2/quantum_tab.dart' show queuedSpendLabel;
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
 import 'package:bitwindow/pages/wallet/widgets/utxo_distribution_chart.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
@@ -472,10 +473,12 @@ class _UTXOTableState extends State<UTXOTable> {
                       : const SizedBox(width: 14),
                 ),
                 SailTableCell(
-                  value: utxo.confirmations == 0
+                  value: utxo.pendingSpendTxid.isNotEmpty
+                      ? queuedSpendLabel
+                      : utxo.confirmations == 0
                       ? 'Pending'
                       : (utxo.hasReceivedAt() ? formatDate(utxo.receivedAt.toDateTime().toLocal()) : '—'),
-                  textColor: utxo.confirmations == 0 ? theme.colors.orange : null,
+                  textColor: utxo.pendingSpendTxid.isNotEmpty || utxo.confirmations == 0 ? theme.colors.orange : null,
                 ),
                 SailTableCell(
                   value: utxoKindLabel(utxo.kind),

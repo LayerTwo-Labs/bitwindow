@@ -42,6 +42,12 @@ class _QuantumTabState extends State<QuantumTab> {
                 subtitle:
                     'Red outputs in your wallet can be spent by a quantum computer. Sweep them into a P2QH output.',
                 error: _provider.error,
+                widgetHeaderEnd: SailButton(
+                  label: _provider.recovering ? 'Scanning…' : 'Rescan',
+                  variant: ButtonVariant.outline,
+                  small: true,
+                  onPressed: _provider.rpc.connected && !_provider.recovering ? _rescan : null,
+                ),
                 child: SailSkeletonizer(
                   description: 'Waiting for the BIP360+ enforcer..',
                   enabled: !_provider.rpc.connected,
@@ -77,6 +83,19 @@ class _QuantumTabState extends State<QuantumTab> {
         );
       },
     );
+  }
+
+  Future<void> _rescan() async {
+    try {
+      final found = await _provider.rescan();
+      if (mounted) {
+        showSnackBar(context, 'Rescan found $found quantum addresses holding coins');
+      }
+    } catch (e) {
+      if (mounted) {
+        showSnackBar(context, 'Rescan failed: $e');
+      }
+    }
   }
 
   Future<void> _sweep(_UtxoRow row) async {
@@ -163,6 +182,9 @@ String _schemeDescription(b360.P2qhScheme scheme) => switch (scheme) {
   _ => 'Plain secp256k1 Schnorr inside a P2QH output. Exercises the path without quantum resistance.',
 };
 
+/// Status of a P2QH output whose spend sits in the enforcer's block template.
+const queuedSpendLabel = 'Queued — waiting for a BIP360+ block';
+
 /// One table row: a plain wallet UTXO or a P2QH output, both wallet coins.
 class _UtxoRow {
   final UnspentOutput utxo;
@@ -172,6 +194,7 @@ class _UtxoRow {
   _UtxoRow.p2qh(this.utxo) : protected = true;
 
   String get id => utxo.output;
+  bool get queued => utxo.pendingSpendTxid.isNotEmpty;
   Int64 get valueSats => utxo.valueSats;
   String get address => utxo.address;
   String get txid => utxo.output.split(':').first;
@@ -192,6 +215,7 @@ class _UtxoTable extends StatelessWidget {
       getRowId: (i) => rows[i].id,
       rowCount: rows.length,
       rowBackgroundColor: (i) => rows[i].protected ? null : theme.colors.error.withValues(alpha: 0.15),
+      minColumnWidths: const {3: 220, 4: 80},
       emptyPlaceholder: 'No outputs yet.',
       headerBuilder: (context) => const [
         SailTableHeaderCell(name: 'Output'),
@@ -211,8 +235,16 @@ class _UtxoTable extends StatelessWidget {
           SailTableCell(value: row.address, copyValue: row.address, monospace: true),
           SailTableCell(value: formatBitcoin(satoshiToBTC(row.valueSats.toInt()))),
           SailTableCell(
-            value: row.protected ? 'Quantum-resistant' : 'Vulnerable',
-            textColor: row.protected ? theme.colors.success : theme.colors.error,
+            value: row.queued
+                ? queuedSpendLabel
+                : row.protected
+                ? 'Quantum-resistant'
+                : 'Vulnerable',
+            textColor: row.queued
+                ? theme.colors.orange
+                : row.protected
+                ? theme.colors.success
+                : theme.colors.error,
           ),
           SailTableCell(
             value: '',
@@ -221,7 +253,7 @@ class _UtxoTable extends StatelessWidget {
                     label: 'send',
                     variant: ButtonVariant.outline,
                     insideTable: true,
-                    onPressed: () => onSpend(row),
+                    onPressed: row.queued ? null : () => onSpend(row),
                   )
                 : SailButton(label: 'sweep', insideTable: true, onPressed: () => onSweep(row)),
           ),

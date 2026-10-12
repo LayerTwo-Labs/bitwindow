@@ -583,6 +583,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) GetTransactionDetails(arg0
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTransactionDetails", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetTransactionDetails), arg0, arg1)
 }
 
+// GetVaultDefaults mocks base method.
+func (m *MockWalletManagerServiceClient) GetVaultDefaults(arg0 context.Context, arg1 *connect.Request[walletmanagerv1.GetVaultDefaultsRequest]) (*connect.Response[walletmanagerv1.GetVaultDefaultsResponse], error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetVaultDefaults", arg0, arg1)
+	ret0, _ := ret[0].(*connect.Response[walletmanagerv1.GetVaultDefaultsResponse])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetVaultDefaults indicates an expected call of GetVaultDefaults.
+func (mr *MockWalletManagerServiceClientMockRecorder) GetVaultDefaults(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetVaultDefaults", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetVaultDefaults), arg0, arg1)
+}
+
 // GetWalletSeed mocks base method.
 func (m *MockWalletManagerServiceClient) GetWalletSeed(arg0 context.Context, arg1 *connect.Request[walletmanagerv1.GetWalletSeedRequest]) (*connect.Response[walletmanagerv1.GetWalletSeedResponse], error) {
 	m.ctrl.T.Helper()
@@ -986,6 +1001,21 @@ func (m *MockWalletManagerServiceClient) SetTorConfig(arg0 context.Context, arg1
 func (mr *MockWalletManagerServiceClientMockRecorder) SetTorConfig(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetTorConfig", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).SetTorConfig), arg0, arg1)
+}
+
+// SetVaultConfig mocks base method.
+func (m *MockWalletManagerServiceClient) SetVaultConfig(arg0 context.Context, arg1 *connect.Request[walletmanagerv1.SetVaultConfigRequest]) (*connect.Response[walletmanagerv1.SetVaultConfigResponse], error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetVaultConfig", arg0, arg1)
+	ret0, _ := ret[0].(*connect.Response[walletmanagerv1.SetVaultConfigResponse])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetVaultConfig indicates an expected call of SetVaultConfig.
+func (mr *MockWalletManagerServiceClientMockRecorder) SetVaultConfig(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetVaultConfig", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).SetVaultConfig), arg0, arg1)
 }
 
 // SignPsbt mocks base method.
@@ -1687,6 +1717,21 @@ func (mr *MockWalletManagerServiceHandlerMockRecorder) GetTransactionDetails(arg
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTransactionDetails", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetTransactionDetails), arg0, arg1)
 }
 
+// GetVaultDefaults mocks base method.
+func (m *MockWalletManagerServiceHandler) GetVaultDefaults(arg0 context.Context, arg1 *connect.Request[walletmanagerv1.GetVaultDefaultsRequest]) (*connect.Response[walletmanagerv1.GetVaultDefaultsResponse], error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetVaultDefaults", arg0, arg1)
+	ret0, _ := ret[0].(*connect.Response[walletmanagerv1.GetVaultDefaultsResponse])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetVaultDefaults indicates an expected call of GetVaultDefaults.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) GetVaultDefaults(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetVaultDefaults", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetVaultDefaults), arg0, arg1)
+}
+
 // GetWalletSeed mocks base method.
 func (m *MockWalletManagerServiceHandler) GetWalletSeed(arg0 context.Context, arg1 *connect.Request[walletmanagerv1.GetWalletSeedRequest]) (*connect.Response[walletmanagerv1.GetWalletSeedResponse], error) {
 	m.ctrl.T.Helper()
@@ -2089,6 +2134,21 @@ func (m *MockWalletManagerServiceHandler) SetTorConfig(arg0 context.Context, arg
 func (mr *MockWalletManagerServiceHandlerMockRecorder) SetTorConfig(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetTorConfig", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).SetTorConfig), arg0, arg1)
+}
+
+// SetVaultConfig mocks base method.
+func (m *MockWalletManagerServiceHandler) SetVaultConfig(arg0 context.Context, arg1 *connect.Request[walletmanagerv1.SetVaultConfigRequest]) (*connect.Response[walletmanagerv1.SetVaultConfigResponse], error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetVaultConfig", arg0, arg1)
+	ret0, _ := ret[0].(*connect.Response[walletmanagerv1.SetVaultConfigResponse])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetVaultConfig indicates an expected call of SetVaultConfig.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) SetVaultConfig(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetVaultConfig", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).SetVaultConfig), arg0, arg1)
 }
 
 // SignPsbt mocks base method.

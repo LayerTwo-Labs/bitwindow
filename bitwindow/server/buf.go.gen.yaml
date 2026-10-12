@@ -22,7 +22,7 @@ plugins:
 
   # Generates client and server stubs for connectrpc.com/connect.
   # Compatible with the gRPC, gRPC-Web, and Connect RPC protocols.
-  - remote: buf.build/connectrpc/go
+  - remote: buf.build/connectrpc/go:v1.19.1
     out: gen
     opt:
       - paths=source_relative

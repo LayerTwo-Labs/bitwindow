@@ -66,6 +66,15 @@ type WalletData struct {
 	// carry a mnemonic or xprv are held on disk and can sign; the rest are
 	// watch-only legs.
 	Multisig *MultisigWalletData `json:"multisig,omitempty"`
+	// Vault is the BIP 345 vault the BIP360+ enforcer holds for this wallet,
+	// kept here so a BitWindow backup restores it.
+	Vault *VaultConfig `json:"vault,omitempty"`
+}
+
+// VaultConfig names a vault: Key #2 and the withdrawal delay.
+type VaultConfig struct {
+	RecoveryKey      string `json:"recovery_key"`
+	SpendDelayBlocks uint32 `json:"spend_delay_blocks"`
 }
 
 // MultisigWalletData is the multisig policy stored in wallet.json. The wallet's

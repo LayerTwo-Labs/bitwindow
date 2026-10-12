@@ -702,6 +702,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     $core.int? inputWeightUnits,
     $core.int? confirmations,
     UtxoKind? kind,
+    $core.String? pendingSpendTxid,
   }) {
     final $result = create();
     if (output != null) {
@@ -743,6 +744,9 @@ class UnspentOutput extends $pb.GeneratedMessage {
     if (kind != null) {
       $result.kind = kind;
     }
+    if (pendingSpendTxid != null) {
+      $result.pendingSpendTxid = pendingSpendTxid;
+    }
     return $result;
   }
   UnspentOutput._() : super();
@@ -763,6 +767,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     ..a<$core.int>(11, _omitFieldNames ? '' : 'inputWeightUnits', $pb.PbFieldType.O3)
     ..a<$core.int>(12, _omitFieldNames ? '' : 'confirmations', $pb.PbFieldType.O3)
     ..e<UtxoKind>(13, _omitFieldNames ? '' : 'kind', $pb.PbFieldType.OE, defaultOrMaker: UtxoKind.UTXO_KIND_UNSPECIFIED, valueOf: UtxoKind.valueOf, enumValues: UtxoKind.values)
+    ..aOS(14, _omitFieldNames ? '' : 'pendingSpendTxid')
     ..hasRequiredFields = false
   ;
 
@@ -923,6 +928,17 @@ class UnspentOutput extends $pb.GeneratedMessage {
   $core.bool hasKind() => $_has(12);
   @$pb.TagNumber(13)
   void clearKind() => clearField(13);
+
+  /// Set while a spend of this P2QH coin waits in the BIP360+ enforcer's block
+  /// template.
+  @$pb.TagNumber(14)
+  $core.String get pendingSpendTxid => $_getSZ(13);
+  @$pb.TagNumber(14)
+  set pendingSpendTxid($core.String v) { $_setString(13, v); }
+  @$pb.TagNumber(14)
+  $core.bool hasPendingSpendTxid() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearPendingSpendTxid() => clearField(14);
 }
 
 class ListUnspentResponse extends $pb.GeneratedMessage {

@@ -11,6 +11,10 @@ service WalletManagerService {
   rpc GetWalletStatus(GetWalletStatusRequest) returns (GetWalletStatusResponse);
   // The BIP360+ enforcer's view of the active wallet's post-quantum keys.
   rpc GetP2qhStatus(GetP2qhStatusRequest) returns (GetP2qhStatusResponse);
+  // The vault settings a wallet starts from, and the record of the vault it
+  // configured so a backup restores it.
+  rpc GetVaultDefaults(GetVaultDefaultsRequest) returns (GetVaultDefaultsResponse);
+  rpc SetVaultConfig(SetVaultConfigRequest) returns (SetVaultConfigResponse);
   // How much of Bitcoin this install runs. The frontend asks the user before
   // it boots anything, and blocks until GetNodeMode reports a mode.
   // Deposits this install made to a sidechain treasury. An M5 is an ordinary
@@ -165,6 +169,23 @@ message GetP2qhStatusResponse {
   // Spends queued for the enforcer's block template, not yet mined.
   uint32 pending_spends = 5;
 }
+
+message GetVaultDefaultsRequest {}
+message GetVaultDefaultsResponse {
+  // The active wallet's first BIP86 receive address: the default Key #2.
+  string recovery_address = 1;
+  // Withdrawal delays the UI offers, in blocks.
+  repeated uint32 delays = 2;
+  // The vault recorded for the active wallet, empty when none is.
+  string recovery_key = 3;
+  uint32 spend_delay_blocks = 4;
+}
+
+message SetVaultConfigRequest {
+  string recovery_key = 1;
+  uint32 spend_delay_blocks = 2;
+}
+message SetVaultConfigResponse {}
 
 message GetWalletStatusRequest {}
 

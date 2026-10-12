@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sync"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/btcsuite/btcd/chaincfg"
@@ -18,12 +19,53 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 )
 
-// fakeBip360 records every root the orchestrator pushes.
+// vaultCall is one ConfigureVault request the fake saw.
+type vaultCall struct {
+	key   string
+	delay uint32
+	probe bool
+}
+
+// fakeBip360 records every root the orchestrator pushes and every vault it
+// configures. A probe discovers outputs only at discoverDelay.
 type fakeBip360 struct {
 	enforcerrpc.UnimplementedBip360ServiceHandler
-	port  int
-	mu    sync.Mutex
-	roots []string
+	port          int
+	discoverDelay uint32
+	mu            sync.Mutex
+	roots         []string
+	vaults        []vaultCall
+	configured    bool
+}
+
+func (f *fakeBip360) GetVaultInfo(context.Context, *connect.Request[enforcerpb.GetVaultInfoRequest]) (*connect.Response[enforcerpb.GetVaultInfoResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	res := &enforcerpb.GetVaultInfoResponse{}
+	if f.configured {
+		res.Config = &enforcerpb.VaultConfig{}
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (f *fakeBip360) ConfigureVault(_ context.Context, req *connect.Request[enforcerpb.ConfigureVaultRequest]) (*connect.Response[enforcerpb.ConfigureVaultResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.vaults = append(f.vaults, vaultCall{req.Msg.RecoveryKey, req.Msg.SpendDelayBlocks, req.Msg.Probe})
+	res := &enforcerpb.ConfigureVaultResponse{}
+	if req.Msg.SpendDelayBlocks == f.discoverDelay {
+		res.DiscoveredOutputs = 1
+	}
+	if !req.Msg.Probe {
+		f.configured = true
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (f *fakeBip360) Vaults() []vaultCall {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]vaultCall(nil), f.vaults...)
 }
 
 func (f *fakeBip360) SetP2QhRoot(_ context.Context, req *connect.Request[enforcerpb.SetP2QhRootRequest]) (*connect.Response[enforcerpb.SetP2QhRootResponse], error) {
@@ -138,4 +180,48 @@ func freePort(t *testing.T) int {
 	port := ln.Addr().(*net.TCPAddr).Port
 	require.NoError(t, ln.Close())
 	return port
+}
+
+func TestEnsureP2qhRootRestoresTheVault(t *testing.T) {
+	t.Run("probes the default key with each delay", func(t *testing.T) {
+		fake := &fakeBip360{discoverDelay: 1008}
+		o, svc := newRootTestOrchestrator(t, serveFakeBip360(t, fake))
+		w, err := svc.CreateElectrumWallet("A", nil, nil, "", "", "", "", 0, "")
+		require.NoError(t, err)
+		addr, err := wallet.DefaultVaultRecoveryAddress(w, &chaincfg.SigNetParams)
+		require.NoError(t, err)
+
+		o.EnsureP2qhRoot(context.Background())
+		require.Eventually(t, func() bool { return len(fake.Vaults()) == 3 }, 5*time.Second, 10*time.Millisecond)
+		assert.Equal(t, []vaultCall{
+			{addr, 144, true},
+			{addr, 1008, true},
+			{addr, 1008, false},
+		}, fake.Vaults())
+		require.Eventually(t, func() bool { return svc.VaultConfig(w.ID) != nil }, 5*time.Second, 10*time.Millisecond)
+		assert.Equal(t, &wallet.VaultConfig{RecoveryKey: addr, SpendDelayBlocks: 1008}, svc.VaultConfig(w.ID))
+	})
+
+	t.Run("uses the recorded vault without probing", func(t *testing.T) {
+		fake := &fakeBip360{}
+		o, svc := newRootTestOrchestrator(t, serveFakeBip360(t, fake))
+		w, err := svc.CreateElectrumWallet("A", nil, nil, "", "", "", "", 0, "")
+		require.NoError(t, err)
+		require.NoError(t, svc.SetVaultConfig(w.ID, wallet.VaultConfig{RecoveryKey: "tb1pcustom", SpendDelayBlocks: 300}))
+
+		o.EnsureP2qhRoot(context.Background())
+		require.Eventually(t, func() bool { return len(fake.Vaults()) == 1 }, 5*time.Second, 10*time.Millisecond)
+		assert.Equal(t, []vaultCall{{"tb1pcustom", 300, false}}, fake.Vaults())
+	})
+
+	t.Run("leaves a configured vault alone", func(t *testing.T) {
+		fake := &fakeBip360{configured: true}
+		o, svc := newRootTestOrchestrator(t, serveFakeBip360(t, fake))
+		_, err := svc.CreateElectrumWallet("A", nil, nil, "", "", "", "", 0, "")
+		require.NoError(t, err)
+
+		o.EnsureP2qhRoot(context.Background())
+		time.Sleep(200 * time.Millisecond)
+		assert.Empty(t, fake.Vaults())
+	})
 }

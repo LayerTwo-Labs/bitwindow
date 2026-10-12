@@ -175,6 +175,9 @@ message UnspentOutput {
   // What kind of coin this is. P2QH and vault coins are held by the BIP360+
   // enforcer and are not spendable by an ordinary send.
   UtxoKind kind = 13;
+  // Set while a spend of this P2QH coin waits in the BIP360+ enforcer's block
+  // template.
+  string pending_spend_txid = 14;
 }
 
 message ListUnspentResponse {

@@ -45,6 +45,42 @@ extension type WalletManagerServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// The vault settings a wallet starts from, and the record of the vault it
+  /// configured so a backup restores it.
+  Future<walletmanagerv1walletmanager.GetVaultDefaultsResponse> getVaultDefaults(
+    walletmanagerv1walletmanager.GetVaultDefaultsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.getVaultDefaults,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  Future<walletmanagerv1walletmanager.SetVaultConfigResponse> setVaultConfig(
+    walletmanagerv1walletmanager.SetVaultConfigRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.setVaultConfig,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// How much of Bitcoin this install runs. The frontend asks the user before
   /// it boots anything, and blocks until GetNodeMode reports a mode.
   /// Deposits this install made to a sidechain treasury. An M5 is an ordinary

@@ -154,6 +154,33 @@ func (h *WalletHandler) GetP2QhStatus(ctx context.Context, req *connect.Request[
 	}), nil
 }
 
+func (h *WalletHandler) GetVaultDefaults(ctx context.Context, req *connect.Request[pb.GetVaultDefaultsRequest]) (*connect.Response[pb.GetVaultDefaultsResponse], error) {
+	addr, walletID, err := h.svc.VaultDefaults(h.bip47NetParams())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	res := &pb.GetVaultDefaultsResponse{RecoveryAddress: addr, Delays: wallet.VaultDelayMenu}
+	if cfg := h.svc.VaultConfig(walletID); cfg != nil {
+		res.RecoveryKey = cfg.RecoveryKey
+		res.SpendDelayBlocks = cfg.SpendDelayBlocks
+	}
+	return connect.NewResponse(res), nil
+}
+
+func (h *WalletHandler) SetVaultConfig(ctx context.Context, req *connect.Request[pb.SetVaultConfigRequest]) (*connect.Response[pb.SetVaultConfigResponse], error) {
+	walletID := h.svc.SidechainWalletID()
+	if walletID == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("no wallet holds a seed"))
+	}
+	if err := h.svc.SetVaultConfig(walletID, wallet.VaultConfig{
+		RecoveryKey:      req.Msg.RecoveryKey,
+		SpendDelayBlocks: req.Msg.SpendDelayBlocks,
+	}); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&pb.SetVaultConfigResponse{}), nil
+}
+
 func (h *WalletHandler) GenerateWallet(ctx context.Context, req *connect.Request[pb.GenerateWalletRequest]) (*connect.Response[pb.GenerateWalletResponse], error) {
 	account, path, err := wallet.ResolveCreateDerivationPath(req.Msg.Account, req.Msg.DerivationPath)
 	if err != nil {

@@ -164,6 +164,223 @@ class GetP2qhStatusResponse extends $pb.GeneratedMessage {
   void clearPendingSpends() => clearField(5);
 }
 
+class GetVaultDefaultsRequest extends $pb.GeneratedMessage {
+  factory GetVaultDefaultsRequest() => create();
+  GetVaultDefaultsRequest._() : super();
+  factory GetVaultDefaultsRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory GetVaultDefaultsRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetVaultDefaultsRequest', package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'), createEmptyInstance: create)
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
+  'Will be removed in next major version')
+  GetVaultDefaultsRequest clone() => GetVaultDefaultsRequest()..mergeFromMessage(this);
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
+  'Will be removed in next major version')
+  GetVaultDefaultsRequest copyWith(void Function(GetVaultDefaultsRequest) updates) => super.copyWith((message) => updates(message as GetVaultDefaultsRequest)) as GetVaultDefaultsRequest;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static GetVaultDefaultsRequest create() => GetVaultDefaultsRequest._();
+  GetVaultDefaultsRequest createEmptyInstance() => create();
+  static $pb.PbList<GetVaultDefaultsRequest> createRepeated() => $pb.PbList<GetVaultDefaultsRequest>();
+  @$core.pragma('dart2js:noInline')
+  static GetVaultDefaultsRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetVaultDefaultsRequest>(create);
+  static GetVaultDefaultsRequest? _defaultInstance;
+}
+
+class GetVaultDefaultsResponse extends $pb.GeneratedMessage {
+  factory GetVaultDefaultsResponse({
+    $core.String? recoveryAddress,
+    $core.Iterable<$core.int>? delays,
+    $core.String? recoveryKey,
+    $core.int? spendDelayBlocks,
+  }) {
+    final $result = create();
+    if (recoveryAddress != null) {
+      $result.recoveryAddress = recoveryAddress;
+    }
+    if (delays != null) {
+      $result.delays.addAll(delays);
+    }
+    if (recoveryKey != null) {
+      $result.recoveryKey = recoveryKey;
+    }
+    if (spendDelayBlocks != null) {
+      $result.spendDelayBlocks = spendDelayBlocks;
+    }
+    return $result;
+  }
+  GetVaultDefaultsResponse._() : super();
+  factory GetVaultDefaultsResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory GetVaultDefaultsResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetVaultDefaultsResponse', package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'), createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'recoveryAddress')
+    ..p<$core.int>(2, _omitFieldNames ? '' : 'delays', $pb.PbFieldType.KU3)
+    ..aOS(3, _omitFieldNames ? '' : 'recoveryKey')
+    ..a<$core.int>(4, _omitFieldNames ? '' : 'spendDelayBlocks', $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
+  'Will be removed in next major version')
+  GetVaultDefaultsResponse clone() => GetVaultDefaultsResponse()..mergeFromMessage(this);
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
+  'Will be removed in next major version')
+  GetVaultDefaultsResponse copyWith(void Function(GetVaultDefaultsResponse) updates) => super.copyWith((message) => updates(message as GetVaultDefaultsResponse)) as GetVaultDefaultsResponse;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static GetVaultDefaultsResponse create() => GetVaultDefaultsResponse._();
+  GetVaultDefaultsResponse createEmptyInstance() => create();
+  static $pb.PbList<GetVaultDefaultsResponse> createRepeated() => $pb.PbList<GetVaultDefaultsResponse>();
+  @$core.pragma('dart2js:noInline')
+  static GetVaultDefaultsResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetVaultDefaultsResponse>(create);
+  static GetVaultDefaultsResponse? _defaultInstance;
+
+  /// The active wallet's first BIP86 receive address: the default Key #2.
+  @$pb.TagNumber(1)
+  $core.String get recoveryAddress => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set recoveryAddress($core.String v) { $_setString(0, v); }
+  @$pb.TagNumber(1)
+  $core.bool hasRecoveryAddress() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRecoveryAddress() => clearField(1);
+
+  /// Withdrawal delays the UI offers, in blocks.
+  @$pb.TagNumber(2)
+  $core.List<$core.int> get delays => $_getList(1);
+
+  /// The vault recorded for the active wallet, empty when none is.
+  @$pb.TagNumber(3)
+  $core.String get recoveryKey => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set recoveryKey($core.String v) { $_setString(2, v); }
+  @$pb.TagNumber(3)
+  $core.bool hasRecoveryKey() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRecoveryKey() => clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get spendDelayBlocks => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set spendDelayBlocks($core.int v) { $_setUnsignedInt32(3, v); }
+  @$pb.TagNumber(4)
+  $core.bool hasSpendDelayBlocks() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSpendDelayBlocks() => clearField(4);
+}
+
+class SetVaultConfigRequest extends $pb.GeneratedMessage {
+  factory SetVaultConfigRequest({
+    $core.String? recoveryKey,
+    $core.int? spendDelayBlocks,
+  }) {
+    final $result = create();
+    if (recoveryKey != null) {
+      $result.recoveryKey = recoveryKey;
+    }
+    if (spendDelayBlocks != null) {
+      $result.spendDelayBlocks = spendDelayBlocks;
+    }
+    return $result;
+  }
+  SetVaultConfigRequest._() : super();
+  factory SetVaultConfigRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory SetVaultConfigRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetVaultConfigRequest', package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'), createEmptyInstance: create)
+    ..aOS(1, _omitFieldNames ? '' : 'recoveryKey')
+    ..a<$core.int>(2, _omitFieldNames ? '' : 'spendDelayBlocks', $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
+  'Will be removed in next major version')
+  SetVaultConfigRequest clone() => SetVaultConfigRequest()..mergeFromMessage(this);
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
+  'Will be removed in next major version')
+  SetVaultConfigRequest copyWith(void Function(SetVaultConfigRequest) updates) => super.copyWith((message) => updates(message as SetVaultConfigRequest)) as SetVaultConfigRequest;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SetVaultConfigRequest create() => SetVaultConfigRequest._();
+  SetVaultConfigRequest createEmptyInstance() => create();
+  static $pb.PbList<SetVaultConfigRequest> createRepeated() => $pb.PbList<SetVaultConfigRequest>();
+  @$core.pragma('dart2js:noInline')
+  static SetVaultConfigRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SetVaultConfigRequest>(create);
+  static SetVaultConfigRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get recoveryKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set recoveryKey($core.String v) { $_setString(0, v); }
+  @$pb.TagNumber(1)
+  $core.bool hasRecoveryKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRecoveryKey() => clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get spendDelayBlocks => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set spendDelayBlocks($core.int v) { $_setUnsignedInt32(1, v); }
+  @$pb.TagNumber(2)
+  $core.bool hasSpendDelayBlocks() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSpendDelayBlocks() => clearField(2);
+}
+
+class SetVaultConfigResponse extends $pb.GeneratedMessage {
+  factory SetVaultConfigResponse() => create();
+  SetVaultConfigResponse._() : super();
+  factory SetVaultConfigResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
+  factory SetVaultConfigResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetVaultConfigResponse', package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'), createEmptyInstance: create)
+    ..hasRequiredFields = false
+  ;
+
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
+  'Will be removed in next major version')
+  SetVaultConfigResponse clone() => SetVaultConfigResponse()..mergeFromMessage(this);
+  @$core.Deprecated(
+  'Using this can add significant overhead to your binary. '
+  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
+  'Will be removed in next major version')
+  SetVaultConfigResponse copyWith(void Function(SetVaultConfigResponse) updates) => super.copyWith((message) => updates(message as SetVaultConfigResponse)) as SetVaultConfigResponse;
+
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SetVaultConfigResponse create() => SetVaultConfigResponse._();
+  SetVaultConfigResponse createEmptyInstance() => create();
+  static $pb.PbList<SetVaultConfigResponse> createRepeated() => $pb.PbList<SetVaultConfigResponse>();
+  @$core.pragma('dart2js:noInline')
+  static SetVaultConfigResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SetVaultConfigResponse>(create);
+  static SetVaultConfigResponse? _defaultInstance;
+}
+
 class GetWalletStatusRequest extends $pb.GeneratedMessage {
   factory GetWalletStatusRequest() => create();
   GetWalletStatusRequest._() : super();
@@ -12935,6 +13152,12 @@ class WalletManagerServiceApi {
   ;
   $async.Future<GetP2qhStatusResponse> getP2qhStatus($pb.ClientContext? ctx, GetP2qhStatusRequest request) =>
     _client.invoke<GetP2qhStatusResponse>(ctx, 'WalletManagerService', 'GetP2qhStatus', request, GetP2qhStatusResponse())
+  ;
+  $async.Future<GetVaultDefaultsResponse> getVaultDefaults($pb.ClientContext? ctx, GetVaultDefaultsRequest request) =>
+    _client.invoke<GetVaultDefaultsResponse>(ctx, 'WalletManagerService', 'GetVaultDefaults', request, GetVaultDefaultsResponse())
+  ;
+  $async.Future<SetVaultConfigResponse> setVaultConfig($pb.ClientContext? ctx, SetVaultConfigRequest request) =>
+    _client.invoke<SetVaultConfigResponse>(ctx, 'WalletManagerService', 'SetVaultConfig', request, SetVaultConfigResponse())
   ;
   $async.Future<ListSidechainDepositsResponse> listSidechainDeposits($pb.ClientContext? ctx, ListSidechainDepositsRequest request) =>
     _client.invoke<ListSidechainDepositsResponse>(ctx, 'WalletManagerService', 'ListSidechainDeposits', request, ListSidechainDepositsResponse())

@@ -790,6 +790,22 @@ class OrchestratorWalletRPC {
     return _unaryClient.getTorConfig(wmpb.GetTorConfigRequest());
   }
 
+  /// The BIP360+ enforcer's view of the active wallet's post-quantum keys.
+  Future<wmpb.GetP2qhStatusResponse> getP2qhStatus() {
+    return _unaryClient.getP2qhStatus(wmpb.GetP2qhStatusRequest());
+  }
+
+  Future<wmpb.GetVaultDefaultsResponse> getVaultDefaults() {
+    return _unaryClient.getVaultDefaults(wmpb.GetVaultDefaultsRequest());
+  }
+
+  /// Record the active wallet's vault so a BitWindow backup restores it.
+  Future<void> setVaultConfig(String recoveryKey, int spendDelayBlocks) {
+    return _unaryClient.setVaultConfig(
+      wmpb.SetVaultConfigRequest(recoveryKey: recoveryKey, spendDelayBlocks: spendDelayBlocks),
+    );
+  }
+
   /// Route (or stop routing) the electrum wallet's chain connections through a
   /// SOCKS5 proxy. When enabling, an empty proxy uses the network default.
   /// Validates connectivity server-side and keeps the previous config on failure.

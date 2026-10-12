@@ -27,6 +27,22 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.GetP2qhStatusResponse.new,
   );
 
+  /// The vault settings a wallet starts from, and the record of the vault it
+  /// configured so a backup restores it.
+  static const getVaultDefaults = connect.Spec(
+    '/$name/GetVaultDefaults',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.GetVaultDefaultsRequest.new,
+    walletmanagerv1walletmanager.GetVaultDefaultsResponse.new,
+  );
+
+  static const setVaultConfig = connect.Spec(
+    '/$name/SetVaultConfig',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.SetVaultConfigRequest.new,
+    walletmanagerv1walletmanager.SetVaultConfigResponse.new,
+  );
+
   /// How much of Bitcoin this install runs. The frontend asks the user before
   /// it boots anything, and blocks until GetNodeMode reports a mode.
   /// Deposits this install made to a sidechain treasury. An M5 is an ordinary
