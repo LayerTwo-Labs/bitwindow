@@ -238,7 +238,7 @@ class _UtxoTable extends StatelessWidget {
             value: row.queued
                 ? queuedSpendLabel
                 : row.protected
-                ? 'Quantum-resistant'
+                ? (row.utxo.label.isEmpty ? 'Quantum-resistant' : row.utxo.label)
                 : 'Vulnerable',
             textColor: row.queued
                 ? theme.colors.orange
