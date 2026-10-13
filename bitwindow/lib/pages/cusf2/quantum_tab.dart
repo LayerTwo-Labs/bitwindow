@@ -215,7 +215,7 @@ class _UtxoTable extends StatelessWidget {
       getRowId: (i) => rows[i].id,
       rowCount: rows.length,
       rowBackgroundColor: (i) => rows[i].protected ? null : theme.colors.error.withValues(alpha: 0.15),
-      minColumnWidths: const {3: 220, 4: 80},
+      minColumnWidths: const {3: 150},
       emptyPlaceholder: 'No outputs yet.',
       headerBuilder: (context) => const [
         SailTableHeaderCell(name: 'Output'),
@@ -232,7 +232,7 @@ class _UtxoTable extends StatelessWidget {
             copyValue: row.id,
             monospace: true,
           ),
-          SailTableCell(value: row.address, copyValue: row.address, monospace: true),
+          SailTableCell(value: truncateMiddle(row.address, keep: 10), copyValue: row.address, monospace: true),
           SailTableCell(value: formatBitcoin(satoshiToBTC(row.valueSats.toInt()))),
           SailTableCell(
             value: row.queued
@@ -248,6 +248,7 @@ class _UtxoTable extends StatelessWidget {
           ),
           SailTableCell(
             value: '',
+            width: 88,
             child: row.protected
                 ? SailButton(
                     label: 'send',

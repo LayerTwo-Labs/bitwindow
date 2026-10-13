@@ -66,7 +66,13 @@ class Bip360pProvider extends ChangeNotifier implements NetworkScoped {
     fetch();
     fetchConfig();
     if (!Environment.isInTest) {
-      _timer = Timer.periodic(const Duration(seconds: 5), (_) => fetch());
+      _timer = Timer.periodic(const Duration(seconds: 5), (_) {
+        fetch();
+        // drivechaind may not have answered when this was constructed.
+        if (!available) {
+          fetchConfig();
+        }
+      });
     }
   }
 
