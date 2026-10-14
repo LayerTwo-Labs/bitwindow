@@ -463,17 +463,6 @@ class _ExitSpeedRow extends StatelessWidget {
                 ),
             ],
           ),
-          SailRow(
-            spacing: SailStyleValues.padding16,
-            children: [
-              SailText.primary13('Allowance:', bold: true),
-              SailText.secondary13('Key1 can withdraw ____ BTC per ____ week, with no delay.'),
-              SailTooltip(
-                message: 'Not enforced by this enforcer version: every withdrawal waits the full exit delay.',
-                child: SailSVG.fromAsset(SailSVGAsset.iconInfo),
-              ),
-            ],
-          ),
         ],
       ),
     );
