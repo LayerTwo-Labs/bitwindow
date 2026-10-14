@@ -388,23 +388,32 @@ class _KeyTwo extends StatelessWidget {
               },
             ),
           ),
-          SizedBox(
-            width: 420,
-            child: custom
-                ? SailTextField(
-                    controller: controller,
-                    hintText: 'xpub, descriptor or address',
-                    helperText: address.isEmpty ? null : 'Recovers to $address',
+          if (custom)
+            SizedBox(
+              width: 420,
+              child: SailTextField(
+                controller: controller,
+                hintText: 'xpub, descriptor or address',
+                helperText: address.isEmpty ? null : 'Recovers to $address',
+                monospace: true,
+              ),
+            )
+          else ...[
+            SailRow(
+              spacing: SailStyleValues.padding08,
+              children: [
+                Flexible(
+                  child: SailText.primary13(
+                    defaultKey.isEmpty ? 'Waiting for the wallet' : defaultKey,
                     monospace: true,
-                  )
-                : SailTextField(
-                    controller: TextEditingController(text: defaultKey),
-                    hintText: 'Waiting for the wallet',
-                    helperText: 'The first taproot address of this wallet; restored by your 12 words.',
-                    readOnly: true,
-                    monospace: true,
+                    overflow: TextOverflow.visible,
                   ),
-          ),
+                ),
+                if (defaultKey.isNotEmpty) CopyButton(text: defaultKey),
+              ],
+            ),
+            SailText.secondary13('The first taproot address of this wallet; restored by your 12 words.'),
+          ],
           SailText.secondary13(
             "This key can cancel an attacker's slow withdrawal from your vault.\n"
             'It can also take funds out of the vault, quickly!\n'
@@ -425,45 +434,48 @@ class _ExitSpeedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SailColumn(
-      spacing: SailStyleValues.padding08,
-      children: [
-        SailRow(
-          spacing: SailStyleValues.padding16,
-          children: [
-            SailText.primary13('Vault Exit Speed:', bold: true),
-            SizedBox(
-              width: 300,
-              child: SailDropdownButton<int?>(
-                value: choice,
-                items: [for (final d in _delayMenu) SailDropdownItem(value: d, label: _delayLabel(d))],
-                onChanged: onChanged,
-              ),
-            ),
-            if (choice == null)
+    return SailCard(
+      title: 'Exit speed',
+      child: SailColumn(
+        spacing: SailStyleValues.padding08,
+        children: [
+          SailRow(
+            spacing: SailStyleValues.padding16,
+            children: [
+              SailText.primary13('Withdrawal delay:', bold: true),
               SizedBox(
-                width: 160,
-                child: SailTextField(
-                  controller: customDelay,
-                  hintText: 'Blocks',
-                  suffix: 'blocks',
-                  textFieldType: TextFieldType.number,
+                width: 300,
+                child: SailDropdownButton<int?>(
+                  value: choice,
+                  items: [for (final d in _delayMenu) SailDropdownItem(value: d, label: _delayLabel(d))],
+                  onChanged: onChanged,
                 ),
               ),
-          ],
-        ),
-        SailRow(
-          spacing: SailStyleValues.padding16,
-          children: [
-            SailText.primary13('Allowance:', bold: true),
-            SailText.secondary13('Key1 can withdraw ____ BTC per ____ week, with no delay.'),
-            SailTooltip(
-              message: 'Not enforced by this enforcer version: every withdrawal waits the full exit delay.',
-              child: SailSVG.fromAsset(SailSVGAsset.iconInfo),
-            ),
-          ],
-        ),
-      ],
+              if (choice == null)
+                SizedBox(
+                  width: 160,
+                  child: SailTextField(
+                    controller: customDelay,
+                    hintText: 'Blocks',
+                    suffix: 'blocks',
+                    textFieldType: TextFieldType.number,
+                  ),
+                ),
+            ],
+          ),
+          SailRow(
+            spacing: SailStyleValues.padding16,
+            children: [
+              SailText.primary13('Allowance:', bold: true),
+              SailText.secondary13('Key1 can withdraw ____ BTC per ____ week, with no delay.'),
+              SailTooltip(
+                message: 'Not enforced by this enforcer version: every withdrawal waits the full exit delay.',
+                child: SailSVG.fromAsset(SailSVGAsset.iconInfo),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
