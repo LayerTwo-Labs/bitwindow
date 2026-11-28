@@ -199,6 +199,9 @@ const (
 	// WalletManagerServiceGetAddressUnspentProcedure is the procedure name of the
 	// WalletManagerService's GetAddressUnspent RPC.
 	WalletManagerServiceGetAddressUnspentProcedure = "/walletmanager.v1.WalletManagerService/GetAddressUnspent"
+	// WalletManagerServiceGetAddressSpendsProcedure is the procedure name of the WalletManagerService's
+	// GetAddressSpends RPC.
+	WalletManagerServiceGetAddressSpendsProcedure = "/walletmanager.v1.WalletManagerService/GetAddressSpends"
 	// WalletManagerServiceBroadcastElectrumTransactionProcedure is the procedure name of the
 	// WalletManagerService's BroadcastElectrumTransaction RPC.
 	WalletManagerServiceBroadcastElectrumTransactionProcedure = "/walletmanager.v1.WalletManagerService/BroadcastElectrumTransaction"
@@ -674,6 +677,13 @@ var (
 			Procedure:  WalletManagerServiceGetAddressUnspentProcedure,
 		}
 	})
+	walletManagerServiceGetAddressSpendsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("GetAddressSpends"),
+			Procedure:  WalletManagerServiceGetAddressSpendsProcedure,
+		}
+	})
 	walletManagerServiceBroadcastElectrumTransactionSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -939,6 +949,9 @@ type WalletManagerServiceClient interface {
 	// Address reads that belong to no wallet — cheque addresses, whose funds are
 	// not the user's to spend. Always electrum-backed, whatever wallet is active.
 	GetAddressUnspent(context.Context, *v1.GetAddressUnspentRequest) (*v1.GetAddressUnspentResponse, error)
+	// GetAddressSpends lists the transactions that spend from an address, the
+	// unconfirmed ones included.
+	GetAddressSpends(context.Context, *v1.GetAddressSpendsRequest) (*v1.GetAddressSpendsResponse, error)
 	BroadcastElectrumTransaction(context.Context, *v1.BroadcastElectrumTransactionRequest) (*v1.BroadcastElectrumTransactionResponse, error)
 	// USB hardware wallets.
 	EnumerateHardwareDevices(context.Context, *v1.EnumerateHardwareDevicesRequest) (*v1.EnumerateHardwareDevicesResponse, error)
@@ -1158,6 +1171,9 @@ type WalletManagerServiceHandler interface {
 	// Address reads that belong to no wallet — cheque addresses, whose funds are
 	// not the user's to spend. Always electrum-backed, whatever wallet is active.
 	GetAddressUnspent(context.Context, *v1.GetAddressUnspentRequest) (*v1.GetAddressUnspentResponse, error)
+	// GetAddressSpends lists the transactions that spend from an address, the
+	// unconfirmed ones included.
+	GetAddressSpends(context.Context, *v1.GetAddressSpendsRequest) (*v1.GetAddressSpendsResponse, error)
 	BroadcastElectrumTransaction(context.Context, *v1.BroadcastElectrumTransactionRequest) (*v1.BroadcastElectrumTransactionResponse, error)
 	// USB hardware wallets.
 	EnumerateHardwareDevices(context.Context, *v1.EnumerateHardwareDevicesRequest) (*v1.EnumerateHardwareDevicesResponse, error)
@@ -1261,6 +1277,7 @@ func RegisterWalletManagerServiceHandler(server *connect.Server, svc WalletManag
 		connect.Method{Spec: walletManagerServiceBroadcastTransactionSpec(), Handler: adapter.broadcastTransaction},
 		connect.Method{Spec: walletManagerServiceGetAddressDerivationPathSpec(), Handler: adapter.getAddressDerivationPath},
 		connect.Method{Spec: walletManagerServiceGetAddressUnspentSpec(), Handler: adapter.getAddressUnspent},
+		connect.Method{Spec: walletManagerServiceGetAddressSpendsSpec(), Handler: adapter.getAddressSpends},
 		connect.Method{Spec: walletManagerServiceBroadcastElectrumTransactionSpec(), Handler: adapter.broadcastElectrumTransaction},
 		connect.Method{Spec: walletManagerServiceEnumerateHardwareDevicesSpec(), Handler: adapter.enumerateHardwareDevices},
 		connect.Method{Spec: walletManagerServiceGetHardwareXpubSpec(), Handler: adapter.getHardwareXpub},
@@ -1567,6 +1584,10 @@ func (UnimplementedWalletManagerServiceHandler) GetAddressDerivationPath(context
 
 func (UnimplementedWalletManagerServiceHandler) GetAddressUnspent(context.Context, *v1.GetAddressUnspentRequest) (*v1.GetAddressUnspentResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.GetAddressUnspent is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) GetAddressSpends(context.Context, *v1.GetAddressSpendsRequest) (*v1.GetAddressSpendsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.GetAddressSpends is not implemented")
 }
 
 func (UnimplementedWalletManagerServiceHandler) BroadcastElectrumTransaction(context.Context, *v1.BroadcastElectrumTransactionRequest) (*v1.BroadcastElectrumTransactionResponse, error) {
@@ -2120,6 +2141,14 @@ func (c *walletManagerServiceClient) GetAddressDerivationPath(ctx context.Contex
 func (c *walletManagerServiceClient) GetAddressUnspent(ctx context.Context, req *v1.GetAddressUnspentRequest) (*v1.GetAddressUnspentResponse, error) {
 	var res v1.GetAddressUnspentResponse
 	if err := c.client.CallUnary(ctx, walletManagerServiceGetAddressUnspentSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) GetAddressSpends(ctx context.Context, req *v1.GetAddressSpendsRequest) (*v1.GetAddressSpendsResponse, error) {
+	var res v1.GetAddressSpendsResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceGetAddressSpendsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2989,6 +3018,18 @@ func (h walletManagerServiceHandler) getAddressUnspent(ctx context.Context, _ co
 		return err
 	}
 	res, err := h.svc.GetAddressUnspent(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) getAddressSpends(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetAddressSpendsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetAddressSpends(ctx, &req)
 	if err != nil {
 		return err
 	}

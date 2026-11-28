@@ -2708,6 +2708,22 @@ func (h *WalletHandler) GetAddressUnspent(ctx context.Context, req *pb.GetAddres
 	}, nil
 }
 
+func (h *WalletHandler) GetAddressSpends(ctx context.Context, req *pb.GetAddressSpendsRequest) (*pb.GetAddressSpendsResponse, error) {
+	if err := h.requireEngine(); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+	}
+	address := strings.TrimSpace(req.Address)
+	if address == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "address is required")
+	}
+
+	txids, err := h.engine.AddressSpends(ctx, address)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.GetAddressSpendsResponse{Txids: txids}, nil
+}
+
 func (h *WalletHandler) BroadcastElectrumTransaction(ctx context.Context, req *pb.BroadcastElectrumTransactionRequest) (*pb.BroadcastElectrumTransactionResponse, error) {
 	if err := h.requireEngine(); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)

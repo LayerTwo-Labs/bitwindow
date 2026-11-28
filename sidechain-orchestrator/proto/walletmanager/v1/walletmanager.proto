@@ -121,6 +121,9 @@ service WalletManagerService {
   // Address reads that belong to no wallet — cheque addresses, whose funds are
   // not the user's to spend. Always electrum-backed, whatever wallet is active.
   rpc GetAddressUnspent(GetAddressUnspentRequest) returns (GetAddressUnspentResponse);
+  // GetAddressSpends lists the transactions that spend from an address, the
+  // unconfirmed ones included.
+  rpc GetAddressSpends(GetAddressSpendsRequest) returns (GetAddressSpendsResponse);
   rpc BroadcastElectrumTransaction(BroadcastElectrumTransactionRequest) returns (BroadcastElectrumTransactionResponse);
 
   // USB hardware wallets.
@@ -959,6 +962,14 @@ message AddressUnspentOutput {
 message GetAddressUnspentResponse {
   repeated AddressUnspentOutput utxos = 1;
   int32 tip_height = 2;
+}
+
+message GetAddressSpendsRequest {
+  string address = 1;
+}
+
+message GetAddressSpendsResponse {
+  repeated string txids = 1;
 }
 
 message BroadcastElectrumTransactionRequest {

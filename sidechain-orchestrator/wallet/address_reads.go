@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/txscript"
@@ -82,6 +83,26 @@ func checkedOutputValue(tx *wire.MsgTx, txid string, vout int, pkScript []byte) 
 	return out.Value, nil
 }
 
+// AddressSpends lists the txids that spend from address, unconfirmed included.
+func (p *ElectrumBackend) AddressSpends(ctx context.Context, address string) ([]string, error) {
+	if _, err := btcutil.DecodeAddress(address, p.params()); err != nil {
+		return nil, fmt.Errorf("address %s is not valid on this network: %w", address, err)
+	}
+	history, err := p.client.AddressTxs(ctx, address)
+	if err != nil {
+		return nil, err
+	}
+	var txids []string
+	for _, tx := range history {
+		if slices.ContainsFunc(tx.Vin, func(in EsploraVin) bool {
+			return in.Prevout != nil && in.Prevout.ScriptPubKeyAddress == address
+		}) {
+			txids = append(txids, tx.TxID)
+		}
+	}
+	return txids, nil
+}
+
 // BroadcastRaw sends a signed transaction over the electrum chain source,
 // regardless of which backend the active wallet uses.
 func (p *ElectrumBackend) BroadcastRaw(ctx context.Context, txHex string) (string, error) {
@@ -96,6 +117,15 @@ func (e *WalletEngine) AddressUnspent(ctx context.Context, address string) ([]UT
 		return nil, 0, err
 	}
 	return eb.AddressUnspent(ctx, address)
+}
+
+// AddressSpends routes to the electrum backend, as AddressUnspent does.
+func (e *WalletEngine) AddressSpends(ctx context.Context, address string) ([]string, error) {
+	eb, err := e.electrumBackend()
+	if err != nil {
+		return nil, err
+	}
+	return eb.AddressSpends(ctx, address)
 }
 
 // BroadcastRaw sends a transaction over the electrum chain source.

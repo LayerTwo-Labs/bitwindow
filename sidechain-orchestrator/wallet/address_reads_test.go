@@ -157,3 +157,22 @@ func TestAddressUnspentRefusesABadServer(t *testing.T) {
 		})
 	}
 }
+
+func TestAddressSpendsListsOnlySpendsOfTheAddress(t *testing.T) {
+	f := newAddressUnspentFixture(t)
+	spend := func(txid, from string) EsploraTx {
+		return EsploraTx{TxID: txid, Vin: []EsploraVin{{Prevout: &EsploraVout{ScriptPubKeyAddress: from}}}}
+	}
+	f.fake.txs[f.address] = []EsploraTx{
+		spend("spend", f.address),
+		spend("funding", "another-address"),
+		{TxID: "coinbase", Vin: []EsploraVin{{IsCoinbase: true}}},
+	}
+
+	txids, err := f.backend.AddressSpends(t.Context(), f.address)
+	require.NoError(t, err)
+	require.Equal(t, []string{"spend"}, txids)
+
+	_, err = f.backend.AddressSpends(t.Context(), "not-an-address")
+	require.ErrorContains(t, err, "not valid on this network")
+}
