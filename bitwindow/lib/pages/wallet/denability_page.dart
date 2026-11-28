@@ -80,6 +80,10 @@ String denialHopsLabel(UnspentOutput utxo) {
   return '${utxo.denialInfo.hopsCompleted}/${utxo.denialInfo.numHops}';
 }
 
+/// The hop transactions of a denial up to the one that made the UTXO.
+List<String> denialHopTxids(DenialInfo info) =>
+    info.executions.map((e) => e.toTxid).toSet().take(info.hopsCompleted).toList();
+
 /// Time until the next hop, such as "in 2 hours", or '-' when no hop is scheduled.
 String denialNextExecutionLabel(DenialInfo info, DateTime now) {
   if (!denialHasScheduledNextExecution(info)) {
@@ -421,7 +425,7 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
         return a.denialInfo.id.compareTo(b.denialInfo.id);
       case 'hops':
         return _missingLast(a.hasDenialInfo(), b.hasDenialInfo()) ??
-            a.denialInfo.executions.length.compareTo(b.denialInfo.executions.length);
+            a.denialInfo.hopsCompleted.compareTo(b.denialInfo.hopsCompleted);
       case 'txid':
         return a.output.compareTo(b.output);
       case 'amount':
@@ -454,6 +458,7 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
 
   void _showUtxoDetails(BuildContext context, UnspentOutput utxo) {
     final formatter = GetIt.I<FormatterProvider>();
+    final hopTxids = denialHopTxids(utxo.denialInfo);
 
     showThemedDialog(
       context: context,
@@ -478,7 +483,7 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         DetailRow(label: 'Status', value: _getDeniabilityStatus(utxo)),
-                        DetailRow(label: 'Completed Hops', value: '${utxo.denialInfo.executions.length}'),
+                        DetailRow(label: 'Completed Hops', value: '${utxo.denialInfo.hopsCompleted}'),
                         DetailRow(label: 'Total Hops', value: '${utxo.denialInfo.numHops}'),
                         if (denialHasScheduledNextExecution(utxo.denialInfo))
                           DetailRow(
@@ -490,7 +495,7 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
                       ],
                     ),
                   ),
-                  if (utxo.denialInfo.executions.isNotEmpty) ...[
+                  if (hopTxids.isNotEmpty) ...[
                     const SailSpacing(SailStyleValues.padding16),
                     SailText.primary13('Deniability Transactions:'),
                     const SailSpacing(SailStyleValues.padding08),
@@ -498,10 +503,7 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
                       height: 300,
                       child: SelectionContainer.disabled(
                         child: TXIDTransactionTable(
-                          transactions: utxo.denialInfo.executions
-                              .map((e) => e.fromTxid)
-                              .where((txid) => txid.isNotEmpty)
-                              .toList(),
+                          transactions: hopTxids,
                           onTransactionSelected: (txid) => _showTransactionDetails(context, txid),
                         ),
                       ),
@@ -531,7 +533,7 @@ String denialDetailStatus(UnspentOutput utxo) {
   final status = denialStatus(utxo);
   return switch (status) {
     DenialStatus.none => 'No deniability',
-    DenialStatus.ongoing => 'Ongoing (${utxo.denialInfo.executions.length}/${utxo.denialInfo.numHops} hops)',
+    DenialStatus.ongoing => 'Ongoing (${utxo.denialInfo.hopsCompleted}/${utxo.denialInfo.numHops} hops)',
     _ => status.label,
   };
 }
@@ -607,7 +609,7 @@ class DenialUtxoPanel extends StatelessWidget {
     final theme = SailTheme.of(context);
     final primary = denialPrimaryAction(utxo, onDeny: onDeny, onPause: onPause, onResume: onResume);
     final info = utxo.denialInfo;
-    final txids = info.executions.map((e) => e.fromTxid).where((txid) => txid.isNotEmpty).toList();
+    final txids = denialHopTxids(info);
 
     return SailSidePanel(
       title: 'UTXO Details',
@@ -642,7 +644,7 @@ class DenialUtxoPanel extends StatelessWidget {
               fill: SailDetailFill.canvas,
               children: [
                 SailDetailLine(wrap: true, label: 'Status', value: denialDetailStatus(utxo)),
-                SailDetailLine(wrap: true, label: 'Completed Hops', value: '${info.executions.length}'),
+                SailDetailLine(wrap: true, label: 'Completed Hops', value: '${info.hopsCompleted}'),
                 SailDetailLine(wrap: true, label: 'Total Hops', value: '${info.numHops}'),
                 if (denialHasScheduledNextExecution(info))
                   SailDetailLine(

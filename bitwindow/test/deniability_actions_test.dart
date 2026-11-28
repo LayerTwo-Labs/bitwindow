@@ -1,5 +1,6 @@
 import 'package:bitwindow/pages/wallet/denability_page.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -200,5 +201,56 @@ void main() {
     await tester.tap(find.widgetWithText(SailButton, 'Resume'));
     await tester.pumpAndSettle();
     expect(calls, ['cancel 4', 'resume 4']);
+  });
+
+  testWidgets('the UTXO panel of a change output shows the hops up to its own', (tester) async {
+    final theme = SailThemeData.lightTheme(
+      SailColorScheme.orange,
+      false,
+      SailFontValues.inter,
+      SailThemeStyle.bitwindowV2,
+    );
+    final change = UnspentOutput(
+      output: '${'a' * 64}:1',
+      valueSats: Int64(1000),
+      denialInfo: DenialInfo(
+        id: Int64(4),
+        numHops: 1,
+        hopsCompleted: 1,
+        isChange: true,
+        executions: [
+          ExecutedDenial(fromTxid: 'b' * 64, toTxid: 'c' * 64),
+          ExecutedDenial(fromTxid: 'c' * 64, toTxid: 'd' * 64),
+        ],
+      ),
+    );
+    await tester.pumpSailPage(
+      SailTheme(
+        data: theme,
+        child: Align(
+          alignment: Alignment.topRight,
+          child: SizedBox(
+            height: 700,
+            child: DenialUtxoPanel(
+              utxo: change,
+              onClose: () async {},
+              onDeny: (_, _) {},
+              onCancel: (_) {},
+              onPause: (_) {},
+              onResume: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final completed = tester.widget<SailDetailLine>(
+      find.byWidgetPredicate((w) => w is SailDetailLine && w.label == 'Completed Hops'),
+    );
+    expect(completed.value, '1');
+    expect(find.text(shortHash('c' * 64)), findsOneWidget);
+    expect(find.text(shortHash('b' * 64)), findsNothing);
+    expect(find.text(shortHash('d' * 64)), findsNothing);
   });
 }

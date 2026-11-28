@@ -1,3 +1,4 @@
+import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/wallet/denability_page.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:fixnum/fixnum.dart';
@@ -6,7 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
-import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/sail_ui.dart' hide DetailRow;
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
 import 'test_utils.dart';
@@ -123,5 +124,58 @@ void main() {
 
     final status = tester.renderObject<RenderParagraph>(find.text('Completed'));
     expect(status.size.height, status.getMinIntrinsicHeight(double.infinity));
+  });
+
+  testWidgets('the details of a change output show the hops up to its own', (tester) async {
+    final change = UnspentOutput(
+      output: '${'e' * 64}:1',
+      valueSats: Int64(500),
+      receivedAt: _at(5),
+      denialInfo: DenialInfo(
+        id: Int64(4),
+        numHops: 1,
+        hopsCompleted: 1,
+        isChange: true,
+        executions: [
+          ExecutedDenial(fromTxid: 'start', toTxid: 'hop1'),
+          ExecutedDenial(fromTxid: 'hop1', toTxid: 'hop2'),
+          ExecutedDenial(fromTxid: 'hop2', toTxid: 'hop3'),
+        ],
+      ),
+    );
+    await pumpTable(tester, utxos: [change]);
+
+    final row = find.text('eeeeee..:1');
+    await tester.tap(row);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    final completed = tester.widget<DetailRow>(
+      find.byWidgetPredicate((w) => w is DetailRow && w.label == 'Completed Hops'),
+    );
+    expect(completed.value, '1');
+    expect(tester.widget<TXIDTransactionTable>(find.byType(TXIDTransactionTable)).transactions, ['hop1']);
+  });
+
+  testWidgets('Hops sorts a change output by its own hop', (tester) async {
+    final change = UnspentOutput(
+      output: '${'a' * 64}:0',
+      valueSats: Int64(500),
+      receivedAt: _at(5),
+      denialInfo: DenialInfo(
+        id: Int64(4),
+        numHops: 1,
+        hopsCompleted: 1,
+        isChange: true,
+        executions: List.generate(5, (i) => ExecutedDenial(toTxid: 'hop$i')),
+      ),
+    );
+    await pumpTable(tester, utxos: [_utxos.first, change]);
+
+    await tester.tap(find.text('Hops'));
+    await tester.pumpAndSettle();
+
+    expect(shownUtxos(tester), ['aaaaaa..:0', 'bbbbbb..:0']);
   });
 }
