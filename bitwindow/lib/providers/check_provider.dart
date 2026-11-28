@@ -80,9 +80,19 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
     );
     for (var i = 0; i < checks.length; i++) {
       if (fundingChanged(checks[i], chain[i])) {
-        _checks = (await _bitwindowRPC.wallet.listCheques(walletId)).cheques;
+        _showChecks(walletId, (await _bitwindowRPC.wallet.listCheques(walletId)).cheques);
         return;
       }
+    }
+  }
+
+  bool _isActive(String walletId) => _walletReader.activeWalletId == walletId;
+
+  /// Shows the checks of [walletId], unless the user switched to another wallet.
+  void _showChecks(String walletId, List<Cheque> checks) {
+    if (_isActive(walletId)) {
+      _checks = checks;
+      _show();
     }
   }
 
@@ -95,8 +105,13 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
     _isLoading = true;
     try {
       await read(walletId);
-      modelError = null;
+      if (_isActive(walletId)) {
+        modelError = null;
+      }
     } catch (e) {
+      if (!_isActive(walletId)) {
+        return;
+      }
       if (e.toString() != modelError && !isExpectedBootError(e)) {
         log.e('Failed to read checks: $e');
       }
@@ -133,14 +148,14 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
 
   void clear() {
     _checks = [];
+    modelError = null;
     _show();
   }
 
   Future<void> fetch() => _read((walletId) async {
     final list = await _bitwindowRPC.wallet.listCheques(walletId);
-    _checks = list.cheques;
-    _show();
-    await _readFunding(walletId, _checks);
+    _showChecks(walletId, list.cheques);
+    await _readFunding(walletId, list.cheques);
     if (list.scanError.isNotEmpty) {
       throw WalletException(list.scanError);
     }
@@ -154,8 +169,7 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
     final resp = await _bitwindowRPC.wallet.createCheque(walletId, expectedAmountSats);
     final check = await _bitwindowRPC.wallet.getCheque(walletId, resp.id.toInt());
 
-    _checks = [check, ..._checks];
-    _show();
+    _showChecks(walletId, [check, ..._checks]);
     return check;
   }
 
@@ -182,22 +196,19 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
     return result.txid;
   }
 
-  Future<bool> deleteCheck(int id) async {
-    try {
-      final walletId = _walletReader.activeWalletId;
-      if (walletId == null) {
-        throw Exception('No active wallet');
-      }
-      await _bitwindowRPC.wallet.deleteCheque(walletId, id);
-      _checks = _checks.where((c) => c.id != id).toList();
-      _show();
-      return true;
-    } catch (e) {
-      log.e('Failed to delete check: $e');
-      modelError = e.toString();
-      _show();
-      return false;
+  Future<void> deleteCheck(int id) async {
+    final walletId = _walletReader.activeWalletId;
+    if (walletId == null) {
+      throw Exception('No active wallet');
     }
+    try {
+      await _bitwindowRPC.wallet.deleteCheque(walletId, id);
+    } catch (_) {
+      // The server refuses a check that got coins since the last read.
+      await fetch();
+      rethrow;
+    }
+    _showChecks(walletId, _checks.where((c) => c.id != id).toList());
   }
 
   @override

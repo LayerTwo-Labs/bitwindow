@@ -775,8 +775,15 @@ Future<void> confirmDeleteCheck(BuildContext context, Cheque check, {Future<void
   if (confirmed != true || !context.mounted) {
     return;
   }
-  final success = await GetIt.I.get<CheckProvider>().deleteCheck(check.id.toInt());
-  if (!context.mounted || !success) {
+  try {
+    await GetIt.I.get<CheckProvider>().deleteCheck(check.id.toInt());
+  } on WalletException catch (e) {
+    if (context.mounted) {
+      showSailToast(context, 'Could not delete the check: ${e.message}');
+    }
+    return;
+  }
+  if (!context.mounted) {
     return;
   }
   showSailToast(context, 'Check deleted successfully');

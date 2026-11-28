@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bitwindow/providers/check_provider.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:fixnum/fixnum.dart';
@@ -31,9 +33,31 @@ class _WalletAPI extends MockWalletAPI {
   Object? chainError;
   List<Cheque>? afterChainRead;
   final chainReads = <int>[];
+  final pendingLists = <String, Completer<List<Cheque>>>{};
+  final pendingKeys = <String, Completer<void>>{};
+  Object? deleteError;
 
   @override
-  Future<ListChequesResponse> listCheques(String walletId) async => ListChequesResponse(cheques: cheques);
+  Future<ListChequesResponse> listCheques(String walletId) async {
+    final pending = pendingLists[walletId];
+    return ListChequesResponse(cheques: pending == null ? cheques : await pending.future);
+  }
+
+  @override
+  Future<CreateChequeResponse> createCheque(String walletId, int expectedAmountSats) async {
+    await pendingKeys[walletId]?.future;
+    return CreateChequeResponse(id: Int64(9));
+  }
+
+  @override
+  Future<Cheque> getCheque(String walletId, int id) async => Cheque(id: Int64(id));
+
+  @override
+  Future<void> deleteCheque(String walletId, int id) async {
+    if (deleteError != null) {
+      throw deleteError!;
+    }
+  }
 
   @override
   Future<CheckChequeFundingResponse> checkChequeFunding(String walletId, int id) async {
@@ -57,6 +81,11 @@ class _BitwindowRPC implements BitwindowRPC {
 class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
   @override
   String? activeWalletId = 'wallet-1';
+
+  void switchTo(String id) {
+    activeWalletId = id;
+    notifyListeners();
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -92,13 +121,15 @@ class _LightNodeMode implements NodeModeProvider {
 void main() {
   late _WalletAPI wallet;
   late _SyncProvider sync;
+  late _WalletReader reader;
 
   setUp(() async {
     await GetIt.I.reset();
     final rpc = _BitwindowRPC();
     wallet = rpc.wallet;
     GetIt.I.registerSingleton<BitwindowRPC>(rpc);
-    GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader());
+    reader = _WalletReader();
+    GetIt.I.registerSingleton<WalletReaderProvider>(reader);
     sync = _SyncProvider();
     GetIt.I.registerSingleton<SyncProvider>(sync);
   });
@@ -166,6 +197,75 @@ void main() {
       expect(wallet.chainReads, hasLength(reads));
       provider.dispose();
     });
+  });
+
+  test('a late check list of the last wallet does not show in the next wallet', () {
+    fakeAsync((async) {
+      final late = wallet.pendingLists['wallet-1'] = Completer();
+      final provider = CheckProvider();
+      async.flushMicrotasks();
+
+      wallet.cheques = [Cheque(id: Int64(2), address: 'bcrt1qsecond')];
+      reader.switchTo('wallet-2');
+      async.flushMicrotasks();
+      expect(provider.checks.single.id, Int64(2));
+
+      late.complete([_check()]);
+      async.flushMicrotasks();
+      expect(provider.checks.single.id, Int64(2));
+      provider.dispose();
+    });
+  });
+
+  test('a failed read of the last wallet shows no error in the next wallet', () {
+    fakeAsync((async) {
+      final late = wallet.pendingLists['wallet-1'] = Completer();
+      final provider = CheckProvider();
+      async.flushMicrotasks();
+      reader.switchTo('wallet-2');
+      async.flushMicrotasks();
+
+      late.completeError(WalletException('wallet-1 failed'));
+      async.flushMicrotasks();
+      expect(provider.modelError, isNull);
+      provider.dispose();
+    });
+  });
+
+  test('a check made in the last wallet does not show in the next wallet', () {
+    fakeAsync((async) {
+      final provider = CheckProvider();
+      async.flushMicrotasks();
+      final late = wallet.pendingKeys['wallet-1'] = Completer();
+      unawaited(provider.createCheck(1000));
+      async.flushMicrotasks();
+      reader.switchTo('wallet-2');
+      async.flushMicrotasks();
+
+      late.complete();
+      async.flushMicrotasks();
+      expect(provider.checks, isEmpty);
+      provider.dispose();
+    });
+  });
+
+  test('a refused delete throws and reads the new coins of the check', () async {
+    wallet.cheques = [_check()];
+    final provider = CheckProvider();
+    addTearDown(provider.dispose);
+    await provider.fetch();
+    wallet.deleteError = WalletException('cannot delete funded cheque');
+    wallet.cheques = [
+      _check(funded: true, actual: 1000, txids: [_txid]),
+    ];
+    wallet.chain = _chain(amount: 1000, txids: [_txid]);
+
+    await expectLater(provider.deleteCheck(1), throwsA(isA<WalletException>()));
+    expect(provider.checks.single.funded, isTrue);
+
+    wallet.deleteError = null;
+    await provider.deleteCheck(1);
+    expect(provider.checks, isEmpty);
   });
 
   test('a funded check that another wallet cashed shows as swept', () async {
