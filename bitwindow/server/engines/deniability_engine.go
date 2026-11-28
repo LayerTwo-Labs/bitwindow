@@ -290,9 +290,27 @@ const (
 )
 
 // DenialMinValue is the smallest coin that pays for hops. Each hop pays the
-// fee and leaves a change output.
-func DenialMinValue(hops int32) uint64 {
-	return uint64(hops)*(denialHopFee+denialDustLimit) + denialDustLimit
+// fee and leaves a change output of its target size, or of dust.
+func DenialMinValue(hops int32, targetSizes []int64) uint64 {
+	value := uint64(hops)*(denialHopFee+denialDustLimit) + denialDustLimit
+	for _, size := range targetSizes {
+		value += max(uint64(size), denialDustLimit) - denialDustLimit
+	}
+	return value
+}
+
+// ValidateDenialTargets checks the target sizes of a plan. A size of 0 gives
+// the hop a random split.
+func ValidateDenialTargets(hops int32, targetSizes []int64) error {
+	if len(targetSizes) > int(hops) {
+		return fmt.Errorf("%d target sizes for %d hops", len(targetSizes), hops)
+	}
+	for _, size := range targetSizes {
+		if size != 0 && (size < denialDustLimit || size > btcutil.MaxSatoshi) {
+			return fmt.Errorf("target size of %d sats is not between %d and %d sats", size, denialDustLimit, int64(btcutil.MaxSatoshi))
+		}
+	}
+	return nil
 }
 
 var errDenialAmountTooSmall = errors.New("split amount is below the dust limit")
@@ -589,6 +607,7 @@ func (e *DeniabilityEngine) rejectWatchOnly(ctx context.Context, walletID string
 	return nil
 }
 
+// chooseDenialStrategy returns the output that the next hop sends to.
 func (e *DeniabilityEngine) chooseDenialStrategy(
 	ctx context.Context,
 	denial deniability.Denial,
@@ -597,45 +616,10 @@ func (e *DeniabilityEngine) chooseDenialStrategy(
 	walletType WalletType,
 	walletID string,
 ) (map[string]uint64, error) {
-	logger := zerolog.Ctx(ctx)
-	completedHops := denial.CompletedHops()
-
-	// Target sizes are a sparse array where targetSizes[hopIndex] = amount
-	// A value of 0 means "use random split" for that hop
-	// The frontend pre-distributes user-specified amounts randomly across hop indices
-	if completedHops < len(denial.TargetUTXOSizes) {
-		targetSize := denial.TargetUTXOSizes[completedHops]
-		if targetSize > 0 {
-			logger.Info().
-				Int("hop", completedHops).
-				Int64("target_size", targetSize).
-				Msg("using pre-assigned target size for this hop")
-			return e.targetAmountSplit(ctx, denial, utxo, fee, walletType, walletID, targetSize)
-		}
+	sendAmount, err := hopAmount(denial, utxo.ValueSats-fee, 10+rand.Intn(80))
+	if err != nil {
+		return nil, err
 	}
-
-	// No target size for this hop (or value is 0), use random split
-	logger.Info().
-		Int("hop", completedHops).
-		Msg("using random split for this hop")
-	return e.simpleSplit(ctx, denial, utxo, fee, walletType, walletID)
-}
-
-// simpleSplit sends 10-90% of the utxo to a new address. Change is indistinguishable, making it a somewhat OK
-// strategy for bamboozling chain analysis
-func (e *DeniabilityEngine) simpleSplit(
-	ctx context.Context,
-	denial deniability.Denial,
-	utxo *UTXO,
-	fee uint64,
-	walletType WalletType,
-	walletID string,
-) (map[string]uint64, error) {
-	availableAmount := utxo.ValueSats - fee
-	// Send 10-90% of the utxo to a new address. Change is indistinguishable,
-	// so we don't know
-	percentage := 10 + rand.Intn(80)
-	sendAmount := simpleSplitAmount(availableAmount, percentage, denial.NumHops-int32(denial.CompletedHops())-1)
 
 	address, err := e.getNewAddress(ctx, walletType, walletID)
 	if err != nil {
@@ -644,10 +628,10 @@ func (e *DeniabilityEngine) simpleSplit(
 
 	zerolog.Ctx(ctx).Info().
 		Int64("denial_id", denial.ID).
+		Int("hop", denial.CompletedHops()).
 		Uint64("total_amount", utxo.ValueSats).
 		Uint64("fee", fee).
-		Uint64("first_amount", sendAmount).
-		Int("split_percentage", percentage).
+		Uint64("send_amount", sendAmount).
 		Msg("calculated split amounts")
 
 	return map[string]uint64{
@@ -655,11 +639,31 @@ func (e *DeniabilityEngine) simpleSplit(
 	}, nil
 }
 
+// hopAmount is the amount the next hop sends to the next tip. The target size
+// of the hop stays in the wallet as the change output.
+func hopAmount(denial deniability.Denial, available uint64, percentage int) (uint64, error) {
+	hop := denial.CompletedHops()
+	hopsAfter := denial.NumHops - int32(hop) - 1
+	var targetSize int64
+	var targetsAfter []int64
+	if hop < len(denial.TargetUTXOSizes) {
+		targetSize = denial.TargetUTXOSizes[hop]
+		targetsAfter = denial.TargetUTXOSizes[hop+1:]
+	}
+	if targetSize == 0 {
+		return simpleSplitAmount(available, percentage, hopsAfter, targetsAfter), nil
+	}
+	if targetSize < denialDustLimit || available < uint64(targetSize)+DenialMinValue(hopsAfter, targetsAfter) {
+		return 0, errDenialAmountTooSmall
+	}
+	return available - uint64(targetSize), nil
+}
+
 // simpleSplitAmount is the amount a hop sends to the next tip: percentage of
-// available, but sufficient for the hops that remain after it.
-func simpleSplitAmount(available uint64, percentage int, hopsAfter int32) uint64 {
+// available, but sufficient for the hops and target sizes that remain after it.
+func simpleSplitAmount(available uint64, percentage int, hopsAfter int32, targetsAfter []int64) uint64 {
 	low := uint64(denialDustLimit)
-	if need := DenialMinValue(hopsAfter); hopsAfter > 0 && available >= need+denialDustLimit {
+	if need := DenialMinValue(hopsAfter, targetsAfter); hopsAfter > 0 && available >= need+denialDustLimit {
 		low = need
 	}
 	amount := max(available*uint64(percentage)/100, low)
@@ -667,45 +671,6 @@ func simpleSplitAmount(available uint64, percentage int, hopsAfter int32) uint64
 		amount = min(amount, available-denialDustLimit)
 	}
 	return amount
-}
-
-// targetAmountSplit sends the user-specified target amount to a new address
-func (e *DeniabilityEngine) targetAmountSplit(
-	ctx context.Context,
-	denial deniability.Denial,
-	utxo *UTXO,
-	fee uint64,
-	walletType WalletType,
-	walletID string,
-	targetSize int64,
-) (map[string]uint64, error) {
-	targetAmount := uint64(targetSize)
-	availableAmount := utxo.ValueSats - fee
-
-	// Ensure target amount doesn't exceed available
-	if targetAmount > availableAmount {
-		targetAmount = availableAmount
-	}
-
-	if targetAmount < denialDustLimit {
-		return nil, errDenialAmountTooSmall
-	}
-
-	address, err := e.getNewAddress(ctx, walletType, walletID)
-	if err != nil {
-		return nil, fmt.Errorf("get new address: %w", err)
-	}
-
-	zerolog.Ctx(ctx).Info().
-		Int64("denial_id", denial.ID).
-		Uint64("total_amount", utxo.ValueSats).
-		Uint64("fee", fee).
-		Uint64("target_amount", targetAmount).
-		Msg("using target amount split")
-
-	return map[string]uint64{
-		address: targetAmount,
-	}, nil
 }
 
 // getNewAddress returns a fresh destination address for the active wallet's

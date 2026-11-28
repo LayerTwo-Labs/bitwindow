@@ -278,6 +278,10 @@ func (s *Server) CreateDenial(
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
 
+	if err := engines.ValidateDenialTargets(req.NumHops, req.TargetUtxoSizes); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
+
 	// Get active wallet to determine routing
 	activeWallet, err := s.walletEngine.GetActiveWallet(ctx)
 	if err != nil {
@@ -311,7 +315,7 @@ func (s *Server) CreateDenial(
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
 
-	if need := engines.DenialMinValue(req.NumHops); valueSats < need {
+	if need := engines.DenialMinValue(req.NumHops, req.TargetUtxoSizes); valueSats < need {
 		err := fmt.Errorf("utxo %s:%d holds %d sats, and %d hops cost %d sats", req.Txid, req.Vout, valueSats, req.NumHops, need)
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}

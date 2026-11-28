@@ -423,6 +423,58 @@ func TestService_CreateDenial(t *testing.T) {
 		assert.NotNil(t, denials[0].NextExecution)
 	})
 
+	t.Run("target sizes that the plan cannot create", func(t *testing.T) {
+		t.Parallel()
+
+		database := database.Test(t)
+
+		ctrl := gomock.NewController(t)
+		mockBitcoind := mocks.NewMockBitcoinServiceClient(ctrl)
+		apitests.ExpectCoreWalletSetup(mockBitcoind)
+		mockBitcoind.EXPECT().
+			ListUnspent(gomock.Any(), gomock.Any()).
+			AnyTimes().
+			Return(&connectv1.Response[corepb.ListUnspentResponse]{
+				Msg: &corepb.ListUnspentResponse{
+					Unspent: []*corepb.UnspentOutput{
+						{Txid: "abc123", Vout: 0, Amount: 0.01, Confirmations: 6},
+					},
+				},
+			}, nil)
+
+		cli := v1connect.NewBitwindowdServiceClient(
+			apitests.RPC(
+				t,
+				database,
+				apitests.WithCoreWallet(),
+				apitests.WithBitcoind(mockBitcoind),
+			))
+
+		for _, tt := range []struct {
+			targets []int64
+			want    string
+		}{
+			{[]int64{-5, 0}, "target size of -5 sats"},
+			{[]int64{500, 0}, "target size of 500 sats"},
+			{[]int64{1000, 1000, 1000}, "3 target sizes for 2 hops"},
+			{[]int64{0, 980_000}, "utxo abc123:0 holds 1000000 sats, and 2 hops cost 1001092 sats"},
+		} {
+			_, err := cli.CreateDenial(t.Context(), &v1.CreateDenialRequest{
+				Txid:            "abc123",
+				Vout:            0,
+				DelaySeconds:    60,
+				NumHops:         2,
+				TargetUtxoSizes: tt.targets,
+			})
+			require.ErrorContains(t, err, tt.want)
+			assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+		}
+
+		denials, err := deniability.List(t.Context(), database)
+		require.NoError(t, err)
+		require.Empty(t, denials)
+	})
+
 	t.Run("utxo too small for the hop fees", func(t *testing.T) {
 		t.Parallel()
 
