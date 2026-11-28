@@ -50,18 +50,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
   PsbtDraftProvider get _drafts => GetIt.I<PsbtDraftProvider>();
 
   /// The values the size slider steps through, in satoshis.
-  static const List<int> limitSteps = [
-    1000,
-    5000,
-    10000,
-    50000,
-    100000,
-    500000,
-    1000000,
-    5000000,
-    10000000,
-    100000000,
-  ];
+  static const List<int> limitSteps = [1000, 5000, 10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 100000000];
 
   int _limitIndex = 4;
   int _feeRate = 1;
@@ -297,9 +286,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
             SailRow(
               spacing: SailStyleValues.padding12,
               children: [
-                Expanded(
-                  child: SailText.secondary12('${belowLimit.length} coins are below the limit'),
-                ),
+                Expanded(child: SailText.secondary12('${belowLimit.length} coins are below the limit')),
                 SailText.secondary12(_formatter.formatSats(belowSats)),
               ],
             ),
@@ -314,7 +301,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
     final phone = SailStyleValues.phoneLayout(context);
 
     final table = SailTable(
-      phoneColumns: const [0, 1, 5],
+      phoneColumns: const [0, 1, 2],
       shrinkWrap: phone,
       getRowId: (index) => coins[index].output,
       rowCount: coins.length,
@@ -322,10 +309,10 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
       headerBuilder: (context) => const [
         SailTableHeaderCell(name: ''),
         SailTableHeaderCell(name: 'Date'),
+        SailTableHeaderCell(name: 'Amount', alignment: Alignment.centerRight),
+        SailTableHeaderCell(name: 'Label'),
         SailTableHeaderCell(name: 'Coin'),
         SailTableHeaderCell(name: 'Address'),
-        SailTableHeaderCell(name: 'Label'),
-        SailTableHeaderCell(name: 'Value', alignment: Alignment.centerRight),
       ],
       rowBuilder: (context, row, selected) {
         final coin = coins[row];
@@ -341,14 +328,11 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
               onChanged: frozen ? null : (value) => _toggle(coin.output, value),
             ),
           ),
-          SailTableCell(
-            value: coin.hasReceivedAt() ? formatDate(coin.receivedAt.toDateTime().toLocal()) : '—',
-          ),
-          SailTableCell(
-            value: '${coin.output.substring(0, 6)}..:${coin.output.split(':').last}',
-            copyValue: coin.output,
-          ),
-          SailTableCell(value: shortenId(coin.address), copyValue: coin.address, monospace: true),
+          SailTableCell(value: coin.hasReceivedAt() ? formatDate(coin.receivedAt.toDateTime().toLocal()) : '—'),
+          if (phone)
+            SailTableCell(value: _formatter.formatSats(coin.valueSats.toInt()), monospace: true)
+          else
+            SailTableCell(value: amount, secondaryValue: unit, monospace: true, alignment: Alignment.centerRight),
           coinLabelCell(
             _isLocked(coin.output)
                 ? 'Locked'
@@ -357,10 +341,11 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
                 : coinLabel(coin),
             columnChars: 12,
           ),
-          if (phone)
-            SailTableCell(value: _formatter.formatSats(coin.valueSats.toInt()), monospace: true)
-          else
-            SailTableCell(value: amount, secondaryValue: unit, monospace: true, alignment: Alignment.centerRight),
+          SailTableCell(
+            value: '${coin.output.substring(0, 6)}..:${coin.output.split(':').last}',
+            copyValue: coin.output,
+          ),
+          SailTableCell(value: shortenId(coin.address), copyValue: coin.address, monospace: true),
         ];
       },
     );
@@ -415,14 +400,8 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
           ),
           SailRowMenuButton(
             items: () => [
-              SailMenuItem(
-                onSelected: () => _setBase(_SelectionBase.all),
-                child: SailText.primary12('Select all'),
-              ),
-              SailMenuItem(
-                onSelected: () => _setBase(_SelectionBase.none),
-                child: SailText.primary12('Clear'),
-              ),
+              SailMenuItem(onSelected: () => _setBase(_SelectionBase.all), child: SailText.primary12('Select all')),
+              SailMenuItem(onSelected: () => _setBase(_SelectionBase.none), child: SailText.primary12('Clear')),
             ],
           ),
         ],
@@ -630,10 +609,7 @@ class _ProgressCard extends StatelessWidget {
           ? SailRowMenuButton(
               items: () => [
                 if (consolidation.running)
-                  SailMenuItem(
-                    onSelected: () async => consolidation.requestStop(),
-                    child: SailText.primary12('Stop'),
-                  ),
+                  SailMenuItem(onSelected: () async => consolidation.requestStop(), child: SailText.primary12('Stop')),
                 if (_canClear)
                   SailMenuItem(onSelected: () async => consolidation.clear(), child: SailText.primary12('Clear')),
               ],
