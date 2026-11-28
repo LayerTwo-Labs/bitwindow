@@ -1,11 +1,14 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:bitwindow/models/proof_of_funds_report.dart';
+import 'package:connectrpc/connect.dart' show Code;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' show SignMessageResponse;
 
 class ProofOfFundsModal extends StatelessWidget {
   const ProofOfFundsModal({super.key});
@@ -117,7 +120,6 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
       await viewModel.generateProofOfFunds(
         _filePathController.text,
         message,
-        _useRandomMessage,
         onProgress: (progress, text) {
           setState(() {
             _progress = progress;
@@ -133,7 +135,7 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
       });
     } catch (e) {
       setState(() {
-        _error = 'Error generating report: ${e.toString()}';
+        _error = 'Error generating report: $e';
       });
     } finally {
       setState(() {
@@ -290,6 +292,7 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
                       child: SailText.primary13(
                         _error!,
                         color: theme.colors.error,
+                        overflow: TextOverflow.visible,
                       ),
                     ),
                   ],
@@ -311,6 +314,7 @@ class _GenerateReportTabState extends State<GenerateReportTab> {
                       child: SailText.primary13(
                         _success!,
                         color: theme.colors.success,
+                        overflow: TextOverflow.visible,
                       ),
                     ),
                   ],
@@ -395,7 +399,7 @@ class _VerifyReportTabState extends State<VerifyReportTab> {
       });
     } catch (e) {
       setState(() {
-        _error = 'Error verifying report: ${e.toString()}';
+        _error = 'Error verifying report: $e';
       });
     } finally {
       setState(() {
@@ -494,6 +498,7 @@ class _VerifyReportTabState extends State<VerifyReportTab> {
                         child: SailText.primary13(
                           _error!,
                           color: theme.colors.error,
+                          overflow: TextOverflow.visible,
                         ),
                       ),
                     ],
@@ -691,285 +696,118 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-/// Orchestrator migration status: COMPLETE
-/// - listUnspent: via orchestratorWallet (orchestrator)
-/// - signMessage: via bitwindowd (bitwindowd)
 class ProofOfFundsViewModel extends BaseViewModel {
   final Logger log = GetIt.I.get<Logger>();
-  final EnforcerRPC enforcer = GetIt.I.get<EnforcerRPC>();
   final BitwindowRPC bitwindowd = GetIt.I.get<BitwindowRPC>();
   OrchestratorWalletRPC get orchestratorWallet => GetIt.I.get<OrchestratorRPC>().wallet;
-  final BitcoindConnection mainchain = GetIt.I.get<BitcoindConnection>();
   WalletReaderProvider get _walletReader => GetIt.I<WalletReaderProvider>();
 
+  /// Signs [message] with the key of each wallet coin, and writes the report
+  /// only when each coin signs.
   Future<void> generateProofOfFunds(
     String filename,
-    String message,
-    bool useRandom, {
+    String message, {
     Function(double, String)? onProgress,
   }) async {
-    try {
-      onProgress?.call(0.1, 'Retrieving wallet UTXOs...');
-      final utxos = await _getUnspentOutputs();
-
-      onProgress?.call(0.2, 'Preparing message for signing...');
-      final messageToSign = useRandom ? _generateRandomHex() : message;
-
-      onProgress?.call(0.3, 'Creating signed CSV report...');
-      await _createSignedCSV(filename, utxos, messageToSign, onProgress);
-
-      log.i('Proof of funds generated successfully');
-    } catch (e) {
-      log.e('Error generating proof of funds: $e');
-      rethrow;
-    }
-  }
-
-  Future<List<UTXO>> _getUnspentOutputs() async {
     final walletId = _walletReader.activeWalletId;
     if (walletId == null) {
-      throw Exception('No active wallet');
+      throw ProofOfFundsException('No active wallet');
     }
 
-    final response = await orchestratorWallet.listUnspent(walletId);
-    final unspents = response.utxos;
-    log.i('Retrieved ${unspents.length} UTXOs from orchestrator wallet');
+    onProgress?.call(0.1, 'Retrieving wallet UTXOs...');
+    final utxos = (await orchestratorWallet.listUnspent(walletId)).utxos;
+    if (utxos.isEmpty) {
+      throw ProofOfFundsException('The wallet has no coins to sign');
+    }
 
-    final filteredUtxos = unspents.where((utxo) => utxo.address.isNotEmpty).map((utxo) {
-      return UTXO(
-        txid: utxo.txid,
-        vout: utxo.vout,
-        address: utxo.address,
-        amount: satoshiToBTC(utxo.amountSats.toInt()),
-      );
-    }).toList();
-
-    return filteredUtxos;
-  }
-
-  Future<void> _createSignedCSV(
-    String filename,
-    List<UTXO> utxos,
-    String message,
-    Function(double, String)? onProgress,
-  ) async {
-    final file = File(filename);
-    final buffer = StringBuffer();
-
-    // Write header
-    buffer.writeln('blockchain,txid,address,message,signature,amount,publicKey');
-    log.i('Attempting to sign ${utxos.length} UTXOs with message: "$message"');
-
-    int successCount = 0;
-    int failCount = 0;
-
-    // Sign and write each UTXO with progress updates
+    final entries = <ProofOfFundsEntry>[];
     for (int i = 0; i < utxos.length; i++) {
       final utxo = utxos[i];
-      final progress = 0.3 + (0.6 * (i / utxos.length));
-      onProgress?.call(progress, 'Signing UTXO ${i + 1} of ${utxos.length}: ${utxo.address.substring(0, 12)}...');
+      onProgress?.call(0.2 + 0.7 * (i / utxos.length), 'Signing UTXO ${i + 1} of ${utxos.length}...');
 
+      final SignMessageResponse signed;
       try {
-        log.d('Signing UTXO ${utxo.txid}:${utxo.vout} with address ${utxo.address}');
-
-        final signatureResult = await _signMessageForAddress(utxo.address, message);
-
-        if (signatureResult != null) {
-          final csvLine =
-              'BTC,${utxo.txid},${utxo.address},$message,${signatureResult.signature},${utxo.amount},${signatureResult.publicKey}';
-          buffer.writeln(csvLine);
-          log.i('Successfully signed UTXO ${utxo.txid}:${utxo.vout}');
-          successCount++;
-        } else {
-          log.w('Failed to sign UTXO ${utxo.txid}:${utxo.vout} - no signature generated');
-          failCount++;
-          // Write line without signature
-          final csvLine = 'BTC,${utxo.txid},${utxo.address},$message,,${utxo.amount},';
-          buffer.writeln(csvLine);
-        }
-      } catch (e) {
-        log.e('Error signing for address ${utxo.address}: $e');
-        failCount++;
-
-        // Write line without signature for debugging
-        final csvLine = 'BTC,${utxo.txid},${utxo.address},$message,,${utxo.amount},';
-        buffer.writeln(csvLine);
+        signed = await bitwindowd.wallet.signMessage(walletId, message, utxo.address);
+      } on WalletException catch (e) {
+        throw ProofOfFundsException('Could not sign coin ${utxo.txid}:${utxo.vout} at ${utxo.address}: ${e.message}');
       }
+      entries.add(
+        ProofOfFundsEntry(
+          txid: utxo.txid,
+          vout: utxo.vout,
+          address: utxo.address,
+          message: message,
+          signature: signed.signature,
+          amountSats: utxo.amountSats.toInt(),
+          publicKey: signed.publicKey,
+        ),
+      );
     }
 
     onProgress?.call(0.9, 'Writing CSV file...');
-    await file.writeAsString(buffer.toString());
-
+    await File(filename).writeAsString(ProofOfFundsReport.encode(entries));
     onProgress?.call(1.0, 'Complete!');
-    log.i('Wrote CSV file with ${buffer.toString().split('\n').length - 2} UTXO entries to $filename');
-    log.i('Successfully signed: $successCount, Failed: $failCount');
+    log.i('Proof of funds: signed ${entries.length} coins to $filename');
   }
 
-  Future<SignatureResult?> _signMessageForAddress(String address, String message) async {
-    final walletId = _walletReader.activeWalletId;
-    if (walletId == null) {
-      throw Exception('No active wallet');
-    }
-    try {
-      final signed = await bitwindowd.wallet.signMessage(walletId, message, address);
-      return SignatureResult(signature: signed.signature, publicKey: signed.publicKey);
-    } catch (e) {
-      log.e('Error signing message for address $address: $e');
-      return null;
-    }
-  }
-
+  /// Checks the signature of each coin in the report. A signature that does
+  /// not match is invalid; an RPC failure stops the check.
   Future<VerificationResult> verifyProofOfFunds(
     String filename, {
     Function(double, String)? onProgress,
   }) async {
-    try {
-      onProgress?.call(0.1, 'Reading file...');
-      final file = File(filename);
-
-      if (!await file.exists()) {
-        throw Exception('File does not exist: $filename');
-      }
-
-      final lines = await file.readAsLines();
-      if (lines.isEmpty) {
-        throw Exception('File is empty');
-      }
-
-      onProgress?.call(0.2, 'Parsing CSV data...');
-      final startIndex = 1; // Skip header row only
-      int validCount = 0;
-      int totalCount = 0;
-      double totalBTC = 0;
-      final details = <VerificationDetail>[];
-
-      final totalLines = lines.length - startIndex;
-
-      for (int i = startIndex; i < lines.length; i++) {
-        if (lines[i].trim().isEmpty) {
-          continue;
-        }
-
-        final progress = 0.2 + (0.7 * ((i - startIndex) / totalLines));
-        onProgress?.call(progress, 'Verifying signature ${i - startIndex + 1} of $totalLines...');
-
-        final fields = _parseCSVLine(lines[i]);
-        if (fields.length < 7) {
-          continue;
-        }
-
-        final address = fields[2];
-        final message = fields[3];
-        final signature = fields[4];
-        final amount = double.tryParse(fields[5]) ?? 0;
-        final publicKey = fields[6];
-
-        totalCount++;
-        bool isValid = false;
-
-        if (signature.isEmpty || publicKey.isEmpty) {
-          isValid = false;
-        } else {
-          try {
-            isValid = await _verifyBitcoinSignature(message, signature, publicKey, address);
-
-            if (isValid) {
-              validCount++;
-              totalBTC += amount;
-              log.d('Valid signature for address $address');
-            } else {
-              log.w('Invalid signature for address $address');
-            }
-          } catch (e) {
-            log.e('Error verifying signature for address $address: $e');
-            isValid = false;
-          }
-        }
-
-        details.add(
-          VerificationDetail(
-            address: address,
-            amount: amount,
-            isValid: isValid,
-          ),
-        );
-      }
-
-      onProgress?.call(1.0, 'Verification complete!');
-      log.i('Verification complete: $validCount/$totalCount valid signatures');
-
-      return VerificationResult(
-        totalCount: totalCount,
-        validCount: validCount,
-        failedCount: totalCount - validCount,
-        totalBTC: totalBTC,
-        details: details,
-      );
-    } catch (e) {
-      log.e('Error verifying proof of funds: $e');
-      rethrow;
+    onProgress?.call(0.1, 'Reading file...');
+    final file = File(filename);
+    if (!await file.exists()) {
+      throw ProofOfFundsException('File does not exist: $filename');
     }
+
+    onProgress?.call(0.2, 'Parsing CSV data...');
+    final entries = ProofOfFundsReport.decode(await file.readAsString());
+
+    int validSats = 0;
+    final details = <VerificationDetail>[];
+    for (int i = 0; i < entries.length; i++) {
+      final entry = entries[i];
+      onProgress?.call(0.2 + 0.7 * (i / entries.length), 'Verifying signature ${i + 1} of ${entries.length}...');
+
+      final isValid = await _verifyEntry(entry);
+      if (isValid) {
+        validSats += entry.amountSats;
+      }
+      details.add(VerificationDetail(address: entry.address, amount: satoshiToBTC(entry.amountSats), isValid: isValid));
+    }
+
+    onProgress?.call(1.0, 'Verification complete!');
+    final validCount = details.where((d) => d.isValid).length;
+    return VerificationResult(
+      totalCount: details.length,
+      validCount: validCount,
+      failedCount: details.length - validCount,
+      totalBTC: satoshiToBTC(validSats),
+      details: details,
+    );
   }
 
-  /// Checks that the public key owns the address, then that it signed the
-  /// message in the Bitcoin signed message format.
-  Future<bool> _verifyBitcoinSignature(
-    String message,
-    String signatureBase64,
-    String publicKeyHex,
-    String address,
-  ) async {
-    try {
-      return await GetIt.I.get<BitwindowRPC>().wallet.verifyMessage(
-        _walletReader.activeWalletId ?? '',
-        message,
-        signatureBase64,
-        address,
-        signerPublicKey: publicKeyHex,
-      );
-    } catch (e) {
-      log.e('Error in signature verification: $e');
+  Future<bool> _verifyEntry(ProofOfFundsEntry entry) async {
+    if (entry.signature.isEmpty || entry.publicKey.isEmpty) {
       return false;
     }
+    try {
+      return await bitwindowd.wallet.verifyMessage(
+        _walletReader.activeWalletId ?? '',
+        entry.message,
+        entry.signature,
+        entry.address,
+        signerPublicKey: entry.publicKey,
+      );
+    } on WalletException catch (e) {
+      if (e.code == Code.invalidArgument) {
+        return false;
+      }
+      throw ProofOfFundsException('Could not check coin ${entry.txid}:${entry.vout}: ${e.message}');
+    }
   }
-
-  List<String> _parseCSVLine(String line) {
-    return line.split(',').map((field) => field.trim()).toList();
-  }
-
-  String _generateRandomHex() {
-    final random = Random.secure();
-    const chars = '0123456789ABCDEF';
-    return List.generate(16, (index) => chars[random.nextInt(16)]).join();
-  }
-}
-
-class UTXO {
-  final String txid;
-  final int vout;
-  final String address;
-  final double amount;
-  String? publicKey;
-  String? signature;
-
-  UTXO({
-    required this.txid,
-    required this.vout,
-    required this.address,
-    required this.amount,
-    this.publicKey,
-    this.signature,
-  });
-}
-
-class SignatureResult {
-  final String signature;
-  final String publicKey;
-
-  SignatureResult({
-    required this.signature,
-    required this.publicKey,
-  });
 }
 
 class VerificationResult {

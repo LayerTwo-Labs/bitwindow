@@ -937,8 +937,7 @@ class _WalletAPILive implements WalletAPI {
       );
       return response.valid;
     } catch (e) {
-      final error = extractConnectException(e);
-      throw WalletException(error);
+      throw WalletException(extractConnectException(e), code: e is ConnectException ? e.code : null);
     }
   }
 
@@ -2251,7 +2250,10 @@ class UtilsException implements Exception {
 
 class WalletException implements Exception {
   final String message;
-  WalletException(this.message);
+
+  /// The RPC status code, when the server sent one.
+  final Code? code;
+  WalletException(this.message, {this.code});
   @override
   String toString() => 'WalletException: $message';
 }
