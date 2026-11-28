@@ -287,7 +287,7 @@ class _DenialDialogState extends State<DenialDialog> {
       buttonLabel = isBatch ? 'Deny All' : 'Start';
     }
 
-    return SailDialog(
+    final dialog = SailDialog(
       title: isBatch ? 'Deny All UTXOs' : 'Start Automatic Denial',
       maxWidth: 700,
       maxHeight: 850,
@@ -437,5 +437,7 @@ class _DenialDialogState extends State<DenialDialog> {
         ],
       ),
     );
+
+    return PopScope(canPop: !isProcessing, child: dialog);
   }
 }

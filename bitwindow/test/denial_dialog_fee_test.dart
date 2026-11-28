@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bitwindow/pages/wallet/denial_dialog.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:fixnum/fixnum.dart';
@@ -33,6 +35,7 @@ class _FakeOrchestrator implements OrchestratorRPC {
 
 class _RecordingBitwindowd extends MockBitwindowdAPI {
   final List<({String txid, int hops, int delay})> denials = [];
+  Future<void>? gate;
 
   @override
   Future<void> createDenial({
@@ -42,6 +45,7 @@ class _RecordingBitwindowd extends MockBitwindowdAPI {
     required int delaySeconds,
     List<int>? targetUtxoSizes,
   }) async {
+    await gate;
     denials.add((txid: txid, hops: numHops, delay: delaySeconds));
   }
 }
@@ -226,5 +230,51 @@ void main() {
     await start(tester, 'Start');
 
     expect(api.recorder.denials, hasLength(1));
+  });
+
+  Future<void> pumpFrames(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  testWidgets('a tap outside the dialog does not stop Deny All', (tester) async {
+    final utxos = [
+      UnspentOutput(output: '${'b' * 64}:0', valueSats: Int64(100000000)),
+      UnspentOutput(output: '${'c' * 64}:0', valueSats: Int64(100000000)),
+    ];
+    final gate = Completer<void>();
+    api.recorder.gate = gate.future;
+    final onError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      if (!details.exceptionAsString().contains('overflowed')) {
+        onError?.call(details);
+      }
+    };
+    addTearDown(() => FlutterError.onError = onError);
+    await tester.pumpSailPage(
+      Builder(
+        builder: (context) => SailButton(
+          label: 'Open',
+          onPressed: () async => showThemedDialog(
+            context: context,
+            builder: (context) => DenialDialog(utxos: utxos),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('Deny All'));
+    await pumpFrames(tester);
+
+    await tester.tapAt(const Offset(5, 5));
+    await pumpFrames(tester);
+    expect(find.byType(DenialDialog), findsOneWidget);
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(api.recorder.denials.map((d) => d.txid), ['b' * 64, 'c' * 64]);
+    expect(find.byType(DenialDialog), findsNothing);
   });
 }
