@@ -62,13 +62,27 @@ type SweepSource struct {
 	UTXOs      []ChequeUTXO
 }
 
-// TotalSats is the value of every output the source holds.
-func (s SweepSource) TotalSats() uint64 {
+// SweepSources are the addresses a sweep spends from in one transaction.
+type SweepSources []SweepSource
+
+// TotalSats is the value of every output the sources hold.
+func (s SweepSources) TotalSats() uint64 {
 	var total uint64
-	for _, utxo := range s.UTXOs {
-		total += uint64(utxo.ValueSats)
+	for _, source := range s {
+		for _, utxo := range source.UTXOs {
+			total += uint64(utxo.ValueSats)
+		}
 	}
 	return total
+}
+
+// OutputCount is the number of outputs the sources hold.
+func (s SweepSources) OutputCount() int {
+	count := 0
+	for _, source := range s {
+		count += len(source.UTXOs)
+	}
+	return count
 }
 
 // SweepCandidates derives every address a private key controls, best first.
@@ -100,50 +114,74 @@ func SweepCandidates(wif *btcutil.WIF, params *chaincfg.Params) ([]SweepCandidat
 	return candidates, nil
 }
 
-// ResolveSweepSource finds which address of a private key holds coins, and
+// ResolveSweepSources finds each address of a private key that holds coins, and
 // falls back to the first candidate so the caller can report what it checked.
-func ResolveSweepSource(
+func ResolveSweepSources(
 	ctx context.Context,
 	chain ChequeChain,
 	wif *btcutil.WIF,
 	params *chaincfg.Params,
-) (SweepSource, error) {
+) (SweepSources, error) {
 	candidates, err := SweepCandidates(wif, params)
 	if err != nil {
-		return SweepSource{}, err
+		return nil, err
 	}
 
+	var sources SweepSources
 	for _, candidate := range candidates {
 		utxos, err := chain.AddressUnspent(ctx, candidate.Address)
 		if err != nil {
-			return SweepSource{}, fmt.Errorf("query %s utxos: %w", candidate.Kind, err)
+			return nil, fmt.Errorf("query %s utxos: %w", candidate.Kind, err)
 		}
 		if len(utxos) > 0 {
-			return SweepSource{Address: candidate.Address, Kind: candidate.Kind, Compressed: wif.CompressPubKey, UTXOs: utxos}, nil
+			sources = append(sources, SweepSource{Address: candidate.Address, Kind: candidate.Kind, Compressed: wif.CompressPubKey, UTXOs: utxos})
 		}
 	}
+	if len(sources) == 0 {
+		return SweepSources{{Address: candidates[0].Address, Kind: candidates[0].Kind, Compressed: wif.CompressPubKey}}, nil
+	}
 
-	return SweepSource{Address: candidates[0].Address, Kind: candidates[0].Kind, Compressed: wif.CompressPubKey}, nil
+	return sources, nil
 }
 
-// SweepVbytes is the size of a sweep that spends every output of the source
+// inputVbytes is the size of one input that spends from the source.
+func (s SweepSource) inputVbytes() int {
+	switch {
+	case s.Kind != SweepAddressP2PKH:
+		return InputVbytes
+	case s.Compressed:
+		return p2pkhInputVbytes
+	default:
+		return uncompressedP2PKHInputVbytes
+	}
+}
+
+// SweepVbytes is the size of a sweep that spends every output of the sources
 // into a single output of outputVbytes.
-func SweepVbytes(source SweepSource, outputVbytes uint64) uint64 {
-	perInput := InputVbytes
-	if source.Kind == SweepAddressP2PKH {
-		perInput = p2pkhInputVbytes
-		if !source.Compressed {
-			perInput = uncompressedP2PKHInputVbytes
+func SweepVbytes(sources SweepSources, outputVbytes uint64) uint64 {
+	inputs, legacyInputs, witnessInputs := 0, 0, 0
+	for _, source := range sources {
+		count := len(source.UTXOs)
+		inputs += count * source.inputVbytes()
+		if source.Kind == SweepAddressP2PKH {
+			legacyInputs += count
+		} else {
+			witnessInputs += count
 		}
 	}
-	return uint64(len(source.UTXOs)*perInput+OverheadVbytes) + outputVbytes
+	// Next to a witness input, each legacy input holds an empty witness of one
+	// weight unit. OverheadVbytes rounds up by two units.
+	if witnessInputs > 0 && legacyInputs > 2 {
+		inputs += (legacyInputs - 2 + 3) / 4
+	}
+	return uint64(inputs+OverheadVbytes) + outputVbytes
 }
 
-// SweepFeeSats is what a sweep of the source costs at the given rate, paying to
+// SweepFeeSats is what a sweep of the sources costs at the given rate, paying to
 // an output of outputVbytes. Pass OutputVbytes when the destination is not
 // chosen yet: it sizes the narrowest one.
-func SweepFeeSats(source SweepSource, feeSatPerVbyte uint64, outputVbytes uint64) uint64 {
-	return SweepVbytes(source, outputVbytes) * feeSatPerVbyte
+func SweepFeeSats(sources SweepSources, feeSatPerVbyte uint64, outputVbytes uint64) uint64 {
+	return SweepVbytes(sources, outputVbytes) * feeSatPerVbyte
 }
 
 // ErrInvalidSweep marks a sweep that the caller input makes impossible.
@@ -166,10 +204,10 @@ func SweepOutputScript(destAddress string, params *chaincfg.Params) ([]byte, err
 	return pkScript, nil
 }
 
-// BuildSweepTx builds the unsigned sweep, paying everything the source holds
+// BuildSweepTx builds the unsigned sweep, paying everything the sources hold
 // minus the fee to one destination.
 func BuildSweepTx(
-	source SweepSource,
+	sources SweepSources,
 	destAddress string,
 	feeSatPerVbyte uint64,
 	params *chaincfg.Params,
@@ -183,8 +221,8 @@ func BuildSweepTx(
 		return nil, err
 	}
 
-	totalSats := source.TotalSats()
-	feeSats := SweepFeeSats(source, feeSatPerVbyte, ScriptOutputVbytes(pkScript))
+	totalSats := sources.TotalSats()
+	feeSats := SweepFeeSats(sources, feeSatPerVbyte, ScriptOutputVbytes(pkScript))
 	if feeSats > orchwallet.MaxFeeSats {
 		return nil, fmt.Errorf("%w: fee %d sats is above the cap of %d sats", ErrInvalidSweep, feeSats, orchwallet.MaxFeeSats)
 	}
@@ -193,12 +231,14 @@ func BuildSweepTx(
 	}
 
 	tx := wire.NewMsgTx(wire.TxVersion)
-	for _, utxo := range source.UTXOs {
-		txHash, err := chainhash.NewHashFromStr(utxo.TxID)
-		if err != nil {
-			return nil, fmt.Errorf("parse txid: %w", err)
+	for _, source := range sources {
+		for _, utxo := range source.UTXOs {
+			txHash, err := chainhash.NewHashFromStr(utxo.TxID)
+			if err != nil {
+				return nil, fmt.Errorf("parse txid: %w", err)
+			}
+			tx.AddTxIn(wire.NewTxIn(wire.NewOutPoint(txHash, uint32(utxo.Vout)), nil, nil))
 		}
-		tx.AddTxIn(wire.NewTxIn(wire.NewOutPoint(txHash, uint32(utxo.Vout)), nil, nil))
 	}
 	out := wire.NewTxOut(int64(totalSats-feeSats), pkScript)
 	if dust := dustThreshold(out); out.Value < dust {
@@ -219,61 +259,71 @@ func dustThreshold(out *wire.TxOut) int64 {
 	return 3 * int64(out.SerializeSize()+spendSize)
 }
 
-// SignSweepTx signs every input with the key that controls the source address.
+// SignSweepTx signs every input with the key that controls the source addresses.
 func SignSweepTx(
 	tx *wire.MsgTx,
-	source SweepSource,
+	sources SweepSources,
 	wif *btcutil.WIF,
 	params *chaincfg.Params,
 ) (*wire.MsgTx, error) {
-	sourceAddr, err := btcutil.DecodeAddress(source.Address, params)
-	if err != nil {
-		return nil, fmt.Errorf("decode source address: %w", err)
-	}
-	sourcePkScript, err := txscript.PayToAddrScript(sourceAddr)
-	if err != nil {
-		return nil, fmt.Errorf("create source script: %w", err)
-	}
-
-	for i, utxo := range source.UTXOs {
-		switch source.Kind {
-		case SweepAddressP2WPKH:
-			witness, err := txscript.WitnessSignature(
-				tx,
-				txscript.NewTxSigHashes(tx, txscript.NewCannedPrevOutputFetcher(sourcePkScript, utxo.ValueSats)),
-				i,
-				utxo.ValueSats,
-				sourcePkScript,
-				txscript.SigHashAll,
-				wif.PrivKey,
-				wif.CompressPubKey,
-			)
-			if err != nil {
-				return nil, fmt.Errorf("sign witness input %d: %w", i, err)
+	input := 0
+	for _, source := range sources {
+		sourceAddr, err := btcutil.DecodeAddress(source.Address, params)
+		if err != nil {
+			return nil, fmt.Errorf("decode source address: %w", err)
+		}
+		pkScript, err := txscript.PayToAddrScript(sourceAddr)
+		if err != nil {
+			return nil, fmt.Errorf("create source script: %w", err)
+		}
+		for _, utxo := range source.UTXOs {
+			if err := signSweepInput(tx, input, source.Kind, pkScript, utxo.ValueSats, wif); err != nil {
+				return nil, err
 			}
-			tx.TxIn[i].Witness = witness
-
-		case SweepAddressP2PKH:
-			sigScript, err := txscript.SignatureScript(
-				tx,
-				i,
-				sourcePkScript,
-				txscript.SigHashAll,
-				wif.PrivKey,
-				wif.CompressPubKey,
-			)
-			if err != nil {
-				return nil, fmt.Errorf("sign input %d: %w", i, err)
-			}
-			tx.TxIn[i].SignatureScript = sigScript
-
-		case SweepAddressUnknown:
-			return nil, fmt.Errorf("cannot sign %s input", source.Kind)
-
-		default:
-			return nil, fmt.Errorf("cannot sign %s input", source.Kind)
+			input++
 		}
 	}
 
 	return tx, nil
+}
+
+func signSweepInput(tx *wire.MsgTx, input int, kind SweepAddressKind, pkScript []byte, valueSats int64, wif *btcutil.WIF) error {
+	switch kind {
+	case SweepAddressP2WPKH:
+		witness, err := txscript.WitnessSignature(
+			tx,
+			txscript.NewTxSigHashes(tx, txscript.NewCannedPrevOutputFetcher(pkScript, valueSats)),
+			input,
+			valueSats,
+			pkScript,
+			txscript.SigHashAll,
+			wif.PrivKey,
+			wif.CompressPubKey,
+		)
+		if err != nil {
+			return fmt.Errorf("sign witness input %d: %w", input, err)
+		}
+		tx.TxIn[input].Witness = witness
+
+	case SweepAddressP2PKH:
+		sigScript, err := txscript.SignatureScript(
+			tx,
+			input,
+			pkScript,
+			txscript.SigHashAll,
+			wif.PrivKey,
+			wif.CompressPubKey,
+		)
+		if err != nil {
+			return fmt.Errorf("sign input %d: %w", input, err)
+		}
+		tx.TxIn[input].SignatureScript = sigScript
+
+	case SweepAddressUnknown:
+		return fmt.Errorf("cannot sign %s input", kind)
+
+	default:
+		return fmt.Errorf("cannot sign %s input", kind)
+	}
+	return nil
 }

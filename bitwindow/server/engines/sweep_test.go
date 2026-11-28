@@ -101,27 +101,45 @@ func TestResolveSweepSourceFindsLegacyFunds(t *testing.T) {
 
 	chain := &fakeChain{funded: map[string][]ChequeUTXO{legacy.Address: testUTXOs()}}
 
-	source, err := ResolveSweepSource(t.Context(), chain, wif, &chaincfg.SigNetParams)
+	sources, err := ResolveSweepSources(t.Context(), chain, wif, &chaincfg.SigNetParams)
 	require.NoError(t, err)
-	assert.Equal(t, SweepAddressP2PKH, source.Kind)
-	assert.Equal(t, legacy.Address, source.Address)
-	assert.Equal(t, uint64(100_000), source.TotalSats())
+	require.Len(t, sources, 1)
+	assert.Equal(t, SweepAddressP2PKH, sources[0].Kind)
+	assert.Equal(t, legacy.Address, sources[0].Address)
+	assert.Equal(t, uint64(100_000), sources.TotalSats())
 	assert.Len(t, chain.queried, 2)
 }
 
-func TestResolveSweepSourcePrefersWitnessWhenBothFunded(t *testing.T) {
+func TestSweepSpendsBothAddressesOfAKey(t *testing.T) {
 	t.Parallel()
 	wif := newWIF(t, true)
-	candidates, _ := SweepCandidates(wif, &chaincfg.SigNetParams)
+	candidates, err := SweepCandidates(wif, &chaincfg.SigNetParams)
+	require.NoError(t, err)
+	legacyUTXOs := testUTXOs()
+	legacyUTXOs[0].Vout = 1
+	legacyUTXOs[0].ValueSats = 300_000
 
 	chain := &fakeChain{funded: map[string][]ChequeUTXO{
 		candidates[0].Address: testUTXOs(),
-		candidates[1].Address: testUTXOs(),
+		candidates[1].Address: legacyUTXOs,
 	}}
 
-	source, err := ResolveSweepSource(t.Context(), chain, wif, &chaincfg.SigNetParams)
+	sources, err := ResolveSweepSources(t.Context(), chain, wif, &chaincfg.SigNetParams)
 	require.NoError(t, err)
-	assert.Equal(t, SweepAddressP2WPKH, source.Kind)
+	require.Len(t, sources, 2)
+	assert.Equal(t, SweepAddressP2WPKH, sources[0].Kind)
+	assert.Equal(t, 2, sources.OutputCount())
+	assert.Equal(t, uint64(400_000), sources.TotalSats())
+
+	tx, err := BuildSweepTx(sources, destAddress, 1, &chaincfg.SigNetParams)
+	require.NoError(t, err)
+	require.Len(t, tx.TxIn, 2)
+	assert.Equal(t, int64(400_000-(68+148+11+31)), tx.TxOut[0].Value)
+
+	signed, err := SignSweepTx(tx, sources, wif, &chaincfg.SigNetParams)
+	require.NoError(t, err)
+	assertInputVerifies(t, signed, 0, sources[0], 100_000)
+	assertInputVerifies(t, signed, 1, sources[1], 300_000)
 }
 
 func TestResolveSweepSourceEmptyKeyReportsFirstCandidate(t *testing.T) {
@@ -131,10 +149,11 @@ func TestResolveSweepSourceEmptyKeyReportsFirstCandidate(t *testing.T) {
 
 	chain := &fakeChain{funded: map[string][]ChequeUTXO{}}
 
-	source, err := ResolveSweepSource(t.Context(), chain, wif, &chaincfg.SigNetParams)
+	sources, err := ResolveSweepSources(t.Context(), chain, wif, &chaincfg.SigNetParams)
 	require.NoError(t, err)
-	assert.Empty(t, source.UTXOs)
-	assert.Equal(t, candidates[0].Address, source.Address)
+	require.Len(t, sources, 1)
+	assert.Zero(t, sources.OutputCount())
+	assert.Equal(t, candidates[0].Address, sources[0].Address)
 }
 
 func TestResolveSweepSourceReturnsChainError(t *testing.T) {
@@ -142,7 +161,7 @@ func TestResolveSweepSourceReturnsChainError(t *testing.T) {
 	wif := newWIF(t, true)
 	chain := &fakeChain{err: errors.New("electrum down")}
 
-	_, err := ResolveSweepSource(t.Context(), chain, wif, &chaincfg.SigNetParams)
+	_, err := ResolveSweepSources(t.Context(), chain, wif, &chaincfg.SigNetParams)
 	require.ErrorContains(t, err, "electrum down")
 }
 
@@ -161,9 +180,39 @@ func TestSweepVbytesChargesMoreForLegacyInputs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			source := SweepSource{Kind: tt.kind, Compressed: tt.compressed, UTXOs: testUTXOs()}
-			assert.Equal(t, tt.want, SweepVbytes(source, OutputVbytes))
+			sources := SweepSources{{Kind: tt.kind, Compressed: tt.compressed, UTXOs: testUTXOs()}}
+			assert.Equal(t, tt.want, SweepVbytes(sources, OutputVbytes))
 		})
+	}
+}
+
+func TestSweepPaysForEveryByteOfAMixedSweep(t *testing.T) {
+	t.Parallel()
+	wif := newWIF(t, true)
+	candidates, err := SweepCandidates(wif, &chaincfg.SigNetParams)
+	require.NoError(t, err)
+
+	for _, legacy := range []int{1, 2, 3, 7, 20} {
+		utxos := func(from, count int) []ChequeUTXO {
+			return lo.Times(count, func(i int) ChequeUTXO {
+				return ChequeUTXO{TxID: testUTXOs()[0].TxID, Vout: int32(from + i), ValueSats: 100_000}
+			})
+		}
+		sources := SweepSources{
+			{Address: candidates[0].Address, Kind: SweepAddressP2WPKH, Compressed: true, UTXOs: utxos(0, 1)},
+			{Address: candidates[1].Address, Kind: SweepAddressP2PKH, Compressed: true, UTXOs: utxos(1, legacy)},
+		}
+		tx, err := BuildSweepTx(sources, destAddress, 1, &chaincfg.SigNetParams)
+		require.NoError(t, err)
+		// The largest signatures: 72 bytes with the sighash byte.
+		tx.TxIn[0].Witness = wire.TxWitness{make([]byte, 72), make([]byte, 33)}
+		for _, in := range tx.TxIn[1:] {
+			in.SignatureScript = make([]byte, 107)
+		}
+
+		weight := tx.SerializeSizeStripped()*3 + tx.SerializeSize()
+		fee := int64(sources.TotalSats()) - tx.TxOut[0].Value
+		assert.Equal(t, int64((weight+3)/4), fee, "%d legacy inputs", legacy)
 	}
 }
 
@@ -189,17 +238,18 @@ func TestBuildAndSignSweep(t *testing.T) {
 			candidate, found := lo.Find(candidates, func(c SweepCandidate) bool { return c.Kind == tt.kind })
 			require.True(t, found)
 			chain := &fakeChain{funded: map[string][]ChequeUTXO{candidate.Address: testUTXOs()}}
-			source, err := ResolveSweepSource(t.Context(), chain, wif, &chaincfg.SigNetParams)
+			sources, err := ResolveSweepSources(t.Context(), chain, wif, &chaincfg.SigNetParams)
 			require.NoError(t, err)
-			require.Equal(t, tt.kind, source.Kind)
+			require.Len(t, sources, 1)
+			require.Equal(t, tt.kind, sources[0].Kind)
 
-			tx, err := BuildSweepTx(source, destAddress, feeRate, &chaincfg.SigNetParams)
+			tx, err := BuildSweepTx(sources, destAddress, feeRate, &chaincfg.SigNetParams)
 			require.NoError(t, err)
 			assert.Equal(t, tt.wantValue, tx.TxOut[0].Value)
 
-			signed, err := SignSweepTx(tx, source, wif, &chaincfg.SigNetParams)
+			signed, err := SignSweepTx(tx, sources, wif, &chaincfg.SigNetParams)
 			require.NoError(t, err)
-			assertInputVerifies(t, signed, source, 100_000)
+			assertInputVerifies(t, signed, 0, sources[0], 100_000)
 
 			weight := signed.SerializeSizeStripped()*3 + signed.SerializeSize()
 			vsize := int64((weight + 3) / 4)
@@ -213,9 +263,9 @@ func TestBuildSweepTxRejectsFeeAboveBalance(t *testing.T) {
 	t.Parallel()
 	wif := newWIF(t, true)
 	candidates, _ := SweepCandidates(wif, &chaincfg.SigNetParams)
-	source := SweepSource{Address: candidates[0].Address, Kind: SweepAddressP2WPKH, UTXOs: testUTXOs()}
+	sources := SweepSources{{Address: candidates[0].Address, Kind: SweepAddressP2WPKH, UTXOs: testUTXOs()}}
 
-	_, err := BuildSweepTx(source, destAddress, 10_000, &chaincfg.SigNetParams)
+	_, err := BuildSweepTx(sources, destAddress, 10_000, &chaincfg.SigNetParams)
 	require.ErrorContains(t, err, "insufficient funds")
 }
 
@@ -242,12 +292,12 @@ func TestBuildSweepTxRejectsADustOutput(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			feeSats := InputVbytes + OverheadVbytes + tt.outVbytes
-			source := SweepSource{Address: candidates[0].Address, Kind: SweepAddressP2WPKH, UTXOs: []ChequeUTXO{{
+			sources := SweepSources{{Address: candidates[0].Address, Kind: SweepAddressP2WPKH, UTXOs: []ChequeUTXO{{
 				TxID:      "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b",
 				ValueSats: feeSats + tt.overFee,
-			}}}
+			}}}}
 
-			tx, err := BuildSweepTx(source, tt.dest, 1, &chaincfg.SigNetParams)
+			tx, err := BuildSweepTx(sources, tt.dest, 1, &chaincfg.SigNetParams)
 			if tt.wantErr != "" {
 				require.ErrorIs(t, err, ErrInvalidSweep)
 				require.ErrorContains(t, err, tt.wantErr)
@@ -290,9 +340,9 @@ func TestBuildSweepTxCapsTheFee(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			source := SweepSource{Address: candidates[0].Address, Kind: SweepAddressP2WPKH, UTXOs: oneBitcoin(tt.inputs)}
+			sources := SweepSources{{Address: candidates[0].Address, Kind: SweepAddressP2WPKH, UTXOs: oneBitcoin(tt.inputs)}}
 
-			tx, err := BuildSweepTx(source, destAddress, tt.feeSatPerVbyte, &chaincfg.SigNetParams)
+			tx, err := BuildSweepTx(sources, destAddress, tt.feeSatPerVbyte, &chaincfg.SigNetParams)
 			if tt.wantErr != "" {
 				require.ErrorContains(t, err, tt.wantErr)
 				return
@@ -307,16 +357,16 @@ func TestBuildSweepTxRejectsForeignNetworkAddress(t *testing.T) {
 	t.Parallel()
 	wif := newWIF(t, true)
 	candidates, _ := SweepCandidates(wif, &chaincfg.SigNetParams)
-	source := SweepSource{Address: candidates[0].Address, Kind: SweepAddressP2WPKH, UTXOs: testUTXOs()}
+	sources := SweepSources{{Address: candidates[0].Address, Kind: SweepAddressP2WPKH, UTXOs: testUTXOs()}}
 
 	mainnet := "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
-	_, err := BuildSweepTx(source, mainnet, 10, &chaincfg.SigNetParams)
+	_, err := BuildSweepTx(sources, mainnet, 10, &chaincfg.SigNetParams)
 	require.ErrorContains(t, err, "destination address is for another network")
 }
 
-// assertInputVerifies runs the script engine over input 0, which is the real
+// assertInputVerifies runs the script engine over one input, which is the real
 // proof that the signature and its script kind match the source address.
-func assertInputVerifies(t *testing.T, tx *wire.MsgTx, source SweepSource, valueSats int64) {
+func assertInputVerifies(t *testing.T, tx *wire.MsgTx, input int, source SweepSource, valueSats int64) {
 	t.Helper()
 
 	sourceAddr, err := btcutil.DecodeAddress(source.Address, &chaincfg.SigNetParams)
@@ -325,7 +375,7 @@ func assertInputVerifies(t *testing.T, tx *wire.MsgTx, source SweepSource, value
 	require.NoError(t, err)
 
 	vm, err := txscript.NewEngine(
-		pkScript, tx, 0,
+		pkScript, tx, input,
 		txscript.StandardVerifyFlags,
 		nil, nil, valueSats,
 		txscript.NewCannedPrevOutputFetcher(pkScript, valueSats),
@@ -338,20 +388,20 @@ func TestSweepPaysForTheDestinationItActuallyUses(t *testing.T) {
 	t.Parallel()
 	wif := newWIF(t, true)
 	candidates, _ := SweepCandidates(wif, &chaincfg.SigNetParams)
-	source := SweepSource{Address: candidates[0].Address, Kind: SweepAddressP2WPKH, UTXOs: testUTXOs()}
+	sources := SweepSources{{Address: candidates[0].Address, Kind: SweepAddressP2WPKH, UTXOs: testUTXOs()}}
 
 	// a taproot output is 43 vbytes, twelve wider than segwit's 31
 	taprootAddr, err := btcutil.NewAddressTaproot(
 		schnorr.SerializePubKey(wif.PrivKey.PubKey()), &chaincfg.SigNetParams,
 	)
 	require.NoError(t, err)
-	tx, err := BuildSweepTx(source, taprootAddr.EncodeAddress(), 10, &chaincfg.SigNetParams)
+	tx, err := BuildSweepTx(sources, taprootAddr.EncodeAddress(), 10, &chaincfg.SigNetParams)
 	require.NoError(t, err)
 
 	// 100000 - ((68 + 11 + 43) * 10)
 	assert.Equal(t, int64(98_780), tx.TxOut[0].Value)
 
-	segwit, err := BuildSweepTx(source, destAddress, 10, &chaincfg.SigNetParams)
+	segwit, err := BuildSweepTx(sources, destAddress, 10, &chaincfg.SigNetParams)
 	require.NoError(t, err)
 	assert.Greater(t, segwit.TxOut[0].Value, tx.TxOut[0].Value)
 }

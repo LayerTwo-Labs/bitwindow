@@ -343,21 +343,33 @@ func (e *ChequeEngine) Sweep(
 ) (ChequeSweep, error) {
 	log := zerolog.Ctx(ctx)
 
-	source, err := ResolveSweepSource(ctx, e.chain, wifKey, e.chainParams)
+	sources, err := ResolveSweepSources(ctx, e.chain, wifKey, e.chainParams)
 	if err != nil {
 		return ChequeSweep{}, connect.NewError(connect.CodeUnavailable, fmt.Errorf("query UTXOs: %w", err).Error()).WithCause(err)
 	}
-	if len(source.UTXOs) == 0 {
+	if sources.OutputCount() == 0 {
 		return ChequeSweep{}, connect.NewError(connect.CodeNotFound, "no funds found at this address")
 	}
 
-	totalAmount := source.TotalSats()
+	totalAmount := sources.TotalSats()
+	addresses := lo.Map(sources, func(source SweepSource, _ int) string { return source.Address })
 
-	log.Debug().Str("address", source.Address).Str("kind", source.Kind.String()).Msg("sweep cheque: sweeping")
+	log.Debug().Strs("addresses", addresses).Msg("sweep cheque: sweeping")
 
-	cheque, err := cheques.GetUnsweptByAddress(ctx, e.db, source.Address)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return ChequeSweep{}, connect.NewError(connect.CodeInternal, fmt.Errorf("find cheque at %s: %w", source.Address, err).Error()).WithCause(err)
+	type sweptCheque struct {
+		cheque *cheques.Cheque
+		source SweepSource
+	}
+	var swept []sweptCheque
+	for _, source := range sources {
+		cheque, err := cheques.GetUnsweptByAddress(ctx, e.db, source.Address)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+		case err != nil:
+			return ChequeSweep{}, connect.NewError(connect.CodeInternal, fmt.Errorf("find cheque at %s: %w", source.Address, err).Error()).WithCause(err)
+		default:
+			swept = append(swept, sweptCheque{cheque: cheque, source: source})
+		}
 	}
 
 	feeSatPerVbyte, err = e.SweepFeeRate(ctx, feeSatPerVbyte)
@@ -365,7 +377,7 @@ func (e *ChequeEngine) Sweep(
 		return ChequeSweep{}, err
 	}
 
-	unsignedTx, err := BuildSweepTx(source, destination, feeSatPerVbyte, e.chainParams)
+	unsignedTx, err := BuildSweepTx(sources, destination, feeSatPerVbyte, e.chainParams)
 	switch {
 	case errors.Is(err, ErrInvalidSweep):
 		return ChequeSweep{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("build transaction: %w", err).Error()).WithCause(err)
@@ -373,7 +385,7 @@ func (e *ChequeEngine) Sweep(
 		return ChequeSweep{}, connect.NewError(connect.CodeInternal, fmt.Errorf("build transaction: %w", err).Error()).WithCause(err)
 	}
 
-	signedTx, err := SignSweepTx(unsignedTx, source, wifKey, e.chainParams)
+	signedTx, err := SignSweepTx(unsignedTx, sources, wifKey, e.chainParams)
 	if err != nil {
 		return ChequeSweep{}, connect.NewError(connect.CodeInternal, fmt.Errorf("sign transaction: %w", err).Error()).WithCause(err)
 	}
@@ -388,8 +400,9 @@ func (e *ChequeEngine) Sweep(
 		return ChequeSweep{}, fmt.Errorf("broadcast transaction: %w", err)
 	}
 
-	if cheque != nil {
-		spent := lo.Map(source.UTXOs, func(utxo ChequeUTXO, _ int) cheques.FundingOutput {
+	for _, s := range swept {
+		cheque := s.cheque
+		spent := lo.Map(s.source.UTXOs, func(utxo ChequeUTXO, _ int) cheques.FundingOutput {
 			return cheques.FundingOutput{Txid: utxo.TxID, Vout: utxo.Vout, ValueSats: utxo.ValueSats, BlockHeight: utxo.Height}
 		})
 		if err := cheques.RecordSweep(ctx, e.db, cheque.WalletID, cheque.ID, txid, spent); err != nil {
@@ -398,7 +411,7 @@ func (e *ChequeEngine) Sweep(
 	}
 
 	log.Info().
-		Str("from", source.Address).
+		Strs("from", addresses).
 		Str("to", destination).
 		Str("txid", txid).
 		Uint64("amount_sats", totalAmount).

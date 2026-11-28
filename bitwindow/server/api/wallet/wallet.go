@@ -1285,7 +1285,7 @@ func (s *Server) PreviewSweep(ctx context.Context, c *pb.PreviewSweepRequest) (*
 		return nil, err
 	}
 
-	source, err := engines.ResolveSweepSource(ctx, s.chequeChain, wifKey, s.chequeEngine.GetChainParams())
+	sources, err := engines.ResolveSweepSources(ctx, s.chequeChain, wifKey, s.chequeEngine.GetChainParams())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Sprintf("query UTXOs: %s", err)).WithCause(err)
 	}
@@ -1307,8 +1307,8 @@ func (s *Server) PreviewSweep(ctx context.Context, c *pb.PreviewSweepRequest) (*
 		outputVbytes = engines.ScriptOutputVbytes(pkScript)
 	}
 
-	amountSats := source.TotalSats()
-	feeSats := engines.SweepFeeSats(source, feeSatPerVbyte, outputVbytes)
+	amountSats := sources.TotalSats()
+	feeSats := engines.SweepFeeSats(sources, feeSatPerVbyte, outputVbytes)
 
 	var receiveSats uint64
 	if amountSats > feeSats {
@@ -1316,10 +1316,10 @@ func (s *Server) PreviewSweep(ctx context.Context, c *pb.PreviewSweepRequest) (*
 	}
 
 	return &pb.PreviewSweepResponse{
-		Address:        source.Address,
-		AddressKind:    sweepAddressKindToPb(source.Kind),
+		Address:        sources[0].Address,
+		AddressKind:    sweepAddressKindToPb(sources[0].Kind),
 		AmountSats:     amountSats,
-		OutputCount:    uint32(len(source.UTXOs)),
+		OutputCount:    uint32(sources.OutputCount()),
 		FeeSatPerVbyte: feeSatPerVbyte,
 		FeeSats:        feeSats,
 		ReceiveSats:    receiveSats,
