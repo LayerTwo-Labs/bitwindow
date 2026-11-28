@@ -22,6 +22,8 @@ type ChequeUTXO struct {
 // wallet does not own, a fee estimate, and a broadcast.
 type ChequeChain interface {
 	AddressUnspent(ctx context.Context, address string) ([]ChequeUTXO, error)
+	// AddressSpends lists the transactions that spend from an address.
+	AddressSpends(ctx context.Context, address string) ([]string, error)
 	FeeRateSatPerVByte(ctx context.Context, confTarget int32) (float64, error)
 	Broadcast(ctx context.Context, txHex string) (string, error)
 }
@@ -50,6 +52,10 @@ func (c *ElectrumChequeChain) AddressUnspent(ctx context.Context, address string
 			Height:        ConfirmedHeight(tip, u.Confirmations),
 		}
 	}), nil
+}
+
+func (c *ElectrumChequeChain) AddressSpends(ctx context.Context, address string) ([]string, error) {
+	return c.engine.ChequeAddressSpends(ctx, address)
 }
 
 // ConfirmedHeight is the block that holds a transaction with this many

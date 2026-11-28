@@ -244,8 +244,9 @@ type ChequeFunding struct {
 }
 
 // CheckFunding reads the coins at the cheque address and stores them. A cheque
-// with stored funds and no coins left becomes swept. A swept cheque becomes
-// funded again only for a coin that the sweep did not spend.
+// with stored funds and no coins left becomes swept, or unfunded when no
+// transaction spent from it. A swept cheque becomes funded again only for a
+// coin that the sweep did not spend.
 func (e *ChequeEngine) CheckFunding(ctx context.Context, cheque *cheques.Cheque) (ChequeFunding, error) {
 	log := zerolog.Ctx(ctx)
 
@@ -275,9 +276,15 @@ func (e *ChequeEngine) CheckFunding(ctx context.Context, cheque *cheques.Cheque)
 			log.Warn().
 				Str("address", cheque.Address).
 				Int64("id", cheque.ID).
-				Msg("funded cheque has no UTXOs - was swept externally")
+				Strs("spends", spends).
+				Msg("funded cheque has no UTXOs")
 
-			// Only a full chain scan finds the spending tx of a watched address.
+			if len(spends) == 0 {
+				if err := cheques.ClearFunding(ctx, e.db, cheque.WalletID, cheque.ID); err != nil {
+					return ChequeFunding{}, connect.NewError(connect.CodeInternal, fmt.Errorf("clear cheque funding: %w", err).Error()).WithCause(err)
+				}
+				return ChequeFunding{}, nil
+			}
 			if err := cheques.UpdateSwept(ctx, e.db, cheque.WalletID, cheque.ID, "swept_externally"); err != nil {
 				return ChequeFunding{}, connect.NewError(connect.CodeInternal, fmt.Errorf("mark cheque swept: %w", err).Error()).WithCause(err)
 			}
@@ -323,6 +330,10 @@ type ChequeSweep struct {
 	Txid           string
 	AmountSats     uint64
 	ReceiveSats    uint64
+			spends, err := e.chain.AddressSpends(ctx, cheque.Address)
+			if err != nil {
+				return ChequeFunding{}, connect.NewError(connect.CodeUnavailable, fmt.Errorf("query spends of %s: %w", cheque.Address, err).Error()).WithCause(err)
+			}
 	FeeSatPerVbyte uint64
 }
 

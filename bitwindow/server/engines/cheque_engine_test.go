@@ -290,6 +290,7 @@ func TestChequeEngineCheckFunding(t *testing.T) {
 			cheque, err = cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
 			require.NoError(t, err)
 			delete(chain.funded, cheque.Address)
+			chain.spends = map[string][]string{cheque.Address: {"cashed"}}
 
 			funding, err := engine.CheckFunding(t.Context(), cheque)
 			require.NoError(t, err)
@@ -299,6 +300,45 @@ func TestChequeEngineCheckFunding(t *testing.T) {
 			require.NoError(t, err)
 			require.NotNil(t, stored.SweptTxid)
 			assert.Equal(t, "swept_externally", *stored.SweptTxid)
+		})
+	}
+
+	for _, tt := range []struct {
+		name     string
+		expected uint64
+	}{
+		{name: "a funded cheque with no coins and no spend is unfunded", expected: 100_000},
+		{name: "a partly funded cheque with no coins and no spend is unfunded", expected: 200_000},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			chain := &fakeChain{funded: map[string][]ChequeUTXO{}}
+			engine := testChequeEngine(t, chain)
+			cheque := newCheque(t, engine, tt.expected)
+			get := func() *cheques.Cheque {
+				stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+				require.NoError(t, err)
+				return stored
+			}
+			chain.funded[cheque.Address] = testUTXOs()
+			_, err := engine.CheckFunding(t.Context(), cheque)
+			require.NoError(t, err)
+			delete(chain.funded, cheque.Address)
+
+			_, err = engine.CheckFunding(t.Context(), get())
+			require.NoError(t, err)
+
+			stored := get()
+			assert.Nil(t, stored.SweptTxid)
+			assert.Nil(t, stored.ActualAmountSats)
+			assert.Nil(t, stored.FundedAt)
+			assert.Empty(t, stored.FundedTxids)
+
+			chain.funded[cheque.Address] = testUTXOs()
+			_, err = engine.CheckFunding(t.Context(), stored)
+			require.NoError(t, err)
+			assert.Equal(t, uint64(100_000), *get().ActualAmountSats)
 		})
 	}
 

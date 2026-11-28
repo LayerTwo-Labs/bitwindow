@@ -31,6 +31,7 @@ type fakeOrchestrator struct {
 
 	address string
 	utxos   []*orchpb.AddressUnspentOutput
+	spends  []string
 	// perCall serves a different answer per poll, for the poll-after-send case.
 	perCall func(n int32) []*orchpb.AddressUnspentOutput
 	calls   atomic.Int32
@@ -103,6 +104,12 @@ func (f *fakeOrchestrator) GetAddressUnspent(
 		utxos = f.perCall(f.calls.Add(1))
 	}
 	return &orchpb.GetAddressUnspentResponse{Utxos: utxos, TipHeight: 100}, nil
+}
+
+func (f *fakeOrchestrator) GetAddressSpends(
+	context.Context, *orchpb.GetAddressSpendsRequest,
+) (*orchpb.GetAddressSpendsResponse, error) {
+	return &orchpb.GetAddressSpendsResponse{Txids: f.spends}, nil
 }
 
 func TestCheckChequeFunding_UnfundedCheck(t *testing.T) {
@@ -464,7 +471,7 @@ func TestCheckChequeFunding_ReportsAFailedSweptMark(t *testing.T) {
 
 	chequeAddr := "tb1qsweptmarktestaddr00000000000000000000000"
 	cli := walletv1connect.NewWalletServiceClient(
-		apitests.RPC(t, db, apitests.WithOrchestrator(&fakeOrchestrator{address: chequeAddr})),
+		apitests.RPC(t, db, apitests.WithOrchestrator(&fakeOrchestrator{address: chequeAddr, spends: []string{"cashed"}})),
 	)
 
 	chequeID, err := cheques.Create(t.Context(), db, testWalletID, 0, 100_000_000, chequeAddr)

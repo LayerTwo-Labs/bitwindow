@@ -463,6 +463,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) GetAddressDerivationPath(a
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAddressDerivationPath", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetAddressDerivationPath), arg0, arg1)
 }
 
+// GetAddressSpends mocks base method.
+func (m *MockWalletManagerServiceClient) GetAddressSpends(arg0 context.Context, arg1 *walletmanagerv1.GetAddressSpendsRequest) (*walletmanagerv1.GetAddressSpendsResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAddressSpends", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetAddressSpendsResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetAddressSpends indicates an expected call of GetAddressSpends.
+func (mr *MockWalletManagerServiceClientMockRecorder) GetAddressSpends(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAddressSpends", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetAddressSpends), arg0, arg1)
+}
+
 // GetAddressUnspent mocks base method.
 func (m *MockWalletManagerServiceClient) GetAddressUnspent(arg0 context.Context, arg1 *walletmanagerv1.GetAddressUnspentRequest) (*walletmanagerv1.GetAddressUnspentResponse, error) {
 	m.ctrl.T.Helper()
@@ -1685,6 +1700,21 @@ func (m *MockWalletManagerServiceHandler) GetAddressDerivationPath(arg0 context.
 func (mr *MockWalletManagerServiceHandlerMockRecorder) GetAddressDerivationPath(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAddressDerivationPath", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetAddressDerivationPath), arg0, arg1)
+}
+
+// GetAddressSpends mocks base method.
+func (m *MockWalletManagerServiceHandler) GetAddressSpends(arg0 context.Context, arg1 *walletmanagerv1.GetAddressSpendsRequest) (*walletmanagerv1.GetAddressSpendsResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetAddressSpends", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetAddressSpendsResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetAddressSpends indicates an expected call of GetAddressSpends.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) GetAddressSpends(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetAddressSpends", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetAddressSpends), arg0, arg1)
 }
 
 // GetAddressUnspent mocks base method.

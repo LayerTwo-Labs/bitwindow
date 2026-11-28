@@ -685,6 +685,11 @@ func expectOrchestratorReads(mock *mocks.MockWalletManagerServiceClient) {
 		AnyTimes()
 
 	mock.EXPECT().
+		GetAddressSpends(gomock.Any(), gomock.Any()).
+		Return(&orchpb.GetAddressSpendsResponse{}, nil).
+		AnyTimes()
+
+	mock.EXPECT().
 		GetWalletStatus(gomock.Any(), gomock.Any()).
 		Return(&orchpb.GetWalletStatusResponse{State: orchpb.WalletState_WALLET_STATE_UNLOCKED}, nil).
 		AnyTimes()

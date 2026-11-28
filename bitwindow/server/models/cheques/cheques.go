@@ -358,6 +358,31 @@ func UpdateSwept(ctx context.Context, db *sql.DB, walletID string, id int64, txi
 	return nil
 }
 
+// ClearFunding removes the stored coins of a cheque that the chain no longer
+// holds and that no transaction spent.
+func ClearFunding(ctx context.Context, db *sql.DB, walletID string, id int64) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer database.SafeDefer(ctx, tx.Rollback)
+
+	if err := database.CheckOne(tx.ExecContext(ctx, `
+		UPDATE cheques
+		SET actual_amount_sats = NULL, funded_at = NULL, funded_txid = NULL
+		WHERE wallet_id = ? AND id = ?
+	`, walletID, id)); err != nil {
+		return fmt.Errorf("clear funding: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM cheque_funding_outputs WHERE cheque_id = ?`, id); err != nil {
+		return fmt.Errorf("delete funding outputs: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit clear funding: %w", err)
+	}
+	return nil
+}
+
 // GetNextIndex returns the next unused cheque index for a specific wallet.
 // A deleted cheque does not give its index back.
 func GetNextIndex(ctx context.Context, db *sql.DB, walletID string) (uint32, error) {
