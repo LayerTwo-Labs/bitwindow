@@ -112,6 +112,25 @@ func (f *fakeOrchestrator) GetAddressSpends(
 	return &orchpb.GetAddressSpendsResponse{Txids: f.spends}, nil
 }
 
+func TestDeleteChequeKeepsACheckWithNewCoins(t *testing.T) {
+	t.Parallel()
+	db := database.Test(t)
+	const address = "tb1qdeleterace000000000000000000000000000"
+	cli := walletv1connect.NewWalletServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(&fakeOrchestrator{
+		address: address,
+		utxos:   []*orchpb.AddressUnspentOutput{{Txid: "unseen", ValueSats: 70_000}},
+	})))
+	id, err := cheques.Create(t.Context(), db, testWalletID, 0, 70_000, address)
+	require.NoError(t, err)
+
+	_, err = cli.DeleteCheque(t.Context(), &walletv1.DeleteChequeRequest{WalletId: testWalletID, Id: id})
+	require.ErrorContains(t, err, "cannot delete funded cheque")
+
+	stored, err := cheques.Get(t.Context(), db, testWalletID, id)
+	require.NoError(t, err)
+	require.True(t, stored.IsFunded())
+}
+
 func TestCheckChequeFunding_UnfundedCheck(t *testing.T) {
 	t.Parallel()
 	db := database.Test(t)

@@ -383,6 +383,45 @@ func ClearFunding(ctx context.Context, db *sql.DB, walletID string, id int64) er
 	return nil
 }
 
+// DeletedIndices lists the issued legacy cheque indices of a wallet that have
+// no stored cheque.
+func DeletedIndices(ctx context.Context, db *sql.DB, walletID string) ([]uint32, error) {
+	next, err := GetNextIndex(ctx, db, walletID)
+	if err != nil {
+		return nil, err
+	}
+	return missingIndices(ctx, db, next, sq.Eq{"key_version": 0, "wallet_id": walletID})
+}
+
+// DeletedDomainIndices lists the issued cheque indices of a key domain that
+// have no stored cheque.
+func DeletedDomainIndices(ctx context.Context, db *sql.DB, domain string) ([]uint32, error) {
+	next, err := GetNextDomainIndex(ctx, db, domain)
+	if err != nil {
+		return nil, err
+	}
+	return missingIndices(ctx, db, next, sq.Eq{"key_version": 1, "key_domain": domain})
+}
+
+func missingIndices(ctx context.Context, db *sql.DB, next uint32, filter sq.Eq) ([]uint32, error) {
+	query, args := sq.Select("derivation_index").From("cheques").Where(filter).MustSql()
+	stored, err := database.Select[uint32](ctx, db, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list cheque indices: %w", err)
+	}
+	kept := make(map[uint32]bool, len(stored))
+	for _, index := range stored {
+		kept[index] = true
+	}
+	var missing []uint32
+	for index := range next {
+		if !kept[index] {
+			missing = append(missing, index)
+		}
+	}
+	return missing, nil
+}
+
 // GetNextIndex returns the next unused cheque index for a specific wallet.
 // A deleted cheque does not give its index back.
 func GetNextIndex(ctx context.Context, db *sql.DB, walletID string) (uint32, error) {

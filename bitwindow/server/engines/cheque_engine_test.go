@@ -498,6 +498,61 @@ func TestRecoverWalletScansEachWalletOneTime(t *testing.T) {
 }
 
 // A failed scan runs again on the next read.
+func TestRecoverWalletFindsCoinsOfADeletedCheque(t *testing.T) {
+	t.Parallel()
+
+	chain := &fakeChain{funded: map[string][]ChequeUTXO{}}
+	engine := testChequeEngine(t, chain)
+	ctx := t.Context()
+	list := func() []cheques.Cheque {
+		stored, err := cheques.List(ctx, engine.db, chequeWalletID)
+		require.NoError(t, err)
+		return stored
+	}
+
+	legacyAddress, err := engine.DeriveChequeAddress(ctx, chequeWalletID, 0)
+	require.NoError(t, err)
+	legacyID, err := cheques.Create(ctx, engine.db, chequeWalletID, 0, 100_000, legacyAddress)
+	require.NoError(t, err)
+	deleted, err := engine.CreateCheque(ctx, chequeWalletID, 100_000)
+	require.NoError(t, err)
+	kept, err := engine.CreateCheque(ctx, chequeWalletID, 100_000)
+	require.NoError(t, err)
+	_, err = engine.RecoverWallet(ctx, chequeWalletID)
+	require.NoError(t, err)
+	require.NoError(t, cheques.Delete(ctx, engine.db, chequeWalletID, legacyID))
+	require.NoError(t, cheques.Delete(ctx, engine.db, chequeWalletID, deleted.ID))
+
+	chain.queried = nil
+	count, err := engine.RecoverWallet(ctx, chequeWalletID)
+	require.NoError(t, err)
+	assert.Zero(t, count)
+	assert.Equal(t, []string{legacyAddress, deleted.Address}, chain.queried)
+	assert.Len(t, list(), 1)
+
+	chain.funded[legacyAddress] = testUTXOs()
+	chain.funded[deleted.Address] = testUTXOs()
+	count, err = engine.RecoverWallet(ctx, chequeWalletID)
+	require.NoError(t, err)
+	assert.Equal(t, 2, count)
+	assert.ElementsMatch(t, []string{legacyAddress, deleted.Address, kept.Address},
+		lo.Map(list(), func(c cheques.Cheque, _ int) string { return c.Address }))
+
+	for _, c := range list() {
+		if c.ID == kept.ID {
+			continue
+		}
+		assert.True(t, c.IsFunded())
+		key, err := engine.ChequePrivateKey(ctx, &c)
+		require.NoError(t, err)
+		wif, err := btcutil.DecodeWIF(key)
+		require.NoError(t, err)
+		candidates, err := SweepCandidates(wif, &chaincfg.SigNetParams)
+		require.NoError(t, err)
+		assert.Equal(t, c.Address, candidates[0].Address)
+	}
+}
+
 func TestRecoverWalletScansAgainAfterAFailure(t *testing.T) {
 	chain := &fakeChain{funded: map[string][]ChequeUTXO{}, failures: 1}
 	engine := testChequeEngine(t, chain)

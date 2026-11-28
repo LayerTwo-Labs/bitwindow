@@ -154,8 +154,7 @@ func (e *ChequeEngine) ScanForFunds(ctx context.Context, walletID string, gapLim
 		return nil, err
 	}
 
-	legacyRoot, err := e.deriveChequePath(seedHex, []uint32{hdkeychain.HardenedKeyStart + 44,
-		hdkeychain.HardenedKeyStart, hdkeychain.HardenedKeyStart + chequeAccount})
+	legacyRoot, err := e.legacyChequeRoot(seedHex)
 	if err != nil {
 		return nil, err
 	}
@@ -179,59 +178,111 @@ func (e *ChequeEngine) ScanForFunds(ctx context.Context, walletID string, gapLim
 }
 
 func (e *ChequeEngine) scanChequeFunds(ctx context.Context, root *hdkeychain.ExtendedKey, nextIndex uint32, gapLimit int, version uint32, domain, scope string) ([]ChequeRecovery, error) {
-	log := zerolog.Ctx(ctx)
 	var recoveries []ChequeRecovery
 
 	empty := 0
 	for i := uint32(0); empty < gapLimit; i++ {
-		key, err := root.Derive(i)
+		recovery, err := e.readChequeFunds(ctx, root, i, version, domain, scope)
 		if err != nil {
-			return nil, fmt.Errorf("derive cheque key %d: %w", i, err)
+			return nil, err
 		}
-		address, err := e.chequeKeyAddress(key)
-		if err != nil {
-			return nil, fmt.Errorf("derive cheque address %d: %w", i, err)
-		}
-
-		utxos, err := e.chain.AddressUnspent(ctx, address)
-		if err != nil {
-			return nil, fmt.Errorf("read cheque address %s: %w", address, err)
-		}
-		if len(utxos) == 0 {
+		if recovery == nil {
 			if i >= nextIndex {
 				empty++
 			}
 			continue
 		}
 		empty = 0
-
-		var amountSats uint64
-		var outputs []cheques.FundingOutput
-		for _, utxo := range utxos {
-			amountSats += uint64(utxo.ValueSats)
-			outputs = append(outputs, cheques.FundingOutput{
-				Txid: utxo.TxID, Vout: utxo.Vout, ValueSats: utxo.ValueSats, BlockHeight: utxo.Height,
-			})
-		}
-
-		recoveries = append(recoveries, ChequeRecovery{
-			Index:      i,
-			Address:    address,
-			Amount:     amountSats,
-			Outputs:    outputs,
-			KeyVersion: version,
-			KeyDomain:  domain,
-			KeyScope:   scope,
-		})
-
-		log.Info().
-			Uint32("index", i).
-			Str("address", address).
-			Uint64("amount_sats", amountSats).
-			Msg("recovered funded cheque")
+		recoveries = append(recoveries, *recovery)
 	}
 
 	return recoveries, nil
+}
+
+// readChequeFunds reads the coins of one cheque index, nil when it has none.
+func (e *ChequeEngine) readChequeFunds(ctx context.Context, root *hdkeychain.ExtendedKey, index, version uint32, domain, scope string) (*ChequeRecovery, error) {
+	key, err := root.Derive(index)
+	if err != nil {
+		return nil, fmt.Errorf("derive cheque key %d: %w", index, err)
+	}
+	address, err := e.chequeKeyAddress(key)
+	if err != nil {
+		return nil, fmt.Errorf("derive cheque address %d: %w", index, err)
+	}
+
+	utxos, err := e.chain.AddressUnspent(ctx, address)
+	if err != nil {
+		return nil, fmt.Errorf("read cheque address %s: %w", address, err)
+	}
+	if len(utxos) == 0 {
+		return nil, nil
+	}
+
+	recovery := &ChequeRecovery{Index: index, Address: address, KeyVersion: version, KeyDomain: domain, KeyScope: scope}
+	for _, utxo := range utxos {
+		recovery.Amount += uint64(utxo.ValueSats)
+		recovery.Outputs = append(recovery.Outputs, cheques.FundingOutput{
+			Txid: utxo.TxID, Vout: utxo.Vout, ValueSats: utxo.ValueSats, BlockHeight: utxo.Height,
+		})
+	}
+
+	zerolog.Ctx(ctx).Info().
+		Uint32("index", index).
+		Str("address", address).
+		Uint64("amount_sats", recovery.Amount).
+		Msg("recovered funded cheque")
+	return recovery, nil
+}
+
+// scanDeletedCheques reads each issued cheque index that has no stored cheque.
+func (e *ChequeEngine) scanDeletedCheques(ctx context.Context, walletID string) ([]ChequeRecovery, error) {
+	seedHex, err := e.walletEngine.GetWalletSeed(ctx, walletID)
+	if err != nil {
+		return nil, err
+	}
+	legacyRoot, err := e.legacyChequeRoot(seedHex)
+	if err != nil {
+		return nil, err
+	}
+	root, domain, err := e.chequeRoot(ctx, walletID, seedHex, e.network)
+	if err != nil {
+		return nil, err
+	}
+	legacyDeleted, err := cheques.DeletedIndices(ctx, e.db, walletID)
+	if err != nil {
+		return nil, err
+	}
+	deleted, err := cheques.DeletedDomainIndices(ctx, e.db, domain)
+	if err != nil {
+		return nil, err
+	}
+
+	var recoveries []ChequeRecovery
+	for _, scan := range []struct {
+		root          *hdkeychain.ExtendedKey
+		indices       []uint32
+		version       uint32
+		domain, scope string
+	}{
+		{root: legacyRoot, indices: legacyDeleted},
+		{root: root, indices: deleted, version: 1, domain: domain, scope: e.network},
+	} {
+		for _, index := range scan.indices {
+			recovery, err := e.readChequeFunds(ctx, scan.root, index, scan.version, scan.domain, scan.scope)
+			if err != nil {
+				return nil, err
+			}
+			if recovery != nil {
+				recoveries = append(recoveries, *recovery)
+			}
+		}
+	}
+	return recoveries, nil
+}
+
+func (e *ChequeEngine) legacyChequeRoot(seedHex string) (*hdkeychain.ExtendedKey, error) {
+	return e.deriveChequePath(seedHex, []uint32{hdkeychain.HardenedKeyStart + 44,
+		hdkeychain.HardenedKeyStart, hdkeychain.HardenedKeyStart + chequeAccount})
 }
 
 // ChequeFunding is what a cheque address holds.
@@ -273,6 +324,10 @@ func (e *ChequeEngine) CheckFunding(ctx context.Context, cheque *cheques.Cheque)
 
 	if len(utxos) == 0 {
 		if len(cheque.FundedTxids) > 0 && cheque.SweptTxid == nil {
+			spends, err := e.chain.AddressSpends(ctx, cheque.Address)
+			if err != nil {
+				return ChequeFunding{}, connect.NewError(connect.CodeUnavailable, fmt.Errorf("query spends of %s: %w", cheque.Address, err).Error()).WithCause(err)
+			}
 			log.Warn().
 				Str("address", cheque.Address).
 				Int64("id", cheque.ID).
@@ -330,10 +385,6 @@ type ChequeSweep struct {
 	Txid           string
 	AmountSats     uint64
 	ReceiveSats    uint64
-			spends, err := e.chain.AddressSpends(ctx, cheque.Address)
-			if err != nil {
-				return ChequeFunding{}, connect.NewError(connect.CodeUnavailable, fmt.Errorf("query spends of %s: %w", cheque.Address, err).Error()).WithCause(err)
-			}
 	FeeSatPerVbyte uint64
 }
 
@@ -453,22 +504,24 @@ func (e *ChequeEngine) Start(ctx context.Context) <-chan struct{} {
 }
 
 // RecoverWallet stores each funded cheque of the wallet seed that the chain
-// holds, one time per run, and gives the wallet the cheques of its seed that a
-// removed wallet owned. It returns the number of funded cheques found.
+// holds, and gives the wallet the cheques of its seed that a removed wallet
+// owned. After the first scan of a run it reads only the deleted cheques. It
+// returns the number of funded cheques found.
 func (e *ChequeEngine) RecoverWallet(ctx context.Context, walletID string) (int, error) {
 	log := zerolog.Ctx(ctx)
 
-	scanLock, done := e.walletScanLock(walletID)
-	if done {
-		return 0, nil
-	}
+	scanLock := e.walletScanLock(walletID)
 	scanLock.Lock()
 	defer scanLock.Unlock()
-	if e.isRecovered(walletID) {
-		return 0, nil
-	}
 
-	recoveries, err := e.ScanForFunds(ctx, walletID, chequeGapLimit)
+	firstScan := !e.isRecovered(walletID)
+	var recoveries []ChequeRecovery
+	var err error
+	if firstScan {
+		recoveries, err = e.ScanForFunds(ctx, walletID, chequeGapLimit)
+	} else {
+		recoveries, err = e.scanDeletedCheques(ctx, walletID)
+	}
 	if connect.CodeOf(err) == connect.CodeFailedPrecondition {
 		log.Debug().Str("wallet_id", walletID).Msg("cheque recovery: skip wallet with no seed")
 		e.markRecovered(walletID)
@@ -478,8 +531,10 @@ func (e *ChequeEngine) RecoverWallet(ctx context.Context, walletID string) (int,
 		return 0, err
 	}
 
-	if err := e.adoptChequesOfRemovedWallets(ctx, walletID, recoveries); err != nil {
-		return 0, err
+	if firstScan {
+		if err := e.adoptChequesOfRemovedWallets(ctx, walletID, recoveries); err != nil {
+			return 0, err
+		}
 	}
 	for _, recovery := range recoveries {
 		if err := cheques.CreateOrUpdateFromRecoveryVersioned(
@@ -499,18 +554,15 @@ func (e *ChequeEngine) RecoverWallet(ctx context.Context, walletID string) (int,
 	return len(recoveries), nil
 }
 
-func (e *ChequeEngine) walletScanLock(walletID string) (*sync.Mutex, bool) {
+func (e *ChequeEngine) walletScanLock(walletID string) *sync.Mutex {
 	e.recoverMu.Lock()
 	defer e.recoverMu.Unlock()
-	if e.recovered[walletID] {
-		return nil, true
-	}
 	lock, ok := e.scanLocks[walletID]
 	if !ok {
 		lock = &sync.Mutex{}
 		e.scanLocks[walletID] = lock
 	}
-	return lock, false
+	return lock
 }
 
 func (e *ChequeEngine) isRecovered(walletID string) bool {

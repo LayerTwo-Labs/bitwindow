@@ -1382,8 +1382,16 @@ func (s *Server) DeleteCheque(ctx context.Context, c *pb.DeleteChequeRequest) (*
 		return nil, err
 	}
 
-	// Any recorded incoming funds (full or partial) but not swept = still has money, can't delete
-	if (cheque.IsFunded() || cheque.IsPartiallyFunded()) && cheque.SweptTxid == nil {
+	// Any incoming funds (full or partial) but not swept = still has money, can't delete
+	holdsCoins := (cheque.IsFunded() || cheque.IsPartiallyFunded()) && cheque.SweptTxid == nil
+	if !holdsCoins && cheque.SweptTxid == nil {
+		funding, err := s.chequeEngine.CheckFunding(ctx, cheque)
+		if err != nil {
+			return nil, err
+		}
+		holdsCoins = funding.AmountSats > 0
+	}
+	if holdsCoins {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "cannot delete funded cheque")
 	}
 
