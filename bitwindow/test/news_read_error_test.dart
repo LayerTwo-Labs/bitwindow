@@ -76,6 +76,28 @@ void main() {
     expect(notified, 2);
   });
 
+  test('a stopped bitwindowd shows the reason at once, and a restart clears it', () async {
+    rpc.misc.fail = false;
+    rpc.connected = true;
+    final provider = NewsProvider();
+    addTearDown(provider.dispose);
+    await provider.fetch();
+    expect(provider.readError, isNull);
+
+    rpc.misc.fail = true;
+    rpc.connected = false;
+    rpc.notifyListeners();
+    await pumpEventQueue();
+    expect(provider.readError, contains('connection refused'));
+    expect(provider.news.map((n) => n.headline), ['Story after the restart']);
+
+    rpc.misc.fail = false;
+    rpc.connected = true;
+    rpc.notifyListeners();
+    await pumpEventQueue();
+    expect(provider.readError, isNull);
+  });
+
   testWidgets('the Coin News cards show the reason, not sample stories', (tester) async {
     await loadBundledFonts();
     await GetIt.I.unregister<NewsProvider>();

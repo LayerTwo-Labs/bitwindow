@@ -35,13 +35,26 @@ class NewsProvider extends ChangeNotifier {
   Future<void>? _fetching;
   bool _fetchAgain = false;
   SyncInfo? _bitwindowSync;
+  final BitwindowRPC _bitwindowd = GetIt.I.get<BitwindowRPC>();
+  bool _bitwindowdConnected = false;
 
   NewsProvider() {
     blockchainProvider.addListener(fetch);
     blockchainProvider.recentChanged.addListener(fetch);
     _bitwindowSync = _syncProvider.bitwindowdSyncInfo;
     _syncProvider.addListener(_onSyncChanged);
+    _bitwindowdConnected = _bitwindowd.connected;
+    _bitwindowd.addListener(_onConnectionChanged);
     fetch();
+  }
+
+  /// A stopped bitwindowd sends no other change, so read at once to show why the news is old.
+  void _onConnectionChanged() {
+    if (_bitwindowd.connected == _bitwindowdConnected) {
+      return;
+    }
+    _bitwindowdConnected = _bitwindowd.connected;
+    unawaited(fetch());
   }
 
   void _onSyncChanged() {
@@ -162,6 +175,7 @@ class NewsProvider extends ChangeNotifier {
     blockchainProvider.removeListener(fetch);
     blockchainProvider.recentChanged.removeListener(fetch);
     _syncProvider.removeListener(_onSyncChanged);
+    _bitwindowd.removeListener(_onConnectionChanged);
     super.dispose();
   }
 }
