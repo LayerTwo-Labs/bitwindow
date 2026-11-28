@@ -21,8 +21,11 @@ class DenialDialog extends StatefulWidget {
 
   static const int dustSats = 546;
 
-  /// The smallest UTXO that pays for [hops]. Matches DenialMinValue in server/engines/deniability_engine.go.
-  static int minValueSats(int hops) => hops * (feePerHopSats + dustSats) + dustSats;
+  /// The smallest UTXO that pays for [hops] and [targetSizes]. Matches DenialMinValue in server/engines/deniability_engine.go.
+  static int minValueSats(int hops, [List<int> targetSizes = const []]) =>
+      hops * (feePerHopSats + dustSats) +
+      dustSats +
+      targetSizes.fold<int>(0, (sum, s) => sum + max<int>(s, dustSats) - dustSats);
 
   /// The most hops that a UTXO of [valueSats] pays for.
   static int maxHops(int valueSats) => max((valueSats - dustSats) ~/ (feePerHopSats + dustSats), 0);
@@ -87,17 +90,26 @@ class _DenialDialogState extends State<DenialDialog> {
     if (getTotalSeconds() < 1) {
       return 'Enter a delay of 1 minute or more.';
     }
-    if (widget.isBatchMode) {
-      return payingUtxos.isEmpty ? 'No UTXO can pay for $hops ${_hopWord(hops)}.' : null;
+    final paying = payingUtxos;
+    if (widget.isBatchMode && paying.isEmpty) {
+      return 'No UTXO can pay for $hops ${_hopWord(hops)}.';
     }
-    final value = widget.valueSats;
-    if (value == null || value >= DenialDialog.minValueSats(hops)) {
-      return null;
+    final value = widget.isBatchMode ? paying.map((u) => u.valueSats.toInt()).reduce(min) : widget.valueSats;
+    if (value != null && value < DenialDialog.minValueSats(hops)) {
+      final most = DenialDialog.maxHops(value);
+      return most == 0
+          ? 'This UTXO is too small to pay for a hop.'
+          : 'This UTXO can pay for $most ${_hopWord(most)} at most.';
     }
-    final most = DenialDialog.maxHops(value);
-    return most == 0
-        ? 'This UTXO is too small to pay for a hop.'
-        : 'This UTXO can pay for $most ${_hopWord(most)} at most.';
+    final sizes = targetSizes;
+    if (sizes.any((s) => s < DenialDialog.dustSats)) {
+      final least = GetIt.I<FormatterProvider>().formatSats(DenialDialog.dustSats);
+      return 'Enter a target size of $least or more.';
+    }
+    if (value != null && value < DenialDialog.minValueSats(hops, sizes)) {
+      return 'Target sizes sum exceeds available balance after fees';
+    }
+    return null;
   }
 
   String _hopWord(int count) => count == 1 ? 'hop' : 'hops';
@@ -137,25 +149,18 @@ class _DenialDialogState extends State<DenialDialog> {
     return minutes * 60 + hours * 3600 + days * 86400;
   }
 
+  /// The target sizes that the user entered, in satoshis.
+  List<int> get targetSizes => activeTargetSizeControllers
+      .map((c) => parseAmountToSatoshis(c.text.trim(), currentUnit))
+      .where((s) => s > 0)
+      .toList();
+
   /// Get target UTXO sizes distributed randomly across hops.
   /// Returns a sparse array where the value at each index is the target amount
   /// (0 means random split for that hop).
   /// This ensures target amounts are created at random points during the denial process.
   List<int>? getTargetUtxoSizes() {
-    // Parse the user-entered target sizes
-    final userSizes = activeTargetSizeControllers
-        .map((c) {
-          final text = c.text.trim();
-          if (text.isEmpty) {
-            return null;
-          }
-          // Parse as the current unit and convert to sats
-          return parseAmountToSatoshis(text, currentUnit);
-        })
-        .whereType<int>()
-        .where((s) => s > 0)
-        .toList();
-
+    final userSizes = targetSizes;
     if (userSizes.isEmpty) {
       return null;
     }
@@ -197,29 +202,7 @@ class _DenialDialogState extends State<DenialDialog> {
     }
     final utxos = payingUtxos;
     final delaySeconds = getTotalSeconds();
-    final targetSizes = getTargetUtxoSizes();
-
-    // Validate target sizes don't exceed available balance
-    if (targetSizes != null && targetSizes.isNotEmpty) {
-      final totalFees = hops * DenialDialog.feePerHopSats;
-      final totalTargetSizes = targetSizes.fold(0, (sum, s) => sum + s);
-
-      int? available;
-      if (widget.isBatchMode) {
-        // For batch: validate against smallest UTXO
-        final minUtxo = utxos.map((u) => u.valueSats.toInt()).reduce(min);
-        available = minUtxo - totalFees;
-      } else if (widget.valueSats != null) {
-        available = widget.valueSats! - totalFees;
-      }
-
-      if (available != null && totalTargetSizes > available) {
-        setState(() {
-          errorMessage = 'Target sizes sum exceeds available balance after fees';
-        });
-        return;
-      }
-    }
+    final targetUtxoSizes = getTargetUtxoSizes();
 
     setState(() {
       isProcessing = true;
@@ -236,7 +219,7 @@ class _DenialDialogState extends State<DenialDialog> {
             vout: int.parse(utxo.output.split(':').last),
             numHops: hops,
             delaySeconds: delaySeconds,
-            targetUtxoSizes: targetSizes,
+            targetUtxoSizes: targetUtxoSizes,
           );
           setState(() {
             processedCount++;
@@ -256,7 +239,7 @@ class _DenialDialogState extends State<DenialDialog> {
           vout: int.parse(widget.output!.split(':').last),
           numHops: hops,
           delaySeconds: delaySeconds,
-          targetUtxoSizes: targetSizes,
+          targetUtxoSizes: targetUtxoSizes,
         );
       } catch (e) {
         setState(() {
@@ -291,7 +274,7 @@ class _DenialDialogState extends State<DenialDialog> {
   @override
   Widget build(BuildContext context) {
     final isBatch = widget.isBatchMode;
-    final targetSizes = activeTargetSizeControllers;
+    final sizeControllers = activeTargetSizeControllers;
     final allCount = isBatch ? widget.utxos!.length : 1;
     final utxoCount = isBatch ? payingUtxos.length : 1;
     final formatter = GetIt.I<FormatterProvider>();
@@ -392,21 +375,21 @@ class _DenialDialogState extends State<DenialDialog> {
 
           // Target UTXO sizes (optional)
           SailText.secondary13('With at least one UTXO of size:'),
-          for (int i = 0; i < targetSizes.length; i++)
+          for (int i = 0; i < sizeControllers.length; i++)
             SailRow(
               spacing: SailStyleValues.padding08,
               children: [
                 SizedBox(
                   width: 150,
                   child: SailTextField(
-                    controller: targetSizes[i],
+                    controller: sizeControllers[i],
                     size: TextFieldSize.small,
                     textFieldType: currentUnit == BitcoinUnit.btc ? TextFieldType.bitcoin : TextFieldType.number,
                     hintText: currentUnit.symbol,
                     enabled: !isProcessing,
                   ),
                 ),
-                if (i == targetSizes.length - 1 && targetSizeControllers.length < maxTargetSizes)
+                if (i == sizeControllers.length - 1 && targetSizeControllers.length < maxTargetSizes)
                   SailButton(
                     label: '+',
                     onPressed: () async => addTargetSize(),

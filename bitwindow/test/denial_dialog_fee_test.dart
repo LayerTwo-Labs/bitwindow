@@ -189,4 +189,42 @@ void main() {
     expect(find.text('No UTXO can pay for 3 hops.'), findsOneWidget);
     expect(api.recorder.denials, isEmpty);
   });
+
+  Future<void> addTarget(WidgetTester tester, String size) async {
+    await tester.tap(find.text('+ Add target size'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_fields().at(4), size);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a target size below dust shows a plain error and starts no denial', (tester) async {
+    await pumpDialog(tester, valueSats: 100000000);
+    await addTarget(tester, '0.00000545');
+
+    await start(tester, 'Start');
+
+    expect(find.text('Enter a target size of ${sats(546)} or more.'), findsOneWidget);
+    expect(api.recorder.denials, isEmpty);
+
+    await tester.enterText(_fields().at(4), '0.00000546');
+    await start(tester, 'Start');
+
+    expect(api.recorder.denials, hasLength(1));
+  });
+
+  testWidgets('a target size leaves value for each hop of the plan', (tester) async {
+    await pumpDialog(tester, valueSats: 100000000);
+    final most = 100000000 - DenialDialog.minValueSats(3) + DenialDialog.dustSats;
+    await addTarget(tester, '0.${'${most + 1}'.padLeft(8, '0')}');
+
+    await start(tester, 'Start');
+
+    expect(find.text('Target sizes sum exceeds available balance after fees'), findsOneWidget);
+    expect(api.recorder.denials, isEmpty);
+
+    await tester.enterText(_fields().at(4), '0.${'$most'.padLeft(8, '0')}');
+    await start(tester, 'Start');
+
+    expect(api.recorder.denials, hasLength(1));
+  });
 }
