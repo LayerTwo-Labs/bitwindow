@@ -11,13 +11,22 @@ import 'test_utils.dart';
 
 class _MiscAPI extends MockMiscAPI {
   bool fail = true;
+  bool failTopics = false;
 
   @override
   Future<List<CoinNews>> listCoinNews() async {
     if (fail) {
-      throw Exception('connection refused');
+      throw BitwindowException('could not list coin news: connection refused');
     }
     return [CoinNews(topic: 'a1a1a1a1', headline: 'Story after the restart')];
+  }
+
+  @override
+  Future<List<Topic>> listTopics() async {
+    if (failTopics) {
+      throw BitwindowException('could not list topics: connection refused');
+    }
+    return super.listTopics();
   }
 }
 
@@ -96,6 +105,25 @@ void main() {
     rpc.notifyListeners();
     await pumpEventQueue();
     expect(provider.readError, isNull);
+  });
+
+  test('the reason has no exception class name', () async {
+    final provider = NewsProvider();
+    addTearDown(provider.dispose);
+    await provider.fetch();
+
+    expect(provider.readError, 'Could not read the news. Could not list coin news: connection refused');
+  });
+
+  test('a failed topic read does not say that the news failed', () async {
+    rpc.misc.fail = false;
+    rpc.misc.failTopics = true;
+    final provider = NewsProvider();
+    addTearDown(provider.dispose);
+    await provider.fetch();
+
+    expect(provider.readError, 'Could not read the topics. Could not list topics: connection refused');
+    expect(provider.news, hasLength(1));
   });
 
   testWidgets('the Coin News cards show the reason, not sample stories', (tester) async {

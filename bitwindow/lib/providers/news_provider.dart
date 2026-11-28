@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bitwindow/providers/blockchain_provider.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:collection/collection.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
@@ -29,7 +30,7 @@ class NewsProvider extends ChangeNotifier {
   /// Each topic in a block or in the mempool, subscribed or not.
   List<Topic> chainTopics = [];
   bool initialized = false;
-  String? error;
+  String? _newsError;
   String? _topicsError;
 
   Future<void>? _fetching;
@@ -93,10 +94,10 @@ class NewsProvider extends ChangeNotifier {
   }
 
   /// True until the first read of news and topics, when no read failed.
-  bool get loading => !initialized && error == null;
+  bool get loading => !initialized && readError == null;
 
   /// Why the last read failed, or null when it worked.
-  String? get readError => error == null ? null : 'Could not read the news. $error';
+  String? get readError => _newsError == null ? topicReadError : 'Could not read the news. $_newsError';
 
   String? get topicReadError => _topicsError == null ? null : 'Could not read the topics. $_topicsError';
 
@@ -118,20 +119,20 @@ class NewsProvider extends ChangeNotifier {
   }
 
   Future<void> _read() async {
-    final hadError = error != null;
-
-    List<String> errors = [];
+    final oldNewsError = _newsError;
+    final oldTopicsError = _topicsError;
     bool dataChanged = false;
 
     // Fetch news independently
     try {
       final newNews = await api.misc.listCoinNews();
+      _newsError = null;
       if (!listEquals(news, newNews)) {
         news = newNews;
         dataChanged = true;
       }
     } catch (e) {
-      errors.add('News: ${e.toString()}');
+      _newsError = errorText(e);
     }
 
     // Fetch topics independently
@@ -145,27 +146,13 @@ class NewsProvider extends ChangeNotifier {
         dataChanged = true;
       }
     } catch (e) {
-      _topicsError = e.toString();
-      errors.add('Topics: $_topicsError');
+      _topicsError = errorText(e);
     }
 
-    if (dataChanged || errors.isNotEmpty) {
-      if (dataChanged) {
-        initialized = true;
-      }
-
-      if (errors.isNotEmpty) {
-        final newError = errors.join('; ');
-        if (newError != error) {
-          error = newError;
-        }
-      } else {
-        error = null;
-      }
-
-      notifyListeners();
-    } else if (hadError) {
-      error = null;
+    if (dataChanged) {
+      initialized = true;
+    }
+    if (dataChanged || _newsError != oldNewsError || _topicsError != oldTopicsError) {
       notifyListeners();
     }
   }
