@@ -10,6 +10,8 @@ import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
+import 'mocks/api_mock.dart';
+
 const _mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 
 class _Explore {
@@ -121,6 +123,9 @@ void main() {
     GetIt.I.registerSingleton<WalletReaderProvider>(reader);
     GetIt.I.registerSingleton<BitcoinConfProvider>(_Conf());
     GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator(wallet));
+    GetIt.I.registerSingleton<BalanceProvider>(
+      BalanceProvider(connections: [MockAPI(binaryType: BinaryType.BINARY_TYPE_BITWINDOWD)]),
+    );
   });
 
   tearDown(() async {
@@ -382,5 +387,24 @@ void main() {
 
     expect(model.mnemonicController.text, isEmpty);
     expect(model.derivationPathController.text, model.defaultDerivationPath);
+  });
+
+  test('a balance change during a page change reads the asked page', () async {
+    final model = HDWalletViewModel();
+    await model.useWalletMnemonic();
+    await model.deriveAddresses();
+    expect(model.walletTracksKeys, isTrue);
+
+    wallet.gate = Completer<void>();
+    final next = model.changePage(true);
+    final balance = GetIt.I.get<BalanceProvider>();
+    balance.setBalance(balance.mainConnection, 1, 0);
+    wallet.gate!.complete();
+    await next;
+    await pumpEventQueue();
+
+    expect(model.currentPage, 1);
+    expect(model.derivedEntries.first.path, "m/84'/1'/2'/0/20");
+    expect(wallet.explores.last.startIndex, 20);
   });
 }

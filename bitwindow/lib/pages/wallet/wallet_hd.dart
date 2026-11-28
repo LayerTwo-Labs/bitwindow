@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -289,6 +291,7 @@ class _AddressesSection extends StatelessWidget {
 
 class HDWalletViewModel extends BaseViewModel {
   WalletReaderProvider get _reader => GetIt.I.get<WalletReaderProvider>();
+  BalanceProvider get _balance => GetIt.I.get<BalanceProvider>();
   final TextEditingController mnemonicController = TextEditingController();
   BitcoinConfProvider get _conf => GetIt.I.get<BitcoinConfProvider>();
   late final TextEditingController derivationPathController = TextEditingController(text: defaultDerivationPath);
@@ -299,6 +302,8 @@ class HDWalletViewModel extends BaseViewModel {
   List<HDWalletEntry> _derivedEntries = [];
   String? _errorMessage;
   int _currentPage = 0;
+  // The page of the last request. A refresh reads it, so it does not undo a page change.
+  int _askedPage = 0;
   static const int _entriesPerPage = 20;
 
   String _masterSeed = '';
@@ -355,6 +360,15 @@ class HDWalletViewModel extends BaseViewModel {
     mnemonicController.addListener(_onInputChange);
     derivationPathController.addListener(_onInputChange);
     _reader.addListener(_onWalletChange);
+    _balance.addListener(_onBalanceChange);
+  }
+
+  // Each payment to or from the wallet changes its balance and the use of its keys.
+  void _onBalanceChange() {
+    if (!_walletTracksKeys) {
+      return;
+    }
+    unawaited(_explore(_askedPage).then((_) => notifyListeners()));
   }
 
   // Keys of another mnemonic or path must not stay on the screen.
@@ -380,6 +394,7 @@ class HDWalletViewModel extends BaseViewModel {
     _walletTracksKeys = false;
     _derivedEntries = [];
     _currentPage = 0;
+    _askedPage = 0;
   }
 
   void _onWalletChange() {
@@ -456,6 +471,7 @@ class HDWalletViewModel extends BaseViewModel {
     final mnemonic = mnemonicController.text.trim();
     final path = derivationPathController.text.trim();
     final run = ++_exploreRun;
+    _askedPage = page;
     _errorMessage = null;
     try {
       final walletId = _exploresWallet ? _walletId! : '';
@@ -547,6 +563,7 @@ class HDWalletViewModel extends BaseViewModel {
   @override
   void dispose() {
     _reader.removeListener(_onWalletChange);
+    _balance.removeListener(_onBalanceChange);
     mnemonicController.removeListener(_onInputChange);
     derivationPathController.removeListener(_onInputChange);
     mnemonicController.dispose();

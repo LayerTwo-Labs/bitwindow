@@ -15,6 +15,8 @@ const _walletPath = "m/84'/1'/0'/0";
 const _typedSeed = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 
 class _Wallet implements OrchestratorWalletRPC {
+  int received = 12345678;
+
   @override
   Future<wmpb.ExploreSeedResponse> exploreSeed({
     String mnemonic = '',
@@ -40,7 +42,7 @@ class _Wallet implements OrchestratorWalletRPC {
           publicKey: 'pub-0',
           wif: 'wif-0',
           used: tracked,
-          balanceSats: Int64(tracked ? 12345678 : 0),
+          balanceSats: Int64(tracked ? received : 0),
         ),
         wmpb.ExploredKey(path: '$path/1', address: 'address-one', publicKey: 'pub-1', wif: 'wif-1'),
       ],
@@ -51,9 +53,11 @@ class _Wallet implements OrchestratorWalletRPC {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+final _wallet = _Wallet();
+
 class _Orchestrator implements OrchestratorRPC {
   @override
-  final OrchestratorWalletRPC wallet = _Wallet();
+  final OrchestratorWalletRPC wallet = _wallet;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -75,6 +79,7 @@ class _BitcoinConf implements BitcoinConfProvider {
 
 void main() {
   setUp(() async {
+    _wallet.received = 12345678;
     GetIt.I.registerSingleton<Logger>(Logger(level: Level.off));
     GetIt.I.registerSingleton<BitcoinConfProvider>(_BitcoinConf());
     GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator());
@@ -152,5 +157,24 @@ void main() {
     expect(find.text('address-zero'), findsOneWidget);
     expect(find.text('Used'), findsNothing);
     expect(find.text('Balance'), findsNothing);
+  });
+
+  testWidgets('the use columns read again when the wallet balance changes', (tester) async {
+    await pumpExplorer(tester);
+
+    await tester.tap(find.byType(SailRowMenuButton));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Use Wallet');
+    await tap(tester, 'Derive Addresses');
+    final formatter = GetIt.I.get<FormatterProvider>();
+    expect(find.text(formatter.formatSats(12345678)), findsOneWidget);
+
+    _wallet.received = 87654321;
+    final balance = GetIt.I.get<BalanceProvider>();
+    balance.setBalance(balance.mainConnection, 0.87654321, 0);
+    await tester.pumpAndSettle();
+
+    expect(find.text(formatter.formatSats(87654321)), findsOneWidget);
+    expect(find.text(formatter.formatSats(12345678)), findsNothing);
   });
 }
