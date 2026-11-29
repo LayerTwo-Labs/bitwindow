@@ -875,6 +875,28 @@ func (p *CoreBackend) describeAddress(ctx context.Context, walletID, address str
 	return derived
 }
 
+// changeType is the change address type of a legacy or nested segwit wallet.
+// Core picks bech32 by default, which such a wallet does not hold. It is "" for
+// every other wallet, where Core picks the type.
+func (p *CoreBackend) changeType(walletID string) string {
+	w := p.svc.GetWalletByID(walletID)
+	if w == nil {
+		return ""
+	}
+	if _, ok := descriptorOnlyCoreReads(w); ok {
+		return ""
+	}
+	kinds := ReceiveKinds(w)
+	if len(kinds) != 1 {
+		return ""
+	}
+	addressType, _ := coreAddressType(kinds[0])
+	if addressType != "legacy" && addressType != "p2sh-segwit" {
+		return ""
+	}
+	return addressType
+}
+
 // coreAddressType maps a script kind to Bitcoin Core's getnewaddress
 // address_type argument.
 func coreAddressType(kind ScriptKind) (string, bool) {
@@ -991,6 +1013,7 @@ func (p *CoreBackend) Send(ctx context.Context, walletID string, req SendRequest
 		len(req.RawOutputs) > 0 ||
 		len(req.ExternalInputs) > 0 ||
 		req.CoinOrder != CoinOrderBackend ||
+		p.changeType(walletID) != "" ||
 		protect // custom serialization needs the raw-tx path
 
 	if len(req.ExcludedInputs) > 0 {
@@ -1052,7 +1075,7 @@ func (p *CoreBackend) Send(ctx context.Context, walletID string, req SendRequest
 			return "", err
 		}
 	}
-	funded, err := p.fundWithCoreSelection(ctx, name, req, inputs, outputs, locktime, protect, "")
+	funded, err := p.fundWithCoreSelection(ctx, walletID, name, req, inputs, outputs, locktime, protect, "")
 	if err != nil {
 		return "", err
 	}
@@ -1129,7 +1152,7 @@ func (p *CoreBackend) fixedFeeRawTx(
 // fundWithCoreSelection lets Core add inputs, change and the fee to the send.
 // An empty changeAddress lets Core pick the change address.
 func (p *CoreBackend) fundWithCoreSelection(
-	ctx context.Context, name string, req SendRequest, inputs []RawInput, outputs []TxOutSpec, locktime uint32, protect bool,
+	ctx context.Context, walletID, name string, req SendRequest, inputs []RawInput, outputs []TxOutSpec, locktime uint32, protect bool,
 	changeAddress string,
 ) (*FundRawTransactionResult, error) {
 	rawHex, err := p.createRawTx(ctx, req, inputs, outputs, locktime)
@@ -1143,6 +1166,8 @@ func (p *CoreBackend) fundWithCoreSelection(
 	}
 	if changeAddress != "" {
 		options["changeAddress"] = changeAddress
+	} else if changeType := p.changeType(walletID); changeType != "" {
+		options["change_type"] = changeType
 	}
 	if len(req.RawOutputs) > 0 {
 		// Core puts change at a random index, which can move a raw output off the index consensus reads.
@@ -1425,6 +1450,9 @@ func (p *CoreBackend) CreatePSBT(ctx context.Context, walletID string, req SendR
 	options := map[string]interface{}{}
 	if req.FeeRateSatPerVB > 0 {
 		options["fee_rate"] = coreFeeRate(req.FeeRateSatPerVB)
+	}
+	if changeType := p.changeType(walletID); changeType != "" {
+		options["change_type"] = changeType
 	}
 	locktime := uint32(0)
 	protect := ReplayProtect(p.svc.Network(), req.AllowReplay)

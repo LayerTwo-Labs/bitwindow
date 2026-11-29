@@ -125,7 +125,7 @@ func (p *CoreBackend) PreviewSend(ctx context.Context, walletID string, req Send
 	if inputs, err = p.coinOrderInputs(ctx, walletID, req, inputs, outputs); err != nil {
 		return nil, err
 	}
-	funded, err := p.fundWithCoreSelection(ctx, name, req, inputs, outputs, locktime, protect, changeAddress)
+	funded, err := p.fundWithCoreSelection(ctx, walletID, name, req, inputs, outputs, locktime, protect, changeAddress)
 	if err != nil {
 		return nil, err
 	}

@@ -3609,3 +3609,17 @@ func TestWithChangeOnlyTxsKeepsAFullPageInItsTimeWindow(t *testing.T) {
 	assert.Equal(t, []string{"a", "b", "c", "d", "e"}, ids(withChangeOnlyTxs(listed, all, 100)))
 	assert.Equal(t, []string{"b", "d"}, ids(withChangeOnlyTxs(listed, listed, 100)))
 }
+
+// A legacy or nested segwit wallet states its change type, because Core's own
+// choice names a type the wallet does not hold.
+func TestCoreBackendChangeTypeOfAWalletWithNoSegwit(t *testing.T) {
+	backend, _, coreID := newCoreBackendFixture(t)
+	assert.Empty(t, backend.changeType(coreID), "Core picks between segwit and taproot")
+	assert.Empty(t, backend.changeType("absent"))
+
+	for scriptType, want := range map[string]string{"legacy": "legacy", "nested-segwit": "p2sh-segwit"} {
+		w, err := backend.svc.GenerateWalletWithPath(scriptType, "", "", 0, "", scriptType, testSlots)
+		require.NoError(t, err)
+		assert.Equal(t, want, backend.changeType(w.ID))
+	}
+}
