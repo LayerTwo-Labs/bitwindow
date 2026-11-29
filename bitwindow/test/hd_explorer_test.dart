@@ -29,6 +29,8 @@ class _FakeWallet implements OrchestratorWalletRPC {
   final walletPaths = {'w1': "m/84'/1'/0'/0", 'w2': "m/84'/1'/2'/0"};
   Object? exploreError;
   Completer<void>? gate;
+  String useError = '';
+  int watched = 1 << 20;
 
   @override
   Future<wmpb.ExploreSeedResponse> exploreSeed({
@@ -48,6 +50,7 @@ class _FakeWallet implements OrchestratorWalletRPC {
     final tracked = walletId.isNotEmpty && path == walletPaths[walletId];
     return wmpb.ExploreSeedResponse(
       walletTracksKeys: tracked,
+      useError: tracked ? useError : '',
       seedHex: walletId.isEmpty ? 'seed' : 'seed-$walletId',
       mnemonic: walletId.isEmpty ? '' : 'words of $walletId',
       basePath: path,
@@ -62,6 +65,7 @@ class _FakeWallet implements OrchestratorWalletRPC {
             address: '${walletId}addr-$i',
             publicKey: 'pub-$i',
             wif: 'wif-$i',
+            useKnown: tracked && i < watched && useError.isEmpty,
             used: tracked && i == 0,
             balanceSats: Int64(tracked && i == 0 ? 1000 : 0),
           ),
@@ -406,5 +410,73 @@ void main() {
     expect(model.currentPage, 1);
     expect(model.derivedEntries.first.path, "m/84'/1'/2'/0/20");
     expect(wallet.explores.last.startIndex, 20);
+  });
+
+  test('a key that the wallet does not watch has no known use', () async {
+    wallet.watched = 1;
+    final model = HDWalletViewModel();
+    await model.useWalletMnemonic();
+
+    await model.deriveAddresses();
+
+    expect(model.walletTracksKeys, isTrue);
+    expect(model.derivedEntries.map((e) => (e.used, e.balanceSats)), [(true, 1000), (null, null)]);
+  });
+
+  test('a failed use read keeps the keys and shows its reason', () async {
+    wallet.useError = 'connection refused';
+    final model = HDWalletViewModel();
+    await model.useWalletMnemonic();
+
+    await model.deriveAddresses();
+
+    expect(model.derivedEntries.map((e) => (e.address, e.used, e.balanceSats)), [
+      ('w2addr-0', null, null),
+      ('w2addr-1', null, null),
+    ]);
+    expect(model.errorMessage, "Couldn't read Used and Balance: connection refused");
+  });
+
+  test('a failed refresh drops the old use and keeps the keys', () async {
+    final model = HDWalletViewModel();
+    await model.useWalletMnemonic();
+    await model.deriveAddresses();
+    final balance = GetIt.I.get<BalanceProvider>();
+
+    wallet.exploreError = Exception('connection refused');
+    balance.setBalance(balance.mainConnection, 1, 0);
+    await pumpEventQueue();
+
+    expect(model.derivedEntries.map((e) => (e.address, e.used, e.balanceSats)), [
+      ('w2addr-0', null, null),
+      ('w2addr-1', null, null),
+    ]);
+    expect(model.errorMessage, contains('connection refused'));
+
+    wallet.exploreError = null;
+    balance.setBalance(balance.mainConnection, 2, 0);
+    await pumpEventQueue();
+
+    expect(model.derivedEntries.first.balanceSats, 1000);
+    expect(model.errorMessage, isNull);
+  });
+
+  test('a wallet switch keeps a typed seed, and a lock drops it', () async {
+    final model = HDWalletViewModel();
+    await model.useWalletMnemonic();
+    await model.generateRandomMnemonic();
+    await model.deriveAddresses();
+
+    reader.activeWalletId = 'w1';
+    reader.notifyListeners();
+
+    expect(model.mnemonicController.text, _mnemonic);
+    expect(model.derivedEntries, isNotEmpty);
+
+    reader.wallets = [];
+    reader.activeWalletId = null;
+    reader.notifyListeners();
+
+    expect(model.mnemonicController.text, isEmpty);
   });
 }
