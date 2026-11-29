@@ -74,7 +74,8 @@ void main() {
   group('feePreviewKey', () {
     String key({
       Map<String, int> destinations = const {'a': 1000, 'b': 2000},
-      double rate = 3,
+      double? rate = 3,
+      int? fixedFee,
       bool subtract = false,
       List<String> outpoints = const ['x:0', 'y:1'],
       List<String> frozen = const ['z:2'],
@@ -84,6 +85,7 @@ void main() {
       walletId: 'w',
       destinations: destinations,
       feeRateSatPerVbyte: rate,
+      fixedFeeSats: fixedFee,
       subtractFeeFromAmount: subtract,
       requiredOutpoints: outpoints,
       frozenOutpoints: frozen,
@@ -98,6 +100,7 @@ void main() {
     test('a new amount, rate, fee mode, coin, frozen coin, wallet coin or coin order asks for a new preview', () {
       expect(key(destinations: {'a': 1001, 'b': 2000}), isNot(key()));
       expect(key(rate: 4), isNot(key()));
+      expect(key(rate: null, fixedFee: 1000), isNot(key(rate: null, fixedFee: 2000)));
       expect(key(subtract: true), isNot(key()));
       expect(key(outpoints: ['x:0']), isNot(key()));
       expect(key(frozen: ['z:2', 'w:3']), isNot(key()));
@@ -132,7 +135,7 @@ void main() {
       expect(sendInputs(selected: <String>[], currentKey: 'k2', pricedKey: 'k', pricedInputs: ['a:0']), isEmpty);
     });
 
-    test('a typed fee pins no coins', () {
+    test('a form with no fee pins no coins', () {
       expect(sendInputs(selected: <String>[], currentKey: null, pricedKey: null, pricedInputs: <String>[]), isEmpty);
     });
 
@@ -141,14 +144,38 @@ void main() {
     });
   });
 
-  group('previewFeeSats', () {
-    test('a first BIP47 payment shows the fees of the notification and the payment', () {
-      final preview = PreviewSendResponse(feeSats: Int64(700), notificationFeeSats: Int64(520));
-      expect(previewFeeSats(preview), 1220);
+  group('previewTotalSats', () {
+    PreviewSendOutput out(int sats, {bool change = false}) =>
+        PreviewSendOutput(amountSats: Int64(sats), isChange: change);
+
+    test('adds the payments and the fee, and leaves out the change', () {
+      final preview = PreviewSendResponse(feeSats: Int64(700), outputs: [out(9000), out(5000, change: true)]);
+      expect(previewTotalSats(preview, amountSats: 9000, subtractFee: false), 9700);
     });
 
-    test('a send without a notification shows the payment fee', () {
-      expect(previewFeeSats(PreviewSendResponse(feeSats: Int64(700))), 700);
+    test('a recipient who pays the fee leaves the total at the amount', () {
+      final preview = PreviewSendResponse(feeSats: Int64(700), outputs: [out(8300)]);
+      expect(previewTotalSats(preview, amountSats: 9000, subtractFee: true), 9000);
+    });
+
+    test('change below dust counts in the total', () {
+      final preview = PreviewSendResponse(feeSats: Int64(1000), outputs: [out(8300)]);
+      expect(previewTotalSats(preview, amountSats: 9000, subtractFee: true), 9300);
+    });
+
+    test('a BIP47 notification adds its fee and dust', () {
+      final preview = PreviewSendResponse(
+        feeSats: Int64(700),
+        notificationFeeSats: Int64(520),
+        outputs: [out(9000)],
+      );
+      expect(previewTotalSats(preview, amountSats: 9000, subtractFee: false), 9000 + 700 + 520 + 546);
+    });
+
+    test('an estimate with no outputs uses the amount', () {
+      final preview = PreviewSendResponse(feeSats: Int64(700), notificationFeeSats: Int64(520), feeIsEstimate: true);
+      expect(previewTotalSats(preview, amountSats: 9000, subtractFee: false), 9000 + 700 + 1066);
+      expect(previewTotalSats(preview, amountSats: 9000, subtractFee: true), 9000 + 1066);
     });
   });
 

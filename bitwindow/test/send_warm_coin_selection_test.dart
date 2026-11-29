@@ -14,7 +14,8 @@ class _PreviewWallet implements OrchestratorWalletRPC {
   Future<wmpb.PreviewSendResponse> previewSend({
     required String walletId,
     required Map<String, int> destinations,
-    required double feeRateSatPerVbyte,
+    double? feeRateSatPerVbyte,
+    int? fixedFeeSats,
     bool subtractFeeFromAmount = false,
     String subtractFeeFromAddress = '',
     bool notificationOnly = false,

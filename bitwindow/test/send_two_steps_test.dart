@@ -1,3 +1,6 @@
+import 'package:bitwindow/widgets/tx_flow_diagram.dart';
+import 'package:bitwindow/utils/fee_estimation.dart';
+
 import 'dart:async';
 
 import 'package:bitwindow/pages/wallet/wallet_send.dart';
@@ -88,7 +91,14 @@ class _Wallet implements OrchestratorWalletRPC {
   wmpb.CoinOrder? psbtCoinOrder;
   double? psbtFeeRate;
   double? estimate;
+  int? psbtFixedFee;
+  List<String> psbtInputs = const [];
   final previewRates = <double>[];
+  final previewFixedFees = <int>[];
+
+  /// The preview of a send with a typed fee. Null fails it.
+  wmpb.PreviewSendResponse? Function(int fixedFeeSats) fixedFeePreview = (fixedFeeSats) =>
+      wmpb.PreviewSendResponse(feeSats: Int64(fixedFeeSats));
 
   @override
   Future<double?> estimateFee(int confTarget) async => estimate;
@@ -112,6 +122,8 @@ class _Wallet implements OrchestratorWalletRPC {
     psbtFeePayer = subtractFeeFromAddress;
     psbtCoinOrder = coinOrder;
     psbtFeeRate = feeRateSatPerVbyte;
+    psbtFixedFee = fixedFeeSats;
+    psbtInputs = [for (final u in requiredInputs ?? const <UnspentOutput>[]) u.output];
     return 'unsigned';
   }
 
@@ -119,15 +131,20 @@ class _Wallet implements OrchestratorWalletRPC {
   Future<wmpb.PreviewSendResponse> previewSend({
     required String walletId,
     required Map<String, int> destinations,
-    required double feeRateSatPerVbyte,
+    double? feeRateSatPerVbyte,
+    int? fixedFeeSats,
     bool subtractFeeFromAmount = false,
     String subtractFeeFromAddress = '',
     bool notificationOnly = false,
     List<UnspentOutput>? requiredInputs,
     wmpb.CoinOrder coinOrder = wmpb.CoinOrder.COIN_ORDER_UNSPECIFIED,
   }) async {
+    if (fixedFeeSats != null) {
+      previewFixedFees.add(fixedFeeSats);
+      return fixedFeePreview(fixedFeeSats) ?? (throw Exception('insufficient funds'));
+    }
     if (estimate != null) {
-      previewRates.add(feeRateSatPerVbyte);
+      previewRates.add(feeRateSatPerVbyte!);
       return wmpb.PreviewSendResponse(feeSats: Int64((feeRateSatPerVbyte * 141).ceil()), vsizeVbytes: Int64(141));
     }
     expect(notificationOnly, isTrue);
@@ -249,6 +266,96 @@ void main() {
       expect(orchestrator.wallet.previewRates, [2.501]);
       expect(model.feeSats, 353);
       expect(orchestrator.wallet.psbtFeeRate, 2.501);
+    });
+
+    group('a typed fee', () {
+      const address = 'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69';
+      wmpb.UnspentOutput input() => wmpb.UnspentOutput(txid: 'aa', vout: 0, amountSats: Int64(100000));
+
+      void fill(String amount) {
+        model.recipients.single.addressController.text = address;
+        model.recipients.single.amountController.text = amount;
+        model.feeController.text = '0.00001000';
+      }
+
+      testWidgets('shows the fee with the change below dust', (tester) async {
+        orchestrator.wallet.fixedFeePreview = (fee) => wmpb.PreviewSendResponse(
+          feeSats: Int64(fee + 300),
+          inputs: [input()],
+          outputs: [wmpb.PreviewSendOutput(address: address, amountSats: Int64(98700))],
+        );
+        fill('0.00098700');
+        await tester.pump();
+
+        expect(model.paidFeeSats, 1300);
+        expect(model.totalSats, 100000);
+        expect(model.feeController.text, '0.00001000');
+        expect(model.graphSpends.map((l) => l.sats), [100000]);
+        expect(model.graphCreates.map((l) => (l.kind, l.sats)), [(FlowKind.payment, 98700), (FlowKind.fee, 1300)]);
+      });
+
+      testWidgets('builds with the coins of its preview', (tester) async {
+        orchestrator.wallet.fixedFeePreview = (fee) => wmpb.PreviewSendResponse(
+          feeSats: Int64(fee),
+          inputs: [input()],
+          outputs: [
+            wmpb.PreviewSendOutput(address: address, amountSats: Int64(13000)),
+            wmpb.PreviewSendOutput(amountSats: Int64(86000), isChange: true),
+          ],
+        );
+        fill('0.00013000');
+        await tester.pumpWidget(const SizedBox());
+        await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+
+        expect(orchestrator.wallet.psbtFixedFee, 1000);
+        expect(orchestrator.wallet.psbtInputs, ['aa:0']);
+      });
+
+      testWidgets('shows no cost when its preview fails', (tester) async {
+        orchestrator.wallet.fixedFeePreview = (_) => null;
+        fill('9.00000000');
+        await tester.pump(feePreviewErrorDelay * 2);
+
+        expect(model.feeFailed, isTrue);
+        expect(model.sendError, contains('insufficient funds'));
+      });
+
+      testWidgets('counts the BIP47 notification', (tester) async {
+        orchestrator.wallet.fixedFeePreview = (fee) =>
+            wmpb.PreviewSendResponse(feeSats: Int64(fee), notificationFeeSats: Int64(520), feeIsEstimate: true);
+        fill('0.00013000');
+        await tester.pump();
+
+        expect(model.feeIsEstimate, isTrue);
+        expect(model.notificationCostSats, 1066);
+        expect(model.totalSats, 13000 + 1000 + 1066);
+      });
+
+      testWidgets('a send with an unseen cost stops until the user sees it', (tester) async {
+        fill('0.00013000');
+        await tester.pump();
+        orchestrator.wallet.fixedFeePreview = (fee) => wmpb.PreviewSendResponse(feeSats: Int64(fee + 300));
+        await tester.pumpWidget(const SizedBox());
+        final context = tester.element(find.byType(SizedBox));
+        model.recipients.single.amountController.text = '0.00014000';
+
+        expect(await model.buildUnsignedPsbtForAirgap(context), isNull);
+        expect(model.sendError, startsWith('The fee changed.'));
+        expect(await model.buildUnsignedPsbtForAirgap(context), 'unsigned');
+      });
+
+      testWidgets('asks for a preview of each fee one time', (tester) async {
+        fill('0.00013000');
+        await tester.pump();
+        final asked = orchestrator.wallet.previewFixedFees.length;
+        model.notifyListeners();
+        await tester.pump();
+        expect(orchestrator.wallet.previewFixedFees, hasLength(asked));
+
+        model.feeController.text = '0.00002000';
+        await tester.pump();
+        expect(orchestrator.wallet.previewFixedFees.last, 2000);
+      });
     });
 
     test('a strategy save shows its failure', () async {

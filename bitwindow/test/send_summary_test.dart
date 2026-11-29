@@ -3,26 +3,10 @@ import 'package:bitwindow/utils/coin_selection.dart';
 import 'package:bitwindow/widgets/tx_flow_diagram.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' show PreviewSendOutput, PreviewSendResponse;
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' hide CoinSelectionStrategy;
 
 void main() {
-  group('sendTotalSats', () {
-    test('adds the fee on top of the amounts', () {
-      expect(sendTotalSats(amountSats: 40_000_000, feeSats: 226, subtractFee: false), 40_000_226);
-    });
-
-    test('a recipient who pays the fee leaves the total at the amount', () {
-      expect(sendTotalSats(amountSats: 40_000_000, feeSats: 226, subtractFee: true), 40_000_000);
-    });
-
-    test('a BIP47 notification adds its cost also when the recipient pays the fee', () {
-      expect(
-        sendTotalSats(amountSats: 40_000_000, feeSats: 226, subtractFee: true, notificationSats: 300 + 546),
-        40_000_846,
-      );
-    });
-  });
-
   group('summarySats', () {
     test('a known fee shows the sum', () {
       expect(summarySats(40_000_226, (sats) => '$sats sats'), '40000226 sats');
@@ -61,71 +45,27 @@ void main() {
   });
 
   group('sendGraphCreates', () {
-    const payments = [(address: 'ecash:a', sats: 25_000_000), (address: 'ecash:b', sats: 10_000_000)];
+    PreviewSendOutput out(String address, int sats) => PreviewSendOutput(address: address, amountSats: Int64(sats));
+    final change = PreviewSendOutput(amountSats: Int64(300), isChange: true);
 
-    test('the coins above the payments and the fee go back as change', () {
-      final lines = sendGraphCreates(payments: payments, inputSats: 100_000_000, feeSats: 226, feePayer: null);
+    test('shows the outputs the backend built, in the order of the form', () {
+      final lines = sendGraphCreates(
+        PreviewSendResponse(feeSats: Int64(226), outputs: [change, out('b', 1000), out('a', 2000)]),
+        addresses: ['a', 'b'],
+      );
 
       expect(lines.map((l) => l.kind), [FlowKind.payment, FlowKind.payment, FlowKind.change, FlowKind.fee]);
-      expect(lines.map((l) => l.sats), [25_000_000, 10_000_000, 64_999_774, 226]);
+      expect(lines.map((l) => l.sats), [2000, 1000, 300, 226]);
+      expect(lines.map((l) => l.address), ['a', 'b', '', '']);
     });
 
-    test('a send of every coin has no change', () {
+    test('a send with no change shows none', () {
       final lines = sendGraphCreates(
-        payments: const [(address: 'ecash:a', sats: 99_999_774)],
-        inputSats: 100_000_000,
-        feeSats: 226,
-        feePayer: null,
+        PreviewSendResponse(feeSats: Int64(1300), outputs: [out('a', 2000)]),
+        addresses: ['a'],
       );
 
       expect(lines.map((l) => l.kind), [FlowKind.payment, FlowKind.fee]);
-    });
-
-    test('a recipient who pays the fee keeps change below dust', () {
-      final lines = sendGraphCreates(
-        payments: const [(address: 'ecash:a', sats: 99_999_800)],
-        inputSats: 100_000_000,
-        feeSats: 426,
-        feePayer: 'ecash:a',
-      );
-
-      expect(lines.map((l) => l.kind), [FlowKind.payment, FlowKind.fee]);
-      expect(lines.map((l) => l.sats), [99_999_574, 426]);
-    });
-
-    test('small change above the segwit dust limit stays an output', () {
-      final lines = sendGraphCreates(
-        payments: const [(address: 'ecash:a', sats: 99_999_400)],
-        inputSats: 100_000_000,
-        feeSats: 226,
-        feePayer: null,
-      );
-
-      expect(lines.map((l) => l.kind), [FlowKind.payment, FlowKind.change, FlowKind.fee]);
-      expect(lines.map((l) => l.sats), [99_999_400, 374, 226]);
-    });
-
-    test('the fee payer of many recipients alone pays the fee', () {
-      final lines = sendGraphCreates(
-        payments: payments,
-        inputSats: 35_000_000,
-        feeSats: 306,
-        feePayer: 'ecash:b',
-      );
-
-      expect(lines.map((l) => l.kind), [FlowKind.payment, FlowKind.payment, FlowKind.fee]);
-      expect(lines.map((l) => l.sats), [25_000_000, 9_999_694, 306]);
-    });
-
-    test('a recipient who pays the fee gets the amount less the fee', () {
-      final lines = sendGraphCreates(
-        payments: const [(address: 'ecash:a', sats: 100_000_000)],
-        inputSats: 100_000_000,
-        feeSats: 226,
-        feePayer: 'ecash:a',
-      );
-
-      expect(lines.map((l) => l.sats), [99_999_774, 226]);
     });
   });
 }

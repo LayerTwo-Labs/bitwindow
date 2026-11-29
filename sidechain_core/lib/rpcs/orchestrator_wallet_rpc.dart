@@ -385,12 +385,13 @@ class OrchestratorWalletRPC {
     );
   }
 
-  /// The fee and size of a send at a fee rate, with the coins the backend
-  /// picks for it. Nothing is signed or broadcast.
+  /// The fee, size, coins and outputs of a send at a fee rate or a fixed fee.
+  /// Nothing is signed or broadcast.
   Future<wmpb.PreviewSendResponse> previewSend({
     required String walletId,
     required Map<String, int> destinations,
-    required double feeRateSatPerVbyte,
+    double? feeRateSatPerVbyte,
+    int? fixedFeeSats,
     bool subtractFeeFromAmount = false,
     String subtractFeeFromAddress = '',
     bool notificationOnly = false,
@@ -402,7 +403,8 @@ class OrchestratorWalletRPC {
       wmpb.PreviewSendRequest(
         walletId: walletId,
         destinations: destinations.entries.map((e) => MapEntry(e.key, Int64(e.value))),
-        feeRateSatPerVbyte: feeRateSatPerVbyte,
+        feeRateSatPerVbyte: feeRateSatPerVbyte ?? 0,
+        fixedFeeSats: Int64(fixedFeeSats ?? 0),
         subtractFeeFromAmount: subtractFeeFromAmount,
         subtractFeeFromAddress: subtractFeeFromAddress,
         notificationOnly: notificationOnly,

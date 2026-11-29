@@ -73,7 +73,8 @@ Map<String, int>? sendDestinations(Iterable<({String address, int sats})> recipi
 String feePreviewKey({
   required String walletId,
   required Map<String, int> destinations,
-  required double feeRateSatPerVbyte,
+  required double? feeRateSatPerVbyte,
+  required int? fixedFeeSats,
   required bool subtractFeeFromAmount,
   String subtractFeeFrom = '',
   required Iterable<String> requiredOutpoints,
@@ -86,6 +87,7 @@ String feePreviewKey({
     walletId,
     coinOrder.value,
     feeRateSatPerVbyte,
+    fixedFeeSats,
     subtractFeeFromAmount,
     subtractFeeFrom,
     sorted(destinations.entries.map((e) => '${e.key}=${e.value}')),
@@ -123,9 +125,23 @@ List<T> graphInputs<T>({
   return pricedInputs;
 }
 
-/// The fees of a previewed send: the payment, and the BIP47 notification a
-/// first payment publishes before it.
-int previewFeeSats(PreviewSendResponse preview) => preview.feeSats.toInt() + preview.notificationFeeSats.toInt();
+/// What a first BIP47 payment pays for its notification: the fee and the dust
+/// output. 0 when the send has none.
+int previewNotificationCostSats(PreviewSendResponse preview) {
+  final feeSats = preview.notificationFeeSats.toInt();
+  return feeSats > 0 ? feeSats + dustSats : 0;
+}
+
+/// What a previewed send takes from the wallet: the payments, the fee and the
+/// BIP47 notification. An estimate has no outputs, so [amountSats] stands for
+/// its payments.
+int previewTotalSats(PreviewSendResponse preview, {required int amountSats, required bool subtractFee}) {
+  final feeSats = preview.feeSats.toInt();
+  final paidSats = preview.outputs.isEmpty
+      ? (subtractFee ? amountSats : amountSats + feeSats)
+      : preview.outputs.where((o) => !o.isChange).fold(0, (sum, o) => sum + o.amountSats.toInt()) + feeSats;
+  return paidSats + previewNotificationCostSats(preview);
+}
 
 /// The mark before an estimated fee, in the style of the other cost estimates.
 String? approximateFeePrefix(bool feeIsEstimate) => feeIsEstimate ? '≈ ' : null;
