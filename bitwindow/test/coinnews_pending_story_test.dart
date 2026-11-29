@@ -97,7 +97,7 @@ void main() {
       SizedBox(
         width: 1000,
         height: 600,
-        child: CoinNewsArticlePanel(news: pending, onClose: () {}),
+        child: CoinNewsArticlePanel(news: pending, onClose: () async {}),
       ),
     );
     await tester.pumpAndSettle();
@@ -122,7 +122,7 @@ void main() {
       SizedBox(
         width: 1000,
         height: 600,
-        child: CoinNewsArticlePanel(news: confirmed, onClose: () {}),
+        child: CoinNewsArticlePanel(news: confirmed, onClose: () async {}),
       ),
     );
     await tester.pumpAndSettle();

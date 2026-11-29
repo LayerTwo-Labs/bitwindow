@@ -1045,22 +1045,33 @@ class CoinNewsTable extends StatelessWidget {
   }
 }
 
+/// Opens [news] as a panel at the right edge of the window; a phone shows it as a bottom sheet.
 void showCoinNewsArticle(BuildContext context, CoinNews news) {
+  if (SailStyleValues.phoneLayout(context)) {
+    unawaited(
+      showSailSheet(
+        context: context,
+        side: SailSheetSide.bottom,
+        size: MediaQuery.of(context).size.height * 0.95,
+        builder: (context) => CoinNewsArticlePanel(news: news, onClose: () async => Navigator.of(context).pop()),
+      ),
+    );
+    return;
+  }
   unawaited(
-    showSailSheet(
-      context: context,
-      side: SailSheetSide.bottom,
-      size: MediaQuery.of(context).size.height * 0.95,
-      builder: (context) {
-        return CoinNewsArticlePanel(news: news, onClose: () => Navigator.of(context).pop());
-      },
+    showSailSidePanel(
+      context,
+      (context, close) => SizedBox(
+        width: SailSidePanel.width,
+        child: CoinNewsArticlePanel(news: news, onClose: close),
+      ),
     ),
   );
 }
 
 class CoinNewsArticlePanel extends StatefulWidget {
   final CoinNews news;
-  final VoidCallback onClose;
+  final Future<void> Function() onClose;
 
   const CoinNewsArticlePanel({super.key, required this.news, required this.onClose});
 
@@ -1192,129 +1203,135 @@ class _CoinNewsArticlePanelState extends State<CoinNewsArticlePanel> {
 
   @override
   Widget build(BuildContext context) {
-    final currentTheme = SailTheme.of(context);
-
-    // Use the opposite theme for the article panel
-    final oppositeThemeData = currentTheme.isLightMode()
-        ? SailThemeData.darkTheme(currentTheme.colors.primary, currentTheme.dense, currentTheme.font)
-        : SailThemeData.lightTheme(currentTheme.colors.primary, currentTheme.dense, currentTheme.font);
+    final current = SailTheme.of(context);
+    final opposite = current.isLightMode() ? SailThemeData.darkTheme : SailThemeData.lightTheme;
 
     return SailTheme(
-      data: oppositeThemeData,
+      data: opposite(current.colors.primary, current.dense, current.font, current.style),
       child: Builder(
         builder: (context) {
           final theme = SailTheme.of(context);
 
-          return SailCard(
-            padding: false,
-            color: theme.colors.background,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Padding(
-                    padding: const EdgeInsets.all(SailStyleValues.padding08),
-                    child: SailButton(
-                      label: 'Close',
-                      variant: ButtonVariant.ghost,
-                      onPressed: () async => widget.onClose(),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: SelectionArea(
-                    child: SingleChildScrollView(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          SailStyleValues.padding40,
-                          SailStyleValues.padding08,
-                          SailStyleValues.padding40,
-                          SailStyleValues.padding40,
-                        ),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 860),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SailText.primary24(_story.headline, bold: true),
-                              const SailSpacing(SailStyleValues.padding12),
-                              ListenableBuilder(
-                                listenable: _newsProvider,
-                                builder: (context, _) {
-                                  final date = storyTime(_story, formatDate);
-                                  final topicName = _newsProvider.topicName(_story.topic);
-                                  return SailText.secondary13(
-                                    storyMeta(_story, topicName: topicName, date: date, separator: '  ·  '),
-                                    color: theme.colors.textTertiary,
-                                  );
-                                },
-                              ),
-                              const SailSpacing(SailStyleValues.padding16),
-                              Container(height: 1, color: theme.colors.divider),
-                              const SailSpacing(SailStyleValues.padding20),
-                              if (_story.url.isNotEmpty) ...[
-                                if (webLink(_story.url) case final link?)
-                                  GestureDetector(
-                                    onTap: () async => openUrl(link),
-                                    child: SailText.primary13(_story.url, color: theme.colors.primary),
-                                  )
-                                else
-                                  SailText.primary13(_story.url, color: theme.colors.textSecondary),
-                                const SailSpacing(SailStyleValues.padding16),
-                              ],
-                              MarkdownBody(
-                                data: _story.content,
-                                styleSheet: MarkdownStyleSheet(
-                                  p: SailStyleValues.fifteen.copyWith(color: theme.colors.text, height: 1.6),
-                                  h1: SailStyleValues.twentyTwo.copyWith(color: theme.colors.text),
-                                  h2: SailStyleValues.twenty.copyWith(color: theme.colors.text),
-                                  h3: SailStyleValues.fifteen.copyWith(
-                                    color: theme.colors.text,
-                                    fontWeight: SailStyleValues.boldWeight,
-                                  ),
-                                  listBullet: SailStyleValues.fifteen.copyWith(color: theme.colors.text, height: 1.6),
-                                  pPadding: const EdgeInsets.only(bottom: 16),
-                                  blockquoteDecoration: BoxDecoration(
-                                    color: SailColorScheme.transparent,
-                                    borderRadius: context.sailTheme.chrome.radius,
-                                  ),
-                                  codeblockDecoration: BoxDecoration(
-                                    color: theme.colors.backgroundSecondary,
-                                    borderRadius: context.sailTheme.chrome.radius,
-                                  ),
-                                  code: SailStyleValues.thirteen.copyWith(
-                                    color: theme.colors.text,
-                                    fontFamily: SailFonts.mono,
-                                  ),
-                                  codeblockPadding: const EdgeInsets.all(12),
-                                ),
-                                onTapLink: (_, href, _) async {
-                                  final link = href == null ? null : webLink(href);
-                                  if (link == null) {
-                                    return;
-                                  }
-                                  await openUrl(link);
-                                },
-                              ),
-                              const SailSpacing(SailStyleValues.padding32),
-                              ListenableBuilder(
-                                listenable: _formatter,
-                                builder: (context, _) => _commentsThread(context),
-                              ),
-                            ],
-                          ),
+          return DecoratedBox(
+            decoration: theme.chrome.panel(theme.colors),
+            child: Padding(
+              padding: const EdgeInsets.all(SailStyleValues.padding16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: SelectionArea(
+                      child: SingleChildScrollView(
+                        child: SailColumn(
+                          spacing: SailStyleValues.padding12,
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _head(context),
+                            if (_story.url.isNotEmpty) _link(context),
+                            if (_story.content.isNotEmpty) _body(context),
+                            Container(height: 1, color: theme.colors.divider),
+                            ListenableBuilder(
+                              listenable: _formatter,
+                              builder: (context, _) => _commentsThread(context),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   ),
-                ),
-                if (_itemId.isNotEmpty) _composerFooter(context),
-              ],
+                  if (_itemId.isNotEmpty) _composerFooter(context),
+                ],
+              ),
             ),
           );
         },
       ),
+    );
+  }
+
+  Widget _head(BuildContext context) {
+    final theme = SailTheme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: SailColumn(
+            spacing: SailStyleValues.padding04,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SailText.primary18(_story.headline, bold: true),
+              ListenableBuilder(
+                listenable: _newsProvider,
+                builder: (context, _) => SailText.secondary12(
+                  storyMeta(
+                    _story,
+                    topicName: _newsProvider.topicName(_story.topic),
+                    date: storyTime(_story, formatDate),
+                    separator: '  ·  ',
+                  ),
+                  color: theme.colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: SailStyleValues.padding08),
+        SailIconBoxButton(icon: SailSVGAsset.x, tooltip: 'Close', onPressed: widget.onClose),
+      ],
+    );
+  }
+
+  Widget _link(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final link = webLink(_story.url);
+    if (link == null) {
+      return SailText.secondary12(_story.url, color: theme.colors.textSecondary);
+    }
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: () async => openUrl(link),
+        child: SailText.secondary12(_story.url, color: theme.colors.info),
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final text = SailStyleValues.fourteen.copyWith(color: theme.colors.text, fontFamily: theme.chrome.textFamily());
+    return MarkdownBody(
+      data: _story.content,
+      styleSheet: MarkdownStyleSheet(
+        p: text,
+        a: text.copyWith(color: theme.colors.info),
+        h1: SailStyleValues.eighteen.copyWith(color: theme.colors.text, fontFamily: theme.chrome.textFamily()),
+        h2: SailStyleValues.sixteen.copyWith(color: theme.colors.text, fontFamily: theme.chrome.textFamily()),
+        h3: text.copyWith(fontWeight: SailStyleValues.boldWeight),
+        listBullet: text,
+        blockquoteDecoration: BoxDecoration(
+          color: theme.colors.backgroundSecondary,
+          borderRadius: theme.chrome.radius,
+        ),
+        codeblockDecoration: BoxDecoration(
+          color: theme.colors.backgroundSecondary,
+          borderRadius: theme.chrome.radius,
+        ),
+        code: SailStyleValues.thirteen.copyWith(
+          color: theme.colors.text,
+          fontFamily: SailFonts.mono,
+          backgroundColor: theme.colors.backgroundSecondary,
+        ),
+        codeblockPadding: const EdgeInsets.all(SailStyleValues.padding12),
+      ),
+      onTapLink: (_, href, _) async {
+        final link = href == null ? null : webLink(href);
+        if (link == null) {
+          return;
+        }
+        await openUrl(link);
+      },
     );
   }
 
@@ -1324,17 +1341,13 @@ class _CoinNewsArticlePanelState extends State<CoinNewsArticlePanel> {
     final theme = SailTheme.of(context);
     final roots = _comments.where((c) => c.parentId == _itemId).toList();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return SailColumn(
+      spacing: SailStyleValues.padding12,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(height: 1, color: theme.colors.divider),
-        const SailSpacing(SailStyleValues.padding12),
         SailText.primary15('Comments (${_comments.length})', bold: true),
-        const SailSpacing(SailStyleValues.padding12),
-        if (_loadError != null) ...[
-          SailText.secondary12(_loadError!, color: theme.colors.error),
-          const SailSpacing(SailStyleValues.padding12),
-        ],
+        if (_loadError != null) SailText.secondary12(_loadError!, color: theme.colors.error),
         if (_itemId.isEmpty)
           SailText.secondary12('Comments open when the story is in a block.')
         else if (_loading)
@@ -1342,59 +1355,61 @@ class _CoinNewsArticlePanelState extends State<CoinNewsArticlePanel> {
         else if (roots.isEmpty && _loadError == null)
           SailText.secondary12('No comments yet. Be the first.')
         else
-          ...roots.map((c) => _commentTree(context, c, depth: 0)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [for (final root in roots) ..._commentTree(context, root, depth: 0)],
+          ),
       ],
     );
   }
 
-  Widget _commentTree(BuildContext context, Comment comment, {required int depth}) {
-    final children = _comments.where((c) => c.parentId == comment.itemId).toList();
-    return Padding(
-      padding: EdgeInsets.only(left: depth == 0 ? 0 : SailStyleValues.padding16, bottom: SailStyleValues.padding08),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _commentTile(context, comment),
-          ...children.map((c) => _commentTree(context, c, depth: depth + 1)),
-        ],
-      ),
-    );
-  }
+  /// Deeper replies keep this indent, so a long thread stays readable in the panel.
+  static const _maxIndent = 5;
+
+  List<Widget> _commentTree(BuildContext context, Comment comment, {required int depth}) => [
+    Padding(
+      padding: EdgeInsets.only(left: SailStyleValues.padding16 * min(depth, _maxIndent)),
+      child: _commentTile(context, comment),
+    ),
+    for (final reply in _comments.where((c) => c.parentId == comment.itemId))
+      ..._commentTree(context, reply, depth: depth + 1),
+  ];
 
   Widget _commentTile(BuildContext context, Comment comment) {
     final theme = SailTheme.of(context);
-    final author = comment.author.length > 10 ? '${comment.author.substring(0, 10)}…' : comment.author;
     final meta = [
-      author,
+      _shortAuthor(comment.author),
       comment.pending ? 'Pending' : formatDate(comment.createTime.toDateTime()),
       // The server sends 0 for a fee that it does not know.
       if (comment.feeSats > 0) _formatter.formatSats(comment.feeSats.toInt()),
     ].join('  ·  ');
-    return Container(
-      padding: const EdgeInsets.all(SailStyleValues.padding08),
-      decoration: BoxDecoration(color: theme.colors.backgroundSecondary, borderRadius: context.sailTheme.chrome.radius),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SailText.secondary12(meta, color: theme.colors.textTertiary),
-          const SailSpacing(SailStyleValues.padding04),
-          SailText.primary13(comment.body),
-          if (comment.url.isNotEmpty) SailText.secondary12(comment.url, color: theme.colors.textSecondary),
-          // A reply in a block before its parent is not valid, so it waits for the block of the parent.
-          if (!comment.pending) ...[
-            const SailSpacing(SailStyleValues.padding04),
-            SailButton(
-              label: _replyTo == comment.itemId ? 'Cancel reply' : 'Reply',
-              variant: ButtonVariant.ghost,
-              onPressed: () async {
-                setState(() => _replyTo = _replyTo == comment.itemId ? null : comment.itemId);
-              },
-            ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: theme.colors.divider)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding08),
+        child: SailColumn(
+          spacing: SailStyleValues.padding04,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SailText.secondary12(meta, color: theme.colors.textSecondary),
+            SailText.primary13(comment.body),
+            if (comment.url.isNotEmpty) SailText.secondary12(comment.url, color: theme.colors.textSecondary),
+            // A reply in a block before its parent is not valid, so it waits for the block of the parent.
+            if (!comment.pending)
+              _TextAction(
+                label: _replyTo == comment.itemId ? 'Cancel reply' : 'Reply',
+                onTap: () => setState(() => _replyTo = _replyTo == comment.itemId ? null : comment.itemId),
+              ),
           ],
-        ],
+        ),
       ),
     );
   }
+
+  String _shortAuthor(String author) => author.length > 10 ? '${author.substring(0, 10)}…' : author;
 
   /// Pinned composer at the bottom of the panel so posting the first
   /// comment never requires scrolling past the article. Tapping a
@@ -1402,60 +1417,59 @@ class _CoinNewsArticlePanelState extends State<CoinNewsArticlePanel> {
   /// top-level comment.
   Widget _composerFooter(BuildContext context) {
     final theme = SailTheme.of(context);
-    final replying = _replyTo != null;
+    final replyParent = _comments.firstWhereOrNull((c) => c.itemId == _replyTo);
 
-    String? replyAuthor;
-    if (replying) {
-      final idx = _comments.indexWhere((c) => c.itemId == _replyTo);
-      if (idx != -1) {
-        final a = _comments[idx].author;
-        replyAuthor = a.length > 10 ? '${a.substring(0, 10)}…' : a;
-      }
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding40, vertical: SailStyleValues.padding12),
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: theme.colors.background,
-        border: Border(top: BorderSide(color: theme.colors.divider, width: 1)),
+        border: Border(top: BorderSide(color: theme.colors.divider)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (replyAuthor != null) ...[
-            Row(
-              children: [
-                SailText.secondary12('Replying to $replyAuthor', color: theme.colors.textTertiary),
-                const SailSpacing(SailStyleValues.padding08),
-                SailButton(
-                  label: 'Cancel',
-                  variant: ButtonVariant.ghost,
-                  onPressed: () async => setState(() => _replyTo = null),
-                ),
-              ],
+      child: Padding(
+        padding: const EdgeInsets.only(top: SailStyleValues.padding12),
+        child: SailColumn(
+          spacing: SailStyleValues.padding08,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (replyParent != null)
+              Row(
+                children: [
+                  Expanded(
+                    child: SailText.secondary12(
+                      'Replying to ${_shortAuthor(replyParent.author)}',
+                      color: theme.colors.textTertiary,
+                    ),
+                  ),
+                  _TextAction(label: 'Cancel', onTap: () => setState(() => _replyTo = null)),
+                ],
+              ),
+            SailTextField(hintText: _replyTo != null ? 'Write a reply…' : 'Add a comment…', controller: _controller),
+            if (_postError != null) SailText.secondary12(_postError!, color: theme.colors.error),
+            NewsCostTooltip(
+              action: NewsAction.NEWS_ACTION_COMMENT,
+              body: _controller,
+              child: SailButton(label: 'Comment', loading: _posting, onPressed: () async => _post()),
             ),
-            const SailSpacing(SailStyleValues.padding04),
           ],
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: SailTextField(hintText: replying ? 'Write a reply…' : 'Add a comment…', controller: _controller),
-              ),
-              const SailSpacing(SailStyleValues.padding08),
-              NewsCostTooltip(
-                action: NewsAction.NEWS_ACTION_COMMENT,
-                body: _controller,
-                child: SailButton(label: 'Comment', loading: _posting, onPressed: () async => _post()),
-              ),
-            ],
-          ),
-          if (_postError != null) ...[
-            const SailSpacing(SailStyleValues.padding04),
-            SailText.secondary12(_postError!, color: theme.colors.error),
-          ],
-        ],
+        ),
       ),
+    );
+  }
+}
+
+/// A short action as a text link, under a comment or next to a line.
+class _TextAction extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _TextAction({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    return SailTappable(
+      onTap: () async => onTap(),
+      borderRadius: theme.chrome.radiusSmall,
+      child: SailText.primary12(label, bold: true, color: theme.colors.info),
     );
   }
 }

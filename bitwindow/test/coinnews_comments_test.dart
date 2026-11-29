@@ -116,7 +116,7 @@ void main() {
         height: 600,
         child: CoinNewsArticlePanel(
           news: CoinNews(headline: 'Headline', topic: 'a1a1a1a1', itemId: _story),
-          onClose: () {},
+          onClose: () async {},
         ),
       ),
     );
@@ -151,12 +151,12 @@ void main() {
     expect(find.text('My comment'), findsOneWidget);
     expect(find.textContaining('feedfeedfe…  ·  Pending  ·  '), findsOneWidget);
     expect(find.text('No comments yet. Be the first.'), findsNothing);
-    expect(find.widgetWithText(SailButton, 'Reply'), findsNothing, reason: 'a reply waits for the block of its parent');
+    expect(find.text('Reply'), findsNothing, reason: 'a reply waits for the block of its parent');
 
     rpc.misc.comments = [mined('mine', 'My comment')];
     GetIt.I.get<BlockchainProvider>().notifyListeners();
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(SailButton, 'Reply'), findsWidgets);
+    expect(find.text('Reply'), findsWidgets);
   });
 
   testWidgets('a comment shows its date and its fee', (tester) async {

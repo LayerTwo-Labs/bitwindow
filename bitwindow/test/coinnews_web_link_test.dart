@@ -45,7 +45,7 @@ void main() {
       SizedBox(
         width: 1000,
         height: 600,
-        child: CoinNewsArticlePanel(news: news, onClose: () {}),
+        child: CoinNewsArticlePanel(news: news, onClose: () async {}),
       ),
     );
     await tester.pumpAndSettle();
