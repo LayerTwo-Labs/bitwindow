@@ -3592,6 +3592,24 @@ func TestCoreBackendListTransactionsHoldsChangeOnlyTxs(t *testing.T) {
 	assert.Equal(t, "true", string(calls[0].Params[4]), "the read asks Core for the change outputs")
 }
 
+func TestCoreBackendListTransactionsNamesTheMaturityOfACoinbase(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+	immature := map[string]any{"txid": "aa", "category": "immature", "address": "bcrt1qmine", "amount": 50.0, "vout": 0, "time": 1000, "confirmations": 100}
+	mature := map[string]any{"txid": "bb", "category": "generate", "address": "bcrt1qmine", "amount": 50.0, "vout": 0, "time": 900, "confirmations": 101}
+	fake.handle("listtransactions", func(bitcoindCall) (any, string) {
+		return []map[string]any{mature}, ""
+	})
+	fake.handle("listsinceblock", func(bitcoindCall) (any, string) {
+		return map[string]any{"transactions": []map[string]any{mature, immature}}, ""
+	})
+
+	rows, err := backend.ListTransactions(t.Context(), coreID, 100)
+	require.NoError(t, err)
+	got := lo.SliceToMap(rows, func(tx WalletTransaction) (string, int) { return tx.TxID, tx.MaturityConfirmations })
+	assert.Equal(t, map[string]int{"aa": 101, "bb": 0}, got)
+}
+
 func TestWithChangeOnlyTxsKeepsAFullPageInItsTimeWindow(t *testing.T) {
 	listed := []WalletTransaction{{TxID: "b", Time: 200}, {TxID: "d", Time: 400}}
 	all := []WalletTransaction{

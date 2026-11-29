@@ -401,6 +401,7 @@ void main() {
     final entry = walletpb.WalletTransaction(
       txid: 'cd' * 32,
       immature: true,
+      maturityConfirmations: 101,
       confirmations: 10,
       confirmationTime: walletpb.Confirmation(height: 191),
       receivedSatoshi: Int64(312500000),
@@ -408,9 +409,9 @@ void main() {
     await tester.pumpSailPage(TransactionTable(searchWidget: const SizedBox.shrink(), model: _Overview([entry])));
     await tester.pumpAndSettle();
 
-    expect(find.text('Maturing (10/100)'), findsOneWidget);
+    expect(find.text('Maturing (10/101)'), findsOneWidget);
     expect(find.text('Confirmed'), findsNothing);
-    final statusRow = find.ancestor(of: find.text('Maturing (10/100)'), matching: find.byType(Row)).first;
+    final statusRow = find.ancestor(of: find.text('Maturing (10/101)'), matching: find.byType(Row)).first;
     expect(
       find.descendant(of: statusRow, matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'SvgPicture')),
       findsOneWidget,
@@ -444,6 +445,10 @@ void main() {
     expect(
       {for (final transaction in provider.walletTransactions) transaction.txid: transaction.immature},
       {'maturing': true, 'mature': false, 'payment': false},
+    );
+    expect(
+      {for (final transaction in provider.walletTransactions) transaction.txid: transaction.maturityConfirmations},
+      {'maturing': 101, 'mature': 0, 'payment': 0},
     );
   });
 

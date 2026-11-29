@@ -1163,6 +1163,8 @@ message TransactionEntry {
   uint32 block_height = 17;
   // The wallet abandoned this transaction.
   bool abandoned = 18;
+  // Confirmations at which this wallet can spend an immature coinbase output. 0 for every other entry.
+  uint32 maturity_confirmations = 19;
 }
 
 // BmmBid names the BMM request one wallet transaction carries.

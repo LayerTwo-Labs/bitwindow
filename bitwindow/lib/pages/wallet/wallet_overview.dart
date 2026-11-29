@@ -284,7 +284,7 @@ String transactionStatusDetail(WalletTransaction tx) {
     return '';
   }
   if (tx.immature) {
-    final left = coinbaseMaturity - tx.confirmations;
+    final left = tx.maturityConfirmations - tx.confirmations;
     return '$left block${left == 1 ? '' : 's'} left';
   }
   return confirmationsText(tx.confirmations);
@@ -563,9 +563,6 @@ bool canAccelerate(WalletTransaction tx) =>
 /// What the status cell of an abandoned transaction tells on hover.
 const String abandonedHint = 'The chain dropped this transaction. It does not count in your balance.';
 
-/// Confirmations a coinbase output needs before it can be spent.
-const int coinbaseMaturity = 100;
-
 /// What the status column says about one transaction.
 String transactionStatus(WalletTransaction tx) {
   if (tx.abandoned) {
@@ -579,7 +576,7 @@ String transactionStatus(WalletTransaction tx) {
     return 'Deposit \u00b7 slot ${tx.depositRequest.slot} \u00b7 $state';
   }
   if (tx.immature) {
-    return 'Maturing (${tx.confirmations}/$coinbaseMaturity)';
+    return 'Maturing (${tx.confirmations}/${tx.maturityConfirmations})';
   }
   return tx.confirmations == 0 ? 'Unconfirmed' : 'Confirmed';
 }

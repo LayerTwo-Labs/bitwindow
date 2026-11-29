@@ -4199,6 +4199,8 @@ func TestElectrumSendSkipsImmatureCoinbase(t *testing.T) {
 		matureCoin:   "generate",
 		regularCoin:  "receive",
 	}, categories)
+	maturity := lo.SliceToMap(txs, func(tx WalletTransaction) (string, int) { return tx.TxID, tx.MaturityConfirmations })
+	assert.Equal(t, map[string]int{immatureCoin: 100, matureCoin: 0, regularCoin: 0}, maturity)
 
 	dest := "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"
 	_, err = p.Send(ctx, w.ID, SendRequest{

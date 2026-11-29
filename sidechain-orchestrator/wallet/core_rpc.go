@@ -418,6 +418,7 @@ func (c *CoreRPCClient) ListTransactionsRange(ctx context.Context, walletName st
 	if err := json.Unmarshal(result, &txs); err != nil {
 		return nil, fmt.Errorf("decode listtransactions: %w", err)
 	}
+	setCoreMaturity(txs)
 	return txs, nil
 }
 
@@ -790,7 +791,20 @@ func (c *CoreRPCClient) ListAllTransactions(ctx context.Context, walletName stri
 	if err := json.Unmarshal(result, &res); err != nil {
 		return nil, fmt.Errorf("decode listsinceblock: %w", err)
 	}
+	setCoreMaturity(res.Transactions)
 	return res.Transactions, nil
+}
+
+// coreCoinbaseMaturity is the confirmations at which Core's wallet can spend a
+// coinbase output, one more than the mempool asks for.
+const coreCoinbaseMaturity = coinbaseMaturity + 1
+
+func setCoreMaturity(txs []WalletTransaction) {
+	for i := range txs {
+		if txs[i].Category == "immature" {
+			txs[i].MaturityConfirmations = coreCoinbaseMaturity
+		}
+	}
 }
 
 // DecodedWalletTransaction is a wallet transaction with its raw hex and the

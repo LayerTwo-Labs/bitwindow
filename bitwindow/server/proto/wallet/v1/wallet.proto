@@ -232,6 +232,8 @@ message WalletTransaction {
   // The outputs the row is about, the largest first: the payments of a send,
   // or the outputs that pay this wallet. address holds the first one.
   repeated TransactionPayment payments = 15;
+  // Confirmations at which this wallet can spend an immature coinbase output. 0 when not immature.
+  uint32 maturity_confirmations = 16;
 }
 
 // TransactionPayment is one output of a wallet transaction.

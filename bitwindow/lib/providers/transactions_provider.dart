@@ -94,6 +94,7 @@ WalletTransaction _walletTransaction(List<wmpb.TransactionEntry> entries, String
     note: note,
     warningMessage: entries.firstWhereOrNull((e) => e.warningMessage.isNotEmpty)?.warningMessage ?? '',
     immature: entries.any((e) => e.category == 'immature'),
+    maturityConfirmations: entries.map((e) => e.maturityConfirmations).max,
     abandoned: entries.any((e) => e.abandoned),
     confirmations: tx.confirmations,
     confirmationTime: Confirmation(

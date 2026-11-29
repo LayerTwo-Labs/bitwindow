@@ -373,6 +373,7 @@ const WalletTransaction$json = {
     {'1': 'confirmations', '3': 13, '4': 1, '5': 13, '10': 'confirmations'},
     {'1': 'abandoned', '3': 14, '4': 1, '5': 8, '10': 'abandoned'},
     {'1': 'payments', '3': 15, '4': 3, '5': 11, '6': '.wallet.v1.TransactionPayment', '10': 'payments'},
+    {'1': 'maturity_confirmations', '3': 16, '4': 1, '5': 13, '10': 'maturityConfirmations'},
   ],
 };
 
@@ -388,7 +389,8 @@ final $typed_data.Uint8List walletTransactionDescriptor =
         '1hdHVyZRgLIAEoCFIIaW1tYXR1cmUSQgoPZGVwb3NpdF9yZXF1ZXN0GAwgASgLMhkud2FsbGV0'
         'LnYxLkRlcG9zaXRSZXF1ZXN0Ug5kZXBvc2l0UmVxdWVzdBIkCg1jb25maXJtYXRpb25zGA0gAS'
         'gNUg1jb25maXJtYXRpb25zEhwKCWFiYW5kb25lZBgOIAEoCFIJYWJhbmRvbmVkEjkKCHBheW1l'
-        'bnRzGA8gAygLMh0ud2FsbGV0LnYxLlRyYW5zYWN0aW9uUGF5bWVudFIIcGF5bWVudHM=');
+        'bnRzGA8gAygLMh0ud2FsbGV0LnYxLlRyYW5zYWN0aW9uUGF5bWVudFIIcGF5bWVudHMSNQoWbW'
+        'F0dXJpdHlfY29uZmlybWF0aW9ucxgQIAEoDVIVbWF0dXJpdHlDb25maXJtYXRpb25z');
 
 @$core.Deprecated('Use transactionPaymentDescriptor instead')
 const TransactionPayment$json = {

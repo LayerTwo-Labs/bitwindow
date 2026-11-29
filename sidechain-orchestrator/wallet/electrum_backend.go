@@ -3517,10 +3517,12 @@ func walletRowsForTx(tx EsploraTx, scan *electrumScan, tip int, txTime int64) []
 	}
 
 	category := "receive"
+	maturity := 0
 	if len(tx.Vin) > 0 && tx.Vin[0].IsCoinbase {
 		category = "generate"
 		if confs < coinbaseMaturity {
 			category = "immature"
+			maturity = coinbaseMaturity
 		}
 	}
 	for n, vout := range tx.Vout {
@@ -3537,6 +3539,8 @@ func walletRowsForTx(tx EsploraTx, scan *electrumScan, tip int, txTime int64) []
 			BlockHeight:   uint32(tx.Status.BlockHeight),
 			Time:          txTime,
 			TxID:          tx.TxID,
+
+			MaturityConfirmations: maturity,
 		})
 	}
 	return rows

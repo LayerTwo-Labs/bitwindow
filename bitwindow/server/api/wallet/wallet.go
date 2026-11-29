@@ -396,6 +396,9 @@ func (s *Server) listTransactions(ctx context.Context, walletID string, includeC
 				return d.Category == corepb.GetTransactionResponse_CATEGORY_IMMATURE
 			}),
 		}
+		if row.immature {
+			row.maturityConfirmations = coreMaturityConfirmations
+		}
 		row.send = amount < 0
 		if len(tx.Details) > 0 {
 			row.address = tx.Details[0].Address
@@ -454,6 +457,8 @@ func (s *Server) orchestratorTransactions(ctx context.Context, walletID string, 
 			send:       t.Category == "send" || t.AmountSats < 0,
 			immature:   t.Category == "immature",
 			abandoned:  t.Abandoned,
+
+			maturityConfirmations: t.MaturityConfirmations,
 		}
 		if t.Confirmations > 0 {
 			row.confirmations = uint32(t.Confirmations)
@@ -483,7 +488,12 @@ type txRow struct {
 	confirmations uint32
 	immature      bool
 	abandoned     bool
+
+	maturityConfirmations uint32
 }
+
+// coreMaturityConfirmations is the count at which Core's wallet can spend a coinbase output.
+const coreMaturityConfirmations = 101
 
 // mergeTxRows gives one transaction per txid, in the order of the first row.
 // The first row sets the confirmation, and the largest payment sets the address.
@@ -512,6 +522,7 @@ func mergeTxRows(rows []txRow) []*pb.WalletTransaction {
 		tx.FeeSats = max(tx.FeeSats, r.feeSats)
 		tx.Immature = tx.Immature || r.immature
 		tx.Abandoned = tx.Abandoned || r.abandoned
+		tx.MaturityConfirmations = max(tx.MaturityConfirmations, r.maturityConfirmations)
 	}
 	for _, tx := range out {
 		tx.Payments = rowPayments(rowsOf[tx.Txid])

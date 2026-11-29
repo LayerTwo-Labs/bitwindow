@@ -53,12 +53,23 @@ void main() {
   });
 
   test('the status reads the confirmations, not the block height', () {
-    final maturing = _tx('bcrt1qown', confirmations: 7, height: 300)..immature = true;
+    final maturing = _tx('bcrt1qown', confirmations: 7, height: 300)
+      ..immature = true
+      ..maturityConfirmations = 100;
 
     expect(transactionStatus(maturing), 'Maturing (7/100)');
     expect(transactionStatus(_tx('bcrt1qown', confirmations: 0)), 'Unconfirmed');
     expect(canBumpFee(_tx('bcrt1qown', confirmations: 0)), isTrue);
     expect(canBumpFee(_tx('bcrt1qown')), isFalse);
+  });
+
+  test('a coinbase that Core cannot spend has a block left', () {
+    final maturing = _tx('bcrt1qown', confirmations: 100)
+      ..immature = true
+      ..maturityConfirmations = 101;
+
+    expect(transactionStatus(maturing), 'Maturing (100/101)');
+    expect(transactionStatusDetail(maturing), '1 block left');
   });
 
   test('an abandoned transaction says so, and has no fee bump', () {

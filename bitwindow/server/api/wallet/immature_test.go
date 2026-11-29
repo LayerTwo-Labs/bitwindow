@@ -58,7 +58,7 @@ func TestImmatureCoinbase(t *testing.T) {
 			ListTransactions(gomock.Any(), gomock.Any()).
 			Return(&orchpb.ListTransactionsResponse{
 				Transactions: []*orchpb.TransactionEntry{
-					{Txid: "maturing", Category: "immature", AmountSats: 312_500_000, Confirmations: 10, BlockHeight: 191},
+					{Txid: "maturing", Category: "immature", AmountSats: 312_500_000, Confirmations: 10, BlockHeight: 191, MaturityConfirmations: 100},
 					{Txid: "mature", Category: "generate", AmountSats: 312_500_000, Confirmations: 150},
 					{Txid: "payment", Category: "receive", AmountSats: 15_000_000, Confirmations: 3},
 				},
@@ -73,6 +73,7 @@ func TestImmatureCoinbase(t *testing.T) {
 		require.Equal(t, "maturing", maturing.Txid)
 		require.Equal(t, uint32(191), maturing.ConfirmationTime.Height)
 		require.Equal(t, uint32(10), maturing.Confirmations)
+		require.Equal(t, uint32(100), maturing.MaturityConfirmations)
 	})
 
 	t.Run("core balance reports immature coins apart", func(t *testing.T) {
@@ -120,5 +121,6 @@ func TestImmatureCoinbase(t *testing.T) {
 		resp, err := cli.ListTransactions(t.Context(), &walletv1.ListTransactionsRequest{WalletId: testWalletID})
 		require.NoError(t, err)
 		require.Equal(t, map[string]bool{"maturing": true, "mature": false, "payment": false}, immatureByTxid(resp.Transactions))
+		require.Equal(t, uint32(101), resp.Transactions[0].MaturityConfirmations)
 	})
 }

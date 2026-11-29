@@ -1238,6 +1238,7 @@ class WalletTransaction extends $pb.GeneratedMessage {
     $core.int? confirmations,
     $core.bool? abandoned,
     $core.Iterable<TransactionPayment>? payments,
+    $core.int? maturityConfirmations,
   }) {
     final result = WalletTransaction._();
     if (txid != null) result.txid = txid;
@@ -1255,6 +1256,7 @@ class WalletTransaction extends $pb.GeneratedMessage {
     if (confirmations != null) result.confirmations = confirmations;
     if (abandoned != null) result.abandoned = abandoned;
     if (payments != null) result.payments.addAll(payments);
+    if (maturityConfirmations != null) result.maturityConfirmations = maturityConfirmations;
     return result;
   }
 
@@ -1286,6 +1288,7 @@ class WalletTransaction extends $pb.GeneratedMessage {
     ..aI(13, _omitFieldNames ? '' : 'confirmations', fieldType: $pb.PbFieldType.OU3)
     ..aOB(14, _omitFieldNames ? '' : 'abandoned')
     ..pPM<TransactionPayment>(15, _omitFieldNames ? '' : 'payments', subBuilder: TransactionPayment.$_createMessage)
+    ..aI(16, _omitFieldNames ? '' : 'maturityConfirmations', fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1451,6 +1454,16 @@ class WalletTransaction extends $pb.GeneratedMessage {
   /// or the outputs that pay this wallet. address holds the first one.
   @$pb.TagNumber(15)
   $pb.PbList<TransactionPayment> get payments => $_getList(14);
+
+  /// Confirmations at which this wallet can spend an immature coinbase output. 0 when not immature.
+  @$pb.TagNumber(16)
+  $core.int get maturityConfirmations => $_getIZ(15);
+  @$pb.TagNumber(16)
+  set maturityConfirmations($core.int value) => $_setUnsignedInt32(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasMaturityConfirmations() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearMaturityConfirmations() => $_clearField(16);
 }
 
 /// TransactionPayment is one output of a wallet transaction.

@@ -60,6 +60,9 @@ type WalletTransaction struct {
 	TxID          string  `json:"txid"`
 	Label         string  `json:"label"`
 	Abandoned     bool    `json:"abandoned"`
+	// MaturityConfirmations is the count at which this backend can spend an
+	// immature coinbase output. 0 for every other row.
+	MaturityConfirmations int `json:"-"`
 	// MempoolConflicts lists the mempool transactions that spend an input of
 	// this one.
 	MempoolConflicts []string `json:"mempoolconflicts"`
