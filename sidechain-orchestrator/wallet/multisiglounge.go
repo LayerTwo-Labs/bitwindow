@@ -299,6 +299,7 @@ func ValidateMultisigPsbt(psbtBase64 string, requiredSigs int, group *MultisigLo
 
 	finalizable := false
 	if clone, err := clonePacket(packet); err == nil {
+		dropSurplusSigs(clone)
 		if err := psbt.MaybeFinalizeAll(clone); err == nil {
 			finalizable = clone.IsComplete()
 		}
@@ -483,6 +484,7 @@ func MultisigPsbtSigningStatus(psbtBase64 string, cosigners []MultisigCosigner) 
 
 	finalizable := false
 	if clone, err := clonePacket(packet); err == nil {
+		dropSurplusSigs(clone)
 		if err := psbt.MaybeFinalizeAll(clone); err == nil {
 			finalizable = clone.IsComplete()
 		}

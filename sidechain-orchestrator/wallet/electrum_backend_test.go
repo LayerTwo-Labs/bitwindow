@@ -4622,3 +4622,57 @@ func TestWalletRowsForTxAllChangeKeepsOneFeeRow(t *testing.T) {
 	assert.Zero(t, rows[0].Amount)
 	assert.InDelta(t, -0.00000282, rows[0].Fee, 1e-12)
 }
+
+// TestElectrumMultisigFinalizesSurplusSignatures combines the copies of all
+// three cosigners of a 2-of-3. The spend needs two of the signatures.
+func TestElectrumMultisigFinalizesSurplusSignatures(t *testing.T) {
+	for _, scriptType := range []string{"wsh", "sh-wsh"} {
+		t.Run(scriptType, func(t *testing.T) {
+			svc := newTestService(t)
+			ctx := context.Background()
+			net := &chaincfg.SigNetParams
+			cosigners := []MultisigCosigner{
+				multisigTestCosigner(t, net, 0, true),
+				multisigTestCosigner(t, net, 1, true),
+				multisigTestCosigner(t, net, 2, true),
+			}
+			w, err := svc.CreateElectrumMultisig("surplus", nil, 2, 3, scriptType, cosigners)
+			require.NoError(t, err)
+			fake := newFakeEsplora()
+			p := NewElectrumBackend(svc, fake, StaticParams(net), zerolog.New(zerolog.NewTestWriter(t)))
+			d, err := p.walletDescriptor(w)
+			require.NoError(t, err)
+			recv, err := p.deriveAddr(d, false, 0)
+			require.NoError(t, err)
+			const amount = int64(200_000)
+			fake.stats[recv.address] = EsploraAddressStats{
+				Address: recv.address, ChainStats: EsploraTxoStats{FundedTxoCount: 1, FundedTxoSum: amount, TxCount: 1},
+			}
+			fake.utxos[recv.address] = []EsploraUTXO{{
+				TxID: strings.Repeat("8", 64), Value: amount, Status: EsploraStatus{Confirmed: true, BlockHeight: 100},
+			}}
+			base, err := p.CreatePSBT(ctx, w.ID, SendRequest{
+				DestinationsSats: map[string]int64{"tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx": 50_000},
+				FeeRateSatPerVB:  2,
+			})
+			require.NoError(t, err)
+
+			copies := make([]string, 0, len(cosigners))
+			for _, c := range cosigners {
+				signed, err := p.SignPSBTWithCosigner(ctx, w.ID, base, c.Xpub)
+				require.NoError(t, err)
+				copies = append(copies, signed)
+			}
+			combined, err := p.CombinePSBT(copies)
+			require.NoError(t, err)
+			status, err := MultisigPsbtSigningStatus(combined, cosigners)
+			require.NoError(t, err)
+			assert.Equal(t, 3, status.Signatures)
+			assert.True(t, status.Finalizable)
+
+			rawHex, err := p.FinalizePSBT(combined)
+			require.NoError(t, err)
+			validateFinalizedInput0(t, rawHex, recv.scriptPubKey, amount)
+		})
+	}
+}

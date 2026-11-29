@@ -381,6 +381,7 @@ func finalizeAndExtract(packet *psbt.Packet) (string, error) {
 			}
 		}
 	}
+	dropSurplusSigs(packet)
 	if err := psbt.MaybeFinalizeAll(packet); err != nil {
 		return "", fmt.Errorf("%w: %w", ErrPSBTNotSigned, err)
 	}
@@ -396,6 +397,25 @@ func finalizeAndExtract(packet *psbt.Packet) (string, error) {
 		return "", fmt.Errorf("serialize final tx: %w", err)
 	}
 	return hex.EncodeToString(buf.Bytes()), nil
+}
+
+// dropSurplusSigs cuts the signatures of each multisig input to its threshold.
+// The script takes exactly that many.
+func dropSurplusSigs(packet *psbt.Packet) {
+	for i := range packet.Inputs {
+		in := &packet.Inputs[i]
+		script := in.WitnessScript
+		if script == nil {
+			script = in.RedeemScript
+		}
+		if isMultisig, err := txscript.IsMultisigScript(script); err != nil || !isMultisig {
+			continue
+		}
+		_, required, err := txscript.CalcMultiSigStats(script)
+		if err == nil && len(in.PartialSigs) > required {
+			in.PartialSigs = in.PartialSigs[:required]
+		}
+	}
 }
 
 // verifySignatures checks every signature against the sighash it must cover. A
