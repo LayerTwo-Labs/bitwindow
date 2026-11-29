@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -973,6 +975,7 @@ type AddressInfo struct {
 	WitnessVer int    `json:"witness_version"`
 	PubKey     string `json:"pubkey"`
 	ParentDesc string `json:"parent_desc"`
+	Desc       string `json:"desc"`
 }
 
 // Ranged reports whether the address comes from a ranged descriptor of the
@@ -988,6 +991,25 @@ func (a *AddressInfo) SeedPath() string {
 		return ""
 	}
 	return a.HDKeyPath
+}
+
+// keyOriginPath matches the path in a key origin of a descriptor.
+var keyOriginPath = regexp.MustCompile(`\[[0-9a-f]{8}((?:/[0-9]+['h]?)+)\]`)
+
+// Index is the address index on its ranged descriptor. Core gives a multisig
+// address no hdkeypath, so its key origins hold the index.
+func (a *AddressInfo) Index() (int32, bool) {
+	if !a.Ranged() {
+		return 0, false
+	}
+	path := a.HDKeyPath
+	if path == "" {
+		if origin := keyOriginPath.FindStringSubmatch(a.Desc); origin != nil {
+			path = origin[1]
+		}
+	}
+	index, err := strconv.ParseInt(path[strings.LastIndex(path, "/")+1:], 10, 32)
+	return int32(index), err == nil
 }
 
 // GetAddressInfo returns information about an address in the wallet, including

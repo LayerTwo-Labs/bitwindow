@@ -5332,10 +5332,12 @@ class GetNewAddressRequest extends $pb.GeneratedMessage {
   factory GetNewAddressRequest({
     $core.String? walletId,
     AddressType? addressType,
+    $core.bool? fresh,
   }) {
     final result = GetNewAddressRequest._();
     if (walletId != null) result.walletId = walletId;
     if (addressType != null) result.addressType = addressType;
+    if (fresh != null) result.fresh = fresh;
     return result;
   }
 
@@ -5353,6 +5355,7 @@ class GetNewAddressRequest extends $pb.GeneratedMessage {
       createEmptyInstance: GetNewAddressRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'walletId')
     ..aE<AddressType>(2, _omitFieldNames ? '' : 'addressType', enumValues: AddressType.values)
+    ..aOB(3, _omitFieldNames ? '' : 'fresh')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5392,6 +5395,16 @@ class GetNewAddressRequest extends $pb.GeneratedMessage {
   $core.bool hasAddressType() => $_has(1);
   @$pb.TagNumber(2)
   void clearAddressType() => $_clearField(2);
+
+  /// Issues the next address, also when the current one received nothing.
+  @$pb.TagNumber(3)
+  $core.bool get fresh => $_getBF(2);
+  @$pb.TagNumber(3)
+  set fresh($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFresh() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFresh() => $_clearField(3);
 }
 
 class GetNewAddressResponse extends $pb.GeneratedMessage {

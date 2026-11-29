@@ -1279,6 +1279,7 @@ const GetNewAddressRequest$json = {
   '2': [
     {'1': 'wallet_id', '3': 1, '4': 1, '5': 9, '10': 'walletId'},
     {'1': 'address_type', '3': 2, '4': 1, '5': 14, '6': '.walletmanager.v1.AddressType', '10': 'addressType'},
+    {'1': 'fresh', '3': 3, '4': 1, '5': 8, '10': 'fresh'},
   ],
 };
 
@@ -1286,7 +1287,7 @@ const GetNewAddressRequest$json = {
 final $typed_data.Uint8List getNewAddressRequestDescriptor =
     $convert.base64Decode('ChRHZXROZXdBZGRyZXNzUmVxdWVzdBIbCgl3YWxsZXRfaWQYASABKAlSCHdhbGxldElkEkAKDG'
         'FkZHJlc3NfdHlwZRgCIAEoDjIdLndhbGxldG1hbmFnZXIudjEuQWRkcmVzc1R5cGVSC2FkZHJl'
-        'c3NUeXBl');
+        'c3NUeXBlEhQKBWZyZXNoGAMgASgIUgVmcmVzaA==');
 
 @$core.Deprecated('Use getNewAddressResponseDescriptor instead')
 const GetNewAddressResponse$json = {

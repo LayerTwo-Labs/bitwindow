@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"time"
 )
 
@@ -16,6 +18,10 @@ var electrumScanTables = []string{
 	"electrum_tx_addresses",
 	"electrum_sync",
 }
+
+// electrumWalletTables also hold the receive index the user issued, which a
+// scan rewrite keeps.
+var electrumWalletTables = append([]string{"electrum_issued"}, electrumScanTables...)
 
 // persistedAddr is one scanned chain address and the data fetched for it:
 // stats plus the UTXOs and transactions that back balance/history reads.
@@ -202,9 +208,10 @@ func (s *Service) saveSyncCheckpoint(network, walletID string, tip int) error {
 	return err
 }
 
-// firstUnusedAddress returns the lowest-index address on a kind's chain with no
-// history. ok is false when none is stored; the caller then derives the index.
-func (s *Service) firstUnusedAddress(network, walletID string, kind ScriptKind, change bool) (string, uint32, bool) {
+// firstUnusedAddress returns the lowest-index address on a kind's chain, at or
+// past from, with no history. ok is false when none is stored; the caller then
+// derives the index.
+func (s *Service) firstUnusedAddress(network, walletID string, kind ScriptKind, change bool, from uint32) (string, uint32, bool) {
 	db := s.db()
 	if db == nil {
 		return "", 0, false
@@ -213,8 +220,8 @@ func (s *Service) firstUnusedAddress(network, walletID string, kind ScriptKind, 
 	var idx uint32
 	err := db.QueryRowContext(context.Background(),
 		`SELECT address, idx FROM electrum_addresses
-		 WHERE network = ? AND wallet_id = ? AND kind = ? AND change = ? AND chain_tx_count = 0 AND mempool_tx_count = 0
-		 ORDER BY idx LIMIT 1`, network, walletID, kind.String(), change).Scan(&addr, &idx)
+		 WHERE network = ? AND wallet_id = ? AND kind = ? AND change = ? AND chain_tx_count = 0 AND mempool_tx_count = 0 AND idx >= ?
+		 ORDER BY idx LIMIT 1`, network, walletID, kind.String(), change, from).Scan(&addr, &idx)
 	if err != nil {
 		return "", 0, false
 	}
@@ -235,6 +242,58 @@ func (s *Service) maxAddressIndex(network, walletID string, kind ScriptKind, cha
 		return -1
 	}
 	return int(max.Int64)
+}
+
+// highestUsedIndex returns the highest receive index of a kind with history, or
+// -1 for none.
+func (s *Service) highestUsedIndex(ctx context.Context, network, walletID string, kind ScriptKind) (int32, error) {
+	db := s.db()
+	if db == nil {
+		return -1, nil
+	}
+	var highest sql.NullInt32
+	err := db.QueryRowContext(ctx,
+		`SELECT MAX(idx) FROM electrum_addresses
+		 WHERE network = ? AND wallet_id = ? AND kind = ? AND change = 0 AND (chain_tx_count > 0 OR mempool_tx_count > 0)`,
+		network, walletID, kind.String()).Scan(&highest)
+	if err != nil {
+		return -1, fmt.Errorf("read the highest used index: %w", err)
+	}
+	if !highest.Valid {
+		return -1, nil
+	}
+	return highest.Int32, nil
+}
+
+// issuedIndex returns the receive index the user issued on a kind's chain, or 0
+// when the user issued none.
+func (s *Service) issuedIndex(ctx context.Context, network, walletID string, kind ScriptKind) (uint32, error) {
+	db := s.db()
+	if db == nil {
+		return 0, nil
+	}
+	var idx uint32
+	err := db.QueryRowContext(ctx,
+		`SELECT idx FROM electrum_issued WHERE network = ? AND wallet_id = ? AND kind = ?`,
+		network, walletID, kind.String()).Scan(&idx)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("read the issued index: %w", err)
+	}
+	return idx, nil
+}
+
+func (s *Service) saveIssuedIndex(ctx context.Context, network, walletID string, kind ScriptKind, idx uint32) error {
+	db := s.db()
+	if db == nil {
+		return errors.New("the wallet database is not open")
+	}
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO electrum_issued (network, wallet_id, kind, idx) VALUES (?,?,?,?)
+		 ON CONFLICT (network, wallet_id, kind) DO UPDATE SET idx = excluded.idx`,
+		network, walletID, kind.String(), idx); err != nil {
+		return fmt.Errorf("save the issued index: %w", err)
+	}
+	return nil
 }
 
 // saveElectrumScan replaces a wallet's stored scan for one network in a single
@@ -318,7 +377,7 @@ func (s *Service) deleteElectrumScan(walletID string) {
 		return
 	}
 	ctx := context.Background()
-	for _, table := range electrumScanTables {
+	for _, table := range electrumWalletTables {
 		if _, err := db.ExecContext(ctx, "DELETE FROM "+table+" WHERE wallet_id = ?", walletID); err != nil {
 			s.log.Warn().Err(err).Str("table", table).Msg("delete electrum scan failed")
 		}
@@ -335,7 +394,7 @@ func (s *Service) ClearNetworkScans(network string) {
 		return
 	}
 	ctx := context.Background()
-	for _, table := range electrumScanTables {
+	for _, table := range electrumWalletTables {
 		if _, err := db.ExecContext(ctx, "DELETE FROM "+table+" WHERE network = ?", network); err != nil {
 			s.log.Warn().Err(err).Str("table", table).Str("network", network).
 				Msg("clear network electrum scans failed")
@@ -350,7 +409,7 @@ func (s *Service) wipeElectrumScans() {
 		return
 	}
 	ctx := context.Background()
-	for _, table := range electrumScanTables {
+	for _, table := range electrumWalletTables {
 		if _, err := db.ExecContext(ctx, "DELETE FROM "+table); err != nil {
 			s.log.Warn().Err(err).Str("table", table).Msg("wipe electrum scans failed")
 		}

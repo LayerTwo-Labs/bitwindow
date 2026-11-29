@@ -4725,9 +4725,11 @@ func (x *GetBalanceResponse) GetImmatureSats() float64 {
 }
 
 type GetNewAddressRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WalletId      string                 `protobuf:"bytes,1,opt,name=wallet_id,json=walletId,proto3" json:"wallet_id,omitempty"` // empty = active wallet
-	AddressType   AddressType            `protobuf:"varint,2,opt,name=address_type,json=addressType,proto3,enum=walletmanager.v1.AddressType" json:"address_type,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WalletId    string                 `protobuf:"bytes,1,opt,name=wallet_id,json=walletId,proto3" json:"wallet_id,omitempty"` // empty = active wallet
+	AddressType AddressType            `protobuf:"varint,2,opt,name=address_type,json=addressType,proto3,enum=walletmanager.v1.AddressType" json:"address_type,omitempty"`
+	// Issues the next address, also when the current one received nothing.
+	Fresh         bool `protobuf:"varint,3,opt,name=fresh,proto3" json:"fresh,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4774,6 +4776,13 @@ func (x *GetNewAddressRequest) GetAddressType() AddressType {
 		return x.AddressType
 	}
 	return AddressType_ADDRESS_TYPE_UNSPECIFIED
+}
+
+func (x *GetNewAddressRequest) GetFresh() bool {
+	if x != nil {
+		return x.Fresh
+	}
+	return false
 }
 
 type GetNewAddressResponse struct {
@@ -12412,10 +12421,11 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\x12GetBalanceResponse\x12%\n" +
 	"\x0econfirmed_sats\x18\x01 \x01(\x01R\rconfirmedSats\x12)\n" +
 	"\x10unconfirmed_sats\x18\x02 \x01(\x01R\x0funconfirmedSats\x12#\n" +
-	"\rimmature_sats\x18\x03 \x01(\x01R\fimmatureSats\"u\n" +
+	"\rimmature_sats\x18\x03 \x01(\x01R\fimmatureSats\"\x8b\x01\n" +
 	"\x14GetNewAddressRequest\x12\x1b\n" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\x12@\n" +
-	"\faddress_type\x18\x02 \x01(\x0e2\x1d.walletmanager.v1.AddressTypeR\vaddressType\"p\n" +
+	"\faddress_type\x18\x02 \x01(\x0e2\x1d.walletmanager.v1.AddressTypeR\vaddressType\x12\x14\n" +
+	"\x05fresh\x18\x03 \x01(\bR\x05fresh\"p\n" +
 	"\x15GetNewAddressResponse\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x14\n" +
 	"\x05index\x18\x02 \x01(\x05R\x05index\x12'\n" +

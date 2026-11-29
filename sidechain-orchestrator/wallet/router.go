@@ -215,6 +215,14 @@ func (r *BackendRouter) NextReceiveAddress(ctx context.Context, walletID string,
 	return p.NextReceiveAddress(ctx, walletID, kind)
 }
 
+func (r *BackendRouter) IssueReceiveAddress(ctx context.Context, walletID string, kind ScriptKind) (DerivedAddress, error) {
+	p, err := r.pick(walletID)
+	if err != nil {
+		return DerivedAddress{}, err
+	}
+	return p.IssueReceiveAddress(ctx, walletID, kind)
+}
+
 func (r *BackendRouter) NextChangeAddress(ctx context.Context, walletID string) (string, error) {
 	p, err := r.pick(walletID)
 	if err != nil {

@@ -59,7 +59,9 @@ type CoreBackend struct {
 	staleWallets map[string]bool // Core wallet name -> Core does not hold it
 
 	// spentMu guards spentTxs, receivedAt and hdPaths, and it is never held across an RPC.
-	spentMu    sync.Mutex
+	spentMu sync.Mutex
+	// issueMu makes a read of the issued addresses and the mint after it one step.
+	issueMu    sync.Mutex
 	spentTxs   map[string]coreSpend   // Core wallet name:txid -> what the tx spends
 	receivedAt map[string]int64       // Core wallet name:txid -> Core's timereceived
 	hdPaths    map[string]coreAddress // Core wallet name:address -> path and chain
@@ -507,9 +509,12 @@ func (p *CoreBackend) fillAddressInfo(ctx context.Context, name string, rows []R
 type coreAddress struct {
 	path   string
 	change bool
+	// index is the place on a ranged descriptor; indexed is false for a single key.
+	index   int32
+	indexed bool
 }
 
-// cachedAddress returns the BIP32 path and the chain of a wallet address. They
+// cachedAddress returns the BIP32 path, the chain and the index of a wallet address. They
 // never change, so each address costs one getaddressinfo.
 func (p *CoreBackend) cachedAddress(ctx context.Context, name, address string) (coreAddress, error) {
 	key := name + ":" + address
@@ -524,6 +529,7 @@ func (p *CoreBackend) cachedAddress(ctx context.Context, name, address string) (
 		return coreAddress{}, fmt.Errorf("read path of %s: %w", address, err)
 	}
 	cached = coreAddress{path: info.SeedPath(), change: info.IsChange}
+	cached.index, cached.indexed = info.Index()
 	p.spentMu.Lock()
 	p.hdPaths[key] = cached
 	p.spentMu.Unlock()
@@ -810,19 +816,55 @@ func (p *CoreBackend) OwnedAddresses(ctx context.Context, walletID string, addre
 	return owned, nil
 }
 
-// NextReceiveAddress returns an existing unused address from the wallet, or
-// mints a new one if every address has received funds. "Unused" = present in
-// listreceivedbyaddress with zero amount and no txids (minconf=0 also catches
-// mempool receives). Lets the receive page poll without burning the keypool,
-// while staying entirely stateless across orchestrator restarts.
+// NextReceiveAddress returns the newest receive address Core issued, or mints
+// one if that address received funds (the list counts mempool receives). Lets
+// the receive page poll without burning the keypool, while staying entirely
+// stateless across orchestrator restarts.
+func (p *CoreBackend) NextReceiveAddress(ctx context.Context, walletID string, kind ScriptKind) (DerivedAddress, error) {
+	issued, err := p.issuedReceive(ctx, walletID, kind)
+	if err != nil {
+		return DerivedAddress{}, err
+	}
+	if issued.newest.Address != "" && issued.newest.Index >= issued.highestUsed {
+		return DerivedAddress{Address: issued.newest.Address, HDPath: issued.newest.HDPath, Index: -1}, nil
+	}
+	return p.mintReceive(ctx, walletID, issued)
+}
+
+// IssueReceiveAddress mints the next address of the kind. The lock keeps two
+// requests from going past the gap limit together.
+func (p *CoreBackend) IssueReceiveAddress(ctx context.Context, walletID string, kind ScriptKind) (DerivedAddress, error) {
+	p.issueMu.Lock()
+	defer p.issueMu.Unlock()
+	issued, err := p.issuedReceive(ctx, walletID, kind)
+	if err != nil {
+		return DerivedAddress{}, err
+	}
+	if err := checkReceiveGap(max(issued.newest.Index, issued.highestUsed)+1, issued.highestUsed); err != nil {
+		return DerivedAddress{}, err
+	}
+	return p.mintReceive(ctx, walletID, issued)
+}
+
+// coreIssued is what Core issued on the receive chain of one script kind.
+type coreIssued struct {
+	name        string
+	addressType string
+	// newest is the unused address with the highest index; index -1 for none.
+	newest DerivedAddress
+	// highestUsed is the highest index that received funds, or -1.
+	highestUsed int32
+}
+
+// issuedReceive reads the receive addresses of a kind that Core issued.
 //
 // Core also holds single BIP47 keys: the notification key and the per-sender
 // payment keys. Their P2PKH addresses never enter the receive flow, because
-// only an address from a ranged descriptor is reused.
-func (p *CoreBackend) NextReceiveAddress(ctx context.Context, walletID string, kind ScriptKind) (DerivedAddress, error) {
+// only an address from a ranged descriptor has an index.
+func (p *CoreBackend) issuedReceive(ctx context.Context, walletID string, kind ScriptKind) (coreIssued, error) {
 	name, err := p.walletName(ctx, walletID)
 	if err != nil {
-		return DerivedAddress{}, err
+		return coreIssued{}, err
 	}
 	// ScriptUnknown is the default sentinel ("the wallet's natural kind"); resolve
 	// it to the wallet's script kind, which defaults to native segwit.
@@ -831,31 +873,37 @@ func (p *CoreBackend) NextReceiveAddress(ctx context.Context, walletID string, k
 	}
 	addressType, ok := coreAddressType(kind)
 	if !ok {
-		return DerivedAddress{}, fmt.Errorf("unsupported address kind %s for the Bitcoin Core backend", kind)
+		return coreIssued{}, fmt.Errorf("unsupported address kind %s for the Bitcoin Core backend", kind)
 	}
 	addrs, err := p.rpc.listReceivedByAddress(ctx, name, true)
 	if err != nil {
-		return DerivedAddress{}, err
+		return coreIssued{}, err
 	}
-	// Reuse an unused address only if it matches the requested kind, so a wallet
-	// holding several script kinds doesn't hand back a foreign-kind address.
+	issued := coreIssued{name: name, addressType: addressType, newest: DerivedAddress{Index: -1}, highestUsed: -1}
+	// A wallet can hold several script kinds, so a foreign-kind address is skipped.
 	for _, a := range addrs {
-		if a.Amount != 0 || len(a.TxIDs) != 0 {
-			continue
-		}
 		if !p.addressMatchesKind(a.Address, kind) {
 			continue
 		}
-		info, err := p.rpc.GetAddressInfo(ctx, name, a.Address)
+		info, err := p.cachedAddress(ctx, name, a.Address)
 		if err != nil {
-			return DerivedAddress{}, err
+			return coreIssued{}, err
 		}
-		if !info.Ranged() {
+		if !info.indexed || info.change {
 			continue
 		}
-		return DerivedAddress{Address: a.Address, HDPath: info.HDKeyPath, Index: -1}, nil
+		switch {
+		case a.Amount != 0 || len(a.TxIDs) != 0:
+			issued.highestUsed = max(issued.highestUsed, info.index)
+		case info.index > issued.newest.Index:
+			issued.newest = DerivedAddress{Address: a.Address, HDPath: info.path, Index: info.index}
+		}
 	}
-	addr, err := p.rpc.GetNewAddress(ctx, name, "", addressType)
+	return issued, nil
+}
+
+func (p *CoreBackend) mintReceive(ctx context.Context, walletID string, issued coreIssued) (DerivedAddress, error) {
+	addr, err := p.rpc.GetNewAddress(ctx, issued.name, "", issued.addressType)
 	if err != nil {
 		return DerivedAddress{}, err
 	}

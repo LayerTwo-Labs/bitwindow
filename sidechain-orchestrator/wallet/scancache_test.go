@@ -48,7 +48,7 @@ func TestNetworkScopedScanIsolation(t *testing.T) {
 	_, ok = svc.loadElectrumScan("ecash", walletID)
 	require.False(t, ok, "the previous network's scan must not be reachable")
 
-	_, _, ok = svc.firstUnusedAddress("ecash", walletID, ScriptNativeSegwit, false)
+	_, _, ok = svc.firstUnusedAddress("ecash", walletID, ScriptNativeSegwit, false, 0)
 	require.False(t, ok, "the previous network's addresses must not be served")
 
 	require.FileExists(t, filepath.Join(dir, "electrum.db"))

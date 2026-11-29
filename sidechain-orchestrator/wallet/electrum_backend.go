@@ -121,6 +121,9 @@ type ElectrumBackend struct {
 	// scan before the switch can tell its result belongs to the previous chain.
 	generation uint64
 
+	// issueMu makes a read of the issued index and the write after it one step.
+	issueMu sync.Mutex
+
 	// scanLocks serialises live scans per wallet so concurrent readers
 	// (balance, txs, utxos, stats all poll at once) collapse into a single
 	// gap-walk instead of each firing its own burst of Esplora requests.
@@ -472,8 +475,8 @@ func (p *ElectrumBackend) ListReceivedByAddress(ctx context.Context, walletID st
 	// The scan walks the full gap-limit lookahead, but the list should stop at
 	// the highest index that has received funds, tracked per derivation chain
 	// (script kind × external/change), since each is independent. External chains
-	// also show the next unused address (the one the receive screen hands out);
-	// change chains do not — an unused change address is never offered manually.
+	// also show the addresses the user issued and the next unused one (the one
+	// the receive screen hands out); change chains do not — an unused change address is never offered manually.
 	type chainKey struct {
 		kind   ScriptKind
 		change bool
@@ -493,6 +496,15 @@ func (p *ElectrumBackend) ListReceivedByAddress(ctx context.Context, walletID st
 		}
 	}
 
+	issued := make(map[ScriptKind]int)
+	for key := range highestReceived {
+		index, err := p.svc.issuedIndex(ctx, p.svc.Network(), walletID, key.kind)
+		if err != nil {
+			return nil, err
+		}
+		issued[key.kind] = int(index)
+	}
+
 	now := time.Now().Unix()
 	out := make([]ReceivedByAddress, 0, len(scan.addrs))
 	for _, a := range scan.addrs {
@@ -505,7 +517,7 @@ func (p *ElectrumBackend) ListReceivedByAddress(ctx context.Context, walletID st
 		} else {
 			limit := highestReceived[chainKey{a.kind, a.change}]
 			if !a.change {
-				limit++ // external: also show the next unused receive address
+				limit = max(limit+1, issued[a.kind])
 			}
 			if int(a.index) > limit {
 				continue
@@ -600,9 +612,58 @@ func (p *ElectrumBackend) OwnedAddresses(ctx context.Context, walletID string, a
 }
 
 func (p *ElectrumBackend) NextReceiveAddress(ctx context.Context, walletID string, kind ScriptKind) (DerivedAddress, error) {
+	w, target, err := p.receiveTarget(walletID, kind)
+	if err != nil {
+		return DerivedAddress{}, err
+	}
+	issued, err := p.svc.issuedIndex(ctx, p.svc.Network(), w.ID, target)
+	if err != nil {
+		return DerivedAddress{}, err
+	}
+	return p.nextUnused(walletID, target, false, issued)
+}
+
+// IssueReceiveAddress moves the receive chain to the unused address after the
+// current one. The next read walks the chain through it.
+func (p *ElectrumBackend) IssueReceiveAddress(ctx context.Context, walletID string, kind ScriptKind) (DerivedAddress, error) {
+	w, target, err := p.receiveTarget(walletID, kind)
+	if err != nil {
+		return DerivedAddress{}, err
+	}
+	p.issueMu.Lock()
+	defer p.issueMu.Unlock()
+	network := p.svc.Network()
+	issued, err := p.svc.issuedIndex(ctx, network, w.ID, target)
+	if err != nil {
+		return DerivedAddress{}, err
+	}
+	current, err := p.nextUnused(walletID, target, false, issued)
+	if err != nil {
+		return DerivedAddress{}, err
+	}
+	next, err := p.nextUnused(walletID, target, false, uint32(current.Index)+1)
+	if err != nil {
+		return DerivedAddress{}, err
+	}
+	highestUsed, err := p.svc.highestUsedIndex(ctx, network, w.ID, target)
+	if err != nil {
+		return DerivedAddress{}, err
+	}
+	if err := checkReceiveGap(next.Index, highestUsed); err != nil {
+		return DerivedAddress{}, err
+	}
+	if err := p.svc.saveIssuedIndex(ctx, network, w.ID, target, uint32(next.Index)); err != nil {
+		return DerivedAddress{}, err
+	}
+	p.invalidate(walletID)
+	return next, nil
+}
+
+// receiveTarget resolves the script kind of a receive request.
+func (p *ElectrumBackend) receiveTarget(walletID string, kind ScriptKind) (*WalletData, ScriptKind, error) {
 	w := p.svc.GetWalletByID(walletID)
 	if w == nil {
-		return DerivedAddress{}, fmt.Errorf("wallet %s not found", walletID)
+		return nil, ScriptUnknown, fmt.Errorf("wallet %s not found", walletID)
 	}
 	// ScriptUnknown is the default sentinel ("the wallet's natural kind").
 	target := kind
@@ -618,12 +679,12 @@ func (p *ElectrumBackend) NextReceiveAddress(ctx context.Context, walletID strin
 	// Serving a kind the wallet doesn't derive would yield an address it can
 	// neither track nor spend, so reject it rather than silently downgrade.
 	if !lo.Contains(p.receiveKinds(w), target) {
-		return DerivedAddress{}, connect.Errorf(
+		return nil, ScriptUnknown, connect.Errorf(
 			connect.CodeUnimplemented,
 			"electrum wallet does not derive %s addresses", target,
 		)
 	}
-	return p.nextUnused(walletID, target, false)
+	return w, target, nil
 }
 
 func (p *ElectrumBackend) NextChangeAddress(ctx context.Context, walletID string) (string, error) {
@@ -631,29 +692,29 @@ func (p *ElectrumBackend) NextChangeAddress(ctx context.Context, walletID string
 	if w == nil {
 		return "", fmt.Errorf("wallet %s not found", walletID)
 	}
-	derived, err := p.nextUnused(walletID, w.scriptKind(), true)
+	derived, err := p.nextUnused(walletID, w.scriptKind(), true, 0)
 	return derived.Address, err
 }
 
 // nextUnused picks the next unused address of a kind with no network call: a
-// plain SELECT for the lowest-index address on the chain with no history, and
+// plain SELECT for the lowest-index address, at or past from, with no history, and
 // when none is on record (fresh wallet, or every stored address is used) it
 // derives the next index locally. Either way it is instant — address allocation
 // never blocks on a scan. The background scan keeps electrum_addresses current.
-func (p *ElectrumBackend) nextUnused(walletID string, kind ScriptKind, change bool) (DerivedAddress, error) {
+func (p *ElectrumBackend) nextUnused(walletID string, kind ScriptKind, change bool, from uint32) (DerivedAddress, error) {
 	w := p.svc.GetWalletByID(walletID)
 	if w == nil {
 		return DerivedAddress{}, fmt.Errorf("wallet %s not found", walletID)
 	}
 	network := p.svc.Network()
-	if addr, idx, ok := p.svc.firstUnusedAddress(network, walletID, kind, change); ok {
+	if addr, idx, ok := p.svc.firstUnusedAddress(network, walletID, kind, change, from); ok {
 		return DerivedAddress{Address: addr, HDPath: p.hdPathFor(w, kind, change, idx), Index: int32(idx)}, nil
 	}
 	derivers, err := p.kindDerivers(w, kind)
 	if err != nil {
 		return DerivedAddress{}, err
 	}
-	index := uint32(p.svc.maxAddressIndex(network, walletID, kind, change) + 1)
+	index := max(from, uint32(p.svc.maxAddressIndex(network, walletID, kind, change)+1))
 	a, err := derivers[chainIndex(change)](index)
 	if err != nil {
 		return DerivedAddress{}, err
@@ -672,9 +733,9 @@ func (p *ElectrumBackend) hdPathFor(w *WalletData, kind ScriptKind, change bool,
 }
 
 // nextUnusedAddrFromScan returns the next unused address on a chain from an
-// existing scan (with derivation records), for the send path that builds a
+// existing scan (with derivation records), at or past from, for the send path that builds a
 // change output without a second wallet scan.
-func (p *ElectrumBackend) nextUnusedAddrFromScan(walletID string, scan *electrumScan, kind ScriptKind, change bool) (scannedAddr, error) {
+func (p *ElectrumBackend) nextUnusedAddrFromScan(walletID string, scan *electrumScan, kind ScriptKind, change bool, from uint32) (scannedAddr, error) {
 	highest := -1
 	for _, a := range scan.addrs {
 		// Skip BIP47 watch keys (empty hdPath); they aren't part of the
@@ -686,7 +747,7 @@ func (p *ElectrumBackend) nextUnusedAddrFromScan(walletID string, scan *electrum
 		if int(a.index) > highest {
 			highest = int(a.index)
 		}
-		if !a.stats.Used() {
+		if a.index >= from && !a.stats.Used() {
 			return a, nil
 		}
 	}
@@ -699,7 +760,7 @@ func (p *ElectrumBackend) nextUnusedAddrFromScan(walletID string, scan *electrum
 	if err != nil {
 		return scannedAddr{}, err
 	}
-	a, err := derivers[chainIndex(change)](uint32(highest + 1))
+	a, err := derivers[chainIndex(change)](max(from, uint32(highest+1)))
 	if err != nil {
 		return scannedAddr{}, err
 	}
@@ -1270,7 +1331,7 @@ func (p *ElectrumBackend) buildSendPSBT(ctx context.Context, walletID string, sc
 		}
 	}
 	if withChange && changeSats >= changeDust {
-		changeAddr, err := p.nextUnusedAddrFromScan(walletID, scan, w.scriptKind(), true)
+		changeAddr, err := p.nextUnusedAddrFromScan(walletID, scan, w.scriptKind(), true, 0)
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("derive change address: %w", err)
 		}
@@ -1988,7 +2049,11 @@ func (p *ElectrumBackend) CreateCpfp(ctx context.Context, walletID string, req C
 			"child fee %d sats exceeds parent output value %d sats", childFee, parentUTXO.amountSats)
 	}
 
-	childAddr, err := p.nextUnusedAddrFromScan(walletID, scan, w.scriptKind(), false)
+	issued, err := p.svc.issuedIndex(ctx, p.svc.Network(), walletID, w.scriptKind())
+	if err != nil {
+		return "", err
+	}
+	childAddr, err := p.nextUnusedAddrFromScan(walletID, scan, w.scriptKind(), false, issued)
 	if err != nil {
 		return "", fmt.Errorf("derive child address: %w", err)
 	}
@@ -2551,7 +2616,13 @@ func (p *ElectrumBackend) scan(ctx context.Context, walletID string, allowCache 
 			if i < len(chainNames) {
 				chain = chainNames[i]
 			}
-			addrs, hitCeiling, err := p.scanChain(ctx, walletID, chain, d, prior, deep, initial)
+			var issued uint32
+			if i == 0 {
+				if issued, err = p.svc.issuedIndex(ctx, network, walletID, kind); err != nil {
+					return nil, err
+				}
+			}
+			addrs, hitCeiling, err := p.scanChain(ctx, walletID, chain, d, prior, issued, deep, initial)
 			if err != nil {
 				return nil, err
 			}
@@ -2978,9 +3049,10 @@ func priorHighestUsed(prior *electrumScan, kind ScriptKind, change bool) uint32 
 	return highest
 }
 
-// scanChain walks one chain. It reports whether the walk ended at a ceiling
+// scanChain walks one chain, through the issued index at least, so a payment to
+// an address the user handed out shows on the next walk. It reports whether the walk ended at a ceiling
 // with addresses left unread.
-func (p *ElectrumBackend) scanChain(ctx context.Context, walletID, chain string, derive chainDeriver, prior *electrumScan, deep, reportProgress bool) ([]scannedAddr, bool, error) {
+func (p *ElectrumBackend) scanChain(ctx context.Context, walletID, chain string, derive chainDeriver, prior *electrumScan, issued uint32, deep, reportProgress bool) ([]scannedAddr, bool, error) {
 	var out []scannedAddr
 	gap := gapLimitFor(deep)
 	consecutiveUnused := 0
@@ -2993,7 +3065,7 @@ func (p *ElectrumBackend) scanChain(ctx context.Context, walletID, chain string,
 			return nil, false, err
 		}
 		if i == 0 {
-			keepThrough = priorHighestUsed(prior, a.kind, a.change)
+			keepThrough = max(issued, priorHighestUsed(prior, a.kind, a.change))
 		}
 		if i > keepThrough && consecutiveUnused >= gap {
 			break

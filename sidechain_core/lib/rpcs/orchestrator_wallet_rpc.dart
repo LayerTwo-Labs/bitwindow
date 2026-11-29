@@ -328,6 +328,13 @@ class OrchestratorWalletRPC {
     );
   }
 
+  /// Issues the next receive address, also when the current one is unused.
+  Future<wmpb.GetNewAddressResponse> issueAddress(String walletId, {wmpb.AddressType? addressType}) {
+    return _unaryClient.getNewAddress(
+      wmpb.GetNewAddressRequest(walletId: walletId, addressType: addressType, fresh: true),
+    );
+  }
+
   Future<wmpb.DeriveAddressesResponse> deriveAddresses({
     required String walletId,
     required int startIndex,

@@ -72,6 +72,12 @@ func TestCoreMultisigIntegration(t *testing.T) {
 			again, err := client.GetNewAddress(ctx, &pb.GetNewAddressRequest{WalletId: created.WalletId})
 			require.NoError(t, err)
 			require.Equal(t, next.Address, again.Address, "an unused address is handed out again")
+			issued, err := client.GetNewAddress(ctx, &pb.GetNewAddressRequest{WalletId: created.WalletId, Fresh: true})
+			require.NoError(t, err)
+			require.NotEqual(t, next.Address, issued.Address, "a fresh request issues the next address")
+			again, err = client.GetNewAddress(ctx, &pb.GetNewAddressRequest{WalletId: created.WalletId})
+			require.NoError(t, err)
+			require.Equal(t, issued.Address, again.Address, "the issued address stays")
 
 			packet, err := client.CreatePsbt(ctx, &pb.CreatePsbtRequest{
 				WalletId: created.WalletId, Destinations: map[string]int64{mineTo: 400_000}, FeeRateSatPerVbyte: 2,

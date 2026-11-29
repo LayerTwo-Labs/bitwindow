@@ -44,9 +44,13 @@ type Backend interface {
 	// wallet does not own is absent from the map.
 	OwnedAddresses(ctx context.Context, walletID string, addresses []string) (map[string]bool, error)
 
-	// NextReceiveAddress returns an unused receive address of the given script
-	// kind, minting one only when every existing address has received funds.
+	// NextReceiveAddress returns the newest issued receive address of the given
+	// script kind, and issues one only when that address received funds.
 	NextReceiveAddress(ctx context.Context, walletID string, kind ScriptKind) (DerivedAddress, error)
+	// IssueReceiveAddress issues the receive address after the newest one, also
+	// when that one is unused. NextReceiveAddress returns it from then on. It
+	// fails when receiveGapLimit addresses in a row are unused.
+	IssueReceiveAddress(ctx context.Context, walletID string, kind ScriptKind) (DerivedAddress, error)
 	NextChangeAddress(ctx context.Context, walletID string) (string, error)
 
 	// WatchKeys registers extra keys whose addresses the wallet must track

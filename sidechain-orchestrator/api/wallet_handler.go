@@ -912,7 +912,11 @@ func (h *WalletHandler) GetNewAddress(ctx context.Context, req *pb.GetNewAddress
 		kind = wallet.ScriptUnknown
 	}
 
-	addr, err := h.engine.Backend().NextReceiveAddress(ctx, walletID, kind)
+	next := h.engine.Backend().NextReceiveAddress
+	if req.Fresh {
+		next = h.engine.Backend().IssueReceiveAddress
+	}
+	addr, err := next(ctx, walletID, kind)
 	if err != nil {
 		return nil, rpcError(err)
 	}

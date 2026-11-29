@@ -748,6 +748,8 @@ enum AddressType {
 message GetNewAddressRequest {
   string wallet_id = 1;  // empty = active wallet
   AddressType address_type = 2;
+  // Issues the next address, also when the current one received nothing.
+  bool fresh = 3;
 }
 
 message GetNewAddressResponse {
