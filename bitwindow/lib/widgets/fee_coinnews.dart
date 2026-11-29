@@ -9,21 +9,8 @@ import 'package:sail_ui/sail_ui.dart';
 const _headlineChars = 64;
 
 String _truncateHeadline(String headline) {
-  var end = headline.length;
-  var truncated = false;
-
-  final newline = headline.indexOf(RegExp(r'[\r\n]'));
-  if (newline != -1 && newline < end) {
-    end = newline;
-    truncated = true;
-  }
-  if (end > _headlineChars) {
-    end = _headlineChars;
-    truncated = true;
-  }
-
-  final str = headline.substring(0, end);
-  return truncated ? '$str...' : str;
+  final characters = headline.characters;
+  return characters.length > _headlineChars ? '${characters.take(_headlineChars)}...' : headline;
 }
 
 class FeeCoinNewsView extends ViewModelWidget<FeeCoinNewsViewModel> {
