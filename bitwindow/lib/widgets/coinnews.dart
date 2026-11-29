@@ -38,6 +38,9 @@ String storyMeta(CoinNews news, {required String? topicName, required String dat
 String storyTime(CoinNews news, String Function(DateTime time) format) =>
     news.pending ? 'Pending' : format(news.createTime.toDateTime());
 
+/// A wider topic name ends in "…", so the open list stays in the window.
+const double _topicItemWidth = 320;
+
 List<SailDropdownItem<String>> topicDropdownItems(List<Topic> topics) {
   final names = <String>{};
   final repeatedNames = <String>{};
@@ -46,17 +49,61 @@ List<SailDropdownItem<String>> topicDropdownItems(List<Topic> topics) {
       repeatedNames.add(topic.name);
     }
   }
+  SailDropdownItem<String> item(String id, String label) => SailDropdownItem<String>(
+    value: id,
+    label: label,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _topicItemWidth),
+      child: SailText.primary13(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+    ),
+  );
   return [
     for (final topic in topics)
-      SailDropdownItem<String>(
-        value: topic.topic,
-        label: [
+      item(
+        topic.topic,
+        [
           if (repeatedNames.contains(topic.name)) '${topic.topic} · ',
           topic.name,
           if (!topic.confirmed) ' (pending)',
         ].join(),
       ),
   ];
+}
+
+/// Selects one of [topics]. A long topic name ends in "…" at the width that the parent gives.
+class TopicDropdown extends StatelessWidget {
+  final List<Topic> topics;
+  final String? topic;
+  final Future<void> Function(String topic) onChanged;
+  final Alignment alignment;
+
+  const TopicDropdown({
+    super.key,
+    required this.topics,
+    required this.topic,
+    required this.onChanged,
+    this.alignment = Alignment.centerLeft,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: alignment,
+      heightFactor: 1,
+      child: IntrinsicWidth(
+        child: SailDropdownButton<String>(
+          items: topicDropdownItems(topics),
+          onChanged: (value) {
+            if (value != null) {
+              onChanged(value);
+            }
+          },
+          value: topic,
+          hint: 'Select topic',
+        ),
+      ),
+    );
+  }
 }
 
 /// The items of the "…" menu in the head of a Coin News card.
@@ -231,7 +278,7 @@ class CoinNewsLargeView extends ViewModelWidget<CoinNewsLargeViewModel> {
 
 class _LargeColumn extends StatelessWidget {
   final String topic;
-  final void Function(String?) onTopicChanged;
+  final Future<void> Function(String topic) onTopicChanged;
   final List<CoinNews> entries;
   final int outdatedCount;
   final CoinNewsLargeViewModel viewModel;
@@ -263,12 +310,14 @@ class _LargeColumn extends StatelessWidget {
           SailRow(
             children: [
               SailText.primary15('Coin News', bold: true),
-              Expanded(child: Container()),
               if (viewModel.topics.isNotEmpty)
-                SailDropdownButton<String>(
-                  items: topicDropdownItems(viewModel.topics),
-                  onChanged: onTopicChanged,
-                  value: topic,
+                Expanded(
+                  child: TopicDropdown(
+                    topics: viewModel.topics,
+                    topic: topic,
+                    onChanged: onTopicChanged,
+                    alignment: Alignment.centerRight,
+                  ),
                 ),
             ],
           ),
@@ -410,20 +459,14 @@ class CoinNewsLargeViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  Future<void> setLeftTopic(String? topic) async {
-    if (topic == null) {
-      return;
-    }
+  Future<void> setLeftTopic(String topic) async {
     await _topicsLoaded;
     _savedLeftTopic = topic;
     await _settings.mergeValue(SelectedTopicsSetting(), (config) => config.copyWith(leftTopic: topic));
     notifyListeners();
   }
 
-  Future<void> setRightTopic(String? topic) async {
-    if (topic == null) {
-      return;
-    }
+  Future<void> setRightTopic(String topic) async {
     await _topicsLoaded;
     _savedRightTopic = topic;
     await _settings.mergeValue(SelectedTopicsSetting(), (config) => config.copyWith(rightTopic: topic));

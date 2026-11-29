@@ -887,6 +887,15 @@ class ManageNewsSubscriptionsView extends StatelessWidget {
   }
 }
 
+/// A name longer than the app allows takes the width that the other columns leave, so the row "…" stays in the table.
+SailTableCell _topicNameCell(Topic topic) => topic.name.characters.length <= topicNameCharacters
+    ? SailTableCell(value: topic.name)
+    : SailTableCell(
+        value: topic.name,
+        fill: true,
+        child: SailText.primary13(topic.name, overflow: TextOverflow.ellipsis),
+      );
+
 class _YourTopicsTab extends StatelessWidget {
   final ManageNewsSubscriptionsViewModel viewModel;
 
@@ -911,7 +920,7 @@ class _YourTopicsTab extends StatelessWidget {
             rowBuilder: (context, row, selected) {
               final topic = viewModel.topics[row];
               return [
-                SailTableCell(value: topic.name),
+                _topicNameCell(topic),
                 SailTableCell(value: topic.topic, monospace: true),
                 SailTableCell(
                   value: topic.confirmed ? 'Confirmed' : 'Pending',

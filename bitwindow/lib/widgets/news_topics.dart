@@ -41,6 +41,9 @@ class TopicLine {
   String get days => retentionDays == 0 ? 'kept forever' : '$retentionDays days';
 }
 
+/// The longest name of a new topic. A topic of another app can have a longer name.
+const topicNameCharacters = 20;
+
 /// Why a new topic is not valid, or null when it is.
 String? topicError({required String topic, required String name, required int? retentionDays}) {
   if (topic.length != 8) {
@@ -52,8 +55,8 @@ String? topicError({required String topic, required String name, required int? r
   if (name.trim().isEmpty) {
     return 'Enter a name';
   }
-  if (name.characters.length > 20 || utf8.encode(name).length > 64) {
-    return 'Name must be 20 characters or less';
+  if (name.characters.length > topicNameCharacters || utf8.encode(name).length > 64) {
+    return 'Name must be $topicNameCharacters characters or less';
   }
   if (retentionDays == null || retentionDays < 0 || retentionDays > 255) {
     return 'Retention days must be between 0 and 255 (0 = infinite)';

@@ -34,15 +34,12 @@ class FeeCoinNewsView extends ViewModelWidget<FeeCoinNewsViewModel> {
             mainAxisSize: MainAxisSize.max,
             children: [
               if (viewModel.topics.isNotEmpty)
-                SailDropdownButton<String>(
-                  items: viewModel.topicItems,
-                  onChanged: (value) {
-                    if (value != null) {
-                      viewModel.setTopic(value);
-                    }
-                  },
-                  value: viewModel.selectedTopic,
-                  hint: 'Select topic',
+                Expanded(
+                  child: TopicDropdown(
+                    topics: viewModel.topics,
+                    topic: viewModel.selectedTopic,
+                    onChanged: viewModel.setTopic,
+                  ),
                 )
               else
                 const SizedBox.shrink(),
@@ -91,8 +88,6 @@ class FeeCoinNewsViewModel extends BaseViewModel {
   List<Topic> get topics => _newsProvider.topics;
   bool get noTopics => _newsProvider.noTopics;
 
-  List<SailDropdownItem<String>> get topicItems => topicDropdownItems(topics);
-
   List<CoinNews> get entries {
     if (loading) {
       return [...dummyData];
@@ -134,9 +129,16 @@ class FeeCoinNewsLargeView extends ViewModelWidget<FeeCoinNewsLargeViewModel> {
       _TopicCard(
         head: [
           SailText.primary15('Coin News', bold: true),
-          const Spacer(),
+          const SizedBox(width: SailStyleValues.padding12),
           if (viewModel.topics.isNotEmpty)
-            _TopicDropdown(topic: viewModel.leftTopic, items: viewModel.topicItems, onChanged: viewModel.setLeftTopic),
+            Expanded(
+              child: TopicDropdown(
+                topics: viewModel.topics,
+                topic: viewModel.leftTopic,
+                onChanged: viewModel.setLeftTopic,
+                alignment: Alignment.centerRight,
+              ),
+            ),
         ],
         empty: viewModel.noTopics ? const NoNewsTopics() : null,
         readError: viewModel.readError,
@@ -145,13 +147,16 @@ class FeeCoinNewsLargeView extends ViewModelWidget<FeeCoinNewsLargeViewModel> {
       ),
       _TopicCard(
         head: [
-          if (viewModel.topics.isNotEmpty)
-            _TopicDropdown(
-              topic: viewModel.rightTopic,
-              items: viewModel.topicItems,
-              onChanged: viewModel.setRightTopic,
-            ),
-          const Spacer(),
+          Expanded(
+            child: viewModel.topics.isEmpty
+                ? const SizedBox.shrink()
+                : TopicDropdown(
+                    topics: viewModel.topics,
+                    topic: viewModel.rightTopic,
+                    onChanged: viewModel.setRightTopic,
+                  ),
+          ),
+          const SizedBox(width: SailStyleValues.padding12),
           SailButton(
             label: 'Broadcast News',
             variant: ButtonVariant.primary,
@@ -230,27 +235,6 @@ class _TopicCard extends StatelessWidget {
   }
 }
 
-class _TopicDropdown extends StatelessWidget {
-  final String topic;
-  final List<SailDropdownItem<String>> items;
-  final Future<void> Function(String topic) onChanged;
-
-  const _TopicDropdown({required this.topic, required this.items, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return SailDropdownButton<String>(
-      items: items,
-      onChanged: (value) {
-        if (value != null) {
-          onChanged(value);
-        }
-      },
-      value: topic,
-    );
-  }
-}
-
 class FeeCoinNewsLargeViewModel extends BaseViewModel {
   final NewsProvider _newsProvider = GetIt.I.get<NewsProvider>();
   final ClientSettings _settings = GetIt.I.get<ClientSettings>();
@@ -270,8 +254,6 @@ class FeeCoinNewsLargeViewModel extends BaseViewModel {
   String? get readError => _newsProvider.readError;
   List<Topic> get topics => _newsProvider.topics;
   bool get noTopics => _newsProvider.noTopics;
-
-  List<SailDropdownItem<String>> get topicItems => topicDropdownItems(topics);
 
   List<CoinNews> get leftEntries => _entriesFor(leftTopic);
   List<CoinNews> get rightEntries => _entriesFor(rightTopic);
