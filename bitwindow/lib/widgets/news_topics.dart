@@ -16,17 +16,14 @@ class TopicLine {
   static final _format = RegExp(r'^(\d+)\{([a-fA-F0-9]{8})\}(.+)$');
 
   /// Reads [line]. Throws a [FormatException] with the reason for the user.
+  /// Any name is valid here: [creationError] has the rules for a new topic.
   static TopicLine parse(String line) {
     final match = _format.firstMatch(line.trim());
     final days = int.tryParse(match?.group(1) ?? '');
     if (match == null || days == null) {
       throw const FormatException('Invalid URL format. Expected: {days}{identifier}Name');
     }
-    final topic = TopicLine(retentionDays: days, topic: match.group(2)!.toLowerCase(), name: match.group(3)!.trim());
-    if (topicError(topic: topic.topic, name: topic.name, retentionDays: days) case final error?) {
-      throw FormatException(error);
-    }
-    return topic;
+    return TopicLine(retentionDays: days, topic: match.group(2)!.toLowerCase(), name: match.group(3)!.trim());
   }
 
   /// The line, or null when [line] is not a valid topic.
@@ -37,6 +34,9 @@ class TopicLine {
       return null;
     }
   }
+
+  /// Why the app cannot create this topic, or null when it can.
+  String? get creationError => topicError(topic: topic, name: name, retentionDays: retentionDays);
 
   String get days => retentionDays == 0 ? 'kept forever' : '$retentionDays days';
 }

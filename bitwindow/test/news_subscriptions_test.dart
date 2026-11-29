@@ -220,6 +220,41 @@ void main() {
     expect(api.sent, [('ba042002', 0)]);
   });
 
+  testWidgets('Subscribe shows a failed topic read', (tester) async {
+    final api = await open(tester);
+    await tester.tap(find.text('Subscribe'));
+    await tester.pumpAndSettle();
+    api.failTopics = true;
+    await GetIt.I<NewsProvider>().fetch();
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Could not read the topics').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('Import subscribes to a topic on the chain with a long name', (tester) async {
+    final api = await open(tester);
+    api.chain.add(Topic(topic: 'e1e1e1e1', name: 'A name of more than twenty characters', confirmed: true));
+    await GetIt.I<NewsProvider>().fetch();
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.getData') {
+        return {
+          'text':
+              '7{e1e1e1e1}A name of more than twenty characters\n7{ba042002}A new name of more than twenty characters',
+        };
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tester.tap(button('Import'));
+    await settle(tester);
+
+    expect(api.subscriptions, [('e1e1e1e1', true)]);
+    expect(api.sent, isEmpty);
+    expect(find.textContaining('Name must be 20 characters or less'), findsOneWidget);
+  });
+
   testWidgets('Import shows why a topic failed', (tester) async {
     final api = await open(tester);
     final messenger = tester.binding.defaultBinaryMessenger;

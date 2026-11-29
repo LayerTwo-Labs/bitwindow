@@ -992,7 +992,7 @@ class _SubscribeTab extends StatelessWidget {
           SailText.secondary12('${topic.name} (${topic.topic}) is already in Your Topics. It costs nothing.')
         else if (viewModel.chainTopic case final topic?)
           SailText.secondary12('${topic.name} (${topic.topic}) is on the chain. Add subscribes to it at no cost.')
-        else if (viewModel.urlTopic case final line?)
+        else if (viewModel.urlTopic case final line? when line.creationError == null)
           FeeQuoteText(
             quote: viewModel.subscribeFee,
             lead: 'No topic ${line.topic} is on the chain. Add creates it.  ',
@@ -1011,7 +1011,7 @@ class _SubscribeTab extends StatelessWidget {
               rowBuilder: (context, row, selected) {
                 final topic = others[row];
                 return [
-                  SailTableCell(value: topic.name),
+                  _topicNameCell(topic),
                   SailTableCell(value: topic.topic, monospace: true),
                   SailTableCell(
                     value: topic.confirmed ? 'Confirmed' : 'Pending',
@@ -1241,7 +1241,9 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
     subscribeError = null;
     final line = urlTopic = TopicLine.tryParse(urlController.text);
     subscribeFee.update(
-      line == null || listedTopic != null || chainTopic != null ? null : () => estimateTopicFee(line),
+      line == null || line.creationError != null || listedTopic != null || chainTopic != null
+          ? null
+          : () => estimateTopicFee(line),
     );
     notifyListeners();
   }
@@ -1313,6 +1315,11 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
     }
     if (_onChain(line.topic) case final topic?) {
       await subscribe(context, topic);
+      return;
+    }
+    if (line.creationError case final error?) {
+      subscribeError = error;
+      notifyListeners();
       return;
     }
 
@@ -1449,7 +1456,14 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
       return 0;
     }
     final onChain = unlisted.where((l) => _onChain(l.topic) != null).toList();
-    final toCreate = unlisted.where((l) => _onChain(l.topic) == null).toList();
+    final toCreate = <TopicLine>[];
+    for (final line in unlisted.where((l) => _onChain(l.topic) == null)) {
+      if (line.creationError case final error?) {
+        failures.add('"${line.name}": $error');
+      } else {
+        toCreate.add(line);
+      }
+    }
 
     if (toCreate.isNotEmpty) {
       final priced = await priceNewTopics(toCreate);
