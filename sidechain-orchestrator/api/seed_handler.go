@@ -3,9 +3,9 @@ package api
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"connectrpc.com/connect/v2"
+	"github.com/samber/lo"
 
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
@@ -45,9 +45,10 @@ func (h *WalletHandler) exploreWallet(ctx context.Context, req *pb.ExploreSeedRe
 		}
 		resp := exploredResponse(out)
 		resp.Mnemonic = w.Master.Mnemonic
-		if out.WalletReceiveChain && len(resp.Keys) > 0 {
-			if err := h.fillKeyUse(ctx, w.ID, resp); err != nil {
-				return nil, err
+		if out.WalletChain && len(resp.Keys) > 0 {
+			resp.WalletTracksKeys = true
+			if err := h.fillKeyUse(ctx, w.ID, resp.Keys); err != nil {
+				resp.UseError = err.Error()
 			}
 		}
 		return resp, nil
@@ -55,23 +56,19 @@ func (h *WalletHandler) exploreWallet(ctx context.Context, req *pb.ExploreSeedRe
 	return nil, connect.Errorf(connect.CodeNotFound, "wallet %s not found", req.WalletId)
 }
 
-// fillKeyUse sets the use and the balance of each key from the wallet.
-func (h *WalletHandler) fillKeyUse(ctx context.Context, walletID string, resp *pb.ExploreSeedResponse) error {
-	received, err := h.engine.Backend().ListReceivedByAddress(ctx, walletID)
+// fillKeyUse sets the use and the balance of each key that the wallet watches.
+func (h *WalletHandler) fillKeyUse(ctx context.Context, walletID string, keys []*pb.ExploredKey) error {
+	addresses := lo.Map(keys, func(k *pb.ExploredKey, _ int) string { return k.Address })
+	uses, err := h.engine.Backend().KeyUse(ctx, walletID, addresses)
 	if err != nil {
-		err = fmt.Errorf("read the address use of wallet %s: %w", walletID, err)
-		return connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
+		return err
 	}
-	byAddress := make(map[string]wallet.ReceivedByAddress, len(received))
-	for _, r := range received {
-		byAddress[r.Address] = r
+	for _, k := range keys {
+		use, ok := uses[k.Address]
+		k.UseKnown = ok
+		k.Used = use.Used
+		k.BalanceSats = use.BalanceSats
 	}
-	for _, k := range resp.Keys {
-		r := byAddress[k.Address]
-		k.Used = len(r.TxIDs) > 0
-		k.BalanceSats = r.BalanceSats
-	}
-	resp.WalletTracksKeys = true
 	return nil
 }
 

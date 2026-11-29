@@ -35,6 +35,9 @@ type Backend interface {
 	ListTransactions(ctx context.Context, walletID string, count int) ([]WalletTransaction, error)
 	ListTransactionsRange(ctx context.Context, walletID string, count, skip int) ([]WalletTransaction, error)
 	ListReceivedByAddress(ctx context.Context, walletID string) ([]ReceivedByAddress, error)
+	// KeyUse reports the use of each address. An address that the wallet does
+	// not watch is absent from the map.
+	KeyUse(ctx context.Context, walletID string, addresses []string) (map[string]KeyUse, error)
 	GetWalletTransaction(ctx context.Context, walletID, txid string) (*WalletTx, error)
 	// AddressHDPath returns the BIP32 derivation path of a wallet address. It
 	// is empty for an address with no HD key in the wallet.

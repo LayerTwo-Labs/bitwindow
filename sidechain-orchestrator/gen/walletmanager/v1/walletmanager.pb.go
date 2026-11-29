@@ -7700,10 +7700,12 @@ type ExploredKey struct {
 	Address   string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
 	PublicKey string                 `protobuf:"bytes,3,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"` // compressed, hex
 	Wif       string                 `protobuf:"bytes,4,opt,name=wif,proto3" json:"wif,omitempty"`                              // compressed
-	// With wallet_tracks_keys: true when a wallet transaction pays to the address.
+	// With use_known: true when a transaction pays to the address.
 	Used bool `protobuf:"varint,5,opt,name=used,proto3" json:"used,omitempty"`
-	// With wallet_tracks_keys: what the address holds now, unconfirmed coins included.
-	BalanceSats   int64 `protobuf:"varint,6,opt,name=balance_sats,json=balanceSats,proto3" json:"balance_sats,omitempty"`
+	// With use_known: what the address holds now, unconfirmed coins included.
+	BalanceSats int64 `protobuf:"varint,6,opt,name=balance_sats,json=balanceSats,proto3" json:"balance_sats,omitempty"`
+	// False when the wallet does not watch the address, or with use_error.
+	UseKnown      bool `protobuf:"varint,7,opt,name=use_known,json=useKnown,proto3" json:"use_known,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7780,6 +7782,13 @@ func (x *ExploredKey) GetBalanceSats() int64 {
 	return 0
 }
 
+func (x *ExploredKey) GetUseKnown() bool {
+	if x != nil {
+		return x.UseKnown
+	}
+	return false
+}
+
 type ExploreSeedResponse struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	SeedHex          string                 `protobuf:"bytes,1,opt,name=seed_hex,json=seedHex,proto3" json:"seed_hex,omitempty"`
@@ -7792,11 +7801,12 @@ type ExploreSeedResponse struct {
 	// Watch-only descriptor of the account of base_path. Empty when base_path is
 	// not a receive or change chain.
 	WatchDescriptor string `protobuf:"bytes,8,opt,name=watch_descriptor,json=watchDescriptor,proto3" json:"watch_descriptor,omitempty"`
-	// True when keys are on the receive chain of the wallet of wallet_id.
-	// tx_count and balance_sats then come from that wallet.
+	// True when keys are on a receive or change chain of the wallet of wallet_id.
 	WalletTracksKeys bool `protobuf:"varint,9,opt,name=wallet_tracks_keys,json=walletTracksKeys,proto3" json:"wallet_tracks_keys,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Why the use of keys could not be read. The keys are complete without it.
+	UseError      string `protobuf:"bytes,10,opt,name=use_error,json=useError,proto3" json:"use_error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ExploreSeedResponse) Reset() {
@@ -7890,6 +7900,13 @@ func (x *ExploreSeedResponse) GetWalletTracksKeys() bool {
 		return x.WalletTracksKeys
 	}
 	return false
+}
+
+func (x *ExploreSeedResponse) GetUseError() string {
+	if x != nil {
+		return x.UseError
+	}
+	return ""
 }
 
 type GenerateMnemonicRequest struct {
@@ -12771,7 +12788,7 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\vstart_index\x18\x04 \x01(\rR\n" +
 	"startIndex\x12\x14\n" +
 	"\x05count\x18\x05 \x01(\rR\x05count\x12\x1b\n" +
-	"\twallet_id\x18\x06 \x01(\tR\bwalletId\"\xa3\x01\n" +
+	"\twallet_id\x18\x06 \x01(\tR\bwalletId\"\xc0\x01\n" +
 	"\vExploredKey\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x1d\n" +
@@ -12779,7 +12796,8 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"public_key\x18\x03 \x01(\tR\tpublicKey\x12\x10\n" +
 	"\x03wif\x18\x04 \x01(\tR\x03wif\x12\x12\n" +
 	"\x04used\x18\x05 \x01(\bR\x04used\x12!\n" +
-	"\fbalance_sats\x18\x06 \x01(\x03R\vbalanceSats\"\xcb\x02\n" +
+	"\fbalance_sats\x18\x06 \x01(\x03R\vbalanceSats\x12\x1b\n" +
+	"\tuse_known\x18\a \x01(\bR\buseKnown\"\xe8\x02\n" +
 	"\x13ExploreSeedResponse\x12\x19\n" +
 	"\bseed_hex\x18\x01 \x01(\tR\aseedHex\x12\x12\n" +
 	"\x04xprv\x18\x02 \x01(\tR\x04xprv\x12\x12\n" +
@@ -12789,7 +12807,9 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\tbase_path\x18\x06 \x01(\tR\bbasePath\x12\x1a\n" +
 	"\bmnemonic\x18\a \x01(\tR\bmnemonic\x12)\n" +
 	"\x10watch_descriptor\x18\b \x01(\tR\x0fwatchDescriptor\x12,\n" +
-	"\x12wallet_tracks_keys\x18\t \x01(\bR\x10walletTracksKeys\"\x19\n" +
+	"\x12wallet_tracks_keys\x18\t \x01(\bR\x10walletTracksKeys\x12\x1b\n" +
+	"\tuse_error\x18\n" +
+	" \x01(\tR\buseError\"\x19\n" +
 	"\x17GenerateMnemonicRequest\"6\n" +
 	"\x18GenerateMnemonicResponse\x12\x1a\n" +
 	"\bmnemonic\x18\x01 \x01(\tR\bmnemonic\"5\n" +

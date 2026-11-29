@@ -207,6 +207,14 @@ func (r *BackendRouter) OwnedAddresses(ctx context.Context, walletID string, add
 	return p.OwnedAddresses(ctx, walletID, addresses)
 }
 
+func (r *BackendRouter) KeyUse(ctx context.Context, walletID string, addresses []string) (map[string]KeyUse, error) {
+	p, err := r.pick(walletID)
+	if err != nil {
+		return nil, err
+	}
+	return p.KeyUse(ctx, walletID, addresses)
+}
+
 func (r *BackendRouter) NextReceiveAddress(ctx context.Context, walletID string, kind ScriptKind) (DerivedAddress, error) {
 	p, err := r.pick(walletID)
 	if err != nil {

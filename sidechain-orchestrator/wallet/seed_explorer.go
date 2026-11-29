@@ -36,10 +36,10 @@ type SeedExplorer struct {
 	// WatchDescriptor is the watch-only descriptor of the account of BasePath.
 	// It is empty when BasePath is not a receive or change chain.
 	WatchDescriptor string
-	// WalletReceiveChain is true when Keys are on the receive chain of the
-	// explored wallet, so the wallet lists what each address received.
-	WalletReceiveChain bool
-	Keys               []ExploredKey
+	// WalletChain is true when Keys are on a receive or change chain of the
+	// explored wallet.
+	WalletChain bool
+	Keys        []ExploredKey
 }
 
 // ExploreSeed derives the master keys of a mnemonic and the keys at
@@ -89,15 +89,21 @@ func exploreSeedBytes(seed []byte, w *WalletData, basePath string, start, count 
 	if uint64(start)+uint64(count) > hdkeychain.HardenedKeyStart {
 		return SeedExplorer{}, fmt.Errorf("index %d+%d is out of the non-hardened range", start, count)
 	}
-	var walletAccount string
+	chains := map[string]ScriptKind{}
 	if w != nil {
-		account, err := accountPathFor(w, w.scriptKind(), net)
-		if err != nil {
-			return SeedExplorer{}, err
-		}
-		walletAccount = account.String()
-		if strings.TrimSpace(basePath) == "" {
-			basePath = walletAccount + "/0"
+		for _, kind := range ReceiveKinds(w) {
+			account, err := accountPathFor(w, kind, net)
+			if err != nil {
+				return SeedExplorer{}, err
+			}
+			if strings.TrimSpace(basePath) == "" {
+				basePath = account.String() + "/0"
+			}
+			for _, chain := range []string{"/0", "/1"} {
+				if _, ok := chains[account.String()+chain]; !ok {
+					chains[account.String()+chain] = kind
+				}
+			}
 		}
 	}
 	path, err := ParseAccountPath(basePath)
@@ -110,8 +116,9 @@ func exploreSeedBytes(seed []byte, w *WalletData, basePath string, start, count 
 	if !ok {
 		kind = ScriptLegacy
 	}
-	if w != nil && (base == walletAccount+"/0" || base == walletAccount+"/1") {
-		kind = w.scriptKind()
+	chainKind, walletChain := chains[base]
+	if walletChain {
+		kind = chainKind
 	}
 
 	master, err := hdkeychain.NewMaster(seed, net)
@@ -153,14 +160,14 @@ func exploreSeedBytes(seed []byte, w *WalletData, basePath string, start, count 
 	}
 
 	return SeedExplorer{
-		SeedHex:            seedHex,
-		Xprv:               master.String(),
-		Xpub:               masterPub.String(),
-		PaymentCode:        paymentCode,
-		BasePath:           base,
-		WatchDescriptor:    watchDescriptor,
-		WalletReceiveChain: w != nil && base == walletAccount+"/0",
-		Keys:               keys,
+		SeedHex:         seedHex,
+		Xprv:            master.String(),
+		Xpub:            masterPub.String(),
+		PaymentCode:     paymentCode,
+		BasePath:        base,
+		WatchDescriptor: watchDescriptor,
+		WalletChain:     walletChain,
+		Keys:            keys,
 	}, nil
 }
 
