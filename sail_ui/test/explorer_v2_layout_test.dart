@@ -16,8 +16,32 @@ import 'package:sidechain_core/mocks/mocks.dart';
 const _txid = '9a10c73e5b2d81f4a6c09e7d3b1f5a2c8e4d6b0a7f9c1e3d5b8a2c4e6f04471b';
 const _deposit = 'fb4566127a3d9e0c1b2f4a6d8e0c2b4a6d8f0e2c4b6a8d0f2e4c6b8a9c0d1a77';
 
+const _depositAddress = '3sCuYDsmUFE3BpEAqTZThq9YbGr2';
+
+pb.Activity _confirmedDeposit() => pb.Activity(
+  id: _deposit,
+  kind: pb.Kind.KIND_DEPOSIT,
+  valueSats: Int64(100000000),
+  confirmed: true,
+  blockHeight: 1284,
+  blockTime: Int64(DateTime.now().millisecondsSinceEpoch ~/ 1000 - 185),
+  address: _depositAddress,
+);
+
+class _Conf extends ChangeNotifier implements BitcoinConfProvider {
+  @override
+  BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_SIGNET;
+
+  @override
+  String ecashNetworkId = '';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Explorer extends Fake implements OrchestratorExplorerRPC {
   bool missing = false;
+  bool depositConfirmed = false;
 
   @override
   Future<pb.GetOverviewResponse> getOverview(String chain) async {
@@ -44,7 +68,10 @@ class _Explorer extends Fake implements OrchestratorExplorerRPC {
           confirmed: true,
           blockHeight: 1282,
         ),
-        pb.Activity(id: _deposit, kind: pb.Kind.KIND_DEPOSIT, valueSats: Int64(100000000), confirmed: false),
+        if (depositConfirmed)
+          _confirmedDeposit()
+        else
+          pb.Activity(id: _deposit, kind: pb.Kind.KIND_DEPOSIT, valueSats: Int64(100000000), confirmed: false),
       ],
       treasury: pb.Treasury(slot: 9, activationHeight: 971204, balanceSats: Int64(510000000), ctipTxid: _txid),
       pendingBundle: pb.WithdrawalBundle(
@@ -77,11 +104,20 @@ class _Explorer extends Fake implements OrchestratorExplorerRPC {
 
   @override
   Future<pb.GetBlockResponse> getBlock(String chain, {String? hash, int? height}) async {
+    if (height == 1284) {
+      return pb.GetBlockResponse(
+        block: pb.Block(height: 1284, hash: 'hash1284', depositCount: 1),
+        activity: [_confirmedDeposit()],
+      );
+    }
     throw StateError('block $hash not found');
   }
 
   @override
   Future<pb.GetAddressResponse> getAddress(String chain, String address) async {
+    if (address == _depositAddress) {
+      return pb.GetAddressResponse(address: address);
+    }
     throw StateError('address $address not found');
   }
 
@@ -182,6 +218,7 @@ void main() {
     GetIt.I.registerSingleton<SettingsProvider>(await SettingsProvider.create());
     GetIt.I.registerSingleton<BinaryProvider>(MockBinaryProvider());
     GetIt.I.registerSingleton<SidechainRPC>(MockThunderRPC());
+    GetIt.I.registerSingleton<BitcoinConfProvider>(_Conf());
     explorer = _Explorer();
     GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator(explorer));
   });
@@ -242,12 +279,96 @@ void main() {
     expect(find.text('Treasury'), findsOneWidget);
   });
 
-  testWidgets('a deposit row offers mempool.space and opens no panel', (tester) async {
+  Future<void> openDeposit(WidgetTester tester, {bool dark = false}) async {
+    await _pump(tester, dark: dark);
+    await tester.tap(find.text('fb456612…9c0d1a77'));
+    await tester.pumpAndSettle();
+  }
+
+  Finder inPanel(Finder finder) => find.descendant(of: find.byType(SailSidePanel), matching: finder);
+
+  for (final dark in [false, true]) {
+    testWidgets('a deposit row opens the deposit panel in the ${dark ? 'dark' : 'light'} theme', (tester) async {
+      explorer.depositConfirmed = true;
+      await openDeposit(tester, dark: dark);
+
+      for (final text in [
+        'Deposit',
+        'Amount',
+        _deposit,
+        'Block 1284',
+        'Sidechain address',
+        '3sCuYDsm…hq9YbGr2',
+        '1284',
+      ]) {
+        expect(inPanel(find.text(text)), findsOneWidget, reason: text);
+      }
+      expect(inPanel(find.text('3 minutes ago')), findsOneWidget);
+      expect(inPanel(find.byType(SailButton)), findsOneWidget);
+      expect(find.text('Treasury'), findsNothing);
+      expect(tester.widgetList<SailTable>(find.byType(SailTable)).single.selectedRowId, _deposit);
+      expect(tester.takeException(), isNull);
+      await _capture(tester, 'deposit-${dark ? 'dark' : 'light'}');
+    });
+  }
+
+  testWidgets('an unconfirmed deposit names no block, address or age', (tester) async {
+    await openDeposit(tester);
+
+    expect(inPanel(find.text('Unconfirmed')), findsOneWidget);
+    expect(inPanel(find.text('Details')), findsNothing);
+    expect(inPanel(find.text('Block')), findsNothing);
+  });
+
+  testWidgets('the deposit panel opens the mainchain transaction in the browser', (tester) async {
+    final opened = <String>[];
+    openUrlProcessRunner = (executable, arguments) async {
+      opened.add(arguments.last);
+      return ProcessResult(1, 0, '', '');
+    };
+    addTearDown(() => openUrlProcessRunner = Process.run);
+    await openDeposit(tester);
+    expect(opened, isEmpty);
+
+    await tester.tap(inPanel(find.text('View on mempool.space')));
+    await tester.pumpAndSettle();
+    expect(opened.single, endsWith('/tx/$_deposit'));
+  });
+
+  testWidgets('the deposit panel leads to its address', (tester) async {
+    explorer.depositConfirmed = true;
+    await openDeposit(tester);
+
+    await tester.tap(inPanel(find.text('3sCuYDsm…hq9YbGr2')));
+    await tester.pumpAndSettle();
+    expect(inPanel(find.text('Address')), findsOneWidget);
+  });
+
+  testWidgets('the deposit panel leads to its block, and the block leads back to the deposit', (tester) async {
+    explorer.depositConfirmed = true;
+    await openDeposit(tester);
+
+    await tester.tap(inPanel(find.text('1284')));
+    await tester.pumpAndSettle();
+    expect(inPanel(find.text('Block 1284')), findsOneWidget);
+    expect(inPanel(find.text('1 in this block')), findsOneWidget);
+
+    await tester.tap(inPanel(find.text('fb456612…9c0d1a77')));
+    await tester.pumpAndSettle();
+    expect(inPanel(find.text('View on mempool.space')), findsOneWidget);
+  });
+
+  testWidgets('a deposit opens over a panel that found nothing', (tester) async {
+    explorer.missing = true;
     await _pump(tester);
+    await tester.tap(find.text('9a10c73e…6f04471b'));
+    await tester.pumpAndSettle();
+    expect(inPanel(find.text('Not found')), findsWidgets);
 
     await tester.tap(find.text('fb456612…9c0d1a77'));
     await tester.pumpAndSettle();
-    expect(find.byType(SailSidePanel), findsNothing);
+    expect(inPanel(find.text('Not found')), findsNothing);
+    expect(inPanel(find.text('View on mempool.space')), findsOneWidget);
   });
 
   testWidgets('a search that finds nothing shows the Not found panel', (tester) async {

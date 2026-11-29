@@ -14,20 +14,22 @@ int _paidOut(pb.Transaction transaction) => transaction.outputs.fold<int>(
   (sum, o) => sum + o.valueSats.toInt() + (o.contentType == 'withdrawal' ? o.mainFeeSats.toInt() : 0),
 );
 
-enum ExplorerTargetKind { block, transaction, address, search }
+enum ExplorerTargetKind { block, transaction, deposit, address, search }
 
-/// ExplorerTarget names one thing to read. A search resolves to whichever of
-/// the three the chain knows.
+/// ExplorerTarget names one thing to read. A search resolves to a block, a
+/// transaction or an address. A deposit carries its own row.
 class ExplorerTarget {
   final ExplorerTargetKind kind;
   final String id;
   final int? height;
+  final pb.Activity? deposit;
 
-  const ExplorerTarget._(this.kind, this.id, this.height);
+  const ExplorerTarget._(this.kind, this.id, this.height, [this.deposit]);
 
   factory ExplorerTarget.block({String? hash, int? height}) =>
       ExplorerTarget._(ExplorerTargetKind.block, hash ?? '', height);
   factory ExplorerTarget.transaction(String txid) => ExplorerTarget._(ExplorerTargetKind.transaction, txid, null);
+  factory ExplorerTarget.deposit(pb.Activity row) => ExplorerTarget._(ExplorerTargetKind.deposit, row.id, null, row);
   factory ExplorerTarget.address(String address) => ExplorerTarget._(ExplorerTargetKind.address, address, null);
   factory ExplorerTarget.search(String query) => ExplorerTarget._(ExplorerTargetKind.search, query, null);
 }
@@ -76,9 +78,12 @@ class _ExplorerDetailState extends State<ExplorerDetail> {
   Future<void> _load() async {
     final generation = ++_generation;
     setState(() {
-      _result = null;
+      _result = widget.target.deposit;
       _error = null;
     });
+    if (_result != null) {
+      return;
+    }
     try {
       final result = await _read();
       if (mounted && generation == _generation) {
@@ -103,6 +108,8 @@ class _ExplorerDetailState extends State<ExplorerDetail> {
         );
       case ExplorerTargetKind.transaction:
         return await widget.model.transaction(target.id);
+      case ExplorerTargetKind.deposit:
+        return target.deposit!;
       case ExplorerTargetKind.address:
         return await widget.model.address(target.id);
       case ExplorerTargetKind.search:
@@ -151,6 +158,9 @@ class _ExplorerDetailState extends State<ExplorerDetail> {
     }
     if (result is pb.Transaction) {
       return _TransactionPanel(model: widget.model, transaction: result, onOpen: widget.onOpen, onClose: _close);
+    }
+    if (result is pb.Activity) {
+      return _DepositPanel(deposit: result, onOpen: widget.onOpen, onClose: _close);
     }
     return _AddressPanel(response: result as pb.GetAddressResponse, onOpen: widget.onOpen, onClose: _close);
   }
@@ -292,7 +302,7 @@ class _BlockPanel extends StatelessWidget {
                 _MiniRow(
                   cells: [shortenId(row.id), explorerAmount(context, row.valueSats.toInt())],
                   secondary: row.address.isEmpty ? null : shortenId(row.address),
-                  onTap: () async => openUrl(Uri.parse(mempoolTxUrl(row.id, network))),
+                  onTap: () async => onOpen(ExplorerTarget.deposit(row)),
                 ),
             ],
           ),
@@ -486,6 +496,62 @@ class _CoinRow extends StatelessWidget {
             ],
           ),
           if (note != null) SailText.secondary12(note),
+        ],
+      ),
+    );
+  }
+}
+
+class _DepositPanel extends StatelessWidget {
+  final pb.Activity deposit;
+  final void Function(ExplorerTarget) onOpen;
+  final Future<void> Function() onClose;
+
+  const _DepositPanel({required this.deposit, required this.onOpen, required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    final age = explorerAge(deposit.blockTime.toInt());
+    final details = [
+      if (deposit.address.isNotEmpty)
+        SailDetailLine(
+          label: 'Sidechain address',
+          value: shortenId(deposit.address),
+          onTap: () async => onOpen(ExplorerTarget.address(deposit.address)),
+        ),
+      if (deposit.confirmed)
+        SailDetailLine(
+          label: 'Block',
+          value: '${deposit.blockHeight}',
+          onTap: () async => onOpen(ExplorerTarget.block(height: deposit.blockHeight)),
+        ),
+      if (age.isNotEmpty) SailDetailLine(label: 'Age', value: age),
+    ];
+    return SailSidePanel(
+      title: kindLabel(deposit.kind),
+      onClose: onClose,
+      menuItems: () => _copyItem('Copy TxID', deposit.id),
+      child: SailColumn(
+        spacing: SailStyleValues.padding12,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _PanelAmount(value: explorerAmount(context, deposit.valueSats.toInt()), caption: 'Amount'),
+          _PanelId(deposit.id),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: deposit.confirmed
+                ? SailStatusPill(label: 'Block ${deposit.blockHeight}')
+                : const SailStatusPill(label: 'Unconfirmed', tone: SailStatusTone.warning),
+          ),
+          SailButton(
+            label: 'View on mempool.space',
+            onPressed: () async =>
+                openUrl(Uri.parse(mempoolTxUrl(deposit.id, GetIt.I.get<BitcoinConfProvider>().network))),
+          ),
+          if (details.isNotEmpty) ...[
+            const SailDetailHeading('Details'),
+            SailDetailGroup(fill: SailDetailFill.canvas, children: details),
+          ],
         ],
       ),
     );

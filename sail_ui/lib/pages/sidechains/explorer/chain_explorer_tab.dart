@@ -102,7 +102,10 @@ class _ChainExplorerTabState extends State<ChainExplorerTab> {
         return LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= _wideExplorer;
-            final selected = target?.kind == ExplorerTargetKind.transaction ? target!.id : null;
+            final selected = switch (target?.kind) {
+              ExplorerTargetKind.transaction || ExplorerTargetKind.deposit => target!.id,
+              _ => null,
+            };
             final body = _tab == 0
                 ? _ChainBody(model: model, onOpen: _open, selectedId: selected, fill: wide)
                 : WithdrawalsTab(fill: wide);
@@ -367,7 +370,12 @@ class _RecentActivity extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = overview.recent;
     final unconfirmed = rows.where((r) => !r.confirmed).length;
-    pb.Activity byId(String id) => rows.firstWhere((r) => r.id == id);
+    void open(String id) {
+      final row = rows.firstWhere((r) => r.id == id);
+      onOpen(row.kind == pb.Kind.KIND_DEPOSIT ? ExplorerTarget.deposit(row) : ExplorerTarget.transaction(id));
+    }
+
+    bool isDeposit(String id) => rows.firstWhere((r) => r.id == id).kind == pb.Kind.KIND_DEPOSIT;
     return SailCard(
       title: 'Recent transactions',
       widgetHeaderEnd: SailText.secondary13('Latest ${rows.length} · $unconfirmed unconfirmed'),
@@ -399,24 +407,15 @@ class _RecentActivity extends StatelessWidget {
           ];
         },
         rowCount: rows.length,
-        onRowTap: (rowId) {
-          if (byId(rowId).kind == pb.Kind.KIND_DEPOSIT) {
-            return;
-          }
-          onOpen(ExplorerTarget.transaction(rowId));
-        },
+        onRowTap: open,
         contextMenuItems: (rowId) => [
-          if (byId(rowId).kind == pb.Kind.KIND_DEPOSIT)
+          SailMenuItem(onSelected: () => open(rowId), child: SailText.primary12('Show Details')),
+          if (isDeposit(rowId))
             SailMenuItem(
               onSelected: () async => openUrl(
                 Uri.parse(mempoolTxUrl(rowId, GetIt.I.get<BitcoinConfProvider>().network)),
               ),
               child: SailText.primary12('View on mempool.space'),
-            )
-          else
-            SailMenuItem(
-              onSelected: () => onOpen(ExplorerTarget.transaction(rowId)),
-              child: SailText.primary12('Show Details'),
             ),
         ],
         emptyPlaceholder: 'No transactions yet',
