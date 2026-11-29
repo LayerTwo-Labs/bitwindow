@@ -6,6 +6,7 @@ import 'package:bitwindow/pages/wallet/wallet_overview.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/op_return.dart';
+import 'package:bitwindow/utils/transaction_facts.dart';
 import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -498,7 +499,14 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
   TransactionProvider get _transactions => GetIt.I.get<TransactionProvider>();
   Logger get log => GetIt.I.get<Logger>();
 
-  GetTransactionDetailsResponse? _details;
+  DecodedTransaction? _transaction;
+
+  GetTransactionDetailsResponse? get _details => _transaction?.details;
+
+  WalletTransaction? get _walletTx => _transactions.walletTransactions.firstWhereOrNull(
+    (tx) => tx.txid == widget.txid,
+  );
+
   String? error;
   bool _isLoading = true;
 
@@ -524,7 +532,7 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
         throw const NoActiveWalletException();
       }
 
-      final details = await orchestratorWallet.getTransactionDetails(
+      final transaction = await orchestratorWallet.getTransactionDetails(
         walletId: walletId,
         txid: widget.txid,
       );
@@ -533,7 +541,7 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
         return;
       }
       setState(() {
-        _details = details;
+        _transaction = transaction;
         error = null;
         _isLoading = false;
       });
@@ -543,7 +551,7 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
         return;
       }
       setState(() {
-        _details = null;
+        _transaction = null;
         error = humanizeTransactionLoadError(e);
         _isLoading = false;
       });
@@ -601,12 +609,9 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
                           child: ListenableBuilder(
                             listenable: _transactions,
                             builder: (context, _) {
-                              final walletTx = _transactions.walletTransactions.firstWhereOrNull(
-                                (tx) => tx.txid == widget.txid,
-                              );
                               return v2
-                                  ? TxOverviewGroups(details: _details!, walletTx: walletTx)
-                                  : _OverviewTab(details: _details!, walletTx: walletTx);
+                                  ? TxOverviewGroups(transaction: _transaction!, walletTx: _walletTx)
+                                  : _OverviewTab(transaction: _transaction!, walletTx: _walletTx);
                             },
                           ),
                         ),
@@ -626,12 +631,12 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
                                 ? Column(
                                     crossAxisAlignment: CrossAxisAlignment.stretch,
                                     children: [
-                                      TransactionDiagram(details: _details!),
+                                      TransactionDiagram(details: _details!, hasFee: _transaction!.hasFee),
                                       const SailSpacing(SailStyleValues.padding16),
-                                      TransactionFlowDiagram(details: _details!),
+                                      TransactionFlowDiagram(transaction: _transaction!),
                                     ],
                                   )
-                                : TransactionDiagram(details: _details!),
+                                : TransactionDiagram(details: _details!, hasFee: _transaction!.hasFee),
                           ),
                         ),
                         TabItem(
@@ -650,12 +655,14 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
 }
 
 class _OverviewTab extends StatelessWidget {
-  final GetTransactionDetailsResponse details;
+  final DecodedTransaction transaction;
 
   /// The history row of this transaction in the active wallet, or null.
   final WalletTransaction? walletTx;
 
-  const _OverviewTab({required this.details, required this.walletTx});
+  const _OverviewTab({required this.transaction, required this.walletTx});
+
+  GetTransactionDetailsResponse get details => transaction.details;
 
   @override
   Widget build(BuildContext context) {
@@ -673,7 +680,7 @@ class _OverviewTab extends StatelessWidget {
             const SailSpacing(SailStyleValues.padding16),
           ],
           // Transaction Flow Diagram
-          TransactionFlowDiagram(details: details),
+          TransactionFlowDiagram(transaction: transaction),
 
           const SailSpacing(SailStyleValues.padding16),
 
@@ -700,15 +707,15 @@ class _OverviewTab extends StatelessWidget {
           // Fee Info
           SailText.primary13('Fee'),
           const SailSpacing(SailStyleValues.padding08),
-          DetailRow(label: 'Fee', value: formatter.formatSats(details.feeSats.toInt())),
-          DetailRow(label: 'Fee Rate', value: '${details.feeRateSatVb.toStringAsFixed(2)} ${activeTicker.feeRate}'),
+          DetailRow(label: 'Fee', value: feeText(transaction)),
+          DetailRow(label: 'Fee Rate', value: feeRateText(transaction)),
 
           const SailSpacing(SailStyleValues.padding16),
 
           // Totals
           SailText.primary13('Totals'),
           const SailSpacing(SailStyleValues.padding08),
-          DetailRow(label: 'Total Input', value: formatter.formatSats(details.totalInputSats.toInt())),
+          DetailRow(label: 'Total Input', value: totalInputText(transaction)),
           DetailRow(label: 'Total Output', value: formatter.formatSats(details.totalOutputSats.toInt())),
         ],
       ),
@@ -718,12 +725,14 @@ class _OverviewTab extends StatelessWidget {
 
 /// The overview of a transaction as four grey detail groups in two columns.
 class TxOverviewGroups extends StatelessWidget {
-  final GetTransactionDetailsResponse details;
+  final DecodedTransaction transaction;
 
   /// The history row of this transaction in the active wallet, or null.
   final WalletTransaction? walletTx;
 
-  const TxOverviewGroups({super.key, required this.details, this.walletTx});
+  const TxOverviewGroups({super.key, required this.transaction, this.walletTx});
+
+  GetTransactionDetailsResponse get details => transaction.details;
 
   static const double _twoColumnWidth = 600;
 
@@ -748,11 +757,11 @@ class TxOverviewGroups extends StatelessWidget {
       SailDetailLine(wrap: true, label: 'Lock Time', value: '${details.locktime}'),
     ]);
     final fee = group('Fee', [
-      SailDetailLine(wrap: true, label: 'Fee', value: formatter.formatSats(details.feeSats.toInt())),
+      SailDetailLine(wrap: true, label: 'Fee', value: feeText(transaction)),
       SailDetailLine(
         wrap: true,
         label: 'Fee Rate',
-        value: '${details.feeRateSatVb.toStringAsFixed(2)} ${activeTicker.feeRate}',
+        value: feeRateText(transaction),
       ),
     ]);
     final size = group('Size', [
@@ -761,7 +770,7 @@ class TxOverviewGroups extends StatelessWidget {
       SailDetailLine(wrap: true, label: 'Weight', value: '${details.weightWu} WU'),
     ]);
     final totals = group('Totals', [
-      SailDetailLine(wrap: true, label: 'Total Input', value: formatter.formatSats(details.totalInputSats.toInt())),
+      SailDetailLine(wrap: true, label: 'Total Input', value: totalInputText(transaction)),
       SailDetailLine(wrap: true, label: 'Total Output', value: formatter.formatSats(details.totalOutputSats.toInt())),
     ]);
 
@@ -819,8 +828,6 @@ class TxInputsTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final formatter = GetIt.I<FormatterProvider>();
-
     final phone = SailStyleValues.phoneLayout(context);
 
     return SailTable(
@@ -840,7 +847,7 @@ class TxInputsTable extends StatelessWidget {
         return [
           SailTableCell(value: '${input.index}', width: phone ? 32 : null),
           SailTableCell(
-            value: input.isCoinbase ? 'N/A' : formatter.formatSats(input.valueSats.toInt()),
+            value: input.isCoinbase ? 'N/A' : inputValueText(input),
             monospace: true,
           ),
           SailTableCell(

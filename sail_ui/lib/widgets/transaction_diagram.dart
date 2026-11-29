@@ -123,7 +123,11 @@ class _FeeJunction extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.sailTheme;
     final formatter = GetIt.I<FormatterProvider>();
-    final amount = hasFee ? formatter.formatSats(details.feeSats.toInt()) : 'Unknown';
+    final amount = hasFee
+        ? formatter.formatSats(details.feeSats.toInt())
+        : details.inputs.any((input) => input.isCoinbase)
+        ? '-'
+        : 'Unknown';
 
     if (inline) {
       return Container(
@@ -183,10 +187,9 @@ class _InputNode extends StatelessWidget {
     final theme = context.sailTheme;
     final formatter = GetIt.I<FormatterProvider>();
 
-    final hasValue = !input.isCoinbase && (input.valueSats.toInt() != 0 || input.address.isNotEmpty);
     final amount = input.isCoinbase
         ? 'Coinbase'
-        : (hasValue ? formatter.formatSats(input.valueSats.toInt()) : 'Unknown');
+        : (input.hasKnownValue ? formatter.formatSats(input.valueSats.toInt()) : 'Unknown');
     final label = input.isCoinbase
         ? 'Newly minted'
         : (input.address.isNotEmpty ? input.address : '${_short(input.prevTxid)}:${input.prevVout}');
@@ -327,6 +330,11 @@ class _Node extends StatelessWidget {
       child: SailText.secondary12(tag!, color: theme.colors.success),
     );
   }
+}
+
+extension TransactionInputValue on TransactionInput {
+  /// False for a coinbase, and when the output this input spends could not be read.
+  bool get hasKnownValue => !isCoinbase && (valueSats.toInt() != 0 || address.isNotEmpty);
 }
 
 String _short(String s) {

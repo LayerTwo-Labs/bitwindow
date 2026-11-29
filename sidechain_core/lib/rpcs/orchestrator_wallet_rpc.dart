@@ -720,7 +720,7 @@ class OrchestratorWalletRPC {
     );
   }
 
-  Future<bwpb.GetTransactionDetailsResponse> getTransactionDetails({
+  Future<DecodedTransaction> getTransactionDetails({
     required String walletId,
     required String txid,
   }) async {
@@ -728,24 +728,32 @@ class OrchestratorWalletRPC {
       wmpb.GetTransactionDetailsRequest(walletId: walletId, txid: txid),
     );
 
-    return bwpb.GetTransactionDetailsResponse(
-      txid: response.transaction.txid,
-      blockhash: response.blockhash,
-      confirmations: response.confirmations,
-      blockTime: response.blockTime,
-      version: response.version,
-      locktime: response.locktime,
-      sizeBytes: response.sizeBytes,
-      vsizeVbytes: response.vsizeVbytes,
-      weightWu: response.weightWu,
-      feeSats: Int64(response.feeSats.toInt()),
-      feeRateSatVb: response.feeRateSatVb,
-      inputs: response.inputs.map(_mapTransactionInput).toList(),
-      totalInputSats: Int64(response.totalInputSats.toInt()),
-      outputs: response.outputs.map(_mapTransactionOutput).toList(),
-      totalOutputSats: Int64(response.totalOutputSats.toInt()),
-      hex: response.rawHex,
-      warningMessage: response.transaction.warningMessage,
+    return DecodedTransaction(
+      form: wmpb.DecodedForm.DECODED_FORM_TXID,
+      isPsbt: false,
+      signedInputs: 0,
+      hasFee: response.hasFee,
+      hasTotalInput: response.hasTotalInput,
+      changeOutputIndexes: response.outputs.where((o) => o.isChange).map((o) => o.index).toSet(),
+      details: bwpb.GetTransactionDetailsResponse(
+        txid: response.transaction.txid,
+        blockhash: response.blockhash,
+        confirmations: response.confirmations,
+        blockTime: response.blockTime,
+        version: response.version,
+        locktime: response.locktime,
+        sizeBytes: response.sizeBytes,
+        vsizeVbytes: response.vsizeVbytes,
+        weightWu: response.weightWu,
+        feeSats: Int64(response.feeSats.toInt()),
+        feeRateSatVb: response.feeRateSatVb,
+        inputs: response.inputs.map(_mapTransactionInput).toList(),
+        totalInputSats: Int64(response.totalInputSats.toInt()),
+        outputs: response.outputs.map(_mapTransactionOutput).toList(),
+        totalOutputSats: Int64(response.totalOutputSats.toInt()),
+        hex: response.rawHex,
+        warningMessage: response.transaction.warningMessage,
+      ),
     );
   }
 
@@ -970,7 +978,7 @@ class OrchestratorWalletRPC {
   }
 }
 
-/// A locally decoded transaction or PSBT. [details] reuses the transaction-detail
+/// A transaction or PSBT that was decoded or read from the wallet. [details] reuses the transaction-detail
 /// display shape; the extra fields carry decode-specific context (which form was
 /// recognized, PSBT signing progress, and whether the fee/total input are exact).
 class DecodedTransaction {

@@ -605,7 +605,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
   /// replacement can add a coin and its change, which are not part of the run.
   Future<void> _readDetails(String walletId, ConsolidationRun run, String txid) async {
     try {
-      final details = await _wallet.getTransactionDetails(walletId: walletId, txid: txid);
+      final details = (await _wallet.getTransactionDetails(walletId: walletId, txid: txid)).details;
       final merged = details.outputs.where((o) => o.address == run.address);
       run.outputSats = merged.isEmpty
           ? details.totalOutputSats.toInt()

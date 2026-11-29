@@ -2,15 +2,18 @@ import 'dart:math' as math;
 
 import 'package:bitwindow/pages/explorer/widgets/output_owner.dart';
 import 'package:bitwindow/utils/op_return.dart';
+import 'package:bitwindow/utils/transaction_facts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 class TransactionFlowDiagram extends StatefulWidget {
-  final GetTransactionDetailsResponse details;
+  final DecodedTransaction transaction;
 
-  const TransactionFlowDiagram({super.key, required this.details});
+  const TransactionFlowDiagram({super.key, required this.transaction});
+
+  GetTransactionDetailsResponse get details => transaction.details;
 
   @override
   State<TransactionFlowDiagram> createState() => _TransactionFlowDiagramState();
@@ -290,7 +293,7 @@ class _TransactionFlowDiagramState extends State<TransactionFlowDiagram> {
           context,
           globalPosition,
           _TooltipContent(
-            details: widget.details,
+            transaction: widget.transaction,
             hoveredInputIndex: _hoveredInputIndex,
             hoveredOutputIndex: _hoveredOutputIndex,
             hoveredFee: _hoveredFee,
@@ -307,7 +310,7 @@ class _TransactionFlowDiagramState extends State<TransactionFlowDiagram> {
         context,
         globalPosition,
         _TooltipContent(
-          details: widget.details,
+          transaction: widget.transaction,
           hoveredInputIndex: _hoveredInputIndex,
           hoveredOutputIndex: _hoveredOutputIndex,
           hoveredFee: _hoveredFee,
@@ -319,19 +322,21 @@ class _TransactionFlowDiagramState extends State<TransactionFlowDiagram> {
 }
 
 class _TooltipContent extends StatelessWidget {
-  final GetTransactionDetailsResponse details;
+  final DecodedTransaction transaction;
   final int? hoveredInputIndex;
   final int? hoveredOutputIndex;
   final bool hoveredFee;
   final FormatterProvider formatter;
 
   const _TooltipContent({
-    required this.details,
+    required this.transaction,
     required this.hoveredInputIndex,
     required this.hoveredOutputIndex,
     required this.hoveredFee,
     required this.formatter,
   });
+
+  GetTransactionDetailsResponse get details => transaction.details;
 
   String _truncateAddress(String address) {
     if (address.isEmpty) {
@@ -359,7 +364,7 @@ class _TooltipContent extends StatelessWidget {
           if (input.isCoinbase)
             SailText.secondary12('Coinbase (newly minted)')
           else ...[
-            SailText.secondary12('Value: ${formatter.formatSats(input.valueSats.toInt())}'),
+            SailText.secondary12('Value: ${inputValueText(input)}'),
             const SizedBox(height: 2),
             SailText.secondary12(
               'Address: ${_truncateAddress(input.address)}',
@@ -415,9 +420,9 @@ class _TooltipContent extends StatelessWidget {
         children: [
           SailText.primary12('Transaction Fee', bold: true),
           const SizedBox(height: 4),
-          SailText.secondary12('Fee: ${formatter.formatSats(details.feeSats.toInt())}'),
+          SailText.secondary12('Fee: ${feeText(transaction)}'),
           const SizedBox(height: 2),
-          SailText.secondary12('Rate: ${details.feeRateSatVb.toStringAsFixed(2)} ${activeTicker.feeRate}'),
+          SailText.secondary12('Rate: ${feeRateText(transaction)}'),
           const SizedBox(height: 2),
           SailText.secondary12('Size: ${details.vsizeVbytes} vB'),
         ],

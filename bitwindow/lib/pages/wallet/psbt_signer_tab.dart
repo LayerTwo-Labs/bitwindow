@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:bitwindow/pages/explorer/load_transaction_dialog.dart';
+import 'package:bitwindow/utils/transaction_facts.dart';
 import 'package:bitwindow/signing/psbt_text.dart';
 import 'package:bitwindow/widgets/airgap_psbt_dialog.dart';
 import 'package:flutter/widgets.dart';

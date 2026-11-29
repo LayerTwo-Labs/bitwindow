@@ -7,27 +7,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' as walletpb;
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
 import 'test_utils.dart';
 
+DecodedTransaction _read(walletpb.GetTransactionDetailsResponse details, {bool known = true}) => DecodedTransaction(
+  form: wmpb.DecodedForm.DECODED_FORM_TXID,
+  isPsbt: false,
+  signedInputs: 0,
+  hasFee: known,
+  hasTotalInput: known,
+  details: details,
+);
+
+walletpb.GetTransactionDetailsResponse _details({int confirmations = 3}) => walletpb.GetTransactionDetailsResponse(
+  txid: 'ab' * 32,
+  confirmations: confirmations,
+  version: 2,
+  sizeBytes: 222,
+  vsizeVbytes: 141,
+  weightWu: 561,
+  feeSats: Int64(226),
+  totalInputSats: Int64(100000226),
+  totalOutputSats: Int64(100000000),
+  inputs: [walletpb.TransactionInput(index: 0, prevTxid: 'cd' * 32, valueSats: Int64(100000226))],
+  outputs: [walletpb.TransactionOutput(index: 0, valueSats: Int64(100000000), scriptType: 'witness_v0_keyhash')],
+);
+
 class _WalletRPC implements OrchestratorWalletRPC {
+  Future<DecodedTransaction> Function() read = () async => _read(_details());
+
   @override
-  Future<walletpb.GetTransactionDetailsResponse> getTransactionDetails({
-    required String walletId,
-    required String txid,
-  }) async => walletpb.GetTransactionDetailsResponse(
-    txid: txid,
-    confirmations: 3,
-    version: 2,
-    sizeBytes: 222,
-    vsizeVbytes: 141,
-    weightWu: 561,
-    feeSats: Int64(226),
-    totalInputSats: Int64(100000226),
-    totalOutputSats: Int64(100000000),
-    inputs: [walletpb.TransactionInput(index: 0, prevTxid: 'cd' * 32, valueSats: Int64(100000226))],
-    outputs: [walletpb.TransactionOutput(index: 0, valueSats: Int64(100000000), scriptType: 'witness_v0_keyhash')],
-  );
+  Future<DecodedTransaction> getTransactionDetails({required String walletId, required String txid}) => read();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -35,7 +46,7 @@ class _WalletRPC implements OrchestratorWalletRPC {
 
 class _Orchestrator implements OrchestratorRPC {
   @override
-  final OrchestratorWalletRPC wallet = _WalletRPC();
+  final _WalletRPC wallet = _WalletRPC();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -60,9 +71,12 @@ class _Transactions extends ChangeNotifier implements TransactionProvider {
 void main() {
   final v2 = SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.bitwindowV2);
 
+  late _Orchestrator orchestrator;
+
   setUp(() async {
     await GetIt.I.reset();
-    GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator());
+    orchestrator = _Orchestrator();
+    GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
     GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader());
     GetIt.I.registerSingleton<TransactionProvider>(_Transactions());
     await registerTestDependencies();
@@ -118,7 +132,7 @@ void main() {
             width: 900,
             height: 700,
             child: TxOverviewGroups(
-              details: walletpb.GetTransactionDetailsResponse(txid: 'ab' * 32, confirmations: 1),
+              transaction: _read(walletpb.GetTransactionDetailsResponse(txid: 'ab' * 32, confirmations: 1)),
               walletTx: walletpb.WalletTransaction(
                 txid: 'ab' * 32,
                 confirmations: 1,
@@ -134,5 +148,26 @@ void main() {
 
     expect(find.text('In this wallet'), findsOneWidget);
     expect(find.text('Transaction Info'), findsOneWidget);
+  });
+
+  SailDetailLine line(WidgetTester tester, String label) =>
+      tester.widget(find.byWidgetPredicate((w) => w is SailDetailLine && w.label == label));
+
+  testWidgets('an input the node cannot read leaves the fee unknown', (tester) async {
+    orchestrator.wallet.read = () async => _read(
+      _details()
+        ..feeSats = Int64.ZERO
+        ..totalInputSats = Int64.ZERO
+        ..inputs.single.valueSats = Int64.ZERO,
+      known: false,
+    );
+    await pumpDialog(tester);
+
+    for (final label in ['Fee', 'Fee Rate', 'Total Input']) {
+      expect(line(tester, label).value, 'Unknown', reason: label);
+    }
+    await tester.tap(find.text('Inputs (1)'));
+    await tester.pumpAndSettle();
+    expect(find.byWidgetPredicate((w) => w is SailTableCell && w.value == 'Unknown'), findsNWidgets(2));
   });
 }

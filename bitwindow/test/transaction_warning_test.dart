@@ -32,10 +32,17 @@ class _WalletRPC implements OrchestratorWalletRPC {
   );
 
   @override
-  Future<walletpb.GetTransactionDetailsResponse> getTransactionDetails({
+  Future<DecodedTransaction> getTransactionDetails({
     required String walletId,
     required String txid,
-  }) async => details;
+  }) async => DecodedTransaction(
+    form: wmpb.DecodedForm.DECODED_FORM_TXID,
+    isPsbt: false,
+    signedInputs: 0,
+    hasFee: true,
+    hasTotalInput: true,
+    details: details,
+  );
 
   @override
   Future<DecodedTransaction> decodeTransaction({

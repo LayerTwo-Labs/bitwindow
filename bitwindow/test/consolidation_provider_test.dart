@@ -152,7 +152,7 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
   }
 
   @override
-  Future<GetTransactionDetailsResponse> getTransactionDetails({
+  Future<DecodedTransaction> getTransactionDetails({
     required String walletId,
     required String txid,
   }) async {
@@ -160,10 +160,17 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
     if (failDetails) {
       throw StateError('Core did not return the transaction');
     }
-    return GetTransactionDetailsResponse(
-      vsizeVbytes: 177,
-      totalOutputSats: Int64(99823),
-      outputs: detailOutputs,
+    return DecodedTransaction(
+      form: wmpb.DecodedForm.DECODED_FORM_TXID,
+      isPsbt: false,
+      signedInputs: 0,
+      hasFee: true,
+      hasTotalInput: true,
+      details: GetTransactionDetailsResponse(
+        vsizeVbytes: 177,
+        totalOutputSats: Int64(99823),
+        outputs: detailOutputs,
+      ),
     );
   }
 

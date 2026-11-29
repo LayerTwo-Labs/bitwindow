@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bitwindow/utils/transaction_facts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -191,14 +192,6 @@ class _LoadTransactionDialogState extends State<LoadTransactionDialog> {
   }
 }
 
-/// The fee rate of [decoded], or 'Unknown' when its fee or size is unknown.
-String feeRateText(DecodedTransaction decoded) {
-  if (!decoded.hasFee || decoded.details.vsizeVbytes <= 0) {
-    return 'Unknown';
-  }
-  return '${decoded.details.feeRateSatVb.toStringAsFixed(2)} ${activeTicker.feeRate}';
-}
-
 class _DecodedView extends StatelessWidget {
   final DecodedTransaction decoded;
 
@@ -323,7 +316,7 @@ class _Overview extends StatelessWidget {
           SailDetailLine(
             wrap: true,
             label: 'Fee',
-            value: decoded.hasFee ? formatter.formatSats(details.feeSats.toInt()) : 'Unknown',
+            value: feeText(decoded),
           ),
           SailDetailLine(wrap: true, label: 'Fee Rate', value: feeRateText(decoded)),
         ],
@@ -335,7 +328,7 @@ class _Overview extends StatelessWidget {
           SailDetailLine(
             wrap: true,
             label: 'Total Input',
-            value: decoded.hasTotalInput ? formatter.formatSats(details.totalInputSats.toInt()) : 'Unknown',
+            value: totalInputText(decoded),
           ),
           SailDetailLine(
             wrap: true,

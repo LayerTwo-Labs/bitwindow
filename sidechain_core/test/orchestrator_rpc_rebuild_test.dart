@@ -99,7 +99,7 @@ void main() {
 
       final result = await rpc.wallet.getTransactionDetails(txid: 'aa' * 32, walletId: 'wallet-1');
 
-      expect(result.warningMessage, message.value);
+      expect(result.details.warningMessage, message.value);
     });
   }
 }
