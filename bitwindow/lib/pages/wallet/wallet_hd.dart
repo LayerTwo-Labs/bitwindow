@@ -600,9 +600,14 @@ class AddressTable extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => _table(context, narrow: showWalletUse && constraints.maxWidth < 560),
+  );
+
+  Widget _table(BuildContext context, {required bool narrow}) {
     final formatter = GetIt.I.get<FormatterProvider>();
     final privateKeyColumn = showWalletUse ? 5 : 3;
+    final showPrivateKeys = !showWalletUse || !hidePrivateKeys;
     return SailTable(
       phoneColumns: [0, 1, if (showWalletUse) 3, if (!hidePrivateKeys) privateKeyColumn],
       getRowId: (index) => entries.isEmpty ? 'empty$index' : entries[index].path,
@@ -616,13 +621,18 @@ class AddressTable extends StatelessWidget {
           const SailTableHeaderCell(name: 'Balance'),
         ],
         const SailTableHeaderCell(name: 'Public Key'),
-        const SailTableHeaderCell(name: 'Private Key (WIF)'),
+        if (showPrivateKeys) const SailTableHeaderCell(name: 'Private Key (WIF)'),
       ],
       rowBuilder: (context, row, selected) {
         final entry = entries[row];
         return [
-          SailTableCell(value: entry.path, monospace: true, hugContent: true),
-          _middleCutCell(entry.address, fill: true),
+          SailTableCell(
+            value: narrow ? _chainPath(entry.path) : entry.path,
+            copyValue: entry.path,
+            monospace: true,
+            hugContent: true,
+          ),
+          _middleCutCell(entry.address, fill: !showWalletUse),
           if (showWalletUse) ...[
             SailTableCell(
               value: switch (entry.used) {
@@ -642,9 +652,10 @@ class AddressTable extends StatelessWidget {
             ),
           ],
           _middleCutCell(entry.publicKey),
-          hidePrivateKeys
-              ? SailTableCell(value: '•' * _keyPreviewLength, monospace: true, hugContent: true)
-              : _keyCell(entry.privateKey),
+          if (showPrivateKeys)
+            hidePrivateKeys
+                ? SailTableCell(value: '•' * _keyPreviewLength, monospace: true, hugContent: true)
+                : _keyCell(entry.privateKey),
         ];
       },
       rowCount: entries.isEmpty ? 0 : entries.length,
@@ -655,6 +666,9 @@ class AddressTable extends StatelessWidget {
 
 const _hiddenKey = '••••••••••••••••';
 const _keyPreviewLength = 12;
+
+/// The chain and the index of [path], for a table with no room for the account.
+String _chainPath(String path) => '…/${path.split('/').reversed.take(2).toList().reversed.join('/')}';
 
 /// A private key cell, [_keyPreviewLength] characters wide, that ends with an ellipsis; a copy gives the full key.
 SailTableCell _keyCell(String key) => SailTableCell(

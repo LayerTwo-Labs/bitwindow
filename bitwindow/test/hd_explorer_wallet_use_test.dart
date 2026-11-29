@@ -200,4 +200,17 @@ void main() {
     expect(find.text('No'), findsNothing);
     expect(find.text('—'), findsNWidgets(4));
   });
+
+  testWidgets('the Private Key column of wallet keys shows after Show Private Keys', (tester) async {
+    await pumpExplorer(tester);
+
+    await tester.tap(find.byType(SailRowMenuButton));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Use Wallet');
+    await tap(tester, 'Derive Addresses');
+    expect(find.text('Private Key (WIF)'), findsNothing);
+
+    await tap(tester, 'Show Private Keys');
+    expect(find.text('Private Key (WIF)'), findsOneWidget);
+  });
 }
