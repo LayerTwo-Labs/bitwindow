@@ -54,7 +54,7 @@ Future<void> showSailSidePanel(
         alignment: Alignment.centerRight,
         child: Padding(
           padding: const EdgeInsets.all(SailStyleValues.padding12),
-          child: builder(context, closer(context)),
+          child: Material(type: MaterialType.transparency, child: builder(context, closer(context))),
         ),
       ),
     ),

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show Material, MaterialType;
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
 
@@ -26,7 +27,10 @@ Future<T?> showSailSheet<T>({
         return SailSheet(
           side: side,
           size: size,
-          child: Builder(builder: builder),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Builder(builder: builder),
+          ),
         );
       },
       transitionsBuilder: (ctx, anim, secondary, child) {
