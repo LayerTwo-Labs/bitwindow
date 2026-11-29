@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
+	"github.com/btcsuite/btcd/chaincfg"
 	"github.com/btcsuite/btcd/txscript"
 	"github.com/btcsuite/btcd/wire"
 	"github.com/samber/lo"
@@ -24,6 +25,35 @@ type SendPreview struct {
 	VsizeVBytes int64
 	// Inputs are the coins the send spends. A send that pins them pays FeeSats.
 	Inputs []RequiredInput
+	// Outputs are the outputs of the send, with the change.
+	Outputs []SendPreviewOutput
+}
+
+// SendPreviewOutput is one output of a previewed send. Address is the
+// destination as the request names it, and empty for change and OP_RETURN.
+type SendPreviewOutput struct {
+	Address    string
+	AmountSats int64
+	IsChange   bool
+}
+
+// previewOutputs names the outputs of tx. changePos is -1 for a send with no
+// change.
+func previewOutputs(tx *wire.MsgTx, req SendRequest, changePos int, net *chaincfg.Params) ([]SendPreviewOutput, error) {
+	addresses := make(map[string]string, len(req.DestinationsSats))
+	for address := range req.DestinationsSats {
+		out, err := outputToTxOut(TxOutSpec{Address: address}, net)
+		if err != nil {
+			return nil, err
+		}
+		addresses[string(out.PkScript)] = address
+	}
+	return lo.Map(tx.TxOut, func(out *wire.TxOut, i int) SendPreviewOutput {
+		if i == changePos {
+			return SendPreviewOutput{AmountSats: out.Value, IsChange: true}
+		}
+		return SendPreviewOutput{Address: addresses[string(out.PkScript)], AmountSats: out.Value}
+	}), nil
 }
 
 // signedVsize is the vsize of tx after its inputs are signed. inputWeights
@@ -53,19 +83,19 @@ func refuseExcludedRequiredInputs(req SendRequest) error {
 	return nil
 }
 
-// requireSendPreviewRate refuses a payment preview with no rate. A send with
-// only an OP_RETURN output can take the send default.
-func requireSendPreviewRate(req SendRequest) error {
-	if req.FeeRateSatPerVB <= 0 && len(req.DestinationsSats) > 0 {
-		return connect.NewError(connect.CodeInvalidArgument, "a send preview needs a fee rate")
+// requireSendPreviewFee refuses a payment preview with no rate and no fixed
+// fee. A send with only an OP_RETURN output can take the send default.
+func requireSendPreviewFee(req SendRequest) error {
+	if req.FeeRateSatPerVB <= 0 && req.FixedFeeSats <= 0 && len(req.DestinationsSats) > 0 {
+		return connect.NewError(connect.CodeInvalidArgument, "a send preview needs a fee rate or a fixed fee")
 	}
 	return nil
 }
 
-// PreviewSend funds the send with Core's coin selection at req's fee rate, and
-// reports the fee and size without a signature or a broadcast.
+// PreviewSend builds the send as Send does, at req's fee rate or fixed fee, and
+// reports its coins, outputs, fee and size without a signature or a broadcast.
 func (p *CoreBackend) PreviewSend(ctx context.Context, walletID string, req SendRequest) (_ *SendPreview, err error) {
-	if err := requireSendPreviewRate(req); err != nil {
+	if err := requireSendPreviewFee(req); err != nil {
 		return nil, err
 	}
 	if err := refuseExcludedRequiredInputs(req); err != nil {
@@ -105,7 +135,7 @@ func (p *CoreBackend) PreviewSend(ctx context.Context, walletID string, req Send
 			return nil, err
 		}
 	}
-	outputs, _ := buildSendOutputs(req)
+	outputs, totalDestinationSats := buildSendOutputs(req)
 	inputs := make([]RawInput, 0, len(req.RequiredInputs))
 	for _, in := range req.RequiredInputs {
 		inputs = append(inputs, RawInput{TxID: in.TxID, Vout: in.Vout})
@@ -117,15 +147,24 @@ func (p *CoreBackend) PreviewSend(ctx context.Context, walletID string, req Send
 		return fmt.Sprint(addressKind(addr, p.net()))
 	}))
 	sort.Strings(kinds)
+	if req.FixedFeeSats > 0 {
+		// A fixed-fee send takes its change type from the wallet.
+		kinds = []string{"fixed"}
+	}
 	changeKey := p.net().Name + "|" + name + "|" + strings.Join(kinds, ",")
 	p.previewMu.Lock()
 	changeAddress := p.previewChange[changeKey]
 	p.previewMu.Unlock()
 
-	if inputs, err = p.coinOrderInputs(ctx, walletID, req, inputs, outputs); err != nil {
-		return nil, err
+	var funded *FundRawTransactionResult
+	if req.FixedFeeSats > 0 {
+		funded, err = p.fixedFeeRawTx(ctx, walletID, name, req, inputs, outputs, totalDestinationSats, 0, locktime, changeAddress)
+	} else {
+		if inputs, err = p.coinOrderInputs(ctx, walletID, req, inputs, outputs); err != nil {
+			return nil, err
+		}
+		funded, err = p.fundWithCoreSelection(ctx, walletID, name, req, inputs, outputs, locktime, protect, changeAddress)
 	}
-	funded, err := p.fundWithCoreSelection(ctx, walletID, name, req, inputs, outputs, locktime, protect, changeAddress)
 	if err != nil {
 		return nil, err
 	}
@@ -185,13 +224,19 @@ func (p *CoreBackend) PreviewSend(ctx context.Context, walletID string, req Send
 	if err != nil {
 		return nil, err
 	}
-	return &SendPreview{FeeSats: int64(math.Round(funded.Fee * 1e8)), VsizeVBytes: vsize, Inputs: spent}, nil
+	outs, err := previewOutputs(&tx, req, funded.ChangePos, p.net())
+	if err != nil {
+		return nil, err
+	}
+	return &SendPreview{
+		FeeSats: int64(math.Round(funded.Fee * 1e8)), VsizeVBytes: vsize, Inputs: spent, Outputs: outs,
+	}, nil
 }
 
-// PreviewSend selects coins for the send at req's fee rate, as Send does, and
-// reports the fee and size without a signature or a broadcast.
+// PreviewSend builds the send as Send does, at req's fee rate or fixed fee, and
+// reports its coins, outputs, fee and size without a signature or a broadcast.
 func (p *ElectrumBackend) PreviewSend(ctx context.Context, walletID string, req SendRequest) (*SendPreview, error) {
-	if err := requireSendPreviewRate(req); err != nil {
+	if err := requireSendPreviewFee(req); err != nil {
 		return nil, err
 	}
 	if err := p.requireElectrum(walletID); err != nil {
@@ -201,7 +246,7 @@ func (p *ElectrumBackend) PreviewSend(ctx context.Context, walletID string, req 
 	if err != nil {
 		return nil, err
 	}
-	packet, psbtInputs, _, err := p.buildSendPSBT(ctx, walletID, scan, req)
+	packet, psbtInputs, effect, err := p.buildSendPSBT(ctx, walletID, scan, req)
 	if err != nil {
 		return nil, err
 	}
@@ -231,5 +276,13 @@ func (p *ElectrumBackend) PreviewSend(ctx context.Context, walletID string, req 
 	if err != nil {
 		return nil, err
 	}
-	return &SendPreview{FeeSats: feeSats, VsizeVBytes: vsize, Inputs: spent}, nil
+	changePos := -1
+	if effect.change != nil {
+		changePos = len(packet.UnsignedTx.TxOut) - 1
+	}
+	outs, err := previewOutputs(packet.UnsignedTx, req, changePos, p.params())
+	if err != nil {
+		return nil, err
+	}
+	return &SendPreview{FeeSats: feeSats, VsizeVBytes: vsize, Inputs: spent, Outputs: outs}, nil
 }

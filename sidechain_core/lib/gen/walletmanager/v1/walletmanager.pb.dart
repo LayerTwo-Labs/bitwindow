@@ -5735,6 +5735,7 @@ class PreviewSendRequest extends $pb.GeneratedMessage {
     $core.String? opReturnHex,
     CoinOrder? coinOrder,
     $core.String? subtractFeeFromAddress,
+    $fixnum.Int64? fixedFeeSats,
   }) {
     final result = PreviewSendRequest._();
     if (walletId != null) result.walletId = walletId;
@@ -5747,6 +5748,7 @@ class PreviewSendRequest extends $pb.GeneratedMessage {
     if (opReturnHex != null) result.opReturnHex = opReturnHex;
     if (coinOrder != null) result.coinOrder = coinOrder;
     if (subtractFeeFromAddress != null) result.subtractFeeFromAddress = subtractFeeFromAddress;
+    if (fixedFeeSats != null) result.fixedFeeSats = fixedFeeSats;
     return result;
   }
 
@@ -5776,6 +5778,7 @@ class PreviewSendRequest extends $pb.GeneratedMessage {
     ..aOS(8, _omitFieldNames ? '' : 'opReturnHex')
     ..aE<CoinOrder>(9, _omitFieldNames ? '' : 'coinOrder', enumValues: CoinOrder.values)
     ..aOS(10, _omitFieldNames ? '' : 'subtractFeeFromAddress')
+    ..aInt64(11, _omitFieldNames ? '' : 'fixedFeeSats')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5810,6 +5813,7 @@ class PreviewSendRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   $pb.PbMap<$core.String, $fixnum.Int64> get destinations => $_getMap(1);
 
+  /// A payment preview must have a fee rate or a fixed fee.
   @$pb.TagNumber(3)
   $core.double get feeRateSatPerVbyte => $_getN(2);
   @$pb.TagNumber(3)
@@ -5879,6 +5883,15 @@ class PreviewSendRequest extends $pb.GeneratedMessage {
   $core.bool hasSubtractFeeFromAddress() => $_has(9);
   @$pb.TagNumber(10)
   void clearSubtractFeeFromAddress() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $fixnum.Int64 get fixedFeeSats => $_getI64(10);
+  @$pb.TagNumber(11)
+  set fixedFeeSats($fixnum.Int64 value) => $_setInt64(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasFixedFeeSats() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearFixedFeeSats() => $_clearField(11);
 }
 
 class PreviewSendResponse extends $pb.GeneratedMessage {
@@ -5889,6 +5902,7 @@ class PreviewSendResponse extends $pb.GeneratedMessage {
     $fixnum.Int64? notificationFeeSats,
     UnspentOutput? notificationInput,
     $core.bool? feeIsEstimate,
+    $core.Iterable<PreviewSendOutput>? outputs,
   }) {
     final result = PreviewSendResponse._();
     if (feeSats != null) result.feeSats = feeSats;
@@ -5897,6 +5911,7 @@ class PreviewSendResponse extends $pb.GeneratedMessage {
     if (notificationFeeSats != null) result.notificationFeeSats = notificationFeeSats;
     if (notificationInput != null) result.notificationInput = notificationInput;
     if (feeIsEstimate != null) result.feeIsEstimate = feeIsEstimate;
+    if (outputs != null) result.outputs.addAll(outputs);
     return result;
   }
 
@@ -5918,6 +5933,7 @@ class PreviewSendResponse extends $pb.GeneratedMessage {
     ..aInt64(4, _omitFieldNames ? '' : 'notificationFeeSats')
     ..aOM<UnspentOutput>(5, _omitFieldNames ? '' : 'notificationInput', subBuilder: UnspentOutput.$_createMessage)
     ..aOB(6, _omitFieldNames ? '' : 'feeIsEstimate')
+    ..pPM<PreviewSendOutput>(7, _omitFieldNames ? '' : 'outputs', subBuilder: PreviewSendOutput.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5940,6 +5956,7 @@ class PreviewSendResponse extends $pb.GeneratedMessage {
       _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PreviewSendResponse>(PreviewSendResponse.$_createMessage);
   static PreviewSendResponse? _defaultInstance;
 
+  /// The fee the send pays. A fixed fee grows by change below dust.
   @$pb.TagNumber(1)
   $fixnum.Int64 get feeSats => $_getI64(0);
   @$pb.TagNumber(1)
@@ -5987,8 +6004,8 @@ class PreviewSendResponse extends $pb.GeneratedMessage {
   UnspentOutput ensureNotificationInput() => $_ensure(4);
 
   /// True when fee_sats and notification_fee_sats are estimates: a first BIP47
-  /// payment from a one-coin wallet pays from the notification change, so
-  /// inputs and notification_input stay empty.
+  /// payment can spend the notification change, so inputs, outputs and
+  /// notification_input stay empty.
   @$pb.TagNumber(6)
   $core.bool get feeIsEstimate => $_getBF(5);
   @$pb.TagNumber(6)
@@ -5997,6 +6014,89 @@ class PreviewSendResponse extends $pb.GeneratedMessage {
   $core.bool hasFeeIsEstimate() => $_has(5);
   @$pb.TagNumber(6)
   void clearFeeIsEstimate() => $_clearField(6);
+
+  /// The outputs of the send, with the change.
+  @$pb.TagNumber(7)
+  $pb.PbList<PreviewSendOutput> get outputs => $_getList(6);
+}
+
+class PreviewSendOutput extends $pb.GeneratedMessage {
+  factory PreviewSendOutput({
+    $core.String? address,
+    $fixnum.Int64? amountSats,
+    $core.bool? isChange,
+  }) {
+    final result = PreviewSendOutput._();
+    if (address != null) result.address = address;
+    if (amountSats != null) result.amountSats = amountSats;
+    if (isChange != null) result.isChange = isChange;
+    return result;
+  }
+
+  PreviewSendOutput._();
+
+  factory PreviewSendOutput.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewSendOutput()..mergeFromBuffer(data, registry);
+  factory PreviewSendOutput.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewSendOutput()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'PreviewSendOutput',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: PreviewSendOutput.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'address')
+    ..aInt64(2, _omitFieldNames ? '' : 'amountSats')
+    ..aOB(3, _omitFieldNames ? '' : 'isChange')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewSendOutput clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewSendOutput copyWith(void Function(PreviewSendOutput) updates) =>
+      super.copyWith((message) => updates(message as PreviewSendOutput)) as PreviewSendOutput;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PreviewSendOutput() / PreviewSendOutput.new instead')
+  static PreviewSendOutput create() => PreviewSendOutput._();
+  static $pb.GeneratedMessage $_createMessage() => PreviewSendOutput._();
+  @$core.override
+  PreviewSendOutput createEmptyInstance() => PreviewSendOutput._();
+  @$core.pragma('dart2js:noInline')
+  static PreviewSendOutput getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PreviewSendOutput>(PreviewSendOutput.$_createMessage);
+  static PreviewSendOutput? _defaultInstance;
+
+  /// The destination as the request names it. Empty for change and OP_RETURN.
+  @$pb.TagNumber(1)
+  $core.String get address => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set address($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAddress() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAddress() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get amountSats => $_getI64(1);
+  @$pb.TagNumber(2)
+  set amountSats($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAmountSats() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAmountSats() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get isChange => $_getBF(2);
+  @$pb.TagNumber(3)
+  set isChange($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIsChange() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIsChange() => $_clearField(3);
 }
 
 class SetFrozenCoinsRequest extends $pb.GeneratedMessage {
@@ -14904,8 +15004,9 @@ class WalletManagerServiceApi {
       _client.invoke<SendTransactionResponse>(
           ctx, 'WalletManagerService', 'SendTransaction', request, SendTransactionResponse());
 
-  /// PreviewSend builds a send at a fee rate, with the same coin selection as
-  /// SendTransaction, and reports its fee and size. It broadcasts nothing.
+  /// PreviewSend builds a send at a fee rate or a fixed fee, with the same coin
+  /// selection as SendTransaction, and reports its coins, outputs, fee and size.
+  /// It broadcasts nothing.
   $async.Future<PreviewSendResponse> previewSend($pb.ClientContext? ctx, PreviewSendRequest request) =>
       _client.invoke<PreviewSendResponse>(ctx, 'WalletManagerService', 'PreviewSend', request, PreviewSendResponse());
 

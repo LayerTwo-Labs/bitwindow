@@ -270,8 +270,9 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.SendTransactionResponse.new,
   );
 
-  /// PreviewSend builds a send at a fee rate, with the same coin selection as
-  /// SendTransaction, and reports its fee and size. It broadcasts nothing.
+  /// PreviewSend builds a send at a fee rate or a fixed fee, with the same coin
+  /// selection as SendTransaction, and reports its coins, outputs, fee and size.
+  /// It broadcasts nothing.
   static const previewSend = connect.Spec(
     '/$name/PreviewSend',
     connect.StreamType.unary,

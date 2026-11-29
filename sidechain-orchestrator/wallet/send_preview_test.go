@@ -284,3 +284,144 @@ func TestCoreBackendPreviewSendLetsCorePriceAnOpReturn(t *testing.T) {
 	assert.NotContains(t, opts, "fee_rate", "Core prices a send with no rate")
 	assert.Empty(t, fake.callsFor("sendrawtransaction"))
 }
+
+// fixedFeePreviewFixture is a Core wallet with one 100,000 sat coin. It records
+// the outputs of each createrawtransaction and answers with a real transaction.
+func fixedFeePreviewFixture(t *testing.T) (*CoreBackend, *fakeBitcoind, string) {
+	t.Helper()
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+	net := &chaincfg.RegressionNetParams
+	_, utxos := fundedCoreTx(t, 1, net)
+	utxos[0]["amount"] = 0.001
+	fake.handle("listunspent", func(bitcoindCall) (any, string) { return utxos, "" })
+	fake.handle("getaddressinfo", func(bitcoindCall) (any, string) { return map[string]any{}, "" })
+	fake.handle("gettransaction", func(bitcoindCall) (any, string) { return map[string]any{}, "" })
+	fake.handle("getrawchangeaddress", func(bitcoindCall) (any, string) { return p2wpkhAddr(t, fixedKey(0x99), net), "" })
+	fake.handle("createrawtransaction", func(c bitcoindCall) (any, string) {
+		var inputs []RawInput
+		require.NoError(t, json.Unmarshal(c.Params[0], &inputs))
+		var outputs []map[string]float64
+		require.NoError(t, json.Unmarshal(c.Params[1], &outputs))
+		tx := wire.NewMsgTx(wire.TxVersion)
+		for _, in := range inputs {
+			hash, err := chainhash.NewHashFromStr(in.TxID)
+			require.NoError(t, err)
+			tx.AddTxIn(wire.NewTxIn(wire.NewOutPoint(hash, uint32(in.Vout)), nil, nil))
+		}
+		for _, o := range outputs {
+			for address, btc := range o {
+				out, err := outputToTxOut(TxOutSpec{Address: address, AmountBTC: btc}, net)
+				require.NoError(t, err)
+				tx.AddTxOut(out)
+			}
+		}
+		var buf bytes.Buffer
+		require.NoError(t, tx.SerializeNoWitness(&buf))
+		return hex.EncodeToString(buf.Bytes()), ""
+	})
+	return backend, fake, coreID
+}
+
+func TestCoreBackendPreviewSendBuildsAFixedFee(t *testing.T) {
+	to := p2wpkhAddr(t, fixedKey(0x88), &chaincfg.RegressionNetParams)
+	for _, tc := range []struct {
+		name     string
+		sats     int64
+		subtract bool
+		fee      int64
+		outputs  []SendPreviewOutput
+	}{
+		{"change", 50_000, false, 1_000, []SendPreviewOutput{{Address: to, AmountSats: 50_000}, {AmountSats: 49_000, IsChange: true}}},
+		{"change below dust", 98_700, false, 1_300, []SendPreviewOutput{{Address: to, AmountSats: 98_700}}},
+		{"fee from the amount", 50_000, true, 1_000, []SendPreviewOutput{{Address: to, AmountSats: 49_000}, {AmountSats: 50_000, IsChange: true}}},
+		{"fee from the amount and change below dust", 99_700, true, 1_300, []SendPreviewOutput{{Address: to, AmountSats: 98_700}}},
+		{"no change", 100_000, true, 1_000, []SendPreviewOutput{{Address: to, AmountSats: 99_000}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			backend, fake, coreID := fixedFeePreviewFixture(t)
+			preview, err := backend.PreviewSend(context.Background(), coreID, SendRequest{
+				DestinationsSats:      map[string]int64{to: tc.sats},
+				FixedFeeSats:          1_000,
+				SubtractFeeFromAmount: tc.subtract,
+			})
+			require.NoError(t, err)
+			assert.Equal(t, tc.fee, preview.FeeSats)
+			assert.Equal(t, tc.outputs, preview.Outputs)
+			assert.Equal(t, []RequiredInput{{TxID: strings.Repeat("01", 32), Vout: 1, AmountSats: 100_000}}, preview.Inputs)
+			assert.Empty(t, fake.callsFor("fundrawtransaction"))
+			assert.Empty(t, fake.callsFor("sendrawtransaction"))
+		})
+	}
+}
+
+func TestCoreBackendPreviewSendFixedFeeReusesOneChangeAddress(t *testing.T) {
+	backend, fake, coreID := fixedFeePreviewFixture(t)
+	for range 3 {
+		_, err := backend.PreviewSend(context.Background(), coreID, SendRequest{
+			DestinationsSats: map[string]int64{p2wpkhAddr(t, fixedKey(0x88), &chaincfg.RegressionNetParams): 50_000},
+			FixedFeeSats:     1_000,
+		})
+		require.NoError(t, err)
+	}
+	assert.Len(t, fake.callsFor("getrawchangeaddress"), 1)
+}
+
+func TestCoreBackendPreviewSendRefusesAFixedFeeTheCoinsCannotPay(t *testing.T) {
+	backend, _, coreID := fixedFeePreviewFixture(t)
+	_, err := backend.PreviewSend(context.Background(), coreID, SendRequest{
+		DestinationsSats: map[string]int64{p2wpkhAddr(t, fixedKey(0x88), &chaincfg.RegressionNetParams): 100_000},
+		FixedFeeSats:     1_000,
+	})
+	require.ErrorContains(t, err, "insufficient funds")
+}
+
+func TestCoreBackendPreviewSendNamesAnUpperCaseAddress(t *testing.T) {
+	backend, _, coreID := fixedFeePreviewFixture(t)
+	to := strings.ToUpper(p2wpkhAddr(t, fixedKey(0x88), &chaincfg.RegressionNetParams))
+	preview, err := backend.PreviewSend(context.Background(), coreID, SendRequest{
+		DestinationsSats: map[string]int64{to: 50_000},
+		FixedFeeSats:     1_000,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, to, preview.Outputs[0].Address)
+}
+
+func TestElectrumPreviewSendMatchesAFixedFeeSend(t *testing.T) {
+	const to = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"
+	for _, tc := range []struct {
+		name   string
+		sats   int64
+		change bool
+	}{
+		{"change", 12_000, true},
+		{"change below dust", 13_900, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, fake, w, addr := newElectrumFixture(t)
+			fundManyCoins(fake, addr)
+			req := SendRequest{DestinationsSats: map[string]int64{to: tc.sats}, FixedFeeSats: 1_000}
+
+			preview, err := p.PreviewSend(context.Background(), w.ID, req)
+			require.NoError(t, err)
+			assert.Empty(t, fake.broadcast, "a preview broadcasts nothing")
+			req.RequiredInputs = preview.Inputs
+			_, err = p.Send(context.Background(), w.ID, req)
+			require.NoError(t, err)
+			raw, err := hex.DecodeString(fake.broadcast[0])
+			require.NoError(t, err)
+			var tx wire.MsgTx
+			require.NoError(t, tx.Deserialize(bytes.NewReader(raw)))
+
+			require.Len(t, preview.Outputs, len(tx.TxOut))
+			paid := int64(len(tx.TxIn)) * previewCoinSats
+			for i, out := range tx.TxOut {
+				assert.Equal(t, out.Value, preview.Outputs[i].AmountSats)
+				paid -= out.Value
+			}
+			assert.Equal(t, paid, preview.FeeSats, "the send pays the fee the preview showed")
+			assert.Equal(t, SendPreviewOutput{Address: to, AmountSats: tc.sats}, preview.Outputs[0])
+			assert.Equal(t, tc.change, preview.Outputs[len(preview.Outputs)-1].IsChange)
+		})
+	}
+}

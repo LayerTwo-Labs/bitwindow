@@ -459,6 +459,52 @@ func TestFixedFeeBip47RejectsAnUnfundedPayment(t *testing.T) {
 	require.Zero(t, preview.NotificationFeeSats)
 }
 
+// TestPreviewSendMatchesAFixedFeeBroadcast previews fixed-fee sends and holds
+// each preview to the transaction in the mempool of Core.
+func TestPreviewSendMatchesAFixedFeeBroadcast(t *testing.T) {
+	h := testharness.New(t, 1)
+	defer h.Close()
+	node := h.Nodes[0]
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	client := node.WalletClient
+	smallID, to := smallCoinWallet(ctx, t, node, 5)
+
+	for _, tc := range []struct {
+		name     string
+		sats     int64
+		subtract bool
+		feeSats  int64
+	}{
+		{"change", 50_000, false, 1_000},
+		{"change below dust", 98_700, false, 1_300},
+		{"fee from the amount and change below dust", 99_700, true, 1_300},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			send := map[string]int64{to: tc.sats}
+			preview, err := client.PreviewSend(ctx, &pb.PreviewSendRequest{
+				WalletId: smallID, Destinations: send, FixedFeeSats: 1_000, SubtractFeeFromAmount: tc.subtract,
+			})
+			require.NoError(t, err)
+			require.Equal(t, tc.feeSats, preview.FeeSats)
+			sent, err := client.SendTransaction(ctx, &pb.SendTransactionRequest{
+				WalletId: smallID, Destinations: send, FixedFeeSats: 1_000, SubtractFeeFromAmount: tc.subtract,
+				RequiredInputs: preview.Inputs,
+			})
+			require.NoError(t, err)
+			entry, err := node.CoreRPC.GetMempoolEntry(ctx, sent.Txid)
+			require.NoError(t, err)
+			assert.Equal(t, preview.FeeSats, int64(math.Round(entry.Fees.Base*1e8)))
+			tx, err := node.CoreRPC.GetRawTransaction(ctx, sent.Txid)
+			require.NoError(t, err)
+			require.Len(t, tx.Vout, len(preview.Outputs))
+			for i, out := range tx.Vout {
+				assert.Equal(t, preview.Outputs[i].AmountSats, int64(math.Round(out.Value*1e8)))
+			}
+		})
+	}
+}
+
 // TestPreviewSendMatchesAnOpReturnBroadcast previews an OP_RETURN send with no
 // rate, and holds the preview to the transaction in the mempool of Core.
 func TestPreviewSendMatchesAnOpReturnBroadcast(t *testing.T) {

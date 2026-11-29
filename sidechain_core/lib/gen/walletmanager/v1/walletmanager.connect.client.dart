@@ -608,8 +608,9 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
-  /// PreviewSend builds a send at a fee rate, with the same coin selection as
-  /// SendTransaction, and reports its fee and size. It broadcasts nothing.
+  /// PreviewSend builds a send at a fee rate or a fixed fee, with the same coin
+  /// selection as SendTransaction, and reports its coins, outputs, fee and size.
+  /// It broadcasts nothing.
   Future<walletmanagerv1walletmanager.PreviewSendResponse> previewSend(
     walletmanagerv1walletmanager.PreviewSendRequest input, {
     connect.Headers? headers,

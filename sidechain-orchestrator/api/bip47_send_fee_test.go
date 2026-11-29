@@ -538,6 +538,62 @@ func TestPreviewSendBip47OneCoinGivesAnEstimate(t *testing.T) {
 	assert.Len(t, chain.broadcast, 2, "the notification and the payment both go out")
 }
 
+// A fixed-fee payment with no picked coins can spend the notification change,
+// so its preview counts the notification and pins no coin.
+func TestPreviewSendBip47FixedFeeCountsTheNotification(t *testing.T) {
+	log := zerolog.New(zerolog.NewTestWriter(t))
+	svc := wallet.NewService(t.TempDir(), log)
+	svc.SetNetwork("signet")
+	require.NoError(t, svc.Init())
+	t.Cleanup(func() { svc.Close() })
+
+	w, err := svc.CreateElectrumWallet("E", nil, nil, "", "", "", "", 0, "")
+	require.NoError(t, err)
+	net := &chaincfg.SigNetParams
+	addrs, err := wallet.DeriveBIP84Addresses(w.Master.SeedHex, net, 0, 1)
+	require.NoError(t, err)
+	chain := newBip47TestChain(t, addrs[0], 500_000, 5)
+	chain.addCoin(t, 300_000)
+	eb := wallet.NewElectrumBackend(svc, chain, wallet.StaticParams(net), log)
+	h := NewWalletHandler(svc)
+	h.SetEngine(wallet.NewWalletEngine(svc, wallet.NewBackendRouter(svc, nil, eb), wallet.StaticParams(net), log))
+	h.SetBip47StateStore(bip47state.NewStore(t.TempDir()))
+	recipient, err := bip47.PaymentCodeFromSeed(strings.Repeat("ab", 32), net)
+	require.NoError(t, err)
+	code := recipient.Base58()
+
+	req := &pb.PreviewSendRequest{WalletId: w.ID, Destinations: map[string]int64{code: 50_000}, FixedFeeSats: 1_000}
+	resp, err := h.PreviewSend(context.Background(), req)
+	require.NoError(t, err)
+	assert.True(t, resp.FeeIsEstimate)
+	assert.Equal(t, int64(1_000), resp.FeeSats)
+	assert.Positive(t, resp.NotificationFeeSats)
+	assert.Empty(t, resp.Inputs)
+	assert.Empty(t, resp.Outputs)
+
+	coins, err := h.ListUnspent(context.Background(), &pb.ListUnspentRequest{WalletId: w.ID})
+	require.NoError(t, err)
+	for _, u := range coins.Utxos {
+		if u.AmountSats == 500_000 {
+			req.RequiredInputs = append(req.RequiredInputs, u)
+		}
+	}
+	require.Len(t, req.RequiredInputs, 1)
+	resp, err = h.PreviewSend(context.Background(), req)
+	require.NoError(t, err)
+	assert.False(t, resp.FeeIsEstimate, "a payment with picked coins is exact")
+	require.Len(t, resp.Outputs, 2)
+	assert.Equal(t, code, resp.Outputs[0].Address, "the payment shows the payment code")
+	assert.True(t, resp.Outputs[1].IsChange)
+
+	// The coins pay the payment, but not the notification too.
+	_, err = h.PreviewSend(context.Background(), &pb.PreviewSendRequest{
+		WalletId: w.ID, Destinations: map[string]int64{code: 798_500}, FixedFeeSats: 1_000,
+	})
+	require.ErrorContains(t, err, "insufficient funds")
+	assert.Empty(t, chain.broadcast)
+}
+
 // The notification of a one-coin wallet takes its fee and dust from the coin
 // first, so a payment that needs the whole coin must not pass the preview.
 func TestPreviewSendBip47OneCoinRefusesWhatTheChangeCannotPay(t *testing.T) {

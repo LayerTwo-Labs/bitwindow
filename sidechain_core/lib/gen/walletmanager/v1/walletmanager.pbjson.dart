@@ -1409,8 +1409,10 @@ const PreviewSendRequest$json = {
     {'1': 'op_return_hex', '3': 8, '4': 1, '5': 9, '10': 'opReturnHex'},
     {'1': 'coin_order', '3': 9, '4': 1, '5': 14, '6': '.walletmanager.v1.CoinOrder', '10': 'coinOrder'},
     {'1': 'subtract_fee_from_address', '3': 10, '4': 1, '5': 9, '10': 'subtractFeeFromAddress'},
+    {'1': 'fixed_fee_sats', '3': 11, '4': 1, '5': 3, '10': 'fixedFeeSats'},
   ],
   '3': [PreviewSendRequest_DestinationsEntry$json],
+  '7': {},
 };
 
 @$core.Deprecated('Use previewSendRequestDescriptor instead')
@@ -1435,8 +1437,11 @@ final $typed_data.Uint8List previewSendRequestDescriptor =
         '5vdGlmaWNhdGlvbk9ubHkSIgoNb3BfcmV0dXJuX2hleBgIIAEoCVILb3BSZXR1cm5IZXgSOgoK'
         'Y29pbl9vcmRlchgJIAEoDjIbLndhbGxldG1hbmFnZXIudjEuQ29pbk9yZGVyUgljb2luT3JkZX'
         'ISOQoZc3VidHJhY3RfZmVlX2Zyb21fYWRkcmVzcxgKIAEoCVIWc3VidHJhY3RGZWVGcm9tQWRk'
-        'cmVzcxo/ChFEZXN0aW5hdGlvbnNFbnRyeRIQCgNrZXkYASABKAlSA2tleRIUCgV2YWx1ZRgCIA'
-        'EoA1IFdmFsdWU6AjgB');
+        'cmVzcxIkCg5maXhlZF9mZWVfc2F0cxgLIAEoA1IMZml4ZWRGZWVTYXRzGj8KEURlc3RpbmF0aW'
+        '9uc0VudHJ5EhAKA2tleRgBIAEoCVIDa2V5EhQKBXZhbHVlGAIgASgDUgV2YWx1ZToCOAE6iQG6'
+        'SIUBGoIBCgxwcmV2aWV3LmZlZXMSMnRoZSByZXF1ZXN0IGNhbm5vdCBzZXQgYm90aCBmZWUgcm'
+        'F0ZSBhbmQgZml4ZWQgZmVlGj50aGlzLmZlZV9yYXRlX3NhdF9wZXJfdmJ5dGUgPD0gMC4wIHx8'
+        'IHRoaXMuZml4ZWRfZmVlX3NhdHMgPD0gMA==');
 
 @$core.Deprecated('Use previewSendResponseDescriptor instead')
 const PreviewSendResponse$json = {
@@ -1455,6 +1460,7 @@ const PreviewSendResponse$json = {
       '10': 'notificationInput'
     },
     {'1': 'fee_is_estimate', '3': 6, '4': 1, '5': 8, '10': 'feeIsEstimate'},
+    {'1': 'outputs', '3': 7, '4': 3, '5': 11, '6': '.walletmanager.v1.PreviewSendOutput', '10': 'outputs'},
   ],
 };
 
@@ -1465,7 +1471,23 @@ final $typed_data.Uint8List previewSendResponseDescriptor =
         'YWdlci52MS5VbnNwZW50T3V0cHV0UgZpbnB1dHMSMgoVbm90aWZpY2F0aW9uX2ZlZV9zYXRzGA'
         'QgASgDUhNub3RpZmljYXRpb25GZWVTYXRzEk4KEm5vdGlmaWNhdGlvbl9pbnB1dBgFIAEoCzIf'
         'LndhbGxldG1hbmFnZXIudjEuVW5zcGVudE91dHB1dFIRbm90aWZpY2F0aW9uSW5wdXQSJgoPZm'
-        'VlX2lzX2VzdGltYXRlGAYgASgIUg1mZWVJc0VzdGltYXRl');
+        'VlX2lzX2VzdGltYXRlGAYgASgIUg1mZWVJc0VzdGltYXRlEj0KB291dHB1dHMYByADKAsyIy53'
+        'YWxsZXRtYW5hZ2VyLnYxLlByZXZpZXdTZW5kT3V0cHV0UgdvdXRwdXRz');
+
+@$core.Deprecated('Use previewSendOutputDescriptor instead')
+const PreviewSendOutput$json = {
+  '1': 'PreviewSendOutput',
+  '2': [
+    {'1': 'address', '3': 1, '4': 1, '5': 9, '10': 'address'},
+    {'1': 'amount_sats', '3': 2, '4': 1, '5': 3, '10': 'amountSats'},
+    {'1': 'is_change', '3': 3, '4': 1, '5': 8, '10': 'isChange'},
+  ],
+};
+
+/// Descriptor for `PreviewSendOutput`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List previewSendOutputDescriptor =
+    $convert.base64Decode('ChFQcmV2aWV3U2VuZE91dHB1dBIYCgdhZGRyZXNzGAEgASgJUgdhZGRyZXNzEh8KC2Ftb3VudF'
+        '9zYXRzGAIgASgDUgphbW91bnRTYXRzEhsKCWlzX2NoYW5nZRgDIAEoCFIIaXNDaGFuZ2U=');
 
 @$core.Deprecated('Use setFrozenCoinsRequestDescriptor instead')
 const SetFrozenCoinsRequest$json = {
@@ -3641,6 +3663,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> WalletMana
   '.walletmanager.v1.PreviewSendRequest': PreviewSendRequest$json,
   '.walletmanager.v1.PreviewSendRequest.DestinationsEntry': PreviewSendRequest_DestinationsEntry$json,
   '.walletmanager.v1.PreviewSendResponse': PreviewSendResponse$json,
+  '.walletmanager.v1.PreviewSendOutput': PreviewSendOutput$json,
   '.walletmanager.v1.SetFrozenCoinsRequest': SetFrozenCoinsRequest$json,
   '.walletmanager.v1.FrozenOutpoint': FrozenOutpoint$json,
   '.google.protobuf.Empty': $1.Empty$json,

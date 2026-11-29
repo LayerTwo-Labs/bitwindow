@@ -63,8 +63,9 @@ service WalletManagerService {
   rpc EstimateFee(EstimateFeeRequest) returns (EstimateFeeResponse);
   rpc GetNewAddress(GetNewAddressRequest) returns (GetNewAddressResponse);
   rpc SendTransaction(SendTransactionRequest) returns (SendTransactionResponse);
-  // PreviewSend builds a send at a fee rate, with the same coin selection as
-  // SendTransaction, and reports its fee and size. It broadcasts nothing.
+  // PreviewSend builds a send at a fee rate or a fixed fee, with the same coin
+  // selection as SendTransaction, and reports its coins, outputs, fee and size.
+  // It broadcasts nothing.
   rpc PreviewSend(PreviewSendRequest) returns (PreviewSendResponse);
   // SetFrozenCoins records the coins the frontend froze. Every send after it
   // leaves those coins alone, and Bitcoin Core holds them locked for the
@@ -806,9 +807,16 @@ message SendTransactionResponse {
 }
 
 message PreviewSendRequest {
+  option (buf.validate.message).cel = {
+    id: "preview.fees"
+    message: "the request cannot set both fee rate and fixed fee"
+    expression: "this.fee_rate_sat_per_vbyte <= 0.0 || this.fixed_fee_sats <= 0"
+  };
+
   string wallet_id = 1;  // empty = active wallet
   map<string, int64> destinations = 2;  // address -> satoshis
-  double fee_rate_sat_per_vbyte = 3;  // must be above 0 for a payment preview
+  // A payment preview must have a fee rate or a fixed fee.
+  double fee_rate_sat_per_vbyte = 3;
   bool subtract_fee_from_amount = 4;
   repeated UnspentOutput required_inputs = 5;
   bool allow_replay = 6;
@@ -820,9 +828,11 @@ message PreviewSendRequest {
   CoinOrder coin_order = 9;
   // The destination whose amount pays the fee. Setting it subtracts the fee.
   string subtract_fee_from_address = 10;
+  int64 fixed_fee_sats = 11;
 }
 
 message PreviewSendResponse {
+  // The fee the send pays. A fixed fee grows by change below dust.
   int64 fee_sats = 1;
   // Size of the signed transaction.
   int64 vsize_vbytes = 2;
@@ -834,9 +844,18 @@ message PreviewSendResponse {
   // The coin the notification spends. Unset when the send publishes none.
   UnspentOutput notification_input = 5;
   // True when fee_sats and notification_fee_sats are estimates: a first BIP47
-  // payment from a one-coin wallet pays from the notification change, so
-  // inputs and notification_input stay empty.
+  // payment can spend the notification change, so inputs, outputs and
+  // notification_input stay empty.
   bool fee_is_estimate = 6;
+  // The outputs of the send, with the change.
+  repeated PreviewSendOutput outputs = 7;
+}
+
+message PreviewSendOutput {
+  // The destination as the request names it. Empty for change and OP_RETURN.
+  string address = 1;
+  int64 amount_sats = 2;
+  bool is_change = 3;
 }
 
 message SetFrozenCoinsRequest {

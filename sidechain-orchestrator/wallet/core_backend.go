@@ -1066,11 +1066,11 @@ func (p *CoreBackend) Send(ctx context.Context, walletID string, req SendRequest
 	}
 
 	if req.FixedFeeSats > 0 {
-		rawHex, err := p.fixedFeeRawTx(ctx, walletID, name, req, inputs, outputs, totalDestinationSats, externalSats, locktime)
+		built, err := p.fixedFeeRawTx(ctx, walletID, name, req, inputs, outputs, totalDestinationSats, externalSats, locktime, "")
 		if err != nil {
 			return "", err
 		}
-		return p.signAndBroadcast(ctx, name, rawHex, len(req.ExternalInputs) > 0)
+		return p.signAndBroadcast(ctx, name, built.Hex, len(req.ExternalInputs) > 0)
 	}
 
 	if len(req.ExternalInputs) == 0 {
@@ -1087,22 +1087,23 @@ func (p *CoreBackend) Send(ctx context.Context, walletID string, req SendRequest
 
 // fixedFeeRawTx builds the unsigned transaction of a fixed-fee send: the given
 // inputs, or more of the largest coins when no input is pinned, and change
-// above dust.
+// above dust. An empty changeAddress takes a new one from the wallet.
 func (p *CoreBackend) fixedFeeRawTx(
 	ctx context.Context, walletID, name string, req SendRequest, inputs []RawInput, outputs []TxOutSpec,
 	totalDestinationSats, externalSats int64, locktime uint32,
-) (string, error) {
+	changeAddress string,
+) (*FundRawTransactionResult, error) {
 	feeOnTopSats := req.FixedFeeSats
 	payerIndex, err := singleFeePayerIndex(req, outputs)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	if payerIndex >= 0 {
 		outputs = slices.Clone(outputs)
 		payment := &outputs[payerIndex]
 		paymentSats := req.DestinationsSats[payment.Address] - req.FixedFeeSats
 		if minimumSats := dustForOutput(*payment, p.net()); paymentSats < minimumSats {
-			return "", connect.Errorf(connect.CodeInvalidArgument, "payment after the fee must be at least %d sats", minimumSats)
+			return nil, connect.Errorf(connect.CodeInvalidArgument, "payment after the fee must be at least %d sats", minimumSats)
 		}
 		payment.AmountBTC = float64(paymentSats) / 1e8
 		feeOnTopSats = 0
@@ -1115,7 +1116,7 @@ func (p *CoreBackend) fixedFeeRawTx(
 		// and burn the difference as fee.
 		requiredSats, err := p.requiredInputValueSats(ctx, name, req.RequiredInputs)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		selectedInputAmountSats += requiredSats
 	}
@@ -1126,7 +1127,7 @@ func (p *CoreBackend) fixedFeeRawTx(
 			ctx, walletID, neededSats-selectedInputAmountSats, req.CoinOrder,
 		)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		inputs = append(inputs, extra...)
 		selectedInputAmountSats += extraSats
@@ -1134,22 +1135,29 @@ func (p *CoreBackend) fixedFeeRawTx(
 
 	changeSats := selectedInputAmountSats - neededSats
 	if changeSats < 0 {
-		return "", fmt.Errorf(
+		return nil, fmt.Errorf(
 			"insufficient selected inputs: need %d sats, have %d sats",
 			neededSats,
 			selectedInputAmountSats,
 		)
 	}
 
-	if changeSats >= 546 {
-		changeAddress, err := p.NextChangeAddress(ctx, walletID)
-		if err != nil {
-			return "", fmt.Errorf("get raw change address: %w", err)
+	feeSats, changePos := req.FixedFeeSats+changeSats, -1
+	if changeSats >= fixedFeeChangeDustSats {
+		if changeAddress == "" {
+			if changeAddress, err = p.NextChangeAddress(ctx, walletID); err != nil {
+				return nil, fmt.Errorf("get raw change address: %w", err)
+			}
 		}
+		feeSats, changePos = req.FixedFeeSats, len(outputs)
 		outputs = append(outputs, TxOutSpec{Address: changeAddress, AmountBTC: float64(changeSats) / 1e8})
 	}
 
-	return p.createRawTx(ctx, req, inputs, outputs, locktime)
+	rawHex, err := p.createRawTx(ctx, req, inputs, outputs, locktime)
+	if err != nil {
+		return nil, err
+	}
+	return &FundRawTransactionResult{Hex: rawHex, Fee: float64(feeSats) / 1e8, ChangePos: changePos}, nil
 }
 
 // fundWithCoreSelection lets Core add inputs, change and the fee to the send.
@@ -1479,11 +1487,11 @@ func (p *CoreBackend) CreatePSBT(ctx context.Context, walletID string, req SendR
 		options["subtractFeeFromOutputs"] = payerIndexes
 	}
 	if req.FixedFeeSats > 0 {
-		rawHex, err := p.fixedFeeRawTx(ctx, walletID, name, req, inputs, outputs, totalDestinationSats, 0, locktime)
+		built, err := p.fixedFeeRawTx(ctx, walletID, name, req, inputs, outputs, totalDestinationSats, 0, locktime, "")
 		if err != nil {
 			return "", err
 		}
-		unsigned, err := psbtFromRawTx(rawHex)
+		unsigned, err := psbtFromRawTx(built.Hex)
 		if err != nil {
 			return "", err
 		}

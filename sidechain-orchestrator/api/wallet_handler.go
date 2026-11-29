@@ -1155,7 +1155,24 @@ func mapRequiredInputs(inputs []*pb.UnspentOutput) []wallet.RequiredInput {
 	})
 }
 
+// paymentCodeOf is the BIP47 payment code in before that became address in
+// after, or address itself.
+func paymentCodeOf(address string, before, after map[string]int64) string {
+	if _, ok := before[address]; ok || address == "" {
+		return address
+	}
+	for code := range before {
+		if _, ok := after[code]; !ok {
+			return code
+		}
+	}
+	return address
+}
+
 func (h *WalletHandler) PreviewSend(ctx context.Context, req *pb.PreviewSendRequest) (*pb.PreviewSendResponse, error) {
+	if err := protovalidate.Validate(req); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
 	if len(req.Destinations) == 0 && req.OpReturnHex == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "must provide at least one destination or an OP_RETURN payload")
 	}
@@ -1195,7 +1212,18 @@ func (h *WalletHandler) PreviewSend(ctx context.Context, req *pb.PreviewSendRequ
 			return nil, err
 		}
 		notificationCoinSats = int64(math.Round(coin.Amount * 1e8))
-		resp.FeeIsEstimate = len(coins) < 2
+		// A fixed-fee payment with no picked coins can spend the notification change.
+		unpinnedFixedFee := req.FixedFeeSats > 0 && len(requiredInputs) == 0
+		resp.FeeIsEstimate = len(coins) < 2 || unpinnedFixedFee
+		if unpinnedFixedFee {
+			if err := h.checkFixedBip47Funds(ctx, walletID, wallet.SendRequest{
+				DestinationsSats:      destinations,
+				FixedFeeSats:          req.FixedFeeSats,
+				SubtractFeeFromAmount: req.SubtractFeeFromAmount || req.SubtractFeeFromAddress != "",
+			}, feeSats+bip47NotificationDustSats); err != nil {
+				return nil, err
+			}
+		}
 		if !resp.FeeIsEstimate {
 			resp.NotificationInput = &pb.UnspentOutput{Txid: coin.TxID, Vout: int32(coin.Vout), AmountSats: notificationCoinSats}
 			excluded = []wallet.RequiredInput{{TxID: coin.TxID, Vout: coin.Vout, AmountSats: notificationCoinSats}}
@@ -1209,6 +1237,7 @@ func (h *WalletHandler) PreviewSend(ctx context.Context, req *pb.PreviewSendRequ
 	preview, err := h.engine.Backend().PreviewSend(ctx, walletID, wallet.SendRequest{
 		DestinationsSats:      destinations,
 		FeeRateSatPerVB:       req.FeeRateSatPerVbyte,
+		FixedFeeSats:          req.FixedFeeSats,
 		OpReturnHex:           req.OpReturnHex,
 		SubtractFeeFromAmount: subtractFee,
 		SubtractFeeFrom:       feePayerAfter(req.SubtractFeeFromAddress, req.Destinations, destinations),
@@ -1224,7 +1253,7 @@ func (h *WalletHandler) PreviewSend(ctx context.Context, req *pb.PreviewSendRequ
 	resp.VsizeVbytes = preview.VsizeVBytes
 	// The payment of a one-coin wallet spends the notification change, so the
 	// notification fee and dust leave the coin first.
-	if resp.FeeIsEstimate {
+	if resp.FeeIsEstimate && req.FixedFeeSats <= 0 {
 		changeSats := notificationCoinSats - resp.NotificationFeeSats - bip47NotificationDustSats
 		needSats := lo.Sum(lo.Values(destinations))
 		if !subtractFee {
@@ -1238,6 +1267,13 @@ func (h *WalletHandler) PreviewSend(ctx context.Context, req *pb.PreviewSendRequ
 	if !resp.FeeIsEstimate {
 		resp.Inputs = lo.Map(preview.Inputs, func(in wallet.RequiredInput, _ int) *pb.UnspentOutput {
 			return &pb.UnspentOutput{Txid: in.TxID, Vout: int32(in.Vout), AmountSats: in.AmountSats}
+		})
+		resp.Outputs = lo.Map(preview.Outputs, func(out wallet.SendPreviewOutput, _ int) *pb.PreviewSendOutput {
+			return &pb.PreviewSendOutput{
+				Address:    paymentCodeOf(out.Address, req.Destinations, destinations),
+				AmountSats: out.AmountSats,
+				IsChange:   out.IsChange,
+			}
 		})
 	}
 	return resp, nil

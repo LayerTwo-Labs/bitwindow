@@ -895,8 +895,9 @@ type WalletManagerServiceClient interface {
 	EstimateFee(context.Context, *v1.EstimateFeeRequest) (*v1.EstimateFeeResponse, error)
 	GetNewAddress(context.Context, *v1.GetNewAddressRequest) (*v1.GetNewAddressResponse, error)
 	SendTransaction(context.Context, *v1.SendTransactionRequest) (*v1.SendTransactionResponse, error)
-	// PreviewSend builds a send at a fee rate, with the same coin selection as
-	// SendTransaction, and reports its fee and size. It broadcasts nothing.
+	// PreviewSend builds a send at a fee rate or a fixed fee, with the same coin
+	// selection as SendTransaction, and reports its coins, outputs, fee and size.
+	// It broadcasts nothing.
 	PreviewSend(context.Context, *v1.PreviewSendRequest) (*v1.PreviewSendResponse, error)
 	// SetFrozenCoins records the coins the frontend froze. Every send after it
 	// leaves those coins alone, and Bitcoin Core holds them locked for the
@@ -1116,8 +1117,9 @@ type WalletManagerServiceHandler interface {
 	EstimateFee(context.Context, *v1.EstimateFeeRequest) (*v1.EstimateFeeResponse, error)
 	GetNewAddress(context.Context, *v1.GetNewAddressRequest) (*v1.GetNewAddressResponse, error)
 	SendTransaction(context.Context, *v1.SendTransactionRequest) (*v1.SendTransactionResponse, error)
-	// PreviewSend builds a send at a fee rate, with the same coin selection as
-	// SendTransaction, and reports its fee and size. It broadcasts nothing.
+	// PreviewSend builds a send at a fee rate or a fixed fee, with the same coin
+	// selection as SendTransaction, and reports its coins, outputs, fee and size.
+	// It broadcasts nothing.
 	PreviewSend(context.Context, *v1.PreviewSendRequest) (*v1.PreviewSendResponse, error)
 	// SetFrozenCoins records the coins the frontend froze. Every send after it
 	// leaves those coins alone, and Bitcoin Core holds them locked for the
