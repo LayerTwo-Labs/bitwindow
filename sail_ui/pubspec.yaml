@@ -33,7 +33,8 @@ dependencies:
     path: ../sidechain_core
   skeletonizer:
     path: ../third_party/skeletonizer
-  window_manager: ^0.6.0
+  # 0.6 lets a raw WM_CLOSE past setPreventClose on Windows.
+  window_manager: ^0.5.2
 
 dev_dependencies:
   flutter_test:
