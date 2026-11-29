@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
+
+	"github.com/samber/lo"
 )
 
 // WalletFile is the top-level structure stored in wallet.json.
@@ -94,6 +96,14 @@ type MultisigCosigner struct {
 
 // Held reports whether this wallet holds the cosigner's private key.
 func (c MultisigCosigner) Held() bool { return c.Mnemonic != "" || c.Xprv != "" }
+
+// holdsQuorum reports whether the wallet signs a transaction with its own keys.
+func (w *WalletData) holdsQuorum() bool {
+	if w.Multisig == nil {
+		return !w.IsWatchOnly()
+	}
+	return lo.CountBy(w.Multisig.Cosigners, MultisigCosigner.Held) >= w.Multisig.M
+}
 
 // IsHardware reports whether this cosigner signs on a USB hardware device.
 func (c MultisigCosigner) IsHardware() bool { return c.HardwareDeviceType != "" }

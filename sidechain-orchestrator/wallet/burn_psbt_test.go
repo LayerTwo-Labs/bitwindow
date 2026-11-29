@@ -35,7 +35,7 @@ func testBurnPSBT(t *testing.T, multisig bool) {
 	var w *WalletData
 	var err error
 	if multisig {
-		w, err = svc.CreateElectrumMultisig("Burn", nil, 2, 3, "wsh", []MultisigCosigner{
+		w, err = svc.CreateMultisig(WalletTypeElectrum, "Burn", nil, 2, 3, "wsh", []MultisigCosigner{
 			multisigTestCosigner(t, params, 0, true),
 			multisigTestCosigner(t, params, 1, true),
 			multisigTestCosigner(t, params, 2, false),

@@ -135,11 +135,11 @@ func (e *WalletEngine) SignPSBT(ctx context.Context, walletID, psbtBase64 string
 
 // SignPSBTWithCosigner adds a single multisig cosigner's signature to a PSBT.
 func (e *WalletEngine) SignPSBTWithCosigner(ctx context.Context, walletID, psbtBase64, cosignerXpub string) (string, error) {
-	eb, err := e.electrumBackend()
+	b, err := e.psbtBackend(walletID)
 	if err != nil {
 		return "", err
 	}
-	return eb.SignPSBTWithCosigner(ctx, walletID, psbtBase64, cosignerXpub)
+	return b.SignPSBTWithCosigner(ctx, walletID, psbtBase64, cosignerXpub)
 }
 
 // CombinePSBT merges cosigner PSBTs of the same transaction.

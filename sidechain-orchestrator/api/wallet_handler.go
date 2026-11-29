@@ -143,6 +143,13 @@ func (h *WalletHandler) GetWalletStatus(ctx context.Context, req *pb.GetWalletSt
 }
 
 func (h *WalletHandler) GenerateWallet(ctx context.Context, req *pb.GenerateWalletRequest) (*pb.GenerateWalletResponse, error) {
+	if req.PrivateDescriptor != "" {
+		w, err := h.svc.CreateDescriptorWallet(req.Name, nil, req.PrivateDescriptor, wallet.WalletTypeBitcoinCore)
+		if err != nil {
+			return nil, rpcError(err)
+		}
+		return &pb.GenerateWalletResponse{WalletId: w.ID}, nil
+	}
 	account, path, err := wallet.ResolveCreateDerivationPath(req.Account, req.DerivationPath)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
@@ -450,7 +457,7 @@ func (h *WalletHandler) CreateElectrumWallet(ctx context.Context, req *pb.Create
 		return nil, err
 	}
 	if req.PrivateDescriptor != "" {
-		w, err := h.svc.CreateElectrumDescriptorWallet(req.Name, gradient, req.PrivateDescriptor)
+		w, err := h.svc.CreateDescriptorWallet(req.Name, gradient, req.PrivateDescriptor, wallet.WalletTypeElectrum)
 		if err != nil {
 			return nil, rpcError(err)
 		}
@@ -488,9 +495,15 @@ func (h *WalletHandler) CreateElectrumWallet(ctx context.Context, req *pb.Create
 }
 
 func (h *WalletHandler) CreateMultisigWallet(ctx context.Context, req *pb.CreateMultisigWalletRequest) (*pb.CreateMultisigWalletResponse, error) {
-	if h.engine == nil || !h.engine.ElectrumConfigured() {
+	if err := h.requireEngine(); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+	}
+	walletType := wallet.WalletTypeElectrum
+	if req.WalletType == pb.WalletType_WALLET_TYPE_BITCOIN_CORE {
+		walletType = wallet.WalletTypeBitcoinCore
+	} else if !h.engine.ElectrumConfigured() {
 		return nil, connect.NewError(connect.CodeFailedPrecondition,
-			"multisig wallets are not supported on this network")
+			"electrum wallets are not supported on this network")
 	}
 	net := h.engine.Network()
 	cosigners := make([]wallet.MultisigCosigner, 0, len(req.Cosigners))
@@ -530,7 +543,8 @@ func (h *WalletHandler) CreateMultisigWallet(ctx context.Context, req *pb.Create
 	if err != nil {
 		return nil, err
 	}
-	w, err := h.svc.CreateElectrumMultisig(
+	w, err := h.svc.CreateMultisig(
+		walletType,
 		req.Name,
 		gradient,
 		int(req.M),
@@ -539,7 +553,7 @@ func (h *WalletHandler) CreateMultisigWallet(ctx context.Context, req *pb.Create
 		cosigners,
 	)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 	return &pb.CreateMultisigWalletResponse{WalletId: w.ID}, nil
 }

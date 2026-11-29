@@ -223,7 +223,7 @@ func (p *CoreBackend) Ensure(ctx context.Context, walletID string) (string, erro
 	}
 
 	// A failed notification import does not stop the load; a later call retries it.
-	if targetWallet.WalletType == WalletTypeBitcoinCore && !targetWallet.IsWatchOnly() {
+	if targetWallet.WalletType == WalletTypeBitcoinCore && targetWallet.Master.SeedHex != "" {
 		if perr := p.ensureBip47NotificationDescriptor(ctx, walletID, walletName, targetWallet.Master.SeedHex); perr != nil {
 			// This call reaches the wallet itself, so a "not loaded" answer means
 			// the load did not take. Caching the name here would point every
@@ -901,11 +901,11 @@ func (p *CoreBackend) changeType(walletID string) string {
 // address_type argument.
 func coreAddressType(kind ScriptKind) (string, bool) {
 	switch kind {
-	case ScriptLegacy:
+	case ScriptLegacy, ScriptMultisigP2SH:
 		return "legacy", true
-	case ScriptNestedSegwit:
+	case ScriptNestedSegwit, ScriptMultisigNested:
 		return "p2sh-segwit", true
-	case ScriptNativeSegwit:
+	case ScriptNativeSegwit, ScriptMultisig:
 		return "bech32", true
 	case ScriptTaproot:
 		return "bech32m", true
@@ -930,11 +930,14 @@ func (p *CoreBackend) addressMatchesKind(address string, kind ScriptKind) bool {
 	case ScriptLegacy:
 		_, ok := addr.(*btcutil.AddressPubKeyHash)
 		return ok
-	case ScriptNestedSegwit:
+	case ScriptNestedSegwit, ScriptMultisigNested, ScriptMultisigP2SH:
 		_, ok := addr.(*btcutil.AddressScriptHash)
 		return ok
 	case ScriptNativeSegwit:
 		_, ok := addr.(*btcutil.AddressWitnessPubKeyHash)
+		return ok
+	case ScriptMultisig:
+		_, ok := addr.(*btcutil.AddressWitnessScriptHash)
 		return ok
 	case ScriptTaproot:
 		_, ok := addr.(*btcutil.AddressTaproot)
@@ -1489,7 +1492,7 @@ func (p *CoreBackend) CreatePSBT(ctx context.Context, walletID string, req SendR
 		if err != nil {
 			return "", fmt.Errorf("fill psbt: %w", err)
 		}
-		return filled.PSBT, nil
+		return p.withCosignerXpubs(walletID, filled.PSBT)
 	}
 	if inputs, err = p.coinOrderInputs(ctx, walletID, req, inputs, outputs); err != nil {
 		return "", err
@@ -1501,7 +1504,26 @@ func (p *CoreBackend) CreatePSBT(ctx context.Context, walletID string, req SendR
 	if err != nil {
 		return "", fmt.Errorf("create funded psbt: %w", err)
 	}
-	return funded.PSBT, nil
+	return p.withCosignerXpubs(walletID, funded.PSBT)
+}
+
+// withCosignerXpubs adds the cosigner xpubs to the PSBT of a multisig wallet,
+// because a hardware signer needs them to register the policy.
+func (p *CoreBackend) withCosignerXpubs(walletID, psbtBase64 string) (string, error) {
+	w := p.svc.GetWalletByID(walletID)
+	if w == nil || w.Multisig == nil {
+		return psbtBase64, nil
+	}
+	d, err := multisigDescriptor(w, "", p.net())
+	if err != nil {
+		return "", err
+	}
+	packet, err := decodePSBTBase64(psbtBase64)
+	if err != nil {
+		return "", err
+	}
+	packet.XPubs = multisigGlobalXpubs(d)
+	return packet.B64Encode()
 }
 
 // psbtFromRawTx wraps an unsigned raw transaction in a base64 PSBT.
@@ -1534,6 +1556,16 @@ func (p *CoreBackend) SignPSBT(ctx context.Context, walletID, psbtBase64 string)
 	return processed.PSBT, nil
 }
 
+// SignPSBTWithCosigner adds the signature of one held multisig cosigner. Core
+// signs with every key the wallet holds, so the signer works on the PSBT alone.
+func (p *CoreBackend) SignPSBTWithCosigner(_ context.Context, walletID, psbtBase64, cosignerXpub string) (string, error) {
+	w := p.svc.GetWalletByID(walletID)
+	if w == nil {
+		return "", fmt.Errorf("wallet %s not found", walletID)
+	}
+	return signPSBTWithCosigner(w, psbtBase64, cosignerXpub, p.net(), p.log)
+}
+
 // PreviewBumpFee reports what a replacement of req.TxID costs, and which output
 // pays for it. A transaction it cannot replace comes back with a Reason and no
 // Plan, so the caller can tell the user why.
@@ -1542,7 +1574,7 @@ func (p *CoreBackend) PreviewBumpFee(ctx context.Context, walletID string, req B
 	if err != nil {
 		return nil, err
 	}
-	preview, _, err := p.previewBumpFee(ctx, name, req)
+	preview, _, err := p.previewBumpFee(ctx, walletID, name, req)
 	return preview, err
 }
 
@@ -1564,7 +1596,7 @@ func (p *CoreBackend) feeMempoolEntry(ctx context.Context, txid string) (*Mempoo
 	return nil, err
 }
 
-func (p *CoreBackend) previewBumpFee(ctx context.Context, name string, req BumpFeeRequest) (*BumpFeePreview, *RawTransaction, error) {
+func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string, req BumpFeeRequest) (*BumpFeePreview, *RawTransaction, error) {
 	entry, err := p.feeMempoolEntry(ctx, req.TxID)
 	if err != nil {
 		return nil, nil, err
@@ -1656,6 +1688,10 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, name string, req BumpF
 		preview.Reason = "this wallet signs only part of the inputs, so it cannot replace the transaction"
 		return preview, tx, nil
 	}
+	if w := p.svc.GetWalletByID(walletID); w != nil && w.Multisig != nil && !w.holdsQuorum() {
+		preview.Reason = "this wallet holds fewer keys than the signatures a replacement needs"
+		return preview, tx, nil
+	}
 
 	preview.CanReplace = true
 	rate := req.NewFeeRate
@@ -1709,7 +1745,7 @@ func (p *CoreBackend) BumpFee(ctx context.Context, walletID string, req BumpFeeR
 	}
 	defer unlock()
 
-	preview, tx, err := p.previewBumpFee(ctx, name, req)
+	preview, tx, err := p.previewBumpFee(ctx, walletID, name, req)
 	if err != nil {
 		return nil, err
 	}
@@ -1851,6 +1887,8 @@ func (p *CoreBackend) previewCancel(ctx context.Context, walletID, name, txid st
 	}
 	if w := p.svc.GetWalletByID(walletID); w != nil && w.IsWatchOnly() {
 		return &CancelPreview{Reason: "this wallet holds no key, so it cannot sign a cancel"}, nil
+	} else if w != nil && w.Multisig != nil && !w.holdsQuorum() {
+		return &CancelPreview{Reason: "this wallet holds fewer keys than the signatures a cancel needs"}, nil
 	}
 	tx, err := p.rpc.GetRawTransaction(ctx, txid)
 	if err != nil {
@@ -1943,6 +1981,10 @@ func (p *CoreBackend) CreateCpfp(ctx context.Context, walletID string, req CpfpR
 	}
 	if req.TargetRate <= 0 {
 		return "", connect.NewError(connect.CodeInvalidArgument, "target fee rate must be positive")
+	}
+	if w := p.svc.GetWalletByID(walletID); w != nil && w.Multisig != nil && !w.holdsQuorum() {
+		return "", connect.NewError(connect.CodeFailedPrecondition,
+			"this wallet holds fewer keys than the signatures a child transaction needs")
 	}
 
 	// minconf 0: the parent we must spend is unconfirmed, so the default

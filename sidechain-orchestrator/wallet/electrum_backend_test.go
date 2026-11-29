@@ -1661,7 +1661,7 @@ func TestElectrumPSBTExternalCTIP(t *testing.T) {
 				multisigTestCosigner(t, net, 1, true),
 				multisigTestCosigner(t, net, 2, false),
 			}
-			w, err := svc.CreateElectrumMultisig("Deposit", nil, 2, 3, "wsh", cosigners)
+			w, err := svc.CreateMultisig(WalletTypeElectrum, "Deposit", nil, 2, 3, "wsh", cosigners)
 			require.NoError(t, err)
 			fake := newFakeEsplora()
 			p := NewElectrumBackend(svc, fake, StaticParams(net), zerolog.New(zerolog.NewTestWriter(t)))
@@ -2439,7 +2439,7 @@ func TestElectrumMultisigHeldKeysSignAndBroadcast(t *testing.T) {
 		multisigTestCosigner(t, net, 1, true),  // held
 		multisigTestCosigner(t, net, 2, false), // watch-only leg
 	}
-	w, err := svc.CreateElectrumMultisig("MS 2of3", nil, 2, 3, "wsh", cosigners)
+	w, err := svc.CreateMultisig(WalletTypeElectrum, "MS 2of3", nil, 2, 3, "wsh", cosigners)
 	require.NoError(t, err)
 	require.False(t, w.IsWatchOnly(), "holding two keys, the wallet must be signable")
 
@@ -2491,7 +2491,7 @@ func TestElectrumMultisigPsbtStatus(t *testing.T) {
 		multisigTestCosigner(t, net, 1, true),
 		multisigTestCosigner(t, net, 2, false),
 	}
-	w, err := svc.CreateElectrumMultisig("MS status", nil, 2, 3, "wsh", cosigners)
+	w, err := svc.CreateMultisig(WalletTypeElectrum, "MS status", nil, 2, 3, "wsh", cosigners)
 	require.NoError(t, err)
 
 	fake := newFakeEsplora()
@@ -2547,7 +2547,7 @@ func TestElectrumMultisigPerCosignerSign(t *testing.T) {
 		multisigTestCosigner(t, net, 1, true),
 		multisigTestCosigner(t, net, 2, false),
 	}
-	w, err := svc.CreateElectrumMultisig("MS per-key", nil, 2, 3, "wsh", cosigners)
+	w, err := svc.CreateMultisig(WalletTypeElectrum, "MS per-key", nil, 2, 3, "wsh", cosigners)
 	require.NoError(t, err)
 
 	fake := newFakeEsplora()
@@ -2601,7 +2601,7 @@ func TestElectrumMultisigPassphraseChangesAddresses(t *testing.T) {
 		multisigTestCosigner(t, net, 1, false),
 		multisigTestCosigner(t, net, 2, false),
 	}
-	w1, err := svc.CreateElectrumMultisig("nopass", nil, 2, 3, "wsh", base)
+	w1, err := svc.CreateMultisig(WalletTypeElectrum, "nopass", nil, 2, 3, "wsh", base)
 	require.NoError(t, err)
 
 	// Same cosigners, but cosigner 0 now carries a passphrase and its stored xpub
@@ -2613,7 +2613,7 @@ func TestElectrumMultisigPassphraseChangesAddresses(t *testing.T) {
 		{Xpub: xpub, OriginPath: "48'/1'/0'/2'", Fingerprint: base[0].Fingerprint, Mnemonic: testMnemonic, Passphrase: "trezor"},
 		base[1], base[2],
 	}
-	w2, err := svc.CreateElectrumMultisig("withpass", nil, 2, 3, "wsh", withPass)
+	w2, err := svc.CreateMultisig(WalletTypeElectrum, "withpass", nil, 2, 3, "wsh", withPass)
 	require.NoError(t, err)
 
 	p := NewElectrumBackend(svc, newFakeEsplora(), StaticParams(net), zerolog.New(zerolog.NewTestWriter(t)))
@@ -2642,7 +2642,7 @@ func TestElectrumTaprootMultisigSignFinalizeValid(t *testing.T) {
 		multisigTestCosigner(t, net, 1, true),
 		multisigTestCosigner(t, net, 2, false),
 	}
-	w, err := svc.CreateElectrumMultisig("tr 2of3", nil, 2, 3, "tr", cosigners)
+	w, err := svc.CreateMultisig(WalletTypeElectrum, "tr 2of3", nil, 2, 3, "tr", cosigners)
 	require.NoError(t, err)
 	require.False(t, w.IsWatchOnly())
 	require.Equal(t, "multisig-taproot", w.ScriptType)
@@ -2731,7 +2731,7 @@ func TestElectrumTaprootMultisigHoldAllKeysCapsAtThreshold(t *testing.T) {
 		multisigTestCosigner(t, net, 1, true),
 		multisigTestCosigner(t, net, 2, true), // hold ALL three
 	}
-	w, err := svc.CreateElectrumMultisig("tr all", nil, 2, 3, "tr", cosigners)
+	w, err := svc.CreateMultisig(WalletTypeElectrum, "tr all", nil, 2, 3, "tr", cosigners)
 	require.NoError(t, err)
 	fake := newFakeEsplora()
 	p := NewElectrumBackend(svc, fake, StaticParams(net), zerolog.New(zerolog.NewTestWriter(t)))
@@ -2768,7 +2768,7 @@ func TestElectrumTaprootMultisigCombine(t *testing.T) {
 		multisigTestCosigner(t, net, 1, true),
 		multisigTestCosigner(t, net, 2, false),
 	}
-	w, err := svc.CreateElectrumMultisig("tr combine", nil, 2, 3, "tr", cosigners)
+	w, err := svc.CreateMultisig(WalletTypeElectrum, "tr combine", nil, 2, 3, "tr", cosigners)
 	require.NoError(t, err)
 	fake := newFakeEsplora()
 	p := NewElectrumBackend(svc, fake, StaticParams(net), zerolog.New(zerolog.NewTestWriter(t)))
@@ -4636,7 +4636,7 @@ func TestElectrumMultisigFinalizesSurplusSignatures(t *testing.T) {
 				multisigTestCosigner(t, net, 1, true),
 				multisigTestCosigner(t, net, 2, true),
 			}
-			w, err := svc.CreateElectrumMultisig("surplus", nil, 2, 3, scriptType, cosigners)
+			w, err := svc.CreateMultisig(WalletTypeElectrum, "surplus", nil, 2, 3, scriptType, cosigners)
 			require.NoError(t, err)
 			fake := newFakeEsplora()
 			p := NewElectrumBackend(svc, fake, StaticParams(net), zerolog.New(zerolog.NewTestWriter(t)))

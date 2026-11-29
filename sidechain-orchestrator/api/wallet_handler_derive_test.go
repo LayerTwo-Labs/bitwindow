@@ -29,7 +29,7 @@ func TestDeriveAddressesSupportsPublicMultisig(t *testing.T) {
 		require.NoError(t, err)
 		cosigners = append(cosigners, wallet.MultisigCosigner{Xpub: pub.String()})
 	}
-	w, err := svc.CreateElectrumMultisig("Receive", nil, 2, 3, "wsh", cosigners)
+	w, err := svc.CreateMultisig(wallet.WalletTypeElectrum, "Receive", nil, 2, 3, "wsh", cosigners)
 	require.NoError(t, err)
 	require.Empty(t, w.Master.SeedHex)
 	require.True(t, w.IsWatchOnly())

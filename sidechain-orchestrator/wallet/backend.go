@@ -118,6 +118,8 @@ type PSBTBackend interface {
 	CreatePSBT(ctx context.Context, walletID string, req SendRequest) (string, error)
 	// SignPSBT adds the wallet's signatures and leaves other inputs for their signers.
 	SignPSBT(ctx context.Context, walletID, psbtBase64 string) (string, error)
+	// SignPSBTWithCosigner adds the signature of one held multisig cosigner.
+	SignPSBTWithCosigner(ctx context.Context, walletID, psbtBase64, cosignerXpub string) (string, error)
 }
 
 // DepositBackend is a backend that builds the BIP300 M5 itself, so the caller

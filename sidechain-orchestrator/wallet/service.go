@@ -853,9 +853,9 @@ func validateHotScriptType(s string) (string, error) {
 	}
 }
 
-// CreateElectrumDescriptorWallet creates an electrum wallet from a single-sig
-// descriptor that holds an account xprv. The wallet keeps the key and signs.
-func (s *Service) CreateElectrumDescriptorWallet(name string, gradient json.RawMessage, descriptor string) (*WalletData, error) {
+// CreateDescriptorWallet creates a wallet from a single-sig descriptor that
+// holds an account xprv. The wallet keeps the key and signs.
+func (s *Service) CreateDescriptorWallet(name string, gradient json.RawMessage, descriptor string, walletType WalletType) (*WalletData, error) {
 	desc, err := ParseDescriptorAs(descriptor, ScriptNativeSegwit)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("invalid descriptor: %w", err).Error())
@@ -863,7 +863,7 @@ func (s *Service) CreateElectrumDescriptorWallet(name string, gradient json.RawM
 	if len(desc.Keys) != 1 || !desc.Keys[0].Account.IsPrivate() {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "a spending descriptor needs exactly one key, and it must be a private key")
 	}
-	return s.storeDescriptorWallet(name, gradient, descriptor, desc, WalletTypeElectrum)
+	return s.storeDescriptorWallet(name, gradient, descriptor, desc, walletType)
 }
 
 // createWatchOnly creates a watch-only wallet of a backend type from an xpub or
@@ -929,12 +929,12 @@ func (s *Service) storeDescriptorWallet(name string, gradient json.RawMessage, x
 	return &wallet, nil
 }
 
-// CreateElectrumMultisig creates an m-of-n multisig electrum wallet. Cosigners
-// carrying a mnemonic or xprv are held on disk and can sign; the rest are
-// watch-only legs. scriptType is "wsh" (native P2WSH, default), "sh-wsh"
-// (nested), or "sh" (legacy P2SH). The wallet monitors and signs through the
-// same descriptor + PSBT path as any other electrum wallet.
-func (s *Service) CreateElectrumMultisig(
+// CreateMultisig creates an m-of-n multisig wallet. Cosigners carrying a
+// mnemonic or xprv are held on disk and can sign; the rest are watch-only legs.
+// scriptType is "wsh" (native P2WSH, default), "sh-wsh" (nested), "sh" (legacy
+// P2SH), or "tr" (taproot, electrum only).
+func (s *Service) CreateMultisig(
+	walletType WalletType,
 	name string,
 	gradient json.RawMessage,
 	m, n int,
@@ -946,6 +946,11 @@ func (s *Service) CreateElectrumMultisig(
 	}
 	if len(cosigners) != n {
 		return nil, fmt.Errorf("expected %d cosigners, got %d", n, len(cosigners))
+	}
+	kind := multisigScriptKind(scriptType)
+	if walletType == WalletTypeBitcoinCore && kind.isTaprootMultisig() {
+		// Core prices every taproot coin as a key path spend, which is too low here.
+		return nil, connect.NewError(connect.CodeInvalidArgument, "a taproot multisig wallet needs the Electrum provider")
 	}
 	for i, c := range cosigners {
 		if c.Xpub == "" {
@@ -970,18 +975,20 @@ func (s *Service) CreateElectrumMultisig(
 		Name:       name,
 		Gradient:   gradient,
 		CreatedAt:  time.Now(),
-		WalletType: WalletTypeElectrum,
-		ScriptType: multisigScriptKind(scriptType).String(),
+		WalletType: walletType,
+		ScriptType: kind.String(),
 		Multisig:   &MultisigWalletData{M: m, N: n, Cosigners: cosigners},
+		// The cosigner keys can hold history of any age.
+		Imported: true,
 	}
 
 	s.wallets = append(s.wallets, wallet)
 	s.activeWalletID = walletID
 	s.adoptStarterWallet()
 	if err := s.saveWalletFile(); err != nil {
-		return nil, fmt.Errorf("save multisig electrum wallet: %w", err)
+		return nil, fmt.Errorf("save multisig wallet: %w", err)
 	}
-	s.log.Info().Str("id", walletID).Int("m", m).Int("n", n).Msg("multisig electrum wallet created")
+	s.log.Info().Str("id", walletID).Str("type", string(walletType)).Int("m", m).Int("n", n).Msg("multisig wallet created")
 	return &wallet, nil
 }
 

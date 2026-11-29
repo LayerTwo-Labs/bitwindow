@@ -3622,4 +3622,44 @@ func TestCoreBackendChangeTypeOfAWalletWithNoSegwit(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, want, backend.changeType(w.ID))
 	}
+	net := &chaincfg.RegressionNetParams
+	for scriptType, want := range map[string]string{"wsh": "", "sh-wsh": "p2sh-segwit", "sh": "legacy"} {
+		w, err := backend.svc.CreateMultisig(WalletTypeBitcoinCore, scriptType, nil, 1, 2, scriptType, []MultisigCosigner{
+			multisigTestCosigner(t, net, 0, true), multisigTestCosigner(t, net, 1, false),
+		})
+		require.NoError(t, err)
+		assert.Equal(t, want, backend.changeType(w.ID))
+	}
+	_, err := backend.svc.CreateMultisig(WalletTypeBitcoinCore, "tr", nil, 1, 2, "tr", []MultisigCosigner{
+		multisigTestCosigner(t, net, 0, true), multisigTestCosigner(t, net, 1, false),
+	})
+	require.ErrorContains(t, err, "needs the Electrum provider")
+}
+
+// Core holds every key of a multisig wallet, so a wallet under its quorum must
+// refuse each action that signs in one step.
+func TestCoreBackendMultisigUnderQuorumSignsNothingAlone(t *testing.T) {
+	backend, fake, _ := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+	net := &chaincfg.RegressionNetParams
+	w, err := backend.svc.CreateMultisig(WalletTypeBitcoinCore, "under", nil, 2, 2, "wsh", []MultisigCosigner{
+		multisigTestCosigner(t, net, 0, true), multisigTestCosigner(t, net, 1, false),
+	})
+	require.NoError(t, err)
+	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
+		return map[string]any{"vsize": 200, "fees": map[string]any{"base": 0.00000200, "descendant": 0.00000200}}, ""
+	})
+
+	preview, err := backend.PreviewCancel(context.Background(), w.ID, "tx")
+	require.NoError(t, err)
+	assert.Nil(t, preview.Plan)
+	assert.Contains(t, preview.Reason, "fewer keys")
+	_, err = backend.CreateCpfp(context.Background(), w.ID, CpfpRequest{ParentTxID: "tx", TargetRate: 5})
+	require.ErrorContains(t, err, "fewer keys")
+
+	imports := fake.callsFor("importdescriptors")
+	require.Len(t, imports, 1, "no BIP47 key without a seed")
+	creates := fake.callsFor("createwallet")
+	require.Len(t, creates, 1)
+	assert.JSONEq(t, "false", string(creates[0].Params[1]), "a held cosigner key stays in Core")
 }

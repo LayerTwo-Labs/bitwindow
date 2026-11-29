@@ -446,6 +446,11 @@ func (f *psbtFakeBackend) SignPSBT(_ context.Context, walletID, _ string) (strin
 	return "signed-" + f.name, nil
 }
 
+func (f *psbtFakeBackend) SignPSBTWithCosigner(_ context.Context, walletID, _, _ string) (string, error) {
+	f.calls = append(f.calls, "SignPSBTWithCosigner:"+walletID)
+	return "cosigned-" + f.name, nil
+}
+
 func TestWalletEngineRoutesPSBTsByWalletType(t *testing.T) {
 	svc := newTestService(t)
 	core, err := svc.GenerateWallet("Core", "", "", testSlots)
@@ -467,9 +472,12 @@ func TestWalletEngineRoutesPSBTsByWalletType(t *testing.T) {
 		signed, err := engine.SignPSBT(ctx, id, packet)
 		require.NoError(t, err)
 		assert.Equal(t, "signed-"+backend, signed)
+		cosigned, err := engine.SignPSBTWithCosigner(ctx, id, packet, "xpub")
+		require.NoError(t, err)
+		assert.Equal(t, "cosigned-"+backend, cosigned)
 	}
-	assert.Equal(t, []string{"CreatePSBT:" + core.ID, "SignPSBT:" + core.ID}, chain.calls)
-	assert.Equal(t, []string{"CreatePSBT:" + elec.ID, "SignPSBT:" + elec.ID}, electrum.calls)
+	assert.Equal(t, []string{"CreatePSBT:" + core.ID, "SignPSBT:" + core.ID, "SignPSBTWithCosigner:" + core.ID}, chain.calls)
+	assert.Equal(t, []string{"CreatePSBT:" + elec.ID, "SignPSBT:" + elec.ID, "SignPSBTWithCosigner:" + elec.ID}, electrum.calls)
 }
 
 func TestWalletEngineRefusesAPSBTFromABackendWithoutOne(t *testing.T) {

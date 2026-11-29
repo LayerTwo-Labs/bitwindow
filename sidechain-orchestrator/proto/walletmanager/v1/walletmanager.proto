@@ -98,8 +98,7 @@ service WalletManagerService {
 
   // PSBT (BIP174). CreatePsbt builds an unsigned PSBT for a send (works for
   // watch-only wallets); SignPsbt adds this wallet's signatures; CombinePsbt
-  // merges cosigner PSBTs; FinalizePsbt extracts the raw transaction. Electrum
-  // wallets only.
+  // merges cosigner PSBTs; FinalizePsbt extracts the raw transaction.
   rpc CreatePsbt(CreatePsbtRequest) returns (CreatePsbtResponse);
   rpc SignPsbt(SignPsbtRequest) returns (SignPsbtResponse);
   // SignPsbtWithCosigner signs a multisig PSBT with a single held cosigner's key
@@ -289,6 +288,9 @@ message GenerateWalletRequest {
   // "taproot". Pass this rather than a derivation_path that only names the
   // address type: a stored path pins the coin type to one network.
   string script_type = 6;
+  // Optional single-sig output descriptor that holds an account xprv. The
+  // wallet keeps the key and can sign. Mutually exclusive with the other keys.
+  string private_descriptor = 7;
 }
 
 message GenerateWalletResponse {
@@ -615,6 +617,8 @@ message CreateMultisigWalletRequest {
   // (legacy P2SH).
   string script_type = 5;
   repeated MultisigCosignerInput cosigners = 6;
+  // The backend that watches the wallet: Bitcoin Core or Electrum (default).
+  WalletType wallet_type = 7;
 }
 
 message CreateMultisigWalletResponse {

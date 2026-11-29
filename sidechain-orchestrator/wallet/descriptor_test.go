@@ -314,7 +314,7 @@ func TestDeriveMultisigReceiveAddresses(t *testing.T) {
 				multisigTestCosigner(t, net, 1, true),
 				multisigTestCosigner(t, net, 2, false),
 			}
-			w, err := svc.CreateElectrumMultisig("Receive", nil, 2, 3, scriptType, cosigners)
+			w, err := svc.CreateMultisig(WalletTypeElectrum, "Receive", nil, 2, 3, scriptType, cosigners)
 			require.NoError(t, err)
 			backend := NewElectrumBackend(svc, newFakeEsplora(), StaticParams(net), zerolog.New(zerolog.NewTestWriter(t)))
 			d, err := backend.walletDescriptor(w)

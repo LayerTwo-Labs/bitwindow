@@ -850,7 +850,7 @@ func TestServiceCreateElectrumWatchOnlyRejectsPrivateKey(t *testing.T) {
 
 // A single-sig descriptor that holds an account xprv makes a wallet that keeps
 // the key and signs the addresses the matching seed would.
-func TestServiceCreateElectrumDescriptorWalletSigns(t *testing.T) {
+func TestServiceCreateDescriptorWalletSigns(t *testing.T) {
 	svc := newTestService(t)
 	net := &chaincfg.MainNetParams
 
@@ -858,7 +858,7 @@ func TestServiceCreateElectrumDescriptorWalletSigns(t *testing.T) {
 	acct, err := accountKeyFromSeed(seedHex, ScriptNativeSegwit, net)
 	require.NoError(t, err)
 
-	w, err := svc.CreateElectrumDescriptorWallet("Spender", nil, "wpkh("+acct.String()+"/0/*)")
+	w, err := svc.CreateDescriptorWallet("Spender", nil, "wpkh("+acct.String()+"/0/*)", WalletTypeElectrum)
 	require.NoError(t, err)
 	assert.False(t, w.IsWatchOnly())
 	assert.Equal(t, WalletTypeElectrum, w.WalletType)
@@ -877,11 +877,11 @@ func TestServiceCreateElectrumDescriptorWalletSigns(t *testing.T) {
 	assert.False(t, stored.IsWatchOnly(), "the key survives the wallet file")
 }
 
-func TestServiceCreateElectrumDescriptorWalletNeedsAPrivateKey(t *testing.T) {
+func TestServiceCreateDescriptorWalletNeedsAPrivateKey(t *testing.T) {
 	svc := newTestService(t)
 	xpub := "xpub6CUGRUonZSQ4TWtTMmzXdrXDtypWKiKrhko4egpiMZbpiaQL2jkwSB1icqYh2cfDfVxdx4df189oLKnC5fSwqPfgyP3hooxujYzAu3fDVmz"
 
-	_, err := svc.CreateElectrumDescriptorWallet("Watcher", nil, "wpkh("+xpub+"/0/*)")
+	_, err := svc.CreateDescriptorWallet("Watcher", nil, "wpkh("+xpub+"/0/*)", WalletTypeElectrum)
 	require.ErrorContains(t, err, "private key")
 }
 

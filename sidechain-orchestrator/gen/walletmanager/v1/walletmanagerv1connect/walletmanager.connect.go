@@ -928,8 +928,7 @@ type WalletManagerServiceClient interface {
 	ListEcxBurns(context.Context, *v1.ListEcxBurnsRequest) (*v1.ListEcxBurnsResponse, error)
 	// PSBT (BIP174). CreatePsbt builds an unsigned PSBT for a send (works for
 	// watch-only wallets); SignPsbt adds this wallet's signatures; CombinePsbt
-	// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction. Electrum
-	// wallets only.
+	// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction.
 	CreatePsbt(context.Context, *v1.CreatePsbtRequest) (*v1.CreatePsbtResponse, error)
 	SignPsbt(context.Context, *v1.SignPsbtRequest) (*v1.SignPsbtResponse, error)
 	// SignPsbtWithCosigner signs a multisig PSBT with a single held cosigner's key
@@ -1150,8 +1149,7 @@ type WalletManagerServiceHandler interface {
 	ListEcxBurns(context.Context, *v1.ListEcxBurnsRequest) (*v1.ListEcxBurnsResponse, error)
 	// PSBT (BIP174). CreatePsbt builds an unsigned PSBT for a send (works for
 	// watch-only wallets); SignPsbt adds this wallet's signatures; CombinePsbt
-	// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction. Electrum
-	// wallets only.
+	// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction.
 	CreatePsbt(context.Context, *v1.CreatePsbtRequest) (*v1.CreatePsbtResponse, error)
 	SignPsbt(context.Context, *v1.SignPsbtRequest) (*v1.SignPsbtResponse, error)
 	// SignPsbtWithCosigner signs a multisig PSBT with a single held cosigner's key
