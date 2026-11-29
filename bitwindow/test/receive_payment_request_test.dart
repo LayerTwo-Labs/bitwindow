@@ -81,6 +81,14 @@ class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
   @override
   Future<void> fetch() async {}
 
+  int issues = 0;
+
+  @override
+  Future<void> issueAddress() async {
+    issues++;
+    moveTo(_second);
+  }
+
   void moveTo(String next) {
     address = next;
     notifyListeners();
@@ -270,6 +278,16 @@ void main() {
 
     expect(find.textContaining('more than 21 million'), findsOneWidget);
     expect(_qrData(tester), _first);
+  });
+
+  testWidgets('New address asks the wallet for the next address', (tester) async {
+    await _pumpReceiveTab(tester);
+
+    await tester.tap(find.widgetWithText(SailButton, 'New address'));
+    await tester.pump();
+
+    expect(_transactions.issues, 1);
+    expect(_qrData(tester), _second);
   });
 
   testWidgets('the request label saves as the address label on submit', (tester) async {

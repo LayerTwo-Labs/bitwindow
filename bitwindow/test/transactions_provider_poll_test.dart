@@ -55,7 +55,25 @@ class _OrchestratorWallet implements OrchestratorWalletRPC {
     if (failAddress) {
       throw Exception(addressFailure);
     }
-    return wmpb.GetNewAddressResponse(address: 'wallet-address');
+    final held = heldAddress;
+    final current = issued ?? 'wallet-address';
+    if (held != null) {
+      await held.future;
+    }
+    return wmpb.GetNewAddressResponse(address: current);
+  }
+
+  String? issued;
+  String? issueFailure;
+  Completer<void>? heldAddress;
+
+  @override
+  Future<wmpb.GetNewAddressResponse> issueAddress(String walletId, {wmpb.AddressType? addressType}) async {
+    if (issueFailure case final failure?) {
+      throw Exception(failure);
+    }
+    issued = 'issued-address';
+    return wmpb.GetNewAddressResponse(address: 'issued-address', derivationPath: 'm/84h/1h/0h/0/7');
   }
 
   @override
@@ -231,6 +249,50 @@ void main() {
     await pumpEventQueue();
     expect(provider.addressError, contains('connection refused'), reason: 'a node that stops after a read');
     expect(provider.address, 'wallet-address');
+  });
+
+  test('a new address replaces the shown one and stays after a poll', () async {
+    await provider.issueAddress();
+    await pumpEventQueue();
+    expect(provider.address, 'issued-address');
+    expect(wallet.listCalls, greaterThan(0), reason: 'the list must show the new address');
+
+    await provider.fetch();
+    await pumpEventQueue();
+    expect(provider.address, 'issued-address');
+  });
+
+  test('a read that started before a new address does not undo it', () async {
+    wallet.heldAddress = Completer<void>();
+    await provider.fetch();
+    final held = wallet.heldAddress!;
+    wallet.heldAddress = null;
+
+    await provider.issueAddress();
+    held.complete();
+    await pumpEventQueue();
+    expect(provider.address, 'issued-address');
+  });
+
+  test('a refused new address keeps its error over a read of the same address', () async {
+    wallet.issueFailure = 'the last 20 addresses are unused';
+    await provider.issueAddress();
+    await provider.fetch();
+    await pumpEventQueue();
+    expect(provider.address, 'wallet-address');
+    expect(provider.addressError, contains('the last 20 addresses are unused'));
+
+    wallet.issueFailure = null;
+    await provider.issueAddress();
+    expect(provider.addressError, isNull);
+  });
+
+  test('an address that the backend issues after the list read reads the lists again', () async {
+    wallet.issued = 'paid-next-address';
+    await provider.fetch();
+    await pumpEventQueue();
+    expect(provider.address, 'paid-next-address');
+    expect(wallet.listCalls, 2);
   });
 
   test('a balance change fetches', () async {

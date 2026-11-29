@@ -400,7 +400,7 @@ class ReceiveAddressStrip extends StatelessWidget {
                 },
               ),
               const SizedBox(width: 8),
-              SailButton(label: 'New address', variant: ButtonVariant.secondary, onPressed: model.generateNewAddress),
+              SailButton(label: 'New address', variant: ButtonVariant.secondary, onPressed: model.newAddress),
             ],
           ],
         ),
@@ -1029,6 +1029,8 @@ class ReceivePageViewModel extends BaseViewModel {
   }
 
   Future<void> generateNewAddress() => transactionsProvider.fetch();
+
+  Future<void> newAddress() => transactionsProvider.issueAddress();
 
   /// Returns the error to show in the label dialog, or null on success.
   Future<String?> saveLabel(BuildContext context, String address, String label) async {

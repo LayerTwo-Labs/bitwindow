@@ -188,9 +188,15 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
   String address = '';
   String addressDerivationPath = '';
 
+  /// Why the wallet gave no receive address, or null.
+  String? get addressError => _addressReadError ?? _issueError;
+
   /// Why the last receive address read failed, or null. A boot error before
   /// the first address shows nothing, so the loading hint stays.
-  String? addressError;
+  String? _addressReadError;
+
+  /// Why the wallet issued no new address, or null. A read of the same address keeps it.
+  String? _issueError;
 
   /// The kind the user picked, or UNSPECIFIED to take the wallet's own. A
   /// wallet on an explicit path derives one kind only, and asking for another
@@ -223,6 +229,10 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
   /// block, a balance change, a wallet switch and each app action fetch at once.
   static const _fallbackTicks = 12;
   int _idleTicks = 0;
+
+  /// Counts the starts and the ends of each issue, so an older read cannot undo one.
+  int _addressIssues = 0;
+
   bool _listsRead = false;
   bool _addressRead = false;
 
@@ -289,7 +299,8 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
     _pickedAddressType = type;
     address = '';
     addressDerivationPath = '';
-    addressError = null;
+    _addressReadError = null;
+    _issueError = null;
     notifyListeners();
     await fetch();
   }
@@ -300,7 +311,8 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
     receiveAddresses = [];
     address = '';
     addressDerivationPath = '';
-    addressError = null;
+    _addressReadError = null;
+    _issueError = null;
     _pickedAddressType = wmpb.AddressType.ADDRESS_TYPE_UNSPECIFIED;
     initialized = false;
     error = null;
@@ -475,8 +487,42 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
     }
   }
 
+  /// Moves the wallet to the next receive address, and reads the lists that show it.
+  Future<void> issueAddress() async {
+    final walletId = _walletReader.activeWalletId;
+    if (walletId == null) {
+      return;
+    }
+    final requestedType = addressType;
+    bool stale() => _walletReader.activeWalletId != walletId || addressType != requestedType;
+    _addressIssues++;
+    try {
+      final next = await orchestratorWallet.issueAddress(walletId, addressType: requestedType);
+      if (stale()) {
+        return;
+      }
+      address = next.address;
+      addressDerivationPath = next.derivationPath;
+      _addressReadError = null;
+      _issueError = null;
+    } catch (e) {
+      if (stale()) {
+        return;
+      }
+      _log.w('TransactionProvider: issue address failed: $e');
+      _issueError = extractConnectException(e);
+      notifyListeners();
+      return;
+    } finally {
+      _addressIssues++;
+    }
+    notifyListeners();
+    await fetch();
+  }
+
   Future<void> _updateReceiveAddress(String walletId) async {
     final requestedType = addressType;
+    final issuesAtStart = _addressIssues;
     try {
       final changed = await update<({String address, String path})>(
         (address: address, path: addressDerivationPath),
@@ -485,19 +531,26 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
           return (address: next.address, path: next.derivationPath);
         },
         (v) {
-          // A wallet swap or type change while this was in flight would show
-          // the wrong address.
-          if (_walletReader.activeWalletId != walletId || addressType != requestedType) {
+          // A wallet swap, a type change or a new address while this was in
+          // flight would show the wrong address.
+          if (_walletReader.activeWalletId != walletId ||
+              addressType != requestedType ||
+              _addressIssues != issuesAtStart) {
             return;
           }
           address = v.address;
           addressDerivationPath = v.path;
+          _issueError = null;
         },
       );
       _addressRead = true;
-      if (changed || addressError != null) {
-        addressError = null;
+      if (changed || _addressReadError != null) {
+        _addressReadError = null;
         notifyListeners();
+      }
+      // The list read of this fetch can miss an address the backend issues.
+      if (changed && receiveAddresses.none((a) => a.address == address)) {
+        unawaited(fetch());
       }
     } catch (e) {
       _addressRead = false;
@@ -505,11 +558,11 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
         return;
       }
       final shown = address.isEmpty && isExpectedBootError(e) ? null : e.toString();
-      if (shown != addressError) {
+      if (shown != _addressReadError) {
         if (shown != null) {
           _log.w('TransactionProvider: address fetch failed: $shown');
         }
-        addressError = shown;
+        _addressReadError = shown;
         notifyListeners();
       }
     }
