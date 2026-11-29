@@ -207,6 +207,9 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
   List<UnspentOutput> utxos = [];
   List<ReceiveAddress> receiveAddresses = [];
   bool initialized = false;
+
+  /// True once the history of the active wallet was read. The other lists can come later.
+  bool historyRead = false;
   String? error;
 
   bool _isFetching = false;
@@ -214,6 +217,9 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
   /// Balance frames with new txs, so a full read can tell that one came during it.
   int _freshFrames = 0;
   bool _refetchQueued = false;
+
+  /// Counts the clears, so a read that began before one is not stored after it.
+  int _clears = 0;
   Timer? _fetchTimer;
 
   /// A failed read tries again on each tick.
@@ -295,6 +301,7 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
   }
 
   void clear() {
+    _clears++;
     walletTransactions = [];
     utxos = [];
     receiveAddresses = [];
@@ -303,6 +310,7 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
     addressError = null;
     _pickedAddressType = wmpb.AddressType.ADDRESS_TYPE_UNSPECIFIED;
     initialized = false;
+    historyRead = false;
     error = null;
     _listsRead = false;
     _addressRead = false;
@@ -320,6 +328,9 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
     _isFetching = true;
     _idleTicks = 0;
     final framesAtStart = _freshFrames;
+    final clears = _clears;
+    // The wallet or the network changed during the read, so its results are not of the active one.
+    bool stale() => clears != _clears;
 
     try {
       // Prefer the streamed activeWalletId, but self-heal against a slow/broken
@@ -355,9 +366,15 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
               ? v
               : mergeNewestTransactions(v, balanceProvider.newestTransactions.value ?? [], onlyMissing: true) ?? v,
           equals: const DeepCollectionEquality().equals,
+          stale: stale,
         ).then((changed) {
+          if (!historyRead && !stale()) {
+            historyRead = true;
+            notifyListeners();
+            return changed;
+          }
           // A new transaction must not wait for the UTXO and address reads.
-          if (changed && initialized && error == null && _walletReader.activeWalletId == walletId) {
+          if (changed && initialized && error == null) {
             notifyListeners();
             return false;
           }
@@ -403,6 +420,7 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
           },
           (v) => utxos = v,
           equals: const DeepCollectionEquality().equals,
+          stale: stale,
         ),
         update<List<ReceiveAddress>>(
           receiveAddresses,
@@ -427,12 +445,16 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
           },
           (v) => receiveAddresses = v,
           equals: const DeepCollectionEquality().equals,
+          stale: stale,
         ),
         () async {
           if (balanceProvider.streams(bitwindowd)) {
             return false;
           }
           final balance = await orchestratorWallet.getBalance(walletId);
+          if (stale()) {
+            return false;
+          }
           balanceProvider.setBalance(
             bitwindowd,
             satoshiToBTC(balance.confirmedSats.round()),
@@ -442,22 +464,24 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
         }(),
       ]).timeout(_fetchTimeout);
 
-      // The wallet changed while this was in flight, so these results are stale.
-      if (_walletReader.activeWalletId != walletId) {
-        clear();
+      if (stale()) {
         _refetchQueued = true;
         return;
       }
 
       _listsRead = true;
-      // If any update returned true, notify listeners
-      if (results.any((changed) => changed) || error != null) {
+      // An empty wallet changes no list, and its first read still counts.
+      if (results.any((changed) => changed) || error != null || !initialized) {
         initialized = true;
         error = null;
         notifyListeners();
       }
     } catch (caught) {
       _listsRead = false;
+      if (stale()) {
+        _refetchQueued = true;
+        return;
+      }
       final e = readFailure(caught);
       if (e.toString() != error) {
         if (!isExpectedBootError(e)) {
@@ -520,8 +544,12 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
     Future<T> Function() fetch,
     void Function(T) setValue, {
     bool Function(T a, T b)? equals,
+    bool Function()? stale,
   }) async {
     final newValue = await fetch();
+    if (stale?.call() ?? false) {
+      return false;
+    }
     final isEqual = equals != null ? equals(currentValue, newValue) : currentValue == newValue;
 
     if (!isEqual) {

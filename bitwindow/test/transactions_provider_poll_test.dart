@@ -12,7 +12,19 @@ import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
 class _OrchestratorWallet implements OrchestratorWalletRPC {
+  Future<void>? balanceHold;
   int listCalls = 0;
+  int statusCalls = 0;
+
+  @override
+  Future<wmpb.GetWalletStatusResponse> getWalletStatus() async {
+    statusCalls++;
+    return wmpb.GetWalletStatusResponse(
+      state: wmpb.WalletState.WALLET_STATE_UNLOCKED,
+      activeWalletId: 'wallet-1',
+    );
+  }
+
   int addressCalls = 0;
   int balanceCalls = 0;
   bool failList = false;
@@ -46,6 +58,7 @@ class _OrchestratorWallet implements OrchestratorWalletRPC {
   @override
   Future<wmpb.GetBalanceResponse> getBalance(String walletId) async {
     balanceCalls++;
+    await balanceHold;
     return wmpb.GetBalanceResponse();
   }
 
@@ -101,6 +114,11 @@ class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
   @override
   String? activeWalletId = 'wallet-1';
 
+  void select(String? id) {
+    activeWalletId = id;
+    notifyListeners();
+  }
+
   @override
   WalletData? get activeWallet => null;
 
@@ -113,7 +131,9 @@ class _Balance extends ChangeNotifier implements BalanceProvider {
   final newestTransactions = ValueNotifier<List<wmpb.TransactionEntry>?>(null);
 
   @override
-  void setBalance(RPCConnection rpc, double confirmed, double pending) {}
+  void setBalance(RPCConnection rpc, double confirmed, double pending) => sets++;
+
+  int sets = 0;
 
   bool streamed = false;
 
@@ -138,6 +158,7 @@ void main() {
   late _Balance balance;
   late _Blockchain blockchain;
   late TransactionProvider provider;
+  late _WalletReader reader;
 
   setUp(() async {
     await GetIt.I.reset();
@@ -148,7 +169,8 @@ void main() {
     blockchain = _Blockchain();
     GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
     GetIt.I.registerSingleton<BitwindowRPC>(_Bitwindowd());
-    GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader());
+    reader = _WalletReader();
+    GetIt.I.registerSingleton<WalletReaderProvider>(reader);
     GetIt.I.registerSingleton<BalanceProvider>(balance);
     GetIt.I.registerSingleton<BlockchainProvider>(blockchain);
     provider = TransactionProvider();
@@ -314,6 +336,87 @@ void main() {
     expect(merged.first.sentSatoshi, Int64(7));
     expect(merged.first.receivedSatoshi, Int64(6));
     expect(mergeNewestTransactions(merged, fresh), isNull);
+  });
+
+  test('the first read of an empty wallet counts as read', () {
+    expect(provider.walletTransactions, isEmpty);
+    expect(provider.initialized, isTrue);
+  });
+
+  test('the history of the next wallet does not wait for its other lists', () async {
+    final hold = Completer<void>();
+    wallet.unspentHold = hold.future;
+    wallet.entries = [wmpb.TransactionEntry(txid: 'next', amountSats: Int64(5))];
+    reader.select('wallet-2');
+    expect(provider.historyRead, isFalse);
+    var notified = 0;
+    provider.addListener(() => notified++);
+    await pumpEventQueue();
+
+    expect(provider.historyRead, isTrue);
+    expect(provider.walletTransactions.map((t) => t.txid), ['next']);
+    expect(provider.initialized, isFalse);
+    expect(notified, greaterThan(0));
+    hold.complete();
+  });
+
+  test('a list read of the last wallet never shows in the next one', () async {
+    final hold = Completer<void>();
+    final unspent = Completer<void>();
+    wallet.listHold = hold.future;
+    wallet.unspentHold = unspent.future;
+    wallet.entries = [wmpb.TransactionEntry(txid: 'old', amountSats: Int64(5))];
+    final old = provider.fetch();
+    await pumpEventQueue();
+
+    wallet.listHold = Completer<void>().future;
+    reader.select('wallet-2');
+    hold.complete();
+    await pumpEventQueue();
+    expect(provider.walletTransactions, isEmpty, reason: 'the other reads of the last wallet still run');
+
+    unspent.complete();
+    await old;
+    expect(provider.walletTransactions, isEmpty);
+    expect(provider.initialized, isFalse);
+  });
+
+  test('a balance read of the last wallet is not stored for the next one', () async {
+    final hold = Completer<void>();
+    wallet.balanceHold = hold.future;
+    final old = provider.fetch();
+    await pumpEventQueue();
+    wallet.balanceHold = Completer<void>().future;
+    reader.select('wallet-2');
+    final before = balance.sets;
+    hold.complete();
+    await old;
+
+    expect(balance.sets, before);
+  });
+
+  test('a failed read of the last wallet is no error of the next one', () async {
+    final hold = Completer<void>();
+    wallet.listHold = hold.future;
+    wallet.failList = true;
+    final old = provider.fetch();
+    await pumpEventQueue();
+    reader.select('wallet-2');
+    wallet.listHold = null;
+    hold.complete();
+    final errors = <String?>[];
+    provider.addListener(() => errors.add(provider.error));
+    await old;
+    expect(errors.whereType<String>(), isEmpty);
+  });
+
+  test('a wallet that only the backend knows reads one time', () async {
+    reader.select(null);
+    await pumpEventQueue();
+    expect(provider.initialized, isTrue);
+    final calls = wallet.listCalls;
+    await pumpEventQueue(times: 200);
+    expect(wallet.listCalls, calls);
   });
 
   test('a block list or peer change does not fetch', () async {
