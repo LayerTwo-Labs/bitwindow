@@ -17,7 +17,7 @@ class _Transactions extends ChangeNotifier implements TransactionProvider {
   Object? saveError;
 
   @override
-  Future<void> saveNote(String txid, String note) async {
+  Future<void> saveNote(String txid, String note, {String? walletId}) async {
     if (saveError case final error?) {
       throw error;
     }

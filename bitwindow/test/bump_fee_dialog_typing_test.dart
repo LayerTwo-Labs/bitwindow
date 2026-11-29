@@ -76,6 +76,9 @@ class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
   Future<void> fetch() async {}
 
   @override
+  String noteOf(String txid) => '';
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

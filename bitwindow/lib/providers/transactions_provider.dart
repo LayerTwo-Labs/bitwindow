@@ -613,9 +613,16 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
     return false;
   }
 
-  Future<void> saveNote(String txid, String note) async {
-    // Notes are stored per wallet, so write to the one being listed.
-    await bitwindowd.bitwindowd.setTransactionNote(txid, note, walletId: _walletReader.activeWalletId ?? '');
+  /// The note of [txid] in the listed wallet, or an empty text.
+  String noteOf(String txid) => walletTransactions.firstWhereOrNull((tx) => tx.txid == txid)?.note ?? '';
+
+  /// Saves the note of [txid] in [walletId], or in the listed wallet.
+  Future<void> saveNote(String txid, String note, {String? walletId}) async {
+    await bitwindowd.bitwindowd.setTransactionNote(
+      txid,
+      note,
+      walletId: walletId ?? _walletReader.activeWalletId ?? '',
+    );
     await fetch();
   }
 

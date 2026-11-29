@@ -156,6 +156,8 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
       if (walletId == null) {
         throw Exception('No active wallet');
       }
+      // The history drops the replaced row, so its note is read before the bump.
+      final note = _transactions.noteOf(widget.txid);
       final result = await _wallet.bumpFee(
         walletId: walletId,
         txid: widget.txid,
@@ -163,11 +165,18 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
         feeFromVout: _feeFromVout,
       );
       unawaited(_consolidation.followReplacement(walletId: walletId, oldTxid: widget.txid, newTxid: result.newTxid));
+      final noteSaved = await _keepNote(walletId, result.newTxid, note);
       if (!mounted) {
         GetIt.I<Logger>().i('replaced ${widget.txid} with ${result.newTxid}');
         return;
       }
-      showSailToast(context, 'Replaced. New txid: ${result.newTxid}', variant: SailToastVariant.success);
+      showSailToast(
+        context,
+        noteSaved
+            ? 'Replaced. New txid: ${result.newTxid}'
+            : 'Replaced, but the note did not save. New txid: ${result.newTxid}',
+        variant: noteSaved ? SailToastVariant.success : SailToastVariant.destructive,
+      );
       Navigator.of(context).pop();
       // The network holds the replacement already. A refresh that fails changes
       // nothing about that, so it never reports the send as failed.
@@ -181,6 +190,21 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
         _error = _feeError(e);
         _replacing = false;
       });
+    }
+  }
+
+  /// Gives [note] to the replacement. False when the note did not save, because
+  /// the network holds the replacement already.
+  Future<bool> _keepNote(String walletId, String newTxid, String note) async {
+    if (note.isEmpty) {
+      return true;
+    }
+    try {
+      await _transactions.saveNote(newTxid, note, walletId: walletId);
+      return true;
+    } catch (e) {
+      GetIt.I<Logger>().e('failed to save the note of $newTxid: $e');
+      return false;
     }
   }
 
