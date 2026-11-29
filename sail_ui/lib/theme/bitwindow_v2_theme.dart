@@ -6,7 +6,6 @@ const Color _negative = Color(0xffFF0000);
 const Color _positive = Color(0xff2AB517);
 const Color _info = Color(0xff0D7FFF);
 const Color _purple = Color(0xff9F6EF0);
-const Color _icon = Color(0xffC1C1C1);
 
 const List<Color> _bitwindowV2ChartPalette = [
   _accent,
@@ -17,27 +16,25 @@ const List<Color> _bitwindowV2ChartPalette = [
 ];
 
 // Light
-const Color _lCanvas = Color(0xffF3F1EC);
+const Color _lCanvas = Color(0xffF7F7F7);
 const Color _lSurface = Color(0xffFFFFFF);
-const Color _lSunken = Color(0xffEBE9E1);
-const Color _lChip = Color(0xffF5F5F5);
-const Color _lDisabled = Color(0xffC1C1C1);
-const Color _lText = Color(0xff000000);
-const Color _lTextSecondary = Color(0xff61605E);
-const Color _lTextTertiary = Color(0xffA1A1AA);
-const Color _lTextHint = Color(0xff8D8D8D);
+const Color _lSunken = Color(0xffEBEBF0);
+const Color _lBorder = Color(0xffE2E2E7);
+const Color _lChip = Color(0xffF4F5F6);
+const Color _lDisabled = Color(0xffC9C9CD);
+const Color _lText = Color(0xff1F1F1F);
+const Color _lTextSecondary = Color(0xff717173);
 const Color _lAccentSubtle = Color(0xffFFEFDD);
 
 // Dark
-const Color _dCanvas = Color(0xff000000);
-const Color _dSurface = Color(0xff1A1A1A);
+const Color _dCanvas = Color(0xff111111);
+const Color _dSurface = Color(0xff1C1C1C);
 const Color _dSheetCard = Color(0xff262626);
-const Color _dSunken = Color(0xff3C3B3B);
-const Color _dChip = Color(0xff171717);
+const Color _dSunken = Color(0xff333333);
+const Color _dBorder = Color(0xff2A2A2A);
+const Color _dPrimaryButtonText = Color(0xff000000);
 const Color _dText = Color(0xffFFFFFF);
-const Color _dTextSecondary = Color(0xffA1A1AA);
-const Color _dTextTertiary = Color(0xff71717A);
-const Color _dTextHint = Color(0xff828282);
+const Color _dTextSecondary = Color(0xffBBBBBB);
 const Color _dAccentSubtle = Color(0xff311D06);
 const Color _dDestructiveText = Color(0xffFD7979);
 
@@ -56,15 +53,15 @@ SailColor bitwindowV2LightTheme(Color accent) => SailColor(
   backgroundActionModal: _lSurface,
   popoverBackground: _lSurface,
   formField: _lSunken,
-  border: _lSunken,
+  border: _lBorder,
   divider: _lSunken,
   shadow: const Color.from(alpha: 0.18, red: 0, green: 0, blue: 0),
   text: _lText,
   textSecondary: _lTextSecondary,
-  textTertiary: _lTextTertiary,
-  textHint: _lTextHint,
+  textTertiary: _lTextSecondary,
+  textHint: _lTextSecondary,
   iconHighlighted: _accent,
-  icon: _icon,
+  icon: _lTextSecondary,
   primary: _accent,
   error: _negative,
   success: _positive,
@@ -87,7 +84,7 @@ SailColor bitwindowV2LightTheme(Color accent) => SailColor(
   destructiveButtonText: _negative,
   destructiveButtonHover: _lSunken.withValues(alpha: 0.9),
   outlineButtonText: _lText,
-  outlineButtonBorder: _lSunken,
+  outlineButtonBorder: _lBorder,
   outlineButtonHover: _lCanvas,
   ghostButtonText: _lText,
   ghostButtonHover: _lCanvas,
@@ -104,8 +101,8 @@ SailColor bitwindowV2DarkTheme(Color accent) => SailColor(
   backgroundActionModal: _dSheetCard,
   popoverBackground: _dSheetCard,
   formField: _dSunken,
-  border: _dSunken,
-  divider: _dSunken,
+  border: _dBorder,
+  divider: _dBorder,
   shadow: const Color.from(
     alpha: 0.18,
     red: 224 / 255,
@@ -114,10 +111,10 @@ SailColor bitwindowV2DarkTheme(Color accent) => SailColor(
   ),
   text: _dText,
   textSecondary: _dTextSecondary,
-  textTertiary: _dTextTertiary,
-  textHint: _dTextHint,
+  textTertiary: _dTextSecondary,
+  textHint: _dTextSecondary,
   iconHighlighted: _accent,
-  icon: _icon,
+  icon: _dTextSecondary,
   primary: _accent,
   error: _negative,
   success: _positive,
@@ -128,10 +125,10 @@ SailColor bitwindowV2DarkTheme(Color accent) => SailColor(
   orange: _accent,
   orangeLight: _dAccentSubtle,
   actionHeader: _dSurface,
-  chip: _dChip,
+  chip: _dSheetCard,
   disabledBackground: _dSunken,
   primaryButtonBackground: _accent,
-  primaryButtonText: _dCanvas,
+  primaryButtonText: _dPrimaryButtonText,
   primaryButtonHover: _accent.withValues(alpha: 0.9),
   secondaryButtonBackground: _dSunken,
   secondaryButtonText: _dText,

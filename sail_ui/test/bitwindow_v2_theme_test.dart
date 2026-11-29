@@ -40,33 +40,50 @@ void main() {
   group('palette', () {
     test('dark mode holds the BitWindow v2 dark tokens', () {
       final c = _v2().colors;
-      expect(c.background, const Color(0xff000000));
-      expect(c.backgroundSecondary, const Color(0xff1A1A1A));
+      expect(c.background, const Color(0xff111111));
+      expect(c.backgroundSecondary, const Color(0xff1C1C1C));
       expect(c.popoverBackground, const Color(0xff262626));
-      expect(c.border, const Color(0xff3C3B3B));
-      expect(c.formField, const Color(0xff3C3B3B));
-      expect(c.chip, const Color(0xff171717));
+      expect(c.border, const Color(0xff2A2A2A));
+      expect(c.divider, const Color(0xff2A2A2A));
+      expect(c.formField, const Color(0xff333333));
+      expect(c.chip, const Color(0xff262626));
       expect(c.text, const Color(0xffFFFFFF));
-      expect(c.textSecondary, const Color(0xffA1A1AA));
-      expect(c.textTertiary, const Color(0xff71717A));
+      expect(c.textSecondary, const Color(0xffBBBBBB));
+      expect(c.textTertiary, const Color(0xffBBBBBB));
+      expect(c.icon, const Color(0xffBBBBBB));
       expect(c.primary, const Color(0xffF7931E));
       expect(c.warningLight, const Color(0xff311D06));
       expect(c.primaryButtonText, const Color(0xff000000));
-      expect(c.destructiveButtonBackground, const Color(0xff3C3B3B));
+      expect(c.secondaryButtonBackground, const Color(0xff333333));
+      expect(c.destructiveButtonBackground, const Color(0xff333333));
       expect(c.destructiveButtonText, const Color(0xffFD7979));
       expect(c.activeNavText, const Color(0xffFFFFFF));
     });
 
     test('light mode holds the BitWindow v2 light tokens', () {
       final c = _v2(light: true).colors;
-      expect(c.background, const Color(0xffF3F1EC));
+      expect(c.background, const Color(0xffF7F7F7));
       expect(c.backgroundSecondary, const Color(0xffFFFFFF));
-      expect(c.border, const Color(0xffEBE9E1));
-      expect(c.text, const Color(0xff000000));
-      expect(c.textSecondary, const Color(0xff61605E));
+      expect(c.formField, const Color(0xffEBEBF0));
+      expect(c.border, const Color(0xffE2E2E7));
+      expect(c.divider, const Color(0xffEBEBF0));
+      expect(c.chip, const Color(0xffF4F5F6));
+      expect(c.text, const Color(0xff1F1F1F));
+      expect(c.textSecondary, const Color(0xff717173));
+      expect(c.icon, const Color(0xff717173));
+      expect(c.secondaryButtonBackground, const Color(0xffEBEBF0));
       expect(c.warningLight, const Color(0xffFFEFDD));
       expect(c.primaryButtonText, const Color(0xffFFFFFF));
       expect(c.destructiveButtonText, const Color(0xffFF0000));
+    });
+
+    test('light and dark neutrals hold no beige', () {
+      for (final light in [true, false]) {
+        final c = _v2(light: light).colors;
+        for (final color in [c.background, c.backgroundSecondary, c.formField, c.border, c.divider, c.chip, c.icon]) {
+          expect(color.b, greaterThanOrEqualTo(color.r), reason: '$color');
+        }
+      }
     });
 
     test('the accent does not change the palette', () {
