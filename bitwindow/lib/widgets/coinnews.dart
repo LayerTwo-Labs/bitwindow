@@ -101,39 +101,44 @@ class CoinNewsView extends ViewModelWidget<CoinNewsViewModel> {
                     Expanded(
                       child: SailTextField(hintText: 'Search coin news...', controller: viewModel.searchController),
                     ),
-                    SailMultiSelectDropdown(
-                      selectedCountText: selectedTopicCount == 1 ? '1 topic' : '$selectedTopicCount topics',
-                      items: topicDropdownItems(viewModel.topics),
-                      selectedValues: viewModel.selectedTopicIds,
-                      onSelected: viewModel.toggleTopic,
-                      searchPlaceholder: 'Select topics..',
-                    ),
+                    if (viewModel.topics.isNotEmpty)
+                      SailMultiSelectDropdown(
+                        selectedCountText: selectedTopicCount == 1 ? '1 topic' : '$selectedTopicCount topics',
+                        items: topicDropdownItems(viewModel.topics),
+                        selectedValues: viewModel.selectedTopicIds,
+                        onSelected: viewModel.toggleTopic,
+                        searchPlaceholder: 'Select topics..',
+                      ),
                     SailButton(
                       label: 'Broadcast',
-                      onPressed: viewModel.selectedTopicIds.isNotEmpty
+                      onPressed: viewModel.topics.isNotEmpty && viewModel.selectedTopicIds.isNotEmpty
                           ? () => displayBroadcastNewsDialog(context, topic: viewModel.broadcastTopic)
                           : null,
                     ),
                   ],
                 ),
                 const SailSpacing(16),
-                CoinNewsTable(
-                  entries: viewModel.paginatedEntries,
-                  onSort: viewModel.sortEntries,
-                  sortColumn: viewModel.sortColumn,
-                  sortAscending: viewModel.sortAscending,
-                  loading: viewModel.loading,
-                  onArticleSelected: (news) => showCoinNewsArticle(context, news),
-                ),
-                const SizedBox(height: 16),
-                Pagination(
-                  currentPage: viewModel.currentPage,
-                  totalPages: viewModel.totalPages,
-                  onPageChanged: viewModel.setPage,
-                  pageSize: viewModel.pageSize,
-                  pageSizeOptions: const [3, 5, 10, 20],
-                  onPageSizeChanged: (val) => viewModel.setPageSize(val ?? viewModel.pageSize),
-                ),
+                if (viewModel.noTopics)
+                  const NoNewsTopics()
+                else ...[
+                  CoinNewsTable(
+                    entries: viewModel.paginatedEntries,
+                    onSort: viewModel.sortEntries,
+                    sortColumn: viewModel.sortColumn,
+                    sortAscending: viewModel.sortAscending,
+                    loading: viewModel.loading,
+                    onArticleSelected: (news) => showCoinNewsArticle(context, news),
+                  ),
+                  const SizedBox(height: 16),
+                  Pagination(
+                    currentPage: viewModel.currentPage,
+                    totalPages: viewModel.totalPages,
+                    onPageChanged: viewModel.setPage,
+                    pageSize: viewModel.pageSize,
+                    pageSizeOptions: const [3, 5, 10, 20],
+                    onPageSizeChanged: (val) => viewModel.setPageSize(val ?? viewModel.pageSize),
+                  ),
+                ],
               ],
             ),
           ),
@@ -176,9 +181,9 @@ class CoinNewsLargeView extends ViewModelWidget<CoinNewsLargeViewModel> {
         spacing: SailStyleValues.padding16,
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final (topic, onChanged) in [
-            (viewModel.leftTopic, viewModel.setLeftTopic),
-            (viewModel.rightTopic, viewModel.setRightTopic),
+          for (final (topic, onChanged, left) in [
+            (viewModel.leftTopic, viewModel.setLeftTopic, true),
+            (viewModel.rightTopic, viewModel.setRightTopic, false),
           ])
             _LargeColumn(
               topic: topic,
@@ -186,6 +191,7 @@ class CoinNewsLargeView extends ViewModelWidget<CoinNewsLargeViewModel> {
               entries: viewModel.entriesFor(topic),
               outdatedCount: viewModel.outdatedCountFor(topic),
               viewModel: viewModel,
+              withTopicAction: left,
               stacked: true,
             ),
         ],
@@ -204,6 +210,7 @@ class CoinNewsLargeView extends ViewModelWidget<CoinNewsLargeViewModel> {
               entries: viewModel.entriesFor(viewModel.leftTopic),
               outdatedCount: viewModel.outdatedCountFor(viewModel.leftTopic),
               viewModel: viewModel,
+              withTopicAction: true,
             ),
           ),
           Expanded(
@@ -213,6 +220,7 @@ class CoinNewsLargeView extends ViewModelWidget<CoinNewsLargeViewModel> {
               entries: viewModel.entriesFor(viewModel.rightTopic),
               outdatedCount: viewModel.outdatedCountFor(viewModel.rightTopic),
               viewModel: viewModel,
+              withTopicAction: false,
             ),
           ),
         ],
@@ -231,12 +239,16 @@ class _LargeColumn extends StatelessWidget {
   /// True sizes the card to its stories, up to four rows, for the phone stack.
   final bool stacked;
 
+  /// True puts the Manage Topics button in the card when there are no topics.
+  final bool withTopicAction;
+
   const _LargeColumn({
     required this.topic,
     required this.onTopicChanged,
     required this.entries,
     required this.outdatedCount,
     required this.viewModel,
+    required this.withTopicAction,
     this.stacked = false,
   });
 
@@ -252,11 +264,12 @@ class _LargeColumn extends StatelessWidget {
             children: [
               SailText.primary15('Coin News', bold: true),
               Expanded(child: Container()),
-              SailDropdownButton<String>(
-                items: topicDropdownItems(viewModel.topics),
-                onChanged: onTopicChanged,
-                value: topic,
-              ),
+              if (viewModel.topics.isNotEmpty)
+                SailDropdownButton<String>(
+                  items: topicDropdownItems(viewModel.topics),
+                  onChanged: onTopicChanged,
+                  value: topic,
+                ),
             ],
           ),
           if (viewModel.readError != null) NewsReadError(viewModel.readError!),
@@ -288,6 +301,9 @@ class _LargeColumn extends StatelessWidget {
   Widget _body(BuildContext context) {
     if (viewModel.loading) {
       return Center(child: SailText.secondary12('Loading…'));
+    }
+    if (viewModel.noTopics) {
+      return NoNewsTopics(withAction: withTopicAction);
     }
     if (entries.isEmpty) {
       return Center(
@@ -385,6 +401,7 @@ class CoinNewsLargeViewModel extends BaseViewModel {
   bool get loading => _newsProvider.loading;
   String? get readError => _newsProvider.readError;
   List<Topic> get topics => _newsProvider.topics;
+  bool get noTopics => _newsProvider.noTopics;
 
   Future<void> _loadTopics() async {
     final config = (await _settings.getValue(SelectedTopicsSetting())).value;
@@ -591,6 +608,7 @@ class CoinNewsViewModel extends BaseViewModel {
   }
 
   List<Topic> get topics => _newsProvider.topics;
+  bool get noTopics => _newsProvider.noTopics;
 
   List<String>? _selectedTopicIds = [];
   List<String> get selectedTopicIds => _newsProvider.topicsOnChain(_selectedTopicIds);
@@ -1470,6 +1488,46 @@ class _TextAction extends StatelessWidget {
       onTap: () async => onTap(),
       borderRadius: theme.chrome.radiusSmall,
       child: SailText.primary12(label, bold: true, color: theme.colors.info),
+    );
+  }
+}
+
+/// The body of a Coin News card, in place of its stories, when the user subscribes to no topic.
+class NoNewsTopics extends StatelessWidget {
+  /// True adds the button that opens the subscriptions.
+  final bool withAction;
+
+  const NoNewsTopics({super.key, this.withAction = true});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding16),
+      child: Center(
+        child: SailColumn(
+          spacing: SailStyleValues.padding10,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SailText.secondary13('No news topics'),
+            if (withAction) const ManageTopicsButton(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class ManageTopicsButton extends StatelessWidget {
+  const ManageTopicsButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SailButton(
+      label: 'Manage Topics',
+      variant: ButtonVariant.secondary,
+      skipLoading: true,
+      onPressed: () => displayCreateTopicDialog(context),
     );
   }
 }

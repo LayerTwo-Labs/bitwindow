@@ -529,12 +529,18 @@ class BroadcastNewsView extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             leadingSpacing: true,
             children: [
-              SailDropdownButton<String>(
-                items: topicDropdownItems(viewModel.topics),
-                onChanged: viewModel.setTopic,
-                value: viewModel.topic?.topic,
-                hint: 'Select a topic',
-              ),
+              if (viewModel.noTopics)
+                SailRow(
+                  spacing: SailStyleValues.padding12,
+                  children: [SailText.secondary13('No news topics'), const ManageTopicsButton()],
+                )
+              else
+                SailDropdownButton<String>(
+                  items: topicDropdownItems(viewModel.topics),
+                  onChanged: viewModel.setTopic,
+                  value: viewModel.topic?.topic,
+                  hint: 'Select a topic',
+                ),
               HeadlineHighlightTextField(
                 controller: viewModel.messageController,
                 label: 'Message (highlighted = headline)',
@@ -680,6 +686,7 @@ class BroadcastNewsViewModel extends BaseViewModel {
   Topic? get topic => topics.firstWhereOrNull((t) => t.topic == _topicId);
 
   List<Topic> get topics => _newsProvider.topics;
+  bool get noTopics => _newsProvider.noTopics;
 
   String get headline => messageController.text.substring(0, headlineEndIndex(messageController.text));
 
@@ -691,8 +698,11 @@ class BroadcastNewsViewModel extends BaseViewModel {
 
   String? broadcastError;
 
+  /// The topic of the last broadcast, until the dialog has a topic.
+  String? _lastUsedTopicId;
+
   BroadcastNewsViewModel({String? topic}) : _topicId = topic {
-    _newsProvider.addListener(notifyListeners);
+    _newsProvider.addListener(_onTopicsChanged);
     if (topic == null) {
       _loadLastUsedTopic();
     }
@@ -709,14 +719,27 @@ class BroadcastNewsViewModel extends BaseViewModel {
 
   Future<void> _loadLastUsedTopic() async {
     final setting = LastUsedTopicSetting();
-    final lastUsedTopicId = (await _settings.getValue(setting)).value;
-
-    _topicId = topics.any((t) => t.topic == lastUsedTopicId) ? lastUsedTopicId : topics.firstOrNull?.topic;
+    _lastUsedTopicId = (await _settings.getValue(setting)).value;
+    _selectFirstTopic();
 
     // Defer notifyListeners to avoid mouse tracker assertion during dialog initialization
     WidgetsBinding.instance.addPostFrameCallback((_) {
       notifyListeners();
     });
+  }
+
+  void _onTopicsChanged() {
+    _selectFirstTopic();
+    notifyListeners();
+  }
+
+  /// Selects the topic of the last broadcast, or the first topic, when the dialog has no topic.
+  void _selectFirstTopic() {
+    final lastUsed = _lastUsedTopicId;
+    if (_topicId != null || lastUsed == null) {
+      return;
+    }
+    _topicId = topics.any((t) => t.topic == lastUsed) ? lastUsed : topics.firstOrNull?.topic;
   }
 
   void setTopic(String? topicId) {
@@ -791,7 +814,7 @@ class BroadcastNewsViewModel extends BaseViewModel {
   @override
   void dispose() {
     fee.dispose();
-    _newsProvider.removeListener(notifyListeners);
+    _newsProvider.removeListener(_onTopicsChanged);
     messageController.removeListener(_onInputChanged);
     messageController.dispose();
     feeController.removeListener(_onInputChanged);

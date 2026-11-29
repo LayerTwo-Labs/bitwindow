@@ -46,31 +46,40 @@ class FeeCoinNewsView extends ViewModelWidget<FeeCoinNewsViewModel> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             mainAxisSize: MainAxisSize.max,
             children: [
-              SailDropdownButton<String>(
-                items: viewModel.topicItems,
-                onChanged: (value) {
-                  if (value != null) {
-                    viewModel.setTopic(value);
-                  }
-                },
-                value: viewModel.selectedTopic,
-                hint: 'Select topic',
-              ),
+              if (viewModel.topics.isNotEmpty)
+                SailDropdownButton<String>(
+                  items: viewModel.topicItems,
+                  onChanged: (value) {
+                    if (value != null) {
+                      viewModel.setTopic(value);
+                    }
+                  },
+                  value: viewModel.selectedTopic,
+                  hint: 'Select topic',
+                )
+              else
+                const SizedBox.shrink(),
               SailButton(
                 label: 'Broadcast',
                 onPressed: switch (viewModel.selectedTopic) {
-                  final topic? => () => displayBroadcastNewsDialog(context, topic: topic),
-                  null => null,
+                  final topic? when viewModel.topics.isNotEmpty => () => displayBroadcastNewsDialog(
+                    context,
+                    topic: topic,
+                  ),
+                  _ => null,
                 },
               ),
             ],
           ),
           const SailSpacing(16),
-          FeeCoinNewsTable(
-            entries: viewModel.entries,
-            loading: viewModel.loading,
-            onArticleSelected: (news) => showCoinNewsArticle(context, news),
-          ),
+          if (viewModel.noTopics)
+            const NoNewsTopics()
+          else
+            FeeCoinNewsTable(
+              entries: viewModel.entries,
+              loading: viewModel.loading,
+              onArticleSelected: (news) => showCoinNewsArticle(context, news),
+            ),
         ],
       ),
     );
@@ -93,6 +102,7 @@ class FeeCoinNewsViewModel extends BaseViewModel {
   bool get loading => _newsProvider.loading;
   String? get readError => _newsProvider.readError;
   List<Topic> get topics => _newsProvider.topics;
+  bool get noTopics => _newsProvider.noTopics;
 
   List<SailDropdownItem<String>> get topicItems => topicDropdownItems(topics);
 
@@ -138,29 +148,35 @@ class FeeCoinNewsLargeView extends ViewModelWidget<FeeCoinNewsLargeViewModel> {
         head: [
           SailText.primary15('Coin News', bold: true),
           const Spacer(),
-          _TopicDropdown(topic: viewModel.leftTopic, items: viewModel.topicItems, onChanged: viewModel.setLeftTopic),
+          if (viewModel.topics.isNotEmpty)
+            _TopicDropdown(topic: viewModel.leftTopic, items: viewModel.topicItems, onChanged: viewModel.setLeftTopic),
         ],
+        empty: viewModel.noTopics ? const NoNewsTopics() : null,
         readError: viewModel.readError,
         entries: viewModel.leftEntries,
         loading: viewModel.loading,
       ),
       _TopicCard(
         head: [
-          _TopicDropdown(
-            topic: viewModel.rightTopic,
-            items: viewModel.topicItems,
-            onChanged: viewModel.setRightTopic,
-          ),
+          if (viewModel.topics.isNotEmpty)
+            _TopicDropdown(
+              topic: viewModel.rightTopic,
+              items: viewModel.topicItems,
+              onChanged: viewModel.setRightTopic,
+            ),
           const Spacer(),
           SailButton(
             label: 'Broadcast News',
             variant: ButtonVariant.primary,
-            onPressed: () => displayBroadcastNewsDialog(context, topic: viewModel.rightTopic),
+            onPressed: viewModel.topics.isEmpty
+                ? null
+                : () => displayBroadcastNewsDialog(context, topic: viewModel.rightTopic),
             skipLoading: true,
           ),
           const SizedBox(width: SailStyleValues.padding08),
           SailRowMenuButton(items: () => coinNewsMenuItems(context)),
         ],
+        empty: viewModel.noTopics ? const NoNewsTopics(withAction: false) : null,
         readError: viewModel.readError,
         entries: viewModel.rightEntries,
         loading: viewModel.loading,
@@ -186,21 +202,32 @@ const double _largeCardHeight = 300;
 /// One topic of the large Coin News widget: a card with its head over its stories.
 class _TopicCard extends StatelessWidget {
   final List<Widget> head;
+
+  /// Replaces the stories when not null.
+  final Widget? empty;
   final String? readError;
   final List<CoinNews> entries;
   final bool loading;
 
-  const _TopicCard({required this.head, required this.readError, required this.entries, required this.loading});
+  const _TopicCard({
+    required this.head,
+    required this.empty,
+    required this.readError,
+    required this.entries,
+    required this.loading,
+  });
 
   @override
   Widget build(BuildContext context) {
     final phone = SailStyleValues.phoneLayout(context);
-    final table = FeeCoinNewsTable(
-      entries: entries,
-      loading: loading,
-      shrinkWrap: phone,
-      onArticleSelected: (news) => showCoinNewsArticle(context, news),
-    );
+    final table =
+        empty ??
+        FeeCoinNewsTable(
+          entries: entries,
+          loading: loading,
+          shrinkWrap: phone,
+          onArticleSelected: (news) => showCoinNewsArticle(context, news),
+        );
     return SailCard(
       child: SailColumn(
         spacing: SailStyleValues.padding12,
@@ -255,6 +282,7 @@ class FeeCoinNewsLargeViewModel extends BaseViewModel {
   bool get loading => _newsProvider.loading;
   String? get readError => _newsProvider.readError;
   List<Topic> get topics => _newsProvider.topics;
+  bool get noTopics => _newsProvider.noTopics;
 
   List<SailDropdownItem<String>> get topicItems => topicDropdownItems(topics);
 

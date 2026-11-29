@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/utils/error_text.dart';
 import 'package:collection/collection.dart';
-import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/gen/misc/v1/misc.pb.dart';
@@ -22,14 +21,12 @@ class NewsProvider extends ChangeNotifier {
   List<CoinNews> get currentNews => news.where((story) => !story.outdated).toList();
 
   /// The topics that the user subscribes to.
-  List<Topic> topics = [
-    Topic(id: Int64(1), topic: 'a1a1a1a1', name: 'US Weekly'),
-    Topic(id: Int64(2), topic: 'a2a2a2a2', name: 'Japan Weekly'),
-  ];
+  List<Topic> topics = [];
 
   /// Each topic in a block or in the mempool, subscribed or not.
   List<Topic> chainTopics = [];
   bool initialized = false;
+  bool _topicsRead = false;
   String? _newsError;
   String? _topicsError;
 
@@ -96,6 +93,9 @@ class NewsProvider extends ChangeNotifier {
   /// True until the first read of news and topics, when no read failed.
   bool get loading => !initialized && readError == null;
 
+  /// True when the user subscribes to no topic.
+  bool get noTopics => _topicsRead && topics.isEmpty;
+
   /// Why the last read failed, or null when it worked.
   String? get readError => _newsError == null ? topicReadError : 'Could not read the news. $_newsError';
 
@@ -140,6 +140,10 @@ class NewsProvider extends ChangeNotifier {
       final newTopics = await api.misc.listTopics();
       final newChainTopics = await api.misc.listChainTopics();
       _topicsError = null;
+      if (!_topicsRead) {
+        _topicsRead = true;
+        dataChanged = true;
+      }
       if (!listEquals(topics, newTopics) || !listEquals(chainTopics, newChainTopics)) {
         topics = newTopics;
         chainTopics = newChainTopics;

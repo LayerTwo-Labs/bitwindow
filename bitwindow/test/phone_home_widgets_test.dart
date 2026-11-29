@@ -324,6 +324,9 @@ void main() {
     testWidgets('on a phone coin_news stacks its two cards, each with its topic', (tester) async {
       SailStyleValues.phoneLayoutOverride = true;
       await loadBundledFonts();
+      await registerTestDependencies();
+      await GetIt.I.unregister<NewsProvider>();
+      GetIt.I.registerSingleton<NewsProvider>(_TopicsOnly());
       final info = HomepageWidgetCatalog.getCatalogMap()['coin_news']!;
       expect(info.fullOnPhones, isTrue);
       await tester.pumpSailPage(
@@ -388,6 +391,13 @@ void main() {
 }
 
 class _TopicsOnly extends NewsProvider {
+  _TopicsOnly() {
+    topics = [
+      Topic(topic: 'a1a1a1a1', name: 'US Weekly'),
+      Topic(topic: 'a2a2a2a2', name: 'Japan Weekly'),
+    ];
+  }
+
   @override
   Future<void> fetch() async {}
 }
