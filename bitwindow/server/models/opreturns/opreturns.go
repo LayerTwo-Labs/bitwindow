@@ -418,6 +418,8 @@ type CoinNews struct {
 	Pending bool
 	// BlockHeight is the height of the block of the story, or 0 for a pending story.
 	BlockHeight uint32
+	// TxIndex is the place of the transaction in the block.
+	TxIndex uint32
 
 	CreatedAt *time.Time
 }
@@ -689,6 +691,7 @@ func listCoinNewsNewFormat(ctx context.Context, db *sql.DB) ([]CoinNews, error) 
 		Retention int32          `db:"retention_days"`
 		BlockTime time.Time      `db:"block_time"`
 		Height    uint32         `db:"block_height"`
+		TxIndex   uint32         `db:"tx_index"`
 		ItemID    string         `db:"item_id"`
 		RawTLV    []byte         `db:"raw_tlv"`
 		URL       string         `db:"url"`
@@ -708,6 +711,7 @@ func listCoinNewsNewFormat(ctx context.Context, db *sql.DB) ([]CoinNews, error) 
 			COALESCE(ct.retention_days, 0) AS retention_days,
 			i.block_time AS block_time,
 			i.block_height AS block_height,
+			i.tx_index AS tx_index,
 			lower(hex(s.item_id)) AS item_id,
 			COALESCE(s.raw_tlv, x'') AS raw_tlv,
 			COALESCE(s.url, '') AS url,
@@ -754,6 +758,7 @@ func listCoinNewsNewFormat(ctx context.Context, db *sql.DB) ([]CoinNews, error) 
 			Vout:        row.Vout,
 			Outdated:    Outdated(blockTime, row.Retention, now),
 			BlockHeight: row.Height,
+			TxIndex:     row.TxIndex,
 			CreatedAt:   &blockTime,
 		})
 		toReassemble = append(toReassemble, continuationTarget{idx: len(out) - 1, itemID: row.ItemID, rawTLV: row.RawTLV})

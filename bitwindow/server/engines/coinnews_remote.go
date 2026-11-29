@@ -27,6 +27,9 @@ type RemoteCoinNews interface {
 	// by fee, newest-first on ties. It returns ErrNoIndexer when the network
 	// publishes none.
 	ListFrontPage(ctx context.Context, topicHex string, limit, offset uint32) ([]RemoteItem, error)
+	// ListThread returns each comment under the root item. It returns
+	// ErrNoIndexer when the network publishes none.
+	ListThread(ctx context.Context, rootIDHex string) ([]RemoteComment, error)
 }
 
 // RemoteItem is one indexed CoinNews story as the indexer renders it.
@@ -43,6 +46,19 @@ type RemoteItem struct {
 	FeeSats     int64
 	TxID        string
 	Vout        uint32
+}
+
+// RemoteComment is one indexed CoinNews comment as the indexer renders it.
+type RemoteComment struct {
+	ItemIDHex   string
+	ParentIDHex string
+	AuthorHex   string
+	Body        string
+	URL         string
+	Lang        string
+	ReplyQuote  string
+	BlockTime   time.Time
+	FeeSats     int64
 }
 
 // connectRemote reads a coinnewsd deployment over ConnectRPC.
@@ -154,6 +170,33 @@ func (r *connectRemote) ListFrontPage(ctx context.Context, topicHex string, limi
 			FeeSats:     item.FeeSats,
 			TxID:        item.Txid,
 			Vout:        item.Vout,
+		}
+	}
+	return out, nil
+}
+
+func (r *connectRemote) ListThread(ctx context.Context, rootIDHex string) ([]RemoteComment, error) {
+	client := r.resolve(ctx)
+	if client == nil {
+		return nil, ErrNoIndexer
+	}
+	res, err := client.ListThread(ctx, &coinnewsv1.ListThreadRequest{RootIdHex: rootIDHex})
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]RemoteComment, len(res.Comments))
+	for i, c := range res.Comments {
+		out[i] = RemoteComment{
+			ItemIDHex:   c.ItemIdHex,
+			ParentIDHex: c.ParentIdHex,
+			AuthorHex:   c.AuthorXpkHex,
+			Body:        c.Body,
+			URL:         c.Url,
+			Lang:        c.Lang,
+			ReplyQuote:  c.ReplyQuote,
+			BlockTime:   c.BlockTime.AsTime(),
+			FeeSats:     c.FeeSats,
 		}
 	}
 	return out, nil

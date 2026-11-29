@@ -191,6 +191,8 @@ message CoinNews {
 
 message ListCoinNewsResponse {
   repeated CoinNews coin_news = 1;
+  // Why the server could not read the indexer. Empty when it read all sources.
+  string indexer_error = 2;
 }
 
 message CommentNewsRequest {
@@ -238,6 +240,8 @@ message Comment {
 
 message ListCommentsResponse {
   repeated Comment comments = 1;
+  // Why the server could not read the indexer. Empty when it read all sources.
+  string indexer_error = 2;
 }
 
 // File timestamp messages

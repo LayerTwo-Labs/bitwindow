@@ -2,6 +2,7 @@ package misc_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -14,7 +15,9 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/database"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/engines"
 	miscv1 "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/misc/v1"
+	cnstore "github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/coinnews"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/opreturns"
+	coinnews "github.com/LayerTwo-Labs/sidesail/coinnews/codec"
 )
 
 type stubRemote []engines.RemoteItem
@@ -24,7 +27,15 @@ func (s stubRemote) ListFrontPage(_ context.Context, topicHex string, limit, off
 	return lo.Subset(items, int(offset), uint(limit)), nil
 }
 
+func (stubRemote) ListThread(context.Context, string) ([]engines.RemoteComment, error) {
+	return nil, nil
+}
+
 type noIndexer struct{}
+
+func (noIndexer) ListThread(context.Context, string) ([]engines.RemoteComment, error) {
+	return nil, engines.ErrNoIndexer
+}
 
 func (noIndexer) ListFrontPage(context.Context, string, uint32, uint32) ([]engines.RemoteItem, error) {
 	return nil, engines.ErrNoIndexer
@@ -156,4 +167,201 @@ func TestService_ListCoinNews_RanksTiesByHeight(t *testing.T) {
 	assert.Equal(t,
 		[]string{"Pending", "Block 105", "Block 104", "Block 103"},
 		lo.Map(resp.CoinNews, func(n *miscv1.CoinNews, _ int) string { return n.Headline }))
+}
+
+type failedIndexer struct{}
+
+func (failedIndexer) ListFrontPage(context.Context, string, uint32, uint32) ([]engines.RemoteItem, error) {
+	return nil, errors.New("connection refused")
+}
+
+func (failedIndexer) ListThread(context.Context, string) ([]engines.RemoteComment, error) {
+	return nil, errors.New("connection refused")
+}
+
+type remoteThread struct {
+	noIndexer
+	comments []engines.RemoteComment
+}
+
+func (r remoteThread) ListThread(context.Context, string) ([]engines.RemoteComment, error) {
+	return r.comments, nil
+}
+
+func TestService_ListCoinNews_LocalStoryTheIndexerLacks(t *testing.T) {
+	t.Parallel()
+	db := database.Test(t)
+	topic, err := opreturns.ValidNewsTopicID("a1a1a1a1")
+	require.NoError(t, err)
+	seedCurrentNews(t, t.Context(), db, topic, "New block", "", 3, time.Now())
+	remote := stubRemote{
+		{ItemIDHex: "aa", TopicHex: "a1a1a1a1", Headline: "Indexed", FeeSats: 100, BlockTime: time.Now()},
+	}
+	srv := misc.New(db, nil, nil, nil, remote)
+
+	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
+	require.NoError(t, err)
+	assert.Empty(t, resp.IndexerError)
+	assert.ElementsMatch(t, []string{"New block", "Indexed"},
+		lo.Map(resp.CoinNews, func(n *miscv1.CoinNews, _ int) string { return n.Headline }))
+}
+
+// A story of both sources shows one time, with the fee that the local index lacks.
+func TestService_ListCoinNews_StoryOfBothSources(t *testing.T) {
+	t.Parallel()
+	db := database.Test(t)
+	topic, err := opreturns.ValidNewsTopicID("a1a1a1a1")
+	require.NoError(t, err)
+	seedCurrentNews(t, t.Context(), db, topic, "Both", "Local body", 3, time.Now())
+	txid := fmt.Sprintf("%064x", 1003)
+	id, err := cnstore.ItemIDOf(txid, 0)
+	require.NoError(t, err)
+	remote := stubRemote{
+		{ItemIDHex: id.String(), TopicHex: "a1a1a1a1", Headline: "Both", FeeSats: 700, BlockTime: time.Now(), TxID: txid},
+	}
+	srv := misc.New(db, nil, nil, nil, remote)
+
+	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
+	require.NoError(t, err)
+	require.Len(t, resp.CoinNews, 1)
+	assert.Equal(t, "Local body", resp.CoinNews[0].Content)
+	assert.EqualValues(t, 700, resp.CoinNews[0].FeeSats)
+}
+
+// A fee of the indexer that equals a local fee keeps the last in the block first.
+func TestService_ListCoinNews_FilledFeeKeepsScanOrder(t *testing.T) {
+	t.Parallel()
+	db := database.Test(t)
+	ctx := t.Context()
+	topic := validTopicID()
+	seedCurrentTopic(t, ctx, db, topic, "Weekly", 1)
+	for i, headline := range []string{"First in block", "Last in block"} {
+		require.NoError(t, cnstore.Index(ctx, db, cnstore.IndexEnv{
+			Pos: cnstore.BlockPos{
+				BlockHeight: 100, TxIndex: uint32(i + 1), BlockTime: time.Now(), TxID: fmt.Sprintf("%064x", 2000+i),
+			},
+			TypeTag: coinnews.TypeStory,
+			Msg:     &coinnews.Story{Topic: coinnews.Topic(topic), Headline: headline},
+		}))
+	}
+	height := uint32(100)
+	require.NoError(t, opreturns.Persist(ctx, db, []opreturns.OPReturn{
+		{Height: &height, TxID: fmt.Sprintf("%064x", 2000), Data: []byte("first"), Fee: 500},
+	}))
+	last, err := cnstore.ItemIDOf(fmt.Sprintf("%064x", 2001), 0)
+	require.NoError(t, err)
+	remote := stubRemote{{ItemIDHex: last.String(), TopicHex: topic.String(), FeeSats: 500, BlockHeight: 100, BlockTime: time.Now()}}
+	srv := misc.New(db, nil, nil, nil, remote)
+
+	resp, err := srv.ListCoinNews(ctx, &miscv1.ListCoinNewsRequest{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Last in block", "First in block"},
+		lo.Map(resp.CoinNews, func(n *miscv1.CoinNews, _ int) string { return n.Headline }))
+}
+
+func TestService_ListCoinNews_FailedIndexerKeepsLocal(t *testing.T) {
+	t.Parallel()
+	db := database.Test(t)
+	topic, err := opreturns.ValidNewsTopicID("a1a1a1a1")
+	require.NoError(t, err)
+	seedCurrentNews(t, t.Context(), db, topic, "Local", "", 3, time.Now())
+	payload, err := opreturns.EncodeNewsMessageWithOptions(topic, "Pending", "", opreturns.StoryOptions{})
+	require.NoError(t, err)
+	require.NoError(t, opreturns.Persist(t.Context(), db, []opreturns.OPReturn{{TxID: fmt.Sprintf("%064x", 42), Data: payload, Fee: 300}}))
+	srv := misc.New(db, nil, nil, nil, failedIndexer{})
+
+	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
+	require.NoError(t, err)
+	assert.Equal(t, "read coin news indexer: connection refused", resp.IndexerError)
+	assert.Equal(t, []string{"Pending", "Local"},
+		lo.Map(resp.CoinNews, func(n *miscv1.CoinNews, _ int) string { return n.Headline }))
+}
+
+func TestService_ListComments_OfTheIndexer(t *testing.T) {
+	t.Parallel()
+	db := database.Test(t)
+	topic, err := opreturns.ValidNewsTopicID("a1a1a1a1")
+	require.NoError(t, err)
+	seedCurrentNews(t, t.Context(), db, topic, "Story", "", 3, time.Now())
+	story, err := cnstore.ItemIDOf(fmt.Sprintf("%064x", 1003), 0)
+	require.NoError(t, err)
+	reply := "bbbbbbbbbbbbbbbbbbbbbbbb"
+	remote := remoteThread{comments: []engines.RemoteComment{
+		{ItemIDHex: "aaaaaaaaaaaaaaaaaaaaaaaa", ParentIDHex: story.String(), Body: "First", FeeSats: 500, BlockTime: time.Now()},
+		{ItemIDHex: reply, ParentIDHex: "aaaaaaaaaaaaaaaaaaaaaaaa", Body: "Reply", FeeSats: 900, BlockTime: time.Now()},
+	}}
+	srv := misc.New(db, nil, nil, nil, remote)
+
+	resp, err := srv.ListComments(t.Context(), &miscv1.ListCommentsRequest{ItemId: story.String()})
+	require.NoError(t, err)
+	assert.Empty(t, resp.IndexerError)
+	require.Len(t, resp.Comments, 2)
+	assert.Equal(t, reply, resp.Comments[0].ItemId)
+	assert.Equal(t, "First", resp.Comments[1].Body)
+	assert.EqualValues(t, 500, resp.Comments[1].FeeSats)
+}
+
+func TestService_ListComments_FailedIndexer(t *testing.T) {
+	t.Parallel()
+	srv := misc.New(database.Test(t), nil, nil, nil, failedIndexer{})
+
+	resp, err := srv.ListComments(t.Context(), &miscv1.ListCommentsRequest{ItemId: "aaaaaaaaaaaaaaaaaaaaaaaa"})
+	require.NoError(t, err)
+	assert.Equal(t, "read coin news indexer: connection refused", resp.IndexerError)
+	assert.Empty(t, resp.Comments)
+}
+
+// flakyIndexer answers until down is true.
+type flakyIndexer struct {
+	stubRemote
+	thread []engines.RemoteComment
+	down   bool
+}
+
+func (f *flakyIndexer) ListFrontPage(ctx context.Context, topicHex string, limit, offset uint32) ([]engines.RemoteItem, error) {
+	if f.down {
+		return nil, errors.New("connection refused")
+	}
+	return f.stubRemote.ListFrontPage(ctx, topicHex, limit, offset)
+}
+
+func (f *flakyIndexer) ListThread(context.Context, string) ([]engines.RemoteComment, error) {
+	if f.down {
+		return nil, errors.New("connection refused")
+	}
+	return f.thread, nil
+}
+
+// The stories and comments of the last good read stay while the indexer does not answer.
+func TestService_CoinNews_IndexerStopsAfterARead(t *testing.T) {
+	t.Parallel()
+	root := "aaaaaaaaaaaaaaaaaaaaaaaa"
+	indexer := &flakyIndexer{
+		stubRemote: stubRemote{
+			{ItemIDHex: root, TopicHex: "a1a1a1a1", Headline: "US", FeeSats: 500, BlockTime: time.Now()},
+			{ItemIDHex: "bbbbbbbbbbbbbbbbbbbbbbbb", TopicHex: "a2a2a2a2", Headline: "Japan", FeeSats: 100, BlockTime: time.Now()},
+		},
+		thread: []engines.RemoteComment{{ItemIDHex: "cccccccccccccccccccccccc", ParentIDHex: root, Body: "First", BlockTime: time.Now()}},
+	}
+	srv := misc.New(database.Test(t), nil, nil, nil, indexer)
+	read := func() (*miscv1.ListCoinNewsResponse, *miscv1.ListCommentsResponse) {
+		news, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
+		require.NoError(t, err)
+		comments, err := srv.ListComments(t.Context(), &miscv1.ListCommentsRequest{ItemId: root})
+		require.NoError(t, err)
+		return news, comments
+	}
+
+	news, comments := read()
+	assert.Empty(t, news.IndexerError)
+	assert.Empty(t, comments.IndexerError)
+
+	indexer.down = true
+	news, comments = read()
+	assert.NotEmpty(t, news.IndexerError)
+	assert.Equal(t, []string{"US", "Japan"},
+		lo.Map(news.CoinNews, func(n *miscv1.CoinNews, _ int) string { return n.Headline }))
+	assert.NotEmpty(t, comments.IndexerError)
+	require.Len(t, comments.Comments, 1)
+	assert.Equal(t, "First", comments.Comments[0].Body)
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	connectv1 "connectrpc.com/connect"
@@ -46,6 +47,8 @@ func New(
 		bitcoind:        bitcoind,
 		walletEngine:    walletEngine,
 		remoteCoinNews:  remoteCoinNews,
+		lastItems:       map[opreturns.TopicID][]engines.RemoteItem{},
+		lastThreads:     map[string][]engines.RemoteComment{},
 	}
 }
 
@@ -55,6 +58,11 @@ type Server struct {
 	bitcoind        *service.Service[corerpc.BitcoinServiceClient]
 	walletEngine    *engines.WalletEngine
 	remoteCoinNews  engines.RemoteCoinNews
+
+	// The last answers of the indexer, for the time that it does not answer.
+	indexerMu   sync.Mutex
+	lastItems   map[opreturns.TopicID][]engines.RemoteItem
+	lastThreads map[string][]engines.RemoteComment
 }
 
 // listOPReturnLimit is the cap for the gRPC ListOPReturn handler.
@@ -385,12 +393,29 @@ func (s *Server) ListCoinNews(ctx context.Context, req *miscv1.ListCoinNewsReque
 		return nil, err
 	}
 
+	indexed, err := opreturns.ListCoinNews(ctx, s.database)
+	if err != nil {
+		return nil, fmt.Errorf("list coin news: %w", err)
+	}
+	// The last in the block first: the merge can change a fee, and rankCoinNews keeps this order on a tie.
+	slices.SortFunc(indexed, func(a, b opreturns.CoinNews) int {
+		return cmp.Or(
+			cmp.Compare(b.BlockHeight, a.BlockHeight),
+			cmp.Compare(b.TxIndex, a.TxIndex),
+			cmp.Compare(b.Vout, a.Vout),
+		)
+	})
+	local := lo.GroupBy(indexed, func(n opreturns.CoinNews) opreturns.TopicID { return n.Topic })
+
 	var out []rankedStory
+	var indexerErr error
 	for _, topic := range topics {
-		news, err := s.confirmedCoinNews(ctx, topic, retention[topic])
-		if err != nil {
-			return nil, err
-		}
+		news := lo.Map(local[topic], func(n opreturns.CoinNews, i int) rankedStory {
+			return rankedStory{story: coinNewsToProto(n, i), height: n.BlockHeight}
+		})
+		var items []engines.RemoteItem
+		items, indexerErr = s.indexerItems(ctx, topic, retention[topic], indexerErr)
+		news = mergeStories(news, remoteStories(items, retention[topic]))
 		confirmed := lo.SliceToMap(news, func(n rankedStory) (string, bool) {
 			return fmt.Sprintf("%s:%d", n.story.Txid, n.story.Vout), true
 		})
@@ -406,60 +431,87 @@ func (s *Server) ListCoinNews(ctx context.Context, req *miscv1.ListCoinNewsReque
 	}
 	rankCoinNews(out)
 	return &miscv1.ListCoinNewsResponse{
-		CoinNews: lo.Map(out, func(n rankedStory, _ int) *miscv1.CoinNews { return n.story }),
+		CoinNews:     lo.Map(out, func(n rankedStory, _ int) *miscv1.CoinNews { return n.story }),
+		IndexerError: indexerErrorText(indexerErr),
 	}, nil
+}
+
+// indexerErrorText gives the reason the client shows. A network with no indexer is no failure.
+func indexerErrorText(err error) string {
+	if err == nil || errors.Is(err, engines.ErrNoIndexer) {
+		return ""
+	}
+	return fmt.Sprintf("read coin news indexer: %s", err)
+}
+
+// mergeStories adds the indexer stories that the local index does not hold. A
+// local story with no fee takes the fee of the indexer.
+func mergeStories(local, remote []rankedStory) []rankedStory {
+	byID := lo.KeyBy(local, func(n rankedStory) string { return n.story.ItemId })
+	for _, r := range remote {
+		l, found := byID[r.story.ItemId]
+		if !found {
+			local = append(local, r)
+			continue
+		}
+		if l.story.FeeSats == 0 {
+			l.story.FeeSats = r.story.FeeSats
+		}
+	}
+	return local
 }
 
 // remoteCoinNewsPages is the number of indexer pages that one topic can take.
 const remoteCoinNewsPages = 10
 
-// confirmedCoinNews returns the stories of one topic, from the network's
-// indexer, or from the local index when the network publishes no indexer.
-func (s *Server) confirmedCoinNews(ctx context.Context, topic opreturns.TopicID, retentionDays int32) ([]rankedStory, error) {
-	news, err := s.remoteCoinNewsOf(ctx, topic, retentionDays)
-	switch {
-	case errors.Is(err, engines.ErrNoIndexer):
-	case err != nil:
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Sprintf("read coin news indexer: %s", err)).WithCause(err)
-	default:
-		return news, nil
+// indexerItems reads the indexer items of one topic. After a failure, also one
+// of an earlier topic in failed, it returns the last items that it read.
+func (s *Server) indexerItems(
+	ctx context.Context, topic opreturns.TopicID, retentionDays int32, failed error,
+) ([]engines.RemoteItem, error) {
+	var items []engines.RemoteItem
+	err := failed
+	if err == nil {
+		items, err = s.readIndexerItems(ctx, topic, retentionDays)
 	}
 
-	local, err := opreturns.ListCoinNews(ctx, s.database)
+	s.indexerMu.Lock()
+	defer s.indexerMu.Unlock()
 	if err != nil {
-		return nil, fmt.Errorf("list coin news: %w", err)
+		return s.lastItems[topic], err
 	}
-	local = lo.Filter(local, func(n opreturns.CoinNews, _ int) bool { return n.Topic == topic })
-	return lo.Map(local, func(n opreturns.CoinNews, i int) rankedStory {
-		return rankedStory{story: coinNewsToProto(n, i), height: n.BlockHeight}
-	}), nil
+	s.lastItems[topic] = items
+	return items, nil
 }
 
-// remoteCoinNewsOf reads the indexer by fee, page after page, until it holds
+// readIndexerItems reads the indexer by fee, page after page, until it holds
 // coinNewsPerTopic current stories. The indexer does not know the retention,
 // so outdated stories with a high fee come before the current ones.
-func (s *Server) remoteCoinNewsOf(ctx context.Context, topic opreturns.TopicID, retentionDays int32) ([]rankedStory, error) {
+func (s *Server) readIndexerItems(ctx context.Context, topic opreturns.TopicID, retentionDays int32) ([]engines.RemoteItem, error) {
 	now := time.Now()
-	var news []rankedStory
+	var read []engines.RemoteItem
 	current := 0
 	for page := range uint32(remoteCoinNewsPages) {
 		items, err := s.remoteCoinNews.ListFrontPage(ctx, topic.String(), coinNewsPerTopic, page*coinNewsPerTopic)
 		if err != nil {
 			return nil, err
 		}
-		for i, item := range items {
-			story := remoteCoinNewsToProto(item, i)
-			story.Outdated = opreturns.Outdated(item.BlockTime, retentionDays, now)
-			if !story.Outdated {
-				current++
-			}
-			news = append(news, rankedStory{story: story, height: item.BlockHeight})
-		}
+		current += lo.CountBy(items, func(i engines.RemoteItem) bool { return !opreturns.Outdated(i.BlockTime, retentionDays, now) })
+		read = append(read, items...)
 		if current >= coinNewsPerTopic || len(items) < coinNewsPerTopic {
 			break
 		}
 	}
-	return news, nil
+	return read, nil
+}
+
+func remoteStories(items []engines.RemoteItem, retentionDays int32) []rankedStory {
+	now := time.Now()
+	return lo.Map(items, func(item engines.RemoteItem, i int) rankedStory {
+		story := remoteCoinNewsToProto(item, i)
+		story.Outdated = opreturns.Outdated(item.BlockTime, retentionDays, now)
+		return rankedStory{story: story, height: item.BlockHeight}
+	})
 }
 
 // rankedStory is a story with the height of its block, 0 for a pending story.
@@ -616,9 +668,61 @@ func (s *Server) ListComments(ctx context.Context, req *miscv1.ListCommentsReque
 	if err != nil {
 		return nil, fmt.Errorf("list comments: %w", err)
 	}
+	remote, indexerErr := s.indexerThread(ctx, root.String())
+	comments = mergeComments(comments, remote)
 	return &miscv1.ListCommentsResponse{
-		Comments: lo.Map(cnstore.WithPending(root, comments, pending), commentToProto),
+		Comments:     lo.Map(cnstore.WithPending(root, comments, pending), commentToProto),
+		IndexerError: indexerErrorText(indexerErr),
 	}, nil
+}
+
+// indexerThread reads the indexer comments of one root item. After a failure it
+// returns the last comments that it read.
+func (s *Server) indexerThread(ctx context.Context, root string) ([]engines.RemoteComment, error) {
+	thread, err := s.remoteCoinNews.ListThread(ctx, root)
+
+	s.indexerMu.Lock()
+	defer s.indexerMu.Unlock()
+	if err != nil {
+		return s.lastThreads[root], err
+	}
+	s.lastThreads[root] = thread
+	return thread, nil
+}
+
+// mergeComments adds the indexer comments that the local index does not hold. A
+// local comment with no fee takes the fee of the indexer.
+func mergeComments(local []cnstore.Comment, remote []engines.RemoteComment) []cnstore.Comment {
+	out := slices.Clone(local)
+	index := make(map[string]int, len(out))
+	for i, c := range out {
+		index[c.ItemID] = i
+	}
+	for _, r := range remote {
+		i, found := index[r.ItemIDHex]
+		if !found {
+			out = append(out, remoteComment(r))
+			continue
+		}
+		if out[i].FeeSats == 0 {
+			out[i].FeeSats = r.FeeSats
+		}
+	}
+	return out
+}
+
+func remoteComment(r engines.RemoteComment) cnstore.Comment {
+	return cnstore.Comment{
+		ItemID:     r.ItemIDHex,
+		ParentID:   r.ParentIDHex,
+		Author:     r.AuthorHex,
+		Body:       r.Body,
+		URL:        r.URL,
+		Lang:       r.Lang,
+		ReplyQuote: r.ReplyQuote,
+		CreatedAt:  r.BlockTime,
+		FeeSats:    r.FeeSats,
+	}
 }
 
 func commentToProto(c cnstore.Comment, _ int) *miscv1.Comment {

@@ -1182,8 +1182,10 @@ func (x *CoinNews) GetPending() bool {
 }
 
 type ListCoinNewsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CoinNews      []*CoinNews            `protobuf:"bytes,1,rep,name=coin_news,json=coinNews,proto3" json:"coin_news,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	CoinNews []*CoinNews            `protobuf:"bytes,1,rep,name=coin_news,json=coinNews,proto3" json:"coin_news,omitempty"`
+	// Why the server could not read the indexer. Empty when it read all sources.
+	IndexerError  string `protobuf:"bytes,2,opt,name=indexer_error,json=indexerError,proto3" json:"indexer_error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1223,6 +1225,13 @@ func (x *ListCoinNewsResponse) GetCoinNews() []*CoinNews {
 		return x.CoinNews
 	}
 	return nil
+}
+
+func (x *ListCoinNewsResponse) GetIndexerError() string {
+	if x != nil {
+		return x.IndexerError
+	}
+	return ""
 }
 
 type CommentNewsRequest struct {
@@ -1532,8 +1541,10 @@ func (x *Comment) GetPending() bool {
 }
 
 type ListCommentsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Comments      []*Comment             `protobuf:"bytes,1,rep,name=comments,proto3" json:"comments,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Comments []*Comment             `protobuf:"bytes,1,rep,name=comments,proto3" json:"comments,omitempty"`
+	// Why the server could not read the indexer. Empty when it read all sources.
+	IndexerError  string `protobuf:"bytes,2,opt,name=indexer_error,json=indexerError,proto3" json:"indexer_error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1573,6 +1584,13 @@ func (x *ListCommentsResponse) GetComments() []*Comment {
 		return x.Comments
 	}
 	return nil
+}
+
+func (x *ListCommentsResponse) GetIndexerError() string {
+	if x != nil {
+		return x.IndexerError
+	}
+	return ""
 }
 
 // File timestamp messages
@@ -2040,9 +2058,10 @@ const file_misc_v1_misc_proto_rawDesc = "" +
 	"\boutdated\x18\x10 \x01(\bR\boutdated\x12\x18\n" +
 	"\apending\x18\x11 \x01(\bR\apendingJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
 	"J\x04\b\n" +
-	"\x10\vR\aupvotesR\tdownvotesR\x05score\"F\n" +
+	"\x10\vR\aupvotesR\tdownvotesR\x05score\"k\n" +
 	"\x14ListCoinNewsResponse\x12.\n" +
-	"\tcoin_news\x18\x01 \x03(\v2\x11.misc.v1.CoinNewsR\bcoinNews\"\xd2\x01\n" +
+	"\tcoin_news\x18\x01 \x03(\v2\x11.misc.v1.CoinNewsR\bcoinNews\x12#\n" +
+	"\rindexer_error\x18\x02 \x01(\tR\findexerError\"\xd2\x01\n" +
 	"\x12CommentNewsRequest\x12\x1b\n" +
 	"\tparent_id\x18\x01 \x01(\tR\bparentId\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12\x10\n" +
@@ -2070,9 +2089,10 @@ const file_misc_v1_misc_proto_rawDesc = "" +
 	"\bfee_sats\x18\f \x01(\x03R\afeeSats\x12\x18\n" +
 	"\apending\x18\r \x01(\bR\apendingJ\x04\b\t\x10\n" +
 	"J\x04\b\n" +
-	"\x10\vJ\x04\b\v\x10\fR\aupvotesR\tdownvotesR\x05score\"D\n" +
+	"\x10\vJ\x04\b\v\x10\fR\aupvotesR\tdownvotesR\x05score\"i\n" +
 	"\x14ListCommentsResponse\x12,\n" +
-	"\bcomments\x18\x01 \x03(\v2\x10.misc.v1.CommentR\bcomments\"O\n" +
+	"\bcomments\x18\x01 \x03(\v2\x10.misc.v1.CommentR\bcomments\x12#\n" +
+	"\rindexer_error\x18\x02 \x01(\tR\findexerError\"O\n" +
 	"\x14TimestampFileRequest\x12\x1a\n" +
 	"\bfilename\x18\x01 \x01(\tR\bfilename\x12\x1b\n" +
 	"\tfile_data\x18\x02 \x01(\fR\bfileData\"X\n" +
