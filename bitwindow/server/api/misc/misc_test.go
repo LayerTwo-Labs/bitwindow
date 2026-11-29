@@ -1711,9 +1711,14 @@ func TestService_VerifyTimestamp(t *testing.T) {
 // signedComment encodes a comment on parent, signed by the identity of db.
 func signedComment(t *testing.T, db *sql.DB, parent coinnews.ItemID, body string) []byte {
 	t.Helper()
+	return signedCommentTLVs(t, db, parent, []coinnews.TLV{{Tag: coinnews.TLVBody, Value: []byte(body)}})
+}
+
+// signedCommentTLVs encodes a comment with tlvs on parent, signed by the identity of db.
+func signedCommentTLVs(t *testing.T, db *sql.DB, parent coinnews.ItemID, tlvs []coinnews.TLV) []byte {
+	t.Helper()
 	priv, xpk, err := cnstore.LoadOrCreateIdentity(t.Context(), db)
 	require.NoError(t, err)
-	tlvs := []coinnews.TLV{{Tag: coinnews.TLVBody, Value: []byte(body)}}
 	blob, err := coinnews.SerialiseTLVs(tlvs)
 	require.NoError(t, err)
 	digest := coinnews.CommentSigHash(parent, blob)
@@ -1724,4 +1729,68 @@ func signedComment(t *testing.T, db *sql.DB, parent coinnews.ItemID, body string
 	data, err := coinnews.EncodeComment(comment)
 	require.NoError(t, err)
 	return data
+}
+
+func TestService_CoinNewsTextFromTheChain(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := database.Test(t)
+	cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, db))
+
+	topic := opreturns.TopicID{0xe1, 0xe1, 0xe1, 0xe1}
+	seedCurrentTopic(t, ctx, db, topic, "Caf\xe9\nnews", 1)
+	noName := opreturns.TopicID{0xe2, 0xe2, 0xe2, 0xe2}
+	seedChainTopic(t, ctx, db, noName, "", 2)
+	storyTxID := fmt.Sprintf("%064x", 500)
+	storyID, err := cnstore.ItemIDOf(storyTxID, 0)
+	require.NoError(t, err)
+	index := func(height uint32, txid string, tag coinnews.TypeTag, msg any) {
+		require.NoError(t, cnstore.Index(ctx, db, cnstore.IndexEnv{
+			Pos:     cnstore.BlockPos{BlockHeight: height, BlockTime: time.Now(), TxID: txid},
+			TypeTag: tag,
+			Msg:     msg,
+		}))
+	}
+	index(3, storyTxID, coinnews.TypeStory, &coinnews.Story{
+		Topic:    coinnews.Topic(topic),
+		Headline: "Head\x00line \xff",
+		TLVs: []coinnews.TLV{
+			{Tag: coinnews.TLVBody, Value: []byte("one\n\xfe")},
+			{Tag: coinnews.TLVURL, Value: []byte("http://example.org/\xff")},
+		},
+	})
+	bad := []coinnews.TLV{
+		{Tag: coinnews.TLVBody, Value: []byte("body \xff")},
+		{Tag: coinnews.TLVURL, Value: []byte("http://example.org/\xff")},
+		{Tag: coinnews.TLVLang, Value: []byte("\xff")},
+		{Tag: coinnews.TLVReplyQuote, Value: []byte("\xff")},
+	}
+	index(4, fmt.Sprintf("%064x", 501), coinnews.TypeComment, &coinnews.Comment{Parent: storyID, TLVs: bad})
+	require.NoError(t, opreturns.Persist(ctx, db, []opreturns.OPReturn{{
+		TxID: fmt.Sprintf("%064x", 502),
+		Data: signedCommentTLVs(t, db, storyID, bad),
+	}}))
+
+	topics, err := cli.ListChainTopics(ctx, &emptypb.Empty{})
+	require.NoError(t, err)
+	names := lo.SliceToMap(topics.Topics, func(t *miscv1.Topic) (string, string) { return t.Topic, t.Name })
+	assert.Equal(t, "Caf\ufffd news", names[topic.String()])
+	assert.Equal(t, noName.String(), names[noName.String()])
+	_, err = cli.ListTopics(ctx, &emptypb.Empty{})
+	require.NoError(t, err)
+
+	news, err := cli.ListCoinNews(ctx, &miscv1.ListCoinNewsRequest{})
+	require.NoError(t, err)
+	require.Len(t, news.CoinNews, 1)
+	assert.Equal(t, "Head line \ufffd", news.CoinNews[0].Headline)
+	assert.Equal(t, "one\n\ufffd", news.CoinNews[0].Content)
+	assert.Equal(t, "http://example.org/\ufffd", news.CoinNews[0].Url)
+
+	thread, err := cli.ListComments(ctx, &miscv1.ListCommentsRequest{ItemId: storyID.String()})
+	require.NoError(t, err)
+	require.Len(t, thread.Comments, 2)
+	for _, comment := range thread.Comments {
+		assert.Equal(t, "body \ufffd", comment.Body)
+		assert.Equal(t, "http://example.org/\ufffd", comment.Url)
+	}
 }

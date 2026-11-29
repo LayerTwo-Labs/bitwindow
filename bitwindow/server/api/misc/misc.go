@@ -348,7 +348,7 @@ func topicToProto(topic opreturns.Topic, _ int) *miscv1.Topic {
 	out := &miscv1.Topic{
 		Id:            topic.ID,
 		Topic:         topic.Topic.String(),
-		Name:          topic.Name,
+		Name:          cmp.Or(codec.Line(topic.Name), topic.Topic.String()),
 		Confirmed:     topic.Confirmed,
 		Txid:          topic.Txid,
 		RetentionDays: topic.RetentionDays,
@@ -492,12 +492,12 @@ func rankCoinNews(news []rankedStory) {
 func remoteCoinNewsToProto(item engines.RemoteItem, _ int) *miscv1.CoinNews {
 	return &miscv1.CoinNews{
 		Topic:      item.TopicHex,
-		Headline:   strings.ToValidUTF8(item.Headline, ""),
-		Content:    strings.ToValidUTF8(item.Body, ""),
+		Headline:   codec.Line(item.Headline),
+		Content:    codec.Text(item.Body),
 		CreateTime: timestamppb.New(item.BlockTime),
 		ItemId:     item.ItemIDHex,
 		FeeSats:    item.FeeSats,
-		Url:        item.URL,
+		Url:        codec.Text(item.URL),
 		Subtype:    item.Subtype,
 		Nsfw:       item.NSFW,
 		Txid:       item.TxID,
@@ -506,19 +506,15 @@ func remoteCoinNewsToProto(item engines.RemoteItem, _ int) *miscv1.CoinNews {
 }
 
 func coinNewsToProto(coinNews opreturns.CoinNews, _ int) *miscv1.CoinNews {
-	// Sanitize strings to valid UTF-8 for protobuf marshalling
-	headline := strings.ToValidUTF8(coinNews.Headline, "")
-	content := strings.ToValidUTF8(coinNews.Content, "")
-
 	return &miscv1.CoinNews{
 		Id:         coinNews.ID,
 		Topic:      coinNews.Topic.String(),
-		Headline:   headline,
-		Content:    content,
+		Headline:   codec.Line(coinNews.Headline),
+		Content:    codec.Text(coinNews.Content),
 		FeeSats:    int64(coinNews.Fee),
 		CreateTime: timestamppb.New(lo.FromPtr(coinNews.CreatedAt)),
 		ItemId:     coinNews.ItemID,
-		Url:        coinNews.URL,
+		Url:        codec.Text(coinNews.URL),
 		Subtype:    coinNews.Subtype,
 		Nsfw:       coinNews.NSFW,
 		Txid:       coinNews.TxID,
@@ -626,10 +622,10 @@ func commentToProto(c cnstore.Comment, _ int) *miscv1.Comment {
 		ItemId:     c.ItemID,
 		ParentId:   c.ParentID,
 		Author:     c.Author,
-		Body:       strings.ToValidUTF8(c.Body, ""),
-		Url:        c.URL,
-		Lang:       c.Lang,
-		ReplyQuote: strings.ToValidUTF8(c.ReplyQuote, ""),
+		Body:       codec.Text(c.Body),
+		Url:        codec.Text(c.URL),
+		Lang:       codec.Text(c.Lang),
+		ReplyQuote: codec.Text(c.ReplyQuote),
 		CreateTime: timestamppb.New(c.CreatedAt),
 		FeeSats:    c.FeeSats,
 		Pending:    c.Pending,
