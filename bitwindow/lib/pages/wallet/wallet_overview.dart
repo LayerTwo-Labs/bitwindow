@@ -170,7 +170,7 @@ class _WalletOverviewDesktopState extends State<WalletOverviewDesktop> {
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
-    final selected = model.loading ? null : model.entries.firstWhereOrNull((tx) => tx.txid == _selectedTxid);
+    final selected = model.historyLoading ? null : model.entries.firstWhereOrNull((tx) => tx.txid == _selectedTxid);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -207,54 +207,65 @@ class WalletBalanceStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final balance = GetIt.I<BalanceProvider>();
     final conf = GetIt.I<BitcoinConfProvider>();
     final formatter = GetIt.I<FormatterProvider>();
     final stats = model.stats;
     // A failed read must not leave the last numbers up as if they were new.
     final failed = model.statsError != null;
     String value(String text) => failed ? '-' : text;
-    final balanceSats = btcToSatoshi(balance.balance);
+    final balanceFailed = model.balanceError != null;
 
-    return SailSkeletonizer(
+    // A number that no read gave yet is not a zero.
+    Widget skeleton(bool loading, Widget child) => SailSkeletonizer(
       description: _loadingDescription,
-      enabled: model.loading,
-      child: SailStrip(
-        lead: WalletAmountBlock(
+      enabled: loading,
+      child: child,
+    );
+    Widget stat(String label, String text) => skeleton(model.statsLoading, SailStat(label: label, value: text));
+    Widget balanceStat(String label, int sats) => skeleton(
+      model.balanceLoading,
+      SailStat(label: label, value: balanceFailed ? '-' : walletAmountText(sats)),
+    );
+
+    return SailStrip(
+      lead: skeleton(
+        model.balanceLoading,
+        WalletAmountBlock(
           label: 'Balance',
-          amount: formatter.formatSats(balanceSats),
-          sats: '${formatWithThousandSpacers(balanceSats)} sats',
+          amount: balanceFailed ? '-' : formatter.formatSats(model.balanceSats),
+          sats: balanceFailed ? null : '${formatWithThousandSpacers(model.balanceSats)} sats',
         ),
-        stats: [
-          SailStat(label: 'Unconfirmed', value: walletAmountText(btcToSatoshi(balance.pendingBalance))),
-          SailStat(label: 'Lifetime fees', value: value(walletAmountText(stats?.totalFeesSats.toInt() ?? 0))),
-          SailStat(label: 'UTXOs', value: value(utxoStatText(stats))),
-          SailTooltip(
-            message: conf.networkSupportsSidechains ? '' : 'Sidechains require eCash or Signet network',
-            child: Opacity(
-              opacity: conf.networkSupportsSidechains ? 1.0 : 0.4,
-              child: SailStat(
-                label: 'Sidechain deposits, 30 days',
-                value: conf.networkSupportsSidechains
-                    ? value(walletAmountText(stats?.sidechainDepositVolumeLast30Days.toInt() ?? 0))
-                    : '-',
-              ),
+      ),
+      stats: [
+        balanceStat('Unconfirmed', model.pendingSats),
+        if (!balanceFailed && model.maturingSats > 0) balanceStat('Maturing', model.maturingSats),
+        stat('Lifetime fees', value(walletAmountText(stats?.totalFeesSats.toInt() ?? 0))),
+        stat('UTXOs', value(utxoStatText(stats))),
+        SailTooltip(
+          message: conf.networkSupportsSidechains ? '' : 'Sidechains require eCash or Signet network',
+          child: Opacity(
+            opacity: conf.networkSupportsSidechains ? 1.0 : 0.4,
+            child: stat(
+              'Sidechain deposits, 30 days',
+              conf.networkSupportsSidechains
+                  ? value(walletAmountText(stats?.sidechainDepositVolumeLast30Days.toInt() ?? 0))
+                  : '-',
             ),
           ),
-          LastActivityStats(
-            stats: stats,
-            builder: (age) => SailStat(label: 'Last activity', value: value(age)),
-          ),
-        ],
-        actions: [
-          SailButton(label: 'Send', onPressed: () async => WalletPage.openSubtab('Send')),
-          SailButton(
-            label: 'Receive',
-            variant: ButtonVariant.secondary,
-            onPressed: () async => WalletPage.openSubtab('Receive'),
-          ),
-        ],
-      ),
+        ),
+        LastActivityStats(
+          stats: stats,
+          builder: (age) => stat('Last activity', value(age)),
+        ),
+      ],
+      actions: [
+        SailButton(label: 'Send', onPressed: () async => WalletPage.openSubtab('Send')),
+        SailButton(
+          label: 'Receive',
+          variant: ButtonVariant.secondary,
+          onPressed: () async => WalletPage.openSubtab('Receive'),
+        ),
+      ],
     );
   }
 }
@@ -783,6 +794,7 @@ class _TransactionTableState extends State<TransactionTable> {
             label: 'Export CSV',
             variant: ButtonVariant.ghost,
             small: true,
+            disabled: model.historyLoading,
             onPressed: () async {
               await model.exportTransactionsToCSV(context, entries);
             },
@@ -790,7 +802,7 @@ class _TransactionTableState extends State<TransactionTable> {
         ],
         child: SailSkeletonizer(
           description: _loadingDescription,
-          enabled: model.loading,
+          enabled: model.historyLoading,
           child: SailTable(
             getRowId: (index) => entries[index].txid,
             selectedRowId: widget.selectedTxid,
@@ -874,7 +886,7 @@ class _TransactionTableState extends State<TransactionTable> {
               return transactionMenuItems(context, model, entry);
             },
             rowCount: entries.length,
-            emptyPlaceholder: historyEmptyText(filtered: model.filtered),
+            emptyPlaceholder: model.historyRead ? historyEmptyText(filtered: model.filtered) : null,
             sortColumnIndex: desktopTransactionColumns.indexOf(sortColumn),
             sortAscending: sortAscending,
             onSort: (columnIndex, ascending) => onSort(desktopTransactionColumns[columnIndex]),
@@ -897,6 +909,7 @@ class _TransactionTableState extends State<TransactionTable> {
             variant: ButtonVariant.secondary,
             small: true,
             icon: SailSVGAsset.iconDownload,
+            disabled: widget.model.historyLoading,
             onPressed: () async {
               await widget.model.exportTransactionsToCSV(context, entries);
             },
@@ -913,14 +926,14 @@ class _TransactionTableState extends State<TransactionTable> {
               ),
               SizedBox(
                 height: 300,
-                child: phone && widget.model.loading
+                child: phone && widget.model.historyLoading
                     ? const Align(
                         alignment: Alignment.topCenter,
                         child: OverviewLoadingSkeleton(description: _loadingDescription),
                       )
                     : SailSkeletonizer(
                         description: _loadingDescription,
-                        enabled: widget.model.loading,
+                        enabled: widget.model.historyLoading,
                         child: ListenableBuilder(
                           listenable: formatter,
                           builder: (context, child) => SailTable(
@@ -1105,7 +1118,9 @@ class _TransactionTableState extends State<TransactionTable> {
                               return transactionMenuItems(context, widget.model, entry);
                             },
                             rowCount: entries.length,
-                            emptyPlaceholder: historyEmptyText(filtered: widget.model.filtered),
+                            emptyPlaceholder: widget.model.historyRead
+                                ? historyEmptyText(filtered: widget.model.filtered)
+                                : null,
                             drawGrid: !phone,
                             resizableColumns: !phone,
                             sortColumnIndex: transactionColumns.indexOf(sortColumn),
@@ -1149,7 +1164,7 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
   ({DateTime start, DateTime end})? dateRange;
 
   List<WalletTransaction> get entries {
-    if (loading) {
+    if (historyLoading) {
       return [
         WalletTransaction(
           txid: 'dummy_tx_1',
@@ -1224,7 +1239,7 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
 
   /// Why the overview could not read the wallet, or null.
   String? get readError {
-    final error = _txProvider.error ?? statsError;
+    final error = _txProvider.error ?? statsError ?? balanceError;
     return error == null ? null : 'Could not read the wallet: $error';
   }
 
@@ -1234,6 +1249,24 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
   final TextEditingController searchController = TextEditingController();
 
   bool get loading => _enforcerRPC.initializingBinary;
+
+  /// True once the history of the active wallet was read.
+  bool get historyRead => _txProvider.historyRead;
+
+  bool get historyLoading => loading || (!historyRead && _txProvider.error == null);
+
+  bool get statsLoading => loading || (stats == null && statsError == null);
+
+  bool get balanceLoading => loading || (!_balanceProvider.initialized && balanceError == null);
+
+  /// Why the balance could not be read, or null.
+  String? get balanceError => _balanceProvider.error;
+
+  int get balanceSats => btcToSatoshi(_balanceProvider.balance);
+  int get pendingSats => btcToSatoshi(_balanceProvider.pendingBalance);
+
+  /// Coinbase coins that cannot be spent yet.
+  int get maturingSats => btcToSatoshi(_balanceProvider.maturingBalance);
 
   Timer? _refreshTimer;
   String? _statsWalletId;
@@ -1261,6 +1294,12 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
     track('loading', loading);
     track('stats', stats);
     track('readError', readError);
+    track('historyLoading', historyLoading);
+    track('balanceLoading', balanceLoading);
+    track('balanceError', balanceError);
+    track('balanceSats', balanceSats);
+    track('pendingSats', pendingSats);
+    track('maturingSats', maturingSats);
     notifyIfChanged();
   }
 
@@ -1512,7 +1551,7 @@ class WalletStats extends ViewModelWidget<OverviewViewModel> {
   @override
   Widget build(BuildContext context, OverviewViewModel viewModel) {
     final loading = LoadingDetails(
-      enabled: viewModel.loading,
+      enabled: viewModel.statsLoading,
       description: 'Waiting for enforcer to boot and wallet to sync..',
     );
     // A failed read must not leave the last numbers up as if they were new.

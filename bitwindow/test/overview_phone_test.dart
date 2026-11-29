@@ -25,6 +25,12 @@ class _Overview extends ChangeNotifier implements OverviewViewModel {
   String? get historyError => null;
 
   @override
+  bool get historyRead => true;
+
+  @override
+  bool get historyLoading => loading;
+
+  @override
   ({DateTime start, DateTime end})? get dateRange => null;
 
   @override

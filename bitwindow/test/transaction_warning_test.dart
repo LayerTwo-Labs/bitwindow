@@ -122,6 +122,9 @@ class _Blockchain extends ChangeNotifier implements BlockchainProvider {
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
+  bool get historyRead => true;
+
+  @override
   List<walletpb.WalletTransaction> walletTransactions = [];
 
   @override
@@ -139,6 +142,12 @@ class _Overview extends ChangeNotifier implements OverviewViewModel {
 
   @override
   String? get historyError => null;
+
+  @override
+  bool get historyRead => true;
+
+  @override
+  bool get historyLoading => loading;
 
   @override
   ({DateTime start, DateTime end})? get dateRange => null;
@@ -411,7 +420,13 @@ void main() {
 
   test('the transaction provider marks an immature coinbase', () async {
     orchestrator.wallet.transactions = [
-      wmpb.TransactionEntry(txid: 'maturing', category: 'immature', confirmations: 10, amountSats: Int64(1000)),
+      wmpb.TransactionEntry(
+        txid: 'maturing',
+        category: 'immature',
+        confirmations: 10,
+        maturityConfirmations: 101,
+        amountSats: Int64(1000),
+      ),
       wmpb.TransactionEntry(txid: 'mature', category: 'generate', confirmations: 150, amountSats: Int64(1000)),
       wmpb.TransactionEntry(txid: 'payment', category: 'receive', confirmations: 3, amountSats: Int64(1000)),
     ];

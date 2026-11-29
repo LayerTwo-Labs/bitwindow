@@ -40,6 +40,9 @@ class _Bitwindow extends MockAPI {
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
+  bool historyRead = true;
+
+  @override
   String? error;
 
   @override
@@ -95,6 +98,28 @@ class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _Balance extends ChangeNotifier implements BalanceProvider {
+  @override
+  double balance = 50;
+
+  @override
+  double pendingBalance = 0;
+
+  @override
+  double maturingBalance = 0;
+
+  @override
+  bool initialized = true;
+
+  @override
+  String? error;
+
+  void changed() => notifyListeners();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 WalletTransaction _tx(String txid, {int received = 0, int sent = 0, int confirmations = 3, String note = ''}) =>
     WalletTransaction(
       txid: txid,
@@ -123,6 +148,7 @@ Future<void> _shot(WidgetTester tester, String name) async {
 
 void main() {
   late _Transactions transactions;
+  late _Balance balance;
 
   setUp(() async {
     await GetIt.I.reset();
@@ -132,6 +158,8 @@ void main() {
     GetIt.I.registerSingleton<TransactionProvider>(transactions);
     GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader());
     GetIt.I.registerSingleton<BitcoinConfProvider>(_Conf());
+    balance = _Balance();
+    GetIt.I.registerSingleton<BalanceProvider>(balance);
     await registerTestDependencies();
     GetIt.I.registerSingleton<AddressBookProvider>(AddressBookProvider());
   });
@@ -176,6 +204,88 @@ void main() {
     expect(find.text('Last activity'), findsOneWidget);
     expect(find.widgetWithText(SailButton, 'Send'), findsOneWidget);
     expect(find.widgetWithText(SailButton, 'Receive'), findsOneWidget);
+    model.dispose();
+  });
+
+  testWidgets('a balance change alone updates the strip', (tester) async {
+    final model = await pumpOverview(tester);
+    balance.changed();
+    await tester.pump();
+    expect(find.text('5 000 000 000 sats'), findsOneWidget);
+
+    balance
+      ..balance = 49.5
+      ..pendingBalance = 0.25
+      ..changed();
+    await tester.pump();
+
+    expect(find.text('4 950 000 000 sats'), findsOneWidget);
+    expect(find.text(walletAmountText(25000000)), findsOneWidget);
+    model.dispose();
+  });
+
+  testWidgets('the strip shows maturing coins only when the wallet holds some', (tester) async {
+    final model = await pumpOverview(tester);
+    balance.changed();
+    await tester.pump();
+    expect(find.text('Maturing'), findsNothing);
+
+    balance
+      ..maturingBalance = 4900
+      ..changed();
+    await tester.pump();
+
+    expect(find.text('Maturing'), findsOneWidget);
+    expect(find.text(walletAmountText(490000000000)), findsOneWidget);
+    model.dispose();
+  });
+
+  testWidgets('a failed balance read shows no old balance, and says why', (tester) async {
+    balance.maturingBalance = 4900;
+    final model = await pumpOverview(tester);
+
+    balance
+      ..error = 'connection refused'
+      ..changed();
+    await tester.pump();
+
+    expect(find.text('5 000 000 000 sats'), findsNothing);
+    expect(find.text('Maturing'), findsNothing);
+    expect(find.text('-'), findsNWidgets(2), reason: 'the balance and the unconfirmed balance');
+    expect(find.text('Could not read the wallet: connection refused'), findsOneWidget);
+    expect(find.text('6 on 5 addresses'), findsOneWidget);
+    model.dispose();
+  });
+
+  testWidgets('a wallet with no read yet shows no zero and no empty history', (tester) async {
+    balance.initialized = false;
+    transactions.historyRead = false;
+    final model = await pumpOverview(tester);
+
+    expect(model.balanceLoading, isTrue);
+    expect(model.historyLoading, isTrue);
+    expect(find.text('No transactions yet'), findsNothing);
+    final loading = tester.widgetList<SailSkeletonizer>(find.byType(SailSkeletonizer)).where((s) => s.enabled);
+    expect(loading, hasLength(3), reason: 'the balance, the unconfirmed balance and the history');
+    final export = tester.widget<SailButton>(find.widgetWithText(SailButton, 'Export CSV'));
+    expect(export.disabled, isTrue, reason: 'the rows are placeholders');
+
+    transactions.historyRead = true;
+    transactions.notifyListeners();
+    await tester.pump();
+    expect(find.text('No transactions yet'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    model.dispose();
+  });
+
+  testWidgets('a failed first history read does not say that the wallet is empty', (tester) async {
+    transactions
+      ..historyRead = false
+      ..error = 'connection refused';
+    final model = await pumpOverview(tester);
+
+    expect(find.text('No transactions yet'), findsNothing);
+    expect(find.text('Could not read the wallet: connection refused'), findsOneWidget);
     model.dispose();
   });
 

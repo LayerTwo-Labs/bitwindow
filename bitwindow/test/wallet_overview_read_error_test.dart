@@ -41,6 +41,9 @@ class _Bitwindow extends MockAPI {
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
+  bool historyRead = true;
+
+  @override
   String? error;
 
   @override
