@@ -972,6 +972,7 @@ class _SubscribeTab extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
+        if (viewModel.topicReadError case final error?) SailInlineError(error),
         SailText.secondary13('Add news topic by URL:'),
         SailTextField(
           controller: viewModel.urlController,
