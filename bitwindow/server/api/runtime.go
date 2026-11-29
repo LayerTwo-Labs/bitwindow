@@ -28,6 +28,7 @@ import (
 
 	api_bitdrive "github.com/LayerTwo-Labs/sidesail/bitwindow/server/api/bitdrive"
 	api_bitwindowd "github.com/LayerTwo-Labs/sidesail/bitwindow/server/api/bitwindowd"
+	api_consolidation "github.com/LayerTwo-Labs/sidesail/bitwindow/server/api/consolidation"
 	api_drivechain "github.com/LayerTwo-Labs/sidesail/bitwindow/server/api/drivechain"
 	api_enforcer "github.com/LayerTwo-Labs/sidesail/bitwindow/server/api/enforcer"
 	api_health "github.com/LayerTwo-Labs/sidesail/bitwindow/server/api/health"
@@ -45,6 +46,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/engines"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/bitdrive/v1/bitdrivev1connect"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/bitwindowd/v1/bitwindowdv1connect"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/consolidation/v1/consolidationv1connect"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/drivechain/v1/drivechainv1connect"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/health/v1/healthv1connect"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/m4/v1/m4v1connect"
@@ -309,6 +311,10 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config, networkID
 	{
 		walletPsbtSvc := api_walletpsbt.New(rt.db, rt.walletEngine.PushFrozenCoins)
 		walletpsbtv1connect.RegisterWalletPsbtServiceHandler(rpcServer, walletPsbtSvc)
+	}
+	{
+		consolidationSvc := api_consolidation.New(rt.db, rt.walletEngine.PushFrozenCoins)
+		consolidationv1connect.RegisterConsolidationServiceHandler(rpcServer, consolidationSvc)
 	}
 	// Enforcer bridge — single impl serves three separate services
 	enforcerSvc := api_enforcer.New(s.Enforcer, s.Crypto, s.BlockProducer, s.Mining, rt.walletEngine)

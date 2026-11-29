@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package consolidation.v1;
+
+import "google/protobuf/empty.proto";
+
+// Keeps the runs of a consolidation, so an app restart loses no run and no
+// frozen coin. A run and the freeze marks of its coins change together.
+service ConsolidationService {
+  rpc ListRuns(ListRunsRequest) returns (ListRunsResponse);
+  // Drops the runs of the wallet and starts new ones. Fails while a run of the
+  // wallet holds frozen coins.
+  rpc ReplaceRuns(ReplaceRunsRequest) returns (ReplaceRunsResponse);
+  // Fails with NotFound when this network holds no run with that id.
+  rpc SaveRun(SaveRunRequest) returns (google.protobuf.Empty);
+}
+
+enum RunStatus {
+  RUN_STATUS_UNSPECIFIED = 0;
+  // The run waits for the runs before it.
+  RUN_STATUS_QUEUED = 1;
+  // The broadcast started and its result is unknown.
+  RUN_STATUS_SENDING = 2;
+  // The transaction waits for a block.
+  RUN_STATUS_PENDING = 3;
+  RUN_STATUS_CONFIRMED = 4;
+  RUN_STATUS_FAILED = 5;
+  RUN_STATUS_STOPPED = 6;
+}
+
+message Run {
+  // Server-generated.
+  string id = 1;
+  // The coins the run spends, as txid:vout. SaveRun ignores them.
+  repeated string outpoints = 2;
+  RunStatus status = 3;
+  int64 vbytes = 4;
+  int64 output_sats = 5;
+  // Set once broadcast.
+  string txid = 6;
+  string error = 7;
+  // True while the coins of the run carry a freeze mark.
+  bool coins_frozen = 8;
+  // The wallet address the run pays to. Empty before its send.
+  string address = 9;
+}
+
+message ListRunsRequest {
+  string wallet_id = 1;
+}
+
+message ListRunsResponse {
+  // In plan order.
+  repeated Run runs = 1;
+}
+
+message ReplaceRunsRequest {
+  string wallet_id = 1;
+  // In plan order. Empty drops the runs.
+  repeated Run runs = 2;
+}
+
+message ReplaceRunsResponse {
+  // The ids, in the order of the request.
+  repeated string ids = 1;
+}
+
+message SaveRunRequest {
+  Run run = 1;
+}

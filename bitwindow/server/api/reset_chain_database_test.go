@@ -10,16 +10,18 @@ import (
 )
 
 var userRows = map[string]string{
-	"address_book":       `INSERT INTO address_book (label, address, direction) VALUES ('rent', 'bc1qrent', 'send')`,
-	"transaction_notes":  `INSERT INTO transaction_notes (wallet_id, txid, note) VALUES ('w1', 'aa', 'lunch')`,
-	"cheques":            `INSERT INTO cheques (wallet_id, derivation_index, expected_amount_sats, address) VALUES ('w1', 0, 1000, 'bc1qcheque')`,
-	"denials":            `INSERT INTO denials (initial_txid, initial_vout, delay_duration, num_hops, created_at) VALUES ('bb', 0, 60, 3, CURRENT_TIMESTAMP)`,
-	"preferences":        `INSERT INTO preferences (key, value, updated_at) VALUES ('theme', 'dark', 0)`,
-	"wallet_psbt_drafts": `INSERT INTO wallet_psbt_drafts (id, wallet_id, psbt_base64, created_at, updated_at) VALUES ('d1', 'w1', 'cHNidP8=', 0, 0)`,
-	"multisig_groups":    `INSERT INTO multisig_groups (id, name, n, m, created) VALUES ('g1', 'family', 3, 2, 0)`,
-	"utxo_metadata":      `INSERT INTO utxo_metadata (outpoint, label, created_at, updated_at) VALUES ('cc:0', 'savings', 0, 0)`,
-	"cn_identity":        `INSERT INTO cn_identity (id, privkey, author_xpk) VALUES (1, x'01', x'02')`,
-	"bip47_send_state":   `INSERT INTO bip47_send_state (wallet_id, recipient_payment_code) VALUES ('w1', 'PM8T')`,
+	"address_book":        `INSERT INTO address_book (label, address, direction) VALUES ('rent', 'bc1qrent', 'send')`,
+	"transaction_notes":   `INSERT INTO transaction_notes (wallet_id, txid, note) VALUES ('w1', 'aa', 'lunch')`,
+	"cheques":             `INSERT INTO cheques (wallet_id, derivation_index, expected_amount_sats, address) VALUES ('w1', 0, 1000, 'bc1qcheque')`,
+	"denials":             `INSERT INTO denials (initial_txid, initial_vout, delay_duration, num_hops, created_at) VALUES ('bb', 0, 60, 3, CURRENT_TIMESTAMP)`,
+	"preferences":         `INSERT INTO preferences (key, value, updated_at) VALUES ('theme', 'dark', 0)`,
+	"wallet_psbt_drafts":  `INSERT INTO wallet_psbt_drafts (id, wallet_id, psbt_base64, created_at, updated_at) VALUES ('d1', 'w1', 'cHNidP8=', 0, 0)`,
+	"multisig_groups":     `INSERT INTO multisig_groups (id, name, n, m, created) VALUES ('g1', 'family', 3, 2, 0)`,
+	"utxo_metadata":       `INSERT INTO utxo_metadata (outpoint, label, created_at, updated_at) VALUES ('cc:0', 'savings', 0, 0)`,
+	"consolidation_runs":  `INSERT INTO consolidation_runs (id, wallet_id, position, status, vbytes, output_sats, address, txid, error, coins_frozen) VALUES ('r1', 'w1', 0, 1, 0, 0, '', '', '', 1)`,
+	"consolidation_coins": `INSERT INTO consolidation_coins (run_id, outpoint) VALUES ('r1', 'cc:0')`,
+	"cn_identity":         `INSERT INTO cn_identity (id, privkey, author_xpk) VALUES (1, x'01', x'02')`,
+	"bip47_send_state":    `INSERT INTO bip47_send_state (wallet_id, recipient_payment_code) VALUES ('w1', 'PM8T')`,
 }
 
 var chainRows = map[string]string{
