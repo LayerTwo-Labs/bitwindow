@@ -9,6 +9,7 @@ import 'package:sidechain_core/gen/misc/v1/misc.pb.dart';
 import 'package:sidechain_core/gen/notification/v1/notification.pb.dart';
 import 'package:sidechain_core/gen/utils/v1/utils.pb.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
+import 'package:sidechain_core/gen/consolidation/v1/consolidation.pb.dart' as consolidationpb;
 import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart' as walletpsbtpb;
 import 'package:sidechain_core/rpcs/bitwindow_api.dart';
 
@@ -19,6 +20,8 @@ class MockAPI extends BitwindowRPC {
   final MultisigAPI multisig = MockMultisigAPI();
   @override
   final WalletPsbtAPI walletpsbt = MockWalletPsbtAPI();
+  @override
+  final ConsolidationAPI consolidation = MockConsolidationAPI();
   @override
   final UtilsAPI utils = MockUtilsAPI();
   @override
@@ -772,5 +775,36 @@ class MockWalletPsbtAPI implements WalletPsbtAPI {
   Future<void> deleteDraft(String id) {
     drafts.remove(id);
     return Future.value();
+  }
+}
+
+/// In-memory run store, so provider tests can save runs and read them back.
+class MockConsolidationAPI implements ConsolidationAPI {
+  final Map<String, List<consolidationpb.Run>> runs = {};
+  int _nextId = 0;
+
+  @override
+  Future<List<consolidationpb.Run>> listRuns(String walletId) async => [
+    for (final run in runs[walletId] ?? const <consolidationpb.Run>[]) run.deepCopy(),
+  ];
+
+  @override
+  Future<List<String>> replaceRuns(String walletId, List<consolidationpb.Run> replacement) async {
+    runs[walletId] = [for (final run in replacement) run.deepCopy()..id = 'run${_nextId++}'];
+    return [for (final run in runs[walletId]!) run.id];
+  }
+
+  @override
+  Future<void> saveRun(consolidationpb.Run run) async {
+    for (final stored in runs.values) {
+      final at = stored.indexWhere((r) => r.id == run.id);
+      if (at >= 0) {
+        stored[at] = run.deepCopy()
+          ..outpoints.clear()
+          ..outpoints.addAll(stored[at].outpoints);
+        return;
+      }
+    }
+    throw Exception('unknown consolidation run ${run.id}');
   }
 }

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/consolidation/v1/consolidation.pb.dart' as consolidationpb;
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
@@ -18,46 +19,80 @@ import 'mocks/api_mock.dart';
 UnspentOutput coin(String id, int sats) =>
     UnspentOutput(output: '$id:0', valueSats: Int64(sats), address: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4');
 
-/// Records every freeze call so a test can read the order of events.
-class _RecordingWallet extends MockWalletAPI {
+/// Stores the runs and records every change of a freeze mark, so a test can
+/// read the order of events.
+class _RecordingRuns extends MockConsolidationAPI {
   final List<String> frozen = [];
   final List<String> unfrozen = [];
   final Set<String> held = {};
   Future<void> Function()? onFreeze;
-  bool failUnfreeze = false;
   Future<void> Function()? onUnfreeze;
+  bool failReplace = false;
+  bool failUnfreeze = false;
+  bool failList = false;
+  bool failSave = false;
 
-  /// Fails the freeze once this many outpoints froze. -1 never fails.
-  int failFreezeAfter = -1;
+  /// One store per chain, as bitwindowd has one database per network.
+  final Map<String, Map<String, List<consolidationpb.Run>>> _chains = {};
 
   @override
-  Future<void> setUTXOMetadata(String outpoint, {bool? isFrozen, String? label}) async {
-    if (isFrozen == true) {
-      if (failFreezeAfter >= 0 && frozen.length >= failFreezeAfter) {
-        throw Exception('the database refused the freeze');
-      }
-      frozen.add(outpoint);
-      held.add(outpoint);
+  Map<String, List<consolidationpb.Run>> get runs {
+    final conf = GetIt.I.get<BitcoinConfProvider>();
+    return _chains.putIfAbsent('${conf.network}/${conf.ecashNetworkId}', () => {});
+  }
+
+  @override
+  Future<List<consolidationpb.Run>> listRuns(String walletId) async {
+    if (failList) {
+      throw Exception('bitwindowd is down');
+    }
+    return super.listRuns(walletId);
+  }
+
+  @override
+  Future<List<String>> replaceRuns(String walletId, List<consolidationpb.Run> replacement) async {
+    if (failReplace) {
+      throw Exception('the database refused the runs');
+    }
+    final ids = await super.replaceRuns(walletId, replacement);
+    for (final run in replacement.where((r) => r.coinsFrozen)) {
+      frozen.addAll(run.outpoints);
+      held.addAll(run.outpoints);
+    }
+    if (replacement.isNotEmpty) {
       await onFreeze?.call();
     }
-    if (isFrozen == false) {
-      if (failUnfreeze) {
-        throw Exception('the database refused the unfreeze');
-      }
-      unfrozen.add(outpoint);
-      held.remove(outpoint);
-      await onUnfreeze?.call();
+    return ids;
+  }
+
+  @override
+  Future<void> saveRun(consolidationpb.Run run) async {
+    if (failSave) {
+      throw Exception('drivechaind is down');
     }
+    final stored = runs.values.expand((r) => r).firstWhere((r) => r.id == run.id);
+    final changed = stored.coinsFrozen != run.coinsFrozen;
+    final outpoints = stored.outpoints.toList();
+    if (changed && !run.coinsFrozen && failUnfreeze) {
+      throw Exception('the database refused the unfreeze');
+    }
+    await super.saveRun(run);
+    if (!changed) {
+      return;
+    }
+    (run.coinsFrozen ? frozen : unfrozen).addAll(outpoints);
+    run.coinsFrozen ? held.addAll(outpoints) : held.removeAll(outpoints);
+    await (run.coinsFrozen ? onFreeze : onUnfreeze)?.call();
   }
 }
 
 class _FakeBitwindow extends MockAPI {
-  final _RecordingWallet recordingWallet = _RecordingWallet();
+  final _RecordingRuns recordingRuns = _RecordingRuns();
 
   _FakeBitwindow() : super(binaryType: BinaryType.BINARY_TYPE_BITWINDOWD);
 
   @override
-  WalletAPI get wallet => recordingWallet;
+  ConsolidationAPI get consolidation => recordingRuns;
 }
 
 class _FakeWalletRPC implements OrchestratorWalletRPC {
@@ -68,6 +103,7 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
   bool failSend = false;
   bool failAddress = false;
   bool failDetails = false;
+  List<TransactionOutput> detailOutputs = [];
   Future<void> Function()? onSend;
   Future<void> Function()? onGetNewAddress;
   final List<int> sentAmounts = [];
@@ -124,7 +160,11 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
     if (failDetails) {
       throw StateError('Core did not return the transaction');
     }
-    return GetTransactionDetailsResponse(vsizeVbytes: 177, totalOutputSats: Int64(99823));
+    return GetTransactionDetailsResponse(
+      vsizeVbytes: 177,
+      totalOutputSats: Int64(99823),
+      outputs: detailOutputs,
+    );
   }
 
   @override
@@ -204,7 +244,7 @@ void main() {
   setUp(() async {
     await GetIt.I.reset();
     bitwindow = _FakeBitwindow();
-    orchestrator = _FakeOrchestrator(bitwindow.recordingWallet.held);
+    orchestrator = _FakeOrchestrator(bitwindow.recordingRuns.held);
     transactions = _FakeTransactions();
     GetIt.I.registerSingleton<Logger>(Logger());
     GetIt.I.registerSingleton<BitwindowRPC>(bitwindow);
@@ -217,6 +257,7 @@ void main() {
     conf = _FakeConf();
     GetIt.I.registerSingleton<BitcoinConfProvider>(conf);
     provider = ConsolidationProvider();
+    await pumpEventQueue();
   });
 
   tearDown(() async {
@@ -228,8 +269,8 @@ void main() {
 
     await provider.start(walletId: 'wallet', plan: planOf(coins));
 
-    expect(bitwindow.recordingWallet.frozen, ['a:0', 'b:0', 'c:0', 'a:0', 'b:0', 'c:0']);
-    expect(bitwindow.recordingWallet.unfrozen, ['a:0', 'b:0', 'c:0']);
+    expect(bitwindow.recordingRuns.frozen, ['a:0', 'b:0', 'c:0', 'a:0', 'b:0', 'c:0']);
+    expect(bitwindow.recordingRuns.unfrozen, ['a:0', 'b:0', 'c:0']);
     expect(provider.runs.single.status, ConsolidationRunStatus.pending);
     expect(provider.runs.single.txid, 'txid1');
     expect(provider.runs.single.coinsFrozen, isTrue);
@@ -244,7 +285,7 @@ void main() {
 
     var frozenAtFirstSend = 0;
     orchestrator.wallet.onSend = () async {
-      frozenAtFirstSend = frozenAtFirstSend == 0 ? bitwindow.recordingWallet.frozen.length : frozenAtFirstSend;
+      frozenAtFirstSend = frozenAtFirstSend == 0 ? bitwindow.recordingRuns.frozen.length : frozenAtFirstSend;
     };
 
     await provider.start(walletId: 'wallet', plan: plan);
@@ -264,7 +305,7 @@ void main() {
     expect(provider.runs.last.status, ConsolidationRunStatus.stopped);
     expect(provider.runs.last.coinsFrozen, isFalse);
     expect(
-      bitwindow.recordingWallet.unfrozen,
+      bitwindow.recordingRuns.unfrozen,
       hasLength(plan.batches.first.inputs.length + plan.batches.last.inputs.length),
     );
   });
@@ -301,30 +342,6 @@ void main() {
     expect(run.error, contains('Core did not return the transaction'));
   });
 
-  // A freeze that fails part way must not leave coins frozen for a
-  // transaction that never goes out.
-  test('unfreezes the coins again when the freeze itself fails', () async {
-    bitwindow.recordingWallet.failFreezeAfter = 1;
-
-    await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
-
-    expect(provider.runs.single.status, ConsolidationRunStatus.failed);
-    expect(bitwindow.recordingWallet.unfrozen, containsAll(['a:0', 'b:0']));
-    expect(orchestrator.wallet.sentAmounts, isEmpty, reason: 'the send never runs');
-    expect(provider.runs.single.canUnfreeze, isFalse);
-  });
-
-  test('gives back every coin when the first freeze fails', () async {
-    bitwindow.recordingWallet.failFreezeAfter = 2;
-    final plan = planOf([coin('a', 50000), coin('b', 50000), coin('c', 50000)]);
-
-    await provider.start(walletId: 'wallet', plan: plan);
-
-    expect(provider.runs.single.status, ConsolidationRunStatus.failed);
-    expect(provider.runs.single.coinsFrozen, isFalse);
-    expect(orchestrator.wallet.sentAmounts, isEmpty);
-  });
-
   // A lost reply does not mean a lost transaction. Unfreezing here would let
   // the Send tab spend inputs of a transaction the node already holds.
   test('keeps the coins frozen when the send fails', () async {
@@ -332,8 +349,8 @@ void main() {
 
     await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
 
-    expect(bitwindow.recordingWallet.frozen, ['a:0', 'b:0', 'a:0', 'b:0']);
-    expect(bitwindow.recordingWallet.held, {'a:0', 'b:0'});
+    expect(bitwindow.recordingRuns.frozen, ['a:0', 'b:0', 'a:0', 'b:0']);
+    expect(bitwindow.recordingRuns.held, {'a:0', 'b:0'});
     expect(provider.runs.single.status, ConsolidationRunStatus.failed);
     expect(provider.runs.single.error, contains('node refused'));
     expect(provider.runs.single.canUnfreeze, isTrue, reason: 'the user can release them');
@@ -344,7 +361,7 @@ void main() {
 
     await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
 
-    expect(bitwindow.recordingWallet.unfrozen, ['a:0', 'b:0']);
+    expect(bitwindow.recordingRuns.unfrozen, ['a:0', 'b:0']);
     expect(provider.runs.single.status, ConsolidationRunStatus.failed);
     expect(provider.runs.single.canUnfreeze, isFalse, reason: 'nothing stays frozen');
   });
@@ -360,25 +377,7 @@ void main() {
     expect(provider.runs, isEmpty);
     // The same database still holds these outpoints, and the run record is
     // gone, so the coins must not stay frozen with no way to release them.
-    expect(bitwindow.recordingWallet.unfrozen, ['a:0', 'b:0']);
-  });
-
-  // A network change moves the database. The old outpoints must not land in
-  // the new one, so the freeze stops instead.
-  test('stops the freeze when the network changes between chunks', () async {
-    bitwindow.recordingWallet.onFreeze = () async {
-      if (bitwindow.recordingWallet.frozen.length >= 50) {
-        conf.network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
-        await provider.onNetworkChanged();
-      }
-    };
-    final many = List.generate(120, (i) => coin('tx$i', 50000));
-
-    await provider.start(walletId: 'wallet', plan: planOf(many));
-
-    expect(bitwindow.recordingWallet.frozen.length, lessThan(120), reason: 'the freeze stops part way');
-    expect(orchestrator.wallet.sentAmounts, isEmpty, reason: 'nothing broadcasts');
-    expect(bitwindow.recordingWallet.unfrozen, isEmpty, reason: 'no write reaches the new database');
+    expect(bitwindow.recordingRuns.unfrozen, ['a:0', 'b:0']);
   });
 
   test('asks for the address type the plan sized', () async {
@@ -461,8 +460,8 @@ void main() {
 
     await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
 
-    expect(bitwindow.recordingWallet.frozen, ['a:0', 'b:0']);
-    expect(bitwindow.recordingWallet.unfrozen, ['a:0', 'b:0'], reason: 'the release for the send ran on the old chain');
+    expect(bitwindow.recordingRuns.frozen, ['a:0', 'b:0']);
+    expect(bitwindow.recordingRuns.unfrozen, ['a:0', 'b:0'], reason: 'the release for the send ran on the old chain');
     expect(provider.runs, isEmpty);
   });
 
@@ -480,23 +479,6 @@ void main() {
     expect(orchestrator.wallet.sentAmounts, hasLength(1), reason: 'the loop stops after the first send');
     expect(provider.runs, isEmpty);
     expect(provider.running, isFalse);
-  });
-
-  // The reset callbacks run in registration order, so this provider can hear
-  // about a network change late. The guard reads the live network instead.
-  test('stops the freeze on the network value, before any reset callback', () async {
-    bitwindow.recordingWallet.onFreeze = () async {
-      if (bitwindow.recordingWallet.frozen.length >= 50) {
-        conf.network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
-      }
-    };
-    final many = List.generate(120, (i) => coin('tx$i', 50000));
-
-    await provider.start(walletId: 'wallet', plan: planOf(many));
-
-    expect(bitwindow.recordingWallet.frozen.length, lessThan(120));
-    expect(orchestrator.wallet.sentAmounts, isEmpty);
-    expect(bitwindow.recordingWallet.unfrozen, isEmpty);
   });
 
   // A run that still sends may broadcast after an unfreeze, so the action
@@ -519,45 +501,12 @@ void main() {
     expect(unfreezableAtSend, isFalse, reason: 'the broadcast can still follow');
   });
 
-  // Every eCash fork carries the same network value, so a guard that reads
-  // only the enum sees no change when the user moves between two forks.
-  test('stops the freeze when the eCash fork changes', () async {
-    conf.network = BitcoinNetwork.BITCOIN_NETWORK_ECASH;
-    bitwindow.recordingWallet.onFreeze = () async {
-      if (bitwindow.recordingWallet.frozen.length >= 50) {
-        conf.ecashNetworkId = 'drynet2';
-      }
-    };
-    final many = List.generate(120, (i) => coin('tx$i', 50000));
-
-    await provider.start(walletId: 'wallet', plan: planOf(many));
-
-    expect(bitwindow.recordingWallet.frozen.length, lessThan(120), reason: 'the freeze stops part way');
-    expect(orchestrator.wallet.sentAmounts, isEmpty);
-    expect(bitwindow.recordingWallet.unfrozen, isEmpty, reason: 'no write reaches the new fork');
-  });
-
-  // Coins that stay frozen must keep a record, or the user cannot release
-  // them from the progress card.
-  test('keeps the freeze flag when the rollback fails', () async {
-    bitwindow.recordingWallet.failFreezeAfter = 1;
-    bitwindow.recordingWallet.failUnfreeze = true;
-
-    await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
-
-    final run = provider.runs.single;
-    expect(run.status, ConsolidationRunStatus.failed);
-    expect(run.coinsFrozen, isTrue);
-    expect(run.canUnfreeze, isTrue);
-    expect(run.error, contains('could not unfreeze'));
-  });
-
   // An Unfreeze click must never fail with no trace on the run.
   test('a failed unfreeze keeps the coins marked and shows the error on the run', () async {
     await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
     final run = provider.runs.single;
     expect(run.status, ConsolidationRunStatus.pending);
-    bitwindow.recordingWallet.failUnfreeze = true;
+    bitwindow.recordingRuns.failUnfreeze = true;
 
     await provider.unfreeze(run);
     await provider.unfreeze(run);
@@ -571,7 +520,7 @@ void main() {
       reason: 'one line per failure kind',
     );
 
-    bitwindow.recordingWallet.failUnfreeze = false;
+    bitwindow.recordingRuns.failUnfreeze = false;
     await provider.unfreeze(run);
 
     expect(run.coinsFrozen, isFalse);
@@ -604,8 +553,8 @@ void main() {
   // late must not take it back and free the new run's tracking.
   test('a stale loop leaves the replacement run alone', () async {
     final gate = Completer<void>();
-    bitwindow.recordingWallet.onFreeze = () async {
-      if (bitwindow.recordingWallet.frozen.length == 1) {
+    bitwindow.recordingRuns.onFreeze = () async {
+      if (bitwindow.recordingRuns.frozen.length == 1) {
         await gate.future;
       }
     };
@@ -615,7 +564,7 @@ void main() {
 
     conf.network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
     await provider.onNetworkChanged();
-    bitwindow.recordingWallet.onFreeze = null;
+    bitwindow.recordingRuns.onFreeze = null;
 
     final replacement = provider.start(walletId: 'wallet', plan: planOf([coin('c', 50000), coin('d', 50000)]));
     gate.complete();
@@ -654,7 +603,7 @@ void main() {
   test('refuses to clear runs that still hold frozen coins', () async {
     await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
 
-    expect(provider.clear, throwsStateError);
+    await expectLater(provider.clear(), throwsStateError);
     expect(provider.runs, hasLength(1));
   });
 
@@ -665,7 +614,7 @@ void main() {
       WalletTransaction(txid: 'txid1', confirmationTime: Confirmation(height: 900000)),
     ];
     transactions.notifyListeners();
-    provider.clear();
+    await provider.clear();
 
     await provider.start(walletId: 'wallet', plan: planOf([coin('c', 50000), coin('d', 50000)]));
 
@@ -680,7 +629,7 @@ void main() {
 
     orchestrator.wallet.onSend = () async {
       provider.requestStop();
-      bitwindow.recordingWallet.failUnfreeze = true;
+      bitwindow.recordingRuns.failUnfreeze = true;
     };
 
     await provider.start(walletId: 'wallet', plan: plan);
@@ -689,6 +638,7 @@ void main() {
     expect(stopped.status, ConsolidationRunStatus.stopped);
     expect(stopped.coinsFrozen, isTrue);
     expect(stopped.canUnfreeze, isTrue, reason: 'the coins must have a way back');
+    expect(stopped.error, contains('could not unfreeze'));
   });
 
   // A network switch cannot reach the old chain's database, so its unsent
@@ -757,7 +707,7 @@ void main() {
     await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
     final run = provider.runs.single;
 
-    bitwindow.recordingWallet.onUnfreeze = () async {
+    bitwindow.recordingRuns.onUnfreeze = () async {
       transactions.walletTransactions = [
         WalletTransaction(txid: 'txid1', confirmationTime: Confirmation(height: 900000)),
       ];
@@ -878,7 +828,7 @@ void main() {
     expect(queued.coinsFrozen, isTrue);
     expect(queued.canUnfreeze, isTrue);
     expect(
-      bitwindow.recordingWallet.unfrozen,
+      bitwindow.recordingRuns.unfrozen,
       hasLength(plan.batches.first.inputs.length),
       reason: 'only the release for the first send, on the old chain',
     );
@@ -899,7 +849,7 @@ void main() {
     final parked = provider.runs.single;
     expect(parked.status, ConsolidationRunStatus.failed);
     expect(parked.canUnfreeze, isTrue, reason: 'the coins have a way back');
-    expect(bitwindow.recordingWallet.unfrozen, isEmpty);
+    expect(bitwindow.recordingRuns.unfrozen, isEmpty);
   });
 
   test('refuses an empty plan', () async {
@@ -910,21 +860,186 @@ void main() {
   });
 
   test('does not broadcast when the wallet changes during the release for the send', () async {
-    bitwindow.recordingWallet.onUnfreeze = () async => walletReader.switchTo('other');
+    bitwindow.recordingRuns.onUnfreeze = () async => walletReader.switchTo('other');
 
     await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
 
     expect(orchestrator.wallet.sentAmounts, isEmpty);
-    expect(bitwindow.recordingWallet.held, isEmpty, reason: 'the coins go back to the wallet');
+    expect(bitwindow.recordingRuns.held, isEmpty, reason: 'the coins go back to the wallet');
   });
 
   test('does not broadcast when the chain changes during the release for the send', () async {
-    bitwindow.recordingWallet.onUnfreeze = () async {
+    bitwindow.recordingRuns.onUnfreeze = () async {
       conf.network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
     };
 
     await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
 
     expect(orchestrator.wallet.sentAmounts, isEmpty);
+  });
+
+  group('a plan that does not start', () {
+    test('holds no coin when bitwindowd refuses the runs', () async {
+      bitwindow.recordingRuns.failReplace = true;
+
+      await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
+
+      final run = provider.runs.single;
+      expect(run.status, ConsolidationRunStatus.failed);
+      expect(run.error, contains('refused the runs'));
+      expect(run.canUnfreeze, isFalse);
+      expect(orchestrator.wallet.sentAmounts, isEmpty);
+      expect(provider.startBlockReason, isNull);
+    });
+
+    for (final (name, change) in [
+      ('network', () => conf.network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST),
+      ('eCash fork', () => conf.ecashNetworkId = 'drynet2'),
+    ]) {
+      test('broadcasts nothing when the $name changes during the freeze', () async {
+        bitwindow.recordingRuns.onFreeze = () async => change();
+
+        await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
+
+        expect(orchestrator.wallet.sentAmounts, isEmpty);
+        expect(bitwindow.recordingRuns.unfrozen, isEmpty, reason: 'no write reaches the new database');
+        expect(provider.runs.single.canUnfreeze, isTrue);
+      });
+    }
+  });
+
+  group('after a restart', () {
+    consolidationpb.Run stored(
+      String outpoint,
+      consolidationpb.RunStatus status, {
+      String txid = '',
+      bool coinsFrozen = true,
+    }) => consolidationpb.Run(
+      outpoints: [outpoint],
+      status: status,
+      vbytes: Int64(200),
+      outputSats: Int64(4000),
+      txid: txid,
+      coinsFrozen: coinsFrozen,
+    );
+
+    Future<ConsolidationProvider> restart() async {
+      provider.dispose();
+      provider = ConsolidationProvider();
+      await pumpEventQueue();
+      return provider;
+    }
+
+    test('a sent run still follows its transaction', () async {
+      await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
+
+      final restarted = await restart();
+
+      final run = restarted.runs.single;
+      expect(run.status, ConsolidationRunStatus.pending);
+      expect(run.txid, 'txid1');
+      expect(run.outpoints, ['a:0', 'b:0']);
+      expect(run.coinCount, 2);
+      expect(run.vbytes, 177);
+      expect(run.outputSats, 99823);
+      expect(run.canUnfreeze, isTrue);
+      expect(restarted.startBlockReason, startsWith('The last consolidation still waits.'));
+
+      transactions.walletTransactions = [
+        WalletTransaction(txid: 'txid1', confirmationTime: Confirmation(height: 900000)),
+      ];
+      transactions.notifyListeners();
+      await pumpEventQueue();
+
+      expect(run.status, ConsolidationRunStatus.confirmed);
+      expect(bitwindow.recordingRuns.held, isEmpty, reason: 'the marks of spent coins go');
+      expect((await restart()).runs.single.status, ConsolidationRunStatus.confirmed);
+    });
+
+    test('a run that waited gives its coins back', () async {
+      await bitwindow.recordingRuns.replaceRuns('wallet', [
+        stored('a:0', consolidationpb.RunStatus.RUN_STATUS_PENDING, txid: 'txid1'),
+        stored('b:0', consolidationpb.RunStatus.RUN_STATUS_QUEUED),
+      ]);
+
+      final restarted = await restart();
+
+      expect(restarted.runs.map((r) => r.status), [ConsolidationRunStatus.pending, ConsolidationRunStatus.stopped]);
+      expect(bitwindow.recordingRuns.held, {'a:0'});
+      expect(restarted.reservedOutpoints, isEmpty);
+    });
+
+    // The app closed between the broadcast call and its reply.
+    test('a run that was in its send holds its coins until the user releases them', () async {
+      await bitwindow.recordingRuns.replaceRuns('wallet', [
+        stored('a:0', consolidationpb.RunStatus.RUN_STATUS_SENDING, coinsFrozen: false),
+      ]);
+
+      final restarted = await restart();
+
+      final run = restarted.runs.single;
+      expect(run.status, ConsolidationRunStatus.failed);
+      expect(run.error, contains('BitWindow closed during this send.'));
+      expect(bitwindow.recordingRuns.held, {'a:0'});
+
+      await restarted.unfreeze(run);
+      expect(run.error, 'BitWindow closed during this send.', reason: 'the coins are not frozen any more');
+      expect(bitwindow.recordingRuns.held, isEmpty);
+      expect(restarted.startBlockReason, isNull);
+    });
+
+    test('no plan starts before the stored runs read', () async {
+      bitwindow.recordingRuns.failList = true;
+      final restarted = await restart();
+      expect(restarted.startBlockReason, contains('bitwindowd is down'));
+
+      bitwindow.recordingRuns.failList = false;
+      transactions.notifyListeners();
+      await pumpEventQueue();
+      expect(restarted.startBlockReason, isNull);
+    });
+
+    test('a run that could not save saves when the wallet answers', () async {
+      await bitwindow.recordingRuns.replaceRuns('wallet', [
+        stored('a:0', consolidationpb.RunStatus.RUN_STATUS_QUEUED),
+      ]);
+      bitwindow.recordingRuns.failSave = true;
+
+      final run = (await restart()).runs.single;
+      expect(run.error, contains('drivechaind is down'));
+      expect(bitwindow.recordingRuns.held, {'a:0'});
+      expect(run.canUnfreeze, isTrue, reason: 'the stored coins are still frozen');
+      expect(provider.startBlockReason, isNotNull);
+
+      bitwindow.recordingRuns.failSave = false;
+      transactions.notifyListeners();
+      await pumpEventQueue();
+
+      expect(run.error, isNull);
+      expect(run.status, ConsolidationRunStatus.stopped);
+      expect(run.canUnfreeze, isFalse);
+      expect(provider.startBlockReason, isNull);
+      expect(bitwindow.recordingRuns.held, isEmpty);
+    });
+
+    test('a cleared list stays empty', () async {
+      await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
+      await provider.unfreeze(provider.runs.single);
+      await provider.clear();
+
+      expect((await restart()).runs, isEmpty);
+    });
+
+    test('the runs of another wallet load with that wallet', () async {
+      await bitwindow.recordingRuns.replaceRuns('other', [
+        stored('a:0', consolidationpb.RunStatus.RUN_STATUS_PENDING, txid: 'other1'),
+      ]);
+      expect(provider.runs, isEmpty);
+
+      walletReader.switchTo('other');
+      await pumpEventQueue();
+
+      expect(provider.runs.single.txid, 'other1');
+    });
   });
 }

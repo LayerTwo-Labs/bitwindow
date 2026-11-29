@@ -162,6 +162,8 @@ class MockBitwindowRPC extends BitwindowRPC {
   @override
   WalletPsbtAPI get walletpsbt => throw UnimplementedError();
   @override
+  ConsolidationAPI get consolidation => throw UnimplementedError();
+  @override
   UtilsAPI get utils => throw UnimplementedError();
   @override
   Stream<WatchResponse> get notificationStream =>

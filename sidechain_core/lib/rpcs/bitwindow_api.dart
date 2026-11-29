@@ -18,6 +18,8 @@ import 'package:sidechain_core/gen/notification/v1/notification.connect.client.d
 import 'package:sidechain_core/gen/notification/v1/notification.pb.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.connect.client.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
+import 'package:sidechain_core/gen/consolidation/v1/consolidation.connect.client.dart';
+import 'package:sidechain_core/gen/consolidation/v1/consolidation.pb.dart' as consolidationpb;
 import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.connect.client.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart' as walletpsbtpb;
@@ -36,6 +38,7 @@ abstract class BitwindowRPC extends RPCConnection {
   BitDriveAPI get bitdrive;
   MultisigAPI get multisig;
   WalletPsbtAPI get walletpsbt;
+  ConsolidationAPI get consolidation;
   UtilsAPI get utils;
 
   /// Stream of notification events
@@ -64,6 +67,8 @@ class BitwindowRPCLive extends BitwindowRPC {
   late MultisigAPI multisig;
   @override
   late WalletPsbtAPI walletpsbt;
+  @override
+  late ConsolidationAPI consolidation;
   @override
   late UtilsAPI utils;
 
@@ -96,6 +101,7 @@ class BitwindowRPCLive extends BitwindowRPC {
     bitdrive = _BitDriveAPILive(BitDriveServiceClient(transport));
     multisig = _MultisigAPILive(MultisigServiceClient(transport));
     walletpsbt = _WalletPsbtAPILive(WalletPsbtServiceClient(transport));
+    consolidation = _ConsolidationAPILive(ConsolidationServiceClient(transport));
     utils = _UtilsAPILive(UtilsServiceClient(transport));
 
     // Go ConnectionMonitor is the source of truth for connection state.
@@ -262,6 +268,9 @@ class BitwindowRPCLive extends BitwindowRPC {
       'walletpsbt.v1.WalletPsbtService/ListDrafts',
       'walletpsbt.v1.WalletPsbtService/SaveDraft',
       'walletpsbt.v1.WalletPsbtService/DeleteDraft',
+      'consolidation.v1.ConsolidationService/ListRuns',
+      'consolidation.v1.ConsolidationService/ReplaceRuns',
+      'consolidation.v1.ConsolidationService/SaveRun',
       'utils.v1.UtilsService/ParseBitcoinURI',
       'utils.v1.UtilsService/ValidateBitcoinURI',
       'utils.v1.UtilsService/DecodeBase58Check',
@@ -2095,6 +2104,61 @@ class _WalletPsbtAPILive implements WalletPsbtAPI {
       throw WalletPsbtException('could not delete draft: ${extractConnectException(e)}');
     }
   }
+}
+
+// ─── ConsolidationAPI ─────────────────────────────────────────────
+
+abstract class ConsolidationAPI {
+  /// The runs of [walletId] in plan order.
+  Future<List<consolidationpb.Run>> listRuns(String walletId);
+
+  /// Replaces the runs of [walletId] and freezes their coins. It returns the
+  /// ids in the order of [runs].
+  Future<List<String>> replaceRuns(String walletId, List<consolidationpb.Run> runs);
+
+  /// Saves the run and the freeze marks of its coins together.
+  Future<void> saveRun(consolidationpb.Run run);
+}
+
+class _ConsolidationAPILive implements ConsolidationAPI {
+  final ConsolidationServiceClient _client;
+
+  _ConsolidationAPILive(this._client);
+
+  @override
+  Future<List<consolidationpb.Run>> listRuns(String walletId) async {
+    try {
+      return (await _client.listRuns(consolidationpb.ListRunsRequest(walletId: walletId))).runs;
+    } catch (e) {
+      throw ConsolidationException('could not read the runs: ${extractConnectException(e)}');
+    }
+  }
+
+  @override
+  Future<List<String>> replaceRuns(String walletId, List<consolidationpb.Run> runs) async {
+    try {
+      final request = consolidationpb.ReplaceRunsRequest(walletId: walletId, runs: runs);
+      return (await _client.replaceRuns(request)).ids;
+    } catch (e) {
+      throw ConsolidationException('could not start the runs: ${extractConnectException(e)}');
+    }
+  }
+
+  @override
+  Future<void> saveRun(consolidationpb.Run run) async {
+    try {
+      await _client.saveRun(consolidationpb.SaveRunRequest(run: run));
+    } catch (e) {
+      throw ConsolidationException('could not save the run: ${extractConnectException(e)}');
+    }
+  }
+}
+
+class ConsolidationException implements Exception {
+  final String message;
+  ConsolidationException(this.message);
+  @override
+  String toString() => 'ConsolidationException: $message';
 }
 
 class WalletPsbtException implements Exception {

@@ -1,18 +1,20 @@
+import 'dart:async';
+
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/consolidation.dart';
 import 'package:collection/collection.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:sidechain_core/gen/consolidation/v1/consolidation.pb.dart' as pb;
 import 'package:sidechain_core/providers/bitcoin_conf_provider.dart';
 import 'package:sidechain_core/providers/network_scoped.dart';
 import 'package:sidechain_core/providers/wallet_reader_provider.dart';
 import 'package:sidechain_core/rpcs/bitwindow_api.dart';
 import 'package:sidechain_core/rpcs/orchestrator_rpc.dart';
 import 'package:sidechain_core/rpcs/orchestrator_wallet_rpc.dart';
-
-const int _freezeChunkSize = 50;
 
 enum ConsolidationRunStatus {
   /// The run waits for the runs before it.
@@ -36,6 +38,8 @@ enum ConsolidationRunStatus {
 
 /// One transaction of a consolidation plan, and what happened to it.
 class ConsolidationRun {
+  /// The id of the stored run. Empty until bitwindowd stores it.
+  String id;
   final int index;
   final List<String> outpoints;
   final int coinCount;
@@ -43,23 +47,66 @@ class ConsolidationRun {
   int outputSats;
 
   ConsolidationRunStatus status;
+
+  /// The wallet address the run pays to. Null before its send.
+  String? address;
   String? txid;
   String? error;
 
   /// True while this run's coins carry a freeze mark.
-  bool coinsFrozen = false;
+  bool coinsFrozen;
+
+  /// True when bitwindowd does not hold the newest state of this run.
+  bool unsaved = false;
 
   ConsolidationRun({
+    this.id = '',
     required this.index,
     required this.outpoints,
     required this.coinCount,
     required this.vbytes,
     required this.outputSats,
     this.status = ConsolidationRunStatus.queued,
+    this.address,
+    this.txid,
+    this.error,
+    this.coinsFrozen = false,
   });
 
-  /// A failed run holds no confirmed transaction, so the user can start it again.
-  bool get canRetry => status == ConsolidationRunStatus.failed;
+  factory ConsolidationRun.fromProto(int index, pb.Run run) => ConsolidationRun(
+    id: run.id,
+    index: index,
+    outpoints: run.outpoints.toList(),
+    coinCount: run.outpoints.length,
+    vbytes: run.vbytes.toInt(),
+    outputSats: run.outputSats.toInt(),
+    status: _statuses.entries.firstWhere((e) => e.value == run.status).key,
+    address: run.address.isEmpty ? null : run.address,
+    txid: run.txid.isEmpty ? null : run.txid,
+    error: run.error.isEmpty ? null : run.error,
+    coinsFrozen: run.coinsFrozen,
+  );
+
+  static const Map<ConsolidationRunStatus, pb.RunStatus> _statuses = {
+    ConsolidationRunStatus.queued: pb.RunStatus.RUN_STATUS_QUEUED,
+    ConsolidationRunStatus.sending: pb.RunStatus.RUN_STATUS_SENDING,
+    ConsolidationRunStatus.pending: pb.RunStatus.RUN_STATUS_PENDING,
+    ConsolidationRunStatus.confirmed: pb.RunStatus.RUN_STATUS_CONFIRMED,
+    ConsolidationRunStatus.failed: pb.RunStatus.RUN_STATUS_FAILED,
+    ConsolidationRunStatus.stopped: pb.RunStatus.RUN_STATUS_STOPPED,
+  };
+
+  pb.Run toProto() => pb.Run(
+    id: id,
+    outpoints: outpoints,
+    status: _statuses[status],
+    vbytes: Int64(vbytes),
+    outputSats: Int64(outputSats),
+    address: address ?? '',
+    txid: txid ?? '',
+    error: error ?? '',
+    coinsFrozen: coinsFrozen,
+  );
 
   /// A run that will not broadcast again can give its coins back. A queued or
   /// sending run may not: the loop broadcasts it later without a new freeze,
@@ -76,8 +123,8 @@ class ConsolidationRun {
 
 /// Runs a [ConsolidationPlan] one transaction at a time and tracks each one.
 ///
-/// The runs live in memory only. The freeze marks live in the database, so a
-/// restart still protects the coins of a transaction that waits in the mempool.
+/// bitwindowd stores each run together with the freeze marks of its coins, so
+/// the runs come back after a restart.
 class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
   BitwindowRPC get _rpc => GetIt.I.get<BitwindowRPC>();
   OrchestratorWalletRPC get _wallet => GetIt.I.get<OrchestratorRPC>().wallet;
@@ -105,26 +152,89 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
   /// The wallet the current runs belong to.
   String? _walletId;
 
-  /// Runs of a chain and wallet the user left. A network switch cannot reach
-  /// the old chain's database, so its unsent coins stay frozen there. Keeping
-  /// the records gives the user the Unfreeze action back on return.
+  /// Runs of a chain and wallet the user left. Their loop can still end, and a
+  /// network switch puts the old chain's database out of reach, so the newest
+  /// state of these runs can live here only.
   final Map<String, List<ConsolidationRun>> _runsByOwner = {};
 
   /// The chain and wallet [runs] belongs to.
   String? _runsOwner;
 
+  /// The chain and wallet whose stored runs this provider read.
+  String? _loadedOwner;
+  String? _loadingOwner;
+
+  /// Why the stored runs of the active wallet did not read.
+  String? loadError;
+
   ConsolidationProvider() {
-    _transactions.addListener(_syncConfirmations);
+    _rpc.addListener(_load);
+    _transactions.addListener(_onTransactions);
     _walletReader.addListener(_onActiveWalletChanged);
     _walletId = _walletReader.activeWalletId;
+    _load();
   }
 
   @override
   void dispose() {
-    _transactions.removeListener(_syncConfirmations);
+    _rpc.removeListener(_load);
+    _transactions.removeListener(_onTransactions);
     _walletReader.removeListener(_onActiveWalletChanged);
     super.dispose();
   }
+
+  /// Reads the stored runs of the active wallet one time.
+  Future<void> _load() async {
+    final owner = _ownerKey;
+    final walletId = _walletId;
+    if (walletId == null || _loadedOwner == owner || _loadingOwner == owner) {
+      return;
+    }
+    _loadingOwner = owner;
+    try {
+      final stored = await _rpc.consolidation.listRuns(walletId);
+      if (_ownerKey != owner || _loadedOwner == owner) {
+        return;
+      }
+      runs = stored.mapIndexed(ConsolidationRun.fromProto).toList();
+      _runsOwner = owner;
+      _loadedOwner = owner;
+      loadError = null;
+      _settleInterruptedRuns();
+      notifyListeners();
+      _syncConfirmations();
+    } catch (e) {
+      if (_ownerKey == owner && _loadedOwner != owner) {
+        loadError = e.toString();
+        notifyListeners();
+      }
+    } finally {
+      if (_loadingOwner == owner) {
+        _loadingOwner = null;
+      }
+    }
+  }
+
+  /// Ends the stored runs that no loop drives any more.
+  void _settleInterruptedRuns() {
+    for (final run in runs) {
+      switch (run.status) {
+        case ConsolidationRunStatus.queued:
+          run.status = ConsolidationRunStatus.stopped;
+        case ConsolidationRunStatus.sending:
+          run.status = ConsolidationRunStatus.failed;
+          run.error = _joinError(run.error, 'BitWindow closed during this send.\n$_nodeMayHoldIt');
+          run.coinsFrozen = true;
+        default:
+          continue;
+      }
+      unawaited(_saveOrShow(run));
+    }
+  }
+
+  static const String _nodeMayHoldIt =
+      'The coins stay frozen, because the node may still hold the transaction. '
+      'Unfreeze them once you know it does not.';
 
   /// A run holds one wallet's coins and one wallet's id. Another wallet must
   /// not see those runs, and the loop must not send from the old wallet.
@@ -160,6 +270,12 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
   String? get startBlockReason {
     if (running) {
       return 'A consolidation runs.';
+    }
+    if (loadError != null) {
+      return 'BitWindow could not read the last consolidation: $loadError';
+    }
+    if (_loadedOwner != _ownerKey) {
+      return 'BitWindow reads the last consolidation.';
     }
     if (runs.any((r) => r.status == ConsolidationRunStatus.pending || r.coinsFrozen)) {
       return 'The last consolidation still waits. Let it confirm, or unfreeze its coins, before you start another.';
@@ -206,39 +322,24 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     // Freeze every coin of the plan before the first broadcast. A coin of a
     // queued transaction is already committed, so the Send tab must not offer
     // it while an earlier transaction goes out.
-    final planned = [for (final run in active) ...run.outpoints];
     try {
-      await _setFrozen(planned, true);
-      for (final run in active) {
+      final queued = [for (final run in active) run.toProto()..coinsFrozen = true];
+      final ids = await _rpc.consolidation.replaceRuns(walletId, queued);
+      for (final (i, run) in active.indexed) {
+        run.id = ids[i];
         run.coinsFrozen = true;
       }
     } catch (e) {
-      // A freeze that fails part way leaves some coins marked. Give back what
-      // the write reached, unless the network moved: the old network's
-      // database is out of reach, and the new one holds none of these coins.
-      var released = false;
-      String? releaseError;
-      if (_chain == chain) {
-        try {
-          await _setFrozen(planned, false, expectedChain: chain);
-          released = true;
-        } catch (unfreezeError) {
-          releaseError = unfreezeError.toString();
-          _log.e('consolidation: unfreeze after a failed freeze: $unfreezeError');
-        }
-      }
       for (final run in active) {
         run.status = ConsolidationRunStatus.failed;
-        // A rollback that failed leaves coins marked. The run keeps its
-        // Unfreeze action, or those coins have no record at all.
-        run.coinsFrozen = !released;
-        run.error = releaseError == null ? e.toString() : '$e\nBitWindow could not unfreeze the coins: $releaseError';
+        run.error = e.toString();
       }
       _finish(active);
       return;
     }
 
     try {
+      await _coinSelection.refresh();
       for (var i = 0; i < active.length; i++) {
         if (_chain != chain || _walletGeneration != walletGeneration) {
           return;
@@ -287,9 +388,10 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
       if (_chain != chain) {
         run.status = ConsolidationRunStatus.failed;
         run.error = _frozenOnTheOldChain;
+        run.unsaved = true;
         continue;
       }
-      await _unfreezeQuietly(run, chain);
+      await _stop(run);
     }
     notifyListeners();
   }
@@ -314,27 +416,20 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
       _runsByOwner[previousOwner] = runs;
     }
     _runsOwner = _ownerKey;
-    runs = _runsByOwner.remove(_ownerKey) ?? [];
+    final parked = _runsByOwner.remove(_ownerKey);
+    runs = parked ?? [];
+    _loadedOwner = parked == null ? null : _ownerKey;
+    loadError = null;
 
     running = false;
     notifyListeners();
+
+    _saveUnsavedRuns();
+    _load();
   }
 
   /// Runs belong to one chain and one wallet together.
   String get _ownerKey => '$_chain|$_walletId';
-
-  /// Sends one run again after a failure.
-  Future<void> retry({
-    required String walletId,
-    required ConsolidationRun run,
-    required ConsolidationBatch batch,
-  }) async {
-    if (!run.canRetry) {
-      throw StateError('run ${run.index + 1} is not in a failed state');
-    }
-    run.error = null;
-    await _send(walletId, run, batch);
-  }
 
   /// Gives the coins of a stuck run back to the wallet. The transaction may
   /// still confirm, so the user takes that risk on purpose.
@@ -343,14 +438,13 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
   /// run shows the error.
   Future<void> unfreeze(ConsolidationRun run) async {
     try {
-      await _setFrozen(run.outpoints, false);
+      await _save(run, frozen: false);
     } catch (e) {
       run.error = _joinError(_dropLine(run.error, _unfreezeFailed), '$_unfreezeFailed$e');
       notifyListeners();
       return;
     }
-    run.error = _dropLine(run.error, _unfreezeFailed);
-    run.coinsFrozen = false;
+    run.error = _dropLine(_dropLine(run.error, _unfreezeFailed), _nodeMayHoldIt);
     // The transaction may confirm while the writes run. A confirmed run must
     // not read as failed, because nothing promotes it back.
     if (run.status == ConsolidationRunStatus.pending) {
@@ -358,6 +452,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
       run.error = 'You unfroze the coins. The transaction may still confirm.';
     }
     notifyListeners();
+    await _saveOrShow(run);
   }
 
   /// Stops the consolidation after the transaction that runs now.
@@ -366,7 +461,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     notifyListeners();
   }
 
-  void clear() {
+  Future<void> clear() async {
     if (running) {
       throw StateError('a consolidation still runs');
     }
@@ -375,9 +470,24 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     if (runs.any((r) => r.coinsFrozen)) {
       throw StateError('some coins are still frozen. Unfreeze them before you clear these runs.');
     }
-    runs = [];
+    final cleared = runs;
+    try {
+      final walletId = _walletId;
+      if (walletId != null) {
+        await _rpc.consolidation.replaceRuns(walletId, []);
+      }
+    } catch (e) {
+      cleared.first.error = _joinError(_dropLine(cleared.first.error, _clearFailed), '$_clearFailed$e');
+      notifyListeners();
+      return;
+    }
+    if (identical(runs, cleared)) {
+      runs = [];
+    }
     notifyListeners();
   }
+
+  static const String _clearFailed = 'BitWindow could not clear the runs: ';
 
   Future<void> _send(String walletId, ConsolidationRun run, ConsolidationBatch batch) async {
     final chain = _chain;
@@ -399,6 +509,8 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
       return;
     }
 
+    run.address = address;
+
     // A change here cancels the send before any broadcast.
     if (_chain != chain) {
       // The metadata database moved out of reach. Writing would put the old
@@ -409,37 +521,36 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
       // after returning to this chain.
       run.status = ConsolidationRunStatus.failed;
       run.error = _frozenOnTheOldChain;
+      run.unsaved = true;
       notifyListeners();
       return;
     }
     if (_walletGeneration != walletGeneration) {
       // The same database still holds these outpoints, so give the coins back.
-      await _unfreezeQuietly(run, chain);
-      run.status = ConsolidationRunStatus.stopped;
-      notifyListeners();
+      await _stop(run);
       return;
     }
 
     // The orchestrator refuses to spend a frozen coin, so the run releases its
     // own coins just before its own broadcast.
     try {
-      await _setFrozen(run.outpoints, false, expectedChain: chain);
-      run.coinsFrozen = false;
+      await _save(run, frozen: false);
     } catch (e) {
       run.status = ConsolidationRunStatus.failed;
       run.error = 'BitWindow could not release the coins for the send: $e';
       notifyListeners();
+      await _saveOrShow(run);
       return;
     }
     if (_chain != chain) {
       run.status = ConsolidationRunStatus.failed;
       run.error = 'The chain changed before the send. BitWindow did not send this transaction.';
+      run.unsaved = true;
       notifyListeners();
       return;
     }
     if (_walletGeneration != walletGeneration) {
-      run.status = ConsolidationRunStatus.stopped;
-      notifyListeners();
+      await _stop(run);
       return;
     }
 
@@ -463,22 +574,30 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
       // A lost reply does not mean a lost transaction. The node may hold it,
       // so the coins freeze again and the user releases them on purpose.
       run.status = ConsolidationRunStatus.failed;
-      run.error =
-          '$e\nThe coins stay frozen, because the node may still hold the transaction. '
-          'Unfreeze them once you know it does not.';
+      run.error = '$e\n$_nodeMayHoldIt';
     }
     notifyListeners();
     await _freezeAgain(run, chain);
     if (sentTxid != null && _chain == chain) {
-      try {
-        final details = await _wallet.getTransactionDetails(walletId: walletId, txid: sentTxid);
-        run.outputSats = details.totalOutputSats.toInt();
-        run.vbytes = details.vsizeVbytes;
-      } catch (error) {
-        run.error = _joinError(run.error, error.toString());
-      }
-      notifyListeners();
+      await _readDetails(walletId, run, sentTxid);
+      await _saveOrShow(run);
     }
+  }
+
+  /// Reads the real size and output of the transaction [txid] of [run]. A
+  /// replacement can add a coin and its change, which are not part of the run.
+  Future<void> _readDetails(String walletId, ConsolidationRun run, String txid) async {
+    try {
+      final details = await _wallet.getTransactionDetails(walletId: walletId, txid: txid);
+      final merged = details.outputs.where((o) => o.address == run.address);
+      run.outputSats = merged.isEmpty
+          ? details.totalOutputSats.toInt()
+          : merged.fold(0, (sum, o) => sum + o.valueSats.toInt());
+      run.vbytes = details.vsizeVbytes;
+    } catch (error) {
+      run.error = _joinError(run.error, error.toString());
+    }
+    notifyListeners();
   }
 
   /// Puts back the freeze a run released for its own broadcast. The coins stay
@@ -486,12 +605,12 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
   Future<void> _freezeAgain(ConsolidationRun run, String chain) async {
     if (_chain != chain) {
       run.error = _joinError(run.error, 'The chain changed before BitWindow could freeze the coins again.');
+      run.unsaved = true;
       notifyListeners();
       return;
     }
     try {
-      await _setFrozen(run.outpoints, true, expectedChain: chain);
-      run.coinsFrozen = true;
+      await _save(run, frozen: true);
     } catch (e) {
       run.error = _joinError(run.error, 'BitWindow could not freeze the coins again: $e');
       _log.e('consolidation run ${run.index + 1}: freeze after the send: $e');
@@ -511,13 +630,13 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     // old chain's outpoints into the new one, so the coins stay marked there.
     if (_chain != chain) {
       run.error = '${run.error}\n$_frozenOnTheOldChain';
+      run.unsaved = true;
       notifyListeners();
       return;
     }
 
     try {
-      await _setFrozen(run.outpoints, false);
-      run.coinsFrozen = false;
+      await _save(run, frozen: false);
     } catch (unfreezeError) {
       run.error = '${run.error}\nBitWindow could not unfreeze the coins: $unfreezeError';
       _log.e('consolidation run ${run.index + 1}: unfreeze after a failed freeze: $unfreezeError');
@@ -525,35 +644,49 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     notifyListeners();
   }
 
-  /// One RPC per outpoint, in chunks, because a batch holds up to 1448 coins.
+  /// Stores the run, and the freeze marks of its coins as [frozen] says. It
+  /// throws when the write fails, and the run keeps its old marks.
   ///
   /// The Send tab filters coins through the metadata cache, so the cache
-  /// refreshes here. A stale cache offers a frozen coin for a second spend
-  /// while this run still broadcasts.
-  Future<void> _setFrozen(List<String> outpoints, bool frozen, {String? expectedChain}) async {
-    final chain = expectedChain ?? _chain;
-
-    for (final chunk in outpoints.slices(_freezeChunkSize)) {
-      // A chain change between two chunks would write the rest of these
-      // outpoints into the new chain's database.
-      if (_chain != chain) {
-        throw StateError('the chain changed while the coins froze');
-      }
-      await Future.wait(chunk.map((o) => _rpc.wallet.setUTXOMetadata(o, isFrozen: frozen)));
+  /// refreshes when the marks change.
+  Future<void> _save(ConsolidationRun run, {bool? frozen}) async {
+    final marks = frozen ?? run.coinsFrozen;
+    try {
+      await _rpc.consolidation.saveRun(run.toProto()..coinsFrozen = marks);
+    } catch (_) {
+      run.unsaved = true;
+      rethrow;
     }
+    run.unsaved = false;
+    // A block can take the transaction during the write.
+    run.coinsFrozen = marks && run.status != ConsolidationRunStatus.confirmed;
     await _coinSelection.refresh();
   }
 
-  /// Gives a run's coins back without touching its status. The caller drops
-  /// the run, so an error here has nowhere to show.
-  Future<void> _unfreezeQuietly(ConsolidationRun run, String chain) async {
+  /// Stores the run. A stopped run gives its coins back. A failure shows on the run.
+  Future<void> _saveOrShow(ConsolidationRun run) async {
+    run.error = _dropLine(_dropLine(run.error, _saveFailed), _unfreezeFailed);
     try {
-      await _setFrozen(run.outpoints, false, expectedChain: chain);
-      run.coinsFrozen = false;
+      await _save(run, frozen: run.status == ConsolidationRunStatus.stopped ? false : null);
+    } catch (e) {
+      run.error = _joinError(run.error, '$_saveFailed$e');
+      _log.e('consolidation run ${run.index + 1}: save: $e');
+    }
+    notifyListeners();
+  }
+
+  static const String _saveFailed = 'BitWindow could not save this run: ';
+
+  /// Stops a run that did not broadcast, and gives its coins back.
+  Future<void> _stop(ConsolidationRun run) async {
+    run.status = ConsolidationRunStatus.stopped;
+    try {
+      await _save(run, frozen: false);
     } catch (e) {
       // The coins stay marked, so the run keeps its Unfreeze action.
-      _log.e('consolidation run ${run.index + 1}: unfreeze: $e');
+      run.error = _joinError(_dropLine(run.error, _unfreezeFailed), '$_unfreezeFailed$e');
     }
+    notifyListeners();
   }
 
   static String _joinError(String? first, String second) => first == null ? second : '$first\n$second';
@@ -567,6 +700,22 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     }
     final kept = error.split('\n').where((line) => !line.startsWith(prefix)).join('\n');
     return kept.isEmpty ? null : kept;
+  }
+
+  void _onTransactions() {
+    _load();
+    _syncConfirmations();
+    if (!running) {
+      _saveUnsavedRuns();
+    }
+  }
+
+  /// Stores the runs whose last write failed, for example because drivechaind
+  /// was not up after a restart.
+  void _saveUnsavedRuns() {
+    for (final run in runs.where((r) => r.unsaved)) {
+      unawaited(_saveOrShow(run));
+    }
   }
 
   void _syncConfirmations() {
@@ -585,7 +734,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
       }
     }
 
-    var changed = false;
+    final changed = <ConsolidationRun>[];
     for (final run in runs) {
       final txid = run.txid;
       if (txid == null) {
@@ -598,7 +747,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
         // A block holds the transaction, so the coins are spent. There is
         // nothing left to unfreeze.
         run.coinsFrozen = false;
-        changed = true;
+        changed.add(run);
       } else if (run.status == ConsolidationRunStatus.confirmed && known.contains(txid) && !holdsIt) {
         // The list still carries the transaction, and it lost its block, so a
         // reorganisation moved it. Its coins may carry a freeze mark again.
@@ -607,12 +756,16 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
         // is bounded, and an old consolidation ages out of it.
         run.status = ConsolidationRunStatus.pending;
         run.coinsFrozen = true;
-        changed = true;
+        changed.add(run);
       }
     }
 
-    if (changed) {
-      notifyListeners();
+    if (changed.isEmpty) {
+      return;
+    }
+    notifyListeners();
+    for (final run in changed) {
+      unawaited(_saveOrShow(run));
     }
   }
 }
