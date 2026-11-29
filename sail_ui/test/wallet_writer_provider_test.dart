@@ -64,6 +64,7 @@ class _FakeWalletRPC extends OrchestratorWalletRPC {
     int account = 0,
     String? derivationPath,
     String? scriptType,
+    String? privateDescriptor,
   }) async {
     generateWalletCalls++;
     generatedName = name;

@@ -17,6 +17,7 @@ class _FakeWriter extends WalletWriterProvider {
   final List<String> calls = [];
   String? descriptor;
   String? privateDescriptor;
+  wmpb.WalletType? walletType;
   int? m;
   int? n;
   List<wmpb.MultisigCosignerInput> cosigners = [];
@@ -41,6 +42,21 @@ class _FakeWriter extends WalletWriterProvider {
   }
 
   @override
+  Future<void> createBitcoinCoreWallet({
+    required String name,
+    required WalletGradient gradient,
+    String? customMnemonic,
+    String? passphrase,
+    int account = 0,
+    String? derivationPath,
+    String? scriptType,
+    String? privateDescriptor,
+  }) async {
+    calls.add('core');
+    this.privateDescriptor = privateDescriptor;
+  }
+
+  @override
   Future<void> createWatchOnlyWallet({
     required String name,
     required String xpubOrDescriptor,
@@ -58,8 +74,10 @@ class _FakeWriter extends WalletWriterProvider {
     required int n,
     required String scriptType,
     required List<wmpb.MultisigCosignerInput> cosigners,
+    required wmpb.WalletType walletType,
   }) async {
     calls.add('multisig');
+    this.walletType = walletType;
     this.m = m;
     this.n = n;
     this.cosigners = cosigners;
@@ -248,22 +266,25 @@ void main() {
     expect(writer.descriptor, descriptor);
   });
 
-  testWidgets('a single-sig descriptor with a private key keeps the key', (tester) async {
-    const descriptor = "wpkh([d34db33f/84'/0'/0']xprv9s21ZrQH/0/*)";
-    rpc.policy = wmpb.ValidateDescriptorResponse(
-      scriptType: 'wpkh',
-      m: 1,
-      n: 1,
-      keys: [wmpb.ParsedCosigner(xpub: 'xpub6CUGRUo', xprv: 'xprv9s21ZrQH')],
-      descriptor: descriptor,
-    );
+  for (final (mode, call) in [(wmpb.NodeMode.NODE_MODE_FULL, 'core'), (wmpb.NodeMode.NODE_MODE_LIGHT, 'electrum')]) {
+    testWidgets('a single-sig descriptor with a private key keeps the key in $call', (tester) async {
+      GetIt.I.registerSingleton<NodeModeProvider>(NodeModeProvider()..mode = mode);
+      const descriptor = "wpkh([d34db33f/84'/0'/0']xprv9s21ZrQH/0/*)";
+      rpc.policy = wmpb.ValidateDescriptorResponse(
+        scriptType: 'wpkh',
+        m: 1,
+        n: 1,
+        keys: [wmpb.ParsedCosigner(xpub: 'xpub6CUGRUo', xprv: 'xprv9s21ZrQH')],
+        descriptor: descriptor,
+      );
 
-    await importDescriptor(tester, descriptor);
+      await importDescriptor(tester, descriptor);
 
-    expect(writer.calls, ['electrum']);
-    expect(writer.privateDescriptor, descriptor);
-    expect(writer.descriptor, isNull, reason: 'the watch-only path refuses a private key');
-  });
+      expect(writer.calls, [call]);
+      expect(writer.privateDescriptor, descriptor);
+      expect(writer.descriptor, isNull, reason: 'the watch-only path refuses a private key');
+    });
+  }
 
   testWidgets('a receive and change pair imports the joined descriptor', (tester) async {
     const receive = "wpkh([d34db33f/84'/0'/0']xpub6CUGRUo/0/*)";
@@ -275,21 +296,45 @@ void main() {
     expect(writer.descriptor, receive);
   });
 
-  testWidgets('a multisig descriptor makes a multisig wallet', (tester) async {
+  for (final (mode, type) in [
+    (wmpb.NodeMode.NODE_MODE_FULL, wmpb.WalletType.WALLET_TYPE_BITCOIN_CORE),
+    (wmpb.NodeMode.NODE_MODE_LIGHT, wmpb.WalletType.WALLET_TYPE_ELECTRUM),
+  ]) {
+    testWidgets('a multisig descriptor makes a multisig wallet on $type', (tester) async {
+      GetIt.I.registerSingleton<NodeModeProvider>(NodeModeProvider()..mode = mode);
+      rpc.policy = wmpb.ValidateDescriptorResponse(
+        multisig: true,
+        scriptType: 'wsh',
+        m: 2,
+        n: 3,
+        keys: [
+          for (final x in ['xpubA', 'xpubB', 'xpubC']) wmpb.ParsedCosigner(xpub: x),
+        ],
+      );
+
+      await importDescriptor(tester, 'wsh(sortedmulti(2,xpubA,xpubB,xpubC))');
+
+      expect(writer.calls, ['multisig']);
+      expect((writer.m, writer.n), (2, 3));
+      expect(writer.walletType, type);
+    });
+  }
+
+  testWidgets('a taproot multisig descriptor goes to electrum on a full node', (tester) async {
+    GetIt.I.registerSingleton<NodeModeProvider>(NodeModeProvider()..mode = wmpb.NodeMode.NODE_MODE_FULL);
     rpc.policy = wmpb.ValidateDescriptorResponse(
       multisig: true,
-      scriptType: 'wsh',
-      m: 2,
-      n: 3,
+      scriptType: 'tr',
+      m: 1,
+      n: 2,
       keys: [
-        for (final x in ['xpubA', 'xpubB', 'xpubC']) wmpb.ParsedCosigner(xpub: x),
+        for (final x in ['xpubA', 'xpubB']) wmpb.ParsedCosigner(xpub: x),
       ],
     );
 
-    await importDescriptor(tester, 'wsh(sortedmulti(2,xpubA,xpubB,xpubC))');
+    await importDescriptor(tester, 'tr(NUMS,sortedmulti_a(1,xpubA,xpubB))');
 
-    expect(writer.calls, ['multisig']);
-    expect((writer.m, writer.n), (2, 3));
+    expect(writer.walletType, wmpb.WalletType.WALLET_TYPE_ELECTRUM);
   });
 
   testWidgets('a multisig descriptor keeps its private key so the wallet can sign', (tester) async {

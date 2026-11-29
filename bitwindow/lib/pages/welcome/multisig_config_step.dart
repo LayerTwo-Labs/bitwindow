@@ -75,6 +75,9 @@ class MultisigWalletSpec {
   final String receiveDescriptor;
   final String changeDescriptor;
 
+  /// Which backend watches the wallet: electrum | core.
+  final String provider;
+
   const MultisigWalletSpec({
     required this.m,
     required this.n,
@@ -82,6 +85,7 @@ class MultisigWalletSpec {
     required this.cosigners,
     required this.receiveDescriptor,
     required this.changeDescriptor,
+    this.provider = 'electrum',
   });
 
   List<wmpb.MultisigCosignerInput> toCosignerInputs() => cosignerInputs(cosigners);
@@ -654,6 +658,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
             cosigners: List.of(_keystores),
             receiveDescriptor: resp.receiveDescriptor,
             changeDescriptor: resp.changeDescriptor,
+            provider: _effectiveProvider,
           ),
         ),
       );
@@ -849,15 +854,15 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
     );
   }
 
-  // Core cannot sign with a hardware key, and the backend only watches multisig
-  // through Electrum.
-  bool get _coreAvailable => _isSingle && !_keystores.first.isHardware;
+  // Core cannot sign with a hardware key, and it prices a taproot multisig spend
+  // too low.
+  bool get _coreAvailable => (_isSingle || _scriptType != 'tr') && !_keystores.any((k) => k.isHardware);
 
   // Light mode runs no local node, so Bitcoin Core has nothing to talk to.
   bool get _bitcoinCoreAvailable => _coreAvailable && NodeModeProvider.runsLocalBackends;
 
   /// The provider a wallet would actually be created with: what was picked,
-  /// unless it has stopped being on offer (a second key, a watch-only key, or
+  /// unless it has stopped being on offer (a hardware key, taproot multisig, or
   /// light mode, which runs no local node).
   String get _effectiveProvider {
     if (!_coreAvailable) {

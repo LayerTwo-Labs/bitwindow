@@ -881,8 +881,7 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
 
   /// PSBT (BIP174). CreatePsbt builds an unsigned PSBT for a send (works for
   /// watch-only wallets); SignPsbt adds this wallet's signatures; CombinePsbt
-  /// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction. Electrum
-  /// wallets only.
+  /// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction.
   Future<walletmanagerv1walletmanager.CreatePsbtResponse> createPsbt(
     walletmanagerv1walletmanager.CreatePsbtRequest input, {
     connect.Headers? headers,
@@ -1038,6 +1037,25 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.WalletManagerService.getAddressUnspent,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// GetAddressSpends lists the transactions that spend from an address, the
+  /// unconfirmed ones included.
+  Future<walletmanagerv1walletmanager.GetAddressSpendsResponse> getAddressSpends(
+    walletmanagerv1walletmanager.GetAddressSpendsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.getAddressSpends,
       input,
       signal: signal,
       headers: headers,

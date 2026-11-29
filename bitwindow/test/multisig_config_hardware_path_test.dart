@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as mlpb;
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
 import 'test_utils.dart';
@@ -60,8 +61,20 @@ class _FakeWallet implements OrchestratorWalletRPC {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakeLounge implements OrchestratorMultisigLoungeRPC {
+  @override
+  Future<mlpb.BuildDescriptorsResponse> buildDescriptors(mlpb.MultisigGroup group, {String scriptType = ''}) async =>
+      mlpb.BuildDescriptorsResponse(receiveDescriptor: 'receive', changeDescriptor: 'change');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _FakeOrchestrator implements OrchestratorRPC {
   _FakeOrchestrator(this.wallet);
+
+  @override
+  final OrchestratorMultisigLoungeRPC multisigLounge = _FakeLounge();
 
   @override
   final OrchestratorWalletRPC wallet;
@@ -241,13 +254,39 @@ void main() {
       '[73c5da0a/84h/1h/0h]tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2XVWbVm39yBA4LAxysQAm397zwQSQoQgewGiYZqrA9DsP4zbQ1M';
   final addKeyBox = find.byWidgetPredicate((w) => w is SailIconBoxButton && w.icon == SailSVGAsset.plus);
 
-  Future<void> pasteKey(WidgetTester tester) async {
+  Future<void> pasteKey(WidgetTester tester, [String key = pastedKey]) async {
     await tester.tap(find.text('xPub/ Watch Only').hitTestable().first);
     await tester.pump(const Duration(milliseconds: 500));
-    await tester.enterText(find.byType(EditableText).last, pastedKey);
+    await tester.enterText(find.byType(EditableText).last, key);
     await tester.tap(find.text('Add'));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
+  }
+
+  for (final (name, secondKey, provider) in [
+    ('pasted keys stay on Bitcoin Core', pastedKey.replaceFirst('tpubDC8', 'tpubDC9'), 'core'),
+    ('a hardware cosigner stays on electrum', null, 'electrum'),
+  ]) {
+    testWidgets('a multisig of $name', (tester) async {
+      WalletSetupResult? result;
+      addTearDown(() => tester.pumpWidget(const SizedBox()));
+      await tester.pumpSailPage(MultisigConfigStep(onConfigured: (r) async => result = r));
+      await tester.pumpAndSettle();
+      await pasteKey(tester);
+      await tester.tap(addKeyBox.hitTestable().first);
+      await tester.pumpAndSettle();
+      if (secondKey != null) {
+        await pasteKey(tester, secondKey);
+      } else {
+        await tester.tap(find.text('Hardware Wallet').hitTestable().first);
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('Trezor T'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('Next'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(result!.multisig!.provider, provider);
+    });
   }
 
   testWidgets('an empty key offers Delete key in a "…" next to "+"', (tester) async {

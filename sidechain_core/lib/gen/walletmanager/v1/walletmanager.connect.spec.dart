@@ -393,8 +393,7 @@ abstract final class WalletManagerService {
 
   /// PSBT (BIP174). CreatePsbt builds an unsigned PSBT for a send (works for
   /// watch-only wallets); SignPsbt adds this wallet's signatures; CombinePsbt
-  /// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction. Electrum
-  /// wallets only.
+  /// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction.
   static const createPsbt = connect.Spec(
     '/$name/CreatePsbt',
     connect.StreamType.unary,
@@ -466,6 +465,15 @@ abstract final class WalletManagerService {
     connect.StreamType.unary,
     walletmanagerv1walletmanager.GetAddressUnspentRequest.new,
     walletmanagerv1walletmanager.GetAddressUnspentResponse.new,
+  );
+
+  /// GetAddressSpends lists the transactions that spend from an address, the
+  /// unconfirmed ones included.
+  static const getAddressSpends = connect.Spec(
+    '/$name/GetAddressSpends',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.GetAddressSpendsRequest.new,
+    walletmanagerv1walletmanager.GetAddressSpendsResponse.new,
   );
 
   static const broadcastElectrumTransaction = connect.Spec(

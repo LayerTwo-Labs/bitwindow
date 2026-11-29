@@ -108,6 +108,8 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $3.GetAddressDerivationPathRequest request);
   $async.Future<$3.GetAddressUnspentResponse> getAddressUnspent(
       $pb.ServerContext ctx, $3.GetAddressUnspentRequest request);
+  $async.Future<$3.GetAddressSpendsResponse> getAddressSpends(
+      $pb.ServerContext ctx, $3.GetAddressSpendsRequest request);
   $async.Future<$3.BroadcastElectrumTransactionResponse> broadcastElectrumTransaction(
       $pb.ServerContext ctx, $3.BroadcastElectrumTransactionRequest request);
   $async.Future<$3.EnumerateHardwareDevicesResponse> enumerateHardwareDevices(
@@ -258,6 +260,8 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return $3.GetAddressDerivationPathRequest();
       case 'GetAddressUnspent':
         return $3.GetAddressUnspentRequest();
+      case 'GetAddressSpends':
+        return $3.GetAddressSpendsRequest();
       case 'BroadcastElectrumTransaction':
         return $3.BroadcastElectrumTransactionRequest();
       case 'EnumerateHardwareDevices':
@@ -426,6 +430,8 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return getAddressDerivationPath(ctx, request as $3.GetAddressDerivationPathRequest);
       case 'GetAddressUnspent':
         return getAddressUnspent(ctx, request as $3.GetAddressUnspentRequest);
+      case 'GetAddressSpends':
+        return getAddressSpends(ctx, request as $3.GetAddressSpendsRequest);
       case 'BroadcastElectrumTransaction':
         return broadcastElectrumTransaction(ctx, request as $3.BroadcastElectrumTransactionRequest);
       case 'EnumerateHardwareDevices':

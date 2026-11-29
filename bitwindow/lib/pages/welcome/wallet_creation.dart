@@ -2,11 +2,18 @@ import 'package:bitwindow/pages/welcome/multisig_config_step.dart';
 import 'package:bitwindow/pages/welcome/wallet_backup_page.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
 /// Creates the wallet [result] describes and returns its name.
 Future<String> createWalletFromSetup(WalletSetupResult result) async {
   if (result.multisig case final spec?) {
-    return createMultisigWallet(m: spec.m, n: spec.n, scriptType: spec.scriptType, cosigners: spec.cosigners);
+    return createMultisigWallet(
+      m: spec.m,
+      n: spec.n,
+      scriptType: spec.scriptType,
+      cosigners: spec.cosigners,
+      provider: spec.provider,
+    );
   }
 
   final writer = GetIt.I.get<WalletWriterProvider>();
@@ -57,6 +64,7 @@ Future<String> createMultisigWallet({
   required int n,
   required String scriptType,
   required List<CosignerKeystore> cosigners,
+  required String provider,
 }) async {
   final name = _nextName();
   await GetIt.I.get<WalletWriterProvider>().createMultisigWallet(
@@ -66,6 +74,9 @@ Future<String> createMultisigWallet({
     n: n,
     scriptType: scriptType,
     cosigners: cosignerInputs(cosigners),
+    walletType: provider == 'core' && scriptType != 'tr'
+        ? wmpb.WalletType.WALLET_TYPE_BITCOIN_CORE
+        : wmpb.WalletType.WALLET_TYPE_ELECTRUM,
   );
   return name;
 }
@@ -86,6 +97,7 @@ Future<String> createWalletFromSeed(SeedBackup seed) {
 
 /// Creates a watch-only or multisig wallet from an output descriptor.
 Future<String> importDescriptorWallet(String descriptor) async {
+  final provider = defaultWalletProvider(runsLocalBackends: NodeModeProvider.runsLocalBackends);
   final policy = await GetIt.I.get<OrchestratorRPC>().wallet.validateDescriptor(descriptor);
   if (policy.multisig) {
     return createMultisigWallet(
@@ -93,22 +105,25 @@ Future<String> importDescriptorWallet(String descriptor) async {
       n: policy.n,
       scriptType: policy.scriptType,
       cosigners: keystoresFromPolicy(policy),
+      provider: provider,
     );
   }
   if (policy.keys.any((k) => k.xprv.isNotEmpty)) {
     final name = _nextName();
-    await GetIt.I.get<WalletWriterProvider>().createElectrumWallet(
-      name: name,
-      gradient: WalletGradient.fromWalletId(name),
-      privateDescriptor: policy.descriptor,
-    );
+    final writer = GetIt.I.get<WalletWriterProvider>();
+    final gradient = WalletGradient.fromWalletId(name);
+    if (provider == 'core') {
+      await writer.createBitcoinCoreWallet(name: name, gradient: gradient, privateDescriptor: policy.descriptor);
+    } else {
+      await writer.createElectrumWallet(name: name, gradient: gradient, privateDescriptor: policy.descriptor);
+    }
     return name;
   }
   return createWalletFromSetup(
     WalletSetupResult.single(
       SingleSigResult(
         scriptType: hotScriptType(policy.scriptType),
-        provider: defaultWalletProvider(runsLocalBackends: NodeModeProvider.runsLocalBackends),
+        provider: provider,
         xpubOrDescriptor: policy.descriptor,
       ),
     ),
@@ -123,6 +138,7 @@ Future<String> importMultisigConfigWallet(String content) async {
     n: config.n,
     scriptType: config.scriptType.isEmpty ? 'wsh' : config.scriptType,
     cosigners: keystoresFromConfig(config),
+    provider: defaultWalletProvider(runsLocalBackends: NodeModeProvider.runsLocalBackends),
   );
 }
 

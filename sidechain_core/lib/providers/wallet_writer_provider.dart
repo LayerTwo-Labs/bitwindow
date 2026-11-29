@@ -40,6 +40,7 @@ class WalletWriterProvider extends ChangeNotifier {
     int account = 0,
     String? derivationPath,
     String? scriptType,
+    String? privateDescriptor,
   }) async {
     try {
       final resp = await _client.generateWallet(
@@ -49,6 +50,7 @@ class WalletWriterProvider extends ChangeNotifier {
         account: account,
         derivationPath: derivationPath,
         scriptType: scriptType,
+        privateDescriptor: privateDescriptor,
       );
 
       _logger.i(
@@ -68,6 +70,7 @@ class WalletWriterProvider extends ChangeNotifier {
   /// Creates a Bitcoin Core wallet. With no [customMnemonic] the backend
   /// generates a fresh seed; [customMnemonic] imports an existing one.
   /// [passphrase] is the optional BIP39 passphrase applied to the seed.
+  /// [privateDescriptor] instead makes a wallet that keeps the descriptor key.
   Future<void> createBitcoinCoreWallet({
     required String name,
     required WalletGradient gradient,
@@ -76,6 +79,7 @@ class WalletWriterProvider extends ChangeNotifier {
     int account = 0,
     String? derivationPath,
     String? scriptType,
+    String? privateDescriptor,
   }) async {
     final result = await generateWallet(
       name: name,
@@ -84,6 +88,7 @@ class WalletWriterProvider extends ChangeNotifier {
       account: account,
       derivationPath: derivationPath,
       scriptType: scriptType,
+      privateDescriptor: privateDescriptor,
     );
     final walletId = result['wallet_id'] as String?;
     if (walletId != null) {
@@ -133,7 +138,7 @@ class WalletWriterProvider extends ChangeNotifier {
     }
   }
 
-  /// Creates an m-of-n multisig electrum wallet. Cosigners carrying a mnemonic
+  /// Creates an m-of-n multisig wallet on the [walletType] backend. Cosigners carrying a mnemonic
   /// or xprv are held on disk and can sign; the rest are watch-only legs.
   Future<void> createMultisigWallet({
     required String name,
@@ -142,6 +147,7 @@ class WalletWriterProvider extends ChangeNotifier {
     required int n,
     required String scriptType,
     required List<wmpb.MultisigCosignerInput> cosigners,
+    required wmpb.WalletType walletType,
   }) async {
     try {
       final resp = await _client.createMultisigWallet(
@@ -151,6 +157,7 @@ class WalletWriterProvider extends ChangeNotifier {
         n: n,
         scriptType: scriptType,
         cosigners: cosigners,
+        walletType: walletType,
       );
 
       _logger.i('createMultisigWallet: created via backend, id=${resp.walletId}');

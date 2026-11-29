@@ -119,6 +119,7 @@ class OrchestratorWalletRPC {
     int account = 0,
     String? derivationPath,
     String? scriptType,
+    String? privateDescriptor,
   }) {
     return _unaryClient.generateWallet(
       wmpb.GenerateWalletRequest(
@@ -128,6 +129,7 @@ class OrchestratorWalletRPC {
         account: account,
         derivationPath: derivationPath ?? '',
         scriptType: scriptType ?? '',
+        privateDescriptor: privateDescriptor ?? '',
       ),
     );
   }
@@ -216,7 +218,7 @@ class OrchestratorWalletRPC {
     );
   }
 
-  /// Creates an m-of-n multisig electrum wallet. Cosigners carrying a mnemonic
+  /// Creates an m-of-n multisig wallet on the [walletType] backend. Cosigners carrying a mnemonic
   /// or xprv are held on disk and can sign; the rest are watch-only legs.
   Future<wmpb.CreateMultisigWalletResponse> createMultisigWallet({
     required String name,
@@ -225,6 +227,7 @@ class OrchestratorWalletRPC {
     required int n,
     required String scriptType,
     required List<wmpb.MultisigCosignerInput> cosigners,
+    required wmpb.WalletType walletType,
   }) {
     return _unaryClient.createMultisigWallet(
       wmpb.CreateMultisigWalletRequest(
@@ -234,6 +237,7 @@ class OrchestratorWalletRPC {
         n: n,
         scriptType: scriptType,
         cosigners: cosigners,
+        walletType: walletType,
       ),
     );
   }

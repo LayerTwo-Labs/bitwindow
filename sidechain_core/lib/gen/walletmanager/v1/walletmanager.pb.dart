@@ -818,6 +818,7 @@ class GenerateWalletRequest extends $pb.GeneratedMessage {
     $core.int? account,
     $core.String? derivationPath,
     $core.String? scriptType,
+    $core.String? privateDescriptor,
   }) {
     final result = GenerateWalletRequest._();
     if (name != null) result.name = name;
@@ -826,6 +827,7 @@ class GenerateWalletRequest extends $pb.GeneratedMessage {
     if (account != null) result.account = account;
     if (derivationPath != null) result.derivationPath = derivationPath;
     if (scriptType != null) result.scriptType = scriptType;
+    if (privateDescriptor != null) result.privateDescriptor = privateDescriptor;
     return result;
   }
 
@@ -847,6 +849,7 @@ class GenerateWalletRequest extends $pb.GeneratedMessage {
     ..aI(4, _omitFieldNames ? '' : 'account', fieldType: $pb.PbFieldType.OU3)
     ..aOS(5, _omitFieldNames ? '' : 'derivationPath')
     ..aOS(6, _omitFieldNames ? '' : 'scriptType')
+    ..aOS(7, _omitFieldNames ? '' : 'privateDescriptor')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -930,6 +933,17 @@ class GenerateWalletRequest extends $pb.GeneratedMessage {
   $core.bool hasScriptType() => $_has(5);
   @$pb.TagNumber(6)
   void clearScriptType() => $_clearField(6);
+
+  /// Optional single-sig output descriptor that holds an account xprv. The
+  /// wallet keeps the key and can sign. Mutually exclusive with the other keys.
+  @$pb.TagNumber(7)
+  $core.String get privateDescriptor => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set privateDescriptor($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPrivateDescriptor() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPrivateDescriptor() => $_clearField(7);
 }
 
 class GenerateWalletResponse extends $pb.GeneratedMessage {
@@ -3874,6 +3888,7 @@ class CreateMultisigWalletRequest extends $pb.GeneratedMessage {
     $core.int? n,
     $core.String? scriptType,
     $core.Iterable<MultisigCosignerInput>? cosigners,
+    WalletType? walletType,
   }) {
     final result = CreateMultisigWalletRequest._();
     if (name != null) result.name = name;
@@ -3882,6 +3897,7 @@ class CreateMultisigWalletRequest extends $pb.GeneratedMessage {
     if (n != null) result.n = n;
     if (scriptType != null) result.scriptType = scriptType;
     if (cosigners != null) result.cosigners.addAll(cosigners);
+    if (walletType != null) result.walletType = walletType;
     return result;
   }
 
@@ -3904,6 +3920,7 @@ class CreateMultisigWalletRequest extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'scriptType')
     ..pPM<MultisigCosignerInput>(6, _omitFieldNames ? '' : 'cosigners',
         subBuilder: MultisigCosignerInput.$_createMessage)
+    ..aE<WalletType>(7, _omitFieldNames ? '' : 'walletType', enumValues: WalletType.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3975,6 +3992,16 @@ class CreateMultisigWalletRequest extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(6)
   $pb.PbList<MultisigCosignerInput> get cosigners => $_getList(5);
+
+  /// The backend that watches the wallet: Bitcoin Core or Electrum (default).
+  @$pb.TagNumber(7)
+  WalletType get walletType => $_getN(6);
+  @$pb.TagNumber(7)
+  set walletType(WalletType value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasWalletType() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearWalletType() => $_clearField(7);
 }
 
 class CreateMultisigWalletResponse extends $pb.GeneratedMessage {
@@ -7463,6 +7490,108 @@ class GetAddressUnspentResponse extends $pb.GeneratedMessage {
   $core.bool hasTipHeight() => $_has(1);
   @$pb.TagNumber(2)
   void clearTipHeight() => $_clearField(2);
+}
+
+class GetAddressSpendsRequest extends $pb.GeneratedMessage {
+  factory GetAddressSpendsRequest({
+    $core.String? address,
+  }) {
+    final result = GetAddressSpendsRequest._();
+    if (address != null) result.address = address;
+    return result;
+  }
+
+  GetAddressSpendsRequest._();
+
+  factory GetAddressSpendsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAddressSpendsRequest()..mergeFromBuffer(data, registry);
+  factory GetAddressSpendsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAddressSpendsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetAddressSpendsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetAddressSpendsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'address')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAddressSpendsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAddressSpendsRequest copyWith(void Function(GetAddressSpendsRequest) updates) =>
+      super.copyWith((message) => updates(message as GetAddressSpendsRequest)) as GetAddressSpendsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetAddressSpendsRequest() / GetAddressSpendsRequest.new instead')
+  static GetAddressSpendsRequest create() => GetAddressSpendsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetAddressSpendsRequest._();
+  @$core.override
+  GetAddressSpendsRequest createEmptyInstance() => GetAddressSpendsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetAddressSpendsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetAddressSpendsRequest>(GetAddressSpendsRequest.$_createMessage);
+  static GetAddressSpendsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get address => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set address($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAddress() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAddress() => $_clearField(1);
+}
+
+class GetAddressSpendsResponse extends $pb.GeneratedMessage {
+  factory GetAddressSpendsResponse({
+    $core.Iterable<$core.String>? txids,
+  }) {
+    final result = GetAddressSpendsResponse._();
+    if (txids != null) result.txids.addAll(txids);
+    return result;
+  }
+
+  GetAddressSpendsResponse._();
+
+  factory GetAddressSpendsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAddressSpendsResponse()..mergeFromBuffer(data, registry);
+  factory GetAddressSpendsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAddressSpendsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetAddressSpendsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetAddressSpendsResponse.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'txids')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAddressSpendsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAddressSpendsResponse copyWith(void Function(GetAddressSpendsResponse) updates) =>
+      super.copyWith((message) => updates(message as GetAddressSpendsResponse)) as GetAddressSpendsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetAddressSpendsResponse() / GetAddressSpendsResponse.new instead')
+  static GetAddressSpendsResponse create() => GetAddressSpendsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetAddressSpendsResponse._();
+  @$core.override
+  GetAddressSpendsResponse createEmptyInstance() => GetAddressSpendsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetAddressSpendsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetAddressSpendsResponse>(GetAddressSpendsResponse.$_createMessage);
+  static GetAddressSpendsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get txids => $_getList(0);
 }
 
 class BroadcastElectrumTransactionRequest extends $pb.GeneratedMessage {
@@ -14841,8 +14970,7 @@ class WalletManagerServiceApi {
 
   /// PSBT (BIP174). CreatePsbt builds an unsigned PSBT for a send (works for
   /// watch-only wallets); SignPsbt adds this wallet's signatures; CombinePsbt
-  /// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction. Electrum
-  /// wallets only.
+  /// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction.
   $async.Future<CreatePsbtResponse> createPsbt($pb.ClientContext? ctx, CreatePsbtRequest request) =>
       _client.invoke<CreatePsbtResponse>(ctx, 'WalletManagerService', 'CreatePsbt', request, CreatePsbtResponse());
   $async.Future<SignPsbtResponse> signPsbt($pb.ClientContext? ctx, SignPsbtRequest request) =>
@@ -14886,6 +15014,12 @@ class WalletManagerServiceApi {
           $pb.ClientContext? ctx, GetAddressUnspentRequest request) =>
       _client.invoke<GetAddressUnspentResponse>(
           ctx, 'WalletManagerService', 'GetAddressUnspent', request, GetAddressUnspentResponse());
+
+  /// GetAddressSpends lists the transactions that spend from an address, the
+  /// unconfirmed ones included.
+  $async.Future<GetAddressSpendsResponse> getAddressSpends($pb.ClientContext? ctx, GetAddressSpendsRequest request) =>
+      _client.invoke<GetAddressSpendsResponse>(
+          ctx, 'WalletManagerService', 'GetAddressSpends', request, GetAddressSpendsResponse());
   $async.Future<BroadcastElectrumTransactionResponse> broadcastElectrumTransaction(
           $pb.ClientContext? ctx, BroadcastElectrumTransactionRequest request) =>
       _client.invoke<BroadcastElectrumTransactionResponse>(
