@@ -455,6 +455,23 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     await _saveOrShow(run);
   }
 
+  /// Points the run of [oldTxid] at the transaction that replaced it.
+  Future<void> followReplacement({
+    required String walletId,
+    required String oldTxid,
+    required String newTxid,
+  }) async {
+    final run = runs.firstWhereOrNull((r) => r.txid == oldTxid);
+    if (run == null || walletId != _walletId) {
+      return;
+    }
+    run.txid = newTxid;
+    _syncConfirmations();
+    notifyListeners();
+    await _readDetails(walletId, run, newTxid);
+    await _saveOrShow(run);
+  }
+
   /// Stops the consolidation after the transaction that runs now.
   void requestStop() {
     _stopRequested = true;

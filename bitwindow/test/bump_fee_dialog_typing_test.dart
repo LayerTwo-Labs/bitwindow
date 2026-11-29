@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bitwindow/pages/wallet/bump_fee_dialog.dart';
+import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
@@ -30,6 +31,35 @@ class _FakeWallet implements OrchestratorWalletRPC {
   }
 
   @override
+  Future<wmpb.BumpFeeResponse> bumpFee({
+    required String walletId,
+    required String txid,
+    int? newFeeRate,
+    int? feeFromVout,
+  }) async => wmpb.BumpFeeResponse(newTxid: 'bumped');
+
+  @override
+  Future<wmpb.CancelTransactionResponse> cancelTransaction({
+    required String walletId,
+    required String txid,
+    required int maxFeeSats,
+  }) async => wmpb.CancelTransactionResponse(replacementTxid: 'cancelled');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeConsolidation extends ChangeNotifier implements ConsolidationProvider {
+  final followed = <(String, String, String)>[];
+
+  @override
+  Future<void> followReplacement({
+    required String walletId,
+    required String oldTxid,
+    required String newTxid,
+  }) async => followed.add((walletId, oldTxid, newTxid));
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -42,6 +72,9 @@ class _FakeOrchestrator implements OrchestratorRPC {
 }
 
 class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
+  @override
+  Future<void> fetch() async {}
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -168,5 +201,36 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  group('a consolidation run follows', () {
+    Future<_FakeConsolidation> open(WidgetTester tester) async {
+      final orchestrator = _FakeOrchestrator();
+      final consolidation = _FakeConsolidation();
+      GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+      GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
+      GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
+      GetIt.I.registerSingleton<ConsolidationProvider>(consolidation);
+
+      await tester.pumpSailPage(const BumpFeeDialog(txid: 'aa'));
+      (orchestrator.wallet as _FakeWallet).replies.single.complete(
+        _preview()
+          ..addsInputs = true
+          ..cancel = wmpb.CancelPlan(recoveredSats: Int64(900), feeSats: Int64(100)),
+      );
+      await tester.pump();
+      return consolidation;
+    }
+
+    Finder button(String label) => find.byWidgetPredicate((w) => w is SailButton && w.label == label);
+
+    testWidgets('the replacement', (tester) async {
+      final consolidation = await open(tester);
+      await tester.tap(button('Replace transaction'));
+      await tester.pump();
+
+      expect(consolidation.followed, [('wallet-1', 'aa', 'bumped')]);
+      await tester.pumpAndSettle(const Duration(seconds: 10));
+    });
   });
 }

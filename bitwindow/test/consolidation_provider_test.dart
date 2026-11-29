@@ -1042,4 +1042,41 @@ void main() {
       expect(provider.runs.single.txid, 'other1');
     });
   });
+
+  group('a replaced transaction', () {
+    setUp(() => provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)])));
+
+    test('moves its run to the replacement', () async {
+      final detailsBefore = orchestrator.wallet.detailRequests.length;
+      await provider.followReplacement(walletId: 'wallet', oldTxid: 'txid1', newTxid: 'bumped');
+
+      expect(provider.runs.single.txid, 'bumped');
+      expect(orchestrator.wallet.detailRequests.skip(detailsBefore), [('wallet', 'bumped')]);
+
+      transactions.walletTransactions = [
+        WalletTransaction(txid: 'bumped', confirmationTime: Confirmation(height: 900000)),
+      ];
+      transactions.notifyListeners();
+      await pumpEventQueue();
+
+      expect(provider.runs.single.status, ConsolidationRunStatus.confirmed);
+      expect(bitwindow.recordingRuns.held, isEmpty);
+      expect(provider.startBlockReason, isNull);
+    });
+
+    test('leaves an added coin and its change out of the output', () async {
+      orchestrator.wallet.detailOutputs = [
+        TransactionOutput(address: 'tb1qchange', valueSats: Int64(5000000)),
+        TransactionOutput(address: 'tb1qfresh', valueSats: Int64(99000)),
+      ];
+      await provider.followReplacement(walletId: 'wallet', oldTxid: 'txid1', newTxid: 'bumped');
+
+      expect(provider.runs.single.outputSats, 99000);
+    });
+
+    test('of no run changes nothing', () async {
+      await provider.followReplacement(walletId: 'wallet', oldTxid: 'a plain send', newTxid: 'bumped');
+      expect(provider.runs.single.txid, 'txid1');
+    });
+  });
 }

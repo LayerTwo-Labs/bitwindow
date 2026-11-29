@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bitwindow/pages/wallet/bump_fee_choices.dart';
+import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/fee_estimation.dart';
 import 'package:bitwindow/widgets/send_panel_parts.dart';
@@ -25,6 +26,7 @@ class BumpFeeDialog extends StatefulWidget {
 class _BumpFeeDialogState extends State<BumpFeeDialog> {
   OrchestratorWalletRPC get _wallet => GetIt.I.get<OrchestratorRPC>().wallet;
   TransactionProvider get _transactions => GetIt.I.get<TransactionProvider>();
+  ConsolidationProvider get _consolidation => GetIt.I.get<ConsolidationProvider>();
   WalletReaderProvider get _walletReader => GetIt.I.get<WalletReaderProvider>();
 
   final TextEditingController _rateController = TextEditingController();
@@ -160,6 +162,7 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
         newFeeRate: _rate,
         feeFromVout: _feeFromVout,
       );
+      unawaited(_consolidation.followReplacement(walletId: walletId, oldTxid: widget.txid, newTxid: result.newTxid));
       if (!mounted) {
         GetIt.I<Logger>().i('replaced ${widget.txid} with ${result.newTxid}');
         return;
@@ -195,6 +198,14 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
         walletId: walletId,
         txid: widget.txid,
         maxFeeSats: cancel.feeSats.toInt(),
+      );
+      // The cancel spends the same coins, so it also merges them.
+      unawaited(
+        _consolidation.followReplacement(
+          walletId: walletId,
+          oldTxid: widget.txid,
+          newTxid: result.replacementTxid,
+        ),
       );
       if (!mounted) {
         GetIt.I<Logger>().i('cancelled ${widget.txid} with ${result.replacementTxid}');
