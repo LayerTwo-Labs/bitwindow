@@ -5,6 +5,7 @@ import 'package:bitwindow/pages/explorer/widgets/transaction_flow_diagram.dart';
 import 'package:bitwindow/pages/wallet/wallet_overview.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/utils/op_return.dart';
 import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -866,38 +867,6 @@ class TxOutputsTable extends StatelessWidget {
 
   const TxOutputsTable({super.key, required this.outputs});
 
-  String _decodeOpReturnData(String scriptPubkeyHex) {
-    // scriptPubkeyHex for OP_RETURN: "6a" (OP_RETURN) + push opcode + data
-    // Skip the OP_RETURN byte (6a) and the push length byte
-    if (scriptPubkeyHex.length < 4) {
-      return '';
-    }
-    try {
-      // Skip 6a (OP_RETURN), then read push opcode
-      var hex = scriptPubkeyHex.substring(2);
-      // Skip the push length byte(s)
-      final pushByte = int.parse(hex.substring(0, 2), radix: 16);
-      if (pushByte <= 0x4b) {
-        // Direct push: 1 byte length
-        hex = hex.substring(2);
-      } else if (pushByte == 0x4c) {
-        // OP_PUSHDATA1: next byte is length
-        hex = hex.substring(4);
-      } else if (pushByte == 0x4d) {
-        // OP_PUSHDATA2: next 2 bytes are length
-        hex = hex.substring(6);
-      }
-      // Decode hex to UTF-8 string
-      final bytes = <int>[];
-      for (var j = 0; j < hex.length - 1; j += 2) {
-        bytes.add(int.parse(hex.substring(j, j + 2), radix: 16));
-      }
-      return String.fromCharCodes(bytes);
-    } catch (_) {
-      return scriptPubkeyHex;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final formatter = GetIt.I<FormatterProvider>();
@@ -917,7 +886,7 @@ class TxOutputsTable extends StatelessWidget {
       rowBuilder: (_, i, _) {
         final output = outputs[i];
         final isOpReturn = output.scriptType == 'nulldata';
-        final decodedData = isOpReturn ? _decodeOpReturnData(output.scriptPubkeyHex) : '';
+        final decodedData = isOpReturn ? opReturnText(output.scriptPubkeyHex) : '';
 
         return [
           SailTableCell(value: '${output.index}', width: phone ? 32 : null),

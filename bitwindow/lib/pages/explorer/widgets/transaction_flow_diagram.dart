@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:bitwindow/pages/explorer/widgets/output_owner.dart';
+import 'package:bitwindow/utils/op_return.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
@@ -342,27 +343,6 @@ class _TooltipContent extends StatelessWidget {
     return '${address.substring(0, 8)}...${address.substring(address.length - 6)}';
   }
 
-  String _decodeOpReturn(String scriptPubkeyHex) {
-    try {
-      var hex = scriptPubkeyHex.substring(2); // skip 6a (OP_RETURN)
-      final pushByte = int.parse(hex.substring(0, 2), radix: 16);
-      if (pushByte <= 0x4b) {
-        hex = hex.substring(2);
-      } else if (pushByte == 0x4c) {
-        hex = hex.substring(4);
-      } else if (pushByte == 0x4d) {
-        hex = hex.substring(6);
-      }
-      final bytes = <int>[];
-      for (var j = 0; j < hex.length - 1; j += 2) {
-        bytes.add(int.parse(hex.substring(j, j + 2), radix: 16));
-      }
-      return String.fromCharCodes(bytes);
-    } catch (_) {
-      return scriptPubkeyHex;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = context.sailTheme;
@@ -407,7 +387,7 @@ class _TooltipContent extends StatelessWidget {
             if (output.scriptPubkeyHex.length > 4) ...[
               const SizedBox(height: 2),
               SailText.secondary12(
-                _decodeOpReturn(output.scriptPubkeyHex),
+                opReturnText(output.scriptPubkeyHex),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
               ),
