@@ -112,6 +112,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the panel shows all of a long comment', (tester) async {
+    final body = 'A comment that does not fit on one line ' * 5;
+    rpc.misc.comments = [Comment(itemId: 'c1', parentId: _story, author: '3f9ac21e7b00ffff', body: body)];
+    await openArticle(tester);
+
+    expect(tester.getSize(find.text(body)).height, greaterThan(3 * 13));
+  });
+
   testWidgets('a deep thread stays inside the panel', (tester) async {
     rpc.misc.comments = [
       for (var i = 0; i < 30; i++)

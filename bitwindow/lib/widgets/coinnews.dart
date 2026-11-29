@@ -1413,7 +1413,7 @@ class _CoinNewsArticlePanelState extends State<CoinNewsArticlePanel> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SailText.secondary12(meta, color: theme.colors.textSecondary),
-            SailText.primary13(comment.body),
+            SailText.primary13(comment.body, overflow: TextOverflow.visible),
             if (comment.url.isNotEmpty) SailText.secondary12(comment.url, color: theme.colors.textSecondary),
             // A reply in a block before its parent is not valid, so it waits for the block of the parent.
             if (!comment.pending)
