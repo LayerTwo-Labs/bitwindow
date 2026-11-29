@@ -334,7 +334,7 @@ class HDWalletViewModel extends BaseViewModel {
   String get bip47PaymentCode => _bip47PaymentCode;
   String get watchDescriptor => _watchDescriptor;
 
-  /// True when the rows are keys of the receive chain of the active wallet, so each row has its use.
+  /// True when the rows are keys of a chain of the active wallet, so each row has its use.
   bool get walletTracksKeys => _walletTracksKeys;
   bool get hideSecrets => _hideSecrets;
   bool get hidePrivateKeys => _hidePrivateKeys;
@@ -398,10 +398,18 @@ class HDWalletViewModel extends BaseViewModel {
   }
 
   void _onWalletChange() {
-    if (_walletId != null && _reader.activeWallet?.id != _walletId) {
-      clearAll();
-      derivationPathController.text = defaultDerivationPath;
+    final active = _reader.activeWallet?.id;
+    if (_walletId == null || active == _walletId) {
+      return;
     }
+    // A seed that the user typed is not of the old wallet, so it stays until a lock.
+    if (active != null && hasMnemonic && !_exploresWallet) {
+      _walletId = active;
+      _walletMnemonic = '';
+      return;
+    }
+    clearAll();
+    derivationPathController.text = defaultDerivationPath;
   }
 
   Future<void> useWalletMnemonic() async {
@@ -466,7 +474,7 @@ class HDWalletViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  /// Shows the keys of [page]. A failure keeps the page on the screen.
+  /// Shows the keys of [page]. A failure keeps the page on the screen, without its use.
   Future<void> _explore(int page) async {
     final mnemonic = mnemonicController.text.trim();
     final path = derivationPathController.text.trim();
@@ -501,12 +509,16 @@ class HDWalletViewModel extends BaseViewModel {
             address: key.address,
             publicKey: key.publicKey,
             privateKey: key.wif,
-            used: explored.walletTracksKeys ? key.used : null,
-            balanceSats: explored.walletTracksKeys ? key.balanceSats.toInt() : null,
+            used: key.useKnown ? key.used : null,
+            balanceSats: key.useKnown ? key.balanceSats.toInt() : null,
           ),
       ];
+      if (explored.useError.isNotEmpty) {
+        _errorMessage = "Couldn't read Used and Balance: ${explored.useError}";
+      }
     } catch (e) {
       if (run == _exploreRun) {
+        _derivedEntries = [for (final entry in _derivedEntries) entry.withoutUse()];
         _errorMessage = 'Error deriving keys: ${extractConnectException(e)}';
       }
     }
@@ -612,8 +624,22 @@ class AddressTable extends StatelessWidget {
           SailTableCell(value: entry.path, monospace: true, hugContent: true),
           _middleCutCell(entry.address, fill: true),
           if (showWalletUse) ...[
-            SailTableCell(value: entry.used == true ? 'Yes' : 'No', hugContent: true),
-            SailTableCell(value: formatter.formatSats(entry.balanceSats ?? 0), monospace: true, hugContent: true),
+            SailTableCell(
+              value: switch (entry.used) {
+                true => 'Yes',
+                false => 'No',
+                null => '—',
+              },
+              hugContent: true,
+            ),
+            SailTableCell(
+              value: switch (entry.balanceSats) {
+                final sats? => formatter.formatSats(sats),
+                null => '—',
+              },
+              monospace: true,
+              hugContent: true,
+            ),
           ],
           _middleCutCell(entry.publicKey),
           hidePrivateKeys
@@ -657,7 +683,7 @@ class HDWalletEntry {
   final String address;
   final String publicKey;
   final String privateKey;
-  // If a wallet transaction pays to the address, and what it holds. Null when no wallet watches the key.
+  // If a transaction pays to the address, and what it holds. Null when the wallet did not read it.
   final bool? used;
   final int? balanceSats;
 
@@ -669,4 +695,7 @@ class HDWalletEntry {
     this.used,
     this.balanceSats,
   });
+
+  HDWalletEntry withoutUse() =>
+      HDWalletEntry(path: path, address: address, publicKey: publicKey, privateKey: privateKey);
 }

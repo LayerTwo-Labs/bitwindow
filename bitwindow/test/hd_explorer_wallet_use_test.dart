@@ -16,6 +16,7 @@ const _typedSeed = 'abandon abandon abandon abandon abandon abandon abandon aban
 
 class _Wallet implements OrchestratorWalletRPC {
   int received = 12345678;
+  bool useUnknown = false;
 
   @override
   Future<wmpb.ExploreSeedResponse> exploreSeed({
@@ -41,10 +42,17 @@ class _Wallet implements OrchestratorWalletRPC {
           address: 'address-zero',
           publicKey: 'pub-0',
           wif: 'wif-0',
+          useKnown: tracked && !useUnknown,
           used: tracked,
           balanceSats: Int64(tracked ? received : 0),
         ),
-        wmpb.ExploredKey(path: '$path/1', address: 'address-one', publicKey: 'pub-1', wif: 'wif-1'),
+        wmpb.ExploredKey(
+          path: '$path/1',
+          address: 'address-one',
+          publicKey: 'pub-1',
+          wif: 'wif-1',
+          useKnown: tracked && !useUnknown,
+        ),
       ],
     );
   }
@@ -80,6 +88,7 @@ class _BitcoinConf implements BitcoinConfProvider {
 void main() {
   setUp(() async {
     _wallet.received = 12345678;
+    _wallet.useUnknown = false;
     GetIt.I.registerSingleton<Logger>(Logger(level: Level.off));
     GetIt.I.registerSingleton<BitcoinConfProvider>(_BitcoinConf());
     GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator());
@@ -176,5 +185,19 @@ void main() {
 
     expect(find.text(formatter.formatSats(87654321)), findsOneWidget);
     expect(find.text(formatter.formatSats(12345678)), findsNothing);
+  });
+
+  testWidgets('a use that the wallet did not read shows as a dash', (tester) async {
+    _wallet.useUnknown = true;
+    await pumpExplorer(tester);
+
+    await tester.tap(find.byType(SailRowMenuButton));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Use Wallet');
+    await tap(tester, 'Derive Addresses');
+
+    expect(find.text('Used'), findsOneWidget);
+    expect(find.text('No'), findsNothing);
+    expect(find.text('—'), findsNWidgets(4));
   });
 }
