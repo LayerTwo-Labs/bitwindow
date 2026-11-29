@@ -45,31 +45,31 @@ class NewsCost {
       context: context,
       builder: (context) => SailDialog(
         title: 'Commenting costs a fee',
-        actions: [
-          SailButton(label: 'Cancel', variant: ButtonVariant.ghost, onPressed: () async => Navigator.of(context).pop()),
-          SailButton(
-            label: 'Comment',
-            onPressed: () async {
-              confirmed = true;
-              Navigator.of(context).pop();
-            },
-          ),
-        ],
-        child: SizedBox(
-          width: 420,
-          child: SailColumn(
-            spacing: SailStyleValues.padding12,
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SailText.secondary13(
-                'Commenting writes a transaction to the chain, so it costs a network fee and lands in about ten minutes.',
-              ),
-              if (fee.estimate case final estimate?) SailText.primary13(formatFee(estimate), bold: true),
-              if (fee.error case final error?) SailText.secondary12(error, color: context.sailTheme.colors.error),
-              SailText.secondary12('You only see this once.'),
+        maxWidth: 440,
+        withCloseButton: true,
+        action: SailDialogAction(
+          label: 'Comment',
+          onPressed: () async {
+            confirmed = true;
+            Navigator.of(context).pop();
+          },
+        ),
+        child: SailColumn(
+          spacing: SailStyleValues.padding12,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SailText.primary13(
+              'Commenting writes a transaction to the chain, so it costs a network fee and lands in about ten minutes.',
+              overflow: TextOverflow.visible,
+            ),
+            if (fee.estimate case final estimate?) ...[
+              SailText.primary20(feeAmount(estimate), bold: true),
+              SailText.secondary12(feeRate(estimate)),
             ],
-          ),
+            if (fee.error case final error?) SailText.secondary12(error, color: context.sailTheme.colors.error),
+            SailText.secondary12('You only see this once.'),
+          ],
         ),
       ),
     );
@@ -81,12 +81,16 @@ class NewsCost {
 /// The fee of a news action, or why the wallet could not price it.
 typedef NewsFeeResult = ({NewsFeeEstimate? estimate, String? error});
 
-/// Renders an estimate in the unit of the fee field, at the rate it assumes.
-String formatFee(NewsFeeEstimate estimate) {
-  final fee = GetIt.I.get<FormatterProvider>().formatSats(estimate.feeSats.toInt());
-  final rate = estimate.feeSatPerVbyte.toStringAsFixed(1);
-  return '≈ $fee  ·  ${estimate.vsize} vB at $rate sat/vB';
-}
+/// The fee of an estimate, in the unit of the fee field.
+String feeAmount(NewsFeeEstimate estimate) =>
+    '≈ ${GetIt.I.get<FormatterProvider>().formatSats(estimate.feeSats.toInt())}';
+
+/// The size of an estimate, and the rate it assumes.
+String feeRate(NewsFeeEstimate estimate) =>
+    '${estimate.vsize} vB at ${estimate.feeSatPerVbyte.toStringAsFixed(1)} sat/vB';
+
+/// The fee, the size and the rate of an estimate, in one line.
+String formatFee(NewsFeeEstimate estimate) => '${feeAmount(estimate)}  ·  ${feeRate(estimate)}';
 
 /// Wraps a control that spends money, so hovering it reveals the cost of the text in [body].
 class NewsCostTooltip extends StatefulWidget {

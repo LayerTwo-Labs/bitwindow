@@ -1,4 +1,5 @@
 import 'package:bitwindow/widgets/coinnews.dart';
+import 'package:bitwindow/widgets/news_cost.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -14,6 +15,18 @@ class _MiscAPI extends MockMiscAPI {
 
   @override
   Future<List<Comment>> listComments(String itemId) async => comments;
+
+  @override
+  Future<NewsFeeEstimate> estimateNewsFee(
+    NewsAction action, {
+    String body = '',
+    String headline = '',
+    String url = '',
+    int subtype = 0,
+    bool nsfw = false,
+    String topicName = '',
+    int retentionDays = 0,
+  }) async => NewsFeeEstimate(vsize: 263, feeSatPerVbyte: 21, feeSats: 5544);
 }
 
 class _API extends MockAPI {
@@ -117,5 +130,33 @@ void main() {
     final last = tester.getRect(find.text('Reply 29'));
     expect(last.left, first.left + 5 * SailStyleValues.padding16);
     expect(last.height, first.height, reason: 'the deepest reply does not wrap');
+  });
+
+  testWidgets('the first comment notice shows the fee, × backs out and Comment accepts', (tester) async {
+    late BuildContext context;
+    await tester.pumpSailPage(
+      Builder(
+        builder: (c) {
+          context = c;
+          return const SizedBox();
+        },
+      ),
+    );
+
+    var answer = NewsCost.confirmFirstComment(context, body: 'Hello');
+    await tester.pumpAndSettle();
+    expect(find.text('≈ ${GetIt.I.get<FormatterProvider>().formatSats(5544)}'), findsOneWidget);
+    expect(find.text('263 vB at 21.0 sat/vB'), findsOneWidget);
+    expect(tester.getSize(find.textContaining('Commenting writes')).height, greaterThan(2 * 13));
+    expect(find.text('Cancel'), findsNothing);
+    await tester.tap(find.byType(SailIconBoxButton));
+    await tester.pumpAndSettle();
+    expect(await answer, isFalse);
+
+    answer = NewsCost.confirmFirstComment(context, body: 'Hello');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SailButton, 'Comment'));
+    await tester.pumpAndSettle();
+    expect(await answer, isTrue);
   });
 }
