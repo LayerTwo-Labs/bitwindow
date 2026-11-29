@@ -2,5 +2,6 @@
 abstract final class SailFonts {
   static const inter = 'packages/sail_ui/Inter';
   static const mono = 'packages/sail_ui/IBMPlexMono';
+  static const specialGothic = 'packages/sail_ui/SpecialGothic';
   static const vt323 = 'packages/sail_ui/VT323';
 }

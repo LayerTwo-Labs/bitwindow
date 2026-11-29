@@ -138,6 +138,7 @@ Future<void> registerTestDependencies() async {
 Future<void> loadBundledFonts() async {
   for (final (family, file) in [
     (SailFonts.inter, 'Inter'),
+    (SailFonts.specialGothic, 'SpecialGothic'),
     (SailFonts.mono, 'IBMPlexMono'),
   ]) {
     final loader = FontLoader(family);

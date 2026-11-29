@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -232,4 +233,42 @@ void main() {
     expect(builds, 1);
     expect(find.byType(SailMenu), findsNothing);
   });
+
+  for (final style in [SailThemeStyle.bitwindowV2, SailThemeStyle.sail]) {
+    testWidgets(
+      'the digits of a ${style.name} table ${style == SailThemeStyle.sail ? 'keep the font default' : 'have one width'}',
+      (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SailTheme(
+              data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, style),
+              child: Scaffold(
+                body: SizedBox(
+                  width: 600,
+                  height: 300,
+                  child: SailTable(
+                    getRowId: (index) => '$index',
+                    headerBuilder: (context) => const [SailTableHeaderCell(name: 'Amount')],
+                    rowBuilder: (context, row, selected) => const [SailTableCell(value: '1.1111,1111')],
+                    rowCount: 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final text = tester.renderObject<RenderParagraph>(
+          find.descendant(of: find.text('1.1111,1111'), matching: find.byType(RichText)),
+        );
+        expect(
+          text.text.style!.fontFeatures,
+          style == SailThemeStyle.sail ? isNull : const [FontFeature.tabularFigures()],
+        );
+      },
+    );
+  }
 }

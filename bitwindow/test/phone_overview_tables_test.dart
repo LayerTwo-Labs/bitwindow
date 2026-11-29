@@ -44,7 +44,7 @@ void main() {
     await pumpTable(tester, 390);
 
     expect(cellWidth(tester, '141'), lessThanOrEqualTo(56));
-    expect(cellWidth(tester, '1022811'), lessThanOrEqualTo(77));
+    expect(cellWidth(tester, '1022811'), lessThanOrEqualTo(83));
     final timeLine = tester.getSize(find.text(timeText));
     expect(timeLine.height, tester.getSize(find.text('141')).height);
     expect(timeLine.width, lessThanOrEqualTo(cellWidth(tester, timeText) - 24));

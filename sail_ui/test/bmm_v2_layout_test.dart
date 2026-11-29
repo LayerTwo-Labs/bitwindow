@@ -122,9 +122,9 @@ void main() {
   late BMMViewModel model;
 
   setUpAll(() async {
-    final loader = FontLoader(SailFonts.inter);
-    for (final weight in ['Regular', 'Medium', 'Bold', 'Black']) {
-      loader.addFont(rootBundle.load('packages/sail_ui/assets/fonts/Inter-$weight.ttf'));
+    final loader = FontLoader(SailFonts.specialGothic);
+    for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+      loader.addFont(rootBundle.load('packages/sail_ui/assets/fonts/SpecialGothic-$weight.ttf'));
     }
     await loader.load();
   });

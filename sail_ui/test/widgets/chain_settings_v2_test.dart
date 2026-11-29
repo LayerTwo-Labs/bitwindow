@@ -40,9 +40,9 @@ class _FakeEnforcerConf extends ChangeNotifier implements EnforcerConfProvider {
 
 void main() {
   setUpAll(() async {
-    final loader = FontLoader(SailFonts.inter);
+    final loader = FontLoader(SailFonts.specialGothic);
     for (final weight in ['Regular', 'Medium', 'Bold']) {
-      loader.addFont(rootBundle.load('packages/sail_ui/assets/fonts/Inter-$weight.ttf'));
+      loader.addFont(rootBundle.load('packages/sail_ui/assets/fonts/SpecialGothic-$weight.ttf'));
     }
     await loader.load();
   });

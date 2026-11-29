@@ -17,10 +17,14 @@ void main() {
         ],
     };
 
-    expect(families.keys, containsAll([SailFonts.inter, SailFonts.mono]));
+    expect(families.keys, containsAll([SailFonts.inter, SailFonts.specialGothic, SailFonts.mono]));
     expect(families.keys, isNot(contains('Inter')));
     expect(families.keys, isNot(contains('IBMPlexMono')));
-    for (final asset in [...families[SailFonts.inter]!, ...families[SailFonts.mono]!]) {
+    for (final asset in [
+      ...families[SailFonts.inter]!,
+      ...families[SailFonts.specialGothic]!,
+      ...families[SailFonts.mono]!,
+    ]) {
       expect(asset, startsWith('packages/sail_ui/assets/fonts/'));
       expect((await rootBundle.load(asset)).lengthInBytes, greaterThan(0));
     }

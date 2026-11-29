@@ -133,15 +133,18 @@ void main() {
       expect(sailBundleFor(SailThemeStyle.ecash).chrome.radius, const BorderRadius.all(Radius.circular(4)));
     });
 
-    test('text uses Inter and mono text keeps mono', () {
+    test('text uses Special Gothic and mono text keeps mono', () {
       final chrome = _v2().chrome;
-      expect(chrome.textFamily(), SailFonts.inter);
+      expect(chrome.textFamily(), SailFonts.specialGothic);
       expect(chrome.textFamily(monospace: true), SailFonts.mono);
+      expect(chrome.sansName, 'Special Gothic');
     });
 
     test('the other styles keep their families', () {
       final sail = sailBundleFor(SailThemeStyle.sail).chrome;
       expect(sail.textFamily(), SailFonts.inter);
+      expect(sail.sansName, 'Inter');
+      expect(sail.tableFontFeatures, isNull);
       expect(sail.textFamily(monospace: true), SailFonts.mono);
 
       final ecash = sailBundleFor(SailThemeStyle.ecash).chrome;
@@ -151,7 +154,7 @@ void main() {
   });
 
   group('widgets', () {
-    testWidgets('SailText resolves Inter, and mono text resolves mono', (tester) async {
+    testWidgets('SailText resolves Special Gothic, and mono text resolves mono', (tester) async {
       await tester.pumpWidget(
         _themed(
           _v2(),
@@ -159,7 +162,7 @@ void main() {
         ),
       );
 
-      expect(tester.widget<Text>(find.text('label')).style!.fontFamily, SailFonts.inter);
+      expect(tester.widget<Text>(find.text('label')).style!.fontFamily, SailFonts.specialGothic);
       expect(tester.widget<Text>(find.text('hash')).style!.fontFamily, SailFonts.mono);
     });
 

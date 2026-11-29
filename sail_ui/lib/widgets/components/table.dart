@@ -264,6 +264,13 @@ class _SailTableState extends State<SailTable> {
 
   @override
   Widget build(BuildContext context) {
+    return DefaultTextStyle.merge(
+      style: TextStyle(fontFeatures: SailTheme.of(context).chrome.tableFontFeatures),
+      child: _table(context),
+    );
+  }
+
+  Widget _table(BuildContext context) {
     final theme = SailTheme.of(context);
 
     return LayoutBuilder(
@@ -607,7 +614,14 @@ class _SailTableState extends State<SailTable> {
   double _calculateTextWidth(String text, TextStyle textStyle, double padding) {
     if (text.isNotEmpty) {
       final textPainter = TextPainter(
-        text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(textStyle)),
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style
+              .merge(textStyle)
+              .copyWith(
+                fontFeatures: SailTheme.of(context).chrome.tableFontFeatures,
+              ),
+        ),
         textDirection: TextDirection.ltr,
         // The same scaler SailText renders with, clamp included.
         textScaler: MediaQuery.of(context).textScaler.clamp(maxScaleFactor: 2),

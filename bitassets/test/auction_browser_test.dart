@@ -19,11 +19,11 @@ void main() {
   late AuctionRPC rpc;
 
   setUpAll(() async {
-    final inter = FontLoader(SailFonts.inter);
-    for (final weight in ['Regular', 'Bold']) {
-      inter.addFont(rootBundle.load('packages/sail_ui/assets/fonts/Inter-$weight.ttf'));
+    final font = FontLoader(SailFonts.specialGothic);
+    for (final weight in ['Regular', 'Medium']) {
+      font.addFont(rootBundle.load('packages/sail_ui/assets/fonts/SpecialGothic-$weight.ttf'));
     }
-    await inter.load();
+    await font.load();
   });
 
   setUp(() async {

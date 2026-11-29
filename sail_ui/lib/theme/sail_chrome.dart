@@ -43,6 +43,15 @@ class SailChrome {
   /// (e.g. win95 pixel font) regardless of the user's font setting.
   final String? fontFamily;
 
+  /// The family of text that is not mono, when [fontFamily] forces none.
+  final String sansFamily;
+
+  /// The name of [sansFamily] in the font setting.
+  final String sansName;
+
+  /// The features of text in a table.
+  final List<FontFeature>? tableFontFeatures;
+
   final bool buttonsRaised;
   final bool fieldsSunken;
 
@@ -75,10 +84,13 @@ class SailChrome {
     this.tooltipBackground,
     this.terminalStyle = false,
     this.flatControls = false,
+    this.sansFamily = SailFonts.inter,
+    this.sansName = 'Inter',
+    this.tableFontFeatures,
   });
 
   bool get beveled => bevel != null;
 
-  /// The family for a run of text: the forced [fontFamily], else mono or Inter.
-  String textFamily({bool monospace = false}) => fontFamily ?? (monospace ? SailFonts.mono : SailFonts.inter);
+  /// The family for a run of text: the forced [fontFamily], else mono or [sansFamily].
+  String textFamily({bool monospace = false}) => fontFamily ?? (monospace ? SailFonts.mono : sansFamily);
 }

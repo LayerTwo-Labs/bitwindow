@@ -69,7 +69,10 @@ class _SettingsAppearanceState extends State<SettingsAppearance> {
               trailing: SailDropdownButton<SailFontValues>(
                 value: _settingsProvider.font,
                 items: [
-                  SailDropdownItem<SailFontValues>(value: SailFontValues.inter, label: 'Inter'),
+                  SailDropdownItem<SailFontValues>(
+                    value: SailFontValues.inter,
+                    label: SailTheme.of(context).chrome.sansName,
+                  ),
                   SailDropdownItem<SailFontValues>(value: SailFontValues.ibmMono, label: 'IBM Plex Mono'),
                 ],
                 onChanged: (SailFontValues? newValue) async {
