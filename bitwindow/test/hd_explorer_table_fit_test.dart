@@ -44,6 +44,7 @@ class _Wallet implements OrchestratorWalletRPC {
           address: _taprootAddress,
           publicKey: _publicKey,
           wif: _wif,
+          useKnown: tracked,
           used: tracked,
           balanceSats: Int64(tracked ? 12345678 : 0),
         ),
@@ -173,9 +174,37 @@ void main() {
     await showKeys(tester, 1024);
     for (final key in [_taprootAddress, _publicKey]) {
       final cell = tester.widget<SailTableCell>(
-        find.ancestor(of: find.text(middleEllipsis(key, keep: 7)), matching: find.byType(SailTableCell)),
+        find.ancestor(
+          of: find.text(middleEllipsis(key, keep: 7)),
+          matching: find.byType(SailTableCell),
+        ),
       );
       expect(cell.copyValue, key);
     }
+  });
+
+  testWidgets('the address, use and public key of a wallet key fit the card at 1280', (tester) async {
+    await showKeys(tester, 1280);
+    await tester.tap(find.text('Hide Private Keys'));
+    await tester.pumpAndSettle();
+
+    final card = tester.getRect(find.byType(SailCard).last);
+    expect(cutShort(tester, middleEllipsis(_taprootAddress, keep: 7)), isFalse);
+    expect(tester.getRect(find.text(middleEllipsis(_publicKey, keep: 7))).right, lessThanOrEqualTo(card.right));
+  });
+
+  testWidgets('the address and the whole balance of a wallet key fit the card at 1024', (tester) async {
+    await showKeys(tester, 1024);
+    await tester.tap(find.text('Hide Private Keys'));
+    await tester.pumpAndSettle();
+
+    final card = tester.getRect(find.byType(SailCard).last);
+    final balance = GetIt.I.get<FormatterProvider>().formatSats(12345678);
+    expect(cutShort(tester, middleEllipsis(_taprootAddress, keep: 7)), isFalse);
+    expect(find.text('…/0/0'), findsOneWidget);
+    expect(
+      tester.getRect(find.text(balance)).right,
+      lessThanOrEqualTo(card.right - SailStyleValues.padding16),
+    );
   });
 }
