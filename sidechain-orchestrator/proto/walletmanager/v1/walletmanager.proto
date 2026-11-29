@@ -1119,10 +1119,12 @@ message ExploredKey {
   string address = 2;
   string public_key = 3; // compressed, hex
   string wif = 4; // compressed
-  // With wallet_tracks_keys: true when a wallet transaction pays to the address.
+  // With use_known: true when a transaction pays to the address.
   bool used = 5;
-  // With wallet_tracks_keys: what the address holds now, unconfirmed coins included.
+  // With use_known: what the address holds now, unconfirmed coins included.
   int64 balance_sats = 6;
+  // False when the wallet does not watch the address, or with use_error.
+  bool use_known = 7;
 }
 
 message ExploreSeedResponse {
@@ -1136,9 +1138,10 @@ message ExploreSeedResponse {
   // Watch-only descriptor of the account of base_path. Empty when base_path is
   // not a receive or change chain.
   string watch_descriptor = 8;
-  // True when keys are on the receive chain of the wallet of wallet_id.
-  // tx_count and balance_sats then come from that wallet.
+  // True when keys are on a receive or change chain of the wallet of wallet_id.
   bool wallet_tracks_keys = 9;
+  // Why the use of keys could not be read. The keys are complete without it.
+  string use_error = 10;
 }
 
 message GenerateMnemonicRequest {}

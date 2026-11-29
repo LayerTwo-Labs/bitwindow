@@ -21,17 +21,17 @@ import (
 
 const seedHandlerMnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
 
-// receivedBackend answers ListReceivedByAddress from a fixed list.
-type receivedBackend struct {
+// useBackend answers KeyUse from a fixed map.
+type useBackend struct {
 	wallet.Backend
-	received []wallet.ReceivedByAddress
-	err      error
-	calls    int
+	uses  map[string]wallet.KeyUse
+	err   error
+	calls int
 }
 
-func (b *receivedBackend) ListReceivedByAddress(context.Context, string) ([]wallet.ReceivedByAddress, error) {
+func (b *useBackend) KeyUse(context.Context, string, []string) (map[string]wallet.KeyUse, error) {
 	b.calls++
-	return b.received, b.err
+	return b.uses, b.err
 }
 
 func newSeedHandler(t *testing.T, net *chaincfg.Params) *WalletHandler {
@@ -39,14 +39,14 @@ func newSeedHandler(t *testing.T, net *chaincfg.Params) *WalletHandler {
 	return h
 }
 
-func newSeedHandlerWithBackend(t *testing.T, net *chaincfg.Params) (*WalletHandler, *receivedBackend) {
+func newSeedHandlerWithBackend(t *testing.T, net *chaincfg.Params) (*WalletHandler, *useBackend) {
 	t.Helper()
 	log := zerolog.New(zerolog.NewTestWriter(t))
 	svc := wallet.NewService(t.TempDir(), log)
 	require.NoError(t, svc.Init())
 	t.Cleanup(func() { svc.Close() })
 	h := NewWalletHandler(svc)
-	backend := &receivedBackend{}
+	backend := &useBackend{}
 	h.SetEngine(wallet.NewWalletEngine(svc, wallet.NewBackendRouter(svc, backend, nil), wallet.StaticParams(net), log))
 	return h, backend
 }
@@ -114,23 +114,25 @@ func TestExploreSeedOfTheWalletReceiveChainGivesTheUseOfEachKey(t *testing.T) {
 	require.NoError(t, err)
 	keys, err := wallet.ExploreWallet(w, "", 0, 4, net)
 	require.NoError(t, err)
-	backend.received = []wallet.ReceivedByAddress{
-		{Address: keys.Keys[0].Address, TxIDs: []string{"a", "b"}, BalanceSats: 0},
-		{Address: keys.Keys[3].Address, TxIDs: []string{"c"}, BalanceSats: 12_345_678},
+	backend.uses = map[string]wallet.KeyUse{
+		keys.Keys[0].Address: {Used: true},
+		keys.Keys[1].Address: {},
+		keys.Keys[3].Address: {Used: true, BalanceSats: 12_345_678},
 	}
 
 	out, err := h.ExploreSeed(context.Background(), &pb.ExploreSeedRequest{WalletId: w.ID, Count: 4})
 	require.NoError(t, err)
 	require.True(t, out.WalletTracksKeys)
 	type use struct {
+		known   bool
 		used    bool
 		balance int64
 	}
 	got := make([]use, 0, len(out.Keys))
 	for _, k := range out.Keys {
-		got = append(got, use{k.Used, k.BalanceSats})
+		got = append(got, use{k.UseKnown, k.Used, k.BalanceSats})
 	}
-	require.Equal(t, []use{{true, 0}, {false, 0}, {false, 0}, {true, 12_345_678}}, got)
+	require.Equal(t, []use{{true, true, 0}, {true, false, 0}, {false, false, 0}, {true, true, 12_345_678}}, got)
 
 	out, err = h.ExploreSeed(context.Background(), &pb.ExploreSeedRequest{WalletId: w.ID, BasePath: "m/84h/1h/0h/0", StartIndex: 3, Count: 1})
 	require.NoError(t, err)
@@ -157,8 +159,7 @@ func TestExploreSeedGivesNoKeyUseOffTheWalletChains(t *testing.T) {
 	w, err := h.svc.GenerateWalletWithPath("one", seedHandlerMnemonic, "", 0, "", "", nil)
 	require.NoError(t, err)
 
-	// The wallet list leaves out change addresses, so a spent change address would read as unused.
-	for _, path := range []string{"m/84'/1'/0'/1", "m/86'/1'/0'/0", "m/84'/1'/1'/0", "m/84'/1'/0'/2"} {
+	for _, path := range []string{"m/44'/1'/0'/0", "m/84'/1'/1'/0", "m/84'/1'/0'/2", "m/84'/1'/0'"} {
 		out, err := h.ExploreSeed(context.Background(), &pb.ExploreSeedRequest{WalletId: w.ID, BasePath: path, Count: 1})
 		require.NoError(t, err, path)
 		require.False(t, out.WalletTracksKeys, path)
@@ -169,15 +170,37 @@ func TestExploreSeedGivesNoKeyUseOffTheWalletChains(t *testing.T) {
 	require.Zero(t, backend.calls)
 }
 
-func TestExploreSeedOfAWalletFailsWhenTheWalletCannotAnswer(t *testing.T) {
+func TestExploreSeedGivesTheKeyUseOfEachChainOfTheWallet(t *testing.T) {
+	net := &chaincfg.RegressionNetParams
+	h, backend := newSeedHandlerWithBackend(t, net)
+	w, err := h.svc.GenerateWalletWithPath("one", seedHandlerMnemonic, "", 0, "", "", nil)
+	require.NoError(t, err)
+
+	for _, path := range []string{"m/84'/1'/0'/0", "m/84'/1'/0'/1", "m/86'/1'/0'/0", "m/86'/1'/0'/1"} {
+		keys, err := wallet.ExploreWallet(w, path, 0, 1, net)
+		require.NoError(t, err, path)
+		backend.uses = map[string]wallet.KeyUse{keys.Keys[0].Address: {Used: true, BalanceSats: 7}}
+
+		out, err := h.ExploreSeed(context.Background(), &pb.ExploreSeedRequest{WalletId: w.ID, BasePath: path, Count: 1})
+		require.NoError(t, err, path)
+		require.True(t, out.WalletTracksKeys, path)
+		require.True(t, out.Keys[0].UseKnown, path)
+		require.Equal(t, int64(7), out.Keys[0].BalanceSats, path)
+	}
+}
+
+func TestExploreSeedOfAWalletGivesTheKeysWhenTheUseReadFails(t *testing.T) {
 	h, backend := newSeedHandlerWithBackend(t, &chaincfg.RegressionNetParams)
 	w, err := h.svc.GenerateWalletWithPath("one", seedHandlerMnemonic, "", 0, "", "", nil)
 	require.NoError(t, err)
 	backend.err = errors.New("connection refused")
 
-	_, err = h.ExploreSeed(context.Background(), &pb.ExploreSeedRequest{WalletId: w.ID, Count: 1})
-	require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
-	require.ErrorContains(t, err, "connection refused")
+	out, err := h.ExploreSeed(context.Background(), &pb.ExploreSeedRequest{WalletId: w.ID, Count: 1})
+	require.NoError(t, err)
+	require.Len(t, out.Keys, 1)
+	require.True(t, out.WalletTracksKeys)
+	require.False(t, out.Keys[0].UseKnown)
+	require.Equal(t, "connection refused", out.UseError)
 }
 
 func TestExploreSeedDescriptorMakesAWatchOnlyWallet(t *testing.T) {

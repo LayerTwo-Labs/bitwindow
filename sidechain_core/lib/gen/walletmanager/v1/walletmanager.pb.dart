@@ -9088,6 +9088,7 @@ class ExploredKey extends $pb.GeneratedMessage {
     $core.String? wif,
     $core.bool? used,
     $fixnum.Int64? balanceSats,
+    $core.bool? useKnown,
   }) {
     final result = ExploredKey._();
     if (path != null) result.path = path;
@@ -9096,6 +9097,7 @@ class ExploredKey extends $pb.GeneratedMessage {
     if (wif != null) result.wif = wif;
     if (used != null) result.used = used;
     if (balanceSats != null) result.balanceSats = balanceSats;
+    if (useKnown != null) result.useKnown = useKnown;
     return result;
   }
 
@@ -9116,6 +9118,7 @@ class ExploredKey extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'wif')
     ..aOB(5, _omitFieldNames ? '' : 'used')
     ..aInt64(6, _omitFieldNames ? '' : 'balanceSats')
+    ..aOB(7, _omitFieldNames ? '' : 'useKnown')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9174,7 +9177,7 @@ class ExploredKey extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearWif() => $_clearField(4);
 
-  /// With wallet_tracks_keys: true when a wallet transaction pays to the address.
+  /// With use_known: true when a transaction pays to the address.
   @$pb.TagNumber(5)
   $core.bool get used => $_getBF(4);
   @$pb.TagNumber(5)
@@ -9184,7 +9187,7 @@ class ExploredKey extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   void clearUsed() => $_clearField(5);
 
-  /// With wallet_tracks_keys: what the address holds now, unconfirmed coins included.
+  /// With use_known: what the address holds now, unconfirmed coins included.
   @$pb.TagNumber(6)
   $fixnum.Int64 get balanceSats => $_getI64(5);
   @$pb.TagNumber(6)
@@ -9193,6 +9196,16 @@ class ExploredKey extends $pb.GeneratedMessage {
   $core.bool hasBalanceSats() => $_has(5);
   @$pb.TagNumber(6)
   void clearBalanceSats() => $_clearField(6);
+
+  /// False when the wallet does not watch the address, or with use_error.
+  @$pb.TagNumber(7)
+  $core.bool get useKnown => $_getBF(6);
+  @$pb.TagNumber(7)
+  set useKnown($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasUseKnown() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearUseKnown() => $_clearField(7);
 }
 
 class ExploreSeedResponse extends $pb.GeneratedMessage {
@@ -9206,6 +9219,7 @@ class ExploreSeedResponse extends $pb.GeneratedMessage {
     $core.String? mnemonic,
     $core.String? watchDescriptor,
     $core.bool? walletTracksKeys,
+    $core.String? useError,
   }) {
     final result = ExploreSeedResponse._();
     if (seedHex != null) result.seedHex = seedHex;
@@ -9217,6 +9231,7 @@ class ExploreSeedResponse extends $pb.GeneratedMessage {
     if (mnemonic != null) result.mnemonic = mnemonic;
     if (watchDescriptor != null) result.watchDescriptor = watchDescriptor;
     if (walletTracksKeys != null) result.walletTracksKeys = walletTracksKeys;
+    if (useError != null) result.useError = useError;
     return result;
   }
 
@@ -9241,6 +9256,7 @@ class ExploreSeedResponse extends $pb.GeneratedMessage {
     ..aOS(7, _omitFieldNames ? '' : 'mnemonic')
     ..aOS(8, _omitFieldNames ? '' : 'watchDescriptor')
     ..aOB(9, _omitFieldNames ? '' : 'walletTracksKeys')
+    ..aOS(10, _omitFieldNames ? '' : 'useError')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9331,8 +9347,7 @@ class ExploreSeedResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(8)
   void clearWatchDescriptor() => $_clearField(8);
 
-  /// True when keys are on the receive chain of the wallet of wallet_id.
-  /// tx_count and balance_sats then come from that wallet.
+  /// True when keys are on a receive or change chain of the wallet of wallet_id.
   @$pb.TagNumber(9)
   $core.bool get walletTracksKeys => $_getBF(8);
   @$pb.TagNumber(9)
@@ -9341,6 +9356,16 @@ class ExploreSeedResponse extends $pb.GeneratedMessage {
   $core.bool hasWalletTracksKeys() => $_has(8);
   @$pb.TagNumber(9)
   void clearWalletTracksKeys() => $_clearField(9);
+
+  /// Why the use of keys could not be read. The keys are complete without it.
+  @$pb.TagNumber(10)
+  $core.String get useError => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set useError($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasUseError() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearUseError() => $_clearField(10);
 }
 
 class GenerateMnemonicRequest extends $pb.GeneratedMessage {
