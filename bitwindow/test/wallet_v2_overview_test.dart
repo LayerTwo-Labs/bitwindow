@@ -166,7 +166,7 @@ void main() {
 
   tearDown(() => GetIt.I.reset());
 
-  Future<OverviewViewModel> pumpOverview(WidgetTester tester) async {
+  Future<OverviewViewModel> pumpOverview(WidgetTester tester, {Size size = const Size(1416, 820)}) async {
     await loadBundledFonts();
     final model = OverviewViewModel();
     await tester.runAsync(model.getStats);
@@ -176,8 +176,8 @@ void main() {
         child: RepaintBoundary(
           key: const ValueKey('shot'),
           child: SizedBox(
-            width: 1416,
-            height: 820,
+            width: size.width,
+            height: size.height,
             child: ViewModelBuilder<OverviewViewModel>.reactive(
               viewModelBuilder: () => model,
               disposeViewModel: false,
@@ -187,7 +187,7 @@ void main() {
         ),
       ),
     );
-    await tester.binding.setSurfaceSize(const Size(1440, 860));
+    await tester.binding.setSurfaceSize(Size(size.width + 24, size.height + 40));
     await tester.pump();
     return model;
   }
@@ -336,5 +336,42 @@ void main() {
     expect(find.text('Confirmed · 1 204 confirmations'), findsOneWidget);
     expect(find.widgetWithText(SailButton, 'Bump fee'), findsNothing);
     model.dispose();
+  });
+
+  const longNote = 'Second half of the invoice from the print shop for the conference posters and the two banners';
+
+  for (final (name, width, note) in [
+    ('1024 px', 1000.0, 'Rent'),
+    ('1024 px and a long note', 1000.0, longNote),
+    ('1280 px and a long note', 1256.0, longNote),
+  ]) {
+    testWidgets('the amount stays in view beside the side panel at $name', (tester) async {
+      transactions.walletTransactions = [
+        _tx('7c1e${'a' * 56}9f03', sent: 500000000, confirmations: 0, note: note),
+        _tx('3f9a${'b' * 56}c21e', received: 5000000000, confirmations: 4)..immature = true,
+      ];
+      final model = await pumpOverview(tester, size: Size(width, 520));
+      await tester.tap(find.text(note));
+      await tester.pumpAndSettle();
+      await _shot(tester, 'overview-panel-$name');
+
+      expect(find.byType(SailSidePanel), findsOneWidget);
+      final table = tester.getRect(find.byType(SailTable));
+      for (final sats in [500000226, 4999999774]) {
+        final amount = find.descendant(
+          of: find.byType(SailTable),
+          matching: find.textContaining(walletAmountText(sats)),
+        );
+        expect(tester.getRect(amount).right, lessThanOrEqualTo(table.right));
+      }
+      final status = find.descendant(of: find.byType(SailTable), matching: find.textContaining('Maturing'));
+      expect(tester.renderObject<RenderParagraph>(status).didExceedMaxLines, isFalse);
+      model.dispose();
+    });
+  }
+
+  test('a narrow history leaves out the address', () {
+    expect(visibleTransactionColumns(584), isNot(contains('address')));
+    expect(visibleTransactionColumns(840), desktopTransactionColumns);
   });
 }

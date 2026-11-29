@@ -493,6 +493,24 @@ const List<String> transactionColumns = ['date', 'txid', 'address', 'note', 'sta
 /// Column keys of the desktop transaction table, in the order the table draws them.
 const List<String> desktopTransactionColumns = ['title', 'status', 'address', 'date', 'amount'];
 
+/// Below this table width the desktop history leaves out the address, which the side panel shows.
+const double _historyAddressMinWidth = 720;
+
+/// Below this table width the title gets only what the other columns leave, so the amount stays in view.
+const double _historyWideWidth = 960;
+
+const double _historyTitleWidth = 220;
+const double _historyAddressWidth = 240;
+
+const double _statusDotWidth = 13;
+const double _statusMarkWidth = 18;
+
+/// The columns of the desktop transaction table in a table of [width].
+List<String> visibleTransactionColumns(double width) => [
+  for (final column in desktopTransactionColumns)
+    if (column != 'address' || width >= _historyAddressMinWidth) column,
+];
+
 /// Width of the action column, so its button never widens the table.
 const double bumpFeeColumnWidth = 104;
 
@@ -800,93 +818,110 @@ class _TransactionTableState extends State<TransactionTable> {
         child: SailSkeletonizer(
           description: _loadingDescription,
           enabled: model.historyLoading,
-          child: SailTable(
-            getRowId: (index) => entries[index].txid,
-            selectedRowId: widget.selectedTxid,
-            onRowTap: widget.onRowTap,
-            cellHeight: 52,
-            headerBuilder: (context) => [
-              SailTableHeaderCell(name: 'Transaction', padding: _cellPadding, onSort: () => onSort('title')),
-              SailTableHeaderCell(name: 'Status', padding: _cellPadding, onSort: () => onSort('status')),
-              SailTableHeaderCell(name: 'Address', padding: _cellPadding, onSort: () => onSort('address')),
-              SailTableHeaderCell(name: 'Date', padding: _cellPadding, onSort: () => onSort('date')),
-              SailTableHeaderCell(
-                name: 'Amount',
-                padding: _cellPadding,
-                alignment: Alignment.centerRight,
-                onSort: () => onSort('amount'),
-              ),
-            ],
-            rowBuilder: (context, row, selected) {
-              final entry = entries[row];
-              final muted = entry.abandoned ? theme.colors.textSecondary : null;
-              final net = walletNetSats(entry);
-              final time = entry.confirmationTime.timestamp.toDateTime().toLocal();
-              final status = transactionStatus(entry);
-              final detail = transactionStatusDetail(entry);
-              final statusCell = WalletStatusCell(
-                tone: transactionTone(entry),
-                status: status,
-                detail: detail,
-                color: muted,
-                marks: [
-                  if (entry.warningMessage.trim().isNotEmpty)
-                    SailTooltip(
-                      message: entry.warningMessage,
-                      maxWidth: 320,
-                      child: Semantics(
-                        label: entry.warningMessage,
-                        child: SailSVG.icon(SailSVGAsset.triangleAlert, width: 14, color: theme.colors.orange),
-                      ),
-                    ),
-                  if (entry.immature) SailSVG.icon(SailSVGAsset.hourglass, width: 14, color: theme.colors.orange),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = visibleTransactionColumns(constraints.maxWidth);
+              final wide = constraints.maxWidth >= _historyWideWidth;
+              return SailTable(
+                getRowId: (index) => entries[index].txid,
+                selectedRowId: widget.selectedTxid,
+                onRowTap: widget.onRowTap,
+                cellHeight: 52,
+                headerBuilder: (context) => [
+                  SailTableHeaderCell(name: 'Transaction', padding: _cellPadding, onSort: () => onSort('title')),
+                  SailTableHeaderCell(name: 'Status', padding: _cellPadding, onSort: () => onSort('status')),
+                  if (columns.contains('address'))
+                    SailTableHeaderCell(name: 'Address', padding: _cellPadding, onSort: () => onSort('address')),
+                  SailTableHeaderCell(name: 'Date', padding: _cellPadding, onSort: () => onSort('date')),
+                  SailTableHeaderCell(
+                    name: 'Amount',
+                    padding: _cellPadding,
+                    alignment: Alignment.centerRight,
+                    onSort: () => onSort('amount'),
+                  ),
                 ],
+                rowBuilder: (context, row, selected) {
+                  final entry = entries[row];
+                  final muted = entry.abandoned ? theme.colors.textSecondary : null;
+                  final net = walletNetSats(entry);
+                  final time = entry.confirmationTime.timestamp.toDateTime().toLocal();
+                  final status = transactionStatus(entry);
+                  final detail = transactionStatusDetail(entry);
+                  final statusCell = WalletStatusCell(
+                    tone: transactionTone(entry),
+                    status: status,
+                    detail: detail,
+                    color: muted,
+                    marks: [
+                      if (entry.warningMessage.trim().isNotEmpty)
+                        SailTooltip(
+                          message: entry.warningMessage,
+                          maxWidth: 320,
+                          child: Semantics(
+                            label: entry.warningMessage,
+                            child: SailSVG.icon(SailSVGAsset.triangleAlert, width: 14, color: theme.colors.orange),
+                          ),
+                        ),
+                      if (entry.immature) SailSVG.icon(SailSVGAsset.hourglass, width: 14, color: theme.colors.orange),
+                    ],
+                  );
+                  return [
+                    SailTableCell(
+                      value: transactionTitle(entry),
+                      secondaryValue: walletShortId(entry.txid),
+                      copyValue: entry.txid,
+                      textColor: muted,
+                      padding: _cellPadding,
+                      fill: !wide,
+                      maxColumnWidth: _historyTitleWidth,
+                    ),
+                    SailTableCell(
+                      value: status,
+                      leadingWidth: _statusDotWidth + statusCell.marks.length * _statusMarkWidth,
+                      padding: _cellPadding,
+                      child: entry.abandoned
+                          ? SailTooltip(message: abandonedHint, maxWidth: 320, child: statusCell)
+                          : statusCell,
+                    ),
+                    if (columns.contains('address'))
+                      SailTableCell(
+                        value: historyAddressText(entry),
+                        padding: _cellPadding,
+                        copyValue: transactionAddresses(entry).join('\n'),
+                        maxColumnWidth: _historyAddressWidth,
+                        child: SailText.primary13(
+                          historyAddressText(entry),
+                          color: muted,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    SailTableCell(
+                      value: walletRowDate(time),
+                      secondaryValue: walletRowTime(time),
+                      padding: _cellPadding,
+                      textColor: muted,
+                    ),
+                    SailTableCell(
+                      value: '${net > 0 ? '+' : '-'}${walletAmountText(net.abs())}',
+                      secondaryValue: walletUnitText(),
+                      alignment: Alignment.centerRight,
+                      textColor: muted ?? (net > 0 ? theme.colors.success : null),
+                      padding: _cellPadding,
+                    ),
+                  ];
+                },
+                contextMenuItems: (rowId) {
+                  final entry = entries.firstWhere((e) => e.txid == rowId);
+                  return transactionMenuItems(context, model, entry);
+                },
+                rowCount: entries.length,
+                emptyPlaceholder: model.historyRead ? historyEmptyText(filtered: model.filtered) : null,
+                sortColumnIndex: columns.indexOf(sortColumn),
+                sortAscending: sortAscending,
+                onSort: (columnIndex, ascending) => onSort(columns[columnIndex]),
               );
-              return [
-                SailTableCell(
-                  value: transactionTitle(entry),
-                  secondaryValue: walletShortId(entry.txid),
-                  copyValue: entry.txid,
-                  textColor: muted,
-                  padding: _cellPadding,
-                ),
-                SailTableCell(
-                  value: '$status  ',
-                  padding: _cellPadding,
-                  child: entry.abandoned
-                      ? SailTooltip(message: abandonedHint, maxWidth: 320, child: statusCell)
-                      : statusCell,
-                ),
-                SailTableCell(
-                  value: historyAddressText(entry),
-                  padding: _cellPadding,
-                  copyValue: transactionAddresses(entry).join('\n'),
-                  textColor: muted,
-                ),
-                SailTableCell(
-                  value: walletRowDate(time),
-                  secondaryValue: walletRowTime(time),
-                  padding: _cellPadding,
-                  textColor: muted,
-                ),
-                SailTableCell(
-                  value: '${net > 0 ? '+' : '-'}${walletAmountText(net.abs())}',
-                  secondaryValue: walletUnitText(),
-                  alignment: Alignment.centerRight,
-                  textColor: muted ?? (net > 0 ? theme.colors.success : null),
-                  padding: _cellPadding,
-                ),
-              ];
             },
-            contextMenuItems: (rowId) {
-              final entry = entries.firstWhere((e) => e.txid == rowId);
-              return transactionMenuItems(context, model, entry);
-            },
-            rowCount: entries.length,
-            emptyPlaceholder: model.historyRead ? historyEmptyText(filtered: model.filtered) : null,
-            sortColumnIndex: desktopTransactionColumns.indexOf(sortColumn),
-            sortAscending: sortAscending,
-            onSort: (columnIndex, ascending) => onSort(desktopTransactionColumns[columnIndex]),
           ),
         ),
       );

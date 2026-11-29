@@ -590,7 +590,8 @@ class _SailTableState extends State<SailTable> {
       textStyle = SailStyleValues.thirteen.copyWith(
         fontFamily: SailTheme.of(context).chrome.textFamily(monospace: widget.monospace),
       );
-      final width = _calculateTextWidth(text, textStyle, widget.padding.horizontal);
+      final textWidth = _calculateTextWidth(text, textStyle, widget.padding.horizontal) + widget.leadingWidth;
+      final width = min(textWidth, widget.maxColumnWidth ?? double.infinity);
       final secondary = widget.secondaryValue;
       if (secondary == null || widget.child != null) {
         return width;
@@ -1211,6 +1212,8 @@ class SailTableCell extends StatelessWidget {
     this.italic = false,
     this.hugContent = false,
     this.fill = false,
+    this.maxColumnWidth,
+    this.leadingWidth = 0,
     super.key,
   });
 
@@ -1229,6 +1232,12 @@ class SailTableCell extends StatelessWidget {
 
   /// True gives the column the width the other columns leave, also when its widest value needs more.
   final bool fill;
+
+  /// The most width [value] asks of its column. A longer value ends in an ellipsis.
+  final double? maxColumnWidth;
+
+  /// The width of what [child] shows before [value], such as a dot.
+  final double leadingWidth;
   final Alignment alignment;
   final EdgeInsets padding;
   final SailSVGAsset? plainIconTheme;
