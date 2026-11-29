@@ -48,6 +48,9 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
   bool get initialized => _reported.contains(mainConnection);
 
   bool _isFetching = false;
+
+  /// Counts the clears, so a read that began before one is not stored after it.
+  int _clears = 0;
   Timer? _fetchTimer;
 
   // A recreated transport abandons in-flight requests without ever completing
@@ -240,6 +243,7 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
   }
 
   void clear() {
+    _clears++;
     newestTransactions.value = null;
     for (final rpc in connections) {
       _balances[rpc] = (0.0, 0.0);
@@ -261,6 +265,7 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
       return;
     }
 
+    final clears = _clears;
     try {
       _isFetching = true;
 
@@ -282,6 +287,9 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
         try {
           balances = await rpc.balances().timeout(_fetchTimeout);
         } catch (err) {
+          if (clears != _clears) {
+            return;
+          }
           // One unreachable chain must not stop the others from reporting.
           final text = err.toString();
           if (!isExpectedBootError(err) && _loggedError[rpc] != text) {
@@ -292,6 +300,9 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
             changed = true;
           }
           continue;
+        }
+        if (clears != _clears) {
+          return;
         }
         // A frame that came during the read is newer.
         if (streams(rpc)) {
@@ -314,6 +325,9 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
       }
     } finally {
       _isFetching = false;
+      if (clears != _clears) {
+        unawaited(fetch());
+      }
     }
   }
 
