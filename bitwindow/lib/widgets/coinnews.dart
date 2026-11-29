@@ -1345,18 +1345,7 @@ class _CoinNewsArticlePanelState extends State<CoinNewsArticlePanel> {
   }
 
   Widget _link(BuildContext context) {
-    final theme = SailTheme.of(context);
-    final link = webLink(_story.url);
-    if (link == null) {
-      return SailText.secondary12(_story.url, color: theme.colors.textSecondary);
-    }
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: () async => openUrl(link),
-        child: SailText.secondary12(_story.url, color: theme.colors.info),
-      ),
-    );
+    return _StoryLink(text: _story.url, link: webLink(_story.url));
   }
 
   Widget _body(BuildContext context) {
@@ -1385,6 +1374,10 @@ class _CoinNewsArticlePanelState extends State<CoinNewsArticlePanel> {
           backgroundColor: theme.colors.backgroundSecondary,
         ),
         codeblockPadding: const EdgeInsets.all(SailStyleValues.padding12),
+      ),
+      sizedImageBuilder: (image) => _StoryLink(
+        text: (image.alt ?? '').isEmpty ? image.uri.toString() : image.alt!,
+        link: webLink(image.uri.toString()),
       ),
       onTapLink: (_, href, _) async {
         final link = href == null ? null : webLink(href);
@@ -1512,6 +1505,30 @@ class _CoinNewsArticlePanelState extends State<CoinNewsArticlePanel> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A link of a story. A null [link] shows [text] with no action.
+class _StoryLink extends StatelessWidget {
+  final String text;
+  final Uri? link;
+
+  const _StoryLink({required this.text, required this.link});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final link = this.link;
+    if (link == null) {
+      return SailText.secondary12(text, color: theme.colors.textSecondary);
+    }
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: () async => openUrl(link),
+        child: SailText.secondary12(text, color: theme.colors.info),
       ),
     );
   }
