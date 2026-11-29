@@ -22,6 +22,9 @@ const _claimCardWidth = 420.0;
 
 const _maxSats = 21000000 * 100000000;
 
+/// The longest request that the Receive QR code shows with modules a phone can read.
+const _maxRequestLength = 500;
+
 /// Below this the claim card drops under the address card instead of beside it.
 const _claimBesideAddress = 1100.0;
 
@@ -460,6 +463,7 @@ class PaymentRequestFields extends StatelessWidget {
       children: [
         fields,
         if (model.amountError case final error?) SailInlineError(error),
+        if (model.requestError case final error?) SailInlineError(error),
         if (model.labelError case final error?) SailInlineError(error),
         if (request != model.address)
           SailTextField(
@@ -923,18 +927,20 @@ class ReceivePageViewModel extends BaseViewModel {
     _ => null,
   };
 
-  /// The BIP-0021 request for the shown address. With a bad amount, the plain address.
-  String get paymentRequest {
-    if (address.isEmpty || amountError != null) {
-      return address;
-    }
-    return BitcoinURI(
-      address: address,
-      amountSats: _amountSats,
-      label: labelController.text.trim(),
-      message: messageController.text.trim(),
-    ).format();
-  }
+  String get _request => BitcoinURI(
+    address: address,
+    amountSats: _amountSats,
+    label: labelController.text.trim(),
+    message: messageController.text.trim(),
+  ).format();
+
+  /// The error of a request that does not fit in the QR code, or null.
+  String? get requestError => amountError == null && _request.length > _maxRequestLength
+      ? 'The label and the message are too long for a payment request'
+      : null;
+
+  /// The BIP-0021 request for the shown address. With a bad field, the plain address.
+  String get paymentRequest => address.isEmpty || amountError != null || requestError != null ? address : _request;
 
   /// Load a new request when the shown address changes, and the saved label when it loads.
   void _syncRequest() {

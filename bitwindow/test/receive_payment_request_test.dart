@@ -280,6 +280,20 @@ void main() {
     expect(_qrData(tester), _first);
   });
 
+  testWidgets('a message that is too long shows an error and the QR code keeps the plain address', (tester) async {
+    await _pumpReceiveTab(tester);
+
+    await _enter(tester, 'Message', 'x' * 3500);
+
+    expect(find.text('The label and the message are too long for a payment request'), findsOneWidget);
+    expect(_qrData(tester), _first);
+    expect(find.text('Payment request'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await _enter(tester, 'Message', 'Invoice 42');
+    expect(_qrData(tester), 'bitcoin:$_first?message=Invoice%2042');
+  });
+
   testWidgets('New address asks the wallet for the next address', (tester) async {
     await _pumpReceiveTab(tester);
 
