@@ -12,6 +12,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
 
 	codec "github.com/LayerTwo-Labs/sidesail/coinnews/codec"
@@ -259,4 +260,42 @@ func TestHandler_InternalErrorHidesTheCause(t *testing.T) {
 	require.ErrorAs(t, err, &ce)
 	assert.Equal(t, "internal error", ce.Message())
 	assert.Contains(t, logged.String(), "database is closed")
+}
+
+func TestHandler_InvalidUTF8(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	h := newHandler(t)
+	topic := codec.Topic{'B', 'T', 'C', '!'}
+	bad := []byte("a\xff")
+
+	require.NoError(t, store.Index(ctx, h.DB, store.IndexEnv{
+		Pos: pos(10, 0, 0), TypeTag: codec.TypeTopicCreation, Payload: testPayload,
+		Msg: &codec.TopicCreation{Topic: topic, Name: string(bad)},
+	}))
+	require.NoError(t, store.Index(ctx, h.DB, store.IndexEnv{
+		Pos: pos(11, 0, 0), TypeTag: codec.TypeStory, Payload: testPayload,
+		Msg: &codec.Story{Topic: topic, Headline: string(bad), TLVs: []codec.TLV{
+			{Tag: codec.TLVURL, Value: bad},
+			{Tag: codec.TLVBody, Value: bad},
+			{Tag: codec.TLVLang, Value: bad},
+		}},
+	}))
+
+	topics, err := h.ListTopics(ctx, &emptypb.Empty{})
+	require.NoError(t, err)
+	_, err = proto.Marshal(topics)
+	require.NoError(t, err)
+
+	front, err := h.ListFrontPage(ctx, &pb.ListFrontPageRequest{Limit: 10})
+	require.NoError(t, err)
+	_, err = proto.Marshal(front)
+	require.NoError(t, err)
+	require.Len(t, front.Items, 1)
+	assert.Equal(t, "a\ufffd", front.Items[0].Headline)
+	assert.Equal(t, "a\ufffd", front.Items[0].Url)
+
+	comment := marshalComment(store.CommentRow{Body: string(bad), URL: string(bad), Lang: string(bad), ReplyQuote: string(bad)})
+	_, err = proto.Marshal(comment)
+	require.NoError(t, err)
 }
