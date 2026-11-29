@@ -327,13 +327,14 @@ const ListCoinNewsResponse$json = {
   '1': 'ListCoinNewsResponse',
   '2': [
     {'1': 'coin_news', '3': 1, '4': 3, '5': 11, '6': '.misc.v1.CoinNews', '10': 'coinNews'},
+    {'1': 'indexer_error', '3': 2, '4': 1, '5': 9, '10': 'indexerError'},
   ],
 };
 
 /// Descriptor for `ListCoinNewsResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List listCoinNewsResponseDescriptor =
     $convert.base64Decode('ChRMaXN0Q29pbk5ld3NSZXNwb25zZRIuCgljb2luX25ld3MYASADKAsyES5taXNjLnYxLkNvaW'
-        '5OZXdzUghjb2luTmV3cw==');
+        '5OZXdzUghjb2luTmV3cxIjCg1pbmRleGVyX2Vycm9yGAIgASgJUgxpbmRleGVyRXJyb3I=');
 
 @$core.Deprecated('Use commentNewsRequestDescriptor instead')
 const CommentNewsRequest$json = {
@@ -418,13 +419,14 @@ const ListCommentsResponse$json = {
   '1': 'ListCommentsResponse',
   '2': [
     {'1': 'comments', '3': 1, '4': 3, '5': 11, '6': '.misc.v1.Comment', '10': 'comments'},
+    {'1': 'indexer_error', '3': 2, '4': 1, '5': 9, '10': 'indexerError'},
   ],
 };
 
 /// Descriptor for `ListCommentsResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List listCommentsResponseDescriptor =
     $convert.base64Decode('ChRMaXN0Q29tbWVudHNSZXNwb25zZRIsCghjb21tZW50cxgBIAMoCzIQLm1pc2MudjEuQ29tbW'
-        'VudFIIY29tbWVudHM=');
+        'VudFIIY29tbWVudHMSIwoNaW5kZXhlcl9lcnJvchgCIAEoCVIMaW5kZXhlckVycm9y');
 
 @$core.Deprecated('Use timestampFileRequestDescriptor instead')
 const TimestampFileRequest$json = {

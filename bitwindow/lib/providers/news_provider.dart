@@ -125,10 +125,12 @@ class NewsProvider extends ChangeNotifier {
 
     // Fetch news independently
     try {
-      final newNews = await api.misc.listCoinNews();
-      _newsError = null;
-      if (!listEquals(news, newNews)) {
-        news = newNews;
+      final response = await api.misc.listCoinNews();
+      _newsError = response.indexerError.isEmpty
+          ? null
+          : errorText('could not list coin news: ${response.indexerError}');
+      if (!listEquals(news, response.coinNews)) {
+        news = response.coinNews;
         dataChanged = true;
       }
     } catch (e) {

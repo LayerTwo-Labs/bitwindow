@@ -14,7 +14,7 @@ class _MiscAPI extends MockMiscAPI {
   List<Comment> comments = [];
 
   @override
-  Future<List<Comment>> listComments(String itemId) async => comments;
+  Future<ListCommentsResponse> listComments(String itemId) async => ListCommentsResponse(comments: comments);
 
   @override
   Future<NewsFeeEstimate> estimateNewsFee(

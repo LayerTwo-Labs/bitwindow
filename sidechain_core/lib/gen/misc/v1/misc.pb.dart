@@ -1409,9 +1409,11 @@ class CoinNews extends $pb.GeneratedMessage {
 class ListCoinNewsResponse extends $pb.GeneratedMessage {
   factory ListCoinNewsResponse({
     $core.Iterable<CoinNews>? coinNews,
+    $core.String? indexerError,
   }) {
     final result = ListCoinNewsResponse._();
     if (coinNews != null) result.coinNews.addAll(coinNews);
+    if (indexerError != null) result.indexerError = indexerError;
     return result;
   }
 
@@ -1428,6 +1430,7 @@ class ListCoinNewsResponse extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'misc.v1'),
       createEmptyInstance: ListCoinNewsResponse.$_createMessage)
     ..pPM<CoinNews>(1, _omitFieldNames ? '' : 'coinNews', subBuilder: CoinNews.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'indexerError')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1452,6 +1455,16 @@ class ListCoinNewsResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(1)
   $pb.PbList<CoinNews> get coinNews => $_getList(0);
+
+  /// Why the server could not read the indexer. Empty when it read all sources.
+  @$pb.TagNumber(2)
+  $core.String get indexerError => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set indexerError($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIndexerError() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIndexerError() => $_clearField(2);
 }
 
 class CommentNewsRequest extends $pb.GeneratedMessage {
@@ -1864,9 +1877,11 @@ class Comment extends $pb.GeneratedMessage {
 class ListCommentsResponse extends $pb.GeneratedMessage {
   factory ListCommentsResponse({
     $core.Iterable<Comment>? comments,
+    $core.String? indexerError,
   }) {
     final result = ListCommentsResponse._();
     if (comments != null) result.comments.addAll(comments);
+    if (indexerError != null) result.indexerError = indexerError;
     return result;
   }
 
@@ -1883,6 +1898,7 @@ class ListCommentsResponse extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'misc.v1'),
       createEmptyInstance: ListCommentsResponse.$_createMessage)
     ..pPM<Comment>(1, _omitFieldNames ? '' : 'comments', subBuilder: Comment.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'indexerError')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1907,6 +1923,16 @@ class ListCommentsResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(1)
   $pb.PbList<Comment> get comments => $_getList(0);
+
+  /// Why the server could not read the indexer. Empty when it read all sources.
+  @$pb.TagNumber(2)
+  $core.String get indexerError => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set indexerError($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIndexerError() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIndexerError() => $_clearField(2);
 }
 
 /// File timestamp messages

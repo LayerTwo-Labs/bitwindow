@@ -499,8 +499,8 @@ class MockMiscAPI implements MiscAPI {
   }
 
   @override
-  Future<List<Comment>> listComments(String itemId) async {
-    return [];
+  Future<ListCommentsResponse> listComments(String itemId) async {
+    return ListCommentsResponse();
   }
 
   @override
@@ -509,8 +509,8 @@ class MockMiscAPI implements MiscAPI {
   }
 
   @override
-  Future<List<CoinNews>> listCoinNews() async {
-    return [];
+  Future<ListCoinNewsResponse> listCoinNews() async {
+    return ListCoinNewsResponse();
   }
 
   @override

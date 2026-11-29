@@ -17,16 +17,17 @@ const _story = '0123456789abcdef01234567';
 class _MiscAPI extends MockMiscAPI {
   List<Comment> comments = [];
   bool failList = false;
+  String indexerError = '';
   bool failPost = false;
   bool failEstimate = false;
   final List<String> estimated = [];
 
   @override
-  Future<List<Comment>> listComments(String itemId) async {
+  Future<ListCommentsResponse> listComments(String itemId) async {
     if (failList) {
       throw Exception('connection refused');
     }
-    return [...comments];
+    return ListCommentsResponse(comments: comments, indexerError: indexerError);
   }
 
   @override
@@ -213,6 +214,19 @@ void main() {
 
     expect(find.text('First'), findsOneWidget);
     expect(find.textContaining('connection refused'), findsOneWidget);
+  });
+
+  testWidgets('a failed indexer read shows the reason over the local comments', (tester) async {
+    rpc.misc
+      ..comments = [Comment(itemId: 'c1', parentId: _story, author: 'a', body: 'Local comment')]
+      ..indexerError = 'read coin news indexer: connection refused';
+    await pumpPanel(tester);
+
+    expect(find.text('Local comment'), findsOneWidget);
+    expect(
+      find.text('Could not list comments: read coin news indexer: connection refused'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the fee tooltip prices the text in the field', (tester) async {

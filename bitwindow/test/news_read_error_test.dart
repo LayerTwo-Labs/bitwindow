@@ -12,13 +12,17 @@ import 'test_utils.dart';
 class _MiscAPI extends MockMiscAPI {
   bool fail = true;
   bool failTopics = false;
+  String indexerError = '';
 
   @override
-  Future<List<CoinNews>> listCoinNews() async {
+  Future<ListCoinNewsResponse> listCoinNews() async {
     if (fail) {
       throw BitwindowException('could not list coin news: connection refused');
     }
-    return [CoinNews(topic: 'a1a1a1a1', headline: 'Story after the restart')];
+    return ListCoinNewsResponse(
+      coinNews: [CoinNews(topic: 'a1a1a1a1', headline: 'Story after the restart')],
+      indexerError: indexerError,
+    );
   }
 
   @override
@@ -60,6 +64,25 @@ void main() {
 
     expect(provider.loading, isFalse);
     expect(provider.readError, contains('connection refused'));
+  });
+
+  test('a failed indexer read keeps the local stories and gives the reason', () async {
+    rpc.misc
+      ..fail = false
+      ..indexerError = 'read coin news indexer: connection refused';
+    final provider = NewsProvider();
+    addTearDown(provider.dispose);
+    await provider.fetch();
+
+    expect(provider.news.map((n) => n.headline), ['Story after the restart']);
+    expect(
+      provider.readError,
+      'Could not read the news. Could not list coin news: read coin news indexer: connection refused',
+    );
+
+    rpc.misc.indexerError = '';
+    await provider.fetch();
+    expect(provider.readError, isNull);
   });
 
   test('the next good read clears the reason', () async {

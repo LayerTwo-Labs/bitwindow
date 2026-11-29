@@ -13,10 +13,10 @@ class _MiscAPI extends MockMiscAPI {
   Completer<void>? gate;
 
   @override
-  Future<List<CoinNews>> listCoinNews() async {
+  Future<ListCoinNewsResponse> listCoinNews() async {
     final answer = List<CoinNews>.of(served);
     await gate?.future;
-    return answer;
+    return ListCoinNewsResponse(coinNews: answer);
   }
 }
 

@@ -77,11 +77,11 @@ class RecordingMisc extends MockMiscAPI {
   }
 
   @override
-  Future<List<CoinNews>> listCoinNews() async {
+  Future<ListCoinNewsResponse> listCoinNews() async {
     if (failNews) {
       throw StateError('News unavailable');
     }
-    return [];
+    return ListCoinNewsResponse();
   }
 
   @override
