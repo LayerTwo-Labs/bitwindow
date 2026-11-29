@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/pages/explorer/widgets/transaction_flow_diagram.dart';
@@ -20,19 +22,21 @@ DecodedTransaction _read(walletpb.GetTransactionDetailsResponse details, {bool k
   details: details,
 );
 
-walletpb.GetTransactionDetailsResponse _details({int confirmations = 3}) => walletpb.GetTransactionDetailsResponse(
-  txid: 'ab' * 32,
-  confirmations: confirmations,
-  version: 2,
-  sizeBytes: 222,
-  vsizeVbytes: 141,
-  weightWu: 561,
-  feeSats: Int64(226),
-  totalInputSats: Int64(100000226),
-  totalOutputSats: Int64(100000000),
-  inputs: [walletpb.TransactionInput(index: 0, prevTxid: 'cd' * 32, valueSats: Int64(100000226))],
-  outputs: [walletpb.TransactionOutput(index: 0, valueSats: Int64(100000000), scriptType: 'witness_v0_keyhash')],
-);
+walletpb.GetTransactionDetailsResponse _details({int confirmations = 3, String blockhash = ''}) =>
+    walletpb.GetTransactionDetailsResponse(
+      txid: 'ab' * 32,
+      blockhash: blockhash,
+      confirmations: confirmations,
+      version: 2,
+      sizeBytes: 222,
+      vsizeVbytes: 141,
+      weightWu: 561,
+      feeSats: Int64(226),
+      totalInputSats: Int64(100000226),
+      totalOutputSats: Int64(100000000),
+      inputs: [walletpb.TransactionInput(index: 0, prevTxid: 'cd' * 32, valueSats: Int64(100000226))],
+      outputs: [walletpb.TransactionOutput(index: 0, valueSats: Int64(100000000), scriptType: 'witness_v0_keyhash')],
+    );
 
 class _WalletRPC implements OrchestratorWalletRPC {
   Future<DecodedTransaction> Function() read = () async => _read(_details());
@@ -64,6 +68,11 @@ class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
   List<walletpb.WalletTransaction> walletTransactions = [];
 
+  void show(List<walletpb.WalletTransaction> rows) {
+    walletTransactions = rows;
+    notifyListeners();
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -72,13 +81,15 @@ void main() {
   final v2 = SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.bitwindowV2);
 
   late _Orchestrator orchestrator;
+  late _Transactions transactions;
 
   setUp(() async {
     await GetIt.I.reset();
     orchestrator = _Orchestrator();
+    transactions = _Transactions();
     GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
     GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader());
-    GetIt.I.registerSingleton<TransactionProvider>(_Transactions());
+    GetIt.I.registerSingleton<TransactionProvider>(transactions);
     await registerTestDependencies();
   });
 
@@ -150,8 +161,56 @@ void main() {
     expect(find.text('Transaction Info'), findsOneWidget);
   });
 
+  walletpb.WalletTransaction row({required int confirmations}) => walletpb.WalletTransaction(
+    txid: 'ab' * 32,
+    confirmations: confirmations,
+    confirmationTime: walletpb.Confirmation(height: confirmations == 0 ? 0 : 6),
+    sentSatoshi: Int64(10000),
+  );
+
   SailDetailLine line(WidgetTester tester, String label) =>
       tester.widget(find.byWidgetPredicate((w) => w is SailDetailLine && w.label == label));
+
+  testWidgets('a block that confirms the transaction updates the open dialog', (tester) async {
+    orchestrator.wallet.read = () async => _read(_details(confirmations: 0));
+    transactions.walletTransactions = [row(confirmations: 0)];
+    await pumpDialog(tester);
+    expect(line(tester, 'Block Hash').value, 'Unconfirmed');
+
+    orchestrator.wallet.read = () async => _read(_details(confirmations: 1, blockhash: 'ef' * 32));
+    transactions.show([row(confirmations: 1)]);
+    await tester.pumpAndSettle();
+
+    expect(line(tester, 'Block Hash').value, 'ef' * 32);
+    expect(line(tester, 'Confirmations').value, '1');
+    expect(line(tester, 'Status').value, 'Confirmed');
+  });
+
+  testWidgets('a slow answer to an older read does not replace a newer one', (tester) async {
+    transactions.walletTransactions = [row(confirmations: 1)];
+    await pumpDialog(tester);
+    final slow = Completer<DecodedTransaction>();
+    orchestrator.wallet.read = () => slow.future;
+    transactions.show([row(confirmations: 2)]);
+    orchestrator.wallet.read = () async => _read(_details(confirmations: 3));
+    transactions.show([row(confirmations: 3)]);
+    await tester.pumpAndSettle();
+    slow.complete(_read(_details(confirmations: 2)));
+    await tester.pumpAndSettle();
+
+    expect(line(tester, 'Confirmations').value, '3');
+  });
+
+  testWidgets('a failed read after a block shows no old confirmations', (tester) async {
+    transactions.walletTransactions = [row(confirmations: 1)];
+    await pumpDialog(tester);
+    orchestrator.wallet.read = () async => throw Exception('core is down');
+    transactions.show([row(confirmations: 2)]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Confirmations'), findsNothing);
+    expect(find.widgetWithText(SailButton, 'Retry'), findsOneWidget);
+  });
 
   testWidgets('an input the node cannot read leaves the fee unknown', (tester) async {
     orchestrator.wallet.read = () async => _read(

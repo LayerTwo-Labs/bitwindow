@@ -1,11 +1,13 @@
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/sidechain_activation_management_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
 import 'test_utils.dart';
 
@@ -15,9 +17,18 @@ SidechainOverview _sidechain(int slot, String title, {String? chaintipTxid}) => 
   [],
 );
 
+class _Transactions extends ChangeNotifier implements TransactionProvider {
+  @override
+  List<WalletTransaction> walletTransactions = [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   setUp(() async {
     await GetIt.I.reset();
+    GetIt.I.registerSingleton<TransactionProvider>(_Transactions());
     await registerTestDependencies();
   });
 

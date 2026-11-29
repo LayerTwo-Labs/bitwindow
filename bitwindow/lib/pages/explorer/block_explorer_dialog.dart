@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bitwindow/dialogs/merkle_tree_dialog.dart';
 import 'package:bitwindow/pages/explorer/load_transaction_dialog.dart';
 import 'package:bitwindow/pages/explorer/widgets/output_owner.dart';
@@ -501,6 +503,12 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
 
   DecodedTransaction? _transaction;
 
+  /// Counts the reads, so a slow answer to an older read does not replace a newer one.
+  int _reads = 0;
+
+  /// The confirmations of the history row at the last read, or null with no row.
+  int? _readAt;
+
   GetTransactionDetailsResponse? get _details => _transaction?.details;
 
   WalletTransaction? get _walletTx => _transactions.walletTransactions.firstWhereOrNull(
@@ -513,16 +521,33 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
   @override
   void initState() {
     super.initState();
+    _transactions.addListener(_onTransactions);
     _loadTransaction();
   }
 
-  Future<void> _loadTransaction() async {
+  @override
+  void dispose() {
+    _transactions.removeListener(_onTransactions);
+    super.dispose();
+  }
+
+  /// Reads the transaction again after a block or a replacement changed its history row.
+  void _onTransactions() {
+    if (_walletTx?.confirmations != _readAt) {
+      unawaited(_loadTransaction(keepShown: true));
+    }
+  }
+
+  /// [keepShown] keeps the last read on screen until the new one comes.
+  Future<void> _loadTransaction({bool keepShown = false}) async {
     if (!mounted) {
       return;
     }
 
+    final read = ++_reads;
+    _readAt = _walletTx?.confirmations;
     setState(() {
-      _isLoading = true;
+      _isLoading = !keepShown || _transaction == null;
       error = null;
     });
 
@@ -537,7 +562,7 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
         txid: widget.txid,
       );
 
-      if (!mounted) {
+      if (!mounted || read != _reads) {
         return;
       }
       setState(() {
@@ -547,7 +572,7 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
       });
     } catch (e) {
       log.e('failed to load transaction details for txid=${widget.txid}: $e');
-      if (!mounted) {
+      if (!mounted || read != _reads) {
         return;
       }
       setState(() {
