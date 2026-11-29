@@ -1612,58 +1612,9 @@ func (h *WalletHandler) GetTransactionDetails(ctx context.Context, req *pb.GetTr
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("getrawtransaction: %w", err).Error())
 	}
 
-	inputs := make([]*pb.TransactionInput, 0, len(rawTx.Vin))
-	totalInputSats := int64(0)
-	for i, vin := range rawTx.Vin {
-		input := &pb.TransactionInput{
-			Index:      int32(i),
-			PrevTxid:   vin.TxID,
-			PrevVout:   int32(vin.Vout),
-			Witness:    vin.Witness,
-			Sequence:   vin.Sequence,
-			IsCoinbase: vin.Coinbase != "",
-		}
-		if vin.ScriptSig != nil {
-			input.ScriptSigAsm = vin.ScriptSig.Asm
-			input.ScriptSigHex = vin.ScriptSig.Hex
-		}
-
-		if vin.Prevout != nil {
-			input.ValueSats = int64(math.Round(vin.Prevout.Value * 1e8))
-			input.Address = vin.Prevout.ScriptPubKey.Address
-			totalInputSats += input.ValueSats
-		} else if !input.IsCoinbase && vin.TxID != "" {
-			if prevOut, ok := h.walletTxOutput(ctx, walletID, vin.TxID, vin.Vout); ok {
-				input.ValueSats = prevOut.ValueSats
-				input.Address = prevOut.Address
-				totalInputSats += input.ValueSats
-			} else if prevTx, err := chain.GetRawTransaction(ctx, vin.TxID); err == nil && vin.Vout >= 0 && vin.Vout < len(prevTx.Vout) {
-				prevOut := prevTx.Vout[vin.Vout]
-				input.ValueSats = int64(math.Round(prevOut.Value * 1e8))
-				input.Address = prevOut.ScriptPubKey.Address
-				totalInputSats += input.ValueSats
-			}
-		}
-
-		inputs = append(inputs, input)
-	}
-
-	outputs := make([]*pb.TransactionOutput, 0, len(rawTx.Vout))
-	totalOutputSats := int64(0)
-	addresses := make([]string, 0, len(rawTx.Vout))
-	for i, vout := range rawTx.Vout {
-		valueSats := int64(math.Round(vout.Value * 1e8))
-		totalOutputSats += valueSats
-		addresses = append(addresses, vout.ScriptPubKey.Address)
-		outputs = append(outputs, &pb.TransactionOutput{
-			Index:           int32(i),
-			ValueSats:       valueSats,
-			Address:         vout.ScriptPubKey.Address,
-			ScriptType:      vout.ScriptPubKey.Type,
-			ScriptPubkeyAsm: vout.ScriptPubKey.Asm,
-			ScriptPubkeyHex: vout.ScriptPubKey.Hex,
-		})
-	}
+	inputs, totalInputSats, hasTotalInput := h.rawTxInputs(ctx, walletID, rawTx)
+	outputs, totalOutputSats := rawTxOutputs(rawTx)
+	addresses := lo.Map(outputs, func(out *pb.TransactionOutput, _ int) string { return out.Address })
 
 	owned, err := h.engine.Backend().OwnedAddresses(ctx, walletID, addresses)
 	if err != nil {
@@ -1675,15 +1626,7 @@ func (h *WalletHandler) GetTransactionDetails(ctx context.Context, req *pb.GetTr
 		out.IsChange = change
 	}
 
-	feeSats := totalInputSats - totalOutputSats
-	if feeSats < 0 {
-		feeSats = 0
-	}
-
-	feeRateSatVb := 0.0
-	if rawTx.Vsize > 0 {
-		feeRateSatVb = float64(feeSats) / float64(rawTx.Vsize)
-	}
+	feeSats, feeRateSatVb, hasFee := rawTxFee(rawTx, totalInputSats, totalOutputSats, hasTotalInput)
 
 	return &pb.GetTransactionDetailsResponse{
 		Transaction: &pb.TransactionEntry{
@@ -1712,6 +1655,8 @@ func (h *WalletHandler) GetTransactionDetails(ctx context.Context, req *pb.GetTr
 		TotalInputSats:  totalInputSats,
 		Outputs:         outputs,
 		TotalOutputSats: totalOutputSats,
+		HasTotalInput:   hasTotalInput,
+		HasFee:          hasFee,
 	}, nil
 }
 
@@ -1809,17 +1754,21 @@ func (h *WalletHandler) decodeTxidResponse(ctx context.Context, txid, walletID, 
 		TotalOutputSats: totalOutput,
 		Raw:             rawTx.Hex,
 	}
-	if allKnown {
-		fee := totalInput - totalOutput
-		if fee >= 0 {
-			resp.FeeSats = fee
-			resp.HasFee = true
-			if rawTx.Vsize > 0 {
-				resp.FeeRateSatVb = float64(fee) / float64(rawTx.Vsize)
-			}
-		}
-	}
+	resp.FeeSats, resp.FeeRateSatVb, resp.HasFee = rawTxFee(rawTx, totalInput, totalOutput, allKnown)
 	return resp, nil
+}
+
+// rawTxFee gives the fee and its rate. It reports false when an input value is
+// unknown, and for a coinbase, which pays no fee.
+func rawTxFee(rawTx *wallet.RawTransaction, totalInput, totalOutput int64, allKnown bool) (int64, float64, bool) {
+	fee := totalInput - totalOutput
+	if !allKnown || fee < 0 {
+		return 0, 0, false
+	}
+	if rawTx.Vsize <= 0 {
+		return fee, 0, true
+	}
+	return fee, float64(fee) / float64(rawTx.Vsize), true
 }
 
 func (h *WalletHandler) rawTxInputs(ctx context.Context, walletID string, rawTx *wallet.RawTransaction) ([]*pb.TransactionInput, int64, bool) {

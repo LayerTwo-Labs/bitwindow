@@ -195,6 +195,8 @@ func TestGetTransactionDetailsReadsAConfirmedTxFromItsBlock(t *testing.T) {
 	assert.Equal(t, int64(843_000_000), resp.Inputs[0].ValueSats)
 	assert.Equal(t, "funding", resp.Inputs[0].Address)
 	assert.Equal(t, int64(843_000_000), resp.TotalInputSats)
+	assert.True(t, resp.HasTotalInput)
+	assert.True(t, resp.HasFee)
 	assert.Equal(t, int64(1_000_000), resp.FeeSats)
 }
 
@@ -229,6 +231,47 @@ func TestGetTransactionDetailsReadsAConfirmedParentFromTheWallet(t *testing.T) {
 	assert.Equal(t, int64(843_000_000), resp.Inputs[0].ValueSats)
 	assert.Equal(t, funding.EncodeAddress(), resp.Inputs[0].Address)
 	assert.Equal(t, int64(1_000_000), resp.FeeSats)
+}
+
+// A node with no txindex cannot read the confirmed parent of a payment that
+// another wallet sent.
+func TestGetTransactionDetailsLeavesAnUnreadFeeUnknown(t *testing.T) {
+	rawTx := paymentWithChange()
+	rawTx.Vin = append(rawTx.Vin, wallet.RawTxIn{
+		TxID:    "known",
+		Prevout: &wallet.RawTxOut{Value: 9},
+	})
+	fake := &detailsProvider{
+		rawTx:      rawTx,
+		walletTx:   &wallet.WalletTx{TxID: "tx", Amount: 0.1, Hex: "00"},
+		unreadable: map[string]bool{"parent": true},
+	}
+	h, walletID := newDetailsHandler(t, fake)
+
+	resp, err := h.GetTransactionDetails(context.Background(), &pb.GetTransactionDetailsRequest{
+		WalletId: walletID,
+		Txid:     "tx",
+	})
+	require.NoError(t, err)
+	assert.False(t, resp.HasTotalInput)
+	assert.False(t, resp.HasFee)
+	assert.Zero(t, resp.FeeSats, "the known inputs alone give a wrong fee")
+	assert.Zero(t, resp.FeeRateSatVb)
+}
+
+func TestGetTransactionDetailsGivesACoinbaseNoFee(t *testing.T) {
+	rawTx := paymentWithChange()
+	rawTx.Vin = []wallet.RawTxIn{{Coinbase: "51"}}
+	h, walletID := newDetailsHandler(t, &detailsProvider{rawTx: rawTx})
+
+	resp, err := h.GetTransactionDetails(context.Background(), &pb.GetTransactionDetailsRequest{
+		WalletId: walletID,
+		Txid:     "tx",
+	})
+	require.NoError(t, err)
+	assert.False(t, resp.HasFee)
+	require.Len(t, resp.Inputs, 1)
+	assert.True(t, resp.Inputs[0].IsCoinbase)
 }
 
 func TestGetTransactionDetailsReadsAnExpiredWalletTransaction(t *testing.T) {

@@ -2460,6 +2460,8 @@ const GetTransactionDetailsResponse$json = {
     {'1': 'total_input_sats', '3': 14, '4': 1, '5': 3, '10': 'totalInputSats'},
     {'1': 'outputs', '3': 15, '4': 3, '5': 11, '6': '.walletmanager.v1.TransactionOutput', '10': 'outputs'},
     {'1': 'total_output_sats', '3': 16, '4': 1, '5': 3, '10': 'totalOutputSats'},
+    {'1': 'has_total_input', '3': 17, '4': 1, '5': 8, '10': 'hasTotalInput'},
+    {'1': 'has_fee', '3': 18, '4': 1, '5': 8, '10': 'hasFee'},
   ],
 };
 
@@ -2476,7 +2478,8 @@ final $typed_data.Uint8List getTransactionDetailsResponseDescriptor =
         'aW5wdXRzGA0gAygLMiIud2FsbGV0bWFuYWdlci52MS5UcmFuc2FjdGlvbklucHV0UgZpbnB1dH'
         'MSKAoQdG90YWxfaW5wdXRfc2F0cxgOIAEoA1IOdG90YWxJbnB1dFNhdHMSPQoHb3V0cHV0cxgP'
         'IAMoCzIjLndhbGxldG1hbmFnZXIudjEuVHJhbnNhY3Rpb25PdXRwdXRSB291dHB1dHMSKgoRdG'
-        '90YWxfb3V0cHV0X3NhdHMYECABKANSD3RvdGFsT3V0cHV0U2F0cw==');
+        '90YWxfb3V0cHV0X3NhdHMYECABKANSD3RvdGFsT3V0cHV0U2F0cxImCg9oYXNfdG90YWxfaW5w'
+        'dXQYESABKAhSDWhhc1RvdGFsSW5wdXQSFwoHaGFzX2ZlZRgSIAEoCFIGaGFzRmVl');
 
 @$core.Deprecated('Use transactionInputDescriptor instead')
 const TransactionInput$json = {

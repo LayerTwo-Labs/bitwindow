@@ -1286,6 +1286,10 @@ message GetTransactionDetailsResponse {
   int64 total_input_sats = 14;
   repeated TransactionOutput outputs = 15;
   int64 total_output_sats = 16;
+  // True when every input value is known, so total_input_sats is exact.
+  bool has_total_input = 17;
+  // True when fee_sats and fee_rate_sat_vb are exact. A coinbase pays no fee.
+  bool has_fee = 18;
 }
 
 message TransactionInput {

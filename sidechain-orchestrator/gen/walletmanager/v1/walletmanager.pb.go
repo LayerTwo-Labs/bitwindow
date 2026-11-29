@@ -8929,8 +8929,12 @@ type GetTransactionDetailsResponse struct {
 	TotalInputSats  int64                  `protobuf:"varint,14,opt,name=total_input_sats,json=totalInputSats,proto3" json:"total_input_sats,omitempty"`
 	Outputs         []*TransactionOutput   `protobuf:"bytes,15,rep,name=outputs,proto3" json:"outputs,omitempty"`
 	TotalOutputSats int64                  `protobuf:"varint,16,opt,name=total_output_sats,json=totalOutputSats,proto3" json:"total_output_sats,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// True when every input value is known, so total_input_sats is exact.
+	HasTotalInput bool `protobuf:"varint,17,opt,name=has_total_input,json=hasTotalInput,proto3" json:"has_total_input,omitempty"`
+	// True when fee_sats and fee_rate_sat_vb are exact. A coinbase pays no fee.
+	HasFee        bool `protobuf:"varint,18,opt,name=has_fee,json=hasFee,proto3" json:"has_fee,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetTransactionDetailsResponse) Reset() {
@@ -9073,6 +9077,20 @@ func (x *GetTransactionDetailsResponse) GetTotalOutputSats() int64 {
 		return x.TotalOutputSats
 	}
 	return 0
+}
+
+func (x *GetTransactionDetailsResponse) GetHasTotalInput() bool {
+	if x != nil {
+		return x.HasTotalInput
+	}
+	return false
+}
+
+func (x *GetTransactionDetailsResponse) GetHasFee() bool {
+	if x != nil {
+		return x.HasFee
+	}
+	return false
 }
 
 type TransactionInput struct {
@@ -12854,7 +12872,7 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\taddresses\x18\x01 \x03(\v2 .walletmanager.v1.ReceiveAddressR\taddresses\"O\n" +
 	"\x1cGetTransactionDetailsRequest\x12\x1b\n" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\x12\x12\n" +
-	"\x04txid\x18\x02 \x01(\tR\x04txid\"\x89\x05\n" +
+	"\x04txid\x18\x02 \x01(\tR\x04txid\"\xca\x05\n" +
 	"\x1dGetTransactionDetailsResponse\x12D\n" +
 	"\vtransaction\x18\x01 \x01(\v2\".walletmanager.v1.TransactionEntryR\vtransaction\x12\x17\n" +
 	"\araw_hex\x18\x02 \x01(\tR\x06rawHex\x12\x1c\n" +
@@ -12874,7 +12892,9 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\x06inputs\x18\r \x03(\v2\".walletmanager.v1.TransactionInputR\x06inputs\x12(\n" +
 	"\x10total_input_sats\x18\x0e \x01(\x03R\x0etotalInputSats\x12=\n" +
 	"\aoutputs\x18\x0f \x03(\v2#.walletmanager.v1.TransactionOutputR\aoutputs\x12*\n" +
-	"\x11total_output_sats\x18\x10 \x01(\x03R\x0ftotalOutputSats\"\xbe\x02\n" +
+	"\x11total_output_sats\x18\x10 \x01(\x03R\x0ftotalOutputSats\x12&\n" +
+	"\x0fhas_total_input\x18\x11 \x01(\bR\rhasTotalInput\x12\x17\n" +
+	"\ahas_fee\x18\x12 \x01(\bR\x06hasFee\"\xbe\x02\n" +
 	"\x10TransactionInput\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\x05R\x05index\x12\x1b\n" +
 	"\tprev_txid\x18\x02 \x01(\tR\bprevTxid\x12\x1b\n" +

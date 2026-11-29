@@ -10664,6 +10664,8 @@ class GetTransactionDetailsResponse extends $pb.GeneratedMessage {
     $fixnum.Int64? totalInputSats,
     $core.Iterable<TransactionOutput>? outputs,
     $fixnum.Int64? totalOutputSats,
+    $core.bool? hasTotalInput,
+    $core.bool? hasFee,
   }) {
     final result = GetTransactionDetailsResponse._();
     if (transaction != null) result.transaction = transaction;
@@ -10682,6 +10684,8 @@ class GetTransactionDetailsResponse extends $pb.GeneratedMessage {
     if (totalInputSats != null) result.totalInputSats = totalInputSats;
     if (outputs != null) result.outputs.addAll(outputs);
     if (totalOutputSats != null) result.totalOutputSats = totalOutputSats;
+    if (hasTotalInput != null) result.hasTotalInput = hasTotalInput;
+    if (hasFee != null) result.hasFee = hasFee;
     return result;
   }
 
@@ -10713,6 +10717,8 @@ class GetTransactionDetailsResponse extends $pb.GeneratedMessage {
     ..aInt64(14, _omitFieldNames ? '' : 'totalInputSats')
     ..pPM<TransactionOutput>(15, _omitFieldNames ? '' : 'outputs', subBuilder: TransactionOutput.$_createMessage)
     ..aInt64(16, _omitFieldNames ? '' : 'totalOutputSats')
+    ..aOB(17, _omitFieldNames ? '' : 'hasTotalInput')
+    ..aOB(18, _omitFieldNames ? '' : 'hasFee')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -10868,6 +10874,26 @@ class GetTransactionDetailsResponse extends $pb.GeneratedMessage {
   $core.bool hasTotalOutputSats() => $_has(15);
   @$pb.TagNumber(16)
   void clearTotalOutputSats() => $_clearField(16);
+
+  /// True when every input value is known, so total_input_sats is exact.
+  @$pb.TagNumber(17)
+  $core.bool get hasTotalInput => $_getBF(16);
+  @$pb.TagNumber(17)
+  set hasTotalInput($core.bool value) => $_setBool(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasHasTotalInput() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearHasTotalInput() => $_clearField(17);
+
+  /// True when fee_sats and fee_rate_sat_vb are exact. A coinbase pays no fee.
+  @$pb.TagNumber(18)
+  $core.bool get hasFee => $_getBF(17);
+  @$pb.TagNumber(18)
+  set hasFee($core.bool value) => $_setBool(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasHasFee() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearHasFee() => $_clearField(18);
 }
 
 class TransactionInput extends $pb.GeneratedMessage {
