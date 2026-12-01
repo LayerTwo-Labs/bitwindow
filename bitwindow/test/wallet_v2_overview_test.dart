@@ -338,6 +338,21 @@ void main() {
     model.dispose();
   });
 
+  testWidgets('the Transaction column does not grow when the side panel opens', (tester) async {
+    transactions.walletTransactions = [_tx('3f9a${'b' * 56}c21e', received: 50000000, confirmations: 1204)];
+    final model = await pumpOverview(tester);
+    Rect titleHeader() =>
+        tester.getRect(find.byWidgetPredicate((w) => w is SailTableHeaderCell && w.name == 'Transaction'));
+    final before = titleHeader().width;
+
+    await tester.tap(find.text('Received'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SailSidePanel), findsOneWidget);
+    expect(titleHeader().width, lessThanOrEqualTo(before));
+    model.dispose();
+  });
+
   const longNote = 'Second half of the invoice from the print shop for the conference posters and the two banners';
 
   for (final (name, width, note) in [

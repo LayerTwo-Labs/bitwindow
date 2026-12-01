@@ -3,7 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-Widget _table({required bool fill, double width = 360, String fillHeader = 'Status'}) {
+Widget _table({bool fill = false, bool shrink = false, double width = 360, String fillHeader = 'Status'}) {
   return MaterialApp(
     home: SailTheme(
       data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter),
@@ -22,7 +22,7 @@ Widget _table({required bool fill, double width = 360, String fillHeader = 'Stat
               ],
               rowBuilder: (context, index, selected) => [
                 const SailTableCell(value: '2026-10-31 18:42', width: 118),
-                SailTableCell(value: 'Deposit · slot 9 · unconfirmed · a long description', fill: fill),
+                SailTableCell(value: 'Deposit · slot 9 · unconfirmed · a long description', fill: fill, shrink: shrink),
                 const SailTableCell(value: '-0.2500,0000', width: 95),
               ],
               rowCount: 1,
@@ -61,5 +61,24 @@ void main() {
     final header = tester.renderObject<RenderParagraph>(find.text('Long status header'));
     expect(header.didExceedMaxLines, isFalse);
     expect(_header(tester, 'Long status header').width, greaterThan(defaultMinColumnWidth));
+  });
+
+  testWidgets('a shrink column gives up width when the row is wider than the table', (tester) async {
+    await tester.pumpWidget(_table(shrink: true));
+    await tester.pumpAndSettle();
+
+    expect(_header(tester, 'Status').left, closeTo(118 + 8, 1));
+    expect(_header(tester, 'Amount').right, closeTo(360, 1));
+  });
+
+  testWidgets('a shrink column with spare width gets the width of a plain column', (tester) async {
+    await tester.pumpWidget(_table(shrink: true, width: 1200));
+    await tester.pumpAndSettle();
+    final shrunk = _header(tester, 'Status');
+
+    await tester.pumpWidget(_table(width: 1200));
+    await tester.pumpAndSettle();
+
+    expect(shrunk, _header(tester, 'Status'));
   });
 }

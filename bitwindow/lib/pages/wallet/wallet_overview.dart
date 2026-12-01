@@ -497,8 +497,6 @@ const List<String> desktopTransactionColumns = ['title', 'status', 'address', 'd
 const double _historyAddressMinWidth = 720;
 
 /// Below this table width the title gets only what the other columns leave, so the amount stays in view.
-const double _historyWideWidth = 960;
-
 const double _historyTitleWidth = 220;
 const double _historyAddressWidth = 240;
 
@@ -821,7 +819,6 @@ class _TransactionTableState extends State<TransactionTable> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final columns = visibleTransactionColumns(constraints.maxWidth);
-              final wide = constraints.maxWidth >= _historyWideWidth;
               return SailTable(
                 getRowId: (index) => entries[index].txid,
                 selectedRowId: widget.selectedTxid,
@@ -872,7 +869,7 @@ class _TransactionTableState extends State<TransactionTable> {
                       copyValue: entry.txid,
                       textColor: muted,
                       padding: _cellPadding,
-                      fill: !wide,
+                      shrink: true,
                       maxColumnWidth: _historyTitleWidth,
                     ),
                     SailTableCell(

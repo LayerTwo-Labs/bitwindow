@@ -489,12 +489,16 @@ class _SailTableState extends State<SailTable> {
 
     final hugging = List<bool>.filled(_numColumns!, false);
     final filling = List<bool>.filled(_numColumns!, false);
+    final shrinking = List<bool>.filled(_numColumns!, false);
     for (int row in rowsToSample) {
       final cells = _cells(context, row, false);
       for (int col = 0; col < cells.length && col < _numColumns!; col++) {
         final cell = cells[col];
         if (cell is SailTableCell && cell.fill) {
           filling[col] = true;
+        }
+        if (cell is SailTableCell && cell.shrink) {
+          shrinking[col] = true;
         }
         if (cell is SailTableCell && (cell.width != null || cell.hugContent)) {
           fixedColumns[col] = true;
@@ -529,23 +533,32 @@ class _SailTableState extends State<SailTable> {
     }
 
     final fillColumn = filling.indexOf(true);
+    final shrinkColumn = shrinking.indexOf(true);
     if (fillColumn >= 0) {
-      final handleWidth = widget.resizableColumns ? (_numColumns! - 1) * 8.0 : 0.0;
-      var others = 0.0;
-      for (int i = 0; i < _numColumns!; i++) {
-        if (i != fillColumn) {
-          others += columnWidths[i];
-        }
-      }
-      columnWidths[fillColumn] = max(
-        max(defaultMinColumnWidth, headerWidths[fillColumn]),
-        availableWidth - handleWidth - others,
-      );
+      columnWidths[fillColumn] = _restWidth(columnWidths, headerWidths, fillColumn, availableWidth);
     } else {
+      if (shrinkColumn >= 0) {
+        columnWidths[shrinkColumn] = min(
+          columnWidths[shrinkColumn],
+          _restWidth(columnWidths, headerWidths, shrinkColumn, availableWidth),
+        );
+      }
       _stretchToFill(columnWidths, fixedColumns, availableWidth);
     }
 
     _widths.addAll(columnWidths);
+  }
+
+  /// The width the other columns leave to [column], but never less than its header.
+  double _restWidth(List<double> columnWidths, List<double> headerWidths, int column, double availableWidth) {
+    final handleWidth = widget.resizableColumns ? (_numColumns! - 1) * 8.0 : 0.0;
+    var others = 0.0;
+    for (int i = 0; i < _numColumns!; i++) {
+      if (i != column) {
+        others += columnWidths[i];
+      }
+    }
+    return max(max(defaultMinColumnWidth, headerWidths[column]), availableWidth - handleWidth - others);
   }
 
   void _stretchToFill(
@@ -1212,6 +1225,7 @@ class SailTableCell extends StatelessWidget {
     this.italic = false,
     this.hugContent = false,
     this.fill = false,
+    this.shrink = false,
     this.maxColumnWidth,
     this.leadingWidth = 0,
     super.key,
@@ -1232,6 +1246,10 @@ class SailTableCell extends StatelessWidget {
 
   /// True gives the column the width the other columns leave, also when its widest value needs more.
   final bool fill;
+
+  /// True lets the column give up width when the row is wider than the table.
+  /// Spare width goes to all columns, as with no [fill].
+  final bool shrink;
 
   /// The most width [value] asks of its column. A longer value ends in an ellipsis.
   final double? maxColumnWidth;
