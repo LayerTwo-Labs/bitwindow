@@ -174,7 +174,7 @@ class SailColor {
       background: Color(0xff09090B),
       backgroundSecondary: Color(0xff27272A),
       backgroundActionModal: SailColorScheme.darkActionModalBackground,
-      formField: SailColorScheme.blackLightest,
+      formField: Color(0xff27272A),
       border: Color(0xff27272A),
       divider: Color(0xff27272A),
       shadow: SailColorScheme.white.withValues(alpha: 0.06),
