@@ -122,13 +122,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the strip shows the bucket bars and the totals', (tester) async {
+  testWidgets('the strip shows the bucket bars and no total', (tester) async {
     await pumpTab(tester);
 
     final strip = find.byType(UtxoDistributionStrip);
     expect(strip, findsOneWidget);
     expect(find.descendant(of: strip, matching: find.text('UTXO distribution')), findsOneWidget);
-    for (final label in ['Total', 'UTXOs', 'Frozen', 'Largest']) {
+    expect(find.descendant(of: strip, matching: find.text('Total')), findsNothing);
+    for (final label in ['UTXOs', 'Frozen', 'Largest']) {
       expect(
         find.descendant(of: strip, matching: find.text(label)),
         findsOneWidget,

@@ -192,7 +192,7 @@ class _UtxosDesktopState extends State<UtxosDesktop> {
   }
 }
 
-/// The top strip of the UTXOs tab: the bucket bars and the totals.
+/// The top strip of the UTXOs tab: the bucket bars and the coin counts.
 class UtxoDistributionStrip extends StatelessWidget {
   final List<UnspentOutput> utxos;
 
@@ -202,8 +202,6 @@ class UtxoDistributionStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final coins = GetIt.I<CoinSelectionProvider>();
-    final formatter = GetIt.I<FormatterProvider>();
-    final total = utxos.fold<int>(0, (sum, u) => sum + u.valueSats.toInt());
     final largest = utxos.fold<int>(0, (most, u) => u.valueSats.toInt() > most ? u.valueSats.toInt() : most);
     final frozen = utxos.where((u) => coins.isFrozen(u.output)).length;
     final small = hasSmallUtxos(utxoBuckets(utxos));
@@ -236,7 +234,6 @@ class UtxoDistributionStrip extends StatelessWidget {
         ],
       ),
       stats: [
-        SailStat(label: 'Total', value: formatter.formatSats(total)),
         SailStat(label: 'UTXOs', value: '${utxos.length}'),
         SailStat(label: 'Frozen', value: '$frozen'),
         SailStat(label: 'Largest', value: utxos.isEmpty ? '-' : walletAmountText(largest)),
