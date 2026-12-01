@@ -58,6 +58,7 @@ import 'package:bitwindow/widgets/address_list.dart';
 import 'package:bitwindow/widgets/backend_swap.dart';
 import 'package:bitwindow/widgets/datadir_network_notice.dart';
 import 'package:bitwindow/widgets/ecash_upgrade_banner.dart';
+import 'package:bitwindow/widgets/coinnews_window.dart';
 import 'package:bitwindow/widgets/converter_window.dart';
 import 'package:bitwindow/widgets/hash_calculator_modal.dart';
 // App shell needs MaterialApp + ThemeData; Colors/Scaffold serve the
@@ -815,6 +816,9 @@ const _subWindowAccent = Color.fromARGB(255, 255, 153, 0);
       break;
     case SubWindowTypes.bitDriveId:
       child = const BitDriveTab();
+      break;
+    case SubWindowTypes.coinNewsId:
+      child = CoinNewsWindow(story: arguments['story'] as String?);
       break;
   }
 
@@ -1631,6 +1635,14 @@ class SubWindowTypes {
     defaultSize: Size(1000, 700),
     defaultPosition: Offset(150, 150),
   );
+
+  static const String coinNewsId = 'coin_news';
+  static var coinNews = SailWindow(
+    identifier: coinNewsId,
+    name: 'Coin News',
+    defaultSize: Size(760, 720),
+    defaultPosition: Offset(200, 120),
+  );
 }
 
 List<Binary> initalBinaries() {
@@ -1704,6 +1716,8 @@ Widget inAppWindowPage(
       return const MultisigLoungeTab();
     case SubWindowTypes.bitDriveId:
       return const BitDriveTab();
+    case SubWindowTypes.coinNewsId:
+      return CoinNewsWindow(story: arguments['story'] as String?);
   }
   return SailCard(
     title: 'Unknown window type: $windowType',

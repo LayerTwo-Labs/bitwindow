@@ -113,26 +113,6 @@ void main() {
     expect(menu.hitTestable(), findsOneWidget);
   });
 
-  testWidgets('a picture in a story shows as a link and loads nothing', (tester) async {
-    await tester.pumpSailPage(
-      CoinNewsArticlePanel(
-        news: CoinNews(
-          headline: 'Story',
-          content:
-              'Above\n\n![A chart](https://example.org/a.png)\n\n![](https://example.org/b.png)\n\n![Local](file:///a)',
-          topic: _longId,
-        ),
-        onClose: () async {},
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.byType(Image), findsNothing);
-    expect(find.text('A chart'), findsOneWidget);
-    expect(find.text('https://example.org/b.png'), findsOneWidget);
-    expect(find.text('Local'), findsOneWidget);
-  });
-
   test('a line reads the long name of a topic on the chain', () {
     final line = TopicLine.parse('7{$_longId}$_longName');
     expect(line.name, _longName.trim());

@@ -1,0 +1,342 @@
+import 'dart:io';
+
+import 'package:bitwindow/providers/blockchain_provider.dart';
+import 'package:bitwindow/providers/news_provider.dart';
+import 'package:bitwindow/widgets/coinnews_window.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+import 'package:sail_ui/sail_ui.dart';
+
+import 'mocks/api_mock.dart';
+import 'test_utils.dart';
+
+const _itemId = '0123456789abcdef01234567';
+const _txid = 'aa00000000000000000000000000000000000000000000000000000000000001';
+
+class _MiscAPI extends MockMiscAPI {
+  List<CoinNews> news = [];
+  List<Topic> topics = [];
+  List<Comment> comments = [];
+  String indexerError = '';
+  bool failList = false;
+  bool failPost = false;
+  final posted = <({String parent, String body, int fee})>[];
+  final reacted = <({String parent, String emoji, int fee})>[];
+  int reads = 0;
+
+  @override
+  Future<ListCoinNewsResponse> listCoinNews() async => ListCoinNewsResponse(coinNews: news);
+
+  @override
+  Future<List<Topic>> listTopics() async => topics;
+
+  @override
+  Future<ListCommentsResponse> listComments(String itemId) async {
+    reads++;
+    if (failList) {
+      throw Exception('connection refused');
+    }
+    return ListCommentsResponse(comments: comments, indexerError: indexerError);
+  }
+
+  @override
+  Future<CommentNewsResponse> commentNews(
+    String parentId,
+    String body, {
+    required int feeSats,
+    String? url,
+    String? lang,
+    String? replyQuote,
+  }) async {
+    if (failPost) {
+      throw BitwindowException('could not comment on news: the node does not answer');
+    }
+    posted.add((parent: parentId, body: body, fee: feeSats));
+    comments = [
+      ...comments,
+      Comment(itemId: 'mine', parentId: parentId, body: body, feeSats: Int64(feeSats), pending: true),
+    ];
+    return CommentNewsResponse();
+  }
+
+  @override
+  Future<ReactNewsResponse> reactNews(String parentId, String emoji, {required int feeSats}) async {
+    reacted.add((parent: parentId, emoji: emoji, fee: feeSats));
+    return ReactNewsResponse();
+  }
+
+  @override
+  Future<NewsFeeEstimate> estimateNewsFee(
+    NewsAction action, {
+    String body = '',
+    String headline = '',
+    String url = '',
+    int subtype = 0,
+    bool nsfw = false,
+    String topicName = '',
+    int retentionDays = 0,
+    String emoji = '',
+  }) async => NewsFeeEstimate(vsize: 141, feeSatPerVbyte: 1, feeSats: 141);
+}
+
+class _API extends MockAPI {
+  _API() : super(binaryType: BinaryType.BINARY_TYPE_BITWINDOWD);
+
+  final _MiscAPI fakeMisc = _MiscAPI();
+
+  @override
+  _MiscAPI get misc => fakeMisc;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late _API rpc;
+  final time = DateTime.utc(2026, 11, 30, 18, 2);
+
+  CoinNews story({
+    String headline = 'Drivechain upgrade successfully completed',
+    String content = 'Deposits work.',
+    String url = '',
+    int fee = 12400,
+    String itemId = _itemId,
+    int subtype = 0,
+    bool nsfw = false,
+    List<Reaction> reactions = const [],
+  }) => CoinNews(
+    headline: headline,
+    content: content,
+    url: url,
+    topic: 'a1a1a1a1',
+    feeSats: Int64(fee),
+    itemId: itemId,
+    txid: _txid,
+    subtype: subtype,
+    nsfw: nsfw,
+    maxCommentChars: headline.runes.length + content.runes.length,
+    reactions: reactions,
+    createTime: Timestamp.fromDateTime(time),
+  );
+
+  setUp(() async {
+    await GetIt.I.reset();
+    rpc = _API();
+    GetIt.I.registerSingleton<BitwindowRPC>(rpc);
+    await registerTestDependencies();
+  });
+
+  tearDown(() => GetIt.I.reset());
+
+  void readNews(List<CoinNews> news) {
+    final topics = [Topic(topic: 'a1a1a1a1', name: 'US Weekly', confirmed: true, retentionDays: 7)];
+    rpc.fakeMisc
+      ..news = news
+      ..topics = topics;
+    final provider = GetIt.I.get<NewsProvider>();
+    provider.topics = topics;
+    provider.news = news;
+    provider.notifyListeners();
+  }
+
+  Future<List<String>> pumpWindow(WidgetTester tester, List<CoinNews> news, {String? open}) async {
+    final opened = <String>[];
+    openUrlProcessRunner = (executable, arguments) async {
+      opened.addAll(arguments);
+      return ProcessResult(0, 0, '', '');
+    };
+    addTearDown(() => openUrlProcessRunner = Process.run);
+    await tester.pumpSailPage(SizedBox(width: 900, height: 660, child: CoinNewsWindow(story: open)));
+    readNews(news);
+    await tester.pumpAndSettle();
+    return opened;
+  }
+
+  final commentButton = find.widgetWithText(SailButton, 'Comment');
+
+  testWidgets('the feed lists the stories of the topic highest fee first, and a read story turns grey', (tester) async {
+    await pumpWindow(tester, [
+      story(headline: 'Dear', fee: 12400, itemId: 'aa'),
+      story(headline: 'Cheap', fee: 1000, itemId: 'bb'),
+    ]);
+
+    expect(find.text('2 stories'), findsOneWidget);
+    expect(find.text('Last 7 days'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Dear')).dy, lessThan(tester.getTopLeft(find.text('Cheap')).dy));
+    expect(tester.widget<Text>(find.text('Dear')).style!.color, const Color(0xff0000ee));
+
+    await tester.tap(find.text('Dear'));
+    await tester.pumpAndSettle();
+    expect(find.text('Comments (0)'), findsOneWidget);
+    await tester.tap(find.text('< Back'));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Text>(find.text('Dear')).style!.color, const Color(0xff808080));
+    expect(tester.widget<Text>(find.text('Cheap')).style!.color, const Color(0xff0000ee));
+    expect((await GetIt.I.get<ClientSettings>().getValue(ReadStoriesSetting())).value, ['aa']);
+  });
+
+  testWidgets('the story shows the fee, the kind, the NSFW mark and the topic', (tester) async {
+    await pumpWindow(tester, [story(subtype: 2, nsfw: true)], open: _itemId);
+
+    expect(find.textContaining('US Weekly · Ask · NSFW'), findsOneWidget);
+    expect(find.textContaining('12'), findsWidgets);
+    expect(find.text('Deposits work.'), findsOneWidget);
+  });
+
+  testWidgets('comments sort by fee, and a posted comment shows at once as pending', (tester) async {
+    rpc.fakeMisc.comments = [
+      Comment(itemId: 'c1', parentId: _itemId, body: 'Same here.', feeSats: Int64(12400)),
+      Comment(itemId: 'c2', parentId: _itemId, body: 'Withdrawals next.', feeSats: Int64(20000)),
+    ];
+    await pumpWindow(tester, [story()], open: _itemId);
+
+    expect(find.text('Comments (2)'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Withdrawals next.')).dy,
+      lessThan(tester.getTopLeft(find.text('Same here.')).dy),
+    );
+
+    await tester.enterText(find.byType(TextField).first, 'Show the hash.');
+    await tester.pumpAndSettle();
+    await tester.tap(commentButton);
+    await tester.pumpAndSettle();
+
+    expect(rpc.fakeMisc.posted.single, (parent: _itemId, body: 'Show the hash.', fee: 12400));
+    expect(find.text('Show the hash.'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
+  });
+
+  testWidgets('a fee below the story fee or a text longer than the story keeps the comment back', (tester) async {
+    await pumpWindow(tester, [story(headline: 'Short', content: '', fee: 1000)], open: _itemId);
+    final fee = find.byType(TextField).at(1);
+
+    await tester.enterText(find.byType(TextField).first, 'ok');
+    await tester.enterText(fee, '999');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('The fee must be'), findsOneWidget);
+    expect(tester.widget<SailButton>(commentButton).disabled, isTrue);
+
+    await tester.enterText(fee, '1000');
+    await tester.enterText(find.byType(TextField).first, 'Too long');
+    await tester.pumpAndSettle();
+    expect(find.text('The comment is longer than the story.'), findsOneWidget);
+    expect(find.text('8 / 5'), findsOneWidget);
+    expect(tester.widget<SailButton>(commentButton).disabled, isTrue);
+
+    await tester.enterText(find.byType(TextField).first, 'Fine.');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('The '), findsNothing);
+    expect(tester.widget<SailButton>(commentButton).disabled, isFalse);
+  });
+
+  testWidgets('a failed post keeps the text and shows the error', (tester) async {
+    rpc.fakeMisc.failPost = true;
+    await pumpWindow(tester, [story()], open: _itemId);
+
+    await tester.enterText(find.byType(TextField).first, 'Show the hash.');
+    await tester.pumpAndSettle();
+    await tester.tap(commentButton);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('the node does not answer'), findsOneWidget);
+    expect(find.text('Show the hash.'), findsOneWidget);
+  });
+
+  testWidgets('a new block reads the comments again, and a failed read keeps the last comments', (tester) async {
+    rpc.fakeMisc.comments = [Comment(itemId: 'c1', parentId: _itemId, body: 'First.', feeSats: Int64(12400))];
+    await pumpWindow(tester, [story()], open: _itemId);
+    final reads = rpc.fakeMisc.reads;
+
+    rpc.fakeMisc.failList = true;
+    GetIt.I.get<BlockchainProvider>().notifyListeners();
+    await tester.pumpAndSettle();
+
+    expect(rpc.fakeMisc.reads, reads + 1);
+    expect(find.text('First.'), findsOneWidget);
+    expect(find.textContaining('connection refused'), findsOneWidget);
+  });
+
+  testWidgets('a reaction adds its fee to the total of the emoji', (tester) async {
+    await pumpWindow(
+      tester,
+      [
+        story(
+          reactions: [
+            Reaction(emoji: '👎', feeSats: Int64(617)),
+            Reaction(emoji: '👍', feeSats: Int64(3513)),
+          ],
+        ),
+      ],
+      open: _itemId,
+    );
+
+    await tester.tap(find.textContaining('👎'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a reaction'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, '8000');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('→'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(SailButton, 'Send'));
+    await tester.pumpAndSettle();
+
+    expect(rpc.fakeMisc.reacted.single, (parent: _itemId, emoji: '👎', fee: 8000));
+    expect(find.text('Add a reaction'), findsNothing);
+  });
+
+  testWidgets('a story link opens after the warning, and the warning can stay off', (tester) async {
+    final opened = await pumpWindow(tester, [story(url: 'https://google.com.login.evil.ru/doc')], open: _itemId);
+
+    await tester.tap(find.text('https://google.com.login.evil.ru/doc'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open link?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(SailButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(opened, isEmpty);
+
+    await tester.tap(find.text('https://google.com.login.evil.ru/doc'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Do not warn me again'));
+    await tester.tap(find.widgetWithText(SailButton, 'Open link'));
+    await tester.pumpAndSettle();
+    expect(opened, ['https://google.com.login.evil.ru/doc']);
+
+    await tester.tap(find.text('https://google.com.login.evil.ru/doc').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Open link?'), findsNothing);
+    expect(opened, ['https://google.com.login.evil.ru/doc', 'https://google.com.login.evil.ru/doc']);
+  });
+
+  testWidgets('a link that is not a web address shows as text and opens nothing', (tester) async {
+    final opened = await pumpWindow(
+      tester,
+      [story(url: 'file:///etc/hosts', content: '![x](https://example.com/a.png) [read](file:///etc/hosts)')],
+      open: _itemId,
+    );
+
+    await tester.tap(find.text('file:///etc/hosts'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open link?'), findsNothing);
+    expect(find.text('![x](https://example.com/a.png) [read](file:///etc/hosts)'), findsOneWidget);
+    expect(opened, isEmpty);
+  });
+
+  testWidgets('a pending story opens its comments after its block', (tester) async {
+    final pending = story(itemId: '')..pending = true;
+    await pumpWindow(tester, [pending], open: '$_txid:0');
+
+    expect(find.text('Comments open when the story is in a block.'), findsOneWidget);
+    expect(commentButton, findsNothing);
+
+    readNews([story()]);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Comments open when the story is in a block.'), findsNothing);
+    expect(commentButton, findsOneWidget);
+  });
+}

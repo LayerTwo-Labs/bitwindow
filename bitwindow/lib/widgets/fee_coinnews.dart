@@ -1,4 +1,5 @@
 import 'package:bitwindow/env.dart';
+import 'package:bitwindow/main.dart';
 import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
@@ -22,6 +23,7 @@ class FeeCoinNewsView extends ViewModelWidget<FeeCoinNewsViewModel> {
       title: 'Coin News',
       titleTooltip: "On-chain news ranked by fee, within each topic's retention window",
       error: viewModel.readError,
+      newWindow: SubWindowTypes.coinNews,
       widgetHeaderEnd: SailRowMenuButton(items: () => coinNewsMenuItems(context)),
       child: SailColumn(
         crossAxisAlignment: CrossAxisAlignment.start,

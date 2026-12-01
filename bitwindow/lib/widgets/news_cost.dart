@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-/// Prices a CoinNews action and warns the user the first time they pay for one.
+/// Prices a CoinNews action.
 class NewsCost {
   /// The cost of the action for this body, or why the wallet could not price it.
   static Future<NewsFeeResult> estimate(NewsAction action, {required String body}) async {
@@ -14,67 +14,6 @@ class NewsCost {
     } catch (e) {
       return (estimate: null, error: errorText(e));
     }
-  }
-
-  /// Shows the on-chain warning, with the cost of [body], the first time the user comments.
-  /// Returns false only when the user backs out.
-  static Future<bool> confirmFirstComment(BuildContext context, {required String body}) async {
-    final settings = GetIt.I.get<ClientSettings>();
-    if ((await settings.getValue(CommentWarningSeenSetting())).value) {
-      return true;
-    }
-
-    final fee = await NewsCost.estimate(NewsAction.NEWS_ACTION_COMMENT, body: body);
-    if (!context.mounted) {
-      return false;
-    }
-
-    final confirmed = await _showWarning(context, fee: fee);
-    if (!confirmed) {
-      return false;
-    }
-
-    await settings.setValue(CommentWarningSeenSetting(newValue: true));
-    return true;
-  }
-
-  static Future<bool> _showWarning(BuildContext context, {required NewsFeeResult fee}) async {
-    var confirmed = false;
-
-    await showThemedDialog(
-      context: context,
-      builder: (context) => SailDialog(
-        title: 'Commenting costs a fee',
-        maxWidth: 440,
-        withCloseButton: true,
-        action: SailDialogAction(
-          label: 'Comment',
-          onPressed: () async {
-            confirmed = true;
-            Navigator.of(context).pop();
-          },
-        ),
-        child: SailColumn(
-          spacing: SailStyleValues.padding12,
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SailText.primary13(
-              'Commenting writes a transaction to the chain, so it costs a network fee and lands in about ten minutes.',
-              overflow: TextOverflow.visible,
-            ),
-            if (fee.estimate case final estimate?) ...[
-              SailText.primary20(feeAmount(estimate), bold: true),
-              SailText.secondary12(feeRate(estimate)),
-            ],
-            if (fee.error case final error?) SailText.secondary12(error, color: context.sailTheme.colors.error),
-            SailText.secondary12('You only see this once.'),
-          ],
-        ),
-      ),
-    );
-
-    return confirmed;
   }
 }
 
