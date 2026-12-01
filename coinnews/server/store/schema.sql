@@ -60,6 +60,13 @@ CREATE TABLE IF NOT EXISTS cn_continuations (
     PRIMARY KEY (head_id, seq)
 );
 
+CREATE TABLE IF NOT EXISTS cn_reactions (
+    item_id   BLOB(12) PRIMARY KEY REFERENCES cn_items(item_id),
+    parent_id BLOB(12) NOT NULL,
+    emoji     TEXT     NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cn_reactions_parent ON cn_reactions (parent_id);
+
 -- Scanner cursor: highest block we've ingested. Used so we don't
 -- rescan the whole chain on every restart.
 CREATE TABLE IF NOT EXISTS cn_scanner_cursor (

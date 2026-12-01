@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	_ "embed"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -21,56 +22,52 @@ import (
 //go:embed schema.sql
 var schemaSQL string
 
-// Open opens (or creates) the SQLite database at `path`, applies
-// the schema if missing, and returns a ready *sql.DB. Safe to call
-// repeatedly — `CREATE TABLE IF NOT EXISTS` makes the schema apply
-// idempotent.
+// indexVersion changes each time the rules of what the index accepts change.
+// An index from an older version is dropped, and the scanner reads every block again.
+const indexVersion = 1
+
+// Open opens (or creates) the SQLite database at `path` and applies the schema.
 func Open(ctx context.Context, path string) (*sql.DB, error) {
 	db, err := sql.Open("sqlite3", path+"?_journal=WAL&_busy_timeout=5000&_foreign_keys=on")
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
+	if err := dropOldIndex(ctx, db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	if _, err := db.ExecContext(ctx, schemaSQL); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("apply schema: %w", err)
 	}
-	if err := addFeeColumn(ctx, db); err != nil {
+	if _, err := db.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, indexVersion)); err != nil {
 		_ = db.Close()
-		return nil, err
+		return nil, fmt.Errorf("set index version: %w", err)
 	}
 	return db, nil
 }
 
-// addFeeColumn upgrades an index from before fee_sats. It clears the index
-// and the cursor, so the scanner reads every block again and fills in each fee.
-func addFeeColumn(ctx context.Context, db *sql.DB) error {
-	var found int
-	if err := db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM pragma_table_info('cn_items') WHERE name = 'fee_sats'`).Scan(&found); err != nil {
-		return fmt.Errorf("read cn_items columns: %w", err)
+func dropOldIndex(ctx context.Context, db *sql.DB) error {
+	var version int
+	if err := db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&version); err != nil {
+		return fmt.Errorf("read index version: %w", err)
 	}
-	if found > 0 {
+	if version >= indexVersion {
 		return nil
 	}
 
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("add fee column: begin tx: %w", err)
+		return fmt.Errorf("drop old index: begin tx: %w", err)
 	}
 	defer tx.Rollback() //nolint:errcheck // committed on success path
 
-	for _, stmt := range []string{
-		`DROP TABLE IF EXISTS cn_votes`,
-		`DELETE FROM cn_stories`,
-		`DELETE FROM cn_comments`,
-		`DELETE FROM cn_continuations`,
-		`DELETE FROM cn_topics`,
-		`DELETE FROM cn_items`,
-		`DELETE FROM cn_scanner_cursor`,
-		`ALTER TABLE cn_items ADD COLUMN fee_sats INTEGER NOT NULL DEFAULT 0`,
+	for _, table := range []string{
+		"cn_votes", "cn_reactions", "cn_stories", "cn_comments", "cn_continuations",
+		"cn_topics", "cn_items", "cn_scanner_cursor",
 	} {
-		if _, err := tx.ExecContext(ctx, stmt); err != nil {
-			return fmt.Errorf("add fee column: %s: %w", stmt, err)
+		if _, err := tx.ExecContext(ctx, `DROP TABLE IF EXISTS `+table); err != nil {
+			return fmt.Errorf("drop old index: %s: %w", table, err)
 		}
 	}
 	return tx.Commit()
@@ -92,12 +89,12 @@ type BlockPos struct {
 type IndexEnv struct {
 	Pos     BlockPos
 	TypeTag codec.TypeTag
-	Msg     any    // *codec.TopicCreation | *codec.Story | *codec.Comment | *codec.Continuation
+	Msg     any    // *codec.TopicCreation | *codec.Story | *codec.Comment | *codec.Continuation | *codec.Reaction
 	Payload []byte // the raw OP_RETURN bytes Msg was decoded from
 }
 
 // Index dispatches one decoded CoinNews Message into the right table(s).
-// Caller MUST have already verified Comment signatures.
+// Caller MUST have already checked the Message against spec §7–§9.
 func Index(ctx context.Context, db *sql.DB, env IndexEnv) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -126,6 +123,12 @@ func Index(ctx context.Context, db *sql.DB, env IndexEnv) error {
 	case *codec.Continuation:
 		if err := indexContinuation(ctx, tx, env.Pos, m); err != nil {
 			return err
+		}
+	case *codec.Reaction:
+		if _, err := tx.ExecContext(ctx, `
+			INSERT OR IGNORE INTO cn_reactions (item_id, parent_id, emoji) VALUES (?, ?, ?)
+		`, itemID[:], m.Parent[:], m.Emoji); err != nil {
+			return fmt.Errorf("coinnews: insert cn_reactions: %w", err)
 		}
 	default:
 		return fmt.Errorf("coinnews: unhandled message type %T", env.Msg)
@@ -225,6 +228,64 @@ func indexContinuation(ctx context.Context, tx *sql.Tx, pos BlockPos, c *codec.C
 	return nil
 }
 
+// ItemRef is the scan position and type of an indexed Item.
+type ItemRef struct {
+	BlockHeight uint32
+	TxIndex     uint32
+	VoutIndex   uint32
+	TypeTag     codec.TypeTag
+}
+
+// Before reports whether the Item comes before pos in scan order (spec §4.2).
+func (r ItemRef) Before(pos BlockPos) bool {
+	if r.BlockHeight != pos.BlockHeight {
+		return r.BlockHeight < pos.BlockHeight
+	}
+	if r.TxIndex != pos.TxIndex {
+		return r.TxIndex < pos.TxIndex
+	}
+	return r.VoutIndex < pos.VoutIndex
+}
+
+// ResolveItem returns the Item with this ItemID, false when the index has none.
+func ResolveItem(ctx context.Context, db *sql.DB, id codec.ItemID) (ItemRef, bool, error) {
+	var ref ItemRef
+	err := db.QueryRowContext(ctx, `
+		SELECT block_height, tx_index, vout_index, type_tag FROM cn_items WHERE item_id = ?
+	`, id[:]).Scan(&ref.BlockHeight, &ref.TxIndex, &ref.VoutIndex, &ref.TypeTag)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return ItemRef{}, false, nil
+	case err != nil:
+		return ItemRef{}, false, fmt.Errorf("coinnews: resolve item: %w", err)
+	}
+	return ref, true, nil
+}
+
+// RootStory walks up the comment chain from id to its Story (spec §7.1).
+// It returns false when the chain ends at no Story.
+func RootStory(ctx context.Context, db *sql.DB, id codec.ItemID) (codec.StoryRules, bool, error) {
+	var story codec.StoryRules
+	err := db.QueryRowContext(ctx, `
+		WITH RECURSIVE up(id) AS (
+			SELECT ?
+			UNION ALL
+			SELECT c.parent_id FROM cn_comments c JOIN up ON c.item_id = up.id
+		)
+		SELECT i.fee_sats, s.headline, COALESCE(s.body, '')
+		FROM up
+		JOIN cn_stories s ON s.item_id = up.id
+		JOIN cn_items   i ON i.item_id = s.item_id
+	`, id[:]).Scan(&story.FeeSats, &story.Headline, &story.Body)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return codec.StoryRules{}, false, nil
+	case err != nil:
+		return codec.StoryRules{}, false, fmt.Errorf("coinnews: root story: %w", err)
+	}
+	return story, true, nil
+}
+
 // PurgeAtOrAbove deletes every cn_* row originating from a block at
 // or above `fromHeight`. Called on reorg detection before replay.
 func PurgeAtOrAbove(ctx context.Context, db *sql.DB, fromHeight uint32) error {
@@ -237,6 +298,7 @@ func PurgeAtOrAbove(ctx context.Context, db *sql.DB, fromHeight uint32) error {
 	for _, q := range []string{
 		`DELETE FROM cn_stories       WHERE item_id IN (SELECT item_id FROM cn_items WHERE block_height >= ?)`,
 		`DELETE FROM cn_comments      WHERE item_id IN (SELECT item_id FROM cn_items WHERE block_height >= ?)`,
+		`DELETE FROM cn_reactions     WHERE item_id IN (SELECT item_id FROM cn_items WHERE block_height >= ?)`,
 		`DELETE FROM cn_continuations WHERE block_height >= ?`,
 		`DELETE FROM cn_topics        WHERE created_height >= ?`,
 		`DELETE FROM cn_items         WHERE block_height >= ?`,

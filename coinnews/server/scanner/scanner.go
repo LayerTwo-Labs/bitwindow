@@ -171,9 +171,7 @@ func (s *Scanner) indexHeight(ctx context.Context, height uint32, prev [32]byte)
 }
 
 // indexPayload classifies one OP_RETURN payload and persists it.
-// Mirrors bitwindow's engine hook: signature verification gates
-// persistence, malformed and non-CoinNews payloads are dropped
-// silently.
+// Malformed payloads, and Messages that break spec §7–§9, are dropped.
 func (s *Scanner) indexPayload(ctx context.Context, data []byte, pos store.BlockPos) error {
 	tag, msg, err := codec.DecodeMessage(data)
 	if err != nil {
@@ -184,14 +182,64 @@ func (s *Scanner) indexPayload(ctx context.Context, data []byte, pos store.Block
 			Msg("coinnews-scanner: malformed payload, dropping")
 		return nil
 	}
+	reason, err := dropReason(ctx, s.DB, msg, pos)
+	if err != nil {
+		return err
+	}
+	if reason != "" {
+		s.Log.Debug().Str("txid", pos.TxID).Uint32("vout", pos.VoutIndex).Str("reason", reason).
+			Msg("coinnews-scanner: dropping message")
+		return nil
+	}
+	return store.Index(ctx, s.DB, store.IndexEnv{Pos: pos, TypeTag: tag, Msg: msg, Payload: data})
+}
+
+// dropReason returns why msg at pos breaks spec §7–§9, or "" when it obeys them.
+func dropReason(ctx context.Context, db *sql.DB, msg any, pos store.BlockPos) (string, error) {
 	switch m := msg.(type) {
 	case *codec.Comment:
 		if err := codec.VerifyComment(m); err != nil {
-			s.Log.Debug().Err(err).Str("txid", pos.TxID).Msg("coinnews-scanner: comment sig invalid")
-			return nil
+			return "comment signature invalid", nil
+		}
+		parent, ok, err := store.ResolveItem(ctx, db, m.Parent)
+		if err != nil {
+			return "", err
+		}
+		if !ok || !parent.Before(pos) {
+			return "comment parent unresolvable", nil
+		}
+		story, ok, err := store.RootStory(ctx, db, m.Parent)
+		if err != nil {
+			return "", err
+		}
+		if !ok {
+			return "comment has no root story", nil
+		}
+		var body string
+		if t := codec.FindFirst(m.TLVs, codec.TLVBody); t != nil {
+			body = string(t.Value)
+		}
+		if err := codec.CheckComment(story, pos.FeeSats, body); err != nil {
+			return err.Error(), nil
+		}
+	case *codec.Continuation:
+		head, ok, err := store.ResolveItem(ctx, db, m.Head)
+		if err != nil {
+			return "", err
+		}
+		if !ok || head.TypeTag != codec.TypeStory || head.BlockHeight != pos.BlockHeight || !head.Before(pos) {
+			return "continuation head is not an earlier story in the block", nil
+		}
+	case *codec.Reaction:
+		parent, ok, err := store.ResolveItem(ctx, db, m.Parent)
+		if err != nil {
+			return "", err
+		}
+		if !ok || !parent.Before(pos) {
+			return "reaction parent unresolvable", nil
 		}
 	}
-	return store.Index(ctx, s.DB, store.IndexEnv{Pos: pos, TypeTag: tag, Msg: msg, Payload: data})
+	return "", nil
 }
 
 // opReturnPayload extracts the data bytes pushed by a single-push

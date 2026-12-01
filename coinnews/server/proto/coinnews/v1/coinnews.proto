@@ -63,6 +63,8 @@ message Item {
   uint32 vout         = 16;
   // Fee of the transaction that carries the item, in sats.
   int64  fee_sats     = 19;
+  // Reactions to the item, highest total first.
+  repeated Reaction reactions = 20;
 }
 
 message Comment {
@@ -83,6 +85,15 @@ message Comment {
   uint32 vout          = 13;
   // Fee of the transaction that carries the comment, in sats.
   int64  fee_sats      = 14;
+  // Reactions to the comment, highest total first.
+  repeated Reaction reactions = 15;
+}
+
+// The fee total of one emoji on an item.
+message Reaction {
+  string emoji    = 1;
+  // Sum of the fees of every reaction with this emoji, in sats.
+  int64  fee_sats = 2;
 }
 
 message Topic {

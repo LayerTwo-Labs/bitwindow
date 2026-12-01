@@ -44,9 +44,10 @@ ignored — they're reserved for future versions.
 | `0x01`  | Topic Creation     | 5 |
 | `0x02`  | Story              | 6 |
 | `0x03`  | Comment            | 7 |
-| `0x04`  | Retired (Upvote)   | 8 |
-| `0x05`  | Retired (Downvote) | 8 |
+| `0x04`  | Retired (Upvote)   | — |
+| `0x05`  | Retired (Downvote) | — |
 | `0x06`  | Continuation       | 9 |
+| `0x07`  | Reaction           | 8 |
 | `0x80…` | Application use    | — |
 
 ### 2. Varint length
@@ -76,7 +77,7 @@ topic from its parent Item.
 ### 4. Item identifiers
 
 References to other Items (a Comment's parent, a Continuation's
-head) use **ItemID**:
+head, a Reaction's parent) use **ItemID**:
 
 ```
 ItemID = sha256(txid_LE(32) ‖ vout_LE(4))[0:12]
@@ -161,7 +162,7 @@ are normative; any deviation is a non-conformant implementation.
   every Item that exists in their shared range.
 * **Determinism budget.** Given a chain tip, the canonical output
   of an indexer is the tuple
-  `(items_by_id, topics_by_id)`.
+  `(items_by_id, topics_by_id, reaction_totals)`.
   Conforming indexers MUST agree byte-for-byte on this tuple
   modulo serialisation. Anything beyond it (rendered HTML, sort
   caches, search indexes) is implementation-defined.
@@ -210,10 +211,37 @@ non-empty body MUST be carried in TLV; long bodies chunk via §9.
 Indexers MUST drop Comments whose `parent_id` is unresolvable in the
 index, or whose signature fails to verify.
 
-### 8. Vote (retired)
+#### 7.1 Comment rules
 
-TypeTags `0x04` and `0x05` carried up and down votes. They are
-retired. Indexers MUST drop them like any unknown TypeTag (§1).
+The **root Story** of a Comment is the Story at the top of its parent
+chain. Indexers MUST drop a Comment that breaks either rule:
+
+1. `fee_sats` (§13) of the Comment is less than `fee_sats` of the root
+   Story.
+2. The Comment's `body` holds more characters than the root Story's
+   `headline` and `body` together.
+
+`body` is the first `body` TLV (§10) of the Message's own payload;
+Continuation chunks do not count. A character is one Unicode code
+point, after each invalid UTF-8 byte is replaced with U+FFFD. A
+Comment whose parent was dropped is unresolvable, so the rules hold
+for each reply in a thread.
+
+### 8. Reaction
+
+```
+"CN" ‖ 0x07 ‖ parent_id(12) ‖ emoji(varint+UTF-8)
+```
+
+`emoji` is 1–32 bytes of valid UTF-8, with no trailing bytes.
+Reactions are unsigned. Indexers MUST drop a Reaction whose
+`parent_id` is unresolvable, or that is not after its parent in scan
+order (§4.2).
+
+The total of an emoji on an Item is the sum of `fee_sats` (§13) of
+each Reaction with that `parent_id` and that exact `emoji`. Anyone can
+add to a total. TypeTags `0x04` and `0x05` carried up and down votes;
+they are retired, and indexers drop them like any unknown TypeTag (§1).
 
 ### 9. Continuation
 
@@ -223,7 +251,8 @@ retired. Indexers MUST drop them like any unknown TypeTag (§1).
 
 `seq` is 0-indexed and monotonically increasing. Continuations MUST
 appear in the head's transaction or a later transaction in the same
-block, in `seq` order. The reassembled trailing TLV section MUST NOT
+block, in `seq` order. The head MUST be a Story; a Continuation of
+any other Item is dropped. The reassembled trailing TLV section MUST NOT
 exceed 8 KiB. Out-of-order, gapped, or post-block continuations ⇒
 drop the message.
 
@@ -307,7 +336,8 @@ fee_sats DESC, block_height DESC, tx_index DESC, vout_index DESC
 ```
 
 A comment thread orders siblings by `fee_sats DESC`, then canonical
-scan order (§4.2) ascending.
+scan order (§4.2) ascending. The reactions of an Item order by total
+DESC, then emoji bytes ascending.
 
 ### 14. Retention & fees
 
@@ -341,12 +371,15 @@ surface the per-message fee in the publish flow.
   them lets new fields ship at client cadence.
 * **Fee ranking, no votes.** A paid Item with few votes looks
   rejected. The fee is the only rank signal, so every paid Item
-  stays visible.
+  stays visible. A Reaction counts sats, not people.
+* **Comments pay at least the Story.** A cheap reply cannot bury a
+  paid Story, and a reply cannot hold more text than the Story it
+  answers.
 
 ## Reference Implementation
 
-The Go codec at `bitwindow/server/coinnews/` covers all four message
-types, the TLV layer, ItemID truncation, and BIP-340 Schnorr verify
+The Go codec at `coinnews/codec/` covers all five message
+types, the §7.1 comment rules, the TLV layer, ItemID truncation, and BIP-340 Schnorr verify
 with per-type tagged hashes.
 
 ## Test Vectors
@@ -356,6 +389,13 @@ with per-type tagged hashes.
 "CN" ‖ 01 ‖ 484e5321 ‖ 1e ‖ 0b "Hacker News"
 hex: 434e0148 4e53211e 0b48 6163 6b65 7220 4e65 7773
 total: 18 B
+```
+
+```
+# Reaction: 👍 on ItemID 0102030405060708090a0b0c
+"CN" ‖ 07 ‖ 0102030405060708090a0b0c ‖ 04 f09f918d
+hex: 434e0701 02030405 06070809 0a0b0c04 f09f918d
+total: 20 B
 ```
 
 ```

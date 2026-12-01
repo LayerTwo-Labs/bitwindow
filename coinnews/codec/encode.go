@@ -83,3 +83,21 @@ func EncodeContinuation(c Continuation) ([]byte, error) {
 	buf.Write(c.Chunk)
 	return buf.Bytes(), nil
 }
+
+// EncodeReaction (spec §8):
+//
+//	"CN" ‖ 0x07 ‖ parent_id(12) ‖ emoji(varint+UTF-8)
+func EncodeReaction(r Reaction) ([]byte, error) {
+	if err := checkEmoji(r.Emoji); err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	buf.Write(Magic[:])
+	buf.WriteByte(byte(TypeReaction))
+	buf.Write(r.Parent[:])
+	if err := encodeCompactSize(&buf, uint64(len(r.Emoji))); err != nil {
+		return nil, err
+	}
+	buf.WriteString(r.Emoji)
+	return buf.Bytes(), nil
+}

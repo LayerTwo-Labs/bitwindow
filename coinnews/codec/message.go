@@ -40,3 +40,9 @@ type Continuation struct {
 	Seq   byte
 	Chunk []byte
 }
+
+// Reaction adds the fee of its transaction to one emoji of an Item (spec §8).
+type Reaction struct {
+	Parent ItemID
+	Emoji  string
+}

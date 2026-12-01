@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	codec "github.com/LayerTwo-Labs/sidesail/coinnews/codec"
@@ -279,4 +280,48 @@ func nullableSubtype(s *codec.Subtype) any {
 		return nil
 	}
 	return byte(*s)
+}
+
+// Reaction is the fee total of one emoji on an Item (spec §8).
+type Reaction struct {
+	Emoji   string
+	FeeSats int64
+}
+
+// ListReactions returns the reactions of each Item in ids, highest total first.
+func ListReactions(ctx context.Context, db *sql.DB, ids []codec.ItemID) (map[codec.ItemID][]Reaction, error) {
+	out := map[codec.ItemID][]Reaction{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id[:]
+	}
+	rows, err := db.QueryContext(ctx, `
+		SELECT r.parent_id, r.emoji, SUM(i.fee_sats) AS total
+		FROM cn_reactions r
+		JOIN cn_items i ON i.item_id = r.item_id
+		WHERE r.parent_id IN (?`+strings.Repeat(",?", len(ids)-1)+`)
+		GROUP BY r.parent_id, r.emoji
+		ORDER BY total DESC, r.emoji ASC
+	`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("ListReactions: %w", err)
+	}
+	defer rows.Close() //nolint:errcheck
+
+	for rows.Next() {
+		var (
+			parent []byte
+			r      Reaction
+		)
+		if err := rows.Scan(&parent, &r.Emoji, &r.FeeSats); err != nil {
+			return nil, err
+		}
+		var id codec.ItemID
+		copy(id[:], parent)
+		out[id] = append(out[id], r)
+	}
+	return out, rows.Err()
 }

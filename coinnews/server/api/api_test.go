@@ -295,7 +295,7 @@ func TestHandler_InvalidUTF8(t *testing.T) {
 	assert.Equal(t, "a\ufffd", front.Items[0].Headline)
 	assert.Equal(t, "a\ufffd", front.Items[0].Url)
 
-	comment := marshalComment(store.CommentRow{Body: string(bad), URL: string(bad), Lang: string(bad), ReplyQuote: string(bad)})
+	comment := marshalComment(store.CommentRow{Body: string(bad), URL: string(bad), Lang: string(bad), ReplyQuote: string(bad)}, nil)
 	_, err = proto.Marshal(comment)
 	require.NoError(t, err)
 }

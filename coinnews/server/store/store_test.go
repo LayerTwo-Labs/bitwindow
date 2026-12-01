@@ -155,7 +155,7 @@ func TestOpReturnPayload_RoundTrip(t *testing.T) {
 	require.IsType(t, &codec.Story{}, msg)
 }
 
-func TestOpen_AddsFeeColumnToOldIndex(t *testing.T) {
+func TestOpen_DropsOldIndex(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	path := t.TempDir() + "/coinnews.db"
@@ -173,7 +173,8 @@ func TestOpen_AddsFeeColumnToOldIndex(t *testing.T) {
 	require.NoError(t, err)
 	_, err = raw.ExecContext(ctx, `
 		ALTER TABLE cn_items DROP COLUMN fee_sats;
-		CREATE TABLE cn_votes (target_id BLOB NOT NULL, author_xpk BLOB NOT NULL)`)
+		CREATE TABLE cn_votes (target_id BLOB NOT NULL, author_xpk BLOB NOT NULL);
+		PRAGMA user_version = 0`)
 	require.NoError(t, err)
 	require.NoError(t, raw.Close())
 
@@ -183,7 +184,7 @@ func TestOpen_AddsFeeColumnToOldIndex(t *testing.T) {
 
 	var items, votes int
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM cn_items`).Scan(&items))
-	assert.Zero(t, items, "the old index is cleared so the scanner fills in every fee")
+	assert.Zero(t, items, "the scanner reads every block again under the current rules")
 	require.NoError(t, db.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM sqlite_master WHERE name = 'cn_votes'`).Scan(&votes))
 	assert.Zero(t, votes)

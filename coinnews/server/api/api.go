@@ -36,7 +36,11 @@ func (h *Handler) ListFrontPage(ctx context.Context, req *pb.ListFrontPageReques
 	if err != nil {
 		return nil, h.errInternal(err)
 	}
-	return &pb.ListFrontPageResponse{Items: marshalItems(items)}, nil
+	out, err := h.marshalItems(ctx, items)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListFrontPageResponse{Items: out}, nil
 }
 
 func (h *Handler) ListNewFeed(ctx context.Context, req *pb.ListNewFeedRequest) (*pb.ListNewFeedResponse, error) {
@@ -48,7 +52,11 @@ func (h *Handler) ListNewFeed(ctx context.Context, req *pb.ListNewFeedRequest) (
 	if err != nil {
 		return nil, h.errInternal(err)
 	}
-	return &pb.ListNewFeedResponse{Items: marshalItems(items)}, nil
+	out, err := h.marshalItems(ctx, items)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListNewFeedResponse{Items: out}, nil
 }
 
 func (h *Handler) GetItem(ctx context.Context, req *pb.GetItemRequest) (*pb.GetItemResponse, error) {
@@ -63,7 +71,11 @@ func (h *Handler) GetItem(ctx context.Context, req *pb.GetItemRequest) (*pb.GetI
 	if err != nil {
 		return nil, h.errInternal(err)
 	}
-	return &pb.GetItemResponse{Item: marshalItem(fi)}, nil
+	out, err := h.marshalItems(ctx, []store.FeedItem{fi})
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GetItemResponse{Item: out[0]}, nil
 }
 
 func (h *Handler) ListThread(ctx context.Context, req *pb.ListThreadRequest) (*pb.ListThreadResponse, error) {
@@ -75,9 +87,17 @@ func (h *Handler) ListThread(ctx context.Context, req *pb.ListThreadRequest) (*p
 	if err != nil {
 		return nil, h.errInternal(err)
 	}
+	ids := make([]codec.ItemID, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ItemID
+	}
+	reactions, err := store.ListReactions(ctx, h.DB, ids)
+	if err != nil {
+		return nil, h.errInternal(err)
+	}
 	out := make([]*pb.Comment, len(rows))
 	for i, r := range rows {
-		out[i] = marshalComment(r)
+		out[i] = marshalComment(r, reactions[r.ItemID])
 	}
 	return &pb.ListThreadResponse{Comments: out}, nil
 }
@@ -93,7 +113,11 @@ func (h *Handler) ListByAuthor(ctx context.Context, req *pb.ListByAuthorRequest)
 	if err != nil {
 		return nil, h.errInternal(err)
 	}
-	return &pb.ListByAuthorResponse{Items: marshalItems(items)}, nil
+	out, err := h.marshalItems(ctx, items)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListByAuthorResponse{Items: out}, nil
 }
 
 func (h *Handler) ListByTopic(ctx context.Context, req *pb.ListByTopicRequest) (*pb.ListByTopicResponse, error) {
@@ -110,7 +134,11 @@ func (h *Handler) ListByTopic(ctx context.Context, req *pb.ListByTopicRequest) (
 	if err != nil {
 		return nil, h.errInternal(err)
 	}
-	return &pb.ListByTopicResponse{Items: marshalItems(items)}, nil
+	out, err := h.marshalItems(ctx, items)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListByTopicResponse{Items: out}, nil
 }
 
 func (h *Handler) ListTopics(ctx context.Context, _ *emptypb.Empty) (*pb.ListTopicsResponse, error) {
@@ -157,15 +185,31 @@ func parseTopic(s string) (codec.Topic, error) {
 	return t, nil
 }
 
-func marshalItems(in []store.FeedItem) []*pb.Item {
+func (h *Handler) marshalItems(ctx context.Context, in []store.FeedItem) ([]*pb.Item, error) {
+	ids := make([]codec.ItemID, len(in))
+	for i, fi := range in {
+		ids[i] = fi.ItemID
+	}
+	reactions, err := store.ListReactions(ctx, h.DB, ids)
+	if err != nil {
+		return nil, h.errInternal(err)
+	}
 	out := make([]*pb.Item, len(in))
 	for i, fi := range in {
-		out[i] = marshalItem(fi)
+		out[i] = marshalItem(fi, reactions[fi.ItemID])
+	}
+	return out, nil
+}
+
+func marshalReactions(in []store.Reaction) []*pb.Reaction {
+	out := make([]*pb.Reaction, len(in))
+	for i, r := range in {
+		out[i] = &pb.Reaction{Emoji: r.Emoji, FeeSats: r.FeeSats}
 	}
 	return out
 }
 
-func marshalItem(fi store.FeedItem) *pb.Item {
+func marshalItem(fi store.FeedItem, reactions []store.Reaction) *pb.Item {
 	return &pb.Item{
 		ItemIdHex:    hex.EncodeToString(fi.ItemID[:]),
 		TopicHex:     hex.EncodeToString(fi.Topic[:]),
@@ -182,10 +226,11 @@ func marshalItem(fi store.FeedItem) *pb.Item {
 		Txid:         fi.TxID,
 		Vout:         fi.Vout,
 		FeeSats:      fi.FeeSats,
+		Reactions:    marshalReactions(reactions),
 	}
 }
 
-func marshalComment(c store.CommentRow) *pb.Comment {
+func marshalComment(c store.CommentRow, reactions []store.Reaction) *pb.Comment {
 	return &pb.Comment{
 		ItemIdHex:    hex.EncodeToString(c.ItemID[:]),
 		ParentIdHex:  hex.EncodeToString(c.Parent[:]),
@@ -199,6 +244,7 @@ func marshalComment(c store.CommentRow) *pb.Comment {
 		Txid:         c.TxID,
 		Vout:         c.Vout,
 		FeeSats:      c.FeeSats,
+		Reactions:    marshalReactions(reactions),
 	}
 }
 

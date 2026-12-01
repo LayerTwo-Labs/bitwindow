@@ -13,6 +13,7 @@ const (
 	TypeStory         TypeTag = 0x02
 	TypeComment       TypeTag = 0x03
 	TypeContinuation  TypeTag = 0x06
+	TypeReaction      TypeTag = 0x07
 )
 
 // Sizes used across the wire format. Constants rather than literals so
@@ -35,6 +36,8 @@ const (
 	// forbidding longer ones (long headlines just pay the 3-byte
 	// varint, same as long bodies).
 	HeadlineMaxLen = 252
+	// EmojiMaxLen caps a Reaction's emoji at 32 bytes.
+	EmojiMaxLen = 32
 )
 
 // TLVTag values defined in spec §10. Tags 0x80–0xef are reserved for the

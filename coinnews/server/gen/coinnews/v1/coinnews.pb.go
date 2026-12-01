@@ -101,7 +101,9 @@ type Item struct {
 	Txid string `protobuf:"bytes,15,opt,name=txid,proto3" json:"txid,omitempty"`
 	Vout uint32 `protobuf:"varint,16,opt,name=vout,proto3" json:"vout,omitempty"`
 	// Fee of the transaction that carries the item, in sats.
-	FeeSats       int64 `protobuf:"varint,19,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
+	FeeSats int64 `protobuf:"varint,19,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
+	// Reactions to the item, highest total first.
+	Reactions     []*Reaction `protobuf:"bytes,20,rep,name=reactions,proto3" json:"reactions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -241,6 +243,13 @@ func (x *Item) GetFeeSats() int64 {
 	return 0
 }
 
+func (x *Item) GetReactions() []*Reaction {
+	if x != nil {
+		return x.Reactions
+	}
+	return nil
+}
+
 type Comment struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	ItemIdHex    string                 `protobuf:"bytes,1,opt,name=item_id_hex,json=itemIdHex,proto3" json:"item_id_hex,omitempty"`
@@ -256,7 +265,9 @@ type Comment struct {
 	Txid string `protobuf:"bytes,12,opt,name=txid,proto3" json:"txid,omitempty"`
 	Vout uint32 `protobuf:"varint,13,opt,name=vout,proto3" json:"vout,omitempty"`
 	// Fee of the transaction that carries the comment, in sats.
-	FeeSats       int64 `protobuf:"varint,14,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
+	FeeSats int64 `protobuf:"varint,14,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
+	// Reactions to the comment, highest total first.
+	Reactions     []*Reaction `protobuf:"bytes,15,rep,name=reactions,proto3" json:"reactions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -375,6 +386,67 @@ func (x *Comment) GetFeeSats() int64 {
 	return 0
 }
 
+func (x *Comment) GetReactions() []*Reaction {
+	if x != nil {
+		return x.Reactions
+	}
+	return nil
+}
+
+// The fee total of one emoji on an item.
+type Reaction struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Emoji string                 `protobuf:"bytes,1,opt,name=emoji,proto3" json:"emoji,omitempty"`
+	// Sum of the fees of every reaction with this emoji, in sats.
+	FeeSats       int64 `protobuf:"varint,2,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Reaction) Reset() {
+	*x = Reaction{}
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Reaction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Reaction) ProtoMessage() {}
+
+func (x *Reaction) ProtoReflect() protoreflect.Message {
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Reaction.ProtoReflect.Descriptor instead.
+func (*Reaction) Descriptor() ([]byte, []int) {
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *Reaction) GetEmoji() string {
+	if x != nil {
+		return x.Emoji
+	}
+	return ""
+}
+
+func (x *Reaction) GetFeeSats() int64 {
+	if x != nil {
+		return x.FeeSats
+	}
+	return 0
+}
+
 type Topic struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TopicHex      string                 `protobuf:"bytes,1,opt,name=topic_hex,json=topicHex,proto3" json:"topic_hex,omitempty"`
@@ -388,7 +460,7 @@ type Topic struct {
 
 func (x *Topic) Reset() {
 	*x = Topic{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[2]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -400,7 +472,7 @@ func (x *Topic) String() string {
 func (*Topic) ProtoMessage() {}
 
 func (x *Topic) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[2]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -413,7 +485,7 @@ func (x *Topic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Topic.ProtoReflect.Descriptor instead.
 func (*Topic) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{2}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Topic) GetTopicHex() string {
@@ -463,7 +535,7 @@ type ListFrontPageRequest struct {
 
 func (x *ListFrontPageRequest) Reset() {
 	*x = ListFrontPageRequest{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[3]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -475,7 +547,7 @@ func (x *ListFrontPageRequest) String() string {
 func (*ListFrontPageRequest) ProtoMessage() {}
 
 func (x *ListFrontPageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[3]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -488,7 +560,7 @@ func (x *ListFrontPageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFrontPageRequest.ProtoReflect.Descriptor instead.
 func (*ListFrontPageRequest) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{3}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListFrontPageRequest) GetLimit() uint32 {
@@ -528,7 +600,7 @@ type ListFrontPageResponse struct {
 
 func (x *ListFrontPageResponse) Reset() {
 	*x = ListFrontPageResponse{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[4]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -540,7 +612,7 @@ func (x *ListFrontPageResponse) String() string {
 func (*ListFrontPageResponse) ProtoMessage() {}
 
 func (x *ListFrontPageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[4]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -553,7 +625,7 @@ func (x *ListFrontPageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListFrontPageResponse.ProtoReflect.Descriptor instead.
 func (*ListFrontPageResponse) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{4}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListFrontPageResponse) GetItems() []*Item {
@@ -575,7 +647,7 @@ type ListNewFeedRequest struct {
 
 func (x *ListNewFeedRequest) Reset() {
 	*x = ListNewFeedRequest{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[5]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -587,7 +659,7 @@ func (x *ListNewFeedRequest) String() string {
 func (*ListNewFeedRequest) ProtoMessage() {}
 
 func (x *ListNewFeedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[5]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -600,7 +672,7 @@ func (x *ListNewFeedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNewFeedRequest.ProtoReflect.Descriptor instead.
 func (*ListNewFeedRequest) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{5}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListNewFeedRequest) GetLimit() uint32 {
@@ -640,7 +712,7 @@ type ListNewFeedResponse struct {
 
 func (x *ListNewFeedResponse) Reset() {
 	*x = ListNewFeedResponse{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[6]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -652,7 +724,7 @@ func (x *ListNewFeedResponse) String() string {
 func (*ListNewFeedResponse) ProtoMessage() {}
 
 func (x *ListNewFeedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[6]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -665,7 +737,7 @@ func (x *ListNewFeedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNewFeedResponse.ProtoReflect.Descriptor instead.
 func (*ListNewFeedResponse) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{6}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListNewFeedResponse) GetItems() []*Item {
@@ -684,7 +756,7 @@ type GetItemRequest struct {
 
 func (x *GetItemRequest) Reset() {
 	*x = GetItemRequest{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[7]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -696,7 +768,7 @@ func (x *GetItemRequest) String() string {
 func (*GetItemRequest) ProtoMessage() {}
 
 func (x *GetItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[7]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -709,7 +781,7 @@ func (x *GetItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetItemRequest.ProtoReflect.Descriptor instead.
 func (*GetItemRequest) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{7}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetItemRequest) GetItemIdHex() string {
@@ -728,7 +800,7 @@ type GetItemResponse struct {
 
 func (x *GetItemResponse) Reset() {
 	*x = GetItemResponse{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[8]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -740,7 +812,7 @@ func (x *GetItemResponse) String() string {
 func (*GetItemResponse) ProtoMessage() {}
 
 func (x *GetItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[8]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -753,7 +825,7 @@ func (x *GetItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetItemResponse.ProtoReflect.Descriptor instead.
 func (*GetItemResponse) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{8}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetItemResponse) GetItem() *Item {
@@ -772,7 +844,7 @@ type ListThreadRequest struct {
 
 func (x *ListThreadRequest) Reset() {
 	*x = ListThreadRequest{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[9]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -784,7 +856,7 @@ func (x *ListThreadRequest) String() string {
 func (*ListThreadRequest) ProtoMessage() {}
 
 func (x *ListThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[9]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -797,7 +869,7 @@ func (x *ListThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListThreadRequest.ProtoReflect.Descriptor instead.
 func (*ListThreadRequest) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{9}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListThreadRequest) GetRootIdHex() string {
@@ -816,7 +888,7 @@ type ListThreadResponse struct {
 
 func (x *ListThreadResponse) Reset() {
 	*x = ListThreadResponse{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[10]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -828,7 +900,7 @@ func (x *ListThreadResponse) String() string {
 func (*ListThreadResponse) ProtoMessage() {}
 
 func (x *ListThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[10]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -841,7 +913,7 @@ func (x *ListThreadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListThreadResponse.ProtoReflect.Descriptor instead.
 func (*ListThreadResponse) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{10}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListThreadResponse) GetComments() []*Comment {
@@ -862,7 +934,7 @@ type ListByAuthorRequest struct {
 
 func (x *ListByAuthorRequest) Reset() {
 	*x = ListByAuthorRequest{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[11]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -874,7 +946,7 @@ func (x *ListByAuthorRequest) String() string {
 func (*ListByAuthorRequest) ProtoMessage() {}
 
 func (x *ListByAuthorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[11]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -887,7 +959,7 @@ func (x *ListByAuthorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByAuthorRequest.ProtoReflect.Descriptor instead.
 func (*ListByAuthorRequest) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{11}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListByAuthorRequest) GetAuthorXpkHex() string {
@@ -920,7 +992,7 @@ type ListByAuthorResponse struct {
 
 func (x *ListByAuthorResponse) Reset() {
 	*x = ListByAuthorResponse{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[12]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -932,7 +1004,7 @@ func (x *ListByAuthorResponse) String() string {
 func (*ListByAuthorResponse) ProtoMessage() {}
 
 func (x *ListByAuthorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[12]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -945,7 +1017,7 @@ func (x *ListByAuthorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByAuthorResponse.ProtoReflect.Descriptor instead.
 func (*ListByAuthorResponse) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{12}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListByAuthorResponse) GetItems() []*Item {
@@ -966,7 +1038,7 @@ type ListByTopicRequest struct {
 
 func (x *ListByTopicRequest) Reset() {
 	*x = ListByTopicRequest{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[13]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -978,7 +1050,7 @@ func (x *ListByTopicRequest) String() string {
 func (*ListByTopicRequest) ProtoMessage() {}
 
 func (x *ListByTopicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[13]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -991,7 +1063,7 @@ func (x *ListByTopicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByTopicRequest.ProtoReflect.Descriptor instead.
 func (*ListByTopicRequest) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{13}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListByTopicRequest) GetTopicHex() string {
@@ -1024,7 +1096,7 @@ type ListByTopicResponse struct {
 
 func (x *ListByTopicResponse) Reset() {
 	*x = ListByTopicResponse{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[14]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1036,7 +1108,7 @@ func (x *ListByTopicResponse) String() string {
 func (*ListByTopicResponse) ProtoMessage() {}
 
 func (x *ListByTopicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[14]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1049,7 +1121,7 @@ func (x *ListByTopicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListByTopicResponse.ProtoReflect.Descriptor instead.
 func (*ListByTopicResponse) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{14}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListByTopicResponse) GetItems() []*Item {
@@ -1068,7 +1140,7 @@ type ListTopicsResponse struct {
 
 func (x *ListTopicsResponse) Reset() {
 	*x = ListTopicsResponse{}
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[15]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1080,7 +1152,7 @@ func (x *ListTopicsResponse) String() string {
 func (*ListTopicsResponse) ProtoMessage() {}
 
 func (x *ListTopicsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_coinnews_v1_coinnews_proto_msgTypes[15]
+	mi := &file_coinnews_v1_coinnews_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1093,7 +1165,7 @@ func (x *ListTopicsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopicsResponse.ProtoReflect.Descriptor instead.
 func (*ListTopicsResponse) Descriptor() ([]byte, []int) {
-	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{15}
+	return file_coinnews_v1_coinnews_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListTopicsResponse) GetTopics() []*Topic {
@@ -1107,7 +1179,7 @@ var File_coinnews_v1_coinnews_proto protoreflect.FileDescriptor
 
 const file_coinnews_v1_coinnews_proto_rawDesc = "" +
 	"\n" +
-	"\x1acoinnews/v1/coinnews.proto\x12\vcoinnews.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x84\x04\n" +
+	"\x1acoinnews/v1/coinnews.proto\x12\vcoinnews.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb9\x04\n" +
 	"\x04Item\x12\x1e\n" +
 	"\vitem_id_hex\x18\x01 \x01(\tR\titemIdHex\x12\x1b\n" +
 	"\ttopic_hex\x18\x02 \x01(\tR\btopicHex\x12\x1a\n" +
@@ -1125,7 +1197,8 @@ const file_coinnews_v1_coinnews_proto_rawDesc = "" +
 	"\rcomment_count\x18\r \x01(\x05R\fcommentCount\x12\x12\n" +
 	"\x04txid\x18\x0f \x01(\tR\x04txid\x12\x12\n" +
 	"\x04vout\x18\x10 \x01(\rR\x04vout\x12\x19\n" +
-	"\bfee_sats\x18\x13 \x01(\x03R\afeeSatsJ\x04\b\f\x10\rJ\x04\b\x0e\x10\x0fJ\x04\b\x11\x10\x12J\x04\b\x12\x10\x13R\x06pointsR\x05scoreR\aupvotesR\tdownvotes\"\x8a\x03\n" +
+	"\bfee_sats\x18\x13 \x01(\x03R\afeeSats\x123\n" +
+	"\treactions\x18\x14 \x03(\v2\x15.coinnews.v1.ReactionR\treactionsJ\x04\b\f\x10\rJ\x04\b\x0e\x10\x0fJ\x04\b\x11\x10\x12J\x04\b\x12\x10\x13R\x06pointsR\x05scoreR\aupvotesR\tdownvotes\"\xbf\x03\n" +
 	"\aComment\x12\x1e\n" +
 	"\vitem_id_hex\x18\x01 \x01(\tR\titemIdHex\x12\"\n" +
 	"\rparent_id_hex\x18\x02 \x01(\tR\vparentIdHex\x12$\n" +
@@ -1140,8 +1213,12 @@ const file_coinnews_v1_coinnews_proto_rawDesc = "" +
 	"block_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tblockTime\x12\x12\n" +
 	"\x04txid\x18\f \x01(\tR\x04txid\x12\x12\n" +
 	"\x04vout\x18\r \x01(\rR\x04vout\x12\x19\n" +
-	"\bfee_sats\x18\x0e \x01(\x03R\afeeSatsJ\x04\b\n" +
-	"\x10\vJ\x04\b\v\x10\fR\x06pointsR\x05score\"\x9a\x01\n" +
+	"\bfee_sats\x18\x0e \x01(\x03R\afeeSats\x123\n" +
+	"\treactions\x18\x0f \x03(\v2\x15.coinnews.v1.ReactionR\treactionsJ\x04\b\n" +
+	"\x10\vJ\x04\b\v\x10\fR\x06pointsR\x05score\";\n" +
+	"\bReaction\x12\x14\n" +
+	"\x05emoji\x18\x01 \x01(\tR\x05emoji\x12\x19\n" +
+	"\bfee_sats\x18\x02 \x01(\x03R\afeeSats\"\x9a\x01\n" +
 	"\x05Topic\x12\x1b\n" +
 	"\ttopic_hex\x18\x01 \x01(\tR\btopicHex\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
@@ -1224,60 +1301,63 @@ func file_coinnews_v1_coinnews_proto_rawDescGZIP() []byte {
 }
 
 var file_coinnews_v1_coinnews_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_coinnews_v1_coinnews_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_coinnews_v1_coinnews_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_coinnews_v1_coinnews_proto_goTypes = []any{
 	(Subtype)(0),                  // 0: coinnews.v1.Subtype
 	(*Item)(nil),                  // 1: coinnews.v1.Item
 	(*Comment)(nil),               // 2: coinnews.v1.Comment
-	(*Topic)(nil),                 // 3: coinnews.v1.Topic
-	(*ListFrontPageRequest)(nil),  // 4: coinnews.v1.ListFrontPageRequest
-	(*ListFrontPageResponse)(nil), // 5: coinnews.v1.ListFrontPageResponse
-	(*ListNewFeedRequest)(nil),    // 6: coinnews.v1.ListNewFeedRequest
-	(*ListNewFeedResponse)(nil),   // 7: coinnews.v1.ListNewFeedResponse
-	(*GetItemRequest)(nil),        // 8: coinnews.v1.GetItemRequest
-	(*GetItemResponse)(nil),       // 9: coinnews.v1.GetItemResponse
-	(*ListThreadRequest)(nil),     // 10: coinnews.v1.ListThreadRequest
-	(*ListThreadResponse)(nil),    // 11: coinnews.v1.ListThreadResponse
-	(*ListByAuthorRequest)(nil),   // 12: coinnews.v1.ListByAuthorRequest
-	(*ListByAuthorResponse)(nil),  // 13: coinnews.v1.ListByAuthorResponse
-	(*ListByTopicRequest)(nil),    // 14: coinnews.v1.ListByTopicRequest
-	(*ListByTopicResponse)(nil),   // 15: coinnews.v1.ListByTopicResponse
-	(*ListTopicsResponse)(nil),    // 16: coinnews.v1.ListTopicsResponse
-	(*timestamppb.Timestamp)(nil), // 17: google.protobuf.Timestamp
-	(*emptypb.Empty)(nil),         // 18: google.protobuf.Empty
+	(*Reaction)(nil),              // 3: coinnews.v1.Reaction
+	(*Topic)(nil),                 // 4: coinnews.v1.Topic
+	(*ListFrontPageRequest)(nil),  // 5: coinnews.v1.ListFrontPageRequest
+	(*ListFrontPageResponse)(nil), // 6: coinnews.v1.ListFrontPageResponse
+	(*ListNewFeedRequest)(nil),    // 7: coinnews.v1.ListNewFeedRequest
+	(*ListNewFeedResponse)(nil),   // 8: coinnews.v1.ListNewFeedResponse
+	(*GetItemRequest)(nil),        // 9: coinnews.v1.GetItemRequest
+	(*GetItemResponse)(nil),       // 10: coinnews.v1.GetItemResponse
+	(*ListThreadRequest)(nil),     // 11: coinnews.v1.ListThreadRequest
+	(*ListThreadResponse)(nil),    // 12: coinnews.v1.ListThreadResponse
+	(*ListByAuthorRequest)(nil),   // 13: coinnews.v1.ListByAuthorRequest
+	(*ListByAuthorResponse)(nil),  // 14: coinnews.v1.ListByAuthorResponse
+	(*ListByTopicRequest)(nil),    // 15: coinnews.v1.ListByTopicRequest
+	(*ListByTopicResponse)(nil),   // 16: coinnews.v1.ListByTopicResponse
+	(*ListTopicsResponse)(nil),    // 17: coinnews.v1.ListTopicsResponse
+	(*timestamppb.Timestamp)(nil), // 18: google.protobuf.Timestamp
+	(*emptypb.Empty)(nil),         // 19: google.protobuf.Empty
 }
 var file_coinnews_v1_coinnews_proto_depIdxs = []int32{
 	0,  // 0: coinnews.v1.Item.subtype:type_name -> coinnews.v1.Subtype
-	17, // 1: coinnews.v1.Item.block_time:type_name -> google.protobuf.Timestamp
-	17, // 2: coinnews.v1.Comment.block_time:type_name -> google.protobuf.Timestamp
-	0,  // 3: coinnews.v1.ListFrontPageRequest.subtype:type_name -> coinnews.v1.Subtype
-	1,  // 4: coinnews.v1.ListFrontPageResponse.items:type_name -> coinnews.v1.Item
-	0,  // 5: coinnews.v1.ListNewFeedRequest.subtype:type_name -> coinnews.v1.Subtype
-	1,  // 6: coinnews.v1.ListNewFeedResponse.items:type_name -> coinnews.v1.Item
-	1,  // 7: coinnews.v1.GetItemResponse.item:type_name -> coinnews.v1.Item
-	2,  // 8: coinnews.v1.ListThreadResponse.comments:type_name -> coinnews.v1.Comment
-	1,  // 9: coinnews.v1.ListByAuthorResponse.items:type_name -> coinnews.v1.Item
-	1,  // 10: coinnews.v1.ListByTopicResponse.items:type_name -> coinnews.v1.Item
-	3,  // 11: coinnews.v1.ListTopicsResponse.topics:type_name -> coinnews.v1.Topic
-	4,  // 12: coinnews.v1.CoinNewsService.ListFrontPage:input_type -> coinnews.v1.ListFrontPageRequest
-	6,  // 13: coinnews.v1.CoinNewsService.ListNewFeed:input_type -> coinnews.v1.ListNewFeedRequest
-	8,  // 14: coinnews.v1.CoinNewsService.GetItem:input_type -> coinnews.v1.GetItemRequest
-	10, // 15: coinnews.v1.CoinNewsService.ListThread:input_type -> coinnews.v1.ListThreadRequest
-	12, // 16: coinnews.v1.CoinNewsService.ListByAuthor:input_type -> coinnews.v1.ListByAuthorRequest
-	14, // 17: coinnews.v1.CoinNewsService.ListByTopic:input_type -> coinnews.v1.ListByTopicRequest
-	18, // 18: coinnews.v1.CoinNewsService.ListTopics:input_type -> google.protobuf.Empty
-	5,  // 19: coinnews.v1.CoinNewsService.ListFrontPage:output_type -> coinnews.v1.ListFrontPageResponse
-	7,  // 20: coinnews.v1.CoinNewsService.ListNewFeed:output_type -> coinnews.v1.ListNewFeedResponse
-	9,  // 21: coinnews.v1.CoinNewsService.GetItem:output_type -> coinnews.v1.GetItemResponse
-	11, // 22: coinnews.v1.CoinNewsService.ListThread:output_type -> coinnews.v1.ListThreadResponse
-	13, // 23: coinnews.v1.CoinNewsService.ListByAuthor:output_type -> coinnews.v1.ListByAuthorResponse
-	15, // 24: coinnews.v1.CoinNewsService.ListByTopic:output_type -> coinnews.v1.ListByTopicResponse
-	16, // 25: coinnews.v1.CoinNewsService.ListTopics:output_type -> coinnews.v1.ListTopicsResponse
-	19, // [19:26] is the sub-list for method output_type
-	12, // [12:19] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	18, // 1: coinnews.v1.Item.block_time:type_name -> google.protobuf.Timestamp
+	3,  // 2: coinnews.v1.Item.reactions:type_name -> coinnews.v1.Reaction
+	18, // 3: coinnews.v1.Comment.block_time:type_name -> google.protobuf.Timestamp
+	3,  // 4: coinnews.v1.Comment.reactions:type_name -> coinnews.v1.Reaction
+	0,  // 5: coinnews.v1.ListFrontPageRequest.subtype:type_name -> coinnews.v1.Subtype
+	1,  // 6: coinnews.v1.ListFrontPageResponse.items:type_name -> coinnews.v1.Item
+	0,  // 7: coinnews.v1.ListNewFeedRequest.subtype:type_name -> coinnews.v1.Subtype
+	1,  // 8: coinnews.v1.ListNewFeedResponse.items:type_name -> coinnews.v1.Item
+	1,  // 9: coinnews.v1.GetItemResponse.item:type_name -> coinnews.v1.Item
+	2,  // 10: coinnews.v1.ListThreadResponse.comments:type_name -> coinnews.v1.Comment
+	1,  // 11: coinnews.v1.ListByAuthorResponse.items:type_name -> coinnews.v1.Item
+	1,  // 12: coinnews.v1.ListByTopicResponse.items:type_name -> coinnews.v1.Item
+	4,  // 13: coinnews.v1.ListTopicsResponse.topics:type_name -> coinnews.v1.Topic
+	5,  // 14: coinnews.v1.CoinNewsService.ListFrontPage:input_type -> coinnews.v1.ListFrontPageRequest
+	7,  // 15: coinnews.v1.CoinNewsService.ListNewFeed:input_type -> coinnews.v1.ListNewFeedRequest
+	9,  // 16: coinnews.v1.CoinNewsService.GetItem:input_type -> coinnews.v1.GetItemRequest
+	11, // 17: coinnews.v1.CoinNewsService.ListThread:input_type -> coinnews.v1.ListThreadRequest
+	13, // 18: coinnews.v1.CoinNewsService.ListByAuthor:input_type -> coinnews.v1.ListByAuthorRequest
+	15, // 19: coinnews.v1.CoinNewsService.ListByTopic:input_type -> coinnews.v1.ListByTopicRequest
+	19, // 20: coinnews.v1.CoinNewsService.ListTopics:input_type -> google.protobuf.Empty
+	6,  // 21: coinnews.v1.CoinNewsService.ListFrontPage:output_type -> coinnews.v1.ListFrontPageResponse
+	8,  // 22: coinnews.v1.CoinNewsService.ListNewFeed:output_type -> coinnews.v1.ListNewFeedResponse
+	10, // 23: coinnews.v1.CoinNewsService.GetItem:output_type -> coinnews.v1.GetItemResponse
+	12, // 24: coinnews.v1.CoinNewsService.ListThread:output_type -> coinnews.v1.ListThreadResponse
+	14, // 25: coinnews.v1.CoinNewsService.ListByAuthor:output_type -> coinnews.v1.ListByAuthorResponse
+	16, // 26: coinnews.v1.CoinNewsService.ListByTopic:output_type -> coinnews.v1.ListByTopicResponse
+	17, // 27: coinnews.v1.CoinNewsService.ListTopics:output_type -> coinnews.v1.ListTopicsResponse
+	21, // [21:28] is the sub-list for method output_type
+	14, // [14:21] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_coinnews_v1_coinnews_proto_init() }
@@ -1285,15 +1365,15 @@ func file_coinnews_v1_coinnews_proto_init() {
 	if File_coinnews_v1_coinnews_proto != nil {
 		return
 	}
-	file_coinnews_v1_coinnews_proto_msgTypes[3].OneofWrappers = []any{}
-	file_coinnews_v1_coinnews_proto_msgTypes[5].OneofWrappers = []any{}
+	file_coinnews_v1_coinnews_proto_msgTypes[4].OneofWrappers = []any{}
+	file_coinnews_v1_coinnews_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_coinnews_v1_coinnews_proto_rawDesc), len(file_coinnews_v1_coinnews_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   16,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

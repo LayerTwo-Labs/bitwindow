@@ -220,3 +220,42 @@ func TestContinuationChunkBound(t *testing.T) {
 	assert.Equal(t, c.Seq, got.Seq)
 	assert.Equal(t, c.Chunk, got.Chunk)
 }
+
+// TestVector_Reaction matches the worked example in the spec's "Test Vectors" section.
+func TestVector_Reaction(t *testing.T) {
+	r := Reaction{Parent: ItemID{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}, Emoji: "👍"}
+	got, err := EncodeReaction(r)
+	require.NoError(t, err)
+	assert.Equal(t, "434e07"+"0102030405060708090a0b0c"+"04"+"f09f918d", hex.EncodeToString(got))
+
+	tag, msg, err := DecodeMessage(got)
+	require.NoError(t, err)
+	assert.Equal(t, TypeReaction, tag)
+	assert.Equal(t, r, *msg.(*Reaction))
+}
+
+func TestReactionRejectsBadEmoji(t *testing.T) {
+	parent := ItemID{1}
+	for name, emoji := range map[string]string{
+		"empty":     "",
+		"too long":  string(bytes.Repeat([]byte("a"), EmojiMaxLen+1)),
+		"not utf-8": "\xff",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := EncodeReaction(Reaction{Parent: parent, Emoji: emoji})
+			require.Error(t, err)
+
+			payload := append([]byte{'C', 'N', byte(TypeReaction)}, parent[:]...)
+			payload = append(payload, byte(len(emoji)))
+			payload = append(payload, emoji...)
+			_, _, err = DecodeMessage(payload)
+			require.Error(t, err)
+		})
+	}
+	t.Run("trailing bytes", func(t *testing.T) {
+		payload := append([]byte{'C', 'N', byte(TypeReaction)}, parent[:]...)
+		payload = append(payload, 1, 'x', 'y')
+		_, _, err := DecodeMessage(payload)
+		require.Error(t, err)
+	})
+}

@@ -93,6 +93,13 @@ export declare type Item = Message<"coinnews.v1.Item"> & {
    * @generated from field: int64 fee_sats = 19;
    */
   feeSats: bigint;
+
+  /**
+   * Reactions to the item, highest total first.
+   *
+   * @generated from field: repeated coinnews.v1.Reaction reactions = 20;
+   */
+  reactions: Reaction[];
 };
 
 /**
@@ -177,6 +184,13 @@ export declare type ItemJson = {
    * @generated from field: int64 fee_sats = 19;
    */
   feeSats?: string;
+
+  /**
+   * Reactions to the item, highest total first.
+   *
+   * @generated from field: repeated coinnews.v1.Reaction reactions = 20;
+   */
+  reactions?: ReactionJson[];
 };
 
 /**
@@ -252,6 +266,13 @@ export declare type Comment = Message<"coinnews.v1.Comment"> & {
    * @generated from field: int64 fee_sats = 14;
    */
   feeSats: bigint;
+
+  /**
+   * Reactions to the comment, highest total first.
+   *
+   * @generated from field: repeated coinnews.v1.Reaction reactions = 15;
+   */
+  reactions: Reaction[];
 };
 
 /**
@@ -321,6 +342,13 @@ export declare type CommentJson = {
    * @generated from field: int64 fee_sats = 14;
    */
   feeSats?: string;
+
+  /**
+   * Reactions to the comment, highest total first.
+   *
+   * @generated from field: repeated coinnews.v1.Reaction reactions = 15;
+   */
+  reactions?: ReactionJson[];
 };
 
 /**
@@ -328,6 +356,50 @@ export declare type CommentJson = {
  * Use `create(CommentSchema)` to create a new message.
  */
 export declare const CommentSchema: GenMessage<Comment, {jsonType: CommentJson}>;
+
+/**
+ * The fee total of one emoji on an item.
+ *
+ * @generated from message coinnews.v1.Reaction
+ */
+export declare type Reaction = Message<"coinnews.v1.Reaction"> & {
+  /**
+   * @generated from field: string emoji = 1;
+   */
+  emoji: string;
+
+  /**
+   * Sum of the fees of every reaction with this emoji, in sats.
+   *
+   * @generated from field: int64 fee_sats = 2;
+   */
+  feeSats: bigint;
+};
+
+/**
+ * The fee total of one emoji on an item.
+ *
+ * @generated from message coinnews.v1.Reaction
+ */
+export declare type ReactionJson = {
+  /**
+   * @generated from field: string emoji = 1;
+   */
+  emoji?: string;
+
+  /**
+   * Sum of the fees of every reaction with this emoji, in sats.
+   *
+   * @generated from field: int64 fee_sats = 2;
+   */
+  feeSats?: string;
+};
+
+/**
+ * Describes the message coinnews.v1.Reaction.
+ * Use `create(ReactionSchema)` to create a new message.
+ */
+export declare const ReactionSchema: GenMessage<Reaction, {jsonType: ReactionJson}>;
 
 /**
  * @generated from message coinnews.v1.Topic

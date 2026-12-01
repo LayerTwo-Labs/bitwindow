@@ -3,6 +3,7 @@ package coinnews
 import (
 	"errors"
 	"fmt"
+	"unicode/utf8"
 )
 
 // ErrNotCoinNews indicates the payload's leading bytes don't match the
@@ -19,7 +20,7 @@ var ErrUnknownTypeTag = errors.New("coinnews: unknown type tag")
 
 // DecodeMessage classifies the payload and returns one of:
 //
-//	*TopicCreation, *Story, *Comment, *Continuation
+//	*TopicCreation, *Story, *Comment, *Continuation, *Reaction
 //
 // plus the TypeTag for switch-friendly dispatch. Returns ErrNotCoinNews
 // for non-CoinNews traffic; any other error means the bytes claimed to
@@ -47,6 +48,9 @@ func DecodeMessage(payload []byte) (TypeTag, any, error) {
 	case TypeContinuation:
 		c, err := decodeContinuation(body)
 		return tag, c, err
+	case TypeReaction:
+		r, err := decodeReaction(body)
+		return tag, r, err
 	default:
 		// Unknown TypeTag: the magic matched, so the publisher
 		// intended this as a CoinNews message, but we don't know how
@@ -154,4 +158,38 @@ func decodeContinuation(b []byte) (*Continuation, error) {
 	c.Seq = b[ItemIDLen]
 	c.Chunk = append([]byte{}, b[ItemIDLen+1:]...)
 	return &c, nil
+}
+
+func decodeReaction(b []byte) (*Reaction, error) {
+	if len(b) < ItemIDLen+1 {
+		return nil, fmt.Errorf("coinnews: reaction truncated")
+	}
+	var r Reaction
+	copy(r.Parent[:], b[:ItemIDLen])
+	rest := b[ItemIDLen:]
+	n, consumed, err := decodeCompactSize(rest)
+	if err != nil {
+		return nil, fmt.Errorf("coinnews: emoji length: %w", err)
+	}
+	rest = rest[consumed:]
+	if uint64(len(rest)) != n {
+		return nil, fmt.Errorf("coinnews: emoji is %d bytes, want %d", len(rest), n)
+	}
+	r.Emoji = string(rest)
+	if err := checkEmoji(r.Emoji); err != nil {
+		return nil, err
+	}
+	return &r, nil
+}
+
+func checkEmoji(e string) error {
+	switch {
+	case e == "":
+		return fmt.Errorf("coinnews: empty emoji")
+	case len(e) > EmojiMaxLen:
+		return fmt.Errorf("coinnews: emoji is %d bytes, max %d", len(e), EmojiMaxLen)
+	case !utf8.ValidString(e):
+		return fmt.Errorf("coinnews: emoji is not valid UTF-8")
+	}
+	return nil
 }
