@@ -34,11 +34,10 @@ class _MiscAPI extends MockMiscAPI {
   Future<CommentNewsResponse> commentNews(
     String parentId,
     String body, {
+    required int feeSats,
     String? url,
     String? lang,
     String? replyQuote,
-    int? feeSatPerVbyte,
-    int? feeSats,
   }) async {
     if (failPost) {
       throw BitwindowException('could not comment on news: the node does not answer');
@@ -67,6 +66,7 @@ class _MiscAPI extends MockMiscAPI {
     bool nsfw = false,
     String topicName = '',
     int retentionDays = 0,
+    String emoji = '',
   }) async {
     estimated.add(body);
     if (failEstimate) {

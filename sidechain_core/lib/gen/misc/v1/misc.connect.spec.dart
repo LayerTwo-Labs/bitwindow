@@ -83,6 +83,14 @@ abstract final class MiscService {
     miscv1misc.ListCommentsResponse.new,
   );
 
+  /// Broadcasts a Reaction (CoinNews Reaction, 0x07) on an Item.
+  static const reactNews = connect.Spec(
+    '/$name/ReactNews',
+    connect.StreamType.unary,
+    miscv1misc.ReactNewsRequest.new,
+    miscv1misc.ReactNewsResponse.new,
+  );
+
   /// The fee that the active wallet pays for a story, a comment or a topic with no fee
   /// choice. Broadcasts nothing.
   static const estimateNewsFee = connect.Spec(

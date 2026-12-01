@@ -1392,16 +1392,21 @@ abstract class MiscAPI {
     bool nsfw = false,
     String topicName = '',
     int retentionDays = 0,
+    String emoji = '',
   });
+
+  /// Comments on a story or a comment. The fee must be at least the fee of the root story.
   Future<CommentNewsResponse> commentNews(
     String parentId,
     String body, {
+    required int feeSats,
     String? url,
     String? lang,
     String? replyQuote,
-    int? feeSatPerVbyte,
-    int? feeSats,
   });
+
+  /// Adds feeSats to the total of the emoji on an item.
+  Future<ReactNewsResponse> reactNews(String parentId, String emoji, {required int feeSats});
   Future<ListCommentsResponse> listComments(String itemId);
   Future<TimestampFileResponse> timestampFile(String filename, List<int> fileData);
   Future<List<FileTimestamp>> listTimestamps();
@@ -1479,6 +1484,7 @@ class _MiscAPILive implements MiscAPI {
     bool nsfw = false,
     String topicName = '',
     int retentionDays = 0,
+    String emoji = '',
   }) async {
     try {
       final response = await _client.estimateNewsFee(
@@ -1491,6 +1497,7 @@ class _MiscAPILive implements MiscAPI {
           nsfw: nsfw,
           topicName: topicName,
           retentionDays: retentionDays,
+          emoji: emoji,
         ),
       );
       return NewsFeeEstimate(
@@ -1508,16 +1515,16 @@ class _MiscAPILive implements MiscAPI {
   Future<CommentNewsResponse> commentNews(
     String parentId,
     String body, {
+    required int feeSats,
     String? url,
     String? lang,
     String? replyQuote,
-    int? feeSatPerVbyte,
-    int? feeSats,
   }) async {
     try {
       final request = CommentNewsRequest()
         ..parentId = parentId
-        ..body = body;
+        ..body = body
+        ..feeSats = Int64(feeSats);
       if (url != null) {
         request.url = url;
       }
@@ -1528,16 +1535,21 @@ class _MiscAPILive implements MiscAPI {
         request.replyQuote = replyQuote;
       }
 
-      if (feeSatPerVbyte != null) {
-        request.feeSatPerVbyte = Int64(feeSatPerVbyte);
-      } else if (feeSats != null) {
-        request.feeSats = Int64(feeSats);
-      }
-
-      final response = await _client.commentNews(request);
-      return response;
+      return await _client.commentNews(request);
     } catch (e) {
       final error = 'could not comment on news: ${extractConnectException(e)}';
+      throw BitwindowException(error);
+    }
+  }
+
+  @override
+  Future<ReactNewsResponse> reactNews(String parentId, String emoji, {required int feeSats}) async {
+    try {
+      return await _client.reactNews(
+        ReactNewsRequest(parentId: parentId, emoji: emoji, feeSats: Int64(feeSats)),
+      );
+    } catch (e) {
+      final error = 'could not react to news: ${extractConnectException(e)}';
       throw BitwindowException(error);
     }
   }

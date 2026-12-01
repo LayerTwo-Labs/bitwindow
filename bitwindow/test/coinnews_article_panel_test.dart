@@ -26,6 +26,7 @@ class _MiscAPI extends MockMiscAPI {
     bool nsfw = false,
     String topicName = '',
     int retentionDays = 0,
+    String emoji = '',
   }) async => NewsFeeEstimate(vsize: 263, feeSatPerVbyte: 21, feeSats: 5544);
 }
 

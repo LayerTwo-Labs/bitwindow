@@ -105,6 +105,35 @@ func indexCoinNewsPayload(ctx context.Context, db *sql.DB, data []byte, pos cnst
 			dropMsg(ctx, pos, "comment parent unresolvable", nil)
 			return nil
 		}
+		story, ok, err := cnstore.RootStory(ctx, db, m.Parent)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			dropMsg(ctx, pos, "comment has no root story", nil)
+			return nil
+		}
+		fee, err := cnstore.TxFee(ctx, db, pos.TxID)
+		if err != nil {
+			return err
+		}
+		var body string
+		if t := codec.FindFirst(m.TLVs, codec.TLVBody); t != nil {
+			body = string(t.Value)
+		}
+		if err := codec.CheckComment(story, fee, body); err != nil {
+			dropMsg(ctx, pos, "comment breaks the story rules", err)
+			return nil
+		}
+	case *codec.Reaction:
+		parent, ok, err := cnstore.ResolveItem(ctx, db, m.Parent)
+		if err != nil {
+			return err
+		}
+		if !ok || !parent.Before(self) {
+			dropMsg(ctx, pos, "reaction parent unresolvable", nil)
+			return nil
+		}
 	case *codec.Continuation:
 		// §9: continuations live in the head's tx or a later tx in the
 		// same block, after the head in scan order.
@@ -112,7 +141,7 @@ func indexCoinNewsPayload(ctx context.Context, db *sql.DB, data []byte, pos cnst
 		if err != nil {
 			return err
 		}
-		if !ok || head.BlockHeight != pos.BlockHeight || !head.Before(self) {
+		if !ok || head.TypeTag != codec.TypeStory || head.BlockHeight != pos.BlockHeight || !head.Before(self) {
 			dropMsg(ctx, pos, "continuation head unresolvable", nil)
 			return nil
 		}
@@ -267,6 +296,7 @@ func purgeCoinNewsAtOrAboveTx(ctx context.Context, tx *sql.Tx, fromHeight uint32
 	stmts := []string{
 		`DELETE FROM cn_stories       WHERE item_id IN (SELECT item_id FROM cn_items WHERE block_height >= ?)`,
 		`DELETE FROM cn_comments      WHERE item_id IN (SELECT item_id FROM cn_items WHERE block_height >= ?)`,
+		`DELETE FROM cn_reactions     WHERE item_id IN (SELECT item_id FROM cn_items WHERE block_height >= ?)`,
 		`DELETE FROM cn_continuations WHERE block_height >= ?`,
 		// An empty txid marks a local bootstrap row, not a creation on chain.
 		// No block replays it, so a delete here loses it for good.

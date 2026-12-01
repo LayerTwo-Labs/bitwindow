@@ -31,6 +31,7 @@ abstract class MiscServiceBase extends $pb.GeneratedService {
   $async.Future<$2.ListCoinNewsResponse> listCoinNews($pb.ServerContext ctx, $2.ListCoinNewsRequest request);
   $async.Future<$2.CommentNewsResponse> commentNews($pb.ServerContext ctx, $2.CommentNewsRequest request);
   $async.Future<$2.ListCommentsResponse> listComments($pb.ServerContext ctx, $2.ListCommentsRequest request);
+  $async.Future<$2.ReactNewsResponse> reactNews($pb.ServerContext ctx, $2.ReactNewsRequest request);
   $async.Future<$2.EstimateNewsFeeResponse> estimateNewsFee($pb.ServerContext ctx, $2.EstimateNewsFeeRequest request);
   $async.Future<$2.TimestampFileResponse> timestampFile($pb.ServerContext ctx, $2.TimestampFileRequest request);
   $async.Future<$2.ListTimestampsResponse> listTimestamps($pb.ServerContext ctx, $1.Empty request);
@@ -56,6 +57,8 @@ abstract class MiscServiceBase extends $pb.GeneratedService {
         return $2.CommentNewsRequest();
       case 'ListComments':
         return $2.ListCommentsRequest();
+      case 'ReactNews':
+        return $2.ReactNewsRequest();
       case 'EstimateNewsFee':
         return $2.EstimateNewsFeeRequest();
       case 'TimestampFile':
@@ -90,6 +93,8 @@ abstract class MiscServiceBase extends $pb.GeneratedService {
         return commentNews(ctx, request as $2.CommentNewsRequest);
       case 'ListComments':
         return listComments(ctx, request as $2.ListCommentsRequest);
+      case 'ReactNews':
+        return reactNews(ctx, request as $2.ReactNewsRequest);
       case 'EstimateNewsFee':
         return estimateNewsFee(ctx, request as $2.EstimateNewsFeeRequest);
       case 'TimestampFile':

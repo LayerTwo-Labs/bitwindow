@@ -30,6 +30,9 @@ type RemoteCoinNews interface {
 	// ListThread returns each comment under the root item. It returns
 	// ErrNoIndexer when the network publishes none.
 	ListThread(ctx context.Context, rootIDHex string) ([]RemoteComment, error)
+	// GetItem returns one story, false when the indexer has none. It returns
+	// ErrNoIndexer when the network publishes none.
+	GetItem(ctx context.Context, itemIDHex string) (RemoteItem, bool, error)
 }
 
 // RemoteItem is one indexed CoinNews story as the indexer renders it.
@@ -46,6 +49,14 @@ type RemoteItem struct {
 	FeeSats     int64
 	TxID        string
 	Vout        uint32
+	// Reactions to the story, highest total first.
+	Reactions []RemoteReaction
+}
+
+// RemoteReaction is the fee total of one emoji on an item.
+type RemoteReaction struct {
+	Emoji   string
+	FeeSats int64
 }
 
 // RemoteComment is one indexed CoinNews comment as the indexer renders it.
@@ -157,22 +168,46 @@ func (r *connectRemote) ListFrontPage(ctx context.Context, topicHex string, limi
 
 	out := make([]RemoteItem, len(res.Items))
 	for i, item := range res.Items {
-		out[i] = RemoteItem{
-			ItemIDHex:   item.ItemIdHex,
-			TopicHex:    item.TopicHex,
-			Headline:    item.Headline,
-			URL:         item.Url,
-			Body:        item.Body,
-			Subtype:     int32(item.Subtype),
-			NSFW:        item.Nsfw,
-			BlockHeight: item.BlockHeight,
-			BlockTime:   item.BlockTime.AsTime(),
-			FeeSats:     item.FeeSats,
-			TxID:        item.Txid,
-			Vout:        item.Vout,
-		}
+		out[i] = remoteItem(item)
 	}
 	return out, nil
+}
+
+func (r *connectRemote) GetItem(ctx context.Context, itemIDHex string) (RemoteItem, bool, error) {
+	client := r.resolve(ctx)
+	if client == nil {
+		return RemoteItem{}, false, ErrNoIndexer
+	}
+	res, err := client.GetItem(ctx, &coinnewsv1.GetItemRequest{ItemIdHex: itemIDHex})
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return RemoteItem{}, false, nil
+	}
+	if err != nil {
+		return RemoteItem{}, false, err
+	}
+	return remoteItem(res.Item), true, nil
+}
+
+func remoteItem(item *coinnewsv1.Item) RemoteItem {
+	reactions := make([]RemoteReaction, len(item.Reactions))
+	for i, r := range item.Reactions {
+		reactions[i] = RemoteReaction{Emoji: r.Emoji, FeeSats: r.FeeSats}
+	}
+	return RemoteItem{
+		ItemIDHex:   item.ItemIdHex,
+		TopicHex:    item.TopicHex,
+		Headline:    item.Headline,
+		URL:         item.Url,
+		Body:        item.Body,
+		Subtype:     int32(item.Subtype),
+		NSFW:        item.Nsfw,
+		BlockHeight: item.BlockHeight,
+		BlockTime:   item.BlockTime.AsTime(),
+		FeeSats:     item.FeeSats,
+		TxID:        item.Txid,
+		Vout:        item.Vout,
+		Reactions:   reactions,
+	}
 }
 
 func (r *connectRemote) ListThread(ctx context.Context, rootIDHex string) ([]RemoteComment, error) {

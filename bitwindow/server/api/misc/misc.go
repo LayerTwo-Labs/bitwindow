@@ -235,6 +235,9 @@ func newsPayloadFor(req *miscv1.EstimateNewsFeeRequest) ([]byte, error) {
 	case miscv1.NewsAction_NEWS_ACTION_TOPIC:
 		return topicPayload(opreturns.TopicID{}, req.TopicName, req.RetentionDays)
 
+	case miscv1.NewsAction_NEWS_ACTION_REACTION:
+		return codec.EncodeReaction(codec.Reaction{Emoji: req.Emoji})
+
 	case miscv1.NewsAction_NEWS_ACTION_UNSPECIFIED:
 		return nil, errors.New("action must be set")
 
@@ -406,12 +409,32 @@ func (s *Server) ListCoinNews(ctx context.Context, req *miscv1.ListCoinNewsReque
 		)
 	})
 	local := lo.GroupBy(indexed, func(n opreturns.CoinNews) opreturns.TopicID { return n.Topic })
+	rules, err := cnstore.StoryRulesOf(ctx, s.database)
+	if err != nil {
+		return nil, err
+	}
+	reactions, err := cnstore.ListReactions(ctx, s.database)
+	if err != nil {
+		return nil, err
+	}
+	toProto := func(n opreturns.CoinNews) *miscv1.CoinNews {
+		story := coinNewsToProto(n, 0)
+		rule, found := rules[n.ItemID]
+		if !found {
+			rule = codec.StoryRules{Headline: n.Headline, Body: n.Content}
+		}
+		story.MaxCommentChars = int32(rule.MaxCommentLen())
+		story.Reactions = lo.Map(reactions[n.ItemID], func(r cnstore.Reaction, _ int) *miscv1.Reaction {
+			return &miscv1.Reaction{Emoji: r.Emoji, FeeSats: r.FeeSats}
+		})
+		return story
+	}
 
 	var out []rankedStory
 	var indexerErr error
 	for _, topic := range topics {
 		news := lo.Map(local[topic], func(n opreturns.CoinNews, i int) rankedStory {
-			return rankedStory{story: coinNewsToProto(n, i), height: n.BlockHeight}
+			return rankedStory{story: toProto(n), height: n.BlockHeight}
 		})
 		var items []engines.RemoteItem
 		items, indexerErr = s.indexerItems(ctx, topic, retention[topic], indexerErr)
@@ -421,7 +444,7 @@ func (s *Server) ListCoinNews(ctx context.Context, req *miscv1.ListCoinNewsReque
 		})
 		for _, story := range pending {
 			if story.Topic == topic && !confirmed[fmt.Sprintf("%s:%d", story.TxID, story.Vout)] {
-				news = append(news, rankedStory{story: coinNewsToProto(story, 0)})
+				news = append(news, rankedStory{story: toProto(story)})
 			}
 		}
 		rankCoinNews(news)
@@ -457,8 +480,25 @@ func mergeStories(local, remote []rankedStory) []rankedStory {
 		if l.story.FeeSats == 0 {
 			l.story.FeeSats = r.story.FeeSats
 		}
+		l.story.Reactions = mergeReactions(l.story.Reactions, r.story.Reactions)
 	}
 	return local
+}
+
+// mergeReactions keeps the higher total of each emoji: one source can lag the other.
+func mergeReactions(local, remote []*miscv1.Reaction) []*miscv1.Reaction {
+	totals := map[string]int64{}
+	for _, r := range slices.Concat(local, remote) {
+		totals[r.Emoji] = max(totals[r.Emoji], r.FeeSats)
+	}
+	out := make([]*miscv1.Reaction, 0, len(totals))
+	for emoji, fee := range totals {
+		out = append(out, &miscv1.Reaction{Emoji: emoji, FeeSats: fee})
+	}
+	slices.SortFunc(out, func(a, b *miscv1.Reaction) int {
+		return cmp.Or(cmp.Compare(b.FeeSats, a.FeeSats), strings.Compare(a.Emoji, b.Emoji))
+	})
+	return out
 }
 
 // remoteCoinNewsPages is the number of indexer pages that one topic can take.
@@ -543,6 +583,10 @@ func rankCoinNews(news []rankedStory) {
 
 func remoteCoinNewsToProto(item engines.RemoteItem, _ int) *miscv1.CoinNews {
 	return &miscv1.CoinNews{
+		MaxCommentChars: int32(codec.StoryRules{Headline: item.Headline, Body: item.Body}.MaxCommentLen()),
+		Reactions: lo.Map(item.Reactions, func(r engines.RemoteReaction, _ int) *miscv1.Reaction {
+			return &miscv1.Reaction{Emoji: r.Emoji, FeeSats: r.FeeSats}
+		}),
 		Topic:      item.TopicHex,
 		Headline:   codec.Line(item.Headline),
 		Content:    codec.Text(item.Body),
@@ -590,6 +634,16 @@ func (s *Server) CommentNews(ctx context.Context, req *miscv1.CommentNewsRequest
 		err := errors.New("comment must have a body or url")
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
+	if req.FeeSats == 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "fee_sats must be set")
+	}
+	story, err := s.rootStory(ctx, parent)
+	if err != nil {
+		return nil, err
+	}
+	if err := codec.CheckComment(story, int64(req.FeeSats), strings.TrimSpace(req.Body)); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
 
 	priv, xpk, err := cnstore.LoadOrCreateIdentity(ctx, s.database)
 	if err != nil {
@@ -614,7 +668,7 @@ func (s *Server) CommentNews(ctx context.Context, req *miscv1.CommentNewsRequest
 		return nil, fmt.Errorf("comment news: encode comment: %w", err)
 	}
 
-	txid, err := s.walletEngine.BroadcastOpReturn(ctx, commentBytes, req.FeeSatPerVbyte, req.FeeSats)
+	txid, err := s.walletEngine.BroadcastOpReturn(ctx, commentBytes, 0, req.FeeSats)
 	if err != nil {
 		return nil, fmt.Errorf("comment news: %w", err)
 	}
@@ -627,6 +681,47 @@ func (s *Server) CommentNews(ctx context.Context, req *miscv1.CommentNewsRequest
 	return &miscv1.CommentNewsResponse{
 		Txid: txid,
 	}, nil
+}
+
+// rootStory finds the story at the top of the parent chain, in the local index
+// or else at the indexer.
+func (s *Server) rootStory(ctx context.Context, parent codec.ItemID) (codec.StoryRules, error) {
+	story, found, err := cnstore.RootStory(ctx, s.database, parent)
+	if err != nil {
+		return codec.StoryRules{}, err
+	}
+	if found {
+		return story, nil
+	}
+	item, found, err := s.remoteCoinNews.GetItem(ctx, parent.String())
+	if err != nil && !errors.Is(err, engines.ErrNoIndexer) {
+		return codec.StoryRules{}, fmt.Errorf("read the story at the indexer: %w", err)
+	}
+	if !found {
+		return codec.StoryRules{}, connect.NewError(connect.CodeFailedPrecondition, "the story is not in a block yet")
+	}
+	return codec.StoryRules{FeeSats: item.FeeSats, Headline: item.Headline, Body: item.Body}, nil
+}
+
+// ReactNews implements miscv1connect.MiscServiceHandler.
+func (s *Server) ReactNews(ctx context.Context, req *miscv1.ReactNewsRequest) (*miscv1.ReactNewsResponse, error) {
+	parent, err := parseItemID(req.ParentId, "parent_id")
+	if err != nil {
+		return nil, err
+	}
+	if req.FeeSats == 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "fee_sats must be set")
+	}
+	payload, err := codec.EncodeReaction(codec.Reaction{Parent: parent, Emoji: req.Emoji})
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
+	txid, err := s.walletEngine.BroadcastOpReturn(ctx, payload, 0, req.FeeSats)
+	if err != nil {
+		return nil, fmt.Errorf("react news: %w", err)
+	}
+	zerolog.Ctx(ctx).Info().Str("parent_id", req.ParentId).Str("txid", txid).Msg("broadcast reaction transaction")
+	return &miscv1.ReactNewsResponse{Txid: txid}, nil
 }
 
 // commentTLVs builds the trailing TLV section for a comment from the

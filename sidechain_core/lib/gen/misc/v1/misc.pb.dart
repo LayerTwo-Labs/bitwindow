@@ -913,6 +913,7 @@ class EstimateNewsFeeRequest extends $pb.GeneratedMessage {
     $core.bool? nsfw,
     $core.String? topicName,
     $core.int? retentionDays,
+    $core.String? emoji,
   }) {
     final result = EstimateNewsFeeRequest._();
     if (action != null) result.action = action;
@@ -924,6 +925,7 @@ class EstimateNewsFeeRequest extends $pb.GeneratedMessage {
     if (nsfw != null) result.nsfw = nsfw;
     if (topicName != null) result.topicName = topicName;
     if (retentionDays != null) result.retentionDays = retentionDays;
+    if (emoji != null) result.emoji = emoji;
     return result;
   }
 
@@ -948,6 +950,7 @@ class EstimateNewsFeeRequest extends $pb.GeneratedMessage {
     ..aOB(7, _omitFieldNames ? '' : 'nsfw')
     ..aOS(8, _omitFieldNames ? '' : 'topicName')
     ..aI(9, _omitFieldNames ? '' : 'retentionDays')
+    ..aOS(10, _omitFieldNames ? '' : 'emoji')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1053,6 +1056,16 @@ class EstimateNewsFeeRequest extends $pb.GeneratedMessage {
   $core.bool hasRetentionDays() => $_has(8);
   @$pb.TagNumber(9)
   void clearRetentionDays() => $_clearField(9);
+
+  /// Reaction field that changes the size of the payload.
+  @$pb.TagNumber(10)
+  $core.String get emoji => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set emoji($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasEmoji() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearEmoji() => $_clearField(10);
 }
 
 class EstimateNewsFeeResponse extends $pb.GeneratedMessage {
@@ -1204,6 +1217,8 @@ class CoinNews extends $pb.GeneratedMessage {
     $core.int? vout,
     $core.bool? outdated,
     $core.bool? pending,
+    $core.Iterable<Reaction>? reactions,
+    $core.int? maxCommentChars,
   }) {
     final result = CoinNews._();
     if (id != null) result.id = id;
@@ -1220,6 +1235,8 @@ class CoinNews extends $pb.GeneratedMessage {
     if (vout != null) result.vout = vout;
     if (outdated != null) result.outdated = outdated;
     if (pending != null) result.pending = pending;
+    if (reactions != null) result.reactions.addAll(reactions);
+    if (maxCommentChars != null) result.maxCommentChars = maxCommentChars;
     return result;
   }
 
@@ -1247,6 +1264,8 @@ class CoinNews extends $pb.GeneratedMessage {
     ..aI(15, _omitFieldNames ? '' : 'vout', fieldType: $pb.PbFieldType.OU3)
     ..aOB(16, _omitFieldNames ? '' : 'outdated')
     ..aOB(17, _omitFieldNames ? '' : 'pending')
+    ..pPM<Reaction>(18, _omitFieldNames ? '' : 'reactions', subBuilder: Reaction.$_createMessage)
+    ..aI(19, _omitFieldNames ? '' : 'maxCommentChars')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1404,6 +1423,86 @@ class CoinNews extends $pb.GeneratedMessage {
   $core.bool hasPending() => $_has(13);
   @$pb.TagNumber(17)
   void clearPending() => $_clearField(17);
+
+  /// Reactions to the story, highest total first.
+  @$pb.TagNumber(18)
+  $pb.PbList<Reaction> get reactions => $_getList(14);
+
+  /// The most characters a comment on this story can hold (spec §7.1).
+  @$pb.TagNumber(19)
+  $core.int get maxCommentChars => $_getIZ(15);
+  @$pb.TagNumber(19)
+  set maxCommentChars($core.int value) => $_setSignedInt32(15, value);
+  @$pb.TagNumber(19)
+  $core.bool hasMaxCommentChars() => $_has(15);
+  @$pb.TagNumber(19)
+  void clearMaxCommentChars() => $_clearField(19);
+}
+
+/// The fee total of one emoji on an item.
+class Reaction extends $pb.GeneratedMessage {
+  factory Reaction({
+    $core.String? emoji,
+    $fixnum.Int64? feeSats,
+  }) {
+    final result = Reaction._();
+    if (emoji != null) result.emoji = emoji;
+    if (feeSats != null) result.feeSats = feeSats;
+    return result;
+  }
+
+  Reaction._();
+
+  factory Reaction.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Reaction()..mergeFromBuffer(data, registry);
+  factory Reaction.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Reaction()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'Reaction',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'misc.v1'), createEmptyInstance: Reaction.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'emoji')
+    ..aInt64(2, _omitFieldNames ? '' : 'feeSats')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Reaction clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Reaction copyWith(void Function(Reaction) updates) =>
+      super.copyWith((message) => updates(message as Reaction)) as Reaction;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Reaction() / Reaction.new instead')
+  static Reaction create() => Reaction._();
+  static $pb.GeneratedMessage $_createMessage() => Reaction._();
+  @$core.override
+  Reaction createEmptyInstance() => Reaction._();
+  @$core.pragma('dart2js:noInline')
+  static Reaction getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<Reaction>(Reaction.$_createMessage);
+  static Reaction? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get emoji => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set emoji($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEmoji() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEmoji() => $_clearField(1);
+
+  /// Sum of the fees of every reaction with this emoji.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get feeSats => $_getI64(1);
+  @$pb.TagNumber(2)
+  set feeSats($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFeeSats() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFeeSats() => $_clearField(2);
 }
 
 class ListCoinNewsResponse extends $pb.GeneratedMessage {
@@ -1474,7 +1573,6 @@ class CommentNewsRequest extends $pb.GeneratedMessage {
     $core.String? url,
     $core.String? lang,
     $core.String? replyQuote,
-    $fixnum.Int64? feeSatPerVbyte,
     $fixnum.Int64? feeSats,
   }) {
     final result = CommentNewsRequest._();
@@ -1483,7 +1581,6 @@ class CommentNewsRequest extends $pb.GeneratedMessage {
     if (url != null) result.url = url;
     if (lang != null) result.lang = lang;
     if (replyQuote != null) result.replyQuote = replyQuote;
-    if (feeSatPerVbyte != null) result.feeSatPerVbyte = feeSatPerVbyte;
     if (feeSats != null) result.feeSats = feeSats;
     return result;
   }
@@ -1505,8 +1602,6 @@ class CommentNewsRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'url')
     ..aOS(4, _omitFieldNames ? '' : 'lang')
     ..aOS(5, _omitFieldNames ? '' : 'replyQuote')
-    ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'feeSatPerVbyte', $pb.PbFieldType.OU6,
-        defaultOrMaker: $fixnum.Int64.ZERO)
     ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'feeSats', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
@@ -1577,22 +1672,13 @@ class CommentNewsRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   void clearReplyQuote() => $_clearField(5);
 
-  /// Fee options - exactly one should be set (0 = use Core's estimate)
-  @$pb.TagNumber(6)
-  $fixnum.Int64 get feeSatPerVbyte => $_getI64(5);
-  @$pb.TagNumber(6)
-  set feeSatPerVbyte($fixnum.Int64 value) => $_setInt64(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasFeeSatPerVbyte() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearFeeSatPerVbyte() => $_clearField(6);
-
+  /// Fee of the comment. It must be at least the fee of the root story (spec §7.1).
   @$pb.TagNumber(7)
-  $fixnum.Int64 get feeSats => $_getI64(6);
+  $fixnum.Int64 get feeSats => $_getI64(5);
   @$pb.TagNumber(7)
-  set feeSats($fixnum.Int64 value) => $_setInt64(6, value);
+  set feeSats($fixnum.Int64 value) => $_setInt64(5, value);
   @$pb.TagNumber(7)
-  $core.bool hasFeeSats() => $_has(6);
+  $core.bool hasFeeSats() => $_has(5);
   @$pb.TagNumber(7)
   void clearFeeSats() => $_clearField(7);
 }
@@ -1640,6 +1726,140 @@ class CommentNewsResponse extends $pb.GeneratedMessage {
   static CommentNewsResponse getDefault() =>
       _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<CommentNewsResponse>(CommentNewsResponse.$_createMessage);
   static CommentNewsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get txid => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set txid($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTxid() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTxid() => $_clearField(1);
+}
+
+class ReactNewsRequest extends $pb.GeneratedMessage {
+  factory ReactNewsRequest({
+    $core.String? parentId,
+    $core.String? emoji,
+    $fixnum.Int64? feeSats,
+  }) {
+    final result = ReactNewsRequest._();
+    if (parentId != null) result.parentId = parentId;
+    if (emoji != null) result.emoji = emoji;
+    if (feeSats != null) result.feeSats = feeSats;
+    return result;
+  }
+
+  ReactNewsRequest._();
+
+  factory ReactNewsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReactNewsRequest()..mergeFromBuffer(data, registry);
+  factory ReactNewsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReactNewsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ReactNewsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'misc.v1'),
+      createEmptyInstance: ReactNewsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'parentId')
+    ..aOS(2, _omitFieldNames ? '' : 'emoji')
+    ..a<$fixnum.Int64>(3, _omitFieldNames ? '' : 'feeSats', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReactNewsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReactNewsRequest copyWith(void Function(ReactNewsRequest) updates) =>
+      super.copyWith((message) => updates(message as ReactNewsRequest)) as ReactNewsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ReactNewsRequest() / ReactNewsRequest.new instead')
+  static ReactNewsRequest create() => ReactNewsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ReactNewsRequest._();
+  @$core.override
+  ReactNewsRequest createEmptyInstance() => ReactNewsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ReactNewsRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ReactNewsRequest>(ReactNewsRequest.$_createMessage);
+  static ReactNewsRequest? _defaultInstance;
+
+  /// Hex-encoded 12-byte ItemID of the story or comment.
+  @$pb.TagNumber(1)
+  $core.String get parentId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set parentId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasParentId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearParentId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get emoji => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set emoji($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEmoji() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEmoji() => $_clearField(2);
+
+  /// Fee of the reaction. It adds to the total of the emoji.
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get feeSats => $_getI64(2);
+  @$pb.TagNumber(3)
+  set feeSats($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFeeSats() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFeeSats() => $_clearField(3);
+}
+
+class ReactNewsResponse extends $pb.GeneratedMessage {
+  factory ReactNewsResponse({
+    $core.String? txid,
+  }) {
+    final result = ReactNewsResponse._();
+    if (txid != null) result.txid = txid;
+    return result;
+  }
+
+  ReactNewsResponse._();
+
+  factory ReactNewsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReactNewsResponse()..mergeFromBuffer(data, registry);
+  factory ReactNewsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReactNewsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ReactNewsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'misc.v1'),
+      createEmptyInstance: ReactNewsResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'txid')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReactNewsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReactNewsResponse copyWith(void Function(ReactNewsResponse) updates) =>
+      super.copyWith((message) => updates(message as ReactNewsResponse)) as ReactNewsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ReactNewsResponse() / ReactNewsResponse.new instead')
+  static ReactNewsResponse create() => ReactNewsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ReactNewsResponse._();
+  @$core.override
+  ReactNewsResponse createEmptyInstance() => ReactNewsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ReactNewsResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ReactNewsResponse>(ReactNewsResponse.$_createMessage);
+  static ReactNewsResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
   $core.String get txid => $_getSZ(0);
@@ -2451,6 +2671,10 @@ class MiscServiceApi {
   /// Returns the full reply thread rooted at an Item, highest fee first.
   $async.Future<ListCommentsResponse> listComments($pb.ClientContext? ctx, ListCommentsRequest request) =>
       _client.invoke<ListCommentsResponse>(ctx, 'MiscService', 'ListComments', request, ListCommentsResponse());
+
+  /// Broadcasts a Reaction (CoinNews Reaction, 0x07) on an Item.
+  $async.Future<ReactNewsResponse> reactNews($pb.ClientContext? ctx, ReactNewsRequest request) =>
+      _client.invoke<ReactNewsResponse>(ctx, 'MiscService', 'ReactNews', request, ReactNewsResponse());
 
   /// The fee that the active wallet pays for a story, a comment or a topic with no fee
   /// choice. Broadcasts nothing.

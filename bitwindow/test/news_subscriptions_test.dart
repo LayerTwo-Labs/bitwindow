@@ -29,6 +29,7 @@ class RecordingMisc extends MockMiscAPI {
     bool nsfw = false,
     String topicName = '',
     int retentionDays = 0,
+    String emoji = '',
   }) async {
     expect(action, NewsAction.NEWS_ACTION_TOPIC);
     priced.add((topicName, retentionDays));

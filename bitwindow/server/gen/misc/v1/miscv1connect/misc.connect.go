@@ -45,6 +45,8 @@ const (
 	MiscServiceCommentNewsProcedure = "/misc.v1.MiscService/CommentNews"
 	// MiscServiceListCommentsProcedure is the procedure name of the MiscService's ListComments RPC.
 	MiscServiceListCommentsProcedure = "/misc.v1.MiscService/ListComments"
+	// MiscServiceReactNewsProcedure is the procedure name of the MiscService's ReactNews RPC.
+	MiscServiceReactNewsProcedure = "/misc.v1.MiscService/ReactNews"
 	// MiscServiceEstimateNewsFeeProcedure is the procedure name of the MiscService's EstimateNewsFee
 	// RPC.
 	MiscServiceEstimateNewsFeeProcedure = "/misc.v1.MiscService/EstimateNewsFee"
@@ -121,6 +123,13 @@ var (
 			Procedure:  MiscServiceListCommentsProcedure,
 		}
 	})
+	miscServiceReactNewsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_misc_v1_misc_proto.Services().ByName("MiscService").Methods().ByName("ReactNews"),
+			Procedure:  MiscServiceReactNewsProcedure,
+		}
+	})
 	miscServiceEstimateNewsFeeSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -169,6 +178,8 @@ type MiscServiceClient interface {
 	CommentNews(context.Context, *v1.CommentNewsRequest) (*v1.CommentNewsResponse, error)
 	// Returns the full reply thread rooted at an Item, highest fee first.
 	ListComments(context.Context, *v1.ListCommentsRequest) (*v1.ListCommentsResponse, error)
+	// Broadcasts a Reaction (CoinNews Reaction, 0x07) on an Item.
+	ReactNews(context.Context, *v1.ReactNewsRequest) (*v1.ReactNewsResponse, error)
 	// The fee that the active wallet pays for a story, a comment or a topic with no fee
 	// choice. Broadcasts nothing.
 	EstimateNewsFee(context.Context, *v1.EstimateNewsFeeRequest) (*v1.EstimateNewsFeeResponse, error)
@@ -202,6 +213,8 @@ type MiscServiceHandler interface {
 	CommentNews(context.Context, *v1.CommentNewsRequest) (*v1.CommentNewsResponse, error)
 	// Returns the full reply thread rooted at an Item, highest fee first.
 	ListComments(context.Context, *v1.ListCommentsRequest) (*v1.ListCommentsResponse, error)
+	// Broadcasts a Reaction (CoinNews Reaction, 0x07) on an Item.
+	ReactNews(context.Context, *v1.ReactNewsRequest) (*v1.ReactNewsResponse, error)
 	// The fee that the active wallet pays for a story, a comment or a topic with no fee
 	// choice. Broadcasts nothing.
 	EstimateNewsFee(context.Context, *v1.EstimateNewsFeeRequest) (*v1.EstimateNewsFeeResponse, error)
@@ -224,6 +237,7 @@ func RegisterMiscServiceHandler(server *connect.Server, svc MiscServiceHandler) 
 		connect.Method{Spec: miscServiceListCoinNewsSpec(), Handler: adapter.listCoinNews},
 		connect.Method{Spec: miscServiceCommentNewsSpec(), Handler: adapter.commentNews},
 		connect.Method{Spec: miscServiceListCommentsSpec(), Handler: adapter.listComments},
+		connect.Method{Spec: miscServiceReactNewsSpec(), Handler: adapter.reactNews},
 		connect.Method{Spec: miscServiceEstimateNewsFeeSpec(), Handler: adapter.estimateNewsFee},
 		connect.Method{Spec: miscServiceTimestampFileSpec(), Handler: adapter.timestampFile},
 		connect.Method{Spec: miscServiceListTimestampsSpec(), Handler: adapter.listTimestamps},
@@ -268,6 +282,10 @@ func (UnimplementedMiscServiceHandler) CommentNews(context.Context, *v1.CommentN
 
 func (UnimplementedMiscServiceHandler) ListComments(context.Context, *v1.ListCommentsRequest) (*v1.ListCommentsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "misc.v1.MiscService.ListComments is not implemented")
+}
+
+func (UnimplementedMiscServiceHandler) ReactNews(context.Context, *v1.ReactNewsRequest) (*v1.ReactNewsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "misc.v1.MiscService.ReactNews is not implemented")
 }
 
 func (UnimplementedMiscServiceHandler) EstimateNewsFee(context.Context, *v1.EstimateNewsFeeRequest) (*v1.EstimateNewsFeeResponse, error) {
@@ -357,6 +375,14 @@ func (c *miscServiceClient) CommentNews(ctx context.Context, req *v1.CommentNews
 func (c *miscServiceClient) ListComments(ctx context.Context, req *v1.ListCommentsRequest) (*v1.ListCommentsResponse, error) {
 	var res v1.ListCommentsResponse
 	if err := c.client.CallUnary(ctx, miscServiceListCommentsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *miscServiceClient) ReactNews(ctx context.Context, req *v1.ReactNewsRequest) (*v1.ReactNewsResponse, error) {
+	var res v1.ReactNewsResponse
+	if err := c.client.CallUnary(ctx, miscServiceReactNewsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -498,6 +524,18 @@ func (h miscServiceHandler) listComments(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.ListComments(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h miscServiceHandler) reactNews(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReactNewsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReactNews(ctx, &req)
 	if err != nil {
 		return err
 	}

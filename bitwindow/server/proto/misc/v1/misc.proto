@@ -22,6 +22,8 @@ service MiscService {
   rpc CommentNews(CommentNewsRequest) returns (CommentNewsResponse);
   // Returns the full reply thread rooted at an Item, highest fee first.
   rpc ListComments(ListCommentsRequest) returns (ListCommentsResponse);
+  // Broadcasts a Reaction (CoinNews Reaction, 0x07) on an Item.
+  rpc ReactNews(ReactNewsRequest) returns (ReactNewsResponse);
   // The fee that the active wallet pays for a story, a comment or a topic with no fee
   // choice. Broadcasts nothing.
   rpc EstimateNewsFee(EstimateNewsFeeRequest) returns (EstimateNewsFeeResponse);
@@ -131,6 +133,7 @@ enum NewsAction {
   NEWS_ACTION_COMMENT = 2;
   NEWS_ACTION_STORY = 3;
   NEWS_ACTION_TOPIC = 4;
+  NEWS_ACTION_REACTION = 5;
 }
 
 message EstimateNewsFeeRequest {
@@ -146,6 +149,8 @@ message EstimateNewsFeeRequest {
   // Topic fields that change the size of the payload.
   string topic_name = 8;
   int32 retention_days = 9;
+  // Reaction field that changes the size of the payload.
+  string emoji = 10;
 }
 
 message EstimateNewsFeeResponse {
@@ -187,6 +192,17 @@ message CoinNews {
   // True for a story in the mempool. Its create_time is the time that the
   // node first saw it, and it has no item_id.
   bool pending = 17;
+  // Reactions to the story, highest total first.
+  repeated Reaction reactions = 18;
+  // The most characters a comment on this story can hold (spec §7.1).
+  int32 max_comment_chars = 19;
+}
+
+// The fee total of one emoji on an item.
+message Reaction {
+  string emoji = 1;
+  // Sum of the fees of every reaction with this emoji.
+  int64 fee_sats = 2;
 }
 
 message ListCoinNewsResponse {
@@ -203,12 +219,25 @@ message CommentNewsRequest {
   string url = 3;
   string lang = 4;
   string reply_quote = 5;
-  // Fee options - exactly one should be set (0 = use Core's estimate)
-  uint64 fee_sat_per_vbyte = 6;
+  reserved 6;
+  reserved "fee_sat_per_vbyte";
+  // Fee of the comment. It must be at least the fee of the root story (spec §7.1).
   uint64 fee_sats = 7;
 }
 
 message CommentNewsResponse {
+  string txid = 1;
+}
+
+message ReactNewsRequest {
+  // Hex-encoded 12-byte ItemID of the story or comment.
+  string parent_id = 1;
+  string emoji = 2;
+  // Fee of the reaction. It adds to the total of the emoji.
+  uint64 fee_sats = 3;
+}
+
+message ReactNewsResponse {
   string txid = 1;
 }
 

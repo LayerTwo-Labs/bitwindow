@@ -149,15 +149,16 @@ type BlockPos struct {
 type IndexEnv struct {
 	Pos     BlockPos
 	TypeTag codec.TypeTag
-	Msg     any // *codec.TopicCreation | *codec.Story | *codec.Comment | *codec.Continuation
+	Msg     any // *codec.TopicCreation | *codec.Story | *codec.Comment | *codec.Continuation | *codec.Reaction
 }
 
 // ItemRef is an indexed Item's canonical scan position (spec §4.2):
 // (block_height, tx_index, vout_index).
 type ItemRef struct {
-	BlockHeight uint32 `db:"block_height"`
-	TxIndex     uint32 `db:"tx_index"`
-	VoutIndex   uint32 `db:"vout_index"`
+	BlockHeight uint32        `db:"block_height"`
+	TxIndex     uint32        `db:"tx_index"`
+	VoutIndex   uint32        `db:"vout_index"`
+	TypeTag     codec.TypeTag `db:"type_tag"`
 }
 
 // Before reports whether a is strictly earlier than b in canonical scan
@@ -178,7 +179,7 @@ func (a ItemRef) Before(b ItemRef) bool {
 // dropped (spec §4.1, §7, §8).
 func ResolveItem(ctx context.Context, db *sql.DB, id codec.ItemID) (ItemRef, bool, error) {
 	ref, err := database.Get[ItemRef](ctx, db,
-		`SELECT block_height, tx_index, vout_index FROM cn_items WHERE item_id = ?`,
+		`SELECT block_height, tx_index, vout_index, type_tag FROM cn_items WHERE item_id = ?`,
 		id[:],
 	)
 	switch {
@@ -189,6 +190,97 @@ func ResolveItem(ctx context.Context, db *sql.DB, id codec.ItemID) (ItemRef, boo
 	default:
 		return ItemRef{}, false, fmt.Errorf("coinnews: resolve item: %w", err)
 	}
+}
+
+// RootStory walks up the comment chain from id to its Story (spec §7.1).
+// It returns false when the chain ends at no Story.
+func RootStory(ctx context.Context, db *sql.DB, id codec.ItemID) (codec.StoryRules, bool, error) {
+	type row struct {
+		FeeSats  int64  `db:"fee_sats"`
+		Headline string `db:"headline"`
+		Body     string `db:"body"`
+	}
+	r, err := database.Get[row](ctx, db, `
+		WITH RECURSIVE up(id) AS (
+			SELECT ?
+			UNION ALL
+			SELECT c.parent_id FROM cn_comments c JOIN up ON c.item_id = up.id
+		)
+		SELECT COALESCE(o.fee_sats, 0) AS fee_sats, s.headline, COALESCE(s.body, '') AS body
+		FROM up
+		JOIN cn_stories s ON s.item_id = up.id
+		JOIN cn_items   i ON i.item_id = s.item_id
+		LEFT JOIN op_returns o ON o.txid = i.txid AND o.vout = i.vout
+	`, id[:])
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return codec.StoryRules{}, false, nil
+	case err != nil:
+		return codec.StoryRules{}, false, fmt.Errorf("coinnews: root story: %w", err)
+	}
+	return codec.StoryRules{FeeSats: r.FeeSats, Headline: r.Headline, Body: r.Body}, true, nil
+}
+
+// StoryRulesOf returns what spec §7.1 reads from each indexed Story, by hex ItemID.
+func StoryRulesOf(ctx context.Context, db *sql.DB) (map[string]codec.StoryRules, error) {
+	type row struct {
+		ItemID   string `db:"item_id"`
+		FeeSats  int64  `db:"fee_sats"`
+		Headline string `db:"headline"`
+		Body     string `db:"body"`
+	}
+	rows, err := database.Select[row](ctx, db, `
+		SELECT lower(hex(s.item_id)) AS item_id, COALESCE(o.fee_sats, 0) AS fee_sats,
+		       s.headline, COALESCE(s.body, '') AS body
+		FROM cn_stories s
+		JOIN cn_items i ON i.item_id = s.item_id
+		LEFT JOIN op_returns o ON o.txid = i.txid AND o.vout = i.vout
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("coinnews: story rules: %w", err)
+	}
+	out := make(map[string]codec.StoryRules, len(rows))
+	for _, r := range rows {
+		out[r.ItemID] = codec.StoryRules{FeeSats: r.FeeSats, Headline: r.Headline, Body: r.Body}
+	}
+	return out, nil
+}
+
+// TxFee returns the fee of a transaction with an OP_RETURN, 0 when unknown.
+func TxFee(ctx context.Context, db *sql.DB, txid string) (int64, error) {
+	fee, err := database.Get[int64](ctx, db,
+		`SELECT COALESCE(MAX(fee_sats), 0) FROM op_returns WHERE txid = ?`, txid)
+	if err != nil {
+		return 0, fmt.Errorf("coinnews: fee of %s: %w", txid, err)
+	}
+	return fee, nil
+}
+
+// Reaction is the fee total of one emoji on an Item (spec §8).
+type Reaction struct {
+	ParentID string `db:"parent_id"`
+	Emoji    string `db:"emoji"`
+	FeeSats  int64  `db:"fee_sats"`
+}
+
+// ListReactions returns the reactions of every Item by hex ItemID, highest total first.
+func ListReactions(ctx context.Context, db *sql.DB) (map[string][]Reaction, error) {
+	rows, err := database.Select[Reaction](ctx, db, `
+		SELECT lower(hex(r.parent_id)) AS parent_id, r.emoji, SUM(COALESCE(o.fee_sats, 0)) AS fee_sats
+		FROM cn_reactions r
+		JOIN cn_items i ON i.item_id = r.item_id
+		LEFT JOIN op_returns o ON o.txid = i.txid AND o.vout = i.vout
+		GROUP BY r.parent_id, r.emoji
+		ORDER BY fee_sats DESC, r.emoji ASC
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("coinnews: list reactions: %w", err)
+	}
+	out := map[string][]Reaction{}
+	for _, r := range rows {
+		out[r.ParentID] = append(out[r.ParentID], r)
+	}
+	return out, nil
 }
 
 // Index writes one decoded CoinNews message. It is idempotent on (txid, vout).
@@ -221,6 +313,12 @@ func Index(ctx context.Context, db *sql.DB, env IndexEnv) error {
 	case *codec.Continuation:
 		if err := indexContinuation(ctx, tx, env.Pos, m); err != nil {
 			return err
+		}
+	case *codec.Reaction:
+		if _, err := tx.ExecContext(ctx, `
+			INSERT OR IGNORE INTO cn_reactions (item_id, parent_id, emoji) VALUES (?, ?, ?)
+		`, itemID[:], m.Parent[:], m.Emoji); err != nil {
+			return fmt.Errorf("coinnews: insert cn_reactions: %w", err)
 		}
 	default:
 		return fmt.Errorf("coinnews: unhandled message type %T", env.Msg)

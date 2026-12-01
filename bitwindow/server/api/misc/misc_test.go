@@ -461,6 +461,28 @@ func TestService_Comments(t *testing.T) {
 		return mockOrch
 	}
 
+	// storyInBlock indexes a story with this fee and returns its ItemID.
+	storyInBlock := func(t *testing.T, db *sql.DB, headline string, fee int64) string {
+		t.Helper()
+		topic, err := opreturns.ValidNewsTopicID("a1a1a1a1")
+		require.NoError(t, err)
+		payload, err := opreturns.EncodeNewsMessageWithOptions(topic, headline, "", opreturns.StoryOptions{})
+		require.NoError(t, err)
+		txid := strings.Repeat("e5", 32)
+		height := uint32(100)
+		require.NoError(t, opreturns.Persist(t.Context(), db, []opreturns.OPReturn{
+			{TxID: txid, Data: payload, Fee: btcutil.Amount(fee), Height: &height},
+		}))
+		tag, msg, err := coinnews.DecodeMessage(payload)
+		require.NoError(t, err)
+		require.NoError(t, cnstore.Index(t.Context(), db, cnstore.IndexEnv{
+			Pos: cnstore.BlockPos{BlockHeight: height, BlockTime: time.Now(), TxID: txid}, TypeTag: tag, Msg: msg,
+		}))
+		id, err := cnstore.ItemIDOf(txid, 0)
+		require.NoError(t, err)
+		return id.String()
+	}
+
 	t.Run("comment rejects a short parent_id", func(t *testing.T) {
 		t.Parallel()
 		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, database.Test(t)))
@@ -479,10 +501,13 @@ func TestService_Comments(t *testing.T) {
 
 	t.Run("comment success", func(t *testing.T) {
 		t.Parallel()
-		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, database.Test(t), apitests.WithOrchestrator(walletReturningTxid(t))))
+		db := database.Test(t)
+		story := storyInBlock(t, db, "A story about a great article", 1000)
+		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(walletReturningTxid(t))))
 		resp, err := cli.CommentNews(t.Context(), &miscv1.CommentNewsRequest{
-			ParentId: validItemID,
+			ParentId: story,
 			Body:     "great article",
+			FeeSats:  1000,
 		})
 		require.NoError(t, err)
 		assert.NotEmpty(t, resp.Txid)
@@ -499,6 +524,38 @@ func TestService_Comments(t *testing.T) {
 	})
 
 	// walletPreviewing prices a preview at 21 sat/vB, and records each payload.
+	t.Run("comment obeys the rules of the story", func(t *testing.T) {
+		t.Parallel()
+		db := database.Test(t)
+		story := storyInBlock(t, db, "Ten chars!", 1000)
+		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(walletReturningTxid(t))))
+
+		for _, tc := range []struct {
+			name, body, wantErr string
+			fee                 uint64
+		}{
+			{"no fee", "ok", "fee_sats must be set", 0},
+			{"fee below the story fee", "ok", "lower than the story fee", 999},
+			{"longer than the story", "eleven char", "longer than the story", 1000},
+			{"equal fee and length", "ten chars!", "", 1000},
+		} {
+			_, err := cli.CommentNews(t.Context(), &miscv1.CommentNewsRequest{ParentId: story, Body: tc.body, FeeSats: tc.fee})
+			if tc.wantErr == "" {
+				require.NoError(t, err, tc.name)
+				continue
+			}
+			require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), tc.name)
+			assert.Contains(t, err.Error(), tc.wantErr, tc.name)
+		}
+	})
+
+	t.Run("comment on a story that no index holds", func(t *testing.T) {
+		t.Parallel()
+		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, database.Test(t)))
+		_, err := cli.CommentNews(t.Context(), &miscv1.CommentNewsRequest{ParentId: validItemID, Body: "hi", FeeSats: 1000})
+		require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	})
+
 	walletPreviewing := func(t *testing.T, previewed, sent *[]string) *mocks.MockWalletManagerServiceClient {
 		t.Helper()
 		mockOrch := mocks.NewMockWalletManagerServiceClient(gomock.NewController(t))
@@ -520,6 +577,34 @@ func TestService_Comments(t *testing.T) {
 			}).AnyTimes()
 		return mockOrch
 	}
+
+	t.Run("react news broadcasts the reaction", func(t *testing.T) {
+		t.Parallel()
+		var previewed, sent []string
+		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, database.Test(t), apitests.WithOrchestrator(walletPreviewing(t, &previewed, &sent))))
+
+		_, err := cli.ReactNews(t.Context(), &miscv1.ReactNewsRequest{ParentId: validItemID, Emoji: "👎", FeeSats: 8000})
+		require.NoError(t, err)
+		require.Len(t, sent, 1)
+		raw, err := hex.DecodeString(sent[0])
+		require.NoError(t, err)
+		_, msg, err := coinnews.DecodeMessage(raw)
+		require.NoError(t, err)
+		assert.Equal(t, &coinnews.Reaction{Parent: lo.Must(coinnews.ParseItemID(validItemID)), Emoji: "👎"}, msg)
+
+		estimate, err := cli.EstimateNewsFee(t.Context(), &miscv1.EstimateNewsFeeRequest{
+			Action: miscv1.NewsAction_NEWS_ACTION_REACTION, Emoji: "👎",
+		})
+		require.NoError(t, err)
+		require.Len(t, previewed, 1)
+		assert.Len(t, previewed[0], len(sent[0]), "the estimate prices a payload of the size that the reaction sends")
+		assert.Positive(t, estimate.FeeSats)
+
+		_, err = cli.ReactNews(t.Context(), &miscv1.ReactNewsRequest{ParentId: validItemID, Emoji: "", FeeSats: 8000})
+		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+		_, err = cli.ReactNews(t.Context(), &miscv1.ReactNewsRequest{ParentId: validItemID, Emoji: "👍"})
+		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	})
 
 	t.Run("comment fee estimate counts the url", func(t *testing.T) {
 		t.Parallel()
@@ -551,14 +636,16 @@ func TestService_Comments(t *testing.T) {
 	t.Run("comment fee estimate is the wallet preview of the comment bytes", func(t *testing.T) {
 		t.Parallel()
 		var previewed, sent []string
-		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, database.Test(t), apitests.WithOrchestrator(walletPreviewing(t, &previewed, &sent))))
+		db := database.Test(t)
+		story := storyInBlock(t, db, "A story about a great article", 1000)
+		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(walletPreviewing(t, &previewed, &sent))))
 
 		estimate, err := cli.EstimateNewsFee(t.Context(), &miscv1.EstimateNewsFeeRequest{
 			Action: miscv1.NewsAction_NEWS_ACTION_COMMENT,
 			Body:   "great article æøå",
 		})
 		require.NoError(t, err)
-		_, err = cli.CommentNews(t.Context(), &miscv1.CommentNewsRequest{ParentId: validItemID, Body: "great article æøå"})
+		_, err = cli.CommentNews(t.Context(), &miscv1.CommentNewsRequest{ParentId: story, Body: "great article æøå", FeeSats: 1000})
 		require.NoError(t, err)
 
 		require.Len(t, previewed, 1)

@@ -36,6 +36,7 @@ class _BroadcastAPI extends MockMiscAPI {
     bool nsfw = false,
     String topicName = '',
     int retentionDays = 0,
+    String emoji = '',
   }) async {
     estimated.add((headline: headline, body: body, url: url, subtype: subtype, nsfw: nsfw));
     if (estimateError case final error?) {

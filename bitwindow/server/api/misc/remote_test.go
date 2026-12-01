@@ -31,6 +31,11 @@ func (stubRemote) ListThread(context.Context, string) ([]engines.RemoteComment, 
 	return nil, nil
 }
 
+func (s stubRemote) GetItem(_ context.Context, itemIDHex string) (engines.RemoteItem, bool, error) {
+	item, found := lo.Find(s, func(item engines.RemoteItem) bool { return item.ItemIDHex == itemIDHex })
+	return item, found, nil
+}
+
 type noIndexer struct{}
 
 func (noIndexer) ListThread(context.Context, string) ([]engines.RemoteComment, error) {
@@ -39,6 +44,10 @@ func (noIndexer) ListThread(context.Context, string) ([]engines.RemoteComment, e
 
 func (noIndexer) ListFrontPage(context.Context, string, uint32, uint32) ([]engines.RemoteItem, error) {
 	return nil, engines.ErrNoIndexer
+}
+
+func (noIndexer) GetItem(context.Context, string) (engines.RemoteItem, bool, error) {
+	return engines.RemoteItem{}, false, engines.ErrNoIndexer
 }
 
 func TestService_ListCoinNews_RemoteFee(t *testing.T) {
@@ -177,6 +186,10 @@ func (failedIndexer) ListFrontPage(context.Context, string, uint32, uint32) ([]e
 
 func (failedIndexer) ListThread(context.Context, string) ([]engines.RemoteComment, error) {
 	return nil, errors.New("connection refused")
+}
+
+func (failedIndexer) GetItem(context.Context, string) (engines.RemoteItem, bool, error) {
+	return engines.RemoteItem{}, false, errors.New("connection refused")
 }
 
 type remoteThread struct {
@@ -364,4 +377,23 @@ func TestService_CoinNews_IndexerStopsAfterARead(t *testing.T) {
 	assert.NotEmpty(t, comments.IndexerError)
 	require.Len(t, comments.Comments, 1)
 	assert.Equal(t, "First", comments.Comments[0].Body)
+}
+
+func TestService_ListCoinNews_ReactionsAndCommentLimit(t *testing.T) {
+	t.Parallel()
+	remote := stubRemote{{
+		ItemIDHex: "aa", TopicHex: "a1a1a1a1", Headline: "Héllo", Body: "wörld", FeeSats: 5000, BlockTime: time.Now(),
+		Reactions: []engines.RemoteReaction{{Emoji: "👎", FeeSats: 8617}, {Emoji: "👍", FeeSats: 3513}},
+	}}
+	srv := misc.New(database.Test(t), nil, nil, nil, remote)
+
+	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
+	require.NoError(t, err)
+	require.Len(t, resp.CoinNews, 1)
+	story := resp.CoinNews[0]
+	assert.EqualValues(t, 10, story.MaxCommentChars)
+	require.Len(t, story.Reactions, 2)
+	assert.Equal(t, "👎", story.Reactions[0].Emoji)
+	assert.EqualValues(t, 8617, story.Reactions[0].FeeSats)
+	assert.Equal(t, "👍", story.Reactions[1].Emoji)
 }

@@ -171,6 +171,24 @@ extension type MiscServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Broadcasts a Reaction (CoinNews Reaction, 0x07) on an Item.
+  Future<miscv1misc.ReactNewsResponse> reactNews(
+    miscv1misc.ReactNewsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MiscService.reactNews,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// The fee that the active wallet pays for a story, a comment or a topic with no fee
   /// choice. Broadcasts nothing.
   Future<miscv1misc.EstimateNewsFeeResponse> estimateNewsFee(

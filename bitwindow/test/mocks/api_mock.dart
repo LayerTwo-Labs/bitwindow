@@ -464,6 +464,7 @@ class MockMiscAPI implements MiscAPI {
     bool nsfw = false,
     String topicName = '',
     int retentionDays = 0,
+    String emoji = '',
   }) async {
     return NewsFeeEstimate(vsize: 152, feeSatPerVbyte: 1, feeSats: 152);
   }
@@ -492,11 +493,10 @@ class MockMiscAPI implements MiscAPI {
   Future<CommentNewsResponse> commentNews(
     String parentId,
     String body, {
+    required int feeSats,
     String? url,
     String? lang,
     String? replyQuote,
-    int? feeSatPerVbyte,
-    int? feeSats,
   }) async {
     return CommentNewsResponse();
   }
@@ -504,6 +504,11 @@ class MockMiscAPI implements MiscAPI {
   @override
   Future<ListCommentsResponse> listComments(String itemId) async {
     return ListCommentsResponse();
+  }
+
+  @override
+  Future<ReactNewsResponse> reactNews(String parentId, String emoji, {required int feeSats}) async {
+    return ReactNewsResponse();
   }
 
   @override

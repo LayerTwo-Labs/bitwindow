@@ -46,6 +46,7 @@ const NewsAction$json = {
     {'1': 'NEWS_ACTION_COMMENT', '2': 2},
     {'1': 'NEWS_ACTION_STORY', '2': 3},
     {'1': 'NEWS_ACTION_TOPIC', '2': 4},
+    {'1': 'NEWS_ACTION_REACTION', '2': 5},
   ],
   '4': [
     {'1': 1, '2': 1},
@@ -57,7 +58,7 @@ const NewsAction$json = {
 final $typed_data.Uint8List newsActionDescriptor =
     $convert.base64Decode('CgpOZXdzQWN0aW9uEhsKF05FV1NfQUNUSU9OX1VOU1BFQ0lGSUVEEAASFwoTTkVXU19BQ1RJT0'
         '5fQ09NTUVOVBACEhUKEU5FV1NfQUNUSU9OX1NUT1JZEAMSFQoRTkVXU19BQ1RJT05fVE9QSUMQ'
-        'BCIECAEQASoQTkVXU19BQ1RJT05fVk9URQ==');
+        'BBIYChRORVdTX0FDVElPTl9SRUFDVElPThAFIgQIARABKhBORVdTX0FDVElPTl9WT1RF');
 
 @$core.Deprecated('Use listOPReturnRequestDescriptor instead')
 const ListOPReturnRequest$json = {
@@ -241,6 +242,7 @@ const EstimateNewsFeeRequest$json = {
     {'1': 'nsfw', '3': 7, '4': 1, '5': 8, '10': 'nsfw'},
     {'1': 'topic_name', '3': 8, '4': 1, '5': 9, '10': 'topicName'},
     {'1': 'retention_days', '3': 9, '4': 1, '5': 5, '10': 'retentionDays'},
+    {'1': 'emoji', '3': 10, '4': 1, '5': 9, '10': 'emoji'},
   ],
 };
 
@@ -250,7 +252,8 @@ final $typed_data.Uint8List estimateNewsFeeRequestDescriptor =
         'FjdGlvblIGYWN0aW9uEhIKBGJvZHkYAiABKAlSBGJvZHkSGgoIaGVhZGxpbmUYAyABKAlSCGhl'
         'YWRsaW5lEhAKA3VybBgEIAEoCVIDdXJsEhIKBGxhbmcYBSABKAlSBGxhbmcSGAoHc3VidHlwZR'
         'gGIAEoBVIHc3VidHlwZRISCgRuc2Z3GAcgASgIUgRuc2Z3Eh0KCnRvcGljX25hbWUYCCABKAlS'
-        'CXRvcGljTmFtZRIlCg5yZXRlbnRpb25fZGF5cxgJIAEoBVINcmV0ZW50aW9uRGF5cw==');
+        'CXRvcGljTmFtZRIlCg5yZXRlbnRpb25fZGF5cxgJIAEoBVINcmV0ZW50aW9uRGF5cxIUCgVlbW'
+        '9qaRgKIAEoCVIFZW1vamk=');
 
 @$core.Deprecated('Use estimateNewsFeeResponseDescriptor instead')
 const EstimateNewsFeeResponse$json = {
@@ -302,6 +305,8 @@ const CoinNews$json = {
     {'1': 'vout', '3': 15, '4': 1, '5': 13, '10': 'vout'},
     {'1': 'outdated', '3': 16, '4': 1, '5': 8, '10': 'outdated'},
     {'1': 'pending', '3': 17, '4': 1, '5': 8, '10': 'pending'},
+    {'1': 'reactions', '3': 18, '4': 3, '5': 11, '6': '.misc.v1.Reaction', '10': 'reactions'},
+    {'1': 'max_comment_chars', '3': 19, '4': 1, '5': 5, '10': 'maxCommentChars'},
   ],
   '9': [
     {'1': 8, '2': 9},
@@ -319,8 +324,24 @@ final $typed_data.Uint8List coinNewsDescriptor =
         'VmLlRpbWVzdGFtcFIKY3JlYXRlVGltZRIXCgdpdGVtX2lkGAcgASgJUgZpdGVtSWQSEAoDdXJs'
         'GAsgASgJUgN1cmwSGAoHc3VidHlwZRgMIAEoBVIHc3VidHlwZRISCgRuc2Z3GA0gASgIUgRuc2'
         'Z3EhIKBHR4aWQYDiABKAlSBHR4aWQSEgoEdm91dBgPIAEoDVIEdm91dBIaCghvdXRkYXRlZBgQ'
-        'IAEoCFIIb3V0ZGF0ZWQSGAoHcGVuZGluZxgRIAEoCFIHcGVuZGluZ0oECAgQCUoECAkQCkoECA'
-        'oQC1IHdXB2b3Rlc1IJZG93bnZvdGVzUgVzY29yZQ==');
+        'IAEoCFIIb3V0ZGF0ZWQSGAoHcGVuZGluZxgRIAEoCFIHcGVuZGluZxIvCglyZWFjdGlvbnMYEi'
+        'ADKAsyES5taXNjLnYxLlJlYWN0aW9uUglyZWFjdGlvbnMSKgoRbWF4X2NvbW1lbnRfY2hhcnMY'
+        'EyABKAVSD21heENvbW1lbnRDaGFyc0oECAgQCUoECAkQCkoECAoQC1IHdXB2b3Rlc1IJZG93bn'
+        'ZvdGVzUgVzY29yZQ==');
+
+@$core.Deprecated('Use reactionDescriptor instead')
+const Reaction$json = {
+  '1': 'Reaction',
+  '2': [
+    {'1': 'emoji', '3': 1, '4': 1, '5': 9, '10': 'emoji'},
+    {'1': 'fee_sats', '3': 2, '4': 1, '5': 3, '10': 'feeSats'},
+  ],
+};
+
+/// Descriptor for `Reaction`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List reactionDescriptor =
+    $convert.base64Decode('CghSZWFjdGlvbhIUCgVlbW9qaRgBIAEoCVIFZW1vamkSGQoIZmVlX3NhdHMYAiABKANSB2ZlZV'
+        'NhdHM=');
 
 @$core.Deprecated('Use listCoinNewsResponseDescriptor instead')
 const ListCoinNewsResponse$json = {
@@ -345,17 +366,20 @@ const CommentNewsRequest$json = {
     {'1': 'url', '3': 3, '4': 1, '5': 9, '10': 'url'},
     {'1': 'lang', '3': 4, '4': 1, '5': 9, '10': 'lang'},
     {'1': 'reply_quote', '3': 5, '4': 1, '5': 9, '10': 'replyQuote'},
-    {'1': 'fee_sat_per_vbyte', '3': 6, '4': 1, '5': 4, '10': 'feeSatPerVbyte'},
     {'1': 'fee_sats', '3': 7, '4': 1, '5': 4, '10': 'feeSats'},
   ],
+  '9': [
+    {'1': 6, '2': 7},
+  ],
+  '10': ['fee_sat_per_vbyte'],
 };
 
 /// Descriptor for `CommentNewsRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List commentNewsRequestDescriptor =
     $convert.base64Decode('ChJDb21tZW50TmV3c1JlcXVlc3QSGwoJcGFyZW50X2lkGAEgASgJUghwYXJlbnRJZBISCgRib2'
         'R5GAIgASgJUgRib2R5EhAKA3VybBgDIAEoCVIDdXJsEhIKBGxhbmcYBCABKAlSBGxhbmcSHwoL'
-        'cmVwbHlfcXVvdGUYBSABKAlSCnJlcGx5UXVvdGUSKQoRZmVlX3NhdF9wZXJfdmJ5dGUYBiABKA'
-        'RSDmZlZVNhdFBlclZieXRlEhkKCGZlZV9zYXRzGAcgASgEUgdmZWVTYXRz');
+        'cmVwbHlfcXVvdGUYBSABKAlSCnJlcGx5UXVvdGUSGQoIZmVlX3NhdHMYByABKARSB2ZlZVNhdH'
+        'NKBAgGEAdSEWZlZV9zYXRfcGVyX3ZieXRl');
 
 @$core.Deprecated('Use commentNewsResponseDescriptor instead')
 const CommentNewsResponse$json = {
@@ -368,6 +392,33 @@ const CommentNewsResponse$json = {
 /// Descriptor for `CommentNewsResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List commentNewsResponseDescriptor =
     $convert.base64Decode('ChNDb21tZW50TmV3c1Jlc3BvbnNlEhIKBHR4aWQYASABKAlSBHR4aWQ=');
+
+@$core.Deprecated('Use reactNewsRequestDescriptor instead')
+const ReactNewsRequest$json = {
+  '1': 'ReactNewsRequest',
+  '2': [
+    {'1': 'parent_id', '3': 1, '4': 1, '5': 9, '10': 'parentId'},
+    {'1': 'emoji', '3': 2, '4': 1, '5': 9, '10': 'emoji'},
+    {'1': 'fee_sats', '3': 3, '4': 1, '5': 4, '10': 'feeSats'},
+  ],
+};
+
+/// Descriptor for `ReactNewsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List reactNewsRequestDescriptor =
+    $convert.base64Decode('ChBSZWFjdE5ld3NSZXF1ZXN0EhsKCXBhcmVudF9pZBgBIAEoCVIIcGFyZW50SWQSFAoFZW1vam'
+        'kYAiABKAlSBWVtb2ppEhkKCGZlZV9zYXRzGAMgASgEUgdmZWVTYXRz');
+
+@$core.Deprecated('Use reactNewsResponseDescriptor instead')
+const ReactNewsResponse$json = {
+  '1': 'ReactNewsResponse',
+  '2': [
+    {'1': 'txid', '3': 1, '4': 1, '5': 9, '10': 'txid'},
+  ],
+};
+
+/// Descriptor for `ReactNewsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List reactNewsResponseDescriptor =
+    $convert.base64Decode('ChFSZWFjdE5ld3NSZXNwb25zZRISCgR0eGlkGAEgASgJUgR0eGlk');
 
 @$core.Deprecated('Use listCommentsRequestDescriptor instead')
 const ListCommentsRequest$json = {
@@ -553,6 +604,7 @@ const $core.Map<$core.String, $core.dynamic> MiscServiceBase$json = {
     {'1': 'ListCoinNews', '2': '.misc.v1.ListCoinNewsRequest', '3': '.misc.v1.ListCoinNewsResponse'},
     {'1': 'CommentNews', '2': '.misc.v1.CommentNewsRequest', '3': '.misc.v1.CommentNewsResponse'},
     {'1': 'ListComments', '2': '.misc.v1.ListCommentsRequest', '3': '.misc.v1.ListCommentsResponse'},
+    {'1': 'ReactNews', '2': '.misc.v1.ReactNewsRequest', '3': '.misc.v1.ReactNewsResponse'},
     {'1': 'EstimateNewsFee', '2': '.misc.v1.EstimateNewsFeeRequest', '3': '.misc.v1.EstimateNewsFeeResponse'},
     {'1': 'TimestampFile', '2': '.misc.v1.TimestampFileRequest', '3': '.misc.v1.TimestampFileResponse'},
     {'1': 'ListTimestamps', '2': '.google.protobuf.Empty', '3': '.misc.v1.ListTimestampsResponse'},
@@ -577,11 +629,14 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> MiscServic
   '.misc.v1.ListCoinNewsRequest': ListCoinNewsRequest$json,
   '.misc.v1.ListCoinNewsResponse': ListCoinNewsResponse$json,
   '.misc.v1.CoinNews': CoinNews$json,
+  '.misc.v1.Reaction': Reaction$json,
   '.misc.v1.CommentNewsRequest': CommentNewsRequest$json,
   '.misc.v1.CommentNewsResponse': CommentNewsResponse$json,
   '.misc.v1.ListCommentsRequest': ListCommentsRequest$json,
   '.misc.v1.ListCommentsResponse': ListCommentsResponse$json,
   '.misc.v1.Comment': Comment$json,
+  '.misc.v1.ReactNewsRequest': ReactNewsRequest$json,
+  '.misc.v1.ReactNewsResponse': ReactNewsResponse$json,
   '.misc.v1.EstimateNewsFeeRequest': EstimateNewsFeeRequest$json,
   '.misc.v1.EstimateNewsFeeResponse': EstimateNewsFeeResponse$json,
   '.misc.v1.TimestampFileRequest': TimestampFileRequest$json,
@@ -606,10 +661,11 @@ final $typed_data.Uint8List miscServiceDescriptor =
         '5OZXdzUmVxdWVzdBodLm1pc2MudjEuTGlzdENvaW5OZXdzUmVzcG9uc2USSAoLQ29tbWVudE5l'
         'd3MSGy5taXNjLnYxLkNvbW1lbnROZXdzUmVxdWVzdBocLm1pc2MudjEuQ29tbWVudE5ld3NSZX'
         'Nwb25zZRJLCgxMaXN0Q29tbWVudHMSHC5taXNjLnYxLkxpc3RDb21tZW50c1JlcXVlc3QaHS5t'
-        'aXNjLnYxLkxpc3RDb21tZW50c1Jlc3BvbnNlElQKD0VzdGltYXRlTmV3c0ZlZRIfLm1pc2Mudj'
-        'EuRXN0aW1hdGVOZXdzRmVlUmVxdWVzdBogLm1pc2MudjEuRXN0aW1hdGVOZXdzRmVlUmVzcG9u'
-        'c2USTgoNVGltZXN0YW1wRmlsZRIdLm1pc2MudjEuVGltZXN0YW1wRmlsZVJlcXVlc3QaHi5taX'
-        'NjLnYxLlRpbWVzdGFtcEZpbGVSZXNwb25zZRJJCg5MaXN0VGltZXN0YW1wcxIWLmdvb2dsZS5w'
-        'cm90b2J1Zi5FbXB0eRofLm1pc2MudjEuTGlzdFRpbWVzdGFtcHNSZXNwb25zZRJUCg9WZXJpZn'
-        'lUaW1lc3RhbXASHy5taXNjLnYxLlZlcmlmeVRpbWVzdGFtcFJlcXVlc3QaIC5taXNjLnYxLlZl'
-        'cmlmeVRpbWVzdGFtcFJlc3BvbnNl');
+        'aXNjLnYxLkxpc3RDb21tZW50c1Jlc3BvbnNlEkIKCVJlYWN0TmV3cxIZLm1pc2MudjEuUmVhY3'
+        'ROZXdzUmVxdWVzdBoaLm1pc2MudjEuUmVhY3ROZXdzUmVzcG9uc2USVAoPRXN0aW1hdGVOZXdz'
+        'RmVlEh8ubWlzYy52MS5Fc3RpbWF0ZU5ld3NGZWVSZXF1ZXN0GiAubWlzYy52MS5Fc3RpbWF0ZU'
+        '5ld3NGZWVSZXNwb25zZRJOCg1UaW1lc3RhbXBGaWxlEh0ubWlzYy52MS5UaW1lc3RhbXBGaWxl'
+        'UmVxdWVzdBoeLm1pc2MudjEuVGltZXN0YW1wRmlsZVJlc3BvbnNlEkkKDkxpc3RUaW1lc3RhbX'
+        'BzEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Gh8ubWlzYy52MS5MaXN0VGltZXN0YW1wc1Jlc3Bv'
+        'bnNlElQKD1ZlcmlmeVRpbWVzdGFtcBIfLm1pc2MudjEuVmVyaWZ5VGltZXN0YW1wUmVxdWVzdB'
+        'ogLm1pc2MudjEuVmVyaWZ5VGltZXN0YW1wUmVzcG9uc2U=');

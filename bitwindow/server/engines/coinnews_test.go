@@ -407,7 +407,7 @@ func TestPurgeAtOrAbove_NamesTheFailedStatement(t *testing.T) {
 	}{
 		{"coinnews", "cn_continuations", func(ctx context.Context, tx *sql.Tx) error {
 			return purgeCoinNewsAtOrAboveTx(ctx, tx, 100)
-		}, "purge coinnews statement 2"},
+		}, "purge coinnews statement 3"},
 		{"m4", "m4_votes", func(ctx context.Context, tx *sql.Tx) error {
 			_, err := purgeM4AtOrAboveTx(ctx, tx, 100)
 			return err

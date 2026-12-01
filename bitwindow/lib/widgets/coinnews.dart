@@ -1245,7 +1245,7 @@ class _CoinNewsArticlePanelState extends State<CoinNewsArticlePanel> {
       _postError = null;
     });
     try {
-      await api.misc.commentNews(_replyTo ?? _itemId, body);
+      await api.misc.commentNews(_replyTo ?? _itemId, body, feeSats: _story.feeSats.toInt());
       if (!mounted) {
         return;
       }

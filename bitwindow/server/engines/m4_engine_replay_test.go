@@ -666,6 +666,7 @@ func TestM4UpgradeRestoresTheLastBundleVote(t *testing.T) {
 		ALTER TABLE m3_messages DROP COLUMN vote_height;
 		ALTER TABLE op_returns DROP COLUMN explorer_message;
 		DROP TABLE cn_subscriptions;
+		DROP TABLE cn_reactions;
 		DROP TABLE consolidation_runs;
 		DROP TABLE consolidation_coins;
 		UPDATE withdrawal_bundles
