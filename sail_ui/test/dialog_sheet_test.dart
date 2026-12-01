@@ -162,6 +162,22 @@ void main() {
 
       expect(tester.getRect(find.widgetWithText(SailCard, 'Deposit')).center.dy, closeTo(_screen.height / 2, 1));
     });
+
+    testWidgets('holds a text field on a desktop', (tester) async {
+      SailStyleValues.phoneLayoutOverride = false;
+      await _open(
+        tester,
+        (context) => SailDialogFrame(
+          child: SailCard(
+            title: 'Deposit',
+            child: SailTextField(controller: TextEditingController(), hintText: 'x'),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(TextField), findsOneWidget);
+    });
   });
 
   group('a drag on a phone sheet', () {

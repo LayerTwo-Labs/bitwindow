@@ -10,7 +10,7 @@ import 'package:bitwindow/utils/web_link.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
 import 'package:bitwindow/widgets/fee_coinnews.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:intl/intl.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -284,7 +284,7 @@ class _FeedPage extends StatelessWidget {
                   Text('sorted by fee', style: _text(size: 12, color: _readGrey)),
                 ],
               ),
-              const Divider(color: _ink, height: 1, thickness: 1),
+              const SizedBox(height: 1, child: ColoredBox(color: _ink)),
               if (error != null) Text(error, style: _text(size: 12)),
               if (stories.isEmpty && error == null) Text('No stories in this topic.', style: _text(size: 13)),
               for (final story in stories)
@@ -523,7 +523,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
         Expanded(
           child: _Paper(
             children: [
-              SelectableText(story.headline, style: _text(size: 20, bold: true)),
+              SailSelectableText(story.headline, style: _text(size: 20, bold: true)),
               Text.rich(
                 TextSpan(
                   style: _text(size: 12, color: _metaGrey),
@@ -550,8 +550,8 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
               if (link != null)
                 _Link(text: link.toString(), onTap: () => openStoryLink(context, link))
               else if (story.url.isNotEmpty)
-                SelectableText(story.url, style: _text(color: _metaGrey)),
-              if (story.content.isNotEmpty) SelectableText(story.content, style: _text()),
+                SailSelectableText(story.url, style: _text(color: _metaGrey)),
+              if (story.content.isNotEmpty) SailSelectableText(story.content, style: _text()),
               if (canComment)
                 Wrap(
                   spacing: 6,
@@ -567,7 +567,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
                     SailButton(label: '+', variant: ButtonVariant.secondary, skipLoading: true, onPressed: _react),
                   ],
                 ),
-              const Divider(color: _ink, height: 1, thickness: 1),
+              const SizedBox(height: 1, child: ColoredBox(color: _ink)),
               Row(
                 children: [
                   Expanded(child: Text('Comments (${_comments.length})', style: _text(bold: true))),
@@ -646,7 +646,7 @@ class _CommentRow extends StatelessWidget {
                 comment.pending ? 'Pending' : _time(comment.createTime.toDateTime()),
                 style: _text(size: 12, color: _metaGrey),
               ),
-              SelectableText(comment.body, style: _text()),
+              SailSelectableText(comment.body, style: _text()),
             ],
           ),
         ),
@@ -723,8 +723,7 @@ class _ReactionDialogState extends State<ReactionDialog> {
   Widget build(BuildContext context) {
     final fee = int.tryParse(_fee.text.trim()) ?? 0;
     final error = _error;
-    return Dialog(
-      backgroundColor: Colors.transparent,
+    return SailDialogFrame(
       child: SailCard(
         title: 'Add a reaction',
         width: 360,
@@ -829,8 +828,7 @@ class _LinkWarningDialogState extends State<LinkWarningDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
+    return SailDialogFrame(
       child: SailCard(
         title: 'Open link?',
         width: 460,
@@ -857,7 +855,7 @@ class _LinkWarningDialogState extends State<LinkWarningDialog> {
                 ),
               ],
             ),
-            _Sunken(child: SelectableText(widget.link.toString(), style: _text(size: 13))),
+            _Sunken(child: SailSelectableText(widget.link.toString(), style: _text(size: 13))),
             SailCheckbox(
               value: _off,
               label: 'Do not warn me again',

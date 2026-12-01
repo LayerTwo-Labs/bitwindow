@@ -178,7 +178,7 @@ class SailDialogFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: SailSheetScope.of(context) ? Alignment.bottomCenter : Alignment.center,
-      child: child,
+      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }
