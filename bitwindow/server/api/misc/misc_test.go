@@ -28,6 +28,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/database"
 	miscv1 "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/misc/v1"
 	miscv1connect "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/misc/v1/miscv1connect"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/blocks"
 	cnstore "github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/coinnews"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/opreturns"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/timestamps"
@@ -779,8 +780,9 @@ func TestService_Comments(t *testing.T) {
 			{TxID: commentTx, Data: signedComment(t, db, root, "in the mempool"), Fee: 700, CreatedAt: &seen},
 			{TxID: replyTx, Data: signedComment(t, db, commentID, "reply in the mempool"), Fee: 900, CreatedAt: &seen},
 			{TxID: otherTx, Data: signedComment(t, db, coinnews.ItemID{7}, "other story"), Fee: 5000, CreatedAt: &seen},
-			{TxID: strings.Repeat("d4", 32), Data: signedComment(t, db, root, "mined, not indexed"), Height: &mined},
+			{TxID: strings.Repeat("d4", 32), Data: signedComment(t, db, root, "mined, dropped by the index"), Height: &mined},
 		}))
+		require.NoError(t, blocks.MarkBlocksProcessed(t.Context(), db, []blocks.ProcessedBlock{{Height: mined, BlockTime: seen}}))
 
 		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, db))
 		resp, err := cli.ListComments(t.Context(), &miscv1.ListCommentsRequest{ItemId: validItemID})
@@ -1376,6 +1378,12 @@ func TestService_ListCoinNews(t *testing.T) {
 		require.NoError(t, opreturns.Persist(ctx, database, []opreturns.OPReturn{
 			{TxID: pendingTxID, Vout: 1, Data: payload, Height: &height},
 		}))
+		resp, err = cli.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
+		require.NoError(t, err)
+		require.Len(t, resp.CoinNews, 2, "a story in a block that the parser did not finish stays pending")
+		assert.True(t, resp.CoinNews[0].Pending)
+
+		require.NoError(t, blocks.MarkBlocksProcessed(ctx, database, []blocks.ProcessedBlock{{Height: height, BlockTime: time.Now()}}))
 		resp, err = cli.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
 		require.NoError(t, err)
 		require.Len(t, resp.CoinNews, 1)

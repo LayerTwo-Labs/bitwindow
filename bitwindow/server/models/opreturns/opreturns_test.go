@@ -746,3 +746,32 @@ func TestPendingStateKeepsAnInsertAfterRemoval(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEqual(t, before, after)
 }
+
+func TestListPendingCoinNews_KeepsABlockStoryUntilTheIndexHoldsIt(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := database.Test(t)
+
+	txid := fmt.Sprintf("%064x", 7)
+	data, err := EncodeNewsMessageNewFormat(mustTopicID(t, "a1a1a1a1"), "Read while pending", "Open me before the block.")
+	require.NoError(t, err)
+	seen := time.Now()
+	require.NoError(t, Persist(ctx, db, []OPReturn{{TxID: txid, Data: data, Fee: 3696, CreatedAt: &seen}}))
+	_, err = db.ExecContext(ctx, `INSERT INTO processed_blocks (height, block_hash, txids, block_time) VALUES (102, 'b102', '[]', ?)`, seen)
+	require.NoError(t, err)
+
+	height := uint32(103)
+	require.NoError(t, Persist(ctx, db, []OPReturn{{TxID: txid, Data: data, Fee: 3696, Height: &height, CreatedAt: &seen}}))
+	stories, err := ListPendingCoinNews(ctx, db)
+	require.NoError(t, err)
+	require.Len(t, stories, 1, "a story in a block that the parser did not finish stays pending")
+	assert.Equal(t, txid, stories[0].TxID)
+
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO cn_items (item_id, txid, vout, block_height, tx_index, vout_index, type_tag, block_time)
+		VALUES (x'000000000000000000000001', ?, 0, 103, 1, 0, 2, ?)`, txid, seen)
+	require.NoError(t, err)
+	stories, err = ListPendingCoinNews(ctx, db)
+	require.NoError(t, err)
+	assert.Empty(t, stories, "a story that the index holds is not pending")
+}
