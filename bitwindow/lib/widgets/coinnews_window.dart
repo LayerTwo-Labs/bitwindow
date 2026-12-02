@@ -95,8 +95,8 @@ class Win95 extends StatelessWidget {
   }
 }
 
-/// The key of [news] in the window arguments and the read list.
-String storyKey(CoinNews news) => news.itemId.isNotEmpty ? news.itemId : '${news.txid}:${news.vout}';
+/// The key of [news] in the window arguments and the read list: its outpoint, which its block does not change.
+String storyKey(CoinNews news) => news.txid.isNotEmpty ? '${news.txid}:${news.vout}' : news.itemId;
 
 /// Coin News in its own window: the stories of one topic, highest fee first, and one story with its comments.
 class CoinNewsWindow extends StatefulWidget {
