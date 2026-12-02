@@ -416,6 +416,9 @@ func (h *WalletHandler) RestoreWalletBackupStream(ctx context.Context, req *pb.R
 		if sendErr != nil {
 			return sendErr
 		}
+		if errors.Is(err, wallet.ErrIncorrectPassword) || errors.Is(err, wallet.ErrBackupPasswordRequired) {
+			return rpcError(err)
+		}
 		return connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
 	if sendErr != nil {
