@@ -259,6 +259,28 @@ void main() {
     expect(find.textContaining('connection refused'), findsOneWidget);
   });
 
+  testWidgets('a comment confirms when bitwindowd indexes its block, after the node tip moved', (tester) async {
+    final pending = Comment(itemId: 'c1', parentId: _itemId, body: 'First.', feeSats: Int64(12400), pending: true);
+    rpc.fakeMisc.comments = [pending];
+    await pumpWindow(tester, [story()], open: _itemId);
+    expect(find.text('Pending'), findsOneWidget);
+
+    GetIt.I.get<BlockchainProvider>().notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.text('Pending'), findsOneWidget);
+
+    rpc.fakeMisc.comments = [pending.deepCopy()..pending = false];
+    GetIt.I.get<NewsProvider>().indexState.value = SyncInfo(
+      progressCurrent: 103,
+      progressGoal: 103,
+      lastBlockAt: null,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pending'), findsNothing);
+    expect(find.text('First.'), findsOneWidget);
+  });
+
   testWidgets('a reaction adds its fee to the total of the emoji', (tester) async {
     await pumpWindow(
       tester,
