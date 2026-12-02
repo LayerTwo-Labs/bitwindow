@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bitwindow/sidechains/sidepot/sidepot_fee.dart';
 import 'package:bitwindow/sidechains/sidepot/sidepot_pending.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -55,9 +56,9 @@ class _SidepotGamePageState extends State<SidepotGamePage> {
   Map<String, int> _mined = {};
   Set<String>? _sidepotMempool;
 
-  /// The eCash fee rate a move pays when the field is left empty, in sat/vB: [_entryFeeMultiple] times the
-  /// wallet's next-block estimate, at most [_entryFeeCap]. Null until the wallet has given an estimate.
+  /// The eCash fee rate a move pays when the field is left empty, in sat/vB. Null until the wallet gives an estimate.
   int? _suggestedFee;
+  String? _suggestedFeeError;
   DateTime? _suggestedFeeAt;
 
   final _keys = TextEditingController(text: '1');
@@ -285,12 +286,6 @@ class _SidepotGamePageState extends State<SidepotGamePage> {
     }
   }
 
-  /// A move counts only if an eCash block takes it while the round's clock runs, and the next-block estimate
-  /// is the floor of that block as the mempool stands now. With blocks hours apart the floor rises before the
-  /// block comes, so a move pays a multiple of the estimate. Its transaction is about 250 vB.
-  static const _entryFeeMultiple = 3;
-  static const _entryFeeCap = 100;
-
   /// Reads the suggested fee rate again when the last reading is a minute old.
   Future<void> _readSuggestedFee() async {
     final at = _suggestedFeeAt;
@@ -300,26 +295,12 @@ class _SidepotGamePageState extends State<SidepotGamePage> {
     _suggestedFeeAt = DateTime.now();
     try {
       final estimate = await GetIt.I.get<OrchestratorRPC>().wallet.estimateFee(1);
-      _suggestedFee = estimate == null ? null : _entryFeeRate(estimate);
-    } catch (_) {
-      // No estimate: the wallet prices the transaction itself.
+      _suggestedFee = estimate == null ? null : entryFeeRate(estimate);
+      _suggestedFeeError = null;
+    } catch (error) {
+      _suggestedFee = null;
+      _suggestedFeeError = '$error';
     }
-  }
-
-  static int _entryFeeRate(double nextBlockSatPerVbyte) =>
-      (nextBlockSatPerVbyte * _entryFeeMultiple).ceil().clamp(1, _entryFeeCap).toInt();
-
-  /// The fee rate typed, or the suggested one; null leaves the rate to the wallet.
-  int? _feeRate() {
-    final typed = _fee.text.trim();
-    if (typed.isEmpty) {
-      return _suggestedFee;
-    }
-    final rate = int.tryParse(typed);
-    if (rate == null || rate < 1 || rate > 1000) {
-      throw Exception('Give the eCash fee rate as a whole number of sat/vB from 1 to 1000, or leave it empty.');
-    }
-    return rate;
   }
 
   /// Sends one signed move as the data of an eCash transaction from the BitWindow wallet.
@@ -337,7 +318,7 @@ class _SidepotGamePageState extends State<SidepotGamePage> {
       walletId: walletId,
       destinations: {},
       opReturnHex: entry,
-      feeRateSatPerVbyte: feeRate,
+      feeRateSatPerVbyte: feeRate?.toDouble(),
     );
     return sent.txid;
   }
@@ -348,7 +329,7 @@ class _SidepotGamePageState extends State<SidepotGamePage> {
       throw Exception('Give a number of keys from 1 to 1000.');
     }
     // Read before signing: a fee rate that cannot be used must not cost the account a nonce.
-    final feeRate = _feeRate();
+    final feeRate = moveFeeRate(_fee.text, _suggestedFee);
     final signed = await _rpc.callRAW('game_sign_buy', [count, null]);
     final txid = await _carry(signed, feeRate);
     _addPending(
@@ -371,7 +352,7 @@ class _SidepotGamePageState extends State<SidepotGamePage> {
     if (amount == null) {
       throw Exception('Give the amount in ECX, or leave it empty for everything.');
     }
-    final feeRate = _feeRate();
+    final feeRate = moveFeeRate(_fee.text, _suggestedFee);
     final signed = await _rpc.callRAW('game_sign_cashout', [amount, null]);
     final txid = await _carry(signed, feeRate);
     _addPending(
@@ -544,7 +525,7 @@ class _SidepotGamePageState extends State<SidepotGamePage> {
                           textFieldType: TextFieldType.number,
                         ),
                         SailText.secondary13(
-                          'A buy counts only if an eCash block takes it before the clock runs out. Left empty, it pays $_entryFeeMultiple times the next-block estimate.',
+                          feeRateHelp(suggested: _suggestedFee, estimateError: _suggestedFeeError),
                         ),
                         SailButton(
                           label: 'Buy',
