@@ -221,7 +221,7 @@ func (s *Service) restoreWalletBackup(backupID, password string, progress Restor
 	if encrypted {
 		if err := runStep(restoreStepVerifyPass, func() error {
 			if password == "" {
-				return fmt.Errorf("password is required for encrypted wallet backup")
+				return ErrBackupPasswordRequired
 			}
 			key, err := verifyEncryptedWalletBackup(walletSrc, encryptionSrc, password)
 			if err != nil {
@@ -465,7 +465,7 @@ func verifyEncryptedWalletBackup(walletPath, encryptionPath, password string) ([
 		return nil, fmt.Errorf("read encrypted wallet: %w", err)
 	}
 	if _, err := Decrypt(string(data), key); err != nil {
-		return nil, fmt.Errorf("incorrect password")
+		return nil, ErrIncorrectPassword
 	}
 	return key, nil
 }

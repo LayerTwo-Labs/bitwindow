@@ -1234,8 +1234,9 @@ func TestServiceRestoreWalletBackupRequiresPasswordBeforeMovingCurrentWallet(t *
 	require.NoError(t, err)
 	require.Len(t, backups, 1)
 
+	require.ErrorIs(t, svc.RestoreWalletBackup(backups[0].ID, ""), ErrBackupPasswordRequired)
 	err = svc.RestoreWalletBackup(backups[0].ID, "wrong horse")
-	require.Error(t, err)
+	require.ErrorIs(t, err, ErrIncorrectPassword)
 	afterBadPasswordBytes, err := os.ReadFile(svc.walletFilePath())
 	require.NoError(t, err)
 	assert.Equal(t, currentWalletBytes, afterBadPasswordBytes, "bad password must not move or overwrite current wallet")
