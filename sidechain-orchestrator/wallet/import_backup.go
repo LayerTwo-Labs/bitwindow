@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/walletfile"
 )
 
 var (
@@ -17,7 +19,8 @@ var (
 
 // ImportWalletBackup adds the wallets of a backup wallet file to the wallets of
 // this install and returns the IDs of the added wallets. A wallet whose ID is
-// here already stays as it is. The first added wallet becomes the active one.
+// here already stays as it is. Before the change, the current wallet files go
+// to a new local backup. The first added wallet becomes the active one.
 // encryptionJSON and password open a backup that has a password.
 func (s *Service) ImportWalletBackup(walletJSON, encryptionJSON []byte, password string) ([]string, error) {
 	s.mu.Lock()
@@ -49,6 +52,9 @@ func (s *Service) ImportWalletBackup(walletJSON, encryptionJSON []byte, password
 	}
 	if len(added) == 0 {
 		return nil, ErrBackupHasNoNewWallet
+	}
+	if err := walletfile.Snapshot(s.bitwindowDir); err != nil {
+		return nil, fmt.Errorf("back up the current wallet: %w", err)
 	}
 
 	s.wallets = wallets

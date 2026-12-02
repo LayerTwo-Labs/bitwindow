@@ -80,6 +80,7 @@ func TestAddBackupDropsTheRowsWhenTheWalletsDoNotGoIn(t *testing.T) {
 	groups, err := multisig.NewStore(db).ListGroups(t.Context())
 	require.NoError(t, err)
 	require.Empty(t, groups)
+	require.NoDirExists(t, filepath.Join(dir, "wallet_backups"))
 }
 
 func TestAddBackupTakesAWalletJSONFile(t *testing.T) {

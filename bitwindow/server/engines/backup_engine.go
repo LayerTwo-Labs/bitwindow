@@ -218,7 +218,7 @@ func (e *BackupEngine) RestoreBackup(ctx context.Context, data []byte, filename 
 		return errors.New("backup does not contain wallet.json")
 	}
 
-	if err := snapshotCurrentWallet(e.walletDir); err != nil {
+	if err := walletfile.Snapshot(e.walletDir); err != nil {
 		return fmt.Errorf("back up the current wallet: %w", err)
 	}
 
@@ -306,9 +306,6 @@ func (e *BackupEngine) AddBackup(
 		}
 	}
 
-	if err := snapshotCurrentWallet(e.walletDir); err != nil {
-		return fmt.Errorf("back up the current wallet: %w", err)
-	}
 	hasRecords := multisigJSON != nil || txJSON != nil || chequeJSON != nil
 	return e.importBackupDataThen(ctx, multisig.ImportNewBackupTx, multisigJSON, txJSON, chequeJSON, func() error {
 		err := addWallets(walletJSON, encryptionJSON)
@@ -363,62 +360,6 @@ func (e *BackupEngine) readChequeBackup(data []byte) (*cheques.Backup, error) {
 		return nil, fmt.Errorf("cheque backup uses network %q, current network is %q", backup.Network, e.network)
 	}
 	return &backup, nil
-}
-
-// snapshotCurrentWallet copies the master wallet files into a new
-// wallet_backups/<ts> dir. It does nothing when there is no wallet.json.
-func snapshotCurrentWallet(walletDir string) error {
-	if _, err := os.Stat(filepath.Join(walletDir, walletfile.Name)); os.IsNotExist(err) {
-		return nil
-	} else if err != nil {
-		return fmt.Errorf("stat wallet.json: %w", err)
-	}
-
-	root := filepath.Join(walletDir, "wallet_backups")
-	if err := os.MkdirAll(root, 0o700); err != nil {
-		return fmt.Errorf("create wallet_backups: %w", err)
-	}
-	name := time.Now().UTC().Format("20060102-150405")
-	// ListWalletBackups skips hidden dirs, so a partial copy never shows as a backup.
-	hidden, err := os.MkdirTemp(root, "."+name+"-")
-	if err != nil {
-		return fmt.Errorf("create the snapshot dir: %w", err)
-	}
-	if err := fillSnapshot(walletDir, hidden, root, name); err != nil {
-		return errors.Join(err, os.RemoveAll(hidden))
-	}
-	return nil
-}
-
-func fillSnapshot(walletDir, hidden, root, name string) error {
-	for _, file := range []string{walletfile.Name, "wallet_encryption.json", "metadata.json"} {
-		data, err := os.ReadFile(filepath.Join(walletDir, file))
-		if os.IsNotExist(err) {
-			continue
-		}
-		if err != nil {
-			return fmt.Errorf("read %s: %w", file, err)
-		}
-		if err := walletfile.AtomicWrite(filepath.Join(hidden, file), data); err != nil {
-			return fmt.Errorf("copy %s: %w", file, err)
-		}
-	}
-
-	dest := filepath.Join(root, name)
-	for i := 1; ; i++ {
-		_, err := os.Stat(dest)
-		if os.IsNotExist(err) {
-			break
-		}
-		if err != nil {
-			return fmt.Errorf("stat %s: %w", dest, err)
-		}
-		dest = filepath.Join(root, fmt.Sprintf("%s-%d", name, i))
-	}
-	if err := os.Rename(hidden, dest); err != nil {
-		return fmt.Errorf("move the snapshot in place: %w", err)
-	}
-	return nil
 }
 
 // --- internal helpers ---
