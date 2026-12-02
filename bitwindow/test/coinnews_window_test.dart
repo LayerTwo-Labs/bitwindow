@@ -103,6 +103,7 @@ void main() {
     String url = '',
     int fee = 12400,
     String itemId = _itemId,
+    String txid = _txid,
     int subtype = 0,
     bool nsfw = false,
     List<Reaction> reactions = const [],
@@ -113,7 +114,7 @@ void main() {
     topic: 'a1a1a1a1',
     feeSats: Int64(fee),
     itemId: itemId,
-    txid: _txid,
+    txid: txid,
     subtype: subtype,
     nsfw: nsfw,
     maxCommentChars: headline.runes.length + content.runes.length,
@@ -158,8 +159,8 @@ void main() {
 
   testWidgets('the feed lists the stories of the topic highest fee first, and a read story turns grey', (tester) async {
     await pumpWindow(tester, [
-      story(headline: 'Dear', fee: 12400, itemId: 'aa'),
-      story(headline: 'Cheap', fee: 1000, itemId: 'bb'),
+      story(headline: 'Dear', fee: 12400, itemId: 'aa', txid: 'dd'),
+      story(headline: 'Cheap', fee: 1000, itemId: 'bb', txid: 'cc'),
     ]);
 
     expect(find.text('2 stories'), findsOneWidget);
@@ -175,7 +176,7 @@ void main() {
 
     expect(tester.widget<Text>(find.text('Dear')).style!.color, const Color(0xff808080));
     expect(tester.widget<Text>(find.text('Cheap')).style!.color, const Color(0xff0000ee));
-    expect((await GetIt.I.get<ClientSettings>().getValue(ReadStoriesSetting())).value, ['aa']);
+    expect((await GetIt.I.get<ClientSettings>().getValue(ReadStoriesSetting())).value, ['dd:0']);
   });
 
   testWidgets('the story shows the fee, the kind, the NSFW mark and the topic', (tester) async {
@@ -346,6 +347,24 @@ void main() {
     expect(find.text('Open link?'), findsNothing);
     expect(find.text('![x](https://example.com/a.png) [read](file:///etc/hosts)'), findsOneWidget);
     expect(opened, isEmpty);
+  });
+
+  testWidgets('a story read while pending stays read after its block', (tester) async {
+    final pending = story(itemId: '')..pending = true;
+    await pumpWindow(tester, [pending]);
+
+    await tester.tap(find.text('Drivechain upgrade successfully completed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('< Back'));
+    await tester.pumpAndSettle();
+
+    readNews([story()]);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Text>(find.text('Drivechain upgrade successfully completed')).style!.color,
+      const Color(0xff808080),
+    );
   });
 
   testWidgets('a pending story opens its comments after its block', (tester) async {
