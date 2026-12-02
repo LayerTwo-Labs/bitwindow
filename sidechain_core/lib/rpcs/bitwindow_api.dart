@@ -1221,8 +1221,7 @@ class _WalletAPILive implements WalletAPI {
         ),
       );
     } catch (e) {
-      final error = extractConnectException(e);
-      throw WalletException(error);
+      throw WalletException(extractConnectException(e), code: e is ConnectException ? e.code : null);
     }
   }
 

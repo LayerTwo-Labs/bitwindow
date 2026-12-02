@@ -32,12 +32,13 @@ enum BackupFileRestore { cancelled, added, replaced }
 
 /// Restores a backup file (.zip/.json). With a wallet in this install, the
 /// backend adds the wallets of the backup and keeps each wallet that is here.
-/// [askPassword] gets the password of an encrypted backup; a null answer stops
-/// the restore. With no wallet, the backend writes the wallets of the backup.
+/// [askPassword] gets the password of an encrypted backup, with the error of
+/// the last try; a null answer stops the restore. A wrong password asks again.
+/// With no wallet, the backend writes the wallets of the backup.
 /// [onValidated] runs after the checks, before the backend changes a wallet.
 Future<BackupFileRestore> restoreWalletBackupFile(
   File backupFile, {
-  Future<String?> Function(String filename)? askPassword,
+  Future<String?> Function(String filename, String? error)? askPassword,
   void Function()? onValidated,
 }) async {
   final walletApi = GetIt.I.get<BitwindowRPC>().wallet;
@@ -56,19 +57,37 @@ Future<BackupFileRestore> restoreWalletBackupFile(
     return BackupFileRestore.replaced;
   }
 
-  var password = '';
-  if (validation.encrypted) {
-    final answer = await askPassword?.call(filename);
-    if (answer == null) {
-      return BackupFileRestore.cancelled;
+  String? passwordError;
+  var validated = false;
+  while (true) {
+    var password = '';
+    if (validation.encrypted) {
+      final answer = await askPassword?.call(filename, passwordError);
+      if (answer == null) {
+        return BackupFileRestore.cancelled;
+      }
+      password = answer;
     }
-    password = answer;
+    if (!validated) {
+      validated = true;
+      onValidated?.call();
+    }
+    try {
+      await walletApi.restoreBackup(bytes, filename, password: password);
+      break;
+    } catch (e) {
+      if (!validation.encrypted || !isWrongPassword(e)) {
+        rethrow;
+      }
+      passwordError = wrongBackupPassword;
+    }
   }
-  onValidated?.call();
-  await walletApi.restoreBackup(bytes, filename, password: password);
   await reader.init();
   return BackupFileRestore.added;
 }
+
+/// Shows under the password field after the backend refused the password of a backup.
+const wrongBackupPassword = 'Incorrect password. Please try again.';
 
 /// Writes a backup from [fetch] as [fileName] into a cleared [dir], then hands the file to [share].
 /// A phone app cannot write to a folder that the user picks, so the share sheet saves it.
@@ -662,7 +681,7 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
       _updateStatus('Validating backup file');
       final result = await restoreWalletBackupFile(
         file,
-        askPassword: (filename) => showBackupPasswordDialog(context, backupName: filename),
+        askPassword: (filename, error) => showBackupPasswordDialog(context, backupName: filename, error: error),
         onValidated: () => _updateStatus('Adding the wallets of the backup'),
       );
       if (!mounted) {
@@ -761,10 +780,10 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
     }
   }
 
-  Future<void> _startLocalRestore(wmpb.WalletBackup backup) async {
+  Future<void> _startLocalRestore(wmpb.WalletBackup backup, {String? passwordError}) async {
     var password = '';
     if (backup.encrypted) {
-      final entered = await _promptBackupPassword(backup);
+      final entered = await _promptBackupPassword(backup, passwordError);
       if (entered == null) {
         return;
       }
@@ -797,6 +816,19 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
       }
       log.i('Wallet restore completed via orchestrator backup RPC');
     } catch (e) {
+      if (!mounted) {
+        return;
+      }
+      if (backup.encrypted && isWrongPassword(e)) {
+        setState(() {
+          _steps.clear();
+          _currentStepIndex = -1;
+          _isRestoring = false;
+          _error = null;
+        });
+        await _startLocalRestore(backup, passwordError: wrongBackupPassword);
+        return;
+      }
       log.e('Restore failed: $e');
       setState(() {
         _error = e.toString();
@@ -862,8 +894,8 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
     });
   }
 
-  Future<String?> _promptBackupPassword(wmpb.WalletBackup backup) {
-    return showBackupPasswordDialog(context, backupName: _formatBackupDate(backup));
+  Future<String?> _promptBackupPassword(wmpb.WalletBackup backup, String? error) {
+    return showBackupPasswordDialog(context, backupName: _formatBackupDate(backup), error: error);
   }
 
   String _formatBackupDate(wmpb.WalletBackup backup) {
@@ -1234,18 +1266,19 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
 }
 
 /// Asks for the password of an encrypted backup. [backupName] tells the user
-/// which backup it is. Returns null when the user cancels.
-Future<String?> showBackupPasswordDialog(BuildContext context, {required String backupName}) {
+/// which backup it is. [error] shows under the field. Null means the user cancelled.
+Future<String?> showBackupPasswordDialog(BuildContext context, {required String backupName, String? error}) {
   return showSailDialog<String>(
     context: context,
-    builder: (_) => _BackupPasswordDialog(backupDate: backupName),
+    builder: (_) => _BackupPasswordDialog(backupDate: backupName, error: error),
   );
 }
 
 class _BackupPasswordDialog extends StatefulWidget {
   final String backupDate;
+  final String? error;
 
-  const _BackupPasswordDialog({required this.backupDate});
+  const _BackupPasswordDialog({required this.backupDate, this.error});
 
   @override
   State<_BackupPasswordDialog> createState() => _BackupPasswordDialogState();
@@ -1255,9 +1288,22 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
   final _controller = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    _controller.addListener(() => setState(() {}));
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  void _submit() {
+    if (_controller.text.isEmpty) {
+      return;
+    }
+    Navigator.of(context).pop(_controller.text);
   }
 
   @override
@@ -1288,7 +1334,8 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
               hintText: 'Enter wallet password',
               obscureText: true,
               autofocus: true,
-              onSubmitted: (value) => Navigator.of(context).pop(value),
+              errorText: widget.error,
+              onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: 24),
             Row(
@@ -1302,9 +1349,8 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
                 SailButton(
                   label: 'Restore',
                   variant: ButtonVariant.primary,
-                  onPressed: () async {
-                    Navigator.of(context).pop(_controller.text);
-                  },
+                  disabled: _controller.text.isEmpty,
+                  onPressed: () async => _submit(),
                 ),
               ],
             ),

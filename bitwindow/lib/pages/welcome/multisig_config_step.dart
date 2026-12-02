@@ -1705,7 +1705,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
     try {
       final result = await restoreWalletBackupFile(
         File(path),
-        askPassword: (filename) => showBackupPasswordDialog(context, backupName: filename),
+        askPassword: (filename, error) => showBackupPasswordDialog(context, backupName: filename, error: error),
       );
       if (result == BackupFileRestore.cancelled) {
         if (mounted) {

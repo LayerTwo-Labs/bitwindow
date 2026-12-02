@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:connectrpc/connect.dart' show Code;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wm
 class _WalletApi extends Fake implements WalletAPI {
   bool encrypted = false;
   String? refusal;
+  String? rightPassword;
   final List<String> restores = [];
 
   @override
@@ -24,6 +26,9 @@ class _WalletApi extends Fake implements WalletAPI {
     restores.add(password);
     if (refusal != null) {
       throw WalletException(refusal!);
+    }
+    if (rightPassword != null && password != rightPassword) {
+      throw WalletException('incorrect password', code: Code.unauthenticated);
     }
   }
 }
@@ -151,7 +156,7 @@ void main() {
 
       final result = await restoreWalletBackupFile(
         _backupFile(),
-        askPassword: (filename) async {
+        askPassword: (filename, _) async {
           asked = filename;
           return 'backup horse';
         },
@@ -162,11 +167,45 @@ void main() {
       expect(api.wallet.restores, ['backup horse']);
     });
 
+    test('asks again with the error after a wrong password', () async {
+      GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader(hasNoWallet: false));
+      api.wallet
+        ..encrypted = true
+        ..rightPassword = 'right horse';
+      final answers = ['wrong horse', 'right horse'];
+      final errors = <String?>[];
+
+      final result = await restoreWalletBackupFile(
+        _backupFile(),
+        askPassword: (_, error) async {
+          errors.add(error);
+          return answers.removeAt(0);
+        },
+      );
+
+      expect(result, BackupFileRestore.added);
+      expect(errors, [null, wrongBackupPassword]);
+      expect(api.wallet.restores, ['wrong horse', 'right horse']);
+    });
+
+    test('gives other refusals of an encrypted backup to the caller', () async {
+      GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader(hasNoWallet: false));
+      api.wallet
+        ..encrypted = true
+        ..refusal = 'every wallet of the backup is here already';
+
+      await expectLater(
+        restoreWalletBackupFile(_backupFile(), askPassword: (_, _) async => 'pw'),
+        throwsA(isA<WalletException>()),
+      );
+      expect(api.wallet.restores, ['pw']);
+    });
+
     test('restores nothing when the user gives no password', () async {
       GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader(hasNoWallet: false));
       api.wallet.encrypted = true;
 
-      final result = await restoreWalletBackupFile(_backupFile(), askPassword: (_) async => null);
+      final result = await restoreWalletBackupFile(_backupFile(), askPassword: (_, _) async => null);
 
       expect(result, BackupFileRestore.cancelled);
       expect(api.wallet.restores, isEmpty);
@@ -232,6 +271,45 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('asks again in the dialog after a wrong password', (tester) async {
+      api.wallet
+        ..encrypted = true
+        ..rightPassword = 'right horse';
+      await openAndRestore(tester, const Size(1024, 700));
+
+      Finder restoreButton() => find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byWidgetPredicate((w) => w is SailButton && w.label == 'Restore'),
+      );
+      expect(find.text('Encrypted wallet backup'), findsOneWidget);
+      expect(tester.widget<SailButton>(restoreButton()).disabled, isTrue);
+
+      await tester.enterText(find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)), 'wrong horse');
+      await tester.pump();
+      expect(tester.widget<SailButton>(restoreButton()).disabled, isFalse);
+      await tester.tap(restoreButton());
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(find.text('Encrypted wallet backup'), findsOneWidget);
+      expect(find.text(wrongBackupPassword), findsOneWidget);
+      expect(find.textContaining('Restore failed'), findsNothing);
+
+      await tester.enterText(find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)), 'right horse');
+      await tester.pump();
+      await tester.tap(restoreButton());
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(api.wallet.restores, ['wrong horse', 'right horse']);
+      expect(find.text('Restored the backup. Your other wallets stay.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('shows the refusal on the step that failed', (tester) async {
       api.wallet.refusal = 'every wallet of the backup is here already';
