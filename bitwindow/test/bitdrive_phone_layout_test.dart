@@ -112,6 +112,14 @@ void main() {
     expect(find.text('84.2 KB'), findsOneWidget);
   });
 
+  test('a stored file shows its date in local time', () {
+    final stored = DateTime.utc(2026, 10, 30, 0, 30);
+    final date = bitDriveFileDate(bitdrivepb.BitDriveFile(createdAt: Timestamp.fromDateTime(stored)));
+
+    expect(date.isUtc, isFalse);
+    expect(date, stored.toLocal());
+  });
+
   testWidgets('on a phone the Store tab stacks the steps above the form', (tester) async {
     SailStyleValues.phoneLayoutOverride = true;
     addTearDown(() => tester.pumpWidget(const SizedBox()));
