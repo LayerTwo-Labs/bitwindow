@@ -410,7 +410,7 @@ class _MyFilesTab extends StatelessWidget {
               rowBuilder: (context, row, selected) {
                 final file = model.downloadedFiles[row];
                 return [
-                  SailTableCell(value: DateFormat('MMM d, yyyy').format(_fileDate(file))),
+                  SailTableCell(value: DateFormat('MMM d, yyyy').format(bitDriveFileDate(file))),
                   SailTableCell(value: file.filename),
                   SailTableCell(value: _formatFileSize(file.sizeBytes.toInt()), alignment: Alignment.centerRight),
                 ];
@@ -432,8 +432,10 @@ String _formatFileSize(int bytes) {
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
-DateTime _fileDate(bitdrivepb.BitDriveFile file) =>
-    file.hasCreatedAt() ? file.createdAt.toDateTime() : DateTime.fromMillisecondsSinceEpoch(file.timestamp * 1000);
+/// The local date and time that [file] was stored.
+DateTime bitDriveFileDate(bitdrivepb.BitDriveFile file) => file.hasCreatedAt()
+    ? file.createdAt.toDateTime().toLocal()
+    : DateTime.fromMillisecondsSinceEpoch(file.timestamp * 1000);
 
 class _PhoneMyFiles extends StatelessWidget {
   final BitDriveViewModel model;
@@ -500,7 +502,7 @@ class _PhoneMyFiles extends StatelessWidget {
                             },
                             child: SailListRow(
                               title: file.filename,
-                              subtitle: DateFormat('MMM d, yyyy').format(_fileDate(file)),
+                              subtitle: DateFormat('MMM d, yyyy').format(bitDriveFileDate(file)),
                               trailing: SailRow(
                                 spacing: SailStyleValues.padding12,
                                 children: [
