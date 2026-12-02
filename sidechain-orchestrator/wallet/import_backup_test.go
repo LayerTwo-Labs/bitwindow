@@ -2,7 +2,10 @@ package wallet
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/walletfile"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -126,4 +129,44 @@ func TestImportWalletBackupRefusesWhileLocked(t *testing.T) {
 	_, err = svc.ImportWalletBackup(backup, nil, "")
 
 	require.ErrorContains(t, err, "wallet is locked")
+}
+
+func snapshotsOf(t *testing.T, svc *Service) []string {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Join(svc.bitwindowDir, walletfile.SnapshotDir))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	require.NoError(t, err)
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+func TestImportWalletBackupBacksUpOnlyBeforeAChange(t *testing.T) {
+	backup, encryption, _ := backupOf(t, "old", "pw-right")
+
+	svc := newTestService(t)
+	_, err := svc.GenerateWallet("first", "", "", testSlots)
+	require.NoError(t, err)
+	before, err := os.ReadFile(svc.walletFilePath())
+	require.NoError(t, err)
+
+	_, err = svc.ImportWalletBackup(backup, encryption, "")
+	require.ErrorIs(t, err, ErrBackupPasswordRequired)
+	_, err = svc.ImportWalletBackup(backup, encryption, "pw-wrong")
+	require.ErrorIs(t, err, ErrIncorrectPassword)
+	_, err = svc.ImportWalletBackup(before, nil, "")
+	require.ErrorIs(t, err, ErrBackupHasNoNewWallet)
+	assert.Empty(t, snapshotsOf(t, svc))
+
+	_, err = svc.ImportWalletBackup(backup, encryption, "pw-right")
+	require.NoError(t, err)
+	snapshots := snapshotsOf(t, svc)
+	require.Len(t, snapshots, 1)
+	saved, err := os.ReadFile(filepath.Join(svc.bitwindowDir, walletfile.SnapshotDir, snapshots[0], walletfile.Name))
+	require.NoError(t, err)
+	assert.Equal(t, before, saved)
 }
