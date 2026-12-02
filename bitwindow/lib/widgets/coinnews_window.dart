@@ -389,6 +389,7 @@ class CoinNewsStoryPage extends StatefulWidget {
 class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
   MiscAPI get _api => GetIt.I.get<BitwindowRPC>().misc;
   final _blockchain = GetIt.I.get<BlockchainProvider>();
+  final _news = GetIt.I.get<NewsProvider>();
 
   final _body = TextEditingController();
   late final _fee = TextEditingController(text: '${widget.story.feeSats}');
@@ -406,6 +407,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
     _fee.addListener(_changed);
     _blockchain.addListener(_reload);
     _blockchain.recentChanged.addListener(_reload);
+    _news.indexState.addListener(_reload);
     _reload();
   }
 
@@ -421,6 +423,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
   void dispose() {
     _blockchain.removeListener(_reload);
     _blockchain.recentChanged.removeListener(_reload);
+    _news.indexState.removeListener(_reload);
     _body.dispose();
     _fee.dispose();
     super.dispose();

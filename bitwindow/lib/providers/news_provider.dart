@@ -32,14 +32,16 @@ class NewsProvider extends ChangeNotifier {
 
   Future<void>? _fetching;
   bool _fetchAgain = false;
-  SyncInfo? _bitwindowSync;
+
+  /// The bitwindowd sync state. It changes when bitwindowd indexes a block or a mempool OP_RETURN.
+  final indexState = ValueNotifier<SyncInfo?>(null);
   final BitwindowRPC _bitwindowd = GetIt.I.get<BitwindowRPC>();
   bool _bitwindowdConnected = false;
 
   NewsProvider() {
     blockchainProvider.addListener(fetch);
     blockchainProvider.recentChanged.addListener(fetch);
-    _bitwindowSync = _syncProvider.bitwindowdSyncInfo;
+    indexState.value = _syncProvider.bitwindowdSyncInfo;
     _syncProvider.addListener(_onSyncChanged);
     _bitwindowdConnected = _bitwindowd.connected;
     _bitwindowd.addListener(_onConnectionChanged);
@@ -57,10 +59,10 @@ class NewsProvider extends ChangeNotifier {
 
   void _onSyncChanged() {
     final sync = _syncProvider.bitwindowdSyncInfo;
-    if (_bitwindowSync == sync) {
+    if (indexState.value == sync) {
       return;
     }
-    _bitwindowSync = sync;
+    indexState.value = sync;
     unawaited(fetch());
   }
 
@@ -169,6 +171,7 @@ class NewsProvider extends ChangeNotifier {
     blockchainProvider.recentChanged.removeListener(fetch);
     _syncProvider.removeListener(_onSyncChanged);
     _bitwindowd.removeListener(_onConnectionChanged);
+    indexState.dispose();
     super.dispose();
   }
 }
