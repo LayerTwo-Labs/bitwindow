@@ -558,13 +558,15 @@ func listPendingTopics(ctx context.Context, db *sql.DB) ([]Topic, error) {
 	return out, nil
 }
 
-// listPendingOPReturns returns the OP_RETURNs in the mempool, the first seen first.
+// listPendingOPReturns returns the OP_RETURNs that the CoinNews index does not hold yet, the
+// first seen first: those in the mempool, and those in a block that the parser did not finish.
 func listPendingOPReturns(ctx context.Context, db *sql.DB) ([]OPReturn, error) {
 	return database.Select[OPReturn](ctx, db, `
-		SELECT id, txid, vout, unhex(op_return_data) AS op_return_data, fee_sats, height, created_at
-		FROM op_returns
-		WHERE height IS NULL
-		ORDER BY created_at ASC, id ASC
+		SELECT o.id, o.txid, o.vout, unhex(o.op_return_data) AS op_return_data, o.fee_sats, o.height, o.created_at
+		FROM op_returns o
+		WHERE (o.height IS NULL OR o.height > (SELECT COALESCE(MAX(height), -1) FROM processed_blocks))
+		  AND NOT EXISTS (SELECT 1 FROM cn_items i WHERE i.txid = o.txid AND i.vout = o.vout)
+		ORDER BY o.created_at ASC, o.id ASC
 	`)
 }
 
