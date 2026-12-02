@@ -123,6 +123,14 @@ func TestWatchRecentTransactionsEndsWithTheFeed(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	bitcoind := mocks.NewMockBitcoinServiceClient(ctrl)
 	apitests.ExpectCoreWalletSetup(bitcoind)
+	// The first list can reach Core before the feed fails. It waits, so the feed error ends the stream.
+	bitcoind.EXPECT().
+		GetBlockchainInfo(gomock.Any(), gomock.Any()).
+		DoAndReturn(func(ctx context.Context, _ *connectv1.Request[corepb.GetBlockchainInfoRequest]) (*connectv1.Response[corepb.GetBlockchainInfoResponse], error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}).
+		AnyTimes()
 
 	cli := v1connect.NewBitwindowdServiceClient(apitests.RPC(t, database.Test(t), apitests.WithBitcoind(bitcoind), apitests.WithMempool(&fakeMempool{})))
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
