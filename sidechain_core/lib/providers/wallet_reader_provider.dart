@@ -12,7 +12,9 @@ import 'package:sidechain_core/rpcs/stream_supervisor.dart';
 import 'package:sidechain_core/sidechain_core.dart';
 
 /// True when [error] is the backend refusing a wallet password.
-bool isWrongPassword(Object error) => error is ConnectException && error.code == Code.unauthenticated;
+bool isWrongPassword(Object error) =>
+    (error is ConnectException && error.code == Code.unauthenticated) ||
+    (error is WalletException && error.code == Code.unauthenticated);
 
 /// An unlock that the backend accepted but that did not complete.
 class WalletUnlockException implements Exception {

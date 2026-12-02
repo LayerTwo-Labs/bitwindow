@@ -229,13 +229,14 @@ void main() {
     expect(api.wallet.restores, isEmpty);
     expect(find.byType(CreateAnotherWalletPage), findsOneWidget);
 
-    api.wallet.refusal = 'incorrect password';
+    api.wallet.refusal = 'every wallet of the backup is here already';
     await openPasswordDialog();
-    await tester.enterText(find.byType(TextField).last, 'wrong horse');
+    await tester.enterText(find.byType(TextField).last, 'backup horse');
+    await tester.pump();
     await tester.tap(find.widgetWithText(SailButton, 'Restore').first);
     await settle();
 
-    expect(api.wallet.restores, ['wrong horse']);
-    expect(find.text('Failed to restore from backup file: incorrect password'), findsOneWidget);
+    expect(api.wallet.restores, ['backup horse']);
+    expect(find.text('Failed to restore from backup file: every wallet of the backup is here already'), findsOneWidget);
   });
 }
