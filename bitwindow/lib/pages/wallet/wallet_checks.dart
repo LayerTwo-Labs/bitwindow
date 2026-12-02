@@ -202,6 +202,12 @@ class ChecksEmptyState extends StatelessWidget {
   }
 }
 
+/// Below this table width the checks table leaves out the address, which the side panel shows.
+const double _checksAddressMinWidth = 720;
+
+/// Whether a desktop checks table of [width] shows the Address column.
+bool checkTableShowsAddress(double width) => width >= _checksAddressMinWidth;
+
 class ChecksTable extends StatelessWidget {
   final List<Cheque> checks;
 
@@ -236,67 +242,72 @@ class ChecksTable extends StatelessWidget {
         },
       );
     }
-    return SailTable(
-      getRowId: (index) => checks[index].id.toString(),
-      selectedRowId: selectedCheckId?.toString(),
-      onSelectedRow: (rowId) => onSelectCheck?.call(rowId == null ? null : int.parse(rowId)),
-      headerBuilder: (context) => [
-        SailTableHeaderCell(name: 'Created'),
-        SailTableHeaderCell(name: 'Address'),
-        SailTableHeaderCell(name: 'Expected Amount', alignment: Alignment.centerRight),
-        SailTableHeaderCell(name: 'Status'),
-        SailTableHeaderCell(name: 'Funded Amount', alignment: Alignment.centerRight),
-      ],
-      rowBuilder: (context, row, selected) {
-        final check = checks[row];
-        final swept = check.hasSweptTxid() && check.sweptTxid.isNotEmpty;
-        return [
-          SailTableCell(value: formatChequeDate(check.createdAt)),
-          SailTableCell(value: shortHash(check.address), copyValue: check.address),
-          SailTableCell(value: formatCheckSats(check.expectedAmountSats.toInt()), alignment: Alignment.centerRight),
-          SailTableCell(
-            value: checkStatusLabel(check),
-            child: StatusDotLabel(
-              label: checkStatusLabel(check) == 'Awaiting funding' ? 'Unfunded' : checkStatusLabel(check),
-              tone: checkStatusTone(check),
-              textColor: swept ? context.sailTheme.colors.textSecondary : null,
-            ),
-          ),
-          SailTableCell(
-            value: check.fundedTxids.isNotEmpty && check.hasActualAmountSats()
-                ? formatCheckSats(check.actualAmountSats.toInt())
-                : '-',
-            alignment: Alignment.centerRight,
-          ),
-        ];
-      },
-      rowCount: checks.length,
-      onDoubleTap: (rowId) => onSelectCheck?.call(int.parse(rowId)),
-      contextMenuItems: (rowId) {
-        final check = checks.firstWhere((c) => c.id.toString() == rowId);
-        return [
-          SailMenuItem(
-            onSelected: () => onSelectCheck?.call(check.id.toInt()),
-            child: SailText.primary12(check.fundedTxids.isEmpty ? 'Fund Check' : 'View Details'),
-          ),
-          SailMenuItem(
-            onSelected: () =>
-                openUrl(Uri.parse(mempoolAddressUrl(check.address, GetIt.I.get<BitcoinConfProvider>().network))),
-            child: SailText.primary12('View on mempool.space'),
-          ),
-          SailMenuItem(
-            onSelected: () => confirmDeleteCheck(
-              context,
-              check,
-              onDeleted: () async {
-                if (selectedCheckId == check.id.toInt()) {
-                  onSelectCheck?.call(null);
-                }
-              },
-            ),
-            child: SailText.primary12('Delete', color: context.sailTheme.colors.error),
-          ),
-        ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showAddress = checkTableShowsAddress(constraints.maxWidth);
+        return SailTable(
+          getRowId: (index) => checks[index].id.toString(),
+          selectedRowId: selectedCheckId?.toString(),
+          onSelectedRow: (rowId) => onSelectCheck?.call(rowId == null ? null : int.parse(rowId)),
+          headerBuilder: (context) => [
+            SailTableHeaderCell(name: 'Created'),
+            if (showAddress) SailTableHeaderCell(name: 'Address'),
+            SailTableHeaderCell(name: 'Expected Amount', alignment: Alignment.centerRight),
+            SailTableHeaderCell(name: 'Status'),
+            SailTableHeaderCell(name: 'Funded Amount', alignment: Alignment.centerRight),
+          ],
+          rowBuilder: (context, row, selected) {
+            final check = checks[row];
+            final swept = check.hasSweptTxid() && check.sweptTxid.isNotEmpty;
+            return [
+              SailTableCell(value: formatChequeDate(check.createdAt)),
+              if (showAddress) SailTableCell(value: shortHash(check.address), copyValue: check.address),
+              SailTableCell(value: formatCheckSats(check.expectedAmountSats.toInt()), alignment: Alignment.centerRight),
+              SailTableCell(
+                value: checkStatusLabel(check),
+                child: StatusDotLabel(
+                  label: checkStatusLabel(check) == 'Awaiting funding' ? 'Unfunded' : checkStatusLabel(check),
+                  tone: checkStatusTone(check),
+                  textColor: swept ? context.sailTheme.colors.textSecondary : null,
+                ),
+              ),
+              SailTableCell(
+                value: check.fundedTxids.isNotEmpty && check.hasActualAmountSats()
+                    ? formatCheckSats(check.actualAmountSats.toInt())
+                    : '-',
+                alignment: Alignment.centerRight,
+              ),
+            ];
+          },
+          rowCount: checks.length,
+          onDoubleTap: (rowId) => onSelectCheck?.call(int.parse(rowId)),
+          contextMenuItems: (rowId) {
+            final check = checks.firstWhere((c) => c.id.toString() == rowId);
+            return [
+              SailMenuItem(
+                onSelected: () => onSelectCheck?.call(check.id.toInt()),
+                child: SailText.primary12(check.fundedTxids.isEmpty ? 'Fund Check' : 'View Details'),
+              ),
+              SailMenuItem(
+                onSelected: () =>
+                    openUrl(Uri.parse(mempoolAddressUrl(check.address, GetIt.I.get<BitcoinConfProvider>().network))),
+                child: SailText.primary12('View on mempool.space'),
+              ),
+              SailMenuItem(
+                onSelected: () => confirmDeleteCheck(
+                  context,
+                  check,
+                  onDeleted: () async {
+                    if (selectedCheckId == check.id.toInt()) {
+                      onSelectCheck?.call(null);
+                    }
+                  },
+                ),
+                child: SailText.primary12('Delete', color: context.sailTheme.colors.error),
+              ),
+            ];
+          },
+        );
       },
     );
   }

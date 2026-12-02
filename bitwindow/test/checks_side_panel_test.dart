@@ -120,7 +120,7 @@ class _FakeOrchestrator implements OrchestratorRPC {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<void> _pump(WidgetTester tester) async {
+Future<void> _pump(WidgetTester tester, {Size size = const Size(1440, 900)}) async {
   GetIt.I.registerSingleton<CheckProvider>(_FakeCheckProvider());
   GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
   GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
@@ -132,7 +132,7 @@ Future<void> _pump(WidgetTester tester) async {
     SailThemeStyle.bitwindowV2,
   );
   await tester.pumpSailPage(SailTheme(data: theme, child: const ChecksTab()));
-  await tester.binding.setSurfaceSize(const Size(1440, 900));
+  await tester.binding.setSurfaceSize(size);
   await tester.pump();
 }
 
@@ -263,5 +263,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(SailDialog), findsOneWidget);
     expect(find.text('Enter the private key (WIF)'), findsOneWidget);
+  });
+
+  testWidgets('at 1024 px with the panel open, Funded Amount stays in the table and Address goes', (tester) async {
+    await _pump(tester, size: const Size(1024, 700));
+    final table = find.byType(SailTable);
+    final address = find.descendant(of: table, matching: find.text('Address'));
+    expect(address, findsOneWidget);
+
+    await tester.tap(find.text(formatChequeDate(_funded.createdAt)));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    expect(find.byType(SailSidePanel), findsOneWidget);
+    expect(address, findsNothing);
+    final funded = find.descendant(of: table, matching: find.text('Funded Amount'));
+    expect(funded, findsOneWidget);
+    expect(tester.getRect(funded).right, lessThanOrEqualTo(tester.getRect(table).right));
+    expect(find.descendant(of: table, matching: find.text('0.02500000 ${activeTicker.symbol}')), findsNWidgets(2));
   });
 }
