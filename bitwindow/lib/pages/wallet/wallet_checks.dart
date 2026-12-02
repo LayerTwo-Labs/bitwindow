@@ -265,6 +265,7 @@ class ChecksTable extends StatelessWidget {
               SailTableCell(value: formatCheckSats(check.expectedAmountSats.toInt()), alignment: Alignment.centerRight),
               SailTableCell(
                 value: checkStatusLabel(check),
+                leadingWidth: StatusDotLabel.leadingWidth,
                 child: StatusDotLabel(
                   label: checkStatusLabel(check) == 'Awaiting funding' ? 'Unfunded' : checkStatusLabel(check),
                   tone: checkStatusTone(check),

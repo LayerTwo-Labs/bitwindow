@@ -35,6 +35,9 @@ class StatusDotLabel extends StatelessWidget {
     this.textColor,
   });
 
+  /// The 7 px dot and its 6 px gap, for the leadingWidth of a table cell that holds this label.
+  static const double leadingWidth = 13;
+
   @override
   Widget build(BuildContext context) {
     return Row(
