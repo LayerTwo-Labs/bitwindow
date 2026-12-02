@@ -825,6 +825,7 @@ class _MultisigTransactionsTableState extends State<MultisigTransactionsTable> {
           SailTableCell(value: tx.shortId),
           SailTableCell(
             value: tx.status.displayName,
+            leadingWidth: StatusDotLabel.leadingWidth,
             child: StatusDotLabel(label: tx.status.displayName, tone: multisigStatusTone(tx.status)),
           ),
           SailTableCell(

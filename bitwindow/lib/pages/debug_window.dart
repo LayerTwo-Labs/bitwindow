@@ -495,6 +495,7 @@ class _ProcessesTabState extends State<ProcessesTab> {
                 SailTableCell(value: (binary is BitcoinCore ? confProvider.rpcPort : binary.port).toString()),
                 SailTableCell(
                   value: status,
+                  leadingWidth: StatusDotLabel.leadingWidth,
                   child: StatusDotLabel(
                     label: status,
                     tone: connected

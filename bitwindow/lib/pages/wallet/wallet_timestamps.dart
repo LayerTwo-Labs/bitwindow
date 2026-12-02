@@ -169,6 +169,7 @@ class TimestampsTable extends StatelessWidget {
           SailTableCell(value: formatConfirmedAt(timestamp, 'MMM d, yyyy HH:mm')),
           SailTableCell(
             value: status,
+            leadingWidth: StatusDotLabel.leadingWidth,
             child: StatusDotLabel(label: status, tone: timestampStatusTone(timestamp.status)),
           ),
           SailTableCell(

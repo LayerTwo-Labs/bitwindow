@@ -3,6 +3,7 @@ import 'package:bitwindow/providers/check_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -21,6 +22,15 @@ final _unfunded = bwpb.Cheque(
   address: _address,
   expectedAmountSats: Int64(1000000),
   createdAt: Timestamp.fromDateTime(DateTime(2026, 11, 20, 9, 14)),
+);
+
+final _partlyFunded = bwpb.Cheque(
+  id: Int64(3),
+  address: _address,
+  expectedAmountSats: Int64(20000000),
+  actualAmountSats: Int64(5000000),
+  fundedTxids: ['ef' * 32],
+  createdAt: Timestamp.fromDateTime(DateTime(2026, 11, 17, 8, 30)),
 );
 
 final _funded = bwpb.Cheque(
@@ -267,6 +277,10 @@ void main() {
 
   testWidgets('at 1024 px with the panel open, Funded Amount stays in the table and Address goes', (tester) async {
     await _pump(tester, size: const Size(1024, 700));
+    (GetIt.I<CheckProvider>() as _FakeCheckProvider)
+      ..checks.add(_partlyFunded)
+      ..notifyListeners();
+    await tester.pump();
     final table = find.byType(SailTable);
     final address = find.descendant(of: table, matching: find.text('Address'));
     expect(address, findsOneWidget);
@@ -281,5 +295,9 @@ void main() {
     expect(funded, findsOneWidget);
     expect(tester.getRect(funded).right, lessThanOrEqualTo(tester.getRect(table).right));
     expect(find.descendant(of: table, matching: find.text('0.02500000 ${activeTicker.symbol}')), findsNWidgets(2));
+    final status = tester.renderObject<RenderParagraph>(
+      find.descendant(of: table, matching: find.text('Partially Funded')),
+    );
+    expect(status.didExceedMaxLines, isFalse);
   });
 }

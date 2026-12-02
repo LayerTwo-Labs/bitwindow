@@ -336,6 +336,7 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
                           ),
                           SailTableCell(
                             value: status.label,
+                            leadingWidth: StatusDotLabel.leadingWidth,
                             child: SailTooltip(
                               message: utxo.denialInfo.cancelReason,
                               child: StatusDotLabel(label: status.label, tone: denialStatusTone(status)),
