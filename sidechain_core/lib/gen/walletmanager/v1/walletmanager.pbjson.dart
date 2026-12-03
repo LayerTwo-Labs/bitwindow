@@ -3192,6 +3192,7 @@ const WatchBalanceResponse$json = {
     {'1': 'heartbeat', '3': 3, '4': 1, '5': 8, '10': 'heartbeat'},
     {'1': 'transactions', '3': 4, '4': 3, '5': 11, '6': '.walletmanager.v1.TransactionEntry', '10': 'transactions'},
     {'1': 'error', '3': 5, '4': 1, '5': 9, '10': 'error'},
+    {'1': 'newest_txid', '3': 6, '4': 1, '5': 9, '10': 'newestTxid'},
   ],
 };
 
@@ -3201,7 +3202,7 @@ final $typed_data.Uint8List watchBalanceResponseDescriptor =
         'JhbGFuY2UYAiABKAsyJC53YWxsZXRtYW5hZ2VyLnYxLkdldEJhbGFuY2VSZXNwb25zZVIHYmFs'
         'YW5jZRIcCgloZWFydGJlYXQYAyABKAhSCWhlYXJ0YmVhdBJGCgx0cmFuc2FjdGlvbnMYBCADKA'
         'syIi53YWxsZXRtYW5hZ2VyLnYxLlRyYW5zYWN0aW9uRW50cnlSDHRyYW5zYWN0aW9ucxIUCgVl'
-        'cnJvchgFIAEoCVIFZXJyb3I=');
+        'cnJvchgFIAEoCVIFZXJyb3ISHwoLbmV3ZXN0X3R4aWQYBiABKAlSCm5ld2VzdFR4aWQ=');
 
 @$core.Deprecated('Use createDepositRequestDescriptor instead')
 const CreateDepositRequest$json = {

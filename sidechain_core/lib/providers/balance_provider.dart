@@ -31,6 +31,10 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
   final Map<RPCConnection, (double confirmed, double pending)> _balances = {};
   final Map<RPCConnection, double> _maturing = {};
 
+  /// The newest transaction of the wallet of each streamed connection. A new
+  /// one tells the listeners, also when the balance stays the same.
+  final Map<RPCConnection, String> _newestTxids = {};
+
   /// Why the last balance read of each connection failed. Its old balance is not current then.
   final Map<RPCConnection, String> _readErrors = {};
 
@@ -185,12 +189,15 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
       return _fail(rpc, frame.error);
     }
     _loggedError.remove(rpc);
-    return _store(
+    final newTx = _newestTxids[rpc] != frame.newestTxid;
+    _newestTxids[rpc] = frame.newestTxid;
+    final changed = _store(
       rpc,
       satoshiToBTC(frame.balance.confirmedSats.round()),
       satoshiToBTC(frame.balance.unconfirmedSats.round()),
       satoshiToBTC(frame.balance.immatureSats.round()),
     );
+    return changed || newTx;
   }
 
   /// Returns true if the balance of [rpc] changed or was not read before.
@@ -249,6 +256,7 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
       _balances[rpc] = (0.0, 0.0);
     }
     _maturing.clear();
+    _newestTxids.clear();
     _reported.clear();
     _loggedError.clear();
     _readErrors.clear();

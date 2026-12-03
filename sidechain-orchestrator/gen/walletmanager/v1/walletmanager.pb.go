@@ -11926,7 +11926,10 @@ type WatchBalanceResponse struct {
 	// ListTransactions gives them. Unset with no local Bitcoin Core.
 	Transactions []*TransactionEntry `protobuf:"bytes,4,rep,name=transactions,proto3" json:"transactions,omitempty"`
 	// Why the balance of the wallet could not be read. The balance is unset then.
-	Error         string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	Error string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	// The txid of the newest transaction of the wallet. It changes when a
+	// transaction comes, also one that keeps the balance, such as a replacement.
+	NewestTxid    string `protobuf:"bytes,6,opt,name=newest_txid,json=newestTxid,proto3" json:"newest_txid,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11992,6 +11995,13 @@ func (x *WatchBalanceResponse) GetTransactions() []*TransactionEntry {
 func (x *WatchBalanceResponse) GetError() string {
 	if x != nil {
 		return x.Error
+	}
+	return ""
+}
+
+func (x *WatchBalanceResponse) GetNewestTxid() string {
+	if x != nil {
+		return x.NewestTxid
 	}
 	return ""
 }
@@ -13133,13 +13143,15 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\x05state\x18\n" +
 	" \x01(\x0e2\x1d.walletmanager.v1.WalletStateR\x05state\"2\n" +
 	"\x13WatchBalanceRequest\x12\x1b\n" +
-	"\twallet_id\x18\x01 \x01(\tR\bwalletId\"\xef\x01\n" +
+	"\twallet_id\x18\x01 \x01(\tR\bwalletId\"\x90\x02\n" +
 	"\x14WatchBalanceResponse\x12\x1b\n" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\x12>\n" +
 	"\abalance\x18\x02 \x01(\v2$.walletmanager.v1.GetBalanceResponseR\abalance\x12\x1c\n" +
 	"\theartbeat\x18\x03 \x01(\bR\theartbeat\x12F\n" +
 	"\ftransactions\x18\x04 \x03(\v2\".walletmanager.v1.TransactionEntryR\ftransactions\x12\x14\n" +
-	"\x05error\x18\x05 \x01(\tR\x05error\"\xa5\x01\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\x12\x1f\n" +
+	"\vnewest_txid\x18\x06 \x01(\tR\n" +
+	"newestTxid\"\xa5\x01\n" +
 	"\x14CreateDepositRequest\x12\x12\n" +
 	"\x04slot\x18\x01 \x01(\x05R\x04slot\x12\x1b\n" +
 	"\twallet_id\x18\x02 \x01(\tR\bwalletId\x12 \n" +
