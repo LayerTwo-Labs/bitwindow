@@ -181,7 +181,7 @@ func (h *WalletHandler) LockWallet(ctx context.Context, req *pb.LockWalletReques
 
 func (h *WalletHandler) EncryptWallet(ctx context.Context, req *pb.EncryptWalletRequest) (*pb.EncryptWalletResponse, error) {
 	if err := h.svc.EncryptWallet(req.Password); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 	return &pb.EncryptWalletResponse{}, nil
 }
@@ -351,7 +351,7 @@ func (h *WalletHandler) DeleteWallet(ctx context.Context, req *pb.DeleteWalletRe
 
 func (h *WalletHandler) DeleteAllWallets(ctx context.Context, req *pb.DeleteAllWalletsRequest) (*pb.DeleteAllWalletsResponse, error) {
 	if err := h.svc.DeleteAllWallets(nil, nil); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 	return &pb.DeleteAllWalletsResponse{}, nil
 }
@@ -359,7 +359,7 @@ func (h *WalletHandler) DeleteAllWallets(ctx context.Context, req *pb.DeleteAllW
 func (h *WalletHandler) ListWalletBackups(ctx context.Context, req *pb.ListWalletBackupsRequest) (*pb.ListWalletBackupsResponse, error) {
 	backups, err := h.svc.ListWalletBackups()
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 
 	resp := &pb.ListWalletBackupsResponse{
@@ -486,7 +486,7 @@ func (h *WalletHandler) CreateElectrumWallet(ctx context.Context, req *pb.Create
 	}
 	if req.HardwareDeviceType != "" {
 		if err := h.svc.SetWalletHardwareDevice(w.ID, req.HardwareDeviceType, req.HardwareFingerprint); err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+			return nil, rpcError(err)
 		}
 	}
 	return &pb.CreateElectrumWalletResponse{
@@ -828,7 +828,7 @@ func (h *WalletHandler) CreateBitcoinCoreWallet(ctx context.Context, req *pb.Cre
 		if wallet.IsTransientWalletErr(err) {
 			return nil, connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 		}
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 	return &pb.CreateBitcoinCoreWalletResponse{
 		CoreWalletName: name,
@@ -842,7 +842,7 @@ func (h *WalletHandler) EnsureCoreWallets(ctx context.Context, req *pb.EnsureCor
 
 	count, err := h.engine.Backend().EnsureAll(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 	return &pb.EnsureCoreWalletsResponse{
 		SyncedCount: int32(count),
@@ -1300,7 +1300,7 @@ func (h *WalletHandler) ListTransactions(ctx context.Context, req *pb.ListTransa
 
 	txs, err := h.engine.Backend().ListTransactions(ctx, walletID, count)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 
 	pbTxs, err := h.transactionEntries(ctx, walletID, txs)
@@ -1339,7 +1339,7 @@ func (h *WalletHandler) transactionEntries(ctx context.Context, walletID string,
 	bids := h.bidLabels(ctx, walletID, pbTxs)
 	deposits, err := h.svc.WalletSidechainDeposits(ctx, walletID)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 	depositOf := lo.KeyBy(deposits, func(d wallet.SidechainDeposit) string { return d.Txid })
 	for _, entry := range pbTxs {
@@ -1356,7 +1356,7 @@ func (h *WalletHandler) transactionEntries(ctx context.Context, walletID string,
 		}
 	}
 	if err := h.setTransactionWarnings(ctx, walletID, pbTxs); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 
 	return pbTxs, nil
@@ -1418,7 +1418,7 @@ func (h *WalletHandler) ListUnspent(ctx context.Context, req *pb.ListUnspentRequ
 
 	utxos, err := h.engine.Backend().ListUnspent(ctx, walletID)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 
 	txTimes := h.fetchCoreTxTimes(ctx, walletID, utxos)
@@ -1426,7 +1426,7 @@ func (h *WalletHandler) ListUnspent(ctx context.Context, req *pb.ListUnspentRequ
 	if config.IsEcashFork(config.NetworkFromString(h.svc.Network())) {
 		splitStatuses, err = h.svc.SplitStatuses(ctx)
 		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+			return nil, rpcError(err)
 		}
 	}
 
@@ -1538,7 +1538,7 @@ func (h *WalletHandler) ListReceiveAddresses(ctx context.Context, req *pb.ListRe
 
 	addrs, err := h.engine.Backend().ListReceivedByAddress(ctx, walletID)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 
 	pbAddrs := lo.Map(addrs, func(a wallet.ReceivedByAddress, _ int) *pb.ReceiveAddress {
@@ -1591,7 +1591,7 @@ func (h *WalletHandler) GetTransactionDetails(ctx context.Context, req *pb.GetTr
 
 	tx, err := h.engine.Backend().GetWalletTransaction(ctx, walletID, req.Txid)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 
 	chain := h.engine.ChainForWallet(walletID)
@@ -2064,7 +2064,7 @@ func (h *WalletHandler) CreateCpfp(ctx context.Context, req *pb.CreateCpfpReques
 		if connect.CodeOf(err) != connect.CodeUnknown {
 			return nil, err
 		}
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 
 	return &pb.CreateCpfpResponse{
@@ -2096,7 +2096,7 @@ func (h *WalletHandler) DeriveAddresses(ctx context.Context, req *pb.DeriveAddre
 
 	addrs, err := wallet.DeriveWalletReceiveAddresses(w, h.engine.Network(), start, count)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 
 	return &pb.DeriveAddressesResponse{
@@ -2407,7 +2407,7 @@ func (h *WalletHandler) SetCoreVariant(ctx context.Context, req *pb.SetCoreVaria
 		return nil, connect.Errorf(connect.CodeInvalidArgument, "variant id required")
 	}
 	if err := h.orch.SetCoreVariant(ctx, req.Id); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 	return &pb.SetCoreVariantResponse{}, nil
 }
