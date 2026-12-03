@@ -2030,6 +2030,73 @@ func (p *CoreBackend) prevout(
 	return &parent.Vout[vout], nil
 }
 
+// PreviewCpfp prices the child of req without a broadcast.
+func (p *CoreBackend) PreviewCpfp(ctx context.Context, walletID string, req CpfpRequest) (*CpfpPreview, error) {
+	name, err := p.walletName(ctx, walletID)
+	if err != nil {
+		return nil, err
+	}
+	preview, _, err := p.previewCpfp(ctx, walletID, name, req)
+	return preview, err
+}
+
+func (p *CoreBackend) previewCpfp(ctx context.Context, walletID, name string, req CpfpRequest) (*CpfpPreview, cpfpOutput, error) {
+	if req.TargetRate < 0 {
+		return nil, cpfpOutput{}, connect.NewError(connect.CodeInvalidArgument, "target fee rate must be positive")
+	}
+	// minconf 0: the parent we must spend is unconfirmed, so the default
+	// (minconf 1) would hide it.
+	utxos, err := p.rpc.ListUnspentMinConf(ctx, name, 0)
+	if err != nil {
+		return nil, cpfpOutput{}, err
+	}
+	var outs []cpfpOutput
+	for _, u := range utxos {
+		if u.TxID == req.ParentTxID && u.Spendable {
+			outs = append(outs, cpfpOutput{
+				Vout: u.Vout, ValueSats: btcToSats(u.Amount), Address: u.Address, Confirmed: u.Confirmations > 0,
+			})
+		}
+	}
+	out, err := pickCpfpOutput(req, outs)
+	if err != nil {
+		return nil, cpfpOutput{}, err
+	}
+	req.ParentVout = out.Vout
+	if err := p.svc.checkCpfpParent(ctx, walletID, req); err != nil {
+		return nil, cpfpOutput{}, err
+	}
+
+	entry, err := p.feeMempoolEntry(ctx, req.ParentTxID)
+	if err != nil {
+		return nil, cpfpOutput{}, err
+	}
+	ancestors, err := p.rpc.GetMempoolAncestors(ctx, req.ParentTxID)
+	if err != nil {
+		return nil, cpfpOutput{}, fmt.Errorf("get parent mempool ancestors: %w", err)
+	}
+	chain := map[string]unconfirmedTx{
+		req.ParentTxID: {FeeSats: btcToSats(entry.Fees.Base), Vsize: entry.Vsize, Parents: entry.Depends},
+	}
+	for txid, a := range ancestors {
+		chain[txid] = unconfirmedTx{FeeSats: btcToSats(a.Fees.Base), Vsize: a.Vsize, Parents: a.Depends}
+	}
+
+	preview := &CpfpPreview{
+		ParentVout:      out.Vout,
+		ParentValueSats: out.ValueSats,
+		ChildVsize: int64(11 + inputVsize(addressKind(out.Address, p.net())) +
+			outputVsizeForKind(p.walletScriptKind(walletID))),
+		TargetRate: req.TargetRate,
+	}
+	estimate, estimateErr := p.rpc.EstimateSmartFee(ctx, coreBumpFeeTarget)
+	planCpfp(preview, req.ParentTxID, chain, estimate, estimateErr == nil)
+	if w := p.svc.GetWalletByID(walletID); w != nil && w.Multisig != nil && !w.holdsQuorum() {
+		preview.Reason = "this wallet holds fewer keys than the signatures a child transaction needs"
+	}
+	return preview, out, nil
+}
+
 func (p *CoreBackend) CreateCpfp(ctx context.Context, walletID string, req CpfpRequest) (string, error) {
 	name, err := p.walletName(ctx, walletID)
 	if err != nil {
@@ -2042,58 +2109,21 @@ func (p *CoreBackend) CreateCpfp(ctx context.Context, walletID string, req CpfpR
 		return "", connect.NewError(connect.CodeFailedPrecondition,
 			"this wallet holds fewer keys than the signatures a child transaction needs")
 	}
-
-	// minconf 0: the parent we must spend is unconfirmed, so the default
-	// (minconf 1) would hide it. The parent value feeding the output math is read
-	// from this same lookup.
-	utxos, err := p.rpc.ListUnspentMinConf(ctx, name, 0)
+	preview, out, err := p.previewCpfp(ctx, walletID, name, req)
 	if err != nil {
 		return "", err
 	}
-	parent, ok := lo.Find(utxos, func(u UTXO) bool {
-		return u.TxID == req.ParentTxID && u.Vout == req.ParentVout && u.Spendable
-	})
-	if !ok {
-		return "", connect.Errorf(connect.CodeInvalidArgument,
-			"outpoint %s:%d is not a spendable wallet UTXO", req.ParentTxID, req.ParentVout)
-	}
-	if parent.Confirmations > 0 {
-		return "", connect.Errorf(connect.CodeInvalidArgument,
-			"outpoint %s:%d is already confirmed; CPFP only applies to unconfirmed parents", req.ParentTxID, req.ParentVout)
+	if preview.Reason != "" {
+		return "", connect.NewError(connect.CodeInvalidArgument, preview.Reason)
 	}
 
-	if err := p.svc.checkCpfpParent(ctx, walletID, req); err != nil {
-		return "", err
-	}
-
-	entry, err := p.rpc.GetMempoolEntry(ctx, req.ParentTxID)
-	if err != nil {
-		return "", fmt.Errorf("get parent mempool entry: %w", err)
-	}
-	parentVsize := entry.Vsize
-	parentFee := int64(math.Round(entry.Fees.Base * 1e8))
-	if parentVsize > 0 && req.TargetRate <= parentFee/parentVsize {
-		return "", connect.Errorf(connect.CodeInvalidArgument,
-			"target rate %d sat/vB does not exceed parent rate %d sat/vB", req.TargetRate, parentFee/parentVsize)
-	}
-
-	childKind := p.walletScriptKind(walletID)
-	parentKind := addressKind(parent.Address, p.net())
-
-	parentValueSats := int64(math.Round(parent.Amount * 1e8))
-	childVsize := int64(11 + inputVsize(parentKind) + outputVsizeForKind(childKind))
-	_, outputSats, err := cpfpChildPlan(req.TargetRate, parentVsize, parentFee, childVsize, parentValueSats)
-	if err != nil {
-		return "", connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
-	}
-
-	childAddr, err := p.NextReceiveAddress(ctx, walletID, childKind)
+	childAddr, err := p.NextReceiveAddress(ctx, walletID, p.walletScriptKind(walletID))
 	if err != nil {
 		return "", err
 	}
 
-	inputs := []RawInput{{TxID: req.ParentTxID, Vout: req.ParentVout}}
-	outputs := []map[string]interface{}{{childAddr.Address: btcutil.Amount(outputSats).ToBTC()}}
+	inputs := []RawInput{{TxID: req.ParentTxID, Vout: out.Vout}}
+	outputs := []map[string]interface{}{{childAddr.Address: btcutil.Amount(preview.AmountBackSats).ToBTC()}}
 	rawHex, err := p.rpc.CreateRawTransaction(ctx, inputs, outputs, 0)
 	if err != nil {
 		return "", fmt.Errorf("create child tx: %w", err)

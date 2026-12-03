@@ -8,6 +8,10 @@ import (
 	"connectrpc.com/connect/v2"
 )
 
+// maxCpfpAncestors is the mempool's own limit on the unconfirmed ancestors of
+// a transaction, the child included.
+const maxCpfpAncestors = 25
+
 // CpfpRequest selects an unconfirmed wallet UTXO (the parent's output that this
 // wallet can spend) and a target package fee rate. The backend builds a child
 // transaction spending that outpoint so the parent+child package clears the
@@ -15,7 +19,113 @@ import (
 type CpfpRequest struct {
 	ParentTxID string
 	ParentVout int
+	// AnyVout lets the backend pick the largest wallet output of the parent.
+	AnyVout    bool
 	TargetRate int64 // sat/vB, package fee rate the parent+child must reach
+}
+
+// CpfpPreview is the child a CPFP request builds, before it broadcasts.
+type CpfpPreview struct {
+	ParentVout      int
+	ParentValueSats int64
+	ChildVsize      int64
+	ChildFeeSats    int64
+	AmountBackSats  int64
+	// PaidFor holds the parent and each unconfirmed ancestor the child pays for.
+	PaidFor       CpfpPaidFor
+	PackageRate   float64
+	TargetRate    int64
+	SuggestedRate int64
+	// Reason tells why no child reaches TargetRate. Empty when the plan holds.
+	Reason string
+}
+
+// CpfpPaidFor sums the unconfirmed transactions a child lifts with its fee.
+type CpfpPaidFor struct {
+	Count   int
+	FeeSats int64
+	Vsize   int64
+}
+
+// unconfirmedTx is one mempool transaction of the chain under a child.
+type unconfirmedTx struct {
+	FeeSats int64
+	Vsize   int64
+	Parents []string
+}
+
+// cpfpPaidFor sums parent and each unconfirmed ancestor that no miner takes
+// at targetRate without the child.
+func cpfpPaidFor(parent string, chain map[string]unconfirmedTx, targetRate int64) CpfpPaidFor {
+	ancestors := map[string]map[string]bool{}
+	var walk func(txid string) map[string]bool
+	walk = func(txid string) map[string]bool {
+		if set, ok := ancestors[txid]; ok {
+			return set
+		}
+		set := map[string]bool{txid: true}
+		ancestors[txid] = set
+		for _, p := range chain[txid].Parents {
+			if _, ok := chain[p]; !ok {
+				continue
+			}
+			for a := range walk(p) {
+				set[a] = true
+			}
+		}
+		return set
+	}
+
+	// A miner takes the best-paying ancestor package first, then prices the
+	// rest without it, until no package left pays the rate.
+	covered := map[string]bool{}
+	for {
+		best, bestFee, bestVsize := "", int64(0), int64(0)
+		for txid := range walk(parent) {
+			if txid == parent || covered[txid] {
+				continue
+			}
+			var fee, vsize int64
+			for a := range walk(txid) {
+				if !covered[a] {
+					fee += chain[a].FeeSats
+					vsize += chain[a].Vsize
+				}
+			}
+			if fee < targetRate*vsize {
+				continue
+			}
+			if best == "" || fee*bestVsize > bestFee*vsize {
+				best, bestFee, bestVsize = txid, fee, vsize
+			}
+		}
+		if best == "" {
+			break
+		}
+		for a := range walk(best) {
+			covered[a] = true
+		}
+	}
+
+	var paid CpfpPaidFor
+	for txid := range walk(parent) {
+		if covered[txid] {
+			continue
+		}
+		paid.Count++
+		paid.FeeSats += chain[txid].FeeSats
+		paid.Vsize += chain[txid].Vsize
+	}
+	return paid
+}
+
+// chainRate is the fee rate of parent and every unconfirmed ancestor of it.
+func chainRate(parent string, chain map[string]unconfirmedTx) float64 {
+	all := cpfpPaidFor(parent, chain, math.MaxInt32)
+	if all.Vsize == 0 {
+		return 0
+	}
+	return float64(all.FeeSats) / float64(all.Vsize)
 }
 
 // packageChildFee returns the child fee (sats) that makes the parent+child
@@ -44,6 +154,80 @@ func cpfpChildPlan(targetRate, parentVsize, parentFee, childVsize, parentValue i
 		return 0, 0, fmt.Errorf("child fee %d sats exceeds parent output value %d sats", childFee, parentValue)
 	}
 	return childFee, parentValue - childFee, nil
+}
+
+// planCpfp fills the child of preview for the chain under parent. It sets
+// Reason when the chain pays the rate already or the output cannot pay.
+func planCpfp(preview *CpfpPreview, parent string, chain map[string]unconfirmedTx, estimate float64, hasEstimate bool) {
+	rate := chainRate(parent, chain)
+	preview.SuggestedRate = int64(math.Floor(rate)) + 1
+	if hasEstimate {
+		preview.SuggestedRate = max(preview.SuggestedRate, int64(math.Ceil(estimate)))
+	}
+	if preview.TargetRate <= 0 {
+		preview.TargetRate = preview.SuggestedRate
+	}
+
+	preview.PaidFor = cpfpPaidFor(parent, chain, preview.TargetRate)
+	paid := preview.PaidFor
+	if paid.FeeSats >= preview.TargetRate*paid.Vsize {
+		paidRate := float64(paid.FeeSats) / float64(paid.Vsize)
+		if paid.Count > 1 {
+			preview.Reason = fmt.Sprintf("with its unconfirmed parents, it pays %.1f sat/vB already", paidRate)
+		} else {
+			preview.Reason = fmt.Sprintf("it pays %.1f sat/vB already", paidRate)
+		}
+		return
+	}
+	fee, out, err := cpfpChildPlan(preview.TargetRate, paid.Vsize, paid.FeeSats, preview.ChildVsize, preview.ParentValueSats)
+	if err != nil {
+		preview.ChildFeeSats = packageChildFee(preview.TargetRate, paid.Vsize, paid.FeeSats, preview.ChildVsize, 1)
+		preview.Reason = fmt.Sprintf("the child fee of %d sats is more than the %d sats it spends",
+			preview.ChildFeeSats, preview.ParentValueSats)
+		return
+	}
+	preview.ChildFeeSats = fee
+	preview.AmountBackSats = out
+	preview.PackageRate = float64(paid.FeeSats+fee) / float64(paid.Vsize+preview.ChildVsize)
+}
+
+// pickCpfpOutput selects the parent output the child spends from the
+// unconfirmed wallet outputs of the parent.
+func pickCpfpOutput(req CpfpRequest, outs []cpfpOutput) (cpfpOutput, error) {
+	var best cpfpOutput
+	found := false
+	for _, o := range outs {
+		if req.AnyVout {
+			if !o.Confirmed && (!found || o.ValueSats > best.ValueSats) {
+				best, found = o, true
+			}
+			continue
+		}
+		if o.Vout == req.ParentVout {
+			best, found = o, true
+		}
+	}
+	if !found {
+		if req.AnyVout {
+			return cpfpOutput{}, connect.Errorf(connect.CodeFailedPrecondition,
+				"this wallet owns no unconfirmed output of %s, so no child can spend it", req.ParentTxID)
+		}
+		return cpfpOutput{}, connect.Errorf(connect.CodeInvalidArgument,
+			"outpoint %s:%d is not a spendable wallet UTXO", req.ParentTxID, req.ParentVout)
+	}
+	if best.Confirmed {
+		return cpfpOutput{}, connect.Errorf(connect.CodeInvalidArgument,
+			"outpoint %s:%d is already confirmed; CPFP only applies to unconfirmed parents", req.ParentTxID, best.Vout)
+	}
+	return best, nil
+}
+
+// cpfpOutput is one spendable wallet output of a CPFP parent.
+type cpfpOutput struct {
+	Vout      int
+	ValueSats int64
+	Address   string
+	Confirmed bool
 }
 
 func (s *Service) checkCpfpParent(ctx context.Context, walletID string, req CpfpRequest) error {

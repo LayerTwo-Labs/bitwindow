@@ -751,6 +751,22 @@ type MempoolEntry struct {
 	} `json:"fees"`
 	// DescendantCount counts this transaction and every child of it.
 	DescendantCount int64 `json:"descendantcount"`
+	// Depends lists the unconfirmed parents of this transaction.
+	Depends []string `json:"depends"`
+}
+
+// GetMempoolAncestors returns the mempool entry of every unconfirmed ancestor
+// of txid, by txid.
+func (c *CoreRPCClient) GetMempoolAncestors(ctx context.Context, txid string) (map[string]MempoolEntry, error) {
+	result, err := c.call(ctx, "", "getmempoolancestors", txid, true)
+	if err != nil {
+		return nil, err
+	}
+	var entries map[string]MempoolEntry
+	if err := json.Unmarshal(result, &entries); err != nil {
+		return nil, fmt.Errorf("decode getmempoolancestors: %w", err)
+	}
+	return entries, nil
 }
 
 // GetMempoolEntry returns mempool metadata for an unconfirmed txid, including

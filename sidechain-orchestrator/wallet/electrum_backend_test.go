@@ -2348,6 +2348,64 @@ func TestElectrumCreateCpfpPackageRate(t *testing.T) {
 		"package fee rate (%.2f) must reach target (%d)", packageRate, targetRate)
 }
 
+func TestElectrumCreateCpfpPaysForUnconfirmedAncestors(t *testing.T) {
+	p, fake, w, addr := newElectrumFixture(t)
+	ctx := context.Background()
+
+	const (
+		parentTxid  = "2323232323232323232323232323232323232323232323232323232323232323"
+		grandTxid   = "2424242424242424242424242424242424242424242424242424242424242424"
+		minedTxid   = "2525252525252525252525252525252525252525252525252525252525252525"
+		parentValue = int64(200_000)
+		txVsize     = int64(150)
+		txFee       = int64(150)
+		targetRate  = int64(20)
+	)
+	fake.stats[addr] = EsploraAddressStats{
+		Address:      addr,
+		MempoolStats: EsploraTxoStats{FundedTxoCount: 1, FundedTxoSum: parentValue, TxCount: 1},
+	}
+	fake.utxos[addr] = []EsploraUTXO{{TxID: parentTxid, Vout: 0, Value: parentValue}}
+	fake.txByID[parentTxid] = EsploraTx{
+		TxID: parentTxid, Weight: int32(txVsize * 4), Fee: txFee,
+		Vin: []EsploraVin{{TxID: grandTxid, Vout: 0}},
+	}
+	// An Electrum server sends a lone tx with no height; only the address
+	// history tells that the oldest input is mined.
+	const grandAddr, minedAddr = "bcrt1qgrandoutput", "bcrt1qminedoutput"
+	fake.txByID[grandTxid] = EsploraTx{
+		TxID: grandTxid, Weight: int32(txVsize * 4), Fee: txFee,
+		Vin:  []EsploraVin{{TxID: minedTxid, Vout: 0}},
+		Vout: []EsploraVout{{ScriptPubKeyAddress: grandAddr, Value: 300_000}},
+	}
+	fake.txByID[minedTxid] = EsploraTx{
+		TxID: minedTxid, Weight: 400, Fee: 100,
+		Vin:  []EsploraVin{{TxID: "2626262626262626262626262626262626262626262626262626262626262626", Vout: 0}},
+		Vout: []EsploraVout{{ScriptPubKeyAddress: minedAddr, Value: 400_000}},
+	}
+	fake.txs[grandAddr] = []EsploraTx{{TxID: grandTxid}}
+	fake.txs[minedAddr] = []EsploraTx{{TxID: minedTxid, Status: EsploraStatus{Confirmed: true, BlockHeight: 90}}}
+
+	preview, err := p.PreviewCpfp(ctx, w.ID, CpfpRequest{ParentTxID: parentTxid, AnyVout: true, TargetRate: targetRate})
+	require.NoError(t, err)
+	assert.Equal(t, CpfpPaidFor{Count: 2, FeeSats: 2 * txFee, Vsize: 2 * txVsize}, preview.PaidFor)
+
+	_, err = p.CreateCpfp(ctx, w.ID, CpfpRequest{ParentTxID: parentTxid, ParentVout: 0, TargetRate: targetRate})
+	require.NoError(t, err)
+	require.Len(t, fake.broadcast, 1)
+	raw, err := hex.DecodeString(fake.broadcast[0])
+	require.NoError(t, err)
+	var tx wire.MsgTx
+	require.NoError(t, tx.Deserialize(bytes.NewReader(raw)))
+	require.Len(t, tx.TxOut, 1)
+
+	childFee := parentValue - tx.TxOut[0].Value
+	assert.Equal(t, preview.ChildFeeSats, childFee)
+	ancestorRate := float64(2*txFee+childFee) / float64(2*txVsize+computeVsize(&tx))
+	assert.GreaterOrEqual(t, ancestorRate, float64(targetRate),
+		"the child and both unconfirmed transactions under it must reach %d sat/vB, got %.2f", targetRate, ancestorRate)
+}
+
 func TestElectrumCreateCpfpRejectsConfirmedParent(t *testing.T) {
 	p, fake, w, addr := newElectrumFixture(t)
 	ctx := context.Background()
