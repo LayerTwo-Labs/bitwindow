@@ -507,8 +507,8 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
     if (confTarget == null || _replacing) {
       return;
     }
+    final requestId = ++_requestId;
     setState(() {
-      _requestId++;
       _loading = true;
       _stale = false;
       _error = null;
@@ -519,7 +519,8 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
     } catch (e) {
       rate = null;
     }
-    if (!mounted) {
+    // A rate typed while the estimate ran is newer than the estimate.
+    if (!mounted || requestId != _requestId) {
       return;
     }
     if (rate == null) {

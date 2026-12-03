@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bitwindow/pages/wallet/cpfp_dialog.dart';
@@ -36,6 +37,10 @@ class _Wallet implements OrchestratorWalletRPC {
   final created = <(String, int, int)>[];
   Object? previewError;
   String reason = '';
+  Completer<double?>? estimate;
+
+  @override
+  Future<double?> estimateFee(int confTarget) => (estimate = Completer<double?>()).future;
 
   @override
   Future<wmpb.PreviewCpfpResponse> previewCpfp({
@@ -165,6 +170,23 @@ void main() {
     expect(orchestrator.wallet.created, [(_parent, 1, 20)]);
     expect(find.byType(CpfpDialog), findsNothing);
     expect(transactions.fetches, 1);
+    await close(tester);
+  });
+
+  testWidgets('a rate typed while an estimate runs stays when the estimate answers', (tester) async {
+    await open(tester);
+
+    final dropdown = tester.widget<SailDropdownButton<int>>(find.byType(SailDropdownButton<int>));
+    dropdown.onChanged(3);
+    await tester.pump();
+    await tester.enterText(find.byType(EditableText), '20');
+    await tester.pump(const Duration(seconds: 1));
+    orchestrator.wallet.estimate!.complete(5);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(tester.widget<SailTextField>(find.byType(SailTextField)).controller.text, '20');
+    expect(orchestrator.wallet.previewRates, [null, 20]);
+    expect(tester.widget<SailButton>(_button('Accelerate')).disabled, isFalse);
     await close(tester);
   });
 

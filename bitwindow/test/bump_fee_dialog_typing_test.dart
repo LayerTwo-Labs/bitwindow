@@ -16,6 +16,10 @@ import 'test_utils.dart';
 class _FakeWallet implements OrchestratorWalletRPC {
   final rates = <int?>[];
   final replies = <Completer<wmpb.PreviewBumpFeeResponse>>[];
+  Completer<double?>? estimate;
+
+  @override
+  Future<double?> estimateFee(int confTarget) => (estimate = Completer<double?>()).future;
 
   @override
   Future<wmpb.PreviewBumpFeeResponse> previewBumpFee({
@@ -157,6 +161,28 @@ void main() {
     await tester.pump();
 
     expect(wallet.rates, [null, 9, 8, 9]);
+  });
+
+  testWidgets('a rate typed while an estimate runs stays when the estimate answers', (tester) async {
+    final orchestrator = _FakeOrchestrator();
+    final wallet = orchestrator.wallet as _FakeWallet;
+    GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+    GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
+    GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
+
+    await tester.pumpSailPage(const BumpFeeDialog(txid: 'aa'));
+    wallet.replies.single.complete(_preview());
+    await tester.pump();
+
+    tester.widget<SailDropdownButton<int>>(find.byType(SailDropdownButton<int>)).onChanged(3);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '9');
+    await tester.pump();
+    wallet.estimate!.complete(2);
+    await tester.pump();
+
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '9');
+    expect(wallet.rates, [null, 9]);
   });
 
   testWidgets('a typed rate shows a spinner under the plan while its preview loads', (tester) async {
