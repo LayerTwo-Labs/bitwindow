@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +29,8 @@ class _OrchestratorWallet implements OrchestratorWalletRPC {
   int addressCalls = 0;
   int balanceCalls = 0;
   bool failList = false;
+  Object? listFailure;
+  Object? addressThrow;
   bool failAddress = false;
   String addressFailure = 'no chain source';
   List<wmpb.TransactionEntry> entries = [];
@@ -45,6 +48,9 @@ class _OrchestratorWallet implements OrchestratorWalletRPC {
     listCalls++;
     final snapshot = entries;
     await listHold;
+    if (listFailure case final failure?) {
+      throw failure;
+    }
     if (failList) {
       throw Exception('drivechaind is down');
     }
@@ -65,6 +71,9 @@ class _OrchestratorWallet implements OrchestratorWalletRPC {
   @override
   Future<wmpb.GetNewAddressResponse> getNewAddress(String walletId, {wmpb.AddressType? addressType}) async {
     addressCalls++;
+    if (addressThrow case final failure?) {
+      throw failure;
+    }
     if (failAddress) {
       throw Exception(addressFailure);
     }
@@ -253,6 +262,18 @@ void main() {
     await pumpEventQueue();
     expect(provider.addressError, isNull);
     expect(provider.address, 'wallet-address');
+  });
+
+  test('a failed read shows the reason of the backend without its code', () async {
+    const reason = 'Bitcoin Core does not answer. Make sure it runs, then try again.';
+    wallet
+      ..listFailure = ConnectException(Code.unavailable, reason)
+      ..addressThrow = ConnectException(Code.unavailable, reason);
+    await provider.fetch();
+    await pumpEventQueue();
+
+    expect(provider.error, reason);
+    expect(provider.addressError, reason);
   });
 
   test('a boot error shows only after the first address', () async {
