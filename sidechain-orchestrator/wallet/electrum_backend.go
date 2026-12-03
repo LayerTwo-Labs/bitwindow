@@ -3450,7 +3450,7 @@ func (p *ElectrumBackend) txTime(txid string, status EsploraStatus, now int64) i
 // row per external destination when the wallet funded any input, otherwise a
 // receive row per output paying the wallet.
 func walletRowsForTx(tx EsploraTx, scan *electrumScan, tip int, txTime int64) []WalletTransaction {
-	ownIn, _ := walletFlow(tx, scan)
+	ownIn, ownOut := walletFlow(tx, scan)
 	confs := confsFor(tx.Status, tip)
 	var rows []WalletTransaction
 
@@ -3498,7 +3498,7 @@ func walletRowsForTx(tx EsploraTx, scan *electrumScan, tip int, txTime int64) []
 				TxID:          tx.TxID,
 			})
 		}
-		return rows
+		return withWalletFlow(tx, scan, rows, ownOut-ownIn)
 	}
 
 	category := "receive"
@@ -3529,6 +3529,27 @@ func walletRowsForTx(tx EsploraTx, scan *electrumScan, tip int, txTime int64) []
 		})
 	}
 	return rows
+}
+
+// withWalletFlow gives the rows of one tx an unknown fee when the tx spends an
+// input of another wallet, other than a treasury it pays back, and makes them
+// add up to flowSats, the balance change.
+func withWalletFlow(tx EsploraTx, scan *electrumScan, rows []WalletTransaction, flowSats int64) []WalletTransaction {
+	paidBack := make(map[string]bool)
+	for _, vout := range tx.Vout {
+		paidBack[vout.ScriptPubKey] = vout.ScriptPubKey != ""
+	}
+	foreign := lo.ContainsBy(tx.Vin, func(vin EsploraVin) bool {
+		return vin.Prevout != nil && !scan.owns(vin.Prevout.ScriptPubKeyAddress) && !paidBack[vin.Prevout.ScriptPubKey]
+	})
+	if !foreign {
+		return rows
+	}
+	var amounts int64
+	for _, row := range rows {
+		amounts += btcToSats(row.Amount)
+	}
+	return withUnknownFee(rows, flowSats-amounts)
 }
 
 // selfPaymentRows lists a payment to the wallet's own receive addresses as Core
