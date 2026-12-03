@@ -1190,6 +1190,9 @@ message TransactionEntry {
   bool abandoned = 18;
   // Confirmations at which this wallet can spend an immature coinbase output. 0 for every other entry.
   uint32 maturity_confirmations = 19;
+  // The transaction that spends an input of this one in its place: a fee bump,
+  // or a conflict in the mempool or a block. Empty when none does.
+  string replacement_txid = 20;
 }
 
 // BmmBid names the BMM request one wallet transaction carries.

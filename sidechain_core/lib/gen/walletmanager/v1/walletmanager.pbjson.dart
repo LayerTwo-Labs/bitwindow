@@ -2267,6 +2267,7 @@ const TransactionEntry$json = {
     {'1': 'block_height', '3': 17, '4': 1, '5': 13, '10': 'blockHeight'},
     {'1': 'abandoned', '3': 18, '4': 1, '5': 8, '10': 'abandoned'},
     {'1': 'maturity_confirmations', '3': 19, '4': 1, '5': 13, '10': 'maturityConfirmations'},
+    {'1': 'replacement_txid', '3': 20, '4': 1, '5': 9, '10': 'replacementTxid'},
   ],
 };
 
@@ -2283,7 +2284,8 @@ final $typed_data.Uint8List transactionEntryDescriptor =
         'CVIOd2FybmluZ01lc3NhZ2USTwoRc2lkZWNoYWluX2RlcG9zaXQYECABKAsyIi53YWxsZXRtYW'
         '5hZ2VyLnYxLlNpZGVjaGFpbkRlcG9zaXRSEHNpZGVjaGFpbkRlcG9zaXQSIQoMYmxvY2tfaGVp'
         'Z2h0GBEgASgNUgtibG9ja0hlaWdodBIcCglhYmFuZG9uZWQYEiABKAhSCWFiYW5kb25lZBI1Ch'
-        'ZtYXR1cml0eV9jb25maXJtYXRpb25zGBMgASgNUhVtYXR1cml0eUNvbmZpcm1hdGlvbnM=');
+        'ZtYXR1cml0eV9jb25maXJtYXRpb25zGBMgASgNUhVtYXR1cml0eUNvbmZpcm1hdGlvbnMSKQoQ'
+        'cmVwbGFjZW1lbnRfdHhpZBgUIAEoCVIPcmVwbGFjZW1lbnRUeGlk');
 
 @$core.Deprecated('Use bmmBidDescriptor instead')
 const BmmBid$json = {

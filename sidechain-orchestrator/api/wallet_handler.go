@@ -1314,6 +1314,10 @@ func (h *WalletHandler) ListTransactions(ctx context.Context, req *pb.ListTransa
 
 // transactionEntries turns wallet rows into the entries ListTransactions gives.
 func (h *WalletHandler) transactionEntries(ctx context.Context, walletID string, txs []wallet.WalletTransaction) ([]*pb.TransactionEntry, error) {
+	liveTxids := lo.SliceToMap(lo.Filter(txs, func(tx wallet.WalletTransaction, _ int) bool {
+		return tx.Confirmations >= 0 && !tx.Replaced()
+	}), func(tx wallet.WalletTransaction) (string, bool) { return tx.TxID, true })
+	live := func(txid string) bool { return liveTxids[txid] }
 	pbTxs := lo.Map(txs, func(tx wallet.WalletTransaction, _ int) *pb.TransactionEntry {
 		return &pb.TransactionEntry{
 			Txid:           tx.TxID,
@@ -1332,6 +1336,7 @@ func (h *WalletHandler) transactionEntries(ctx context.Context, walletID string,
 			Abandoned:      tx.Abandoned,
 			WalletId:       walletID,
 
+			ReplacementTxid:       tx.Replacement(live),
 			MaturityConfirmations: uint32(tx.MaturityConfirmations),
 		}
 	})
