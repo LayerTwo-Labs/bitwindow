@@ -130,6 +130,7 @@ func (e *DeniabilityEngine) CleanupDenials(ctx context.Context) ([]*UTXO, []deni
 
 	// Track wallets that had errors to avoid repeated attempts
 	failedWallets := make(map[string]bool)
+	deletedWallets := make(map[string]bool)
 
 	for _, denial := range denials {
 		walletID, err := e.resolveDenialWallet(ctx, denial)
@@ -149,6 +150,11 @@ func (e *DeniabilityEngine) CleanupDenials(ctx context.Context) ([]*UTXO, []deni
 			utxos, err := e.listUTXOsForWallet(rpcCtx, walletID)
 			cancel()
 
+			if errors.Is(err, ErrWalletNotFound) {
+				failedWallets[walletID] = true
+				deletedWallets[walletID] = true
+				continue
+			}
 			if err != nil {
 				failedWallets[walletID] = true
 				logger.Warn().Err(err).Str("wallet_id", walletID).Msg("deniability: wallet error, will retry")
@@ -156,6 +162,10 @@ func (e *DeniabilityEngine) CleanupDenials(ctx context.Context) ([]*UTXO, []deni
 			}
 			walletUTXOs[walletID] = utxos
 		}
+	}
+
+	if err := e.cancelDeletedWalletDenials(ctx, denials, deletedWallets); err != nil {
+		return nil, nil, err
 	}
 
 	// A hop completed from wallet history waits one cycle, so a fresh UTXO list decides whether its outputs are spent.
@@ -220,6 +230,25 @@ func (e *DeniabilityEngine) CleanupDenials(ctx context.Context) ([]*UTXO, []deni
 	allUTXOs := lo.Flatten(lo.Values(walletUTXOs))
 
 	return allUTXOs, denials, nil
+}
+
+// cancelDeletedWalletDenials cancels the denials of the wallets that the user deleted.
+func (e *DeniabilityEngine) cancelDeletedWalletDenials(ctx context.Context, denials []deniability.Denial, deletedWallets map[string]bool) error {
+	const reason = "cancelled because its wallet was deleted"
+	for _, denial := range denials {
+		if denial.WalletID == nil || !deletedWallets[*denial.WalletID] {
+			continue
+		}
+		cancel := deniability.Cancel
+		if denial.Pending != nil {
+			cancel = deniability.CancelPending
+		}
+		if err := cancel(ctx, e.db, denial.ID, reason); err != nil {
+			return fmt.Errorf("cancel denial %d of deleted wallet %s: %w", denial.ID, *denial.WalletID, err)
+		}
+		zerolog.Ctx(ctx).Info().Int64("denial_id", denial.ID).Str("wallet_id", *denial.WalletID).Msg("deniability: cancelled the denial of a deleted wallet")
+	}
+	return nil
 }
 
 func (e *DeniabilityEngine) cancelIfUTXOIsGone(ctx context.Context, walletUTXOs map[string][]*UTXO, denials []deniability.Denial) error {
