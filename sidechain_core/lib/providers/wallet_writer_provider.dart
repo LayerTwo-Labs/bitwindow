@@ -262,6 +262,7 @@ class WalletWriterProvider extends ChangeNotifier {
         'bip39_checksum': wallet.master.bip39Checksum,
         'bip39_checksum_hex': wallet.master.bip39ChecksumHex,
         'name': wallet.master.name,
+        'has_passphrase': wallet.master.hasPassphrase,
       };
     }
     return null;

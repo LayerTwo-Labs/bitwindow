@@ -142,6 +142,9 @@ class MasterWallet {
   final String? bip39ChecksumHex;
   final String name;
 
+  /// True when the seed uses a BIP39 passphrase, so [mnemonic] alone does not restore it.
+  final bool hasPassphrase;
+
   MasterWallet({
     required this.mnemonic,
     required this.seedHex,
@@ -151,10 +154,11 @@ class MasterWallet {
     this.bip39Checksum,
     this.bip39ChecksumHex,
     this.name = 'Master',
+    this.hasPassphrase = false,
   });
 
   Map<String, dynamic> toJson() {
-    final json = {
+    final json = <String, dynamic>{
       'mnemonic': mnemonic,
       'seed_hex': seedHex,
       'master_key': masterKey,
@@ -162,6 +166,9 @@ class MasterWallet {
       'name': name,
     };
 
+    if (hasPassphrase) {
+      json['has_passphrase'] = true;
+    }
     if (bip39Binary != null) {
       json['bip39_binary'] = bip39Binary!;
     }
@@ -185,6 +192,7 @@ class MasterWallet {
       bip39Checksum: json['bip39_checksum'] as String?,
       bip39ChecksumHex: json['bip39_checksum_hex'] as String?,
       name: json['name'] as String? ?? 'Master',
+      hasPassphrase: json['has_passphrase'] as bool? ?? false,
     );
   }
 }

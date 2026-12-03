@@ -1488,6 +1488,7 @@ class WalletMetadata extends $pb.GeneratedMessage {
     $core.String? scriptType,
     $core.int? accountIndex,
     $core.String? derivationPath,
+    $core.bool? seedHasPassphrase,
   }) {
     final result = WalletMetadata._();
     if (id != null) result.id = id;
@@ -1508,6 +1509,7 @@ class WalletMetadata extends $pb.GeneratedMessage {
     if (scriptType != null) result.scriptType = scriptType;
     if (accountIndex != null) result.accountIndex = accountIndex;
     if (derivationPath != null) result.derivationPath = derivationPath;
+    if (seedHasPassphrase != null) result.seedHasPassphrase = seedHasPassphrase;
     return result;
   }
 
@@ -1543,6 +1545,7 @@ class WalletMetadata extends $pb.GeneratedMessage {
     ..aOS(16, _omitFieldNames ? '' : 'scriptType')
     ..aI(17, _omitFieldNames ? '' : 'accountIndex', fieldType: $pb.PbFieldType.OU3)
     ..aOS(18, _omitFieldNames ? '' : 'derivationPath')
+    ..aOB(19, _omitFieldNames ? '' : 'seedHasPassphrase')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1732,6 +1735,18 @@ class WalletMetadata extends $pb.GeneratedMessage {
   $core.bool hasDerivationPath() => $_has(17);
   @$pb.TagNumber(18)
   void clearDerivationPath() => $_clearField(18);
+
+  /// True when the starter wallet's seed uses a BIP39 passphrase, so
+  /// master_mnemonic alone does not restore the wallet. Set for the starter
+  /// wallet only.
+  @$pb.TagNumber(19)
+  $core.bool get seedHasPassphrase => $_getBF(18);
+  @$pb.TagNumber(19)
+  set seedHasPassphrase($core.bool value) => $_setBool(18, value);
+  @$pb.TagNumber(19)
+  $core.bool hasSeedHasPassphrase() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearSeedHasPassphrase() => $_clearField(19);
 }
 
 class MultisigInfo extends $pb.GeneratedMessage {

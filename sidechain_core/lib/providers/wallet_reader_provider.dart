@@ -222,6 +222,7 @@ class WalletReaderProvider extends ChangeNotifier implements NetworkScoped {
           masterKey: '',
           chainCode: '',
           name: 'Master',
+          hasPassphrase: protoWallet.seedHasPassphrase,
         ),
         l1: L1Wallet(mnemonic: protoWallet.l1Mnemonic),
         sidechains: protoWallet.sidechains

@@ -33,11 +33,18 @@ class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
 }
 
 class _WalletWriter extends ChangeNotifier implements WalletWriterProvider {
-  @override
-  Future<Map<String, dynamic>?> loadMasterStarter() async => {'name': 'Master', 'mnemonic': _master};
+  bool passphrase = false;
+  String? l1;
 
   @override
-  Future<String?> getL1Starter() async => null;
+  Future<Map<String, dynamic>?> loadMasterStarter() async => {
+    'name': 'Master',
+    'mnemonic': _master,
+    'has_passphrase': passphrase,
+  };
+
+  @override
+  Future<String?> getL1Starter() async => l1;
 
   @override
   Future<String?> getSidechainStarter(int sidechainSlot) async => sidechainSlot == Thunder().slot ? _thunder : null;
@@ -118,5 +125,26 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Reveal'), findsOneWidget);
     expect(find.text('Copy'), findsOneWidget);
+  });
+
+  testWidgets('a seed with a passphrase marks Master and Bitcoin Core, and the panel says to keep the passphrase', (
+    tester,
+  ) async {
+    (GetIt.I.get<WalletWriterProvider>() as _WalletWriter)
+      ..passphrase = true
+      ..l1 = _master;
+    await pumpStarters(tester);
+
+    expect(find.text('•••••••••••• + passphrase'), findsNWidgets(2), reason: 'Master and Bitcoin Core');
+    expect(find.text('••••••••••••'), findsOneWidget, reason: 'Thunder has its own seed');
+
+    await tester.tap(find.text('Master'));
+    await tester.pump(const Duration(seconds: 1));
+    final panel = find.byType(StarterPanel);
+    expect(find.descendant(of: panel, matching: find.textContaining('This seed uses a passphrase')), findsOneWidget);
+
+    await tester.tap(find.text('Thunder'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('This seed uses a passphrase'), findsNothing);
   });
 }
