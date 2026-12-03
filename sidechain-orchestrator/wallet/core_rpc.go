@@ -4,14 +4,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
+
+	"connectrpc.com/connect/v2"
 )
 
 // CoreEndpoint is Bitcoin Core's JSON-RPC address and credentials. Port and
@@ -35,6 +40,27 @@ func StaticCoreEndpoint(host string, port int, user, password string) CoreEndpoi
 	return func() CoreEndpoint {
 		return CoreEndpoint{Host: host, Port: port, User: user, Password: password}
 	}
+}
+
+// CoreUnreachableError is the error of a Core RPC that cannot connect to Core.
+// Its text is for the user; Cause holds the network error.
+type CoreUnreachableError struct {
+	Method string
+	Cause  error
+}
+
+func (e *CoreUnreachableError) Error() string {
+	return "Bitcoin Core does not answer. Make sure it runs, then try again."
+}
+
+func (e *CoreUnreachableError) Unwrap() error { return e.Cause }
+
+func isCoreDialError(err error) bool {
+	if errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.EHOSTUNREACH) {
+		return true
+	}
+	var opErr *net.OpError
+	return errors.As(err, &opErr) && opErr.Op == "dial"
 }
 
 // CoreRPCClient is a Bitcoin Core JSON-RPC client that supports wallet-specific endpoints.
@@ -151,6 +177,10 @@ func (c *CoreRPCClient) callWallet(ctx context.Context, client *http.Client, wal
 
 	resp, err := client.Do(req)
 	if err != nil {
+		if isCoreDialError(err) {
+			unreachable := &CoreUnreachableError{Method: method, Cause: err}
+			return nil, connect.NewError(connect.CodeUnavailable, unreachable.Error()).WithCause(unreachable)
+		}
 		return nil, fmt.Errorf("%s call: %w", method, err)
 	}
 	defer resp.Body.Close() //nolint:errcheck
