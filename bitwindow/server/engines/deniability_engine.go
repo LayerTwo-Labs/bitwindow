@@ -363,7 +363,7 @@ func (e *DeniabilityEngine) ProcessUTXO(ctx context.Context, utxo *UTXO, denial 
 	var txid string
 	switch walletType {
 	case WalletTypeBitcoinCore:
-		if werr := e.rejectWatchOnly(ctx, walletID); werr != nil {
+		if werr := rejectWatchOnly(ctx, e.walletEngine, walletID); werr != nil {
 			return werr
 		}
 		txid, err = e.sendTransaction(ctx, walletID, utxo, destinations, fee)
@@ -593,11 +593,11 @@ func denialOutputs(utxos []*UTXO, txid string, destinations map[string]uint64) [
 
 // rejectWatchOnly returns an error if the wallet has no signing key.
 // Deniability requires spending, which a watch-only wallet cannot do.
-func (e *DeniabilityEngine) rejectWatchOnly(ctx context.Context, walletID string) error {
+func rejectWatchOnly(ctx context.Context, walletEngine *WalletEngine, walletID string) error {
 	if walletID == "" {
 		return errors.New("no wallet named, so watch-only cannot be ruled out")
 	}
-	watchOnly, err := e.walletEngine.IsWatchOnly(ctx, walletID)
+	watchOnly, err := walletEngine.IsWatchOnly(ctx, walletID)
 	if err != nil {
 		return fmt.Errorf("check watch-only: %w", err)
 	}
@@ -678,7 +678,7 @@ func simpleSplitAmount(available uint64, percentage int, hopsAfter int32, target
 func (e *DeniabilityEngine) getNewAddress(ctx context.Context, walletType WalletType, walletID string) (string, error) {
 	switch walletType {
 	case WalletTypeBitcoinCore:
-		if werr := e.rejectWatchOnly(ctx, walletID); werr != nil {
+		if werr := rejectWatchOnly(ctx, e.walletEngine, walletID); werr != nil {
 			return "", werr
 		}
 		return e.getBitcoinCoreNewAddress(ctx, walletID)
@@ -758,24 +758,35 @@ func (e *DeniabilityEngine) resolveDenialWallet(ctx context.Context, denial deni
 }
 
 func (e *DeniabilityEngine) listUTXOsForWallet(ctx context.Context, walletID string) ([]*UTXO, error) {
+	return ListDenialUTXOs(ctx, e.bitcoind, e.walletEngine, walletID)
+}
+
+// ListDenialUTXOs lists the outputs of a wallet that a denial can spend,
+// unconfirmed outputs included.
+func ListDenialUTXOs(
+	ctx context.Context,
+	bitcoind *service.Service[corerpc.BitcoinServiceClient],
+	walletEngine *WalletEngine,
+	walletID string,
+) ([]*UTXO, error) {
 	if walletID == "" {
 		return nil, errors.New("no wallet named to list unspent outputs for")
 	}
 
-	walletType, err := e.walletEngine.GetWalletBackendType(ctx, walletID)
+	walletType, err := walletEngine.GetWalletBackendType(ctx, walletID)
 	if err != nil {
 		return nil, fmt.Errorf("get wallet type: %w", err)
 	}
 
 	switch walletType {
 	case WalletTypeBitcoinCore:
-		if werr := e.rejectWatchOnly(ctx, walletID); werr != nil {
+		if werr := rejectWatchOnly(ctx, walletEngine, walletID); werr != nil {
 			return nil, werr
 		}
-		return e.listBitcoinCoreUTXOs(ctx, walletID)
+		return listBitcoinCoreUTXOs(ctx, bitcoind, walletEngine, walletID)
 
 	case WalletTypeElectrum:
-		return e.listElectrumUTXOs(ctx, walletID)
+		return listElectrumUTXOs(ctx, walletEngine, walletID)
 
 	default:
 		return nil, fmt.Errorf("unknown wallet type: %s", walletType)
@@ -785,8 +796,8 @@ func (e *DeniabilityEngine) listUTXOsForWallet(ctx context.Context, walletID str
 // listElectrumUTXOs lists an electrum wallet's UTXOs (served via the
 // orchestrator/Esplora) and converts them to the enforcer output shape the
 // rest of the engine works with.
-func (e *DeniabilityEngine) listElectrumUTXOs(ctx context.Context, walletID string) ([]*UTXO, error) {
-	utxos, err := e.walletEngine.ListWalletUnspent(ctx, walletID)
+func listElectrumUTXOs(ctx context.Context, walletEngine *WalletEngine, walletID string) ([]*UTXO, error) {
+	utxos, err := walletEngine.ListWalletUnspent(ctx, walletID)
 	if err != nil {
 		return nil, fmt.Errorf("electrum: list unspent: %w", err)
 	}
@@ -800,13 +811,18 @@ func (e *DeniabilityEngine) listElectrumUTXOs(ctx context.Context, walletID stri
 	}), nil
 }
 
-func (e *DeniabilityEngine) listBitcoinCoreUTXOs(ctx context.Context, walletID string) ([]*UTXO, error) {
-	coreWalletName, err := e.walletEngine.EnsureBitcoinCoreWallet(ctx, walletID)
+func listBitcoinCoreUTXOs(
+	ctx context.Context,
+	bitcoindSvc *service.Service[corerpc.BitcoinServiceClient],
+	walletEngine *WalletEngine,
+	walletID string,
+) ([]*UTXO, error) {
+	coreWalletName, err := walletEngine.EnsureBitcoinCoreWallet(ctx, walletID)
 	if err != nil {
 		return nil, fmt.Errorf("get bitcoin core wallet name: %w", err)
 	}
 
-	bitcoind, err := e.bitcoind.Get(ctx)
+	bitcoind, err := bitcoindSvc.Get(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("get bitcoind client: %w", err)
 	}

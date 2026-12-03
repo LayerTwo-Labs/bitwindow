@@ -155,6 +155,48 @@ func TestService_CreateDenial(t *testing.T) {
 		assert.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
 	})
 
+	t.Run("an unconfirmed coin starts a denial", func(t *testing.T) {
+		t.Parallel()
+
+		database := database.Test(t)
+
+		ctrl := gomock.NewController(t)
+		mockBitcoind := mocks.NewMockBitcoinServiceClient(ctrl)
+		apitests.ExpectCoreWalletSetup(mockBitcoind)
+		mockBitcoind.EXPECT().
+			ListUnspent(gomock.Any(), gomock.Any()).
+			AnyTimes().
+			DoAndReturn(func(_ context.Context, req *connectv1.Request[corepb.ListUnspentRequest]) (*connectv1.Response[corepb.ListUnspentResponse], error) {
+				// Core lists an unconfirmed coin only for a minimum of 0 confirmations.
+				if req.Msg.MinimumConfirmations == nil || *req.Msg.MinimumConfirmations > 0 {
+					return &connectv1.Response[corepb.ListUnspentResponse]{Msg: &corepb.ListUnspentResponse{}}, nil
+				}
+				return &connectv1.Response[corepb.ListUnspentResponse]{
+					Msg: &corepb.ListUnspentResponse{
+						Unspent: []*corepb.UnspentOutput{
+							{Txid: "abc123", Vout: 1, Amount: 1, Confirmations: 0},
+						},
+					},
+				}, nil
+			})
+
+		cli := v1connect.NewBitwindowdServiceClient(
+			apitests.RPC(t, database, apitests.WithCoreWallet(), apitests.WithBitcoind(mockBitcoind)))
+
+		_, err := cli.CreateDenial(t.Context(), &v1.CreateDenialRequest{
+			Txid:         "abc123",
+			Vout:         1,
+			DelaySeconds: 60,
+			NumHops:      2,
+		})
+		require.NoError(t, err)
+
+		denial, err := deniability.GetByTip(t.Context(), database, "abc123", lo.ToPtr(int32(1)))
+		require.NoError(t, err)
+		require.NotNil(t, denial)
+		assert.EqualValues(t, 2, denial.NumHops)
+	})
+
 	t.Run("negative delay seconds", func(t *testing.T) {
 		t.Parallel()
 
