@@ -367,6 +367,9 @@ func (e *WalletEngine) GetWalletInfo(ctx context.Context, walletID string) (*Wal
 	return e.findWallet(ctx, wallets, walletID)
 }
 
+// ErrWalletNotFound is the error of a wallet that the unlocked wallet file does not hold.
+var ErrWalletNotFound = errors.New("not found")
+
 func (e *WalletEngine) findWallet(ctx context.Context, wallets []WalletInfo, walletID string) (*WalletInfo, error) {
 	if len(wallets) == 0 {
 		return nil, e.noWalletsError(ctx)
@@ -375,7 +378,7 @@ func (e *WalletEngine) findWallet(ctx context.Context, wallets []WalletInfo, wal
 		return w.ID == walletID
 	})
 	if !ok {
-		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("wallet %s not found", walletID))
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("wallet %s %w", walletID, ErrWalletNotFound))
 	}
 	return &walletInfo, nil
 }
