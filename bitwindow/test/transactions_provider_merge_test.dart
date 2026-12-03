@@ -25,6 +25,17 @@ wmpb.TransactionEntry _entry(
 );
 
 void main() {
+  test('a replaced transaction names the one in its place, and drops its row', () {
+    final entries = [
+      _entry('a' * 64, 0, -50000, confirmations: -1)..replacementTxid = 'b' * 64,
+      _entry('b' * 64, 0, -50000),
+      _entry('c' * 64, 0, 20000),
+    ];
+
+    expect(replacementsFromEntries(entries), {'a' * 64: 'b' * 64});
+    expect(walletTransactionsFromEntries(entries, {}).map((tx) => tx.txid), unorderedEquals(['b' * 64, 'c' * 64]));
+  });
+
   test('a deposit with two outputs gives one row', () {
     final deposit = wmpb.SidechainDeposit(txid: _deposit, slot: 9, destination: 'QAdeposit1');
     final rows = walletTransactionsFromEntries([

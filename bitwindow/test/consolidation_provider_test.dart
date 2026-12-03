@@ -103,7 +103,9 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
   bool failSend = false;
   bool failAddress = false;
   bool failDetails = false;
-  List<TransactionOutput> detailOutputs = [];
+  List<TransactionOutput> detailOutputs = [
+    TransactionOutput(address: 'tb1qfresh', valueSats: Int64(99823), isMine: true),
+  ];
   Future<void> Function()? onSend;
   Future<void> Function()? onGetNewAddress;
   final List<int> sentAmounts = [];
@@ -228,6 +230,9 @@ class _FakeWalletReader extends ChangeNotifier implements WalletReaderProvider {
 class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
   @override
   List<WalletTransaction> walletTransactions = [];
+
+  @override
+  Map<String, String> replacements = {};
 
   @override
   Future<void> fetch() async {}
@@ -1053,36 +1058,105 @@ void main() {
   group('a replaced transaction', () {
     setUp(() => provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)])));
 
-    test('moves its run to the replacement', () async {
-      final detailsBefore = orchestrator.wallet.detailRequests.length;
-      await provider.followReplacement(walletId: 'wallet', oldTxid: 'txid1', newTxid: 'bumped');
-
-      expect(provider.runs.single.txid, 'bumped');
-      expect(orchestrator.wallet.detailRequests.skip(detailsBefore), [('wallet', 'bumped')]);
-
-      transactions.walletTransactions = [
-        WalletTransaction(txid: 'bumped', confirmationTime: Confirmation(height: 900000)),
-      ];
+    Future<void> replace(Map<String, String> replacements, {List<WalletTransaction> rows = const []}) async {
+      transactions.replacements = replacements;
+      transactions.walletTransactions = rows;
       transactions.notifyListeners();
       await pumpEventQueue();
+    }
+
+    test('moves its run to a bump from outside the app', () async {
+      final detailsBefore = orchestrator.wallet.detailRequests.length;
+      await replace({'txid1': 'bumped'});
+
+      expect(provider.runs.single.txid, 'bumped');
+      expect(provider.runs.single.status, ConsolidationRunStatus.pending);
+      expect(orchestrator.wallet.detailRequests.skip(detailsBefore), [('wallet', 'bumped')]);
+      expect(bitwindow.recordingRuns.runs['wallet']!.single.txid, 'bumped');
+
+      await replace(
+        {'txid1': 'bumped'},
+        rows: [WalletTransaction(txid: 'bumped', confirmationTime: Confirmation(height: 900000))],
+      );
 
       expect(provider.runs.single.status, ConsolidationRunStatus.confirmed);
       expect(bitwindow.recordingRuns.held, isEmpty);
       expect(provider.startBlockReason, isNull);
     });
 
+    test('follows a bump of a bump', () async {
+      await replace({'txid1': 'bumped', 'bumped': 'bumped again'});
+
+      expect(provider.runs.single.txid, 'bumped again');
+      expect(orchestrator.wallet.detailRequests.last, ('wallet', 'bumped again'));
+    });
+
+    test('ends its run and frees the coins when another payment spent a coin', () async {
+      orchestrator.wallet.detailOutputs = [TransactionOutput(address: 'bcrt1qsomeoneelse', valueSats: Int64(7000))];
+      await replace({'txid1': 'rival'});
+
+      final run = provider.runs.single;
+      expect(run.status, ConsolidationRunStatus.failed);
+      expect(run.txid, 'rival');
+      expect(run.error, contains('Another transaction spent a coin of this run'));
+      expect(run.outputSats, 99823, reason: 'the run keeps its own output');
+      expect(run.coinsFrozen, isFalse);
+      expect(bitwindow.recordingRuns.held, isEmpty);
+      expect(provider.startBlockReason, isNull);
+    });
+
+    test('of a cancel counts the coins it paid back', () async {
+      orchestrator.wallet.detailOutputs = [
+        TransactionOutput(address: 'tb1qcancel', valueSats: Int64(99500), isMine: true),
+      ];
+      await replace({'txid1': 'cancelled'});
+
+      expect(provider.runs.single.status, ConsolidationRunStatus.pending);
+      expect(provider.runs.single.outputSats, 99500);
+    });
+
     test('leaves an added coin and its change out of the output', () async {
       orchestrator.wallet.detailOutputs = [
-        TransactionOutput(address: 'tb1qchange', valueSats: Int64(5000000)),
-        TransactionOutput(address: 'tb1qfresh', valueSats: Int64(99000)),
+        TransactionOutput(address: 'tb1qchange', valueSats: Int64(5000000), isMine: true),
+        TransactionOutput(address: 'tb1qfresh', valueSats: Int64(99000), isMine: true),
       ];
-      await provider.followReplacement(walletId: 'wallet', oldTxid: 'txid1', newTxid: 'bumped');
+      await replace({'txid1': 'bumped'});
 
       expect(provider.runs.single.outputSats, 99000);
     });
 
+    test('of a confirmed run after a reorganisation freezes its coins again', () async {
+      await replace(
+        {},
+        rows: [WalletTransaction(txid: 'txid1', confirmationTime: Confirmation(height: 900000))],
+      );
+      expect(provider.runs.single.status, ConsolidationRunStatus.confirmed);
+      expect(bitwindow.recordingRuns.held, isEmpty);
+
+      await replace({'txid1': 'bumped'});
+
+      expect(provider.runs.single.status, ConsolidationRunStatus.pending);
+      expect(provider.runs.single.coinsFrozen, isTrue);
+      expect(bitwindow.recordingRuns.held, {'a:0', 'b:0'});
+    });
+
+    test('in a circle changes nothing', () async {
+      final detailsBefore = orchestrator.wallet.detailRequests.length;
+      await replace({'txid1': 'other', 'other': 'txid1'});
+
+      expect(provider.runs.single.txid, 'txid1');
+      expect(orchestrator.wallet.detailRequests.length, detailsBefore);
+    });
+
+    test('from the bump dialog moves its run before the list has it', () async {
+      await provider.followReplacement(walletId: 'wallet', oldTxid: 'txid1', newTxid: 'bumped');
+
+      expect(provider.runs.single.txid, 'bumped');
+      expect(orchestrator.wallet.detailRequests.last, ('wallet', 'bumped'));
+    });
+
     test('of no run changes nothing', () async {
-      await provider.followReplacement(walletId: 'wallet', oldTxid: 'a plain send', newTxid: 'bumped');
+      await replace({'a plain send': 'bumped'});
       expect(provider.runs.single.txid, 'txid1');
     });
   });

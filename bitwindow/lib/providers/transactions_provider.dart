@@ -50,6 +50,13 @@ List<TransactionPayment> transactionPayments(List<wmpb.TransactionEntry> entries
       });
 }
 
+/// The transaction that took the place of each replaced txid in [entries].
+@visibleForTesting
+Map<String, String> replacementsFromEntries(List<wmpb.TransactionEntry> entries) => {
+  for (final entry in entries)
+    if (entry.replacementTxid.isNotEmpty) entry.txid: entry.replacementTxid,
+};
+
 /// One row per txid, newest first. Core gives one entry per output, so the
 /// entries of a txid add up to one transaction.
 @visibleForTesting
@@ -211,6 +218,9 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
   /// The kinds the Receive tab offers. One entry means no choice to make.
   List<wmpb.AddressType> get addressTypes => _walletReader.activeWallet?.receiveAddressTypes ?? const [];
   List<WalletTransaction> walletTransactions = [];
+
+  /// The transaction that took the place of each replaced wallet txid.
+  Map<String, String> replacements = {};
   List<UnspentOutput> utxos = [];
   List<ReceiveAddress> receiveAddresses = [];
   bool initialized = false;
@@ -263,12 +273,16 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
       return;
     }
     _freshFrames++;
+    final fresh = replacementsFromEntries(newest);
+    final newReplacement = fresh.entries.any((e) => replacements[e.key] != e.value);
+    replacements = {...replacements, ...fresh};
     final merged = mergeNewestTransactions(walletTransactions, newest);
-    if (merged == null) {
-      return;
+    if (merged != null) {
+      walletTransactions = merged;
     }
-    walletTransactions = merged;
-    notifyListeners();
+    if (merged != null || newReplacement) {
+      notifyListeners();
+    }
   }
 
   // Another wallet's addresses must never linger while the new ones load.
@@ -315,6 +329,7 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
   void clear() {
     _clears++;
     walletTransactions = [];
+    replacements = {};
     utxos = [];
     receiveAddresses = [];
     address = '';
@@ -365,20 +380,31 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
 
       // Run all updates in parallel
       final results = await Future.wait([
-        update<List<WalletTransaction>>(
-          walletTransactions,
+        update<(List<WalletTransaction>, Map<String, String>)>(
+          (walletTransactions, replacements),
           () async {
             final (fetchedTransactions, notes) = await (
               orchestratorWallet.listTransactions(walletId: walletId, count: _allTransactionRows),
               bitwindowd.bitwindowd.listTransactionNotes(walletId: walletId),
             ).wait;
-            return walletTransactionsFromEntries(fetchedTransactions.transactions, notes);
+            final entries = fetchedTransactions.transactions;
+            return (walletTransactionsFromEntries(entries, notes), replacementsFromEntries(entries));
           },
-          // A read that started before a frame does not hold its tx.
-          (v) => walletTransactions = _freshFrames == framesAtStart
-              ? v
-              : mergeNewestTransactions(v, balanceProvider.newestTransactions.value ?? [], onlyMissing: true) ?? v,
-          equals: const DeepCollectionEquality().equals,
+          (v) {
+            final (rows, read) = v;
+            // A read that started before a frame does not hold its tx.
+            if (_freshFrames == framesAtStart) {
+              walletTransactions = rows;
+              replacements = read;
+              return;
+            }
+            final newest = balanceProvider.newestTransactions.value ?? [];
+            walletTransactions = mergeNewestTransactions(rows, newest, onlyMissing: true) ?? rows;
+            replacements = {...read, ...replacementsFromEntries(newest)};
+          },
+          equals: (a, b) =>
+              const DeepCollectionEquality().equals(a.$1, b.$1) &&
+              const MapEquality<String, String>().equals(a.$2, b.$2),
           stale: stale,
         ).then((changed) {
           if (!historyRead && !stale()) {
