@@ -955,9 +955,13 @@ class MultisigStorage {
         walletId: walletId,
       );
 
+      final byTxid = {
+        for (final row in await TransactionStorage.getTransactionsForGroup(group.id))
+          if (row.txid?.isNotEmpty ?? false) row.txid!: row,
+      };
       final changed = <MultisigTransaction>[];
       for (final tx in resp.transactions) {
-        final existingTx = await TransactionStorage.getTransactionByTxid(tx.txid);
+        final existingTx = byTxid[tx.txid];
         final fee = tx.hasFeeSats() ? tx.feeSats.toInt() / 100000000.0 : null;
         if (existingTx == null) {
           changed.add(_historyToTransaction(group, tx, fee: fee ?? 0));
@@ -977,8 +981,14 @@ class MultisigStorage {
     }
   }
 
-  static TxStatus _historyStatus(mlpb.MultisigHistoryTx tx) =>
-      tx.status == 'confirmed' ? TxStatus.confirmed : TxStatus.broadcasted;
+  static TxStatus _historyStatus(mlpb.MultisigHistoryTx tx) => switch (tx.status) {
+    'confirmed' => TxStatus.confirmed,
+    'conflicted' => TxStatus.voided,
+    _ => TxStatus.broadcasted,
+  };
+
+  /// The row id of a restored tx. One tx can pay many groups, and each group keeps its own row.
+  static String historyRowId(String groupId, String txid) => '$txid:$groupId';
 
   static MultisigTransaction _historyToTransaction(
     MultisigGroup group,
@@ -991,7 +1001,7 @@ class MultisigStorage {
     final time = DateTime.fromMillisecondsSinceEpoch(tx.time.toInt() * 1000);
 
     return MultisigTransaction(
-      id: tx.txid,
+      id: historyRowId(group.id, tx.txid),
       groupId: group.id,
       initialPSBT: '',
       keyPSBTs: group.keys
