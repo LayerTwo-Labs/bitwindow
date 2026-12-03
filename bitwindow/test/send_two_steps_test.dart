@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:bitwindow/pages/wallet/wallet_send.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
+import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
@@ -156,6 +157,19 @@ class _Wallet implements OrchestratorWalletRPC {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _Blockchain extends ChangeNotifier implements BlockchainProvider {
+  @override
+  List<Block> blocks = [Block(hash: 'tip-1')];
+
+  void mine(String hash) {
+    blocks = [Block(hash: hash), ...blocks];
+    notifyListeners();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Orchestrator implements OrchestratorRPC {
   @override
   final _Wallet wallet = _Wallet();
@@ -197,6 +211,7 @@ void main() {
     late SendPageViewModel model;
     late _Orchestrator orchestrator;
     late _Bitwindow bitwindow;
+    late _Blockchain blockchain;
 
     UnspentOutput coin(String output, int sats) => UnspentOutput(output: output, valueSats: Int64(sats));
 
@@ -217,6 +232,8 @@ void main() {
       GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
       bitwindow = _Bitwindow();
       GetIt.I.registerSingleton<BitwindowRPC>(bitwindow);
+      blockchain = _Blockchain();
+      GetIt.I.registerSingleton<BlockchainProvider>(blockchain);
       model = _SendViewModel()..selectedConfTarget = null;
     });
 
@@ -266,6 +283,87 @@ void main() {
       expect(orchestrator.wallet.previewRates, [2.501]);
       expect(model.feeSats, 353);
       expect(orchestrator.wallet.psbtFeeRate, 2.501);
+    });
+
+    group('a fee target', () {
+      const address = 'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69';
+
+      testWidgets('keeps the target and sends nothing after a failed estimate', (tester) async {
+        await model.selectFeeTarget(1);
+        model.recipients.single.addressController.text = address;
+        model.recipients.single.amountController.text = '0.00013';
+        await tester.pumpWidget(const SizedBox());
+        model.recipients.single.amountController.text = '0.00014';
+        await tester.pump();
+
+        expect(model.selectedConfTarget, 1);
+        expect(model.feeFailed, isTrue);
+        expect(model.shownError, startsWith('Could not estimate the fee for next block: '));
+
+        final psbt = await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+
+        expect(psbt, isNull);
+        expect(orchestrator.wallet.psbtDestinations, isNull);
+        expect(orchestrator.wallet.previewFixedFees, isEmpty);
+      });
+
+      testWidgets('estimates again on a new block', (tester) async {
+        await model.selectFeeTarget(3);
+        model.recipients.single.addressController.text = address;
+        model.recipients.single.amountController.text = '0.00013';
+        await tester.pumpWidget(const SizedBox());
+
+        orchestrator.wallet.estimate = 2.5;
+        blockchain.mine('tip-2');
+        await tester.pump();
+
+        expect(model.selectedConfTarget, 3);
+        expect(model.estimatedSatPerVByte, 2.5);
+        expect(model.feeFailed, isFalse);
+        expect(model.shownError, isNull);
+
+        orchestrator.wallet.estimate = 4;
+        blockchain.mine('tip-3');
+        await tester.pump();
+        await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+
+        expect(orchestrator.wallet.psbtFeeRate, 4);
+      });
+
+      testWidgets('a new block keeps the target that the user picks', (tester) async {
+        orchestrator.wallet.estimate = 2.5;
+        model.selectedConfTarget = 1;
+        final picked = model.selectFeeTarget(6);
+        blockchain.mine('tip-2');
+        await picked;
+        await tester.pump();
+
+        expect(model.selectedConfTarget, 6);
+      });
+
+      testWidgets('the first tip retries a failed estimate', (tester) async {
+        blockchain.blocks = [];
+        final opened = _SendViewModel();
+        addTearDown(opened.dispose);
+        await opened.selectFeeTarget(1);
+        expect(opened.feeFailed, isTrue);
+
+        orchestrator.wallet.estimate = 2.5;
+        blockchain.mine('tip-1');
+        await tester.pump();
+
+        expect(opened.feeFailed, isFalse);
+        expect(opened.estimatedSatPerVByte, 2.5);
+      });
+
+      testWidgets('a typed fee ignores a new block', (tester) async {
+        orchestrator.wallet.estimate = 2.5;
+        blockchain.mine('tip-2');
+        await tester.pump();
+
+        expect(model.customFee, isTrue);
+        expect(model.estimatedSatPerVByte, isNull);
+      });
     });
 
     group('a typed fee', () {

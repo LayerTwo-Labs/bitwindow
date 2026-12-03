@@ -719,7 +719,7 @@ class SummaryCard extends ViewModelWidget<SendPageViewModel> {
               suffixWidget: SailText.secondary13(unit.symbol),
             )
           : null,
-      error: viewModel.sendError,
+      error: viewModel.shownError,
       creating: viewModel.creating,
       sendsNow: viewModel.sendsNow,
       onCreate: viewModel.sendsNow
@@ -1057,8 +1057,8 @@ class SendPageViewModel extends BaseViewModel {
     return key != null && key == _pricedKey ? _priced : null;
   }
 
-  /// True when the preview of this form failed, so no fee of this send is known.
-  bool get feeFailed => _failedKey != null && _currentFeePreviewKey() == _failedKey;
+  /// True when the estimate of the fee target or the preview of this form failed, so no fee of this send is known.
+  bool get feeFailed => feeTargetError != null || (_failedKey != null && _currentFeePreviewKey() == _failedKey);
   bool showTransactionGraph = false;
 
   void toggleTransactionGraph() {
@@ -1127,6 +1127,12 @@ class SendPageViewModel extends BaseViewModel {
   }
 
   String? sendError;
+
+  /// Why the estimate of the selected fee target failed. A form edit keeps it.
+  String? feeTargetError;
+
+  /// The error under the send buttons.
+  String? get shownError => sendError ?? feeTargetError;
 
   void setSendError(String? error) {
     sendError = error;
@@ -1200,6 +1206,8 @@ class SendPageViewModel extends BaseViewModel {
     settingsProvider.addListener(_onUnitChanged);
     draftProvider.addListener(notifyListeners);
     _walletReader.addListener(notifyListeners);
+    _tipHash = blockchainProvider.blocks.firstOrNull?.hash;
+    blockchainProvider.addListener(_onBlockchainChanged);
     init();
     final initialRecipient = RecipientModel();
     initialRecipient.addListener(_onFormChanged);
@@ -1258,12 +1266,13 @@ class SendPageViewModel extends BaseViewModel {
   }
 
   Future<void> init() async {
+    final estimate = selectFeeTarget(1);
     // Refresh on open — the provider's startup fetch can race bitwindowd's
     // connection, leaving the dropdown empty until some later refetch.
     await addressBookProvider.fetch();
     applicationDir = await Environment.datadir();
     logFile = await getLogFile();
-    await selectFeeTarget(1);
+    await estimate;
   }
 
   Directory? applicationDir;
@@ -1280,6 +1289,7 @@ class SendPageViewModel extends BaseViewModel {
     settingsProvider.removeListener(_onUnitChanged);
     draftProvider.removeListener(notifyListeners);
     _walletReader.removeListener(notifyListeners);
+    blockchainProvider.removeListener(_onBlockchainChanged);
     feeController.removeListener(_onFormChanged);
     _feePreviewErrorTimer?.cancel();
     super.dispose();
@@ -1935,20 +1945,28 @@ class SendPageViewModel extends BaseViewModel {
     }
   }
 
-  /// Prices the form now when no preview priced it. False when the cost of the
-  /// send changed or the preview failed. The page shows why.
+  /// Prices the form now when no preview priced it. False when the fee target
+  /// has no rate, the cost of the send changed or the preview failed. The page shows why.
   Future<bool> _confirmFeeIsPriced() async {
-    final key = _currentFeePreviewKey();
-    if (key == null || key == _pricedKey) {
-      return true;
-    }
     ({int fee, int total}) shown() => (fee: paidFeeSats, total: totalSats);
     final before = shown();
-    _feePreviewKey = key;
-    _feePreviewKeyAt = DateTime.now();
-    await _previewFee(key, errorNow: true);
-    if (_pricedKey != key) {
+    if (_feeTargetEstimate case final estimate?) {
+      await estimate;
+    }
+    if (!customFee && _estimatedSatPerVByte == null) {
       return false;
+    }
+    final key = _currentFeePreviewKey();
+    if (key == null) {
+      return true;
+    }
+    if (key != _pricedKey) {
+      _feePreviewKey = key;
+      _feePreviewKeyAt = DateTime.now();
+      await _previewFee(key, errorNow: true);
+      if (_pricedKey != key) {
+        return false;
+      }
     }
     if (shown() != before) {
       setSendError('The fee changed. Check the new fee and send again.');
@@ -1965,31 +1983,61 @@ class SendPageViewModel extends BaseViewModel {
     }
   }
 
-  /// Prices the fee for a confirmation in [confTarget] blocks.
-  Future<void> selectFeeTarget(int confTarget) async {
+  /// Prices the fee for a confirmation in [confTarget] blocks. A failed
+  /// estimate keeps the target with no rate, so no send goes out until an estimate succeeds.
+  Future<void> selectFeeTarget(int confTarget) => _feeTargetEstimate = _estimateFeeTarget(confTarget);
+
+  Future<void> _estimateFeeTarget(int confTarget) async {
     final request = ++_feeTargetRequest;
+    _requestedTarget = confTarget;
     final estimate = await estimateFeeTarget(confTarget, feeRateForTarget);
-    if (request != _feeTargetRequest) {
+    if (request != _feeTargetRequest || disposed) {
       return;
     }
+    _requestedTarget = null;
     if (estimate case (confTarget: final target?, satPerVByte: final satPerVByte?, error: _)) {
       selectedConfTarget = target;
+      feeTargetError = null;
       _setEstimatedFee(satPerVByte);
       notifyListeners();
       return;
     }
-    selectCustomFee();
     if (estimate.error case final error?) {
-      setSendError(error);
+      selectedConfTarget = confTarget;
+      feeTargetError = error;
+      clearFeeEstimate();
+      notifyListeners();
+      return;
     }
+    selectCustomFee();
   }
 
   int _feeTargetRequest = 0;
+  Future<void>? _feeTargetEstimate;
+  int? _requestedTarget;
+  String? _tipHash;
+
+  /// Estimates the fee target again on each new block.
+  void _onBlockchainChanged() {
+    final tip = blockchainProvider.blocks.firstOrNull?.hash;
+    if (tip == null || tip == _tipHash) {
+      return;
+    }
+    final seen = _tipHash != null;
+    _tipHash = tip;
+    final target = _requestedTarget ?? selectedConfTarget;
+    if (target != null && (seen || feeTargetError != null)) {
+      unawaited(selectFeeTarget(target));
+    }
+  }
 
   /// Stops the fee estimate, so the user types the fee.
   void selectCustomFee() {
     _feeTargetRequest++;
+    _feeTargetEstimate = null;
+    _requestedTarget = null;
     selectedConfTarget = null;
+    feeTargetError = null;
     clearFeeEstimate();
     notifyListeners();
   }
