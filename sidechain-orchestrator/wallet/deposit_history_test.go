@@ -114,3 +114,30 @@ func TestDepositHistoryShowsTheDepositOnly(t *testing.T) {
 		assert.InDelta(t, -float64(testDepositSats)/1e8, rows[0].Amount, 1e-9)
 	})
 }
+
+// This wallet spends 50 and gets 30 back in a tx with an input of another
+// wallet, so its balance drops by 20, and its share of the fee is unknown.
+func TestElectrumHistoryOfAForeignInputTx(t *testing.T) {
+	scan, own := depositTestScan(t)
+	mixed := EsploraTx{
+		TxID: "mix",
+		Vin: []EsploraVin{
+			{Prevout: &EsploraVout{ScriptPubKeyAddress: own.address, Value: 50_00000000}},
+			{Prevout: &EsploraVout{ScriptPubKey: "0014bb", ScriptPubKeyAddress: "theirs", Value: 50_00000000}},
+		},
+		Vout: []EsploraVout{
+			{ScriptPubKeyAddress: own.address, Value: 30_00000000},
+			{ScriptPubKey: "0014cc", ScriptPubKeyAddress: "elsewhere", Value: 69_99990000},
+		},
+		Fee:    10_000,
+		Status: EsploraStatus{Confirmed: true, BlockHeight: 90},
+	}
+
+	rows := walletRowsForTx(mixed, scan, 100, 1)
+	var net int64
+	for _, row := range rows {
+		net += btcToSats(row.Amount)
+		assert.Zero(t, row.Fee)
+	}
+	assert.EqualValues(t, -20_00000000, net)
+}
