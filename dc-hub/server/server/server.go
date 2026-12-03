@@ -28,27 +28,40 @@ import (
 	"github.com/samber/lo"
 )
 
+// Options turn off what a deployment does not want served. The zero value
+// serves everything and caches nothing.
+type Options struct {
+	// The faucet spends from the node's wallet and the validator proxy
+	// exposes the enforcer: an explorer-only deployment wants neither.
+	DisableFaucet         bool
+	DisableValidatorProxy bool
+
+	// How long explorer answers are shared between callers.
+	ExplorerCacheTTL time.Duration
+}
+
 // New creates a new Server with interceptors applied.
 func New(
 	ctx context.Context, bitcoind bitcoindv1alphaconnect.BitcoinServiceClient,
 	rpcClients *api_explorer.RpcClients,
 	enforcerConnector connector.Connector[validatordrpc.ValidatorServiceClient],
+	opts Options,
 ) *Server {
 	mux := http.NewServeMux()
-	srv := &Server{
-		mux: mux,
-		services: []string{
-			faucetrpc.FaucetServiceName,
-			explorerrpc.ExplorerServiceName,
-			validatordrpc.ValidatorServiceName,
-		},
-	}
+	srv := &Server{mux: mux}
 
 	validatorSvc := connector.New("enforcer", enforcerConnector)
 	rpcServer := connect.NewServer(validation.Interceptor())
-	faucetrpc.RegisterFaucetServiceHandler(rpcServer, api_faucet.New(bitcoind))
-	explorerrpc.RegisterExplorerServiceHandler(rpcServer, api_explorer.New(bitcoind, rpcClients, validatorSvc))
-	validatordrpc.RegisterValidatorServiceHandler(rpcServer, api_validator.New(validatorSvc))
+	if !opts.DisableFaucet {
+		faucetrpc.RegisterFaucetServiceHandler(rpcServer, api_faucet.New(bitcoind))
+		srv.services = append(srv.services, faucetrpc.FaucetServiceName)
+	}
+	explorerrpc.RegisterExplorerServiceHandler(rpcServer, api_explorer.New(bitcoind, rpcClients, validatorSvc, opts.ExplorerCacheTTL))
+	srv.services = append(srv.services, explorerrpc.ExplorerServiceName)
+	if !opts.DisableValidatorProxy {
+		validatordrpc.RegisterValidatorServiceHandler(rpcServer, api_validator.New(validatorSvc))
+		srv.services = append(srv.services, validatordrpc.ValidatorServiceName)
+	}
 	connecthttp.Mount(mux, rpcServer, connecthttp.WithReadMaxBytes(0))
 	reflector := grpcreflect.NewStaticReflector(srv.services...)
 	mux.Handle(grpcreflect.NewHandlerV1(reflector))

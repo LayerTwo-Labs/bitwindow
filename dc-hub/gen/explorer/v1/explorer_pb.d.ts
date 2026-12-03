@@ -77,6 +77,20 @@ export declare type ChainTip = Message<"explorer.v1.ChainTip"> & {
    * @generated from field: uint32 proposal_blocks_remaining = 7;
    */
   proposalBlocksRemaining: number;
+
+  /**
+   * The mainchain tip as the sidechain sees it: the L1 block whose time is
+   * timestamp. Empty for the mainchain itself and for a sidechain with no
+   * blocks.
+   *
+   * @generated from field: string mainchain_block_hash = 8;
+   */
+  mainchainBlockHash: string;
+
+  /**
+   * @generated from field: uint64 mainchain_block_height = 9;
+   */
+  mainchainBlockHeight: bigint;
 };
 
 /**
@@ -127,6 +141,20 @@ export declare type ChainTipJson = {
    * @generated from field: uint32 proposal_blocks_remaining = 7;
    */
   proposalBlocksRemaining?: number;
+
+  /**
+   * The mainchain tip as the sidechain sees it: the L1 block whose time is
+   * timestamp. Empty for the mainchain itself and for a sidechain with no
+   * blocks.
+   *
+   * @generated from field: string mainchain_block_hash = 8;
+   */
+  mainchainBlockHash?: string;
+
+  /**
+   * @generated from field: uint64 mainchain_block_height = 9;
+   */
+  mainchainBlockHeight?: string;
 };
 
 /**
@@ -134,6 +162,66 @@ export declare type ChainTipJson = {
  * Use `create(ChainTipSchema)` to create a new message.
  */
 export declare const ChainTipSchema: GenMessage<ChainTip, {jsonType: ChainTipJson}>;
+
+/**
+ * A sidechain dc-hub has a node for, keyed by its BIP300 slot.
+ *
+ * @generated from message explorer.v1.SidechainTip
+ */
+export declare type SidechainTip = Message<"explorer.v1.SidechainTip"> & {
+  /**
+   * @generated from field: uint32 slot = 1;
+   */
+  slot: number;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string repo_url = 3;
+   */
+  repoUrl: string;
+
+  /**
+   * @generated from field: explorer.v1.ChainTip tip = 4;
+   */
+  tip?: ChainTip;
+};
+
+/**
+ * A sidechain dc-hub has a node for, keyed by its BIP300 slot.
+ *
+ * @generated from message explorer.v1.SidechainTip
+ */
+export declare type SidechainTipJson = {
+  /**
+   * @generated from field: uint32 slot = 1;
+   */
+  slot?: number;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name?: string;
+
+  /**
+   * @generated from field: string repo_url = 3;
+   */
+  repoUrl?: string;
+
+  /**
+   * @generated from field: explorer.v1.ChainTip tip = 4;
+   */
+  tip?: ChainTipJson;
+};
+
+/**
+ * Describes the message explorer.v1.SidechainTip.
+ * Use `create(SidechainTipSchema)` to create a new message.
+ */
+export declare const SidechainTipSchema: GenMessage<SidechainTip, {jsonType: SidechainTipJson}>;
 
 /**
  * @generated from message explorer.v1.GetChainTipsResponse
@@ -147,6 +235,9 @@ export declare type GetChainTipsResponse = Message<"explorer.v1.GetChainTipsResp
   mainchain?: ChainTip;
 
   /**
+   * One field per sidechain: a new sidechain needs a new field here. New
+   * clients read sidechains instead.
+   *
    * L2-S9
    *
    * @generated from field: explorer.v1.ChainTip thunder = 2;
@@ -194,6 +285,14 @@ export declare type GetChainTipsResponse = Message<"explorer.v1.GetChainTipsResp
    * @generated from field: explorer.v1.ChainTip truthcoin = 8;
    */
   truthcoin?: ChainTip;
+
+  /**
+   * Every sidechain dc-hub knows, ordered by slot. Carries the same tips as
+   * the named fields above.
+   *
+   * @generated from field: repeated explorer.v1.SidechainTip sidechains = 9;
+   */
+  sidechains: SidechainTip[];
 };
 
 /**
@@ -208,6 +307,9 @@ export declare type GetChainTipsResponseJson = {
   mainchain?: ChainTipJson;
 
   /**
+   * One field per sidechain: a new sidechain needs a new field here. New
+   * clients read sidechains instead.
+   *
    * L2-S9
    *
    * @generated from field: explorer.v1.ChainTip thunder = 2;
@@ -255,6 +357,14 @@ export declare type GetChainTipsResponseJson = {
    * @generated from field: explorer.v1.ChainTip truthcoin = 8;
    */
   truthcoin?: ChainTipJson;
+
+  /**
+   * Every sidechain dc-hub knows, ordered by slot. Carries the same tips as
+   * the named fields above.
+   *
+   * @generated from field: repeated explorer.v1.SidechainTip sidechains = 9;
+   */
+  sidechains?: SidechainTipJson[];
 };
 
 /**
@@ -578,12 +688,20 @@ export enum ChainTipStatus {
    * @generated from enum value: CHAIN_TIP_STATUS_PROPOSED = 4;
    */
   PROPOSED = 4,
+
+  /**
+   * The sidechain slot is activated on L1, but this dc-hub has no node for it
+   * (its URL flag is unset), so there is no tip to report.
+   *
+   * @generated from enum value: CHAIN_TIP_STATUS_NOT_MONITORED = 5;
+   */
+  NOT_MONITORED = 5,
 }
 
 /**
  * @generated from enum explorer.v1.ChainTipStatus
  */
-export declare type ChainTipStatusJson = "CHAIN_TIP_STATUS_UNSPECIFIED" | "CHAIN_TIP_STATUS_ACTIVE" | "CHAIN_TIP_STATUS_NOT_ACTIVATED" | "CHAIN_TIP_STATUS_UNREACHABLE" | "CHAIN_TIP_STATUS_PROPOSED";
+export declare type ChainTipStatusJson = "CHAIN_TIP_STATUS_UNSPECIFIED" | "CHAIN_TIP_STATUS_ACTIVE" | "CHAIN_TIP_STATUS_NOT_ACTIVATED" | "CHAIN_TIP_STATUS_UNREACHABLE" | "CHAIN_TIP_STATUS_PROPOSED" | "CHAIN_TIP_STATUS_NOT_MONITORED";
 
 /**
  * Describes the enum explorer.v1.ChainTipStatus.

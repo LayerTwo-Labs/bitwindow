@@ -118,6 +118,7 @@ func TestV1Clients(t *testing.T) {
 		func(ctx context.Context) (mainchainv1connect.ValidatorServiceClient, error) {
 			return dial.EnforcerValidator(ctx, enforcer.URL)
 		},
+		Options{},
 	)
 	server := httptest.NewUnstartedServer(api.Handler(t.Context()))
 	server.EnableHTTP2 = true
@@ -250,6 +251,47 @@ func TestV1Clients(t *testing.T) {
 		t.Fatalf("Reflection returned %d services.", len(services))
 	}
 	if _, err := reflectionStream.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOptionsDisableServices(t *testing.T) {
+	api := New(t.Context(), btcrpc.NewBitcoinServiceClient(http.DefaultClient, "http://127.0.0.1:1"), &api_explorer.RpcClients{},
+		func(ctx context.Context) (mainchainv1connect.ValidatorServiceClient, error) {
+			return dial.EnforcerValidator(ctx, "http://127.0.0.1:1")
+		},
+		Options{DisableFaucet: true, DisableValidatorProxy: true},
+	)
+	// Reflection streams, which need HTTP/2.
+	server := httptest.NewUnstartedServer(api.Handler(t.Context()))
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	t.Cleanup(server.Close)
+
+	for _, procedure := range []string{
+		hubv1connect.FaucetServiceDispenseCoinsProcedure,
+		mainchainv1connect.ValidatorServiceGetChainInfoProcedure,
+	} {
+		response, err := server.Client().Post(server.URL+procedure, "application/json", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != http.StatusNotFound {
+			t.Fatalf("%s answered %d.", procedure, response.StatusCode)
+		}
+	}
+
+	reflection := grpcreflect.NewClient(server.Client(), server.URL)
+	stream := reflection.NewStream(t.Context())
+	services, err := stream.ListServices()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(services) != 1 || services[0] != explorerv1connect.ExplorerServiceName {
+		t.Fatalf("Reflection returned %v.", services)
+	}
+	if _, err := stream.Close(); err != nil {
 		t.Fatal(err)
 	}
 }

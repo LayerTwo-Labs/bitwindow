@@ -27,6 +27,10 @@ enum ChainTipStatus {
   // The sidechain has an on-chain M1 proposal but has not yet crossed the
   // activation threshold (it is accumulating ACKs). See vote_count.
   CHAIN_TIP_STATUS_PROPOSED = 4;
+
+  // The sidechain slot is activated on L1, but this dc-hub has no node for it
+  // (its URL flag is unset), so there is no tip to report.
+  CHAIN_TIP_STATUS_NOT_MONITORED = 5;
 }
 
 message ChainTip {
@@ -44,10 +48,27 @@ message ChainTip {
   // ACK before it expires. Only meaningful when status is
   // CHAIN_TIP_STATUS_PROPOSED.
   uint32 proposal_blocks_remaining = 7;
+
+  // The mainchain tip as the sidechain sees it: the L1 block whose time is
+  // timestamp. Empty for the mainchain itself and for a sidechain with no
+  // blocks.
+  string mainchain_block_hash = 8;
+  uint64 mainchain_block_height = 9;
+}
+
+// A sidechain dc-hub has a node for, keyed by its BIP300 slot.
+message SidechainTip {
+  uint32 slot = 1;
+  string name = 2;
+  string repo_url = 3;
+  ChainTip tip = 4;
 }
 
 message GetChainTipsResponse {
   ChainTip mainchain = 1; // L1
+
+  // One field per sidechain: a new sidechain needs a new field here. New
+  // clients read sidechains instead.
   ChainTip thunder = 2; // L2-S9
   ChainTip bitassets = 3; // L2-S4
   ChainTip bitnames = 4; // L2-S2
@@ -55,6 +76,10 @@ message GetChainTipsResponse {
   ChainTip coinshift = 6; // L2-S255
   ChainTip photon = 7; // L2-S99
   ChainTip truthcoin = 8; // L2-S13
+
+  // Every sidechain dc-hub knows, ordered by slot. Carries the same tips as
+  // the named fields above.
+  repeated SidechainTip sidechains = 9;
 }
 
 message ListSidechainsRequest {}

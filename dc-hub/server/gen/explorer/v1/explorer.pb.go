@@ -34,6 +34,9 @@ const (
 	// The sidechain has an on-chain M1 proposal but has not yet crossed the
 	// activation threshold (it is accumulating ACKs). See vote_count.
 	ChainTipStatus_CHAIN_TIP_STATUS_PROPOSED ChainTipStatus = 4
+	// The sidechain slot is activated on L1, but this dc-hub has no node for it
+	// (its URL flag is unset), so there is no tip to report.
+	ChainTipStatus_CHAIN_TIP_STATUS_NOT_MONITORED ChainTipStatus = 5
 )
 
 // Enum value maps for ChainTipStatus.
@@ -44,6 +47,7 @@ var (
 		2: "CHAIN_TIP_STATUS_NOT_ACTIVATED",
 		3: "CHAIN_TIP_STATUS_UNREACHABLE",
 		4: "CHAIN_TIP_STATUS_PROPOSED",
+		5: "CHAIN_TIP_STATUS_NOT_MONITORED",
 	}
 	ChainTipStatus_value = map[string]int32{
 		"CHAIN_TIP_STATUS_UNSPECIFIED":   0,
@@ -51,6 +55,7 @@ var (
 		"CHAIN_TIP_STATUS_NOT_ACTIVATED": 2,
 		"CHAIN_TIP_STATUS_UNREACHABLE":   3,
 		"CHAIN_TIP_STATUS_PROPOSED":      4,
+		"CHAIN_TIP_STATUS_NOT_MONITORED": 5,
 	}
 )
 
@@ -133,8 +138,13 @@ type ChainTip struct {
 	// ACK before it expires. Only meaningful when status is
 	// CHAIN_TIP_STATUS_PROPOSED.
 	ProposalBlocksRemaining uint32 `protobuf:"varint,7,opt,name=proposal_blocks_remaining,json=proposalBlocksRemaining,proto3" json:"proposal_blocks_remaining,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// The mainchain tip as the sidechain sees it: the L1 block whose time is
+	// timestamp. Empty for the mainchain itself and for a sidechain with no
+	// blocks.
+	MainchainBlockHash   string `protobuf:"bytes,8,opt,name=mainchain_block_hash,json=mainchainBlockHash,proto3" json:"mainchain_block_hash,omitempty"`
+	MainchainBlockHeight uint64 `protobuf:"varint,9,opt,name=mainchain_block_height,json=mainchainBlockHeight,proto3" json:"mainchain_block_height,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ChainTip) Reset() {
@@ -216,23 +226,111 @@ func (x *ChainTip) GetProposalBlocksRemaining() uint32 {
 	return 0
 }
 
-type GetChainTipsResponse struct {
+func (x *ChainTip) GetMainchainBlockHash() string {
+	if x != nil {
+		return x.MainchainBlockHash
+	}
+	return ""
+}
+
+func (x *ChainTip) GetMainchainBlockHeight() uint64 {
+	if x != nil {
+		return x.MainchainBlockHeight
+	}
+	return 0
+}
+
+// A sidechain dc-hub has a node for, keyed by its BIP300 slot.
+type SidechainTip struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Mainchain     *ChainTip              `protobuf:"bytes,1,opt,name=mainchain,proto3" json:"mainchain,omitempty"` // L1
-	Thunder       *ChainTip              `protobuf:"bytes,2,opt,name=thunder,proto3" json:"thunder,omitempty"`     // L2-S9
-	Bitassets     *ChainTip              `protobuf:"bytes,3,opt,name=bitassets,proto3" json:"bitassets,omitempty"` // L2-S4
-	Bitnames      *ChainTip              `protobuf:"bytes,4,opt,name=bitnames,proto3" json:"bitnames,omitempty"`   // L2-S2
-	Zside         *ChainTip              `protobuf:"bytes,5,opt,name=zside,proto3" json:"zside,omitempty"`         // L2-S98
-	Coinshift     *ChainTip              `protobuf:"bytes,6,opt,name=coinshift,proto3" json:"coinshift,omitempty"` // L2-S255
-	Photon        *ChainTip              `protobuf:"bytes,7,opt,name=photon,proto3" json:"photon,omitempty"`       // L2-S99
-	Truthcoin     *ChainTip              `protobuf:"bytes,8,opt,name=truthcoin,proto3" json:"truthcoin,omitempty"` // L2-S13
+	Slot          uint32                 `protobuf:"varint,1,opt,name=slot,proto3" json:"slot,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	RepoUrl       string                 `protobuf:"bytes,3,opt,name=repo_url,json=repoUrl,proto3" json:"repo_url,omitempty"`
+	Tip           *ChainTip              `protobuf:"bytes,4,opt,name=tip,proto3" json:"tip,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SidechainTip) Reset() {
+	*x = SidechainTip{}
+	mi := &file_explorer_v1_explorer_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SidechainTip) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SidechainTip) ProtoMessage() {}
+
+func (x *SidechainTip) ProtoReflect() protoreflect.Message {
+	mi := &file_explorer_v1_explorer_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SidechainTip.ProtoReflect.Descriptor instead.
+func (*SidechainTip) Descriptor() ([]byte, []int) {
+	return file_explorer_v1_explorer_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SidechainTip) GetSlot() uint32 {
+	if x != nil {
+		return x.Slot
+	}
+	return 0
+}
+
+func (x *SidechainTip) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SidechainTip) GetRepoUrl() string {
+	if x != nil {
+		return x.RepoUrl
+	}
+	return ""
+}
+
+func (x *SidechainTip) GetTip() *ChainTip {
+	if x != nil {
+		return x.Tip
+	}
+	return nil
+}
+
+type GetChainTipsResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Mainchain *ChainTip              `protobuf:"bytes,1,opt,name=mainchain,proto3" json:"mainchain,omitempty"` // L1
+	// One field per sidechain: a new sidechain needs a new field here. New
+	// clients read sidechains instead.
+	Thunder   *ChainTip `protobuf:"bytes,2,opt,name=thunder,proto3" json:"thunder,omitempty"`     // L2-S9
+	Bitassets *ChainTip `protobuf:"bytes,3,opt,name=bitassets,proto3" json:"bitassets,omitempty"` // L2-S4
+	Bitnames  *ChainTip `protobuf:"bytes,4,opt,name=bitnames,proto3" json:"bitnames,omitempty"`   // L2-S2
+	Zside     *ChainTip `protobuf:"bytes,5,opt,name=zside,proto3" json:"zside,omitempty"`         // L2-S98
+	Coinshift *ChainTip `protobuf:"bytes,6,opt,name=coinshift,proto3" json:"coinshift,omitempty"` // L2-S255
+	Photon    *ChainTip `protobuf:"bytes,7,opt,name=photon,proto3" json:"photon,omitempty"`       // L2-S99
+	Truthcoin *ChainTip `protobuf:"bytes,8,opt,name=truthcoin,proto3" json:"truthcoin,omitempty"` // L2-S13
+	// Every sidechain dc-hub knows, ordered by slot. Carries the same tips as
+	// the named fields above.
+	Sidechains    []*SidechainTip `protobuf:"bytes,9,rep,name=sidechains,proto3" json:"sidechains,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetChainTipsResponse) Reset() {
 	*x = GetChainTipsResponse{}
-	mi := &file_explorer_v1_explorer_proto_msgTypes[2]
+	mi := &file_explorer_v1_explorer_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -244,7 +342,7 @@ func (x *GetChainTipsResponse) String() string {
 func (*GetChainTipsResponse) ProtoMessage() {}
 
 func (x *GetChainTipsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_explorer_v1_explorer_proto_msgTypes[2]
+	mi := &file_explorer_v1_explorer_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -257,7 +355,7 @@ func (x *GetChainTipsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChainTipsResponse.ProtoReflect.Descriptor instead.
 func (*GetChainTipsResponse) Descriptor() ([]byte, []int) {
-	return file_explorer_v1_explorer_proto_rawDescGZIP(), []int{2}
+	return file_explorer_v1_explorer_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetChainTipsResponse) GetMainchain() *ChainTip {
@@ -316,6 +414,13 @@ func (x *GetChainTipsResponse) GetTruthcoin() *ChainTip {
 	return nil
 }
 
+func (x *GetChainTipsResponse) GetSidechains() []*SidechainTip {
+	if x != nil {
+		return x.Sidechains
+	}
+	return nil
+}
+
 type ListSidechainsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -324,7 +429,7 @@ type ListSidechainsRequest struct {
 
 func (x *ListSidechainsRequest) Reset() {
 	*x = ListSidechainsRequest{}
-	mi := &file_explorer_v1_explorer_proto_msgTypes[3]
+	mi := &file_explorer_v1_explorer_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -336,7 +441,7 @@ func (x *ListSidechainsRequest) String() string {
 func (*ListSidechainsRequest) ProtoMessage() {}
 
 func (x *ListSidechainsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_explorer_v1_explorer_proto_msgTypes[3]
+	mi := &file_explorer_v1_explorer_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -349,7 +454,7 @@ func (x *ListSidechainsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSidechainsRequest.ProtoReflect.Descriptor instead.
 func (*ListSidechainsRequest) Descriptor() ([]byte, []int) {
-	return file_explorer_v1_explorer_proto_rawDescGZIP(), []int{3}
+	return file_explorer_v1_explorer_proto_rawDescGZIP(), []int{4}
 }
 
 // A BIP300 sidechain slot proposal that has not yet activated. Proposals
@@ -385,7 +490,7 @@ type SidechainProposal struct {
 
 func (x *SidechainProposal) Reset() {
 	*x = SidechainProposal{}
-	mi := &file_explorer_v1_explorer_proto_msgTypes[4]
+	mi := &file_explorer_v1_explorer_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -397,7 +502,7 @@ func (x *SidechainProposal) String() string {
 func (*SidechainProposal) ProtoMessage() {}
 
 func (x *SidechainProposal) ProtoReflect() protoreflect.Message {
-	mi := &file_explorer_v1_explorer_proto_msgTypes[4]
+	mi := &file_explorer_v1_explorer_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -410,7 +515,7 @@ func (x *SidechainProposal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SidechainProposal.ProtoReflect.Descriptor instead.
 func (*SidechainProposal) Descriptor() ([]byte, []int) {
-	return file_explorer_v1_explorer_proto_rawDescGZIP(), []int{4}
+	return file_explorer_v1_explorer_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SidechainProposal) GetSidechainNumber() uint32 {
@@ -483,7 +588,7 @@ type ActiveSidechain struct {
 
 func (x *ActiveSidechain) Reset() {
 	*x = ActiveSidechain{}
-	mi := &file_explorer_v1_explorer_proto_msgTypes[5]
+	mi := &file_explorer_v1_explorer_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -495,7 +600,7 @@ func (x *ActiveSidechain) String() string {
 func (*ActiveSidechain) ProtoMessage() {}
 
 func (x *ActiveSidechain) ProtoReflect() protoreflect.Message {
-	mi := &file_explorer_v1_explorer_proto_msgTypes[5]
+	mi := &file_explorer_v1_explorer_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -508,7 +613,7 @@ func (x *ActiveSidechain) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActiveSidechain.ProtoReflect.Descriptor instead.
 func (*ActiveSidechain) Descriptor() ([]byte, []int) {
-	return file_explorer_v1_explorer_proto_rawDescGZIP(), []int{5}
+	return file_explorer_v1_explorer_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ActiveSidechain) GetSidechainNumber() uint32 {
@@ -558,7 +663,7 @@ type ListSidechainsResponse struct {
 
 func (x *ListSidechainsResponse) Reset() {
 	*x = ListSidechainsResponse{}
-	mi := &file_explorer_v1_explorer_proto_msgTypes[6]
+	mi := &file_explorer_v1_explorer_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -570,7 +675,7 @@ func (x *ListSidechainsResponse) String() string {
 func (*ListSidechainsResponse) ProtoMessage() {}
 
 func (x *ListSidechainsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_explorer_v1_explorer_proto_msgTypes[6]
+	mi := &file_explorer_v1_explorer_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -583,7 +688,7 @@ func (x *ListSidechainsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSidechainsResponse.ProtoReflect.Descriptor instead.
 func (*ListSidechainsResponse) Descriptor() ([]byte, []int) {
-	return file_explorer_v1_explorer_proto_rawDescGZIP(), []int{6}
+	return file_explorer_v1_explorer_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListSidechainsResponse) GetProposals() []*SidechainProposal {
@@ -605,7 +710,7 @@ var File_explorer_v1_explorer_proto protoreflect.FileDescriptor
 const file_explorer_v1_explorer_proto_rawDesc = "" +
 	"\n" +
 	"\x1aexplorer/v1/explorer.proto\x12\vexplorer.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x15\n" +
-	"\x13GetChainTipsRequest\"\xa5\x02\n" +
+	"\x13GetChainTipsRequest\"\x8d\x03\n" +
 	"\bChainTip\x12\x12\n" +
 	"\x04hash\x18\x01 \x01(\tR\x04hash\x12\x16\n" +
 	"\x06height\x18\x02 \x01(\x04R\x06height\x128\n" +
@@ -614,7 +719,14 @@ const file_explorer_v1_explorer_proto_rawDesc = "" +
 	"\n" +
 	"vote_count\x18\x05 \x01(\rR\tvoteCount\x12#\n" +
 	"\rack_threshold\x18\x06 \x01(\rR\fackThreshold\x12:\n" +
-	"\x19proposal_blocks_remaining\x18\a \x01(\rR\x17proposalBlocksRemaining\"\xaa\x03\n" +
+	"\x19proposal_blocks_remaining\x18\a \x01(\rR\x17proposalBlocksRemaining\x120\n" +
+	"\x14mainchain_block_hash\x18\b \x01(\tR\x12mainchainBlockHash\x124\n" +
+	"\x16mainchain_block_height\x18\t \x01(\x04R\x14mainchainBlockHeight\"z\n" +
+	"\fSidechainTip\x12\x12\n" +
+	"\x04slot\x18\x01 \x01(\rR\x04slot\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x19\n" +
+	"\brepo_url\x18\x03 \x01(\tR\arepoUrl\x12'\n" +
+	"\x03tip\x18\x04 \x01(\v2\x15.explorer.v1.ChainTipR\x03tip\"\xe5\x03\n" +
 	"\x14GetChainTipsResponse\x123\n" +
 	"\tmainchain\x18\x01 \x01(\v2\x15.explorer.v1.ChainTipR\tmainchain\x12/\n" +
 	"\athunder\x18\x02 \x01(\v2\x15.explorer.v1.ChainTipR\athunder\x123\n" +
@@ -623,7 +735,10 @@ const file_explorer_v1_explorer_proto_rawDesc = "" +
 	"\x05zside\x18\x05 \x01(\v2\x15.explorer.v1.ChainTipR\x05zside\x123\n" +
 	"\tcoinshift\x18\x06 \x01(\v2\x15.explorer.v1.ChainTipR\tcoinshift\x12-\n" +
 	"\x06photon\x18\a \x01(\v2\x15.explorer.v1.ChainTipR\x06photon\x123\n" +
-	"\ttruthcoin\x18\b \x01(\v2\x15.explorer.v1.ChainTipR\ttruthcoin\"\x17\n" +
+	"\ttruthcoin\x18\b \x01(\v2\x15.explorer.v1.ChainTipR\ttruthcoin\x129\n" +
+	"\n" +
+	"sidechains\x18\t \x03(\v2\x19.explorer.v1.SidechainTipR\n" +
+	"sidechains\"\x17\n" +
 	"\x15ListSidechainsRequest\"\xbf\x02\n" +
 	"\x11SidechainProposal\x12)\n" +
 	"\x10sidechain_number\x18\x01 \x01(\rR\x0fsidechainNumber\x12\x14\n" +
@@ -644,13 +759,14 @@ const file_explorer_v1_explorer_proto_rawDesc = "" +
 	"vote_count\x18\x05 \x01(\rR\tvoteCount\"\x8c\x01\n" +
 	"\x16ListSidechainsResponse\x12<\n" +
 	"\tproposals\x18\x01 \x03(\v2\x1e.explorer.v1.SidechainProposalR\tproposals\x124\n" +
-	"\x06active\x18\x02 \x03(\v2\x1c.explorer.v1.ActiveSidechainR\x06active*\xb4\x01\n" +
+	"\x06active\x18\x02 \x03(\v2\x1c.explorer.v1.ActiveSidechainR\x06active*\xd8\x01\n" +
 	"\x0eChainTipStatus\x12 \n" +
 	"\x1cCHAIN_TIP_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17CHAIN_TIP_STATUS_ACTIVE\x10\x01\x12\"\n" +
 	"\x1eCHAIN_TIP_STATUS_NOT_ACTIVATED\x10\x02\x12 \n" +
 	"\x1cCHAIN_TIP_STATUS_UNREACHABLE\x10\x03\x12\x1d\n" +
-	"\x19CHAIN_TIP_STATUS_PROPOSED\x10\x042\xc5\x01\n" +
+	"\x19CHAIN_TIP_STATUS_PROPOSED\x10\x04\x12\"\n" +
+	"\x1eCHAIN_TIP_STATUS_NOT_MONITORED\x10\x052\xc5\x01\n" +
 	"\x0fExplorerService\x12U\n" +
 	"\fGetChainTips\x12 .explorer.v1.GetChainTipsRequest\x1a!.explorer.v1.GetChainTipsResponse\"\x00\x12[\n" +
 	"\x0eListSidechains\x12\".explorer.v1.ListSidechainsRequest\x1a#.explorer.v1.ListSidechainsResponse\"\x00B\xb9\x01\n" +
@@ -669,40 +785,43 @@ func file_explorer_v1_explorer_proto_rawDescGZIP() []byte {
 }
 
 var file_explorer_v1_explorer_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_explorer_v1_explorer_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_explorer_v1_explorer_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_explorer_v1_explorer_proto_goTypes = []any{
 	(ChainTipStatus)(0),            // 0: explorer.v1.ChainTipStatus
 	(*GetChainTipsRequest)(nil),    // 1: explorer.v1.GetChainTipsRequest
 	(*ChainTip)(nil),               // 2: explorer.v1.ChainTip
-	(*GetChainTipsResponse)(nil),   // 3: explorer.v1.GetChainTipsResponse
-	(*ListSidechainsRequest)(nil),  // 4: explorer.v1.ListSidechainsRequest
-	(*SidechainProposal)(nil),      // 5: explorer.v1.SidechainProposal
-	(*ActiveSidechain)(nil),        // 6: explorer.v1.ActiveSidechain
-	(*ListSidechainsResponse)(nil), // 7: explorer.v1.ListSidechainsResponse
-	(*timestamppb.Timestamp)(nil),  // 8: google.protobuf.Timestamp
+	(*SidechainTip)(nil),           // 3: explorer.v1.SidechainTip
+	(*GetChainTipsResponse)(nil),   // 4: explorer.v1.GetChainTipsResponse
+	(*ListSidechainsRequest)(nil),  // 5: explorer.v1.ListSidechainsRequest
+	(*SidechainProposal)(nil),      // 6: explorer.v1.SidechainProposal
+	(*ActiveSidechain)(nil),        // 7: explorer.v1.ActiveSidechain
+	(*ListSidechainsResponse)(nil), // 8: explorer.v1.ListSidechainsResponse
+	(*timestamppb.Timestamp)(nil),  // 9: google.protobuf.Timestamp
 }
 var file_explorer_v1_explorer_proto_depIdxs = []int32{
-	8,  // 0: explorer.v1.ChainTip.timestamp:type_name -> google.protobuf.Timestamp
+	9,  // 0: explorer.v1.ChainTip.timestamp:type_name -> google.protobuf.Timestamp
 	0,  // 1: explorer.v1.ChainTip.status:type_name -> explorer.v1.ChainTipStatus
-	2,  // 2: explorer.v1.GetChainTipsResponse.mainchain:type_name -> explorer.v1.ChainTip
-	2,  // 3: explorer.v1.GetChainTipsResponse.thunder:type_name -> explorer.v1.ChainTip
-	2,  // 4: explorer.v1.GetChainTipsResponse.bitassets:type_name -> explorer.v1.ChainTip
-	2,  // 5: explorer.v1.GetChainTipsResponse.bitnames:type_name -> explorer.v1.ChainTip
-	2,  // 6: explorer.v1.GetChainTipsResponse.zside:type_name -> explorer.v1.ChainTip
-	2,  // 7: explorer.v1.GetChainTipsResponse.coinshift:type_name -> explorer.v1.ChainTip
-	2,  // 8: explorer.v1.GetChainTipsResponse.photon:type_name -> explorer.v1.ChainTip
-	2,  // 9: explorer.v1.GetChainTipsResponse.truthcoin:type_name -> explorer.v1.ChainTip
-	5,  // 10: explorer.v1.ListSidechainsResponse.proposals:type_name -> explorer.v1.SidechainProposal
-	6,  // 11: explorer.v1.ListSidechainsResponse.active:type_name -> explorer.v1.ActiveSidechain
-	1,  // 12: explorer.v1.ExplorerService.GetChainTips:input_type -> explorer.v1.GetChainTipsRequest
-	4,  // 13: explorer.v1.ExplorerService.ListSidechains:input_type -> explorer.v1.ListSidechainsRequest
-	3,  // 14: explorer.v1.ExplorerService.GetChainTips:output_type -> explorer.v1.GetChainTipsResponse
-	7,  // 15: explorer.v1.ExplorerService.ListSidechains:output_type -> explorer.v1.ListSidechainsResponse
-	14, // [14:16] is the sub-list for method output_type
-	12, // [12:14] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	2,  // 2: explorer.v1.SidechainTip.tip:type_name -> explorer.v1.ChainTip
+	2,  // 3: explorer.v1.GetChainTipsResponse.mainchain:type_name -> explorer.v1.ChainTip
+	2,  // 4: explorer.v1.GetChainTipsResponse.thunder:type_name -> explorer.v1.ChainTip
+	2,  // 5: explorer.v1.GetChainTipsResponse.bitassets:type_name -> explorer.v1.ChainTip
+	2,  // 6: explorer.v1.GetChainTipsResponse.bitnames:type_name -> explorer.v1.ChainTip
+	2,  // 7: explorer.v1.GetChainTipsResponse.zside:type_name -> explorer.v1.ChainTip
+	2,  // 8: explorer.v1.GetChainTipsResponse.coinshift:type_name -> explorer.v1.ChainTip
+	2,  // 9: explorer.v1.GetChainTipsResponse.photon:type_name -> explorer.v1.ChainTip
+	2,  // 10: explorer.v1.GetChainTipsResponse.truthcoin:type_name -> explorer.v1.ChainTip
+	3,  // 11: explorer.v1.GetChainTipsResponse.sidechains:type_name -> explorer.v1.SidechainTip
+	6,  // 12: explorer.v1.ListSidechainsResponse.proposals:type_name -> explorer.v1.SidechainProposal
+	7,  // 13: explorer.v1.ListSidechainsResponse.active:type_name -> explorer.v1.ActiveSidechain
+	1,  // 14: explorer.v1.ExplorerService.GetChainTips:input_type -> explorer.v1.GetChainTipsRequest
+	5,  // 15: explorer.v1.ExplorerService.ListSidechains:input_type -> explorer.v1.ListSidechainsRequest
+	4,  // 16: explorer.v1.ExplorerService.GetChainTips:output_type -> explorer.v1.GetChainTipsResponse
+	8,  // 17: explorer.v1.ExplorerService.ListSidechains:output_type -> explorer.v1.ListSidechainsResponse
+	16, // [16:18] is the sub-list for method output_type
+	14, // [14:16] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_explorer_v1_explorer_proto_init() }
@@ -716,7 +835,7 @@ func file_explorer_v1_explorer_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_explorer_v1_explorer_proto_rawDesc), len(file_explorer_v1_explorer_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
