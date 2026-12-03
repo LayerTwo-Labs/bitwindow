@@ -271,7 +271,7 @@ class _FeedPage extends StatelessWidget {
               label: 'Broadcast…',
               variant: ButtonVariant.secondary,
               skipLoading: true,
-              onPressed: () => displayBroadcastNewsDialog(context),
+              onPressed: () => displayBroadcastNewsDialog(context, topic: topic?.topic),
             ),
           ],
         ),
