@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"connectrpc.com/connect/v2"
+	"github.com/samber/lo"
 )
 
 // Shared types crossing the Backend interface. Field semantics follow
@@ -67,12 +68,32 @@ type WalletTransaction struct {
 	// MempoolConflicts lists the mempool transactions that spend an input of
 	// this one.
 	MempoolConflicts []string `json:"mempoolconflicts"`
+	// WalletConflicts lists the wallet transactions that spend an input of
+	// this one.
+	WalletConflicts []string `json:"walletconflicts"`
+	// ReplacedByTxID names the fee bump of this wallet that replaced this one.
+	ReplacedByTxID string `json:"replaced_by_txid"`
 }
 
 // Replaced reports that a mempool transaction spends an input of this
 // unconfirmed one, so this one cannot confirm.
 func (t WalletTransaction) Replaced() bool {
 	return t.Confirmations == 0 && len(t.MempoolConflicts) > 0
+}
+
+// Replacement names the transaction that spends an input of this one in its
+// place, or "" when none does. live reports whether a txid can still confirm.
+func (t WalletTransaction) Replacement(live func(txid string) bool) string {
+	switch {
+	case t.ReplacedByTxID != "":
+		return t.ReplacedByTxID
+	case t.Confirmations == 0 && len(t.MempoolConflicts) > 0:
+		return t.MempoolConflicts[0]
+	case t.Confirmations < 0:
+		winner, _ := lo.Find(t.WalletConflicts, live)
+		return winner
+	}
+	return ""
 }
 
 // ReceivedByAddress aggregates what one wallet address has received,
@@ -119,6 +140,8 @@ type WalletTx struct {
 	// Details holds one entry per wallet input or output. Only Core sets it.
 	Details          []WalletTransaction `json:"details"`
 	MempoolConflicts []string            `json:"mempoolconflicts"`
+	WalletConflicts  []string            `json:"walletconflicts"`
+	ReplacedByTxID   string              `json:"replaced_by_txid"`
 }
 
 // Rows gives the transaction as the rows listtransactions gives for it.
@@ -131,6 +154,8 @@ func (t WalletTx) Rows() []WalletTransaction {
 		d.Time = t.Time
 		d.TimeReceived = t.TimeReceived
 		d.MempoolConflicts = t.MempoolConflicts
+		d.WalletConflicts = t.WalletConflicts
+		d.ReplacedByTxID = t.ReplacedByTxID
 		rows = append(rows, d)
 	}
 	return withForeignInputFees(rows)

@@ -52,3 +52,43 @@ func TestListTransactionsKeepsTheAbandonedFee(t *testing.T) {
 	assert.Equal(t, int64(-257_963), entry.AmountSats)
 	assert.Equal(t, -0.00000282, entry.Fee)
 }
+
+func TestListTransactionsNamesTheReplacement(t *testing.T) {
+	oldRaw, _, oldTx := warningTransaction(t, warningOutputs(t)[:1])
+	newRaw, _, newTx := warningTransaction(t, warningOutputs(t)[1:])
+	backend := &warningBackend{
+		hexByID: map[string]string{oldTx.TxID: oldRaw, newTx.TxID: newRaw},
+		transactions: []wallet.WalletTransaction{
+			{TxID: oldTx.TxID, Category: "send", Confirmations: -1, WalletConflicts: []string{newTx.TxID}, ReplacedByTxID: newTx.TxID},
+			{TxID: newTx.TxID, Category: "send", Confirmations: 1},
+		},
+	}
+	h, walletID := newWarningHandler(t, backend)
+
+	resp, err := h.ListTransactions(t.Context(), &wpb.ListTransactionsRequest{WalletId: walletID})
+	require.NoError(t, err)
+	replacement := map[string]string{}
+	for _, entry := range resp.Transactions {
+		replacement[entry.Txid] = entry.ReplacementTxid
+	}
+	assert.Equal(t, map[string]string{oldTx.TxID: newTx.TxID, newTx.TxID: ""}, replacement)
+}
+
+func TestListTransactionsSkipsADeadConflict(t *testing.T) {
+	oldRaw, _, oldTx := warningTransaction(t, warningOutputs(t)[:1])
+	newRaw, _, newTx := warningTransaction(t, warningOutputs(t)[1:])
+	backend := &warningBackend{
+		hexByID: map[string]string{oldTx.TxID: oldRaw, newTx.TxID: newRaw},
+		transactions: []wallet.WalletTransaction{
+			{TxID: oldTx.TxID, Category: "send", Confirmations: -1, WalletConflicts: []string{newTx.TxID}},
+			{TxID: newTx.TxID, Category: "send", Confirmations: -1, WalletConflicts: []string{oldTx.TxID}},
+		},
+	}
+	h, walletID := newWarningHandler(t, backend)
+
+	resp, err := h.ListTransactions(t.Context(), &wpb.ListTransactionsRequest{WalletId: walletID})
+	require.NoError(t, err)
+	for _, entry := range resp.Transactions {
+		assert.Empty(t, entry.ReplacementTxid, entry.Txid)
+	}
+}

@@ -9630,6 +9630,7 @@ class TransactionEntry extends $pb.GeneratedMessage {
     $core.int? blockHeight,
     $core.bool? abandoned,
     $core.int? maturityConfirmations,
+    $core.String? replacementTxid,
   }) {
     final result = TransactionEntry._();
     if (txid != null) result.txid = txid;
@@ -9651,6 +9652,7 @@ class TransactionEntry extends $pb.GeneratedMessage {
     if (blockHeight != null) result.blockHeight = blockHeight;
     if (abandoned != null) result.abandoned = abandoned;
     if (maturityConfirmations != null) result.maturityConfirmations = maturityConfirmations;
+    if (replacementTxid != null) result.replacementTxid = replacementTxid;
     return result;
   }
 
@@ -9685,6 +9687,7 @@ class TransactionEntry extends $pb.GeneratedMessage {
     ..aI(17, _omitFieldNames ? '' : 'blockHeight', fieldType: $pb.PbFieldType.OU3)
     ..aOB(18, _omitFieldNames ? '' : 'abandoned')
     ..aI(19, _omitFieldNames ? '' : 'maturityConfirmations', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(20, _omitFieldNames ? '' : 'replacementTxid')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -9887,6 +9890,17 @@ class TransactionEntry extends $pb.GeneratedMessage {
   $core.bool hasMaturityConfirmations() => $_has(18);
   @$pb.TagNumber(19)
   void clearMaturityConfirmations() => $_clearField(19);
+
+  /// The transaction that spends an input of this one in its place: a fee bump,
+  /// or a conflict in the mempool or a block. Empty when none does.
+  @$pb.TagNumber(20)
+  $core.String get replacementTxid => $_getSZ(19);
+  @$pb.TagNumber(20)
+  set replacementTxid($core.String value) => $_setString(19, value);
+  @$pb.TagNumber(20)
+  $core.bool hasReplacementTxid() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearReplacementTxid() => $_clearField(20);
 }
 
 /// BmmBid names the BMM request one wallet transaction carries.

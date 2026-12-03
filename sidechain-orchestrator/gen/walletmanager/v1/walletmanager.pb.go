@@ -8150,8 +8150,11 @@ type TransactionEntry struct {
 	Abandoned bool `protobuf:"varint,18,opt,name=abandoned,proto3" json:"abandoned,omitempty"`
 	// Confirmations at which this wallet can spend an immature coinbase output. 0 for every other entry.
 	MaturityConfirmations uint32 `protobuf:"varint,19,opt,name=maturity_confirmations,json=maturityConfirmations,proto3" json:"maturity_confirmations,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// The transaction that spends an input of this one in its place: a fee bump,
+	// or a conflict in the mempool or a block. Empty when none does.
+	ReplacementTxid string `protobuf:"bytes,20,opt,name=replacement_txid,json=replacementTxid,proto3" json:"replacement_txid,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *TransactionEntry) Reset() {
@@ -8315,6 +8318,13 @@ func (x *TransactionEntry) GetMaturityConfirmations() uint32 {
 		return x.MaturityConfirmations
 	}
 	return 0
+}
+
+func (x *TransactionEntry) GetReplacementTxid() string {
+	if x != nil {
+		return x.ReplacementTxid
+	}
+	return ""
 }
 
 // BmmBid names the BMM request one wallet transaction carries.
@@ -12821,7 +12831,7 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1e.walletmanager.v1.MnemonicKindR\x04kind\"L\n" +
 	"\x17ListTransactionsRequest\x12\x1b\n" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x05R\x05count\"\x96\x05\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"\xc1\x05\n" +
 	"\x10TransactionEntry\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x12\n" +
 	"\x04vout\x18\x02 \x01(\x05R\x04vout\x12\x18\n" +
@@ -12844,7 +12854,8 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\x11sidechain_deposit\x18\x10 \x01(\v2\".walletmanager.v1.SidechainDepositR\x10sidechainDeposit\x12!\n" +
 	"\fblock_height\x18\x11 \x01(\rR\vblockHeight\x12\x1c\n" +
 	"\tabandoned\x18\x12 \x01(\bR\tabandoned\x125\n" +
-	"\x16maturity_confirmations\x18\x13 \x01(\rR\x15maturityConfirmations\"{\n" +
+	"\x16maturity_confirmations\x18\x13 \x01(\rR\x15maturityConfirmations\x12)\n" +
+	"\x10replacement_txid\x18\x14 \x01(\tR\x0freplacementTxid\"{\n" +
 	"\x06BmmBid\x12\x12\n" +
 	"\x04slot\x18\x01 \x01(\rR\x04slot\x12#\n" +
 	"\rcritical_hash\x18\x02 \x01(\tR\fcriticalHash\x12$\n" +
