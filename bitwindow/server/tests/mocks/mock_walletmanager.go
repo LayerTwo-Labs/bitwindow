@@ -868,6 +868,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) PreviewBumpFee(arg0, arg1 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PreviewBumpFee", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).PreviewBumpFee), arg0, arg1)
 }
 
+// PreviewCpfp mocks base method.
+func (m *MockWalletManagerServiceClient) PreviewCpfp(arg0 context.Context, arg1 *walletmanagerv1.PreviewCpfpRequest) (*walletmanagerv1.PreviewCpfpResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PreviewCpfp", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.PreviewCpfpResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PreviewCpfp indicates an expected call of PreviewCpfp.
+func (mr *MockWalletManagerServiceClientMockRecorder) PreviewCpfp(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PreviewCpfp", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).PreviewCpfp), arg0, arg1)
+}
+
 // PreviewSend mocks base method.
 func (m *MockWalletManagerServiceClient) PreviewSend(arg0 context.Context, arg1 *walletmanagerv1.PreviewSendRequest) (*walletmanagerv1.PreviewSendResponse, error) {
 	m.ctrl.T.Helper()
@@ -2105,6 +2120,21 @@ func (m *MockWalletManagerServiceHandler) PreviewBumpFee(arg0 context.Context, a
 func (mr *MockWalletManagerServiceHandlerMockRecorder) PreviewBumpFee(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PreviewBumpFee", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).PreviewBumpFee), arg0, arg1)
+}
+
+// PreviewCpfp mocks base method.
+func (m *MockWalletManagerServiceHandler) PreviewCpfp(arg0 context.Context, arg1 *walletmanagerv1.PreviewCpfpRequest) (*walletmanagerv1.PreviewCpfpResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "PreviewCpfp", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.PreviewCpfpResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// PreviewCpfp indicates an expected call of PreviewCpfp.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) PreviewCpfp(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "PreviewCpfp", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).PreviewCpfp), arg0, arg1)
 }
 
 // PreviewSend mocks base method.

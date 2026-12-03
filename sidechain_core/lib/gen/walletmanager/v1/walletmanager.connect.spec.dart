@@ -368,6 +368,15 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.CreateCpfpResponse.new,
   );
 
+  /// PreviewCpfp prices the child CreateCpfp builds for an unconfirmed parent,
+  /// without broadcasting anything.
+  static const previewCpfp = connect.Spec(
+    '/$name/PreviewCpfp',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.PreviewCpfpRequest.new,
+    walletmanagerv1walletmanager.PreviewCpfpResponse.new,
+  );
+
   /// CancelTransaction replaces an unconfirmed transaction with one that pays
   /// the wallet's own inputs of it back to the wallet.
   static const cancelTransaction = connect.Spec(

@@ -90,6 +90,9 @@ service WalletManagerService {
   // CreateCpfp spends an unconfirmed wallet UTXO with a child transaction whose
   // fee lifts the parent+child package to the target fee rate (CPFP).
   rpc CreateCpfp(CreateCpfpRequest) returns (CreateCpfpResponse);
+  // PreviewCpfp prices the child CreateCpfp builds for an unconfirmed parent,
+  // without broadcasting anything.
+  rpc PreviewCpfp(PreviewCpfpRequest) returns (PreviewCpfpResponse);
   // CancelTransaction replaces an unconfirmed transaction with one that pays
   // the wallet's own inputs of it back to the wallet.
   rpc CancelTransaction(CancelTransactionRequest) returns (CancelTransactionResponse);
@@ -1480,6 +1483,28 @@ message CreateCpfpRequest {
 
 message CreateCpfpResponse {
   string child_txid = 1;  // broadcast child transaction id
+}
+
+message PreviewCpfpRequest {
+  string wallet_id = 1;
+  string parent_txid = 2;
+  int64 target_fee_rate = 3;  // sat/vB; 0 uses suggested_fee_rate
+}
+
+message PreviewCpfpResponse {
+  int32 parent_vout = 1;  // the wallet output of the parent that the child spends
+  int64 parent_value_sats = 2;
+  int64 child_vsize_vbytes = 3;
+  int64 child_fee_sats = 4;
+  int64 amount_back_sats = 5;  // what the child pays back to this wallet
+  // The parent and each unconfirmed ancestor that the child pays for.
+  int32 paid_for_count = 6;
+  int64 paid_for_fee_sats = 7;
+  int64 paid_for_vsize_vbytes = 8;
+  double package_fee_rate_sat_vb = 9;  // those transactions and the child together
+  int64 target_fee_rate = 10;
+  int64 suggested_fee_rate = 11;
+  string reason = 12;  // why no child reaches the target; empty when the plan holds
 }
 
 message DeriveAddressesRequest {

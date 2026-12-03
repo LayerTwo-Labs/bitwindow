@@ -163,6 +163,9 @@ const (
 	// WalletManagerServiceCreateCpfpProcedure is the procedure name of the WalletManagerService's
 	// CreateCpfp RPC.
 	WalletManagerServiceCreateCpfpProcedure = "/walletmanager.v1.WalletManagerService/CreateCpfp"
+	// WalletManagerServicePreviewCpfpProcedure is the procedure name of the WalletManagerService's
+	// PreviewCpfp RPC.
+	WalletManagerServicePreviewCpfpProcedure = "/walletmanager.v1.WalletManagerService/PreviewCpfp"
 	// WalletManagerServiceCancelTransactionProcedure is the procedure name of the
 	// WalletManagerService's CancelTransaction RPC.
 	WalletManagerServiceCancelTransactionProcedure = "/walletmanager.v1.WalletManagerService/CancelTransaction"
@@ -593,6 +596,13 @@ var (
 			Procedure:  WalletManagerServiceCreateCpfpProcedure,
 		}
 	})
+	walletManagerServicePreviewCpfpSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("PreviewCpfp"),
+			Procedure:  WalletManagerServicePreviewCpfpProcedure,
+		}
+	})
 	walletManagerServiceCancelTransactionSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -921,6 +931,9 @@ type WalletManagerServiceClient interface {
 	// CreateCpfp spends an unconfirmed wallet UTXO with a child transaction whose
 	// fee lifts the parent+child package to the target fee rate (CPFP).
 	CreateCpfp(context.Context, *v1.CreateCpfpRequest) (*v1.CreateCpfpResponse, error)
+	// PreviewCpfp prices the child CreateCpfp builds for an unconfirmed parent,
+	// without broadcasting anything.
+	PreviewCpfp(context.Context, *v1.PreviewCpfpRequest) (*v1.PreviewCpfpResponse, error)
 	// CancelTransaction replaces an unconfirmed transaction with one that pays
 	// the wallet's own inputs of it back to the wallet.
 	CancelTransaction(context.Context, *v1.CancelTransactionRequest) (*v1.CancelTransactionResponse, error)
@@ -1143,6 +1156,9 @@ type WalletManagerServiceHandler interface {
 	// CreateCpfp spends an unconfirmed wallet UTXO with a child transaction whose
 	// fee lifts the parent+child package to the target fee rate (CPFP).
 	CreateCpfp(context.Context, *v1.CreateCpfpRequest) (*v1.CreateCpfpResponse, error)
+	// PreviewCpfp prices the child CreateCpfp builds for an unconfirmed parent,
+	// without broadcasting anything.
+	PreviewCpfp(context.Context, *v1.PreviewCpfpRequest) (*v1.PreviewCpfpResponse, error)
 	// CancelTransaction replaces an unconfirmed transaction with one that pays
 	// the wallet's own inputs of it back to the wallet.
 	CancelTransaction(context.Context, *v1.CancelTransactionRequest) (*v1.CancelTransactionResponse, error)
@@ -1265,6 +1281,7 @@ func RegisterWalletManagerServiceHandler(server *connect.Server, svc WalletManag
 		connect.Method{Spec: walletManagerServiceBumpFeeSpec(), Handler: adapter.bumpFee},
 		connect.Method{Spec: walletManagerServicePreviewBumpFeeSpec(), Handler: adapter.previewBumpFee},
 		connect.Method{Spec: walletManagerServiceCreateCpfpSpec(), Handler: adapter.createCpfp},
+		connect.Method{Spec: walletManagerServicePreviewCpfpSpec(), Handler: adapter.previewCpfp},
 		connect.Method{Spec: walletManagerServiceCancelTransactionSpec(), Handler: adapter.cancelTransaction},
 		connect.Method{Spec: walletManagerServiceDeriveAddressesSpec(), Handler: adapter.deriveAddresses},
 		connect.Method{Spec: walletManagerServiceListEcxBurnsSpec(), Handler: adapter.listEcxBurns},
@@ -1536,6 +1553,10 @@ func (UnimplementedWalletManagerServiceHandler) PreviewBumpFee(context.Context, 
 
 func (UnimplementedWalletManagerServiceHandler) CreateCpfp(context.Context, *v1.CreateCpfpRequest) (*v1.CreateCpfpResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.CreateCpfp is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) PreviewCpfp(context.Context, *v1.PreviewCpfpRequest) (*v1.PreviewCpfpResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.PreviewCpfp is not implemented")
 }
 
 func (UnimplementedWalletManagerServiceHandler) CancelTransaction(context.Context, *v1.CancelTransactionRequest) (*v1.CancelTransactionResponse, error) {
@@ -2045,6 +2066,14 @@ func (c *walletManagerServiceClient) PreviewBumpFee(ctx context.Context, req *v1
 func (c *walletManagerServiceClient) CreateCpfp(ctx context.Context, req *v1.CreateCpfpRequest) (*v1.CreateCpfpResponse, error) {
 	var res v1.CreateCpfpResponse
 	if err := c.client.CallUnary(ctx, walletManagerServiceCreateCpfpSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) PreviewCpfp(ctx context.Context, req *v1.PreviewCpfpRequest) (*v1.PreviewCpfpResponse, error) {
+	var res v1.PreviewCpfpResponse
+	if err := c.client.CallUnary(ctx, walletManagerServicePreviewCpfpSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2874,6 +2903,18 @@ func (h walletManagerServiceHandler) createCpfp(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.CreateCpfp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) previewCpfp(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PreviewCpfpRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PreviewCpfp(ctx, &req)
 	if err != nil {
 		return err
 	}
