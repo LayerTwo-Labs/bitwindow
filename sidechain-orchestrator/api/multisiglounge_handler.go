@@ -1005,10 +1005,13 @@ func maxInt32(a, b int32) int32 {
 	return b
 }
 
-// restoreStatus mirrors the Dart _processHistoricalTransaction status mapping:
-// 0-conf or <6 confs is "broadcasted"; >=6 is "confirmed".
+// restoreStatus maps Core confirmations to a history status. Core gives a
+// negative count to a tx that a conflicting tx replaced.
 func restoreStatus(confirmations int32) string {
-	if confirmations >= 6 {
+	switch {
+	case confirmations < 0:
+		return "conflicted"
+	case confirmations >= 6:
 		return "confirmed"
 	}
 	return "broadcasted"

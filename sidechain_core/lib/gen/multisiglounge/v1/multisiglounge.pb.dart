@@ -823,7 +823,7 @@ class MultisigHistoryTx extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   void clearSignatureCount() => $_clearField(6);
 
-  /// "broadcasted" (0-conf or <6), or "confirmed" (>=6).
+  /// "broadcasted" (0-conf or <6), "confirmed" (>=6), or "conflicted" (replaced).
   @$pb.TagNumber(7)
   $core.String get status => $_getSZ(6);
   @$pb.TagNumber(7)

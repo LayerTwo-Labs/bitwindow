@@ -124,7 +124,7 @@ message MultisigHistoryTx {
   uint32 confirmations = 5;
   // Signatures counted from the transaction's witness/scriptSig.
   uint32 signature_count = 6;
-  // "broadcasted" (0-conf or <6), or "confirmed" (>=6).
+  // "broadcasted" (0-conf or <6), "confirmed" (>=6), or "conflicted" (replaced).
   string status = 7;
   // Block/receive time, seconds since epoch.
   int64 time = 8;

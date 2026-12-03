@@ -477,6 +477,49 @@ func TestRestoreHistoryNetsRowsPerTxid(t *testing.T) {
 	}
 }
 
+func TestRestoreHistoryStatus(t *testing.T) {
+	tests := []struct {
+		name          string
+		confirmations int
+		status        string
+	}{
+		{"in the mempool", 0, "broadcasted"},
+		{"five blocks", 5, "broadcasted"},
+		{"six blocks", 6, "confirmed"},
+		{"replaced by a conflicting tx", -7, "conflicted"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rows := fmt.Sprintf(`[{"txid":"aa","address":"payee","category":"send","amount":-0.3,"confirmations":%d,"time":100}]`, tt.confirmations)
+			h := NewMultisigLoungeHandler()
+			h.SetCoreCaller(func(_ context.Context, method, _, _ string) (json.RawMessage, error) {
+				switch method {
+				case "listwallets":
+					return json.RawMessage(`["ms_test"]`), nil
+				case "listtransactions":
+					return json.RawMessage(rows), nil
+				case "gettransaction":
+					return json.RawMessage(`{"fee":-0.0000019,"details":` + rows + `,"decoded":{"txid":"aa","vin":[{"txid":"bb","vout":0}]}}`), nil
+				case "listdescriptors":
+					return json.RawMessage(`{"descriptors":[
+						{"desc":"wsh(x)","active":true,"internal":false,"range":[0,999],"next":0},
+						{"desc":"wsh(y)","active":true,"internal":true,"range":[0,999],"next":0}
+					]}`), nil
+				}
+				return nil, fmt.Errorf("unexpected method %s", method)
+			})
+
+			resp, err := h.RestoreHistory(context.Background(), &pb.RestoreHistoryRequest{
+				Group: &pb.GroupData{Id: "restore", WatchWalletName: "ms_test"},
+			})
+			require.NoError(t, err)
+			require.Len(t, resp.Transactions, 1)
+			require.Equal(t, tt.status, resp.Transactions[0].Status)
+			require.Equal(t, uint32(max(tt.confirmations, 0)), resp.Transactions[0].Confirmations)
+		})
+	}
+}
+
 // oldBuggyFundGroupDescriptor reproduces the pre-Phase-6 fund_group_modal inline
 // descriptor: BIP67-sorted keys joined, with the range suffix appended ONCE to
 // the whole join (so only the last key ranges). This is the consensus bug; the

@@ -553,7 +553,7 @@ type MultisigHistoryTx struct {
 	Confirmations uint32 `protobuf:"varint,5,opt,name=confirmations,proto3" json:"confirmations,omitempty"`
 	// Signatures counted from the transaction's witness/scriptSig.
 	SignatureCount uint32 `protobuf:"varint,6,opt,name=signature_count,json=signatureCount,proto3" json:"signature_count,omitempty"`
-	// "broadcasted" (0-conf or <6), or "confirmed" (>=6).
+	// "broadcasted" (0-conf or <6), "confirmed" (>=6), or "conflicted" (replaced).
 	Status string `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"`
 	// Block/receive time, seconds since epoch.
 	Time     int64                   `protobuf:"varint,8,opt,name=time,proto3" json:"time,omitempty"`
