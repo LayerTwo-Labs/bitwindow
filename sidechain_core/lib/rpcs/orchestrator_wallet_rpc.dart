@@ -851,6 +851,23 @@ class OrchestratorWalletRPC {
     );
   }
 
+  /// Prices the child that [createCpfp] builds for [parentTxid]. A null
+  /// [targetFeeRate] uses the suggested rate.
+  Future<wmpb.PreviewCpfpResponse> previewCpfp({
+    required String walletId,
+    required String parentTxid,
+    int? targetFeeRate,
+  }) async {
+    await pushFrozenCoins();
+    return _unaryClient.previewCpfp(
+      wmpb.PreviewCpfpRequest(
+        walletId: walletId,
+        parentTxid: parentTxid,
+        targetFeeRate: Int64(targetFeeRate ?? 0),
+      ),
+    );
+  }
+
   Future<wmpb.CreateCpfpResponse> createCpfp({
     required String walletId,
     required String parentTxid,

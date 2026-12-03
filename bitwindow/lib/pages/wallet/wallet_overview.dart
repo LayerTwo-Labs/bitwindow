@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/wallet/bump_fee_dialog.dart';
+import 'package:bitwindow/pages/wallet/cpfp_dialog.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/second_clock.dart';
@@ -1183,7 +1184,6 @@ class _TransactionTableState extends State<TransactionTable> {
 class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
   final TransactionProvider _txProvider = GetIt.I<TransactionProvider>();
   final BitwindowRPC _bitwindowRPC = GetIt.I<BitwindowRPC>();
-  final OrchestratorWalletRPC _orchestratorWallet = GetIt.I<OrchestratorRPC>().wallet;
   final OrchestratorBmmRPC _orchestratorBmm = GetIt.I<OrchestratorRPC>().bmm;
   final EnforcerRPC _enforcerRPC = GetIt.I<EnforcerRPC>();
   final BalanceProvider _balanceProvider = GetIt.I<BalanceProvider>();
@@ -1472,72 +1472,8 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
   Future<void> accelerateCpfp(BuildContext context, WalletTransaction tx) async {
     await showThemedDialog(
       context: context,
-      builder: (context) => SailModal(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: SailCardEditValues(
-          title: 'Accelerate (CPFP)',
-          subtitle: 'Spend this unconfirmed output with a child tx so the package reaches your target fee rate.',
-          fields: [
-            EditField(name: 'Target fee rate (${activeTicker.feeRate})', currentValue: ''),
-          ],
-          saveLabel: 'Accelerate',
-          onSave: (updatedFields) async {
-            final raw = updatedFields
-                .firstWhere((f) => f.name == 'Target fee rate (${activeTicker.feeRate})')
-                .currentValue;
-            return _createCpfp(context, tx, raw);
-          },
-        ),
-      ),
+      builder: (context) => CpfpDialog(txid: tx.txid),
     );
-  }
-
-  /// Returns the error to show in the dialog, or null on success.
-  Future<String?> _createCpfp(BuildContext context, WalletTransaction tx, String rawRate) async {
-    final log = GetIt.I<Logger>();
-
-    try {
-      final targetRate = int.tryParse(rawRate.trim());
-      if (targetRate == null || targetRate <= 0) {
-        throw Exception('Enter a positive fee rate in ${activeTicker.feeRate}');
-      }
-
-      final walletId = _walletReader.activeWalletId;
-      if (walletId == null) {
-        throw Exception('No active wallet');
-      }
-
-      final unspent = await _orchestratorWallet.listUnspent(walletId);
-      final parent = unspent.utxos.firstWhereOrNull(
-        (u) => u.txid == tx.txid && u.confirmations == 0,
-      );
-      if (parent == null) {
-        throw Exception('No spendable unconfirmed output found for this transaction');
-      }
-
-      final result = await _orchestratorWallet.createCpfp(
-        walletId: walletId,
-        parentTxid: parent.txid,
-        parentVout: parent.vout,
-        targetFeeRate: targetRate,
-      );
-
-      log.i('CPFP child broadcast: ${result.childTxid} (parent ${tx.txid})');
-      if (context.mounted) {
-        showSailToast(context, 'Accelerated! Child txid: ${result.childTxid}');
-        Navigator.of(context).pop();
-      }
-      // The network holds the child already. A refresh that fails changes
-      // nothing about that.
-      unawaited(_txProvider.fetch());
-      return null;
-    } catch (e) {
-      log.e('Failed to accelerate (CPFP): $e');
-      if (isExpectedBootError(e)) {
-        return 'Could not accelerate the transaction. Check Daemon Status, then try again.';
-      }
-      return 'Failed to accelerate: $e';
-    }
   }
 
   @override
