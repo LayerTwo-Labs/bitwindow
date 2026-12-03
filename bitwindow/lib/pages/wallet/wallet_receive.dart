@@ -396,9 +396,13 @@ class ReceiveAddressStrip extends StatelessWidget {
               SailButton(
                 label: 'Copy',
                 onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: model.paymentRequest));
+                  final request = model.paymentRequest;
+                  await Clipboard.setData(ClipboardData(text: request));
                   if (context.mounted) {
-                    showSailToast(context, 'Address copied to clipboard');
+                    showSailToast(
+                      context,
+                      request == model.address ? 'Address copied to clipboard' : 'Payment request copied to clipboard',
+                    );
                   }
                 },
               ),
@@ -655,6 +659,10 @@ class _ReceiveAddressesTableState extends State<ReceiveAddressesTable> {
 
   void _onSearch() => setState(() {});
 
+  String get _emptyText => _search.text.trim().isEmpty && _kind == ReceiveAddressKind.all
+      ? 'No receive addresses yet'
+      : 'No addresses match';
+
   List<ReceiveAddress> get sortedEntries {
     final query = _search.text.trim().toLowerCase();
     final entries = widget.model.receiveAddresses
@@ -823,7 +831,7 @@ class _ReceiveAddressesTableState extends State<ReceiveAddressesTable> {
               ];
             },
             rowCount: entries.length,
-            emptyPlaceholder: 'No receive addresses yet',
+            emptyPlaceholder: _emptyText,
             sortColumnIndex: _desktopColumns.indexOf(sortColumn),
             sortAscending: sortAscending,
             onSort: (columnIndex, ascending) => onSort(_desktopColumns[columnIndex]),
@@ -892,7 +900,7 @@ class _ReceiveAddressesTableState extends State<ReceiveAddressesTable> {
                     ];
                   },
                   rowCount: entries.length,
-                  emptyPlaceholder: 'No receive addresses yet',
+                  emptyPlaceholder: _emptyText,
                   drawGrid: true,
                   sortColumnIndex: _columns.indexOf(sortColumn),
                   sortAscending: sortAscending,
