@@ -1,6 +1,7 @@
 package wallet
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 
@@ -132,7 +133,38 @@ func (t WalletTx) Rows() []WalletTransaction {
 		d.MempoolConflicts = t.MempoolConflicts
 		rows = append(rows, d)
 	}
-	return rows
+	return withForeignInputFees(rows)
+}
+
+// withUnknownFee zeroes the fee of the rows of one tx, and adds deltaSats to
+// its largest send, to another wallet where it has one. A tx that spends
+// inputs of another wallet has no fee this wallet alone paid.
+func withUnknownFee(rows []WalletTransaction, deltaSats int64) []WalletTransaction {
+	out := slices.Clone(rows)
+	output := func(row WalletTransaction) string { return fmt.Sprintf("%d:%s", row.Vout, row.Address) }
+	own := make(map[string]bool)
+	for _, row := range out {
+		if row.Category != "send" {
+			own[output(row)] = true
+		}
+	}
+	ranksBefore := func(a, b WalletTransaction) bool {
+		if own[output(a)] != own[output(b)] {
+			return own[output(b)]
+		}
+		return a.Amount < b.Amount
+	}
+	target := -1
+	for i, row := range out {
+		out[i].Fee = 0
+		if row.Category == "send" && (target < 0 || ranksBefore(row, out[target])) {
+			target = i
+		}
+	}
+	if target >= 0 {
+		out[target].Amount = float64(btcToSats(out[target].Amount)+deltaSats) / 1e8
+	}
+	return out
 }
 
 // RawTransaction is a fully decoded transaction with chain context
