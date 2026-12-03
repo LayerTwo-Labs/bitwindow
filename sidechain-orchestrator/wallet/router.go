@@ -295,6 +295,14 @@ func (r *BackendRouter) CreateCpfp(ctx context.Context, walletID string, req Cpf
 	return p.CreateCpfp(ctx, walletID, req)
 }
 
+func (r *BackendRouter) PreviewCpfp(ctx context.Context, walletID string, req CpfpRequest) (*CpfpPreview, error) {
+	p, err := r.pick(walletID)
+	if err != nil {
+		return nil, err
+	}
+	return p.PreviewCpfp(ctx, walletID, req)
+}
+
 func (r *BackendRouter) PreviewCancel(ctx context.Context, walletID, txid string) (*CancelPreview, error) {
 	p, err := r.pick(walletID)
 	if err != nil {

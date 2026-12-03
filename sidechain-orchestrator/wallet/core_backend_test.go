@@ -93,6 +93,11 @@ func newFakeBitcoind(t *testing.T) *fakeBitcoind {
 		_ = json.NewEncoder(w).Encode(map[string]any{"result": result})
 	}))
 	t.Cleanup(f.srv.Close)
+	// A parent with no unconfirmed ancestors, on a node with no fee history.
+	f.handle("getmempoolancestors", func(bitcoindCall) (any, string) { return map[string]any{}, "" })
+	f.handle("estimatesmartfee", func(bitcoindCall) (any, string) {
+		return map[string]any{"errors": []string{"Insufficient data or no feerate found"}, "blocks": 0}, ""
+	})
 	return f
 }
 
@@ -1064,6 +1069,71 @@ func TestCoreBackendCreateCpfp(t *testing.T) {
 	packageRate := float64(parentFee+childFee) / float64(parentVsize+childVsize)
 	assert.GreaterOrEqual(t, packageRate, float64(targetRate))
 	assert.Positive(t, outputSats)
+}
+
+// TestCoreBackendCreateCpfpPaysForUnconfirmedAncestors lifts a parent that
+// waits on its own unconfirmed parent: the child pays for both.
+func TestCoreBackendCreateCpfpPaysForUnconfirmedAncestors(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+
+	const (
+		parentTxid  = "66666666666666666666666666666666666666666666666666666666666666ab"
+		grandTxid   = "66666666666666666666666666666666666666666666666666666666666666ac"
+		parentValue = int64(20_000_000)
+		txVsize     = int64(208)
+		txFee       = int64(208)
+		targetRate  = int64(20)
+	)
+	childAddr := p2wpkhAddr(t, fixedKey(0x79), &chaincfg.RegressionNetParams)
+	parentAddr := p2wpkhAddr(t, fixedKey(0x7a), &chaincfg.RegressionNetParams)
+
+	fake.handle("listunspent", func(bitcoindCall) (any, string) {
+		return []map[string]any{
+			{"txid": parentTxid, "vout": 1, "address": parentAddr, "amount": 0.2, "spendable": true, "safe": false, "confirmations": 0},
+		}, ""
+	})
+	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
+		return map[string]any{"vsize": txVsize, "fees": map[string]any{"base": float64(txFee) / 1e8}, "depends": []string{grandTxid}}, ""
+	})
+	fake.handle("getmempoolancestors", func(bitcoindCall) (any, string) {
+		return map[string]any{
+			grandTxid: map[string]any{"vsize": txVsize, "fees": map[string]any{"base": float64(txFee) / 1e8}, "depends": []string{}},
+		}, ""
+	})
+	fake.handle("listreceivedbyaddress", func(bitcoindCall) (any, string) {
+		return []map[string]any{{"address": childAddr, "amount": 0.0, "txids": []string{}}}, ""
+	})
+	var builtOutputs []map[string]any
+	fake.handle("createrawtransaction", func(c bitcoindCall) (any, string) {
+		require.NoError(t, json.Unmarshal(c.Params[1], &builtOutputs))
+		return "deadbeefcpfp", ""
+	})
+	fake.handle("signrawtransactionwithwallet", func(c bitcoindCall) (any, string) {
+		return map[string]any{"hex": mustString(t, c.Params[0]), "complete": true}, ""
+	})
+	fake.handle("sendrawtransaction", func(bitcoindCall) (any, string) { return "child-txid", "" })
+
+	preview, err := backend.PreviewCpfp(context.Background(), coreID, CpfpRequest{
+		ParentTxID: parentTxid, AnyVout: true, TargetRate: targetRate,
+	})
+	require.NoError(t, err)
+	assert.Empty(t, preview.Reason)
+	assert.Equal(t, 1, preview.ParentVout)
+	assert.Equal(t, CpfpPaidFor{Count: 2, FeeSats: 2 * txFee, Vsize: 2 * txVsize}, preview.PaidFor)
+
+	_, err = backend.CreateCpfp(context.Background(), coreID, CpfpRequest{
+		ParentTxID: parentTxid, ParentVout: 1, TargetRate: targetRate,
+	})
+	require.NoError(t, err)
+	require.Len(t, builtOutputs, 1)
+
+	childVsize := int64(11 + inputVsize(ScriptNativeSegwit) + outputVsizeForKind(ScriptNativeSegwit))
+	childFee := parentValue - btcToSats(builtOutputs[0][childAddr].(float64))
+	assert.Equal(t, preview.ChildFeeSats, childFee)
+	ancestorRate := float64(2*txFee+childFee) / float64(2*txVsize+childVsize)
+	assert.GreaterOrEqual(t, ancestorRate, float64(targetRate),
+		"the child and both unconfirmed transactions under it must reach %d sat/vB, got %.2f", targetRate, ancestorRate)
 }
 
 // TestCoreBackendCreateCpfpBip47Parent sizes the child input from the parent's P2PKH script.

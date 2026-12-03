@@ -73,6 +73,8 @@ type Backend interface {
 	// fee lifts the parent+child package to req.TargetRate, then broadcasts it and
 	// returns the child txid.
 	CreateCpfp(ctx context.Context, walletID string, req CpfpRequest) (string, error)
+	// PreviewCpfp prices the child CreateCpfp builds, without a broadcast.
+	PreviewCpfp(ctx context.Context, walletID string, req CpfpRequest) (*CpfpPreview, error)
 	// PreviewCancel reports what a cancel of an unconfirmed transaction returns.
 	PreviewCancel(ctx context.Context, walletID, txid string) (*CancelPreview, error)
 	// CancelTransaction replaces an unconfirmed transaction with one that pays

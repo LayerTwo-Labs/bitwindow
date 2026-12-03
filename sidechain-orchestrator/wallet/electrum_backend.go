@@ -1984,10 +1984,119 @@ func (p *ElectrumBackend) previewCancel(ctx context.Context, walletID string, sc
 	return &CancelPreview{Plan: plan, Reason: reason}, nil
 }
 
+// PreviewCpfp prices the child of req without a broadcast.
+func (p *ElectrumBackend) PreviewCpfp(ctx context.Context, walletID string, req CpfpRequest) (*CpfpPreview, error) {
+	if err := p.requireElectrum(walletID); err != nil {
+		return nil, err
+	}
+	scan, err := p.scanWallet(ctx, walletID)
+	if err != nil {
+		return nil, err
+	}
+	preview, _, err := p.previewCpfp(ctx, walletID, scan, req)
+	return preview, err
+}
+
+func (p *ElectrumBackend) previewCpfp(ctx context.Context, walletID string, scan *electrumScan, req CpfpRequest) (*CpfpPreview, electrumUTXO, error) {
+	if req.TargetRate < 0 {
+		return nil, electrumUTXO{}, connect.NewError(connect.CodeInvalidArgument, "target fee rate must be positive")
+	}
+	var outs []cpfpOutput
+	for _, u := range p.spendableUTXOs(scan) {
+		if u.txid == req.ParentTxID {
+			outs = append(outs, cpfpOutput{Vout: u.vout, ValueSats: u.amountSats, Address: u.address, Confirmed: u.confirmed})
+		}
+	}
+	out, err := pickCpfpOutput(req, outs)
+	if err != nil {
+		return nil, electrumUTXO{}, err
+	}
+	req.ParentVout = out.Vout
+	if err := p.svc.checkCpfpParent(ctx, walletID, req); err != nil {
+		return nil, electrumUTXO{}, err
+	}
+
+	chain, err := p.unconfirmedChain(ctx, req.ParentTxID)
+	if err != nil {
+		return nil, electrumUTXO{}, err
+	}
+
+	w := p.svc.GetWalletByID(walletID)
+	if w == nil {
+		return nil, electrumUTXO{}, fmt.Errorf("wallet %s not found", walletID)
+	}
+	d, err := p.walletDescriptor(w)
+	if err != nil {
+		return nil, electrumUTXO{}, err
+	}
+	// A BIP47 watch key has no hdPath and spends as P2PKH.
+	inVsize := walletInputVsize(d)
+	if a, ok := scan.byAddr[out.Address]; ok && a.hdPath == "" {
+		inVsize = inputVsize(ScriptLegacy)
+	}
+	preview := &CpfpPreview{
+		ParentVout:      out.Vout,
+		ParentValueSats: out.ValueSats,
+		ChildVsize:      int64(11 + inVsize + outputVsizeForKind(d.Kind)),
+		TargetRate:      req.TargetRate,
+	}
+	estimate, estimateErr := p.FeeRateForTarget(ctx, electrumBumpFeeTarget)
+	planCpfp(preview, req.ParentTxID, chain, estimate, estimateErr == nil)
+	if scan.watchOnly {
+		preview.Reason = "this watch-only wallet cannot sign a child transaction"
+	}
+	utxo := electrumUTXO{txid: req.ParentTxID, vout: out.Vout, address: out.Address, amountSats: out.ValueSats}
+	return preview, utxo, nil
+}
+
+// unconfirmedChain reads parent and each unconfirmed ancestor of it.
+func (p *ElectrumBackend) unconfirmedChain(ctx context.Context, parent string) (map[string]unconfirmedTx, error) {
+	chain := map[string]unconfirmedTx{}
+	confirmed := map[string]bool{}
+	queue := []string{parent}
+	for len(queue) > 0 {
+		txid := queue[0]
+		queue = queue[1:]
+		if _, ok := chain[txid]; ok {
+			continue
+		}
+		if len(chain) >= maxCpfpAncestors {
+			return nil, connect.Errorf(connect.CodeFailedPrecondition,
+				"%s waits on more than %d unconfirmed transactions", parent, maxCpfpAncestors)
+		}
+		tx, err := p.client.Tx(ctx, txid)
+		if err != nil {
+			return nil, fmt.Errorf("fetch unconfirmed tx %s: %w", txid, err)
+		}
+		node := unconfirmedTx{FeeSats: tx.Fee, Vsize: int64(math.Ceil(float64(tx.Weight) / 4))}
+		for _, in := range tx.Vin {
+			if in.IsCoinbase || confirmed[in.TxID] {
+				continue
+			}
+			if _, ok := chain[in.TxID]; !ok {
+				// A lone Electrum tx fetch carries no height, so the address history decides.
+				status, err := p.TxStatus(ctx, in.TxID)
+				if err != nil {
+					return nil, fmt.Errorf("read the status of input tx %s: %w", in.TxID, err)
+				}
+				if status.Confirmed {
+					confirmed[in.TxID] = true
+					continue
+				}
+			}
+			if !lo.Contains(node.Parents, in.TxID) {
+				node.Parents = append(node.Parents, in.TxID)
+				queue = append(queue, in.TxID)
+			}
+		}
+		chain[txid] = node
+	}
+	return chain, nil
+}
+
 // CreateCpfp builds a child transaction that spends an unconfirmed wallet UTXO
-// back to a fresh wallet address, with a fee chosen so the parent+child package
-// reaches req.TargetRate. Validation rejects a confirmed, unowned, or
-// already-fast-enough parent.
+// back to a fresh wallet address, with a fee chosen so the child and the
+// unconfirmed chain under it reach req.TargetRate.
 func (p *ElectrumBackend) CreateCpfp(ctx context.Context, walletID string, req CpfpRequest) (string, error) {
 	if err := p.requireElectrum(walletID); err != nil {
 		return "", err
@@ -2003,52 +2112,15 @@ func (p *ElectrumBackend) CreateCpfp(ctx context.Context, walletID string, req C
 	if scan.watchOnly {
 		return "", errors.New("watch-only electrum wallet cannot sign or send")
 	}
-
-	parentUTXO, ok := findUTXO(p.spendableUTXOs(scan), req.ParentTxID, req.ParentVout)
-	if !ok {
-		return "", connect.Errorf(connect.CodeInvalidArgument,
-			"outpoint %s:%d is not a spendable wallet UTXO", req.ParentTxID, req.ParentVout)
-	}
-	if parentUTXO.confirmed {
-		return "", connect.Errorf(connect.CodeInvalidArgument,
-			"outpoint %s:%d is already confirmed; CPFP only applies to unconfirmed parents", req.ParentTxID, req.ParentVout)
-	}
-
-	if err := p.svc.checkCpfpParent(ctx, walletID, req); err != nil {
+	preview, parentUTXO, err := p.previewCpfp(ctx, walletID, scan, req)
+	if err != nil {
 		return "", err
 	}
-
-	parentTx, err := p.client.Tx(ctx, req.ParentTxID)
-	if err != nil {
-		return "", fmt.Errorf("fetch parent tx: %w", err)
-	}
-	parentVsize := int64(math.Ceil(float64(parentTx.Weight) / 4))
-	parentFee := parentTx.Fee
-	if parentVsize > 0 && req.TargetRate <= parentFee/parentVsize {
-		return "", connect.Errorf(connect.CodeInvalidArgument,
-			"target rate %d sat/vB does not exceed parent rate %d sat/vB", req.TargetRate, parentFee/parentVsize)
+	if preview.Reason != "" {
+		return "", connect.NewError(connect.CodeInvalidArgument, preview.Reason)
 	}
 
 	w := p.svc.GetWalletByID(walletID)
-	if w == nil {
-		return "", fmt.Errorf("wallet %s not found", walletID)
-	}
-	d, err := p.walletDescriptor(w)
-	if err != nil {
-		return "", err
-	}
-	// A BIP47 watch key has no hdPath and spends as P2PKH.
-	inVsize := walletInputVsize(d)
-	if a, ok := scan.byAddr[parentUTXO.address]; ok && a.hdPath == "" {
-		inVsize = inputVsize(ScriptLegacy)
-	}
-	childVsize := int64(11 + inVsize + outputVsizeForKind(d.Kind))
-	childFee := packageChildFee(req.TargetRate, parentVsize, parentFee, childVsize, 1)
-	if childFee >= parentUTXO.amountSats {
-		return "", connect.Errorf(connect.CodeInvalidArgument,
-			"child fee %d sats exceeds parent output value %d sats", childFee, parentUTXO.amountSats)
-	}
-
 	issued, err := p.svc.issuedIndex(ctx, p.svc.Network(), walletID, w.scriptKind())
 	if err != nil {
 		return "", err
@@ -2060,7 +2132,7 @@ func (p *ElectrumBackend) CreateCpfp(ctx context.Context, walletID string, req C
 
 	req2 := SendRequest{
 		DestinationsSats:      map[string]int64{childAddr.address: parentUTXO.amountSats},
-		FixedFeeSats:          childFee,
+		FixedFeeSats:          preview.ChildFeeSats,
 		SubtractFeeFromAmount: true,
 		RequiredInputs:        []RequiredInput{{TxID: parentUTXO.txid, Vout: parentUTXO.vout, AmountSats: parentUTXO.amountSats}},
 	}
