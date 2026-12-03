@@ -1,5 +1,4 @@
 import 'package:bitwindow/models/multisig_group.dart';
-import 'package:bitwindow/models/multisig_transaction.dart';
 import 'package:bitwindow/widgets/create_multisig_modal.dart';
 import 'package:bitwindow/providers/multisig_provider.dart';
 import 'package:connectrpc/connect.dart';
@@ -16,12 +15,20 @@ import 'mocks/api_mock.dart';
 const _sentTxid = 'aa00000000000000000000000000000000000000000000000000000000000000';
 const _depositTxid = 'bb00000000000000000000000000000000000000000000000000000000000000';
 
+/// Keeps rows by id, and refuses to move a row to another group, as the server does.
 class _FakeMultisigAPI extends MockMultisigAPI {
-  final stored = <String, multisigpb.MultisigTransaction>{};
+  final rows = <String, multisigpb.MultisigTransaction>{};
+
+  multisigpb.MultisigTransaction? row(String txid, {String groupId = 'g1'}) =>
+      rows.values.where((t) => t.txid == txid && t.groupId == groupId).firstOrNull;
+
+  @override
+  Future<List<multisigpb.MultisigTransaction>> listTransactions({String? groupId}) async =>
+      rows.values.where((t) => groupId == null || t.groupId == groupId).toList();
 
   @override
   Future<multisigpb.MultisigTransaction> getTransactionByTxid(String txid) async {
-    final tx = stored[txid];
+    final tx = rows.values.where((t) => t.txid == txid).firstOrNull;
     if (tx == null) {
       throw ConnectException(Code.notFound, 'transaction not found');
     }
@@ -30,7 +37,14 @@ class _FakeMultisigAPI extends MockMultisigAPI {
 
   @override
   Future<multisigpb.MultisigTransaction> saveTransaction(multisigpb.MultisigTransaction transaction) async {
-    stored[transaction.txid] = transaction;
+    final old = rows[transaction.id];
+    if (old != null && old.groupId != transaction.groupId) {
+      throw ConnectException(
+        Code.alreadyExists,
+        'transaction ${transaction.id} already belongs to group ${old.groupId}',
+      );
+    }
+    rows[transaction.id] = transaction;
     return transaction;
   }
 }
@@ -74,17 +88,19 @@ class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-final _group = MultisigGroup(
-  id: 'g1',
-  name: 'group',
+MultisigGroup _makeGroup(String id) => MultisigGroup(
+  id: id,
+  name: 'group $id',
   n: 3,
   m: 2,
   keys: [
     for (final x in ['a', 'b', 'c'])
-      MultisigKey(owner: x, xpub: 'xpub-$x', derivationPath: "m/48'/1'/0'/2'", isWallet: false),
+      MultisigKey(owner: x, xpub: 'xpub-$id-$x', derivationPath: "m/48'/1'/0'/2'", isWallet: false),
   ],
   created: 0,
 );
+
+final _group = _makeGroup('g1');
 
 mlpb.MultisigHistoryTx _history(String txid, {required int confirmations, required String status}) =>
     mlpb.MultisigHistoryTx(
@@ -110,7 +126,7 @@ void main() {
   tearDown(() => GetIt.I.reset());
 
   test('a stored tx takes the status and confirmations of the node', () async {
-    api.stored[_sentTxid] = multisigpb.MultisigTransaction(
+    api.rows['local-id'] = multisigpb.MultisigTransaction(
       id: 'local-id',
       groupId: 'g1',
       txid: _sentTxid,
@@ -133,8 +149,8 @@ void main() {
     await MultisigStorage.restoreTransactionHistory(_group);
     expect(notifications, 1, reason: 'no change, no refresh');
 
-    final tx = await TransactionStorage.getTransactionByTxid(_sentTxid);
-    expect(tx!.status, TxStatus.confirmed);
+    final tx = api.row(_sentTxid)!;
+    expect(tx.status, multisigpb.TxStatus.TX_STATUS_CONFIRMED);
     expect(tx.confirmations, 7);
     expect(tx.id, 'local-id', reason: 'the local row stays the same row');
   });
@@ -144,8 +160,8 @@ void main() {
 
     await MultisigStorage.restoreTransactionHistory(_group);
 
-    final tx = await TransactionStorage.getTransactionByTxid(_depositTxid);
-    expect(tx!.requiredSignatures, 2);
+    final tx = api.row(_depositTxid)!;
+    expect(tx.requiredSignatures, 2);
     expect(tx.confirmations, 1);
   });
   test('restore saves the fee for a new withdrawal and repairs an old fee', () async {
@@ -153,14 +169,59 @@ void main() {
     lounge.history = [history];
 
     await MultisigStorage.restoreTransactionHistory(_group);
-    expect(api.stored[_sentTxid]!.fee, closeTo(0.00000378, 1e-12));
+    expect(api.row(_sentTxid)!.fee, closeTo(0.00000378, 1e-12));
 
-    api.stored[_sentTxid]!.fee = 0;
+    api.row(_sentTxid)!.fee = 0;
     await MultisigStorage.restoreTransactionHistory(_group);
-    expect(api.stored[_sentTxid]!.fee, closeTo(0.00000378, 1e-12));
+    expect(api.row(_sentTxid)!.fee, closeTo(0.00000378, 1e-12));
 
     history.clearFeeSats();
     await MultisigStorage.restoreTransactionHistory(_group);
-    expect(api.stored[_sentTxid]!.fee, closeTo(0.00000378, 1e-12));
+    expect(api.row(_sentTxid)!.fee, closeTo(0.00000378, 1e-12));
+  });
+
+  test('one tx that pays two groups shows in each group', () async {
+    final other = _makeGroup('g2');
+    lounge.history = [_history(_depositTxid, confirmations: 1, status: 'broadcasted')];
+
+    await MultisigStorage.restoreTransactionHistory(_group);
+    await MultisigStorage.restoreTransactionHistory(other);
+
+    expect(api.row(_depositTxid, groupId: 'g1'), isNotNull);
+    expect(api.row(_depositTxid, groupId: 'g2'), isNotNull);
+    expect(await TransactionStorage.getTransactionsForGroup('g2'), hasLength(1));
+  });
+
+  test('a tx of another group does not change the row of this group', () async {
+    api.rows['local-id'] = multisigpb.MultisigTransaction(
+      id: 'local-id',
+      groupId: 'g1',
+      txid: _sentTxid,
+      status: multisigpb.TxStatus.TX_STATUS_BROADCASTED,
+      type: multisigpb.TxType.TX_TYPE_WITHDRAWAL,
+      requiredSignatures: 2,
+    );
+    lounge.history = [_history(_sentTxid, confirmations: 1, status: 'broadcasted')..isDeposit = true];
+
+    await MultisigStorage.restoreTransactionHistory(_makeGroup('g2'));
+
+    expect(api.rows['local-id']!.groupId, 'g1');
+    expect(api.row(_sentTxid, groupId: 'g2')!.type, multisigpb.TxType.TX_TYPE_DEPOSIT);
+  });
+
+  test('a replaced spend becomes voided', () async {
+    api.rows['local-id'] = multisigpb.MultisigTransaction(
+      id: 'local-id',
+      groupId: 'g1',
+      txid: _sentTxid,
+      status: multisigpb.TxStatus.TX_STATUS_BROADCASTED,
+      type: multisigpb.TxType.TX_TYPE_WITHDRAWAL,
+      requiredSignatures: 2,
+    );
+    lounge.history = [_history(_sentTxid, confirmations: 0, status: 'conflicted')];
+
+    await MultisigStorage.restoreTransactionHistory(_group);
+
+    expect(api.rows['local-id']!.status, multisigpb.TxStatus.TX_STATUS_VOIDED);
   });
 }
