@@ -417,6 +417,10 @@ func (s *Server) ListCoinNews(ctx context.Context, req *miscv1.ListCoinNewsReque
 	if err != nil {
 		return nil, err
 	}
+	pendingReactions, err := opreturns.ListPendingReactions(ctx, s.database)
+	if err != nil {
+		return nil, err
+	}
 	toProto := func(n opreturns.CoinNews) *miscv1.CoinNews {
 		story := coinNewsToProto(n, 0)
 		rule, found := rules[n.ItemID]
@@ -439,6 +443,9 @@ func (s *Server) ListCoinNews(ctx context.Context, req *miscv1.ListCoinNewsReque
 		var items []engines.RemoteItem
 		items, indexerErr = s.indexerItems(ctx, topic, retention[topic], indexerErr)
 		news = mergeStories(news, remoteStories(items, retention[topic]))
+		for _, n := range news {
+			n.story.Reactions = withPendingReactions(n.story.Reactions, pendingReactions[n.story.ItemId])
+		}
 		confirmed := lo.SliceToMap(news, func(n rankedStory) (string, bool) {
 			return fmt.Sprintf("%s:%d", n.story.Txid, n.story.Vout), true
 		})
@@ -491,6 +498,11 @@ func mergeReactions(local, remote []*miscv1.Reaction) []*miscv1.Reaction {
 	for _, r := range slices.Concat(local, remote) {
 		totals[r.Emoji] = max(totals[r.Emoji], r.FeeSats)
 	}
+	return sortedReactions(totals)
+}
+
+// sortedReactions lists the total of each emoji, highest first.
+func sortedReactions(totals map[string]int64) []*miscv1.Reaction {
 	out := make([]*miscv1.Reaction, 0, len(totals))
 	for emoji, fee := range totals {
 		out = append(out, &miscv1.Reaction{Emoji: emoji, FeeSats: fee})
@@ -499,6 +511,21 @@ func mergeReactions(local, remote []*miscv1.Reaction) []*miscv1.Reaction {
 		return cmp.Or(cmp.Compare(b.FeeSats, a.FeeSats), strings.Compare(a.Emoji, b.Emoji))
 	})
 	return out
+}
+
+// withPendingReactions adds the fees of the mempool reactions to the totals.
+func withPendingReactions(totals []*miscv1.Reaction, pending []cnstore.Reaction) []*miscv1.Reaction {
+	if len(pending) == 0 {
+		return totals
+	}
+	sums := map[string]int64{}
+	for _, r := range totals {
+		sums[r.Emoji] += r.FeeSats
+	}
+	for _, r := range pending {
+		sums[r.Emoji] += r.FeeSats
+	}
+	return sortedReactions(sums)
 }
 
 // remoteCoinNewsPages is the number of indexer pages that one topic can take.
