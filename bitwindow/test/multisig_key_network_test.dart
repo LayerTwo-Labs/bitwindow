@@ -150,4 +150,21 @@ void main() {
     model.ownerController.clear();
     expect(saveEnabled, isFalse);
   });
+
+  test('the save button counts the keys to n, not to m', () {
+    GetIt.I.registerSingleton<BitcoinConfProvider>(_FakeConf(false));
+    GetIt.I.registerSingleton<HDWalletProvider>(_FixedIndexHDWallet());
+    final model = CreateMultisigModalViewModel()..init();
+    addTearDown(model.dispose);
+
+    model.mController.text = '2';
+    model.nController.text = '3';
+    model.keys = [
+      for (final x in ['a', 'b'])
+        MultisigKey(owner: x, xpub: 'xpub-$x', derivationPath: "m/84'/1'/8000'", isWallet: true),
+    ];
+
+    expect(model.canSaveGroup, isFalse);
+    expect(model.keysToAdd, 1);
+  });
 }

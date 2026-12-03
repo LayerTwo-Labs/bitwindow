@@ -395,7 +395,7 @@ class CreateMultisigModal extends StatelessWidget {
                             )
                           else
                             SailButton(
-                              label: 'Need ${viewModel.m - viewModel.keys.length} more key(s)',
+                              label: 'Need ${viewModel.keysToAdd} more key(s)',
                               onPressed: null,
                               disabled: true,
                             ),
@@ -501,6 +501,9 @@ class CreateMultisigModalViewModel extends BaseViewModel {
       keys.length < n;
 
   bool get canSaveGroup => keys.length == n;
+
+  /// Keys to add before the group can save.
+  int get keysToAdd => n - keys.length;
 
   void init() {
     mController.addListener(_validateParameters);
