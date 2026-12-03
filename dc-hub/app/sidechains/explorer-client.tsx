@@ -234,7 +234,13 @@ function MempoolIcon({ className }: { className?: string }) {
   );
 }
 
-type ChainStatus = "synced" | "behind" | "unreachable" | "not-activated" | "proposed";
+type ChainStatus =
+  | "synced"
+  | "behind"
+  | "unreachable"
+  | "not-activated"
+  | "proposed"
+  | "not-monitored";
 
 const STATUS_COLORS: Record<ChainStatus, string> = {
   synced: "bg-emerald-400/80",
@@ -242,6 +248,7 @@ const STATUS_COLORS: Record<ChainStatus, string> = {
   unreachable: "bg-red-400",
   "not-activated": "bg-slate-400",
   proposed: "bg-sky-400",
+  "not-monitored": "bg-slate-400",
 };
 
 const STATUS_LABELS: Record<ChainStatus, string> = {
@@ -250,6 +257,7 @@ const STATUS_LABELS: Record<ChainStatus, string> = {
   unreachable: "Unable to connect",
   "not-activated": "Not activated yet",
   proposed: "Proposed",
+  "not-monitored": "Active, no node here",
 };
 
 const MAINCHAIN_STATUS_LABELS: Record<ChainStatus, string> = {
@@ -266,6 +274,7 @@ function getChainStatus(
   if (!block || block.status === ChainTipStatus.UNREACHABLE) return "unreachable";
   if (block.status === ChainTipStatus.PROPOSED) return "proposed";
   if (block.status === ChainTipStatus.NOT_ACTIVATED) return "not-activated";
+  if (block.status === ChainTipStatus.NOT_MONITORED) return "not-monitored";
   if (staleThresholdMs && block.timestamp) {
     const blockTimeMs = Number(block.timestamp.seconds) * 1000;
     return Date.now() - blockTimeMs > staleThresholdMs ? "behind" : "synced";
@@ -330,7 +339,12 @@ function BlockCard({
     </>
   );
 
-  if (status === "unreachable" || status === "not-activated" || status === "proposed") {
+  if (
+    status === "unreachable" ||
+    status === "not-activated" ||
+    status === "proposed" ||
+    status === "not-monitored"
+  ) {
     return (
       <Card>
         <CardHeader>

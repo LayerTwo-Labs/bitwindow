@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/jessevdk/go-flags"
 )
@@ -15,15 +16,19 @@ type Config struct {
 	BitcoinCoreRPCUser     string `long:"bitcoincore.rpcuser" description:"Username for Bitcoin Core RPC" default:"user"`
 	BitcoinCoreRPCPassword string `long:"bitcoincore.rpcpassword" description:"Password for Bitcoin Core RPC" default:"password"`
 
-	BitNamesAddress  string `long:"bitnames.url" description:"URL for connecting to BitNames" default:"http://localhost:6002"`
-	BitAssetsAddress string `long:"bitassets.url" description:"URL for connecting to BitAssets" default:"http://localhost:6004"`
-	ThunderAddress   string `long:"thunder.url" description:"URL for connecting to Thunder" default:"http://localhost:6009"`
-	ZsideAddress     string `long:"zside.url" description:"URL for connecting to zSide" default:"http://localhost:6098"`
-	CoinShiftAddress string `long:"coinshift.url" description:"URL for connecting to CoinShift" default:"http://localhost:6255"`
-	PhotonAddress    string `long:"photon.url" description:"URL for connecting to Photon" default:"http://localhost:6099"`
-	TruthcoinAddress string `long:"truthcoin.url" description:"URL for connecting to Truthcoin" default:"http://localhost:6013"`
+	BitNamesAddress  string `long:"bitnames.url" description:"URL of the BitNames node; unset means no node, and an active slot reads as not monitored"`
+	BitAssetsAddress string `long:"bitassets.url" description:"URL of the BitAssets node; unset means no node, and an active slot reads as not monitored"`
+	ThunderAddress   string `long:"thunder.url" description:"URL of the Thunder node; unset means no node, and an active slot reads as not monitored"`
+	ZsideAddress     string `long:"zside.url" description:"URL of the zSide node; unset means no node, and an active slot reads as not monitored"`
+	CoinShiftAddress string `long:"coinshift.url" description:"URL of the CoinShift node; unset means no node, and an active slot reads as not monitored"`
+	PhotonAddress    string `long:"photon.url" description:"URL of the Photon node; unset means no node, and an active slot reads as not monitored"`
+	TruthcoinAddress string `long:"truthcoin.url" description:"URL of the Truthcoin node; unset means no node, and an active slot reads as not monitored"`
 
 	EnforcerURL string `long:"enforcer.url" description:"URL for connecting to the enforcer server" default:"http://localhost:50051"`
+
+	DisableFaucet         bool          `long:"faucet.disable" description:"Do not serve FaucetService, which spends from the node's wallet"`
+	DisableValidatorProxy bool          `long:"enforcer.disable-proxy" description:"Do not proxy the enforcer's ValidatorService"`
+	ExplorerCacheTTL      time.Duration `long:"explorer.cache-ttl" description:"Share ExplorerService answers between callers for this long; 0 disables" default:"5s"`
 
 	Listen string `long:"listen" description:"serve API on this address:port" default:"localhost:8082"`
 }

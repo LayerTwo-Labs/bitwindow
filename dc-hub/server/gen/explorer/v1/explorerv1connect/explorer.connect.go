@@ -52,6 +52,7 @@ var (
 // ExplorerServiceClient is a client for the explorer.v1.ExplorerService service.
 type ExplorerServiceClient interface {
 	GetChainTips(context.Context, *v1.GetChainTipsRequest) (*v1.GetChainTipsResponse, error)
+	// Lists active and proposed side chains.
 	ListSidechains(context.Context, *v1.ListSidechainsRequest) (*v1.ListSidechainsResponse, error)
 }
 
@@ -64,6 +65,7 @@ func NewExplorerServiceClient(client *connect.Client) ExplorerServiceClient {
 // ExplorerServiceHandler is an implementation of the explorer.v1.ExplorerService service.
 type ExplorerServiceHandler interface {
 	GetChainTips(context.Context, *v1.GetChainTipsRequest) (*v1.GetChainTipsResponse, error)
+	// Lists active and proposed side chains.
 	ListSidechains(context.Context, *v1.ListSidechainsRequest) (*v1.ListSidechainsResponse, error)
 }
 

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	connectv1 "connectrpc.com/connect"
 	"connectrpc.com/connect/v2"
@@ -35,8 +36,21 @@ const (
 	slotCoinshift = 255
 )
 
+// sidechain is one chain dc-hub has a node for. This table is the one place a
+// new sidechain is added; clients read name and repo from GetChainTips.
+type sidechain struct {
+	slot   uint32
+	name   string
+	repo   string
+	client *jsonrpc.Client
+	// The pre-list response field, kept for clients that read it.
+	legacy func(*pb.GetChainTipsResponse, *pb.ChainTip)
+}
+
 var _ rpc.ExplorerServiceHandler = new(Server)
 
+// RpcClients holds a client per sidechain node; nil means this dc-hub runs no
+// node for that sidechain.
 type RpcClients struct {
 	Thunder   *jsonrpc.Client
 	BitAssets *jsonrpc.Client
@@ -47,39 +61,54 @@ type RpcClients struct {
 	Truthcoin *jsonrpc.Client
 }
 
+// New builds the explorer service. Answers are shared for cacheTTL: every
+// GetChainTips fans out to bitcoind, the enforcer and each sidechain node, so
+// without it node load grows with the number of open explorer pages. Zero
+// still merges concurrent identical calls but keeps nothing.
 func New(
 	mainchain bitcoindv1alphaconnect.BitcoinServiceClient,
 	rpcClients *RpcClients,
 	validator *connector.Service[validatorrpc.ValidatorServiceClient],
+	cacheTTL time.Duration,
 ) *Server {
 	return &Server{
-		mainchain,
-		validator,
-		rpcClients.Thunder,
-		rpcClients.BitAssets,
-		rpcClients.BitNames,
-		rpcClients.Zside,
-		rpcClients.CoinShift,
-		rpcClients.Photon,
-		rpcClients.Truthcoin,
+		mainchain: mainchain,
+		validator: validator,
+		sidechains: []sidechain{
+			{slotBitnames, "BitNames", "https://github.com/LayerTwo-Labs/plain-bitnames", rpcClients.BitNames,
+				func(r *pb.GetChainTipsResponse, t *pb.ChainTip) { r.Bitnames = t }},
+			{slotBitassets, "BitAssets", "https://github.com/LayerTwo-Labs/plain-bitassets", rpcClients.BitAssets,
+				func(r *pb.GetChainTipsResponse, t *pb.ChainTip) { r.Bitassets = t }},
+			{slotThunder, "Thunder", "https://github.com/LayerTwo-Labs/thunder-rust", rpcClients.Thunder,
+				func(r *pb.GetChainTipsResponse, t *pb.ChainTip) { r.Thunder = t }},
+			{slotTruthcoin, "Truthcoin", "https://github.com/LayerTwo-Labs/truthcoin-dc", rpcClients.Truthcoin,
+				func(r *pb.GetChainTipsResponse, t *pb.ChainTip) { r.Truthcoin = t }},
+			{slotZside, "zSide", "https://github.com/iwakura-rein/thunder-orchard", rpcClients.Zside,
+				func(r *pb.GetChainTipsResponse, t *pb.ChainTip) { r.Zside = t }},
+			{slotPhoton, "Photon", "https://github.com/LayerTwo-Labs/photon", rpcClients.Photon,
+				func(r *pb.GetChainTipsResponse, t *pb.ChainTip) { r.Photon = t }},
+			{slotCoinshift, "CoinShift", "https://github.com/LayerTwo-Labs/coinshift-rs", rpcClients.CoinShift,
+				func(r *pb.GetChainTipsResponse, t *pb.ChainTip) { r.Coinshift = t }},
+		},
+		tips:  cache[*pb.GetChainTipsResponse]{ttl: cacheTTL},
+		lists: cache[*pb.ListSidechainsResponse]{ttl: cacheTTL},
 	}
 }
 
 type Server struct {
-	mainchain bitcoindv1alphaconnect.BitcoinServiceClient
-	validator *connector.Service[validatorrpc.ValidatorServiceClient]
-	thunder   *jsonrpc.Client
-	bitassets *jsonrpc.Client
-	bitnames  *jsonrpc.Client
-	zside     *jsonrpc.Client
-	coinshift *jsonrpc.Client
-	photon    *jsonrpc.Client
-	truthcoin *jsonrpc.Client
+	mainchain  bitcoindv1alphaconnect.BitcoinServiceClient
+	validator  *connector.Service[validatorrpc.ValidatorServiceClient]
+	sidechains []sidechain // ordered by slot
+
+	tips  cache[*pb.GetChainTipsResponse]
+	lists cache[*pb.ListSidechainsResponse]
 }
 
-func (s *Server) GetChainTips(ctx context.Context, req *pb.GetChainTipsRequest) (response *pb.GetChainTipsResponse, err error) {
-	ctx, callInfo := connect.NewClientContext(ctx)
-	defer func() { err = forwardError(ctx, callInfo, err) }()
+func (s *Server) GetChainTips(ctx context.Context, req *pb.GetChainTipsRequest) (*pb.GetChainTipsResponse, error) {
+	return s.tips.get(ctx, s.getChainTips)
+}
+
+func (s *Server) getChainTips(ctx context.Context) (*pb.GetChainTipsResponse, error) {
 	info, err := s.mainchain.GetBlockchainInfo(
 		ctx, connectv1.NewRequest(&btcpb.GetBlockchainInfoRequest{}),
 	)
@@ -125,38 +154,31 @@ func (s *Server) GetChainTips(ctx context.Context, req *pb.GetChainTipsRequest) 
 		proposals = map[uint32]proposalStatus{}
 	}
 
-	sidechains := []struct {
-		name   string
-		slot   uint32
-		client *jsonrpc.Client
-		set    func(*pb.ChainTip)
-	}{
-		{"thunder", slotThunder, s.thunder, func(t *pb.ChainTip) { res.Thunder = t }},
-		{"bitassets", slotBitassets, s.bitassets, func(t *pb.ChainTip) { res.Bitassets = t }},
-		{"bitnames", slotBitnames, s.bitnames, func(t *pb.ChainTip) { res.Bitnames = t }},
-		{"zside", slotZside, s.zside, func(t *pb.ChainTip) { res.Zside = t }},
-		{"coinshift", slotCoinshift, s.coinshift, func(t *pb.ChainTip) { res.Coinshift = t }},
-		{"photon", slotPhoton, s.photon, func(t *pb.ChainTip) { res.Photon = t }},
-		{"truthcoin", slotTruthcoin, s.truthcoin, func(t *pb.ChainTip) { res.Truthcoin = t }},
-	}
-
+	// Each goroutine writes only its own index.
+	tips := make([]*pb.ChainTip, len(s.sidechains))
 	p := pool.New().WithContext(ctx)
-	for _, sc := range sidechains {
+	for i, sc := range s.sidechains {
+		set := func(t *pb.ChainTip) { tips[i] = t }
 		p.Go(func(ctx context.Context) error {
 			// If the enforcer told us the slot isn't activated, there's no point
 			// hitting the node.
 			if !isActivated(sc.slot) {
 				// Distinguish "proposed, voting" from "no proposal at all".
 				if ps, ok := proposals[sc.slot]; ok {
-					sc.set(&pb.ChainTip{
+					set(&pb.ChainTip{
 						Status:                  pb.ChainTipStatus_CHAIN_TIP_STATUS_PROPOSED,
 						VoteCount:               ps.voteCount,
 						AckThreshold:            ps.ackThreshold,
 						ProposalBlocksRemaining: ps.blocksRemaining,
 					})
 				} else {
-					sc.set(&pb.ChainTip{Status: pb.ChainTipStatus_CHAIN_TIP_STATUS_NOT_ACTIVATED})
+					set(&pb.ChainTip{Status: pb.ChainTipStatus_CHAIN_TIP_STATUS_NOT_ACTIVATED})
 				}
+				return nil
+			}
+
+			if sc.client == nil {
+				set(&pb.ChainTip{Status: pb.ChainTipStatus_CHAIN_TIP_STATUS_NOT_MONITORED})
 				return nil
 			}
 
@@ -164,7 +186,7 @@ func (s *Server) GetChainTips(ctx context.Context, req *pb.GetChainTipsRequest) 
 			if err != nil {
 				return fmt.Errorf("get %s tip: %w", sc.name, err)
 			}
-			sc.set(fetched)
+			set(fetched)
 			return nil
 		})
 	}
@@ -175,15 +197,23 @@ func (s *Server) GetChainTips(ctx context.Context, req *pb.GetChainTipsRequest) 
 		zerolog.Ctx(ctx).Err(err).Msg("failed to get sidechain tips")
 	}
 
+	for i, sc := range s.sidechains {
+		sc.legacy(res, tips[i])
+		res.Sidechains = append(res.Sidechains, &pb.SidechainTip{
+			Slot: sc.slot, Name: sc.name, RepoUrl: sc.repo, Tip: tips[i],
+		})
+	}
 	return res, nil
 }
 
 // ListSidechains reports BIP300 sidechain slot proposals that are still being
 // voted on, plus the sidechains that are currently activated. Everything is
 // sourced from the CUSF mainchain enforcer.
-func (s *Server) ListSidechains(ctx context.Context, req *pb.ListSidechainsRequest) (response *pb.ListSidechainsResponse, err error) {
-	ctx, callInfo := connect.NewClientContext(ctx)
-	defer func() { err = forwardError(ctx, callInfo, err) }()
+func (s *Server) ListSidechains(ctx context.Context, req *pb.ListSidechainsRequest) (*pb.ListSidechainsResponse, error) {
+	return s.lists.get(ctx, s.listSidechains)
+}
+
+func (s *Server) listSidechains(ctx context.Context) (*pb.ListSidechainsResponse, error) {
 	validator, err := s.validator.Get(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("connect to enforcer: %w", err)
@@ -392,11 +422,14 @@ func (s *Server) getSidechainTip(ctx context.Context, sidechain lo.Tuple2[string
 		height--
 	}
 
+	// All three mainchain fields are unset when the sidechain has no blocks.
 	return &pb.ChainTip{
-		Status:    pb.ChainTipStatus_CHAIN_TIP_STATUS_ACTIVE,
-		Height:    uint64(height),
-		Hash:      bestSidechainHash,
-		Timestamp: bestSidechainMainchainBlock.GetTime(), // can be nil in case of no blocks
+		Status:               pb.ChainTipStatus_CHAIN_TIP_STATUS_ACTIVE,
+		Height:               uint64(height),
+		Hash:                 bestSidechainHash,
+		Timestamp:            bestSidechainMainchainBlock.GetTime(),
+		MainchainBlockHash:   bestSidechainMainchainBlock.GetHash(),
+		MainchainBlockHeight: uint64(bestSidechainMainchainBlock.GetHeight()),
 	}, nil
 }
 

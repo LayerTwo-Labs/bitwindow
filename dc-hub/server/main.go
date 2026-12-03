@@ -52,56 +52,6 @@ func realMain(ctx context.Context) error {
 		return err
 	}
 
-	// Thunder currently does not support auth, so leave empty.
-	var thunderUsername, thunderPassword string
-	thunderClient := jsonrpc.NewClient(
-		conf.ThunderAddress,
-		thunderUsername,
-		thunderPassword,
-	)
-
-	var bitassetsUsername, bitassetsPassword string
-	bitassetsClient := jsonrpc.NewClient(
-		conf.BitAssetsAddress,
-		bitassetsUsername,
-		bitassetsPassword,
-	)
-
-	var bitnamesUsername, bitnamesPassword string
-	bitnamesClient := jsonrpc.NewClient(
-		conf.BitNamesAddress,
-		bitnamesUsername,
-		bitnamesPassword,
-	)
-
-	var zsideUsername, zsidePassword string
-	zsideClient := jsonrpc.NewClient(
-		conf.ZsideAddress,
-		zsideUsername,
-		zsidePassword,
-	)
-
-	var coinshiftUsername, coinshiftPassword string
-	coinshiftClient := jsonrpc.NewClient(
-		conf.CoinShiftAddress,
-		coinshiftUsername,
-		coinshiftPassword,
-	)
-
-	var photonUsername, photonPassword string
-	photonClient := jsonrpc.NewClient(
-		conf.PhotonAddress,
-		photonUsername,
-		photonPassword,
-	)
-
-	var truthcoinUsername, truthcoinPassword string
-	truthcoinClient := jsonrpc.NewClient(
-		conf.TruthcoinAddress,
-		truthcoinUsername,
-		truthcoinPassword,
-	)
-
 	proxy, err := coreproxy.NewBitcoind(
 		ctx, conf.BitcoinCoreAddress,
 		conf.BitcoinCoreRPCUser, conf.BitcoinCoreRPCPassword,
@@ -121,14 +71,18 @@ func realMain(ctx context.Context) error {
 	}
 
 	srv := server.New(ctx, proxy, &explorer.RpcClients{
-		Thunder:   thunderClient,
-		BitAssets: bitassetsClient,
-		BitNames:  bitnamesClient,
-		Zside:     zsideClient,
-		CoinShift: coinshiftClient,
-		Photon:    photonClient,
-		Truthcoin: truthcoinClient,
-	}, validatorConnector)
+		Thunder:   sidechainClient(conf.ThunderAddress),
+		BitAssets: sidechainClient(conf.BitAssetsAddress),
+		BitNames:  sidechainClient(conf.BitNamesAddress),
+		Zside:     sidechainClient(conf.ZsideAddress),
+		CoinShift: sidechainClient(conf.CoinShiftAddress),
+		Photon:    sidechainClient(conf.PhotonAddress),
+		Truthcoin: sidechainClient(conf.TruthcoinAddress),
+	}, validatorConnector, server.Options{
+		DisableFaucet:         conf.DisableFaucet,
+		DisableValidatorProxy: conf.DisableValidatorProxy,
+		ExplorerCacheTTL:      conf.ExplorerCacheTTL,
+	})
 
 	zerolog.Ctx(ctx).Info().Msgf("server: listening on %q", conf.Listen)
 
@@ -152,4 +106,13 @@ func realMain(ctx context.Context) error {
 	}()
 
 	return <-errs
+}
+
+// sidechainClient returns nil for an unset URL: no node to ask. The sidechain
+// nodes take no RPC auth.
+func sidechainClient(url string) *jsonrpc.Client {
+	if url == "" {
+		return nil
+	}
+	return jsonrpc.NewClient(url, "", "")
 }
