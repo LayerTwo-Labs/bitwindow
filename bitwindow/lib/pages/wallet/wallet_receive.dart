@@ -560,6 +560,74 @@ String receiveAddressType(String address) {
   }
 }
 
+/// The longest middle cut of [value] that fits on one line of [maxWidth].
+String fitMiddleEllipsis(String value, TextStyle style, double maxWidth, TextScaler scaler) {
+  bool fits(String text) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width <= maxWidth;
+  }
+
+  if (fits(value)) {
+    return value;
+  }
+  var best = middleEllipsis(value, keep: 1);
+  var low = 2;
+  var high = value.length ~/ 2;
+  while (low <= high) {
+    final keep = (low + high) ~/ 2;
+    final cut = middleEllipsis(value, keep: keep);
+    if (fits(cut)) {
+      best = cut;
+      low = keep + 1;
+    } else {
+      high = keep - 1;
+    }
+  }
+  return best;
+}
+
+/// An address cut in the middle to fit its column, over its label.
+class ReceiveAddressCellText extends StatelessWidget {
+  final String address;
+  final String label;
+
+  const ReceiveAddressCellText({super.key, required this.address, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final style = DefaultTextStyle.of(context).style.merge(
+      SailStyleValues.thirteen.copyWith(color: theme.colors.text, fontFamily: theme.chrome.textFamily()),
+    );
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 2);
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            fitMiddleEllipsis(address, style, constraints.maxWidth, scaler),
+            style: style,
+            textScaler: scaler,
+            maxLines: 1,
+            softWrap: false,
+          ),
+          const SizedBox(height: 1),
+          SailText.primary12(label, color: theme.colors.textSecondary, maxLines: 1),
+        ],
+      ),
+    );
+  }
+}
+
 class _ReceiveAddressesTableState extends State<ReceiveAddressesTable> {
   // One list, so a new column can't be added to the header and forgotten in
   // the sort lookups.
@@ -726,8 +794,12 @@ class _ReceiveAddressesTableState extends State<ReceiveAddressesTable> {
               return [
                 SailTableCell(
                   value: entry.address,
-                  secondaryValue: entry.label.isEmpty ? 'No label' : entry.label,
                   copyValue: entry.address,
+                  fill: true,
+                  child: ReceiveAddressCellText(
+                    address: entry.address,
+                    label: entry.label.isEmpty ? 'No label' : entry.label,
+                  ),
                 ),
                 SailTableCell(
                   value: entry.derivationPath.isEmpty ? '—' : entry.derivationPath,

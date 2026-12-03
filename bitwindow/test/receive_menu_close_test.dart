@@ -13,6 +13,8 @@ import 'test_utils.dart';
 
 const _address = 'bcrt1qc862dcz4ellepph35s0lmjg0nn5tt84zte54lw';
 
+final _addressCell = find.byWidgetPredicate((w) => w is ReceiveAddressCellText && w.address == _address);
+
 class _FakeAddressBook extends ChangeNotifier implements AddressBookProvider {
   @override
   List<AddressBookEntry> get receiveEntries => [];
@@ -67,7 +69,7 @@ void main() {
     await tester.pumpSailPage(ReceiveAddressesTable(model: ReceivePageViewModel()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(_address), buttons: kSecondaryButton);
+    await tester.tap(_addressCell, buttons: kSecondaryButton);
     await tester.pumpAndSettle();
     expect(find.text('View on mempool.space'), findsOneWidget);
 
