@@ -3,6 +3,7 @@ import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -13,6 +14,16 @@ import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wm
 import 'test_utils.dart';
 
 const _address = 'bcrt1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
+const _taproot = 'bcrt1p4h2x9uqcy0mfe6l2u3e6fq7lpgkw4x4zjggx0whqdn9h9kxr8ttqfc6l3c';
+
+List<ReceiveAddress> _rows() => [
+  ReceiveAddress(address: _address, derivationPath: "m/84'/1'/0'/0/12", label: 'Invoice 42'),
+  ReceiveAddress(
+    address: _taproot,
+    derivationPath: "m/86'/1'/0'/0/3",
+    currentBalanceSat: Int64(123456789),
+  ),
+];
 
 class _FakeBitwindow extends ChangeNotifier implements BitwindowRPC {
   @override
@@ -202,5 +213,46 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('Could not'), findsNothing);
+  });
+
+  testWidgets('the address table fits at 1024 wide with a Taproot address', (tester) async {
+    await loadBundledFonts();
+    final transactions = await _pumpReceiveTab(tester);
+    await tester.binding.setSurfaceSize(const Size(1024, 700));
+    transactions
+      ..address = _address
+      ..receiveAddresses = _rows()
+      ..notifyListeners();
+    await tester.pumpAndSettle();
+
+    final card = find.widgetWithText(WalletTableCard, 'Addresses');
+    final sideways = find
+        .descendant(of: card, matching: find.byType(Scrollable))
+        .evaluate()
+        .map((e) => (e as StatefulElement).state as ScrollableState)
+        .where((s) => s.position.axis == Axis.horizontal);
+    expect(sideways, isNotEmpty);
+    for (final scrollable in sideways) {
+      expect(scrollable.position.maxScrollExtent, 0);
+    }
+    final cardBox = tester.getRect(card);
+    final balance = tester.getRect(find.descendant(of: card, matching: find.text('Balance')));
+    expect(balance.right, lessThanOrEqualTo(cardBox.right));
+    expect(find.descendant(of: card, matching: find.text('Invoice 42')), findsOneWidget);
+    for (final address in [_address, _taproot]) {
+      final shown = find.descendant(
+        of: card,
+        matching: find.byWidgetPredicate((w) {
+          final text = w is Text ? w.data ?? '' : '';
+          final cut = text.indexOf('…');
+          return cut >= 4 && address.startsWith(text.substring(0, cut)) && address.endsWith(text.substring(cut + 1));
+        }),
+      );
+      expect(shown, findsOneWidget, reason: 'both ends of $address stay visible');
+      final text = tester.widget<Text>(shown).data!;
+      expect(text.length - text.indexOf('…') - 1, greaterThanOrEqualTo(4));
+      expect(tester.getRect(shown).right, lessThanOrEqualTo(balance.left));
+    }
+    expect(tester.takeException(), isNull);
   });
 }

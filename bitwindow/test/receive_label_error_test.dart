@@ -12,6 +12,8 @@ import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'test_utils.dart';
 
 const _address = 'bcrt1qc862dcz4ellepph35s0lmjg0nn5tt84zte54lw';
+
+final _addressCell = find.byWidgetPredicate((w) => w is ReceiveAddressCellText && w.address == _address);
 const _duplicate = 'an address book entry with label "savings" already exists';
 
 class _FakeAddressBook extends ChangeNotifier implements AddressBookProvider {
@@ -74,7 +76,7 @@ void main() {
     await tester.pumpSailPage(ReceiveAddressesTable(model: model));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(_address), buttons: kSecondaryButton);
+    await tester.tap(_addressCell, buttons: kSecondaryButton);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add Label'));
     await tester.pumpAndSettle();
