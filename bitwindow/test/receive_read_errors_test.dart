@@ -4,6 +4,7 @@ import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -254,5 +255,49 @@ void main() {
       expect(tester.getRect(shown).right, lessThanOrEqualTo(balance.left));
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a search with no match says that no address matches', (tester) async {
+    final transactions = await _pumpReceiveTab(tester);
+    transactions
+      ..address = _address
+      ..receiveAddresses = _rows()
+      ..notifyListeners();
+    await tester.pump();
+
+    await tester.enterText(
+      find.descendant(of: find.byType(WalletSearchField), matching: find.byType(EditableText)),
+      'no such address',
+    );
+    await tester.pump();
+
+    expect(find.text('No addresses match'), findsOneWidget);
+    expect(find.text('No receive addresses yet'), findsNothing);
+  });
+
+  testWidgets('Copy of a request with an amount names the payment request', (tester) async {
+    final copied = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied.add((call.arguments as Map)['text'] as String);
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final transactions = await _pumpReceiveTab(tester);
+    transactions
+      ..address = _address
+      ..notifyListeners();
+    await tester.pump();
+    final model = tester.widget<ReceiveAddressStrip>(find.byType(ReceiveAddressStrip)).model;
+    model.amountController.text = '0.1';
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(SailButton, 'Copy'));
+    await tester.pump();
+
+    expect(copied, ['bitcoin:$_address?amount=0.1']);
+    expect(find.text('Payment request copied to clipboard'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
   });
 }
