@@ -496,11 +496,12 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
         return;
       }
       final e = readFailure(caught);
-      if (e.toString() != error) {
+      final shown = extractConnectException(e);
+      if (shown != error) {
         if (!isExpectedBootError(e)) {
           _log.w('TransactionProvider: fetch failed: $e');
         }
-        error = e.toString();
+        error = shown;
         notifyListeners();
       }
     } finally {
@@ -582,7 +583,7 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
       if (_walletReader.activeWalletId != walletId || addressType != requestedType) {
         return;
       }
-      final shown = address.isEmpty && isExpectedBootError(e) ? null : e.toString();
+      final shown = address.isEmpty && isExpectedBootError(e) ? null : extractConnectException(e);
       if (shown != _addressReadError) {
         if (shown != null) {
           _log.w('TransactionProvider: address fetch failed: $shown');
