@@ -47,7 +47,6 @@ import (
 	mempoolrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/mempool/v1/mempoolv1connect"
 	orchpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1"
 	orchrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1/orchestratorv1connect"
-	wmpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
 )
 
 var _ rpc.BitwindowdServiceHandler = new(Server)
@@ -294,26 +293,18 @@ func (s *Server) CreateDenial(
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 	}
 
-	var (
-		valueSats uint64
-		found     bool
-	)
-	switch activeWallet.WalletType {
-	case engines.WalletTypeBitcoinCore:
-		valueSats, found, err = s.bitcoinCoreUTXOValue(ctx, activeWallet.ID, req.Txid, req.Vout)
-	case engines.WalletTypeElectrum:
-		valueSats, found, err = s.electrumUTXOValue(ctx, activeWallet.ID, req.Txid, req.Vout)
-	default:
-		return nil, connect.Errorf(connect.CodeInternal, "unknown wallet type: %s", activeWallet.WalletType)
-	}
+	utxos, err := engines.ListDenialUTXOs(ctx, s.bitcoind, s.walletEngine, activeWallet.ID)
 	if err != nil {
 		return nil, err
 	}
-
+	utxo, found := lo.Find(utxos, func(utxo *engines.UTXO) bool {
+		return utxo.Txid == req.Txid && utxo.Vout == req.Vout
+	})
 	if !found {
 		err := fmt.Errorf("utxo %s:%d not found in wallet", req.Txid, req.Vout)
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
+	valueSats := utxo.ValueSats
 
 	if need := engines.DenialMinValue(req.NumHops, req.TargetUtxoSizes); valueSats < need {
 		err := fmt.Errorf("utxo %s:%d holds %d sats, and %d hops cost %d sats", req.Txid, req.Vout, valueSats, req.NumHops, need)
@@ -1322,54 +1313,6 @@ func hashrate(firstChainwork, tipChainwork string, seconds int64) (float64, erro
 	}
 	work, _ := new(big.Float).SetInt(tip.Sub(tip, first)).Float64()
 	return work / float64(seconds), nil
-}
-
-// electrumUTXOValue returns the value of a UTXO of an electrum wallet, and false if the wallet does not hold it.
-func (s *Server) electrumUTXOValue(ctx context.Context, walletID string, txid string, vout uint32) (uint64, bool, error) {
-	utxos, err := s.walletEngine.ListWalletUnspent(ctx, walletID)
-	if err != nil {
-		return 0, false, fmt.Errorf("list electrum utxos: %w", err)
-	}
-
-	utxo, found := lo.Find(utxos, func(utxo *wmpb.UnspentOutput) bool {
-		return utxo.Txid == txid && uint32(utxo.Vout) == vout
-	})
-	if !found {
-		return 0, false, nil
-	}
-	return uint64(utxo.AmountSats), true, nil
-}
-
-// bitcoinCoreUTXOValue returns the value of a UTXO of a Bitcoin Core wallet, and false if the wallet does not hold it.
-func (s *Server) bitcoinCoreUTXOValue(ctx context.Context, walletID string, txid string, vout uint32) (uint64, bool, error) {
-	walletName, err := s.walletEngine.EnsureBitcoinCoreWallet(ctx, walletID)
-	if err != nil {
-		return 0, false, fmt.Errorf("get wallet name: %w", err)
-	}
-
-	bitcoind, err := s.bitcoind.Get(ctx)
-	if err != nil {
-		return 0, false, fmt.Errorf("bitcoind: %w", err)
-	}
-
-	utxos, err := bitcoind.ListUnspent(ctx, connectv1.NewRequest(&corepb.ListUnspentRequest{
-		Wallet: walletName,
-	}))
-	if err != nil {
-		return 0, false, fmt.Errorf("list bitcoin core utxos: %w", err)
-	}
-
-	utxo, found := lo.Find(utxos.Msg.Unspent, func(utxo *corepb.UnspentOutput) bool {
-		return utxo.Txid == txid && utxo.Vout == vout
-	})
-	if !found {
-		return 0, false, nil
-	}
-	amount, err := btcutil.NewAmount(utxo.Amount)
-	if err != nil {
-		return 0, false, fmt.Errorf("value of %s:%d: %w", txid, vout, err)
-	}
-	return uint64(amount), true, nil
 }
 
 func (s *Server) SetMempoolWatch(ctx context.Context, req *pb.SetMempoolWatchRequest) (*emptypb.Empty, error) {
