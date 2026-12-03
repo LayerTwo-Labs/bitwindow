@@ -7674,12 +7674,103 @@ class GetAddressSpendsRequest extends $pb.GeneratedMessage {
   void clearAddress() => $_clearField(1);
 }
 
+/// An output that paid an address, and the transaction that spends it.
+class AddressSpentOutput extends $pb.GeneratedMessage {
+  factory AddressSpentOutput({
+    $core.String? txid,
+    $core.int? vout,
+    $fixnum.Int64? valueSats,
+    $core.String? spentByTxid,
+  }) {
+    final result = AddressSpentOutput._();
+    if (txid != null) result.txid = txid;
+    if (vout != null) result.vout = vout;
+    if (valueSats != null) result.valueSats = valueSats;
+    if (spentByTxid != null) result.spentByTxid = spentByTxid;
+    return result;
+  }
+
+  AddressSpentOutput._();
+
+  factory AddressSpentOutput.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddressSpentOutput()..mergeFromBuffer(data, registry);
+  factory AddressSpentOutput.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AddressSpentOutput()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'AddressSpentOutput',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: AddressSpentOutput.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'txid')
+    ..aI(2, _omitFieldNames ? '' : 'vout')
+    ..aInt64(3, _omitFieldNames ? '' : 'valueSats')
+    ..aOS(4, _omitFieldNames ? '' : 'spentByTxid')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddressSpentOutput clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AddressSpentOutput copyWith(void Function(AddressSpentOutput) updates) =>
+      super.copyWith((message) => updates(message as AddressSpentOutput)) as AddressSpentOutput;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AddressSpentOutput() / AddressSpentOutput.new instead')
+  static AddressSpentOutput create() => AddressSpentOutput._();
+  static $pb.GeneratedMessage $_createMessage() => AddressSpentOutput._();
+  @$core.override
+  AddressSpentOutput createEmptyInstance() => AddressSpentOutput._();
+  @$core.pragma('dart2js:noInline')
+  static AddressSpentOutput getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AddressSpentOutput>(AddressSpentOutput.$_createMessage);
+  static AddressSpentOutput? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get txid => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set txid($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTxid() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTxid() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get vout => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set vout($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasVout() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearVout() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get valueSats => $_getI64(2);
+  @$pb.TagNumber(3)
+  set valueSats($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasValueSats() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearValueSats() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get spentByTxid => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set spentByTxid($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSpentByTxid() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSpentByTxid() => $_clearField(4);
+}
+
 class GetAddressSpendsResponse extends $pb.GeneratedMessage {
   factory GetAddressSpendsResponse({
-    $core.Iterable<$core.String>? txids,
+    $core.Iterable<AddressSpentOutput>? outputs,
   }) {
     final result = GetAddressSpendsResponse._();
-    if (txids != null) result.txids.addAll(txids);
+    if (outputs != null) result.outputs.addAll(outputs);
     return result;
   }
 
@@ -7695,7 +7786,7 @@ class GetAddressSpendsResponse extends $pb.GeneratedMessage {
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetAddressSpendsResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
       createEmptyInstance: GetAddressSpendsResponse.$_createMessage)
-    ..pPS(1, _omitFieldNames ? '' : 'txids')
+    ..pPM<AddressSpentOutput>(2, _omitFieldNames ? '' : 'outputs', subBuilder: AddressSpentOutput.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -7718,8 +7809,8 @@ class GetAddressSpendsResponse extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<GetAddressSpendsResponse>(GetAddressSpendsResponse.$_createMessage);
   static GetAddressSpendsResponse? _defaultInstance;
 
-  @$pb.TagNumber(1)
-  $pb.PbList<$core.String> get txids => $_getList(0);
+  @$pb.TagNumber(2)
+  $pb.PbList<AddressSpentOutput> get outputs => $_getList(0);
 }
 
 class BroadcastElectrumTransactionRequest extends $pb.GeneratedMessage {
@@ -15506,8 +15597,8 @@ class WalletManagerServiceApi {
       _client.invoke<GetAddressUnspentResponse>(
           ctx, 'WalletManagerService', 'GetAddressUnspent', request, GetAddressUnspentResponse());
 
-  /// GetAddressSpends lists the transactions that spend from an address, the
-  /// unconfirmed ones included.
+  /// GetAddressSpends lists each output of an address that a transaction
+  /// spends, the unconfirmed spends included.
   $async.Future<GetAddressSpendsResponse> getAddressSpends($pb.ClientContext? ctx, GetAddressSpendsRequest request) =>
       _client.invoke<GetAddressSpendsResponse>(
           ctx, 'WalletManagerService', 'GetAddressSpends', request, GetAddressSpendsResponse());

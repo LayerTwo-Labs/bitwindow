@@ -768,15 +768,16 @@ func (e *WalletEngine) ChequeAddressUnspent(ctx context.Context, address string)
 	return resp.Utxos, resp.TipHeight, nil
 }
 
-// ChequeAddressSpends lists the transactions that spend from a cheque address.
-func (e *WalletEngine) ChequeAddressSpends(ctx context.Context, address string) ([]string, error) {
+// ChequeAddressSpends lists each output of a cheque address that a
+// transaction spends.
+func (e *WalletEngine) ChequeAddressSpends(ctx context.Context, address string) ([]*orchpb.AddressSpentOutput, error) {
 	resp, err := e.orchClient.GetAddressSpends(ctx, &orchpb.GetAddressSpendsRequest{
 		Address: address,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("electrum: address spends: %w", err)
 	}
-	return resp.Txids, nil
+	return resp.Outputs, nil
 }
 
 // BroadcastChequeTx broadcasts a cheque sweep over electrum, whatever wallet

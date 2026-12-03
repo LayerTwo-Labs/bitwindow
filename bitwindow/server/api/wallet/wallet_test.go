@@ -868,7 +868,7 @@ func TestService_DeleteChequeFundingGuard(t *testing.T) {
 		chequeID, err := cheques.Create(t.Context(), db, testWalletID, 0, 100_000_000, "tb1qpartialdelete000000000000000000000000000")
 		require.NoError(t, err)
 		require.NoError(t, cheques.UpdateFunding(t.Context(), db, testWalletID, chequeID,
-			[]cheques.FundingOutput{{Txid: "partial0partial0partial0partial0partial0partial0partial0partial0"}}, 50_000_000))
+			[]cheques.FundingOutput{{Txid: "partial0partial0partial0partial0partial0partial0partial0partial0", ValueSats: 50_000_000}}, 50_000_000))
 
 		_, err = cli.DeleteCheque(t.Context(), &walletv1.DeleteChequeRequest{
 			WalletId: testWalletID,
@@ -890,7 +890,7 @@ func TestService_DeleteChequeFundingGuard(t *testing.T) {
 		chequeID, err := cheques.Create(t.Context(), db, testWalletID, 0, 100_000_000, "tb1qfulldelete0000000000000000000000000000000")
 		require.NoError(t, err)
 		require.NoError(t, cheques.UpdateFunding(t.Context(), db, testWalletID, chequeID,
-			[]cheques.FundingOutput{{Txid: "full0000full0000full0000full0000full0000full0000full0000full0000"}}, 100_000_000))
+			[]cheques.FundingOutput{{Txid: "full0000full0000full0000full0000full0000full0000full0000full0000", ValueSats: 100_000_000}}, 100_000_000))
 
 		_, err = cli.DeleteCheque(t.Context(), &walletv1.DeleteChequeRequest{
 			WalletId: testWalletID,

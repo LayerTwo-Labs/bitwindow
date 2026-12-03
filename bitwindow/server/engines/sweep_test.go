@@ -38,7 +38,7 @@ func newWIF(t *testing.T, compressed bool) *btcutil.WIF {
 // fakeChain answers AddressUnspent from a fixed address→UTXO map.
 type fakeChain struct {
 	funded  map[string][]ChequeUTXO
-	spends  map[string][]string
+	spends  map[string][]ChequeSpend
 	queried []string
 	err     error
 	// failures makes the next reads fail, as a chain source that still boots does.
@@ -57,7 +57,7 @@ func (f *fakeChain) AddressUnspent(_ context.Context, address string) ([]ChequeU
 	f.queried = append(f.queried, address)
 	return f.funded[address], nil
 }
-func (f *fakeChain) AddressSpends(_ context.Context, address string) ([]string, error) {
+func (f *fakeChain) AddressSpends(_ context.Context, address string) ([]ChequeSpend, error) {
 	if f.err != nil {
 		return nil, f.err
 	}

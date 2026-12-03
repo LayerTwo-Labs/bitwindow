@@ -3007,6 +3007,8 @@ class Cheque extends $pb.GeneratedMessage {
     $core.String? privateKeyWif,
     $core.String? sweptTxid,
     $0.Timestamp? sweptAt,
+    $fixnum.Int64? cashedSats,
+    $fixnum.Int64? onCheckSats,
   }) {
     final result = Cheque._();
     if (id != null) result.id = id;
@@ -3021,6 +3023,8 @@ class Cheque extends $pb.GeneratedMessage {
     if (privateKeyWif != null) result.privateKeyWif = privateKeyWif;
     if (sweptTxid != null) result.sweptTxid = sweptTxid;
     if (sweptAt != null) result.sweptAt = sweptAt;
+    if (cashedSats != null) result.cashedSats = cashedSats;
+    if (onCheckSats != null) result.onCheckSats = onCheckSats;
     return result;
   }
 
@@ -3048,6 +3052,9 @@ class Cheque extends $pb.GeneratedMessage {
     ..aOS(10, _omitFieldNames ? '' : 'privateKeyWif')
     ..aOS(11, _omitFieldNames ? '' : 'sweptTxid')
     ..aOM<$0.Timestamp>(12, _omitFieldNames ? '' : 'sweptAt', subBuilder: $0.Timestamp.$_createMessage)
+    ..a<$fixnum.Int64>(13, _omitFieldNames ? '' : 'cashedSats', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(14, _omitFieldNames ? '' : 'onCheckSats', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3175,6 +3182,26 @@ class Cheque extends $pb.GeneratedMessage {
   void clearSweptAt() => $_clearField(12);
   @$pb.TagNumber(12)
   $0.Timestamp ensureSweptAt() => $_ensure(11);
+
+  /// Sats of the funding outputs that a transaction spent.
+  @$pb.TagNumber(13)
+  $fixnum.Int64 get cashedSats => $_getI64(12);
+  @$pb.TagNumber(13)
+  set cashedSats($fixnum.Int64 value) => $_setInt64(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasCashedSats() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearCashedSats() => $_clearField(13);
+
+  /// Sats that the check address holds now.
+  @$pb.TagNumber(14)
+  $fixnum.Int64 get onCheckSats => $_getI64(13);
+  @$pb.TagNumber(14)
+  set onCheckSats($fixnum.Int64 value) => $_setInt64(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasOnCheckSats() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearOnCheckSats() => $_clearField(14);
 }
 
 class ListChequesRequest extends $pb.GeneratedMessage {
@@ -3360,18 +3387,10 @@ class CheckChequeFundingRequest extends $pb.GeneratedMessage {
 
 class CheckChequeFundingResponse extends $pb.GeneratedMessage {
   factory CheckChequeFundingResponse({
-    $core.bool? funded,
-    $fixnum.Int64? actualAmountSats,
-    $core.Iterable<$core.String>? fundedTxids,
-    $0.Timestamp? fundedAt,
-    $core.int? minConfirmations,
+    Cheque? cheque,
   }) {
     final result = CheckChequeFundingResponse._();
-    if (funded != null) result.funded = funded;
-    if (actualAmountSats != null) result.actualAmountSats = actualAmountSats;
-    if (fundedTxids != null) result.fundedTxids.addAll(fundedTxids);
-    if (fundedAt != null) result.fundedAt = fundedAt;
-    if (minConfirmations != null) result.minConfirmations = minConfirmations;
+    if (cheque != null) result.cheque = cheque;
     return result;
   }
 
@@ -3387,12 +3406,7 @@ class CheckChequeFundingResponse extends $pb.GeneratedMessage {
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'CheckChequeFundingResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'wallet.v1'),
       createEmptyInstance: CheckChequeFundingResponse.$_createMessage)
-    ..aOB(1, _omitFieldNames ? '' : 'funded')
-    ..a<$fixnum.Int64>(2, _omitFieldNames ? '' : 'actualAmountSats', $pb.PbFieldType.OU6,
-        defaultOrMaker: $fixnum.Int64.ZERO)
-    ..pPS(3, _omitFieldNames ? '' : 'fundedTxids')
-    ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'fundedAt', subBuilder: $0.Timestamp.$_createMessage)
-    ..aI(5, _omitFieldNames ? '' : 'minConfirmations', fieldType: $pb.PbFieldType.OU3)
+    ..aOM<Cheque>(6, _omitFieldNames ? '' : 'cheque', subBuilder: Cheque.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3415,46 +3429,17 @@ class CheckChequeFundingResponse extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<CheckChequeFundingResponse>(CheckChequeFundingResponse.$_createMessage);
   static CheckChequeFundingResponse? _defaultInstance;
 
-  @$pb.TagNumber(1)
-  $core.bool get funded => $_getBF(0);
-  @$pb.TagNumber(1)
-  set funded($core.bool value) => $_setBool(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasFunded() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearFunded() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $fixnum.Int64 get actualAmountSats => $_getI64(1);
-  @$pb.TagNumber(2)
-  set actualAmountSats($fixnum.Int64 value) => $_setInt64(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasActualAmountSats() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearActualAmountSats() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $pb.PbList<$core.String> get fundedTxids => $_getList(2);
-
-  @$pb.TagNumber(4)
-  $0.Timestamp get fundedAt => $_getN(3);
-  @$pb.TagNumber(4)
-  set fundedAt($0.Timestamp value) => $_setField(4, value);
-  @$pb.TagNumber(4)
-  $core.bool hasFundedAt() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearFundedAt() => $_clearField(4);
-  @$pb.TagNumber(4)
-  $0.Timestamp ensureFundedAt() => $_ensure(3);
-
-  @$pb.TagNumber(5)
-  $core.int get minConfirmations => $_getIZ(4);
-  @$pb.TagNumber(5)
-  set minConfirmations($core.int value) => $_setUnsignedInt32(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasMinConfirmations() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearMinConfirmations() => $_clearField(5);
+  /// The cheque with the funding that the chain holds now.
+  @$pb.TagNumber(6)
+  Cheque get cheque => $_getN(0);
+  @$pb.TagNumber(6)
+  set cheque(Cheque value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCheque() => $_has(0);
+  @$pb.TagNumber(6)
+  void clearCheque() => $_clearField(6);
+  @$pb.TagNumber(6)
+  Cheque ensureCheque() => $_ensure(0);
 }
 
 class PreviewSweepRequest extends $pb.GeneratedMessage {
@@ -3548,6 +3533,7 @@ class PreviewSweepResponse extends $pb.GeneratedMessage {
     $fixnum.Int64? feeSatPerVbyte,
     $fixnum.Int64? feeSats,
     $fixnum.Int64? receiveSats,
+    $core.String? invalidReason,
   }) {
     final result = PreviewSweepResponse._();
     if (address != null) result.address = address;
@@ -3557,6 +3543,7 @@ class PreviewSweepResponse extends $pb.GeneratedMessage {
     if (feeSatPerVbyte != null) result.feeSatPerVbyte = feeSatPerVbyte;
     if (feeSats != null) result.feeSats = feeSats;
     if (receiveSats != null) result.receiveSats = receiveSats;
+    if (invalidReason != null) result.invalidReason = invalidReason;
     return result;
   }
 
@@ -3580,6 +3567,7 @@ class PreviewSweepResponse extends $pb.GeneratedMessage {
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..a<$fixnum.Int64>(6, _omitFieldNames ? '' : 'feeSats', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
     ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'receiveSats', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(8, _omitFieldNames ? '' : 'invalidReason')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3657,7 +3645,7 @@ class PreviewSweepResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   void clearFeeSats() => $_clearField(6);
 
-  /// amount_sats minus fee_sats. Zero when the fee exceeds the balance.
+  /// amount_sats minus fee_sats. Zero when no valid sweep exists.
   @$pb.TagNumber(7)
   $fixnum.Int64 get receiveSats => $_getI64(6);
   @$pb.TagNumber(7)
@@ -3666,6 +3654,16 @@ class PreviewSweepResponse extends $pb.GeneratedMessage {
   $core.bool hasReceiveSats() => $_has(6);
   @$pb.TagNumber(7)
   void clearReceiveSats() => $_clearField(7);
+
+  /// Why no valid sweep of these coins exists. Empty when one exists.
+  @$pb.TagNumber(8)
+  $core.String get invalidReason => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set invalidReason($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasInvalidReason() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearInvalidReason() => $_clearField(8);
 }
 
 class SweepChequeRequest extends $pb.GeneratedMessage {

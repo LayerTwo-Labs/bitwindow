@@ -962,8 +962,8 @@ type WalletManagerServiceClient interface {
 	// Address reads that belong to no wallet — cheque addresses, whose funds are
 	// not the user's to spend. Always electrum-backed, whatever wallet is active.
 	GetAddressUnspent(context.Context, *v1.GetAddressUnspentRequest) (*v1.GetAddressUnspentResponse, error)
-	// GetAddressSpends lists the transactions that spend from an address, the
-	// unconfirmed ones included.
+	// GetAddressSpends lists each output of an address that a transaction
+	// spends, the unconfirmed spends included.
 	GetAddressSpends(context.Context, *v1.GetAddressSpendsRequest) (*v1.GetAddressSpendsResponse, error)
 	BroadcastElectrumTransaction(context.Context, *v1.BroadcastElectrumTransactionRequest) (*v1.BroadcastElectrumTransactionResponse, error)
 	// USB hardware wallets.
@@ -1187,8 +1187,8 @@ type WalletManagerServiceHandler interface {
 	// Address reads that belong to no wallet — cheque addresses, whose funds are
 	// not the user's to spend. Always electrum-backed, whatever wallet is active.
 	GetAddressUnspent(context.Context, *v1.GetAddressUnspentRequest) (*v1.GetAddressUnspentResponse, error)
-	// GetAddressSpends lists the transactions that spend from an address, the
-	// unconfirmed ones included.
+	// GetAddressSpends lists each output of an address that a transaction
+	// spends, the unconfirmed spends included.
 	GetAddressSpends(context.Context, *v1.GetAddressSpendsRequest) (*v1.GetAddressSpendsResponse, error)
 	BroadcastElectrumTransaction(context.Context, *v1.BroadcastElectrumTransactionRequest) (*v1.BroadcastElectrumTransactionResponse, error)
 	// USB hardware wallets.

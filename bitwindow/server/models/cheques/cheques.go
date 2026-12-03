@@ -25,6 +25,7 @@ type Cheque struct {
 	ExpectedAmountSats uint64 `db:"expected_amount_sats"`
 	Address            string `db:"address"`
 	FundedTxids        []string
+	Outputs            []FundingOutput
 	LegacyFundedTxid   *string    `db:"funded_txid"`
 	ActualAmountSats   *uint64    `db:"actual_amount_sats"`
 	CreatedAt          time.Time  `db:"created_at"`
@@ -39,6 +40,40 @@ func (c *Cheque) IsFunded() bool {
 
 func (c *Cheque) IsPartiallyFunded() bool {
 	return len(c.FundedTxids) > 0 && !c.IsFunded()
+}
+
+// CashedSats is the sum of the funding outputs that a transaction spent.
+func (c *Cheque) CashedSats() uint64 {
+	if len(c.Outputs) == 0 {
+		if c.SweptTxid != nil && c.ActualAmountSats != nil {
+			return *c.ActualAmountSats
+		}
+		return 0
+	}
+	var cashed uint64
+	for _, out := range c.Outputs {
+		if out.SpentTxid != "" {
+			cashed += uint64(out.ValueSats)
+		}
+	}
+	return cashed
+}
+
+// OnCheckSats is the sum of the funding outputs that no transaction spent.
+func (c *Cheque) OnCheckSats() uint64 {
+	if len(c.Outputs) == 0 {
+		if c.SweptTxid == nil && c.ActualAmountSats != nil {
+			return *c.ActualAmountSats
+		}
+		return 0
+	}
+	var onCheck uint64
+	for _, out := range c.Outputs {
+		if out.SpentTxid == "" {
+			onCheck += uint64(out.ValueSats)
+		}
+	}
+	return onCheck
 }
 
 func Create(ctx context.Context, db *sql.DB, walletID string, index uint32, expectedAmount uint64, address string) (int64, error) {
@@ -181,6 +216,9 @@ func GetUnsweptByAddress(ctx context.Context, db *sql.DB, address string) (*Cheq
 	if err != nil {
 		return nil, err
 	}
+	if err := attachFundingOutputs(ctx, db, []*Cheque{&cheque}); err != nil {
+		return nil, err
+	}
 	return &cheque, nil
 }
 
@@ -224,44 +262,53 @@ func attachFundingOutputs(ctx context.Context, db *sql.DB, cheques []*Cheque) er
 	}
 
 	query, args := sq.
-		Select("cheque_id", "txid").
+		Select("cheque_id", "txid", "vout", "value_sats", "COALESCE(block_height, 0) AS block_height", "COALESCE(spent_txid, '') AS spent_txid").
 		From("cheque_funding_outputs").
 		Where(sq.Eq{"cheque_id": slices.Collect(maps.Keys(byID))}).
+		OrderBy("cheque_id", "txid", "vout").
 		PlaceholderFormat(sq.Question).
 		MustSql()
 	type fundingOutput struct {
-		ChequeID int64  `db:"cheque_id"`
-		Txid     string `db:"txid"`
+		ChequeID    int64  `db:"cheque_id"`
+		Txid        string `db:"txid"`
+		Vout        int32  `db:"vout"`
+		ValueSats   int64  `db:"value_sats"`
+		BlockHeight uint32 `db:"block_height"`
+		SpentTxid   string `db:"spent_txid"`
 	}
 	outputs, err := database.Select[fundingOutput](ctx, db, query, args...)
 	if err != nil {
 		return fmt.Errorf("list funding outputs: %w", err)
 	}
 	for _, out := range outputs {
-		if c, ok := byID[out.ChequeID]; ok && !slices.Contains(c.FundedTxids, out.Txid) {
+		c, ok := byID[out.ChequeID]
+		if !ok {
+			continue
+		}
+		c.Outputs = append(c.Outputs, FundingOutput{
+			Txid: out.Txid, Vout: out.Vout, ValueSats: out.ValueSats, BlockHeight: out.BlockHeight, SpentTxid: out.SpentTxid,
+		})
+		if !slices.Contains(c.FundedTxids, out.Txid) {
 			c.FundedTxids = append(c.FundedTxids, out.Txid)
 		}
 	}
 	return nil
 }
 
-// FundingOutpoints lists the recorded outputs of a cheque as "txid:vout".
-func FundingOutpoints(ctx context.Context, db *sql.DB, chequeID int64) ([]string, error) {
-	outpoints, err := database.Select[string](ctx, db, `
-		SELECT txid || ':' || vout FROM cheque_funding_outputs WHERE cheque_id = ?
-	`, chequeID)
-	if err != nil {
-		return nil, fmt.Errorf("list funding outpoints: %w", err)
-	}
-	return outpoints, nil
-}
-
-// FundingOutput is one cheque output. BlockHeight is 0 before block inclusion.
+// FundingOutput is one output that paid a cheque. BlockHeight is 0 before
+// block inclusion. SpentTxid is the transaction that spends it, empty while
+// it is unspent.
 type FundingOutput struct {
 	Txid        string
 	Vout        int32
 	ValueSats   int64
 	BlockHeight uint32
+	SpentTxid   string
+}
+
+// Outpoint is the output as "txid:vout".
+func (o FundingOutput) Outpoint() string {
+	return fmt.Sprintf("%s:%d", o.Txid, o.Vout)
 }
 
 func UpdateFunding(ctx context.Context, db *sql.DB, walletID string, id int64, outputs []FundingOutput, actualAmount uint64) error {
@@ -298,13 +345,18 @@ func recordFundingOutputs(ctx context.Context, tx *sql.Tx, chequeID int64, outpu
 		if out.BlockHeight > 0 {
 			height = sql.NullInt64{Int64: int64(out.BlockHeight), Valid: true}
 		}
+		var spent sql.NullString
+		if out.SpentTxid != "" {
+			spent = sql.NullString{String: out.SpentTxid, Valid: true}
+		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO cheque_funding_outputs (cheque_id, txid, vout, value_sats, block_height)
-			VALUES (?, ?, ?, ?, ?)
+			INSERT INTO cheque_funding_outputs (cheque_id, txid, vout, value_sats, block_height, spent_txid)
+			VALUES (?, ?, ?, ?, ?, ?)
 			ON CONFLICT (cheque_id, txid, vout) DO UPDATE
 			SET value_sats = excluded.value_sats,
-			    block_height = COALESCE(excluded.block_height, block_height)
-		`, chequeID, out.Txid, out.Vout, out.ValueSats, height); err != nil {
+			    block_height = COALESCE(excluded.block_height, block_height),
+			    spent_txid = excluded.spent_txid
+		`, chequeID, out.Txid, out.Vout, out.ValueSats, height, spent); err != nil {
 			return fmt.Errorf("record funding output: %w", err)
 		}
 	}
@@ -312,12 +364,8 @@ func recordFundingOutputs(ctx context.Context, tx *sql.Tx, chequeID int64, outpu
 }
 
 // RecordSweep marks a cheque swept by txid, and stores the outputs the sweep
-// spent and their total as the cheque amount.
+// spent. The cheque amount is the sum of every stored output.
 func RecordSweep(ctx context.Context, db *sql.DB, walletID string, id int64, txid string, spent []FundingOutput) error {
-	var total uint64
-	for _, out := range spent {
-		total += uint64(out.ValueSats)
-	}
 	now := time.Now()
 
 	tx, err := db.BeginTx(ctx, nil)
@@ -327,16 +375,26 @@ func RecordSweep(ctx context.Context, db *sql.DB, walletID string, id int64, txi
 	defer database.SafeDefer(ctx, tx.Rollback)
 
 	if err := database.CheckOne(tx.ExecContext(ctx, `
-		UPDATE cheques
-		SET actual_amount_sats = ?, funded_at = COALESCE(funded_at, ?),
-		    swept_txid = ?, swept_at = ?
+		UPDATE cheques SET funded_at = COALESCE(funded_at, ?), swept_txid = ?, swept_at = ?
 		WHERE wallet_id = ? AND id = ?
-	`, total, now, txid, now, walletID, id)); err != nil {
+	`, now, txid, now, walletID, id)); err != nil {
 		return fmt.Errorf("record sweep: %w", err)
 	}
 
-	if err := recordFundingOutputs(ctx, tx, id, spent); err != nil {
+	spentBy := make([]FundingOutput, len(spent))
+	for i, out := range spent {
+		out.SpentTxid = txid
+		spentBy[i] = out
+	}
+	if err := recordFundingOutputs(ctx, tx, id, spentBy); err != nil {
 		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE cheques
+		SET actual_amount_sats = (SELECT SUM(value_sats) FROM cheque_funding_outputs WHERE cheque_id = ?)
+		WHERE id = ?
+	`, id, id); err != nil {
+		return fmt.Errorf("record sweep amount: %w", err)
 	}
 
 	if err := tx.Commit(); err != nil {
@@ -358,27 +416,48 @@ func UpdateSwept(ctx context.Context, db *sql.DB, walletID string, id int64, txi
 	return nil
 }
 
-// ClearFunding removes the stored coins of a cheque that the chain no longer
-// holds and that no transaction spent.
-func ClearFunding(ctx context.Context, db *sql.DB, walletID string, id int64) error {
+// SyncFunding replaces the stored outputs of a cheque with outputs, the full
+// set of outputs that paid it, and makes the cheque amount their sum.
+// sweptTxid marks the cheque swept; nil marks it not swept.
+func SyncFunding(ctx context.Context, db *sql.DB, walletID string, id int64, outputs []FundingOutput, sweptTxid *string) error {
+	now := time.Now()
+
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
 	defer database.SafeDefer(ctx, tx.Rollback)
 
+	var swept sql.NullString
+	if sweptTxid != nil {
+		swept = sql.NullString{String: *sweptTxid, Valid: true}
+	}
 	if err := database.CheckOne(tx.ExecContext(ctx, `
 		UPDATE cheques
-		SET actual_amount_sats = NULL, funded_at = NULL, funded_txid = NULL
+		SET funded_txid = NULL, swept_txid = ?,
+		    swept_at = CASE WHEN ? IS NULL THEN NULL ELSE COALESCE(swept_at, ?) END
 		WHERE wallet_id = ? AND id = ?
-	`, walletID, id)); err != nil {
-		return fmt.Errorf("clear funding: %w", err)
+	`, swept, swept, now, walletID, id)); err != nil {
+		return fmt.Errorf("sync funding: %w", err)
 	}
+
 	if _, err := tx.ExecContext(ctx, `DELETE FROM cheque_funding_outputs WHERE cheque_id = ?`, id); err != nil {
 		return fmt.Errorf("delete funding outputs: %w", err)
 	}
+	if err := recordFundingOutputs(ctx, tx, id, outputs); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE cheques
+		SET actual_amount_sats = (SELECT SUM(value_sats) FROM cheque_funding_outputs WHERE cheque_id = ?),
+		    funded_at = CASE WHEN ? THEN COALESCE(funded_at, ?) END
+		WHERE id = ?
+	`, id, len(outputs) > 0, now, id); err != nil {
+		return fmt.Errorf("sync funding amount: %w", err)
+	}
+
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("commit clear funding: %w", err)
+		return fmt.Errorf("commit funding: %w", err)
 	}
 	return nil
 }

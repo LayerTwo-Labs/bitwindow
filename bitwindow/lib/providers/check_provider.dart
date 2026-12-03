@@ -12,18 +12,6 @@ import 'package:sidechain_core/providers/sync_provider.dart';
 import 'package:sidechain_core/providers/wallet_reader_provider.dart';
 import 'package:sidechain_core/rpcs/bitwindow_api.dart';
 
-/// Whether the chain holds other coins for [check] than the app shows.
-bool fundingChanged(Cheque check, CheckChequeFundingResponse chain) {
-  final swept = check.sweptTxid.isNotEmpty;
-  if (chain.fundedTxids.isEmpty) {
-    return !swept && check.fundedTxids.isNotEmpty;
-  }
-  return swept ||
-      check.funded != chain.funded ||
-      check.actualAmountSats != chain.actualAmountSats ||
-      !setEquals(check.fundedTxids.toSet(), chain.fundedTxids.toSet());
-}
-
 class CheckProvider extends ChangeNotifier implements NetworkScoped {
   @override
   Future<void> onNetworkChanged() async {
@@ -72,18 +60,14 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
     });
   }
 
-  /// Reads the coins of each check in [checks] from the chain. The server
-  /// stores what it finds, so one new list holds each change.
+  /// Reads the coins of each check in [checks] from the chain, and shows each
+  /// check as the server stored it after the read.
   Future<void> _readFunding(String walletId, List<Cheque> checks) async {
-    final chain = await Future.wait(
+    final read = await Future.wait(
       checks.map((check) => _bitwindowRPC.wallet.checkChequeFunding(walletId, check.id.toInt())),
     );
-    for (var i = 0; i < checks.length; i++) {
-      if (fundingChanged(checks[i], chain[i])) {
-        _showChecks(walletId, (await _bitwindowRPC.wallet.listCheques(walletId)).cheques);
-        return;
-      }
-    }
+    final byId = {for (final response in read) response.cheque.id: response.cheque};
+    _showChecks(walletId, [for (final check in _checks) byId[check.id] ?? check]);
   }
 
   bool _isActive(String walletId) => _walletReader.activeWalletId == walletId;

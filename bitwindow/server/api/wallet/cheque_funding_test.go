@@ -31,7 +31,7 @@ type fakeOrchestrator struct {
 
 	address string
 	utxos   []*orchpb.AddressUnspentOutput
-	spends  []string
+	spends  []*orchpb.AddressSpentOutput
 	// perCall serves a different answer per poll, for the poll-after-send case.
 	perCall func(n int32) []*orchpb.AddressUnspentOutput
 	calls   atomic.Int32
@@ -82,15 +82,14 @@ func (f *fakeOrchestrator) GetNodeMode(
 	}, nil
 }
 
-// Seeds come from the local wallet file in tests, so refuse here and let the
-// engine fall through.
 func (f *fakeOrchestrator) GetWalletSeed(
 	_ context.Context, _ *orchpb.GetWalletSeedRequest,
 ) (*orchpb.GetWalletSeedResponse, error) {
-	if f.seedHex != "" {
-		return &orchpb.GetWalletSeedResponse{SeedHex: f.seedHex}, nil
+	seed := f.seedHex
+	if seed == "" {
+		seed = strings.Repeat("cd", 64)
 	}
-	return nil, connect.NewError(connect.CodeUnimplemented, "no orchestrator seed in tests")
+	return &orchpb.GetWalletSeedResponse{SeedHex: seed}, nil
 }
 
 func (f *fakeOrchestrator) GetAddressUnspent(
@@ -109,7 +108,7 @@ func (f *fakeOrchestrator) GetAddressUnspent(
 func (f *fakeOrchestrator) GetAddressSpends(
 	context.Context, *orchpb.GetAddressSpendsRequest,
 ) (*orchpb.GetAddressSpendsResponse, error) {
-	return &orchpb.GetAddressSpendsResponse{Txids: f.spends}, nil
+	return &orchpb.GetAddressSpendsResponse{Outputs: f.spends}, nil
 }
 
 func TestDeleteChequeKeepsACheckWithNewCoins(t *testing.T) {
@@ -148,7 +147,7 @@ func TestCheckChequeFunding_UnfundedCheck(t *testing.T) {
 		Id:       chequeID,
 	})
 	require.NoError(t, err)
-	require.False(t, resp.Funded)
+	require.False(t, resp.Cheque.Funded)
 }
 
 func TestCheckChequeFunding_DetectsUnconfirmedTx(t *testing.T) {
@@ -175,9 +174,8 @@ func TestCheckChequeFunding_DetectsUnconfirmedTx(t *testing.T) {
 		Id:       chequeID,
 	})
 	require.NoError(t, err)
-	require.True(t, resp.Funded)
-	require.Equal(t, []string{fundingTxid}, resp.FundedTxids)
-	require.EqualValues(t, 0, resp.MinConfirmations)
+	require.True(t, resp.Cheque.Funded)
+	require.Equal(t, []string{fundingTxid}, resp.Cheque.FundedTxids)
 }
 
 func TestCheckChequeFunding_DetectsConfirmedTx(t *testing.T) {
@@ -208,9 +206,8 @@ func TestCheckChequeFunding_DetectsConfirmedTx(t *testing.T) {
 		Id:       chequeID,
 	})
 	require.NoError(t, err)
-	require.True(t, resp.Funded)
-	require.Equal(t, uint64(50_000_000), resp.ActualAmountSats)
-	require.EqualValues(t, 3, resp.MinConfirmations)
+	require.True(t, resp.Cheque.Funded)
+	require.Equal(t, uint64(50_000_000), resp.Cheque.GetActualAmountSats())
 }
 
 func TestCheckChequeFunding_PersistsFundingToDatabase(t *testing.T) {
@@ -237,7 +234,7 @@ func TestCheckChequeFunding_PersistsFundingToDatabase(t *testing.T) {
 		Id:       chequeID,
 	})
 	require.NoError(t, err)
-	require.True(t, resp.Funded)
+	require.True(t, resp.Cheque.Funded)
 
 	cheque, err := cheques.Get(t.Context(), db, testWalletID, chequeID)
 	require.NoError(t, err)
@@ -273,12 +270,11 @@ func TestCheckChequeFunding_MultipleUTXOs(t *testing.T) {
 		Id:       chequeID,
 	})
 	require.NoError(t, err)
-	require.True(t, resp.Funded)
-	require.Equal(t, uint64(200_000_000), resp.ActualAmountSats)
-	require.Len(t, resp.FundedTxids, 2)
-	require.Contains(t, resp.FundedTxids, first)
-	require.Contains(t, resp.FundedTxids, second)
-	require.EqualValues(t, 0, resp.MinConfirmations, "the least-confirmed output sets the floor")
+	require.True(t, resp.Cheque.Funded)
+	require.Equal(t, uint64(200_000_000), resp.Cheque.GetActualAmountSats())
+	require.Len(t, resp.Cheque.FundedTxids, 2)
+	require.Contains(t, resp.Cheque.FundedTxids, first)
+	require.Contains(t, resp.Cheque.FundedTxids, second)
 }
 
 func TestCheckChequeFunding_TwoOutputsFromOneTransaction(t *testing.T) {
@@ -305,9 +301,9 @@ func TestCheckChequeFunding_TwoOutputsFromOneTransaction(t *testing.T) {
 			Id:       id,
 		})
 		require.NoError(t, err)
-		require.True(t, resp.Funded)
-		require.Equal(t, uint64(1000), resp.ActualAmountSats)
-		require.Equal(t, []string{txid}, resp.FundedTxids)
+		require.True(t, resp.Cheque.Funded)
+		require.Equal(t, uint64(1000), resp.Cheque.GetActualAmountSats())
+		require.Equal(t, []string{txid}, resp.Cheque.FundedTxids)
 	}
 
 	type outputRow struct {
@@ -363,7 +359,9 @@ func TestCheckChequeFunding_RefusesDeleteAfterAnotherPayment(t *testing.T) {
 
 			resp, err := cli.CheckChequeFunding(ctx, request)
 			require.NoError(t, err)
-			require.Equal(t, uint64(tt.amount), resp.ActualAmountSats)
+			require.Equal(t, uint64(1000+tt.amount), resp.Cheque.GetActualAmountSats())
+			require.Equal(t, uint64(tt.amount), resp.Cheque.OnCheckSats)
+			require.Equal(t, uint64(1000), resp.Cheque.CashedSats)
 			_, err = cli.DeleteCheque(ctx, &walletv1.DeleteChequeRequest{
 				WalletId: testWalletID,
 				Id:       id,
@@ -408,9 +406,9 @@ func TestCheckChequeFunding_PartialFunding(t *testing.T) {
 		Id:       chequeID,
 	})
 	require.NoError(t, err)
-	require.False(t, resp.Funded, "should NOT be fully funded with only half the amount")
-	require.Equal(t, uint64(50_000_000), resp.ActualAmountSats)
-	require.Len(t, resp.FundedTxids, 1, "should still track the partial txid")
+	require.False(t, resp.Cheque.Funded, "should NOT be fully funded with only half the amount")
+	require.Equal(t, uint64(50_000_000), resp.Cheque.GetActualAmountSats())
+	require.Len(t, resp.Cheque.FundedTxids, 1, "should still track the partial txid")
 }
 
 // Mirrors the Flutter polling loop: the first poll can race the broadcast and
@@ -444,17 +442,17 @@ func TestCheckChequeFunding_PollAfterSend(t *testing.T) {
 		Id:       chequeID,
 	})
 	require.NoError(t, err)
-	require.False(t, respFirst.Funded)
-	require.Empty(t, respFirst.FundedTxids)
+	require.False(t, respFirst.Cheque.Funded)
+	require.Empty(t, respFirst.Cheque.FundedTxids)
 
 	respSecond, err := cli.CheckChequeFunding(t.Context(), &walletv1.CheckChequeFundingRequest{
 		WalletId: testWalletID,
 		Id:       chequeID,
 	})
 	require.NoError(t, err)
-	require.True(t, respSecond.Funded, "second poll should detect the broadcast")
-	require.Equal(t, []string{fundingTxid}, respSecond.FundedTxids)
-	require.Equal(t, uint64(210_000_000), respSecond.ActualAmountSats)
+	require.True(t, respSecond.Cheque.Funded, "second poll should detect the broadcast")
+	require.Equal(t, []string{fundingTxid}, respSecond.Cheque.FundedTxids)
+	require.Equal(t, uint64(210_000_000), respSecond.Cheque.GetActualAmountSats())
 
 	persisted, err := cheques.Get(t.Context(), db, testWalletID, chequeID)
 	require.NoError(t, err)
@@ -490,7 +488,9 @@ func TestCheckChequeFunding_ReportsAFailedSweptMark(t *testing.T) {
 
 	chequeAddr := "tb1qsweptmarktestaddr00000000000000000000000"
 	cli := walletv1connect.NewWalletServiceClient(
-		apitests.RPC(t, db, apitests.WithOrchestrator(&fakeOrchestrator{address: chequeAddr, spends: []string{"cashed"}})),
+		apitests.RPC(t, db, apitests.WithOrchestrator(&fakeOrchestrator{address: chequeAddr, spends: []*orchpb.AddressSpentOutput{
+			{Txid: "cafe0000cafe0000cafe0000cafe0000cafe0000cafe0000cafe0000cafe0000", ValueSats: 100_000_000, SpentByTxid: "cashed"},
+		}})),
 	)
 
 	chequeID, err := cheques.Create(t.Context(), db, testWalletID, 0, 100_000_000, chequeAddr)
@@ -507,7 +507,7 @@ func TestCheckChequeFunding_ReportsAFailedSweptMark(t *testing.T) {
 		Id:       chequeID,
 	})
 	require.Equal(t, connect.CodeInternal, connect.CodeOf(err))
-	require.ErrorContains(t, err, "mark cheque swept")
+	require.ErrorContains(t, err, "store cheque funding")
 }
 
 func TestChequeReads_ReportAFailedKeyDerivation(t *testing.T) {
@@ -603,7 +603,9 @@ func TestCheckChequeFunding_SweptCheque(t *testing.T) {
 
 		resp, err := cli.CheckChequeFunding(t.Context(), &walletv1.CheckChequeFundingRequest{WalletId: testWalletID, Id: id})
 		require.NoError(t, err)
-		require.Empty(t, resp.FundedTxids)
+		require.Equal(t, []string{fundingTxid}, resp.Cheque.FundedTxids)
+		require.EqualValues(t, 100_000, resp.Cheque.CashedSats)
+		require.Zero(t, resp.Cheque.OnCheckSats)
 
 		cheque, err := cheques.Get(t.Context(), db, testWalletID, id)
 		require.NoError(t, err)
@@ -611,19 +613,20 @@ func TestCheckChequeFunding_SweptCheque(t *testing.T) {
 		require.Equal(t, "sweeptxid", *cheque.SweptTxid)
 	})
 
-	t.Run("a later payment makes the cheque funded again with the new coin only", func(t *testing.T) {
+	t.Run("a later payment puts the new coin on the cheque and keeps the cashed coin", func(t *testing.T) {
 		t.Parallel()
 		cli, db, id := setup(t, swept, later)
 
 		resp, err := cli.CheckChequeFunding(t.Context(), &walletv1.CheckChequeFundingRequest{WalletId: testWalletID, Id: id})
 		require.NoError(t, err)
-		require.Equal(t, []string{laterTxid}, resp.FundedTxids)
-		require.EqualValues(t, 70_000, resp.ActualAmountSats)
+		require.ElementsMatch(t, []string{fundingTxid, laterTxid}, resp.Cheque.FundedTxids)
+		require.EqualValues(t, 170_000, resp.Cheque.GetActualAmountSats())
+		require.EqualValues(t, 70_000, resp.Cheque.OnCheckSats)
+		require.EqualValues(t, 100_000, resp.Cheque.CashedSats)
 
 		cheque, err := cheques.Get(t.Context(), db, testWalletID, id)
 		require.NoError(t, err)
 		require.Nil(t, cheque.SweptTxid)
-		require.EqualValues(t, 70_000, *cheque.ActualAmountSats)
 	})
 }
 
@@ -642,7 +645,7 @@ func TestGetCheque_PartlyFundedChequeHoldsItsKey(t *testing.T) {
 
 	funding, err := cli.CheckChequeFunding(t.Context(), &walletv1.CheckChequeFundingRequest{WalletId: testWalletID, Id: created.Id})
 	require.NoError(t, err)
-	require.False(t, funding.Funded)
+	require.False(t, funding.Cheque.Funded)
 
 	resp, err := cli.GetCheque(t.Context(), &walletv1.GetChequeRequest{WalletId: testWalletID, Id: created.Id})
 	require.NoError(t, err)

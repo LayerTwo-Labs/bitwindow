@@ -28,6 +28,7 @@ class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
       actualAmountSats: Int64(2500000),
       funded: true,
       fundedTxids: ['ab' * 32],
+      onCheckSats: Int64(2500000),
       createdAt: Timestamp.fromDateTime(DateTime(2026, 11, 18, 16, 2)),
     ),
   ];

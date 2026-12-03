@@ -1065,8 +1065,8 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
-  /// GetAddressSpends lists the transactions that spend from an address, the
-  /// unconfirmed ones included.
+  /// GetAddressSpends lists each output of an address that a transaction
+  /// spends, the unconfirmed spends included.
   Future<walletmanagerv1walletmanager.GetAddressSpendsResponse> getAddressSpends(
     walletmanagerv1walletmanager.GetAddressSpendsRequest input, {
     connect.Headers? headers,

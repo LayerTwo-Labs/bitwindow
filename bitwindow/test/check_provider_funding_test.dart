@@ -13,7 +13,14 @@ import 'mocks/api_mock.dart';
 
 const _txid = 'aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11';
 
-Cheque _check({bool funded = false, int? actual, List<String> txids = const [], String? swept}) => Cheque(
+Cheque _check({
+  bool funded = false,
+  int? actual,
+  List<String> txids = const [],
+  String? swept,
+  int cashed = 0,
+  int? onCheck,
+}) => Cheque(
   id: Int64(1),
   address: 'bcrt1qcheck',
   expectedAmountSats: Int64(1000),
@@ -22,14 +29,14 @@ Cheque _check({bool funded = false, int? actual, List<String> txids = const [], 
   fundedTxids: txids,
   privateKeyWif: funded ? 'cWif' : null,
   sweptTxid: swept,
+  cashedSats: Int64(cashed),
+  onCheckSats: Int64(onCheck ?? (swept == null ? (actual ?? 0) - cashed : 0)),
 );
-
-CheckChequeFundingResponse _chain({int amount = 0, List<String> txids = const []}) =>
-    CheckChequeFundingResponse(funded: amount >= 1000, actualAmountSats: Int64(amount), fundedTxids: txids);
 
 class _WalletAPI extends MockWalletAPI {
   List<Cheque> cheques = [];
-  CheckChequeFundingResponse chain = CheckChequeFundingResponse();
+  int listCalls = 0;
+  Cheque? chain;
   Object? chainError;
   List<Cheque>? afterChainRead;
   final chainReads = <int>[];
@@ -39,6 +46,7 @@ class _WalletAPI extends MockWalletAPI {
 
   @override
   Future<ListChequesResponse> listCheques(String walletId) async {
+    listCalls++;
     final pending = pendingLists[walletId];
     return ListChequesResponse(cheques: pending == null ? cheques : await pending.future);
   }
@@ -66,7 +74,7 @@ class _WalletAPI extends MockWalletAPI {
       throw chainError!;
     }
     cheques = afterChainRead ?? cheques;
-    return chain;
+    return CheckChequeFundingResponse(cheque: chain ?? cheques.firstWhere((check) => check.id.toInt() == id));
   }
 }
 
@@ -136,36 +144,24 @@ void main() {
 
   tearDown(() => GetIt.I.reset());
 
-  group('fundingChanged', () {
-    test('an unfunded check with no coins is the same', () {
-      expect(fundingChanged(_check(), _chain()), isFalse);
-    });
+  test('the poll shows the check that the chain read returns', () {
+    fakeAsync((async) {
+      wallet.cheques = [
+        _check(actual: 600, txids: [_txid]),
+      ];
+      final provider = CheckProvider();
+      async.flushMicrotasks();
+      final lists = wallet.listCalls;
 
-    test('a first payment is a change', () {
-      expect(fundingChanged(_check(), _chain(amount: 1000, txids: [_txid])), isTrue);
-    });
+      wallet.chain = _check(funded: true, actual: 1000, txids: [_txid, 'bb22'], cashed: 400);
+      async.elapse(const Duration(seconds: 6));
 
-    test('a funded check with the same coins is the same', () {
-      final check = _check(funded: true, actual: 1000, txids: [_txid]);
-      expect(fundingChanged(check, _chain(amount: 1000, txids: [_txid])), isFalse);
-    });
-
-    test('a second payment is a change', () {
-      final check = _check(actual: 400, txids: [_txid]);
-      expect(fundingChanged(check, _chain(amount: 900, txids: [_txid, 'bb22'])), isTrue);
-    });
-
-    test('a funded check with no coins left is a change', () {
-      expect(fundingChanged(_check(funded: true, actual: 1000, txids: [_txid]), _chain()), isTrue);
-    });
-
-    test('a swept check with no coins is the same', () {
-      expect(fundingChanged(_check(funded: true, actual: 1000, txids: [_txid], swept: 'cc33'), _chain()), isFalse);
-    });
-
-    test('a payment to a swept check is a change', () {
-      final check = _check(funded: true, actual: 1000, txids: [_txid], swept: 'cc33');
-      expect(fundingChanged(check, _chain(amount: 500, txids: ['dd44'])), isTrue);
+      final check = provider.checks.single;
+      expect(check.actualAmountSats, Int64(1000));
+      expect(check.cashedSats, Int64(400));
+      expect(check.onCheckSats, Int64(600));
+      expect(wallet.listCalls, lists);
+      provider.dispose();
     });
   });
 
@@ -181,7 +177,6 @@ void main() {
       async.flushMicrotasks();
       expect(provider.checks.single.sweptTxid, 'swept');
 
-      wallet.chain = _chain(amount: 700, txids: ['new-payment']);
       wallet.afterChainRead = [
         _check(actual: 700, txids: ['new-payment']),
       ];
@@ -258,7 +253,6 @@ void main() {
     wallet.cheques = [
       _check(funded: true, actual: 1000, txids: [_txid]),
     ];
-    wallet.chain = _chain(amount: 1000, txids: [_txid]);
 
     await expectLater(provider.deleteCheck(1), throwsA(isA<WalletException>()));
     expect(provider.checks.single.funded, isTrue);
@@ -286,7 +280,6 @@ void main() {
 
   test('a check that gets its coins keeps the private key from the server', () async {
     wallet.cheques = [_check()];
-    wallet.chain = _chain(amount: 1000, txids: [_txid]);
     wallet.afterChainRead = [
       _check(funded: true, actual: 1000, txids: [_txid]),
     ];

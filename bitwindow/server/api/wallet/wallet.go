@@ -1271,21 +1271,23 @@ func (s *Server) CheckChequeFunding(ctx context.Context, c *pb.CheckChequeFundin
 		return nil, err
 	}
 
-	funding, err := s.chequeEngine.CheckFunding(ctx, cheque)
-	if err != nil {
+	if _, err := s.chequeEngine.CheckFunding(ctx, cheque); err != nil {
 		return nil, err
 	}
 
-	resp := &pb.CheckChequeFundingResponse{
-		Funded:           funding.Funded,
-		ActualAmountSats: funding.AmountSats,
-		FundedTxids:      funding.Txids,
-		MinConfirmations: funding.MinConfirmations,
+	updated, err := s.getCheque(ctx, c.WalletId, c.Id)
+	if err != nil {
+		return nil, err
 	}
-	if funding.FundedAt != nil {
-		resp.FundedAt = timestamppb.New(*funding.FundedAt)
+	unlocked, err := s.walletEngine.IsUnlocked(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return resp, nil
+	pbCheque, err := s.chequeToPb(ctx, updated, unlocked)
+	if err != nil {
+		return nil, keepConnectCode(err)
+	}
+	return &pb.CheckChequeFundingResponse{Cheque: pbCheque}, nil
 }
 
 // PreviewSweep implements walletv1connect.WalletServiceHandler.
@@ -1393,14 +1395,13 @@ func (s *Server) DeleteCheque(ctx context.Context, c *pb.DeleteChequeRequest) (*
 		return nil, err
 	}
 
-	// Any incoming funds (full or partial) but not swept = still has money, can't delete
-	holdsCoins := (cheque.IsFunded() || cheque.IsPartiallyFunded()) && cheque.SweptTxid == nil
+	holdsCoins := cheque.SweptTxid == nil && cheque.OnCheckSats() > 0
 	if !holdsCoins && cheque.SweptTxid == nil {
 		funding, err := s.chequeEngine.CheckFunding(ctx, cheque)
 		if err != nil {
 			return nil, err
 		}
-		holdsCoins = funding.AmountSats > 0
+		holdsCoins = funding.OnCheckSats > 0
 	}
 	if holdsCoins {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "cannot delete funded cheque")
@@ -1443,6 +1444,8 @@ func (s *Server) chequeToPb(ctx context.Context, c *cheques.Cheque, unlocked boo
 		Funded:             c.IsFunded(),
 		FundedTxids:        c.FundedTxids,
 		CreatedAt:          timestamppb.New(c.CreatedAt),
+		CashedSats:         c.CashedSats(),
+		OnCheckSats:        c.OnCheckSats(),
 	}
 
 	if c.ActualAmountSats != nil {
