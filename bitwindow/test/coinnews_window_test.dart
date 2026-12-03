@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/widgets/coinnews_window.dart';
+import 'package:bitwindow/widgets/fee_coinnews.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -176,6 +178,30 @@ void main() {
     expect(tester.widget<Text>(find.text('Dear')).style!.color, const Color(0xff808080));
     expect(tester.widget<Text>(find.text('Cheap')).style!.color, const Color(0xff0000ee));
     expect((await GetIt.I.get<ClientSettings>().getValue(ReadStoriesSetting())).value, ['aa']);
+  });
+
+  testWidgets('Broadcast opens the dialog on the topic of the window, not the last used topic', (tester) async {
+    final topics = [
+      Topic(topic: 'a1a1a1a1', name: 'US Weekly', confirmed: true, retentionDays: 7),
+      Topic(topic: 'a2a2a2a2', name: 'Japan Weekly', confirmed: true, retentionDays: 7),
+    ];
+    final settings = GetIt.I.get<ClientSettings>();
+    await settings.setValue(LastUsedTopicSetting(newValue: 'a1a1a1a1'));
+    await settings.setValue(FeeTopicSetting('coin_news_window_topic').withValue('a2a2a2a2'));
+    await tester.pumpSailPage(const SizedBox(width: 900, height: 660, child: CoinNewsWindow()));
+    rpc.fakeMisc.topics = topics;
+    final provider = GetIt.I.get<NewsProvider>();
+    provider.topics = topics;
+    provider.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.text('Japan Weekly'), findsWidgets);
+
+    await tester.tap(find.widgetWithText(SailButton, 'Broadcast…'));
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(BroadcastNewsView);
+    expect(find.descendant(of: dialog, matching: find.text('Japan Weekly')), findsOneWidget);
+    expect(find.descendant(of: dialog, matching: find.text('US Weekly')), findsNothing);
   });
 
   testWidgets('the story shows the fee, the kind, the NSFW mark and the topic', (tester) async {
