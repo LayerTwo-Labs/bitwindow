@@ -339,6 +339,21 @@ void main() {
     expect(find.textContaining('BitwindowException'), findsNothing);
   });
 
+  testWidgets('a failed broadcast with a failed estimate shows one error', (tester) async {
+    await pumpDialog(tester);
+    const reason = 'Bitcoin Core does not answer. Make sure it runs, then try again.';
+    api.misc.estimateError = 'could not estimate news fee: $reason';
+    api.misc.broadcastError = 'could not broadcast news: $reason';
+    await type(tester, find.byType(EditableText).first, 'QA node off story');
+    expect(find.text('Could not estimate news fee: $reason'), findsOneWidget);
+
+    await tester.widget<SailButton>(find.widgetWithText(SailButton, 'Broadcast')).onPressed!();
+    await tester.pump();
+
+    expect(find.text('Could not broadcast news: $reason'), findsOneWidget);
+    expect(find.textContaining(reason), findsOneWidget);
+  });
+
   testWidgets('only the last input sets the fee line', (tester) async {
     await pumpDialog(tester);
     final message = tester.state<EditableTextState>(find.byType(EditableText).first).widget.controller;

@@ -672,6 +672,7 @@ class _ReactionDialogState extends State<ReactionDialog> {
   late String _emoji = widget.emoji;
   final _fee = TextEditingController();
   String? _error;
+  String? _estimateError;
 
   @override
   void initState() {
@@ -694,7 +695,7 @@ class _ReactionDialogState extends State<ReactionDialog> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _error = errorText(e));
+        setState(() => _error = _estimateError = errorText(e));
       }
     }
   }
@@ -704,7 +705,8 @@ class _ReactionDialogState extends State<ReactionDialog> {
   Future<void> _send() async {
     final fee = int.tryParse(_fee.text.trim());
     if (fee == null || fee <= 0) {
-      setState(() => _error = 'The fee must be more than zero.');
+      final estimateFailed = _fee.text.trim().isEmpty ? _estimateError : null;
+      setState(() => _error = estimateFailed ?? 'The fee must be more than zero.');
       return;
     }
     try {
