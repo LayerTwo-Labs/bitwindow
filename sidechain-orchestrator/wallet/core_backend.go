@@ -415,7 +415,30 @@ func (p *CoreBackend) ListTransactions(ctx context.Context, walletID string, cou
 	if err != nil {
 		return nil, err
 	}
-	return withChangeOnlyTxs(listed, all, count), nil
+	return withForeignInputFees(withChangeOnlyTxs(listed, all, count)), nil
+}
+
+// withForeignInputFees gives each tx whose Core fee is positive an unknown
+// fee. Core takes the fee as this wallet's inputs minus all outputs, so inputs
+// of another wallet make it positive.
+func withForeignInputFees(rows []WalletTransaction) []WalletTransaction {
+	fees := make(map[string]float64)
+	for _, row := range rows {
+		if row.Category == "send" && row.Fee > fees[row.TxID] {
+			fees[row.TxID] = row.Fee
+		}
+	}
+	if len(fees) == 0 {
+		return rows
+	}
+	out := make([]WalletTransaction, 0, len(rows))
+	for _, tx := range lo.PartitionBy(rows, func(row WalletTransaction) string { return row.TxID }) {
+		if fee, ok := fees[tx[0].TxID]; ok {
+			tx = withUnknownFee(tx, btcToSats(fee))
+		}
+		out = append(out, tx...)
+	}
+	return out
 }
 
 // withChangeOnlyTxs adds the rows of all whose tx listed leaves out, as

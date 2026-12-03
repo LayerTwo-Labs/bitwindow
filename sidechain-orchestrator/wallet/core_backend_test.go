@@ -3681,3 +3681,56 @@ func TestCoreBackendMultisigUnderQuorumSignsNothingAlone(t *testing.T) {
 	require.Len(t, creates, 1)
 	assert.JSONEq(t, "false", string(creates[0].Params[1]), "a held cosigner key stays in Core")
 }
+
+// Rows of one tx with inputs of two wallets, as Core lists them: this wallet
+// spent 50 and got 30 back, so its balance dropped by 20.
+func TestCoreBackendListTransactionsFoldsAForeignInputFee(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+	rows := []map[string]any{
+		{"address": "own", "category": "receive", "amount": 30.0, "vout": 0, "txid": "mix", "confirmations": 1, "time": 100},
+		{"address": "other", "category": "send", "amount": -69.9999, "vout": 1, "fee": 49.9999, "txid": "mix", "confirmations": 1, "time": 100},
+		{"address": "own", "category": "send", "amount": -30.0, "vout": 0, "fee": 49.9999, "txid": "mix", "confirmations": 1, "time": 100},
+		{"address": "payee", "category": "send", "amount": -1.0, "vout": 0, "fee": -0.00000141, "txid": "pay", "confirmations": 1, "time": 200},
+	}
+	fake.handle("listtransactions", func(bitcoindCall) (any, string) { return rows, "" })
+	fake.handle("listsinceblock", func(bitcoindCall) (any, string) { return map[string]any{"transactions": rows}, "" })
+
+	txs, err := backend.ListTransactions(context.Background(), coreID, 100)
+	require.NoError(t, err)
+
+	sats := func(txid string) (net, fee int64) {
+		for _, tx := range txs {
+			if tx.TxID == txid {
+				net += btcToSats(tx.Amount)
+				fee += btcToSats(tx.Fee)
+			}
+		}
+		return net, fee
+	}
+	net, fee := sats("mix")
+	assert.EqualValues(t, -20_00000000, net)
+	assert.Zero(t, fee, "Core knows the fee only from inputs of this wallet")
+	other := lo.Filter(txs, func(tx WalletTransaction, _ int) bool { return tx.Address == "other" })
+	require.Len(t, other, 1)
+	assert.InDelta(t, -20.0, other[0].Amount, 1e-9)
+
+	net, fee = sats("pay")
+	assert.EqualValues(t, -1_00000000, net)
+	assert.EqualValues(t, -141, fee, "a fee of this wallet stays")
+}
+
+// A tx with inputs of another wallet that pays this wallet more than it spent.
+func TestWithForeignInputFeesKeepsAGain(t *testing.T) {
+	rows := withForeignInputFees([]WalletTransaction{
+		{TxID: "mix", Category: "receive", Address: "own", Amount: 60},
+		{TxID: "mix", Category: "send", Address: "other", Vout: 1, Amount: -39.9999, Fee: 49.9999},
+		{TxID: "mix", Category: "send", Address: "own", Amount: -60, Fee: 49.9999},
+	})
+	var net int64
+	for _, row := range rows {
+		net += btcToSats(row.Amount)
+		assert.Zero(t, row.Fee)
+	}
+	assert.EqualValues(t, 10_00000000, net)
+}
