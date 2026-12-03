@@ -455,7 +455,9 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     await _saveOrShow(run);
   }
 
-  /// Points the run of [oldTxid] at the transaction that replaced it.
+  /// Points the run of [oldTxid] at [newTxid], the transaction that replaced
+  /// it from the bump dialog. An Electrum history drops the replaced
+  /// transaction and names no replacement, so the list cannot show it.
   Future<void> followReplacement({
     required String walletId,
     required String oldTxid,
@@ -465,12 +467,46 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     if (run == null || walletId != _walletId) {
       return;
     }
-    run.txid = newTxid;
-    _syncConfirmations();
+    await _follow(run, newTxid);
+  }
+
+  /// Points [run] at [txid], the transaction that took the place of its own.
+  ///
+  /// A fee bump or a cancel pays the coins back to this wallet, so the run
+  /// waits for it. A transaction that pays nothing to this wallet spent a coin
+  /// of the run elsewhere, so the run ends and its other coins come back.
+  Future<void> _follow(ConsolidationRun run, String txid) async {
+    final walletId = _walletId;
+    if (walletId == null) {
+      return;
+    }
+    run.txid = txid;
+    // A confirmed run that lost its block holds its coins again while it waits.
+    run.coinsFrozen = run.coinsFrozen || run.status == ConsolidationRunStatus.confirmed;
+    run.status = ConsolidationRunStatus.pending;
     notifyListeners();
-    await _readDetails(walletId, run, newTxid);
+    final paysThisWallet = await _readDetails(walletId, run, txid);
+    if (run.txid != txid) {
+      return;
+    }
+    if (paysThisWallet == false) {
+      run.status = ConsolidationRunStatus.failed;
+      run.error = _spentElsewhere;
+      try {
+        await _save(run, frozen: false);
+      } catch (e) {
+        run.error = _joinError(_dropLine(run.error, _unfreezeFailed), '$_unfreezeFailed$e');
+      }
+      notifyListeners();
+      return;
+    }
+    _syncConfirmations();
     await _saveOrShow(run);
   }
+
+  static const String _spentElsewhere =
+      'Another transaction spent a coin of this run and paid nothing to this wallet. '
+      'BitWindow unfroze the other coins.';
 
   /// Stops the consolidation after the transaction that runs now.
   void requestStop() {
@@ -603,18 +639,25 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
 
   /// Reads the real size and output of the transaction [txid] of [run]. A
   /// replacement can add a coin and its change, which are not part of the run.
-  Future<void> _readDetails(String walletId, ConsolidationRun run, String txid) async {
+  ///
+  /// Returns whether the transaction pays this wallet, or null when the read failed.
+  Future<bool?> _readDetails(String walletId, ConsolidationRun run, String txid) async {
     try {
       final details = (await _wallet.getTransactionDetails(walletId: walletId, txid: txid)).details;
       final merged = details.outputs.where((o) => o.address == run.address);
-      run.outputSats = merged.isEmpty
-          ? details.totalOutputSats.toInt()
-          : merged.fold(0, (sum, o) => sum + o.valueSats.toInt());
+      final paid = merged.isEmpty ? details.outputs.where((o) => o.isMine) : merged;
+      if (paid.isEmpty) {
+        return false;
+      }
+      run.outputSats = paid.fold(0, (sum, o) => sum + o.valueSats.toInt());
       run.vbytes = details.vsizeVbytes;
+      notifyListeners();
+      return true;
     } catch (error) {
       run.error = _joinError(run.error, error.toString());
+      notifyListeners();
+      return null;
     }
-    notifyListeners();
   }
 
   /// Puts back the freeze a run released for its own broadcast. The coins stay
@@ -719,6 +762,40 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     return kept.isEmpty ? null : kept;
   }
 
+  /// Moves each waiting run to the transaction that took the place of its own,
+  /// whoever made it: the bump dialog, the console, or another wallet.
+  void _followReplacements() {
+    final replacements = _transactions.replacements;
+    if (replacements.isEmpty) {
+      return;
+    }
+    for (final run in runs) {
+      final txid = run.txid;
+      if (txid == null ||
+          (run.status != ConsolidationRunStatus.pending && run.status != ConsolidationRunStatus.confirmed)) {
+        continue;
+      }
+      final newest = _newestReplacement(txid, replacements);
+      if (newest != txid) {
+        unawaited(_follow(run, newest));
+      }
+    }
+  }
+
+  /// The end of the chain of replacements that starts at [txid], or [txid]
+  /// when the chain runs in a circle.
+  static String _newestReplacement(String txid, Map<String, String> replacements) {
+    final seen = {txid};
+    var newest = txid;
+    for (var next = replacements[newest]; next != null; next = replacements[newest]) {
+      if (!seen.add(next)) {
+        return txid;
+      }
+      newest = next;
+    }
+    return newest;
+  }
+
   void _onTransactions() {
     _load();
     _syncConfirmations();
@@ -736,6 +813,8 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
   }
 
   void _syncConfirmations() {
+    _followReplacements();
+
     // An empty list carries no information. Reading it as "nothing confirms"
     // would revert every run on each refetch.
     if (runs.isEmpty || _transactions.walletTransactions.isEmpty) {
