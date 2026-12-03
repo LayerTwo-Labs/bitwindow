@@ -33,6 +33,7 @@ type recordingProvider struct {
 	cancelErr        error
 	lastCancelTxid   string
 	lastCancelMaxFee int64
+	lastCpfp         wallet.CpfpRequest
 }
 
 func (f *recordingProvider) Send(ctx context.Context, walletID string, req wallet.SendRequest) (string, error) {
@@ -227,6 +228,47 @@ func (f *recordingProvider) CancelTransaction(ctx context.Context, walletID, txi
 		NewTxID: "cancel-txid",
 		Plan:    wallet.CancelPlan{FeeSats: 5_332, RecoveredSats: 194_668},
 	}, nil
+}
+
+func (f *recordingProvider) PreviewCpfp(ctx context.Context, walletID string, req wallet.CpfpRequest) (*wallet.CpfpPreview, error) {
+	f.lastBumpWallet = walletID
+	f.lastCpfp = req
+	return &wallet.CpfpPreview{
+		ParentVout: 1, ParentValueSats: 20_000_000, ChildVsize: 110, ChildFeeSats: 10_104,
+		AmountBackSats: 19_989_896, PaidFor: wallet.CpfpPaidFor{Count: 2, FeeSats: 416, Vsize: 416},
+		PackageRate: 20, TargetRate: 20, SuggestedRate: 2,
+	}, nil
+}
+
+func TestPreviewCpfpReportsEveryField(t *testing.T) {
+	h, _, chainFake, _, coreID := newRoutedHandler(t)
+
+	resp, err := h.PreviewCpfp(context.Background(), &pb.PreviewCpfpRequest{
+		WalletId: coreID, ParentTxid: "parent", TargetFeeRate: 20,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, wallet.CpfpRequest{ParentTxID: "parent", AnyVout: true, TargetRate: 20}, chainFake.lastCpfp)
+	assert.Equal(t, int32(1), resp.ParentVout)
+	assert.Equal(t, int64(20_000_000), resp.ParentValueSats)
+	assert.Equal(t, int64(110), resp.ChildVsizeVbytes)
+	assert.Equal(t, int64(10_104), resp.ChildFeeSats)
+	assert.Equal(t, int64(19_989_896), resp.AmountBackSats)
+	assert.Equal(t, int32(2), resp.PaidForCount)
+	assert.Equal(t, int64(416), resp.PaidForFeeSats)
+	assert.Equal(t, int64(416), resp.PaidForVsizeVbytes)
+	assert.InDelta(t, 20.0, resp.PackageFeeRateSatVb, 1e-9)
+	assert.Equal(t, int64(20), resp.TargetFeeRate)
+	assert.Equal(t, int64(2), resp.SuggestedFeeRate)
+	assert.Empty(t, resp.Reason)
+}
+
+func TestPreviewCpfpRefusesAFrozenParent(t *testing.T) {
+	h, _, _, _, coreID := newRoutedHandler(t)
+	h.svc.SetHeldCoins([]wallet.Outpoint{{TxID: "parent", Vout: 1}})
+
+	resp, err := h.PreviewCpfp(context.Background(), &pb.PreviewCpfpRequest{WalletId: coreID, ParentTxid: "parent"})
+	require.NoError(t, err)
+	assert.Equal(t, "the output parent:1 is frozen; unfreeze it to spend it", resp.Reason)
 }
 
 func TestCancelTransactionRoutesPerWalletType(t *testing.T) {

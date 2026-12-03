@@ -12706,6 +12706,271 @@ class CreateCpfpResponse extends $pb.GeneratedMessage {
   void clearChildTxid() => $_clearField(1);
 }
 
+class PreviewCpfpRequest extends $pb.GeneratedMessage {
+  factory PreviewCpfpRequest({
+    $core.String? walletId,
+    $core.String? parentTxid,
+    $fixnum.Int64? targetFeeRate,
+  }) {
+    final result = PreviewCpfpRequest._();
+    if (walletId != null) result.walletId = walletId;
+    if (parentTxid != null) result.parentTxid = parentTxid;
+    if (targetFeeRate != null) result.targetFeeRate = targetFeeRate;
+    return result;
+  }
+
+  PreviewCpfpRequest._();
+
+  factory PreviewCpfpRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewCpfpRequest()..mergeFromBuffer(data, registry);
+  factory PreviewCpfpRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewCpfpRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'PreviewCpfpRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: PreviewCpfpRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'walletId')
+    ..aOS(2, _omitFieldNames ? '' : 'parentTxid')
+    ..aInt64(3, _omitFieldNames ? '' : 'targetFeeRate')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewCpfpRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewCpfpRequest copyWith(void Function(PreviewCpfpRequest) updates) =>
+      super.copyWith((message) => updates(message as PreviewCpfpRequest)) as PreviewCpfpRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PreviewCpfpRequest() / PreviewCpfpRequest.new instead')
+  static PreviewCpfpRequest create() => PreviewCpfpRequest._();
+  static $pb.GeneratedMessage $_createMessage() => PreviewCpfpRequest._();
+  @$core.override
+  PreviewCpfpRequest createEmptyInstance() => PreviewCpfpRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PreviewCpfpRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PreviewCpfpRequest>(PreviewCpfpRequest.$_createMessage);
+  static PreviewCpfpRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get walletId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set walletId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasWalletId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearWalletId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get parentTxid => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set parentTxid($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasParentTxid() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearParentTxid() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get targetFeeRate => $_getI64(2);
+  @$pb.TagNumber(3)
+  set targetFeeRate($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTargetFeeRate() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTargetFeeRate() => $_clearField(3);
+}
+
+class PreviewCpfpResponse extends $pb.GeneratedMessage {
+  factory PreviewCpfpResponse({
+    $core.int? parentVout,
+    $fixnum.Int64? parentValueSats,
+    $fixnum.Int64? childVsizeVbytes,
+    $fixnum.Int64? childFeeSats,
+    $fixnum.Int64? amountBackSats,
+    $core.int? paidForCount,
+    $fixnum.Int64? paidForFeeSats,
+    $fixnum.Int64? paidForVsizeVbytes,
+    $core.double? packageFeeRateSatVb,
+    $fixnum.Int64? targetFeeRate,
+    $fixnum.Int64? suggestedFeeRate,
+    $core.String? reason,
+  }) {
+    final result = PreviewCpfpResponse._();
+    if (parentVout != null) result.parentVout = parentVout;
+    if (parentValueSats != null) result.parentValueSats = parentValueSats;
+    if (childVsizeVbytes != null) result.childVsizeVbytes = childVsizeVbytes;
+    if (childFeeSats != null) result.childFeeSats = childFeeSats;
+    if (amountBackSats != null) result.amountBackSats = amountBackSats;
+    if (paidForCount != null) result.paidForCount = paidForCount;
+    if (paidForFeeSats != null) result.paidForFeeSats = paidForFeeSats;
+    if (paidForVsizeVbytes != null) result.paidForVsizeVbytes = paidForVsizeVbytes;
+    if (packageFeeRateSatVb != null) result.packageFeeRateSatVb = packageFeeRateSatVb;
+    if (targetFeeRate != null) result.targetFeeRate = targetFeeRate;
+    if (suggestedFeeRate != null) result.suggestedFeeRate = suggestedFeeRate;
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  PreviewCpfpResponse._();
+
+  factory PreviewCpfpResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewCpfpResponse()..mergeFromBuffer(data, registry);
+  factory PreviewCpfpResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewCpfpResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'PreviewCpfpResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: PreviewCpfpResponse.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'parentVout')
+    ..aInt64(2, _omitFieldNames ? '' : 'parentValueSats')
+    ..aInt64(3, _omitFieldNames ? '' : 'childVsizeVbytes')
+    ..aInt64(4, _omitFieldNames ? '' : 'childFeeSats')
+    ..aInt64(5, _omitFieldNames ? '' : 'amountBackSats')
+    ..aI(6, _omitFieldNames ? '' : 'paidForCount')
+    ..aInt64(7, _omitFieldNames ? '' : 'paidForFeeSats')
+    ..aInt64(8, _omitFieldNames ? '' : 'paidForVsizeVbytes')
+    ..aD(9, _omitFieldNames ? '' : 'packageFeeRateSatVb')
+    ..aInt64(10, _omitFieldNames ? '' : 'targetFeeRate')
+    ..aInt64(11, _omitFieldNames ? '' : 'suggestedFeeRate')
+    ..aOS(12, _omitFieldNames ? '' : 'reason')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewCpfpResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewCpfpResponse copyWith(void Function(PreviewCpfpResponse) updates) =>
+      super.copyWith((message) => updates(message as PreviewCpfpResponse)) as PreviewCpfpResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use PreviewCpfpResponse() / PreviewCpfpResponse.new instead')
+  static PreviewCpfpResponse create() => PreviewCpfpResponse._();
+  static $pb.GeneratedMessage $_createMessage() => PreviewCpfpResponse._();
+  @$core.override
+  PreviewCpfpResponse createEmptyInstance() => PreviewCpfpResponse._();
+  @$core.pragma('dart2js:noInline')
+  static PreviewCpfpResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<PreviewCpfpResponse>(PreviewCpfpResponse.$_createMessage);
+  static PreviewCpfpResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get parentVout => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set parentVout($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasParentVout() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearParentVout() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get parentValueSats => $_getI64(1);
+  @$pb.TagNumber(2)
+  set parentValueSats($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasParentValueSats() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearParentValueSats() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get childVsizeVbytes => $_getI64(2);
+  @$pb.TagNumber(3)
+  set childVsizeVbytes($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasChildVsizeVbytes() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearChildVsizeVbytes() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get childFeeSats => $_getI64(3);
+  @$pb.TagNumber(4)
+  set childFeeSats($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasChildFeeSats() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearChildFeeSats() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get amountBackSats => $_getI64(4);
+  @$pb.TagNumber(5)
+  set amountBackSats($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAmountBackSats() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAmountBackSats() => $_clearField(5);
+
+  /// The parent and each unconfirmed ancestor that the child pays for.
+  @$pb.TagNumber(6)
+  $core.int get paidForCount => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set paidForCount($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPaidForCount() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPaidForCount() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get paidForFeeSats => $_getI64(6);
+  @$pb.TagNumber(7)
+  set paidForFeeSats($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPaidForFeeSats() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPaidForFeeSats() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get paidForVsizeVbytes => $_getI64(7);
+  @$pb.TagNumber(8)
+  set paidForVsizeVbytes($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasPaidForVsizeVbytes() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearPaidForVsizeVbytes() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.double get packageFeeRateSatVb => $_getN(8);
+  @$pb.TagNumber(9)
+  set packageFeeRateSatVb($core.double value) => $_setDouble(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasPackageFeeRateSatVb() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearPackageFeeRateSatVb() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get targetFeeRate => $_getI64(9);
+  @$pb.TagNumber(10)
+  set targetFeeRate($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasTargetFeeRate() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearTargetFeeRate() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $fixnum.Int64 get suggestedFeeRate => $_getI64(10);
+  @$pb.TagNumber(11)
+  set suggestedFeeRate($fixnum.Int64 value) => $_setInt64(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasSuggestedFeeRate() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearSuggestedFeeRate() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.String get reason => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set reason($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasReason() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearReason() => $_clearField(12);
+}
+
 class DeriveAddressesRequest extends $pb.GeneratedMessage {
   factory DeriveAddressesRequest({
     $core.String? walletId,
@@ -15174,6 +15439,11 @@ class WalletManagerServiceApi {
   /// fee lifts the parent+child package to the target fee rate (CPFP).
   $async.Future<CreateCpfpResponse> createCpfp($pb.ClientContext? ctx, CreateCpfpRequest request) =>
       _client.invoke<CreateCpfpResponse>(ctx, 'WalletManagerService', 'CreateCpfp', request, CreateCpfpResponse());
+
+  /// PreviewCpfp prices the child CreateCpfp builds for an unconfirmed parent,
+  /// without broadcasting anything.
+  $async.Future<PreviewCpfpResponse> previewCpfp($pb.ClientContext? ctx, PreviewCpfpRequest request) =>
+      _client.invoke<PreviewCpfpResponse>(ctx, 'WalletManagerService', 'PreviewCpfp', request, PreviewCpfpResponse());
 
   /// CancelTransaction replaces an unconfirmed transaction with one that pays
   /// the wallet's own inputs of it back to the wallet.

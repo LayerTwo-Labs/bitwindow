@@ -90,6 +90,7 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
   $async.Future<$3.BumpFeeResponse> bumpFee($pb.ServerContext ctx, $3.BumpFeeRequest request);
   $async.Future<$3.PreviewBumpFeeResponse> previewBumpFee($pb.ServerContext ctx, $3.PreviewBumpFeeRequest request);
   $async.Future<$3.CreateCpfpResponse> createCpfp($pb.ServerContext ctx, $3.CreateCpfpRequest request);
+  $async.Future<$3.PreviewCpfpResponse> previewCpfp($pb.ServerContext ctx, $3.PreviewCpfpRequest request);
   $async.Future<$3.CancelTransactionResponse> cancelTransaction(
       $pb.ServerContext ctx, $3.CancelTransactionRequest request);
   $async.Future<$3.DeriveAddressesResponse> deriveAddresses($pb.ServerContext ctx, $3.DeriveAddressesRequest request);
@@ -236,6 +237,8 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return $3.PreviewBumpFeeRequest();
       case 'CreateCpfp':
         return $3.CreateCpfpRequest();
+      case 'PreviewCpfp':
+        return $3.PreviewCpfpRequest();
       case 'CancelTransaction':
         return $3.CancelTransactionRequest();
       case 'DeriveAddresses':
@@ -406,6 +409,8 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return previewBumpFee(ctx, request as $3.PreviewBumpFeeRequest);
       case 'CreateCpfp':
         return createCpfp(ctx, request as $3.CreateCpfpRequest);
+      case 'PreviewCpfp':
+        return previewCpfp(ctx, request as $3.PreviewCpfpRequest);
       case 'CancelTransaction':
         return cancelTransaction(ctx, request as $3.CancelTransactionRequest);
       case 'DeriveAddresses':

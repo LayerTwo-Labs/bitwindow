@@ -2080,6 +2080,45 @@ func (h *WalletHandler) CreateCpfp(ctx context.Context, req *pb.CreateCpfpReques
 	}, nil
 }
 
+func (h *WalletHandler) PreviewCpfp(ctx context.Context, req *pb.PreviewCpfpRequest) (*pb.PreviewCpfpResponse, error) {
+	if err := h.requireEngine(); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+	}
+	walletID, err := h.engine.ResolveWalletID(req.WalletId)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
+
+	preview, err := h.engine.Backend().PreviewCpfp(ctx, walletID, wallet.CpfpRequest{
+		ParentTxID: req.ParentTxid,
+		AnyVout:    true,
+		TargetRate: req.TargetFeeRate,
+	})
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	resp := &pb.PreviewCpfpResponse{
+		ParentVout:          int32(preview.ParentVout),
+		ParentValueSats:     preview.ParentValueSats,
+		ChildVsizeVbytes:    preview.ChildVsize,
+		ChildFeeSats:        preview.ChildFeeSats,
+		AmountBackSats:      preview.AmountBackSats,
+		PaidForCount:        int32(preview.PaidFor.Count),
+		PaidForFeeSats:      preview.PaidFor.FeeSats,
+		PaidForVsizeVbytes:  preview.PaidFor.Vsize,
+		PackageFeeRateSatVb: preview.PackageRate,
+		TargetFeeRate:       preview.TargetRate,
+		SuggestedFeeRate:    preview.SuggestedRate,
+		Reason:              preview.Reason,
+	}
+	// The child spends the parent output, so a freeze on it stops the plan.
+	parent := wallet.Outpoint{TxID: req.ParentTxid, Vout: preview.ParentVout}
+	if h.svc.HeldCoins()[parent.Key()] {
+		resp.Reason = fmt.Sprintf("the output %s is frozen; unfreeze it to spend it", parent.Key())
+	}
+	return resp, nil
+}
+
 func (h *WalletHandler) DeriveAddresses(ctx context.Context, req *pb.DeriveAddressesRequest) (*pb.DeriveAddressesResponse, error) {
 	if err := h.requireEngine(); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)

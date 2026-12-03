@@ -826,6 +826,25 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// PreviewCpfp prices the child CreateCpfp builds for an unconfirmed parent,
+  /// without broadcasting anything.
+  Future<walletmanagerv1walletmanager.PreviewCpfpResponse> previewCpfp(
+    walletmanagerv1walletmanager.PreviewCpfpRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.previewCpfp,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// CancelTransaction replaces an unconfirmed transaction with one that pays
   /// the wallet's own inputs of it back to the wallet.
   Future<walletmanagerv1walletmanager.CancelTransactionResponse> cancelTransaction(
