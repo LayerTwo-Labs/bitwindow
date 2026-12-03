@@ -126,8 +126,8 @@ class _CpfpDialogState extends State<CpfpDialog> {
     if (confTarget == null || _sending) {
       return;
     }
+    final requestId = ++_requestId;
     setState(() {
-      _requestId++;
       _loading = true;
       _stale = false;
       _error = null;
@@ -138,7 +138,8 @@ class _CpfpDialogState extends State<CpfpDialog> {
     } catch (e) {
       rate = null;
     }
-    if (!mounted) {
+    // A rate typed while the estimate ran is newer than the estimate.
+    if (!mounted || requestId != _requestId) {
       return;
     }
     if (rate == null) {
