@@ -1389,6 +1389,43 @@ func TestService_ListCoinNews(t *testing.T) {
 		require.Len(t, resp.CoinNews, 1)
 		assert.Equal(t, "Confirmed", resp.CoinNews[0].Headline)
 	})
+
+	t.Run("list coin news adds mempool reactions to the totals", func(t *testing.T) {
+		t.Parallel()
+
+		database := database.Test(t)
+		ctx := t.Context()
+		topicID := validTopicID()
+		seedCurrentTopic(t, ctx, database, topicID, "Test Topic", 1)
+		seedCurrentNews(t, ctx, database, topicID, "Story", "", 3, time.Now().Add(-time.Hour))
+		story := lo.Must(cnstore.ItemIDOf(fmt.Sprintf("%064x", 1003), 0))
+
+		confirmedTxID := fmt.Sprintf("%064x", 9101)
+		confirmed := lo.Must(coinnews.EncodeReaction(coinnews.Reaction{Parent: story, Emoji: "👍"}))
+		height := uint32(200)
+		require.NoError(t, opreturns.Persist(ctx, database, []opreturns.OPReturn{
+			{TxID: confirmedTxID, Data: confirmed, Fee: 500, Height: &height},
+		}))
+		require.NoError(t, cnstore.Index(ctx, database, cnstore.IndexEnv{
+			Pos:     cnstore.BlockPos{BlockHeight: height, BlockTime: time.Now(), TxID: confirmedTxID},
+			TypeTag: coinnews.TypeReaction,
+			Msg:     &coinnews.Reaction{Parent: story, Emoji: "👍"},
+		}))
+
+		require.NoError(t, opreturns.Persist(ctx, database, []opreturns.OPReturn{
+			{TxID: fmt.Sprintf("%064x", 9102), Data: confirmed, Fee: 300},
+			{TxID: fmt.Sprintf("%064x", 9103), Data: lo.Must(coinnews.EncodeReaction(coinnews.Reaction{Parent: story, Emoji: "🔥"})), Fee: 1000},
+		}))
+
+		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, database))
+		resp, err := cli.ListCoinNews(ctx, &miscv1.ListCoinNewsRequest{})
+		require.NoError(t, err)
+		require.Len(t, resp.CoinNews, 1)
+		got := lo.Map(resp.CoinNews[0].Reactions, func(r *miscv1.Reaction, _ int) string {
+			return fmt.Sprintf("%s %d", r.Emoji, r.FeeSats)
+		})
+		assert.Equal(t, []string{"🔥 1000", "👍 800"}, got)
+	})
 }
 
 // seedCurrentTopic indexes a topic creation and subscribes to the topic.

@@ -397,3 +397,24 @@ func TestService_ListCoinNews_ReactionsAndCommentLimit(t *testing.T) {
 	assert.EqualValues(t, 8617, story.Reactions[0].FeeSats)
 	assert.Equal(t, "👍", story.Reactions[1].Emoji)
 }
+
+func TestService_ListCoinNews_MempoolReactionOnIndexerStory(t *testing.T) {
+	t.Parallel()
+	db := database.Test(t)
+	storyID := lo.Must(cnstore.ItemIDOf(fmt.Sprintf("%064x", 77), 0))
+	remote := stubRemote{{
+		ItemIDHex: storyID.String(), TopicHex: "a1a1a1a1", Headline: "Light", FeeSats: 5000, BlockTime: time.Now(),
+		Reactions: []engines.RemoteReaction{{Emoji: "👍", FeeSats: 1000}},
+	}}
+	reaction := lo.Must(coinnews.EncodeReaction(coinnews.Reaction{Parent: storyID, Emoji: "👍"}))
+	require.NoError(t, opreturns.Persist(t.Context(), db, []opreturns.OPReturn{
+		{TxID: fmt.Sprintf("%064x", 78), Data: reaction, Fee: 300},
+	}))
+	srv := misc.New(db, nil, nil, nil, remote)
+
+	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
+	require.NoError(t, err)
+	require.Len(t, resp.CoinNews, 1)
+	require.Len(t, resp.CoinNews[0].Reactions, 1)
+	assert.EqualValues(t, 1300, resp.CoinNews[0].Reactions[0].FeeSats)
+}

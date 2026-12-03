@@ -857,6 +857,30 @@ func ListPendingComments(ctx context.Context, db *sql.DB) ([]cnstore.Comment, er
 	return out, nil
 }
 
+// ListPendingReactions returns the reactions that the CoinNews index does not
+// hold yet, with the fee the mempool gave, by hex parent ItemID.
+func ListPendingReactions(ctx context.Context, db *sql.DB) (map[string][]cnstore.Reaction, error) {
+	rows, err := listPendingOPReturns(ctx, db)
+	if err != nil {
+		return nil, fmt.Errorf("list pending reactions: %w", err)
+	}
+
+	out := map[string][]cnstore.Reaction{}
+	for _, row := range rows {
+		_, msg, err := codec.DecodeMessage(row.Data)
+		if err != nil {
+			continue
+		}
+		reaction, ok := msg.(*codec.Reaction)
+		if !ok {
+			continue
+		}
+		parent := reaction.Parent.String()
+		out[parent] = append(out[parent], cnstore.Reaction{ParentID: parent, Emoji: reaction.Emoji, FeeSats: int64(row.Fee)})
+	}
+	return out, nil
+}
+
 func reassembledTLVs(ctx context.Context, db *sql.DB, itemIDHex string, rawTLV []byte) ([]codec.TLV, error) {
 	raw, err := hex.DecodeString(itemIDHex)
 	if err != nil {
