@@ -402,6 +402,11 @@ message WalletMetadata {
   string script_type = 16;
   uint32 account_index = 17;
   string derivation_path = 18;
+
+  // True when the starter wallet's seed uses a BIP39 passphrase, so
+  // master_mnemonic alone does not restore the wallet. Set for the starter
+  // wallet only.
+  bool seed_has_passphrase = 19;
 }
 
 message MultisigInfo {

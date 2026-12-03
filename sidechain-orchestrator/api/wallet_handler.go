@@ -2341,6 +2341,7 @@ func buildWatchWalletDataResponse(wallets []wallet.WalletData, activeID, starter
 		if w.ID == starterID {
 			md.MasterMnemonic = w.Master.Mnemonic
 			md.L1Mnemonic = w.L1.Mnemonic
+			md.SeedHasPassphrase = w.Master.HasPassphrase()
 			md.Sidechains = lo.Map(w.Sidechains, func(sc wallet.SidechainWallet, _ int) *pb.SidechainStarter {
 				return &pb.SidechainStarter{
 					Slot:     int32(sc.Slot),

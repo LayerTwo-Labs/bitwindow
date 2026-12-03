@@ -277,8 +277,13 @@ String starterMnemonicText(Map<String, dynamic> starter, bool revealed) {
   if (mnemonic == null) {
     return 'No starter generated';
   }
-  return revealed ? mnemonic : '••••••••••••';
+  final words = revealed ? mnemonic : '••••••••••••';
+  return starterHasPassphrase(starter) ? '$words + passphrase' : words;
 }
+
+/// True when the starter's words restore its wallet only with the BIP39 passphrase.
+bool starterHasPassphrase(Map<String, dynamic> starter) =>
+    starter['mnemonic'] != null && starter['has_passphrase'] == true;
 
 /// The 380 px panel of the selected starter: its mnemonic and Reveal or Hide.
 class StarterPanel extends StatelessWidget {
@@ -319,6 +324,23 @@ class StarterPanel extends StatelessWidget {
               child: SailText.primary13(starterMnemonicText(starter, revealed)),
             ),
           ),
+          if (starterHasPassphrase(starter)) ...[
+            const SizedBox(height: SailStyleValues.padding12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SailSVG.icon(SailSVGAsset.iconWarning, width: 16, color: theme.colors.orange),
+                const SizedBox(width: SailStyleValues.padding08),
+                Expanded(
+                  child: SailText.primary12(
+                    'This seed uses a passphrase. Keep the passphrase with these words. '
+                    'The words alone restore a different wallet.',
+                    maxLines: 3,
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: SailStyleValues.padding16),
           SailButton(
             label: revealed ? 'Hide' : 'Reveal',
@@ -413,6 +435,7 @@ class StartersPageViewModel extends BaseViewModel {
       'name': BitcoinCore().name,
       'mnemonic': l1Mnemonic,
       'chain_layer': 1,
+      'has_passphrase': masterData?['has_passphrase'] ?? false,
     });
 
     final l2Chains = binaryProvider.binaries.where((b) => b.chainLayer == 2).toList();

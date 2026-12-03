@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
@@ -230,5 +231,39 @@ func TestBuildWatchWalletDataResponseLegacyWalletTypeStarters(t *testing.T) {
 	}
 	if len(w.GetSidechains()) != 1 {
 		t.Errorf("sidechain starter dropped")
+	}
+}
+
+func TestBuildWatchWalletDataResponseSeedHasPassphrase(t *testing.T) {
+	const mnemonic = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+	starter := func(id, passphrase string) wallet.WalletData {
+		return wallet.WalletData{
+			ID:         id,
+			WalletType: wallet.WalletTypeBitcoinCore,
+			Master: wallet.MasterWallet{
+				Mnemonic: mnemonic,
+				SeedHex:  hex.EncodeToString(wallet.MnemonicToSeed(mnemonic, passphrase)),
+			},
+			L1: wallet.L1Wallet{Mnemonic: mnemonic},
+		}
+	}
+
+	for _, tc := range []struct {
+		passphrase string
+		want       bool
+	}{{"TREZOR", true}, {"", false}} {
+		w := starter("starter", tc.passphrase)
+		other := starter("other", "TREZOR")
+		resp := buildWatchWalletDataResponse(
+			[]wallet.WalletData{w, other}, w.ID, w.ID,
+			wallet.StateUnlocked, false, nil, bip47CapableAll, nil,
+		)
+		for _, md := range resp.GetWallets() {
+			want := tc.want && md.GetId() == w.ID
+			if md.GetSeedHasPassphrase() != want {
+				t.Errorf("passphrase %q, wallet %s: seed_has_passphrase = %v, want %v",
+					tc.passphrase, md.GetId(), md.GetSeedHasPassphrase(), want)
+			}
+		}
 	}
 }

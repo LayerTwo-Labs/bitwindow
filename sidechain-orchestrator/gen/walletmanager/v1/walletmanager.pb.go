@@ -1671,8 +1671,12 @@ type WalletMetadata struct {
 	ScriptType     string `protobuf:"bytes,16,opt,name=script_type,json=scriptType,proto3" json:"script_type,omitempty"`
 	AccountIndex   uint32 `protobuf:"varint,17,opt,name=account_index,json=accountIndex,proto3" json:"account_index,omitempty"`
 	DerivationPath string `protobuf:"bytes,18,opt,name=derivation_path,json=derivationPath,proto3" json:"derivation_path,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// True when the starter wallet's seed uses a BIP39 passphrase, so
+	// master_mnemonic alone does not restore the wallet. Set for the starter
+	// wallet only.
+	SeedHasPassphrase bool `protobuf:"varint,19,opt,name=seed_has_passphrase,json=seedHasPassphrase,proto3" json:"seed_has_passphrase,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *WalletMetadata) Reset() {
@@ -1829,6 +1833,13 @@ func (x *WalletMetadata) GetDerivationPath() string {
 		return x.DerivationPath
 	}
 	return ""
+}
+
+func (x *WalletMetadata) GetSeedHasPassphrase() bool {
+	if x != nil {
+		return x.SeedHasPassphrase
+	}
+	return false
 }
 
 type MultisigInfo struct {
@@ -12296,7 +12307,7 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\x16ChangePasswordResponse\"5\n" +
 	"\x17RemoveEncryptionRequest\x12\x1a\n" +
 	"\bpassword\x18\x01 \x01(\tR\bpassword\"\x1a\n" +
-	"\x18RemoveEncryptionResponse\"\x94\x06\n" +
+	"\x18RemoveEncryptionResponse\"\xc4\x06\n" +
 	"\x0eWalletMetadata\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12=\n" +
@@ -12324,7 +12335,8 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\vscript_type\x18\x10 \x01(\tR\n" +
 	"scriptType\x12#\n" +
 	"\raccount_index\x18\x11 \x01(\rR\faccountIndex\x12'\n" +
-	"\x0fderivation_path\x18\x12 \x01(\tR\x0ederivationPath\"\x91\x01\n" +
+	"\x0fderivation_path\x18\x12 \x01(\tR\x0ederivationPath\x12.\n" +
+	"\x13seed_has_passphrase\x18\x13 \x01(\bR\x11seedHasPassphrase\"\x91\x01\n" +
 	"\fMultisigInfo\x12\f\n" +
 	"\x01m\x18\x01 \x01(\rR\x01m\x12\f\n" +
 	"\x01n\x18\x02 \x01(\rR\x01n\x12\x1f\n" +

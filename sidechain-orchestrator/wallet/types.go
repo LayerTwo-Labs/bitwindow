@@ -1,6 +1,7 @@
 package wallet
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"time"
@@ -240,6 +241,15 @@ type MasterWallet struct {
 	BIP39Checksum    string `json:"bip39_checksum,omitempty"`
 	BIP39ChecksumHex string `json:"bip39_checksum_hex,omitempty"`
 	Name             string `json:"name"`
+}
+
+// HasPassphrase reports whether the seed is the mnemonic with a BIP39
+// passphrase. A wallet stores no passphrase, only the seed it produced.
+func (m MasterWallet) HasPassphrase() bool {
+	if m.Mnemonic == "" || m.SeedHex == "" {
+		return false
+	}
+	return hex.EncodeToString(MnemonicToSeed(m.Mnemonic, "")) != m.SeedHex
 }
 
 // L1Wallet is the Layer 1 (Bitcoin Core) wallet.
