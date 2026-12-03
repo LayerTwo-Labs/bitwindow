@@ -57,11 +57,11 @@ func (h *WalletHandler) WatchBalance(ctx context.Context, req *pb.WatchBalanceRe
 				if err != nil {
 					return nil, err
 				}
-				return &pb.WatchBalanceResponse{WalletId: walletID, Balance: last.Balance, Transactions: entries}, nil
+				return &pb.WatchBalanceResponse{WalletId: walletID, Balance: last.Balance, NewestTxid: last.NewestTxid, Transactions: entries}, nil
 			}
-			balance, err := h.readBalance(ctx, walletID)
+			balance, newest, err := h.readBalanceAndNewest(ctx, walletID)
 			if err == nil {
-				last = &pb.WatchBalanceResponse{WalletId: walletID, Balance: balance}
+				last = &pb.WatchBalanceResponse{WalletId: walletID, Balance: balance, NewestTxid: newest}
 				if fresh != nil {
 					fresh.armTurn()
 				}
@@ -93,6 +93,22 @@ func (h *WalletHandler) WatchBalance(ctx context.Context, req *pb.WatchBalanceRe
 		},
 		func() error { return stream.Send(&pb.WatchBalanceResponse{Heartbeat: true}) },
 	)
+}
+
+// readBalanceAndNewest reads the balance of walletID and the txid of its newest transaction.
+func (h *WalletHandler) readBalanceAndNewest(ctx context.Context, walletID string) (*pb.GetBalanceResponse, string, error) {
+	balance, err := h.readBalance(ctx, walletID)
+	if err != nil {
+		return nil, "", err
+	}
+	newest, err := h.engine.Backend().ListTransactionsRange(ctx, walletID, 1, 0)
+	if err != nil {
+		return nil, "", rpcError(fmt.Errorf("read the newest transaction: %w", err))
+	}
+	if len(newest) == 0 {
+		return balance, "", nil
+	}
+	return balance, newest[0].TxID, nil
 }
 
 // readsCore reports whether the balance of walletID comes from the local Core.

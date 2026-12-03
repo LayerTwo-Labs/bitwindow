@@ -65,6 +65,22 @@ void main() {
     expect(notified, 1);
   });
 
+  test('a new transaction that keeps the balance tells the listeners', () async {
+    mainchain.frames.add(_frame(2e8)..newestTxid = 'original');
+    await pumpEventQueue();
+    var notified = 0;
+    provider.addListener(() => notified++);
+
+    mainchain.frames.add(_frame(2e8)..newestTxid = 'replacement');
+    await pumpEventQueue();
+    expect(provider.balance, 2.0);
+    expect(notified, 1);
+
+    mainchain.frames.add(_frame(2e8)..newestTxid = 'replacement');
+    await pumpEventQueue();
+    expect(notified, 1);
+  });
+
   test('an error frame marks the balance as not current until the next balance', () async {
     mainchain.frames.add(_frame(2e8, immatureSats: 5e7));
     await pumpEventQueue();

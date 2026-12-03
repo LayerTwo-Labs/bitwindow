@@ -29,12 +29,33 @@ type balanceBackend struct {
 	btc   map[string]float64
 	txs   map[string]wallet.WalletTx
 	reads []string
+	// newest is the txid of the newest transaction of each wallet.
+	newest map[string]string
 }
 
 func (b *balanceBackend) Balance(ctx context.Context, walletID string) (float64, float64, float64, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.btc[walletID], 0, 0, nil
+}
+
+func (b *balanceBackend) ListTransactionsRange(_ context.Context, walletID string, count, skip int) ([]wallet.WalletTransaction, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	txid, ok := b.newest[walletID]
+	if !ok || count < 1 || skip > 0 {
+		return nil, nil
+	}
+	return []wallet.WalletTransaction{{TxID: txid}}, nil
+}
+
+func (b *balanceBackend) setNewest(walletID, txid string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.newest == nil {
+		b.newest = map[string]string{}
+	}
+	b.newest[walletID] = txid
 }
 
 func (b *balanceBackend) GetWalletTransaction(_ context.Context, _, txid string) (*wallet.WalletTx, error) {
@@ -145,6 +166,25 @@ func TestWatchBalanceSendsOnEachChange(t *testing.T) {
 	msg = next()
 	require.Equal(t, second.ID, msg.WalletId)
 	require.Equal(t, 2e8, msg.Balance.ConfirmedSats)
+}
+
+func TestWatchBalanceSendsANewTransactionThatKeepsTheBalance(t *testing.T) {
+	backend := &balanceBackend{btc: map[string]float64{}}
+	h, svc, engine := newBalanceHandler(t, backend)
+	w, err := svc.GenerateWallet("First", "", "", nil)
+	require.NoError(t, err)
+	backend.set(w.ID, 1.5)
+	backend.setNewest(w.ID, "original")
+	next := watchBalance(t, h)
+
+	msg := next()
+	require.Equal(t, "original", msg.NewestTxid)
+
+	backend.setNewest(w.ID, "replacement")
+	engine.Fire(chaindata.EventSettle)
+	msg = next()
+	require.Equal(t, 1.5e8, msg.Balance.ConfirmedSats)
+	require.Equal(t, "replacement", msg.NewestTxid)
 }
 
 func TestWatchBalanceWaitsForAWallet(t *testing.T) {

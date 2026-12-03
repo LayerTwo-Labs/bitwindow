@@ -1695,6 +1695,9 @@ message WatchBalanceResponse {
   repeated TransactionEntry transactions = 4;
   // Why the balance of the wallet could not be read. The balance is unset then.
   string error = 5;
+  // The txid of the newest transaction of the wallet. It changes when a
+  // transaction comes, also one that keeps the balance, such as a replacement.
+  string newest_txid = 6;
 }
 
 message CreateDepositRequest {

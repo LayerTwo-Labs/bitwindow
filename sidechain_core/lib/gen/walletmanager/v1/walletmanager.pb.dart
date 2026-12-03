@@ -14551,6 +14551,7 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
     $core.bool? heartbeat,
     $core.Iterable<TransactionEntry>? transactions,
     $core.String? error,
+    $core.String? newestTxid,
   }) {
     final result = WatchBalanceResponse._();
     if (walletId != null) result.walletId = walletId;
@@ -14558,6 +14559,7 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
     if (heartbeat != null) result.heartbeat = heartbeat;
     if (transactions != null) result.transactions.addAll(transactions);
     if (error != null) result.error = error;
+    if (newestTxid != null) result.newestTxid = newestTxid;
     return result;
   }
 
@@ -14578,6 +14580,7 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
     ..aOB(3, _omitFieldNames ? '' : 'heartbeat')
     ..pPM<TransactionEntry>(4, _omitFieldNames ? '' : 'transactions', subBuilder: TransactionEntry.$_createMessage)
     ..aOS(5, _omitFieldNames ? '' : 'error')
+    ..aOS(6, _omitFieldNames ? '' : 'newestTxid')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -14645,6 +14648,17 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
   $core.bool hasError() => $_has(4);
   @$pb.TagNumber(5)
   void clearError() => $_clearField(5);
+
+  /// The txid of the newest transaction of the wallet. It changes when a
+  /// transaction comes, also one that keeps the balance, such as a replacement.
+  @$pb.TagNumber(6)
+  $core.String get newestTxid => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set newestTxid($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasNewestTxid() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearNewestTxid() => $_clearField(6);
 }
 
 class CreateDepositRequest extends $pb.GeneratedMessage {
