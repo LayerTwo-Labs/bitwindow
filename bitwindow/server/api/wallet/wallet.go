@@ -1327,6 +1327,17 @@ func (s *Server) PreviewSweep(ctx context.Context, c *pb.PreviewSweepRequest) (*
 	if amountSats > feeSats {
 		receiveSats = amountSats - feeSats
 	}
+	var invalidReason string
+	if amountSats > 0 && c.DestinationAddress != "" {
+		_, err := engines.BuildSweepTx(sources, c.DestinationAddress, feeSatPerVbyte, s.chequeEngine.GetChainParams())
+		switch {
+		case errors.Is(err, engines.ErrInvalidSweep):
+			invalidReason = strings.TrimPrefix(err.Error(), engines.ErrInvalidSweep.Error()+": ")
+			receiveSats = 0
+		case err != nil:
+			return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		}
+	}
 
 	return &pb.PreviewSweepResponse{
 		Address:        sources[0].Address,
@@ -1336,6 +1347,7 @@ func (s *Server) PreviewSweep(ctx context.Context, c *pb.PreviewSweepRequest) (*
 		FeeSatPerVbyte: feeSatPerVbyte,
 		FeeSats:        feeSats,
 		ReceiveSats:    receiveSats,
+		InvalidReason:  invalidReason,
 	}, nil
 }
 

@@ -254,6 +254,31 @@ func TestPreviewSweep(t *testing.T) {
 		})
 	}
 
+	t.Run("a sweep below the dust limit gives the reason and receives nothing", func(t *testing.T) {
+		t.Parallel()
+		db := database.Test(t)
+		wif, candidates := newKey(t, &chaincfg.SigNetParams, true)
+		cli := walletv1connect.NewWalletServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(&fakeOrchestrator{
+			address: candidates[0].Address,
+			utxos:   []*orchpb.AddressUnspentOutput{{Txid: "aa00000000000000000000000000000000000000000000000000000000000003", ValueSats: 400}},
+		})))
+
+		resp, err := cli.PreviewSweep(t.Context(), &walletv1.PreviewSweepRequest{
+			PrivateKeyWif:      wif.String(),
+			FeeSatPerVbyte:     1,
+			DestinationAddress: candidates[0].Address,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, uint64(400), resp.AmountSats)
+		assert.Zero(t, resp.ReceiveSats)
+		assert.Equal(t, "too small to sweep: 290 sats after a fee of 110 sats is below the dust limit of 294 sats", resp.InvalidReason)
+
+		_, err = cli.SweepCheque(t.Context(), &walletv1.SweepChequeRequest{
+			WalletId: testWalletID, PrivateKeyWif: wif.String(), DestinationAddress: candidates[0].Address, FeeSatPerVbyte: 1,
+		})
+		require.ErrorContains(t, err, resp.InvalidReason)
+	})
+
 	t.Run("a WIF of another network is refused", func(t *testing.T) {
 		t.Parallel()
 		db := database.Test(t)
