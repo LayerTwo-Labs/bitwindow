@@ -588,8 +588,10 @@ class BroadcastNewsView extends StatelessWidget {
                   ),
                 ],
               ),
-              FeeQuoteText(quote: viewModel.fee),
-              if (viewModel.broadcastError != null) SailInlineError(viewModel.broadcastError!),
+              if (viewModel.broadcastError case final error?)
+                SailInlineError(error)
+              else
+                FeeQuoteText(quote: viewModel.fee),
               SizedBox(
                 width: double.infinity,
                 child: SailButton(
