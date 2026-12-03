@@ -775,7 +775,11 @@ class SweepPreview {
     required this.feeSatPerVbyte,
     required this.feeSats,
     required this.receiveSats,
+    this.invalidReason = '',
   });
+
+  /// Why no valid sweep of these coins exists. Empty when one exists.
+  final String invalidReason;
 
   bool get hasFunds => amountSats > 0;
 
@@ -1058,6 +1062,7 @@ class _WalletAPILive implements WalletAPI {
         feeSatPerVbyte: response.feeSatPerVbyte.toInt(),
         feeSats: response.feeSats.toInt(),
         receiveSats: response.receiveSats.toInt(),
+        invalidReason: response.invalidReason,
       );
     } catch (e) {
       final error = extractConnectException(e);

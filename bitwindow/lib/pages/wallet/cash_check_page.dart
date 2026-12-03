@@ -139,7 +139,11 @@ class _CashCheckFormState extends State<_CashCheckForm> {
         _isChecking = false;
         _destination = destination;
         _preview = preview.hasFunds ? preview : null;
-        _error = preview.hasFunds ? null : 'This key holds no coins.';
+        _error = !preview.hasFunds
+            ? 'This key holds no coins.'
+            : preview.invalidReason.isEmpty
+            ? null
+            : '${preview.invalidReason[0].toUpperCase()}${preview.invalidReason.substring(1)}.';
       });
     } catch (e) {
       if (!mounted || _wif != wif) {
@@ -178,7 +182,7 @@ class _CashCheckFormState extends State<_CashCheckForm> {
           SailButton(
             label: 'Cash Check',
             loading: _isCashing || _isChecking,
-            disabled: _preview == null,
+            disabled: !_canCash,
             onPressed: () async => _cashCheck(),
           ),
         ],
@@ -209,7 +213,7 @@ class _CashCheckFormState extends State<_CashCheckForm> {
             SailButton(
               label: 'Cash Check',
               loading: _isCashing || _isChecking,
-              disabled: _preview == null,
+              disabled: !_canCash,
               onPressed: () async => _cashCheck(),
             ),
           ],
@@ -219,11 +223,13 @@ class _CashCheckFormState extends State<_CashCheckForm> {
     );
   }
 
+  bool get _canCash => _preview?.invalidReason.isEmpty ?? false;
+
   Future<void> _cashCheck() async {
     final wif = _wif;
     final preview = _preview;
     final destinationAddress = _destination;
-    if (preview == null || destinationAddress == null) {
+    if (preview == null || !_canCash || destinationAddress == null) {
       return;
     }
 
