@@ -141,7 +141,7 @@ class CheckDetailViewModel extends BaseViewModel {
   }
 
   Future<void> _sweepOnce(BuildContext context, VoidCallback onDone) async {
-    if (_check == null || _check!.fundedTxids.isEmpty) {
+    if (_check == null || _check!.onCheckSats == 0) {
       return;
     }
 
@@ -351,7 +351,7 @@ class CheckDetailPage extends StatelessWidget {
                                 ],
                               ),
                             if (!swept &&
-                                check.fundedTxids.isNotEmpty &&
+                                check.onCheckSats > 0 &&
                                 check.hasPrivateKeyWif() &&
                                 check.privateKeyWif.isNotEmpty)
                               Container(
@@ -414,7 +414,7 @@ class CheckDetailPage extends StatelessWidget {
                                       model.fundWithWallet(context, onDone: () => Navigator.of(context).pop()),
                                 ),
                               ),
-                            if (!swept && check.fundedTxids.isNotEmpty)
+                            if (!swept && check.onCheckSats > 0)
                               SizedBox(
                                 width: buttonWidth,
                                 child: SailButton(
@@ -461,14 +461,14 @@ class CheckAmounts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final swept = check.sweptTxid.isNotEmpty;
-    final onCheck = check.hasActualAmountSats() ? check.actualAmountSats.toInt() : 0;
+    final cashed = check.cashedSats.toInt();
     final missing = checkMissingSats(check);
     return SailColumn(
       spacing: SailStyleValues.padding08,
       children: [
         _AmountRow(label: 'Check amount', value: formatCheckSats(check.expectedAmountSats.toInt())),
         if (swept) ...[
-          _AmountRow(label: 'Amount swept', value: formatCheckSats(onCheck)),
+          _AmountRow(label: 'Amount swept', value: formatCheckSats(cashed)),
           if (check.sweptTxid == sweptOutsideTxid)
             const _AmountRow(label: 'Sweep transaction', value: 'Cashed outside this wallet')
           else
@@ -478,7 +478,8 @@ class CheckAmounts extends StatelessWidget {
               copyValue: check.sweptTxid,
             ),
         ] else ...[
-          _AmountRow(label: 'On the check', value: formatCheckSats(onCheck)),
+          if (cashed > 0) _AmountRow(label: 'Cashed', value: formatCheckSats(cashed)),
+          _AmountRow(label: 'On the check', value: formatCheckSats(check.onCheckSats.toInt())),
           if (missing > 0) _AmountRow(label: 'Still to fund', value: formatCheckSats(missing)),
         ],
       ],
@@ -606,10 +607,11 @@ class _CheckPanelBody extends StatelessWidget {
     final colors = SailTheme.of(context).colors;
     final swept = check.sweptTxid.isNotEmpty;
     final awaitingFunding = !swept && check.fundedTxids.isEmpty;
-    final onCheck = check.hasActualAmountSats() ? check.actualAmountSats.toInt() : 0;
+    final funded = check.hasActualAmountSats() ? check.actualAmountSats.toInt() : 0;
+    final cashed = check.cashedSats.toInt();
+    final holdsCoins = !swept && check.onCheckSats > 0;
     final missing = checkMissingSats(check);
-    final showKey =
-        !swept && check.fundedTxids.isNotEmpty && check.hasPrivateKeyWif() && check.privateKeyWif.isNotEmpty;
+    final showKey = holdsCoins && check.hasPrivateKeyWif() && check.privateKeyWif.isNotEmpty;
 
     return SailColumn(
       spacing: SailStyleValues.padding12,
@@ -625,7 +627,7 @@ class _CheckPanelBody extends StatelessWidget {
             label: 'Fund with Wallet',
             onPressed: () async => model.fundWithWallet(context, onDone: onClose),
           ),
-        if (!swept && check.fundedTxids.isNotEmpty)
+        if (holdsCoins)
           SailButton(
             label: 'Sweep Check to Wallet',
             onPressed: () async => model.sweepCheck(context, onDone: () => onClose()),
@@ -700,8 +702,12 @@ class _CheckPanelBody extends StatelessWidget {
             SailDetailLine(
               wrap: true,
               label: 'Funded Amount',
-              value: check.fundedTxids.isNotEmpty && check.hasActualAmountSats() ? formatCheckSats(onCheck) : '-',
+              value: check.fundedTxids.isNotEmpty && check.hasActualAmountSats() ? formatCheckSats(funded) : '-',
             ),
+            if (!swept && cashed > 0) ...[
+              SailDetailLine(wrap: true, label: 'Cashed', value: formatCheckSats(cashed)),
+              SailDetailLine(wrap: true, label: 'On the check', value: formatCheckSats(check.onCheckSats.toInt())),
+            ],
             if (!swept && check.fundedTxids.isNotEmpty && missing > 0)
               SailDetailLine(wrap: true, label: 'Still to fund', value: formatCheckSats(missing)),
             if (swept && check.sweptTxid == sweptOutsideTxid)
@@ -733,7 +739,7 @@ String formatCheckDate(Cheque check) => formatChequeDate(check.createdAt);
 
 /// Asks to delete [check], then deletes it. A funded check that is not swept shows a toast and stays.
 Future<void> confirmDeleteCheck(BuildContext context, Cheque check, {Future<void> Function()? onDeleted}) async {
-  if (check.fundedTxids.isNotEmpty && !check.hasSweptTxid()) {
+  if (check.onCheckSats > 0 && check.sweptTxid.isEmpty) {
     showSailToast(context, 'Cannot delete funded check. Sweep the funds first.');
     return;
   }

@@ -477,8 +477,8 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.GetAddressUnspentResponse.new,
   );
 
-  /// GetAddressSpends lists the transactions that spend from an address, the
-  /// unconfirmed ones included.
+  /// GetAddressSpends lists each output of an address that a transaction
+  /// spends, the unconfirmed spends included.
   static const getAddressSpends = connect.Spec(
     '/$name/GetAddressSpends',
     connect.StreamType.unary,

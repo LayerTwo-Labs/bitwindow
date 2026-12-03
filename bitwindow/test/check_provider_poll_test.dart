@@ -21,10 +21,8 @@ class _WalletAPI extends MockWalletAPI {
   }
 
   @override
-  Future<CheckChequeFundingResponse> checkChequeFunding(String walletId, int id) async => CheckChequeFundingResponse(
-    funded: true,
-    actualAmountSats: Int64(1000),
-  );
+  Future<CheckChequeFundingResponse> checkChequeFunding(String walletId, int id) async =>
+      CheckChequeFundingResponse(cheque: cheques.firstWhere((check) => check.id.toInt() == id));
 }
 
 class _BitwindowRPC implements BitwindowRPC {

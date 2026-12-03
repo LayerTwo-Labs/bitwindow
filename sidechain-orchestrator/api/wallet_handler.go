@@ -2770,11 +2770,15 @@ func (h *WalletHandler) GetAddressSpends(ctx context.Context, req *pb.GetAddress
 		return nil, connect.NewError(connect.CodeInvalidArgument, "address is required")
 	}
 
-	txids, err := h.engine.AddressSpends(ctx, address)
+	spent, err := h.engine.AddressSpends(ctx, address)
 	if err != nil {
 		return nil, rpcError(err)
 	}
-	return &pb.GetAddressSpendsResponse{Txids: txids}, nil
+	return &pb.GetAddressSpendsResponse{
+		Outputs: lo.Map(spent, func(s wallet.SpentOutput, _ int) *pb.AddressSpentOutput {
+			return &pb.AddressSpentOutput{Txid: s.TxID, Vout: int32(s.Vout), ValueSats: s.ValueSats, SpentByTxid: s.SpentBy}
+		}),
+	}, nil
 }
 
 func (h *WalletHandler) BroadcastElectrumTransaction(ctx context.Context, req *pb.BroadcastElectrumTransactionRequest) (*pb.BroadcastElectrumTransactionResponse, error) {

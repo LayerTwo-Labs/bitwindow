@@ -34,6 +34,7 @@ class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
     funded: funded,
     sweptTxid: swept ? _txid : null,
     fundedTxids: funded ? [_txid] : [],
+    onCheckSats: Int64(funded && !swept ? 1000000 : 0),
     privateKeyWif: funded ? 'cVt4o7BGAig1UXywgGSmARhxMdzP5qvQsxKkSsc1XEkw3tDTQFpy' : null,
   );
 
@@ -73,9 +74,10 @@ class _FakeOrchestrator implements OrchestratorRPC {
 }
 
 class _FakeWalletAPI implements WalletAPI {
-  _FakeWalletAPI({this.keyAmountSats = 123456});
+  _FakeWalletAPI({this.keyAmountSats = 123456, this.invalidReason = ''});
 
   final int keyAmountSats;
+  final String invalidReason;
   String? previewDestination;
   (String, int)? sweep;
 
@@ -93,7 +95,8 @@ class _FakeWalletAPI implements WalletAPI {
       outputCount: keyAmountSats == 0 ? 0 : 1,
       feeSatPerVbyte: 2,
       feeSats: 220,
-      receiveSats: keyAmountSats == 0 ? 0 : keyAmountSats - 220,
+      receiveSats: keyAmountSats == 0 || invalidReason.isNotEmpty ? 0 : keyAmountSats - 220,
+      invalidReason: invalidReason,
     );
   }
 
@@ -113,7 +116,8 @@ class _FakeWalletAPI implements WalletAPI {
 }
 
 class _FakeBitwindow implements BitwindowRPC {
-  _FakeBitwindow({int keyAmountSats = 123456}) : wallet = _FakeWalletAPI(keyAmountSats: keyAmountSats);
+  _FakeBitwindow({int keyAmountSats = 123456, String invalidReason = ''})
+    : wallet = _FakeWalletAPI(keyAmountSats: keyAmountSats, invalidReason: invalidReason);
 
   @override
   final _FakeWalletAPI wallet;
@@ -130,13 +134,13 @@ class _CashCheckRouter extends AppRouter {
   ];
 }
 
-void _registerFakes({bool funded = false, bool swept = false, int keyAmountSats = 123456}) {
+void _registerFakes({bool funded = false, bool swept = false, int keyAmountSats = 123456, String invalidReason = ''}) {
   final providers = _FakeProviders();
   GetIt.I.registerSingleton<CheckProvider>(_FakeCheckProvider(funded: funded, swept: swept));
   GetIt.I.registerSingleton<TransactionProvider>(providers);
   GetIt.I.registerSingleton<WalletReaderProvider>(providers);
   GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
-  GetIt.I.registerSingleton<BitwindowRPC>(_FakeBitwindow(keyAmountSats: keyAmountSats));
+  GetIt.I.registerSingleton<BitwindowRPC>(_FakeBitwindow(keyAmountSats: keyAmountSats, invalidReason: invalidReason));
 }
 
 Future<void> _pump(WidgetTester tester, Widget page, {required bool phone}) async {
@@ -250,6 +254,24 @@ void main() {
 
       expect(find.text('This key holds no coins.'), findsOneWidget);
       expect(find.text('Network fee:'), findsNothing);
+      expect(cashOff(tester), isTrue);
+    });
+
+    testWidgets('a key below the dust limit shows the reason and keeps Cash Check off', (tester) async {
+      _registerFakes(
+        keyAmountSats: 400,
+        invalidReason: 'too small to sweep: 180 sats after a fee of 220 sats is below the dust limit of 294 sats',
+      );
+      await _pump(tester, const CashCheckPage(), phone: false);
+
+      await typeKey(tester);
+
+      expect(find.text('0.00000400 ${activeTicker.symbol}'), findsOneWidget);
+      expect(find.text('0.00000000 ${activeTicker.symbol}'), findsOneWidget);
+      expect(
+        find.text('Too small to sweep: 180 sats after a fee of 220 sats is below the dust limit of 294 sats.'),
+        findsOneWidget,
+      );
       expect(cashOff(tester), isTrue);
     });
 

@@ -1849,17 +1849,38 @@ const GetAddressSpendsRequest$json = {
 final $typed_data.Uint8List getAddressSpendsRequestDescriptor =
     $convert.base64Decode('ChdHZXRBZGRyZXNzU3BlbmRzUmVxdWVzdBIYCgdhZGRyZXNzGAEgASgJUgdhZGRyZXNz');
 
+@$core.Deprecated('Use addressSpentOutputDescriptor instead')
+const AddressSpentOutput$json = {
+  '1': 'AddressSpentOutput',
+  '2': [
+    {'1': 'txid', '3': 1, '4': 1, '5': 9, '10': 'txid'},
+    {'1': 'vout', '3': 2, '4': 1, '5': 5, '10': 'vout'},
+    {'1': 'value_sats', '3': 3, '4': 1, '5': 3, '10': 'valueSats'},
+    {'1': 'spent_by_txid', '3': 4, '4': 1, '5': 9, '10': 'spentByTxid'},
+  ],
+};
+
+/// Descriptor for `AddressSpentOutput`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List addressSpentOutputDescriptor =
+    $convert.base64Decode('ChJBZGRyZXNzU3BlbnRPdXRwdXQSEgoEdHhpZBgBIAEoCVIEdHhpZBISCgR2b3V0GAIgASgFUg'
+        'R2b3V0Eh0KCnZhbHVlX3NhdHMYAyABKANSCXZhbHVlU2F0cxIiCg1zcGVudF9ieV90eGlkGAQg'
+        'ASgJUgtzcGVudEJ5VHhpZA==');
+
 @$core.Deprecated('Use getAddressSpendsResponseDescriptor instead')
 const GetAddressSpendsResponse$json = {
   '1': 'GetAddressSpendsResponse',
   '2': [
-    {'1': 'txids', '3': 1, '4': 3, '5': 9, '10': 'txids'},
+    {'1': 'outputs', '3': 2, '4': 3, '5': 11, '6': '.walletmanager.v1.AddressSpentOutput', '10': 'outputs'},
+  ],
+  '9': [
+    {'1': 1, '2': 2},
   ],
 };
 
 /// Descriptor for `GetAddressSpendsResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getAddressSpendsResponseDescriptor =
-    $convert.base64Decode('ChhHZXRBZGRyZXNzU3BlbmRzUmVzcG9uc2USFAoFdHhpZHMYASADKAlSBXR4aWRz');
+    $convert.base64Decode('ChhHZXRBZGRyZXNzU3BlbmRzUmVzcG9uc2USPgoHb3V0cHV0cxgCIAMoCzIkLndhbGxldG1hbm'
+        'FnZXIudjEuQWRkcmVzc1NwZW50T3V0cHV0UgdvdXRwdXRzSgQIARAC');
 
 @$core.Deprecated('Use broadcastElectrumTransactionRequestDescriptor instead')
 const BroadcastElectrumTransactionRequest$json = {
@@ -3789,6 +3810,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> WalletMana
   '.walletmanager.v1.AddressUnspentOutput': AddressUnspentOutput$json,
   '.walletmanager.v1.GetAddressSpendsRequest': GetAddressSpendsRequest$json,
   '.walletmanager.v1.GetAddressSpendsResponse': GetAddressSpendsResponse$json,
+  '.walletmanager.v1.AddressSpentOutput': AddressSpentOutput$json,
   '.walletmanager.v1.BroadcastElectrumTransactionRequest': BroadcastElectrumTransactionRequest$json,
   '.walletmanager.v1.BroadcastElectrumTransactionResponse': BroadcastElectrumTransactionResponse$json,
   '.walletmanager.v1.EnumerateHardwareDevicesRequest': EnumerateHardwareDevicesRequest$json,

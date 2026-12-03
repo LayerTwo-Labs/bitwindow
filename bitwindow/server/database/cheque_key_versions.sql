@@ -1,5 +1,5 @@
 CREATE TEMP TABLE cheque_outputs_copy AS
-SELECT cheque_id, txid, vout, value_sats, block_height FROM cheque_funding_outputs;
+SELECT cheque_id, txid, vout, value_sats, block_height, spent_txid FROM cheque_funding_outputs;
 
 DROP TABLE cheque_funding_outputs;
 ALTER TABLE cheques RENAME TO old_cheques;
@@ -45,11 +45,12 @@ CREATE TABLE cheque_funding_outputs (
     vout INTEGER NOT NULL,
     value_sats INTEGER NOT NULL,
     block_height INTEGER,
+    spent_txid TEXT,
     PRIMARY KEY (cheque_id, txid, vout)
 );
 
-INSERT INTO cheque_funding_outputs (cheque_id, txid, vout, value_sats, block_height)
-SELECT cheque_id, txid, vout, value_sats, block_height FROM cheque_outputs_copy;
+INSERT INTO cheque_funding_outputs (cheque_id, txid, vout, value_sats, block_height, spent_txid)
+SELECT cheque_id, txid, vout, value_sats, block_height, spent_txid FROM cheque_outputs_copy;
 
 DROP TABLE cheque_outputs_copy;
 

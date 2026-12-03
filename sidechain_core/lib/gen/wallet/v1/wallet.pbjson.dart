@@ -728,6 +728,8 @@ const Cheque$json = {
     {'1': 'private_key_wif', '3': 10, '4': 1, '5': 9, '9': 2, '10': 'privateKeyWif', '17': true},
     {'1': 'swept_txid', '3': 11, '4': 1, '5': 9, '9': 3, '10': 'sweptTxid', '17': true},
     {'1': 'swept_at', '3': 12, '4': 1, '5': 11, '6': '.google.protobuf.Timestamp', '9': 4, '10': 'sweptAt', '17': true},
+    {'1': 'cashed_sats', '3': 13, '4': 1, '5': 4, '10': 'cashedSats'},
+    {'1': 'on_check_sats', '3': 14, '4': 1, '5': 4, '10': 'onCheckSats'},
   ],
   '8': [
     {'1': '_actual_amount_sats'},
@@ -749,8 +751,10 @@ final $typed_data.Uint8List chequeDescriptor =
         'Lmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAVIIZnVuZGVkQXSIAQESKwoPcHJpdmF0ZV9rZX'
         'lfd2lmGAogASgJSAJSDXByaXZhdGVLZXlXaWaIAQESIgoKc3dlcHRfdHhpZBgLIAEoCUgDUglz'
         'd2VwdFR4aWSIAQESOgoIc3dlcHRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW'
-        '1wSARSB3N3ZXB0QXSIAQFCFQoTX2FjdHVhbF9hbW91bnRfc2F0c0IMCgpfZnVuZGVkX2F0QhIK'
-        'EF9wcml2YXRlX2tleV93aWZCDQoLX3N3ZXB0X3R4aWRCCwoJX3N3ZXB0X2F0');
+        '1wSARSB3N3ZXB0QXSIAQESHwoLY2FzaGVkX3NhdHMYDSABKARSCmNhc2hlZFNhdHMSIgoNb25f'
+        'Y2hlY2tfc2F0cxgOIAEoBFILb25DaGVja1NhdHNCFQoTX2FjdHVhbF9hbW91bnRfc2F0c0IMCg'
+        'pfZnVuZGVkX2F0QhIKEF9wcml2YXRlX2tleV93aWZCDQoLX3N3ZXB0X3R4aWRCCwoJX3N3ZXB0'
+        'X2F0');
 
 @$core.Deprecated('Use listChequesRequestDescriptor instead')
 const ListChequesRequest$json = {
@@ -796,33 +800,17 @@ final $typed_data.Uint8List checkChequeFundingRequestDescriptor =
 const CheckChequeFundingResponse$json = {
   '1': 'CheckChequeFundingResponse',
   '2': [
-    {'1': 'funded', '3': 1, '4': 1, '5': 8, '10': 'funded'},
-    {'1': 'actual_amount_sats', '3': 2, '4': 1, '5': 4, '10': 'actualAmountSats'},
-    {'1': 'funded_txids', '3': 3, '4': 3, '5': 9, '10': 'fundedTxids'},
-    {
-      '1': 'funded_at',
-      '3': 4,
-      '4': 1,
-      '5': 11,
-      '6': '.google.protobuf.Timestamp',
-      '9': 0,
-      '10': 'fundedAt',
-      '17': true
-    },
-    {'1': 'min_confirmations', '3': 5, '4': 1, '5': 13, '10': 'minConfirmations'},
+    {'1': 'cheque', '3': 6, '4': 1, '5': 11, '6': '.wallet.v1.Cheque', '10': 'cheque'},
   ],
-  '8': [
-    {'1': '_funded_at'},
+  '9': [
+    {'1': 1, '2': 6},
   ],
 };
 
 /// Descriptor for `CheckChequeFundingResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List checkChequeFundingResponseDescriptor =
-    $convert.base64Decode('ChpDaGVja0NoZXF1ZUZ1bmRpbmdSZXNwb25zZRIWCgZmdW5kZWQYASABKAhSBmZ1bmRlZBIsCh'
-        'JhY3R1YWxfYW1vdW50X3NhdHMYAiABKARSEGFjdHVhbEFtb3VudFNhdHMSIQoMZnVuZGVkX3R4'
-        'aWRzGAMgAygJUgtmdW5kZWRUeGlkcxI8CglmdW5kZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG'
-        '9idWYuVGltZXN0YW1wSABSCGZ1bmRlZEF0iAEBEisKEW1pbl9jb25maXJtYXRpb25zGAUgASgN'
-        'UhBtaW5Db25maXJtYXRpb25zQgwKCl9mdW5kZWRfYXQ=');
+    $convert.base64Decode('ChpDaGVja0NoZXF1ZUZ1bmRpbmdSZXNwb25zZRIpCgZjaGVxdWUYBiABKAsyES53YWxsZXQudj'
+        'EuQ2hlcXVlUgZjaGVxdWVKBAgBEAY=');
 
 @$core.Deprecated('Use previewSweepRequestDescriptor instead')
 const PreviewSweepRequest$json = {
@@ -851,6 +839,7 @@ const PreviewSweepResponse$json = {
     {'1': 'fee_sat_per_vbyte', '3': 5, '4': 1, '5': 4, '10': 'feeSatPerVbyte'},
     {'1': 'fee_sats', '3': 6, '4': 1, '5': 4, '10': 'feeSats'},
     {'1': 'receive_sats', '3': 7, '4': 1, '5': 4, '10': 'receiveSats'},
+    {'1': 'invalid_reason', '3': 8, '4': 1, '5': 9, '10': 'invalidReason'},
   ],
 };
 
@@ -861,7 +850,7 @@ final $typed_data.Uint8List previewSweepResponseDescriptor =
         'ZBIfCgthbW91bnRfc2F0cxgDIAEoBFIKYW1vdW50U2F0cxIhCgxvdXRwdXRfY291bnQYBCABKA'
         '1SC291dHB1dENvdW50EikKEWZlZV9zYXRfcGVyX3ZieXRlGAUgASgEUg5mZWVTYXRQZXJWYnl0'
         'ZRIZCghmZWVfc2F0cxgGIAEoBFIHZmVlU2F0cxIhCgxyZWNlaXZlX3NhdHMYByABKARSC3JlY2'
-        'VpdmVTYXRz');
+        'VpdmVTYXRzEiUKDmludmFsaWRfcmVhc29uGAggASgJUg1pbnZhbGlkUmVhc29u');
 
 @$core.Deprecated('Use sweepChequeRequestDescriptor instead')
 const SweepChequeRequest$json = {

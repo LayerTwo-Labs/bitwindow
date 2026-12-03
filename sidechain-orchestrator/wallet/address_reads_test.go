@@ -158,20 +158,24 @@ func TestAddressUnspentRefusesABadServer(t *testing.T) {
 	}
 }
 
-func TestAddressSpendsListsOnlySpendsOfTheAddress(t *testing.T) {
+func TestAddressSpendsListsEachSpentOutputOfTheAddress(t *testing.T) {
 	f := newAddressUnspentFixture(t)
-	spend := func(txid, from string) EsploraTx {
-		return EsploraTx{TxID: txid, Vin: []EsploraVin{{Prevout: &EsploraVout{ScriptPubKeyAddress: from}}}}
-	}
 	f.fake.txs[f.address] = []EsploraTx{
-		spend("spend", f.address),
-		spend("funding", "another-address"),
+		{TxID: "sweep", Vin: []EsploraVin{
+			{TxID: "funding-a", Vout: 1, Prevout: &EsploraVout{ScriptPubKeyAddress: f.address, Value: 60_000}},
+			{TxID: "other", Vout: 0, Prevout: &EsploraVout{ScriptPubKeyAddress: "another-address", Value: 5_000}},
+			{TxID: "funding-b", Vout: 0, Prevout: &EsploraVout{ScriptPubKeyAddress: f.address, Value: 40_000}},
+		}},
+		{TxID: "funding-a", Vin: []EsploraVin{{TxID: "parent", Prevout: &EsploraVout{ScriptPubKeyAddress: "another-address"}}}},
 		{TxID: "coinbase", Vin: []EsploraVin{{IsCoinbase: true}}},
 	}
 
-	txids, err := f.backend.AddressSpends(t.Context(), f.address)
+	spent, err := f.backend.AddressSpends(t.Context(), f.address)
 	require.NoError(t, err)
-	require.Equal(t, []string{"spend"}, txids)
+	require.Equal(t, []SpentOutput{
+		{TxID: "funding-a", Vout: 1, ValueSats: 60_000, SpentBy: "sweep"},
+		{TxID: "funding-b", Vout: 0, ValueSats: 40_000, SpentBy: "sweep"},
+	}, spent)
 
 	_, err = f.backend.AddressSpends(t.Context(), "not-an-address")
 	require.ErrorContains(t, err, "not valid on this network")

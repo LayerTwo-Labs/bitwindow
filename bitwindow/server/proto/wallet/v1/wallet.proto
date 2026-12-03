@@ -384,6 +384,10 @@ message Cheque {
   optional string private_key_wif = 10;
   optional string swept_txid = 11;
   optional google.protobuf.Timestamp swept_at = 12;
+  // Sats of the funding outputs that a transaction spent.
+  uint64 cashed_sats = 13;
+  // Sats that the check address holds now.
+  uint64 on_check_sats = 14;
 }
 
 message ListChequesRequest {
@@ -402,11 +406,9 @@ message CheckChequeFundingRequest {
 }
 
 message CheckChequeFundingResponse {
-  bool funded = 1;
-  uint64 actual_amount_sats = 2;
-  repeated string funded_txids = 3;
-  optional google.protobuf.Timestamp funded_at = 4;
-  uint32 min_confirmations = 5;
+  reserved 1 to 5;
+  // The cheque with the funding that the chain holds now.
+  Cheque cheque = 6;
 }
 
 // Script kind of the address a private key controls.
@@ -433,8 +435,10 @@ message PreviewSweepResponse {
   uint32 output_count = 4;
   uint64 fee_sat_per_vbyte = 5;
   uint64 fee_sats = 6;
-  // amount_sats minus fee_sats. Zero when the fee exceeds the balance.
+  // amount_sats minus fee_sats. Zero when no valid sweep exists.
   uint64 receive_sats = 7;
+  // Why no valid sweep of these coins exists. Empty when one exists.
+  string invalid_reason = 8;
 }
 
 message SweepChequeRequest {

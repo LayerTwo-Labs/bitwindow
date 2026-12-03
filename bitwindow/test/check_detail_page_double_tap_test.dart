@@ -33,6 +33,7 @@ class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
     expectedAmountSats: Int64(210000000),
     funded: funded,
     fundedTxids: funded ? ['ab' * 32] : [],
+    onCheckSats: Int64(funded ? 210000000 : 0),
     privateKeyWif: funded ? 'cVt4o7BGAig1UXywgGSmARhxMdzP5qvQsxKkSsc1XEkw3tDTQFpy' : null,
   );
 

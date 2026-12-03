@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"slices"
 	"sync"
 	"time"
 
@@ -285,19 +284,25 @@ func (e *ChequeEngine) legacyChequeRoot(seedHex string) (*hdkeychain.ExtendedKey
 		hdkeychain.HardenedKeyStart, hdkeychain.HardenedKeyStart + chequeAccount})
 }
 
-// ChequeFunding is what a cheque address holds.
+// ChequeFunding is what paid a cheque address. AmountSats is the sum of every
+// output that paid it, OnCheckSats the part that no transaction spent.
 type ChequeFunding struct {
-	Funded           bool
-	AmountSats       uint64
-	Txids            []string
-	MinConfirmations uint32
-	FundedAt         *time.Time
+	Funded      bool
+	AmountSats  uint64
+	OnCheckSats uint64
+	CashedSats  uint64
+	Txids       []string
+	FundedAt    *time.Time
 }
 
-// CheckFunding reads the coins at the cheque address and stores them. A cheque
-// with stored funds and no coins left becomes swept, or unfunded when no
-// transaction spent from it. A swept cheque becomes funded again only for a
-// coin that the sweep did not spend.
+// sweptExternally is the sweep txid of a cheque that a transaction from
+// outside this wallet emptied.
+const sweptExternally = "swept_externally"
+
+// CheckFunding reads every output that paid the cheque address, and stores
+// each one with the transaction that spends it. An output that left the chain
+// unspent, as a replaced funding transaction does, goes away. A cheque with
+// outputs and none unspent is swept.
 func (e *ChequeEngine) CheckFunding(ctx context.Context, cheque *cheques.Cheque) (ChequeFunding, error) {
 	log := zerolog.Ctx(ctx)
 
@@ -305,79 +310,111 @@ func (e *ChequeEngine) CheckFunding(ctx context.Context, cheque *cheques.Cheque)
 	if err != nil {
 		return ChequeFunding{}, connect.NewError(connect.CodeUnavailable, fmt.Errorf("query UTXOs of %s: %w", cheque.Address, err).Error()).WithCause(err)
 	}
+	stored := lo.Map(cheque.Outputs, func(out cheques.FundingOutput, _ int) cheques.FundingOutput {
+		// A sweep stored before spends were tracked spent every output it knew.
+		if out.SpentTxid == "" && cheque.SweptTxid != nil {
+			out.SpentTxid = *cheque.SweptTxid
+		}
+		return out
+	})
 
-	log.Debug().
-		Str("address", cheque.Address).
-		Int("utxo_count", len(utxos)).
-		Msg("check cheque funding: UTXOs found")
-
-	if cheque.SweptTxid != nil {
-		// A chain source can list a coin for a short time after its sweep.
-		swept, err := cheques.FundingOutpoints(ctx, e.db, cheque.ID)
+	ownSweep := lo.FromPtr(cheque.SweptTxid)
+	// Only a cheque that never held coins skips the spend history.
+	var spends []ChequeSpend
+	if len(stored) > 0 || len(utxos) > 0 || cheque.ActualAmountSats != nil {
+		spends, err = e.chain.AddressSpends(ctx, cheque.Address)
 		if err != nil {
-			return ChequeFunding{}, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+			return ChequeFunding{}, connect.NewError(connect.CodeUnavailable, fmt.Errorf("query spends of %s: %w", cheque.Address, err).Error()).WithCause(err)
 		}
-		utxos = lo.Reject(utxos, func(utxo ChequeUTXO, _ int) bool {
-			return slices.Contains(swept, fmt.Sprintf("%s:%d", utxo.TxID, utxo.Vout))
-		})
 	}
 
-	if len(utxos) == 0 {
-		if len(cheque.FundedTxids) > 0 && cheque.SweptTxid == nil {
-			spends, err := e.chain.AddressSpends(ctx, cheque.Address)
-			if err != nil {
-				return ChequeFunding{}, connect.NewError(connect.CodeUnavailable, fmt.Errorf("query spends of %s: %w", cheque.Address, err).Error()).WithCause(err)
-			}
-			log.Warn().
-				Str("address", cheque.Address).
-				Int64("id", cheque.ID).
-				Strs("spends", spends).
-				Msg("funded cheque has no UTXOs")
+	outputs := chequeOutputs(stored, utxos, spends, ownSweep)
+	onCheck := lo.SumBy(outputs, func(out cheques.FundingOutput) uint64 {
+		return lo.Ternary(out.SpentTxid == "", uint64(out.ValueSats), 0)
+	})
 
-			if len(spends) == 0 {
-				if err := cheques.ClearFunding(ctx, e.db, cheque.WalletID, cheque.ID); err != nil {
-					return ChequeFunding{}, connect.NewError(connect.CodeInternal, fmt.Errorf("clear cheque funding: %w", err).Error()).WithCause(err)
-				}
-				return ChequeFunding{}, nil
-			}
-			if err := cheques.UpdateSwept(ctx, e.db, cheque.WalletID, cheque.ID, "swept_externally"); err != nil {
-				return ChequeFunding{}, connect.NewError(connect.CodeInternal, fmt.Errorf("mark cheque swept: %w", err).Error()).WithCause(err)
-			}
+	var sweptTxid *string
+	if len(outputs) > 0 && onCheck == 0 {
+		sweptTxid = cheque.SweptTxid
+		if sweptTxid == nil {
+			sweptTxid = lo.ToPtr(sweptExternally)
 		}
-		return ChequeFunding{}, nil
 	}
 
-	funding := ChequeFunding{MinConfirmations: math.MaxUint32}
-	var outputs []cheques.FundingOutput
-	for _, utxo := range utxos {
-		funding.AmountSats += uint64(utxo.ValueSats)
-		if !slices.Contains(funding.Txids, utxo.TxID) {
-			funding.Txids = append(funding.Txids, utxo.TxID)
+	// A swept cheque from before output rows keeps its receipt when the chain
+	// holds no history for it.
+	keepLegacySweep := len(outputs) == 0 && len(stored) == 0 && cheque.SweptTxid != nil
+	if !keepLegacySweep {
+		if err := cheques.SyncFunding(ctx, e.db, cheque.WalletID, cheque.ID, outputs, sweptTxid); err != nil {
+			return ChequeFunding{}, connect.NewError(connect.CodeInternal, fmt.Errorf("store cheque funding: %w", err).Error()).WithCause(err)
 		}
-		outputs = append(outputs, cheques.FundingOutput{
-			Txid: utxo.TxID, Vout: utxo.Vout, ValueSats: utxo.ValueSats, BlockHeight: utxo.Height,
-		})
-		funding.MinConfirmations = min(funding.MinConfirmations, uint32(utxo.Confirmations))
 	}
-
-	if err := cheques.UpdateFunding(ctx, e.db, cheque.WalletID, cheque.ID, outputs, funding.AmountSats); err != nil {
-		return ChequeFunding{}, connect.NewError(connect.CodeInternal, fmt.Errorf("update funding: %w", err).Error()).WithCause(err)
-	}
-
-	log.Info().
-		Int64("id", cheque.ID).
-		Str("address", cheque.Address).
-		Uint64("amount_sats", funding.AmountSats).
-		Int("utxo_count", len(utxos)).
-		Msg("cheque funded")
 
 	updated, err := cheques.Get(ctx, e.db, cheque.WalletID, cheque.ID)
 	if err != nil {
 		return ChequeFunding{}, connect.NewError(connect.CodeInternal, fmt.Errorf("refetch cheque: %w", err).Error()).WithCause(err)
 	}
-	funding.Funded = updated.IsFunded()
-	funding.FundedAt = updated.FundedAt
-	return funding, nil
+
+	log.Debug().
+		Int64("id", cheque.ID).
+		Str("address", cheque.Address).
+		Int("outputs", len(outputs)).
+		Uint64("on_check_sats", updated.OnCheckSats()).
+		Uint64("cashed_sats", updated.CashedSats()).
+		Msg("cheque funding read")
+
+	return ChequeFunding{
+		Funded:      updated.IsFunded(),
+		AmountSats:  lo.FromPtr(updated.ActualAmountSats),
+		OnCheckSats: updated.OnCheckSats(),
+		CashedSats:  updated.CashedSats(),
+		Txids:       updated.FundedTxids,
+		FundedAt:    updated.FundedAt,
+	}, nil
+}
+
+// chequeOutputs merges the stored outputs of a cheque with what the chain
+// holds now. A spend on the chain or the own sweep marks an output spent. A
+// stored output that the chain neither holds nor spends goes away.
+func chequeOutputs(stored []cheques.FundingOutput, utxos []ChequeUTXO, spends []ChequeSpend, ownSweep string) []cheques.FundingOutput {
+	byOutpoint := map[string]cheques.FundingOutput{}
+	var order []string
+	put := func(out cheques.FundingOutput) {
+		key := out.Outpoint()
+		old, seen := byOutpoint[key]
+		if !seen {
+			order = append(order, key)
+		}
+		if out.BlockHeight == 0 {
+			out.BlockHeight = old.BlockHeight
+		}
+		if out.SpentTxid == "" {
+			out.SpentTxid = old.SpentTxid
+		}
+		byOutpoint[key] = out
+	}
+	for _, out := range stored {
+		// The chain can list the own sweep late; every other spend comes from the chain.
+		if out.SpentTxid != "" && out.SpentTxid == ownSweep {
+			put(out)
+		}
+	}
+	for _, s := range spends {
+		put(cheques.FundingOutput{Txid: s.TxID, Vout: s.Vout, ValueSats: s.ValueSats, SpentTxid: s.SpentBy})
+	}
+	for _, u := range utxos {
+		// A chain source can list a coin for a short time after its spend, so
+		// put keeps a known spend.
+		put(cheques.FundingOutput{Txid: u.TxID, Vout: u.Vout, ValueSats: u.ValueSats, BlockHeight: u.Height})
+	}
+	heights := lo.SliceToMap(stored, func(out cheques.FundingOutput) (string, uint32) { return out.Outpoint(), out.BlockHeight })
+	return lo.Map(order, func(key string, _ int) cheques.FundingOutput {
+		out := byOutpoint[key]
+		if out.BlockHeight == 0 {
+			out.BlockHeight = heights[key]
+		}
+		return out
+	})
 }
 
 // ChequeSweep is a broadcast sweep.
@@ -419,6 +456,10 @@ func (e *ChequeEngine) Sweep(
 		case err != nil:
 			return ChequeSweep{}, connect.NewError(connect.CodeInternal, fmt.Errorf("find cheque at %s: %w", source.Address, err).Error()).WithCause(err)
 		default:
+			// The stored outputs must match the chain before the sweep marks its spends.
+			if _, err := e.CheckFunding(ctx, cheque); err != nil {
+				return ChequeSweep{}, err
+			}
 			swept = append(swept, sweptCheque{cheque: cheque, source: source})
 		}
 	}

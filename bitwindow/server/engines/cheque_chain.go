@@ -18,12 +18,21 @@ type ChequeUTXO struct {
 	Height uint32
 }
 
+// ChequeSpend is an output that paid a cheque address, and the transaction
+// that spends it.
+type ChequeSpend struct {
+	TxID      string
+	Vout      int32
+	ValueSats int64
+	SpentBy   string
+}
+
 // ChequeChain is the chain access a cheque needs: reads of an address the
 // wallet does not own, a fee estimate, and a broadcast.
 type ChequeChain interface {
 	AddressUnspent(ctx context.Context, address string) ([]ChequeUTXO, error)
-	// AddressSpends lists the transactions that spend from an address.
-	AddressSpends(ctx context.Context, address string) ([]string, error)
+	// AddressSpends lists each output of an address that a transaction spends.
+	AddressSpends(ctx context.Context, address string) ([]ChequeSpend, error)
 	FeeRateSatPerVByte(ctx context.Context, confTarget int32) (float64, error)
 	Broadcast(ctx context.Context, txHex string) (string, error)
 }
@@ -54,8 +63,14 @@ func (c *ElectrumChequeChain) AddressUnspent(ctx context.Context, address string
 	}), nil
 }
 
-func (c *ElectrumChequeChain) AddressSpends(ctx context.Context, address string) ([]string, error) {
-	return c.engine.ChequeAddressSpends(ctx, address)
+func (c *ElectrumChequeChain) AddressSpends(ctx context.Context, address string) ([]ChequeSpend, error) {
+	spent, err := c.engine.ChequeAddressSpends(ctx, address)
+	if err != nil {
+		return nil, err
+	}
+	return lo.Map(spent, func(s *orchpb.AddressSpentOutput, _ int) ChequeSpend {
+		return ChequeSpend{TxID: s.Txid, Vout: s.Vout, ValueSats: s.ValueSats, SpentBy: s.SpentByTxid}
+	}), nil
 }
 
 // ConfirmedHeight is the block that holds a transaction with this many

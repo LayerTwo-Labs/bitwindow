@@ -2416,8 +2416,12 @@ type Cheque struct {
 	PrivateKeyWif      *string                `protobuf:"bytes,10,opt,name=private_key_wif,json=privateKeyWif,proto3,oneof" json:"private_key_wif,omitempty"`
 	SweptTxid          *string                `protobuf:"bytes,11,opt,name=swept_txid,json=sweptTxid,proto3,oneof" json:"swept_txid,omitempty"`
 	SweptAt            *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=swept_at,json=sweptAt,proto3,oneof" json:"swept_at,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Sats of the funding outputs that a transaction spent.
+	CashedSats uint64 `protobuf:"varint,13,opt,name=cashed_sats,json=cashedSats,proto3" json:"cashed_sats,omitempty"`
+	// Sats that the check address holds now.
+	OnCheckSats   uint64 `protobuf:"varint,14,opt,name=on_check_sats,json=onCheckSats,proto3" json:"on_check_sats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Cheque) Reset() {
@@ -2532,6 +2536,20 @@ func (x *Cheque) GetSweptAt() *timestamppb.Timestamp {
 		return x.SweptAt
 	}
 	return nil
+}
+
+func (x *Cheque) GetCashedSats() uint64 {
+	if x != nil {
+		return x.CashedSats
+	}
+	return 0
+}
+
+func (x *Cheque) GetOnCheckSats() uint64 {
+	if x != nil {
+		return x.OnCheckSats
+	}
+	return 0
 }
 
 type ListChequesRequest struct {
@@ -2684,14 +2702,11 @@ func (x *CheckChequeFundingRequest) GetId() int64 {
 }
 
 type CheckChequeFundingResponse struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Funded           bool                   `protobuf:"varint,1,opt,name=funded,proto3" json:"funded,omitempty"`
-	ActualAmountSats uint64                 `protobuf:"varint,2,opt,name=actual_amount_sats,json=actualAmountSats,proto3" json:"actual_amount_sats,omitempty"`
-	FundedTxids      []string               `protobuf:"bytes,3,rep,name=funded_txids,json=fundedTxids,proto3" json:"funded_txids,omitempty"`
-	FundedAt         *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=funded_at,json=fundedAt,proto3,oneof" json:"funded_at,omitempty"`
-	MinConfirmations uint32                 `protobuf:"varint,5,opt,name=min_confirmations,json=minConfirmations,proto3" json:"min_confirmations,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The cheque with the funding that the chain holds now.
+	Cheque        *Cheque `protobuf:"bytes,6,opt,name=cheque,proto3" json:"cheque,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CheckChequeFundingResponse) Reset() {
@@ -2724,39 +2739,11 @@ func (*CheckChequeFundingResponse) Descriptor() ([]byte, []int) {
 	return file_wallet_v1_wallet_proto_rawDescGZIP(), []int{40}
 }
 
-func (x *CheckChequeFundingResponse) GetFunded() bool {
+func (x *CheckChequeFundingResponse) GetCheque() *Cheque {
 	if x != nil {
-		return x.Funded
-	}
-	return false
-}
-
-func (x *CheckChequeFundingResponse) GetActualAmountSats() uint64 {
-	if x != nil {
-		return x.ActualAmountSats
-	}
-	return 0
-}
-
-func (x *CheckChequeFundingResponse) GetFundedTxids() []string {
-	if x != nil {
-		return x.FundedTxids
+		return x.Cheque
 	}
 	return nil
-}
-
-func (x *CheckChequeFundingResponse) GetFundedAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.FundedAt
-	}
-	return nil
-}
-
-func (x *CheckChequeFundingResponse) GetMinConfirmations() uint32 {
-	if x != nil {
-		return x.MinConfirmations
-	}
-	return 0
 }
 
 type PreviewSweepRequest struct {
@@ -2831,8 +2818,10 @@ type PreviewSweepResponse struct {
 	OutputCount    uint32           `protobuf:"varint,4,opt,name=output_count,json=outputCount,proto3" json:"output_count,omitempty"`
 	FeeSatPerVbyte uint64           `protobuf:"varint,5,opt,name=fee_sat_per_vbyte,json=feeSatPerVbyte,proto3" json:"fee_sat_per_vbyte,omitempty"`
 	FeeSats        uint64           `protobuf:"varint,6,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
-	// amount_sats minus fee_sats. Zero when the fee exceeds the balance.
-	ReceiveSats   uint64 `protobuf:"varint,7,opt,name=receive_sats,json=receiveSats,proto3" json:"receive_sats,omitempty"`
+	// amount_sats minus fee_sats. Zero when no valid sweep exists.
+	ReceiveSats uint64 `protobuf:"varint,7,opt,name=receive_sats,json=receiveSats,proto3" json:"receive_sats,omitempty"`
+	// Why no valid sweep of these coins exists. Empty when one exists.
+	InvalidReason string `protobuf:"bytes,8,opt,name=invalid_reason,json=invalidReason,proto3" json:"invalid_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2914,6 +2903,13 @@ func (x *PreviewSweepResponse) GetReceiveSats() uint64 {
 		return x.ReceiveSats
 	}
 	return 0
+}
+
+func (x *PreviewSweepResponse) GetInvalidReason() string {
+	if x != nil {
+		return x.InvalidReason
+	}
+	return ""
 }
 
 type SweepChequeRequest struct {
@@ -4626,7 +4622,7 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\x03R\x02id\"E\n" +
 	"\x1bGetChequePrivateKeyResponse\x12&\n" +
-	"\x0fprivate_key_wif\x18\x01 \x01(\tR\rprivateKeyWif\"\xd8\x04\n" +
+	"\x0fprivate_key_wif\x18\x01 \x01(\tR\rprivateKeyWif\"\x9d\x05\n" +
 	"\x06Cheque\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12)\n" +
 	"\x10derivation_index\x18\x02 \x01(\rR\x0fderivationIndex\x12\x18\n" +
@@ -4642,7 +4638,10 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	" \x01(\tH\x02R\rprivateKeyWif\x88\x01\x01\x12\"\n" +
 	"\n" +
 	"swept_txid\x18\v \x01(\tH\x03R\tsweptTxid\x88\x01\x01\x12:\n" +
-	"\bswept_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampH\x04R\asweptAt\x88\x01\x01B\x15\n" +
+	"\bswept_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampH\x04R\asweptAt\x88\x01\x01\x12\x1f\n" +
+	"\vcashed_sats\x18\r \x01(\x04R\n" +
+	"cashedSats\x12\"\n" +
+	"\ron_check_sats\x18\x0e \x01(\x04R\vonCheckSatsB\x15\n" +
 	"\x13_actual_amount_satsB\f\n" +
 	"\n" +
 	"_funded_atB\x12\n" +
@@ -4657,19 +4656,13 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	"scan_error\x18\x02 \x01(\tR\tscanError\"H\n" +
 	"\x19CheckChequeFundingRequest\x12\x1b\n" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\x03R\x02id\"\xfe\x01\n" +
-	"\x1aCheckChequeFundingResponse\x12\x16\n" +
-	"\x06funded\x18\x01 \x01(\bR\x06funded\x12,\n" +
-	"\x12actual_amount_sats\x18\x02 \x01(\x04R\x10actualAmountSats\x12!\n" +
-	"\ffunded_txids\x18\x03 \x03(\tR\vfundedTxids\x12<\n" +
-	"\tfunded_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampH\x00R\bfundedAt\x88\x01\x01\x12+\n" +
-	"\x11min_confirmations\x18\x05 \x01(\rR\x10minConfirmationsB\f\n" +
-	"\n" +
-	"_funded_at\"\x99\x01\n" +
+	"\x02id\x18\x02 \x01(\x03R\x02id\"M\n" +
+	"\x1aCheckChequeFundingResponse\x12)\n" +
+	"\x06cheque\x18\x06 \x01(\v2\x11.wallet.v1.ChequeR\x06chequeJ\x04\b\x01\x10\x06\"\x99\x01\n" +
 	"\x13PreviewSweepRequest\x12&\n" +
 	"\x0fprivate_key_wif\x18\x01 \x01(\tR\rprivateKeyWif\x12)\n" +
 	"\x11fee_sat_per_vbyte\x18\x02 \x01(\x04R\x0efeeSatPerVbyte\x12/\n" +
-	"\x13destination_address\x18\x03 \x01(\tR\x12destinationAddress\"\x9d\x02\n" +
+	"\x13destination_address\x18\x03 \x01(\tR\x12destinationAddress\"\xc4\x02\n" +
 	"\x14PreviewSweepResponse\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12>\n" +
 	"\faddress_kind\x18\x02 \x01(\x0e2\x1b.wallet.v1.SweepAddressKindR\vaddressKind\x12\x1f\n" +
@@ -4678,7 +4671,8 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	"\foutput_count\x18\x04 \x01(\rR\voutputCount\x12)\n" +
 	"\x11fee_sat_per_vbyte\x18\x05 \x01(\x04R\x0efeeSatPerVbyte\x12\x19\n" +
 	"\bfee_sats\x18\x06 \x01(\x04R\afeeSats\x12!\n" +
-	"\freceive_sats\x18\a \x01(\x04R\vreceiveSats\"\xb5\x01\n" +
+	"\freceive_sats\x18\a \x01(\x04R\vreceiveSats\x12%\n" +
+	"\x0einvalid_reason\x18\b \x01(\tR\rinvalidReason\"\xb5\x01\n" +
 	"\x12SweepChequeRequest\x12\x1b\n" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\x12&\n" +
 	"\x0fprivate_key_wif\x18\x02 \x01(\tR\rprivateKeyWif\x12/\n" +
@@ -4969,7 +4963,7 @@ var file_wallet_v1_wallet_proto_depIdxs = []int32{
 	70, // 18: wallet.v1.Cheque.funded_at:type_name -> google.protobuf.Timestamp
 	70, // 19: wallet.v1.Cheque.swept_at:type_name -> google.protobuf.Timestamp
 	39, // 20: wallet.v1.ListChequesResponse.cheques:type_name -> wallet.v1.Cheque
-	70, // 21: wallet.v1.CheckChequeFundingResponse.funded_at:type_name -> google.protobuf.Timestamp
+	39, // 21: wallet.v1.CheckChequeFundingResponse.cheque:type_name -> wallet.v1.Cheque
 	1,  // 22: wallet.v1.PreviewSweepResponse.address_kind:type_name -> wallet.v1.SweepAddressKind
 	69, // 23: wallet.v1.GetUTXOMetadataResponse.metadata:type_name -> wallet.v1.GetUTXOMetadataResponse.MetadataEntry
 	2,  // 24: wallet.v1.SetCoinSelectionStrategyRequest.strategy:type_name -> wallet.v1.CoinSelectionStrategy
@@ -5057,7 +5051,6 @@ func file_wallet_v1_wallet_proto_init() {
 	}
 	file_wallet_v1_wallet_proto_msgTypes[11].OneofWrappers = []any{}
 	file_wallet_v1_wallet_proto_msgTypes[36].OneofWrappers = []any{}
-	file_wallet_v1_wallet_proto_msgTypes[40].OneofWrappers = []any{}
 	file_wallet_v1_wallet_proto_msgTypes[47].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

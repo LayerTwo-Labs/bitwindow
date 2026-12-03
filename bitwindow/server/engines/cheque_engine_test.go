@@ -263,7 +263,8 @@ func TestChequeEngineCheckFunding(t *testing.T) {
 		assert.True(t, funding.Funded)
 		assert.Equal(t, uint64(100_000), funding.AmountSats)
 		assert.Equal(t, []string{utxos[0].TxID}, funding.Txids)
-		assert.Equal(t, uint32(2), funding.MinConfirmations)
+		assert.Equal(t, uint64(100_000), funding.OnCheckSats)
+		assert.Zero(t, funding.CashedSats)
 		assert.NotNil(t, funding.FundedAt)
 
 		stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
@@ -290,11 +291,14 @@ func TestChequeEngineCheckFunding(t *testing.T) {
 			cheque, err = cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
 			require.NoError(t, err)
 			delete(chain.funded, cheque.Address)
-			chain.spends = map[string][]string{cheque.Address: {"cashed"}}
+			coin := testUTXOs()[0]
+			chain.spends = map[string][]ChequeSpend{cheque.Address: {{TxID: coin.TxID, Vout: coin.Vout, ValueSats: coin.ValueSats, SpentBy: "cashed"}}}
 
 			funding, err := engine.CheckFunding(t.Context(), cheque)
 			require.NoError(t, err)
-			assert.False(t, funding.Funded)
+			assert.Equal(t, uint64(100_000), funding.AmountSats)
+			assert.Equal(t, uint64(100_000), funding.CashedSats)
+			assert.Zero(t, funding.OnCheckSats)
 
 			stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
 			require.NoError(t, err)
@@ -341,6 +345,234 @@ func TestChequeEngineCheckFunding(t *testing.T) {
 			assert.Equal(t, uint64(100_000), *get().ActualAmountSats)
 		})
 	}
+
+	t.Run("a part spend from outside keeps the check funded and shows the cashed sats", func(t *testing.T) {
+		t.Parallel()
+
+		chain := &fakeChain{funded: map[string][]ChequeUTXO{}}
+		engine := testChequeEngine(t, chain)
+		cheque := newCheque(t, engine, 100_000)
+		big := ChequeUTXO{TxID: "aa" + strings.Repeat("0", 62), Vout: 0, ValueSats: 60_000, Height: 101}
+		small := ChequeUTXO{TxID: "bb" + strings.Repeat("0", 62), Vout: 1, ValueSats: 40_000, Height: 101}
+		chain.funded[cheque.Address] = []ChequeUTXO{big, small}
+		_, err := engine.CheckFunding(t.Context(), cheque)
+		require.NoError(t, err)
+
+		chain.funded[cheque.Address] = []ChequeUTXO{big}
+		chain.spends = map[string][]ChequeSpend{cheque.Address: {{TxID: small.TxID, Vout: 1, ValueSats: 40_000, SpentBy: "outside"}}}
+		stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+		require.NoError(t, err)
+		funding, err := engine.CheckFunding(t.Context(), stored)
+		require.NoError(t, err)
+
+		assert.True(t, funding.Funded)
+		assert.Equal(t, uint64(100_000), funding.AmountSats)
+		assert.Equal(t, uint64(60_000), funding.OnCheckSats)
+		assert.Equal(t, uint64(40_000), funding.CashedSats)
+		stored, err = cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+		require.NoError(t, err)
+		assert.Nil(t, stored.SweptTxid)
+		assert.Equal(t, []cheques.FundingOutput{
+			{Txid: big.TxID, Vout: 0, ValueSats: 60_000, BlockHeight: 101},
+			{Txid: small.TxID, Vout: 1, ValueSats: 40_000, BlockHeight: 101, SpentTxid: "outside"},
+		}, stored.Outputs)
+	})
+
+	t.Run("a new coin after a sweep keeps the cashed sats", func(t *testing.T) {
+		t.Parallel()
+
+		chain := &fakeChain{funded: map[string][]ChequeUTXO{}}
+		engine := testChequeEngine(t, chain)
+		cheque := newCheque(t, engine, 50_000)
+		first := ChequeUTXO{TxID: "cc" + strings.Repeat("0", 62), ValueSats: 50_000}
+		chain.funded[cheque.Address] = []ChequeUTXO{first}
+		_, err := engine.CheckFunding(t.Context(), cheque)
+		require.NoError(t, err)
+		chain.funded[cheque.Address] = nil
+		chain.spends = map[string][]ChequeSpend{cheque.Address: {{TxID: first.TxID, ValueSats: 50_000, SpentBy: "outside"}}}
+		stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+		require.NoError(t, err)
+		_, err = engine.CheckFunding(t.Context(), stored)
+		require.NoError(t, err)
+
+		again := ChequeUTXO{TxID: "dd" + strings.Repeat("0", 62), ValueSats: 30_000}
+		chain.funded[cheque.Address] = []ChequeUTXO{again}
+		stored, err = cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+		require.NoError(t, err)
+		funding, err := engine.CheckFunding(t.Context(), stored)
+		require.NoError(t, err)
+
+		assert.True(t, funding.Funded)
+		assert.Equal(t, uint64(80_000), funding.AmountSats)
+		assert.Equal(t, uint64(30_000), funding.OnCheckSats)
+		assert.Equal(t, uint64(50_000), funding.CashedSats)
+		stored, err = cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+		require.NoError(t, err)
+		assert.Nil(t, stored.SweptTxid)
+	})
+
+	t.Run("a replaced funding transaction leaves the check", func(t *testing.T) {
+		t.Parallel()
+
+		chain := &fakeChain{funded: map[string][]ChequeUTXO{}}
+		engine := testChequeEngine(t, chain)
+		cheque := newCheque(t, engine, 110_000)
+		replaced := ChequeUTXO{TxID: "ee" + strings.Repeat("0", 62), ValueSats: 110_000}
+		chain.funded[cheque.Address] = []ChequeUTXO{replaced}
+		_, err := engine.CheckFunding(t.Context(), cheque)
+		require.NoError(t, err)
+
+		bump := ChequeUTXO{TxID: "ff" + strings.Repeat("0", 62), ValueSats: 110_000, Height: 102}
+		chain.funded[cheque.Address] = []ChequeUTXO{bump}
+		stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+		require.NoError(t, err)
+		funding, err := engine.CheckFunding(t.Context(), stored)
+		require.NoError(t, err)
+
+		assert.Equal(t, []string{bump.TxID}, funding.Txids)
+		assert.Equal(t, uint64(110_000), funding.AmountSats)
+		assert.Zero(t, funding.CashedSats)
+	})
+
+	t.Run("a replaced outside spend puts the output back on the check", func(t *testing.T) {
+		t.Parallel()
+
+		chain := &fakeChain{funded: map[string][]ChequeUTXO{}}
+		engine := testChequeEngine(t, chain)
+		cheque := newCheque(t, engine, 100_000)
+		big := ChequeUTXO{TxID: "a1" + strings.Repeat("0", 62), ValueSats: 60_000}
+		small := ChequeUTXO{TxID: "b1" + strings.Repeat("0", 62), Vout: 1, ValueSats: 40_000}
+		read := func() *cheques.Cheque {
+			stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+			require.NoError(t, err)
+			return stored
+		}
+		chain.funded[cheque.Address] = []ChequeUTXO{big, small}
+		_, err := engine.CheckFunding(t.Context(), cheque)
+		require.NoError(t, err)
+		chain.funded[cheque.Address] = []ChequeUTXO{big}
+		chain.spends = map[string][]ChequeSpend{cheque.Address: {{TxID: small.TxID, Vout: 1, ValueSats: 40_000, SpentBy: "outside"}}}
+		_, err = engine.CheckFunding(t.Context(), read())
+		require.NoError(t, err)
+
+		chain.funded[cheque.Address] = []ChequeUTXO{big, small}
+		chain.spends = nil
+		stored := read()
+		require.Equal(t, uint64(40_000), stored.CashedSats())
+		funding, err := engine.CheckFunding(t.Context(), stored)
+		require.NoError(t, err)
+
+		assert.Equal(t, uint64(100_000), funding.OnCheckSats)
+		assert.Zero(t, funding.CashedSats)
+	})
+
+	for _, tt := range []struct {
+		name   string
+		spends []ChequeSpend
+		cashed uint64
+	}{
+		{name: "a legacy swept cheque gets its outputs from the chain", spends: []ChequeSpend{{TxID: "legacy", ValueSats: 100_000, SpentBy: "sweep"}}, cashed: 100_000},
+		{name: "a legacy swept cheque with no chain history keeps its receipt", cashed: 100_000},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			chain := &fakeChain{funded: map[string][]ChequeUTXO{}}
+			engine := testChequeEngine(t, chain)
+			cheque := newCheque(t, engine, 100_000)
+			_, err := engine.db.ExecContext(t.Context(), `
+				UPDATE cheques SET actual_amount_sats = 100000, funded_txid = 'legacy', funded_at = CURRENT_TIMESTAMP,
+				    swept_txid = 'sweep', swept_at = CURRENT_TIMESTAMP
+				WHERE id = ?`, cheque.ID)
+			require.NoError(t, err)
+			chain.spends = map[string][]ChequeSpend{cheque.Address: tt.spends}
+			stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+			require.NoError(t, err)
+
+			funding, err := engine.CheckFunding(t.Context(), stored)
+			require.NoError(t, err)
+
+			assert.Equal(t, uint64(100_000), funding.AmountSats)
+			assert.Equal(t, tt.cashed, funding.CashedSats)
+			assert.Equal(t, []string{"legacy"}, funding.Txids)
+			stored, err = cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+			require.NoError(t, err)
+			require.NotNil(t, stored.SweptTxid)
+			assert.Equal(t, "sweep", *stored.SweptTxid)
+		})
+	}
+
+	t.Run("an outside spend of a replaced funding leaves the check", func(t *testing.T) {
+		t.Parallel()
+
+		chain := &fakeChain{funded: map[string][]ChequeUTXO{}}
+		engine := testChequeEngine(t, chain)
+		cheque := newCheque(t, engine, 100_000)
+		replaced := ChequeUTXO{TxID: "f6" + strings.Repeat("0", 62), ValueSats: 100_000}
+		chain.funded[cheque.Address] = []ChequeUTXO{replaced}
+		_, err := engine.CheckFunding(t.Context(), cheque)
+		require.NoError(t, err)
+		chain.funded[cheque.Address] = nil
+		chain.spends = map[string][]ChequeSpend{cheque.Address: {{TxID: replaced.TxID, ValueSats: 100_000, SpentBy: "child"}}}
+		stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+		require.NoError(t, err)
+		_, err = engine.CheckFunding(t.Context(), stored)
+		require.NoError(t, err)
+
+		bump := ChequeUTXO{TxID: "a7" + strings.Repeat("0", 62), ValueSats: 100_000}
+		chain.funded[cheque.Address] = []ChequeUTXO{bump}
+		chain.spends = nil
+		stored, err = cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+		require.NoError(t, err)
+		funding, err := engine.CheckFunding(t.Context(), stored)
+		require.NoError(t, err)
+
+		assert.Equal(t, uint64(100_000), funding.AmountSats)
+		assert.Zero(t, funding.CashedSats)
+		assert.Equal(t, []string{bump.TxID}, funding.Txids)
+	})
+
+	t.Run("a first read after a part spend counts the spent output", func(t *testing.T) {
+		t.Parallel()
+
+		chain := &fakeChain{funded: map[string][]ChequeUTXO{}}
+		engine := testChequeEngine(t, chain)
+		cheque := newCheque(t, engine, 100_000)
+		chain.funded[cheque.Address] = []ChequeUTXO{{TxID: "d4" + strings.Repeat("0", 62), ValueSats: 60_000}}
+		chain.spends = map[string][]ChequeSpend{cheque.Address: {{TxID: "e5" + strings.Repeat("0", 62), ValueSats: 40_000, SpentBy: "outside"}}}
+
+		funding, err := engine.CheckFunding(t.Context(), cheque)
+		require.NoError(t, err)
+
+		assert.True(t, funding.Funded)
+		assert.Equal(t, uint64(100_000), funding.AmountSats)
+		assert.Equal(t, uint64(40_000), funding.CashedSats)
+		assert.Equal(t, uint64(60_000), funding.OnCheckSats)
+	})
+
+	t.Run("a new payment to a legacy swept cheque keeps the old cash", func(t *testing.T) {
+		t.Parallel()
+
+		chain := &fakeChain{funded: map[string][]ChequeUTXO{}}
+		engine := testChequeEngine(t, chain)
+		cheque := newCheque(t, engine, 100_000)
+		_, err := engine.db.ExecContext(t.Context(), `
+			UPDATE cheques SET actual_amount_sats = 100000, funded_txid = 'legacy', funded_at = CURRENT_TIMESTAMP,
+			    swept_txid = 'sweep', swept_at = CURRENT_TIMESTAMP
+			WHERE id = ?`, cheque.ID)
+		require.NoError(t, err)
+		chain.funded[cheque.Address] = []ChequeUTXO{{TxID: "c3" + strings.Repeat("0", 62), ValueSats: 30_000}}
+		chain.spends = map[string][]ChequeSpend{cheque.Address: {{TxID: "legacy", ValueSats: 100_000, SpentBy: "sweep"}}}
+		stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+		require.NoError(t, err)
+
+		funding, err := engine.CheckFunding(t.Context(), stored)
+		require.NoError(t, err)
+
+		assert.Equal(t, uint64(130_000), funding.AmountSats)
+		assert.Equal(t, uint64(100_000), funding.CashedSats)
+		assert.Equal(t, uint64(30_000), funding.OnCheckSats)
+	})
 
 	t.Run("an empty address of an unfunded cheque stays open", func(t *testing.T) {
 		t.Parallel()
@@ -404,6 +636,58 @@ func TestChequeEngineSweep(t *testing.T) {
 		require.NotNil(t, stored.SweptTxid)
 		assert.Equal(t, "txid", *stored.SweptTxid)
 	})
+
+	for _, tt := range []struct {
+		name       string
+		stored     []cheques.FundingOutput
+		spends     []ChequeSpend
+		wantOuts   []cheques.FundingOutput
+		wantAmount uint64
+	}{
+		{
+			name:       "a sweep after a replaced funding counts only the replacement",
+			stored:     []cheques.FundingOutput{{Txid: "aa" + strings.Repeat("1", 62), ValueSats: 100_000}},
+			wantOuts:   []cheques.FundingOutput{{Txid: testUTXOs()[0].TxID, ValueSats: 100_000, SpentTxid: "txid"}},
+			wantAmount: 100_000,
+		},
+		{
+			name:   "a sweep after an outside spend keeps the outside spend",
+			stored: []cheques.FundingOutput{{Txid: "aa" + strings.Repeat("1", 62), ValueSats: 40_000}, {Txid: testUTXOs()[0].TxID, ValueSats: 100_000}},
+			spends: []ChequeSpend{{TxID: "aa" + strings.Repeat("1", 62), ValueSats: 40_000, SpentBy: "outside"}},
+			wantOuts: []cheques.FundingOutput{
+				{Txid: testUTXOs()[0].TxID, ValueSats: 100_000, SpentTxid: "txid"},
+				{Txid: "aa" + strings.Repeat("1", 62), ValueSats: 40_000, SpentTxid: "outside"},
+			},
+			wantAmount: 140_000,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			chain := &fakeChain{funded: map[string][]ChequeUTXO{}}
+			engine := testChequeEngine(t, chain)
+			address, err := engine.DeriveChequeAddress(t.Context(), chequeWalletID, 0)
+			require.NoError(t, err)
+			id, err := cheques.Create(t.Context(), engine.db, chequeWalletID, 0, 100_000, address)
+			require.NoError(t, err)
+			require.NoError(t, cheques.UpdateFunding(t.Context(), engine.db, chequeWalletID, id, tt.stored, 100_000))
+			chain.funded[address] = testUTXOs()
+			chain.spends = map[string][]ChequeSpend{address: tt.spends}
+			wifStr, err := engine.DeriveChequePrivateKey(t.Context(), chequeWalletID, 0)
+			require.NoError(t, err)
+			wif, err := btcutil.DecodeWIF(wifStr)
+			require.NoError(t, err)
+
+			_, err = engine.Sweep(t.Context(), wif, destination(t), 0)
+			require.NoError(t, err)
+
+			stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, id)
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantOuts, stored.Outputs)
+			assert.Equal(t, tt.wantAmount, *stored.ActualAmountSats)
+			assert.Equal(t, tt.wantAmount, stored.CashedSats())
+		})
+	}
 
 	for _, tt := range []struct {
 		name        string

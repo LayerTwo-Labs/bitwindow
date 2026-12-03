@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/txscript"
@@ -83,8 +82,18 @@ func checkedOutputValue(tx *wire.MsgTx, txid string, vout int, pkScript []byte) 
 	return out.Value, nil
 }
 
-// AddressSpends lists the txids that spend from address, unconfirmed included.
-func (p *ElectrumBackend) AddressSpends(ctx context.Context, address string) ([]string, error) {
+// SpentOutput is an output that paid an address, and the transaction that
+// spends it.
+type SpentOutput struct {
+	TxID      string
+	Vout      int
+	ValueSats int64
+	SpentBy   string
+}
+
+// AddressSpends lists each output of address that a transaction spends,
+// unconfirmed spends included.
+func (p *ElectrumBackend) AddressSpends(ctx context.Context, address string) ([]SpentOutput, error) {
 	if _, err := btcutil.DecodeAddress(address, p.params()); err != nil {
 		return nil, fmt.Errorf("address %s is not valid on this network: %w", address, err)
 	}
@@ -92,15 +101,16 @@ func (p *ElectrumBackend) AddressSpends(ctx context.Context, address string) ([]
 	if err != nil {
 		return nil, err
 	}
-	var txids []string
+	var spent []SpentOutput
 	for _, tx := range history {
-		if slices.ContainsFunc(tx.Vin, func(in EsploraVin) bool {
-			return in.Prevout != nil && in.Prevout.ScriptPubKeyAddress == address
-		}) {
-			txids = append(txids, tx.TxID)
+		for _, in := range tx.Vin {
+			if in.Prevout == nil || in.Prevout.ScriptPubKeyAddress != address {
+				continue
+			}
+			spent = append(spent, SpentOutput{TxID: in.TxID, Vout: in.Vout, ValueSats: in.Prevout.Value, SpentBy: tx.TxID})
 		}
 	}
-	return txids, nil
+	return spent, nil
 }
 
 // BroadcastRaw sends a signed transaction over the electrum chain source,
@@ -120,7 +130,7 @@ func (e *WalletEngine) AddressUnspent(ctx context.Context, address string) ([]UT
 }
 
 // AddressSpends routes to the electrum backend, as AddressUnspent does.
-func (e *WalletEngine) AddressSpends(ctx context.Context, address string) ([]string, error) {
+func (e *WalletEngine) AddressSpends(ctx context.Context, address string) ([]SpentOutput, error) {
 	eb, err := e.electrumBackend()
 	if err != nil {
 		return nil, err

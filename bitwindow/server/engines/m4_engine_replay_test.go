@@ -669,6 +669,7 @@ func TestM4UpgradeRestoresTheLastBundleVote(t *testing.T) {
 		DROP TABLE cn_reactions;
 		DROP TABLE consolidation_runs;
 		DROP TABLE consolidation_coins;
+		ALTER TABLE cheque_funding_outputs DROP COLUMN spent_txid;
 		UPDATE withdrawal_bundles
 		SET work_score = 1, blocks_left = 0, last_updated_height = 110,
 		    status = 'failed', status_stamped = 1;

@@ -429,7 +429,10 @@ func TestRecordSweepStoresWhatTheSweepSpent(t *testing.T) {
 	assert.Equal(t, sweep, *cheque.SweptTxid)
 	assert.NotNil(t, cheque.FundedAt)
 
-	outpoints, err := cheques.FundingOutpoints(ctx, db, id)
-	require.NoError(t, err)
-	assert.ElementsMatch(t, []string{first + ":0", late + ":1"}, outpoints)
+	assert.Equal(t, []cheques.FundingOutput{
+		{Txid: first, ValueSats: 1000, BlockHeight: 101, SpentTxid: sweep},
+		{Txid: late, Vout: 1, ValueSats: 500, SpentTxid: sweep},
+	}, cheque.Outputs)
+	assert.EqualValues(t, 1500, cheque.CashedSats())
+	assert.Zero(t, cheque.OnCheckSats())
 }

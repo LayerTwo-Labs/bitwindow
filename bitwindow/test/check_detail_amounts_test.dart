@@ -17,17 +17,22 @@ const _address = 'bcrt1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
 const _wif = 'cVt4o7BGAig1UXywgGSmARhxMdzP5qvQsxKkSsc1XEkw3tDTQFpy';
 const _sweepTxid = 'c9aea9a2c6ff091e4d48104a56bb87eede57d6f0f76fb7507e3001714685b132';
 
-bwpb.Cheque _check({int? onCheck, String? sweptTxid}) => bwpb.Cheque(
-  id: Int64(1),
-  derivationIndex: 1,
-  address: _address,
-  expectedAmountSats: Int64(200000),
-  actualAmountSats: onCheck == null ? null : Int64(onCheck),
-  funded: onCheck != null && onCheck >= 200000,
-  fundedTxids: onCheck == null ? [] : ['ab' * 32],
-  privateKeyWif: onCheck == null ? null : _wif,
-  sweptTxid: sweptTxid,
-);
+bwpb.Cheque _check({int? onCheck, int cashed = 0, String? sweptTxid}) {
+  final paid = onCheck == null ? null : onCheck + cashed;
+  return bwpb.Cheque(
+    id: Int64(1),
+    derivationIndex: 1,
+    address: _address,
+    expectedAmountSats: Int64(200000),
+    actualAmountSats: paid == null ? null : Int64(paid),
+    funded: paid != null && paid >= 200000,
+    fundedTxids: onCheck == null ? [] : ['ab' * 32],
+    privateKeyWif: onCheck == null ? null : _wif,
+    sweptTxid: sweptTxid,
+    cashedSats: Int64(sweptTxid == null ? cashed : paid ?? 0),
+    onCheckSats: Int64(sweptTxid == null ? onCheck ?? 0 : 0),
+  );
+}
 
 class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
   _FakeCheckProvider(this.check);
@@ -135,6 +140,16 @@ void main() {
     await pumpCheck(tester, _check(onCheck: 210000));
 
     expect(rowValue(tester, 'On the check'), '0.00210000 BTC');
+    expect(find.text('Still to fund'), findsNothing);
+    expect(find.text('Fund the Rest with Wallet'), findsNothing);
+    expect(find.text('Sweep Check to Wallet'), findsOneWidget);
+  });
+
+  testWidgets('a check cashed in part shows the cashed sats and asks for no more', (tester) async {
+    await pumpCheck(tester, _check(onCheck: 120000, cashed: 80000));
+
+    expect(rowValue(tester, 'Cashed'), '0.00080000 BTC');
+    expect(rowValue(tester, 'On the check'), '0.00120000 BTC');
     expect(find.text('Still to fund'), findsNothing);
     expect(find.text('Fund the Rest with Wallet'), findsNothing);
     expect(find.text('Sweep Check to Wallet'), findsOneWidget);

@@ -33,8 +33,8 @@ func TestChequeVersionMigration(t *testing.T) {
 					VALUES (1, 'wallet', 0, 1000, 'old-address', 'receipt-a,receipt-b', 1200,
 						'2026-01-01 00:00:00', '2026-01-02 00:00:00', 'sweep', '2026-01-03 00:00:00'),
 						(40, 'wallet', 25, 2000, 'deleted-address', NULL, NULL, '2026-01-01 00:00:00', NULL, NULL, NULL);
-					INSERT INTO cheque_funding_outputs (cheque_id, txid, vout, value_sats, block_height)
-					VALUES (1, 'receipt-a', 2, 700, 42), (1, 'receipt-b', 3, 500, NULL);
+					INSERT INTO cheque_funding_outputs (cheque_id, txid, vout, value_sats, block_height, spent_txid)
+					VALUES (1, 'receipt-a', 2, 700, 42, NULL), (1, 'receipt-b', 3, 500, NULL, 'sweep');
 					INSERT INTO cheque_index_counters (wallet_id, next_index) VALUES ('wallet', 26);
 					DELETE FROM cheques WHERE id = 40;
 				`)
@@ -57,6 +57,9 @@ func TestChequeVersionMigration(t *testing.T) {
 				require.Equal(t, uint32(26), next)
 
 				if !empty {
+					var spentBy sql.NullString
+					require.NoError(t, db.QueryRowContext(t.Context(), `SELECT spent_txid FROM cheque_funding_outputs WHERE txid = 'receipt-b'`).Scan(&spentBy))
+					require.Equal(t, "sweep", spentBy.String)
 					var receipt sql.NullString
 					var row string
 					require.NoError(t, db.QueryRowContext(t.Context(), `

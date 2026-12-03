@@ -40,6 +40,7 @@ final _funded = bwpb.Cheque(
   actualAmountSats: Int64(2500000),
   funded: true,
   fundedTxids: ['ab' * 32],
+  onCheckSats: Int64(2500000),
   privateKeyWif: _wif,
   createdAt: Timestamp.fromDateTime(DateTime(2026, 11, 18, 16, 2)),
 );
