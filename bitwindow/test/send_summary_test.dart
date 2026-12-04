@@ -17,6 +17,20 @@ void main() {
     });
   });
 
+  group('knownSummarySats', () {
+    test('a priced send shows its sum', () {
+      expect(knownSummarySats(40_000_423, hasSend: true, feeFailed: false), 40_000_423);
+    });
+
+    test('a form with no address or amount shows no sum', () {
+      expect(knownSummarySats(1122, hasSend: false, feeFailed: false), isNull);
+    });
+
+    test('a failed fee shows no sum', () {
+      expect(knownSummarySats(40_000_423, hasSend: true, feeFailed: true), isNull);
+    });
+  });
+
   group('feeTargetLabel', () {
     test('names each menu target', () {
       expect(sendFeeTargets.map(feeTargetLabel), ['Next block', '3 blocks', '6 blocks']);
