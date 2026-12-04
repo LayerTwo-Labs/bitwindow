@@ -813,6 +813,20 @@ func (c *CoreRPCClient) GetMempoolEntry(ctx context.Context, txid string) (*Memp
 	return &entry, nil
 }
 
+// GetMempoolDescendants returns the txid of each mempool tx that spends txid,
+// directly or through another one.
+func (c *CoreRPCClient) GetMempoolDescendants(ctx context.Context, txid string) ([]string, error) {
+	result, err := c.call(ctx, "", "getmempooldescendants", txid)
+	if err != nil {
+		return nil, err
+	}
+	var txids []string
+	if err := json.Unmarshal(result, &txids); err != nil {
+		return nil, fmt.Errorf("decode getmempooldescendants: %w", err)
+	}
+	return txids, nil
+}
+
 // InMempool reports whether the mempool holds txid.
 func (c *CoreRPCClient) InMempool(ctx context.Context, txid string) (bool, error) {
 	_, err := c.GetMempoolEntry(ctx, txid)

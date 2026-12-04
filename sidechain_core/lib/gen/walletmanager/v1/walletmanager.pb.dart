@@ -12256,10 +12256,12 @@ class CancelPlan extends $pb.GeneratedMessage {
   factory CancelPlan({
     $fixnum.Int64? recoveredSats,
     $fixnum.Int64? feeSats,
+    $core.Iterable<CancelledTransaction>? alsoCancels,
   }) {
     final result = CancelPlan._();
     if (recoveredSats != null) result.recoveredSats = recoveredSats;
     if (feeSats != null) result.feeSats = feeSats;
+    if (alsoCancels != null) result.alsoCancels.addAll(alsoCancels);
     return result;
   }
 
@@ -12276,6 +12278,8 @@ class CancelPlan extends $pb.GeneratedMessage {
       createEmptyInstance: CancelPlan.$_createMessage)
     ..aInt64(1, _omitFieldNames ? '' : 'recoveredSats')
     ..aInt64(2, _omitFieldNames ? '' : 'feeSats')
+    ..pPM<CancelledTransaction>(3, _omitFieldNames ? '' : 'alsoCancels',
+        subBuilder: CancelledTransaction.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -12315,6 +12319,91 @@ class CancelPlan extends $pb.GeneratedMessage {
   $core.bool hasFeeSats() => $_has(1);
   @$pb.TagNumber(2)
   void clearFeeSats() => $_clearField(2);
+
+  /// The unconfirmed transactions that spend this one. The cancel removes them too.
+  @$pb.TagNumber(3)
+  $pb.PbList<CancelledTransaction> get alsoCancels => $_getList(2);
+}
+
+/// CancelledTransaction is a transaction that a cancel takes out of the mempool.
+class CancelledTransaction extends $pb.GeneratedMessage {
+  factory CancelledTransaction({
+    $core.String? txid,
+    $core.bool? inWallet,
+    $fixnum.Int64? netSats,
+  }) {
+    final result = CancelledTransaction._();
+    if (txid != null) result.txid = txid;
+    if (inWallet != null) result.inWallet = inWallet;
+    if (netSats != null) result.netSats = netSats;
+    return result;
+  }
+
+  CancelledTransaction._();
+
+  factory CancelledTransaction.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CancelledTransaction()..mergeFromBuffer(data, registry);
+  factory CancelledTransaction.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CancelledTransaction()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'CancelledTransaction',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: CancelledTransaction.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'txid')
+    ..aOB(2, _omitFieldNames ? '' : 'inWallet')
+    ..aInt64(3, _omitFieldNames ? '' : 'netSats')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CancelledTransaction clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CancelledTransaction copyWith(void Function(CancelledTransaction) updates) =>
+      super.copyWith((message) => updates(message as CancelledTransaction)) as CancelledTransaction;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CancelledTransaction() / CancelledTransaction.new instead')
+  static CancelledTransaction create() => CancelledTransaction._();
+  static $pb.GeneratedMessage $_createMessage() => CancelledTransaction._();
+  @$core.override
+  CancelledTransaction createEmptyInstance() => CancelledTransaction._();
+  @$core.pragma('dart2js:noInline')
+  static CancelledTransaction getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CancelledTransaction>(CancelledTransaction.$_createMessage);
+  static CancelledTransaction? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get txid => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set txid($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTxid() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTxid() => $_clearField(1);
+
+  /// False when this wallet does not hold the transaction.
+  @$pb.TagNumber(2)
+  $core.bool get inWallet => $_getBF(1);
+  @$pb.TagNumber(2)
+  set inWallet($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasInWallet() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearInWallet() => $_clearField(2);
+
+  /// What the transaction moves into this wallet, with its fee. A send is negative.
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get netSats => $_getI64(2);
+  @$pb.TagNumber(3)
+  set netSats($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNetSats() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNetSats() => $_clearField(3);
 }
 
 /// BumpFeeOutput is one output of the transaction the fee can come from.

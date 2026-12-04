@@ -2729,13 +2729,30 @@ const CancelPlan$json = {
   '2': [
     {'1': 'recovered_sats', '3': 1, '4': 1, '5': 3, '10': 'recoveredSats'},
     {'1': 'fee_sats', '3': 2, '4': 1, '5': 3, '10': 'feeSats'},
+    {'1': 'also_cancels', '3': 3, '4': 3, '5': 11, '6': '.walletmanager.v1.CancelledTransaction', '10': 'alsoCancels'},
   ],
 };
 
 /// Descriptor for `CancelPlan`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List cancelPlanDescriptor =
     $convert.base64Decode('CgpDYW5jZWxQbGFuEiUKDnJlY292ZXJlZF9zYXRzGAEgASgDUg1yZWNvdmVyZWRTYXRzEhkKCG'
-        'ZlZV9zYXRzGAIgASgDUgdmZWVTYXRz');
+        'ZlZV9zYXRzGAIgASgDUgdmZWVTYXRzEkkKDGFsc29fY2FuY2VscxgDIAMoCzImLndhbGxldG1h'
+        'bmFnZXIudjEuQ2FuY2VsbGVkVHJhbnNhY3Rpb25SC2Fsc29DYW5jZWxz');
+
+@$core.Deprecated('Use cancelledTransactionDescriptor instead')
+const CancelledTransaction$json = {
+  '1': 'CancelledTransaction',
+  '2': [
+    {'1': 'txid', '3': 1, '4': 1, '5': 9, '10': 'txid'},
+    {'1': 'in_wallet', '3': 2, '4': 1, '5': 8, '10': 'inWallet'},
+    {'1': 'net_sats', '3': 3, '4': 1, '5': 3, '10': 'netSats'},
+  ],
+};
+
+/// Descriptor for `CancelledTransaction`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cancelledTransactionDescriptor =
+    $convert.base64Decode('ChRDYW5jZWxsZWRUcmFuc2FjdGlvbhISCgR0eGlkGAEgASgJUgR0eGlkEhsKCWluX3dhbGxldB'
+        'gCIAEoCFIIaW5XYWxsZXQSGQoIbmV0X3NhdHMYAyABKANSB25ldFNhdHM=');
 
 @$core.Deprecated('Use bumpFeeOutputDescriptor instead')
 const BumpFeeOutput$json = {
@@ -3797,6 +3814,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> WalletMana
   '.walletmanager.v1.PreviewBumpFeeResponse': PreviewBumpFeeResponse$json,
   '.walletmanager.v1.BumpFeeOutput': BumpFeeOutput$json,
   '.walletmanager.v1.CancelPlan': CancelPlan$json,
+  '.walletmanager.v1.CancelledTransaction': CancelledTransaction$json,
   '.walletmanager.v1.CreateCpfpRequest': CreateCpfpRequest$json,
   '.walletmanager.v1.CreateCpfpResponse': CreateCpfpResponse$json,
   '.walletmanager.v1.PreviewCpfpRequest': PreviewCpfpRequest$json,

@@ -23,6 +23,19 @@ type CancelPlan struct {
 	Inputs        []RequiredInput
 	FeeSats       int64
 	RecoveredSats int64
+	// AlsoCancels are the unconfirmed transactions that spend the cancelled
+	// one. The cancel takes them out of the mempool too.
+	AlsoCancels []CancelledTx
+}
+
+// CancelledTx is a transaction that a cancel takes out of the mempool.
+type CancelledTx struct {
+	TxID string
+	// InWallet is false for a transaction this wallet does not hold.
+	InWallet bool
+	// NetSats is what the transaction moves into this wallet, with its fee. A
+	// send is negative.
+	NetSats int64
 }
 
 // CancelPreview reports what a cancel returns. Plan is nil when the wallet
@@ -56,6 +69,8 @@ type cancelTx struct {
 	IncrementalSatPerKvB int64
 	RateSatPerVB         int64
 	ChangeKind           ScriptKind
+	// Descendants are the transactions that spend this one.
+	Descendants []CancelledTx
 }
 
 // planCancel prices a cancel of tx. It returns a reason, and no plan, when the
@@ -76,7 +91,12 @@ func planCancel(tx cancelTx) (*CancelPlan, string) {
 		return nil, fmt.Sprintf(
 			"the inputs of this wallet hold %d sats, under the %d sat cancel fee plus dust", totalSats, feeSats)
 	}
-	return &CancelPlan{Inputs: tx.OwnInputs, FeeSats: feeSats, RecoveredSats: recoveredSats}, ""
+	return &CancelPlan{
+		Inputs:        tx.OwnInputs,
+		FeeSats:       feeSats,
+		RecoveredSats: recoveredSats,
+		AlsoCancels:   tx.Descendants,
+	}, ""
 }
 
 // allows refuses a cancel the wallet cannot build, and one that pays more

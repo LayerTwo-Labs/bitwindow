@@ -2013,6 +2013,9 @@ func (h *WalletHandler) PreviewBumpFee(ctx context.Context, req *pb.PreviewBumpF
 		resp.Cancel = &pb.CancelPlan{
 			RecoveredSats: cancel.Plan.RecoveredSats,
 			FeeSats:       cancel.Plan.FeeSats,
+			AlsoCancels: lo.Map(cancel.Plan.AlsoCancels, func(tx wallet.CancelledTx, _ int) *pb.CancelledTransaction {
+				return &pb.CancelledTransaction{Txid: tx.TxID, InWallet: tx.InWallet, NetSats: tx.NetSats}
+			}),
 		}
 	}
 	return resp, nil
