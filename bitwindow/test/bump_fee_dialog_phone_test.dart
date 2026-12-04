@@ -11,6 +11,8 @@ import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wm
 import 'test_utils.dart';
 
 class _FakeWalletRPC implements OrchestratorWalletRPC {
+  List<wmpb.CancelledTransaction> alsoCancels = [];
+
   @override
   Future<wmpb.PreviewBumpFeeResponse> previewBumpFee({
     required String walletId,
@@ -27,7 +29,7 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
       canReplace: true,
       outputs: [wmpb.BumpFeeOutput(vout: 0, address: 'tb1qpayment', amountSats: Int64(100000))],
       reason: 'The transaction has no change output',
-      cancel: wmpb.CancelPlan(feeSats: Int64(500), recoveredSats: Int64(99500)),
+      cancel: wmpb.CancelPlan(feeSats: Int64(500), recoveredSats: Int64(99500), alsoCancels: alsoCancels),
     );
   }
 
@@ -119,6 +121,38 @@ void main() {
     await tester.tap(find.byWidgetPredicate((w) => w is SailIconBoxButton && w.icon == SailSVGAsset.arrowLeft));
     await tester.pumpAndSettle();
     expect(find.text('Bump the fee'), findsOneWidget);
+  });
+
+  testWidgets('Cancel transaction names each later transaction it removes', (tester) async {
+    (GetIt.I<OrchestratorRPC>().wallet as _FakeWalletRPC).alsoCancels = [
+      wmpb.CancelledTransaction(
+        txid: '3871bf60aa000000000000000000000000000000000000000000000000045ac',
+        inWallet: true,
+        netSats: Int64(-5000705),
+      ),
+      wmpb.CancelledTransaction(txid: 'ee00000000000000000000000000000000000000000000000000000000000001'),
+    ];
+    await _pumpDialog(tester);
+    await openMenu(tester);
+    await tester.tap(find.text('Cancel transaction'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Also cancels'), findsOneWidget);
+    expect(find.text('3871…45ac'), findsOneWidget);
+    expect(find.text(GetIt.I<FormatterProvider>().formatSats(-5000705)), findsOneWidget);
+    expect(find.text('ee00…0001'), findsOneWidget);
+    expect(find.text('Not in this wallet'), findsOneWidget);
+    expect(find.text('This also cancels 2 later transactions that spend this one.'), findsOneWidget);
+  });
+
+  testWidgets('Cancel transaction with no later transaction names none', (tester) async {
+    await _pumpDialog(tester);
+    await openMenu(tester);
+    await tester.tap(find.text('Cancel transaction'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Also cancels'), findsNothing);
+    expect(find.textContaining('This also cancels'), findsNothing);
   });
 
   testWidgets('on a phone the dialog fits with no overflow', (tester) async {
