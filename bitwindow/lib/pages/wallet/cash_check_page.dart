@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
+import 'package:bitwindow/providers/check_provider.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -91,6 +92,7 @@ class _CashCheckForm extends StatefulWidget {
 class _CashCheckFormState extends State<_CashCheckForm> {
   final BitwindowRPC _bitwindowRPC = GetIt.I.get<BitwindowRPC>();
   final OrchestratorWalletRPC _orchestratorWallet = GetIt.I.get<OrchestratorRPC>().wallet;
+  final CheckProvider _checkProvider = GetIt.I.get<CheckProvider>();
   final WalletReaderProvider _walletReader = GetIt.I.get<WalletReaderProvider>();
   final TextEditingController _wifController = TextEditingController();
   bool _isCashing = false;
@@ -239,17 +241,7 @@ class _CashCheckFormState extends State<_CashCheckForm> {
     });
 
     try {
-      final walletId = _walletReader.activeWalletId;
-      if (walletId == null) {
-        throw Exception('No active wallet');
-      }
-
-      final result = await _bitwindowRPC.wallet.sweepCheque(
-        walletId,
-        wif,
-        destinationAddress,
-        preview.feeSatPerVbyte,
-      );
+      final result = await _checkProvider.sweepCheck(wif, destinationAddress, preview.feeSatPerVbyte);
 
       if (!mounted) {
         return;

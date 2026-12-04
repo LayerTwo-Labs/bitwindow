@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:bitwindow/pages/message_signer.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/pages/wallet/cash_check_page.dart';
+import 'package:bitwindow/providers/check_provider.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:flutter/widgets.dart';
@@ -52,6 +53,11 @@ class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakeChecks extends ChangeNotifier implements CheckProvider {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _FakeSidechains extends ChangeNotifier implements SidechainProvider {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -87,6 +93,7 @@ void main() {
     GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
     GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
     GetIt.I.registerSingleton<SidechainProvider>(_FakeSidechains());
+    GetIt.I.registerSingleton<CheckProvider>(_FakeChecks());
   });
 
   tearDown(() async {

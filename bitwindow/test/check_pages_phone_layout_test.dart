@@ -42,6 +42,10 @@ class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
   List<bwpb.Cheque> get checks => const [];
 
   @override
+  Future<SweepChequeResult> sweepCheck(String privateKeyWif, String destinationAddress, int feeSatPerVbyte) =>
+      GetIt.I.get<BitwindowRPC>().wallet.sweepCheque('wallet-1', privateKeyWif, destinationAddress, feeSatPerVbyte);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

@@ -23,7 +23,7 @@ class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
 
   @override
   List<bwpb.Cheque> checks = [];
-  Completer<String> sweepCompleter = Completer<String>();
+  Completer<SweepChequeResult> sweepCompleter = Completer<SweepChequeResult>();
 
   @override
   Future<bwpb.Cheque> getCheck(int id) async => bwpb.Cheque(
@@ -38,7 +38,7 @@ class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
   );
 
   @override
-  Future<String> sweepCheck(String privateKeyWif, String destinationAddress, int feeSatPerVbyte) {
+  Future<SweepChequeResult> sweepCheck(String privateKeyWif, String destinationAddress, int feeSatPerVbyte) {
     sweepCalls++;
     return sweepCompleter.future;
   }
@@ -158,7 +158,7 @@ void main() {
     await tester.pump();
     expect(find.textContaining('Failed to sweep check'), findsOneWidget);
 
-    checks.sweepCompleter = Completer<String>();
+    checks.sweepCompleter = Completer<SweepChequeResult>();
     await tester.tap(find.text('Sweep Check to Wallet'));
     checks.sweepCompleter.completeError(Exception('stop'));
     await tester.pump();

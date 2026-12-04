@@ -159,7 +159,7 @@ class CheckDetailViewModel extends BaseViewModel {
 
     try {
       // 0 means "use the backend's electrum fee estimate".
-      final txid = await _checkProvider.sweepCheck(_check!.privateKeyWif, destinationAddress, 0);
+      final txid = (await _checkProvider.sweepCheck(_check!.privateKeyWif, destinationAddress, 0)).txid;
 
       if (!context.mounted) {
         return;
