@@ -17,6 +17,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/samber/lo"
 	"golang.org/x/net/proxy"
+	"golang.org/x/sync/singleflight"
 )
 
 // Esplora is the chain-data surface an electrum wallet needs. ElectrumBackend
@@ -73,6 +74,9 @@ type EsploraClient struct {
 	tipMu      sync.Mutex
 	tipVal     int
 	tipFetched time.Time
+	// tipFlight gives all readers of an expired tip one request, so a down
+	// server gets one retry chain and not one per reader.
+	tipFlight singleflight.Group
 }
 
 var _ ChainDataSource = (*EsploraClient)(nil)
@@ -633,6 +637,22 @@ func (c *EsploraClient) TipHeight(ctx context.Context) (int, error) {
 	}
 	c.tipMu.Unlock()
 
+	// The shared read must not stop when the reader that started it leaves.
+	flight := c.tipFlight.DoChan("tip", func() (any, error) {
+		return c.fetchTipHeight(context.WithoutCancel(ctx))
+	})
+	select {
+	case res := <-flight:
+		if res.Err != nil {
+			return 0, res.Err
+		}
+		return res.Val.(int), nil
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
+}
+
+func (c *EsploraClient) fetchTipHeight(ctx context.Context) (int, error) {
 	body, err := c.do(ctx, http.MethodGet, "/blocks/tip/height", nil)
 	if err != nil {
 		return 0, err
