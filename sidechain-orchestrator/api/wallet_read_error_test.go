@@ -19,8 +19,12 @@ const coreDownReason = "Bitcoin Core does not answer. Make sure it runs, then tr
 
 // coreDownBackend fails each wallet read as a stopped Core node does.
 type coreDownBackend struct {
-	*receivedBackend
+	wallet.Backend
 	err error
+}
+
+func (b *coreDownBackend) ListReceivedByAddress(context.Context, string) ([]wallet.ReceivedByAddress, error) {
+	return nil, b.err
 }
 
 func (b *coreDownBackend) ListTransactions(context.Context, string, int) ([]wallet.WalletTransaction, error) {
@@ -42,7 +46,7 @@ func TestWalletReadsKeepTheCodeAndMessageOfAStoppedNode(t *testing.T) {
 	t.Cleanup(func() { svc.Close() })
 	h := NewWalletHandler(svc)
 	down := fmt.Errorf("list wallets: %w", connect.NewError(connect.CodeUnavailable, coreDownReason))
-	backend := &coreDownBackend{receivedBackend: &receivedBackend{err: down}, err: down}
+	backend := &coreDownBackend{err: down}
 	h.SetEngine(wallet.NewWalletEngine(svc, wallet.NewBackendRouter(svc, backend, nil), wallet.StaticParams(&chaincfg.RegressionNetParams), log))
 	w, err := svc.GenerateWalletWithPath("one", seedHandlerMnemonic, "", 0, "", "", nil)
 	require.NoError(t, err)
