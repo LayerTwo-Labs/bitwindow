@@ -2985,6 +2985,27 @@ func TestCoreBackendListUnspentGivesEachCoinItsPath(t *testing.T) {
 	assert.Equal(t, 1, reads["bcrt1qsecond"], "a path never changes")
 }
 
+func TestCoreBackendListUnspentMarksChangeCoins(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+	fake.handle("listunspent", func(bitcoindCall) (any, string) {
+		return []map[string]any{
+			{"txid": "a", "vout": 0, "address": "bcrt1qreceive", "amount": 1.0, "confirmations": 1, "spendable": true, "safe": true},
+			{"txid": "a", "vout": 1, "address": "bcrt1qchange", "amount": 2.0, "confirmations": 0, "spendable": true, "safe": true},
+		}, ""
+	})
+	fake.handle("getaddressinfo", func(c bitcoindCall) (any, string) {
+		var address string
+		require.NoError(t, json.Unmarshal(c.Params[0], &address))
+		return map[string]any{"address": address, "ismine": true, "ischange": address == "bcrt1qchange", "parent_desc": rangedParentDesc}, ""
+	})
+
+	utxos, err := backend.ListUnspent(context.Background(), coreID)
+	require.NoError(t, err)
+	change := lo.SliceToMap(utxos, func(u UTXO) (string, bool) { return u.Address, u.Change })
+	assert.Equal(t, map[string]bool{"bcrt1qreceive": false, "bcrt1qchange": true}, change)
+}
+
 // A path that Core cannot read fails the coin list, not a blank column.
 func TestCoreBackendListUnspentReturnsAPathError(t *testing.T) {
 	backend, fake, coreID := newCoreBackendFixture(t)

@@ -45,3 +45,21 @@ func TestListUnspentReadsEachCoinTimeOnce(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, map[string]int64{"b": 1_700_000_000}, h.receivedAt[walletID], "a spent coin leaves the cache")
 }
+
+func TestListUnspentSendsTheChangeFlag(t *testing.T) {
+	fake := &utxoTimeProvider{txReads: map[string]int{}}
+	fake.utxos = []wallet.UTXO{
+		{TxID: "a", Vout: 0, Amount: 1},
+		{TxID: "a", Vout: 1, Amount: 2, Change: true},
+	}
+	h, walletID := newDetailsHandler(t, &fake.detailsProvider)
+	h.SetEngine(wallet.NewWalletEngine(h.svc, wallet.NewBackendRouter(h.svc, fake, fake), nil, *h.svc.Log()))
+
+	resp, err := h.ListUnspent(context.Background(), &pb.ListUnspentRequest{WalletId: walletID})
+	require.NoError(t, err)
+	change := map[int32]bool{}
+	for _, u := range resp.Utxos {
+		change[u.Vout] = u.IsChange
+	}
+	require.Equal(t, map[int32]bool{0: false, 1: true}, change)
+}

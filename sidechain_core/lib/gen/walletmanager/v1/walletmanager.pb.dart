@@ -10242,6 +10242,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     $core.String? derivationPath,
     $core.bool? splittable,
     $core.int? inputWeightUnits,
+    $core.bool? isChange,
   }) {
     final result = UnspentOutput._();
     if (txid != null) result.txid = txid;
@@ -10258,6 +10259,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     if (derivationPath != null) result.derivationPath = derivationPath;
     if (splittable != null) result.splittable = splittable;
     if (inputWeightUnits != null) result.inputWeightUnits = inputWeightUnits;
+    if (isChange != null) result.isChange = isChange;
     return result;
   }
 
@@ -10286,6 +10288,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     ..aOS(12, _omitFieldNames ? '' : 'derivationPath')
     ..aOB(13, _omitFieldNames ? '' : 'splittable')
     ..aI(14, _omitFieldNames ? '' : 'inputWeightUnits')
+    ..aOB(15, _omitFieldNames ? '' : 'isChange')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -10444,6 +10447,16 @@ class UnspentOutput extends $pb.GeneratedMessage {
   $core.bool hasInputWeightUnits() => $_has(13);
   @$pb.TagNumber(14)
   void clearInputWeightUnits() => $_clearField(14);
+
+  /// True when the output pays an internal (change) address of the wallet.
+  @$pb.TagNumber(15)
+  $core.bool get isChange => $_getBF(14);
+  @$pb.TagNumber(15)
+  set isChange($core.bool value) => $_setBool(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasIsChange() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearIsChange() => $_clearField(15);
 }
 
 class ListUnspentResponse extends $pb.GeneratedMessage {

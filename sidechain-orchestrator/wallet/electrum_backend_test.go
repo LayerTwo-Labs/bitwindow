@@ -216,6 +216,28 @@ func TestElectrumBalanceAndUnspent(t *testing.T) {
 	assert.Equal(t, 11, utxos[0].Confirmations) // tip 110 - 100 + 1
 }
 
+func TestElectrumUnspentMarksChangeCoins(t *testing.T) {
+	net := &chaincfg.SigNetParams
+	p, fake, w, addr := newElectrumFixture(t)
+	acct, err := accountKeyFromSeed(w.Master.SeedHex, ScriptNativeSegwit, net)
+	require.NoError(t, err)
+	d := &Descriptor{Kind: ScriptNativeSegwit, Threshold: 1, Keys: []DescriptorKey{{Account: acct}}}
+	chg, _, err := d.DeriveScript(true, 0, net)
+	require.NoError(t, err)
+	chgAddr := chg.address.EncodeAddress()
+
+	for _, a := range []string{addr, chgAddr} {
+		fake.stats[a] = EsploraAddressStats{Address: a, ChainStats: EsploraTxoStats{FundedTxoCount: 1, FundedTxoSum: 1000, TxCount: 1}}
+	}
+	fake.utxos[addr] = []EsploraUTXO{{TxID: "aa", Vout: 0, Value: 1000, Status: EsploraStatus{Confirmed: true, BlockHeight: 100}}}
+	fake.utxos[chgAddr] = []EsploraUTXO{{TxID: "aa", Vout: 1, Value: 1000, Status: EsploraStatus{Confirmed: true, BlockHeight: 100}}}
+
+	utxos, err := p.ListUnspent(context.Background(), w.ID)
+	require.NoError(t, err)
+	change := lo.SliceToMap(utxos, func(u UTXO) (string, bool) { return u.Address, u.Change })
+	assert.Equal(t, map[string]bool{addr: false, chgAddr: true}, change)
+}
+
 func TestElectrumScanBIP47WatchKey(t *testing.T) {
 	newWatchKey := func(t *testing.T, p *ElectrumBackend, walletID string) string {
 		t.Helper()

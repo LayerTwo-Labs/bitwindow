@@ -1264,6 +1264,8 @@ message UnspentOutput {
   // from the output's descriptor, so it covers every script kind the wallet
   // holds. 0 when the backend cannot report a descriptor.
   int32 input_weight_units = 14;
+  // True when the output pays an internal (change) address of the wallet.
+  bool is_change = 15;
 }
 
 message ListUnspentResponse {
