@@ -9747,6 +9747,7 @@ class TransactionEntry extends $pb.GeneratedMessage {
     $core.bool? abandoned,
     $core.int? maturityConfirmations,
     $core.String? replacementTxid,
+    $core.bool? notInMempool,
   }) {
     final result = TransactionEntry._();
     if (txid != null) result.txid = txid;
@@ -9769,6 +9770,7 @@ class TransactionEntry extends $pb.GeneratedMessage {
     if (abandoned != null) result.abandoned = abandoned;
     if (maturityConfirmations != null) result.maturityConfirmations = maturityConfirmations;
     if (replacementTxid != null) result.replacementTxid = replacementTxid;
+    if (notInMempool != null) result.notInMempool = notInMempool;
     return result;
   }
 
@@ -9804,6 +9806,7 @@ class TransactionEntry extends $pb.GeneratedMessage {
     ..aOB(18, _omitFieldNames ? '' : 'abandoned')
     ..aI(19, _omitFieldNames ? '' : 'maturityConfirmations', fieldType: $pb.PbFieldType.OU3)
     ..aOS(20, _omitFieldNames ? '' : 'replacementTxid')
+    ..aOB(21, _omitFieldNames ? '' : 'notInMempool')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -10017,6 +10020,17 @@ class TransactionEntry extends $pb.GeneratedMessage {
   $core.bool hasReplacementTxid() => $_has(19);
   @$pb.TagNumber(20)
   void clearReplacementTxid() => $_clearField(20);
+
+  /// The node holds no copy of this unconfirmed transaction in its mempool. It
+  /// does not count in the balance, and cannot confirm until a node takes it again.
+  @$pb.TagNumber(21)
+  $core.bool get notInMempool => $_getBF(20);
+  @$pb.TagNumber(21)
+  set notInMempool($core.bool value) => $_setBool(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasNotInMempool() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearNotInMempool() => $_clearField(21);
 }
 
 /// BmmBid names the BMM request one wallet transaction carries.
@@ -11699,6 +11713,72 @@ class DecodeTransactionResponse extends $pb.GeneratedMessage {
   $core.bool hasWarningMessage() => $_has(18);
   @$pb.TagNumber(19)
   void clearWarningMessage() => $_clearField(19);
+}
+
+class SendAgainRequest extends $pb.GeneratedMessage {
+  factory SendAgainRequest({
+    $core.String? walletId,
+    $core.String? txid,
+  }) {
+    final result = SendAgainRequest._();
+    if (walletId != null) result.walletId = walletId;
+    if (txid != null) result.txid = txid;
+    return result;
+  }
+
+  SendAgainRequest._();
+
+  factory SendAgainRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendAgainRequest()..mergeFromBuffer(data, registry);
+  factory SendAgainRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SendAgainRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SendAgainRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: SendAgainRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'walletId')
+    ..aOS(2, _omitFieldNames ? '' : 'txid')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendAgainRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SendAgainRequest copyWith(void Function(SendAgainRequest) updates) =>
+      super.copyWith((message) => updates(message as SendAgainRequest)) as SendAgainRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SendAgainRequest() / SendAgainRequest.new instead')
+  static SendAgainRequest create() => SendAgainRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SendAgainRequest._();
+  @$core.override
+  SendAgainRequest createEmptyInstance() => SendAgainRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SendAgainRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SendAgainRequest>(SendAgainRequest.$_createMessage);
+  static SendAgainRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get walletId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set walletId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasWalletId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearWalletId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get txid => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set txid($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTxid() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTxid() => $_clearField(2);
 }
 
 class BumpFeeRequest extends $pb.GeneratedMessage {
@@ -15520,6 +15600,11 @@ class WalletManagerServiceApi {
           ctx, 'WalletManagerService', 'DecodeTransaction', request, DecodeTransactionResponse());
   $async.Future<BumpFeeResponse> bumpFee($pb.ClientContext? ctx, BumpFeeRequest request) =>
       _client.invoke<BumpFeeResponse>(ctx, 'WalletManagerService', 'BumpFee', request, BumpFeeResponse());
+
+  /// SendAgain gives an unconfirmed wallet transaction that the node dropped
+  /// from its mempool to the node one more time.
+  $async.Future<$1.Empty> sendAgain($pb.ClientContext? ctx, SendAgainRequest request) =>
+      _client.invoke<$1.Empty>(ctx, 'WalletManagerService', 'SendAgain', request, $1.Empty());
 
   /// PreviewBumpFee reports what a fee bump costs, and which output pays it,
   /// without broadcasting anything.

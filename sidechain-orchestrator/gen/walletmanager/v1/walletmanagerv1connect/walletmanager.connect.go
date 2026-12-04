@@ -157,6 +157,9 @@ const (
 	// WalletManagerServiceBumpFeeProcedure is the procedure name of the WalletManagerService's BumpFee
 	// RPC.
 	WalletManagerServiceBumpFeeProcedure = "/walletmanager.v1.WalletManagerService/BumpFee"
+	// WalletManagerServiceSendAgainProcedure is the procedure name of the WalletManagerService's
+	// SendAgain RPC.
+	WalletManagerServiceSendAgainProcedure = "/walletmanager.v1.WalletManagerService/SendAgain"
 	// WalletManagerServicePreviewBumpFeeProcedure is the procedure name of the WalletManagerService's
 	// PreviewBumpFee RPC.
 	WalletManagerServicePreviewBumpFeeProcedure = "/walletmanager.v1.WalletManagerService/PreviewBumpFee"
@@ -582,6 +585,13 @@ var (
 			Procedure:  WalletManagerServiceBumpFeeProcedure,
 		}
 	})
+	walletManagerServiceSendAgainSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("SendAgain"),
+			Procedure:  WalletManagerServiceSendAgainProcedure,
+		}
+	})
 	walletManagerServicePreviewBumpFeeSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -925,6 +935,9 @@ type WalletManagerServiceClient interface {
 	GetTransactionDetails(context.Context, *v1.GetTransactionDetailsRequest) (*v1.GetTransactionDetailsResponse, error)
 	DecodeTransaction(context.Context, *v1.DecodeTransactionRequest) (*v1.DecodeTransactionResponse, error)
 	BumpFee(context.Context, *v1.BumpFeeRequest) (*v1.BumpFeeResponse, error)
+	// SendAgain gives an unconfirmed wallet transaction that the node dropped
+	// from its mempool to the node one more time.
+	SendAgain(context.Context, *v1.SendAgainRequest) (*emptypb.Empty, error)
 	// PreviewBumpFee reports what a fee bump costs, and which output pays it,
 	// without broadcasting anything.
 	PreviewBumpFee(context.Context, *v1.PreviewBumpFeeRequest) (*v1.PreviewBumpFeeResponse, error)
@@ -1150,6 +1163,9 @@ type WalletManagerServiceHandler interface {
 	GetTransactionDetails(context.Context, *v1.GetTransactionDetailsRequest) (*v1.GetTransactionDetailsResponse, error)
 	DecodeTransaction(context.Context, *v1.DecodeTransactionRequest) (*v1.DecodeTransactionResponse, error)
 	BumpFee(context.Context, *v1.BumpFeeRequest) (*v1.BumpFeeResponse, error)
+	// SendAgain gives an unconfirmed wallet transaction that the node dropped
+	// from its mempool to the node one more time.
+	SendAgain(context.Context, *v1.SendAgainRequest) (*emptypb.Empty, error)
 	// PreviewBumpFee reports what a fee bump costs, and which output pays it,
 	// without broadcasting anything.
 	PreviewBumpFee(context.Context, *v1.PreviewBumpFeeRequest) (*v1.PreviewBumpFeeResponse, error)
@@ -1279,6 +1295,7 @@ func RegisterWalletManagerServiceHandler(server *connect.Server, svc WalletManag
 		connect.Method{Spec: walletManagerServiceGetTransactionDetailsSpec(), Handler: adapter.getTransactionDetails},
 		connect.Method{Spec: walletManagerServiceDecodeTransactionSpec(), Handler: adapter.decodeTransaction},
 		connect.Method{Spec: walletManagerServiceBumpFeeSpec(), Handler: adapter.bumpFee},
+		connect.Method{Spec: walletManagerServiceSendAgainSpec(), Handler: adapter.sendAgain},
 		connect.Method{Spec: walletManagerServicePreviewBumpFeeSpec(), Handler: adapter.previewBumpFee},
 		connect.Method{Spec: walletManagerServiceCreateCpfpSpec(), Handler: adapter.createCpfp},
 		connect.Method{Spec: walletManagerServicePreviewCpfpSpec(), Handler: adapter.previewCpfp},
@@ -1545,6 +1562,10 @@ func (UnimplementedWalletManagerServiceHandler) DecodeTransaction(context.Contex
 
 func (UnimplementedWalletManagerServiceHandler) BumpFee(context.Context, *v1.BumpFeeRequest) (*v1.BumpFeeResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.BumpFee is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) SendAgain(context.Context, *v1.SendAgainRequest) (*emptypb.Empty, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.SendAgain is not implemented")
 }
 
 func (UnimplementedWalletManagerServiceHandler) PreviewBumpFee(context.Context, *v1.PreviewBumpFeeRequest) (*v1.PreviewBumpFeeResponse, error) {
@@ -2050,6 +2071,14 @@ func (c *walletManagerServiceClient) DecodeTransaction(ctx context.Context, req 
 func (c *walletManagerServiceClient) BumpFee(ctx context.Context, req *v1.BumpFeeRequest) (*v1.BumpFeeResponse, error) {
 	var res v1.BumpFeeResponse
 	if err := c.client.CallUnary(ctx, walletManagerServiceBumpFeeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) SendAgain(ctx context.Context, req *v1.SendAgainRequest) (*emptypb.Empty, error) {
+	var res emptypb.Empty
+	if err := c.client.CallUnary(ctx, walletManagerServiceSendAgainSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2879,6 +2908,18 @@ func (h walletManagerServiceHandler) bumpFee(ctx context.Context, _ connect.Spec
 		return err
 	}
 	res, err := h.svc.BumpFee(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) sendAgain(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SendAgainRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SendAgain(ctx, &req)
 	if err != nil {
 		return err
 	}

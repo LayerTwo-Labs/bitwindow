@@ -988,6 +988,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) RestoreWalletBackupStream(
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RestoreWalletBackupStream", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).RestoreWalletBackupStream), arg0, arg1)
 }
 
+// SendAgain mocks base method.
+func (m *MockWalletManagerServiceClient) SendAgain(arg0 context.Context, arg1 *walletmanagerv1.SendAgainRequest) (*emptypb.Empty, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SendAgain", arg0, arg1)
+	ret0, _ := ret[0].(*emptypb.Empty)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SendAgain indicates an expected call of SendAgain.
+func (mr *MockWalletManagerServiceClientMockRecorder) SendAgain(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendAgain", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).SendAgain), arg0, arg1)
+}
+
 // SendDevicePin mocks base method.
 func (m *MockWalletManagerServiceClient) SendDevicePin(arg0 context.Context, arg1 *walletmanagerv1.SendDevicePinRequest) (*walletmanagerv1.SendDevicePinResponse, error) {
 	m.ctrl.T.Helper()
@@ -2239,6 +2254,21 @@ func (m *MockWalletManagerServiceHandler) RestoreWalletBackupStream(arg0 context
 func (mr *MockWalletManagerServiceHandlerMockRecorder) RestoreWalletBackupStream(arg0, arg1, arg2 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RestoreWalletBackupStream", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).RestoreWalletBackupStream), arg0, arg1, arg2)
+}
+
+// SendAgain mocks base method.
+func (m *MockWalletManagerServiceHandler) SendAgain(arg0 context.Context, arg1 *walletmanagerv1.SendAgainRequest) (*emptypb.Empty, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SendAgain", arg0, arg1)
+	ret0, _ := ret[0].(*emptypb.Empty)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SendAgain indicates an expected call of SendAgain.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) SendAgain(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SendAgain", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).SendAgain), arg0, arg1)
 }
 
 // SendDevicePin mocks base method.

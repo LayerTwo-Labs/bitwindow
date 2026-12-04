@@ -73,6 +73,9 @@ type WalletTransaction struct {
 	WalletConflicts []string `json:"walletconflicts"`
 	// ReplacedByTxID names the fee bump of this wallet that replaced this one.
 	ReplacedByTxID string `json:"replaced_by_txid"`
+	// NotInMempool is true for an unconfirmed, not abandoned transaction that
+	// the node holds no copy of. It cannot confirm until a node takes it again.
+	NotInMempool bool `json:"-"`
 }
 
 // Replaced reports that a mempool transaction spends an input of this

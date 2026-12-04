@@ -788,6 +788,25 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// SendAgain gives an unconfirmed wallet transaction that the node dropped
+  /// from its mempool to the node one more time.
+  Future<googleprotobufempty.Empty> sendAgain(
+    walletmanagerv1walletmanager.SendAgainRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.sendAgain,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// PreviewBumpFee reports what a fee bump costs, and which output pays it,
   /// without broadcasting anything.
   Future<walletmanagerv1walletmanager.PreviewBumpFeeResponse> previewBumpFee(

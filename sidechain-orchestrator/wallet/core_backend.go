@@ -415,7 +415,11 @@ func (p *CoreBackend) ListTransactions(ctx context.Context, walletID string, cou
 	if err != nil {
 		return nil, err
 	}
-	return withForeignInputFees(withChangeOnlyTxs(listed, all, count)), nil
+	txs := withForeignInputFees(withChangeOnlyTxs(listed, all, count))
+	if err := p.markNotInMempool(ctx, txs); err != nil {
+		return nil, err
+	}
+	return txs, nil
 }
 
 // withForeignInputFees gives each tx whose Core fee is positive an unknown
@@ -439,6 +443,53 @@ func withForeignInputFees(rows []WalletTransaction) []WalletTransaction {
 		out = append(out, tx...)
 	}
 	return out
+}
+
+// markNotInMempool sets NotInMempool on each row of an unconfirmed tx that
+// the mempool does not hold.
+func (p *CoreBackend) markNotInMempool(ctx context.Context, txs []WalletTransaction) error {
+	inMempool := make(map[string]bool)
+	for i := range txs {
+		tx := &txs[i]
+		if tx.Confirmations != 0 || tx.Abandoned || tx.Replaced() {
+			continue
+		}
+		in, checked := inMempool[tx.TxID]
+		if !checked {
+			var err error
+			in, err = p.rpc.InMempool(ctx, tx.TxID)
+			if err != nil {
+				return fmt.Errorf("check mempool for %s: %w", tx.TxID, err)
+			}
+			inMempool[tx.TxID] = in
+		}
+		tx.NotInMempool = !in
+	}
+	return nil
+}
+
+// SendAgain gives an unconfirmed wallet transaction that the mempool does not
+// hold to the node one more time.
+func (p *CoreBackend) SendAgain(ctx context.Context, walletID, txid string) error {
+	name, err := p.walletName(ctx, walletID)
+	if err != nil {
+		return err
+	}
+	tx, err := p.rpc.GetDecodedWalletTransaction(ctx, name, txid)
+	if err != nil {
+		return err
+	}
+	if tx.Confirmations != 0 {
+		return connect.Errorf(connect.CodeFailedPrecondition, "transaction %s is in a block", txid)
+	}
+	if _, err := p.rpc.SendRawTransaction(ctx, tx.Hex); err != nil {
+		var rpcErr *rpcError
+		if errors.As(err, &rpcErr) {
+			return connect.Errorf(connect.CodeFailedPrecondition, "could not send it again: %s", rpcErr.Message).WithCause(err)
+		}
+		return err
+	}
+	return nil
 }
 
 // withChangeOnlyTxs adds the rows of all whose tx listed leaves out, as

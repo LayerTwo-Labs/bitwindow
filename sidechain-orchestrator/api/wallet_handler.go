@@ -1337,6 +1337,7 @@ func (h *WalletHandler) transactionEntries(ctx context.Context, walletID string,
 			Fee:            tx.Fee,
 			ReplacedByTxid: tx.Replaced(),
 			Abandoned:      tx.Abandoned,
+			NotInMempool:   tx.NotInMempool,
 			WalletId:       walletID,
 
 			ReplacementTxid:       tx.Replacement(live),
@@ -1903,6 +1904,24 @@ func decodedFormToProto(f wallet.DecodedForm) pb.DecodedForm {
 	default:
 		return pb.DecodedForm_DECODED_FORM_UNSPECIFIED
 	}
+}
+
+func (h *WalletHandler) SendAgain(ctx context.Context, req *pb.SendAgainRequest) (*emptypb.Empty, error) {
+	if err := h.requireEngine(); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+	}
+	walletID, err := h.engine.ResolveWalletID(req.WalletId)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
+	sender, ok := h.engine.Backend().(wallet.SendAgainer)
+	if !ok {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "this wallet cannot send a transaction again")
+	}
+	if err := sender.SendAgain(ctx, walletID, req.Txid); err != nil {
+		return nil, rpcError(err)
+	}
+	return &emptypb.Empty{}, nil
 }
 
 func (h *WalletHandler) BumpFee(ctx context.Context, req *pb.BumpFeeRequest) (*pb.BumpFeeResponse, error) {

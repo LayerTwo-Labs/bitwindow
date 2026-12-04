@@ -3650,6 +3650,7 @@ func TestCoreBackendListTransactionsHoldsChangeOnlyTxs(t *testing.T) {
 	fake.handle("listsinceblock", func(bitcoindCall) (any, string) {
 		return map[string]any{"transactions": []map[string]any{receive, cancelSend, cancelReceive, send}}, ""
 	})
+	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) { return map[string]any{"vsize": 141}, "" })
 
 	rows, err := backend.ListTransactions(context.Background(), coreID, 100)
 	require.NoError(t, err)
