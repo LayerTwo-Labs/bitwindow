@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -77,6 +78,18 @@ type EsploraClient struct {
 	// tipFlight gives all readers of an expired tip one request, so a down
 	// server gets one retry chain and not one per reader.
 	tipFlight singleflight.Group
+
+	// After a full retry chain fails, requests answer with downErr until
+	// downAt+downTTL, so one wallet read does not wait for a chain per request.
+	downMu      sync.Mutex
+	downErr     *esploraDownError
+	downAt      time.Time
+	downTTL     time.Duration
+	maxAttempts int
+
+	// srcGen counts server and proxy changes, so the result of a request to
+	// the old source does not enter the state of the new one.
+	srcGen atomic.Uint64
 }
 
 var _ ChainDataSource = (*EsploraClient)(nil)
@@ -87,6 +100,7 @@ const (
 	esploraBackoffMax  = 8 * time.Second
 	esploraMinInterval = 120 * time.Millisecond
 	esploraTipTTL      = 30 * time.Second
+	esploraDownTTL     = 10 * time.Second
 	// esploraUserAgent presents a browser identity so providers that reject
 	// non-browser clients (mempool.space) still serve us.
 	esploraUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
@@ -103,6 +117,8 @@ func NewEsploraClient(baseURLs []string, log zerolog.Logger) *EsploraClient {
 		client:      &http.Client{Timeout: 30 * time.Second},
 		log:         log.With().Str("component", "esplora").Logger(),
 		minInterval: esploraMinInterval,
+		downTTL:     esploraDownTTL,
+		maxAttempts: esploraMaxAttempts,
 	}
 }
 
@@ -157,9 +173,7 @@ func (c *EsploraClient) SetProxy(enabled bool, proxyAddr string) error {
 	c.torProxyURL = proxyAddr
 	c.clientMu.Unlock()
 
-	c.tipMu.Lock()
-	c.tipFetched = time.Time{}
-	c.tipMu.Unlock()
+	c.sourceChanged()
 	return nil
 }
 
@@ -186,9 +200,18 @@ func (c *EsploraClient) SetBaseURLs(baseURLs []string) {
 	c.baseURLs = roots
 	c.urlMu.Unlock()
 
+	c.sourceChanged()
+}
+
+// sourceChanged makes the next requests ask the new source.
+func (c *EsploraClient) sourceChanged() {
+	c.srcGen.Add(1)
 	c.tipMu.Lock()
 	c.tipFetched = time.Time{}
 	c.tipMu.Unlock()
+	c.downMu.Lock()
+	c.downErr = nil
+	c.downMu.Unlock()
 }
 
 // SetMinInterval widens the pace gap between requests.
@@ -282,7 +305,27 @@ func (c *EsploraClient) get(ctx context.Context, path string, out interface{}) e
 }
 
 func (c *EsploraClient) do(ctx context.Context, method, path string, reqBody io.Reader) ([]byte, error) {
-	return c.doWith(ctx, c.BaseURLs(), esploraMaxAttempts, method, path, reqBody)
+	c.downMu.Lock()
+	if c.downErr != nil && time.Since(c.downAt) < c.downTTL {
+		reason := c.downErr.reason
+		c.downMu.Unlock()
+		return nil, newEsploraDownError(method, path, reason)
+	}
+	c.downMu.Unlock()
+
+	gen := c.srcGen.Load()
+	body, err := c.doWith(ctx, c.BaseURLs(), c.maxAttempts, method, path, reqBody)
+	var down *esploraDownError
+	c.downMu.Lock()
+	defer c.downMu.Unlock()
+	switch {
+	case gen != c.srcGen.Load():
+	case errors.As(err, &down):
+		c.downErr, c.downAt = down, time.Now()
+	case err == nil:
+		c.downErr = nil
+	}
+	return body, err
 }
 
 // doWith is do against an explicit root list and attempt budget, for callers
@@ -330,7 +373,13 @@ func (c *EsploraClient) doWith(ctx context.Context, roots []string, maxAttempts 
 		resp, err := client.Do(req)
 		if err != nil {
 			lastErr = fmt.Errorf("esplora %s %s: %w", method, path, err)
-			if attempt+1 >= maxAttempts || !backoff(ctx, attempt, 0) {
+			if attempt+1 >= maxAttempts {
+				if ctx.Err() != nil {
+					return nil, lastErr
+				}
+				return nil, newEsploraDownError(method, path, err.Error())
+			}
+			if !backoff(ctx, attempt, 0) {
 				return nil, lastErr
 			}
 			continue
@@ -368,7 +417,10 @@ func (c *EsploraClient) doWith(ctx context.Context, roots []string, maxAttempts 
 		if !retryableStatus(resp.StatusCode) {
 			return nil, lastErr
 		}
-		if attempt+1 >= maxAttempts || !backoff(ctx, attempt, parseRetryAfter(resp.Header.Get("Retry-After"))) {
+		if attempt+1 >= maxAttempts {
+			return nil, newEsploraDownError(method, path, fmt.Sprintf("%s: %s", resp.Status, strings.TrimSpace(string(body))))
+		}
+		if !backoff(ctx, attempt, parseRetryAfter(resp.Header.Get("Retry-After"))) {
 			return nil, lastErr
 		}
 	}
@@ -409,6 +461,18 @@ type esploraStatusError struct {
 }
 
 func (e *esploraStatusError) Error() string { return e.msg }
+
+// esploraDownError is a request that no server answered after a full retry chain.
+type esploraDownError struct {
+	msg    string
+	reason string
+}
+
+func newEsploraDownError(method, path, reason string) *esploraDownError {
+	return &esploraDownError{msg: fmt.Sprintf("esplora %s %s: %s", method, path, reason), reason: reason}
+}
+
+func (e *esploraDownError) Error() string { return e.msg }
 
 func retryableStatus(code int) bool {
 	switch code {
@@ -638,8 +702,9 @@ func (c *EsploraClient) TipHeight(ctx context.Context) (int, error) {
 	c.tipMu.Unlock()
 
 	// The shared read must not stop when the reader that started it leaves.
-	flight := c.tipFlight.DoChan("tip", func() (any, error) {
-		return c.fetchTipHeight(context.WithoutCancel(ctx))
+	gen := c.srcGen.Load()
+	flight := c.tipFlight.DoChan(strconv.FormatUint(gen, 10), func() (any, error) {
+		return c.fetchTipHeight(context.WithoutCancel(ctx), gen)
 	})
 	select {
 	case res := <-flight:
@@ -652,7 +717,7 @@ func (c *EsploraClient) TipHeight(ctx context.Context) (int, error) {
 	}
 }
 
-func (c *EsploraClient) fetchTipHeight(ctx context.Context) (int, error) {
+func (c *EsploraClient) fetchTipHeight(ctx context.Context, gen uint64) (int, error) {
 	body, err := c.do(ctx, http.MethodGet, "/blocks/tip/height", nil)
 	if err != nil {
 		return 0, err
@@ -662,8 +727,10 @@ func (c *EsploraClient) fetchTipHeight(ctx context.Context) (int, error) {
 		return 0, fmt.Errorf("parse tip height %q: %w", body, err)
 	}
 	c.tipMu.Lock()
-	c.tipVal = h
-	c.tipFetched = time.Now()
+	if gen == c.srcGen.Load() {
+		c.tipVal = h
+		c.tipFetched = time.Now()
+	}
 	c.tipMu.Unlock()
 	return h, nil
 }
