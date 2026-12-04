@@ -64,23 +64,11 @@ class PSBTCoordinatorModal extends StatelessWidget {
                 SailText.secondary12(
                   'The fee comes from change. If you spend the full balance, it comes from the payment.',
                 ),
-                SailRow(
-                  spacing: SailStyleValues.padding12,
-                  children: [
-                    SailButton(
-                      label: 'Create Transaction',
-                      onPressed: viewModel.canCreateTransaction ? () => viewModel.createTransaction(context) : null,
-                      loading: viewModel.isCreating,
-                      variant: ButtonVariant.primary,
-                    ),
-                    if (viewModel.hasWalletKeys && viewModel.createdPSBT != null)
-                      SailButton(
-                        label: 'Sign with My Keys',
-                        onPressed: () => viewModel.signWithWalletKeys(context),
-                        loading: viewModel.isSigning,
-                        variant: ButtonVariant.secondary,
-                      ),
-                  ],
+                SailButton(
+                  label: 'Create Transaction',
+                  onPressed: viewModel.canCreateTransaction ? () => viewModel.createTransaction(context) : null,
+                  loading: viewModel.isCreating,
+                  variant: ButtonVariant.primary,
                 ),
               ],
             ),
@@ -176,10 +164,7 @@ class CreateTransactionViewModel extends BaseViewModel {
   final TextEditingController amountController = TextEditingController();
 
   String? _error;
-  String? createdPSBT;
-  String? transactionId;
   bool isCreating = false;
-  bool isSigning = false;
 
   CreateTransactionViewModel({required this.group}) {
     destinationController.addListener(notifyListeners);
@@ -198,8 +183,6 @@ class CreateTransactionViewModel extends BaseViewModel {
 
     return amount <= group.balance;
   }
-
-  bool get hasWalletKeys => group.keys.any((key) => key.isWallet);
 
   String? get modalError => _error;
 
@@ -252,11 +235,9 @@ class CreateTransactionViewModel extends BaseViewModel {
       final psbt = resp.psbtBase64;
       final fee = resp.feeSats.toInt() / 100000000.0;
 
-      createdPSBT = psbt;
       await Clipboard.setData(ClipboardData(text: psbt));
 
       final txId = _generateTransactionId(psbt, destinationController.text);
-      transactionId = txId;
 
       final keyPSBTs = group.keys
           .map(
@@ -296,64 +277,6 @@ class CreateTransactionViewModel extends BaseViewModel {
       _error = 'Failed to create transaction: $e';
     } finally {
       isCreating = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> signWithWalletKeys(BuildContext context) async {
-    if (createdPSBT == null || !hasWalletKeys) {
-      return;
-    }
-
-    try {
-      _error = null;
-      isSigning = true;
-      notifyListeners();
-
-      final walletKeys = group.keys.where((k) => k.isWallet).toList();
-
-      if (walletKeys.isEmpty) {
-        throw Exception('No wallet keys found in this multisig group');
-      }
-
-      final rpcSigner = MultisigRPCSigner();
-
-      final signingResult = await rpcSigner.signPSBT(
-        psbtBase64: createdPSBT!,
-        group: group,
-      );
-
-      createdPSBT = signingResult.signedPsbt;
-      await Clipboard.setData(ClipboardData(text: signingResult.signedPsbt));
-
-      if (transactionId != null) {
-        for (final key in walletKeys) {
-          await TransactionStorage.updateKeyPSBT(
-            transactionId!,
-            key.xpub,
-            signingResult.signedPsbt,
-            signatureThreshold: group.m,
-            isOwnedKey: true,
-          );
-        }
-
-        if (signingResult.isComplete) {
-          await TransactionStatusManager.updateTransactionStatus(
-            transactionId: transactionId!,
-            newStatus: TxStatus.readyForBroadcast,
-            combinedPSBT: signingResult.signedPsbt,
-            reason: 'PSBT coordinator signing complete',
-          );
-        }
-      }
-
-      if (context.mounted) {
-        Navigator.of(context).pop(true);
-      }
-    } catch (e) {
-      _error = 'Failed to sign with wallet keys: $e';
-    } finally {
-      isSigning = false;
       notifyListeners();
     }
   }
