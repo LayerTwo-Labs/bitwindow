@@ -126,6 +126,9 @@ func TestCoreBackendCancelRefusesAConfirmedTransaction(t *testing.T) {
 	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
 		return &rpcError{Code: -5, Message: "Transaction not in mempool"}, ""
 	})
+	fake.handle("gettransaction", func(bitcoindCall) (any, string) {
+		return map[string]any{"txid": coreBumpTxid, "confirmations": 3, "decoded": map[string]any{"txid": coreBumpTxid}}, ""
+	})
 
 	_, err := backend.CancelTransaction(context.Background(), coreID, coreBumpTxid, coreCancelFeeSats)
 	require.Error(t, err)

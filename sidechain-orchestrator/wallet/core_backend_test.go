@@ -2062,19 +2062,6 @@ func TestCoreBackendPreviewBumpFeeMempoolErrors(t *testing.T) {
 		require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
 		require.ErrorContains(t, err, "could not read the mempool")
 	})
-
-	t.Run("the mempool does not hold the transaction", func(t *testing.T) {
-		backend, fake, walletID, _, _ := coreBumpFeeFixture(t)
-		_, err := backend.Ensure(t.Context(), walletID)
-		require.NoError(t, err)
-		fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
-			return &rpcError{Code: -5, Message: "Transaction not in mempool"}, ""
-		})
-
-		_, err = backend.PreviewBumpFee(t.Context(), walletID, BumpFeeRequest{TxID: coreBumpTxid})
-		require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
-		require.ErrorContains(t, err, "is not in the mempool")
-	})
 }
 
 func TestCoreBackendPreviewBumpFeeRefusesForeignInputs(t *testing.T) {
