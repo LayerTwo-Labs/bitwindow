@@ -88,6 +88,7 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
   $async.Future<$3.DecodeTransactionResponse> decodeTransaction(
       $pb.ServerContext ctx, $3.DecodeTransactionRequest request);
   $async.Future<$3.BumpFeeResponse> bumpFee($pb.ServerContext ctx, $3.BumpFeeRequest request);
+  $async.Future<$1.Empty> sendAgain($pb.ServerContext ctx, $3.SendAgainRequest request);
   $async.Future<$3.PreviewBumpFeeResponse> previewBumpFee($pb.ServerContext ctx, $3.PreviewBumpFeeRequest request);
   $async.Future<$3.CreateCpfpResponse> createCpfp($pb.ServerContext ctx, $3.CreateCpfpRequest request);
   $async.Future<$3.PreviewCpfpResponse> previewCpfp($pb.ServerContext ctx, $3.PreviewCpfpRequest request);
@@ -233,6 +234,8 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return $3.DecodeTransactionRequest();
       case 'BumpFee':
         return $3.BumpFeeRequest();
+      case 'SendAgain':
+        return $3.SendAgainRequest();
       case 'PreviewBumpFee':
         return $3.PreviewBumpFeeRequest();
       case 'CreateCpfp':
@@ -405,6 +408,8 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return decodeTransaction(ctx, request as $3.DecodeTransactionRequest);
       case 'BumpFee':
         return bumpFee(ctx, request as $3.BumpFeeRequest);
+      case 'SendAgain':
+        return sendAgain(ctx, request as $3.SendAgainRequest);
       case 'PreviewBumpFee':
         return previewBumpFee(ctx, request as $3.PreviewBumpFeeRequest);
       case 'CreateCpfp':

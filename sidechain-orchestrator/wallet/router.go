@@ -3,6 +3,8 @@ package wallet
 import (
 	"context"
 	"errors"
+
+	"connectrpc.com/connect/v2"
 )
 
 // BackendRouter dispatches each call by the wallet's backend type: electrum
@@ -269,6 +271,27 @@ func (r *BackendRouter) SignTransaction(ctx context.Context, walletID, rawHex st
 		return nil, err
 	}
 	return p.SignTransaction(ctx, walletID, rawHex)
+}
+
+// SendAgainer gives a dropped wallet transaction to the node one more time.
+type SendAgainer interface {
+	SendAgain(ctx context.Context, walletID, txid string) error
+}
+
+var _ SendAgainer = (*CoreBackend)(nil)
+
+// SendAgain sends txid of walletID to the node again. Only a wallet that a
+// node backs can do this.
+func (r *BackendRouter) SendAgain(ctx context.Context, walletID, txid string) error {
+	p, err := r.pick(walletID)
+	if err != nil {
+		return err
+	}
+	sender, ok := p.(SendAgainer)
+	if !ok {
+		return connect.NewError(connect.CodeFailedPrecondition, "this wallet cannot send a transaction again")
+	}
+	return sender.SendAgain(ctx, walletID, txid)
 }
 
 func (r *BackendRouter) BumpFee(ctx context.Context, walletID string, req BumpFeeRequest) (*BumpFeeResult, error) {

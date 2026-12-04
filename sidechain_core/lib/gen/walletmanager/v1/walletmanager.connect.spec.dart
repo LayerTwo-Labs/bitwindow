@@ -350,6 +350,15 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.BumpFeeResponse.new,
   );
 
+  /// SendAgain gives an unconfirmed wallet transaction that the node dropped
+  /// from its mempool to the node one more time.
+  static const sendAgain = connect.Spec(
+    '/$name/SendAgain',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.SendAgainRequest.new,
+    googleprotobufempty.Empty.new,
+  );
+
   /// PreviewBumpFee reports what a fee bump costs, and which output pays it,
   /// without broadcasting anything.
   static const previewBumpFee = connect.Spec(

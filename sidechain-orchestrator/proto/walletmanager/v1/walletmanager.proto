@@ -84,6 +84,9 @@ service WalletManagerService {
   rpc GetTransactionDetails(GetTransactionDetailsRequest) returns (GetTransactionDetailsResponse);
   rpc DecodeTransaction(DecodeTransactionRequest) returns (DecodeTransactionResponse);
   rpc BumpFee(BumpFeeRequest) returns (BumpFeeResponse);
+  // SendAgain gives an unconfirmed wallet transaction that the node dropped
+  // from its mempool to the node one more time.
+  rpc SendAgain(SendAgainRequest) returns (google.protobuf.Empty);
   // PreviewBumpFee reports what a fee bump costs, and which output pays it,
   // without broadcasting anything.
   rpc PreviewBumpFee(PreviewBumpFeeRequest) returns (PreviewBumpFeeResponse);
@@ -1213,6 +1216,9 @@ message TransactionEntry {
   // The transaction that spends an input of this one in its place: a fee bump,
   // or a conflict in the mempool or a block. Empty when none does.
   string replacement_txid = 20;
+  // The node holds no copy of this unconfirmed transaction in its mempool. It
+  // does not count in the balance, and cannot confirm until a node takes it again.
+  bool not_in_mempool = 21;
 }
 
 // BmmBid names the BMM request one wallet transaction carries.
@@ -1392,6 +1398,11 @@ message DecodeTransactionResponse {
   string raw = 18;
   // A backend warning for this transaction. Empty means no warning.
   string warning_message = 19;
+}
+
+message SendAgainRequest {
+  string wallet_id = 1;
+  string txid = 2;
 }
 
 message BumpFeeRequest {

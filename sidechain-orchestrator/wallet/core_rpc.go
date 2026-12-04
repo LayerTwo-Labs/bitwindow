@@ -858,8 +858,9 @@ func setCoreMaturity(txs []WalletTransaction) {
 // DecodedWalletTransaction is a wallet transaction with its raw hex and the
 // fields of the decoded form.
 type DecodedWalletTransaction struct {
-	Hex     string `json:"hex"`
-	Decoded struct {
+	Hex           string `json:"hex"`
+	Confirmations int    `json:"confirmations"`
+	Decoded       struct {
 		LockTime uint32 `json:"locktime"`
 		Vin      []struct {
 			TxID string `json:"txid"`
