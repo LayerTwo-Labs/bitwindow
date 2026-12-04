@@ -146,7 +146,7 @@ func scriptPubKeyLen(kind ScriptKind) int {
 // addressKind classifies an address into the script kind whose sizing/dust it
 // shares. Falls back to legacy (the most conservative dust) when undecodable.
 func addressKind(address string, net *chaincfg.Params) ScriptKind {
-	addr, err := btcutil.DecodeAddress(address, net)
+	addr, err := DecodeAddress(address, net)
 	if err != nil {
 		return ScriptLegacy
 	}

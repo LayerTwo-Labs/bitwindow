@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/chaincfg"
 	"github.com/btcsuite/btcd/chaincfg/chainhash"
 	"github.com/btcsuite/btcd/txscript"
@@ -85,7 +84,7 @@ func BuildUnsignedTransaction(inputs []RawInput, outputs []TxOutSpec, net *chain
 			continue
 		}
 
-		addr, err := btcutil.DecodeAddress(out.Address, net)
+		addr, err := DecodeAddress(out.Address, net)
 		if err != nil {
 			return "", fmt.Errorf("decode address %q: %w", out.Address, err)
 		}

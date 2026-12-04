@@ -45,7 +45,7 @@ func SignTransactionLocal(
 	fetcher := txscript.NewMultiPrevOutFetcher(nil)
 	scripts := make(map[wire.OutPoint][]byte, len(prevOuts))
 	for op, po := range prevOuts {
-		addr, err := btcutil.DecodeAddress(po.Address, net)
+		addr, err := DecodeAddress(po.Address, net)
 		if err != nil {
 			return nil, fmt.Errorf("decode prevout address %q: %w", po.Address, err)
 		}
@@ -71,7 +71,7 @@ func SignTransactionLocal(
 			continue
 		}
 
-		addr, err := btcutil.DecodeAddress(po.Address, net)
+		addr, err := DecodeAddress(po.Address, net)
 		if err != nil {
 			return nil, fmt.Errorf("decode address %q: %w", po.Address, err)
 		}

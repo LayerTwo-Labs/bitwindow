@@ -1178,7 +1178,7 @@ func outputToTxOut(out TxOutSpec, net *chaincfg.Params) (*wire.TxOut, error) {
 		}
 		return wire.NewTxOut(0, script), nil
 	}
-	addr, err := btcutil.DecodeAddress(out.Address, net)
+	addr, err := DecodeAddress(out.Address, net)
 	if err != nil {
 		return nil, fmt.Errorf("decode address %q: %w", out.Address, err)
 	}
