@@ -2192,9 +2192,12 @@ func (h *WalletHandler) PreviewWalletFromEntropy(
 	}
 
 	entropy := req.Entropy
+	var birth time.Time
+	minted := false
 	switch {
 	case len(entropy) > 0:
 	case req.SourceText != "":
+		birth, minted = h.svc.MintedEntropyPrefix(req.SourceText)
 		// Exact-length hex is what this handler itself hands back, so take it
 		// as-is; anything else is hashed, and one character is enough.
 		if raw, err := hex.DecodeString(req.SourceText); err == nil && len(raw) == strength.Bytes() {
@@ -2215,11 +2218,16 @@ func (h *WalletHandler) PreviewWalletFromEntropy(
 			digest := sha256.Sum256(append(entropy, req.ExtraEntropy...))
 			entropy = digest[:strength.Bytes()]
 		}
+		minted = true
+		birth = h.svc.RecordMintedEntropy(entropy)
 	}
 
 	w, err := h.svc.GenerateWalletFromEntropy(entropy, req.Passphrase, true, allSidechainSlots())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("derive wallet from entropy: %w", err).Error())
+	}
+	if minted {
+		h.svc.RecordNewSeed(w.Master.Mnemonic, birth)
 	}
 
 	return &pb.PreviewWalletFromEntropyResponse{
