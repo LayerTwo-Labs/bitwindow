@@ -92,7 +92,7 @@ void main() {
     expect(canAccelerate(_tx('bcrt1qown')), isFalse);
   });
 
-  test('a send the node dropped says so, and can only go to the node again', () {
+  test('a tx the node dropped says so, and can go to the node again or get a higher fee', () {
     final dropped = _tx('bcrt1qext', confirmations: 0)
       ..receivedSatoshi = Int64.ZERO
       ..sentSatoshi = Int64(100000141)
@@ -104,7 +104,7 @@ void main() {
       expect(transactionStatusDetail(tx), 'Not in balance');
       expect(transactionTone(tx), SailStatusTone.error);
       expect(transactionHint(tx), notInMempoolHint);
-      expect(canBumpFee(tx), isFalse);
+      expect(canBumpFee(tx), isTrue);
       expect(canAccelerate(tx), isFalse);
       expect(transactionPrimary(tx), TransactionPrimary.sendAgain);
     }
