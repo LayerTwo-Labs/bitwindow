@@ -29,6 +29,7 @@ import (
 	"github.com/btcsuite/btcd/wire"
 	"github.com/rs/zerolog"
 	"github.com/samber/lo"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/replay"
@@ -129,6 +130,9 @@ type ElectrumBackend struct {
 	// gap-walk instead of each firing its own burst of Esplora requests.
 	scanMu    sync.Mutex
 	scanLocks map[string]*sync.Mutex
+	// scanFlight gives all readers of a wallet one walk, so a failed walk
+	// reaches each of them and is not run again by each.
+	scanFlight singleflight.Group
 
 	// Push subscriptions: scripthash -> last status and -> walletID, so a server
 	// push refreshes exactly the affected wallet instead of polling.
@@ -2592,7 +2596,23 @@ func chainIndex(change bool) uint32 {
 // scanWallet returns a wallet scan, served from the persisted cache on the
 // first call after boot. Use it for passive reads (balance, history).
 func (p *ElectrumBackend) scanWallet(ctx context.Context, walletID string) (*electrumScan, error) {
-	return p.scan(ctx, walletID, true)
+	if scan := p.cachedScan(ctx, walletID); scan != nil {
+		return scan, nil
+	}
+	// The shared walk must not stop when the reader that started it leaves.
+	key := fmt.Sprintf("%s:%d", walletID, p.chainGeneration())
+	flight := p.scanFlight.DoChan(key, func() (any, error) {
+		return p.scan(context.WithoutCancel(ctx), walletID, true)
+	})
+	select {
+	case res := <-flight:
+		if res.Err != nil {
+			return nil, res.Err
+		}
+		return res.Val.(*electrumScan), nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // scanForSend builds a send from the cached scan. Scripthash push subscriptions
