@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bitwindow/pages/welcome/wallet_backup_page.dart';
+import 'package:connectrpc/connect.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -500,6 +501,20 @@ void main() {
 
     expect(find.text('Re-enter your words'), findsOneWidget);
     expect(find.textContaining('electrum is down'), findsOneWidget);
+  });
+
+  testWidgets('a seed that is a wallet already names that wallet', (tester) async {
+    await _pumpPage(
+      tester,
+      onCreate: (seed) async => throw ConnectException(Code.alreadyExists, 'wallet "wallet1" has these keys already'),
+    );
+    await _toReenter(tester);
+
+    await _enterWords(tester, _wordsFor(_osHex, 12));
+    await _tapAndSettle(tester, 'Create Wallet');
+
+    expect(find.text('Re-enter your words'), findsOneWidget);
+    expect(find.text('Failed to create wallet: wallet "wallet1" has these keys already'), findsOneWidget);
   });
 
   testWidgets('"← Back" is the one back control, no arrow at the top left', (tester) async {

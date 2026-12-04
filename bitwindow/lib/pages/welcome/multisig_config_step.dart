@@ -676,7 +676,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
       await widget.onConfigured(result);
     } catch (e) {
       if (mounted) {
-        setState(() => _error = 'Failed to create wallet: $e');
+        setState(() => _error = 'Failed to create wallet: ${extractConnectException(e)}');
       }
     }
   }
