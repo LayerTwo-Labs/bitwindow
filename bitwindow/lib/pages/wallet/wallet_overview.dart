@@ -593,11 +593,10 @@ class OverviewLoadingSkeleton extends StatelessWidget {
 /// Only a transaction that waits for a block can carry a replacement. Whether
 /// this wallet signs its inputs comes from the backend preview, because a
 /// self-send and a consolidation both read as amount zero here.
-bool canBumpFee(WalletTransaction tx) =>
-    tx.confirmations == 0 && !tx.abandoned && !tx.notInMempool && !canCancelBid(tx);
+bool canBumpFee(WalletTransaction tx) => tx.confirmations == 0 && !tx.abandoned && !canCancelBid(tx);
 
-/// A transaction the node dropped can go to the node again. A replacement or
-/// a child needs the node to hold it first.
+/// A transaction the node dropped can go to the node again. A child needs the
+/// node to hold its parent first.
 bool canSendAgain(WalletTransaction tx) => tx.notInMempool && !tx.abandoned;
 
 /// A lost bid names a mainchain block the chain already built past, so no miner

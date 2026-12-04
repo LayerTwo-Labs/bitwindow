@@ -99,7 +99,7 @@ void main() {
     return model;
   }
 
-  testWidgets('a send the node dropped says so, and offers Send again in place of Bump fee', (tester) async {
+  testWidgets('a send the node dropped says so, and offers Send again as its button', (tester) async {
     final model = await pumpPanel(tester);
 
     expect(find.text('Not in mempool · Not in balance'), findsOneWidget);
@@ -133,7 +133,7 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
-  testWidgets('the row menu offers Send again where no panel shows it', (tester) async {
+  testWidgets('the row menu offers Send again where no panel shows it, and Bump fee', (tester) async {
     final model = OverviewViewModel();
     Future<void> pumpMenu(TransactionPrimary? skip) => tester.pumpSailPage(
       Builder(
@@ -150,11 +150,12 @@ void main() {
 
     await pumpMenu(null);
     expect(find.text('Send again'), findsOneWidget);
-    expect(find.text('Bump fee'), findsNothing);
+    expect(find.text('Bump fee'), findsOneWidget);
     expect(find.text('Accelerate (CPFP)'), findsNothing);
 
     await pumpMenu(TransactionPrimary.sendAgain);
     expect(find.text('Send again'), findsNothing);
+    expect(find.text('Bump fee'), findsOneWidget);
     model.dispose();
     await tester.pump(const Duration(seconds: 10));
   });
