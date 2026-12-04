@@ -120,6 +120,16 @@ void main() {
     expect({for (final tx in rows) tx.txid: tx.abandoned}, {_payment: true, _deposit: false});
   });
 
+  test('a transaction the node dropped gives a row not in the mempool', () {
+    final rows = walletTransactionsFromEntries([
+      _entry(_payment, 0, -1000, fee: -0.00000200, confirmations: 0)..notInMempool = true,
+      _entry(_payment, 1, 2000, confirmations: 0)..notInMempool = true,
+      _entry(_deposit, 0, 5000, confirmations: 0),
+    ], {});
+
+    expect({for (final tx in rows) tx.txid: tx.notInMempool}, {_payment: true, _deposit: false});
+  });
+
   test('each txid keeps its own row', () {
     final rows = walletTransactionsFromEntries([
       _entry(_deposit, 0, 5000),

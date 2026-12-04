@@ -234,6 +234,9 @@ message WalletTransaction {
   repeated TransactionPayment payments = 15;
   // Confirmations at which this wallet can spend an immature coinbase output. 0 when not immature.
   uint32 maturity_confirmations = 16;
+  // The node holds no copy of this unconfirmed transaction in its mempool. It
+  // does not count in the balance, and cannot confirm until a node takes it again.
+  bool not_in_mempool = 17;
 }
 
 // TransactionPayment is one output of a wallet transaction.

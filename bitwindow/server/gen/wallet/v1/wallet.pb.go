@@ -1152,8 +1152,11 @@ type WalletTransaction struct {
 	Payments []*TransactionPayment `protobuf:"bytes,15,rep,name=payments,proto3" json:"payments,omitempty"`
 	// Confirmations at which this wallet can spend an immature coinbase output. 0 when not immature.
 	MaturityConfirmations uint32 `protobuf:"varint,16,opt,name=maturity_confirmations,json=maturityConfirmations,proto3" json:"maturity_confirmations,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// The node holds no copy of this unconfirmed transaction in its mempool. It
+	// does not count in the balance, and cannot confirm until a node takes it again.
+	NotInMempool  bool `protobuf:"varint,17,opt,name=not_in_mempool,json=notInMempool,proto3" json:"not_in_mempool,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WalletTransaction) Reset() {
@@ -1296,6 +1299,13 @@ func (x *WalletTransaction) GetMaturityConfirmations() uint32 {
 		return x.MaturityConfirmations
 	}
 	return 0
+}
+
+func (x *WalletTransaction) GetNotInMempool() bool {
+	if x != nil {
+		return x.NotInMempool
+	}
+	return false
 }
 
 // TransactionPayment is one output of a wallet transaction.
@@ -4524,7 +4534,7 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	"\x0fderivation_path\x18\x06 \x01(\tR\x0ederivationPath\"`\n" +
 	"\fConfirmation\x12\x16\n" +
 	"\x06height\x18\x01 \x01(\rR\x06height\x128\n" +
-	"\ttimestamp\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\"\x94\x05\n" +
+	"\ttimestamp\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\"\xba\x05\n" +
 	"\x11WalletTransaction\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x19\n" +
 	"\bfee_sats\x18\x02 \x01(\x04R\afeeSats\x12)\n" +
@@ -4542,7 +4552,8 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	"\rconfirmations\x18\r \x01(\rR\rconfirmations\x12\x1c\n" +
 	"\tabandoned\x18\x0e \x01(\bR\tabandoned\x129\n" +
 	"\bpayments\x18\x0f \x03(\v2\x1d.wallet.v1.TransactionPaymentR\bpayments\x125\n" +
-	"\x16maturity_confirmations\x18\x10 \x01(\rR\x15maturityConfirmations\"O\n" +
+	"\x16maturity_confirmations\x18\x10 \x01(\rR\x15maturityConfirmations\x12$\n" +
+	"\x0enot_in_mempool\x18\x11 \x01(\bR\fnotInMempool\"O\n" +
 	"\x12TransactionPayment\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1f\n" +
 	"\vamount_sats\x18\x02 \x01(\x04R\n" +

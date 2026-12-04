@@ -803,6 +803,11 @@ class OrchestratorWalletRPC {
 
   /// Replaces [txid] with a transaction that pays more. [feeFromVout] takes the
   /// higher fee from that output instead of the change output.
+  /// Gives [txid], a wallet transaction the node dropped from its mempool, to the node again.
+  Future<void> sendAgain({required String walletId, required String txid}) async {
+    await _unaryClient.sendAgain(wmpb.SendAgainRequest(walletId: walletId, txid: txid));
+  }
+
   Future<wmpb.BumpFeeResponse> bumpFee({
     required String walletId,
     required String txid,
