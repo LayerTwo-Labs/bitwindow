@@ -1726,17 +1726,132 @@ func (p *CoreBackend) feeMempoolEntry(ctx context.Context, txid string) (*Mempoo
 	return nil, err
 }
 
+// replaceableEntry returns the mempool entry and the decoded form of txid. A
+// wallet tx that the node dropped gets both from the wallet, so its fee can
+// still go up. No mempool tx spends it, so it evicts no fee but its own.
+func (p *CoreBackend) replaceableEntry(ctx context.Context, name, txid string) (*MempoolEntry, *RawTransaction, error) {
+	entry, err := p.feeMempoolEntry(ctx, txid)
+	if err == nil {
+		tx, err := p.rpc.GetRawTransaction(ctx, txid)
+		if err != nil {
+			return nil, nil, err
+		}
+		return entry, tx, nil
+	}
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		return nil, nil, err
+	}
+	tx, dropped, werr := p.droppedWalletTx(ctx, name, txid)
+	if werr != nil {
+		return nil, nil, werr
+	}
+	if !dropped {
+		return nil, nil, err
+	}
+	fee, err := p.walletTxFee(ctx, name, tx)
+	if err != nil {
+		return nil, nil, err
+	}
+	children, err := p.walletChildren(ctx, name, txid)
+	if err != nil {
+		return nil, nil, err
+	}
+	walletEntry := &MempoolEntry{Vsize: int64(tx.Vsize), DescendantCount: 1 + int64(children)}
+	walletEntry.Fees.Base = float64(fee) / 1e8
+	walletEntry.Fees.Descendant = walletEntry.Fees.Base
+	return walletEntry, tx, nil
+}
+
+// droppedWalletTx returns the decoded form of wallet tx txid, and whether it is
+// unconfirmed and not abandoned.
+func (p *CoreBackend) droppedWalletTx(ctx context.Context, name, txid string) (*RawTransaction, bool, error) {
+	raw, err := p.rpc.GetVerboseWalletTransaction(ctx, name, txid)
+	if err != nil {
+		return nil, false, err
+	}
+	var wtx struct {
+		Confirmations int `json:"confirmations"`
+		Details       []struct {
+			Abandoned bool `json:"abandoned"`
+		} `json:"details"`
+		Decoded *RawTransaction `json:"decoded"`
+	}
+	if err := json.Unmarshal(raw, &wtx); err != nil {
+		return nil, false, fmt.Errorf("decode gettransaction: %w", err)
+	}
+	if wtx.Decoded == nil {
+		return nil, false, fmt.Errorf("gettransaction %s gave no decoded form", txid)
+	}
+	for _, d := range wtx.Details {
+		if d.Abandoned {
+			return wtx.Decoded, false, nil
+		}
+	}
+	return wtx.Decoded, wtx.Confirmations == 0, nil
+}
+
+// walletTxFee is the inputs of tx less its outputs. An input spends a chain
+// output or an output of another wallet tx.
+func (p *CoreBackend) walletTxFee(ctx context.Context, name string, tx *RawTransaction) (int64, error) {
+	var in, out int64
+	for _, vin := range tx.Vin {
+		prev, err := p.rpc.GetTxOut(ctx, vin.TxID, vin.Vout)
+		if err != nil {
+			return 0, fmt.Errorf("read the output %s:%d: %w", vin.TxID, vin.Vout, err)
+		}
+		if prev == nil {
+			parent, _, err := p.droppedWalletTx(ctx, name, vin.TxID)
+			if err != nil {
+				return 0, fmt.Errorf("read the parent %s: %w", vin.TxID, err)
+			}
+			if vin.Vout < 0 || vin.Vout >= len(parent.Vout) {
+				return 0, fmt.Errorf("transaction %s has no output %d", vin.TxID, vin.Vout)
+			}
+			prev = &parent.Vout[vin.Vout]
+		}
+		in += btcToSats(prev.Value)
+	}
+	for _, vout := range tx.Vout {
+		out += btcToSats(vout.Value)
+	}
+	return in - out, nil
+}
+
+// walletChildren counts the unconfirmed, not abandoned wallet txs that spend
+// an output of txid.
+func (p *CoreBackend) walletChildren(ctx context.Context, name, txid string) (int, error) {
+	txs, err := p.rpc.ListAllTransactions(ctx, name, true)
+	if err != nil {
+		return 0, err
+	}
+	seen := map[string]bool{txid: true}
+	children := 0
+	for _, tx := range txs {
+		if tx.Confirmations != 0 || tx.Abandoned || seen[tx.TxID] {
+			continue
+		}
+		seen[tx.TxID] = true
+		child, err := p.rpc.GetDecodedWalletTransaction(ctx, name, tx.TxID)
+		if err != nil {
+			return 0, err
+		}
+		for _, in := range child.Decoded.Vin {
+			if in.TxID == txid {
+				children++
+				break
+			}
+		}
+	}
+	return children, nil
+}
+
 func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string, req BumpFeeRequest) (*BumpFeePreview, *RawTransaction, error) {
-	entry, err := p.feeMempoolEntry(ctx, req.TxID)
+	entry, tx, err := p.replaceableEntry(ctx, name, req.TxID)
 	if err != nil {
 		return nil, nil, err
 	}
 	if entry.Vsize <= 0 {
 		return nil, nil, fmt.Errorf("transaction %s reports no size", req.TxID)
-	}
-	tx, err := p.rpc.GetRawTransaction(ctx, req.TxID)
-	if err != nil {
-		return nil, nil, err
 	}
 	oldFee := btcToSats(entry.Fees.Base)
 
@@ -2008,21 +2123,17 @@ func (p *CoreBackend) CancelTransaction(ctx context.Context, walletID, txid stri
 }
 
 func (p *CoreBackend) previewCancel(ctx context.Context, walletID, name, txid string) (*CancelPreview, error) {
-	entry, err := p.feeMempoolEntry(ctx, txid)
-	if err != nil {
-		return nil, err
-	}
-	if entry.Vsize <= 0 {
-		return nil, fmt.Errorf("transaction %s reports no size", txid)
-	}
 	if w := p.svc.GetWalletByID(walletID); w != nil && w.IsWatchOnly() {
 		return &CancelPreview{Reason: "this wallet holds no key, so it cannot sign a cancel"}, nil
 	} else if w != nil && w.Multisig != nil && !w.holdsQuorum() {
 		return &CancelPreview{Reason: "this wallet holds fewer keys than the signatures a cancel needs"}, nil
 	}
-	tx, err := p.rpc.GetRawTransaction(ctx, txid)
+	entry, tx, err := p.replaceableEntry(ctx, name, txid)
 	if err != nil {
 		return nil, err
+	}
+	if entry.Vsize <= 0 {
+		return nil, fmt.Errorf("transaction %s reports no size", txid)
 	}
 	own, err := p.ownInputs(ctx, name, tx)
 	if err != nil {

@@ -869,6 +869,12 @@ type DecodedWalletTransaction struct {
 	} `json:"decoded"`
 }
 
+// GetVerboseWalletTransaction returns the gettransaction answer for txid with
+// its decoded form.
+func (c *CoreRPCClient) GetVerboseWalletTransaction(ctx context.Context, walletName, txid string) (json.RawMessage, error) {
+	return c.call(ctx, walletName, "gettransaction", txid, true, true)
+}
+
 // GetDecodedWalletTransaction returns a wallet transaction with its decoded form.
 func (c *CoreRPCClient) GetDecodedWalletTransaction(ctx context.Context, walletName, txid string) (*DecodedWalletTransaction, error) {
 	result, err := c.call(ctx, walletName, "gettransaction", txid, true, true)

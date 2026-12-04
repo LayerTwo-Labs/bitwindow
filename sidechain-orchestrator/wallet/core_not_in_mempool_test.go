@@ -102,3 +102,123 @@ func TestCoreBackendSendAgainRefusesATxInABlock(t *testing.T) {
 	require.ErrorContains(t, err, "is in a block")
 	assert.Empty(t, fake.callsFor("sendrawtransaction"))
 }
+
+// droppedBumpFixture is the bump fee fixture with a tx that the node dropped:
+// no mempool entry, no txindex, and the wallet holds its only copy.
+func droppedBumpFixture(t *testing.T, walletTxs ...map[string]any) (*CoreBackend, *fakeBitcoind, string) {
+	t.Helper()
+	backend, fake, coreID, paymentAddr, changeAddr := coreBumpFeeFixture(t)
+	decoded := map[string]any{
+		"txid":     coreBumpTxid,
+		"vsize":    150,
+		"locktime": 0,
+		"vin":      []map[string]any{{"txid": coreBumpFundingTxid, "vout": 0, "sequence": 4294967293}},
+		"vout": []map[string]any{
+			{"value": 0.001, "n": 0, "scriptPubKey": map[string]any{"address": paymentAddr}},
+			{"value": 0.0009985, "n": 1, "scriptPubKey": map[string]any{"address": changeAddr}},
+		},
+	}
+	byTxid := map[string]map[string]any{
+		coreBumpTxid: {"txid": coreBumpTxid, "fee": -0.0000015, "confirmations": 0, "details": []any{}, "decoded": decoded},
+	}
+	rows := []map[string]any{{"txid": coreBumpTxid, "category": "send", "amount": -0.001, "confirmations": 0}}
+	for _, tx := range walletTxs {
+		byTxid[tx["txid"].(string)] = tx
+		rows = append(rows, map[string]any{"txid": tx["txid"], "category": "send", "amount": -0.0001, "confirmations": tx["confirmations"]})
+	}
+	fake.handle("getmempoolentry", func(c bitcoindCall) (any, string) {
+		if mustString(t, c.Params[0]) == coreBumpTxid {
+			return &rpcError{Code: coreTxNotFound, Message: "Transaction not in mempool"}, ""
+		}
+		return map[string]any{"vsize": 162, "fees": map[string]any{"base": float64(1620) / 1e8}, "descendantcount": 1}, ""
+	})
+	fake.handle("getrawtransaction", func(c bitcoindCall) (any, string) {
+		if mustString(t, c.Params[0]) == coreBumpFundingTxid {
+			return map[string]any{
+				"txid": coreBumpFundingTxid,
+				"vout": []map[string]any{{"value": 0.002, "n": 0, "scriptPubKey": map[string]any{"address": changeAddr}}},
+			}, ""
+		}
+		return &rpcError{Code: coreTxNotFound, Message: "No such mempool transaction. Use -txindex"}, ""
+	})
+	fake.handle("gettxout", func(c bitcoindCall) (any, string) {
+		if mustString(t, c.Params[0]) == coreBumpFundingTxid {
+			return map[string]any{"value": 0.002, "scriptPubKey": map[string]any{"address": changeAddr}}, ""
+		}
+		return nil, ""
+	})
+	fake.handle("gettransaction", func(c bitcoindCall) (any, string) {
+		tx, ok := byTxid[mustString(t, c.Params[0])]
+		if !ok {
+			return &rpcError{Code: coreTxNotFound, Message: "Invalid or non-wallet transaction id"}, ""
+		}
+		return tx, ""
+	})
+	fake.handle("listsinceblock", func(bitcoindCall) (any, string) {
+		return map[string]any{"transactions": rows}, ""
+	})
+	fake.handle("getnetworkinfo", func(bitcoindCall) (any, string) {
+		return map[string]any{"incrementalfee": 0.00001}, ""
+	})
+	return backend, fake, coreID
+}
+
+func TestCoreBackendPreviewBumpFeeOfATxTheNodeDropped(t *testing.T) {
+	backend, _, coreID := droppedBumpFixture(t)
+
+	preview, err := backend.PreviewBumpFee(t.Context(), coreID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
+	require.NoError(t, err)
+	require.True(t, preview.CanReplace, preview.Reason)
+	assert.Equal(t, int64(150), preview.OldFeeSats, "inputs less outputs")
+	assert.Equal(t, int64(150), preview.VsizeVBytes)
+	require.Len(t, preview.Outputs, 2)
+	assert.True(t, preview.Outputs[1].IsChange)
+	require.NotNil(t, preview.Plan)
+	assert.Equal(t, int64(1350), preview.Plan.ExtraFeeSats)
+}
+
+func TestCoreBackendBumpFeeOfATxTheNodeDropped(t *testing.T) {
+	backend, fake, coreID := droppedBumpFixture(t)
+	fake.handle("bumpfee", func(bitcoindCall) (any, string) {
+		return map[string]any{"txid": "replacement", "origfee": 0.0000015, "fee": 0.0000162}, ""
+	})
+
+	result, err := backend.BumpFee(t.Context(), coreID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
+	require.NoError(t, err)
+	assert.Equal(t, "replacement", result.NewTxID)
+	require.Len(t, fake.callsFor("bumpfee"), 1)
+}
+
+func TestCoreBackendPreviewBumpFeeOfADroppedTxWithADroppedChild(t *testing.T) {
+	child := map[string]any{
+		"txid": "cc", "fee": -0.000002, "confirmations": 0, "details": []any{},
+		"decoded": map[string]any{"txid": "cc", "vsize": 110, "vin": []map[string]any{{"txid": coreBumpTxid, "vout": 1}}},
+	}
+	backend, _, coreID := droppedBumpFixture(t, child)
+
+	preview, err := backend.PreviewBumpFee(t.Context(), coreID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
+	require.NoError(t, err)
+	assert.True(t, preview.HasChild)
+	assert.False(t, preview.CanReplace)
+}
+
+func TestCoreBackendPreviewCancelOfATxTheNodeDropped(t *testing.T) {
+	backend, _, coreID := droppedBumpFixture(t)
+
+	preview, err := backend.PreviewCancel(t.Context(), coreID, coreBumpTxid)
+	require.NoError(t, err)
+	require.NotNil(t, preview.Plan, preview.Reason)
+	assert.Equal(t, int64(200_000)-preview.Plan.FeeSats, preview.Plan.RecoveredSats)
+	assert.Greater(t, preview.Plan.FeeSats, int64(150), "the cancel outpays the dropped tx")
+}
+
+func TestCoreBackendPreviewBumpFeeOfATxInABlock(t *testing.T) {
+	backend, fake, coreID := droppedBumpFixture(t)
+	fake.handle("gettransaction", func(bitcoindCall) (any, string) {
+		return map[string]any{"txid": coreBumpTxid, "fee": -0.0000015, "confirmations": 2, "details": []any{}, "decoded": map[string]any{"txid": coreBumpTxid}}, ""
+	})
+
+	_, err := backend.PreviewBumpFee(t.Context(), coreID, BumpFeeRequest{TxID: coreBumpTxid})
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	require.ErrorContains(t, err, "is not in the mempool")
+}
