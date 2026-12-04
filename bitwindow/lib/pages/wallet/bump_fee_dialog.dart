@@ -372,11 +372,37 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
                 SailDetailLine(label: 'Fee', value: formatter.formatSats(cancel.feeSats.toInt())),
               ],
             ),
+            if (cancel.alsoCancels.isNotEmpty) ..._alsoCancels(cancel.alsoCancels),
             if (_error != null) SailInlineError(_error!),
           ],
         ),
       ),
     );
+  }
+
+  List<Widget> _alsoCancels(List<wmpb.CancelledTransaction> txs) {
+    final formatter = GetIt.I<FormatterProvider>();
+    final count = txs.length == 1
+        ? '1 later transaction that spends this one'
+        : '${txs.length} later transactions that spend this one';
+    return [
+      SailText.primary13('Also cancels', bold: true),
+      SailDetailGroup(
+        fill: SailDetailFill.canvas,
+        children: [
+          for (final tx in txs)
+            SailDetailLine(
+              label: '${tx.txid.substring(0, 4)}…${tx.txid.substring(tx.txid.length - 4)}',
+              value: tx.inWallet ? formatter.formatSats(tx.netSats.toInt()) : 'Not in this wallet',
+            ),
+        ],
+      ),
+      SailText.primary13(
+        'This also cancels $count.',
+        color: SailTheme.of(context).colors.orange,
+        overflow: TextOverflow.visible,
+      ),
+    ];
   }
 
   List<Widget> _transactionDetails(wmpb.PreviewBumpFeeResponse preview) {
