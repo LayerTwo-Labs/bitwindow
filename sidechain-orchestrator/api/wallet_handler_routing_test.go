@@ -217,7 +217,10 @@ func (f *recordingProvider) PreviewCancel(ctx context.Context, walletID, txid st
 	if f.cancelErr != nil {
 		return nil, f.cancelErr
 	}
-	return &wallet.CancelPreview{Plan: &wallet.CancelPlan{FeeSats: 5_332, RecoveredSats: 194_668}}, nil
+	return &wallet.CancelPreview{Plan: &wallet.CancelPlan{
+		FeeSats: 5_332, RecoveredSats: 194_668,
+		AlsoCancels: []wallet.CancelledTx{{TxID: "child", InWallet: true, NetSats: -99_849}, {TxID: "foreign"}},
+	}}, nil
 }
 
 func (f *recordingProvider) CancelTransaction(ctx context.Context, walletID, txid string, maxFeeSats int64) (*wallet.CancelResult, error) {
@@ -363,6 +366,12 @@ func TestPreviewBumpFeeReportsEveryField(t *testing.T) {
 	require.NotNil(t, msg.Cancel)
 	assert.Equal(t, int64(194_668), msg.Cancel.RecoveredSats)
 	assert.Equal(t, int64(5_332), msg.Cancel.FeeSats)
+	require.Len(t, msg.Cancel.AlsoCancels, 2)
+	assert.Equal(t, "child", msg.Cancel.AlsoCancels[0].Txid)
+	assert.True(t, msg.Cancel.AlsoCancels[0].InWallet)
+	assert.Equal(t, int64(-99_849), msg.Cancel.AlsoCancels[0].NetSats)
+	assert.Equal(t, "foreign", msg.Cancel.AlsoCancels[1].Txid)
+	assert.False(t, msg.Cancel.AlsoCancels[1].InWallet)
 	assert.Empty(t, msg.CancelReason)
 }
 

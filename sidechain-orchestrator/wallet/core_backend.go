@@ -2037,6 +2037,12 @@ func (p *CoreBackend) previewCancel(ctx context.Context, walletID, name, txid st
 	if estimate, err := p.rpc.EstimateSmartFee(ctx, coreBumpFeeTarget); err == nil {
 		rate = int64(math.Ceil(estimate))
 	}
+	var descendants []CancelledTx
+	if entry.DescendantCount > 1 {
+		if descendants, err = p.cancelledDescendants(ctx, name, txid); err != nil {
+			return nil, err
+		}
+	}
 	plan, reason := planCancel(cancelTx{
 		VsizeVBytes:          entry.Vsize,
 		OwnInputs:            own,
@@ -2044,8 +2050,43 @@ func (p *CoreBackend) previewCancel(ctx context.Context, walletID, name, txid st
 		IncrementalSatPerKvB: incremental,
 		RateSatPerVB:         rate,
 		ChangeKind:           p.walletScriptKind(walletID),
+		Descendants:          descendants,
 	})
 	return &CancelPreview{Plan: plan, Reason: reason}, nil
+}
+
+// cancelledDescendants lists the mempool transactions that spend txid, with
+// what each one moves into wallet name.
+func (p *CoreBackend) cancelledDescendants(ctx context.Context, name, txid string) ([]CancelledTx, error) {
+	txids, err := p.rpc.GetMempoolDescendants(ctx, txid)
+	if err != nil {
+		return nil, err
+	}
+	descendants := make([]CancelledTx, 0, len(txids))
+	for _, id := range txids {
+		raw, err := p.rpc.GetTransaction(ctx, name, id)
+		var rpcErr *rpcError
+		if errors.As(err, &rpcErr) && rpcErr.Code == coreTxNotFound {
+			descendants = append(descendants, CancelledTx{TxID: id})
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		var walletTx struct {
+			Amount float64 `json:"amount"`
+			Fee    float64 `json:"fee"`
+		}
+		if err := json.Unmarshal(raw, &walletTx); err != nil {
+			return nil, fmt.Errorf("decode gettransaction %s: %w", id, err)
+		}
+		descendants = append(descendants, CancelledTx{
+			TxID:     id,
+			InWallet: true,
+			NetSats:  btcToSats(walletTx.Amount) + btcToSats(walletTx.Fee),
+		})
+	}
+	return descendants, nil
 }
 
 // ownInputs returns the inputs of tx the wallet owns, with their values. Core

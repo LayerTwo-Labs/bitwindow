@@ -158,3 +158,14 @@ func TestElectrumCancelRefusesAFeeOverTheConfirmedOne(t *testing.T) {
 	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 	assert.Empty(t, fake.broadcast)
 }
+
+func TestElectrumCancelNamesTheChildItRemoves(t *testing.T) {
+	p, _, w := electrumCancelFixture(t)
+
+	preview, err := p.PreviewCancel(context.Background(), w.ID, electrumCancelTxid)
+	require.NoError(t, err)
+	require.NotNil(t, preview.Plan, preview.Reason)
+	assert.Equal(t, []CancelledTx{
+		{TxID: electrumCancelChildTxid, InWallet: true, NetSats: -99_849},
+	}, preview.Plan.AlsoCancels)
+}

@@ -1459,6 +1459,17 @@ message PreviewBumpFeeResponse {
 message CancelPlan {
   int64 recovered_sats = 1;
   int64 fee_sats = 2;
+  // The unconfirmed transactions that spend this one. The cancel removes them too.
+  repeated CancelledTransaction also_cancels = 3;
+}
+
+// CancelledTransaction is a transaction that a cancel takes out of the mempool.
+message CancelledTransaction {
+  string txid = 1;
+  // False when this wallet does not hold the transaction.
+  bool in_wallet = 2;
+  // What the transaction moves into this wallet, with its fee. A send is negative.
+  int64 net_sats = 3;
 }
 
 // BumpFeeOutput is one output of the transaction the fee can come from.

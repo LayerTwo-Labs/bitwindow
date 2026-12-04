@@ -13,7 +13,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const coreCancelForeignFundingTxid = "99999999999999999999999999999999999999999999999999999999999999cc"
+const (
+	coreCancelForeignFundingTxid = "99999999999999999999999999999999999999999999999999999999999999cc"
+	coreCancelChildTxid          = "99999999999999999999999999999999999999999999999999999999999999dd"
+	coreCancelForeignChildTxid   = "99999999999999999999999999999999999999999999999999999999999999ee"
+)
 
 // coreCancelFixture turns the bump fee transaction into a deposit-like one: a
 // foreign input sits next to the wallet's own, and a child spends it.
@@ -29,6 +33,19 @@ func coreCancelFixture(t *testing.T) (*CoreBackend, *fakeBitcoind, string, *stri
 			"fees":            map[string]any{"base": float64(150) / 1e8, "descendant": float64(5_150) / 1e8},
 			"descendantcount": 2,
 		}, ""
+	})
+	fake.handle("getmempooldescendants", func(bitcoindCall) (any, string) {
+		return []string{coreCancelChildTxid}, ""
+	})
+	walletTx := fake.handlerFor("gettransaction")
+	fake.handle("gettransaction", func(c bitcoindCall) (any, string) {
+		switch mustString(t, c.Params[0]) {
+		case coreCancelChildTxid:
+			return map[string]any{"txid": coreCancelChildTxid, "amount": -0.0005, "fee": -0.00005}, ""
+		case coreCancelForeignChildTxid:
+			return &rpcError{Code: coreTxNotFound, Message: "Invalid or non-wallet transaction id"}, ""
+		}
+		return walletTx(c)
 	})
 	fake.handle("getnetworkinfo", func(bitcoindCall) (any, string) {
 		return map[string]any{"incrementalfee": 0.00001}, ""
@@ -173,4 +190,53 @@ func TestCoreBackendCancelReadsAConfirmedParentWithoutTxindex(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "cancel-txid", result.NewTxID)
 	assert.Equal(t, int64(200_000-coreCancelFeeSats), result.Plan.RecoveredSats)
+}
+
+// The cancel takes every child out of the mempool, so the preview names each
+// one with what it moves for this wallet.
+func TestCoreBackendCancelNamesTheChildrenItRemoves(t *testing.T) {
+	backend, fake, coreID, _, _ := coreCancelFixture(t)
+	fake.handle("getmempooldescendants", func(bitcoindCall) (any, string) {
+		return []string{coreCancelChildTxid, coreCancelForeignChildTxid}, ""
+	})
+
+	preview, err := backend.PreviewCancel(context.Background(), coreID, coreBumpTxid)
+	require.NoError(t, err)
+	require.NotNil(t, preview.Plan, preview.Reason)
+	assert.Equal(t, []CancelledTx{
+		{TxID: coreCancelChildTxid, InWallet: true, NetSats: -55_000},
+		{TxID: coreCancelForeignChildTxid},
+	}, preview.Plan.AlsoCancels)
+
+	result, err := backend.CancelTransaction(context.Background(), coreID, coreBumpTxid, coreCancelFeeSats)
+	require.NoError(t, err)
+	assert.Len(t, result.Plan.AlsoCancels, 2)
+}
+
+func TestCoreBackendCancelWithNoChildNamesNone(t *testing.T) {
+	backend, fake, coreID, _, _ := coreCancelFixture(t)
+	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
+		return map[string]any{
+			"vsize":           150,
+			"fees":            map[string]any{"base": float64(150) / 1e8, "descendant": float64(150) / 1e8},
+			"descendantcount": 1,
+		}, ""
+	})
+
+	preview, err := backend.PreviewCancel(context.Background(), coreID, coreBumpTxid)
+	require.NoError(t, err)
+	require.NotNil(t, preview.Plan, preview.Reason)
+	assert.Empty(t, preview.Plan.AlsoCancels)
+	assert.Empty(t, fake.callsFor("getmempooldescendants"))
+}
+
+func TestCoreBackendCancelPreviewFailsWhenTheChildrenStayUnread(t *testing.T) {
+	backend, fake, coreID, _, _ := coreCancelFixture(t)
+	fake.handle("getmempooldescendants", func(bitcoindCall) (any, string) {
+		return nil, "Transaction not in mempool"
+	})
+
+	_, err := backend.CancelTransaction(context.Background(), coreID, coreBumpTxid, coreCancelFeeSats)
+	require.Error(t, err)
+	assert.Empty(t, fake.callsFor("sendrawtransaction"))
 }

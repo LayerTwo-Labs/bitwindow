@@ -1960,10 +1960,13 @@ func (p *ElectrumBackend) previewCancel(ctx context.Context, walletID string, sc
 	}
 
 	evictedSats := tx.Fee
+	var descendants []CancelledTx
 	family := unconfirmedFamily(scan, txid)
 	forEachUnconfirmed(scan, func(child EsploraTx) bool {
 		if child.TxID != txid && family[child.TxID] {
 			evictedSats += child.Fee
+			ownIn, ownOut := walletFlow(child, scan)
+			descendants = append(descendants, CancelledTx{TxID: child.TxID, InWallet: true, NetSats: ownOut - ownIn})
 		}
 		return false
 	})
@@ -1980,6 +1983,7 @@ func (p *ElectrumBackend) previewCancel(ctx context.Context, walletID string, sc
 		IncrementalSatPerKvB: electrumIncrementalSatPerKvB,
 		RateSatPerVB:         rate,
 		ChangeKind:           w.scriptKind(),
+		Descendants:          descendants,
 	})
 	return &CancelPreview{Plan: plan, Reason: reason}, nil
 }
