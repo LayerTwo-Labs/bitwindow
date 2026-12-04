@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -815,7 +816,7 @@ func (s *Service) CreateElectrumWallet(name string, gradient json.RawMessage, sl
 	}
 
 	if xpubOrDescriptor != "" {
-		return s.createWatchOnly(name, gradient, xpubOrDescriptor, HotScriptKind(st), WalletTypeElectrum)
+		return s.createWatchOnly(name, gradient, xpubOrDescriptor, HotScriptKind(st), WalletTypeElectrum, nil)
 	}
 
 	sidechainSlots := make([]SidechainSlot, len(slots))
@@ -842,6 +843,19 @@ func (s *Service) CreateElectrumWallet(name string, gradient json.RawMessage, sl
 	return wallet, nil
 }
 
+// CreateHardwareWallet creates an electrum wallet that watches xpubOrDescriptor
+// and signs on the named USB device. The new wallet becomes active.
+func (s *Service) CreateHardwareWallet(name string, gradient json.RawMessage, xpubOrDescriptor, scriptType, deviceType, fingerprint string) (*WalletData, error) {
+	st, err := ResolveScriptType(scriptType, "")
+	if err != nil {
+		return nil, err
+	}
+	return s.createWatchOnly(name, gradient, xpubOrDescriptor, HotScriptKind(st), WalletTypeElectrum, map[string]string{
+		"hardware_device_type": deviceType,
+		"hardware_fingerprint": fingerprint,
+	})
+}
+
 // validateHotScriptType normalizes a requested hot-wallet address type, mapping
 // the default to "" (native segwit). Multisig is created through its own path.
 func validateHotScriptType(s string) (string, error) {
@@ -865,13 +879,13 @@ func (s *Service) CreateDescriptorWallet(name string, gradient json.RawMessage, 
 	if len(desc.Keys) != 1 || !desc.Keys[0].Account.IsPrivate() {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "a spending descriptor needs exactly one key, and it must be a private key")
 	}
-	return s.storeDescriptorWallet(name, gradient, descriptor, desc, walletType)
+	return s.storeDescriptorWallet(name, gradient, descriptor, desc, walletType, nil)
 }
 
 // createWatchOnly creates a watch-only wallet of a backend type from an xpub or
 // descriptor. requested is the kind to store when the key states none of its
 // own. The key can hold history of any age, so the wallet counts as imported.
-func (s *Service) createWatchOnly(name string, gradient json.RawMessage, xpubOrDescriptor string, requested ScriptKind, walletType WalletType) (*WalletData, error) {
+func (s *Service) createWatchOnly(name string, gradient json.RawMessage, xpubOrDescriptor string, requested ScriptKind, walletType WalletType, hardware map[string]string) (*WalletData, error) {
 	desc, err := ParseDescriptorAs(xpubOrDescriptor, requested)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("invalid watch-only descriptor: %w", err).Error())
@@ -881,11 +895,12 @@ func (s *Service) createWatchOnly(name string, gradient json.RawMessage, xpubOrD
 			return nil, connect.NewError(connect.CodeInvalidArgument, "watch-only import must not contain private keys")
 		}
 	}
-	return s.storeDescriptorWallet(name, gradient, xpubOrDescriptor, desc, walletType)
+	return s.storeDescriptorWallet(name, gradient, xpubOrDescriptor, desc, walletType, hardware)
 }
 
-// storeDescriptorWallet stores a wallet that derives from xpubOrDescriptor.
-func (s *Service) storeDescriptorWallet(name string, gradient json.RawMessage, xpubOrDescriptor string, desc *Descriptor, walletType WalletType) (*WalletData, error) {
+// storeDescriptorWallet stores a wallet that derives from xpubOrDescriptor,
+// with the hardware device fields that sign for it.
+func (s *Service) storeDescriptorWallet(name string, gradient json.RawMessage, xpubOrDescriptor string, desc *Descriptor, walletType WalletType, hardware map[string]string) (*WalletData, error) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -895,7 +910,10 @@ func (s *Service) storeDescriptorWallet(name string, gradient json.RawMessage, x
 	}
 
 	walletID := generateWalletID()
-	watchOnly := map[string]string{}
+	watchOnly := maps.Clone(hardware)
+	if watchOnly == nil {
+		watchOnly = map[string]string{}
+	}
 	if strings.Contains(xpubOrDescriptor, "(") && strings.Contains(xpubOrDescriptor, ")") {
 		watchOnly["descriptor"] = xpubOrDescriptor
 	} else {
@@ -919,6 +937,9 @@ func (s *Service) storeDescriptorWallet(name string, gradient json.RawMessage, x
 		WatchOnly:  json.RawMessage(watchOnlyJSON),
 		ScriptType: desc.Kind.String(),
 		Imported:   true,
+	}
+	if err := s.checkNewKeys(&wallet); err != nil {
+		return nil, err
 	}
 
 	s.wallets = append(s.wallets, wallet)
@@ -983,6 +1004,9 @@ func (s *Service) CreateMultisig(
 		// The cosigner keys can hold history of any age.
 		Imported: true,
 	}
+	if err := s.checkNewKeys(&wallet); err != nil {
+		return nil, err
+	}
 
 	s.wallets = append(s.wallets, wallet)
 	s.activeWalletID = walletID
@@ -1001,7 +1025,7 @@ func (s *Service) CreateWatchOnlyWallet(name, xpubOrDescriptor, gradientJSON str
 	if err != nil {
 		return connect.NewError(connect.CodeInvalidArgument, err.Error())
 	}
-	_, err = s.createWatchOnly(name, gradient, xpubOrDescriptor, ScriptNativeSegwit, WalletTypeBitcoinCore)
+	_, err = s.createWatchOnly(name, gradient, xpubOrDescriptor, ScriptNativeSegwit, WalletTypeBitcoinCore, nil)
 	return err
 }
 
@@ -1152,6 +1176,9 @@ func (s *Service) generateWalletOfType(name, customMnemonic, passphrase string, 
 	wallet.AccountIndex = accountIndex
 	wallet.DerivationPath = derivationPath
 	wallet.ScriptType = scriptType
+	if err := s.checkNewKeys(wallet); err != nil {
+		return nil, err
+	}
 
 	// Add to list and set as active
 	s.wallets = append(s.wallets, *wallet)

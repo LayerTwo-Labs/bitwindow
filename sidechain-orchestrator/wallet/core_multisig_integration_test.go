@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
+
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/testharness"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
@@ -134,6 +136,10 @@ func TestCoreMultisigIntegration(t *testing.T) {
 		require.NoError(t, err)
 		fund(t, first.WalletId, 700_000)
 
+		_, err = client.CreateMultisigWallet(ctx, request)
+		require.Equal(t, connect.CodeAlreadyExists, connect.CodeOf(err))
+		_, err = client.DeleteWallet(ctx, &pb.DeleteWalletRequest{WalletId: first.WalletId})
+		require.NoError(t, err)
 		second, err := client.CreateMultisigWallet(ctx, request)
 		require.NoError(t, err)
 		require.EqualValues(t, 700_000, balance(t, second.WalletId))

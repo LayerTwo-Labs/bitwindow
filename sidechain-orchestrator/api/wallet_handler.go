@@ -483,6 +483,13 @@ func (h *WalletHandler) CreateElectrumWallet(ctx context.Context, req *pb.Create
 			scriptType = detected.String()
 		}
 	}
+	if req.HardwareDeviceType != "" && req.XpubOrDescriptor != "" {
+		w, err := h.svc.CreateHardwareWallet(req.Name, gradient, req.XpubOrDescriptor, scriptType, req.HardwareDeviceType, req.HardwareFingerprint)
+		if err != nil {
+			return nil, rpcError(err)
+		}
+		return &pb.CreateElectrumWalletResponse{WalletId: w.ID}, nil
+	}
 	w, err := h.svc.CreateElectrumWallet(req.Name, gradient, req.Slots, req.CustomMnemonic, req.Passphrase, req.XpubOrDescriptor, scriptType, account, path)
 	if err != nil {
 		return nil, rpcError(err)

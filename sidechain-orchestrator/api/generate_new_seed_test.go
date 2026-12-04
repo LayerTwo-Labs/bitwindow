@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -75,5 +77,20 @@ func TestGenerateWalletFromMintedWordsScansFromTheMint(t *testing.T) {
 		assert.False(t, w.Imported)
 		assert.False(t, w.CreatedAt.Before(before))
 		assert.False(t, w.CreatedAt.After(minted))
+		require.NoError(t, h.svc.DeleteWallet(resp.WalletId))
 	}
+}
+
+func TestGenerateWalletRefusesASeedThatIsAWalletAlready(t *testing.T) {
+	h, _, _, _, _ := newRoutedHandler(t)
+	before := len(h.svc.ListWallets())
+	mnemonic := "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+	_, err := h.GenerateWallet(context.Background(), &pb.GenerateWalletRequest{Name: "First", CustomMnemonic: mnemonic})
+	require.NoError(t, err)
+
+	_, err = h.GenerateWallet(context.Background(), &pb.GenerateWalletRequest{Name: "Second", CustomMnemonic: mnemonic})
+	require.Error(t, err)
+	assert.Equal(t, connect.CodeAlreadyExists, connect.CodeOf(err))
+	assert.Equal(t, `wallet "First" has these keys already`, err.(*connect.Error).Message())
+	assert.Len(t, h.svc.ListWallets(), before+1)
 }
