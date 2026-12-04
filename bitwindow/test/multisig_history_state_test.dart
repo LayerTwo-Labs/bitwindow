@@ -224,4 +224,77 @@ void main() {
 
     expect(api.rows['local-id']!.status, multisigpb.TxStatus.TX_STATUS_VOIDED);
   });
+
+  group('drafts', () {
+    const coin = 'cc00000000000000000000000000000000000000000000000000000000000000';
+    multisigpb.MultisigTransaction draft(String id, {String destination = 'bcrt1qpayee'}) =>
+        multisigpb.MultisigTransaction(
+          id: id,
+          groupId: 'g1',
+          destination: destination,
+          amount: 0.5,
+          initialPsbt: 'unsigned-$id',
+          status: multisigpb.TxStatus.TX_STATUS_NEEDS_SIGNATURES,
+          type: multisigpb.TxType.TX_TYPE_WITHDRAWAL,
+          requiredSignatures: 2,
+          inputs: [multisigpb.UtxoDetail(txid: coin, vout: 1)],
+          keyPsbts: [
+            for (final x in ['a', 'b', 'c']) multisigpb.KeyPSBTStatus(keyId: 'xpub-g1-$x', psbt: 'unsigned-$id'),
+          ],
+        );
+    mlpb.MultisigHistoryTx spend(String txid, {String status = 'broadcasted', int confirmations = 1}) =>
+        _history(txid, confirmations: confirmations, status: status)
+          ..signatureCount = 2
+          ..destination = 'bcrt1qpayee'
+          ..inputs.add(mlpb.MultisigHistoryInput(txid: coin, vout: 1));
+
+    test('a draft that a cosigner sent becomes that tx, not a second row', () async {
+      api.rows['D1'] = draft('D1');
+      lounge.history = [spend(_sentTxid)];
+
+      await MultisigStorage.restoreTransactionHistory(_group);
+
+      expect(api.rows, hasLength(1));
+      final tx = api.rows['D1']!;
+      expect(tx.txid, _sentTxid);
+      expect(tx.status, multisigpb.TxStatus.TX_STATUS_BROADCASTED);
+      expect(tx.confirmations, 1);
+      expect(tx.keyPsbts.where((k) => k.isSigned), hasLength(3));
+      expect(tx.keyPsbts.where((k) => k.psbt.isNotEmpty), isEmpty, reason: 'unsigned bytes are no signed export');
+    });
+
+    test('a draft on the same coins with another payee is not that tx', () async {
+      api.rows['D1'] = draft('D1', destination: 'bcrt1qother');
+      api.rows['D2'] = draft('D2');
+      lounge.history = [spend(_sentTxid)];
+
+      await MultisigStorage.restoreTransactionHistory(_group);
+
+      expect(api.rows['D2']!.txid, _sentTxid);
+      expect(api.rows['D1']!.status, multisigpb.TxStatus.TX_STATUS_VOIDED);
+      expect(api.rows['D1']!.txid, isEmpty);
+    });
+
+    test('a draft whose coin another tx spent becomes voided', () async {
+      api.rows['D1'] = draft('D1');
+      api.rows['D2'] = draft('D2')..inputs.add(multisigpb.UtxoDetail(txid: coin, vout: 2));
+      lounge.history = [spend(_sentTxid)];
+
+      await MultisigStorage.restoreTransactionHistory(_group);
+
+      expect(api.rows['D1']!.txid, _sentTxid);
+      expect(api.rows['D2']!.status, multisigpb.TxStatus.TX_STATUS_VOIDED);
+      expect(api.rows['D2']!.txid, isEmpty);
+    });
+
+    test('a replaced tx leaves the draft of its coin open', () async {
+      api.rows['D1'] = draft('D1');
+      lounge.history = [spend(_sentTxid, status: 'conflicted', confirmations: 0)];
+
+      await MultisigStorage.restoreTransactionHistory(_group);
+
+      expect(api.rows['D1']!.status, multisigpb.TxStatus.TX_STATUS_NEEDS_SIGNATURES);
+      expect(api.row(_sentTxid), isNotNull, reason: 'the replaced tx shows as its own voided row');
+    });
+  });
 }

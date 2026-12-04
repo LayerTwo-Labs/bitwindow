@@ -955,16 +955,24 @@ class MultisigStorage {
         walletId: walletId,
       );
 
+      final rows = await TransactionStorage.getTransactionsForGroup(group.id);
       final byTxid = {
-        for (final row in await TransactionStorage.getTransactionsForGroup(group.id))
+        for (final row in rows)
           if (row.txid?.isNotEmpty ?? false) row.txid!: row,
       };
+      final drafts = rows.where((r) => (r.txid?.isEmpty ?? true) && r.status != TxStatus.voided).toList();
       final changed = <MultisigTransaction>[];
       for (final tx in resp.transactions) {
         final existingTx = byTxid[tx.txid];
         final fee = tx.hasFeeSats() ? tx.feeSats.toInt() / 100000000.0 : null;
         if (existingTx == null) {
-          changed.add(_historyToTransaction(group, tx, fee: fee ?? 0));
+          final draft = _draftOf(drafts, tx);
+          if (draft == null) {
+            changed.add(_historyToTransaction(group, tx, fee: fee ?? 0));
+            continue;
+          }
+          drafts.remove(draft);
+          changed.add(_adoptHistory(group, draft, tx, fee: fee ?? draft.fee));
           continue;
         }
         final status = _historyStatus(tx);
@@ -975,10 +983,68 @@ class MultisigStorage {
           changed.add(existingTx.copyWith(status: status, confirmations: tx.confirmations, fee: restoredFee));
         }
       }
+      final spentCoins = {
+        for (final tx in resp.transactions)
+          if (tx.status != 'conflicted')
+            for (final i in tx.inputs) _outpoint(i.txid, i.vout),
+      };
+      for (final draft in drafts) {
+        if (draft.inputs.any((i) => spentCoins.contains(_outpoint(i.txid, i.vout)))) {
+          changed.add(draft.copyWith(status: TxStatus.voided));
+        }
+      }
       await TransactionStorage.saveChangedTransactions(changed);
+      for (final row in changed) {
+        if (row.status == TxStatus.voided || row.txid != null) {
+          await TransactionStorage.cleanupPSBTFromGroup(row.id);
+        }
+      }
     } catch (e) {
       throw Exception('Transaction history restoration failed: $e');
     }
+  }
+
+  static String _outpoint(String txid, int vout) => '$txid:$vout';
+
+  /// The unsent draft that [tx] is: the same coins, payee and amount. A cosigner signed and sent it.
+  static MultisigTransaction? _draftOf(List<MultisigTransaction> drafts, mlpb.MultisigHistoryTx tx) {
+    if (tx.status == 'conflicted' || tx.isDeposit || tx.inputs.isEmpty) {
+      return null;
+    }
+    final spent = {for (final i in tx.inputs) _outpoint(i.txid, i.vout)};
+    return drafts
+        .where(
+          (d) =>
+              d.destination == tx.destination &&
+              (d.amount * 100000000).round() == tx.amountSats.toInt() &&
+              setEquals(d.inputs.map((i) => _outpoint(i.txid, i.vout)).toSet(), spent),
+        )
+        .firstOrNull;
+  }
+
+  /// [draft] with the chain data of [tx], the transaction it became.
+  static MultisigTransaction _adoptHistory(
+    MultisigGroup group,
+    MultisigTransaction draft,
+    mlpb.MultisigHistoryTx tx, {
+    required double fee,
+  }) {
+    final time = DateTime.fromMillisecondsSinceEpoch(tx.time.toInt() * 1000);
+    return draft.copyWith(
+      txid: tx.txid,
+      status: _historyStatus(tx),
+      confirmations: tx.confirmations,
+      fee: fee,
+      finalHex: tx.finalHex.isEmpty ? null : tx.finalHex,
+      broadcastTime: time,
+      keyPSBTs: [
+        for (final k in draft.keyPSBTs)
+          if (k.isSigned || tx.signatureCount < group.m)
+            k
+          else
+            KeyPSBTStatus(keyId: k.keyId, psbt: null, isSigned: true, signedAt: time),
+      ],
+    );
   }
 
   static TxStatus _historyStatus(mlpb.MultisigHistoryTx tx) => switch (tx.status) {

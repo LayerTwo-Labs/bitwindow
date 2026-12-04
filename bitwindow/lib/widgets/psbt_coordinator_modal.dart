@@ -274,7 +274,9 @@ class CreateTransactionViewModel extends BaseViewModel {
         groupId: group.id,
         initialPSBT: psbt,
         keyPSBTs: keyPSBTs,
-        inputs: [],
+        inputs: resp.inputs
+            .map((i) => UtxoInfo(txid: i.txid, vout: i.vout, amount: 0.0, confirmations: 0, address: ''))
+            .toList(),
         destination: destinationController.text,
         amount: subtractFee ? (sats - resp.feeSats.toInt()) / 100000000.0 : amount,
         status: TxStatus.needsSignatures,
