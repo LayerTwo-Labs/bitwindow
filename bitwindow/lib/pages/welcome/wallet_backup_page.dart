@@ -357,7 +357,7 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
         if (mounted) {
           setState(() {
             _busy = false;
-            _error = 'Failed to create wallet: $e';
+            _error = 'Failed to create wallet: ${extractConnectException(e)}';
           });
         }
         return;
