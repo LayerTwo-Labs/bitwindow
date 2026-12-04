@@ -165,21 +165,24 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
     return _bitwindowRPC.wallet.getCheque(walletId, id);
   }
 
-  /// Sends every coin of [privateKeyWif] to [destinationAddress], then reads
-  /// the checks again, as the key can be the key of a check of this wallet.
+  /// Sends every coin of [privateKeyWif] to [destinationAddress]. After a
+  /// sweep or a refused sweep it reads the checks again, as the key can be the
+  /// key of a check of this wallet.
   Future<SweepChequeResult> sweepCheck(String privateKeyWif, String destinationAddress, int feeSatPerVbyte) async {
     final walletId = _walletReader.activeWalletId;
     if (walletId == null) {
       throw Exception('No active wallet');
     }
-    final result = await _bitwindowRPC.wallet.sweepCheque(
-      walletId,
-      privateKeyWif,
-      destinationAddress,
-      feeSatPerVbyte,
-    );
-    await fetch();
-    return result;
+    try {
+      return await _bitwindowRPC.wallet.sweepCheque(
+        walletId,
+        privateKeyWif,
+        destinationAddress,
+        feeSatPerVbyte,
+      );
+    } finally {
+      await fetch();
+    }
   }
 
   Future<void> deleteCheck(int id) async {

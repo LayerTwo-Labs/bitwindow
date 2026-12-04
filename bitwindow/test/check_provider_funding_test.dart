@@ -43,6 +43,20 @@ class _WalletAPI extends MockWalletAPI {
   final pendingLists = <String, Completer<List<Cheque>>>{};
   final pendingKeys = <String, Completer<void>>{};
   Object? deleteError;
+  Object? sweepError;
+
+  @override
+  Future<SweepChequeResult> sweepCheque(
+    String walletId,
+    String privateKeyWif,
+    String destinationAddress,
+    int feeSatPerVbyte,
+  ) async {
+    if (sweepError != null) {
+      throw sweepError!;
+    }
+    return SweepChequeResult(txid: 'sweep', amountSats: 1000, receiveSats: 780);
+  }
 
   @override
   Future<ListChequesResponse> listCheques(String walletId) async {
@@ -337,6 +351,34 @@ void main() {
       async.elapse(const Duration(seconds: 11));
 
       expect(wallet.chainReads, isEmpty);
+      provider.dispose();
+    });
+  });
+
+  test('a sweep that finds no coins shows the check as the chain holds it', () {
+    fakeAsync((async) {
+      wallet.cheques = [
+        _check(funded: true, actual: 1000, txids: [_txid]),
+      ];
+      final provider = CheckProvider();
+      async.flushMicrotasks();
+      expect(provider.checks.single.onCheckSats, Int64(1000));
+
+      wallet.sweepError = WalletException('no funds found at this address');
+      wallet.afterChainRead = [
+        _check(funded: true, actual: 1000, txids: [_txid], swept: 'swept_externally', cashed: 1000),
+      ];
+      Object? error;
+      provider.sweepCheck('cWif', 'bcrt1qdest', 0).catchError((Object e) {
+        error = e;
+        return SweepChequeResult(txid: '', amountSats: 0, receiveSats: 0);
+      });
+      async.flushMicrotasks();
+
+      expect(error, isA<WalletException>());
+      final check = provider.checks.single;
+      expect(check.sweptTxid, 'swept_externally');
+      expect(check.onCheckSats, Int64.ZERO);
       provider.dispose();
     });
   });
