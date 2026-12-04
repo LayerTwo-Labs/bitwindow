@@ -197,7 +197,8 @@ func TestAStandardPathGivesOneAddressOnEveryBackend(t *testing.T) {
 			svc := newTestService(t)
 			elec, err := svc.CreateElectrumWallet("Electrum", nil, nil, testMnemonic, "", "", "", 0, path)
 			require.NoError(t, err)
-			core, err := svc.GenerateWalletWithPath("Core", testMnemonic, "", 0, path, "", nil)
+			coreSvc := newTestService(t)
+			core, err := coreSvc.GenerateWalletWithPath("Core", testMnemonic, "", 0, path, "", nil)
 			require.NoError(t, err)
 
 			eb := NewElectrumBackend(svc, newFakeEsplora(), StaticParams(net), zerolog.Nop())
@@ -209,7 +210,7 @@ func TestAStandardPathGivesOneAddressOnEveryBackend(t *testing.T) {
 
 			fake := newFakeBitcoind(t)
 			fake.stubEnsureFlow()
-			cb := NewCoreBackend(svc, fake.client(t), StaticParams(net), zerolog.Nop())
+			cb := NewCoreBackend(coreSvc, fake.client(t), StaticParams(net), zerolog.Nop())
 			t.Cleanup(cb.bip47Imports.Wait)
 			_, err = cb.Ensure(context.Background(), core.ID)
 			require.NoError(t, err)
