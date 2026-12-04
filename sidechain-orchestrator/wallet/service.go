@@ -69,6 +69,8 @@ type Service struct {
 	// broadcast, keyed txid:vout.
 	draftCoins map[string]bool
 
+	newSeeds newSeeds
+
 	// Callbacks
 	// Dart: deleteAllWallets stops all binaries before wiping (L560-575)
 	OnStopAllBinaries func() error
@@ -1140,6 +1142,12 @@ func (s *Service) generateWalletOfType(name, customMnemonic, passphrase string, 
 	// like {"background_svg":""} would round-trip as an unrenderable avatar.
 	wallet.ID = generateWalletID()
 	wallet.CreatedAt = time.Now()
+	// Core scans a seed from its birth, so a seed minted here starts its scan
+	// at the mint.
+	if birth, ok := s.seedBirth(wallet.Master.Mnemonic); ok && wallet.Imported {
+		wallet.Imported = false
+		wallet.CreatedAt = birth
+	}
 	wallet.Gradient = nil
 	wallet.AccountIndex = accountIndex
 	wallet.DerivationPath = derivationPath
