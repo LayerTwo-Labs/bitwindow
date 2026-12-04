@@ -22,7 +22,7 @@ class _OrchestratorWallet implements OrchestratorWalletRPC {
   Future<wmpb.ListUnspentResponse> listUnspent(String walletId) async => wmpb.ListUnspentResponse(
     utxos: [
       wmpb.UnspentOutput(txid: _denied, vout: 1, amountSats: Int64(1000)),
-      wmpb.UnspentOutput(txid: _plain, vout: 0, amountSats: Int64(2000)),
+      wmpb.UnspentOutput(txid: _plain, vout: 0, amountSats: Int64(2000), isChange: true),
     ],
   );
 
@@ -147,6 +147,22 @@ void main() {
     expect(byOutput['$_denied:1']!.hasDenialInfo(), isTrue);
     expect(byOutput['$_denied:1']!.denialInfo.id, Int64(7));
     expect(byOutput['$_plain:0']!.hasDenialInfo(), isFalse);
+  });
+
+  test('the UTXO list keeps the change flag of the orchestrator', () async {
+    final provider = TransactionProvider();
+    addTearDown(provider.dispose);
+    final loaded = Completer<void>();
+    provider.addListener(() {
+      if ((provider.initialized || provider.error != null) && !loaded.isCompleted) {
+        loaded.complete();
+      }
+    });
+    await loaded.future;
+
+    final byOutput = {for (final utxo in provider.utxos) utxo.output: utxo};
+    expect(byOutput['$_plain:0']!.isChange, isTrue);
+    expect(byOutput['$_denied:1']!.isChange, isFalse);
   });
 
   test('the history holds every wallet transaction, also past the first 100', () async {
