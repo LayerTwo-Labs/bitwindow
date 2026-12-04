@@ -299,7 +299,7 @@ func (h *WalletHandler) bip47NotificationCoin(
 // key of coin, so the notification blinds with the key that signs the input.
 func (h *WalletHandler) bip47NotificationInputSupported(ctx context.Context, walletID string, coin wallet.UTXO) (bool, error) {
 	net := h.engine.Network()
-	address, err := btcutil.DecodeAddress(coin.Address, net)
+	address, err := wallet.DecodeAddress(coin.Address, net)
 	if err != nil {
 		return false, fmt.Errorf("decode notification input address: %w", err)
 	}
@@ -426,7 +426,7 @@ func (h *WalletHandler) buildBip47NotificationTx(
 	if err != nil {
 		return "", "", 0, connect.NewError(connect.CodeInternal, fmt.Errorf("get change address: %w", err).Error())
 	}
-	changeAddr, err := btcutil.DecodeAddress(changeAddrStr, netParams)
+	changeAddr, err := wallet.DecodeAddress(changeAddrStr, netParams)
 	if err != nil {
 		return "", "", 0, connect.NewError(connect.CodeInternal, fmt.Errorf("decode change address: %w", err).Error())
 	}

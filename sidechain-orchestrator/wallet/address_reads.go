@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/txscript"
 	"github.com/btcsuite/btcd/wire"
 )
@@ -16,7 +15,7 @@ import (
 func (p *ElectrumBackend) AddressUnspent(ctx context.Context, address string) ([]UTXO, int, error) {
 	// An address from another network would silently return nothing, so reject
 	// it against the params the electrum server is being asked about.
-	addr, err := btcutil.DecodeAddress(address, p.params())
+	addr, err := DecodeAddress(address, p.params())
 	if err != nil {
 		return nil, 0, fmt.Errorf("address %s is not valid on this network: %w", address, err)
 	}
@@ -94,7 +93,7 @@ type SpentOutput struct {
 // AddressSpends lists each output of address that a transaction spends,
 // unconfirmed spends included.
 func (p *ElectrumBackend) AddressSpends(ctx context.Context, address string) ([]SpentOutput, error) {
-	if _, err := btcutil.DecodeAddress(address, p.params()); err != nil {
+	if _, err := DecodeAddress(address, p.params()); err != nil {
 		return nil, fmt.Errorf("address %s is not valid on this network: %w", address, err)
 	}
 	history, err := p.client.AddressTxs(ctx, address)

@@ -17,7 +17,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/chaincfg"
 	"github.com/btcsuite/btcd/chaincfg/chainhash"
 	"github.com/btcsuite/btcd/txscript"
@@ -469,7 +468,7 @@ func (c *ElectrumClient) ScriptHash(address string) (string, error) {
 // scriptHash returns the Electrum scripthash for an address: sha256 of its
 // scriptPubKey, byte-reversed, hex-encoded.
 func (c *ElectrumClient) scriptHash(address string) (string, error) {
-	addr, err := btcutil.DecodeAddress(address, c.netParams())
+	addr, err := DecodeAddress(address, c.netParams())
 	if err != nil {
 		return "", fmt.Errorf("decode address %q: %w", address, err)
 	}

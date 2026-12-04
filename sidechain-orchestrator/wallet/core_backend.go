@@ -1044,7 +1044,7 @@ func (p *CoreBackend) addressMatchesKind(address string, kind ScriptKind) bool {
 	if net == nil {
 		return false
 	}
-	addr, err := btcutil.DecodeAddress(address, net)
+	addr, err := DecodeAddress(address, net)
 	if err != nil {
 		return false
 	}
