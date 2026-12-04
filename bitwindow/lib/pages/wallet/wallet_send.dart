@@ -288,6 +288,10 @@ bool isPaymentCode(String address) {
 /// A sum of the send summary, or a dash while the fee of the form is unknown.
 String summarySats(int? sats, String Function(int sats) format) => sats == null ? '–' : format(sats);
 
+/// A sum of the send summary, or null while the form has no send or its fee is unknown.
+int? knownSummarySats(int sats, {required bool hasSend, required bool feeFailed}) =>
+    hasSend && !feeFailed ? sats : null;
+
 /// The name of a fee target in blocks. Null is a fee the user typed.
 String feeTargetLabel(int? confTarget) => switch (confTarget) {
   null => 'Custom',
@@ -667,8 +671,8 @@ class SummaryCard extends ViewModelWidget<SendPageViewModel> {
     final otherUnit = unit == BitcoinUnit.btc ? BitcoinUnit.sats : BitcoinUnit.btc;
     String fmt(int sats) => formatBitcoinWithUnit(satoshiToBTC(sats), unit);
     final estimate = approximateFeePrefix(viewModel.feeIsEstimate) ?? '';
-    final failed = viewModel.feeFailed;
-    final total = failed ? null : viewModel.totalSats;
+    int? known(int sats) => knownSummarySats(sats, hasSend: viewModel.hasSend, feeFailed: viewModel.feeFailed);
+    final total = known(viewModel.totalSats);
     final notification = viewModel.notificationCostSats;
     final oneKey = !viewModel.isMultisig;
 
@@ -698,7 +702,7 @@ class SummaryCard extends ViewModelWidget<SendPageViewModel> {
         ),
         SailDetailLine(
           label: 'Fee amount',
-          value: summarySats(failed ? null : viewModel.paidFeeSats, (sats) => '$estimate${fmt(sats)}'),
+          value: summarySats(known(viewModel.paidFeeSats), (sats) => '$estimate${fmt(sats)}'),
           monospace: true,
         ),
         if (notification > 0) SailDetailLine(label: 'BIP47 notification', value: fmt(notification), monospace: true),
@@ -1059,6 +1063,10 @@ class SendPageViewModel extends BaseViewModel {
 
   /// True when the estimate of the fee target or the preview of this form failed, so no fee of this send is known.
   bool get feeFailed => feeTargetError != null || (_failedKey != null && _currentFeePreviewKey() == _failedKey);
+
+  /// True when each recipient has an address and an amount.
+  bool get hasSend => _destinationsWith() != null;
+
   bool showTransactionGraph = false;
 
   void toggleTransactionGraph() {
