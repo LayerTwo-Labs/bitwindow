@@ -1239,6 +1239,7 @@ class WalletTransaction extends $pb.GeneratedMessage {
     $core.bool? abandoned,
     $core.Iterable<TransactionPayment>? payments,
     $core.int? maturityConfirmations,
+    $core.bool? notInMempool,
   }) {
     final result = WalletTransaction._();
     if (txid != null) result.txid = txid;
@@ -1257,6 +1258,7 @@ class WalletTransaction extends $pb.GeneratedMessage {
     if (abandoned != null) result.abandoned = abandoned;
     if (payments != null) result.payments.addAll(payments);
     if (maturityConfirmations != null) result.maturityConfirmations = maturityConfirmations;
+    if (notInMempool != null) result.notInMempool = notInMempool;
     return result;
   }
 
@@ -1289,6 +1291,7 @@ class WalletTransaction extends $pb.GeneratedMessage {
     ..aOB(14, _omitFieldNames ? '' : 'abandoned')
     ..pPM<TransactionPayment>(15, _omitFieldNames ? '' : 'payments', subBuilder: TransactionPayment.$_createMessage)
     ..aI(16, _omitFieldNames ? '' : 'maturityConfirmations', fieldType: $pb.PbFieldType.OU3)
+    ..aOB(17, _omitFieldNames ? '' : 'notInMempool')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1464,6 +1467,17 @@ class WalletTransaction extends $pb.GeneratedMessage {
   $core.bool hasMaturityConfirmations() => $_has(15);
   @$pb.TagNumber(16)
   void clearMaturityConfirmations() => $_clearField(16);
+
+  /// The node holds no copy of this unconfirmed transaction in its mempool. It
+  /// does not count in the balance, and cannot confirm until a node takes it again.
+  @$pb.TagNumber(17)
+  $core.bool get notInMempool => $_getBF(16);
+  @$pb.TagNumber(17)
+  set notInMempool($core.bool value) => $_setBool(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasNotInMempool() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearNotInMempool() => $_clearField(17);
 }
 
 /// TransactionPayment is one output of a wallet transaction.

@@ -284,6 +284,9 @@ String transactionStatusDetail(WalletTransaction tx) {
   if (tx.abandoned) {
     return '';
   }
+  if (tx.notInMempool) {
+    return 'Not in balance';
+  }
   if (tx.immature) {
     final left = tx.maturityConfirmations - tx.confirmations;
     return '$left block${left == 1 ? '' : 's'} left';
@@ -296,6 +299,9 @@ SailStatusTone transactionTone(WalletTransaction tx) {
   if (tx.abandoned || canCancelBid(tx)) {
     return SailStatusTone.neutral;
   }
+  if (tx.notInMempool) {
+    return SailStatusTone.error;
+  }
   if (tx.immature) {
     return SailStatusTone.info;
   }
@@ -303,9 +309,12 @@ SailStatusTone transactionTone(WalletTransaction tx) {
 }
 
 /// The one main action of a transaction panel, or null.
-enum TransactionPrimary { cancelBid, bumpFee, accelerate }
+enum TransactionPrimary { sendAgain, cancelBid, bumpFee, accelerate }
 
 TransactionPrimary? transactionPrimary(WalletTransaction tx) {
+  if (canSendAgain(tx)) {
+    return TransactionPrimary.sendAgain;
+  }
   if (canCancelBid(tx)) {
     return TransactionPrimary.cancelBid;
   }
@@ -353,6 +362,17 @@ List<SailMenuEntity> transactionMenuItems(
       },
       child: SailText.primary12(entry.note.isEmpty ? 'Add Note' : 'Update Note'),
     ),
+    if (canSendAgain(entry) && skip != TransactionPrimary.sendAgain)
+      SailMenuItem(
+        onSelected: () async {
+          await model.sendAgain(entry);
+          final error = model.sendAgainErrors[entry.txid];
+          if (error != null && context.mounted) {
+            showSailToast(context, error, variant: SailToastVariant.destructive);
+          }
+        },
+        child: SailText.primary12('Send again'),
+      ),
     if (canCancelBid(entry) && skip != TransactionPrimary.cancelBid)
       SailMenuItem(
         onSelected: () async {
@@ -418,9 +438,9 @@ class TransactionSidePanel extends StatelessWidget {
               tone: transactionTone(tx),
             ),
           ),
-          if (tx.abandoned) ...[
+          if (transactionHint(tx) case final hint?) ...[
             const SizedBox(height: 8),
-            SailText.secondary13(abandonedHint),
+            SailText.secondary13(hint),
           ],
           if (tx.warningMessage.trim().isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -430,17 +450,23 @@ class TransactionSidePanel extends StatelessWidget {
             const SizedBox(height: 16),
             SailButton(
               label: switch (primary) {
+                TransactionPrimary.sendAgain => 'Send again',
                 TransactionPrimary.cancelBid => 'Cancel bid',
                 TransactionPrimary.bumpFee => 'Bump fee',
                 TransactionPrimary.accelerate => 'Accelerate (CPFP)',
               },
               loadingLabel: 'Wait',
               onPressed: () async => switch (primary) {
+                TransactionPrimary.sendAgain => model.sendAgain(tx),
                 TransactionPrimary.cancelBid => model.cancelBid(context, tx),
                 TransactionPrimary.bumpFee => model.openBumpFee(context, tx),
                 TransactionPrimary.accelerate => model.accelerateCpfp(context, tx),
               },
             ),
+          ],
+          if (model.sendAgainErrors[tx.txid] case final error?) ...[
+            const SizedBox(height: 8),
+            SailText.primary13(error, color: theme.colors.error, overflow: TextOverflow.visible),
           ],
           const SizedBox(height: 16),
           SailDetailGroup(
@@ -567,7 +593,12 @@ class OverviewLoadingSkeleton extends StatelessWidget {
 /// Only a transaction that waits for a block can carry a replacement. Whether
 /// this wallet signs its inputs comes from the backend preview, because a
 /// self-send and a consolidation both read as amount zero here.
-bool canBumpFee(WalletTransaction tx) => tx.confirmations == 0 && !tx.abandoned && !canCancelBid(tx);
+bool canBumpFee(WalletTransaction tx) =>
+    tx.confirmations == 0 && !tx.abandoned && !tx.notInMempool && !canCancelBid(tx);
+
+/// A transaction the node dropped can go to the node again. A replacement or
+/// a child needs the node to hold it first.
+bool canSendAgain(WalletTransaction tx) => tx.notInMempool && !tx.abandoned;
 
 /// A lost bid names a mainchain block the chain already built past, so no miner
 /// can take it. A replacement is the only way back to the coins.
@@ -575,15 +606,33 @@ bool canCancelBid(WalletTransaction tx) => tx.hasBmmBid() && tx.bmmBid.lost && !
 
 /// An unconfirmed payment to this wallet can pay for its own confirmation with a child.
 bool canAccelerate(WalletTransaction tx) =>
-    tx.confirmations == 0 && !tx.abandoned && tx.receivedSatoshi > tx.sentSatoshi;
+    tx.confirmations == 0 && !tx.abandoned && !tx.notInMempool && tx.receivedSatoshi > tx.sentSatoshi;
 
 /// What the status cell of an abandoned transaction tells on hover.
 const String abandonedHint = 'The chain dropped this transaction. It does not count in your balance.';
+
+/// What the status of a transaction that the node dropped from its mempool tells.
+const String notInMempoolHint =
+    'Your node dropped this transaction from its mempool. It does not count in your balance until a node takes it again.';
+
+/// The hint of the status of [tx], or null.
+String? transactionHint(WalletTransaction tx) {
+  if (tx.abandoned) {
+    return abandonedHint;
+  }
+  if (tx.notInMempool) {
+    return notInMempoolHint;
+  }
+  return null;
+}
 
 /// What the status column says about one transaction.
 String transactionStatus(WalletTransaction tx) {
   if (tx.abandoned) {
     return 'Abandoned';
+  }
+  if (tx.notInMempool) {
+    return 'Not in mempool';
   }
   if (tx.hasBmmBid()) {
     return tx.bmmBid.lost ? 'BMM bid \u00b7 lost' : 'BMM bid \u00b7 slot ${tx.bmmBid.slot}';
@@ -877,9 +926,9 @@ class _TransactionTableState extends State<TransactionTable> {
                       value: status,
                       leadingWidth: _statusDotWidth + statusCell.marks.length * _statusMarkWidth,
                       padding: _cellPadding,
-                      child: entry.abandoned
-                          ? SailTooltip(message: abandonedHint, maxWidth: 320, child: statusCell)
-                          : statusCell,
+                      child: transactionHint(entry) == null
+                          ? statusCell
+                          : SailTooltip(message: transactionHint(entry)!, maxWidth: 320, child: statusCell),
                     ),
                     if (columns.contains('address'))
                       SailTableCell(
@@ -1053,9 +1102,9 @@ class _TransactionTableState extends State<TransactionTable> {
                                   textColor: statusColor,
                                   fill: phone,
                                   padding: phone ? _phoneCellPadding : _cellPadding,
-                                  child: entry.abandoned
+                                  child: transactionHint(entry) != null
                                       ? SailTooltip(
-                                          message: abandonedHint,
+                                          message: transactionHint(entry)!,
                                           maxWidth: 320,
                                           child: SailText.primary13(
                                             transactionStatus(entry),
@@ -1467,6 +1516,24 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
       transactionsError = 'Failed to cancel the bid: $e';
       notifyListeners();
     }
+  }
+
+  /// Why the last Send again of each txid failed.
+  final Map<String, String> sendAgainErrors = {};
+
+  /// Gives [tx], which the node dropped from its mempool, to the node again.
+  Future<void> sendAgain(WalletTransaction tx) async {
+    if (sendAgainErrors.remove(tx.txid) != null) {
+      notifyListeners();
+    }
+    try {
+      await _orchestratorWallet.sendAgain(walletId: _walletReader.activeWalletId ?? '', txid: tx.txid);
+    } catch (e) {
+      sendAgainErrors[tx.txid] = extractConnectException(e);
+      notifyListeners();
+      return;
+    }
+    await _txProvider.fetch();
   }
 
   Future<void> accelerateCpfp(BuildContext context, WalletTransaction tx) async {

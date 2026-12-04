@@ -2,8 +2,8 @@ import 'package:bitwindow/pages/wallet/wallet_overview.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
-import 'package:sidechain_core/gen/bitwindowd/v1/bitwindowd.pb.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
 WalletTransaction _tx(String address, {String label = '', int confirmations = 2, int height = 102}) =>
@@ -90,6 +90,26 @@ void main() {
     }
     expect(canAccelerate(_tx('bcrt1qown', confirmations: 0)), isTrue);
     expect(canAccelerate(_tx('bcrt1qown')), isFalse);
+  });
+
+  test('a send the node dropped says so, and can only go to the node again', () {
+    final dropped = _tx('bcrt1qext', confirmations: 0)
+      ..receivedSatoshi = Int64.ZERO
+      ..sentSatoshi = Int64(100000141)
+      ..notInMempool = true;
+    final droppedIncoming = _tx('bcrt1qown', confirmations: 0)..notInMempool = true;
+
+    for (final tx in [dropped, droppedIncoming]) {
+      expect(transactionStatus(tx), 'Not in mempool');
+      expect(transactionStatusDetail(tx), 'Not in balance');
+      expect(transactionTone(tx), SailStatusTone.error);
+      expect(transactionHint(tx), notInMempoolHint);
+      expect(canBumpFee(tx), isFalse);
+      expect(canAccelerate(tx), isFalse);
+      expect(transactionPrimary(tx), TransactionPrimary.sendAgain);
+    }
+    expect(canSendAgain(dropped..abandoned = true), isFalse);
+    expect(transactionPrimary(_tx('bcrt1qext', confirmations: 0)..sentSatoshi = Int64(5)), TransactionPrimary.bumpFee);
   });
 
   test('the CSV names an abandoned transaction', () {

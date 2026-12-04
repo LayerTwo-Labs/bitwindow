@@ -103,6 +103,7 @@ WalletTransaction _walletTransaction(List<wmpb.TransactionEntry> entries, String
     immature: entries.any((e) => e.category == 'immature'),
     maturityConfirmations: entries.map((e) => e.maturityConfirmations).max,
     abandoned: entries.any((e) => e.abandoned),
+    notInMempool: entries.any((e) => e.notInMempool),
     confirmations: tx.confirmations,
     confirmationTime: Confirmation(
       height: tx.blockHeight,

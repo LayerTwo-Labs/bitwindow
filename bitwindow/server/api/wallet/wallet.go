@@ -458,6 +458,8 @@ func (s *Server) orchestratorTransactions(ctx context.Context, walletID string, 
 			immature:   t.Category == "immature",
 			abandoned:  t.Abandoned,
 
+			notInMempool: t.NotInMempool,
+
 			maturityConfirmations: t.MaturityConfirmations,
 		}
 		if t.Confirmations > 0 {
@@ -488,6 +490,7 @@ type txRow struct {
 	confirmations uint32
 	immature      bool
 	abandoned     bool
+	notInMempool  bool
 
 	maturityConfirmations uint32
 }
@@ -522,6 +525,7 @@ func mergeTxRows(rows []txRow) []*pb.WalletTransaction {
 		tx.FeeSats = max(tx.FeeSats, r.feeSats)
 		tx.Immature = tx.Immature || r.immature
 		tx.Abandoned = tx.Abandoned || r.abandoned
+		tx.NotInMempool = tx.NotInMempool || r.notInMempool
 		tx.MaturityConfirmations = max(tx.MaturityConfirmations, r.maturityConfirmations)
 	}
 	for _, tx := range out {
