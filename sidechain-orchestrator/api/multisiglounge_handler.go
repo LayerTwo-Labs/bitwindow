@@ -980,10 +980,19 @@ func (h *MultisigLoungeHandler) CreateSpendPsbt(
 	if res.PSBT == "" {
 		return nil, connect.NewError(connect.CodeInternal, "walletcreatefundedpsbt returned an empty psbt")
 	}
+	outpoints, err := wallet.PsbtOutpoints(res.PSBT)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("read funded psbt: %w", err).Error())
+	}
+	inputs := make([]*pb.MultisigHistoryInput, 0, len(outpoints))
+	for _, op := range outpoints {
+		inputs = append(inputs, &pb.MultisigHistoryInput{Txid: op.Hash.String(), Vout: op.Index})
+	}
 
 	return &pb.CreateSpendPsbtResponse{
 		PsbtBase64: res.PSBT,
 		FeeSats:    btcToSatsInt(res.Fee),
+		Inputs:     inputs,
 	}, nil
 }
 

@@ -190,10 +190,12 @@ class CreateSpendPsbtResponse extends $pb.GeneratedMessage {
   factory CreateSpendPsbtResponse({
     $core.String? psbtBase64,
     $fixnum.Int64? feeSats,
+    $core.Iterable<MultisigHistoryInput>? inputs,
   }) {
     final result = CreateSpendPsbtResponse._();
     if (psbtBase64 != null) result.psbtBase64 = psbtBase64;
     if (feeSats != null) result.feeSats = feeSats;
+    if (inputs != null) result.inputs.addAll(inputs);
     return result;
   }
 
@@ -211,6 +213,7 @@ class CreateSpendPsbtResponse extends $pb.GeneratedMessage {
       createEmptyInstance: CreateSpendPsbtResponse.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'psbtBase64')
     ..aInt64(2, _omitFieldNames ? '' : 'feeSats')
+    ..pPM<MultisigHistoryInput>(3, _omitFieldNames ? '' : 'inputs', subBuilder: MultisigHistoryInput.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -251,6 +254,10 @@ class CreateSpendPsbtResponse extends $pb.GeneratedMessage {
   $core.bool hasFeeSats() => $_has(1);
   @$pb.TagNumber(2)
   void clearFeeSats() => $_clearField(2);
+
+  /// Coins the funded PSBT spends.
+  @$pb.TagNumber(3)
+  $pb.PbList<MultisigHistoryInput> get inputs => $_getList(2);
 }
 
 class SyncGroupRequest extends $pb.GeneratedMessage {

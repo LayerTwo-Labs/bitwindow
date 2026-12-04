@@ -202,6 +202,17 @@ func psbtToBase64(t *testing.T, p *psbt.Packet) string {
 	return base64.StdEncoding.EncodeToString(buf.Bytes())
 }
 
+func TestPsbtOutpoints(t *testing.T) {
+	packet := loungeMultisigPSBT(t, loungeTestAccts(t), 0)
+
+	got, err := PsbtOutpoints(psbtToBase64(t, packet))
+	require.NoError(t, err)
+	require.Equal(t, []wire.OutPoint{packet.UnsignedTx.TxIn[0].PreviousOutPoint}, got)
+
+	_, err = PsbtOutpoints("not a psbt")
+	require.Error(t, err)
+}
+
 func TestValidatePsbtUnsigned(t *testing.T) {
 	accts := loungeTestAccts(t)
 	b64 := psbtToBase64(t, loungeMultisigPSBT(t, accts, 0))

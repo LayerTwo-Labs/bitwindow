@@ -235,6 +235,31 @@ type MultisigPsbtValidation struct {
 	Finalizable    bool
 }
 
+func decodePsbt(psbtBase64 string) (*psbt.Packet, error) {
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(psbtBase64))
+	if err != nil {
+		return nil, fmt.Errorf("decode base64 psbt: %w", err)
+	}
+	packet, err := psbt.NewFromRawBytes(strings.NewReader(string(raw)), false)
+	if err != nil {
+		return nil, fmt.Errorf("parse psbt: %w", err)
+	}
+	return packet, nil
+}
+
+// PsbtOutpoints returns the coins that a base64 PSBT spends, in input order.
+func PsbtOutpoints(psbtBase64 string) ([]wire.OutPoint, error) {
+	packet, err := decodePsbt(psbtBase64)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]wire.OutPoint, 0, len(packet.UnsignedTx.TxIn))
+	for _, in := range packet.UnsignedTx.TxIn {
+		out = append(out, in.PreviousOutPoint)
+	}
+	return out, nil
+}
+
 // ValidateMultisigPsbt parses a base64 PSBT and reports per-input partial
 // signature progress against requiredSigs. When group is non-nil, every input's
 // witnessScript must match one derived from the group descriptor; a foreign
@@ -245,13 +270,9 @@ type MultisigPsbtValidation struct {
 // at least requiredSigs partial signatures; Finalizable means the btcsuite
 // finalizer can produce a complete transaction.
 func ValidateMultisigPsbt(psbtBase64 string, requiredSigs int, group *MultisigLoungeGroup) (MultisigPsbtValidation, error) {
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(psbtBase64))
+	packet, err := decodePsbt(psbtBase64)
 	if err != nil {
-		return MultisigPsbtValidation{}, fmt.Errorf("decode base64 psbt: %w", err)
-	}
-	packet, err := psbt.NewFromRawBytes(strings.NewReader(string(raw)), false)
-	if err != nil {
-		return MultisigPsbtValidation{}, fmt.Errorf("parse psbt: %w", err)
+		return MultisigPsbtValidation{}, err
 	}
 	if len(packet.Inputs) == 0 {
 		return MultisigPsbtValidation{}, errors.New("psbt has no inputs")
