@@ -144,7 +144,16 @@ class ReceiveTab extends StatelessWidget {
                                 ],
                               ),
                               if (model.address.isEmpty)
-                                SailButton(label: 'Generate new address', onPressed: model.generateNewAddress),
+                                SailButton(label: 'Generate new address', onPressed: model.generateNewAddress)
+                              else
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: SailButton(
+                                    label: 'New address',
+                                    variant: ButtonVariant.secondary,
+                                    onPressed: model.newAddress,
+                                  ),
+                                ),
                             ],
                           ),
                         ),

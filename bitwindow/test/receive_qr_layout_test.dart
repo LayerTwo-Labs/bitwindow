@@ -72,8 +72,15 @@ class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
   @override
   List<ReceiveAddress> receiveAddresses = [];
 
+  int issues = 0;
+
   @override
   Future<void> fetch() async {}
+
+  @override
+  Future<void> issueAddress() async {
+    issues++;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -282,6 +289,36 @@ void main() {
     expect(_addressEditable().maxLines, isNull);
     expect(tester.getTopLeft(_qr()).dx, greaterThanOrEqualTo(tester.getTopRight(_addressField()).dx));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the phone card gives a new address', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
+    await _pumpReceiveTab(tester);
+    await tester.usePhoneSize();
+    await tester.pump();
+
+    final button = find.descendant(of: _addressCard(), matching: find.widgetWithText(SailButton, 'New address'));
+    expect(button, findsOneWidget);
+    expect(find.text('Generate new address'), findsNothing);
+    expect(tester.getSize(button).width, tester.getSize(_addressField()).width + tester.getSize(_qr()).width + 40);
+
+    await tester.tap(button);
+    await tester.pump();
+
+    expect((GetIt.I<TransactionProvider>() as _FakeTransactions).issues, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the phone card with no address only asks for one', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
+    await _pumpReceiveTab(tester, address: '');
+    await tester.usePhoneSize();
+    await tester.pump();
+
+    expect(find.widgetWithText(SailButton, 'Generate new address'), findsOneWidget);
+    expect(find.widgetWithText(SailButton, 'New address'), findsNothing);
   });
 
   testWidgets('the address type dropdown sits above the address', (tester) async {
