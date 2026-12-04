@@ -55,13 +55,15 @@ const CreateSpendPsbtResponse$json = {
   '2': [
     {'1': 'psbt_base64', '3': 1, '4': 1, '5': 9, '10': 'psbtBase64'},
     {'1': 'fee_sats', '3': 2, '4': 1, '5': 3, '10': 'feeSats'},
+    {'1': 'inputs', '3': 3, '4': 3, '5': 11, '6': '.multisiglounge.v1.MultisigHistoryInput', '10': 'inputs'},
   ],
 };
 
 /// Descriptor for `CreateSpendPsbtResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List createSpendPsbtResponseDescriptor =
     $convert.base64Decode('ChdDcmVhdGVTcGVuZFBzYnRSZXNwb25zZRIfCgtwc2J0X2Jhc2U2NBgBIAEoCVIKcHNidEJhc2'
-        'U2NBIZCghmZWVfc2F0cxgCIAEoA1IHZmVlU2F0cw==');
+        'U2NBIZCghmZWVfc2F0cxgCIAEoA1IHZmVlU2F0cxI/CgZpbnB1dHMYAyADKAsyJy5tdWx0aXNp'
+        'Z2xvdW5nZS52MS5NdWx0aXNpZ0hpc3RvcnlJbnB1dFIGaW5wdXRz');
 
 @$core.Deprecated('Use syncGroupRequestDescriptor instead')
 const SyncGroupRequest$json = {

@@ -157,7 +157,9 @@ type CreateSpendPsbtResponse struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	PsbtBase64 string                 `protobuf:"bytes,1,opt,name=psbt_base64,json=psbtBase64,proto3" json:"psbt_base64,omitempty"`
 	// Fee the funded PSBT pays, in sats.
-	FeeSats       int64 `protobuf:"varint,2,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
+	FeeSats int64 `protobuf:"varint,2,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
+	// Coins the funded PSBT spends.
+	Inputs        []*MultisigHistoryInput `protobuf:"bytes,3,rep,name=inputs,proto3" json:"inputs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -204,6 +206,13 @@ func (x *CreateSpendPsbtResponse) GetFeeSats() int64 {
 		return x.FeeSats
 	}
 	return 0
+}
+
+func (x *CreateSpendPsbtResponse) GetInputs() []*MultisigHistoryInput {
+	if x != nil {
+		return x.Inputs
+	}
+	return nil
 }
 
 type SyncGroupRequest struct {
@@ -1967,11 +1976,12 @@ const file_multisiglounge_v1_multisiglounge_proto_rawDesc = "" +
 	"\twallet_id\x18\x02 \x01(\tR\bwalletId\x12G\n" +
 	"\fdestinations\x18\x03 \x03(\v2#.multisiglounge.v1.SpendDestinationR\fdestinations\x12%\n" +
 	"\x0ffee_rate_sat_vb\x18\x04 \x01(\x01R\ffeeRateSatVb\x129\n" +
-	"\x19subtract_fee_from_outputs\x18\x05 \x01(\bR\x16subtractFeeFromOutputs\"U\n" +
+	"\x19subtract_fee_from_outputs\x18\x05 \x01(\bR\x16subtractFeeFromOutputs\"\x96\x01\n" +
 	"\x17CreateSpendPsbtResponse\x12\x1f\n" +
 	"\vpsbt_base64\x18\x01 \x01(\tR\n" +
 	"psbtBase64\x12\x19\n" +
-	"\bfee_sats\x18\x02 \x01(\x03R\afeeSats\"c\n" +
+	"\bfee_sats\x18\x02 \x01(\x03R\afeeSats\x12?\n" +
+	"\x06inputs\x18\x03 \x03(\v2'.multisiglounge.v1.MultisigHistoryInputR\x06inputs\"c\n" +
 	"\x10SyncGroupRequest\x122\n" +
 	"\x05group\x18\x01 \x01(\v2\x1c.multisiglounge.v1.GroupDataR\x05group\x12\x1b\n" +
 	"\twallet_id\x18\x02 \x01(\tR\bwalletId\"\x8a\x02\n" +
@@ -2168,47 +2178,48 @@ var file_multisiglounge_v1_multisiglounge_proto_goTypes = []any{
 var file_multisiglounge_v1_multisiglounge_proto_depIdxs = []int32{
 	17, // 0: multisiglounge.v1.CreateSpendPsbtRequest.group:type_name -> multisiglounge.v1.GroupData
 	0,  // 1: multisiglounge.v1.CreateSpendPsbtRequest.destinations:type_name -> multisiglounge.v1.SpendDestination
-	17, // 2: multisiglounge.v1.SyncGroupRequest.group:type_name -> multisiglounge.v1.GroupData
-	4,  // 3: multisiglounge.v1.SyncGroupResponse.utxos:type_name -> multisiglounge.v1.MultisigUtxo
-	17, // 4: multisiglounge.v1.RestoreHistoryRequest.group:type_name -> multisiglounge.v1.GroupData
-	7,  // 5: multisiglounge.v1.MultisigHistoryTx.inputs:type_name -> multisiglounge.v1.MultisigHistoryInput
-	8,  // 6: multisiglounge.v1.RestoreHistoryResponse.transactions:type_name -> multisiglounge.v1.MultisigHistoryTx
-	17, // 7: multisiglounge.v1.SignTransactionRequest.group:type_name -> multisiglounge.v1.GroupData
-	17, // 8: multisiglounge.v1.CombineAndBroadcastRequest.group:type_name -> multisiglounge.v1.GroupData
-	16, // 9: multisiglounge.v1.GroupData.keys:type_name -> multisiglounge.v1.GroupKey
-	17, // 10: multisiglounge.v1.PublishGroupRequest.group:type_name -> multisiglounge.v1.GroupData
-	17, // 11: multisiglounge.v1.ImportGroupFromTxidResponse.group:type_name -> multisiglounge.v1.GroupData
-	17, // 12: multisiglounge.v1.FindWalletKeysRequest.group:type_name -> multisiglounge.v1.GroupData
-	24, // 13: multisiglounge.v1.MultisigGroup.keys:type_name -> multisiglounge.v1.MultisigKey
-	25, // 14: multisiglounge.v1.BuildDescriptorsRequest.group:type_name -> multisiglounge.v1.MultisigGroup
-	25, // 15: multisiglounge.v1.ValidatePsbtRequest.group:type_name -> multisiglounge.v1.MultisigGroup
-	26, // 16: multisiglounge.v1.MultisigLoungeService.BuildDescriptors:input_type -> multisiglounge.v1.BuildDescriptorsRequest
-	28, // 17: multisiglounge.v1.MultisigLoungeService.ValidatePsbt:input_type -> multisiglounge.v1.ValidatePsbtRequest
-	18, // 18: multisiglounge.v1.MultisigLoungeService.PublishGroup:input_type -> multisiglounge.v1.PublishGroupRequest
-	20, // 19: multisiglounge.v1.MultisigLoungeService.ImportGroupFromTxid:input_type -> multisiglounge.v1.ImportGroupFromTxidRequest
-	10, // 20: multisiglounge.v1.MultisigLoungeService.DeriveWalletKey:input_type -> multisiglounge.v1.DeriveWalletKeyRequest
-	22, // 21: multisiglounge.v1.MultisigLoungeService.FindWalletKeys:input_type -> multisiglounge.v1.FindWalletKeysRequest
-	12, // 22: multisiglounge.v1.MultisigLoungeService.SignTransaction:input_type -> multisiglounge.v1.SignTransactionRequest
-	14, // 23: multisiglounge.v1.MultisigLoungeService.CombineAndBroadcast:input_type -> multisiglounge.v1.CombineAndBroadcastRequest
-	3,  // 24: multisiglounge.v1.MultisigLoungeService.SyncGroup:input_type -> multisiglounge.v1.SyncGroupRequest
-	6,  // 25: multisiglounge.v1.MultisigLoungeService.RestoreHistory:input_type -> multisiglounge.v1.RestoreHistoryRequest
-	1,  // 26: multisiglounge.v1.MultisigLoungeService.CreateSpendPsbt:input_type -> multisiglounge.v1.CreateSpendPsbtRequest
-	27, // 27: multisiglounge.v1.MultisigLoungeService.BuildDescriptors:output_type -> multisiglounge.v1.BuildDescriptorsResponse
-	29, // 28: multisiglounge.v1.MultisigLoungeService.ValidatePsbt:output_type -> multisiglounge.v1.ValidatePsbtResponse
-	19, // 29: multisiglounge.v1.MultisigLoungeService.PublishGroup:output_type -> multisiglounge.v1.PublishGroupResponse
-	21, // 30: multisiglounge.v1.MultisigLoungeService.ImportGroupFromTxid:output_type -> multisiglounge.v1.ImportGroupFromTxidResponse
-	11, // 31: multisiglounge.v1.MultisigLoungeService.DeriveWalletKey:output_type -> multisiglounge.v1.DeriveWalletKeyResponse
-	23, // 32: multisiglounge.v1.MultisigLoungeService.FindWalletKeys:output_type -> multisiglounge.v1.FindWalletKeysResponse
-	13, // 33: multisiglounge.v1.MultisigLoungeService.SignTransaction:output_type -> multisiglounge.v1.SignTransactionResponse
-	15, // 34: multisiglounge.v1.MultisigLoungeService.CombineAndBroadcast:output_type -> multisiglounge.v1.CombineAndBroadcastResponse
-	5,  // 35: multisiglounge.v1.MultisigLoungeService.SyncGroup:output_type -> multisiglounge.v1.SyncGroupResponse
-	9,  // 36: multisiglounge.v1.MultisigLoungeService.RestoreHistory:output_type -> multisiglounge.v1.RestoreHistoryResponse
-	2,  // 37: multisiglounge.v1.MultisigLoungeService.CreateSpendPsbt:output_type -> multisiglounge.v1.CreateSpendPsbtResponse
-	27, // [27:38] is the sub-list for method output_type
-	16, // [16:27] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	7,  // 2: multisiglounge.v1.CreateSpendPsbtResponse.inputs:type_name -> multisiglounge.v1.MultisigHistoryInput
+	17, // 3: multisiglounge.v1.SyncGroupRequest.group:type_name -> multisiglounge.v1.GroupData
+	4,  // 4: multisiglounge.v1.SyncGroupResponse.utxos:type_name -> multisiglounge.v1.MultisigUtxo
+	17, // 5: multisiglounge.v1.RestoreHistoryRequest.group:type_name -> multisiglounge.v1.GroupData
+	7,  // 6: multisiglounge.v1.MultisigHistoryTx.inputs:type_name -> multisiglounge.v1.MultisigHistoryInput
+	8,  // 7: multisiglounge.v1.RestoreHistoryResponse.transactions:type_name -> multisiglounge.v1.MultisigHistoryTx
+	17, // 8: multisiglounge.v1.SignTransactionRequest.group:type_name -> multisiglounge.v1.GroupData
+	17, // 9: multisiglounge.v1.CombineAndBroadcastRequest.group:type_name -> multisiglounge.v1.GroupData
+	16, // 10: multisiglounge.v1.GroupData.keys:type_name -> multisiglounge.v1.GroupKey
+	17, // 11: multisiglounge.v1.PublishGroupRequest.group:type_name -> multisiglounge.v1.GroupData
+	17, // 12: multisiglounge.v1.ImportGroupFromTxidResponse.group:type_name -> multisiglounge.v1.GroupData
+	17, // 13: multisiglounge.v1.FindWalletKeysRequest.group:type_name -> multisiglounge.v1.GroupData
+	24, // 14: multisiglounge.v1.MultisigGroup.keys:type_name -> multisiglounge.v1.MultisigKey
+	25, // 15: multisiglounge.v1.BuildDescriptorsRequest.group:type_name -> multisiglounge.v1.MultisigGroup
+	25, // 16: multisiglounge.v1.ValidatePsbtRequest.group:type_name -> multisiglounge.v1.MultisigGroup
+	26, // 17: multisiglounge.v1.MultisigLoungeService.BuildDescriptors:input_type -> multisiglounge.v1.BuildDescriptorsRequest
+	28, // 18: multisiglounge.v1.MultisigLoungeService.ValidatePsbt:input_type -> multisiglounge.v1.ValidatePsbtRequest
+	18, // 19: multisiglounge.v1.MultisigLoungeService.PublishGroup:input_type -> multisiglounge.v1.PublishGroupRequest
+	20, // 20: multisiglounge.v1.MultisigLoungeService.ImportGroupFromTxid:input_type -> multisiglounge.v1.ImportGroupFromTxidRequest
+	10, // 21: multisiglounge.v1.MultisigLoungeService.DeriveWalletKey:input_type -> multisiglounge.v1.DeriveWalletKeyRequest
+	22, // 22: multisiglounge.v1.MultisigLoungeService.FindWalletKeys:input_type -> multisiglounge.v1.FindWalletKeysRequest
+	12, // 23: multisiglounge.v1.MultisigLoungeService.SignTransaction:input_type -> multisiglounge.v1.SignTransactionRequest
+	14, // 24: multisiglounge.v1.MultisigLoungeService.CombineAndBroadcast:input_type -> multisiglounge.v1.CombineAndBroadcastRequest
+	3,  // 25: multisiglounge.v1.MultisigLoungeService.SyncGroup:input_type -> multisiglounge.v1.SyncGroupRequest
+	6,  // 26: multisiglounge.v1.MultisigLoungeService.RestoreHistory:input_type -> multisiglounge.v1.RestoreHistoryRequest
+	1,  // 27: multisiglounge.v1.MultisigLoungeService.CreateSpendPsbt:input_type -> multisiglounge.v1.CreateSpendPsbtRequest
+	27, // 28: multisiglounge.v1.MultisigLoungeService.BuildDescriptors:output_type -> multisiglounge.v1.BuildDescriptorsResponse
+	29, // 29: multisiglounge.v1.MultisigLoungeService.ValidatePsbt:output_type -> multisiglounge.v1.ValidatePsbtResponse
+	19, // 30: multisiglounge.v1.MultisigLoungeService.PublishGroup:output_type -> multisiglounge.v1.PublishGroupResponse
+	21, // 31: multisiglounge.v1.MultisigLoungeService.ImportGroupFromTxid:output_type -> multisiglounge.v1.ImportGroupFromTxidResponse
+	11, // 32: multisiglounge.v1.MultisigLoungeService.DeriveWalletKey:output_type -> multisiglounge.v1.DeriveWalletKeyResponse
+	23, // 33: multisiglounge.v1.MultisigLoungeService.FindWalletKeys:output_type -> multisiglounge.v1.FindWalletKeysResponse
+	13, // 34: multisiglounge.v1.MultisigLoungeService.SignTransaction:output_type -> multisiglounge.v1.SignTransactionResponse
+	15, // 35: multisiglounge.v1.MultisigLoungeService.CombineAndBroadcast:output_type -> multisiglounge.v1.CombineAndBroadcastResponse
+	5,  // 36: multisiglounge.v1.MultisigLoungeService.SyncGroup:output_type -> multisiglounge.v1.SyncGroupResponse
+	9,  // 37: multisiglounge.v1.MultisigLoungeService.RestoreHistory:output_type -> multisiglounge.v1.RestoreHistoryResponse
+	2,  // 38: multisiglounge.v1.MultisigLoungeService.CreateSpendPsbt:output_type -> multisiglounge.v1.CreateSpendPsbtResponse
+	28, // [28:39] is the sub-list for method output_type
+	17, // [17:28] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_multisiglounge_v1_multisiglounge_proto_init() }

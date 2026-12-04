@@ -74,6 +74,8 @@ message CreateSpendPsbtResponse {
   string psbt_base64 = 1;
   // Fee the funded PSBT pays, in sats.
   int64 fee_sats = 2;
+  // Coins the funded PSBT spends.
+  repeated MultisigHistoryInput inputs = 3;
 }
 
 message SyncGroupRequest {

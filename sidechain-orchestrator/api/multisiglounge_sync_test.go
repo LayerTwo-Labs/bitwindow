@@ -612,7 +612,10 @@ func TestCreateSpendPsbtE2E(t *testing.T) {
 	// destination.
 	var decoded struct {
 		Tx struct {
-			Vin  []struct{ Txid string } `json:"vin"`
+			Vin []struct {
+				Txid string `json:"txid"`
+				Vout uint32 `json:"vout"`
+			} `json:"vin"`
 			Vout []struct {
 				Value        float64 `json:"value"`
 				ScriptPubKey struct {
@@ -623,6 +626,11 @@ func TestCreateSpendPsbtE2E(t *testing.T) {
 	}
 	rt.rpcInto(t, "", "decodepsbt", fmt.Sprintf(`[%q]`, resp.PsbtBase64), &decoded)
 	require.NotEmpty(t, decoded.Tx.Vin, "PSBT must spend wallet inputs")
+	require.Len(t, resp.Inputs, len(decoded.Tx.Vin))
+	for i, in := range decoded.Tx.Vin {
+		require.Equal(t, in.Txid, resp.Inputs[i].Txid)
+		require.Equal(t, in.Vout, resp.Inputs[i].Vout)
+	}
 	var paysDest bool
 	for _, o := range decoded.Tx.Vout {
 		if o.ScriptPubKey.Address == dest {
