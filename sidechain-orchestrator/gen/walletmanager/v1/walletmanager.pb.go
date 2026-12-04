@@ -8608,8 +8608,10 @@ type UnspentOutput struct {
 	// from the output's descriptor, so it covers every script kind the wallet
 	// holds. 0 when the backend cannot report a descriptor.
 	InputWeightUnits int32 `protobuf:"varint,14,opt,name=input_weight_units,json=inputWeightUnits,proto3" json:"input_weight_units,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// True when the output pays an internal (change) address of the wallet.
+	IsChange      bool `protobuf:"varint,15,opt,name=is_change,json=isChange,proto3" json:"is_change,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UnspentOutput) Reset() {
@@ -8738,6 +8740,13 @@ func (x *UnspentOutput) GetInputWeightUnits() int32 {
 		return x.InputWeightUnits
 	}
 	return 0
+}
+
+func (x *UnspentOutput) GetIsChange() bool {
+	if x != nil {
+		return x.IsChange
+	}
+	return false
 }
 
 type ListUnspentResponse struct {
@@ -13215,7 +13224,7 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\x18ListTransactionsResponse\x12F\n" +
 	"\ftransactions\x18\x01 \x03(\v2\".walletmanager.v1.TransactionEntryR\ftransactions\"1\n" +
 	"\x12ListUnspentRequest\x12\x1b\n" +
-	"\twallet_id\x18\x01 \x01(\tR\bwalletId\"\xe5\x03\n" +
+	"\twallet_id\x18\x01 \x01(\tR\bwalletId\"\x82\x04\n" +
 	"\rUnspentOutput\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x12\n" +
 	"\x04vout\x18\x02 \x01(\x05R\x04vout\x12\x18\n" +
@@ -13235,7 +13244,8 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\n" +
 	"splittable\x18\r \x01(\bH\x00R\n" +
 	"splittable\x88\x01\x01\x12,\n" +
-	"\x12input_weight_units\x18\x0e \x01(\x05R\x10inputWeightUnitsB\r\n" +
+	"\x12input_weight_units\x18\x0e \x01(\x05R\x10inputWeightUnits\x12\x1b\n" +
+	"\tis_change\x18\x0f \x01(\bR\bisChangeB\r\n" +
 	"\v_splittable\"L\n" +
 	"\x13ListUnspentResponse\x125\n" +
 	"\x05utxos\x18\x01 \x03(\v2\x1f.walletmanager.v1.UnspentOutputR\x05utxos\":\n" +

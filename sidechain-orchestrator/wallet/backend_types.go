@@ -34,6 +34,8 @@ type UTXO struct {
 	// HDPath is the BIP32 path of the owning address. Not unmarshalled: Core's
 	// listunspent doesn't supply it.
 	HDPath string `json:"-"`
+	// Change is true when the owning address is on the wallet's internal chain.
+	Change bool `json:"-"`
 	// Descriptor is the output descriptor Core reports for this coin. It gives
 	// the exact script kind, so the input's weight is a calculation, not a
 	// guess from the address text.

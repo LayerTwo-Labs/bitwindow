@@ -404,6 +404,7 @@ func (p *ElectrumBackend) ListUnspent(ctx context.Context, walletID string) ([]U
 				Solvable:   true,
 				ReceivedAt: p.txTime(u.TxID, u.Status, now),
 				HDPath:     a.hdPath,
+				Change:     a.change,
 				// Electrum reports no descriptor, but the scan knows each
 				// address's script kind, so the weight is still exact.
 				InputWeightUnits: inputWeightForKind(a.kind),

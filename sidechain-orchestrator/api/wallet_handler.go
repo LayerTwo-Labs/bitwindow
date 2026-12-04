@@ -1453,6 +1453,7 @@ func (h *WalletHandler) ListUnspent(ctx context.Context, req *pb.ListUnspentRequ
 			WalletId:       walletID,
 			ReceivedAt:     receivedAt(u, txTimes),
 			DerivationPath: u.HDPath,
+			IsChange:       u.Change,
 		}
 		// A descriptor gives the exact script, so the input's weight is a
 		// calculation. A backend without one leaves the field at zero, and the

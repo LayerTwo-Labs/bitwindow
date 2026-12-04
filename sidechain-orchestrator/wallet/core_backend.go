@@ -343,6 +343,7 @@ func (p *CoreBackend) ListUnspent(ctx context.Context, walletID string) ([]UTXO,
 			return nil, err
 		}
 		utxos[i].HDPath = info.path
+		utxos[i].Change = info.change
 	}
 	return utxos, nil
 }
