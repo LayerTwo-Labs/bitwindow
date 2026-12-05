@@ -294,7 +294,10 @@ class ReceiveAddressStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final waiting = model.address.isEmpty && model.addressError == null;
-    final used = model.receiveAddresses.firstWhereOrNull((a) => a.address == model.address);
+    // A failed wallet read leaves the last list, which can miss a payment.
+    final used = model.listError != null
+        ? null
+        : model.receiveAddresses.firstWhereOrNull((a) => a.address == model.address);
     final pathLine = [
       if (model.addressDerivationPath.isNotEmpty) model.addressDerivationPath,
       if (used != null && used.lastUsedAt.seconds == 0) 'never used',

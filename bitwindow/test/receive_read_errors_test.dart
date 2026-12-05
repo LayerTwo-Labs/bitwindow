@@ -203,6 +203,26 @@ void main() {
     expect(find.descendant(of: strip, matching: find.text(_address)), findsOneWidget);
   });
 
+  testWidgets('a failed wallet read does not call the shown address never used', (tester) async {
+    final transactions = await _pumpReceiveTab(tester);
+    transactions
+      ..address = _address
+      ..addressDerivationPath = "m/84'/1'/0'/0/12"
+      ..receiveAddresses = _rows()
+      ..notifyListeners();
+    await tester.pump();
+    final strip = find.byType(ReceiveAddressStrip);
+    expect(find.descendant(of: strip, matching: find.text("m/84'/1'/0'/0/12 \u00b7 never used")), findsOneWidget);
+
+    transactions
+      ..error = 'esplora GET /blocks/tip/height: 503'
+      ..notifyListeners();
+    await tester.pump();
+
+    expect(find.descendant(of: strip, matching: find.textContaining('never used')), findsNothing);
+    expect(find.descendant(of: strip, matching: find.text("m/84'/1'/0'/0/12")), findsOneWidget);
+  });
+
   testWidgets('a failed wallet read shows on the address table in place of the skeleton', (tester) async {
     final transactions = await _pumpReceiveTab(tester);
     transactions
