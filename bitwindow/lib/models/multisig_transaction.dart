@@ -159,6 +159,9 @@ class MultisigTransaction {
   List<String> get signedPSBTs => keyPSBTs.where((k) => k.isSigned && k.psbt != null).map((k) => k.psbt!).toList();
   int get signatureCount => keyPSBTs.where((k) => k.isSigned).length;
 
+  /// Signatures out of the [m] that a spend needs, such as "2/2".
+  String signatureProgress(int m) => '${signatureCount > m ? m : signatureCount}/$m';
+
   factory MultisigTransaction.fromJson(Map<String, dynamic> json) {
     return MultisigTransaction(
       id: json['id'] as String,

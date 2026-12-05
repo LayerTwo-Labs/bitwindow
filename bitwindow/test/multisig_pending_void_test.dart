@@ -1,4 +1,5 @@
 import 'package:bitwindow/models/multisig_group.dart';
+import 'package:bitwindow/models/multisig_transaction.dart';
 import 'package:bitwindow/pages/wallet/wallet_multisig_lounge.dart';
 import 'package:bitwindow/providers/multisig_provider.dart';
 import 'package:bitwindow/widgets/create_multisig_modal.dart';
@@ -92,6 +93,25 @@ final _group = MultisigGroup(
   created: 0,
 );
 
+MultisigTransaction _tx(String id, TxStatus status, {String? txid, int signed = 0}) => MultisigTransaction(
+  id: id,
+  groupId: _group.id,
+  initialPSBT: 'cHNidP8',
+  keyPSBTs: [
+    for (final (i, x) in ['a', 'b', 'c'].indexed)
+      KeyPSBTStatus(keyId: 'xpub-$x', psbt: 'cHNidP8', isSigned: i < signed),
+  ],
+  type: TxType.withdrawal,
+  created: DateTime(2026, 12, 5),
+  amount: 0.3,
+  destination: 'bcrt1qdest',
+  fee: 0.00000019,
+  inputs: const [],
+  txid: txid,
+  status: status,
+  requiredSignatures: 2,
+);
+
 void main() {
   late _FakeMultisigAPI api;
 
@@ -120,6 +140,11 @@ void main() {
     expect(MultisigStateManager().errorMessage, isNull);
     expect(group.balance, 0.25);
     expect(group.pendingBalance, 1.0);
+  });
+
+  test('signature progress counts at most m signatures', () {
+    expect(_tx('d', TxStatus.needsSignatures, signed: 1).signatureProgress(2), '1/2');
+    expect(_tx('d', TxStatus.readyToCombine, signed: 3).signatureProgress(2), '2/2');
   });
 
   testWidgets('the groups table shows the pending balance', (tester) async {

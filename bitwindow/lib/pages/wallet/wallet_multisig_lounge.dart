@@ -841,9 +841,7 @@ class _MultisigTransactionsTableState extends State<MultisigTransactionsTable> {
             child: StatusDotLabel(label: tx.status.displayName, tone: multisigStatusTone(tx.status)),
           ),
           SailTableCell(
-            value: tx.type == TxType.deposit
-                ? '-'
-                : '${tx.signatureCount > group.m ? group.m : tx.signatureCount}/${group.m}',
+            value: tx.type == TxType.deposit ? '-' : tx.signatureProgress(group.m),
           ),
           SailTableCell(value: tx.type.displayName),
           SailTableCell(value: tx.shortTxid ?? '-'),
