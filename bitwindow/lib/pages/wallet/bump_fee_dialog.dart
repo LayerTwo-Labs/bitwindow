@@ -266,8 +266,8 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
     final hasWay = plan != null || (choices?.replaceWithoutPlan ?? false);
     final canReplace = hasWay && !_loading && !_replacing && !_stale;
 
-    if (_confirmCancel && preview != null && preview.hasCancel()) {
-      return _cancelConfirmation(preview.cancel);
+    if (_confirmCancel && preview != null && choices != null && choices.showCancel) {
+      return _cancelConfirmation(preview.hasCancel() ? preview.cancel : null, choices.cancelReason);
     }
 
     final replace = choices != null && choices.showReplace
@@ -339,7 +339,8 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
     );
   }
 
-  Widget _cancelConfirmation(wmpb.CancelPlan cancel) {
+  /// The cancel step. With no [cancel], it shows [reason] and no cancel can start.
+  Widget _cancelConfirmation(wmpb.CancelPlan? cancel, String reason) {
     final formatter = GetIt.I<FormatterProvider>();
     return PopScope(
       canPop: !_replacing,
@@ -350,9 +351,9 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
         onBack: () async => setState(() => _confirmCancel = false),
         button: SailButton(
           label: _replacing ? 'Cancelling...' : 'Cancel transaction',
-          onPressed: () => _cancel(cancel),
+          onPressed: cancel == null ? null : () => _cancel(cancel),
           variant: ButtonVariant.destructive,
-          disabled: _replacing,
+          disabled: _replacing || cancel == null,
         ),
         child: SailColumn(
           spacing: SailStyleValues.padding12,
@@ -362,17 +363,19 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
               fill: SailDetailFill.canvas,
               children: [SailStackedDetail(label: 'Transaction ID', value: widget.txid)],
             ),
-            SailDetailGroup(
-              fill: SailDetailFill.canvas,
-              children: [
-                SailDetailLine(
-                  label: 'Returns to this wallet',
-                  value: formatter.formatSats(cancel.recoveredSats.toInt()),
-                ),
-                SailDetailLine(label: 'Fee', value: formatter.formatSats(cancel.feeSats.toInt())),
-              ],
-            ),
-            if (cancel.alsoCancels.isNotEmpty) ..._alsoCancels(cancel.alsoCancels),
+            if (cancel != null)
+              SailDetailGroup(
+                fill: SailDetailFill.canvas,
+                children: [
+                  SailDetailLine(
+                    label: 'Returns to this wallet',
+                    value: formatter.formatSats(cancel.recoveredSats.toInt()),
+                  ),
+                  SailDetailLine(label: 'Fee', value: formatter.formatSats(cancel.feeSats.toInt())),
+                ],
+              ),
+            if (cancel != null && cancel.alsoCancels.isNotEmpty) ..._alsoCancels(cancel.alsoCancels),
+            if (cancel == null) SailInlineError(reason),
             if (_error != null) SailInlineError(_error!),
           ],
         ),

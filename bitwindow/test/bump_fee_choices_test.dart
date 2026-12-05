@@ -8,8 +8,9 @@ wmpb.BumpFeeOutput _output({
   String address = 'tb1qpayment',
   bool isMine = false,
   bool isChange = false,
+  bool spent = false,
 }) {
-  return wmpb.BumpFeeOutput(vout: vout, address: address, isMine: isMine, isChange: isChange);
+  return wmpb.BumpFeeOutput(vout: vout, address: address, isMine: isMine, isChange: isChange, spent: spent);
 }
 
 wmpb.PreviewBumpFeeResponse _preview({
@@ -20,6 +21,7 @@ wmpb.PreviewBumpFeeResponse _preview({
   String reason = '',
   wmpb.BumpFeePlan? plan,
   wmpb.CancelPlan? cancel,
+  String cancelReason = '',
   List<wmpb.BumpFeeOutput>? outputs,
 }) {
   return wmpb.PreviewBumpFeeResponse(
@@ -30,6 +32,7 @@ wmpb.PreviewBumpFeeResponse _preview({
     reason: reason,
     plan: plan,
     cancel: cancel,
+    cancelReason: cancelReason,
     outputs:
         outputs ??
         [
@@ -165,7 +168,7 @@ void main() {
           canReplace: false,
           hasChild: true,
           reason: 'another transaction already spends this one',
-          outputs: [_output(vout: 0, address: 'tb1qmine', isMine: true)],
+          outputs: [_output(vout: 0, address: 'tb1qmine', isMine: true, spent: true)],
         ),
         pickOutput: false,
       );
@@ -173,6 +176,35 @@ void main() {
       expect(choices.showAccelerate, isFalse, reason: 'the child already spent that output');
       expect(choices.reason, contains('Bump the fee of that transaction instead'));
       expect(choices.reason, isNot(contains('We suggest CPFP')));
+    });
+
+    test('a recipient that spends the payment leaves CPFP from the change', () {
+      final choices = BumpFeeChoices.of(
+        _preview(
+          canReplace: false,
+          hasChild: true,
+          reason: 'the recipient already spends this payment, so it has no replacement',
+        ),
+        pickOutput: false,
+      );
+      expect(choices.showReplace, isFalse);
+      expect(choices.showAccelerate, isTrue, reason: 'the change is still unspent');
+      expect(choices.reason, endsWith('We suggest CPFP instead.'));
+      expect(choices.reason, isNot(contains('Bump the fee of that transaction')));
+    });
+
+    test('a recipient that spends a payment with no change leaves no way, and says so', () {
+      final choices = BumpFeeChoices.of(
+        _preview(
+          canReplace: false,
+          hasChild: true,
+          reason: 'the recipient already spends this payment, so it has no replacement',
+          outputs: [_output(vout: 0)],
+        ),
+        pickOutput: false,
+      );
+      expect(choices.showAccelerate, isFalse);
+      expect(choices.reason, contains('owns no output of it'));
     });
 
     test('a change output too small to pay keeps Replace alive on Core', () {
@@ -239,6 +271,31 @@ void main() {
       expect(choices.showCancel, isTrue, reason: 'the cancel evicts the child too');
     });
 
+    test('a wallet that signs the inputs offers Cancel with the reason it cannot', () {
+      final choices = BumpFeeChoices.of(
+        _preview(
+          canReplace: true,
+          reason: 'transaction has no change output',
+          cancelReason: 'the inputs of this wallet hold 700 sats, under the 252 sat cancel fee plus dust',
+        ),
+        pickOutput: false,
+      );
+      expect(choices.showCancel, isTrue, reason: 'the user must read why no cancel can start');
+      expect(choices.cancelReason, contains('cancel fee plus dust'));
+    });
+
+    test('a cancel plan leaves no cancel reason', () {
+      final choices = BumpFeeChoices.of(
+        _preview(
+          canReplace: true,
+          cancel: wmpb.CancelPlan(recoveredSats: Int64(90000), feeSats: Int64(5000)),
+        ),
+        pickOutput: false,
+      );
+      expect(choices.showCancel, isTrue);
+      expect(choices.cancelReason, isEmpty);
+    });
+
     test('no cancel plan hides Cancel', () {
       final choices = BumpFeeChoices.of(
         _preview(canReplace: false, reason: 'this wallet signs none of the inputs'),
@@ -252,6 +309,12 @@ void main() {
         _preview(canReplace: true, reason: 'rate too low'),
         _preview(canReplace: false, reason: 'not ours'),
         _preview(canReplace: false, hasChild: true, reason: 'has a child'),
+        _preview(
+          canReplace: false,
+          hasChild: true,
+          reason: 'has a child',
+          outputs: [_output(vout: 1, address: 'tb1qchange', isMine: true, isChange: true, spent: true)],
+        ),
         _preview(canReplace: false, reason: 'not ours', outputs: [_output(vout: 0)]),
       ]) {
         final choices = BumpFeeChoices.of(preview, pickOutput: false);

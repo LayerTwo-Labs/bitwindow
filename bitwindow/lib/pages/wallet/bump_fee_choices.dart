@@ -19,8 +19,12 @@ class BumpFeeChoices {
   /// A child transaction can lift this one instead.
   final bool showAccelerate;
 
-  /// The wallet can pay its own inputs of the transaction back to itself.
+  /// The wallet can pay its own inputs of the transaction back to itself, or
+  /// signs them and the dialog says why it cannot.
   final bool showCancel;
+
+  /// Why the wallet cannot cancel. Empty when a cancel plan exists.
+  final String cancelReason;
 
   /// What went wrong, and what the user does next. Empty when a plan exists.
   final String reason;
@@ -31,6 +35,7 @@ class BumpFeeChoices {
     required this.showOverride,
     required this.showAccelerate,
     required this.showCancel,
+    required this.cancelReason,
     required this.reason,
   });
 
@@ -38,19 +43,18 @@ class BumpFeeChoices {
     final ownsAnOutput = preview.outputs.any((o) => o.isMine);
     final hasChange = preview.outputs.any((o) => o.isChange);
     final hasPayableOutput = preview.outputs.any((o) => o.address.isNotEmpty);
-
-    // A child already spends this transaction. A replacement must outpay that
-    // child, and a second child cannot spend an output the first one took. No
-    // child can spend a transaction that is in no mempool.
-    final showAccelerate =
-        !preview.hasChild && !preview.notInMempool && ownsAnOutput && (!preview.canReplace || !hasChange);
+    // A second child cannot spend an output a child of this wallet already
+    // took. No child can spend a transaction that is in no mempool.
+    final ownsUnspentOutput = preview.outputs.any((o) => o.isMine && !o.spent);
+    final showAccelerate = !preview.notInMempool && ownsUnspentOutput && (!preview.canReplace || !hasChange);
 
     return BumpFeeChoices(
       showReplace: preview.canReplace,
       replaceWithoutPlan: preview.canReplace && preview.addsInputs,
       showOverride: preview.canReplace && !hasChange && !pickOutput && hasPayableOutput,
       showAccelerate: showAccelerate,
-      showCancel: preview.hasCancel(),
+      showCancel: preview.hasCancel() || (preview.canReplace && preview.cancelReason.isNotEmpty),
+      cancelReason: preview.hasCancel() ? '' : preview.cancelReason,
       reason: _reason(preview, ownsAnOutput: ownsAnOutput, showAccelerate: showAccelerate),
     );
   }
@@ -63,7 +67,7 @@ class BumpFeeChoices {
     if (preview.reason.isEmpty) {
       return '';
     }
-    if (preview.hasChild) {
+    if (preview.hasChild && preview.outputs.any((o) => o.isMine && o.spent)) {
       return '${preview.reason}. Bump the fee of that transaction instead.';
     }
     if (showAccelerate) {

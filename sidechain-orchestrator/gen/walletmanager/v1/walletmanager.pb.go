@@ -10262,7 +10262,10 @@ type BumpFeeOutput struct {
 	DustSats int64 `protobuf:"varint,5,opt,name=dust_sats,json=dustSats,proto3" json:"dust_sats,omitempty"`
 	// The wallet owns this output. CPFP spends such an output, so a transaction
 	// with none of them has no child to speed it up.
-	IsMine        bool `protobuf:"varint,6,opt,name=is_mine,json=isMine,proto3" json:"is_mine,omitempty"`
+	IsMine bool `protobuf:"varint,6,opt,name=is_mine,json=isMine,proto3" json:"is_mine,omitempty"`
+	// A child already spends this output of the wallet. Set only when the
+	// transaction has a child.
+	Spent         bool `protobuf:"varint,7,opt,name=spent,proto3" json:"spent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10335,6 +10338,13 @@ func (x *BumpFeeOutput) GetDustSats() int64 {
 func (x *BumpFeeOutput) GetIsMine() bool {
 	if x != nil {
 		return x.IsMine
+	}
+	return false
+}
+
+func (x *BumpFeeOutput) GetSpent() bool {
+	if x != nil {
+		return x.Spent
 	}
 	return false
 }
@@ -13484,7 +13494,7 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\x14CancelledTransaction\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x1b\n" +
 	"\tin_wallet\x18\x02 \x01(\bR\binWallet\x12\x19\n" +
-	"\bnet_sats\x18\x03 \x01(\x03R\anetSats\"\xb1\x01\n" +
+	"\bnet_sats\x18\x03 \x01(\x03R\anetSats\"\xc7\x01\n" +
 	"\rBumpFeeOutput\x12\x12\n" +
 	"\x04vout\x18\x01 \x01(\x05R\x04vout\x12\x1f\n" +
 	"\vamount_sats\x18\x02 \x01(\x03R\n" +
@@ -13492,7 +13502,8 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\aaddress\x18\x03 \x01(\tR\aaddress\x12\x1b\n" +
 	"\tis_change\x18\x04 \x01(\bR\bisChange\x12\x1b\n" +
 	"\tdust_sats\x18\x05 \x01(\x03R\bdustSats\x12\x17\n" +
-	"\ais_mine\x18\x06 \x01(\bR\x06isMine\"\xf3\x02\n" +
+	"\ais_mine\x18\x06 \x01(\bR\x06isMine\x12\x14\n" +
+	"\x05spent\x18\a \x01(\bR\x05spent\"\xf3\x02\n" +
 	"\vBumpFeePlan\x12 \n" +
 	"\fold_fee_sats\x18\x01 \x01(\x03R\n" +
 	"oldFeeSats\x12 \n" +

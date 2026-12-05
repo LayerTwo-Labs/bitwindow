@@ -38,6 +38,9 @@ type BumpFeeOutput struct {
 	IsChange bool
 	// IsMine marks an output the wallet can spend.
 	IsMine bool
+	// Spent marks an output of the wallet that a child already spends. It is
+	// set only on a transaction with a child.
+	Spent bool
 	// DustSats is the amount below which the output cannot stay.
 	DustSats int64
 	// VsizeBytes is what this output costs the transaction.
@@ -89,6 +92,17 @@ type BumpFeePreview struct {
 	// NotInMempool marks a transaction the node dropped from its mempool. No
 	// child can spend it until the node takes it again.
 	NotInMempool bool
+}
+
+// childReason says why a transaction with a child has no replacement. A child
+// that spends no output of the wallet belongs to the recipient.
+func childReason(outputs []BumpFeeOutput) string {
+	for _, o := range outputs {
+		if o.IsMine && o.Spent {
+			return "another transaction already spends this one, so it has no replacement"
+		}
+	}
+	return "the recipient already spends this payment, so it has no replacement"
 }
 
 func changeOutput(outputs []BumpFeeOutput) (BumpFeeOutput, bool) {
