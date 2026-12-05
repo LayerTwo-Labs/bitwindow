@@ -15,6 +15,7 @@ import 'package:bitwindow/utils/web_link.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
 import 'package:bitwindow/widgets/headline_highlight_text_field.dart';
 import 'package:bitwindow/widgets/news_cost.dart';
+import 'package:bitwindow/widgets/news_send.dart';
 import 'package:bitwindow/widgets/news_topics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -785,14 +786,17 @@ class BroadcastNewsViewModel extends BaseViewModel {
         return;
       }
 
-      await _api.misc.broadcastNews(
-        topicId,
-        headline,
-        content,
-        url: link.isEmpty ? null : link,
-        subtype: subtype,
-        nsfw: nsfw,
-        feeSats: feeSats,
+      await sendNews(
+        () => _api.misc.broadcastNews(
+          topicId,
+          headline,
+          content,
+          url: link.isEmpty ? null : link,
+          subtype: subtype,
+          nsfw: nsfw,
+          feeSats: feeSats,
+        ),
+        shown: () => !disposed,
       );
 
       await _settings.setValue(LastUsedTopicSetting(newValue: topicId));
@@ -1273,10 +1277,12 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
     createTopicError = null;
     notifyListeners();
     try {
-      final response = await _api.misc.createTopic(
-        identifierController.text,
-        nameController.text,
-        retentionDays: retentionDays!,
+      final name = nameController.text;
+      final response = await sendNews(
+        () => _api.misc.createTopic(identifierController.text, name, retentionDays: retentionDays!),
+        shown: () => !disposed,
+        done: 'Topic created',
+        detail: name,
       );
       await _newsProvider.fetch();
       if (!context.mounted) {
@@ -1326,7 +1332,12 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
     }
 
     try {
-      final response = await _api.misc.createTopic(line.topic, line.name, retentionDays: line.retentionDays);
+      final response = await sendNews(
+        () => _api.misc.createTopic(line.topic, line.name, retentionDays: line.retentionDays),
+        shown: () => !disposed,
+        done: 'Topic created',
+        detail: line.name,
+      );
       await _newsProvider.fetch();
       if (!context.mounted) {
         return;
@@ -1489,7 +1500,12 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
     }
     for (final line in toCreate) {
       try {
-        await _api.misc.createTopic(line.topic, line.name, retentionDays: line.retentionDays);
+        await sendNews(
+          () => _api.misc.createTopic(line.topic, line.name, retentionDays: line.retentionDays),
+          shown: () => !disposed,
+          done: 'Topic created',
+          detail: line.name,
+        );
         added++;
       } catch (e) {
         failures.add('${line.name}: ${errorText(e)}');
