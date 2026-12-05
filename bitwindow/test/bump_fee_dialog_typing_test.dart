@@ -263,6 +263,42 @@ void main() {
     });
   });
 
+  testWidgets('a cancel the wallet cannot build shows the reason and starts nothing', (tester) async {
+    final orchestrator = _FakeOrchestrator();
+    final wallet = orchestrator.wallet as _FakeWallet;
+    GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+    GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
+    GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
+
+    await tester.pumpSailPage(const BumpFeeDialog(txid: 'aa'));
+    wallet.replies.single.complete(
+      wmpb.PreviewBumpFeeResponse(
+        suggestedFeeRate: Int64(3),
+        canReplace: true,
+        reason: 'transaction has no change output, so the higher fee has no output to come from',
+        cancelReason: 'the inputs of this wallet hold 700 sats, under the 252 sat cancel fee plus dust',
+        outputs: [wmpb.BumpFeeOutput(vout: 0, address: 'bcrt1qpayee', amountSats: Int64(590))],
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.byType(SailRowMenuButton).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel transaction').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cancel the transaction'), findsOneWidget);
+    expect(
+      find.text('the inputs of this wallet hold 700 sats, under the 252 sat cancel fee plus dust'),
+      findsOneWidget,
+    );
+    expect(find.text('Returns to this wallet'), findsNothing);
+    final button = tester.widget<SailButton>(
+      find.byWidgetPredicate((w) => w is SailButton && w.label == 'Cancel transaction'),
+    );
+    expect(button.disabled, isTrue);
+  });
+
   testWidgets('a payment the recipient spends offers CPFP from the change', (tester) async {
     final orchestrator = _FakeOrchestrator();
     final wallet = orchestrator.wallet as _FakeWallet;
