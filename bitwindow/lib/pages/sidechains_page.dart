@@ -2361,8 +2361,18 @@ class _DepositModalState extends State<DepositModal> {
     GetIt.I<WalletReaderProvider>().addListener(_followMax);
   }
 
+  /// Spends from [walletId], and asks its backend for the fee rate.
+  void _selectWallet(String? walletId) {
+    setState(() {
+      selectedWalletId = walletId;
+      depositError = null;
+    });
+    _followMax();
+    unawaited(_setFeeTarget(depositFee.confTarget, keepEdits: true));
+  }
+
   Future<void> _setFeeTarget(int confTarget, {bool keepEdits = false}) async {
-    await depositFee.refresh(confTarget, keepEdits: keepEdits);
+    await depositFee.refresh(confTarget, walletId: fromWalletId, keepEdits: keepEdits);
     if (mounted) {
       setState(() {});
     }
@@ -2538,13 +2548,7 @@ class _DepositModalState extends State<DepositModal> {
     final fromWallet = FromWalletField(
       selectedWalletId: fromWalletId,
       balances: fundingBalances,
-      onChanged: (walletId) {
-        setState(() {
-          selectedWalletId = walletId;
-          depositError = null;
-        });
-        _followMax();
-      },
+      onChanged: _selectWallet,
     );
     return SailDialogFrame(
       child: Padding(
@@ -2645,13 +2649,7 @@ class _DepositModalState extends State<DepositModal> {
                           child: FromWalletField(
                             selectedWalletId: fromWalletId,
                             balances: fundingBalances,
-                            onChanged: (walletId) {
-                              setState(() {
-                                selectedWalletId = walletId;
-                                depositError = null;
-                              });
-                              _followMax();
-                            },
+                            onChanged: _selectWallet,
                           ),
                         ),
                       ],

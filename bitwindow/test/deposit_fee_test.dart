@@ -20,14 +20,6 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakeWalletReader extends ChangeNotifier implements WalletReaderProvider {
-  @override
-  String? activeWalletId = 'wallet-1';
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 class _FakeOrchestrator implements OrchestratorRPC {
   @override
   final _FakeWalletRPC wallet = _FakeWalletRPC();
@@ -44,7 +36,6 @@ void main() {
     await GetIt.I.reset();
     orchestrator = _FakeOrchestrator();
     GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
-    GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
     estimate = DepositFeeEstimate(TextEditingController());
   });
 
@@ -55,7 +46,7 @@ void main() {
   test('the fee comes from the estimated rate, not a fixed amount', () async {
     orchestrator.wallet.rate = 4;
 
-    await estimate.refresh(1);
+    await estimate.refresh(1, walletId: 'wallet-1');
 
     final feeSats = 4 * estimate.vBytes;
     expect(estimate.feeSats, feeSats);
@@ -66,7 +57,7 @@ void main() {
   test('another target reads that target', () async {
     orchestrator.wallet.rate = 2;
 
-    await estimate.refresh(6);
+    await estimate.refresh(6, walletId: 'wallet-1');
 
     expect(orchestrator.wallet.targets, [6]);
     expect(orchestrator.wallet.wallets, ['wallet-1']);
@@ -79,7 +70,7 @@ void main() {
   test('no estimate falls back to the minimum rate', () async {
     orchestrator.wallet.rate = null;
 
-    await estimate.refresh(1);
+    await estimate.refresh(1, walletId: 'wallet-1');
 
     expect(estimate.estimated, isFalse);
     expect(estimate.feeSats, estimate.vBytes);
@@ -92,18 +83,28 @@ void main() {
   test('the first estimate keeps a fee the user typed', () async {
     orchestrator.wallet.rate = 4;
 
-    final pending = estimate.refresh(1, keepEdits: true);
+    final pending = estimate.refresh(1, walletId: 'wallet-1', keepEdits: true);
     estimate.controller.text = '0.00005000';
     await pending;
 
     expect(estimate.controller.text, '0.00005000');
   });
 
+  test('another source wallet asks its own backend', () async {
+    orchestrator.wallet.rate = 2;
+
+    await estimate.refresh(1, walletId: 'wallet-1');
+    await estimate.refresh(1, walletId: 'electrum-wallet');
+
+    expect(orchestrator.wallet.wallets, ['wallet-1', 'electrum-wallet']);
+    expect(estimate.walletId, 'electrum-wallet');
+  });
+
   test('picking a target replaces a typed fee', () async {
     orchestrator.wallet.rate = 4;
     estimate.controller.text = '0.00005000';
 
-    await estimate.refresh(3);
+    await estimate.refresh(3, walletId: 'wallet-1');
 
     expect(estimate.controller.text, satoshiToBTC(4 * estimate.vBytes).toStringAsFixed(8));
   });
@@ -112,7 +113,7 @@ void main() {
   test('an estimated fee is far below the fixed fee it replaces', () async {
     orchestrator.wallet.rate = 4;
 
-    await estimate.refresh(1);
+    await estimate.refresh(1, walletId: 'wallet-1');
 
     expect(satoshiToBTC(estimate.feeSats), lessThan(0.0001));
   });
