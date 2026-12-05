@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:fixnum/fixnum.dart';
@@ -25,6 +27,7 @@ class _BroadcastAPI extends MockMiscAPI {
   final estimated = <({String headline, String body, String url, int subtype, bool nsfw})>[];
   String? estimateError;
   String? broadcastError;
+  Completer<void>? gate;
 
   @override
   Future<NewsFeeEstimate> estimateNewsFee(
@@ -60,6 +63,7 @@ class _BroadcastAPI extends MockMiscAPI {
   }) async {
     fees.add(feeSats);
     links.add(url);
+    await gate?.future;
     if (broadcastError case final error?) {
       throw BitwindowException(error);
     }
@@ -430,5 +434,59 @@ void main() {
     await settle();
 
     expect(find.text('News Help'), findsOneWidget);
+  });
+
+  testWidgets('a broadcast that fails after the dialog closes shows its reason in a notification', (tester) async {
+    await loadBundledFonts();
+    if (!GetIt.I.isRegistered<NotificationProvider>()) {
+      GetIt.I.registerSingleton<NotificationProvider>(NotificationProvider());
+    }
+    final provider = GetIt.I.get<NewsProvider>();
+    await tester.runAsync(provider.fetch);
+    provider.topics = [Topic(topic: 'a1a1a1a1', name: 'QA Topic', confirmed: true)];
+    await tester.runAsync(() => GetIt.I.get<ClientSettings>().setValue(LastUsedTopicSetting(newValue: 'a1a1a1a1')));
+    api.misc.broadcastError = 'fee exceeds maximum configured by user';
+    api.misc.gate = Completer<void>();
+
+    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    tester.state<EditableTextState>(find.byType(EditableText).first).widget.controller.text = 'QA headline';
+    await tester.pump();
+
+    final send = tester.widget<SailButton>(find.widgetWithText(SailButton, 'Broadcast')).onPressed!();
+    await tester.pump();
+    await tester.pumpSailPage(const SizedBox());
+    api.misc.gate!.complete();
+    await expectLater(send, completes);
+
+    final bell = GetIt.I.get<NotificationProvider>().history;
+    expect(bell.map((n) => (n.title, n.content, n.dialogType)), [
+      ('News send failed', 'Fee exceeds maximum configured by user', DialogType.error),
+    ]);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a broadcast that fails in the open dialog shows its reason only in the dialog', (tester) async {
+    await loadBundledFonts();
+    if (!GetIt.I.isRegistered<NotificationProvider>()) {
+      GetIt.I.registerSingleton<NotificationProvider>(NotificationProvider());
+    }
+    final provider = GetIt.I.get<NewsProvider>();
+    await tester.runAsync(provider.fetch);
+    provider.topics = [Topic(topic: 'a1a1a1a1', name: 'QA Topic', confirmed: true)];
+    await tester.runAsync(() => GetIt.I.get<ClientSettings>().setValue(LastUsedTopicSetting(newValue: 'a1a1a1a1')));
+    api.misc.broadcastError = 'fee exceeds maximum configured by user';
+
+    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    tester.state<EditableTextState>(find.byType(EditableText).first).widget.controller.text = 'QA headline';
+    await tester.pump();
+    await tester.widget<SailButton>(find.widgetWithText(SailButton, 'Broadcast')).onPressed!();
+    await tester.pump();
+
+    expect(find.text('Fee exceeds maximum configured by user'), findsOneWidget);
+    expect(GetIt.I.get<NotificationProvider>().history, isEmpty);
   });
 }
