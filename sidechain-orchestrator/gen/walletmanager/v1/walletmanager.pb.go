@@ -9977,7 +9977,10 @@ type PreviewBumpFeeResponse struct {
 	// The cancel. Unset when the wallet cannot cancel the transaction.
 	Cancel *CancelPlan `protobuf:"bytes,12,opt,name=cancel,proto3" json:"cancel,omitempty"`
 	// Why the wallet cannot cancel the transaction. Empty when cancel is set.
-	CancelReason  string `protobuf:"bytes,13,opt,name=cancel_reason,json=cancelReason,proto3" json:"cancel_reason,omitempty"`
+	CancelReason string `protobuf:"bytes,13,opt,name=cancel_reason,json=cancelReason,proto3" json:"cancel_reason,omitempty"`
+	// The node dropped the transaction from its mempool. No child can spend it
+	// until the node takes it again.
+	NotInMempool  bool `protobuf:"varint,14,opt,name=not_in_mempool,json=notInMempool,proto3" json:"not_in_mempool,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10101,6 +10104,13 @@ func (x *PreviewBumpFeeResponse) GetCancelReason() string {
 		return x.CancelReason
 	}
 	return ""
+}
+
+func (x *PreviewBumpFeeResponse) GetNotInMempool() bool {
+	if x != nil {
+		return x.NotInMempool
+	}
+	return false
 }
 
 // CancelPlan is the transaction that pays the wallet's own inputs of an
@@ -13433,7 +13443,7 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\fnew_fee_rate\x18\x03 \x01(\x03R\n" +
 	"newFeeRate\x12'\n" +
 	"\rfee_from_vout\x18\x04 \x01(\x05H\x00R\vfeeFromVout\x88\x01\x01B\x10\n" +
-	"\x0e_fee_from_vout\"\x9a\x04\n" +
+	"\x0e_fee_from_vout\"\xc0\x04\n" +
 	"\x16PreviewBumpFeeResponse\x12\x1f\n" +
 	"\vinput_count\x18\x01 \x01(\x05R\n" +
 	"inputCount\x12!\n" +
@@ -13452,7 +13462,8 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\vadds_inputs\x18\v \x01(\bR\n" +
 	"addsInputs\x124\n" +
 	"\x06cancel\x18\f \x01(\v2\x1c.walletmanager.v1.CancelPlanR\x06cancel\x12#\n" +
-	"\rcancel_reason\x18\r \x01(\tR\fcancelReason\"\x99\x01\n" +
+	"\rcancel_reason\x18\r \x01(\tR\fcancelReason\x12$\n" +
+	"\x0enot_in_mempool\x18\x0e \x01(\bR\fnotInMempool\"\x99\x01\n" +
 	"\n" +
 	"CancelPlan\x12%\n" +
 	"\x0erecovered_sats\x18\x01 \x01(\x03R\rrecoveredSats\x12\x19\n" +

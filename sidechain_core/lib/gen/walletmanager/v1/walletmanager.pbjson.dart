@@ -2707,6 +2707,7 @@ const PreviewBumpFeeResponse$json = {
     {'1': 'adds_inputs', '3': 11, '4': 1, '5': 8, '10': 'addsInputs'},
     {'1': 'cancel', '3': 12, '4': 1, '5': 11, '6': '.walletmanager.v1.CancelPlan', '10': 'cancel'},
     {'1': 'cancel_reason', '3': 13, '4': 1, '5': 9, '10': 'cancelReason'},
+    {'1': 'not_in_mempool', '3': 14, '4': 1, '5': 8, '10': 'notInMempool'},
   ],
 };
 
@@ -2721,7 +2722,8 @@ final $typed_data.Uint8List previewBumpFeeResponseDescriptor =
         'ZWFzb24YCCABKAlSBnJlYXNvbhIfCgtjYW5fcmVwbGFjZRgJIAEoCFIKY2FuUmVwbGFjZRIbCg'
         'loYXNfY2hpbGQYCiABKAhSCGhhc0NoaWxkEh8KC2FkZHNfaW5wdXRzGAsgASgIUgphZGRzSW5w'
         'dXRzEjQKBmNhbmNlbBgMIAEoCzIcLndhbGxldG1hbmFnZXIudjEuQ2FuY2VsUGxhblIGY2FuY2'
-        'VsEiMKDWNhbmNlbF9yZWFzb24YDSABKAlSDGNhbmNlbFJlYXNvbg==');
+        'VsEiMKDWNhbmNlbF9yZWFzb24YDSABKAlSDGNhbmNlbFJlYXNvbhIkCg5ub3RfaW5fbWVtcG9v'
+        'bBgOIAEoCFIMbm90SW5NZW1wb29s');
 
 @$core.Deprecated('Use cancelPlanDescriptor instead')
 const CancelPlan$json = {

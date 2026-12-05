@@ -86,6 +86,9 @@ type BumpFeePreview struct {
 	// the chosen output cannot cover it. A replacement then holds even with no
 	// plan to show.
 	AddsInputs bool
+	// NotInMempool marks a transaction the node dropped from its mempool. No
+	// child can spend it until the node takes it again.
+	NotInMempool bool
 }
 
 func changeOutput(outputs []BumpFeeOutput) (BumpFeeOutput, bool) {

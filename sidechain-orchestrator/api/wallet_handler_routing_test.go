@@ -204,7 +204,7 @@ func (f *recordingProvider) PreviewBumpFee(ctx context.Context, walletID string,
 	f.lastBump = req
 	return &wallet.BumpFeePreview{
 		InputCount: 2, VsizeVBytes: 151, OldFeeSats: 151, OldFeeRate: 1, SuggestedRate: 10,
-		CanReplace: true, HasChild: true, Reason: "another transaction already spends this one",
+		CanReplace: true, HasChild: true, NotInMempool: true, Reason: "another transaction already spends this one",
 		Outputs: []wallet.BumpFeeOutput{
 			{Vout: 0, AmountSats: 100_000, Address: "tb1qpayment", DustSats: 294, VsizeBytes: 31},
 			{Vout: 1, AmountSats: 99_849, Address: "tb1qchange", IsChange: true, IsMine: true, DustSats: 294, VsizeBytes: 31},
@@ -354,6 +354,7 @@ func TestPreviewBumpFeeReportsEveryField(t *testing.T) {
 	assert.Equal(t, int64(10), msg.SuggestedFeeRate)
 	assert.True(t, msg.CanReplace)
 	assert.True(t, msg.HasChild)
+	assert.True(t, msg.NotInMempool)
 	assert.Contains(t, msg.Reason, "already spends this one")
 	assert.Nil(t, msg.Plan)
 	require.Len(t, msg.Outputs, 2)

@@ -12057,6 +12057,7 @@ class PreviewBumpFeeResponse extends $pb.GeneratedMessage {
     $core.bool? addsInputs,
     CancelPlan? cancel,
     $core.String? cancelReason,
+    $core.bool? notInMempool,
   }) {
     final result = PreviewBumpFeeResponse._();
     if (inputCount != null) result.inputCount = inputCount;
@@ -12072,6 +12073,7 @@ class PreviewBumpFeeResponse extends $pb.GeneratedMessage {
     if (addsInputs != null) result.addsInputs = addsInputs;
     if (cancel != null) result.cancel = cancel;
     if (cancelReason != null) result.cancelReason = cancelReason;
+    if (notInMempool != null) result.notInMempool = notInMempool;
     return result;
   }
 
@@ -12100,6 +12102,7 @@ class PreviewBumpFeeResponse extends $pb.GeneratedMessage {
     ..aOB(11, _omitFieldNames ? '' : 'addsInputs')
     ..aOM<CancelPlan>(12, _omitFieldNames ? '' : 'cancel', subBuilder: CancelPlan.$_createMessage)
     ..aOS(13, _omitFieldNames ? '' : 'cancelReason')
+    ..aOB(14, _omitFieldNames ? '' : 'notInMempool')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -12248,6 +12251,17 @@ class PreviewBumpFeeResponse extends $pb.GeneratedMessage {
   $core.bool hasCancelReason() => $_has(12);
   @$pb.TagNumber(13)
   void clearCancelReason() => $_clearField(13);
+
+  /// The node dropped the transaction from its mempool. No child can spend it
+  /// until the node takes it again.
+  @$pb.TagNumber(14)
+  $core.bool get notInMempool => $_getBF(13);
+  @$pb.TagNumber(14)
+  set notInMempool($core.bool value) => $_setBool(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasNotInMempool() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearNotInMempool() => $_clearField(14);
 }
 
 /// CancelPlan is the transaction that pays the wallet's own inputs of an

@@ -15,6 +15,7 @@ wmpb.BumpFeeOutput _output({
 wmpb.PreviewBumpFeeResponse _preview({
   required bool canReplace,
   bool hasChild = false,
+  bool notInMempool = false,
   bool addsInputs = false,
   String reason = '',
   wmpb.BumpFeePlan? plan,
@@ -24,6 +25,7 @@ wmpb.PreviewBumpFeeResponse _preview({
   return wmpb.PreviewBumpFeeResponse(
     canReplace: canReplace,
     hasChild: hasChild,
+    notInMempool: notInMempool,
     addsInputs: addsInputs,
     reason: reason,
     plan: plan,
@@ -106,6 +108,41 @@ void main() {
       expect(choices.showOverride, isFalse);
       expect(choices.showAccelerate, isTrue);
       expect(choices.reason, contains('We suggest CPFP instead'));
+    });
+
+    test('a payment the node dropped offers no CPFP, and points at Send again', () {
+      final choices = BumpFeeChoices.of(
+        _preview(
+          canReplace: false,
+          notInMempool: true,
+          reason: 'this wallet signs none of the inputs, so it cannot build a replacement',
+          outputs: [_output(vout: 0, address: 'tb1qmine', isMine: true)],
+        ),
+        pickOutput: false,
+      );
+      expect(choices.showReplace, isFalse);
+      expect(choices.showAccelerate, isFalse);
+      expect(
+        choices.reason,
+        'this wallet signs none of the inputs, so it cannot build a replacement. '
+        'The node dropped it from its mempool, so CPFP cannot speed it up either. Send it again first.',
+      );
+    });
+
+    test('a send the node dropped with no change offers Replace, and no CPFP', () {
+      final choices = BumpFeeChoices.of(
+        _preview(
+          canReplace: true,
+          notInMempool: true,
+          outputs: [
+            _output(vout: 0),
+            _output(vout: 1, address: 'tb1qmine', isMine: true),
+          ],
+        ),
+        pickOutput: false,
+      );
+      expect(choices.showReplace, isTrue);
+      expect(choices.showAccelerate, isFalse);
     });
 
     test('a transaction the wallet owns no output of offers neither, and says so', () {

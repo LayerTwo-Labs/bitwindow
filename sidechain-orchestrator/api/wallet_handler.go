@@ -1993,6 +1993,7 @@ func (h *WalletHandler) PreviewBumpFee(ctx context.Context, req *pb.PreviewBumpF
 		CanReplace:       preview.CanReplace,
 		HasChild:         preview.HasChild,
 		AddsInputs:       preview.AddsInputs,
+		NotInMempool:     preview.NotInMempool,
 		Outputs: lo.Map(preview.Outputs, func(o wallet.BumpFeeOutput, _ int) *pb.BumpFeeOutput {
 			return &pb.BumpFeeOutput{
 				Vout:       int32(o.Vout),
