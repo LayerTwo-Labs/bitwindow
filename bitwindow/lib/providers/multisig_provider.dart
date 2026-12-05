@@ -479,6 +479,9 @@ class TransactionStorage {
     if (transaction == null) {
       throw Exception('Transaction not found: $transactionId');
     }
+    if (transaction.status == TxStatus.voided) {
+      throw Exception('Transaction $transactionId is voided');
+    }
 
     final groups = await MultisigStorage.loadGroups();
     final group = groups.firstWhere(
@@ -614,6 +617,9 @@ class TransactionStorage {
     final transaction = await getTransaction(transactionId);
     if (transaction == null) {
       throw Exception('Transaction not found: $transactionId');
+    }
+    if (transaction.status == TxStatus.voided) {
+      throw Exception('Transaction $transactionId is voided');
     }
 
     final groups = await MultisigStorage.loadGroups();
