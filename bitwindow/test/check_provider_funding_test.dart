@@ -339,7 +339,7 @@ void main() {
     });
   });
 
-  test('the poll does not read a funded or a swept check', () {
+  test('the poll reads a funded check until it is swept', () {
     fakeAsync((async) {
       wallet.cheques = [
         _check(funded: true, actual: 1000, txids: [_txid]),
@@ -348,6 +348,16 @@ void main() {
       async.flushMicrotasks();
       wallet.chainReads.clear();
 
+      wallet.afterChainRead = [
+        _check(funded: true, actual: 1000, txids: [_txid], swept: 'swept_externally', cashed: 1000),
+      ];
+      async.elapse(const Duration(seconds: 6));
+
+      expect(wallet.chainReads, [1]);
+      expect(provider.checks.single.sweptTxid, 'swept_externally');
+      expect(provider.checks.single.onCheckSats, Int64.ZERO);
+
+      wallet.chainReads.clear();
       async.elapse(const Duration(seconds: 11));
 
       expect(wallet.chainReads, isEmpty);
