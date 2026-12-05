@@ -1851,7 +1851,7 @@ func (s *Server) RestoreBackup(ctx context.Context, c *pb.RestoreBackupRequest) 
 	}
 	if !noWallet {
 		// The starter wallet stays, so the L1 stack needs no restart.
-		err = s.backupEngine.AddBackup(ctx, c.BackupData, c.Filename, func(walletJSON, encryptionJSON []byte) error {
+		err = s.backupEngine.AddBackup(ctx, c.BackupData, c.Filename, func(walletJSON, encryptionJSON []byte) (*orchpb.ImportWalletBackupResponse, error) {
 			return s.walletEngine.ImportWalletBackup(ctx, walletJSON, encryptionJSON, c.Password)
 		})
 		if err != nil {

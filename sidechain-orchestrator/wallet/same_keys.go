@@ -96,19 +96,32 @@ func extendedKeyID(key *hdkeychain.ExtendedKey) (string, error) {
 // checkNewKeys refuses a new wallet that copies an existing one. Must be called
 // with mu held.
 func (s *Service) checkNewKeys(w *WalletData) error {
+	have, err := s.walletWithKeys(w, s.wallets, func(*WalletData) bool { return true })
+	if err != nil {
+		return err
+	}
+	if have != nil {
+		return connect.NewError(connect.CodeAlreadyExists, fmt.Sprintf("wallet %q has these keys already", have.Name))
+	}
+	return nil
+}
+
+// walletWithKeys returns the first wallet of wallets that w copies and that
+// fits, or nil.
+func (s *Service) walletWithKeys(w *WalletData, wallets []WalletData, fits func(*WalletData) bool) (*WalletData, error) {
 	net := s.keyParams()
 	next, err := keysOf(w, net)
 	if err != nil {
-		return fmt.Errorf("read the keys of the new wallet: %w", err)
+		return nil, fmt.Errorf("read the keys of wallet %q: %w", w.Name, err)
 	}
-	for i := range s.wallets {
-		have, err := keysOf(&s.wallets[i], net)
+	for i := range wallets {
+		have, err := keysOf(&wallets[i], net)
 		if err != nil {
-			return fmt.Errorf("read the keys of wallet %q: %w", s.wallets[i].Name, err)
+			return nil, fmt.Errorf("read the keys of wallet %q: %w", wallets[i].Name, err)
 		}
-		if next.copies(have) {
-			return connect.NewError(connect.CodeAlreadyExists, fmt.Sprintf("wallet %q has these keys already", s.wallets[i].Name))
+		if next.copies(have) && fits(&wallets[i]) {
+			return &wallets[i], nil
 		}
 	}
-	return nil
+	return nil, nil
 }

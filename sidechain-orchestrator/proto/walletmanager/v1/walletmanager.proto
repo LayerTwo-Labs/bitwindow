@@ -521,8 +521,12 @@ message ImportWalletBackupRequest {
 }
 
 message ImportWalletBackupResponse {
-  // IDs of the added wallets. The first one is the active wallet.
+  // IDs of the added wallets. The first one is the active wallet. Empty when
+  // every wallet of the backup is here already.
   repeated string wallet_ids = 1;
+  // ID of a backup wallet that was not added, to the ID of the wallet here
+  // that holds the same keys.
+  map<string, string> same_keys_wallet_ids = 2;
 }
 
 message RestoreWalletBackupStep {

@@ -808,13 +808,35 @@ const ImportWalletBackupResponse$json = {
   '1': 'ImportWalletBackupResponse',
   '2': [
     {'1': 'wallet_ids', '3': 1, '4': 3, '5': 9, '10': 'walletIds'},
+    {
+      '1': 'same_keys_wallet_ids',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.walletmanager.v1.ImportWalletBackupResponse.SameKeysWalletIdsEntry',
+      '10': 'sameKeysWalletIds'
+    },
   ],
+  '3': [ImportWalletBackupResponse_SameKeysWalletIdsEntry$json],
+};
+
+@$core.Deprecated('Use importWalletBackupResponseDescriptor instead')
+const ImportWalletBackupResponse_SameKeysWalletIdsEntry$json = {
+  '1': 'SameKeysWalletIdsEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
 };
 
 /// Descriptor for `ImportWalletBackupResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List importWalletBackupResponseDescriptor =
     $convert.base64Decode('ChpJbXBvcnRXYWxsZXRCYWNrdXBSZXNwb25zZRIdCgp3YWxsZXRfaWRzGAEgAygJUgl3YWxsZX'
-        'RJZHM=');
+        'RJZHMSdAoUc2FtZV9rZXlzX3dhbGxldF9pZHMYAiADKAsyQy53YWxsZXRtYW5hZ2VyLnYxLklt'
+        'cG9ydFdhbGxldEJhY2t1cFJlc3BvbnNlLlNhbWVLZXlzV2FsbGV0SWRzRW50cnlSEXNhbWVLZX'
+        'lzV2FsbGV0SWRzGkQKFlNhbWVLZXlzV2FsbGV0SWRzRW50cnkSEAoDa2V5GAEgASgJUgNrZXkS'
+        'FAoFdmFsdWUYAiABKAlSBXZhbHVlOgI4AQ==');
 
 @$core.Deprecated('Use restoreWalletBackupStepDescriptor instead')
 const RestoreWalletBackupStep$json = {
@@ -3750,6 +3772,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> WalletMana
   '.walletmanager.v1.RestoreWalletBackupProgressStatus': RestoreWalletBackupProgressStatus$json,
   '.walletmanager.v1.ImportWalletBackupRequest': ImportWalletBackupRequest$json,
   '.walletmanager.v1.ImportWalletBackupResponse': ImportWalletBackupResponse$json,
+  '.walletmanager.v1.ImportWalletBackupResponse.SameKeysWalletIdsEntry':
+      ImportWalletBackupResponse_SameKeysWalletIdsEntry$json,
   '.walletmanager.v1.CreateWatchOnlyWalletRequest': CreateWatchOnlyWalletRequest$json,
   '.walletmanager.v1.CreateWatchOnlyWalletResponse': CreateWatchOnlyWalletResponse$json,
   '.walletmanager.v1.CreateElectrumWalletRequest': CreateElectrumWalletRequest$json,

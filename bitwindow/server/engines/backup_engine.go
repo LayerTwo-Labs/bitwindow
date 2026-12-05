@@ -21,6 +21,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/database"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/cheques"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/multisig"
+	orchpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
 	orchwallet "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/walletfile"
 )
@@ -284,10 +285,11 @@ func (e *BackupEngine) RestoreBackup(ctx context.Context, data []byte, filename 
 // AddBackup adds the content of a backup file to this install. addWallets gets
 // the wallet file of the backup and its encryption metadata (nil with no
 // password), and adds the wallets. The wallet files on disk stay as they are.
-// When addWallets returns AlreadyExists, the records of the backup still go in.
+// The cheques of a backup wallet whose keys are here go to the wallet here.
+// A backup with no new wallet and no records returns ErrBackupHasNoNewWallet.
 func (e *BackupEngine) AddBackup(
 	ctx context.Context, data []byte, filename string,
-	addWallets func(walletJSON, encryptionJSON []byte) error,
+	addWallets func(walletJSON, encryptionJSON []byte) (*orchpb.ImportWalletBackupResponse, error),
 ) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -307,27 +309,43 @@ func (e *BackupEngine) AddBackup(
 	}
 
 	hasRecords := multisigJSON != nil || txJSON != nil || chequeJSON != nil
-	return e.importBackupDataThen(ctx, multisig.ImportNewBackupTx, multisigJSON, txJSON, chequeJSON, func() error {
-		err := addWallets(walletJSON, encryptionJSON)
-		// A backup of wallets that are here still brings back its lost records.
-		if hasRecords && connect.CodeOf(err) == connect.CodeAlreadyExists {
-			return nil
+	return e.importBackupDataWith(ctx, multisig.ImportNewBackupTx, multisigJSON, txJSON, chequeJSON, func() (map[string]string, error) {
+		imported, err := addWallets(walletJSON, encryptionJSON)
+		if err != nil {
+			return nil, err
 		}
-		return err
+		// A backup of wallets that are here still brings back its lost records.
+		if len(imported.WalletIds) == 0 && !hasRecords {
+			return nil, ErrBackupHasNoNewWallet
+		}
+		return imported.SameKeysWalletIds, nil
 	})
 }
 
 func (e *BackupEngine) importBackupData(ctx context.Context, groups, transactions, chequeJSON []byte) error {
-	return e.importBackupDataThen(ctx, multisig.ImportBackupTx, groups, transactions, chequeJSON, func() error { return nil })
+	return e.importBackupDataWith(ctx, multisig.ImportBackupTx, groups, transactions, chequeJSON, func() (map[string]string, error) {
+		return nil, nil
+	})
 }
 
-// importBackupDataThen imports the backup rows and keeps them only when then
-// returns no error.
-func (e *BackupEngine) importBackupDataThen(
+// importBackupDataWith imports the backup rows and keeps them only when
+// addWallets returns no error. addWallets returns the wallet here that gets
+// the cheques of a backup wallet.
+func (e *BackupEngine) importBackupDataWith(
 	ctx context.Context,
 	importMultisig func(ctx context.Context, tx *sql.Tx, groups, transactions []byte) error,
-	groups, transactions, chequeJSON []byte, then func() error,
+	groups, transactions, chequeJSON []byte, addWallets func() (map[string]string, error),
 ) error {
+	var chequeBackup *cheques.Backup
+	if chequeJSON != nil {
+		var err error
+		if chequeBackup, err = e.readChequeBackup(chequeJSON); err != nil {
+			return err
+		}
+		if err := chequeBackup.Check(); err != nil {
+			return err
+		}
+	}
 	tx, err := e.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin backup import: %w", err)
@@ -336,17 +354,20 @@ func (e *BackupEngine) importBackupDataThen(
 	if err := importMultisig(ctx, tx, groups, transactions); err != nil {
 		return err
 	}
-	if chequeJSON != nil {
-		backup, err := e.readChequeBackup(chequeJSON)
-		if err != nil {
-			return err
-		}
-		if err := cheques.ImportBackupTx(ctx, tx, *backup); err != nil {
+	owners, err := addWallets()
+	if err != nil {
+		return err
+	}
+	for from, to := range owners {
+		if err := cheques.MoveWalletTx(ctx, tx, from, to); err != nil {
 			return err
 		}
 	}
-	if err := then(); err != nil {
-		return err
+	if chequeBackup != nil {
+		chequeBackup.MoveWallets(owners)
+		if err := cheques.ImportBackupTx(ctx, tx, *chequeBackup); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -374,6 +395,9 @@ func addToZip(zw *zip.Writer, name string, data []byte) error {
 }
 
 // caps decompressed size of a backup zip entry to stop zip bombs (var for tests)
+// ErrBackupHasNoNewWallet reports a backup whose wallets are all here already.
+var ErrBackupHasNoNewWallet = connect.NewError(connect.CodeAlreadyExists, "every wallet of the backup is here already")
+
 var maxBackupEntrySize int64 = 50 << 20 // 50 MiB
 
 // readZipEntry reads a zip entry, rejecting ones larger than maxBackupEntrySize

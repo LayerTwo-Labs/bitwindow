@@ -3108,9 +3108,11 @@ class ImportWalletBackupRequest extends $pb.GeneratedMessage {
 class ImportWalletBackupResponse extends $pb.GeneratedMessage {
   factory ImportWalletBackupResponse({
     $core.Iterable<$core.String>? walletIds,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? sameKeysWalletIds,
   }) {
     final result = ImportWalletBackupResponse._();
     if (walletIds != null) result.walletIds.addAll(walletIds);
+    if (sameKeysWalletIds != null) result.sameKeysWalletIds.addEntries(sameKeysWalletIds);
     return result;
   }
 
@@ -3127,6 +3129,11 @@ class ImportWalletBackupResponse extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
       createEmptyInstance: ImportWalletBackupResponse.$_createMessage)
     ..pPS(1, _omitFieldNames ? '' : 'walletIds')
+    ..m<$core.String, $core.String>(2, _omitFieldNames ? '' : 'sameKeysWalletIds',
+        entryClassName: 'ImportWalletBackupResponse.SameKeysWalletIdsEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('walletmanager.v1'))
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3149,9 +3156,15 @@ class ImportWalletBackupResponse extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<ImportWalletBackupResponse>(ImportWalletBackupResponse.$_createMessage);
   static ImportWalletBackupResponse? _defaultInstance;
 
-  /// IDs of the added wallets. The first one is the active wallet.
+  /// IDs of the added wallets. The first one is the active wallet. Empty when
+  /// every wallet of the backup is here already.
   @$pb.TagNumber(1)
   $pb.PbList<$core.String> get walletIds => $_getList(0);
+
+  /// ID of a backup wallet that was not added, to the ID of the wallet here
+  /// that holds the same keys.
+  @$pb.TagNumber(2)
+  $pb.PbMap<$core.String, $core.String> get sameKeysWalletIds => $_getMap(1);
 }
 
 class RestoreWalletBackupStep extends $pb.GeneratedMessage {
