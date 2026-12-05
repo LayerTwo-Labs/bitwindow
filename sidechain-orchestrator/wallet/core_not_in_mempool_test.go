@@ -169,6 +169,7 @@ func TestCoreBackendPreviewBumpFeeOfATxTheNodeDropped(t *testing.T) {
 	preview, err := backend.PreviewBumpFee(t.Context(), coreID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
 	require.NoError(t, err)
 	require.True(t, preview.CanReplace, preview.Reason)
+	assert.True(t, preview.NotInMempool)
 	assert.Equal(t, int64(150), preview.OldFeeSats, "inputs less outputs")
 	assert.Equal(t, int64(150), preview.VsizeVBytes)
 	require.Len(t, preview.Outputs, 2)

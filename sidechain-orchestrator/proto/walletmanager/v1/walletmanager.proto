@@ -1454,6 +1454,9 @@ message PreviewBumpFeeResponse {
   CancelPlan cancel = 12;
   // Why the wallet cannot cancel the transaction. Empty when cancel is set.
   string cancel_reason = 13;
+  // The node dropped the transaction from its mempool. No child can spend it
+  // until the node takes it again.
+  bool not_in_mempool = 14;
 }
 
 // CancelPlan is the transaction that pays the wallet's own inputs of an

@@ -783,6 +783,8 @@ type MempoolEntry struct {
 	DescendantCount int64 `json:"descendantcount"`
 	// Depends lists the unconfirmed parents of this transaction.
 	Depends []string `json:"depends"`
+	// NotInMempool marks a wallet transaction that the node dropped from its mempool.
+	NotInMempool bool `json:"-"`
 }
 
 // GetMempoolAncestors returns the mempool entry of every unconfirmed ancestor

@@ -40,8 +40,10 @@ class BumpFeeChoices {
     final hasPayableOutput = preview.outputs.any((o) => o.address.isNotEmpty);
 
     // A child already spends this transaction. A replacement must outpay that
-    // child, and a second child cannot spend an output the first one took.
-    final showAccelerate = !preview.hasChild && ownsAnOutput && (!preview.canReplace || !hasChange);
+    // child, and a second child cannot spend an output the first one took. No
+    // child can spend a transaction that is in no mempool.
+    final showAccelerate =
+        !preview.hasChild && !preview.notInMempool && ownsAnOutput && (!preview.canReplace || !hasChange);
 
     return BumpFeeChoices(
       showReplace: preview.canReplace,
@@ -66,6 +68,9 @@ class BumpFeeChoices {
     }
     if (showAccelerate) {
       return '${preview.reason}. We suggest CPFP instead.';
+    }
+    if (!preview.canReplace && preview.notInMempool) {
+      return '${preview.reason}. The node dropped it from its mempool, so CPFP cannot speed it up either. Send it again first.';
     }
     if (!preview.canReplace && !ownsAnOutput) {
       return '${preview.reason}. This wallet owns no output of it, so CPFP cannot speed it up either.';

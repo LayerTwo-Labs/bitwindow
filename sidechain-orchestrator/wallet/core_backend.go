@@ -1757,7 +1757,7 @@ func (p *CoreBackend) replaceableEntry(ctx context.Context, name, txid string) (
 	if err != nil {
 		return nil, nil, err
 	}
-	walletEntry := &MempoolEntry{Vsize: int64(tx.Vsize), DescendantCount: 1 + int64(children)}
+	walletEntry := &MempoolEntry{Vsize: int64(tx.Vsize), DescendantCount: 1 + int64(children), NotInMempool: true}
 	walletEntry.Fees.Base = float64(fee) / 1e8
 	walletEntry.Fees.Descendant = walletEntry.Fees.Base
 	return walletEntry, tx, nil
@@ -1907,6 +1907,7 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 		OldFeeRate:    float64(oldFee) / float64(entry.Vsize),
 		SuggestedRate: suggested,
 		Outputs:       outputs,
+		NotInMempool:  entry.NotInMempool,
 	}
 
 	// A replacement must outpay the transaction it replaces and every child of
