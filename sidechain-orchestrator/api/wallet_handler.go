@@ -763,7 +763,11 @@ func (h *WalletHandler) EstimateFee(ctx context.Context, req *pb.EstimateFeeRequ
 	if err := h.requireEngine(); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 	}
-	rate, err := h.engine.EstimateFeeRate(ctx, int(req.ConfTarget))
+	walletID, err := h.engine.ResolveWalletID(req.WalletId)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
+	rate, err := h.engine.EstimateFeeRate(ctx, walletID, int(req.ConfTarget))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 	}

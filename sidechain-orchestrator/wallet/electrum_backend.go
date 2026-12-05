@@ -246,6 +246,13 @@ func (p *ElectrumBackend) FeeRateForTarget(ctx context.Context, target int) (flo
 	return p.client.FeeRateForTarget(ctx, target)
 }
 
+var _ FeeEstimator = (*ElectrumBackend)(nil)
+
+// EstimateFeeRate asks the chain source of the electrum wallets.
+func (p *ElectrumBackend) EstimateFeeRate(ctx context.Context, target int) (float64, error) {
+	return p.client.FeeRateForTarget(ctx, target)
+}
+
 // scannedAddr is one derived (or watched) address with its key and current
 // funding stats.
 type scannedAddr struct {

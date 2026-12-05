@@ -738,9 +738,13 @@ message RescanWalletResponse {}
 
 message EstimateFeeRequest {
   int32 conf_target = 1;
+  // The wallet whose backend estimates: its Bitcoin Core node, or the chain
+  // source of an electrum wallet.
+  string wallet_id = 2;
 }
 
 message EstimateFeeResponse {
+  // 0 when the source has no estimate for the target.
   double sat_per_vbyte = 1;
 }
 

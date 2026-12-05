@@ -68,6 +68,19 @@ func (r *BackendRouter) FeeRaterFor(walletID string) (FeeRater, bool) {
 	return f, ok
 }
 
+// FeeEstimatorFor returns the backend that estimates the fee rate of the wallet's sends.
+func (r *BackendRouter) FeeEstimatorFor(walletID string) (FeeEstimator, error) {
+	p, err := r.pick(walletID)
+	if err != nil {
+		return nil, err
+	}
+	f, ok := p.(FeeEstimator)
+	if !ok {
+		return nil, errors.New("wallet " + walletID + " has no fee estimate")
+	}
+	return f, nil
+}
+
 // PSBTBackendFor returns the backend that builds and signs the wallet's PSBTs.
 func (r *BackendRouter) PSBTBackendFor(walletID string) (PSBTBackend, error) {
 	p, err := r.pick(walletID)

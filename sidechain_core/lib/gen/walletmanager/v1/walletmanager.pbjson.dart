@@ -1239,12 +1239,14 @@ const EstimateFeeRequest$json = {
   '1': 'EstimateFeeRequest',
   '2': [
     {'1': 'conf_target', '3': 1, '4': 1, '5': 5, '10': 'confTarget'},
+    {'1': 'wallet_id', '3': 2, '4': 1, '5': 9, '10': 'walletId'},
   ],
 };
 
 /// Descriptor for `EstimateFeeRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List estimateFeeRequestDescriptor =
-    $convert.base64Decode('ChJFc3RpbWF0ZUZlZVJlcXVlc3QSHwoLY29uZl90YXJnZXQYASABKAVSCmNvbmZUYXJnZXQ=');
+    $convert.base64Decode('ChJFc3RpbWF0ZUZlZVJlcXVlc3QSHwoLY29uZl90YXJnZXQYASABKAVSCmNvbmZUYXJnZXQSGw'
+        'oJd2FsbGV0X2lkGAIgASgJUgh3YWxsZXRJZA==');
 
 @$core.Deprecated('Use estimateFeeResponseDescriptor instead')
 const EstimateFeeResponse$json = {

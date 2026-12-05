@@ -5159,9 +5159,11 @@ class RescanWalletResponse extends $pb.GeneratedMessage {
 class EstimateFeeRequest extends $pb.GeneratedMessage {
   factory EstimateFeeRequest({
     $core.int? confTarget,
+    $core.String? walletId,
   }) {
     final result = EstimateFeeRequest._();
     if (confTarget != null) result.confTarget = confTarget;
+    if (walletId != null) result.walletId = walletId;
     return result;
   }
 
@@ -5178,6 +5180,7 @@ class EstimateFeeRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
       createEmptyInstance: EstimateFeeRequest.$_createMessage)
     ..aI(1, _omitFieldNames ? '' : 'confTarget')
+    ..aOS(2, _omitFieldNames ? '' : 'walletId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5208,6 +5211,17 @@ class EstimateFeeRequest extends $pb.GeneratedMessage {
   $core.bool hasConfTarget() => $_has(0);
   @$pb.TagNumber(1)
   void clearConfTarget() => $_clearField(1);
+
+  /// The wallet whose backend estimates: its Bitcoin Core node, or the chain
+  /// source of an electrum wallet.
+  @$pb.TagNumber(2)
+  $core.String get walletId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set walletId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasWalletId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearWalletId() => $_clearField(2);
 }
 
 class EstimateFeeResponse extends $pb.GeneratedMessage {
@@ -5254,6 +5268,7 @@ class EstimateFeeResponse extends $pb.GeneratedMessage {
       _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EstimateFeeResponse>(EstimateFeeResponse.$_createMessage);
   static EstimateFeeResponse? _defaultInstance;
 
+  /// 0 when the source has no estimate for the target.
   @$pb.TagNumber(1)
   $core.double get satPerVbyte => $_getN(0);
   @$pb.TagNumber(1)

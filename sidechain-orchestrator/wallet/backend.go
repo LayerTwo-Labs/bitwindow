@@ -122,6 +122,14 @@ type FeeRater interface {
 	FeeRateForTarget(ctx context.Context, target int) (float64, error)
 }
 
+// FeeEstimator is a Backend that estimates a fee rate from the chain view of
+// its wallets: Core asks its own node, electrum asks its chain source.
+type FeeEstimator interface {
+	// EstimateFeeRate gives the sat/vB rate that confirms within target
+	// blocks, or 0 when the source has no estimate for target.
+	EstimateFeeRate(ctx context.Context, target int) (float64, error)
+}
+
 // PSBTBackend builds and signs PSBTs for its wallets.
 type PSBTBackend interface {
 	CreatePSBT(ctx context.Context, walletID string, req SendRequest) (string, error)
