@@ -19,8 +19,12 @@ class BumpFeeChoices {
   /// A child transaction can lift this one instead.
   final bool showAccelerate;
 
-  /// The wallet can pay its own inputs of the transaction back to itself.
+  /// The wallet can pay its own inputs of the transaction back to itself, or
+  /// signs them and the dialog says why it cannot.
   final bool showCancel;
+
+  /// Why the wallet cannot cancel. Empty when a cancel plan exists.
+  final String cancelReason;
 
   /// What went wrong, and what the user does next. Empty when a plan exists.
   final String reason;
@@ -31,6 +35,7 @@ class BumpFeeChoices {
     required this.showOverride,
     required this.showAccelerate,
     required this.showCancel,
+    required this.cancelReason,
     required this.reason,
   });
 
@@ -48,7 +53,8 @@ class BumpFeeChoices {
       replaceWithoutPlan: preview.canReplace && preview.addsInputs,
       showOverride: preview.canReplace && !hasChange && !pickOutput && hasPayableOutput,
       showAccelerate: showAccelerate,
-      showCancel: preview.hasCancel(),
+      showCancel: preview.hasCancel() || (preview.canReplace && preview.cancelReason.isNotEmpty),
+      cancelReason: preview.hasCancel() ? '' : preview.cancelReason,
       reason: _reason(preview, ownsAnOutput: ownsAnOutput, showAccelerate: showAccelerate),
     );
   }

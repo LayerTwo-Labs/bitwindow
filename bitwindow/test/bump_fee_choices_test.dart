@@ -21,6 +21,7 @@ wmpb.PreviewBumpFeeResponse _preview({
   String reason = '',
   wmpb.BumpFeePlan? plan,
   wmpb.CancelPlan? cancel,
+  String cancelReason = '',
   List<wmpb.BumpFeeOutput>? outputs,
 }) {
   return wmpb.PreviewBumpFeeResponse(
@@ -31,6 +32,7 @@ wmpb.PreviewBumpFeeResponse _preview({
     reason: reason,
     plan: plan,
     cancel: cancel,
+    cancelReason: cancelReason,
     outputs:
         outputs ??
         [
@@ -267,6 +269,31 @@ void main() {
         pickOutput: false,
       );
       expect(choices.showCancel, isTrue, reason: 'the cancel evicts the child too');
+    });
+
+    test('a wallet that signs the inputs offers Cancel with the reason it cannot', () {
+      final choices = BumpFeeChoices.of(
+        _preview(
+          canReplace: true,
+          reason: 'transaction has no change output',
+          cancelReason: 'the inputs of this wallet hold 700 sats, under the 252 sat cancel fee plus dust',
+        ),
+        pickOutput: false,
+      );
+      expect(choices.showCancel, isTrue, reason: 'the user must read why no cancel can start');
+      expect(choices.cancelReason, contains('cancel fee plus dust'));
+    });
+
+    test('a cancel plan leaves no cancel reason', () {
+      final choices = BumpFeeChoices.of(
+        _preview(
+          canReplace: true,
+          cancel: wmpb.CancelPlan(recoveredSats: Int64(90000), feeSats: Int64(5000)),
+        ),
+        pickOutput: false,
+      );
+      expect(choices.showCancel, isTrue);
+      expect(choices.cancelReason, isEmpty);
     });
 
     test('no cancel plan hides Cancel', () {
