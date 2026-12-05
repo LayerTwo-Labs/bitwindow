@@ -58,10 +58,10 @@ void main() {
     GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator());
     GetIt.I.registerSingleton<TransactionProvider>(transactions);
     await registerTestDependencies();
-    GetIt.I.registerSingleton<AddressBookProvider>(AddressBookProvider());
     GetIt.I.registerSingleton<WalletReaderProvider>(
       WalletReaderProvider(Directory.systemTemp)..activeWalletId = 'wallet-1',
     );
+    GetIt.I.registerSingleton<AddressBookProvider>(AddressBookProvider());
   });
 
   tearDown(() async {

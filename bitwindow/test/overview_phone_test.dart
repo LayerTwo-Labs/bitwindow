@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'dart:async';
 
 import 'package:bitwindow/providers/address_book_provider.dart';
@@ -102,6 +104,7 @@ void main() {
   setUp(() async {
     await GetIt.I.reset();
     await registerTestDependencies();
+    GetIt.I.registerSingleton<WalletReaderProvider>(WalletReaderProvider(Directory.systemTemp));
     GetIt.I.registerSingleton<AddressBookProvider>(AddressBookProvider());
   });
 
