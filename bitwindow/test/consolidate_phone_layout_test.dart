@@ -85,6 +85,15 @@ class _FakeConsolidation extends ChangeNotifier implements ConsolidationProvider
   @override
   String? startBlockReason;
 
+  final Set<ConsolidationRun> dropped = {};
+  final List<ConsolidationRun> sentAgain = [];
+
+  @override
+  bool isDropped(ConsolidationRun run) => dropped.contains(run);
+
+  @override
+  Future<void> sendAgain(ConsolidationRun run) async => sentAgain.add(run);
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -307,6 +316,42 @@ void main() {
     await tester.tap(runsMenu.first);
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Stop'), findsOneWidget);
+  });
+
+  testWidgets('a run the node dropped says so, and its menu sends it again', (tester) async {
+    final consolidation = GetIt.I<ConsolidationProvider>() as _FakeConsolidation;
+    final run = consolidation.runs.first;
+    consolidation.dropped.add(run);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _pump(tester, phone: false, size: const Size(1440, 900));
+
+    expect(find.text('Not in mempool'), findsOneWidget);
+    expect(find.text('In the mempool'), findsNothing);
+
+    final runMenus = find.descendant(
+      of: find.ancestor(of: find.text('Consolidation runs'), matching: find.byType(SailCard)).first,
+      matching: find.byType(SailRowMenuButton),
+    );
+    await tester.tap(runMenus.at(1));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Send again'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(consolidation.sentAgain, [run]);
+  });
+
+  testWidgets('on a phone a run the node dropped has a Send again button', (tester) async {
+    final consolidation = GetIt.I<ConsolidationProvider>() as _FakeConsolidation;
+    final run = consolidation.runs.first;
+    consolidation.dropped.add(run);
+    await _pump(tester, phone: true);
+
+    final formatter = GetIt.I<FormatterProvider>();
+    expect(find.text('${formatter.formatSats(50000)} · Not in mempool'), findsOneWidget);
+    await tester.tap(find.widgetWithText(SailButton, 'Send again'));
+    await tester.pump();
+
+    expect(consolidation.sentAgain, [run]);
   });
 
   testWidgets('the fee rate shows the unit of the active ticker', (tester) async {

@@ -8,6 +8,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:sidechain_core/classes/rpc_connection.dart';
 import 'package:sidechain_core/gen/consolidation/v1/consolidation.pb.dart' as pb;
 import 'package:sidechain_core/providers/bitcoin_conf_provider.dart';
 import 'package:sidechain_core/providers/network_scoped.dart';
@@ -257,6 +258,36 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
           (run.status == ConsolidationRunStatus.queued || run.status == ConsolidationRunStatus.sending))
         ...run.outpoints,
   };
+
+  /// Transactions of this wallet that wait for a block, but that the node
+  /// dropped from its mempool.
+  Set<String> _droppedTxids = {};
+
+  /// True when the node dropped the transaction of [run] from its mempool.
+  bool isDropped(ConsolidationRun run) =>
+      run.status == ConsolidationRunStatus.pending && _droppedTxids.contains(run.txid);
+
+  /// Gives the dropped transaction of [run] to the node again. A failure shows
+  /// on the run.
+  Future<void> sendAgain(ConsolidationRun run) async {
+    final walletId = _walletId;
+    final txid = run.txid;
+    if (walletId == null || txid == null) {
+      return;
+    }
+    run.error = _dropLine(run.error, _sendAgainFailed);
+    notifyListeners();
+    try {
+      await _wallet.sendAgain(walletId: walletId, txid: txid);
+    } catch (e) {
+      run.error = _joinError(run.error, '$_sendAgainFailed${extractConnectException(e)}');
+      notifyListeners();
+      return;
+    }
+    await _transactions.fetch();
+  }
+
+  static const String _sendAgainFailed = 'BitWindow could not send the transaction again: ';
 
   int get sentCount => runs.where((r) => r.txid != null).length;
   int get confirmedCount => runs.where((r) => r.status == ConsolidationRunStatus.confirmed).length;
@@ -796,6 +827,21 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     return newest;
   }
 
+  void _syncDropped() {
+    if (_transactions.walletTransactions.isEmpty) {
+      return;
+    }
+    final dropped = {
+      for (final tx in _transactions.walletTransactions)
+        if (tx.notInMempool && !tx.abandoned) tx.txid,
+    };
+    if (setEquals(dropped, _droppedTxids)) {
+      return;
+    }
+    _droppedTxids = dropped;
+    notifyListeners();
+  }
+
   void _onTransactions() {
     _load();
     _syncConfirmations();
@@ -814,6 +860,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
 
   void _syncConfirmations() {
     _followReplacements();
+    _syncDropped();
 
     // An empty list carries no information. Reading it as "nothing confirms"
     // would revert every run on each refetch.

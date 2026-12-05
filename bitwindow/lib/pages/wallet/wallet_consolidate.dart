@@ -519,7 +519,7 @@ class _ProgressCard extends StatelessWidget {
           for (final run in runs)
             SailListRow(
               title: '${run.index + 1} of ${runs.length} · ${run.coinCount} coins',
-              subtitle: '${formatter.formatSats(run.outputSats)} · ${_statusLabel(run.status)}',
+              subtitle: '${formatter.formatSats(run.outputSats)} · ${_statusLabel(run)}',
               trailing: SailRow(
                 children: [
                   if (run.txid != null)
@@ -527,6 +527,12 @@ class _ProgressCard extends StatelessWidget {
                       label: 'Show',
                       variant: ButtonVariant.ghost,
                       onPressed: () async => showTransactionDetails(context, run.txid!),
+                    ),
+                  if (consolidation.isDropped(run))
+                    SailButton(
+                      label: 'Send again',
+                      variant: ButtonVariant.ghost,
+                      onPressed: () async => consolidation.sendAgain(run),
                     ),
                   if (run.canUnfreeze)
                     SailButton(
@@ -554,7 +560,7 @@ class _ProgressCard extends StatelessWidget {
                 ),
                 SizedBox(width: 110, child: SailText.secondary13('${run.vbytes} vB')),
                 Expanded(child: SailText.primary13(formatter.formatSats(run.outputSats))),
-                StatusDotLabel(label: _statusLabel(run.status), tone: _statusTone(run.status)),
+                StatusDotLabel(label: _statusLabel(run), tone: _statusTone(run.status)),
                 SizedBox(
                   width: 28,
                   child: run.txid != null || run.canUnfreeze
@@ -565,6 +571,11 @@ class _ProgressCard extends StatelessWidget {
                               SailMenuItem(
                                 onSelected: () => showTransactionDetails(context, run.txid!),
                                 child: SailText.primary12('Show'),
+                              ),
+                            if (consolidation.isDropped(run))
+                              SailMenuItem(
+                                onSelected: () async => consolidation.sendAgain(run),
+                                child: SailText.primary12('Send again'),
                               ),
                             if (run.canUnfreeze)
                               SailMenuItem(
@@ -630,8 +641,11 @@ class _ProgressCard extends StatelessWidget {
     ConsolidationRunStatus.stopped => SailStatusTone.neutral,
   };
 
-  String _statusLabel(ConsolidationRunStatus status) {
-    switch (status) {
+  String _statusLabel(ConsolidationRun run) {
+    if (consolidation.isDropped(run)) {
+      return 'Not in mempool';
+    }
+    switch (run.status) {
       case ConsolidationRunStatus.queued:
         return 'Waits';
       case ConsolidationRunStatus.sending:

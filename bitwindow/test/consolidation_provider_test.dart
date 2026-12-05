@@ -113,6 +113,16 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
   final List<int> inputCounts = [];
   final List<wmpb.AddressType?> addressTypes = [];
   final List<(String, String)> detailRequests = [];
+  final List<(String, String)> sentAgain = [];
+  bool failSendAgain = false;
+
+  @override
+  Future<void> sendAgain({required String walletId, required String txid}) async {
+    if (failSendAgain) {
+      throw Exception('min relay fee not met');
+    }
+    sentAgain.add((walletId, txid));
+  }
 
   @override
   Future<wmpb.GetNewAddressResponse> getNewAddress(String walletId, {wmpb.AddressType? addressType}) async {
@@ -697,6 +707,54 @@ void main() {
 
     expect(provider.runs.single.status, ConsolidationRunStatus.pending);
     expect(provider.runs.single.canUnfreeze, isTrue, reason: 'the coins may carry a mark again');
+  });
+
+  test('shows a run whose transaction the node dropped from its mempool', () async {
+    await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
+    final run = provider.runs.single;
+    expect(provider.isDropped(run), isFalse);
+
+    transactions.walletTransactions = [WalletTransaction(txid: 'txid1', notInMempool: true)];
+    transactions.notifyListeners();
+
+    expect(provider.isDropped(run), isTrue);
+    expect(run.status, ConsolidationRunStatus.pending);
+    expect(run.canUnfreeze, isTrue, reason: 'the transaction can still go out');
+
+    transactions.walletTransactions = [WalletTransaction(txid: 'txid1')];
+    transactions.notifyListeners();
+
+    expect(provider.isDropped(run), isFalse);
+  });
+
+  test('gives a dropped transaction to the node again', () async {
+    await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
+    transactions.walletTransactions = [WalletTransaction(txid: 'txid1', notInMempool: true)];
+    transactions.notifyListeners();
+
+    await provider.sendAgain(provider.runs.single);
+
+    expect(orchestrator.wallet.sentAgain, [('wallet', 'txid1')]);
+    expect(provider.runs.single.error, isNull);
+  });
+
+  test('shows why the node refused a dropped transaction again', () async {
+    await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
+    transactions.walletTransactions = [WalletTransaction(txid: 'txid1', notInMempool: true)];
+    transactions.notifyListeners();
+    final run = provider.runs.single;
+
+    orchestrator.wallet.failSendAgain = true;
+    await provider.sendAgain(run);
+    await provider.sendAgain(run);
+
+    expect(run.error, 'BitWindow could not send the transaction again: Exception: min relay fee not met');
+    expect(provider.isDropped(run), isTrue);
+
+    orchestrator.wallet.failSendAgain = false;
+    await provider.sendAgain(run);
+
+    expect(run.error, isNull);
   });
 
   test('reads an empty transaction list as no information', () async {
