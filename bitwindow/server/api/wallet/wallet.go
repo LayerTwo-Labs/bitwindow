@@ -323,7 +323,7 @@ func (s *Server) ListTransactions(ctx context.Context, c *pb.ListTransactionsReq
 		return nil, err
 	}
 
-	labels, err := addressbook.LabelsByAddress(ctx, s.database)
+	labels, err := addressbook.LabelsByAddress(ctx, s.database, walletID)
 	if err != nil {
 		return nil, fmt.Errorf("list addressbook: %w", err)
 	}
@@ -781,7 +781,7 @@ func (s *Server) VerifyMessage(ctx context.Context, c *pb.VerifyMessageRequest) 
 
 // ListUnspent implements walletv1connect.WalletServiceHandler.
 func (s *Server) ListUnspent(ctx context.Context, c *pb.ListUnspentRequest) (*pb.ListUnspentResponse, error) {
-	labels, err := addressbook.LabelsByAddress(ctx, s.database)
+	labels, err := addressbook.LabelsByAddress(ctx, s.database, c.WalletId)
 	if err != nil {
 		return nil, fmt.Errorf("list addressbook: %w", err)
 	}
@@ -957,7 +957,7 @@ func (s *Server) denialToProtoCore(txid string, vout int32, d deniability.Denial
 
 // ListReceiveAddresses implements walletv1connect.WalletServiceHandler.
 func (s *Server) ListReceiveAddresses(ctx context.Context, c *pb.ListReceiveAddressesRequest) (*pb.ListReceiveAddressesResponse, error) {
-	labels, err := addressbook.LabelsByAddress(ctx, s.database)
+	labels, err := addressbook.LabelsByAddress(ctx, s.database, c.WalletId)
 	if err != nil {
 		return nil, fmt.Errorf("list addressbook: %w", err)
 	}
@@ -1773,7 +1773,7 @@ func (s *Server) BumpFee(ctx context.Context, c *pb.BumpFeeRequest) (*pb.BumpFee
 
 // SelectCoins implements walletv1connect.WalletServiceHandler.
 func (s *Server) SelectCoins(ctx context.Context, c *pb.SelectCoinsRequest) (*pb.SelectCoinsResponse, error) {
-	labels, err := addressbook.LabelsByAddress(ctx, s.database)
+	labels, err := addressbook.LabelsByAddress(ctx, s.database, c.WalletId)
 	if err != nil {
 		return nil, fmt.Errorf("list addressbook: %w", err)
 	}

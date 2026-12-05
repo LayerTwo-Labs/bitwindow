@@ -314,7 +314,8 @@ func API(t *testing.T, database *sql.DB, options ...ServerOpt) (*http.Client, st
 	return serve(t, srv)
 }
 
-const fixtureWalletID = "test-wallet-id-1234"
+// FixtureWalletID is the ID of the active wallet of the test servers.
+const FixtureWalletID = "test-wallet-id-1234"
 
 // createTestWalletJSON writes a wallet.json with a fixed test seed.
 func createTestWalletJSON(t *testing.T, walletDir, walletType string) {
@@ -330,10 +331,10 @@ func createTestWalletJSON(t *testing.T, walletDir, walletType string) {
 
 	walletData := map[string]any{
 		"version":        1,
-		"activeWalletId": fixtureWalletID,
+		"activeWalletId": FixtureWalletID,
 		"wallets": []map[string]any{
 			{
-				"id":          fixtureWalletID,
+				"id":          FixtureWalletID,
 				"name":        "Test Wallet",
 				"wallet_type": walletType,
 				"master": map[string]any{
@@ -671,11 +672,11 @@ func expectOrchestratorReads(mock *mocks.MockWalletManagerServiceClient) {
 		ListWallets(gomock.Any(), gomock.Any()).
 		Return(&orchpb.ListWalletsResponse{
 			Wallets: []*orchpb.WalletMetadata{{
-				Id:         fixtureWalletID,
+				Id:         FixtureWalletID,
 				Name:       "Test Wallet",
 				WalletType: orchpb.WalletType_WALLET_TYPE_ELECTRUM,
 			}},
-			ActiveWalletId: fixtureWalletID,
+			ActiveWalletId: FixtureWalletID,
 		}, nil).
 		AnyTimes()
 

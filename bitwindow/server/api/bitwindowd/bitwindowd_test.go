@@ -43,6 +43,7 @@ import (
 	mempoolrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/mempool/v1/mempoolv1connect"
 	orchpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1"
 	orchrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1/orchestratorv1connect"
+	walletpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
 )
 
 type shutdownRecorder struct {
@@ -871,7 +872,7 @@ func TestService_AddressBook(t *testing.T) {
 		db := database.Test(t)
 		cli := v1connect.NewBitwindowdServiceClient(apitests.RPC(t, db))
 		const address = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
-		walletID := "wallet-a"
+		walletID := apitests.FixtureWalletID
 		require.NoError(t, addressbook.Create(ctx, db, &walletID, "", address, addressbook.DirectionReceive))
 
 		_, err := cli.CreateAddressBookEntry(ctx, &v1.CreateAddressBookEntryRequest{
@@ -889,7 +890,7 @@ func TestService_AddressBook(t *testing.T) {
 		require.NoError(t, err)
 		_, err = db.ExecContext(ctx, "UPDATE address_book SET created_at = ?", time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC))
 		require.NoError(t, err)
-		expected, err := addressbook.List(ctx, db)
+		expected, err := addressbook.List(ctx, db, walletID)
 		require.NoError(t, err)
 		require.Len(t, expected, 3)
 		expected[0].Label = "Reserve"
@@ -899,7 +900,7 @@ func TestService_AddressBook(t *testing.T) {
 				Id: expected[0].ID, Label: "Reserve",
 			})
 			require.NoError(t, err)
-			entries, err := addressbook.List(ctx, db)
+			entries, err := addressbook.List(ctx, db, walletID)
 			require.NoError(t, err)
 			require.Equal(t, expected, entries)
 		}
@@ -908,7 +909,7 @@ func TestService_AddressBook(t *testing.T) {
 			Id: other.Entry.Id, Label: "Reserve",
 		})
 		require.Equal(t, connect.CodeAlreadyExists, connect.CodeOf(err))
-		entries, err := addressbook.List(ctx, db)
+		entries, err := addressbook.List(ctx, db, walletID)
 		require.NoError(t, err)
 		require.Equal(t, expected, entries)
 	})
@@ -2689,4 +2690,116 @@ func expectWatchWalletNoop(m *mocks.MockBitcoinServiceClient) {
 		Return(&connectv1.Response[corepb.CreateWalletResponse]{
 			Msg: &corepb.CreateWalletResponse{Name: "test_wallet"},
 		}, nil).AnyTimes()
+}
+
+func TestService_AddressBookPerWallet(t *testing.T) {
+	t.Parallel()
+
+	const addrA = "bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080"
+	const addrB = "bcrt1q39r0l53gdx2fy7c7vjwu3t8lmunwduj70y7p58"
+	const shop = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+
+	db := database.Test(t)
+	ctx := t.Context()
+	walletClient := func(id string) v1connect.BitwindowdServiceClient {
+		orch := apitests.OpenWallet(apitests.CoreWalletOrchestrator(t), &walletpb.WalletMetadata{Id: id})
+		return v1connect.NewBitwindowdServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(orch)))
+	}
+	alpha, beta := walletClient("wallet-a"), walletClient("wallet-b")
+
+	_, err := alpha.CreateAddressBookEntry(ctx, &v1.CreateAddressBookEntryRequest{
+		Label: "Rent", Address: addrA, Direction: v1.Direction_DIRECTION_RECEIVE,
+	})
+	require.NoError(t, err)
+	_, err = alpha.CreateAddressBookEntry(ctx, &v1.CreateAddressBookEntryRequest{
+		Label: "Shop", Address: shop, Direction: v1.Direction_DIRECTION_SEND,
+	})
+	require.NoError(t, err)
+
+	t.Run("another wallet takes the same receive label", func(t *testing.T) {
+		_, err := beta.CreateAddressBookEntry(ctx, &v1.CreateAddressBookEntryRequest{
+			Label: "Rent", Address: addrB, Direction: v1.Direction_DIRECTION_RECEIVE,
+		})
+		require.NoError(t, err)
+	})
+
+	t.Run("a send label stays taken in each wallet", func(t *testing.T) {
+		_, err := beta.CreateAddressBookEntry(ctx, &v1.CreateAddressBookEntryRequest{
+			Label: "Shop", Address: addrB, Direction: v1.Direction_DIRECTION_RECEIVE,
+		})
+		require.Equal(t, connect.CodeAlreadyExists, connect.CodeOf(err))
+	})
+
+	t.Run("a send label stays free of the receive labels of each wallet", func(t *testing.T) {
+		_, err := beta.CreateAddressBookEntry(ctx, &v1.CreateAddressBookEntryRequest{
+			Label: "Rent", Address: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh", Direction: v1.Direction_DIRECTION_SEND,
+		})
+		require.Equal(t, connect.CodeAlreadyExists, connect.CodeOf(err))
+	})
+
+	t.Run("a wallet does not label the receive address of another wallet", func(t *testing.T) {
+		_, err := beta.CreateAddressBookEntry(ctx, &v1.CreateAddressBookEntryRequest{
+			Label: "Mine", Address: addrA, Direction: v1.Direction_DIRECTION_RECEIVE,
+		})
+		require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+
+		imp, err := beta.ImportLabels(ctx, &v1.ImportLabelsRequest{
+			Jsonl: `{"type":"addr","ref":"` + addrA + `","label":"Mine"}`,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, int64(0), imp.ImportedAddresses)
+		assert.Equal(t, int64(1), imp.Skipped)
+	})
+
+	t.Run("each wallet lists its own receive entries", func(t *testing.T) {
+		entries := func(cli v1connect.BitwindowdServiceClient) []string {
+			resp, err := cli.ListAddressBook(ctx, &emptypb.Empty{})
+			require.NoError(t, err)
+			return lo.Map(resp.Entries, func(e *v1.AddressBookEntry, _ int) string {
+				return e.Direction.String() + " " + e.Label + " " + e.Address
+			})
+		}
+		require.Equal(t, []string{"DIRECTION_RECEIVE Rent " + addrA, "DIRECTION_SEND Shop " + shop}, entries(alpha))
+		require.Equal(t, []string{"DIRECTION_SEND Shop " + shop, "DIRECTION_RECEIVE Rent " + addrB}, entries(beta))
+	})
+
+	t.Run("a wallet does not change the entry of another wallet", func(t *testing.T) {
+		resp, err := alpha.ListAddressBook(ctx, &emptypb.Empty{})
+		require.NoError(t, err)
+		_, err = beta.UpdateAddressBookEntry(ctx, &v1.UpdateAddressBookEntryRequest{Id: resp.Entries[0].Id, Label: "Mine"})
+		require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	})
+
+	t.Run("a wallet does not delete the entry of another wallet", func(t *testing.T) {
+		resp, err := alpha.ListAddressBook(ctx, &emptypb.Empty{})
+		require.NoError(t, err)
+		_, err = beta.DeleteAddressBookEntry(ctx, &v1.DeleteAddressBookEntryRequest{Id: resp.Entries[0].Id})
+		require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	})
+
+	t.Run("a shared receive label stays free of the labels of each wallet", func(t *testing.T) {
+		require.NoError(t, addressbook.Create(ctx, db, nil, "", "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh", addressbook.DirectionReceive))
+		entries, err := addressbook.ListAll(ctx, db)
+		require.NoError(t, err)
+		_, err = beta.UpdateAddressBookEntry(ctx, &v1.UpdateAddressBookEntryRequest{Id: entries[len(entries)-1].ID, Label: "Rent"})
+		require.Equal(t, connect.CodeAlreadyExists, connect.CodeOf(err))
+	})
+
+	t.Run("export holds the labels of the active wallet", func(t *testing.T) {
+		exported, err := beta.ExportLabels(ctx, &emptypb.Empty{})
+		require.NoError(t, err)
+		assert.Contains(t, exported.Jsonl, addrB)
+		assert.NotContains(t, exported.Jsonl, addrA)
+	})
+
+	t.Run("import gives new receive labels to the active wallet", func(t *testing.T) {
+		const imported = "bcrt1qsl4gwde4qr7a2lkha8umqea2gcd5lfpgmyxhjk"
+		_, err := beta.ImportLabels(ctx, &v1.ImportLabelsRequest{
+			Jsonl: `{"type":"addr","ref":"` + imported + `","label":"Savings"}`,
+		})
+		require.NoError(t, err)
+		resp, err := alpha.ListAddressBook(ctx, &emptypb.Empty{})
+		require.NoError(t, err)
+		assert.False(t, lo.ContainsBy(resp.Entries, func(e *v1.AddressBookEntry) bool { return e.Address == imported }))
+	})
 }
