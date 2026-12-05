@@ -159,6 +159,17 @@ class MultisigTransaction {
   List<String> get signedPSBTs => keyPSBTs.where((k) => k.isSigned && k.psbt != null).map((k) => k.psbt!).toList();
   int get signatureCount => keyPSBTs.where((k) => k.isSigned).length;
 
+  /// A withdrawal that is not broadcast and not voided.
+  bool get isDraft =>
+      (txid?.isEmpty ?? true) &&
+      switch (status) {
+        TxStatus.needsSignatures ||
+        TxStatus.awaitingSignedPSBTs ||
+        TxStatus.readyToCombine ||
+        TxStatus.readyForBroadcast => true,
+        _ => false,
+      };
+
   /// Signatures out of the [m] that a spend needs, such as "2/2".
   String signatureProgress(int m) => '${signatureCount > m ? m : signatureCount}/$m';
 
