@@ -1497,6 +1497,9 @@ message BumpFeeOutput {
   // The wallet owns this output. CPFP spends such an output, so a transaction
   // with none of them has no child to speed it up.
   bool is_mine = 6;
+  // A child already spends this output of the wallet. Set only when the
+  // transaction has a child.
+  bool spent = 7;
 }
 
 // BumpFeePlan is the replacement transaction a fee bump builds.

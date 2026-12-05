@@ -3837,6 +3837,9 @@ func TestElectrumPreviewBumpFeeRefusesAParentWithAChild(t *testing.T) {
 	assert.False(t, preview.CanReplace)
 	assert.True(t, preview.HasChild, "a child transaction cannot speed this one up either")
 	assert.Contains(t, preview.Reason, "already spends this one")
+	for _, out := range preview.Outputs {
+		assert.Equal(t, out.Vout == 1, out.Spent, "the child spends the change, output 1")
+	}
 }
 
 // A replacement drops the transaction it replaces from the history, even when

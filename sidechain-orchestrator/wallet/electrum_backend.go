@@ -974,6 +974,21 @@ func holdsTx(txs []EsploraTx, txid string) bool {
 
 // scanHoldsChildOf reports whether the wallet knows a transaction that spends
 // txid. A replacement evicts such a child, so it must outpay that child too.
+// scanSpentOutputs lists the outputs of txid that a scanned transaction spends.
+func scanSpentOutputs(scan *electrumScan, txid string) map[int]bool {
+	spent := make(map[int]bool)
+	for _, a := range scan.addrs {
+		for _, t := range a.txs {
+			for _, vin := range t.Vin {
+				if vin.TxID == txid {
+					spent[vin.Vout] = true
+				}
+			}
+		}
+	}
+	return spent
+}
+
 func scanHoldsChildOf(scan *electrumScan, txid string) bool {
 	for _, a := range scan.addrs {
 		for _, t := range a.txs {
@@ -1834,8 +1849,12 @@ func (p *ElectrumBackend) previewBumpFee(ctx context.Context, scan *electrumScan
 		return preview, nil
 	}
 	if scanHoldsChildOf(scan, tx.TxID) {
+		spent := scanSpentOutputs(scan, tx.TxID)
+		for i := range preview.Outputs {
+			preview.Outputs[i].Spent = preview.Outputs[i].IsMine && spent[preview.Outputs[i].Vout]
+		}
 		preview.HasChild = true
-		preview.Reason = "another transaction already spends this one, so it has no replacement"
+		preview.Reason = childReason(preview.Outputs)
 		return preview, nil
 	}
 	for _, vin := range tx.Vin {

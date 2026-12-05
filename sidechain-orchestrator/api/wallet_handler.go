@@ -2007,6 +2007,7 @@ func (h *WalletHandler) PreviewBumpFee(ctx context.Context, req *pb.PreviewBumpF
 				IsChange:   o.IsChange,
 				DustSats:   o.DustSats,
 				IsMine:     o.IsMine,
+				Spent:      o.Spent,
 			}
 		}),
 	}

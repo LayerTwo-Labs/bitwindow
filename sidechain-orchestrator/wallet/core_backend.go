@@ -2000,8 +2000,19 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 	// it. Core's own bumpfee refuses such a parent, and so does this. It answers
 	// before ownership, because a child blocks every path.
 	if entry.DescendantCount > 1 {
+		for i := range preview.Outputs {
+			out := &preview.Outputs[i]
+			if !out.IsMine {
+				continue
+			}
+			unspent, err := p.rpc.OutputUnspent(ctx, req.TxID, out.Vout)
+			if err != nil {
+				return nil, nil, fmt.Errorf("read output %s:%d: %w", req.TxID, out.Vout, err)
+			}
+			out.Spent = !unspent
+		}
 		preview.HasChild = true
-		preview.Reason = "another transaction already spends this one, so it has no replacement"
+		preview.Reason = childReason(preview.Outputs)
 		return preview, tx, nil
 	}
 	// Core refuses to bump a transaction that does not signal BIP125.

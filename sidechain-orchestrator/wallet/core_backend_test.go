@@ -2117,6 +2117,50 @@ func TestCoreBackendPreviewBumpFeeRefusesAParentWithAChild(t *testing.T) {
 	assert.False(t, preview.CanReplace)
 	assert.True(t, preview.HasChild, "a child transaction cannot speed this one up either")
 	assert.Contains(t, preview.Reason, "already spends this one")
+	change := preview.Outputs[1]
+	assert.True(t, change.IsMine)
+	assert.True(t, change.Spent, "the child of this wallet spends the change")
+}
+
+// A recipient that spends the payment leaves the change unspent, so a child of
+// this wallet can still lift the transaction.
+func TestCoreBackendPreviewBumpFeeKeepsTheChangeWhenTheRecipientSpends(t *testing.T) {
+	backend, fake, coreID, _, _ := coreBumpFeeFixture(t)
+	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
+		return map[string]any{"vsize": 150, "fees": map[string]any{"base": float64(150) / 1e8}, "descendantcount": 2}, ""
+	})
+	fake.handle("gettxout", func(c bitcoindCall) (any, string) {
+		var txid string
+		var vout int
+		_ = json.Unmarshal(c.Params[0], &txid)
+		_ = json.Unmarshal(c.Params[1], &vout)
+		require.Equal(t, coreBumpTxid, txid)
+		require.Equal(t, 1, vout, "only an output of this wallet needs a read")
+		return map[string]any{"value": 0.0009985, "confirmations": 0}, ""
+	})
+
+	preview, err := backend.PreviewBumpFee(context.Background(), coreID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
+	require.NoError(t, err)
+	assert.Nil(t, preview.Plan)
+	assert.True(t, preview.HasChild)
+	assert.Equal(t, "the recipient already spends this payment, so it has no replacement", preview.Reason)
+	assert.False(t, preview.Outputs[0].Spent, "the payment is not an output of this wallet")
+	assert.True(t, preview.Outputs[1].IsMine)
+	assert.False(t, preview.Outputs[1].Spent, "a child can still spend the change")
+}
+
+// A node that cannot read an output fails the preview, so the dialog never
+// offers a child it could not check.
+func TestCoreBackendPreviewBumpFeeReturnsAFailedOutputRead(t *testing.T) {
+	backend, fake, coreID, _, _ := coreBumpFeeFixture(t)
+	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
+		return map[string]any{"vsize": 150, "fees": map[string]any{"base": float64(150) / 1e8}, "descendantcount": 2}, ""
+	})
+	fake.handle("gettxout", func(bitcoindCall) (any, string) { return nil, "node is warming up" })
+
+	_, err := backend.PreviewBumpFee(context.Background(), coreID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "node is warming up")
 }
 
 func intPtr(v int) *int { return &v }
