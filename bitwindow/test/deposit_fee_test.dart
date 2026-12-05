@@ -7,12 +7,22 @@ import 'package:sail_ui/sail_ui.dart';
 class _FakeWalletRPC implements OrchestratorWalletRPC {
   double? rate;
   final List<int> targets = [];
+  final List<String?> wallets = [];
 
   @override
-  Future<double?> estimateFee(int confTarget) async {
+  Future<double?> estimateFee(int confTarget, {String? walletId}) async {
     targets.add(confTarget);
+    wallets.add(walletId);
     return rate;
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeWalletReader extends ChangeNotifier implements WalletReaderProvider {
+  @override
+  String? activeWalletId = 'wallet-1';
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -34,6 +44,7 @@ void main() {
     await GetIt.I.reset();
     orchestrator = _FakeOrchestrator();
     GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+    GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
     estimate = DepositFeeEstimate(TextEditingController());
   });
 
@@ -58,6 +69,7 @@ void main() {
     await estimate.refresh(6);
 
     expect(orchestrator.wallet.targets, [6]);
+    expect(orchestrator.wallet.wallets, ['wallet-1']);
     expect(estimate.confTarget, 6);
     expect(estimate.feeSats, 2 * estimate.vBytes);
   });

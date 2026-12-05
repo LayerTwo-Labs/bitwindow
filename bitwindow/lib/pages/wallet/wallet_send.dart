@@ -1213,7 +1213,8 @@ class SendPageViewModel extends BaseViewModel {
     coinSelectionProvider.addListener(notifyListeners);
     settingsProvider.addListener(_onUnitChanged);
     draftProvider.addListener(notifyListeners);
-    _walletReader.addListener(notifyListeners);
+    _estimatedWalletId = _walletReader.activeWalletId;
+    _walletReader.addListener(_onWalletChanged);
     _tipHash = blockchainProvider.blocks.firstOrNull?.hash;
     blockchainProvider.addListener(_onBlockchainChanged);
     init();
@@ -1296,7 +1297,7 @@ class SendPageViewModel extends BaseViewModel {
     coinSelectionProvider.removeListener(notifyListeners);
     settingsProvider.removeListener(_onUnitChanged);
     draftProvider.removeListener(notifyListeners);
-    _walletReader.removeListener(notifyListeners);
+    _walletReader.removeListener(_onWalletChanged);
     blockchainProvider.removeListener(_onBlockchainChanged);
     feeController.removeListener(_onFormChanged);
     _feePreviewErrorTimer?.cancel();
@@ -1998,7 +1999,8 @@ class SendPageViewModel extends BaseViewModel {
   Future<void> _estimateFeeTarget(int confTarget) async {
     final request = ++_feeTargetRequest;
     _requestedTarget = confTarget;
-    final estimate = await estimateFeeTarget(confTarget, feeRateForTarget);
+    final walletId = activeWalletId;
+    final estimate = await estimateFeeTarget(confTarget, (target) => feeRateForTarget(target, walletId: walletId));
     if (request != _feeTargetRequest || disposed) {
       return;
     }
@@ -2024,6 +2026,21 @@ class SendPageViewModel extends BaseViewModel {
   Future<void>? _feeTargetEstimate;
   int? _requestedTarget;
   String? _tipHash;
+
+  String? _estimatedWalletId;
+
+  /// Estimates the fee target again for another wallet, since each wallet asks its own backend.
+  void _onWalletChanged() {
+    final walletId = _walletReader.activeWalletId;
+    final target = _requestedTarget ?? selectedConfTarget;
+    if (walletId != _estimatedWalletId) {
+      _estimatedWalletId = walletId;
+      if (target != null) {
+        unawaited(selectFeeTarget(target));
+      }
+    }
+    notifyListeners();
+  }
 
   /// Estimates the fee target again on each new block.
   void _onBlockchainChanged() {

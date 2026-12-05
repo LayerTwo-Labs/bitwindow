@@ -10,12 +10,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_utils.dart';
 
 void main() {
-  group('btcPerKvbToSatPerVByte', () {
-    test('converts BTC/kvB to sat/vB', () {
-      // 0.00001 BTC/kvB = 1000 sat/kvB = 1 sat/vB
-      expect(btcPerKvbToSatPerVByte(0.00001), closeTo(1.0, 1e-9));
-      // 0.0001 BTC/kvB = 10 sat/vB
-      expect(btcPerKvbToSatPerVByte(0.0001), closeTo(10.0, 1e-9));
+  group('dialogFeeRate', () {
+    test('gives the rate of the estimate', () async {
+      expect(await dialogFeeRate(3, (_) async => 2.5), (rate: 2.5, error: null));
+    });
+
+    test('asks for a typed rate when the backend has no estimate', () async {
+      expect(
+        await dialogFeeRate(3, (_) async => null),
+        (rate: null, error: 'No fee estimate for 3 blocks. Type a rate instead.'),
+      );
+    });
+
+    test('shows the failure of the estimate', () async {
+      final result = await dialogFeeRate(3, (_) async => throw Exception('chain source down'));
+
+      expect(result.rate, isNull);
+      expect(result.error, 'Could not estimate the fee for 3 blocks: Exception: chain source down');
     });
   });
 

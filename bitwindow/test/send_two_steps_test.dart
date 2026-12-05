@@ -79,7 +79,12 @@ class _AddressBook extends ChangeNotifier implements AddressBookProvider {
 
 class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
   @override
-  String? get activeWalletId => 'qa-wallet';
+  String? activeWalletId = 'qa-wallet';
+
+  void select(String walletId) {
+    activeWalletId = walletId;
+    notifyListeners();
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -101,8 +106,17 @@ class _Wallet implements OrchestratorWalletRPC {
   wmpb.PreviewSendResponse? Function(int fixedFeeSats) fixedFeePreview = (fixedFeeSats) =>
       wmpb.PreviewSendResponse(feeSats: Int64(fixedFeeSats));
 
+  Object? estimateError = Exception('chain source down');
+  final estimateWallets = <String?>[];
+
   @override
-  Future<double?> estimateFee(int confTarget) async => estimate;
+  Future<double?> estimateFee(int confTarget, {String? walletId}) async {
+    estimateWallets.add(walletId);
+    if (estimateError case final error?) {
+      throw error;
+    }
+    return estimate;
+  }
 
   @override
   Future<String> createPsbt({
@@ -271,7 +285,9 @@ void main() {
     });
 
     testWidgets('a fractional estimate prices and builds at its exact rate', (tester) async {
-      orchestrator.wallet.estimate = 2.501;
+      orchestrator.wallet
+        ..estimateError = null
+        ..estimate = 2.501;
       model.recipients.single.addressController.text = 'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69';
       model.recipients.single.amountController.text = '0.00013';
       await tester.pumpWidget(const SizedBox());
@@ -307,13 +323,42 @@ void main() {
         expect(orchestrator.wallet.previewFixedFees, isEmpty);
       });
 
+      testWidgets('asks the backend of the active wallet, and asks again after a wallet switch', (tester) async {
+        final reader = GetIt.I<WalletReaderProvider>() as _WalletReader;
+        orchestrator.wallet
+          ..estimateError = null
+          ..estimate = 3;
+        await model.selectFeeTarget(1);
+
+        expect(orchestrator.wallet.estimateWallets, ['qa-wallet']);
+        expect(model.estimatedSatPerVByte, 3);
+
+        orchestrator.wallet.estimate = 2.5;
+        reader.select('core-wallet');
+        await tester.pump();
+
+        expect(orchestrator.wallet.estimateWallets, ['qa-wallet', 'core-wallet']);
+        expect(model.selectedConfTarget, 1);
+        expect(model.estimatedSatPerVByte, 2.5);
+      });
+
+      testWidgets('no estimate of the wallet backend asks for a typed fee', (tester) async {
+        orchestrator.wallet.estimateError = null;
+        await model.selectFeeTarget(1);
+
+        expect(model.customFee, isTrue);
+        expect(model.feeTargetError, isNull);
+      });
+
       testWidgets('estimates again on a new block', (tester) async {
         await model.selectFeeTarget(3);
         model.recipients.single.addressController.text = address;
         model.recipients.single.amountController.text = '0.00013';
         await tester.pumpWidget(const SizedBox());
 
-        orchestrator.wallet.estimate = 2.5;
+        orchestrator.wallet
+          ..estimateError = null
+          ..estimate = 2.5;
         blockchain.mine('tip-2');
         await tester.pump();
 
@@ -331,7 +376,9 @@ void main() {
       });
 
       testWidgets('a new block keeps the target that the user picks', (tester) async {
-        orchestrator.wallet.estimate = 2.5;
+        orchestrator.wallet
+          ..estimateError = null
+          ..estimate = 2.5;
         model.selectedConfTarget = 1;
         final picked = model.selectFeeTarget(6);
         blockchain.mine('tip-2');
@@ -348,7 +395,9 @@ void main() {
         await opened.selectFeeTarget(1);
         expect(opened.feeFailed, isTrue);
 
-        orchestrator.wallet.estimate = 2.5;
+        orchestrator.wallet
+          ..estimateError = null
+          ..estimate = 2.5;
         blockchain.mine('tip-1');
         await tester.pump();
 
@@ -357,7 +406,9 @@ void main() {
       });
 
       testWidgets('a typed fee ignores a new block', (tester) async {
-        orchestrator.wallet.estimate = 2.5;
+        orchestrator.wallet
+          ..estimateError = null
+          ..estimate = 2.5;
         blockchain.mine('tip-2');
         await tester.pump();
 
