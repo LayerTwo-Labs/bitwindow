@@ -1763,6 +1763,20 @@ func (p *CoreBackend) replaceableEntry(ctx context.Context, name, txid string) (
 	return walletEntry, tx, nil
 }
 
+// notInMempool reports whether wallet tx txid waits for a block but the node
+// holds it in no mempool.
+func (p *CoreBackend) notInMempool(ctx context.Context, name, txid string) (bool, error) {
+	_, err := p.feeMempoolEntry(ctx, txid)
+	if err == nil {
+		return false, nil
+	}
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		return false, err
+	}
+	_, dropped, err := p.droppedWalletTx(ctx, name, txid)
+	return dropped, err
+}
+
 // droppedWalletTx returns the decoded form of wallet tx txid, and whether it is
 // unconfirmed and not abandoned.
 func (p *CoreBackend) droppedWalletTx(ctx context.Context, name, txid string) (*RawTransaction, bool, error) {
@@ -2283,6 +2297,16 @@ func (p *CoreBackend) previewCpfp(ctx context.Context, walletID, name string, re
 			outs = append(outs, cpfpOutput{
 				Vout: u.Vout, ValueSats: btcToSats(u.Amount), Address: u.Address, Confirmed: u.Confirmations > 0,
 			})
+		}
+	}
+	if len(outs) == 0 {
+		dropped, err := p.notInMempool(ctx, name, req.ParentTxID)
+		if err != nil {
+			return nil, cpfpOutput{}, err
+		}
+		if dropped {
+			return nil, cpfpOutput{}, connect.Errorf(connect.CodeFailedPrecondition,
+				"the node dropped %s from its mempool, so no child can spend it. Send it again first", req.ParentTxID)
 		}
 	}
 	out, err := pickCpfpOutput(req, outs)

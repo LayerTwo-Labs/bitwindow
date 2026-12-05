@@ -222,3 +222,26 @@ func TestCoreBackendPreviewBumpFeeOfATxInABlock(t *testing.T) {
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 	require.ErrorContains(t, err, "is not in the mempool")
 }
+
+func TestCoreBackendPreviewCpfpOfATxTheNodeDropped(t *testing.T) {
+	backend, fake, coreID := droppedBumpFixture(t)
+	// Core lists no output of a tx in no mempool.
+	fake.handle("listunspent", func(bitcoindCall) (any, string) { return []map[string]any{}, "" })
+
+	_, err := backend.PreviewCpfp(t.Context(), coreID, CpfpRequest{ParentTxID: coreBumpTxid, AnyVout: true})
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	var ce *connect.Error
+	require.True(t, errors.As(err, &ce))
+	assert.Equal(t, "the node dropped "+coreBumpTxid+" from its mempool, so no child can spend it. Send it again first", ce.Message())
+}
+
+func TestCoreBackendPreviewCpfpOfAMempoolTxWithNoWalletOutput(t *testing.T) {
+	backend, fake, coreID := droppedBumpFixture(t)
+	fake.handle("listunspent", func(bitcoindCall) (any, string) { return []map[string]any{}, "" })
+	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
+		return map[string]any{"vsize": 150, "fees": map[string]any{"base": 0.0000015}, "descendantcount": 1}, ""
+	})
+
+	_, err := backend.PreviewCpfp(t.Context(), coreID, CpfpRequest{ParentTxID: coreBumpTxid, AnyVout: true})
+	require.ErrorContains(t, err, "this wallet owns no unconfirmed output of "+coreBumpTxid)
+}
