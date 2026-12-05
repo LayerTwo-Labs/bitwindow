@@ -434,11 +434,11 @@ func (h *WalletHandler) RestoreWalletBackupStream(ctx context.Context, req *pb.R
 }
 
 func (h *WalletHandler) ImportWalletBackup(ctx context.Context, req *pb.ImportWalletBackupRequest) (*pb.ImportWalletBackupResponse, error) {
-	ids, err := h.svc.ImportWalletBackup(req.WalletJson, req.EncryptionJson, req.Password)
+	result, err := h.svc.ImportWalletBackup(req.WalletJson, req.EncryptionJson, req.Password)
 	if err != nil {
 		return nil, rpcError(err)
 	}
-	return &pb.ImportWalletBackupResponse{WalletIds: ids}, nil
+	return &pb.ImportWalletBackupResponse{WalletIds: result.Added, SameKeysWalletIds: result.SameKeys}, nil
 }
 
 func (h *WalletHandler) CreateWatchOnlyWallet(ctx context.Context, req *pb.CreateWatchOnlyWalletRequest) (*pb.CreateWatchOnlyWalletResponse, error) {
@@ -814,8 +814,6 @@ func rpcError(err error) error {
 		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 	case errors.Is(err, wallet.ErrPSBTMismatch), errors.Is(err, wallet.ErrPSBTNotSigned):
 		return connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
-	case errors.Is(err, wallet.ErrBackupHasNoNewWallet):
-		return connect.NewError(connect.CodeAlreadyExists, err.Error()).WithCause(err)
 	default:
 		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}

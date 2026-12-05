@@ -266,3 +266,25 @@ func TestChequeBackupClaimsUnownedChequeOnRestore(t *testing.T) {
 	require.Equal(t, uint32(3), restored.DerivationIndex)
 	require.True(t, restored.IsFunded())
 }
+
+func TestChequeBackupMatchesAnAddressThatAnotherWalletHolds(t *testing.T) {
+	ctx := t.Context()
+	source := database.Test(t)
+	_, err := source.ExecContext(ctx, `INSERT INTO cheques (wallet_id, derivation_index, expected_amount_sats, address) VALUES ('old', 2, 1000, 'shared-address')`)
+	require.NoError(t, err)
+	backup, err := cheques.ExportBackup(ctx, source)
+	require.NoError(t, err)
+	backup.Outputs = []cheques.BackupOutput{{ChequeID: backup.Cheques[0].ID, Txid: "aa", Vout: 0, ValueSats: 1000}}
+
+	db := database.Test(t)
+	_, err = db.ExecContext(ctx, `INSERT INTO cheques (wallet_id, derivation_index, expected_amount_sats, address) VALUES ('other', 5, 1000, 'shared-address')`)
+	require.NoError(t, err)
+	tx, err := db.BeginTx(ctx, nil)
+	require.NoError(t, err)
+	require.NoError(t, cheques.ImportBackupTx(ctx, tx, *backup))
+	require.NoError(t, tx.Commit())
+
+	held, err := cheques.GetByAddress(ctx, db, "other", "shared-address")
+	require.NoError(t, err)
+	require.Equal(t, []string{"aa"}, held.FundedTxids)
+}

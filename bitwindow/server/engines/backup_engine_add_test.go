@@ -3,6 +3,7 @@ package engines
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -12,13 +13,21 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/database"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/cheques"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/multisig"
+	orchpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
 )
 
 const (
 	currentWalletFile = `{"version":1,"wallets":[{"id":"current","master":{},"l1":{}}]}`
 	backupWalletFile  = `{"version":1,"wallets":[{"id":"backup","master":{},"l1":{}}]}`
 )
+
+var addedBackupWallet = &orchpb.ImportWalletBackupResponse{WalletIds: []string{"backup"}}
+
+func noNewWallet(_, _ []byte) (*orchpb.ImportWalletBackupResponse, error) {
+	return &orchpb.ImportWalletBackupResponse{}, nil
+}
 
 func backupZIP(t *testing.T, files map[string]string) []byte {
 	t.Helper()
@@ -44,9 +53,9 @@ func TestAddBackupKeepsTheWalletFile(t *testing.T) {
 	})
 
 	var gotWallet, gotEncryption []byte
-	err := engine.AddBackup(t.Context(), data, "backup.zip", func(walletJSON, encryptionJSON []byte) error {
+	err := engine.AddBackup(t.Context(), data, "backup.zip", func(walletJSON, encryptionJSON []byte) (*orchpb.ImportWalletBackupResponse, error) {
 		gotWallet, gotEncryption = walletJSON, encryptionJSON
-		return nil
+		return addedBackupWallet, nil
 	})
 	require.NoError(t, err)
 
@@ -74,7 +83,7 @@ func TestAddBackupDropsTheRowsWhenTheWalletsDoNotGoIn(t *testing.T) {
 	})
 	refused := errors.New("incorrect password")
 
-	err := engine.AddBackup(t.Context(), data, "backup.zip", func(_, _ []byte) error { return refused })
+	err := engine.AddBackup(t.Context(), data, "backup.zip", func(_, _ []byte) (*orchpb.ImportWalletBackupResponse, error) { return nil, refused })
 
 	require.ErrorIs(t, err, refused)
 	groups, err := multisig.NewStore(db).ListGroups(t.Context())
@@ -87,9 +96,9 @@ func TestAddBackupTakesAWalletJSONFile(t *testing.T) {
 	engine := NewBackupEngine(database.Test(t), t.TempDir(), "")
 
 	var gotWallet, gotEncryption []byte
-	err := engine.AddBackup(t.Context(), []byte(backupWalletFile), "wallet.json", func(walletJSON, encryptionJSON []byte) error {
+	err := engine.AddBackup(t.Context(), []byte(backupWalletFile), "wallet.json", func(walletJSON, encryptionJSON []byte) (*orchpb.ImportWalletBackupResponse, error) {
 		gotWallet, gotEncryption = walletJSON, encryptionJSON
-		return nil
+		return addedBackupWallet, nil
 	})
 
 	require.NoError(t, err)
@@ -112,7 +121,7 @@ func TestAddBackupKeepsAGroupThatIsHere(t *testing.T) {
 		"transactions.json": `[{"id":"tx-old","groupId":"group"},{"id":"tx-new","groupId":"other"}]`,
 	})
 
-	err := engine.AddBackup(t.Context(), data, "backup.zip", func(_, _ []byte) error { return nil })
+	err := engine.AddBackup(t.Context(), data, "backup.zip", func(_, _ []byte) (*orchpb.ImportWalletBackupResponse, error) { return addedBackupWallet, nil })
 	require.NoError(t, err)
 
 	groups, err := store.ListGroups(t.Context())
@@ -141,9 +150,7 @@ func TestAddBackupKeepsTheRecordsWhenEveryWalletIsHere(t *testing.T) {
 		"wallet.json":            backupWalletFile,
 		"multisig/multisig.json": `{"groups":[{"id":"group","name":"from backup","n":2,"m":2}]}`,
 	})
-	here := connect.NewError(connect.CodeAlreadyExists, "every wallet of the backup is here already")
-
-	err := engine.AddBackup(t.Context(), data, "backup.zip", func(_, _ []byte) error { return here })
+	err := engine.AddBackup(t.Context(), data, "backup.zip", noNewWallet)
 
 	require.NoError(t, err)
 	groups, err := multisig.NewStore(db).ListGroups(t.Context())
@@ -153,9 +160,65 @@ func TestAddBackupKeepsTheRecordsWhenEveryWalletIsHere(t *testing.T) {
 
 func TestAddBackupRefusesAWalletFileWithNoNewWallet(t *testing.T) {
 	engine := NewBackupEngine(database.Test(t), t.TempDir(), "")
-	here := connect.NewError(connect.CodeAlreadyExists, "every wallet of the backup is here already")
-
-	err := engine.AddBackup(t.Context(), []byte(backupWalletFile), "wallet.json", func(_, _ []byte) error { return here })
+	err := engine.AddBackup(t.Context(), []byte(backupWalletFile), "wallet.json", noNewWallet)
 
 	require.Equal(t, connect.CodeAlreadyExists, connect.CodeOf(err))
+}
+
+func TestAddBackupGivesTheChecksOfASameKeysWalletToTheWalletHere(t *testing.T) {
+	ctx := t.Context()
+	source := database.Test(t)
+	for _, q := range []string{
+		`INSERT INTO cheques (wallet_id, derivation_index, expected_amount_sats, address) VALUES ('old', 0, 1000, 'addr-0')`,
+		`INSERT INTO cheques (wallet_id, derivation_index, expected_amount_sats, address) VALUES ('old', 1, 2000, 'addr-1')`,
+		`INSERT INTO cheque_index_counters (wallet_id, next_index) VALUES ('old', 2)`,
+	} {
+		_, err := source.ExecContext(ctx, q)
+		require.NoError(t, err)
+	}
+	backup, err := cheques.ExportBackup(ctx, source)
+	require.NoError(t, err)
+	chequeJSON, err := json.Marshal(backup)
+	require.NoError(t, err)
+
+	db := database.Test(t)
+	_, err = db.ExecContext(ctx, `INSERT INTO cheques (wallet_id, derivation_index, expected_amount_sats, address) VALUES ('here', 1, 2000, 'addr-1')`)
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `INSERT INTO cheques (wallet_id, derivation_index, expected_amount_sats, address) VALUES ('old', 0, 1000, 'addr-0')`)
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `INSERT INTO cheque_index_counters (wallet_id, next_index) VALUES ('here', 1)`)
+	require.NoError(t, err)
+	engine := NewBackupEngine(db, t.TempDir(), "")
+	data := backupZIP(t, map[string]string{"wallet.json": backupWalletFile, "cheques.json": string(chequeJSON)})
+
+	err = engine.AddBackup(ctx, data, "backup.zip", func(_, _ []byte) (*orchpb.ImportWalletBackupResponse, error) {
+		return &orchpb.ImportWalletBackupResponse{SameKeysWalletIds: map[string]string{"old": "here"}}, nil
+	})
+	require.NoError(t, err)
+
+	here, err := cheques.List(ctx, db, "here")
+	require.NoError(t, err)
+	var addresses []string
+	for _, c := range here {
+		addresses = append(addresses, c.Address)
+	}
+	require.ElementsMatch(t, []string{"addr-0", "addr-1"}, addresses)
+	next, err := cheques.GetNextIndex(ctx, db, "here")
+	require.NoError(t, err)
+	require.Equal(t, uint32(2), next)
+}
+
+func TestAddBackupChecksTheChequesBeforeTheWallets(t *testing.T) {
+	engine := NewBackupEngine(database.Test(t), t.TempDir(), "")
+	chequeJSON := `{"Cheques":[],"Outputs":[{"ChequeID":7,"Txid":"aa","Vout":0,"ValueSats":1}]}`
+	data := backupZIP(t, map[string]string{"wallet.json": backupWalletFile, "cheques.json": chequeJSON})
+
+	called := false
+	err := engine.AddBackup(t.Context(), data, "backup.zip", func(_, _ []byte) (*orchpb.ImportWalletBackupResponse, error) {
+		called = true
+		return addedBackupWallet, nil
+	})
+
+	require.ErrorContains(t, err, "absent cheque 7")
+	require.False(t, called)
 }

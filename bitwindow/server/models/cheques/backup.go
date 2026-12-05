@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/database"
 )
@@ -67,17 +68,52 @@ func ExportBackup(ctx context.Context, db *sql.DB) (*Backup, error) {
 	return &Backup{Cheques: rows, Outputs: outputs, Counters: counters, DomainCounters: domains}, nil
 }
 
-func ImportBackupTx(ctx context.Context, tx *sql.Tx, backup Backup) error {
-	ids := make(map[int64]int64, len(backup.Cheques))
-	for _, cheque := range backup.Cheques {
+// Check refuses a backup with a cheque that ImportBackupTx cannot import.
+func (b *Backup) Check() error {
+	for _, cheque := range b.Cheques {
 		if err := checkKeyVersion(cheque.KeyVersion, cheque.KeyDomain, cheque.KeyScope); err != nil {
 			return err
 		}
-		// Cheques from before migration 025 keep an empty wallet ID until a
-		// recovery claims them. A backup with an owner claims such a row.
 		if cheque.Address == "" {
 			return fmt.Errorf("cheque %d has no address", cheque.ID)
 		}
+	}
+	for _, output := range b.Outputs {
+		if !slices.ContainsFunc(b.Cheques, func(c Cheque) bool { return c.ID == output.ChequeID }) {
+			return fmt.Errorf("output refers to absent cheque %d", output.ChequeID)
+		}
+	}
+	for _, counter := range b.DomainCounters {
+		if counter.Domain == "" {
+			return errors.New("cheque counter has no domain")
+		}
+	}
+	return nil
+}
+
+// MoveWallets gives the cheques and the cheque index of each wallet in owners
+// to the wallet it maps to.
+func (b *Backup) MoveWallets(owners map[string]string) {
+	for i := range b.Cheques {
+		if owner, ok := owners[b.Cheques[i].WalletID]; ok {
+			b.Cheques[i].WalletID = owner
+		}
+	}
+	for i := range b.Counters {
+		if owner, ok := owners[b.Counters[i].WalletID]; ok {
+			b.Counters[i].WalletID = owner
+		}
+	}
+}
+
+func ImportBackupTx(ctx context.Context, tx *sql.Tx, backup Backup) error {
+	if err := backup.Check(); err != nil {
+		return err
+	}
+	ids := make(map[int64]int64, len(backup.Cheques))
+	for _, cheque := range backup.Cheques {
+		// Cheques from before migration 025 keep an empty wallet ID until a
+		// recovery claims them. A backup with an owner claims such a row.
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO cheques (wallet_id, derivation_index, expected_amount_sats, address,
 				actual_amount_sats, created_at, funded_at, swept_txid, swept_at, key_version, key_domain, key_scope, funded_txid)
@@ -97,9 +133,8 @@ func ImportBackupTx(ctx context.Context, tx *sql.Tx, backup Backup) error {
 				return fmt.Errorf("claim restored cheque %d: %w", cheque.ID, err)
 			}
 		}
-		id, err := database.Get[int64](ctx, tx, `
-			SELECT id FROM cheques WHERE (wallet_id = ? OR ? = '') AND derivation_index = ? AND address = ? AND key_version = ? AND key_domain = ? AND key_scope = ?
-		`, cheque.WalletID, cheque.WalletID, cheque.DerivationIndex, cheque.Address, cheque.KeyVersion, cheque.KeyDomain, cheque.KeyScope)
+		// An address is unique, so a cheque that another wallet holds is this one.
+		id, err := database.Get[int64](ctx, tx, `SELECT id FROM cheques WHERE address = ?`, cheque.Address)
 		if err != nil {
 			return fmt.Errorf("match restored cheque %d: %w", cheque.ID, err)
 		}
@@ -109,10 +144,7 @@ func ImportBackupTx(ctx context.Context, tx *sql.Tx, backup Backup) error {
 		}
 	}
 	for _, output := range backup.Outputs {
-		id, ok := ids[output.ChequeID]
-		if !ok {
-			return fmt.Errorf("output refers to absent cheque %d", output.ChequeID)
-		}
+		id := ids[output.ChequeID]
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO cheque_funding_outputs (cheque_id, txid, vout, value_sats, block_height)
 			VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
@@ -130,9 +162,6 @@ func ImportBackupTx(ctx context.Context, tx *sql.Tx, backup Backup) error {
 		}
 	}
 	for _, counter := range backup.DomainCounters {
-		if counter.Domain == "" {
-			return errors.New("cheque counter has no domain")
-		}
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO cheque_domain_counters (domain, next_index) VALUES (?, ?)
 			ON CONFLICT (domain) DO UPDATE
@@ -140,6 +169,23 @@ func ImportBackupTx(ctx context.Context, tx *sql.Tx, backup Backup) error {
 		`, counter.Domain, counter.NextIndex); err != nil {
 			return fmt.Errorf("import cheque domain counter: %w", err)
 		}
+	}
+	return nil
+}
+
+// MoveWalletTx gives the stored cheques and the cheque index of wallet from to
+// wallet to. A cheque at an index that wallet to has already stays with from.
+func MoveWalletTx(ctx context.Context, tx *sql.Tx, from, to string) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE OR IGNORE cheques SET wallet_id = ? WHERE wallet_id = ?`, to, from); err != nil {
+		return fmt.Errorf("move the cheques of wallet %s: %w", from, err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO cheque_index_counters (wallet_id, next_index)
+		SELECT ?, next_index FROM cheque_index_counters WHERE wallet_id = ?
+		ON CONFLICT (wallet_id) DO UPDATE
+		SET next_index = MAX(cheque_index_counters.next_index, excluded.next_index)
+	`, to, from); err != nil {
+		return fmt.Errorf("move the cheque index of wallet %s: %w", from, err)
 	}
 	return nil
 }

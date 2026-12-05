@@ -1,6 +1,7 @@
 package wallet
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -45,10 +46,10 @@ func TestImportWalletBackupKeepsTheWalletsOfTheInstall(t *testing.T) {
 	_, err = svc.GenerateWallet("second", "", "", testSlots)
 	require.NoError(t, err)
 
-	added, err := svc.ImportWalletBackup(backup, nil, "")
+	result, err := svc.ImportWalletBackup(backup, nil, "")
 	require.NoError(t, err)
 
-	assert.Equal(t, []string{backupID}, added)
+	assert.Equal(t, []string{backupID}, result.Added)
 	assert.Equal(t, []string{"first", "second", "old"}, walletNames(svc))
 	assert.Equal(t, backupID, svc.ActiveWalletID())
 	assert.Equal(t, first.ID, svc.StarterWalletID())
@@ -66,9 +67,11 @@ func TestImportWalletBackupSkipsAWalletThatIsHere(t *testing.T) {
 	own, err := os.ReadFile(svc.walletFilePath())
 	require.NoError(t, err)
 
-	_, err = svc.ImportWalletBackup(own, nil, "")
+	result, err := svc.ImportWalletBackup(own, nil, "")
 
-	require.ErrorIs(t, err, ErrBackupHasNoNewWallet)
+	require.NoError(t, err)
+	assert.Empty(t, result.Added)
+	assert.Empty(t, result.SameKeys)
 	assert.Equal(t, []string{"first"}, walletNames(svc))
 	after, err := os.ReadFile(svc.walletFilePath())
 	require.NoError(t, err)
@@ -106,9 +109,9 @@ func TestImportWalletBackupOpensABackupWithItsPassword(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, before, after)
 
-	added, err := svc.ImportWalletBackup(backup, encryption, "backup horse")
+	result, err := svc.ImportWalletBackup(backup, encryption, "backup horse")
 	require.NoError(t, err)
-	assert.Equal(t, []string{backupID}, added)
+	assert.Equal(t, []string{backupID}, result.Added)
 
 	// The install keeps its own password.
 	svc.LockWallet()
@@ -158,8 +161,9 @@ func TestImportWalletBackupBacksUpOnlyBeforeAChange(t *testing.T) {
 	require.ErrorIs(t, err, ErrBackupPasswordRequired)
 	_, err = svc.ImportWalletBackup(backup, encryption, "pw-wrong")
 	require.ErrorIs(t, err, ErrIncorrectPassword)
-	_, err = svc.ImportWalletBackup(before, nil, "")
-	require.ErrorIs(t, err, ErrBackupHasNoNewWallet)
+	result, err := svc.ImportWalletBackup(before, nil, "")
+	require.NoError(t, err)
+	assert.Empty(t, result.Added)
 	assert.Empty(t, snapshotsOf(t, svc))
 
 	_, err = svc.ImportWalletBackup(backup, encryption, "pw-right")
@@ -169,4 +173,154 @@ func TestImportWalletBackupBacksUpOnlyBeforeAChange(t *testing.T) {
 	saved, err := os.ReadFile(filepath.Join(svc.bitwindowDir, walletfile.SnapshotDir, snapshots[0], walletfile.Name))
 	require.NoError(t, err)
 	assert.Equal(t, before, saved)
+}
+
+func TestImportWalletBackupSkipsAWalletWithKeysThatAreHere(t *testing.T) {
+	old := newTestService(t)
+	oldCopy, err := old.GenerateWallet("old copy", testMnemonic, "", nil)
+	require.NoError(t, err)
+	other, err := old.GenerateWallet("other", testMnemonic, "TREZOR", nil)
+	require.NoError(t, err)
+	backup, err := os.ReadFile(old.walletFilePath())
+	require.NoError(t, err)
+
+	svc := newTestService(t)
+	pasted, err := svc.GenerateWallet("pasted again", testMnemonic, "", nil)
+	require.NoError(t, err)
+
+	result, err := svc.ImportWalletBackup(backup, nil, "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{other.ID}, result.Added)
+	assert.Equal(t, map[string]string{oldCopy.ID: pasted.ID}, result.SameKeys)
+	assert.Equal(t, []string{"pasted again", "other"}, walletNames(svc))
+
+	result, err = svc.ImportWalletBackup(backup, nil, "")
+	require.NoError(t, err)
+	assert.Empty(t, result.Added)
+	assert.Equal(t, map[string]string{oldCopy.ID: pasted.ID}, result.SameKeys)
+	assert.Equal(t, []string{"pasted again", "other"}, walletNames(svc))
+}
+
+func TestImportWalletBackupAddsOneWalletOfTwoWithTheSameKeys(t *testing.T) {
+	first := newTestService(t)
+	a, err := first.GenerateWallet("a", testMnemonic, "", nil)
+	require.NoError(t, err)
+	second := newTestService(t)
+	_, err = second.GenerateWallet("b", testMnemonic, "", nil)
+	require.NoError(t, err)
+
+	var wf WalletFile
+	for _, svc := range []*Service{first, second} {
+		raw, err := os.ReadFile(svc.walletFilePath())
+		require.NoError(t, err)
+		var one WalletFile
+		require.NoError(t, json.Unmarshal(raw, &one))
+		wf.Wallets = append(wf.Wallets, one.Wallets...)
+	}
+	backup, err := json.Marshal(wf)
+	require.NoError(t, err)
+
+	svc := newTestService(t)
+	result, err := svc.ImportWalletBackup(backup, nil, "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{a.ID}, result.Added)
+	assert.Len(t, result.SameKeys, 1)
+	assert.Equal(t, []string{"a"}, walletNames(svc))
+}
+
+func TestImportWalletBackupKeepsASameKeysWalletOnAnotherAccountPath(t *testing.T) {
+	old := newTestService(t)
+	taproot, err := old.GenerateWalletWithPath("taproot", testMnemonic, "", 0, "", "taproot", nil)
+	require.NoError(t, err)
+	backup, err := json.Marshal(WalletFile{Wallets: []WalletData{*taproot}})
+	require.NoError(t, err)
+
+	svc := newTestService(t)
+	_, err = svc.GenerateWallet("segwit", testMnemonic, "", nil)
+	require.NoError(t, err)
+
+	result, err := svc.ImportWalletBackup(backup, nil, "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{taproot.ID}, result.Added)
+	assert.Empty(t, result.SameKeys)
+}
+
+func TestImportWalletBackupKeepsAnEnforcerWalletForItsMigration(t *testing.T) {
+	svc := newTestService(t)
+	here, err := svc.GenerateWallet("here", testMnemonic, "", nil)
+	require.NoError(t, err)
+	enforcer := *here
+	enforcer.ID = "old-enforcer"
+	enforcer.WalletType = WalletTypeEnforcer
+	backup, err := json.Marshal(WalletFile{Wallets: []WalletData{enforcer}})
+	require.NoError(t, err)
+
+	result, err := svc.ImportWalletBackup(backup, nil, "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"old-enforcer"}, result.Added)
+	assert.Empty(t, result.SameKeys)
+}
+
+func TestImportWalletBackupKeepsAWalletWithKeysThatAreNotHere(t *testing.T) {
+	svc := newTestService(t)
+	here, err := svc.GenerateWallet("here", testMnemonic, "", testSlots)
+	require.NoError(t, err)
+
+	oldStarter := *here
+	oldStarter.ID = "old-starter"
+	oldStarter.Sidechains = append([]SidechainWallet(nil), here.Sidechains...)
+	oldStarter.Sidechains[0].Mnemonic = "legal winner thank year wave sausage worth useful legal winner thank yellow"
+	noSeed := *here
+	noSeed.Master.SeedHex = ""
+	assert.False(t, takesOver(&noSeed, here), "a wallet with no seed cannot open the cheques of a seed")
+	assert.True(t, takesOver(here, here))
+	backup, err := json.Marshal(WalletFile{Wallets: []WalletData{oldStarter}})
+	require.NoError(t, err)
+
+	result, err := svc.ImportWalletBackup(backup, nil, "")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"old-starter"}, result.Added)
+	assert.Empty(t, result.SameKeys)
+
+	unstored := *here
+	unstored.Sidechains = nil
+	assert.True(t, takesOver(&unstored, here), "a starter that the seed derives is held")
+}
+
+func TestImportWalletBackupKeepsAnUntypedWalletForItsMigration(t *testing.T) {
+	svc := newTestService(t)
+	_, err := svc.GenerateWallet("here", testMnemonic, "", nil)
+	require.NoError(t, err)
+	untyped := WalletData{ID: "untyped", Master: MasterWallet{Mnemonic: testMnemonic}}
+	backup, err := json.Marshal(WalletFile{Wallets: []WalletData{untyped}})
+	require.NoError(t, err)
+
+	result, err := svc.ImportWalletBackup(backup, nil, "")
+	require.NoError(t, err)
+	assert.Contains(t, result.Added, "untyped")
+	assert.Empty(t, result.SameKeys)
+}
+
+func TestImportWalletBackupUsesTheWalletThatTakesOver(t *testing.T) {
+	svc := newTestService(t)
+	first, err := svc.GenerateWallet("first", testMnemonic, "", testSlots)
+	require.NoError(t, err)
+	svc.mu.Lock()
+	other := svc.wallets[0]
+	other.ID = "other-starters"
+	other.Name = "other starters"
+	other.Sidechains = append([]SidechainWallet(nil), first.Sidechains...)
+	other.Sidechains[0].Mnemonic = "legal winner thank year wave sausage worth useful legal winner thank yellow"
+	svc.wallets = append([]WalletData{other}, svc.wallets...)
+	svc.mu.Unlock()
+
+	copied := *first
+	copied.ID = "copied"
+	backup, err := json.Marshal(WalletFile{Wallets: []WalletData{copied}})
+	require.NoError(t, err)
+
+	result, err := svc.ImportWalletBackup(backup, nil, "")
+	require.NoError(t, err)
+	assert.Empty(t, result.Added)
+	assert.Equal(t, map[string]string{"copied": first.ID}, result.SameKeys)
 }
