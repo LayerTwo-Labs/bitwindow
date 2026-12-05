@@ -61,6 +61,9 @@ class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
   String? addressError;
 
   @override
+  String? issueError;
+
+  @override
   String? error;
 
   @override
@@ -178,6 +181,26 @@ void main() {
 
     expect(find.text('Could not get a receive address: connection refused'), findsOneWidget);
     expect(find.text('Generate new address'), findsNothing);
+  });
+
+  testWidgets('a refused new address names the refused step beside the shown address', (tester) async {
+    final transactions = await _pumpReceiveTab(tester);
+    transactions
+      ..address = _address
+      ..issueError = 'the last 20 addresses are unused, use one of them first'
+      ..notifyListeners();
+    await tester.pump();
+
+    final strip = find.byType(ReceiveAddressStrip);
+    expect(
+      find.descendant(
+        of: strip,
+        matching: find.text('Could not make a new address: the last 20 addresses are unused, use one of them first'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Could not get a receive address'), findsNothing);
+    expect(find.descendant(of: strip, matching: find.text(_address)), findsOneWidget);
   });
 
   testWidgets('a failed wallet read shows on the address table in place of the skeleton', (tester) async {

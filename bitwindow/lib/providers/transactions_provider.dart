@@ -197,14 +197,13 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
   String address = '';
   String addressDerivationPath = '';
 
-  /// Why the wallet gave no receive address, or null.
-  String? get addressError => _addressReadError ?? _issueError;
-
   /// Why the last receive address read failed, or null. A boot error before
   /// the first address shows nothing, so the loading hint stays.
+  String? get addressError => _addressReadError;
   String? _addressReadError;
 
   /// Why the wallet issued no new address, or null. A read of the same address keeps it.
+  String? get issueError => _issueError;
   String? _issueError;
 
   /// The kind the user picked, or UNSPECIFIED to take the wallet's own. A

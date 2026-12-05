@@ -323,11 +323,12 @@ void main() {
     await provider.fetch();
     await pumpEventQueue();
     expect(provider.address, 'wallet-address');
-    expect(provider.addressError, contains('the last 20 addresses are unused'));
+    expect(provider.issueError, contains('the last 20 addresses are unused'));
+    expect(provider.addressError, isNull, reason: 'the read of the shown address worked');
 
     wallet.issueFailure = null;
     await provider.issueAddress();
-    expect(provider.addressError, isNull);
+    expect(provider.issueError, isNull);
   });
 
   test('an address that the backend issues after the list read reads the lists again', () async {
