@@ -590,7 +590,7 @@ func TestPreviewSendBip47FixedFeeCountsTheNotification(t *testing.T) {
 	_, err = h.PreviewSend(context.Background(), &pb.PreviewSendRequest{
 		WalletId: w.ID, Destinations: map[string]int64{code: 798_500}, FixedFeeSats: 1_000,
 	})
-	require.ErrorContains(t, err, "insufficient funds")
+	require.ErrorContains(t, err, "not enough coins")
 	assert.Empty(t, chain.broadcast)
 }
 

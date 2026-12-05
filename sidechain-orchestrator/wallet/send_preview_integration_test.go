@@ -425,7 +425,7 @@ func TestFixedFeeBip47RejectsAnUnfundedPayment(t *testing.T) {
 	id, err := node.CoreRPC.TxSpendingPrevout(ctx, coin.Txid, int(coin.Vout))
 	require.NoError(t, err)
 	require.Empty(t, id)
-	require.ErrorContains(t, sendErr, "insufficient funds")
+	require.ErrorContains(t, sendErr, "not enough coins")
 
 	request.Destinations[code] = 2000
 	request.FixedFeeSats = 1700

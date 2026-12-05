@@ -1,7 +1,6 @@
 package wallet
 
 import (
-	"fmt"
 	"math/rand/v2"
 	"slices"
 )
@@ -62,7 +61,7 @@ func pickCoins[T any](
 		}
 	}
 	need := needSats(selected, false)
-	return nil, fmt.Errorf("insufficient funds: need %d sats, have %d sats", need, selectedSats)
+	return nil, NewInsufficientFundsError(need, selectedSats)
 }
 
 // exactMatch searches the coins, largest first, for a set worth at least the

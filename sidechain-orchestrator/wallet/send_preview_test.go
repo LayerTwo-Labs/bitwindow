@@ -373,7 +373,8 @@ func TestCoreBackendPreviewSendRefusesAFixedFeeTheCoinsCannotPay(t *testing.T) {
 		DestinationsSats: map[string]int64{p2wpkhAddr(t, fixedKey(0x88), &chaincfg.RegressionNetParams): 100_000},
 		FixedFeeSats:     1_000,
 	})
-	require.ErrorContains(t, err, "insufficient funds")
+	requireInsufficientFunds(t, err, InsufficientFundsError{NeedSats: 101_000, HaveSats: 100_000},
+		"not enough coins. The send costs 101000 sats, and the wallet can spend 100000 sats.")
 }
 
 func TestCoreBackendPreviewSendNamesAnUpperCaseAddress(t *testing.T) {

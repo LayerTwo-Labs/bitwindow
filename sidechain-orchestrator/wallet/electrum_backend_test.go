@@ -752,7 +752,7 @@ func TestElectrumSendSidechainDepositInsufficientFunds(t *testing.T) {
 		ExternalInputs: []ExternalInput{{TxID: ctipTxid, Vout: 0, AmountSats: oldCtip}},
 	})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "insufficient funds")
+	assert.Contains(t, err.Error(), "not enough coins")
 	assert.Empty(t, fake.broadcast, "nothing is broadcast when funding fails")
 }
 
@@ -930,7 +930,8 @@ func TestElectrumSendInsufficientFunds(t *testing.T) {
 		DestinationsSats: map[string]int64{"tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx": 50_000},
 		FeeRateSatPerVB:  2,
 	})
-	require.ErrorContains(t, err, "insufficient funds")
+	requireInsufficientFunds(t, err, InsufficientFundsError{NeedSats: 50_282, HaveSats: 1_000},
+		"not enough coins. The send costs 50282 sats, and the wallet can spend 1000 sats.")
 }
 
 func TestElectrumImportSeedIsDeterministic(t *testing.T) {

@@ -1160,10 +1160,18 @@ func (p *CoreBackend) Send(ctx context.Context, walletID string, req SendRequest
 		})
 		if len(destinations) == 1 {
 			for addr, amount := range destinations {
-				return p.rpc.SendToAddress(ctx, name, addr, amount, len(payers) > 0)
+				txid, err := p.rpc.SendToAddress(ctx, name, addr, amount, len(payers) > 0)
+				if err != nil {
+					return "", p.coreFundError(ctx, walletID, name, "send to address", nil, err)
+				}
+				return txid, nil
 			}
 		}
-		return p.rpc.SendMany(ctx, name, destinations, payers)
+		txid, err := p.rpc.SendMany(ctx, name, destinations, payers)
+		if err != nil {
+			return "", p.coreFundError(ctx, walletID, name, "send many", nil, err)
+		}
+		return txid, nil
 	}
 
 	// Replay protection stamps a magic locktime; Core lowers the inputs it is
@@ -1258,11 +1266,7 @@ func (p *CoreBackend) fixedFeeRawTx(
 
 	changeSats := selectedInputAmountSats - neededSats
 	if changeSats < 0 {
-		return nil, fmt.Errorf(
-			"insufficient selected inputs: need %d sats, have %d sats",
-			neededSats,
-			selectedInputAmountSats,
-		)
+		return nil, selectedCoinsTooFew(neededSats, selectedInputAmountSats)
 	}
 
 	feeSats, changePos := req.FixedFeeSats+changeSats, -1
@@ -1325,7 +1329,7 @@ func (p *CoreBackend) fundWithCoreSelection(
 
 	funded, err := p.rpc.FundRawTransaction(ctx, name, rawHex, options)
 	if err != nil {
-		return nil, fmt.Errorf("fund raw transaction: %w", err)
+		return nil, p.coreFundError(ctx, walletID, name, "fund raw transaction", inputs, err)
 	}
 	return funded, nil
 }
@@ -1633,7 +1637,7 @@ func (p *CoreBackend) CreatePSBT(ctx context.Context, walletID string, req SendR
 	}
 	funded, err := p.rpc.WalletCreateFundedPSBT(ctx, name, inputs, rpcOutputs(outputs), locktime, options)
 	if err != nil {
-		return "", fmt.Errorf("create funded psbt: %w", err)
+		return "", p.coreFundError(ctx, walletID, name, "create funded psbt", inputs, err)
 	}
 	return p.withCosignerXpubs(walletID, funded.PSBT)
 }

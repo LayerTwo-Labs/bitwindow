@@ -1285,7 +1285,7 @@ func (p *ElectrumBackend) buildSendPSBT(ctx context.Context, walletID string, sc
 			withChange = true
 		}
 		if i >= len(remaining) {
-			return nil, nil, nil, fmt.Errorf("insufficient funds: need %d sats, have %d sats", target, selectedSats)
+			return nil, nil, nil, NewInsufficientFundsError(target, selectedSats)
 		}
 		selected = append(selected, remaining[i])
 		selectedSats += remaining[i].amountSats
@@ -1316,7 +1316,7 @@ func (p *ElectrumBackend) buildSendPSBT(ctx context.Context, walletID string, sc
 		changeSats = selectedSats - totalOutSats - fee
 	}
 	if changeSats < 0 {
-		return nil, nil, nil, fmt.Errorf("insufficient funds: short %d sats", -changeSats)
+		return nil, nil, nil, NewInsufficientFundsError(selectedSats-changeSats, selectedSats)
 	}
 	effect := &spendEffect{spent: selected, external: req.ExternalInputs}
 	// Pinned inputs that a mempool transaction already spends make this a
