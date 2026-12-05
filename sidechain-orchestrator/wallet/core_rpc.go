@@ -874,15 +874,20 @@ func setCoreMaturity(txs []WalletTransaction) {
 // DecodedWalletTransaction is a wallet transaction with its raw hex and the
 // fields of the decoded form.
 type DecodedWalletTransaction struct {
+	TxID          string `json:"txid"`
 	Hex           string `json:"hex"`
 	Confirmations int    `json:"confirmations"`
 	Decoded       struct {
-		LockTime uint32 `json:"locktime"`
-		Vin      []struct {
-			TxID string `json:"txid"`
-			Vout int    `json:"vout"`
-		} `json:"vin"`
+		LockTime uint32              `json:"locktime"`
+		Vin      []DecodedWalletTxIn `json:"vin"`
 	} `json:"decoded"`
+}
+
+// DecodedWalletTxIn is one input of a DecodedWalletTransaction. A coinbase
+// input has no TxID.
+type DecodedWalletTxIn struct {
+	TxID string `json:"txid"`
+	Vout int    `json:"vout"`
 }
 
 // GetVerboseWalletTransaction returns the gettransaction answer for txid with
