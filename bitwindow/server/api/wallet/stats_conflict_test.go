@@ -76,6 +76,16 @@ func TestStatsCountTheRowsOfTheHistory(t *testing.T) {
 		assert.Equal(t, int64(2), response.FeeTransactionCount)
 	})
 
+	t.Run("a send the node dropped from its mempool counts no paid fee", func(t *testing.T) {
+		response := coreStats(t, []*orchpb.TransactionEntry{
+			{Txid: "confirmed", Category: "send", AmountSats: -1_000, Fee: -0.00000282, Confirmations: 1},
+			{Txid: "dropped", Category: "send", AmountSats: -100_000_000, Fee: -0.00000141, NotInMempool: true},
+		}, nil)
+		assert.Equal(t, int64(2), response.TransactionCountTotal)
+		assert.Equal(t, int64(282), response.TotalFeesSats)
+		assert.Equal(t, int64(1), response.FeeTransactionCount)
+	})
+
 	t.Run("a payment to the wallet counts no paid fee", func(t *testing.T) {
 		response := coreStats(t, []*orchpb.TransactionEntry{
 			{Txid: "coinbase", Category: "generate", AmountSats: 5_000_000_000, Confirmations: 101},
