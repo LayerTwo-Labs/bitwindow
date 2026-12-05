@@ -19,7 +19,7 @@ class _FakeWallet implements OrchestratorWalletRPC {
   Completer<double?>? estimate;
 
   @override
-  Future<double?> estimateFee(int confTarget) => (estimate = Completer<double?>()).future;
+  Future<double?> estimateFee(int confTarget, {String? walletId}) => (estimate = Completer<double?>()).future;
 
   @override
   Future<wmpb.PreviewBumpFeeResponse> previewBumpFee({

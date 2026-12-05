@@ -1,5 +1,6 @@
 import 'package:bitwindow/utils/fee_estimation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 /// Confirmation targets, in blocks, a deposit can be paid for.
@@ -39,7 +40,7 @@ class DepositFeeEstimate {
     final before = controller.text;
     double? rate;
     try {
-      rate = await feeRateForTarget(target);
+      rate = await feeRateForTarget(target, walletId: GetIt.I<WalletReaderProvider>().activeWalletId);
     } catch (_) {
       rate = null;
     }

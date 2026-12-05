@@ -1,36 +1,28 @@
 import 'dart:math';
 
-import 'package:fixnum/fixnum.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/bitcoin/bitcoind/v1alpha/bitcoin.pb.dart' show EstimateSmartFeeRequest;
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' show CoinOrder, PreviewSendResponse;
 import 'package:sail_ui/sail_ui.dart';
 
-/// Fee rate in ${activeTicker.feeRate} for a confirmation target in blocks.
-/// Null when neither the wallet backend nor Bitcoin Core can estimate one.
-Future<double?> feeRateForTarget(int confTarget) async {
-  final orchestrator = GetIt.I<OrchestratorRPC>();
-  // Electrum wallets have no Bitcoin Core; fee comes from esplora via the backend.
-  try {
-    final rate = await orchestrator.wallet.estimateFee(confTarget);
-    if (rate != null && rate > 0) {
-      return rate;
-    }
-  } catch (_) {
-    // fall through to Bitcoin Core for core-backed wallets
-  }
-  final response = await orchestrator.bitcoind.estimateSmartFee(
-    EstimateSmartFeeRequest()..confTarget = Int64(confTarget),
-  );
-  if (!response.hasFeeRate() || response.feeRate <= 0) {
-    return null;
-  }
-  return btcPerKvbToSatPerVByte(response.feeRate);
-}
+/// Fee rate in ${activeTicker.feeRate} for a confirmation target in blocks, from the backend of [walletId]: its
+/// Bitcoin Core node, or the chain source of an electrum wallet. Null when that backend has no estimate.
+Future<double?> feeRateForTarget(int confTarget, {required String? walletId}) =>
+    GetIt.I<OrchestratorRPC>().wallet.estimateFee(confTarget, walletId: walletId);
 
-/// Convert a bitcoind `estimatesmartfee` rate (BTC/kvB) to ${activeTicker.feeRate}.
-double btcPerKvbToSatPerVByte(double btcPerKvb) {
-  return (btcPerKvb * 100000000) / 1000;
+/// The rate of [estimate] for [confTarget] blocks in a fee dialog, or the error the dialog shows instead.
+Future<({double? rate, String? error})> dialogFeeRate(
+  int confTarget,
+  Future<double?> Function(int confTarget) estimate,
+) async {
+  try {
+    final rate = await estimate(confTarget);
+    if (rate == null) {
+      return (rate: null, error: 'No fee estimate for $confTarget blocks. Type a rate instead.');
+    }
+    return (rate: rate, error: null);
+  } catch (error) {
+    return (rate: null, error: 'Could not estimate the fee for $confTarget blocks: $error');
+  }
 }
 
 /// Estimate a transaction's virtual size in vbytes.

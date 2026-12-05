@@ -38,9 +38,13 @@ class _Wallet implements OrchestratorWalletRPC {
   Object? previewError;
   String reason = '';
   Completer<double?>? estimate;
+  final estimateWallets = <String?>[];
 
   @override
-  Future<double?> estimateFee(int confTarget) => (estimate = Completer<double?>()).future;
+  Future<double?> estimateFee(int confTarget, {String? walletId}) {
+    estimateWallets.add(walletId);
+    return (estimate = Completer<double?>()).future;
+  }
 
   @override
   Future<wmpb.PreviewCpfpResponse> previewCpfp({
@@ -187,6 +191,24 @@ void main() {
     expect(tester.widget<SailTextField>(find.byType(SailTextField)).controller.text, '20');
     expect(orchestrator.wallet.previewRates, [null, 20]);
     expect(tester.widget<SailButton>(_button('Accelerate')).disabled, isFalse);
+    await close(tester);
+  });
+
+  testWidgets('a failed estimate of the wallet backend shows the failure', (tester) async {
+    await open(tester);
+
+    final dropdown = tester.widget<SailDropdownButton<int>>(find.byType(SailDropdownButton<int>));
+    dropdown.onChanged(3);
+    await tester.pump();
+    orchestrator.wallet.estimate!.completeError(Exception('chain source down'));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(orchestrator.wallet.estimateWallets, ['wallet-1']);
+    expect(
+      find.textContaining('Could not estimate the fee for 3 blocks: Exception: chain source down'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('No fee estimate'), findsNothing);
     await close(tester);
   });
 

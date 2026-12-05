@@ -132,19 +132,17 @@ class _CpfpDialogState extends State<CpfpDialog> {
       _stale = false;
       _error = null;
     });
-    double? rate;
-    try {
-      rate = await feeRateForTarget(confTarget);
-    } catch (e) {
-      rate = null;
-    }
+    final (:rate, :error) = await dialogFeeRate(
+      confTarget,
+      (target) => feeRateForTarget(target, walletId: _walletReader.activeWalletId),
+    );
     // A rate typed while the estimate ran is newer than the estimate.
     if (!mounted || requestId != _requestId) {
       return;
     }
     if (rate == null) {
       setState(() {
-        _error = 'No fee estimate for $confTarget blocks. Type a rate instead.';
+        _error = error;
         _loading = false;
         _stale = true;
       });
