@@ -31,7 +31,7 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
   List<Cheque> get checks => _checks;
   bool get isLoading => _isLoading;
 
-  Timer? _unfundedPollTimer;
+  Timer? _fundingPollTimer;
   final SyncedTipWatch _tip = SyncedTipWatch();
 
   CheckProvider() {
@@ -42,21 +42,23 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
 
   Future<void> _init() async {
     await fetch();
-    _startUnfundedPolling();
+    _startFundingPolling();
   }
 
-  void _startUnfundedPolling() {
-    _unfundedPollTimer?.cancel();
-    _unfundedPollTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+  /// Reads each check that is not swept. Its coins can come, go back to the
+  /// payer or go to the key holder in the mempool, with no new block.
+  void _startFundingPolling() {
+    _fundingPollTimer?.cancel();
+    _fundingPollTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
       if (modelError != null) {
         await fetch();
         return;
       }
-      final unfunded = _checks.where((c) => !c.funded && c.sweptTxid.isEmpty).toList();
-      if (unfunded.isEmpty) {
+      final unswept = _checks.where((c) => c.sweptTxid.isEmpty).toList();
+      if (unswept.isEmpty) {
         return;
       }
-      await _read((walletId) => _readFunding(walletId, unfunded));
+      await _read((walletId) => _readFunding(walletId, unswept));
     });
   }
 
@@ -204,7 +206,7 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
   void dispose() {
     _syncProvider.removeListener(_onNewBlock);
     _walletReader.removeListener(_onWalletChanged);
-    _unfundedPollTimer?.cancel();
+    _fundingPollTimer?.cancel();
     super.dispose();
   }
 }
