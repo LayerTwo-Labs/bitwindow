@@ -133,7 +133,7 @@ class NotificationProvider extends ChangeNotifier {
 
     late final SailNotification notification;
     notification = SailNotification(
-      key: Key(content),
+      key: UniqueKey(),
       title: title,
       content: content,
       removeNotification: (_) {
