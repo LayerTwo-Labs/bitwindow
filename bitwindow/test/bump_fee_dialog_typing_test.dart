@@ -262,4 +262,42 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 10));
     });
   });
+
+  testWidgets('a payment the recipient spends offers CPFP from the change', (tester) async {
+    final orchestrator = _FakeOrchestrator();
+    final wallet = orchestrator.wallet as _FakeWallet;
+    GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+    GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
+    GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
+
+    await tester.pumpSailPage(const BumpFeeDialog(txid: 'aa'));
+    wallet.replies.single.complete(
+      wmpb.PreviewBumpFeeResponse(
+        suggestedFeeRate: Int64(3),
+        hasChild: true,
+        reason: 'the recipient already spends this payment, so it has no replacement',
+        cancel: wmpb.CancelPlan(recoveredSats: Int64(4479998295), feeSats: Int64(1000)),
+        outputs: [
+          wmpb.BumpFeeOutput(
+            vout: 0,
+            address: 'bcrt1qchange',
+            amountSats: Int64(4439999154),
+            isMine: true,
+            isChange: true,
+          ),
+          wmpb.BumpFeeOutput(vout: 1, address: 'bcrt1qpayee', amountSats: Int64(40000000)),
+        ],
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.text('the recipient already spends this payment, so it has no replacement. We suggest CPFP instead.'),
+      findsOneWidget,
+    );
+    final accelerate = tester.widget<SailButton>(
+      find.byWidgetPredicate((w) => w is SailButton && w.label == 'Accelerate (CPFP)'),
+    );
+    expect(accelerate.disabled, isFalse);
+  });
 }
