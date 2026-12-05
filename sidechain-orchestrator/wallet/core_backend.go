@@ -483,14 +483,10 @@ func (p *CoreBackend) SendAgain(ctx context.Context, walletID, txid string) erro
 	if tx.Confirmations != 0 {
 		return connect.Errorf(connect.CodeFailedPrecondition, "transaction %s is in a block", txid)
 	}
-	if _, err := p.rpc.SendRawTransaction(ctx, tx.Hex); err != nil {
-		var rpcErr *rpcError
-		if errors.As(err, &rpcErr) {
-			return connect.Errorf(connect.CodeFailedPrecondition, "could not send it again: %s", rpcErr.Message).WithCause(err)
-		}
+	if err := p.sendDroppedParents(ctx, name, txid); err != nil {
 		return err
 	}
-	return nil
+	return p.sendAgain(ctx, tx.Hex)
 }
 
 // withChangeOnlyTxs adds the rows of all whose tx listed leaves out, as
@@ -1433,7 +1429,7 @@ func (p *CoreBackend) requiredInputValueSats(ctx context.Context, name string, r
 		// A replacement pins the inputs of the transaction it replaces, and
 		// that unconfirmed transaction already spends them, so listunspent
 		// does not carry them. Read the value off the previous output.
-		sats, err := p.prevOutValueSats(ctx, in)
+		sats, err := p.prevOutValueSats(ctx, name, in)
 		if err != nil {
 			return 0, err
 		}
@@ -1445,8 +1441,8 @@ func (p *CoreBackend) requiredInputValueSats(ctx context.Context, name string, r
 // prevOutValueSats reads a pinned outpoint's value from the transaction that
 // created it. The value comes from chain data, never from the caller, so a
 // foreign outpoint the node cannot serve is still refused.
-func (p *CoreBackend) prevOutValueSats(ctx context.Context, in RequiredInput) (int64, error) {
-	out, err := p.prevout(ctx, in.TxID, in.Vout, map[string]*RawTransaction{})
+func (p *CoreBackend) prevOutValueSats(ctx context.Context, name string, in RequiredInput) (int64, error) {
+	out, err := p.prevout(ctx, name, in.TxID, in.Vout, map[string]*RawTransaction{})
 	if err != nil {
 		return 0, fmt.Errorf("required input %s:%d is not a wallet UTXO: %w", in.TxID, in.Vout, err)
 	}
@@ -1757,11 +1753,11 @@ func (p *CoreBackend) replaceableEntry(ctx context.Context, name, txid string) (
 	if err != nil {
 		return nil, nil, err
 	}
-	children, err := p.walletChildren(ctx, name, txid)
+	descendants, err := p.walletDescendants(ctx, name, txid)
 	if err != nil {
 		return nil, nil, err
 	}
-	walletEntry := &MempoolEntry{Vsize: int64(tx.Vsize), DescendantCount: 1 + int64(children), NotInMempool: true}
+	walletEntry := &MempoolEntry{Vsize: int64(tx.Vsize), DescendantCount: 1 + int64(len(descendants)), NotInMempool: true}
 	walletEntry.Fees.Base = float64(fee) / 1e8
 	walletEntry.Fees.Descendant = walletEntry.Fees.Base
 	return walletEntry, tx, nil
@@ -1813,20 +1809,11 @@ func (p *CoreBackend) droppedWalletTx(ctx context.Context, name, txid string) (*
 // output or an output of another wallet tx.
 func (p *CoreBackend) walletTxFee(ctx context.Context, name string, tx *RawTransaction) (int64, error) {
 	var in, out int64
+	parents := make(map[string]*RawTransaction)
 	for _, vin := range tx.Vin {
-		prev, err := p.rpc.GetTxOut(ctx, vin.TxID, vin.Vout)
+		prev, err := p.prevout(ctx, name, vin.TxID, vin.Vout, parents)
 		if err != nil {
-			return 0, fmt.Errorf("read the output %s:%d: %w", vin.TxID, vin.Vout, err)
-		}
-		if prev == nil {
-			parent, _, err := p.droppedWalletTx(ctx, name, vin.TxID)
-			if err != nil {
-				return 0, fmt.Errorf("read the parent %s: %w", vin.TxID, err)
-			}
-			if vin.Vout < 0 || vin.Vout >= len(parent.Vout) {
-				return 0, fmt.Errorf("transaction %s has no output %d", vin.TxID, vin.Vout)
-			}
-			prev = &parent.Vout[vin.Vout]
+			return 0, err
 		}
 		in += btcToSats(prev.Value)
 	}
@@ -1836,32 +1823,127 @@ func (p *CoreBackend) walletTxFee(ctx context.Context, name string, tx *RawTrans
 	return in - out, nil
 }
 
-// walletChildren counts the unconfirmed, not abandoned wallet txs that spend
-// an output of txid.
-func (p *CoreBackend) walletChildren(ctx context.Context, name, txid string) (int, error) {
+// walletDescendants lists the unconfirmed, not abandoned wallet txs that spend
+// an output of txid, or of one of those, parents first.
+func (p *CoreBackend) walletDescendants(ctx context.Context, name, txid string) ([]string, error) {
 	txs, err := p.rpc.ListAllTransactions(ctx, name, true)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	seen := map[string]bool{txid: true}
-	children := 0
+	parentsOf := make(map[string][]string)
 	for _, tx := range txs {
-		if tx.Confirmations != 0 || tx.Abandoned || seen[tx.TxID] {
+		if tx.Confirmations != 0 || tx.Abandoned || tx.TxID == txid {
 			continue
 		}
-		seen[tx.TxID] = true
-		child, err := p.rpc.GetDecodedWalletTransaction(ctx, name, tx.TxID)
-		if err != nil {
-			return 0, err
+		if _, read := parentsOf[tx.TxID]; read {
+			continue
 		}
-		for _, in := range child.Decoded.Vin {
-			if in.TxID == txid {
-				children++
-				break
+		pending, err := p.rpc.GetDecodedWalletTransaction(ctx, name, tx.TxID)
+		if err != nil {
+			return nil, err
+		}
+		parentsOf[tx.TxID] = lo.Uniq(lo.Map(pending.Decoded.Vin, func(in DecodedWalletTxIn, _ int) string { return in.TxID }))
+	}
+	spent := map[string]bool{txid: true}
+	var descendants []string
+	for grew := true; grew; {
+		grew = false
+		for _, tx := range txs {
+			if spent[tx.TxID] || !lo.ContainsBy(parentsOf[tx.TxID], func(parent string) bool { return spent[parent] }) {
+				continue
 			}
+			spent[tx.TxID] = true
+			descendants = append(descendants, tx.TxID)
+			grew = true
 		}
 	}
-	return children, nil
+	return descendants, nil
+}
+
+// droppedParents lists the wallet txs that txid spends from, directly or
+// through another of them, that wait for a block in no mempool. Each comes
+// before the txs that spend it, the order a node takes them in.
+func (p *CoreBackend) droppedParents(ctx context.Context, name, txid string) ([]*DecodedWalletTransaction, error) {
+	tx, err := p.rpc.GetDecodedWalletTransaction(ctx, name, txid)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{txid: true}
+	var parents []*DecodedWalletTransaction
+	var visit func(tx *DecodedWalletTransaction) error
+	visit = func(tx *DecodedWalletTransaction) error {
+		for _, in := range tx.Decoded.Vin {
+			if in.TxID == "" || seen[in.TxID] {
+				continue
+			}
+			seen[in.TxID] = true
+			dropped, err := p.droppedParent(ctx, name, in.TxID, in.Vout)
+			if err != nil {
+				return err
+			}
+			if !dropped {
+				continue
+			}
+			parent, err := p.rpc.GetDecodedWalletTransaction(ctx, name, in.TxID)
+			if err != nil {
+				return err
+			}
+			if err := visit(parent); err != nil {
+				return err
+			}
+			parents = append(parents, parent)
+		}
+		return nil
+	}
+	if err := visit(tx); err != nil {
+		return nil, err
+	}
+	return parents, nil
+}
+
+// droppedParent reports whether the output txid:vout is missing because
+// wallet tx txid waits for a block in no mempool.
+func (p *CoreBackend) droppedParent(ctx context.Context, name, txid string, vout int) (bool, error) {
+	coin, err := p.rpc.GetTxOut(ctx, txid, vout)
+	if err != nil {
+		return false, fmt.Errorf("read the output %s:%d: %w", txid, vout, err)
+	}
+	if coin != nil {
+		return false, nil
+	}
+	dropped, err := p.notInMempool(ctx, name, txid)
+	var rpcErr *rpcError
+	if errors.As(err, &rpcErr) && rpcErr.Code == coreTxNotFound {
+		return false, nil
+	}
+	return dropped, err
+}
+
+// sendDroppedParents gives each dropped parent of txid to the node again, so
+// the node can take txid or a replacement of it.
+func (p *CoreBackend) sendDroppedParents(ctx context.Context, name, txid string) error {
+	parents, err := p.droppedParents(ctx, name, txid)
+	if err != nil {
+		return err
+	}
+	for _, parent := range parents {
+		if err := p.sendAgain(ctx, parent.Hex); err != nil {
+			return fmt.Errorf("send the parent %s again: %w", parent.TxID, err)
+		}
+	}
+	return nil
+}
+
+// sendAgain gives a wallet tx to the node. A refusal names the node's reason.
+func (p *CoreBackend) sendAgain(ctx context.Context, rawHex string) error {
+	if _, err := p.rpc.SendRawTransaction(ctx, rawHex); err != nil {
+		var rpcErr *rpcError
+		if errors.As(err, &rpcErr) {
+			return connect.Errorf(connect.CodeFailedPrecondition, "could not send it again: %s", rpcErr.Message).WithCause(err)
+		}
+		return err
+	}
+	return nil
 }
 
 func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string, req BumpFeeRequest) (*BumpFeePreview, *RawTransaction, error) {
@@ -2017,6 +2099,11 @@ func (p *CoreBackend) BumpFee(ctx context.Context, walletID string, req BumpFeeR
 	if !preview.CanReplace || (preview.Plan == nil && !preview.AddsInputs) {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, preview.Reason)
 	}
+	if preview.NotInMempool {
+		if err := p.sendDroppedParents(ctx, name, req.TxID); err != nil {
+			return nil, err
+		}
+	}
 	plan := BumpFeePlan{OldFeeSats: preview.OldFeeSats, FeeFromVout: -1}
 	if preview.Plan != nil {
 		plan = *preview.Plan
@@ -2118,7 +2205,8 @@ func (p *CoreBackend) PreviewCancel(ctx context.Context, walletID, txid string) 
 	if err != nil {
 		return nil, err
 	}
-	return p.previewCancel(ctx, walletID, name, txid)
+	preview, _, err := p.previewCancel(ctx, walletID, name, txid)
+	return preview, err
 }
 
 // CancelTransaction replaces txid with a transaction that pays the wallet's
@@ -2128,12 +2216,17 @@ func (p *CoreBackend) CancelTransaction(ctx context.Context, walletID, txid stri
 	if err != nil {
 		return nil, err
 	}
-	preview, err := p.previewCancel(ctx, walletID, name, txid)
+	preview, notInMempool, err := p.previewCancel(ctx, walletID, name, txid)
 	if err != nil {
 		return nil, err
 	}
 	if err := preview.allows(maxFeeSats); err != nil {
 		return nil, err
+	}
+	if notInMempool {
+		if err := p.sendDroppedParents(ctx, name, txid); err != nil {
+			return nil, err
+		}
 	}
 	newTxID, err := p.Send(ctx, walletID, cancelSend(*preview.Plan))
 	if err != nil {
@@ -2142,26 +2235,27 @@ func (p *CoreBackend) CancelTransaction(ctx context.Context, walletID, txid stri
 	return &CancelResult{NewTxID: newTxID, Plan: *preview.Plan}, nil
 }
 
-func (p *CoreBackend) previewCancel(ctx context.Context, walletID, name, txid string) (*CancelPreview, error) {
+// previewCancel also reports whether txid waits for a block in no mempool.
+func (p *CoreBackend) previewCancel(ctx context.Context, walletID, name, txid string) (*CancelPreview, bool, error) {
 	if w := p.svc.GetWalletByID(walletID); w != nil && w.IsWatchOnly() {
-		return &CancelPreview{Reason: "this wallet holds no key, so it cannot sign a cancel"}, nil
+		return &CancelPreview{Reason: "this wallet holds no key, so it cannot sign a cancel"}, false, nil
 	} else if w != nil && w.Multisig != nil && !w.holdsQuorum() {
-		return &CancelPreview{Reason: "this wallet holds fewer keys than the signatures a cancel needs"}, nil
+		return &CancelPreview{Reason: "this wallet holds fewer keys than the signatures a cancel needs"}, false, nil
 	}
 	entry, tx, err := p.replaceableEntry(ctx, name, txid)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if entry.Vsize <= 0 {
-		return nil, fmt.Errorf("transaction %s reports no size", txid)
+		return nil, false, fmt.Errorf("transaction %s reports no size", txid)
 	}
 	own, err := p.ownInputs(ctx, name, tx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	incremental, err := p.rpc.IncrementalRelayFeeSatPerKvB(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var rate int64
 	// A node with no fee history answers nothing; the BIP125 floor then stands.
@@ -2170,8 +2264,8 @@ func (p *CoreBackend) previewCancel(ctx context.Context, walletID, name, txid st
 	}
 	var descendants []CancelledTx
 	if entry.DescendantCount > 1 {
-		if descendants, err = p.cancelledDescendants(ctx, name, txid); err != nil {
-			return nil, err
+		if descendants, err = p.cancelledDescendants(ctx, name, txid, entry.NotInMempool); err != nil {
+			return nil, false, err
 		}
 	}
 	plan, reason := planCancel(cancelTx{
@@ -2183,13 +2277,20 @@ func (p *CoreBackend) previewCancel(ctx context.Context, walletID, name, txid st
 		ChangeKind:           p.walletScriptKind(walletID),
 		Descendants:          descendants,
 	})
-	return &CancelPreview{Plan: plan, Reason: reason}, nil
+	return &CancelPreview{Plan: plan, Reason: reason}, entry.NotInMempool, nil
 }
 
-// cancelledDescendants lists the mempool transactions that spend txid, with
-// what each one moves into wallet name.
-func (p *CoreBackend) cancelledDescendants(ctx context.Context, name, txid string) ([]CancelledTx, error) {
-	txids, err := p.rpc.GetMempoolDescendants(ctx, txid)
+// cancelledDescendants lists the transactions that spend txid, with what each
+// one moves into wallet name. The spenders of a tx in no mempool are wallet
+// txs in no mempool too.
+func (p *CoreBackend) cancelledDescendants(ctx context.Context, name, txid string, notInMempool bool) ([]CancelledTx, error) {
+	var txids []string
+	var err error
+	if notInMempool {
+		txids, err = p.walletDescendants(ctx, name, txid)
+	} else {
+		txids, err = p.rpc.GetMempoolDescendants(ctx, txid)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -2229,7 +2330,7 @@ func (p *CoreBackend) ownInputs(ctx context.Context, name string, tx *RawTransac
 		if in.Coinbase != "" {
 			continue
 		}
-		out, err := p.prevout(ctx, in.TxID, in.Vout, parents)
+		out, err := p.prevout(ctx, name, in.TxID, in.Vout, parents)
 		if err != nil {
 			return nil, err
 		}
@@ -2251,9 +2352,10 @@ func (p *CoreBackend) ownInputs(ctx context.Context, name string, tx *RawTransac
 // prevout reads the output an outpoint names. A confirmed parent answers from
 // the chain view, because a default node keeps no txindex and drops the parent
 // from getrawtransaction. A parent in the mempool answers as a whole
-// transaction. [parents] holds the parents this read already decoded.
+// transaction. A parent in no mempool answers from the copy of wallet name.
+// [parents] holds the parents this read already decoded.
 func (p *CoreBackend) prevout(
-	ctx context.Context, txid string, vout int, parents map[string]*RawTransaction,
+	ctx context.Context, name, txid string, vout int, parents map[string]*RawTransaction,
 ) (*RawTxOut, error) {
 	out, err := p.rpc.GetTxOut(ctx, txid, vout)
 	if err != nil {
@@ -2265,6 +2367,10 @@ func (p *CoreBackend) prevout(
 	parent, ok := parents[txid]
 	if !ok {
 		parent, err = p.rpc.GetRawTransaction(ctx, txid)
+		var rpcErr *rpcError
+		if errors.As(err, &rpcErr) && rpcErr.Code == coreTxNotFound {
+			parent, _, err = p.droppedWalletTx(ctx, name, txid)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("read the parent %s: %w", txid, err)
 		}
