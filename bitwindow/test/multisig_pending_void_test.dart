@@ -210,6 +210,21 @@ void main() {
     expect(api.rows['d1']!.status, multisigpb.TxStatus.TX_STATUS_VOIDED);
     expect(api.rows['s1']!.status, multisigpb.TxStatus.TX_STATUS_BROADCASTED);
   });
+
+  test('an imported PSBT does not open a voided draft again', () async {
+    await MultisigStorage.saveGroups([_group]);
+    await TransactionStorage.saveTransaction(_tx('d1', TxStatus.voided));
+
+    await expectLater(
+      TransactionStorage.addOrUpdateKeyPSBT('d1', 'xpub-b', 'cHNidP8', true),
+      throwsA(isA<Exception>().having((e) => '$e', 'message', contains('voided'))),
+    );
+    await expectLater(
+      TransactionStorage.updateKeyPSBT('d1', 'xpub-a', 'cHNidP8', isOwnedKey: true),
+      throwsA(isA<Exception>().having((e) => '$e', 'message', contains('voided'))),
+    );
+    expect(api.rows['d1']!.status, multisigpb.TxStatus.TX_STATUS_VOIDED);
+  });
 }
 
 class _FakeContext extends Fake implements BuildContext {}
