@@ -160,12 +160,19 @@ func (e *WalletEngine) FinalizePSBT(psbtBase64 string) (string, error) {
 	return eb.FinalizePSBT(psbtBase64)
 }
 
-func (e *WalletEngine) EstimateFeeRate(ctx context.Context, confTarget int) (float64, error) {
-	eb, err := e.electrumBackend()
+// EstimateFeeRate gives the sat/vB rate for a send of the wallet that
+// confirms within confTarget blocks, from the backend of the wallet. It is 0
+// when that backend has no estimate.
+func (e *WalletEngine) EstimateFeeRate(ctx context.Context, walletID string, confTarget int) (float64, error) {
+	r, ok := e.backend.(*BackendRouter)
+	if !ok {
+		return 0, errors.New("backend router unavailable")
+	}
+	f, err := r.FeeEstimatorFor(walletID)
 	if err != nil {
 		return 0, err
 	}
-	return eb.FeeRateForTarget(ctx, confTarget)
+	return f.EstimateFeeRate(ctx, confTarget)
 }
 
 // SyncElectrumWallet brings a wallet's cached scan up to the chain tip, serving

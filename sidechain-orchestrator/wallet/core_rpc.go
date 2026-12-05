@@ -964,21 +964,34 @@ func (c *CoreRPCClient) IncrementalRelayFeeSatPerKvB(ctx context.Context) (int64
 // EstimateSmartFee returns the fee rate in sat/vB Core expects for a
 // confirmation target in blocks. A node with no fee history answers an error.
 func (c *CoreRPCClient) EstimateSmartFee(ctx context.Context, confTarget int) (float64, error) {
-	result, err := c.call(ctx, "", "estimatesmartfee", confTarget)
+	rate, notes, err := c.smartFee(ctx, confTarget)
 	if err != nil {
 		return 0, err
+	}
+	if rate == 0 {
+		return 0, fmt.Errorf("no fee estimate for %d blocks: %v", confTarget, notes)
+	}
+	return rate, nil
+}
+
+// smartFee returns the estimatesmartfee rate in sat/vB, or 0 and the notes of
+// the node when it has no fee history for confTarget.
+func (c *CoreRPCClient) smartFee(ctx context.Context, confTarget int) (float64, []string, error) {
+	result, err := c.call(ctx, "", "estimatesmartfee", confTarget)
+	if err != nil {
+		return 0, nil, err
 	}
 	var resp struct {
 		FeeRate float64  `json:"feerate"`
 		Errors  []string `json:"errors"`
 	}
 	if err := json.Unmarshal(result, &resp); err != nil {
-		return 0, fmt.Errorf("decode estimatesmartfee: %w", err)
+		return 0, nil, fmt.Errorf("decode estimatesmartfee: %w", err)
 	}
 	if resp.FeeRate <= 0 {
-		return 0, fmt.Errorf("no fee estimate for %d blocks: %v", confTarget, resp.Errors)
+		return 0, resp.Errors, nil
 	}
-	return resp.FeeRate * 1e8 / 1000, nil
+	return resp.FeeRate * 1e8 / 1000, nil, nil
 }
 
 // MempoolMinFeeRate returns the lowest fee rate in sat/vB the node relays. It

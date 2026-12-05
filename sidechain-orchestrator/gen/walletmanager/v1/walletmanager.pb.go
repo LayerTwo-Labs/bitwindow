@@ -4587,8 +4587,11 @@ func (*RescanWalletResponse) Descriptor() ([]byte, []int) {
 }
 
 type EstimateFeeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ConfTarget    int32                  `protobuf:"varint,1,opt,name=conf_target,json=confTarget,proto3" json:"conf_target,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ConfTarget int32                  `protobuf:"varint,1,opt,name=conf_target,json=confTarget,proto3" json:"conf_target,omitempty"`
+	// The wallet whose backend estimates: its Bitcoin Core node, or the chain
+	// source of an electrum wallet.
+	WalletId      string `protobuf:"bytes,2,opt,name=wallet_id,json=walletId,proto3" json:"wallet_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4630,9 +4633,17 @@ func (x *EstimateFeeRequest) GetConfTarget() int32 {
 	return 0
 }
 
+func (x *EstimateFeeRequest) GetWalletId() string {
+	if x != nil {
+		return x.WalletId
+	}
+	return ""
+}
+
 type EstimateFeeResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SatPerVbyte   float64                `protobuf:"fixed64,1,opt,name=sat_per_vbyte,json=satPerVbyte,proto3" json:"sat_per_vbyte,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 0 when the source has no estimate for the target.
+	SatPerVbyte   float64 `protobuf:"fixed64,1,opt,name=sat_per_vbyte,json=satPerVbyte,proto3" json:"sat_per_vbyte,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -12983,10 +12994,11 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\"2\n" +
 	"\x13RescanWalletRequest\x12\x1b\n" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\"\x16\n" +
-	"\x14RescanWalletResponse\"5\n" +
+	"\x14RescanWalletResponse\"R\n" +
 	"\x12EstimateFeeRequest\x12\x1f\n" +
 	"\vconf_target\x18\x01 \x01(\x05R\n" +
-	"confTarget\"9\n" +
+	"confTarget\x12\x1b\n" +
+	"\twallet_id\x18\x02 \x01(\tR\bwalletId\"9\n" +
 	"\x13EstimateFeeResponse\x12\"\n" +
 	"\rsat_per_vbyte\x18\x01 \x01(\x01R\vsatPerVbyte\"\x8b\x01\n" +
 	"\x12GetBalanceResponse\x12%\n" +

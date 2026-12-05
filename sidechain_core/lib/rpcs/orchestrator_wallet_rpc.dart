@@ -93,9 +93,11 @@ class OrchestratorWalletRPC {
     );
   }
 
-  Future<double?> estimateFee(int confTarget) async {
+  /// The sat/vB rate for a confirmation in [confTarget] blocks, from the backend of [walletId] (the active wallet when
+  /// null). Null when that backend has no estimate.
+  Future<double?> estimateFee(int confTarget, {String? walletId}) async {
     final r = await _unaryClient.estimateFee(
-      wmpb.EstimateFeeRequest(confTarget: confTarget),
+      wmpb.EstimateFeeRequest(confTarget: confTarget, walletId: walletId ?? ''),
     );
     return r.satPerVbyte > 0 ? r.satPerVbyte : null;
   }

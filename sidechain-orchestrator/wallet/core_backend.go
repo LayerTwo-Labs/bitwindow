@@ -2390,6 +2390,14 @@ func (p *CoreBackend) CreateCpfp(ctx context.Context, walletID string, req CpfpR
 	return p.rpc.SendRawTransaction(ctx, signed.Hex)
 }
 
+var _ FeeEstimator = (*CoreBackend)(nil)
+
+// EstimateFeeRate asks the node of the Core wallets.
+func (p *CoreBackend) EstimateFeeRate(ctx context.Context, target int) (float64, error) {
+	rate, _, err := p.rpc.smartFee(ctx, target)
+	return rate, err
+}
+
 // Chain returns the Core-backed chain source.
 func (p *CoreBackend) Chain() ChainSource {
 	return coreChain{rpc: p.rpc}
