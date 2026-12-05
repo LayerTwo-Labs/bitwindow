@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/btcsuite/btcd/btcutil/base58"
+	"github.com/samber/lo"
 	"github.com/stretchr/testify/require"
 
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/database"
@@ -123,7 +124,7 @@ func TestUpsert(t *testing.T) {
 	require.NoError(t, addressbook.Upsert(t.Context(), db, nil, "first", bookAddress, addressbook.DirectionSend))
 	require.NoError(t, addressbook.Upsert(t.Context(), db, nil, "second", bookAddress, addressbook.DirectionSend))
 
-	entries, err := addressbook.List(t.Context(), db)
+	entries, err := addressbook.List(t.Context(), db, "")
 	require.NoError(t, err)
 	require.Len(t, entries, 1)
 	require.Equal(t, "second", entries[0].Label)
@@ -136,7 +137,7 @@ func TestLabelsByAddress(t *testing.T) {
 	require.NoError(t, addressbook.Create(t.Context(), db, nil, "second", bookAddress, addressbook.DirectionReceive))
 	require.NoError(t, addressbook.Create(t.Context(), db, nil, "", "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", addressbook.DirectionReceive))
 
-	labels, err := addressbook.LabelsByAddress(t.Context(), db)
+	labels, err := addressbook.LabelsByAddress(t.Context(), db, "")
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{
 		bookAddress: "first",
@@ -147,13 +148,13 @@ func TestLabelsByAddress(t *testing.T) {
 func TestUpdateLabel(t *testing.T) {
 	db := database.Test(t)
 	require.NoError(t, addressbook.Create(t.Context(), db, nil, "old", bookAddress, addressbook.DirectionSend))
-	entries, err := addressbook.List(t.Context(), db)
+	entries, err := addressbook.List(t.Context(), db, "")
 	require.NoError(t, err)
 	require.Len(t, entries, 1)
 
 	t.Run("an entry gets the new label", func(t *testing.T) {
 		require.NoError(t, addressbook.UpdateLabel(t.Context(), db, entries[0].ID, "new"))
-		updated, err := addressbook.List(t.Context(), db)
+		updated, err := addressbook.List(t.Context(), db, "")
 		require.NoError(t, err)
 		require.Equal(t, "new", updated[0].Label)
 	})
@@ -167,13 +168,13 @@ func TestUpdateLabel(t *testing.T) {
 func TestDelete(t *testing.T) {
 	db := database.Test(t)
 	require.NoError(t, addressbook.Create(t.Context(), db, nil, "", bookAddress, addressbook.DirectionSend))
-	entries, err := addressbook.List(t.Context(), db)
+	entries, err := addressbook.List(t.Context(), db, "")
 	require.NoError(t, err)
 	require.Len(t, entries, 1)
 
 	t.Run("an entry deletes", func(t *testing.T) {
 		require.NoError(t, addressbook.Delete(t.Context(), db, entries[0].ID))
-		left, err := addressbook.List(t.Context(), db)
+		left, err := addressbook.List(t.Context(), db, "")
 		require.NoError(t, err)
 		require.Empty(t, left)
 	})
@@ -209,4 +210,58 @@ func TestClassifySidechainDeposit(t *testing.T) {
 			require.Equal(t, pb.AddressType_ADDRESS_TYPE_DRIVECHAIN_DEPOSIT, addressbook.ClassifyAddress(address))
 		})
 	}
+}
+
+func TestListPerWallet(t *testing.T) {
+	db := database.Test(t)
+	ctx := t.Context()
+	walletA, walletB := "wallet-a", "wallet-b"
+	require.NoError(t, addressbook.Create(ctx, db, &walletA, "rent", "addr-a", addressbook.DirectionReceive))
+	require.NoError(t, addressbook.Create(ctx, db, &walletB, "rent", "addr-b", addressbook.DirectionReceive))
+	require.NoError(t, addressbook.Create(ctx, db, nil, "shop", "addr-shop", addressbook.DirectionSend))
+	require.NoError(t, addressbook.Create(ctx, db, nil, "code", "addr-code", addressbook.DirectionReceive))
+
+	addresses := func(walletID string) []string {
+		entries, err := addressbook.List(ctx, db, walletID)
+		require.NoError(t, err)
+		return lo.Map(entries, func(e addressbook.Entry, _ int) string { return e.Address })
+	}
+	require.Equal(t, []string{"addr-a", "addr-shop", "addr-code"}, addresses(walletA))
+	require.Equal(t, []string{"addr-b", "addr-shop", "addr-code"}, addresses(walletB))
+
+	labels, err := addressbook.LabelsByAddress(ctx, db, walletB)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"addr-b": "rent", "addr-shop": "shop", "addr-code": "code"}, labels)
+}
+
+func TestUpsertWallet(t *testing.T) {
+	db := database.Test(t)
+	ctx := t.Context()
+	walletA, walletB := "wallet-a", "wallet-b"
+
+	t.Run("another wallet does not change an entry", func(t *testing.T) {
+		require.NoError(t, addressbook.Create(ctx, db, &walletA, "rent", "addr-a", addressbook.DirectionReceive))
+		err := addressbook.Upsert(ctx, db, &walletB, "mine", "addr-a", addressbook.DirectionReceive)
+		require.ErrorIs(t, err, addressbook.ErrOtherWallet)
+		entries, err := addressbook.List(ctx, db, walletA)
+		require.NoError(t, err)
+		require.Len(t, entries, 1)
+		require.Equal(t, walletA, *entries[0].WalletID)
+		require.Equal(t, "rent", entries[0].Label)
+	})
+
+	t.Run("the owner changes its entry", func(t *testing.T) {
+		require.NoError(t, addressbook.Upsert(ctx, db, &walletA, "home", "addr-a", addressbook.DirectionReceive))
+		labels, err := addressbook.LabelsByAddress(ctx, db, walletA)
+		require.NoError(t, err)
+		require.Equal(t, "home", labels["addr-a"])
+	})
+
+	t.Run("an entry with no wallet takes the wallet", func(t *testing.T) {
+		require.NoError(t, addressbook.Create(ctx, db, nil, "", "addr-old", addressbook.DirectionReceive))
+		require.NoError(t, addressbook.Upsert(ctx, db, &walletB, "old", "addr-old", addressbook.DirectionReceive))
+		entries, err := addressbook.List(ctx, db, walletA)
+		require.NoError(t, err)
+		require.Equal(t, []string{"addr-a"}, lo.Map(entries, func(e addressbook.Entry, _ int) string { return e.Address }))
+	})
 }

@@ -424,20 +424,33 @@ func (s *Server) CreateAddressBookEntry(ctx context.Context, req *pb.CreateAddre
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
 
+	walletID, err := s.activeWalletID(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	// A label must map to a single address. Saving the same address again
 	// sets its label.
-	if err := s.checkLabelFree(ctx, strings.TrimSpace(req.Label), func(entry addressbook.Entry) bool {
+	if err := s.checkLabelFree(ctx, walletID, direction == addressbook.DirectionSend, strings.TrimSpace(req.Label), func(entry addressbook.Entry) bool {
 		return entry.Address == addr
 	}); err != nil {
 		return nil, err
 	}
 
-	// User-added addresses don't belong to a specific wallet (nil walletID)
-	if err := addressbook.Upsert(ctx, s.db, nil, req.Label, addr, direction); err != nil {
+	// A receive address belongs to the active wallet. A send address is for each wallet.
+	var owner *string
+	if direction == addressbook.DirectionReceive {
+		owner = &walletID
+	}
+	err = addressbook.Upsert(ctx, s.db, owner, req.Label, addr, direction)
+	switch {
+	case errors.Is(err, addressbook.ErrOtherWallet):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+	case err != nil:
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 
-	entries, err := addressbook.List(ctx, s.db)
+	entries, err := addressbook.List(ctx, s.db, walletID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
@@ -467,12 +480,30 @@ func validateAddressBookAddress(addr string) error {
 	return nil
 }
 
-// checkLabelFree refuses a label that an entry other than self holds.
-func (s *Server) checkLabelFree(ctx context.Context, label string, self func(addressbook.Entry) bool) error {
+// activeWalletID returns the ID of the wallet whose address book entries the calls use.
+func (s *Server) activeWalletID(ctx context.Context) (string, error) {
+	wallet, err := s.walletEngine.GetActiveWallet(ctx)
+	if err != nil {
+		return "", connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("get active wallet: %s", err)).WithCause(err)
+	}
+	return wallet.ID, nil
+}
+
+// shared tells if each wallet sees entry.
+func shared(entry addressbook.Entry) bool {
+	return entry.Direction == addressbook.DirectionSend || entry.WalletID == nil || *entry.WalletID == ""
+}
+
+// checkLabelFree refuses a label that an entry other than self holds in a
+// wallet that sees the entry. Each wallet sees a shared entry.
+func (s *Server) checkLabelFree(ctx context.Context, walletID string, isShared bool, label string, self func(addressbook.Entry) bool) error {
 	if label == "" {
 		return nil
 	}
-	entries, err := addressbook.List(ctx, s.db)
+	entries, err := addressbook.List(ctx, s.db, walletID)
+	if isShared {
+		entries, err = addressbook.ListAll(ctx, s.db)
+	}
 	if err != nil {
 		return connect.NewError(connect.CodeInternal, fmt.Sprintf("list address book entries: %s", err)).WithCause(err)
 	}
@@ -501,7 +532,11 @@ func EntryToProto(entry *addressbook.Entry) *pb.AddressBookEntry {
 }
 
 func (s *Server) ListAddressBook(ctx context.Context, req *emptypb.Empty) (*pb.ListAddressBookResponse, error) {
-	entries, err := addressbook.List(ctx, s.db)
+	walletID, err := s.activeWalletID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := addressbook.List(ctx, s.db, walletID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
@@ -517,7 +552,11 @@ func (s *Server) ListAddressBook(ctx context.Context, req *emptypb.Empty) (*pb.L
 }
 
 func (s *Server) UpdateAddressBookEntry(ctx context.Context, req *pb.UpdateAddressBookEntryRequest) (*emptypb.Empty, error) {
-	entries, err := addressbook.List(ctx, s.db)
+	walletID, err := s.activeWalletID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := addressbook.List(ctx, s.db, walletID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "cannot read address book entries").WithCause(err)
 	}
@@ -528,7 +567,7 @@ func (s *Server) UpdateAddressBookEntry(ctx context.Context, req *pb.UpdateAddre
 		return nil, connect.NewError(connect.CodeNotFound, "address book entry not found")
 	}
 
-	if err := s.checkLabelFree(ctx, strings.TrimSpace(req.Label), func(entry addressbook.Entry) bool {
+	if err := s.checkLabelFree(ctx, walletID, shared(target), strings.TrimSpace(req.Label), func(entry addressbook.Entry) bool {
 		return entry.Address == target.Address
 	}); err != nil {
 		return nil, err
@@ -546,7 +585,19 @@ func (s *Server) UpdateAddressBookEntry(ctx context.Context, req *pb.UpdateAddre
 }
 
 func (s *Server) DeleteAddressBookEntry(ctx context.Context, req *pb.DeleteAddressBookEntryRequest) (*emptypb.Empty, error) {
-	err := addressbook.Delete(ctx, s.db, req.Id)
+	walletID, err := s.activeWalletID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := addressbook.List(ctx, s.db, walletID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, "cannot read address book entries").WithCause(err)
+	}
+	if !lo.ContainsBy(entries, func(entry addressbook.Entry) bool { return entry.ID == req.Id }) {
+		return nil, connect.NewError(connect.CodeNotFound, "address book entry not found")
+	}
+
+	err = addressbook.Delete(ctx, s.db, req.Id)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return nil, connect.NewError(connect.CodeNotFound, "address book entry not found")
@@ -674,19 +725,19 @@ func (s *Server) ListTransactionNotes(ctx context.Context, req *pb.ListTransacti
 
 // ExportLabels implements bitwindowdv1connect.BitwindowdServiceHandler.
 func (s *Server) ExportLabels(ctx context.Context, req *emptypb.Empty) (*pb.ExportLabelsResponse, error) {
-	addrs, err := addressbook.List(ctx, s.db)
+	// BIP329 has no wallet field: a label file describes one wallet. Export the
+	// active wallet's labels, which is what importing one back in expects.
+	walletID, err := s.activeWalletID(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	addrs, err := addressbook.List(ctx, s.db, walletID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 
-	// BIP329 has no wallet field: a label file describes one wallet. Export the
-	// active wallet's notes, which is what importing one back in expects.
-	activeWallet, err := s.walletEngine.GetActiveWallet(ctx)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("get active wallet: %s", err)).WithCause(err)
-	}
-
-	notes, err := transactions.ListByWallet(ctx, s.db, activeWallet.ID)
+	notes, err := transactions.ListByWallet(ctx, s.db, walletID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
@@ -731,15 +782,15 @@ func (s *Server) ImportLabels(ctx context.Context, req *pb.ImportLabelsRequest) 
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
 
-	// A BIP329 file describes one wallet, so its notes belong to the active one.
-	activeWallet, err := s.walletEngine.GetActiveWallet(ctx)
+	// A BIP329 file describes one wallet, so its labels belong to the active one.
+	walletID, err := s.activeWalletID(ctx)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("get active wallet: %s", err)).WithCause(err)
+		return nil, err
 	}
 
 	resp := &pb.ImportLabelsResponse{Skipped: int64(skipped)}
 
-	book, err := addressbook.List(ctx, s.db)
+	book, err := addressbook.List(ctx, s.db, walletID)
 	if err != nil {
 		return nil, fmt.Errorf("list address book entries: %w", err)
 	}
@@ -760,7 +811,7 @@ func (s *Server) ImportLabels(ctx context.Context, req *pb.ImportLabelsRequest) 
 				resp.Skipped++
 				continue
 			}
-			err := s.checkLabelFree(ctx, label, func(e addressbook.Entry) bool { return e.Address == ref })
+			err := s.checkLabelFree(ctx, walletID, lo.ContainsBy(byAddress[ref], shared), label, func(e addressbook.Entry) bool { return e.Address == ref })
 			if connect.CodeOf(err) == connect.CodeAlreadyExists {
 				zerolog.Ctx(ctx).Warn().Err(err).Str("ref", ref).Msg("import labels: skip address")
 				resp.Skipped++
@@ -776,13 +827,21 @@ func (s *Server) ImportLabels(ctx context.Context, req *pb.ImportLabelsRequest) 
 						return nil, fmt.Errorf("import address label %s: %w", ref, err)
 					}
 				}
-			} else if err := addressbook.Upsert(ctx, s.db, nil, label, ref, addressbook.DirectionReceive); err != nil {
-				return nil, fmt.Errorf("import address label %s: %w", ref, err)
+			} else {
+				err := addressbook.Upsert(ctx, s.db, &walletID, label, ref, addressbook.DirectionReceive)
+				if errors.Is(err, addressbook.ErrOtherWallet) {
+					zerolog.Ctx(ctx).Warn().Err(err).Str("ref", ref).Msg("import labels: skip address")
+					resp.Skipped++
+					continue
+				}
+				if err != nil {
+					return nil, fmt.Errorf("import address label %s: %w", ref, err)
+				}
 			}
 			resp.ImportedAddresses++
 
 		case bip329.TypeTx:
-			if err := transactions.SetNote(ctx, s.db, activeWallet.ID, ref, label); err != nil {
+			if err := transactions.SetNote(ctx, s.db, walletID, ref, label); err != nil {
 				return nil, fmt.Errorf("import transaction note %s: %w", ref, err)
 			}
 			resp.ImportedTransactions++
