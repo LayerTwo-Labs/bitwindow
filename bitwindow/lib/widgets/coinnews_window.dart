@@ -9,6 +9,7 @@ import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/utils/web_link.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
 import 'package:bitwindow/widgets/fee_coinnews.dart';
+import 'package:bitwindow/widgets/news_send.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -487,7 +488,16 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
       _postError = null;
     });
     try {
-      await _api.commentNews(widget.story.itemId, _body.text.trim(), feeSats: fee);
+      final body = _body.text.trim();
+      await sendNews(
+        () => _api.commentNews(widget.story.itemId, body, feeSats: fee),
+        shown: () => mounted,
+        done: 'Comment posted',
+        detail: body,
+      );
+      if (!mounted) {
+        return;
+      }
       _body.clear();
       await _loadComments();
     } catch (e) {
@@ -713,7 +723,13 @@ class _ReactionDialogState extends State<ReactionDialog> {
       return;
     }
     try {
-      await _api.reactNews(widget.story.itemId, _emoji, feeSats: fee);
+      final emoji = _emoji;
+      await sendNews(
+        () => _api.reactNews(widget.story.itemId, emoji, feeSats: fee),
+        shown: () => mounted,
+        done: 'Reaction sent',
+        detail: '$emoji ${formatSatoshis(fee)} on "${widget.story.headline}"',
+      );
       if (mounted) {
         Navigator.of(context).pop();
       }
