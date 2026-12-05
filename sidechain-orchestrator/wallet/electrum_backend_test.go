@@ -68,6 +68,8 @@ type fakeEsplora struct {
 	feeErr    error
 	feeCalls  int
 	broadcast []string
+	// broadcastErr makes the server refuse each broadcast.
+	broadcastErr error
 }
 
 var _ ChainDataSource = (*fakeEsplora)(nil)
@@ -152,6 +154,9 @@ func (f *fakeEsplora) TxHex(_ context.Context, txid string) (string, error) {
 func (f *fakeEsplora) Broadcast(_ context.Context, rawHex string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.broadcastErr != nil {
+		return "", f.broadcastErr
+	}
 	f.broadcast = append(f.broadcast, rawHex)
 	return "broadcasttxid", nil
 }

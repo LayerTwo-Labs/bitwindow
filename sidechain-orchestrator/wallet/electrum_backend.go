@@ -109,7 +109,7 @@ type ElectrumBackend struct {
 	scanAt      map[string]time.Time     // walletID -> when the cached scan was taken
 	spends      map[string]uint64        // walletID -> sends folded into the cache, so a walk can tell it is older
 	lastScan    map[string][]byte        // walletID -> last persisted scan bytes (skip rewrites)
-	firstSeen   map[string]int64         // txid -> unix time this process first listed it unconfirmed
+	firstSeen   map[string]int64         // network/walletID/txid -> unix time the wallet first saw it unconfirmed
 	// addrSpots holds walletID -> address -> where it sits on the derivation
 	// chains, with the window each chain derives through.
 	addrSpots       map[string]map[string]addressSpot
@@ -392,13 +392,18 @@ func (p *ElectrumBackend) ListUnspent(ctx context.Context, walletID string) ([]U
 		return nil, err
 	}
 	now := time.Now().Unix()
-	out := lo.FlatMap(scan.addrs, func(a scannedAddr, _ int) []UTXO {
+	var out []UTXO
+	for _, a := range scan.addrs {
 		// Bitcoin Core does not list an immature coinbase output either.
 		mature := lo.Filter(a.utxos, func(u EsploraUTXO, _ int) bool {
 			return !immature[fmt.Sprintf("%s:%d", u.TxID, u.Vout)]
 		})
-		return lo.Map(mature, func(u EsploraUTXO, _ int) UTXO {
-			return UTXO{
+		for _, u := range mature {
+			receivedAt, err := p.txTime(ctx, walletID, u.TxID, u.Status, now)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, UTXO{
 				TxID:          u.TxID,
 				Vout:          u.Vout,
 				Address:       a.address,
@@ -409,15 +414,15 @@ func (p *ElectrumBackend) ListUnspent(ctx context.Context, walletID string) ([]U
 				// (we know the script) but not spendable.
 				Spendable:  !scan.watchOnly,
 				Solvable:   true,
-				ReceivedAt: p.txTime(u.TxID, u.Status, now),
+				ReceivedAt: receivedAt,
 				HDPath:     a.hdPath,
 				Change:     a.change,
 				// Electrum reports no descriptor, but the scan knows each
 				// address's script kind, so the weight is still exact.
 				InputWeightUnits: inputWeightForKind(a.kind),
-			}
-		})
-	})
+			})
+		}
+	}
 	return out, nil
 }
 
@@ -445,13 +450,33 @@ func (p *ElectrumBackend) ListTransactionsRange(ctx context.Context, walletID st
 		return nil, err
 	}
 
-	allTxs := lo.FlatMap(scan.addrs, func(a scannedAddr, _ int) []EsploraTx { return a.txs })
-	txByID := lo.KeyBy(allTxs, func(tx EsploraTx) string { return tx.TxID })
+	txByID := scanTxs(scan)
 
 	now := time.Now().Unix()
-	rows := lo.FlatMap(lo.Values(txByID), func(tx EsploraTx, _ int) []WalletTransaction {
-		return walletRowsForTx(tx, scan, tip, p.txTime(tx.TxID, tx.Status, now))
-	})
+	var rows []WalletTransaction
+	for _, tx := range txByID {
+		at, err := p.txTime(ctx, walletID, tx.TxID, tx.Status, now)
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, walletRowsForTx(tx, scan, tip, at)...)
+	}
+	dropped, err := p.droppedSends(ctx, walletID, scan, txByID)
+	if err != nil {
+		return nil, err
+	}
+	for _, sent := range dropped {
+		tx := sent.tx
+		tx.Status = EsploraStatus{}
+		at, err := p.txTime(ctx, walletID, tx.TxID, sent.tx.Status, now)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range walletRowsForTx(tx, scan, tip, at) {
+			row.NotInMempool = true
+			rows = append(rows, row)
+		}
+	}
 
 	// Newest first, matching Core's listtransactions default ordering after
 	// the frontend reverses it; sort by time descending here.
@@ -552,7 +577,11 @@ func (p *ElectrumBackend) ListReceivedByAddress(ctx context.Context, walletID st
 			if c := confsFor(tx.Status, tip); c > entry.Confirmations {
 				entry.Confirmations = c
 			}
-			entry.LastUsedAt = max(entry.LastUsedAt, p.txTime(tx.TxID, tx.Status, now))
+			at, err := p.txTime(ctx, walletID, tx.TxID, tx.Status, now)
+			if err != nil {
+				return nil, err
+			}
+			entry.LastUsedAt = max(entry.LastUsedAt, at)
 		}
 		out = append(out, entry)
 	}
@@ -564,6 +593,19 @@ func (p *ElectrumBackend) GetWalletTransaction(ctx context.Context, walletID, tx
 	if err != nil {
 		return nil, err
 	}
+	tip, err := p.client.TipHeight(ctx)
+	if err != nil {
+		return nil, err
+	}
+	dropped, err := p.droppedSends(ctx, walletID, scan, scanTxs(scan))
+	if err != nil {
+		return nil, err
+	}
+	if sent, ok := lo.Find(dropped, func(s sentTx) bool { return s.tx.TxID == txid }); ok {
+		tx := sent.tx
+		tx.Status = EsploraStatus{}
+		return p.walletTx(ctx, walletID, tx, sent.tx.Status, sent.raw, scan, tip)
+	}
 	tx, err := p.client.Tx(ctx, txid)
 	if err != nil {
 		return nil, err
@@ -572,11 +614,17 @@ func (p *ElectrumBackend) GetWalletTransaction(ctx context.Context, walletID, tx
 	if err != nil {
 		return nil, err
 	}
-	tip, err := p.client.TipHeight(ctx)
-	if err != nil {
-		return nil, err
-	}
+	return p.walletTx(ctx, walletID, tx, tx.Status, rawHex, scan, tip)
+}
 
+// scanTxs keys every transaction of scan by its txid.
+func scanTxs(scan *electrumScan) map[string]EsploraTx {
+	all := lo.FlatMap(scan.addrs, func(a scannedAddr, _ int) []EsploraTx { return a.txs })
+	return lo.KeyBy(all, func(tx EsploraTx) string { return tx.TxID })
+}
+
+// walletTx gives tx as the wallet reads it. seen dates an unconfirmed tx.
+func (p *ElectrumBackend) walletTx(ctx context.Context, walletID string, tx EsploraTx, seen EsploraStatus, rawHex string, scan *electrumScan, tip int) (*WalletTx, error) {
 	ownIn, ownOut := walletFlow(tx, scan)
 	fee := 0.0
 	amountSats := ownOut - ownIn
@@ -587,13 +635,17 @@ func (p *ElectrumBackend) GetWalletTransaction(ctx context.Context, walletID, tx
 		fee = -float64(tx.Fee) / 1e8
 		amountSats += tx.Fee
 	}
+	at, err := p.txTime(ctx, walletID, tx.TxID, seen, time.Now().Unix())
+	if err != nil {
+		return nil, err
+	}
 	return &WalletTx{
 		TxID:          tx.TxID,
 		Amount:        float64(amountSats) / 1e8,
 		Fee:           fee,
 		Confirmations: int32(confsFor(tx.Status, tip)),
 		BlockTime:     tx.Status.BlockTime,
-		Time:          p.txTime(tx.TxID, tx.Status, time.Now().Unix()),
+		Time:          at,
 		Hex:           rawHex,
 	}, nil
 }
@@ -872,16 +924,42 @@ func (p *ElectrumBackend) signAndBroadcast(ctx context.Context, walletID string,
 		p.logRejectedPacket(packet, err)
 		return "", err
 	}
-	txid, err := p.client.Broadcast(ctx, hexToSend)
+	txid, err := signedTxID(hexToSend)
 	if err != nil {
 		return "", err
 	}
+	network := p.svc.Network()
+	sent := buildSentTx(txid, effect, packet, net, time.Now().Unix())
+	if err := p.svc.saveSentTx(ctx, network, walletID, sent, hexToSend); err != nil {
+		return "", err
+	}
+	broadcastID, err := p.client.Broadcast(ctx, hexToSend)
+	if err != nil {
+		if deleteErr := p.svc.deleteSentTx(ctx, network, walletID, txid); deleteErr != nil {
+			return "", errors.Join(err, deleteErr)
+		}
+		return "", err
+	}
+	txid = broadcastID
 	// We already know exactly what the spend changed — the inputs it consumed and
 	// the change it created — so apply that to the cached scan directly instead of
 	// re-walking the whole wallet over Esplora. Balance/utxo reads reflect the
 	// send immediately; the next block's scan reconciles against the chain.
 	p.applySpend(walletID, txid, effect, packet)
 	return txid, nil
+}
+
+// signedTxID is the txid of a signed transaction in hex.
+func signedTxID(rawHex string) (string, error) {
+	raw, err := hex.DecodeString(rawHex)
+	if err != nil {
+		return "", fmt.Errorf("decode signed transaction: %w", err)
+	}
+	var tx wire.MsgTx
+	if err := tx.Deserialize(bytes.NewReader(raw)); err != nil {
+		return "", fmt.Errorf("decode signed transaction: %w", err)
+	}
+	return tx.TxHash().String(), nil
 }
 
 // holdsTx reports whether the history already carries that transaction.
@@ -3532,22 +3610,31 @@ func foreignInputSats(tx EsploraTx, scan *electrumScan, script string) int64 {
 }
 
 // txTime is the block time of a confirmed tx. An index reports no time for a
-// mempool tx, so an unconfirmed tx gets the time this process first listed it.
-func (p *ElectrumBackend) txTime(txid string, status EsploraStatus, now int64) int64 {
+// mempool tx, so an unconfirmed tx gets the time the wallet first saw it.
+func (p *ElectrumBackend) txTime(ctx context.Context, walletID, txid string, status EsploraStatus, now int64) (int64, error) {
 	if status.Confirmed {
-		return status.BlockTime
+		return status.BlockTime, nil
+	}
+	network := p.svc.Network()
+	key := network + "/" + walletID + "/" + txid
+	p.mu.Lock()
+	seen, ok := p.firstSeen[key]
+	p.mu.Unlock()
+	if ok {
+		return seen, nil
+	}
+	at := status.BlockTime
+	if at == 0 {
+		at = now
+	}
+	seen, err := p.svc.firstSeenAt(ctx, network, walletID, txid, at)
+	if err != nil {
+		return 0, err
 	}
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if seen, ok := p.firstSeen[txid]; ok {
-		return seen
-	}
-	seen := status.BlockTime
-	if seen == 0 {
-		seen = now
-	}
-	p.firstSeen[txid] = seen
-	return seen
+	p.firstSeen[key] = seen
+	p.mu.Unlock()
+	return seen, nil
 }
 
 // walletRowsForTx maps one Esplora tx to listtransactions-style rows: a send
