@@ -82,7 +82,8 @@ func TestPickCoinsPaysWithNoChange(t *testing.T) {
 
 func TestPickCoinsShortOfFunds(t *testing.T) {
 	_, err := pickCoins(satsCoins(100, 200), CoinOrderSmallestFirst, needPlusFee(400), 0)
-	require.ErrorContains(t, err, "insufficient funds: need 420 sats, have 300 sats")
+	requireInsufficientFunds(t, err, InsufficientFundsError{NeedSats: 420, HaveSats: 300},
+		"not enough coins. The send costs 420 sats, and the wallet can spend 300 sats.")
 }
 
 func TestCoinOrderMatchesTheProto(t *testing.T) {

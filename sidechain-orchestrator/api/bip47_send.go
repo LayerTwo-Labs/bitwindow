@@ -207,7 +207,7 @@ func (h *WalletHandler) checkFixedBip47Funds(
 		need += req.FixedFeeSats
 	}
 	if need > available {
-		return connect.Errorf(connect.CodeFailedPrecondition, "insufficient funds: need %d sats, have %d sats", need, available)
+		return wallet.NewInsufficientFundsError(need, available)
 	}
 	return nil
 }
