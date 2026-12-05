@@ -17,6 +17,9 @@ class MultisigGroup {
   final Map<String, List<AddressInfo>> addresses;
   final List<UtxoInfo> utxoDetails;
   final double balance;
+
+  /// Coins of the watch wallet that wait for a block, in BTC. Not stored.
+  final double pendingBalance;
   final int utxos;
   final int nextReceiveIndex;
   final int nextChangeIndex;
@@ -37,6 +40,7 @@ class MultisigGroup {
     Map<String, List<AddressInfo>>? addresses,
     List<UtxoInfo>? utxoDetails,
     this.balance = 0.0,
+    this.pendingBalance = 0.0,
     this.utxos = 0,
     this.nextReceiveIndex = 0,
     this.nextChangeIndex = 0,
@@ -168,6 +172,7 @@ class MultisigGroup {
     Map<String, List<AddressInfo>>? addresses,
     List<UtxoInfo>? utxoDetails,
     double? balance,
+    double? pendingBalance,
     int? utxos,
     int? nextReceiveIndex,
     int? nextChangeIndex,
@@ -188,6 +193,7 @@ class MultisigGroup {
       addresses: addresses ?? this.addresses,
       utxoDetails: utxoDetails ?? this.utxoDetails,
       balance: balance ?? this.balance,
+      pendingBalance: pendingBalance ?? this.pendingBalance,
       utxos: utxos ?? this.utxos,
       nextReceiveIndex: nextReceiveIndex ?? this.nextReceiveIndex,
       nextChangeIndex: nextChangeIndex ?? this.nextChangeIndex,

@@ -1,0 +1,143 @@
+import 'package:bitwindow/models/multisig_group.dart';
+import 'package:bitwindow/pages/wallet/wallet_multisig_lounge.dart';
+import 'package:bitwindow/providers/multisig_provider.dart';
+import 'package:bitwindow/widgets/create_multisig_modal.dart';
+import 'package:connectrpc/connect.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/multisig/v1/multisig.pb.dart' as multisigpb;
+import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as mlpb;
+
+import 'mocks/api_mock.dart';
+import 'test_utils.dart';
+
+class _FakeMultisigAPI extends MockMultisigAPI {
+  final groups = <String, multisigpb.MultisigGroup>{};
+  final rows = <String, multisigpb.MultisigTransaction>{};
+
+  @override
+  Future<List<multisigpb.MultisigGroup>> listGroups() async => groups.values.toList();
+
+  @override
+  Future<multisigpb.MultisigGroup> saveGroup(multisigpb.MultisigGroup group) async => groups[group.id] = group;
+
+  @override
+  Future<List<multisigpb.MultisigTransaction>> listTransactions({String? groupId}) async =>
+      rows.values.where((t) => groupId == null || t.groupId == groupId).toList();
+
+  @override
+  Future<multisigpb.MultisigTransaction> getTransaction(String transactionId) async {
+    final tx = rows[transactionId];
+    if (tx == null) {
+      throw ConnectException(Code.notFound, 'transaction not found');
+    }
+    return tx;
+  }
+
+  @override
+  Future<multisigpb.MultisigTransaction> saveTransaction(multisigpb.MultisigTransaction transaction) async =>
+      rows[transaction.id] = transaction;
+}
+
+class _FakeLounge implements OrchestratorMultisigLoungeRPC {
+  @override
+  Future<mlpb.SyncGroupResponse> syncGroup({required mlpb.GroupData group, required String walletId}) async =>
+      mlpb.SyncGroupResponse(confirmedSats: Int64(25000000), pendingSats: Int64(100000000), utxoCount: 1);
+
+  @override
+  Future<mlpb.RestoreHistoryResponse> restoreHistory({required mlpb.GroupData group, required String walletId}) async =>
+      mlpb.RestoreHistoryResponse();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeOrchestrator implements OrchestratorRPC {
+  @override
+  final OrchestratorMultisigLoungeRPC multisigLounge = _FakeLounge();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeBitwindow extends MockAPI {
+  _FakeBitwindow(this._multisig) : super(binaryType: BinaryType.BINARY_TYPE_BITWINDOWD);
+
+  final MultisigAPI _multisig;
+
+  @override
+  MultisigAPI get multisig => _multisig;
+}
+
+class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
+  @override
+  String? get activeWalletId => 'w1';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final _group = MultisigGroup(
+  id: 'g1',
+  name: 'Cold storage',
+  n: 3,
+  m: 2,
+  keys: [
+    for (final x in ['a', 'b', 'c'])
+      MultisigKey(owner: x, xpub: 'xpub-$x', derivationPath: "m/48'/1'/0'/2'", isWallet: x == 'a'),
+  ],
+  created: 0,
+);
+
+void main() {
+  late _FakeMultisigAPI api;
+
+  setUpAll(loadBundledFonts);
+
+  setUp(() async {
+    await GetIt.I.reset();
+    api = _FakeMultisigAPI();
+    GetIt.I.registerSingleton<BitwindowRPC>(_FakeBitwindow(api));
+    await registerTestDependencies();
+    GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
+    if (GetIt.I.isRegistered<WalletReaderProvider>()) {
+      GetIt.I.unregister<WalletReaderProvider>();
+    }
+    GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader());
+  });
+
+  tearDown(() => GetIt.I.reset());
+
+  test('a group keeps the pending balance of its watch wallet', () async {
+    await MultisigStorage.saveGroups([_group]);
+
+    await MultisigStateManager().refreshData();
+
+    final group = MultisigStateManager().groups.single;
+    expect(MultisigStateManager().errorMessage, isNull);
+    expect(group.balance, 0.25);
+    expect(group.pendingBalance, 1.0);
+  });
+
+  testWidgets('the groups table shows the pending balance', (tester) async {
+    await tester.pumpSailPage(
+      SizedBox(
+        width: 1400,
+        height: 400,
+        child: MultisigGroupsTable(
+          groups: [_group.copyWith(balance: 0.25, pendingBalance: 1.0)],
+          selectedGroup: null,
+          onSelectGroup: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pending (BTC)'), findsOneWidget);
+    expect(find.text('1.00000000'), findsOneWidget);
+    expect(find.text('0.25000000'), findsOneWidget);
+  });
+}

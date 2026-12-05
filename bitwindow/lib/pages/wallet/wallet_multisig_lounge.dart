@@ -334,7 +334,7 @@ class MultisigGroupsTable extends StatefulWidget {
   State<MultisigGroupsTable> createState() => _MultisigGroupsTableState();
 }
 
-const _groupColumns = ['name', 'id', 'required', 'total', 'type', 'utxos', 'txid', 'balance'];
+const _groupColumns = ['name', 'id', 'required', 'total', 'type', 'utxos', 'txid', 'balance', 'pending'];
 
 class _MultisigGroupsTableState extends State<MultisigGroupsTable> {
   String sortColumn = 'name';
@@ -382,6 +382,10 @@ class _MultisigGroupsTableState extends State<MultisigGroupsTable> {
           aValue = a.balance;
           bValue = b.balance;
           break;
+        case 'pending':
+          aValue = a.pendingBalance;
+          bValue = b.pendingBalance;
+          break;
         case 'utxos':
           aValue = a.utxos;
           bValue = b.utxos;
@@ -428,6 +432,11 @@ class _MultisigGroupsTableState extends State<MultisigGroupsTable> {
               alignment: Alignment.centerRight,
               onSort: () => onSort('balance'),
             ),
+            SailTableHeaderCell(
+              name: 'Pending (BTC)',
+              alignment: Alignment.centerRight,
+              onSort: () => onSort('pending'),
+            ),
           ],
           rowBuilder: (context, row, selected) => [
             const SailTableCell(value: 'Loading Group Name'),
@@ -437,6 +446,7 @@ class _MultisigGroupsTableState extends State<MultisigGroupsTable> {
             const SailTableCell(value: 'xPub'),
             const SailTableCell(value: '0'),
             const SailTableCell(value: 'Loading...'),
+            const SailTableCell(value: '0.00000000', alignment: Alignment.centerRight),
             const SailTableCell(value: '0.00000000', alignment: Alignment.centerRight),
           ],
           rowCount: 3,
@@ -476,6 +486,7 @@ class _MultisigGroupsTableState extends State<MultisigGroupsTable> {
         SailTableHeaderCell(name: 'UTXOs', onSort: () => onSort('utxos')),
         const SailTableHeaderCell(name: 'TXID (If Broadcasted)'),
         SailTableHeaderCell(name: 'Balance (BTC)', alignment: Alignment.centerRight, onSort: () => onSort('balance')),
+        SailTableHeaderCell(name: 'Pending (BTC)', alignment: Alignment.centerRight, onSort: () => onSort('pending')),
       ],
       rowBuilder: (context, row, selected) {
         final group = _sortedGroups[row];
@@ -506,6 +517,7 @@ class _MultisigGroupsTableState extends State<MultisigGroupsTable> {
           else
             const SailTableCell(value: ''),
           SailTableCell(value: group.balance.toStringAsFixed(8), alignment: Alignment.centerRight),
+          SailTableCell(value: group.pendingBalance.toStringAsFixed(8), alignment: Alignment.centerRight),
         ];
       },
       rowCount: _sortedGroups.length,
@@ -1802,6 +1814,7 @@ class _MultisigPanel extends StatelessWidget {
                 SailDetailLine(wrap: true, label: 'Name', value: group.name),
                 SailDetailLine(wrap: true, label: 'ID', value: group.id.toUpperCase()),
                 SailDetailLine(wrap: true, label: 'Balance (BTC)', value: group.balance.toStringAsFixed(8)),
+                SailDetailLine(wrap: true, label: 'Pending (BTC)', value: group.pendingBalance.toStringAsFixed(8)),
                 SailDetailLine(wrap: true, label: 'UTXOs', value: group.utxos.toString()),
                 SailDetailLine(wrap: true, label: 'Total Keys', value: group.n.toString()),
                 SailDetailLine(wrap: true, label: 'Keys Required', value: group.m.toString()),

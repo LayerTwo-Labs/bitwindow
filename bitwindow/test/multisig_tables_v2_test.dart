@@ -83,6 +83,7 @@ void main() {
       'UTXOs',
       'TXID (If Broadcasted)',
       'Balance (BTC)',
+      'Pending (BTC)',
     ]);
     expect(find.text('9f3c${'0' * 6}...${'0' * 6}21a0'), findsOneWidget);
     expect(find.byType(SailButton), findsNothing);
