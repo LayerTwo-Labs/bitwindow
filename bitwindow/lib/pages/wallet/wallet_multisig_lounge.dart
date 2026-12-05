@@ -1038,6 +1038,24 @@ class MultisigLoungeViewModel extends BaseViewModel {
         tx.keyPSBTs.any((kp) => !kp.isSigned && kp.psbt != null && walletKeys.any((wk) => wk.xpub == kp.keyId));
   }
 
+  /// Sets a draft that is not broadcast to Voided.
+  Future<void> voidDraft(MultisigTransaction tx) async {
+    transactionsError = null;
+    notifyListeners();
+    try {
+      await TransactionStatusManager.updateTransactionStatus(transactionId: tx.id, newStatus: TxStatus.voided);
+    } catch (e) {
+      if (_disposed) {
+        return;
+      }
+      transactionsError = 'Failed to void draft: $e';
+    }
+    if (_disposed) {
+      return;
+    }
+    await _readState();
+  }
+
   List<SailMenuEntity> groupToolsMenu(BuildContext context) => [
     if (multisigGroups.isNotEmpty)
       SailMenuItem(onSelected: () => fundGroupWithSelection(context), child: SailText.primary12('Fund Group')),
@@ -1077,6 +1095,7 @@ class MultisigLoungeViewModel extends BaseViewModel {
           child: SailText.primary12('Broadcast'),
         ),
       SailMenuItem(onSelected: () => selectTransactionPanel(tx.id), child: SailText.primary12('Show Details')),
+      if (tx.isDraft) SailMenuItem(onSelected: () => voidDraft(tx), child: SailText.primary12('Void Draft')),
     ];
   }
 
@@ -1473,10 +1492,24 @@ class MultisigLoungeViewModel extends BaseViewModel {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (exportError != null) SailInlineError(exportError!),
-                      SailButton(
-                        label: 'Close',
-                        onPressed: () async => Navigator.of(context).pop(),
-                        variant: ButtonVariant.secondary,
+                      SailRow(
+                        spacing: SailStyleValues.padding08,
+                        children: [
+                          if (transaction.isDraft)
+                            SailButton(
+                              label: 'Void Draft',
+                              variant: ButtonVariant.destructive,
+                              onPressed: () async {
+                                Navigator.of(context).pop();
+                                await voidDraft(transaction);
+                              },
+                            ),
+                          SailButton(
+                            label: 'Close',
+                            onPressed: () async => Navigator.of(context).pop(),
+                            variant: ButtonVariant.secondary,
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -1863,6 +1896,8 @@ class _MultisigPanel extends StatelessWidget {
               ),
               child: SailText.primary12('Export ${keyName(keyPSBT.keyId)} PSBT'),
             ),
+        if (tx.isDraft)
+          SailMenuItem(onSelected: () => viewModel.voidDraft(tx), child: SailText.primary12('Void Draft')),
       ],
       child: SailColumn(
         spacing: SailStyleValues.padding12,

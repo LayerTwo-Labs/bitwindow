@@ -142,6 +142,14 @@ void main() {
     expect(group.pendingBalance, 1.0);
   });
 
+  test('a draft is a withdrawal that is not broadcast and not voided', () {
+    expect(_tx('d', TxStatus.needsSignatures).isDraft, isTrue);
+    expect(_tx('d', TxStatus.readyToCombine, signed: 2).isDraft, isTrue);
+    expect(_tx('d', TxStatus.broadcasted, txid: 'aa').isDraft, isFalse);
+    expect(_tx('d', TxStatus.readyToCombine, txid: 'aa').isDraft, isFalse);
+    expect(_tx('d', TxStatus.voided).isDraft, isFalse);
+  });
+
   test('signature progress counts at most m signatures', () {
     expect(_tx('d', TxStatus.needsSignatures, signed: 1).signatureProgress(2), '1/2');
     expect(_tx('d', TxStatus.readyToCombine, signed: 3).signatureProgress(2), '2/2');
@@ -165,4 +173,43 @@ void main() {
     expect(find.text('1.00000000'), findsOneWidget);
     expect(find.text('0.25000000'), findsOneWidget);
   });
+
+  testWidgets('Void Draft sets a draft to Voided and shows only for a draft', (tester) async {
+    await MultisigStorage.saveGroups([_group]);
+    final draft = _tx('d1', TxStatus.needsSignatures);
+    final sent = _tx('s1', TxStatus.broadcasted, txid: 'aa', signed: 2);
+    await TransactionStorage.saveTransaction(draft);
+    await TransactionStorage.saveTransaction(sent);
+
+    final model = MultisigLoungeViewModel();
+    final context = _FakeContext();
+    Future<void> showMenu(MultisigTransaction tx) => tester.pumpSailPage(
+      Column(
+        children: [
+          for (final item
+              in model
+                  .transactionRowMenu(
+                    context,
+                    TransactionRow(transaction: tx, hasWalletKeys: true, walletHasSigned: true),
+                    _group,
+                  )
+                  .whereType<SailMenuItem>())
+            item.child,
+        ],
+      ),
+    );
+
+    await showMenu(draft);
+    expect(find.text('Void Draft'), findsOneWidget);
+    await showMenu(sent);
+    expect(find.text('Void Draft'), findsNothing);
+
+    await tester.runAsync(() => model.voidDraft(draft));
+
+    expect(model.transactionsError, isNull);
+    expect(api.rows['d1']!.status, multisigpb.TxStatus.TX_STATUS_VOIDED);
+    expect(api.rows['s1']!.status, multisigpb.TxStatus.TX_STATUS_BROADCASTED);
+  });
 }
+
+class _FakeContext extends Fake implements BuildContext {}
