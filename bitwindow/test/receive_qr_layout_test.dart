@@ -53,6 +53,9 @@ class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
   String? addressError;
 
   @override
+  String? issueError;
+
+  @override
   String? error;
 
   _FakeTransactions(this.addressTypes, this.address, this.addressDerivationPath);

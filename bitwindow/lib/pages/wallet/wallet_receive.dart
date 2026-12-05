@@ -943,9 +943,10 @@ class ReceivePageViewModel extends BaseViewModel {
 
   String get address => transactionsProvider.address;
 
-  String? get addressError => switch (transactionsProvider.addressError) {
-    final error? => 'Could not get a receive address: $error',
-    null => null,
+  String? get addressError => switch ((transactionsProvider.addressError, transactionsProvider.issueError)) {
+    (final error?, _) => 'Could not get a receive address: $error',
+    (null, final error?) => 'Could not make a new address: $error',
+    (null, null) => null,
   };
 
   String? get listError => switch (transactionsProvider.error) {
