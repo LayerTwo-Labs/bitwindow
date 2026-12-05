@@ -12444,6 +12444,7 @@ class BumpFeeOutput extends $pb.GeneratedMessage {
     $core.bool? isChange,
     $fixnum.Int64? dustSats,
     $core.bool? isMine,
+    $core.bool? spent,
   }) {
     final result = BumpFeeOutput._();
     if (vout != null) result.vout = vout;
@@ -12452,6 +12453,7 @@ class BumpFeeOutput extends $pb.GeneratedMessage {
     if (isChange != null) result.isChange = isChange;
     if (dustSats != null) result.dustSats = dustSats;
     if (isMine != null) result.isMine = isMine;
+    if (spent != null) result.spent = spent;
     return result;
   }
 
@@ -12472,6 +12474,7 @@ class BumpFeeOutput extends $pb.GeneratedMessage {
     ..aOB(4, _omitFieldNames ? '' : 'isChange')
     ..aInt64(5, _omitFieldNames ? '' : 'dustSats')
     ..aOB(6, _omitFieldNames ? '' : 'isMine')
+    ..aOB(7, _omitFieldNames ? '' : 'spent')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -12551,6 +12554,17 @@ class BumpFeeOutput extends $pb.GeneratedMessage {
   $core.bool hasIsMine() => $_has(5);
   @$pb.TagNumber(6)
   void clearIsMine() => $_clearField(6);
+
+  /// A child already spends this output of the wallet. Set only when the
+  /// transaction has a child.
+  @$pb.TagNumber(7)
+  $core.bool get spent => $_getBF(6);
+  @$pb.TagNumber(7)
+  set spent($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasSpent() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearSpent() => $_clearField(7);
 }
 
 /// BumpFeePlan is the replacement transaction a fee bump builds.

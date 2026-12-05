@@ -2768,6 +2768,7 @@ const BumpFeeOutput$json = {
     {'1': 'is_change', '3': 4, '4': 1, '5': 8, '10': 'isChange'},
     {'1': 'dust_sats', '3': 5, '4': 1, '5': 3, '10': 'dustSats'},
     {'1': 'is_mine', '3': 6, '4': 1, '5': 8, '10': 'isMine'},
+    {'1': 'spent', '3': 7, '4': 1, '5': 8, '10': 'spent'},
   ],
 };
 
@@ -2776,7 +2777,7 @@ final $typed_data.Uint8List bumpFeeOutputDescriptor =
     $convert.base64Decode('Cg1CdW1wRmVlT3V0cHV0EhIKBHZvdXQYASABKAVSBHZvdXQSHwoLYW1vdW50X3NhdHMYAiABKA'
         'NSCmFtb3VudFNhdHMSGAoHYWRkcmVzcxgDIAEoCVIHYWRkcmVzcxIbCglpc19jaGFuZ2UYBCAB'
         'KAhSCGlzQ2hhbmdlEhsKCWR1c3Rfc2F0cxgFIAEoA1IIZHVzdFNhdHMSFwoHaXNfbWluZRgGIA'
-        'EoCFIGaXNNaW5l');
+        'EoCFIGaXNNaW5lEhQKBXNwZW50GAcgASgIUgVzcGVudA==');
 
 @$core.Deprecated('Use bumpFeePlanDescriptor instead')
 const BumpFeePlan$json = {
