@@ -144,14 +144,15 @@ class BalanceManager {
 
   /// Syncs a group's watch-only wallet server-side (creating it from the
   /// Phase-1 descriptors if missing), persists the confirmed balance + utxo
-  /// count, then restores any new transaction history.
-  static Future<void> updateGroupBalance(MultisigGroup group) async {
+  /// count, then restores any new transaction history. Returns the pending
+  /// balance in BTC.
+  static Future<double> updateGroupBalance(MultisigGroup group) async {
     final lockKey = 'balance_${group.id}';
 
     return await FileOperationLock.withLock(lockKey, () async {
       final walletId = _walletReader.activeWalletId;
       if (walletId == null) {
-        return;
+        return 0.0;
       }
 
       final resp = await _multisigLounge.syncGroup(
@@ -162,13 +163,14 @@ class BalanceManager {
       final balanceBtc = resp.confirmedSats.toInt() / 100000000.0;
       await MultisigStorage.updateGroupBalance(group.id, balanceBtc, resp.utxoCount);
       await MultisigStorage.restoreTransactionHistory(group);
+      return resp.pendingSats.toInt() / 100000000.0;
     });
   }
 
-  static Future<void> updateAllGroupBalances(List<MultisigGroup> groups) async {
-    await Future.wait(
-      groups.map((group) => updateGroupBalance(group)),
-    );
+  /// Syncs each group. Returns the pending balance of each group id.
+  static Future<Map<String, double>> updateAllGroupBalances(List<MultisigGroup> groups) async {
+    final pending = await Future.wait(groups.map(updateGroupBalance));
+    return {for (final (i, group) in groups.indexed) group.id: pending[i]};
   }
 }
 
@@ -210,13 +212,17 @@ class MultisigStateManager extends ChangeNotifier {
       try {
         _groups = await MultisigStorage.loadGroups();
         Object? syncError;
+        var pending = <String, double>{};
         try {
-          await BalanceManager.updateAllGroupBalances(_groups);
+          pending = await BalanceManager.updateAllGroupBalances(_groups);
         } catch (e) {
           syncError = e;
         }
         // Read after the sync, which saves new balances and tx states.
-        _groups = await MultisigStorage.loadGroups();
+        _groups = [
+          for (final group in await MultisigStorage.loadGroups())
+            group.copyWith(pendingBalance: pending[group.id] ?? 0),
+        ];
         _transactions = await TransactionStorage.loadTransactions();
         if (syncError != null) {
           _setError(syncError.toString());
