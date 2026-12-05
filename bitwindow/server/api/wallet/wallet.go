@@ -1025,7 +1025,8 @@ func (s *Server) GetStats(ctx context.Context, c *pb.GetStatsRequest) (*pb.GetSt
 	var totalFees, feeTransactions int64
 	var newestBlock, newestPending *pb.WalletTransaction
 	for _, tx := range txs {
-		if tx.FeeSats > 0 {
+		// A transaction in no mempool pays no fee until the node takes it again.
+		if tx.FeeSats > 0 && !tx.NotInMempool {
 			totalFees += int64(tx.FeeSats)
 			feeTransactions++
 		}
