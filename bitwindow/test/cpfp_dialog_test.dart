@@ -114,9 +114,9 @@ void main() {
     GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
     GetIt.I.registerSingleton<TransactionProvider>(transactions);
     await registerTestDependencies();
-    GetIt.I.registerSingleton<AddressBookProvider>(AddressBookProvider());
     final walletReader = WalletReaderProvider(Directory.systemTemp)..activeWalletId = 'wallet-1';
     GetIt.I.registerSingleton<WalletReaderProvider>(walletReader);
+    GetIt.I.registerSingleton<AddressBookProvider>(AddressBookProvider());
   });
 
   tearDown(() async {

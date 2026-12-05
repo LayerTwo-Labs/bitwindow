@@ -54,8 +54,8 @@ void main() {
     GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator());
     GetIt.I.registerSingleton<TransactionProvider>(transactions);
     await registerTestDependencies();
-    GetIt.I.registerSingleton<AddressBookProvider>(AddressBookProvider());
     GetIt.I.registerSingleton<WalletReaderProvider>(WalletReaderProvider(Directory.systemTemp));
+    GetIt.I.registerSingleton<AddressBookProvider>(AddressBookProvider());
   });
 
   tearDown(() => GetIt.I.reset());

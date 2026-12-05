@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:sidechain_core/providers/network_scoped.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/gen/bitwindowd/v1/bitwindowd.pb.dart';
+import 'package:sidechain_core/providers/wallet_reader_provider.dart';
 import 'package:sidechain_core/rpcs/bitwindow_api.dart';
 
 /// The label of each address in [entries]. The first entry with a label wins.
@@ -21,6 +24,7 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
   }
 
   BitwindowRPC get bitwindowd => GetIt.I.get<BitwindowRPC>();
+  final WalletReaderProvider _walletReader = GetIt.I.get<WalletReaderProvider>();
 
   List<AddressBookEntry> _entries = [];
   List<AddressBookEntry> get entries => _entries;
@@ -31,20 +35,40 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
 
   String? error;
   bool _isFetching = false;
+  bool _fetchAgain = false;
+
+  /// The receive entries belong to this wallet.
+  String? _walletId;
 
   AddressBookProvider() {
+    _walletId = _walletReader.activeWalletId;
     bitwindowd.addListener(fetch);
+    _walletReader.addListener(_onWalletChanged);
     fetch();
+  }
+
+  void _onWalletChanged() {
+    if (_walletReader.activeWalletId == _walletId) {
+      return;
+    }
+    _walletId = _walletReader.activeWalletId;
+    clear();
+    unawaited(fetch());
   }
 
   Future<void> fetch() async {
     if (_isFetching) {
+      _fetchAgain = true;
       return;
     }
     _isFetching = true;
+    final walletId = _walletId;
 
     try {
       final response = await bitwindowd.bitwindowd.listAddressBook();
+      if (walletId != _walletId) {
+        return;
+      }
 
       if (_dataHasChanged(response)) {
         _entries = response;
@@ -57,6 +81,10 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
       }
     } finally {
       _isFetching = false;
+      if (_fetchAgain) {
+        _fetchAgain = false;
+        unawaited(fetch());
+      }
     }
   }
 
@@ -96,5 +124,12 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
     final result = await bitwindowd.bitwindowd.importLabels(jsonl);
     await fetch();
     return result;
+  }
+
+  @override
+  void dispose() {
+    bitwindowd.removeListener(fetch);
+    _walletReader.removeListener(_onWalletChanged);
+    super.dispose();
   }
 }
