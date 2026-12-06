@@ -1028,9 +1028,7 @@ func TestCoreBackendCreateCpfp(t *testing.T) {
 	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
 		return map[string]any{"vsize": parentVsize, "fees": map[string]any{"base": float64(parentFee) / 1e8}}, ""
 	})
-	fake.handle("listreceivedbyaddress", func(bitcoindCall) (any, string) {
-		return []map[string]any{{"address": childAddr, "amount": 0.0, "txids": []string{}}}, ""
-	})
+	fake.handle("getrawchangeaddress", func(bitcoindCall) (any, string) { return childAddr, "" })
 	var builtOutputs []map[string]any
 	fake.handle("createrawtransaction", func(c bitcoindCall) (any, string) {
 		require.NoError(t, json.Unmarshal(c.Params[1], &builtOutputs))
@@ -1048,6 +1046,11 @@ func TestCoreBackendCreateCpfp(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "child-txid", childTxid)
+
+	// The child pays the wallet back as change, so a fee bump of the child can
+	// take the fee from its output. A receive address leaves it no change.
+	require.Len(t, fake.callsFor("getrawchangeaddress"), 1)
+	assert.Empty(t, fake.callsFor("getnewaddress"))
 
 	// The parent is unconfirmed: listunspent MUST be called with minconf 0, or
 	// the default (1) hides it.
@@ -1101,9 +1104,7 @@ func TestCoreBackendCreateCpfpPaysForUnconfirmedAncestors(t *testing.T) {
 			grandTxid: map[string]any{"vsize": txVsize, "fees": map[string]any{"base": float64(txFee) / 1e8}, "depends": []string{}},
 		}, ""
 	})
-	fake.handle("listreceivedbyaddress", func(bitcoindCall) (any, string) {
-		return []map[string]any{{"address": childAddr, "amount": 0.0, "txids": []string{}}}, ""
-	})
+	fake.handle("getrawchangeaddress", func(bitcoindCall) (any, string) { return childAddr, "" })
 	var builtOutputs []map[string]any
 	fake.handle("createrawtransaction", func(c bitcoindCall) (any, string) {
 		require.NoError(t, json.Unmarshal(c.Params[1], &builtOutputs))
@@ -1161,9 +1162,7 @@ func TestCoreBackendCreateCpfpBip47Parent(t *testing.T) {
 	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
 		return map[string]any{"vsize": parentVsize, "fees": map[string]any{"base": float64(parentFee) / 1e8}}, ""
 	})
-	fake.handle("listreceivedbyaddress", func(bitcoindCall) (any, string) {
-		return []map[string]any{{"address": childAddr, "amount": 0.0, "txids": []string{}}}, ""
-	})
+	fake.handle("getrawchangeaddress", func(bitcoindCall) (any, string) { return childAddr, "" })
 	var builtOutputs []map[string]any
 	fake.handle("createrawtransaction", func(c bitcoindCall) (any, string) {
 		require.NoError(t, json.Unmarshal(c.Params[1], &builtOutputs))
@@ -1241,14 +1240,8 @@ func TestCoreBackendCreateCpfpTaproot(t *testing.T) {
 		return map[string]any{"vsize": parentVsize, "fees": map[string]any{"base": float64(parentFee) / 1e8}}, ""
 	})
 	var requestedAddressType string
-	fake.handle("listreceivedbyaddress", func(bitcoindCall) (any, string) {
-		// No reusable unused address => forces a getnewaddress with the kind.
-		return []map[string]any{}, ""
-	})
-	fake.handle("getnewaddress", func(c bitcoindCall) (any, string) {
-		if len(c.Params) >= 2 {
-			requestedAddressType = mustString(t, c.Params[1])
-		}
+	fake.handle("getrawchangeaddress", func(c bitcoindCall) (any, string) {
+		requestedAddressType = mustString(t, c.Params[0])
 		return taprootAddr, ""
 	})
 	var builtOutputs []map[string]any
@@ -1342,6 +1335,7 @@ func TestCoreBackendCpfpBase58Kinds(t *testing.T) {
 				calledGetNewAddress = true
 				return childAddr, ""
 			})
+			fake.handle("getrawchangeaddress", func(bitcoindCall) (any, string) { return childAddr, "" })
 			var builtOutputs []map[string]any
 			fake.handle("createrawtransaction", func(c bitcoindCall) (any, string) {
 				require.NoError(t, json.Unmarshal(c.Params[1], &builtOutputs))

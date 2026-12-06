@@ -2370,6 +2370,15 @@ func TestElectrumCreateCpfpPackageRate(t *testing.T) {
 	childFee := parentValue - tx.TxOut[0].Value
 	require.Positive(t, childFee)
 
+	// The child pays the wallet back as change, so a fee bump of the child can
+	// take the fee from its output.
+	_, outAddrs, _, err := txscript.ExtractPkScriptAddrs(tx.TxOut[0].PkScript, &chaincfg.SigNetParams)
+	require.NoError(t, err)
+	require.Len(t, outAddrs, 1)
+	owned, err := p.OwnedAddresses(ctx, w.ID, []string{outAddrs[0].EncodeAddress()})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]bool{outAddrs[0].EncodeAddress(): true}, owned, "child output must be a change address")
+
 	childVsize := computeVsize(&tx)
 	packageRate := float64(parentFee+childFee) / float64(parentVsize+childVsize)
 	assert.GreaterOrEqual(t, packageRate, float64(targetRate),

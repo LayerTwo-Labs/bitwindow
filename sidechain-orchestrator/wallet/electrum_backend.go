@@ -2233,12 +2233,10 @@ func (p *ElectrumBackend) CreateCpfp(ctx context.Context, walletID string, req C
 		return "", connect.NewError(connect.CodeInvalidArgument, preview.Reason)
 	}
 
+	// The child pays the wallet back on the change branch, so a later fee bump
+	// of the child takes the fee from that output.
 	w := p.svc.GetWalletByID(walletID)
-	issued, err := p.svc.issuedIndex(ctx, p.svc.Network(), walletID, w.scriptKind())
-	if err != nil {
-		return "", err
-	}
-	childAddr, err := p.nextUnusedAddrFromScan(walletID, scan, w.scriptKind(), false, issued)
+	childAddr, err := p.nextUnusedAddrFromScan(walletID, scan, w.scriptKind(), true, 0)
 	if err != nil {
 		return "", fmt.Errorf("derive child address: %w", err)
 	}
