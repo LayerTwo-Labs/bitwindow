@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
 
@@ -52,6 +53,8 @@ class _SailTooltipState extends State<SailTooltip> with SingleTickerProviderStat
   late final AnimationController _controller;
   bool _placeAbove = false;
   bool _hovered = false;
+  double _targetCenterX = 0;
+  double _overlayWidth = 0;
 
   bool get _empty => widget.message.isEmpty && widget.title == null;
 
@@ -135,6 +138,8 @@ class _SailTooltipState extends State<SailTooltip> with SingleTickerProviderStat
     final overlayBox = overlay.context.findRenderObject() as RenderBox?;
     final overlayHeight = overlayBox?.size.height ?? 0;
     final topLeftGlobal = renderBox.localToGlobal(Offset.zero, ancestor: overlayBox);
+    _overlayWidth = overlayBox?.size.width ?? 0;
+    _targetCenterX = topLeftGlobal.dx + size.width / 2;
 
     switch (widget.position) {
       case SailTooltipPosition.above:
@@ -214,10 +219,12 @@ class _SailTooltipState extends State<SailTooltip> with SingleTickerProviderStat
       painter: _ArrowPainter(color: background, pointsDown: _placeAbove),
     );
 
+    final shifted = _InsideOverlay(targetCenterX: _targetCenterX, overlayWidth: _overlayWidth, child: bubble);
+
     final content = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
-      children: _placeAbove ? [bubble, if (widget.showArrow) arrow] : [if (widget.showArrow) arrow, bubble],
+      children: _placeAbove ? [shifted, if (widget.showArrow) arrow] : [if (widget.showArrow) arrow, shifted],
     );
 
     return Positioned(
@@ -281,6 +288,74 @@ class _SailTooltipState extends State<SailTooltip> with SingleTickerProviderStat
       ),
     );
   }
+}
+
+const _overlayMargin = 8.0;
+
+/// Paints the bubble moved sideways so that it stays inside the overlay. The arrow keeps its place under the target.
+class _InsideOverlay extends SingleChildRenderObjectWidget {
+  final double targetCenterX;
+  final double overlayWidth;
+
+  const _InsideOverlay({required this.targetCenterX, required this.overlayWidth, required super.child});
+
+  @override
+  _RenderInsideOverlay createRenderObject(BuildContext context) => _RenderInsideOverlay(targetCenterX, overlayWidth);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderInsideOverlay renderObject) {
+    renderObject
+      ..targetCenterX = targetCenterX
+      ..overlayWidth = overlayWidth;
+  }
+}
+
+class _RenderInsideOverlay extends RenderProxyBox {
+  _RenderInsideOverlay(this._targetCenterX, this._overlayWidth);
+
+  double _targetCenterX;
+  set targetCenterX(double value) {
+    if (value != _targetCenterX) {
+      _targetCenterX = value;
+      markNeedsPaint();
+    }
+  }
+
+  double _overlayWidth;
+  set overlayWidth(double value) {
+    if (value != _overlayWidth) {
+      _overlayWidth = value;
+      markNeedsPaint();
+    }
+  }
+
+  double get shift => _insideOverlayShift(
+    targetCenterX: _targetCenterX,
+    width: size.width,
+    overlayWidth: _overlayWidth,
+  );
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (child != null) {
+      context.paintChild(child!, offset + Offset(shift, 0));
+    }
+  }
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) {
+    transform.translateByDouble(shift, 0, 0, 1);
+  }
+}
+
+/// The sideways move that keeps a box of [width], centred on [targetCenterX], inside an overlay of [overlayWidth].
+double _insideOverlayShift({required double targetCenterX, required double width, required double overlayWidth}) {
+  final left = targetCenterX - width / 2;
+  final maxLeft = overlayWidth - _overlayMargin - width;
+  if (maxLeft < _overlayMargin) {
+    return _overlayMargin - left;
+  }
+  return left.clamp(_overlayMargin, maxLeft) - left;
 }
 
 class _ArrowPainter extends CustomPainter {
