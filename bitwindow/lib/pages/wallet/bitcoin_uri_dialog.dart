@@ -4,7 +4,10 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 class BitcoinURIDialog extends StatefulWidget {
-  const BitcoinURIDialog({super.key});
+  /// The network the address of the URI must be of.
+  final BitcoinNetwork network;
+
+  const BitcoinURIDialog({super.key, required this.network});
 
   @override
   State<BitcoinURIDialog> createState() => _BitcoinURIDialogState();
@@ -31,7 +34,7 @@ class _BitcoinURIDialogState extends State<BitcoinURIDialog> {
     }
     try {
       setState(() {
-        _parsedURI = BitcoinURI.parse(_controller.text);
+        _parsedURI = BitcoinURI.parseFor(_controller.text, widget.network);
         _error = null;
       });
     } on FormatException catch (e) {

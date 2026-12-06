@@ -1,4 +1,5 @@
-import 'package:sidechain_core/bitcoin.dart';
+import 'package:bitwindow/utils/bitcoin_address.dart';
+import 'package:sidechain_core/sidechain_core.dart';
 
 final _bip21AmountPattern = RegExp(r'^\d+(\.\d{0,8})?$|^\.\d{1,8}$');
 final _addressPattern = RegExp(r'^[A-Za-z0-9]+$');
@@ -39,7 +40,7 @@ class BitcoinURI {
   /// Throws FormatException if URI is invalid
   static BitcoinURI parse(String text) {
     var uri = text.trim();
-    if (!uri.toLowerCase().startsWith('bitcoin:')) {
+    if (!hasScheme(uri)) {
       throw const FormatException('Not a bitcoin URI');
     }
     // Some wallets write the scheme as a web link.
@@ -97,6 +98,18 @@ class BitcoinURI {
         ),
     );
   }
+
+  /// Parses [text] as [parse] does, and refuses an address that is not of [network].
+  static BitcoinURI parseFor(String text, BitcoinNetwork network) {
+    final uri = parse(text);
+    if (addressError(uri.address, network) case final error?) {
+      throw FormatException(error);
+    }
+    return uri;
+  }
+
+  /// True when [text] starts with the bitcoin: scheme.
+  static bool hasScheme(String text) => text.trimLeft().toLowerCase().startsWith('bitcoin:');
 
   /// The BIP-0021 URI for this request. A request with no amount, label or message is the plain address.
   String format() {

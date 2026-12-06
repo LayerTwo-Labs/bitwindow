@@ -1,7 +1,7 @@
 import 'package:bitwindow/pages/wallet/wallet_send.dart';
 import 'package:bitwindow/utils/bitcoin_uri.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sidechain_core/bitcoin.dart';
+import 'package:sidechain_core/sidechain_core.dart';
 
 const _address = 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
 
@@ -61,6 +61,21 @@ void main() {
       expect(
         () => BitcoinURI.parse('bitcoin:$_address?label=%zz'),
         throwsA(isA<FormatException>().having((e) => e.message, 'message', 'Invalid percent encoding')),
+      );
+    });
+  });
+
+  group('BitcoinURI.parseFor', () {
+    test('an address of the network parses', () {
+      final uri = BitcoinURI.parseFor('bitcoin:$_address?amount=0.001', BitcoinNetwork.BITCOIN_NETWORK_MAINNET);
+      expect(uri.address, _address);
+      expect(uri.amountSats, 100000);
+    });
+
+    test('an address of another network is a format error', () {
+      expect(
+        () => BitcoinURI.parseFor('bitcoin:$_address', BitcoinNetwork.BITCOIN_NETWORK_REGTEST),
+        throwsA(isA<FormatException>().having((e) => e.message, 'message', '$_address is not a Regtest address')),
       );
     });
   });

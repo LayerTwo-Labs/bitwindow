@@ -19,7 +19,7 @@ void main() {
   });
 
   testWidgets('a long address wraps, and no part of it is cut off', (tester) async {
-    await tester.pumpSailPage(const Center(child: BitcoinURIDialog()));
+    await tester.pumpSailPage(const Center(child: BitcoinURIDialog(network: BitcoinNetwork.BITCOIN_NETWORK_MAINNET)));
     await tester.enterText(find.byType(EditableText), 'bitcoin:$_address?amount=1.23&label=Rent');
     await tester.pump();
 
@@ -33,7 +33,7 @@ void main() {
     expect(tester.getSize(line).height, greaterThan(tester.getSize(find.text('Amount: 1.2300,0000 BTC')).height));
   });
   testWidgets('an error shows its message only', (tester) async {
-    await tester.pumpSailPage(const Center(child: BitcoinURIDialog()));
+    await tester.pumpSailPage(const Center(child: BitcoinURIDialog(network: BitcoinNetwork.BITCOIN_NETWORK_MAINNET)));
 
     await tester.enterText(find.byType(EditableText), 'hello');
     await tester.pump();
@@ -43,7 +43,7 @@ void main() {
   });
 
   testWidgets('an empty field shows no error', (tester) async {
-    await tester.pumpSailPage(const Center(child: BitcoinURIDialog()));
+    await tester.pumpSailPage(const Center(child: BitcoinURIDialog(network: BitcoinNetwork.BITCOIN_NETWORK_MAINNET)));
 
     await tester.enterText(find.byType(EditableText), 'hello');
     await tester.pump();
@@ -55,7 +55,7 @@ void main() {
   });
 
   testWidgets('a URI with a bad address disables Use', (tester) async {
-    await tester.pumpSailPage(const Center(child: BitcoinURIDialog()));
+    await tester.pumpSailPage(const Center(child: BitcoinURIDialog(network: BitcoinNetwork.BITCOIN_NETWORK_MAINNET)));
 
     await tester.enterText(find.byType(EditableText), 'bitcoin://not an address');
     await tester.pump();
@@ -65,7 +65,7 @@ void main() {
   });
 
   testWidgets('A malformed URI amount disables Use', (tester) async {
-    await tester.pumpSailPage(const Center(child: BitcoinURIDialog()));
+    await tester.pumpSailPage(const Center(child: BitcoinURIDialog(network: BitcoinNetwork.BITCOIN_NETWORK_MAINNET)));
 
     final input = find.byType(EditableText);
     final use = find.widgetWithText(SailButton, 'Use');
@@ -80,7 +80,7 @@ void main() {
   });
 
   testWidgets('the parsed fields sit in a grey box over one full-width Use button', (tester) async {
-    await tester.pumpSailPage(const Center(child: BitcoinURIDialog()));
+    await tester.pumpSailPage(const Center(child: BitcoinURIDialog(network: BitcoinNetwork.BITCOIN_NETWORK_MAINNET)));
     await tester.enterText(find.byType(EditableText), 'bitcoin:$_address?amount=1.23&label=Rent');
     await tester.pump();
 
@@ -90,5 +90,27 @@ void main() {
     expect(use.top, greaterThan(tester.getRect(box).bottom));
     expect(use.width, closeTo(tester.getRect(box).width, 1));
     expect(find.byWidgetPredicate((w) => w is SailIconBoxButton && w.icon == SailSVGAsset.x), findsOneWidget);
+  });
+
+  testWidgets('an address of another network shows an error and disables Use', (tester) async {
+    await tester.pumpSailPage(const Center(child: BitcoinURIDialog(network: BitcoinNetwork.BITCOIN_NETWORK_REGTEST)));
+    await tester.enterText(find.byType(EditableText), 'bitcoin:$_address?amount=0.001');
+    await tester.pump();
+
+    expect(find.text('$_address is not a Regtest address'), findsOneWidget);
+    expect(find.byKey(const Key('bitcoin-uri-parsed')), findsNothing);
+    expect(tester.widget<SailButton>(find.widgetWithText(SailButton, 'Use')).disabled, isTrue);
+  });
+
+  testWidgets('an address with a bad checksum shows an error', (tester) async {
+    await tester.pumpSailPage(const Center(child: BitcoinURIDialog(network: BitcoinNetwork.BITCOIN_NETWORK_MAINNET)));
+    await tester.enterText(
+      find.byType(EditableText),
+      'bitcoin:${_address.replaceRange(_address.length - 1, null, 'q')}',
+    );
+    await tester.pump();
+
+    expect(find.text('Invalid address'), findsOneWidget);
+    expect(tester.widget<SailButton>(find.widgetWithText(SailButton, 'Use')).disabled, isTrue);
   });
 }
