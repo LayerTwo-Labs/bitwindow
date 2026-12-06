@@ -59,7 +59,10 @@ mlpb.GroupData multisigGroupToProto(MultisigGroup group) {
 
 /// Retained for API compatibility. No-op now that storage is backend-owned.
 class FileOperationLock {
-  static Future<T> withLock<T>(String lockKey, Future<T> Function() operation) async {
+  static Future<T> withLock<T>(
+    String lockKey,
+    Future<T> Function() operation,
+  ) async {
     return await operation();
   }
 }
@@ -85,7 +88,9 @@ class TransactionStatusManager {
     }
 
     if (!_isValidStatusTransition(transaction.status, newStatus)) {
-      throw Exception('Invalid status transition from ${transaction.status} to $newStatus');
+      throw Exception(
+        'Invalid status transition from ${transaction.status} to $newStatus',
+      );
     }
 
     final updatedTransaction = transaction.copyWith(
@@ -106,12 +111,20 @@ class TransactionStatusManager {
     }
 
     const validTransitions = {
-      TxStatus.needsSignatures: [TxStatus.awaitingSignedPSBTs, TxStatus.readyToCombine, TxStatus.voided],
+      TxStatus.needsSignatures: [
+        TxStatus.awaitingSignedPSBTs,
+        TxStatus.readyToCombine,
+        TxStatus.voided,
+      ],
       TxStatus.awaitingSignedPSBTs: [TxStatus.readyToCombine, TxStatus.voided],
       // Combine+finalize+broadcast is one atomic orchestrator call, so a
       // readyToCombine tx jumps straight to broadcasted. readyForBroadcast stays
       // reachable from the single-shot signing path (psbt coordinator).
-      TxStatus.readyToCombine: [TxStatus.broadcasted, TxStatus.readyForBroadcast, TxStatus.voided],
+      TxStatus.readyToCombine: [
+        TxStatus.broadcasted,
+        TxStatus.readyForBroadcast,
+        TxStatus.voided,
+      ],
       TxStatus.readyForBroadcast: [TxStatus.broadcasted, TxStatus.voided],
       TxStatus.broadcasted: [TxStatus.confirmed, TxStatus.voided],
       TxStatus.confirmed: [TxStatus.completed],
@@ -161,14 +174,20 @@ class BalanceManager {
       );
 
       final balanceBtc = resp.confirmedSats.toInt() / 100000000.0;
-      await MultisigStorage.updateGroupBalance(group.id, balanceBtc, resp.utxoCount);
+      await MultisigStorage.updateGroupBalance(
+        group.id,
+        balanceBtc,
+        resp.utxoCount,
+      );
       await MultisigStorage.restoreTransactionHistory(group);
       return resp.pendingSats.toInt() / 100000000.0;
     });
   }
 
   /// Syncs each group. Returns the pending balance of each group id.
-  static Future<Map<String, double>> updateAllGroupBalances(List<MultisigGroup> groups) async {
+  static Future<Map<String, double>> updateAllGroupBalances(
+    List<MultisigGroup> groups,
+  ) async {
     final pending = await Future.wait(groups.map(updateGroupBalance));
     return {for (final (i, group) in groups.indexed) group.id: pending[i]};
   }
@@ -204,37 +223,43 @@ class MultisigStateManager extends ChangeNotifier {
     notifyListeners();
   }
 
+  int _refreshes = 0;
+
+  /// Reads the groups and transactions. A read that a newer read overtakes shows nothing.
   Future<void> refreshData() async {
-    return await FileOperationLock.withLock('state_refresh', () async {
-      _setLoading(true);
-      _clearError();
+    final refresh = ++_refreshes;
+    _setLoading(true);
 
+    List<MultisigGroup>? groups;
+    List<MultisigTransaction>? transactions;
+    Object? error;
+    try {
+      final stored = await MultisigStorage.loadGroups();
+      var pending = <String, double>{};
       try {
-        _groups = await MultisigStorage.loadGroups();
-        Object? syncError;
-        var pending = <String, double>{};
-        try {
-          pending = await BalanceManager.updateAllGroupBalances(_groups);
-        } catch (e) {
-          syncError = e;
-        }
-        // Read after the sync, which saves new balances and tx states.
-        _groups = [
-          for (final group in await MultisigStorage.loadGroups())
-            group.copyWith(pendingBalance: pending[group.id] ?? 0),
-        ];
-        _transactions = await TransactionStorage.loadTransactions();
-        if (syncError != null) {
-          _setError(syncError.toString());
-        }
+        pending = await BalanceManager.updateAllGroupBalances(stored);
       } catch (e) {
-        _setError(e.toString());
-      } finally {
-        _setLoading(false);
+        error = e;
       }
+      // Read after the sync, which saves new balances and tx states.
+      groups = [
+        for (final group in await MultisigStorage.loadGroups()) group.copyWith(pendingBalance: pending[group.id] ?? 0),
+      ];
+      transactions = await TransactionStorage.loadTransactions();
+    } catch (e) {
+      error = e;
+    }
 
-      notifyListeners();
-    });
+    if (refresh != _refreshes) {
+      return;
+    }
+    if (groups != null && transactions != null) {
+      _groups = groups;
+      _transactions = transactions;
+    }
+    _errorMessage = error?.toString();
+    _setLoading(false);
+    notifyListeners();
   }
 
   Future<void> addGroup(MultisigGroup group) async {
@@ -270,8 +295,6 @@ class MultisigStateManager extends ChangeNotifier {
   }
 
   void _setLoading(bool loading) => _isLoading = loading;
-  void _clearError() => _errorMessage = null;
-  void _setError(String error) => _errorMessage = error;
 }
 
 class SigningCoordinator extends ChangeNotifier {
@@ -337,8 +360,12 @@ class MultisigLogger {
 }
 
 class MultisigDescriptorBuilder {
-  static Future<MultisigDescriptors> buildWatchOnlyDescriptors(MultisigGroup group) async {
-    final resp = await _multisigLounge.buildDescriptors(_groupToLoungeProto(group));
+  static Future<MultisigDescriptors> buildWatchOnlyDescriptors(
+    MultisigGroup group,
+  ) async {
+    final resp = await _multisigLounge.buildDescriptors(
+      _groupToLoungeProto(group),
+    );
     return MultisigDescriptors(
       receive: resp.receiveDescriptor,
       change: resp.changeDescriptor,
@@ -350,10 +377,7 @@ class MultisigDescriptors {
   final String receive;
   final String change;
 
-  const MultisigDescriptors({
-    required this.receive,
-    required this.change,
-  });
+  const MultisigDescriptors({required this.receive, required this.change});
 }
 
 class SigningResult {
@@ -414,7 +438,9 @@ class TransactionStorage {
     }
   }
 
-  static Future<void> saveTransactions(List<MultisigTransaction> transactions) async {
+  static Future<void> saveTransactions(
+    List<MultisigTransaction> transactions,
+  ) async {
     for (final tx in transactions) {
       await saveTransaction(tx);
     }
@@ -427,7 +453,9 @@ class TransactionStorage {
   }
 
   /// Saves each transaction, then notifies one time, so a batch starts one refresh.
-  static Future<void> saveChangedTransactions(List<MultisigTransaction> transactions) async {
+  static Future<void> saveChangedTransactions(
+    List<MultisigTransaction> transactions,
+  ) async {
     if (transactions.isEmpty) {
       return;
     }
@@ -439,7 +467,9 @@ class TransactionStorage {
 
   static MultisigTransactionNotifier get notifier => _notifier;
 
-  static Future<MultisigTransaction?> getTransaction(String transactionId) async {
+  static Future<MultisigTransaction?> getTransaction(
+    String transactionId,
+  ) async {
     try {
       final pb = await _api.getTransaction(transactionId);
       return _protoToTransaction(pb);
@@ -451,7 +481,9 @@ class TransactionStorage {
     }
   }
 
-  static Future<List<MultisigTransaction>> getTransactionsForGroup(String groupId) async {
+  static Future<List<MultisigTransaction>> getTransactionsForGroup(
+    String groupId,
+  ) async {
     final pbTxns = await _api.listTransactions(groupId: groupId);
     return pbTxns.map(_protoToTransaction).toList();
   }
@@ -489,7 +521,10 @@ class TransactionStorage {
       orElse: () => throw Exception('Group not found: ${transaction.groupId}'),
     );
 
-    final isActuallySigned = await PSBTValidator.hasAnySignatures(signedPSBT, group.n);
+    final isActuallySigned = await PSBTValidator.hasAnySignatures(
+      signedPSBT,
+      group.n,
+    );
 
     final updatedKeyPSBTs = transaction.keyPSBTs.map((keyPSBT) {
       if (keyPSBT.keyId == keyId) {
@@ -523,7 +558,12 @@ class TransactionStorage {
     await saveTransaction(updatedTransaction);
 
     if (isOwnedKey == true) {
-      await _storePSBTInGroup(transactionId, keyId, transaction.initialPSBT, signedPSBT);
+      await _storePSBTInGroup(
+        transactionId,
+        keyId,
+        transaction.initialPSBT,
+        signedPSBT,
+      );
     }
   }
 
@@ -540,8 +580,12 @@ class TransactionStorage {
       if (group.transactionIds.contains(transactionId)) {
         final updatedKeys = group.keys.map((key) {
           if (key.xpub == keyId && key.isWallet) {
-            final currentActivePSBTs = Map<String, String>.from(key.activePSBTs ?? {});
-            final currentInitialPSBTs = Map<String, String>.from(key.initialPSBTs ?? {});
+            final currentActivePSBTs = Map<String, String>.from(
+              key.activePSBTs ?? {},
+            );
+            final currentInitialPSBTs = Map<String, String>.from(
+              key.initialPSBTs ?? {},
+            );
 
             currentActivePSBTs[transactionId] = signedPSBT;
             currentInitialPSBTs[transactionId] = initialPSBT;
@@ -578,8 +622,12 @@ class TransactionStorage {
             if (key.isWallet &&
                 (key.activePSBTs?.containsKey(transactionId) == true ||
                     key.initialPSBTs?.containsKey(transactionId) == true)) {
-              final currentActivePSBTs = Map<String, String>.from(key.activePSBTs ?? {});
-              final currentInitialPSBTs = Map<String, String>.from(key.initialPSBTs ?? {});
+              final currentActivePSBTs = Map<String, String>.from(
+                key.activePSBTs ?? {},
+              );
+              final currentInitialPSBTs = Map<String, String>.from(
+                key.initialPSBTs ?? {},
+              );
 
               currentActivePSBTs.remove(transactionId);
               currentInitialPSBTs.remove(transactionId);
@@ -639,7 +687,10 @@ class TransactionStorage {
     final keyPSBTs = List<KeyPSBTStatus>.from(transaction.keyPSBTs)..removeWhere((k) => !isMember(k.keyId));
     final existingIndex = keyPSBTs.indexWhere((k) => k.keyId == keyId);
 
-    final actualSignedStatus = await PSBTValidator.hasAnySignatures(psbt, group.n);
+    final actualSignedStatus = await PSBTValidator.hasAnySignatures(
+      psbt,
+      group.n,
+    );
 
     final newKeyPSBT = KeyPSBTStatus(
       keyId: keyId,
@@ -667,7 +718,9 @@ class TransactionStorage {
 
   // ─── Proto ↔ Model converters ─────────────────────────────────────
 
-  static MultisigTransaction _protoToTransaction(multisigpb.MultisigTransaction pb) {
+  static MultisigTransaction _protoToTransaction(
+    multisigpb.MultisigTransaction pb,
+  ) {
     return MultisigTransaction(
       id: pb.id,
       groupId: pb.groupId,
@@ -708,7 +761,9 @@ class TransactionStorage {
     );
   }
 
-  static multisigpb.MultisigTransaction _transactionToProto(MultisigTransaction tx) {
+  static multisigpb.MultisigTransaction _transactionToProto(
+    MultisigTransaction tx,
+  ) {
     return multisigpb.MultisigTransaction(
       id: tx.id,
       groupId: tx.groupId,
@@ -812,7 +867,9 @@ class WalletRPCManager {
       try {
         await loadWallet(walletName);
       } catch (e) {
-        throw Exception('Wallet $walletName does not exist and could not be loaded: $e');
+        throw Exception(
+          'Wallet $walletName does not exist and could not be loaded: $e',
+        );
       }
     }
 
@@ -836,18 +893,34 @@ class WalletRPCManager {
     }
   }
 
-  Future<T> callWalletRPC<T>(String walletName, String method, List<dynamic> params) async {
-    final result = await bitcoindRpcCall(method, params: params, wallet: walletName);
+  Future<T> callWalletRPC<T>(
+    String walletName,
+    String method,
+    List<dynamic> params,
+  ) async {
+    final result = await bitcoindRpcCall(
+      method,
+      params: params,
+      wallet: walletName,
+    );
     return result as T;
   }
 
   Future<Map<String, dynamic>> getWalletInfo(String walletName) async {
     return await withWallet<Map<String, dynamic>>(walletName, () async {
-      return await callWalletRPC<Map<String, dynamic>>(walletName, 'getwalletinfo', []);
+      return await callWalletRPC<Map<String, dynamic>>(
+        walletName,
+        'getwalletinfo',
+        [],
+      );
     });
   }
 
-  Future<String> getNewAddress(String walletName, {String? label, String? addressType}) async {
+  Future<String> getNewAddress(
+    String walletName, {
+    String? label,
+    String? addressType,
+  }) async {
     return await withWallet<String>(walletName, () async {
       final params = <dynamic>[];
       if (label != null) {
@@ -875,7 +948,18 @@ class MultisigStorage {
   static MultisigAPI get _api => GetIt.I.get<BitwindowRPC>().multisig;
   static WalletReaderProvider get _walletReader => GetIt.I<WalletReaderProvider>();
 
+  /// The groups, with [MultisigKey.isWallet] set for the keys of the active wallet.
   static Future<List<MultisigGroup>> loadGroups() async {
+    final groups = await _storedGroups();
+    final walletId = _walletReader.activeWalletId;
+    if (walletId == null) {
+      return [for (final group in groups) _withoutWalletKeys(group)];
+    }
+    return Future.wait(groups.map((group) => groupForWallet(group, walletId)));
+  }
+
+  /// The groups as saved. The key flags belong to the wallet that saved them last.
+  static Future<List<MultisigGroup>> _storedGroups() async {
     try {
       final pbGroups = await _api.listGroups();
       return pbGroups.map(_protoToGroup).toList();
@@ -884,13 +968,24 @@ class MultisigStorage {
     }
   }
 
-  static Future<MultisigGroup> groupForWallet(MultisigGroup group, String walletId) async {
+  static MultisigGroup _withoutWalletKeys(MultisigGroup group) => group.keys.any((key) => key.isWallet)
+      ? group.copyWith(
+          keys: [for (final key in group.keys) key.copyWith(isWallet: false)],
+        )
+      : group;
+
+  static Future<MultisigGroup> groupForWallet(
+    MultisigGroup group,
+    String walletId,
+  ) async {
     final result = await _multisigLounge.findWalletKeys(
       group: multisigGroupToProto(group),
       walletId: walletId,
     );
     final owned = result.walletKeyIndices.toSet();
-    if (group.keys.indexed.every((entry) => entry.$2.isWallet == owned.contains(entry.$1))) {
+    if (group.keys.indexed.every(
+      (entry) => entry.$2.isWallet == owned.contains(entry.$1),
+    )) {
       return group;
     }
     return group.copyWith(
@@ -906,16 +1001,17 @@ class MultisigStorage {
     }
   }
 
-  static Future<void> updateGroupBalance(String groupId, double balance, int utxoCount) async {
-    final groups = await loadGroups();
+  static Future<void> updateGroupBalance(
+    String groupId,
+    double balance,
+    int utxoCount,
+  ) async {
+    final groups = await _storedGroups();
     final groupIndex = groups.indexWhere((g) => g.id == groupId);
 
     if (groupIndex != -1) {
       final group = groups[groupIndex];
-      final updatedGroup = group.copyWith(
-        balance: balance,
-        utxos: utxoCount,
-      );
+      final updatedGroup = group.copyWith(balance: balance, utxos: utxoCount);
       await _api.saveGroup(_groupToProto(updatedGroup));
     }
   }
@@ -972,7 +1068,11 @@ class MultisigStorage {
         for (final row in rows)
           if (row.txid?.isNotEmpty ?? false) row.txid!: row,
       };
-      final drafts = rows.where((r) => (r.txid?.isEmpty ?? true) && r.status != TxStatus.voided).toList();
+      final drafts = rows
+          .where(
+            (r) => (r.txid?.isEmpty ?? true) && r.status != TxStatus.voided,
+          )
+          .toList();
       final changed = <MultisigTransaction>[];
       for (final tx in resp.transactions) {
         final existingTx = byTxid[tx.txid];
@@ -992,7 +1092,13 @@ class MultisigStorage {
         if (existingTx.status != status ||
             existingTx.confirmations != tx.confirmations ||
             existingTx.fee != restoredFee) {
-          changed.add(existingTx.copyWith(status: status, confirmations: tx.confirmations, fee: restoredFee));
+          changed.add(
+            existingTx.copyWith(
+              status: status,
+              confirmations: tx.confirmations,
+              fee: restoredFee,
+            ),
+          );
         }
       }
       final spentCoins = {
@@ -1001,7 +1107,9 @@ class MultisigStorage {
             for (final i in tx.inputs) _outpoint(i.txid, i.vout),
       };
       for (final draft in drafts) {
-        if (draft.inputs.any((i) => spentCoins.contains(_outpoint(i.txid, i.vout)))) {
+        if (draft.inputs.any(
+          (i) => spentCoins.contains(_outpoint(i.txid, i.vout)),
+        )) {
           changed.add(draft.copyWith(status: TxStatus.voided));
         }
       }
@@ -1019,7 +1127,10 @@ class MultisigStorage {
   static String _outpoint(String txid, int vout) => '$txid:$vout';
 
   /// The unsent draft that [tx] is: the same coins, payee and amount. A cosigner signed and sent it.
-  static MultisigTransaction? _draftOf(List<MultisigTransaction> drafts, mlpb.MultisigHistoryTx tx) {
+  static MultisigTransaction? _draftOf(
+    List<MultisigTransaction> drafts,
+    mlpb.MultisigHistoryTx tx,
+  ) {
     if (tx.status == 'conflicted' || tx.isDeposit || tx.inputs.isEmpty) {
       return null;
     }
@@ -1029,7 +1140,10 @@ class MultisigStorage {
           (d) =>
               d.destination == tx.destination &&
               (d.amount * 100000000).round() == tx.amountSats.toInt() &&
-              setEquals(d.inputs.map((i) => _outpoint(i.txid, i.vout)).toSet(), spent),
+              setEquals(
+                d.inputs.map((i) => _outpoint(i.txid, i.vout)).toSet(),
+                spent,
+              ),
         )
         .firstOrNull;
   }
@@ -1054,7 +1168,12 @@ class MultisigStorage {
           if (k.isSigned || tx.signatureCount < group.m)
             k
           else
-            KeyPSBTStatus(keyId: k.keyId, psbt: null, isSigned: true, signedAt: time),
+            KeyPSBTStatus(
+              keyId: k.keyId,
+              psbt: null,
+              isSigned: true,
+              signedAt: time,
+            ),
       ],
     );
   }
@@ -1083,10 +1202,25 @@ class MultisigStorage {
       groupId: group.id,
       initialPSBT: '',
       keyPSBTs: group.keys
-          .map((key) => KeyPSBTStatus(keyId: key.xpub, psbt: null, isSigned: isSigned, signedAt: signedAt))
+          .map(
+            (key) => KeyPSBTStatus(
+              keyId: key.xpub,
+              psbt: null,
+              isSigned: isSigned,
+              signedAt: signedAt,
+            ),
+          )
           .toList(),
       inputs: tx.inputs
-          .map((i) => UtxoInfo(txid: i.txid, vout: i.vout, amount: 0.0, confirmations: tx.confirmations, address: ''))
+          .map(
+            (i) => UtxoInfo(
+              txid: i.txid,
+              vout: i.vout,
+              amount: 0.0,
+              confirmations: tx.confirmations,
+              address: '',
+            ),
+          )
           .toList(),
       destination: tx.destination,
       amount: amount,
@@ -1133,20 +1267,12 @@ class MultisigStorage {
       addresses: {
         'receive': pb.receiveAddresses
             .map(
-              (a) => AddressInfo(
-                index: a.index,
-                address: a.address,
-                used: a.used,
-              ),
+              (a) => AddressInfo(index: a.index, address: a.address, used: a.used),
             )
             .toList(),
         'change': pb.changeAddresses
             .map(
-              (a) => AddressInfo(
-                index: a.index,
-                address: a.address,
-                used: a.used,
-              ),
+              (a) => AddressInfo(index: a.index, address: a.address, used: a.used),
             )
             .toList(),
       },
