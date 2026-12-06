@@ -2,6 +2,7 @@ name: Smoke Test
 
 on:
   pull_request:
+    types: [labeled, synchronize]
     paths:
       - "bitwindow/**"
       - "sail_ui/**"
@@ -22,6 +23,7 @@ env:
 jobs:
   smoke-test:
     name: BitWindow Smoke Test
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'build') && (github.event.action != 'labeled' || github.event.label.name == 'build'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

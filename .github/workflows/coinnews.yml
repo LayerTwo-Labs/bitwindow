@@ -8,6 +8,7 @@ on:
       - ".github/workflows/coinnews.yml"
   pull_request:
     branches: [master]
+    types: [labeled, synchronize]
     paths:
       - "coinnews/**"
       - ".github/workflows/coinnews.yml"
@@ -20,7 +21,7 @@ jobs:
   # Official GitHub docs on this: https://docs.github.com/en/actions/use-cases-and-examples/publishing-packages/publishing-docker-images
   build-push-docker:
     runs-on: ubuntu-latest-large
-    if: github.event.pull_request.draft == false || github.event_name == 'push'
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'build') && (github.event.action != 'labeled' || github.event.label.name == 'build'))
     timeout-minutes: 30
 
     permissions:
