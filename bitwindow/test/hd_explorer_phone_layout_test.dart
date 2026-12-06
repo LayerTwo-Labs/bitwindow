@@ -163,7 +163,7 @@ void main() {
   });
 
   for (final width in [1440.0, 1280.0]) {
-    testWidgets('at $width px the four key columns fit the card, with and without the WIF', (tester) async {
+    testWidgets('at $width px the key columns fit the card, with and without the WIF', (tester) async {
       (GetIt.I.get<OrchestratorRPC>().wallet as _FakeWallet).longKeys = true;
       await _pumpDerived(tester, phone: false, width: width);
       await tester.pumpAndSettle();
@@ -175,11 +175,13 @@ void main() {
         }
         expect(tester.takeException(), isNull);
         final card = tester.getRect(find.byType(SailCard).last);
-        expect(tester.getRect(find.text('Private Key (WIF)')).right, lessThanOrEqualTo(card.right));
         expect(tester.getRect(find.text(middleEllipsis(_taproot, keep: 7))).right, lessThanOrEqualTo(card.right));
         expect(tester.getRect(find.text(middleEllipsis(_publicKey, keep: 7))).right, lessThanOrEqualTo(card.right));
         if (shown) {
+          expect(tester.getRect(find.text('Private Key (WIF)')).right, lessThanOrEqualTo(card.right));
           expect(tester.getRect(find.text(_wif)).right, lessThanOrEqualTo(card.right));
+        } else {
+          expect(find.text('Private Key (WIF)'), findsNothing);
         }
       }
     });

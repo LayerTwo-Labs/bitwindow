@@ -238,21 +238,35 @@ void main() {
   });
 
   for (final width in [1024.0, 1280.0]) {
-    testWidgets('each column of a typed seed key fits the card in a $width wide window', (tester) async {
-      await showTypedSeedKeys(tester, width);
+    testWidgets(
+      'a typed seed key fits the card in a $width wide window, and its private key waits for Show Private Keys',
+      (tester) async {
+        await showTypedSeedKeys(tester, width);
 
-      final card = tester.getRect(find.byType(SailCard).last);
-      for (final header in ['Path', 'Address', 'Public Key', 'Private Key (WIF)']) {
-        expect(
-          tester.getRect(find.text(header)).right,
-          lessThanOrEqualTo(card.right),
-          reason: '$header ends past the card',
-        );
-        expect(cutShort(tester, header), isFalse, reason: '$header is cut short');
-      }
-      for (final key in [_taprootAddress, _publicKey]) {
-        expect(cutShort(tester, middleEllipsis(key, keep: 7)), isFalse, reason: '$key loses an end');
-      }
-    });
+        final card = tester.getRect(find.byType(SailCard).last);
+        expect(find.text('Private Key (WIF)'), findsNothing);
+        for (final header in ['Path', 'Address', 'Public Key']) {
+          expect(
+            tester.getRect(find.text(header)).right,
+            lessThanOrEqualTo(card.right),
+            reason: '$header ends past the card',
+          );
+          expect(cutShort(tester, header), isFalse, reason: '$header is cut short');
+        }
+        for (final key in [_taprootAddress, _publicKey]) {
+          expect(cutShort(tester, middleEllipsis(key, keep: 7)), isFalse, reason: '$key loses an end');
+        }
+      },
+    );
   }
+
+  testWidgets('the private key of a typed seed shows after Show Private Keys', (tester) async {
+    await showTypedSeedKeys(tester, 1280);
+    await tester.tap(find.text('Show Private Keys'));
+    await tester.pumpAndSettle();
+
+    final card = tester.getRect(find.byType(SailCard).last);
+    expect(tester.getRect(find.text('Private Key (WIF)')).right, lessThanOrEqualTo(card.right));
+    expect(find.text(_wif), findsOneWidget);
+  });
 }

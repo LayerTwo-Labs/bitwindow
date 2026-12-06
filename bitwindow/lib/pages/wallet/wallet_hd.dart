@@ -607,7 +607,6 @@ class AddressTable extends StatelessWidget {
   Widget _table(BuildContext context, {required bool narrow}) {
     final formatter = GetIt.I.get<FormatterProvider>();
     final privateKeyColumn = showWalletUse ? 5 : 3;
-    final showPrivateKeys = !showWalletUse || !hidePrivateKeys;
     return SailTable(
       phoneColumns: [0, 1, if (showWalletUse) 3, if (!hidePrivateKeys) privateKeyColumn],
       getRowId: (index) => entries.isEmpty ? 'empty$index' : entries[index].path,
@@ -621,7 +620,7 @@ class AddressTable extends StatelessWidget {
           const SailTableHeaderCell(name: 'Balance'),
         ],
         const SailTableHeaderCell(name: 'Public Key'),
-        if (showPrivateKeys) const SailTableHeaderCell(name: 'Private Key (WIF)'),
+        if (!hidePrivateKeys) const SailTableHeaderCell(name: 'Private Key (WIF)'),
       ],
       rowBuilder: (context, row, selected) {
         final entry = entries[row];
@@ -652,10 +651,7 @@ class AddressTable extends StatelessWidget {
             ),
           ],
           _middleCutCell(entry.publicKey),
-          if (showPrivateKeys)
-            hidePrivateKeys
-                ? SailTableCell(value: '•' * _keyPreviewLength, monospace: true, hugContent: true)
-                : _keyCell(entry.privateKey),
+          if (!hidePrivateKeys) _keyCell(entry.privateKey),
         ];
       },
       rowCount: entries.isEmpty ? 0 : entries.length,
