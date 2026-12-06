@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
+import 'fake_wallet_reader.dart';
 import 'test_utils.dart';
 
 class _FakeHd extends ChangeNotifier implements HDWalletProvider {
@@ -29,6 +30,7 @@ void main() {
   setUp(() async {
     await GetIt.I.reset();
     await registerTestDependencies();
+    GetIt.I.registerSingleton<WalletReaderProvider>(FakeWalletReader());
     GetIt.I.registerSingleton<HDWalletProvider>(_FakeHd());
   });
 

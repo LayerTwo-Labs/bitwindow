@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:convert';
 
 import 'package:path/path.dart' as path;
@@ -883,6 +885,8 @@ class MultisigLoungeViewModel extends BaseViewModel {
 
   late final VoidCallback _transactionListener;
   late final VoidCallback _blockchainListener;
+  WalletReaderProvider get _walletReader => GetIt.I.get<WalletReaderProvider>();
+  String? _walletId;
 
   bool isLoading = false;
   bool isLoadingGroups = false;
@@ -904,7 +908,19 @@ class MultisigLoungeViewModel extends BaseViewModel {
     _blockchainProvider.addListener(_blockchainListener);
     _blockchainProvider.recentChanged.addListener(_blockchainListener);
 
+    _walletId = _walletReader.activeWalletId;
+    _walletReader.addListener(_onWalletChange);
+
     await refreshData();
+  }
+
+  /// The keys of a group that a wallet owns differ per wallet.
+  void _onWalletChange() {
+    if (_walletReader.activeWalletId == _walletId) {
+      return;
+    }
+    _walletId = _walletReader.activeWalletId;
+    unawaited(refreshData());
   }
 
   Future<void> refreshData() async {
@@ -916,15 +932,6 @@ class MultisigLoungeViewModel extends BaseViewModel {
     notifyListeners();
 
     await _readState();
-    if (_disposed) {
-      return;
-    }
-
-    try {
-      await _refreshWalletKeys();
-    } catch (e) {
-      errorMessage = e.toString();
-    }
     if (_disposed) {
       return;
     }
@@ -1202,32 +1209,6 @@ class MultisigLoungeViewModel extends BaseViewModel {
     } catch (e) {
       transactionToolsError = 'Failed to create transaction: $e';
       notifyListeners();
-    }
-  }
-
-  Future<void> _refreshWalletKeys() async {
-    if (errorMessage != null || multisigGroups.isEmpty) {
-      return;
-    }
-    final walletId = GetIt.I.get<WalletReaderProvider>().activeWalletId;
-    if (walletId == null) {
-      return;
-    }
-
-    final changed = <MultisigGroup>[];
-    for (final group in multisigGroups) {
-      final updated = await MultisigStorage.groupForWallet(group, walletId);
-      if (_disposed) {
-        return;
-      }
-      if (updated != group) {
-        changed.add(updated);
-      }
-    }
-
-    if (changed.isNotEmpty) {
-      await MultisigStorage.saveGroups(changed);
-      await _readState();
     }
   }
 
@@ -1783,6 +1764,7 @@ class MultisigLoungeViewModel extends BaseViewModel {
     TransactionStorage.notifier.removeListener(_transactionListener);
     _blockchainProvider.removeListener(_blockchainListener);
     _blockchainProvider.recentChanged.removeListener(_blockchainListener);
+    _walletReader.removeListener(_onWalletChange);
 
     super.dispose();
   }

@@ -6,6 +6,7 @@ import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/multisig/v1/multisig.pb.dart' as multisigpb;
 import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as mlpb;
 
+import 'fake_wallet_reader.dart';
 import 'mocks/api_mock.dart';
 
 const _txId = 'tx-1';
@@ -74,6 +75,10 @@ class _FakeMultisigAPI extends MockMultisigAPI {
 }
 
 class _FakeLounge implements OrchestratorMultisigLoungeRPC {
+  @override
+  Future<mlpb.FindWalletKeysResponse> findWalletKeys({required mlpb.GroupData group, required String walletId}) async =>
+      markedWalletKeys(group);
+
   Object? error;
   mlpb.ValidatePsbtResponse response = mlpb.ValidatePsbtResponse(hasSignatures: true, signatureCount: 1);
 
@@ -123,6 +128,7 @@ void main() {
     lounge = _FakeLounge();
     GetIt.I.registerSingleton<BitwindowRPC>(_FakeBitwindow(api));
     GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator(lounge));
+    GetIt.I.registerSingleton<WalletReaderProvider>(FakeWalletReader());
   });
 
   tearDown(() async {

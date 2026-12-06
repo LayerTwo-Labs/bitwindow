@@ -259,6 +259,6 @@ void main() {
 
     expect(model.errorMessage, isNull);
     expect(orchestrator.multisigLounge.walletId, 'qa');
-    expect(api.multisig.groups.single.keys.where((key) => key.isWallet).single.owner, 'Bob');
+    expect(model.multisigGroups.single.keys.where((key) => key.isWallet).single.owner, 'Bob');
   });
 }
