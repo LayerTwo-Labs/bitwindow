@@ -2140,7 +2140,10 @@ func (p *CoreBackend) BumpFee(ctx context.Context, walletID string, req BumpFeeR
 		}
 	}
 
-	if !plan.ReducesPayment {
+	// Core's bumpfee adds an output to a transaction that pays only change, so
+	// a planned replacement of one is built here, as the plan says.
+	paysARecipient := lo.SomeBy(preview.Outputs, func(o BumpFeeOutput) bool { return !o.IsChange })
+	if preview.Plan == nil || (!plan.ReducesPayment && paysARecipient) {
 		newTxID, err := p.rpc.BumpFee(ctx, name, req.TxID, rate)
 		if err != nil {
 			return nil, err

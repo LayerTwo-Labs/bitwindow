@@ -2026,6 +2026,40 @@ func TestCoreBackendBumpFeeTakesItFromAPayment(t *testing.T) {
 	assert.Equal(t, int64(99_850), tx.TxOut[1].Value, "the change keeps its amount")
 }
 
+// A cancel and a CPFP child pay only change. Core's bumpfee adds an output to
+// such a transaction, so the wallet builds the replacement the plan shows.
+func TestCoreBackendBumpFeeBuildsAChangeOnlyReplacement(t *testing.T) {
+	backend, fake, coreID, paymentAddr, changeAddr := coreBumpFeeFixture(t)
+	fake.handle("getaddressinfo", func(c bitcoindCall) (any, string) {
+		return map[string]any{"address": mustString(t, c.Params[0]), "ismine": true, "ischange": true}, ""
+	})
+	fake.serveReplacement(t, "rebuilt-txid", paymentAddr, 0.0009865, changeAddr, 0.0009985)
+	var signedHex string
+	fake.handle("signrawtransactionwithwallet", func(c bitcoindCall) (any, string) {
+		signedHex = mustString(t, c.Params[0])
+		return map[string]any{"hex": signedHex, "complete": true}, ""
+	})
+	fake.handle("sendrawtransaction", func(bitcoindCall) (any, string) { return "rebuilt-txid", "" })
+
+	preview, err := backend.PreviewBumpFee(context.Background(), coreID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
+	require.NoError(t, err)
+	require.NotNil(t, preview.Plan)
+
+	result, err := backend.BumpFee(context.Background(), coreID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
+	require.NoError(t, err)
+	assert.Equal(t, "rebuilt-txid", result.NewTxID)
+	assert.Empty(t, fake.callsFor("bumpfee"))
+
+	raw, err := hex.DecodeString(signedHex)
+	require.NoError(t, err)
+	var tx wire.MsgTx
+	require.NoError(t, tx.Deserialize(bytes.NewReader(raw)))
+	require.Len(t, tx.TxOut, 2, "the replacement adds no output")
+	require.Equal(t, 0, preview.Plan.FeeFromVout)
+	assert.Equal(t, preview.Plan.AmountAfter, tx.TxOut[0].Value, "the replacement holds what the plan showed")
+	assert.Equal(t, int64(99_850), tx.TxOut[1].Value)
+}
+
 func TestCoreBackendPreviewBumpFeeReportsTheOutputs(t *testing.T) {
 	backend, _, coreID, paymentAddr, changeAddr := coreBumpFeeFixture(t)
 
