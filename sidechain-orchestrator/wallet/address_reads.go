@@ -3,6 +3,7 @@ package wallet
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/btcsuite/btcd/txscript"
@@ -112,6 +113,19 @@ func (p *ElectrumBackend) AddressSpends(ctx context.Context, address string) ([]
 	return spent, nil
 }
 
+// HasTransaction reports whether the electrum chain source holds txid, in a
+// block or in the mempool. Only an answer of "no such transaction" gives false.
+func (p *ElectrumBackend) HasTransaction(ctx context.Context, txid string) (bool, error) {
+	_, err := p.Chain().GetRawTransaction(ctx, txid)
+	switch {
+	case errors.Is(err, ErrTxNotFound):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	return true, nil
+}
+
 // BroadcastRaw sends a signed transaction over the electrum chain source,
 // regardless of which backend the active wallet uses.
 func (p *ElectrumBackend) BroadcastRaw(ctx context.Context, txHex string) (string, error) {
@@ -135,6 +149,15 @@ func (e *WalletEngine) AddressSpends(ctx context.Context, address string) ([]Spe
 		return nil, err
 	}
 	return eb.AddressSpends(ctx, address)
+}
+
+// HasTransaction routes to the electrum backend, as AddressUnspent does.
+func (e *WalletEngine) HasTransaction(ctx context.Context, txid string) (bool, error) {
+	eb, err := e.electrumBackend()
+	if err != nil {
+		return false, err
+	}
+	return eb.HasTransaction(ctx, txid)
 }
 
 // BroadcastRaw sends a transaction over the electrum chain source.
