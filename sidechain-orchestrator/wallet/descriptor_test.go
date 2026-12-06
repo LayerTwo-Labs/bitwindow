@@ -454,3 +454,78 @@ func TestCoreImportsRenderBothBranchesForTheNetwork(t *testing.T) {
 		}
 	}
 }
+
+// Bitcoin Core's "listdescriptors true" writes the master key and the account
+// path after it: wpkh(tprv/84h/1h/0h/0/*).
+func TestKeyPathAfterTheKeyDerivesTheAccount(t *testing.T) {
+	net := &chaincfg.RegressionNetParams
+	seed := MnemonicToSeed(testMnemonic, "")
+	master, err := hdkeychain.NewMaster(seed, net)
+	require.NoError(t, err)
+	acct, origin, err := accountKeyAndOrigin(hex.EncodeToString(seed), AccountPath{Purpose: 84, Coin: 1, Account: 0}, net)
+	require.NoError(t, err)
+
+	want, err := ParseDescriptor("wpkh([" + origin + "]" + acct.String() + "/0/*)")
+	require.NoError(t, err)
+	wantText, err := want.String()
+	require.NoError(t, err)
+
+	for _, desc := range []string{
+		"wpkh(" + master.String() + "/84h/1h/0h/0/*)",
+		"wpkh(" + master.String() + "/84'/1'/0'/<0;1>/*)",
+		"wpkh([" + strings.SplitN(origin, "/", 2)[0] + "]" + master.String() + "/84h/1h/0h/0/*)",
+	} {
+		d, err := ParseDescriptor(desc)
+		require.NoError(t, err, desc)
+		assert.Equal(t, origin, d.Keys[0].Origin, desc)
+		assert.True(t, d.Keys[0].Account.IsPrivate(), desc)
+		got, err := d.String()
+		require.NoError(t, err)
+		assert.Equal(t, wantText, got, desc)
+	}
+
+	_, err = ParseDescriptor("wpkh([" + origin + "]" + neuterAt(t, master, 84) + "/1h/0h/0/*)")
+	require.ErrorContains(t, err, "needs the private key")
+
+	for _, c := range []struct {
+		wrap    func(string) string
+		purpose uint32
+		kind    ScriptKind
+	}{
+		{func(k string) string { return "pkh(" + k + ")" }, 44, ScriptLegacy},
+		{func(k string) string { return "sh(wpkh(" + k + "))" }, 49, ScriptNestedSegwit},
+		{func(k string) string { return "tr(" + k + ")" }, 86, ScriptTaproot},
+	} {
+		ap := AccountPath{Purpose: c.purpose, Coin: 1, Account: 0}
+		acct, origin, err := accountKeyAndOrigin(hex.EncodeToString(seed), ap, net)
+		require.NoError(t, err)
+		d, err := ParseDescriptor(c.wrap(master.String() + "/" + ap.Origin("h") + "/0/*"))
+		require.NoError(t, err)
+		assert.Equal(t, c.kind, d.Kind)
+		assert.Equal(t, origin, d.Keys[0].Origin)
+		assert.Equal(t, acct.String(), d.Keys[0].Account.String())
+	}
+
+	policy, err := ValidateDescriptor("wpkh(" + master.String() + "/84h/1h/0h/0/*)\nwpkh(" + master.String() + "/84h/1h/0h/1/*)")
+	require.NoError(t, err)
+	assert.Equal(t, "wpkh", policy.ScriptType)
+	require.Len(t, policy.Cosigners, 1)
+	assert.Equal(t, acct.String(), policy.Cosigners[0].Xprv)
+
+	for _, bad := range []string{
+		"wpkh(" + master.String() + "/84h//0h/0/*)",
+		"wpkh(" + master.String() + "/84x/0/*)",
+		"wpkh(" + master.String() + "/84h/1h/0h/1/*)",
+		"wpkh(" + master.String() + "/84h/1h/0h/*)",
+	} {
+		_, err := ParseDescriptor(bad)
+		assert.Error(t, err, "must reject %q", bad)
+	}
+}
+
+func neuterAt(t *testing.T, master *hdkeychain.ExtendedKey, purpose uint32) string {
+	t.Helper()
+	k, err := master.Derive(hdkeychain.HardenedKeyStart + purpose)
+	require.NoError(t, err)
+	return neuter(t, k)
+}
