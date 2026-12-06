@@ -1,4 +1,5 @@
 import 'package:bitwindow/utils/error_text.dart';
+import 'package:connectrpc/connect.dart' show Code, ConnectException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sail_ui/sail_ui.dart';
 
@@ -16,5 +17,16 @@ void main() {
 
   test('an empty message stays empty', () {
     expect(errorText(BitwindowException('')), '');
+  });
+
+  test('an RPC error gives its message with no code', () {
+    final error = ConnectException(Code.failedPrecondition, 'not enough coins. The send costs 101000 sats.');
+
+    expect(errorReason(error), 'not enough coins. The send costs 101000 sats.');
+    expect(errorText(error), 'Not enough coins. The send costs 101000 sats.');
+  });
+
+  test('an RPC error with no message keeps its code', () {
+    expect(errorReason(ConnectException(Code.unavailable, '')), '[unavailable]');
   });
 }

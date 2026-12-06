@@ -21,6 +21,7 @@ import 'package:bitwindow/widgets/send_panel_parts.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart';
 import 'package:bitwindow/utils/coin_selection.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/utils/fee_estimation.dart';
 import 'package:collection/collection.dart';
@@ -149,7 +150,7 @@ Future<void> _externalSign(BuildContext context, SendPageViewModel viewModel, Ps
     showSailToast(context, 'Transaction broadcast', variant: SailToastVariant.success);
     await viewModel.onAirgapBroadcast();
   } catch (e) {
-    viewModel.setSendError('Failed to broadcast: $e');
+    viewModel.setSendError('Failed to broadcast: ${errorReason(e)}');
   }
 }
 
@@ -316,7 +317,7 @@ Future<({int? confTarget, double? satPerVByte, String? error})> estimateFeeTarge
     return (
       confTarget: null,
       satPerVByte: null,
-      error: 'Could not estimate the fee for ${feeTargetLabel(confTarget).toLowerCase()}: $error',
+      error: 'Could not estimate the fee for ${feeTargetLabel(confTarget).toLowerCase()}: ${errorReason(error)}',
     );
   }
 }
@@ -1108,7 +1109,7 @@ class SendPageViewModel extends BaseViewModel {
     try {
       await settingsProvider.updateBitcoinUnit(currentUnit == BitcoinUnit.btc ? BitcoinUnit.sats : BitcoinUnit.btc);
     } catch (error) {
-      setSendError('Could not change the unit: $error');
+      setSendError('Could not change the unit: ${errorReason(error)}');
     }
   }
 
@@ -1249,7 +1250,7 @@ class SendPageViewModel extends BaseViewModel {
       await bitwindowd.wallet.setCoinSelectionStrategy(_toProto(strategy));
       await coinSelectionProvider.refresh();
     } catch (error) {
-      setSendError(error.toString());
+      setSendError(errorReason(error));
       return;
     }
     notifyListeners();
@@ -1355,7 +1356,7 @@ class SendPageViewModel extends BaseViewModel {
       }
       notifyListeners();
     } catch (error) {
-      setSendError(error.toString());
+      setSendError(errorReason(error));
     }
   }
 
@@ -1528,7 +1529,7 @@ class SendPageViewModel extends BaseViewModel {
       );
     } catch (error) {
       log.e('Error sending transaction: $error');
-      sendError = 'Could not send transaction: $error';
+      sendError = 'Could not send transaction: ${errorReason(error)}';
     } finally {
       setBusy(false);
       notifyListeners();
@@ -1594,7 +1595,7 @@ class SendPageViewModel extends BaseViewModel {
       await clearAll();
     } catch (error) {
       log.e('Error creating transaction: $error');
-      setSendError('Could not create the transaction: $error');
+      setSendError('Could not create the transaction: ${errorReason(error)}');
     }
   }
 
@@ -1654,7 +1655,7 @@ class SendPageViewModel extends BaseViewModel {
       );
     } catch (error) {
       log.e('Error building unsigned PSBT: $error');
-      sendError = 'Could not build PSBT: $error';
+      sendError = 'Could not build PSBT: ${errorReason(error)}';
       return null;
     } finally {
       setBusy(false);
@@ -1836,7 +1837,7 @@ class SendPageViewModel extends BaseViewModel {
       }
       return keepBackSats;
     } catch (error) {
-      setSendError('Could not calculate the fee: $error');
+      setSendError('Could not calculate the fee: ${errorReason(error)}');
       return null;
     }
   }
@@ -1937,7 +1938,7 @@ class SendPageViewModel extends BaseViewModel {
       if (disposed || key != _feePreviewKey) {
         return;
       }
-      final message = 'Could not calculate the fee: $error';
+      final message = 'Could not calculate the fee: ${errorReason(error)}';
       final wait = feePreviewErrorWait(_feePreviewKeyAt);
       if (errorNow || wait <= Duration.zero) {
         _failedKey = key;
@@ -2240,7 +2241,7 @@ class _SaveToAddressBookDialogState extends State<SaveToAddressBookDialog> {
           } catch (e) {
             widget.log.e('Error saving to address book: $e');
             if (mounted) {
-              setState(() => _error = 'Failed to save address: $e');
+              setState(() => _error = 'Failed to save address: ${errorReason(e)}');
             }
           }
         },

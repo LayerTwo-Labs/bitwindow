@@ -4,6 +4,7 @@ import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/pages/wallet/wallet_send.dart';
 import 'package:bitwindow/widgets/grouped_address.dart';
@@ -115,7 +116,7 @@ class _DraftPanelState extends State<DraftPanel> {
       });
     } catch (e) {
       if (mounted) {
-        setState(() => _error = 'Failed to decode the transaction: $e');
+        setState(() => _error = 'Failed to decode the transaction: ${errorReason(e)}');
       }
     }
   }
@@ -158,7 +159,7 @@ class _DraftPanelState extends State<DraftPanel> {
   /// A draft outlives its inputs: another spend can take the same coin.
   /// Name that cause plainly instead of surfacing a raw RPC error.
   String _plainError(Object e) {
-    final msg = e.toString();
+    final msg = errorReason(e);
     final lower = msg.toLowerCase();
     if (lower.contains('missing inputs') || lower.contains('missingorspent') || lower.contains('bad-txns-inputs')) {
       return 'A coin this transaction spends is no longer available — '
@@ -284,7 +285,7 @@ class _DraftPanelState extends State<DraftPanel> {
         await _transactions.fetch();
       } catch (e) {
         if (mounted) {
-          setState(() => _error = 'The broadcast succeeded ($txid), but the draft update failed: $e');
+          setState(() => _error = 'The broadcast succeeded ($txid), but the draft update failed: ${errorReason(e)}');
         }
       }
     } finally {

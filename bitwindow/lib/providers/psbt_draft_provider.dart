@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart';
@@ -114,7 +115,7 @@ class PsbtDraftProvider extends ChangeNotifier implements NetworkScoped {
       if (_walletId != walletId || _generation != generation) {
         return;
       }
-      modelError = e.toString();
+      modelError = errorReason(e);
       notifyListeners();
       _fetchRetry?.cancel();
       _fetchRetry = Timer(const Duration(seconds: 10), () {
@@ -172,7 +173,7 @@ class PsbtDraftProvider extends ChangeNotifier implements NetworkScoped {
     try {
       await _serializedSave(id, (d) async => d.label = label);
     } catch (e) {
-      modelError = e.toString();
+      modelError = errorReason(e);
       notifyListeners();
     }
   }
@@ -285,7 +286,7 @@ class PsbtDraftProvider extends ChangeNotifier implements NetworkScoped {
       if (_walletId != walletId || _generation != generation) {
         return;
       }
-      modelError = 'Failed to read signing status: $e';
+      modelError = 'Failed to read signing status: ${errorReason(e)}';
       notifyListeners();
       _statusRetries[draft.id]?.cancel();
       _statusRetries[draft.id] = Timer(const Duration(seconds: 10), () {
