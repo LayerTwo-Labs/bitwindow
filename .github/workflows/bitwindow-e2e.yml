@@ -7,6 +7,7 @@ name: BitWindow E2E
 
 on:
   pull_request:
+    types: [labeled, synchronize]
     paths:
       - "bitwindow/**"
       - "sail_ui/**"
@@ -15,8 +16,6 @@ on:
       - "sidechain-orchestrator/**"
       - "scripts/**"
       - ".github/workflows/bitwindow-e2e.yml"
-  push:
-    branches: [master]
   schedule:
     - cron: "0 2 * * *"
   workflow_dispatch:
@@ -31,13 +30,13 @@ jobs:
   e2e:
     name: e2e (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'build') && (github.event.action != 'labeled' || github.event.label.name == 'build'))
     timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
         # A PR gates on Linux only. macOS and Windows cost 20+ minutes each, so
-        # they run on master, once a night, and on demand.
+        # they run once a night and on demand.
         os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest","macos-latest","windows-latest"]') }}
 
     steps:

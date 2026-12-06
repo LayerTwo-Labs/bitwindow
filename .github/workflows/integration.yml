@@ -1,13 +1,6 @@
 name: Integration Tests
 
 on:
-  pull_request:
-    paths:
-      - "sidechain-orchestrator/**"
-      - "bitwindow/server/**"
-      - ".github/workflows/integration.yml"
-  push:
-    branches: [master]
   schedule:
     - cron: "0 2 * * *"
   workflow_dispatch:
@@ -19,7 +12,6 @@ jobs:
   bitwindow-backend-smoke:
     name: bitwindow backend smoke
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
@@ -67,15 +59,12 @@ jobs:
   integration:
     name: integration (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     # Windows takes more than 15 minutes for the three test steps.
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        # A PR gates on Linux only. The other runners cost 5-10 minutes each,
-        # so they run on master, once a night, and on demand.
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest","windows-latest","macos-latest"]') }}
+        os: [ubuntu-latest, windows-latest, macos-latest]
 
     steps:
       - uses: actions/checkout@v5
@@ -126,7 +115,6 @@ jobs:
       - name: Cache bitcoind binary
         uses: actions/cache@v5
         with:
-          # An include entry would add back the runners the matrix above drops.
           path:
             ${{ runner.os == 'Windows' && '~/AppData/Local/drivechain-test-binaries'
             || runner.os == 'macOS' && '~/Library/Caches/drivechain-test-binaries'
@@ -150,14 +138,11 @@ jobs:
   hwi-daemon:
     name: hwi daemon (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        # A PR gates on Linux only. The other runners cost 5-10 minutes each,
-        # so they run on master, once a night, and on demand.
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["ubuntu-latest","windows-2022","macos-latest"]') }}
+        os: [ubuntu-latest, windows-2022, macos-latest]
 
     steps:
       - uses: actions/checkout@v5
@@ -209,9 +194,6 @@ jobs:
   replay-protection:
     name: replay protection (macOS)
     runs-on: macos-latest
-    # A macOS runner waits minutes in the queue, so this one runs on master,
-    # once a night, and on demand.
-    if: github.event_name != 'pull_request'
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
