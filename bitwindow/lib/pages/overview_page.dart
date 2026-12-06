@@ -1397,37 +1397,31 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
   Future<void> importTopics(BuildContext context) async {
     importError = null;
     notifyListeners();
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    if (data?.text == null || data!.text!.trim().isEmpty) {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    if (text == null || text.trim().isEmpty) {
       importError = 'Clipboard is empty';
       notifyListeners();
       return;
-    }
-
-    final lines = <TopicLine>[];
-    final failures = <String>[];
-    for (final text in data.text!.split('\n').where((l) => l.trim().isNotEmpty)) {
-      try {
-        lines.add(TopicLine.parse(text));
-      } on FormatException catch (e) {
-        failures.add('"${text.trim()}": ${e.message}');
-      }
     }
     if (!context.mounted) {
       return;
     }
 
-    final created = await _createTopics(context, lines, failures);
-    if (created == null || !context.mounted) {
+    final result = await _import(
+      context,
+      TopicImport.fromText(text, listed: (t) => _listed(t) != null, onChain: _onChain),
+    );
+    if (result == null || !context.mounted) {
       return;
     }
-    if (failures.isNotEmpty) {
-      importError = 'Failed to import ${failures.length} topic(s): ${failures.first}';
-      notifyListeners();
-    }
-    if (created > 0) {
-      showSailToast(context, 'Imported $created topic(s)');
-    } else if (failures.isEmpty) {
+    final (:added, :refused) = result;
+    _setImportError(
+      refused.length == 1 ? 'Failed to import 1 line.' : 'Failed to import ${refused.length} lines.',
+      refused,
+    );
+    if (added > 0) {
+      showSailToast(context, 'Imported $added topic(s)');
+    } else if (refused.isEmpty) {
       showSailToast(context, 'No new topics to import');
     }
   }
@@ -1440,65 +1434,61 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
       TopicLine(topic: 'a2a2a2a2', name: 'Japan Weekly', retentionDays: 7),
     ];
 
-    final failures = <String>[];
-    final created = await _createTopics(context, defaults, failures);
-    if (created == null || !context.mounted) {
+    final result = await _import(
+      context,
+      TopicImport.of(
+        [for (final line in defaults) (where: '${line.name} (${line.topic})', line: line)],
+        listed: (t) => _listed(t) != null,
+        onChain: _onChain,
+      ),
+    );
+    if (result == null || !context.mounted) {
       return;
     }
-    if (failures.isNotEmpty) {
-      importError = 'Failed to restore ${failures.length} default topic(s): ${failures.first}';
-      notifyListeners();
-    }
-    if (created > 0) {
-      showSailToast(context, 'Restored $created default topic(s)');
-    } else if (failures.isEmpty) {
+    final (:added, :refused) = result;
+    _setImportError(
+      refused.length == 1
+          ? 'Failed to restore 1 default topic.'
+          : 'Failed to restore ${refused.length} default topics.',
+      refused,
+    );
+    if (added > 0) {
+      showSailToast(context, 'Restored $added default topic(s)');
+    } else if (refused.isEmpty) {
       showSailToast(context, 'All default topics already exist');
     }
   }
 
-  /// Adds each topic of [lines] that is not in Your Topics. A topic on the
-  /// chain costs nothing. The app creates the other topics after the user
-  /// accepts the fees. Adds the reason of each failure to [failures]. Returns
-  /// the number of new topics, or null when the user backs out.
-  Future<int?> _createTopics(BuildContext context, List<TopicLine> lines, List<String> failures) async {
-    final unlisted = <String, TopicLine>{
-      for (final line in lines)
-        if (_listed(line.topic) == null) line.topic: line,
-    }.values.toList();
-    if (unlisted.isEmpty) {
-      return 0;
+  void _setImportError(String head, List<RefusedLine> refused) {
+    if (refused.isEmpty) {
+      return;
     }
-    final onChain = unlisted.where((l) => _onChain(l.topic) != null).toList();
-    final toCreate = <TopicLine>[];
-    for (final line in unlisted.where((l) => _onChain(l.topic) == null)) {
-      if (line.creationError case final error?) {
-        failures.add('"${line.name}": $error');
-      } else {
-        toCreate.add(line);
-      }
-    }
+    importError = [head, ...refusedLineTexts(refused)].join('\n');
+    notifyListeners();
+  }
 
-    if (toCreate.isNotEmpty) {
-      final priced = await priceNewTopics(toCreate);
-      if (!context.mounted) {
-        return null;
-      }
-      final listed = lines.map((l) => l.topic).toSet().length - unlisted.length;
-      if (!await confirmNewTopics(context, priced, listed: listed)) {
+  /// Subscribes to the free topics of [import], and creates its new topics
+  /// after the user accepts the fees. Returns the number of added topics and
+  /// each refused line, or null when the user backs out.
+  Future<({int added, List<RefusedLine> refused})?> _import(BuildContext context, TopicImport import) async {
+    if (import.toCreate.isNotEmpty) {
+      final priced = await priceNewTopics([for (final topic in import.toCreate) topic.line]);
+      if (!context.mounted || !await confirmNewTopics(context, priced, import)) {
         return null;
       }
     }
 
+    final refused = [...import.refused];
     var added = 0;
-    for (final line in onChain) {
+    for (final (:where, :topic) in import.free) {
       try {
-        await _api.misc.setTopicSubscribed(line.topic, true);
+        await _api.misc.setTopicSubscribed(topic.topic, true);
         added++;
       } catch (e) {
-        failures.add('${line.name}: ${errorText(e)}');
+        refused.add((where: where, reason: errorText(e)));
       }
     }
-    for (final line in toCreate) {
+    for (final (:where, :line) in import.toCreate) {
       try {
         await sendNews(
           () => _api.misc.createTopic(line.topic, line.name, retentionDays: line.retentionDays),
@@ -1508,11 +1498,11 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
         );
         added++;
       } catch (e) {
-        failures.add('${line.name}: ${errorText(e)}');
+        refused.add((where: where, reason: errorText(e)));
       }
     }
     await _newsProvider.fetch();
-    return added;
+    return (added: added, refused: refused);
   }
 
   @override
