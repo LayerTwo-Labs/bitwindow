@@ -469,7 +469,7 @@ func parsePathSegments(segs []string) ([]uint32, bool) {
 			hardened = true
 			seg = seg[:len(seg)-1]
 		}
-		n, err := strconv.ParseUint(seg, 10, 32)
+		n, err := strconv.ParseUint(seg, 10, 31)
 		if err != nil {
 			return nil, false
 		}
