@@ -668,6 +668,16 @@ void main() {
       expect(model.recipients.single.amountController.text, '0.00100000');
     });
 
+    test('MAX says why it fills nothing when saved transactions and frozen coins hold every coin', () async {
+      coins.frozenOutpoints = {'aa:0'};
+      drafts.lockedOutpoints = {'bb:0'};
+
+      await model.onUseAvailableBalance(0);
+
+      expect(model.recipients.single.amountController.text, isEmpty);
+      expect(model.sendError, everyCoinHeldError);
+    });
+
     test('MAX counts a coin held by both records once', () async {
       coins.frozenOutpoints = {'bb:0'};
       drafts.lockedOutpoints = {'bb:0'};
