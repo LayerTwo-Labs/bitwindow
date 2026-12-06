@@ -483,6 +483,19 @@ func subscribedTopics(ctx context.Context, db *sql.DB) (map[TopicID]bool, error)
 	return out, nil
 }
 
+// SubscriptionState returns the subscribed topics, sorted, in hex.
+func SubscriptionState(ctx context.Context, db *sql.DB) (string, error) {
+	var state string
+	err := db.QueryRowContext(ctx, `
+		SELECT COALESCE(group_concat(topic, ','), '')
+		FROM (SELECT lower(hex(topic)) AS topic FROM cn_subscriptions ORDER BY topic)
+	`).Scan(&state)
+	if err != nil {
+		return "", fmt.Errorf("read news subscription state: %w", err)
+	}
+	return state, nil
+}
+
 // SetTopicSubscribed adds the topic to the subscriptions, or removes it.
 func SetTopicSubscribed(ctx context.Context, db *sql.DB, topic TopicID, subscribed bool) error {
 	query := `DELETE FROM cn_subscriptions WHERE topic = ?`

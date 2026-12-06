@@ -1092,6 +1092,7 @@ class GetSyncInfoResponse extends $pb.GeneratedMessage {
     $core.String? startupMessage,
     $core.bool? waitsForCore,
     $core.String? pendingOpReturnState,
+    $core.String? newsSubscriptionState,
   }) {
     final result = GetSyncInfoResponse._();
     if (tipBlockHeight != null) result.tipBlockHeight = tipBlockHeight;
@@ -1103,6 +1104,7 @@ class GetSyncInfoResponse extends $pb.GeneratedMessage {
     if (startupMessage != null) result.startupMessage = startupMessage;
     if (waitsForCore != null) result.waitsForCore = waitsForCore;
     if (pendingOpReturnState != null) result.pendingOpReturnState = pendingOpReturnState;
+    if (newsSubscriptionState != null) result.newsSubscriptionState = newsSubscriptionState;
     return result;
   }
 
@@ -1127,6 +1129,7 @@ class GetSyncInfoResponse extends $pb.GeneratedMessage {
     ..aOS(7, _omitFieldNames ? '' : 'startupMessage')
     ..aOB(8, _omitFieldNames ? '' : 'waitsForCore')
     ..aOS(9, _omitFieldNames ? '' : 'pendingOpReturnState')
+    ..aOS(10, _omitFieldNames ? '' : 'newsSubscriptionState')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1239,6 +1242,16 @@ class GetSyncInfoResponse extends $pb.GeneratedMessage {
   $core.bool hasPendingOpReturnState() => $_has(8);
   @$pb.TagNumber(9)
   void clearPendingOpReturnState() => $_clearField(9);
+
+  /// Changes when the user subscribes to or leaves a news topic.
+  @$pb.TagNumber(10)
+  $core.String get newsSubscriptionState => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set newsSubscriptionState($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasNewsSubscriptionState() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearNewsSubscriptionState() => $_clearField(10);
 }
 
 class WatchSyncInfoResponse extends $pb.GeneratedMessage {

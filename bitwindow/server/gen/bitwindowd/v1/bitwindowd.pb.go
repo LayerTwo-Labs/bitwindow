@@ -1078,8 +1078,10 @@ type GetSyncInfoResponse struct {
 	WaitsForCore bool `protobuf:"varint,8,opt,name=waits_for_core,json=waitsForCore,proto3" json:"waits_for_core,omitempty"`
 	// Changes when the pending OP_RETURN rows change.
 	PendingOpReturnState string `protobuf:"bytes,9,opt,name=pending_op_return_state,json=pendingOpReturnState,proto3" json:"pending_op_return_state,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Changes when the user subscribes to or leaves a news topic.
+	NewsSubscriptionState string `protobuf:"bytes,10,opt,name=news_subscription_state,json=newsSubscriptionState,proto3" json:"news_subscription_state,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *GetSyncInfoResponse) Reset() {
@@ -1171,6 +1173,13 @@ func (x *GetSyncInfoResponse) GetWaitsForCore() bool {
 func (x *GetSyncInfoResponse) GetPendingOpReturnState() string {
 	if x != nil {
 		return x.PendingOpReturnState
+	}
+	return ""
+}
+
+func (x *GetSyncInfoResponse) GetNewsSubscriptionState() string {
+	if x != nil {
+		return x.NewsSubscriptionState
 	}
 	return ""
 }
@@ -3422,7 +3431,7 @@ const file_bitwindowd_v1_bitwindowd_proto_rawDesc = "" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x18\n" +
 	"\aaddress\x18\x03 \x01(\tR\aaddress\"/\n" +
 	"\x1dDeleteAddressBookEntryRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\"\xac\x03\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"\xe4\x03\n" +
 	"\x13GetSyncInfoResponse\x12(\n" +
 	"\x10tip_block_height\x18\x01 \x01(\x03R\x0etipBlockHeight\x12$\n" +
 	"\x0etip_block_time\x18\x02 \x01(\x03R\ftipBlockTime\x12$\n" +
@@ -3432,7 +3441,9 @@ const file_bitwindowd_v1_bitwindowd_proto_rawDesc = "" +
 	"\rsync_progress\x18\x06 \x01(\x01R\fsyncProgress\x12'\n" +
 	"\x0fstartup_message\x18\a \x01(\tR\x0estartupMessage\x12$\n" +
 	"\x0ewaits_for_core\x18\b \x01(\bR\fwaitsForCore\x125\n" +
-	"\x17pending_op_return_state\x18\t \x01(\tR\x14pendingOpReturnState\"m\n" +
+	"\x17pending_op_return_state\x18\t \x01(\tR\x14pendingOpReturnState\x126\n" +
+	"\x17news_subscription_state\x18\n" +
+	" \x01(\tR\x15newsSubscriptionState\"m\n" +
 	"\x15WatchSyncInfoResponse\x126\n" +
 	"\x04info\x18\x01 \x01(\v2\".bitwindowd.v1.GetSyncInfoResponseR\x04info\x12\x1c\n" +
 	"\theartbeat\x18\x02 \x01(\bR\theartbeat\"`\n" +

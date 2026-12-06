@@ -212,6 +212,8 @@ message GetSyncInfoResponse {
   bool waits_for_core = 8;
   // Changes when the pending OP_RETURN rows change.
   string pending_op_return_state = 9;
+  // Changes when the user subscribes to or leaves a news topic.
+  string news_subscription_state = 10;
 }
 
 message WatchSyncInfoResponse {
