@@ -8,7 +8,6 @@ on:
       - "sail_ui/**"
       - "sidechain_core/**"
       - "third_party/**"
-      - "drivechain_lints/**"
       - "sidechain-orchestrator/**"
       - "sqlitemigrate/**"
       - "coinnews/codec/**"
@@ -57,7 +56,6 @@ jobs:
               - 'third_party/**'
               - 'sidechain-orchestrator/**'
               - 'sqlitemigrate/**'
-              - 'drivechain_lints/**'
               - '.github/workflows/**'
             truthcoin:
               - 'scripts/**'
@@ -67,7 +65,6 @@ jobs:
               - 'third_party/**'
               - 'sidechain-orchestrator/**'
               - 'sqlitemigrate/**'
-              - 'drivechain_lints/**'
               - '.github/workflows/**'
             photon:
               - 'scripts/**'
@@ -77,7 +74,6 @@ jobs:
               - 'third_party/**'
               - 'sidechain-orchestrator/**'
               - 'sqlitemigrate/**'
-              - 'drivechain_lints/**'
               - '.github/workflows/**'
             bitnames:
               - 'scripts/**'
@@ -87,7 +83,6 @@ jobs:
               - 'third_party/**'
               - 'sidechain-orchestrator/**'
               - 'sqlitemigrate/**'
-              - 'drivechain_lints/**'
               - '.github/workflows/**'
             bitassets:
               - 'scripts/**'
@@ -97,7 +92,6 @@ jobs:
               - 'third_party/**'
               - 'sidechain-orchestrator/**'
               - 'sqlitemigrate/**'
-              - 'drivechain_lints/**'
               - '.github/workflows/**'
             zside:
               - 'scripts/**'
@@ -107,7 +101,6 @@ jobs:
               - 'third_party/**'
               - 'sidechain-orchestrator/**'
               - 'sqlitemigrate/**'
-              - 'drivechain_lints/**'
               - '.github/workflows/**'
             coinshift:
               - 'scripts/**'
@@ -117,7 +110,6 @@ jobs:
               - 'third_party/**'
               - 'sidechain-orchestrator/**'
               - 'sqlitemigrate/**'
-              - 'drivechain_lints/**'
               - '.github/workflows/**'
             bitwindow:
               - 'scripts/**'
@@ -137,7 +129,6 @@ jobs:
               - 'sqlitemigrate/**'
               - 'coinnews/codec/**'
               - 'coinnews/server/**'
-              - 'drivechain_lints/**'
               - '.github/workflows/**'
 
   matrix-prep:
@@ -280,7 +271,6 @@ jobs:
           cp -r scripts "$BUILD_DIR/"
           cp -r sail_ui "$BUILD_DIR/"
           cp -r sidechain_core "$BUILD_DIR/"
-          cp -r drivechain_lints "$BUILD_DIR/"
           cp -r third_party "$BUILD_DIR/"
           # BitWindow opens the sidechain apps inside its own window.
           if [ "${{ matrix.client }}" == "bitwindow" ]; then

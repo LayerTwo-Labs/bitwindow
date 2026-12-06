@@ -1,30 +1,5 @@
 include: package:flutter_lints/flutter.yaml
 
-linter:
-  # https://dart-lang.github.io/linter/lints/index.html.
-  # https://dart.dev/guides/language/analysis-options
-  rules:
-    # Common bugs
-    close_sinks: true
-    await_only_futures: true
-    unawaited_futures: true
-    always_declare_return_types: true
-    constant_identifier_names: false
-    avoid_relative_lib_imports: true
-    always_use_package_imports: true
-    file_names: false
-
-    # Performance
-    use_decorated_box: true
-
-    # Readability
-    comment_references: false
-    avoid_escaping_inner_quotes: true
-    prefer_if_null_operators: true
-    unnecessary_new: true
-    require_trailing_commas: true
-    prefer_single_quotes: true
-
 analyzer:
   exclude:
     - "**/*.g.dart"
@@ -33,8 +8,8 @@ analyzer:
     - "**/*.pbserver.dart"
     - "**/*.pbjson.dart"
     - "**/*.pbgrpc.dart"
-    - "build/**"
     - "lib/gen/**"
+    - build/**
     - windows/**
     - macos/**
     - linux/**
@@ -42,10 +17,3 @@ analyzer:
 formatter:
   trailing_commas: preserve
   page_width: 120
-
-plugins:
-  drivechain_lints:
-    path: ../drivechain_lints
-    diagnostics:
-      avoid_build_methods: true
-      avoid_material_import: error

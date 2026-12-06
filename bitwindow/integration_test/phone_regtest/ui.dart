@@ -1,6 +1,5 @@
 import 'dart:io';
 
-// ignore: drivechain_lints/avoid_material_import
 import 'package:flutter/material.dart' show TextField, ModalBarrier;
 import 'package:flutter/services.dart' show PlatformException, SystemChannels;
 import 'package:flutter/widgets.dart';

@@ -5,7 +5,6 @@ on:
     paths:
       - "sail_ui/**"
       - "sidechain_core/**"
-      - "drivechain_lints/**"
       - "thunder/**"
       - "truthcoin/**"
       - "photon/**"

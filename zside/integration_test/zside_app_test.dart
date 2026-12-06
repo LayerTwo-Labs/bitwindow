@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 // The finders need the Material Dialog and TextField types.
-// ignore: drivechain_lints/avoid_material_import
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
