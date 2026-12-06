@@ -11,6 +11,7 @@ import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/coin_selection.dart';
 import 'package:bitwindow/widgets/grouped_address.dart';
+import 'package:connectrpc/connect.dart' show Code, ConnectException;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -360,6 +361,20 @@ void main() {
         expect(psbt, isNull);
         expect(orchestrator.wallet.psbtDestinations, isNull);
         expect(orchestrator.wallet.previewFixedFees, isEmpty);
+      });
+
+      testWidgets('shows the reason of a failed estimate with no RPC code', (tester) async {
+        orchestrator.wallet.estimateError = ConnectException(
+          Code.unavailable,
+          'Bitcoin Core does not answer. Make sure it runs, then try again.',
+        );
+
+        await model.selectFeeTarget(1);
+
+        expect(
+          model.shownError,
+          'Could not estimate the fee for next block: Bitcoin Core does not answer. Make sure it runs, then try again.',
+        );
       });
 
       testWidgets('asks the backend of the active wallet, and asks again after a wallet switch', (tester) async {
