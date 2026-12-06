@@ -476,11 +476,13 @@ class RecipientRow extends StatelessWidget {
     final addressField = SailTextField(
       key: Key('recipient_address_$index'),
       controller: recipient.addressController,
+      focusNode: recipient.addressFocus,
       hintText: 'Enter a single L1 ${activeTicker.name} address (e.g. 1NS17iag...)',
       size: TextFieldSize.small,
       minLines: 1,
       maxLines: null,
       suffixWidget: phone ? null : book,
+      errorText: recipient.requestError,
       bottomWidget: phone
           ? SailRow(
               children: [
@@ -895,16 +897,80 @@ class RecipientModel extends ChangeNotifier {
   final TextEditingController amountController;
   bool subtractFee;
 
-  String get address => addressController.text.trim();
+  final FocusNode addressFocus = FocusNode();
+
+  /// Why the payment request in the address field does not open, or null.
+  String? requestError;
+
+  /// True when the request in the address field is whole: pasted, submitted, or left.
+  bool _requestDone;
+  String _lastAddressText;
+
+  /// The address to pay. Empty while the field holds a payment request.
+  String get address => BitcoinURI.hasScheme(addressController.text) ? '' : addressController.text.trim();
 
   RecipientModel({
     String address = '',
     String amount = '',
     this.subtractFee = false,
   }) : addressController = TextEditingController(text: address),
-       amountController = TextEditingController(text: amount) {
-    addressController.addListener(notifyListeners);
+       amountController = TextEditingController(text: amount),
+       _lastAddressText = address,
+       _requestDone = address.isNotEmpty {
+    addressController.addListener(_onAddressChanged);
     amountController.addListener(notifyListeners);
+    addressFocus.addListener(() {
+      if (!addressFocus.hasFocus) {
+        completeRequest();
+      }
+    });
+  }
+
+  void _onAddressChanged() {
+    final text = addressController.text;
+    // A paste puts in many characters at once; a typed edit waits for focus loss.
+    _requestDone = insertedLength(_lastAddressText, text) > 1;
+    _lastAddressText = text;
+    notifyListeners();
+  }
+
+  /// Marks a request typed in the address field as whole, so it opens.
+  void completeRequest() {
+    if (_requestDone || !BitcoinURI.hasScheme(addressController.text)) {
+      return;
+    }
+    _requestDone = true;
+    notifyListeners();
+  }
+
+  /// Puts the address and the amount of [uri] in the fields.
+  void fill(BitcoinURI uri, BitcoinUnit unit) {
+    requestError = null;
+    addressController.value = TextEditingValue(
+      text: uri.address,
+      selection: TextSelection.collapsed(offset: uri.address.length),
+    );
+    if (uri.amountSats case final sats?) {
+      amountController.text = amountTextInUnit(sats, unit);
+    }
+  }
+
+  /// Splits a payment request in the address field into the address and the
+  /// amount, and returns it. A bad request stays, with [requestError] set.
+  BitcoinURI? openRequest(BitcoinNetwork network, BitcoinUnit unit) {
+    final text = addressController.text;
+    if (!BitcoinURI.hasScheme(text) || !_requestDone) {
+      requestError = null;
+      return null;
+    }
+    try {
+      final uri = BitcoinURI.parseFor(text, network);
+      fill(uri, unit);
+      return uri;
+    } on FormatException catch (e) {
+      requestError = e.message;
+      return null;
+    }
   }
 }
 
@@ -936,6 +1002,21 @@ class _StateDot extends StatelessWidget {
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
+}
+
+/// The number of characters an edit from [before] to [after] puts in.
+int insertedLength(String before, String after) {
+  var prefix = 0;
+  while (prefix < before.length && prefix < after.length && before[prefix] == after[prefix]) {
+    prefix++;
+  }
+  var suffix = 0;
+  while (suffix < before.length - prefix &&
+      suffix < after.length - prefix &&
+      before[before.length - 1 - suffix] == after[after.length - 1 - suffix]) {
+    suffix++;
+  }
+  return after.length - prefix - suffix;
 }
 
 String amountTextInUnit(int sats, BitcoinUnit unit) =>
@@ -1148,6 +1229,7 @@ class SendPageViewModel extends BaseViewModel {
   }
 
   void _onFormChanged() {
+    _openPastedRequests();
     if (_maxPayer case final payment? when amountSats != payment.totalSats) {
       _dropMaxPayer();
     }
@@ -1723,15 +1805,24 @@ class SendPageViewModel extends BaseViewModel {
 
   void handleBitcoinURI(BitcoinURI uri) async {
     await clearAll();
-    _openedUri = uri;
     if (recipients.isNotEmpty) {
-      final recipient = recipients.first;
-      recipient.addressController.text = uri.address;
-      if (uri.amountSats != null) {
-        recipient.amountController.text = amountTextInUnit(uri.amountSats!, currentUnit);
-      }
+      _openedUri = uri;
+      recipients.first.fill(uri, currentUnit);
     }
     notifyListeners();
+  }
+
+  /// Splits a whole payment request in an address field into its address and amount.
+  void _openPastedRequests() {
+    if (recipients.none((r) => r.requestError != null || BitcoinURI.hasScheme(r.addressController.text))) {
+      return;
+    }
+    final network = GetIt.I.get<BitcoinConfProvider>().network;
+    for (final recipient in recipients) {
+      if (recipient.openRequest(network, currentUnit) case final uri?) {
+        _openedUri = uri;
+      }
+    }
   }
 
   /// Selects the spendable coins of [outpoints] and returns how many it took.

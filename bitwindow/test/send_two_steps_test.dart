@@ -26,6 +26,14 @@ class _SendViewModel extends SendPageViewModel {
   Future<void> init() async {}
 }
 
+class _Conf extends ChangeNotifier implements BitcoinConfProvider {
+  @override
+  BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Balance implements BalanceProvider {
   @override
   double balance = 0;
@@ -248,7 +256,38 @@ void main() {
       GetIt.I.registerSingleton<BitwindowRPC>(bitwindow);
       blockchain = _Blockchain();
       GetIt.I.registerSingleton<BlockchainProvider>(blockchain);
+      GetIt.I.registerSingleton<BitcoinConfProvider>(_Conf());
       model = _SendViewModel()..selectedConfTarget = null;
+    });
+
+    testWidgets('a payment request pasted in the address field pays its address and amount', (tester) async {
+      const address = 'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69';
+      model.recipients.single.addressController.text = 'bitcoin:$address?amount=0.00054321&label=Rent';
+      model.feeController.text = '0.00010000';
+      await tester.pumpWidget(const SizedBox());
+
+      expect(model.recipients.single.addressController.text, address);
+      expect(model.recipients.single.amountController.text, '0.00054321');
+      final psbt = await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+
+      expect(psbt, 'unsigned');
+      expect(orchestrator.wallet.psbtDestinations, {address: 54321});
+    });
+
+    testWidgets('a payment request of another network shows a field error and builds nothing', (tester) async {
+      const request = 'bitcoin:bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq?amount=0.001';
+      model.recipients.single.addressController.text = request;
+      model.recipients.single.amountController.text = '0.001';
+      await tester.pumpWidget(const SizedBox());
+
+      expect(model.recipients.single.addressController.text, request);
+      expect(
+        model.recipients.single.requestError,
+        'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq is not a Regtest address',
+      );
+      expect(model.hasSend, isFalse);
+      expect(await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox))), isNull);
+      expect(orchestrator.wallet.psbtDestinations, isNull);
     });
 
     tearDown(() async {
