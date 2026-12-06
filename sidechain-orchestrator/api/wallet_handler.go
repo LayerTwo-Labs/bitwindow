@@ -2826,6 +2826,22 @@ func (h *WalletHandler) GetAddressSpends(ctx context.Context, req *pb.GetAddress
 	}, nil
 }
 
+func (h *WalletHandler) HasElectrumTransaction(ctx context.Context, req *pb.HasElectrumTransactionRequest) (*pb.HasElectrumTransactionResponse, error) {
+	if err := h.requireEngine(); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
+	}
+	txid := strings.TrimSpace(req.Txid)
+	if txid == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "txid is required")
+	}
+
+	found, err := h.engine.HasTransaction(ctx, txid)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.HasElectrumTransactionResponse{Found: found}, nil
+}
+
 func (h *WalletHandler) BroadcastElectrumTransaction(ctx context.Context, req *pb.BroadcastElectrumTransactionRequest) (*pb.BroadcastElectrumTransactionResponse, error) {
 	if err := h.requireEngine(); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)

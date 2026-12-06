@@ -130,6 +130,9 @@ service WalletManagerService {
   // GetAddressSpends lists each output of an address that a transaction
   // spends, the unconfirmed spends included.
   rpc GetAddressSpends(GetAddressSpendsRequest) returns (GetAddressSpendsResponse);
+  // HasElectrumTransaction says whether the chain holds a transaction, in a
+  // block or in the mempool.
+  rpc HasElectrumTransaction(HasElectrumTransactionRequest) returns (HasElectrumTransactionResponse);
   rpc BroadcastElectrumTransaction(BroadcastElectrumTransactionRequest) returns (BroadcastElectrumTransactionResponse);
 
   // USB hardware wallets.
@@ -1023,6 +1026,15 @@ message AddressSpentOutput {
 message GetAddressSpendsResponse {
   reserved 1;
   repeated AddressSpentOutput outputs = 2;
+}
+
+message HasElectrumTransactionRequest {
+  string txid = 1;
+}
+
+message HasElectrumTransactionResponse {
+  // False only when the chain source answered that it holds no such transaction.
+  bool found = 1;
 }
 
 message BroadcastElectrumTransactionRequest {
