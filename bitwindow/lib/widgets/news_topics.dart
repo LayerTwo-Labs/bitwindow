@@ -64,6 +64,94 @@ String? topicError({required String topic, required String name, required int? r
   return null;
 }
 
+/// A topic of an import. [where] names its line for the user.
+typedef ImportLine = ({String where, TopicLine line});
+
+/// A line that an import cannot add, with the reason for the user.
+typedef RefusedLine = ({String where, String reason});
+
+/// The topics of an import, sorted by what the app does with each.
+class TopicImport {
+  /// The topics on the chain that are not in Your Topics. They cost nothing.
+  final List<({String where, Topic topic})> free;
+
+  /// The topics that are not on the chain. Each one costs a fee.
+  final List<ImportLine> toCreate;
+
+  final List<RefusedLine> refused;
+
+  /// The number of topics that are already in Your Topics.
+  final int listed;
+
+  const TopicImport._(this.free, this.toCreate, this.refused, this.listed);
+
+  /// Sorts [lines]. A topic in more than one line counts one time.
+  factory TopicImport.of(
+    List<ImportLine> lines, {
+    required bool Function(String topic) listed,
+    required Topic? Function(String topic) onChain,
+    List<RefusedLine> refused = const [],
+  }) {
+    final free = <({String where, Topic topic})>[];
+    final toCreate = <ImportLine>[];
+    final out = [...refused];
+    final seen = <String>{};
+    var listedCount = 0;
+    for (final (:where, :line) in lines) {
+      if (!seen.add(line.topic)) {
+        continue;
+      }
+      if (listed(line.topic)) {
+        listedCount++;
+      } else if (onChain(line.topic) case final topic?) {
+        free.add((where: where, topic: topic));
+      } else if (line.creationError case final error?) {
+        out.add((where: where, reason: error));
+      } else {
+        toCreate.add((where: where, line: line));
+      }
+    }
+    return TopicImport._(free, toCreate, out, listedCount);
+  }
+
+  /// Reads each line of [text]. A line that is not a topic line is refused.
+  factory TopicImport.fromText(
+    String text, {
+    required bool Function(String topic) listed,
+    required Topic? Function(String topic) onChain,
+  }) {
+    final lines = <ImportLine>[];
+    final refused = <RefusedLine>[];
+    for (final (i, raw) in text.split('\n').indexed) {
+      if (raw.trim().isEmpty) {
+        continue;
+      }
+      try {
+        final line = TopicLine.parse(raw);
+        lines.add((where: 'Line ${i + 1} (${line.topic})', line: line));
+      } on FormatException catch (e) {
+        refused.add((where: 'Line ${i + 1}', reason: e.message));
+      }
+    }
+    return TopicImport.of(lines, listed: listed, onChain: onChain, refused: refused);
+  }
+}
+
+String refusedLineText(RefusedLine line) => '${line.where}: ${line.reason}';
+
+/// The most refused lines that one list shows.
+const refusedLinesShown = 3;
+
+/// The first [refusedLinesShown] lines of [refused], and the count of the others.
+List<String> refusedLineTexts(List<RefusedLine> refused) {
+  final more = refused.length - refusedLinesShown;
+  return [
+    for (final line in refused.take(refusedLinesShown)) refusedLineText(line),
+    if (more == 1) '1 more line failed.',
+    if (more > 1) '$more more lines failed.',
+  ];
+}
+
 /// A topic that is not on the chain, with the fee to create it.
 typedef NewTopic = ({TopicLine line, NewsFeeEstimate? estimate, String? error});
 
@@ -83,9 +171,10 @@ Future<NewsFeeEstimate> estimateTopicFee(TopicLine line) => GetIt.I.get<Bitwindo
   retentionDays: line.retentionDays,
 );
 
-/// Lists [topics] with the fee of each, and asks before the app creates them.
-/// [listed] is the number of other topics that are already in Your Topics.
-Future<bool> confirmNewTopics(BuildContext context, List<NewTopic> topics, {required int listed}) async {
+/// Lists [topics] with the fee of each, and the other lines of [import], and
+/// asks before the app creates the topics.
+Future<bool> confirmNewTopics(BuildContext context, List<NewTopic> topics, TopicImport import) async {
+  final listed = import.listed;
   final count = topics.length == 1 ? '1 topic' : '${topics.length} topics';
   final fees = [for (final topic in topics) topic.estimate?.feeSats];
   final formatter = GetIt.I.get<FormatterProvider>();
@@ -125,6 +214,10 @@ Future<bool> confirmNewTopics(BuildContext context, List<NewTopic> topics, {requ
                 '${topic.line.name} (${topic.line.topic}): ${topic.error}',
                 color: context.sailTheme.colors.error,
               ),
+          for (final free in import.free)
+            SailText.primary13('${free.topic.name} (${free.topic.topic}) is on the chain. It costs nothing.'),
+          for (final line in refusedLineTexts(import.refused))
+            SailText.primary13(line, color: context.sailTheme.colors.error),
           SailText.secondary12(
             [
               total,
