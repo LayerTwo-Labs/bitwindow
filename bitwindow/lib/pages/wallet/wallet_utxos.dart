@@ -1,10 +1,13 @@
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
+import 'package:bitwindow/pages/wallet/coin_hold.dart';
 import 'package:bitwindow/pages/wallet/denability_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
 import 'package:bitwindow/pages/wallet/widgets/utxo_distribution_chart.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
+import 'package:bitwindow/providers/psbt_draft_provider.dart';
+import 'package:bitwindow/widgets/draft_panel.dart';
 
 import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:collection/collection.dart';
@@ -20,9 +23,13 @@ class UTXOsTab extends StatefulWidget {
   State<UTXOsTab> createState() => _UTXOsTabState();
 }
 
-/// Puts [outpoints] in Pay from of the Send tab and opens it.
+/// Puts the free coins of [outpoints] in Pay from of the Send tab and opens it. A held coin stays out.
 Future<void> sendCoins(BuildContext context, List<String> outpoints) async {
-  final selected = WalletPage.selectSendCoins(outpoints);
+  final free = CoinHolds.current().free(outpoints);
+  if (free.isEmpty) {
+    return;
+  }
+  final selected = WalletPage.selectSendCoins(free);
   showSailToast(context, 'Selected $selected UTXO(s) for sending - go to Send tab');
   if (selected > 0) {
     WalletPage.openSubtab('Send');
@@ -33,6 +40,7 @@ Future<void> sendCoins(BuildContext context, List<String> outpoints) async {
 void showBucketMenu(BuildContext context, UtxoBucket bucket, Offset position) {
   final isSingleUtxo = bucket.count == 1;
   final outpoint = isSingleUtxo ? bucket.outpoints.first : null;
+  final free = CoinHolds.current().free(bucket.outpoints);
 
   showSailMenu(
     context: context,
@@ -52,12 +60,13 @@ void showBucketMenu(BuildContext context, UtxoBucket bucket, Offset position) {
             child: SailText.primary12('Show Transaction'),
           ),
         ],
-        SailMenuItem(
-          onSelected: () async => sendCoins(context, bucket.outpoints),
-          child: SailText.primary12(
-            isSingleUtxo ? 'Send This UTXO' : 'Send These ${bucket.count} UTXOs',
+        if (free.isNotEmpty)
+          SailMenuItem(
+            onSelected: () async => sendCoins(context, free),
+            child: SailText.primary12(
+              free.length == 1 ? 'Send This UTXO' : 'Send These ${free.length} UTXOs',
+            ),
           ),
-        ),
       ],
     ),
   );
@@ -160,7 +169,7 @@ class _UtxosDesktopState extends State<UtxosDesktop> {
   Widget build(BuildContext context) {
     final model = widget.model;
     return ListenableBuilder(
-      listenable: Listenable.merge([GetIt.I<FormatterProvider>(), _coinSelection]),
+      listenable: Listenable.merge([GetIt.I<FormatterProvider>(), _coinSelection, GetIt.I<PsbtDraftProvider>()]),
       builder: (context, child) {
         final entries = model.entries;
         final selected = model.loading ? null : entries.firstWhereOrNull((u) => u.output == _selected);
@@ -201,9 +210,9 @@ class UtxoDistributionStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final coins = GetIt.I<CoinSelectionProvider>();
+    final holds = CoinHolds.current();
     final largest = utxos.fold<int>(0, (most, u) => u.valueSats.toInt() > most ? u.valueSats.toInt() : most);
-    final frozen = utxos.where((u) => coins.isFrozen(u.output)).length;
+    final frozen = utxos.where((u) => holds.isHeld(u.output)).length;
     final small = hasSmallUtxos(utxoBuckets(utxos));
 
     return SailStrip(
@@ -251,18 +260,23 @@ class UtxoDistributionStrip extends StatelessWidget {
 }
 
 /// The status of a coin in the UTXO table and panel.
-String utxoStatus(UnspentOutput utxo) {
-  if (GetIt.I<CoinSelectionProvider>().isFrozen(utxo.output)) {
-    return 'Frozen';
-  }
-  return utxo.confirmations == 0 ? 'Pending' : 'Spendable';
-}
+String utxoStatus(UnspentOutput utxo, CoinHolds holds) => switch (holds.of(utxo.output)) {
+  CoinHold.locked => 'Locked',
+  CoinHold.frozen => 'Frozen',
+  CoinHold.none => utxo.confirmations == 0 ? 'Pending' : 'Spendable',
+};
 
-SailStatusTone utxoTone(UnspentOutput utxo) => switch (utxoStatus(utxo)) {
-  'Frozen' => SailStatusTone.info,
+SailStatusTone utxoTone(UnspentOutput utxo, CoinHolds holds) => switch (utxoStatus(utxo, holds)) {
+  'Locked' || 'Frozen' => SailStatusTone.info,
   'Pending' => SailStatusTone.warning,
   _ => SailStatusTone.success,
 };
+
+/// The name of the saved transaction that waits to spend [outpoint], or null.
+String? lockingDraftName(String outpoint) {
+  final draft = GetIt.I<PsbtDraftProvider>().draftSpending(outpoint);
+  return draft == null ? null : draftName(draft);
+}
 
 /// "Yes", "No", or null when the split engine has not checked the coin.
 String? utxoSplitText(UnspentOutput utxo) => !utxo.hasSplittable() ? null : (utxo.splittable ? 'Yes' : 'No');
@@ -310,7 +324,9 @@ class UtxoSidePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final formatter = GetIt.I<FormatterProvider>();
     final label = coinLabel(utxo);
-    final status = utxoStatus(utxo);
+    final holds = CoinHolds.current();
+    final status = utxoStatus(utxo, holds);
+    final lockedBy = holds.of(utxo.output) == CoinHold.locked ? lockingDraftName(utxo.output) : null;
     final split = utxoSplitText(utxo);
     final denial = denialStatus(utxo) != DenialStatus.none;
     return SailSidePanel(
@@ -329,11 +345,14 @@ class UtxoSidePanel extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: SailStatusPill(
               label: '$status \u00b7 ${confirmationsText(utxo.confirmations)}',
-              tone: utxoTone(utxo),
+              tone: utxoTone(utxo, holds),
             ),
           ),
           const SizedBox(height: 16),
-          SailButton(label: 'Send this UTXO', onPressed: () async => sendCoins(context, [utxo.output])),
+          SailButton(
+            label: 'Send this UTXO',
+            onPressed: holds.isHeld(utxo.output) ? null : () async => sendCoins(context, [utxo.output]),
+          ),
           const SizedBox(height: 16),
           SailDetailGroup(
             title: 'Details',
@@ -356,6 +375,7 @@ class UtxoSidePanel extends StatelessWidget {
                 gap: 16,
               ),
               if (utxo.isChange) SailDetailLine(label: 'Change', value: 'Yes', wrap: true, gap: 16),
+              if (lockedBy != null) SailDetailLine(label: 'Locked by', value: lockedBy, wrap: true, gap: 16),
               if (label.isNotEmpty) SailDetailLine(label: 'Label', value: label, wrap: true, gap: 16),
             ],
           ),
@@ -506,18 +526,22 @@ class _UTXOTableState extends State<UTXOTable> {
   final TextEditingController _search = TextEditingController();
 
   CoinSelectionProvider get _coinSelection => GetIt.I<CoinSelectionProvider>();
+  PsbtDraftProvider get _drafts => GetIt.I<PsbtDraftProvider>();
+  CoinHolds _holds = CoinHolds(frozen: {}, locked: {});
 
   @override
   void initState() {
     super.initState();
     sortEntries();
     _coinSelection.addListener(_onMetadataChange);
+    _drafts.addListener(_onMetadataChange);
     _search.addListener(_onMetadataChange);
   }
 
   @override
   void dispose() {
     _coinSelection.removeListener(_onMetadataChange);
+    _drafts.removeListener(_onMetadataChange);
     _search.dispose();
     super.dispose();
   }
@@ -549,10 +573,11 @@ class _UTXOTableState extends State<UTXOTable> {
   }
 
   void sortEntries() {
-    frozenCount = widget.entries.where((u) => _coinSelection.isFrozen(u.output)).length;
+    _holds = CoinHolds.current();
+    frozenCount = widget.entries.where((u) => _holds.isHeld(u.output)).length;
     final query = _search.text.trim().toLowerCase();
     final entries = widget.entries
-        .where((u) => !hideFrozen || !_coinSelection.isFrozen(u.output))
+        .where((u) => !hideFrozen || !_holds.isHeld(u.output))
         .where((u) => query.isEmpty || utxoMatchesSearch(u, query))
         .toList();
 
@@ -560,8 +585,8 @@ class _UTXOTableState extends State<UTXOTable> {
       dynamic aValue, bValue;
       switch (sortColumn) {
         case 'frozen':
-          aValue = _coinSelection.isFrozen(a.output) ? 1 : 0;
-          bValue = _coinSelection.isFrozen(b.output) ? 1 : 0;
+          aValue = _holds.of(a.output).index;
+          bValue = _holds.of(b.output).index;
           break;
         case 'date':
           aValue = _receivedAtMicros(a);
@@ -693,7 +718,7 @@ class _UTXOTableState extends State<UTXOTable> {
               final separator = utxo.output.lastIndexOf(':');
               final pending = utxo.confirmations == 0;
               final time = utxo.hasReceivedAt() ? utxo.receivedAt.toDateTime().toLocal() : null;
-              final status = utxoStatus(utxo);
+              final status = utxoStatus(utxo, _holds);
               return [
                 SailTableCell(
                   value: label.isEmpty ? 'No label' : label.characters.take(24).toString(),
@@ -719,7 +744,7 @@ class _UTXOTableState extends State<UTXOTable> {
                 SailTableCell(
                   value: '$status  ',
                   child: WalletStatusCell(
-                    tone: utxoTone(utxo),
+                    tone: utxoTone(utxo, _holds),
                     status: status,
                     detail: utxoStatusDetail(utxo),
                     marks: [
@@ -783,7 +808,7 @@ class _UTXOTableState extends State<UTXOTable> {
           builder: (context, child) => SailTable(
             rowBackgroundColor: (index) {
               final utxo = sortedEntries[index];
-              if (_coinSelection.isFrozen(utxo.output)) {
+              if (_holds.isHeld(utxo.output)) {
                 return theme.colors.divider.withValues(alpha: 0.3);
               }
               return isDenied(utxo) ? theme.colors.success.withValues(alpha: 0.1) : null;
@@ -808,7 +833,7 @@ class _UTXOTableState extends State<UTXOTable> {
             rowBuilder: (context, row, selected) {
               final utxo = sortedEntries[row];
               final formattedAmount = formatter.formatSats(utxo.valueSats.toInt());
-              final isFrozen = _coinSelection.isFrozen(utxo.output);
+              final isFrozen = _holds.isHeld(utxo.output);
 
               return [
                 SailTableCell(

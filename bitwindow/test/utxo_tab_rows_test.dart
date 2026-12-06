@@ -14,6 +14,10 @@ import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
 import 'test_utils.dart';
 
+import 'package:bitwindow/providers/psbt_draft_provider.dart';
+
+import 'fake_drafts.dart';
+
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
   List<UnspentOutput> utxos = [];
@@ -69,6 +73,7 @@ void main() {
     transactions = _Transactions();
     GetIt.I.registerSingleton<TransactionProvider>(transactions);
     GetIt.I.registerSingleton<CoinSelectionProvider>(CoinSelectionProvider());
+    GetIt.I.registerSingleton<PsbtDraftProvider>(FakeDrafts());
     GetIt.I.registerSingleton<WalletReaderProvider>(_Wallet());
     GetIt.I.registerSingleton<ConsolidationProvider>(_Consolidation());
   });

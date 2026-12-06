@@ -18,6 +18,13 @@ import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
 import 'test_utils.dart';
 
+import 'package:bitwindow/providers/psbt_draft_provider.dart';
+
+import 'package:bitwindow/widgets/draft_panel.dart';
+import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart';
+
+import 'fake_drafts.dart';
+
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
   List<UnspentOutput> utxos = [];
@@ -84,6 +91,7 @@ Future<void> _shot(WidgetTester tester, String name) async {
 
 void main() {
   late _Transactions transactions;
+  late FakeDrafts drafts;
 
   setUpAll(loadBundledFonts);
 
@@ -98,6 +106,8 @@ void main() {
       ];
     GetIt.I.registerSingleton<TransactionProvider>(transactions);
     GetIt.I.registerSingleton<CoinSelectionProvider>(CoinSelectionProvider());
+    drafts = FakeDrafts();
+    GetIt.I.registerSingleton<PsbtDraftProvider>(drafts);
     GetIt.I.registerSingleton<WalletReaderProvider>(_Wallet());
     GetIt.I.registerSingleton<ConsolidationProvider>(_Consolidation());
   });
@@ -184,5 +194,66 @@ void main() {
     ]);
     expect(WalletPage.pendingSubtab, 'Send');
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a coin of a saved transaction shows Locked and Send this UTXO is off', (tester) async {
+    final exchange = '3f9a${'b' * 56}c21e:1';
+    final draft = PsbtDraft(id: '11fdec0b48fa8d1e', inputs: [exchange]);
+    drafts.drafts = [draft];
+    final send = _Send();
+    WalletPage.sendViewModel = send;
+    await pumpTab(tester);
+
+    expect(find.byWidgetPredicate((w) => w is SailStat && w.label == 'Frozen' && w.value == '1'), findsOneWidget);
+    expect(find.text('Hide frozen (1)'), findsOneWidget);
+    expect(find.text('Locked'), findsOneWidget);
+
+    await tester.tap(find.text('Exchange'));
+    await tester.pumpAndSettle();
+    final panel = find.byType(UtxoSidePanel);
+    expect(find.descendant(of: panel, matching: find.text('Locked · 1 204 confirmations')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('Locked by')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text(draftName(draft))), findsOneWidget);
+    await _shot(tester, 'utxos-panel-locked');
+
+    final button = find.widgetWithText(SailButton, 'Send this UTXO');
+    expect(tester.widget<SailButton>(button).onPressed, isNull);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(send.selected, isEmpty);
+  });
+
+  testWidgets('the bucket menu sends only the free coins of the bucket', (tester) async {
+    final locked = '9a01${'e' * 56}77aa:1';
+    transactions.utxos = [...transactions.utxos, _coin('9a01${'e' * 56}77aa', 21000)];
+    drafts.drafts = [
+      PsbtDraft(id: 'aa00bb11cc22dd33', inputs: [locked]),
+    ];
+    final send = _Send();
+    WalletPage.sendViewModel = send;
+    await pumpTab(tester);
+
+    await tester.tap(find.byKey(const ValueKey('utxo_bar_0')));
+    await tester.pumpAndSettle();
+    expect(find.text('Send These 2 UTXOs'), findsNothing);
+    await tester.tap(find.text('Send This UTXO'));
+    await tester.pumpAndSettle();
+
+    expect(send.selected, [
+      ['7c1e${'d' * 56}9f03:1'],
+    ]);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a bucket of locked coins has no send item', (tester) async {
+    drafts.drafts = [
+      PsbtDraft(id: 'aa00bb11cc22dd33', inputs: ['7c1e${'d' * 56}9f03:1']),
+    ];
+    await pumpTab(tester);
+
+    await tester.tap(find.byKey(const ValueKey('utxo_bar_0')));
+    await tester.pumpAndSettle();
+    expect(find.text('Show Transaction'), findsOneWidget);
+    expect(find.text('Send This UTXO'), findsNothing);
   });
 }
