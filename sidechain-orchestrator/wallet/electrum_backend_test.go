@@ -3526,6 +3526,30 @@ func TestElectrumBumpFeeTakesItFromChange(t *testing.T) {
 	assert.Equal(t, int64(98_490), tx.TxOut[1].Value, "the change pays the higher fee")
 }
 
+// The funding transaction waits in the mempool at 1 sat/vB, so the
+// replacement pays what it lacks of 10 sat/vB too, as Core's bumpfee does.
+func TestElectrumPreviewBumpFeePaysTheGapOfAnUnconfirmedParent(t *testing.T) {
+	p, fake, w, txid, _ := bumpFeeFixture(t)
+	ctx := context.Background()
+
+	funding := EsploraTx{
+		TxID:   fake.txByID[txid].Vin[0].TxID,
+		Weight: 400, // 100 vB
+		Fee:    100,
+		Status: EsploraStatus{Confirmed: false},
+		Vin:    []EsploraVin{{IsCoinbase: true}},
+		Vout:   []EsploraVout{{ScriptPubKeyAddress: fake.txByID[txid].Vin[0].Prevout.ScriptPubKeyAddress, Value: 200_000}},
+	}
+	fake.txByID[funding.TxID] = funding
+	fundingAddr := funding.Vout[0].ScriptPubKeyAddress
+	fake.txs[fundingAddr] = append([]EsploraTx{funding}, fake.txs[fundingAddr]...)
+
+	preview, err := p.PreviewBumpFee(ctx, w.ID, BumpFeeRequest{TxID: txid, NewFeeRate: 10})
+	require.NoError(t, err)
+	require.NotNil(t, preview.Plan)
+	assert.Equal(t, int64(10*151+(10*100-100)), preview.Plan.NewFeeSats)
+}
+
 func TestElectrumBumpFeeRefusesRateBelowMinimum(t *testing.T) {
 	p, _, w, txid, _ := bumpFeeFixture(t)
 

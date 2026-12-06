@@ -2043,6 +2043,30 @@ func TestCoreBackendPreviewBumpFeeReportsTheOutputs(t *testing.T) {
 	assert.Equal(t, int64(1350), preview.Plan.ExtraFeeSats)
 }
 
+// Core's bumpfee pays the fee an unconfirmed parent lacks, so the plan pays it
+// too: 10 sat/vB over the 150 vB parent at 1 sat/vB adds 1350 sats.
+func TestCoreBackendPreviewBumpFeePaysTheGapOfAnUnconfirmedParent(t *testing.T) {
+	backend, fake, coreID, _, _ := coreBumpFeeFixture(t)
+	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
+		return map[string]any{
+			"vsize": 150, "fees": map[string]any{"base": float64(150) / 1e8},
+			"descendantcount": 1, "depends": []string{coreBumpFundingTxid},
+		}, ""
+	})
+	fake.handle("getmempoolancestors", func(bitcoindCall) (any, string) {
+		return map[string]any{
+			coreBumpFundingTxid: map[string]any{"vsize": 150, "fees": map[string]any{"base": float64(150) / 1e8}},
+		}, ""
+	})
+
+	preview, err := backend.PreviewBumpFee(context.Background(), coreID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
+	require.NoError(t, err)
+	require.NotNil(t, preview.Plan)
+	assert.Equal(t, int64(10*300-150), preview.Plan.NewFeeSats)
+	assert.Equal(t, int64(10*300-150-150), preview.Plan.ExtraFeeSats)
+	assert.Equal(t, int64(99_850-(10*300-150-150)), preview.Plan.AmountAfter)
+}
+
 // A transaction this wallet does not fund has no replacement to build: Core
 // reports no fee for it, and the rebuild could never sign its inputs.
 func TestCoreBackendPreviewBumpFeeMempoolErrors(t *testing.T) {
