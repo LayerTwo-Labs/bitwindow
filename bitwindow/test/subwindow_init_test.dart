@@ -8,7 +8,9 @@ import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
 class _FakeBalance implements BalanceProvider {
   int fetches = 0;
@@ -50,6 +52,28 @@ class _FakeAddressBook implements AddressBookProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakeWallet implements OrchestratorWalletRPC {
+  @override
+  Future<wmpb.GetNodeModeResponse> getNodeMode() async => wmpb.GetNodeModeResponse(mode: wmpb.NodeMode.NODE_MODE_FULL);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeOrchestrator implements OrchestratorRPC {
+  @override
+  final _FakeWallet wallet = _FakeWallet();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void _registerNodeMode() {
+  GetIt.I.registerSingleton<Logger>(Logger(level: Level.off));
+  GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
+  GetIt.I.registerSingleton<NodeModeProvider>(NodeModeProvider());
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -73,16 +97,28 @@ void main() {
 
   test('an open refetches the address book that an earlier page built', () async {
     addTearDown(GetIt.I.reset);
+    _registerNodeMode();
     final book = _FakeAddressBook();
     GetIt.I.registerLazySingleton<AddressBookProvider>(() => book);
 
-    refetchBuiltOnOpen();
+    await refetchBuiltOnOpen();
     expect(book.fetches, 0);
     expect(GetIt.I.checkLazySingletonInstanceExists<AddressBookProvider>(), isFalse);
 
     GetIt.I.get<AddressBookProvider>();
-    refetchBuiltOnOpen();
+    await refetchBuiltOnOpen();
     expect(book.fetches, 1);
+  });
+
+  test('an open reads the node mode, so the page gets the local backends', () async {
+    addTearDown(GetIt.I.reset);
+    _registerNodeMode();
+    GetIt.I.registerLazySingleton<AddressBookProvider>(_FakeAddressBook.new);
+    expect(NodeModeProvider.runsLocalBackends, isFalse);
+
+    await refetchBuiltOnOpen();
+
+    expect(NodeModeProvider.runsLocalBackends, isTrue);
   });
 
   test('a sub-window init builds no polling provider', () async {
