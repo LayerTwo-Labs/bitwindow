@@ -12,6 +12,7 @@ import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/multisig/v1/multisig.pb.dart' as multisigpb;
 import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as mlpb;
 
+import 'fake_wallet_reader.dart';
 import 'mocks/api_mock.dart';
 import 'test_utils.dart';
 
@@ -45,6 +46,10 @@ class _FakeMultisigAPI extends MockMultisigAPI {
 
 class _FakeLounge implements OrchestratorMultisigLoungeRPC {
   @override
+  Future<mlpb.FindWalletKeysResponse> findWalletKeys({required mlpb.GroupData group, required String walletId}) async =>
+      markedWalletKeys(group);
+
+  @override
   Future<mlpb.SyncGroupResponse> syncGroup({required mlpb.GroupData group, required String walletId}) async =>
       mlpb.SyncGroupResponse(confirmedSats: Int64(25000000), pendingSats: Int64(100000000), utxoCount: 1);
 
@@ -71,14 +76,6 @@ class _FakeBitwindow extends MockAPI {
 
   @override
   MultisigAPI get multisig => _multisig;
-}
-
-class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
-  @override
-  String? get activeWalletId => 'w1';
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 final _group = MultisigGroup(
@@ -126,7 +123,7 @@ void main() {
     if (GetIt.I.isRegistered<WalletReaderProvider>()) {
       GetIt.I.unregister<WalletReaderProvider>();
     }
-    GetIt.I.registerSingleton<WalletReaderProvider>(_WalletReader());
+    GetIt.I.registerSingleton<WalletReaderProvider>(FakeWalletReader());
   });
 
   tearDown(() => GetIt.I.reset());

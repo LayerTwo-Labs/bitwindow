@@ -14,6 +14,7 @@ import 'package:sidechain_core/gen/multisig/v1/multisig.pb.dart' as storagepb;
 import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as loungepb;
 import 'package:sidechain_core/gen/orchestrator/v1/orchestrator.pb.dart' as orchestrationpb;
 
+import 'fake_wallet_reader.dart';
 import 'mocks/api_mock.dart';
 
 storagepb.MultisigGroup _group({bool initialCosigner = false}) => storagepb.MultisigGroup(
@@ -60,6 +61,12 @@ class _Bitwindow extends ChangeNotifier implements BitwindowRPC {
 }
 
 class _Lounge implements OrchestratorMultisigLoungeRPC {
+  @override
+  Future<loungepb.FindWalletKeysResponse> findWalletKeys({
+    required loungepb.GroupData group,
+    required String walletId,
+  }) async => markedWalletKeys(group);
+
   _Lounge(this.foreignPacket);
 
   final bool foreignPacket;
@@ -214,6 +221,7 @@ void main() {
       GetIt.I.registerSingleton<OrchestratorRPC>(
         _Orchestrator(watchWalletLoaded: watchWalletLoaded, foreignPacket: foreignPacket),
       );
+      GetIt.I.registerSingleton<WalletReaderProvider>(FakeWalletReader());
       addTearDown(GetIt.I.reset);
       final directory = Directory.systemTemp.createTempSync('multisig-import-');
       addTearDown(() => directory.deleteSync(recursive: true));
