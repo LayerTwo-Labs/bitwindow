@@ -7,9 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/btcsuite/btcd/chaincfg"
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/api/misc"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/database"
@@ -17,8 +19,18 @@ import (
 	miscv1 "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/misc/v1"
 	cnstore "github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/coinnews"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/opreturns"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/tests/apitests"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/tests/mocks"
 	coinnews "github.com/LayerTwo-Labs/sidesail/coinnews/codec"
 )
+
+// fullNodeWallet is a wallet engine whose orchestrator reports full mode.
+func fullNodeWallet(t *testing.T) *engines.WalletEngine {
+	t.Helper()
+	orch := mocks.NewMockWalletManagerServiceClient(gomock.NewController(t))
+	apitests.ExpectOrchestratorReads(orch)
+	return engines.NewWalletEngine(nil, orch, &chaincfg.SigNetParams, nil)
+}
 
 type stubRemote []engines.RemoteItem
 
@@ -56,7 +68,7 @@ func TestService_ListCoinNews_RemoteFee(t *testing.T) {
 		{ItemIDHex: "aa", TopicHex: "a1a1a1a1", Headline: "Dear", FeeSats: 5000, BlockTime: time.Now()},
 		{ItemIDHex: "bb", TopicHex: "a2a2a2a2", Headline: "Cheap", FeeSats: 100, BlockTime: time.Now()},
 	}
-	srv := misc.New(database.Test(t), nil, nil, nil, remote)
+	srv := misc.New(database.Test(t), nil, nil, fullNodeWallet(t), remote)
 
 	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
 	require.NoError(t, err)
@@ -78,7 +90,7 @@ func TestService_ListCoinNews_RemoteConfirmedHidesPending(t *testing.T) {
 	remote := stubRemote{
 		{ItemIDHex: "cc", TopicHex: "a1a1a1a1", Headline: "Mined", FeeSats: 300, BlockTime: time.Now(), TxID: txid, Vout: 1},
 	}
-	srv := misc.New(db, nil, nil, nil, remote)
+	srv := misc.New(db, nil, nil, fullNodeWallet(t), remote)
 
 	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
 	require.NoError(t, err)
@@ -92,7 +104,7 @@ func TestService_ListCoinNews_RemoteOutdated(t *testing.T) {
 		{ItemIDHex: "aa", TopicHex: "a1a1a1a1", Headline: "Old", FeeSats: 5000, BlockTime: time.Now().AddDate(0, 0, -40)},
 		{ItemIDHex: "bb", TopicHex: "a1a1a1a1", Headline: "New", FeeSats: 100, BlockTime: time.Now()},
 	}
-	srv := misc.New(database.Test(t), nil, nil, nil, remote)
+	srv := misc.New(database.Test(t), nil, nil, fullNodeWallet(t), remote)
 
 	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
 	require.NoError(t, err)
@@ -117,7 +129,7 @@ func TestService_ListCoinNews_OutdatedKeepCurrent(t *testing.T) {
 	}
 	seedCurrentNews(t, ctx, db, topic, "New", "", 200, time.Now())
 
-	srv := misc.New(db, nil, nil, nil, noIndexer{})
+	srv := misc.New(db, nil, nil, fullNodeWallet(t), noIndexer{})
 	resp, err := srv.ListCoinNews(ctx, &miscv1.ListCoinNewsRequest{})
 	require.NoError(t, err)
 
@@ -140,7 +152,7 @@ func TestService_ListCoinNews_RemoteCurrentAfterOutdated(t *testing.T) {
 	remote = append(remote, engines.RemoteItem{
 		ItemIDHex: "ff", TopicHex: "a1a1a1a1", Headline: "New", FeeSats: 100, BlockTime: time.Now(), TxID: fmt.Sprintf("%064x", 999),
 	})
-	srv := misc.New(database.Test(t), nil, nil, nil, remote)
+	srv := misc.New(database.Test(t), nil, nil, fullNodeWallet(t), remote)
 
 	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
 	require.NoError(t, err)
@@ -169,7 +181,7 @@ func TestService_ListCoinNews_RanksTiesByHeight(t *testing.T) {
 		{ItemIDHex: "aa", TopicHex: "a1a1a1a1", Headline: "Block 104", FeeSats: 3000, BlockHeight: 104, BlockTime: now.Add(-time.Hour), TxID: fmt.Sprintf("%064x", 1)},
 		{ItemIDHex: "cc", TopicHex: "a2a2a2a2", Headline: "Block 103", FeeSats: 3000, BlockHeight: 103, BlockTime: now, TxID: fmt.Sprintf("%064x", 3)},
 	}
-	srv := misc.New(db, nil, nil, nil, remote)
+	srv := misc.New(db, nil, nil, fullNodeWallet(t), remote)
 
 	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
 	require.NoError(t, err)
@@ -210,7 +222,7 @@ func TestService_ListCoinNews_LocalStoryTheIndexerLacks(t *testing.T) {
 	remote := stubRemote{
 		{ItemIDHex: "aa", TopicHex: "a1a1a1a1", Headline: "Indexed", FeeSats: 100, BlockTime: time.Now()},
 	}
-	srv := misc.New(db, nil, nil, nil, remote)
+	srv := misc.New(db, nil, nil, fullNodeWallet(t), remote)
 
 	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
 	require.NoError(t, err)
@@ -232,7 +244,7 @@ func TestService_ListCoinNews_StoryOfBothSources(t *testing.T) {
 	remote := stubRemote{
 		{ItemIDHex: id.String(), TopicHex: "a1a1a1a1", Headline: "Both", FeeSats: 700, BlockTime: time.Now(), TxID: txid},
 	}
-	srv := misc.New(db, nil, nil, nil, remote)
+	srv := misc.New(db, nil, nil, fullNodeWallet(t), remote)
 
 	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
 	require.NoError(t, err)
@@ -264,7 +276,7 @@ func TestService_ListCoinNews_FilledFeeKeepsScanOrder(t *testing.T) {
 	last, err := cnstore.ItemIDOf(fmt.Sprintf("%064x", 2001), 0)
 	require.NoError(t, err)
 	remote := stubRemote{{ItemIDHex: last.String(), TopicHex: topic.String(), FeeSats: 500, BlockHeight: 100, BlockTime: time.Now()}}
-	srv := misc.New(db, nil, nil, nil, remote)
+	srv := misc.New(db, nil, nil, fullNodeWallet(t), remote)
 
 	resp, err := srv.ListCoinNews(ctx, &miscv1.ListCoinNewsRequest{})
 	require.NoError(t, err)
@@ -281,7 +293,7 @@ func TestService_ListCoinNews_FailedIndexerKeepsLocal(t *testing.T) {
 	payload, err := opreturns.EncodeNewsMessageWithOptions(topic, "Pending", "", opreturns.StoryOptions{})
 	require.NoError(t, err)
 	require.NoError(t, opreturns.Persist(t.Context(), db, []opreturns.OPReturn{{TxID: fmt.Sprintf("%064x", 42), Data: payload, Fee: 300}}))
-	srv := misc.New(db, nil, nil, nil, failedIndexer{})
+	srv := misc.New(db, nil, nil, fullNodeWallet(t), failedIndexer{})
 
 	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
 	require.NoError(t, err)
@@ -303,7 +315,7 @@ func TestService_ListComments_OfTheIndexer(t *testing.T) {
 		{ItemIDHex: "aaaaaaaaaaaaaaaaaaaaaaaa", ParentIDHex: story.String(), Body: "First", FeeSats: 500, BlockTime: time.Now()},
 		{ItemIDHex: reply, ParentIDHex: "aaaaaaaaaaaaaaaaaaaaaaaa", Body: "Reply", FeeSats: 900, BlockTime: time.Now()},
 	}}
-	srv := misc.New(db, nil, nil, nil, remote)
+	srv := misc.New(db, nil, nil, fullNodeWallet(t), remote)
 
 	resp, err := srv.ListComments(t.Context(), &miscv1.ListCommentsRequest{ItemId: story.String()})
 	require.NoError(t, err)
@@ -316,7 +328,7 @@ func TestService_ListComments_OfTheIndexer(t *testing.T) {
 
 func TestService_ListComments_FailedIndexer(t *testing.T) {
 	t.Parallel()
-	srv := misc.New(database.Test(t), nil, nil, nil, failedIndexer{})
+	srv := misc.New(database.Test(t), nil, nil, fullNodeWallet(t), failedIndexer{})
 
 	resp, err := srv.ListComments(t.Context(), &miscv1.ListCommentsRequest{ItemId: "aaaaaaaaaaaaaaaaaaaaaaaa"})
 	require.NoError(t, err)
@@ -356,7 +368,7 @@ func TestService_CoinNews_IndexerStopsAfterARead(t *testing.T) {
 		},
 		thread: []engines.RemoteComment{{ItemIDHex: "cccccccccccccccccccccccc", ParentIDHex: root, Body: "First", BlockTime: time.Now()}},
 	}
-	srv := misc.New(database.Test(t), nil, nil, nil, indexer)
+	srv := misc.New(database.Test(t), nil, nil, fullNodeWallet(t), indexer)
 	read := func() (*miscv1.ListCoinNewsResponse, *miscv1.ListCommentsResponse) {
 		news, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
 		require.NoError(t, err)
@@ -385,7 +397,7 @@ func TestService_ListCoinNews_ReactionsAndCommentLimit(t *testing.T) {
 		ItemIDHex: "aa", TopicHex: "a1a1a1a1", Headline: "Héllo", Body: "wörld", FeeSats: 5000, BlockTime: time.Now(),
 		Reactions: []engines.RemoteReaction{{Emoji: "👎", FeeSats: 8617}, {Emoji: "👍", FeeSats: 3513}},
 	}}
-	srv := misc.New(database.Test(t), nil, nil, nil, remote)
+	srv := misc.New(database.Test(t), nil, nil, fullNodeWallet(t), remote)
 
 	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
 	require.NoError(t, err)
@@ -410,7 +422,7 @@ func TestService_ListCoinNews_MempoolReactionOnIndexerStory(t *testing.T) {
 	require.NoError(t, opreturns.Persist(t.Context(), db, []opreturns.OPReturn{
 		{TxID: fmt.Sprintf("%064x", 78), Data: reaction, Fee: 300},
 	}))
-	srv := misc.New(db, nil, nil, nil, remote)
+	srv := misc.New(db, nil, nil, fullNodeWallet(t), remote)
 
 	resp, err := srv.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
 	require.NoError(t, err)

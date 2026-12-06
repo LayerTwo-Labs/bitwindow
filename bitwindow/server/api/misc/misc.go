@@ -121,6 +121,55 @@ func opReturnToProto(opReturn opreturns.OPReturn, _ int) *miscv1.OPReturn {
 	}
 }
 
+// broadcastNews broadcasts a CoinNews payload and saves it as pending, so a
+// list shows it before a block or the indexer holds it.
+func (s *Server) broadcastNews(ctx context.Context, payload []byte, feeSatPerVbyte, feeSats uint64) (string, error) {
+	txid, err := s.walletEngine.BroadcastOpReturn(ctx, payload, feeSatPerVbyte, feeSats)
+	if err != nil {
+		return "", err
+	}
+	sent, err := s.walletEngine.SentOpReturn(ctx, txid, payload)
+	if err != nil {
+		return "", fmt.Errorf("the send %s went out, but bitwindow cannot read it back: %w", txid, err)
+	}
+	if err := opreturns.Persist(ctx, s.database, []opreturns.OPReturn{sent}); err != nil {
+		return "", fmt.Errorf("the send %s went out, but bitwindow cannot save it: %w", txid, err)
+	}
+	return txid, nil
+}
+
+// indexerDepth is the confirmations after which the indexer holds a story or
+// a comment. Each list hides the pending copy of one the indexer holds.
+const indexerDepth = 6
+
+// forgetConfirmed drops the pending news of a light wallet that the indexer
+// holds. A reaction goes at its first confirmation, as the indexer total then
+// counts it. A topic creation stays: no indexer read gives the topics.
+func (s *Server) forgetConfirmed(ctx context.Context) error {
+	if s.walletEngine.NodeMode().RunsLocalNode(ctx) {
+		return nil
+	}
+	sends, err := opreturns.PendingIndexed(ctx, s.database)
+	if err != nil {
+		return err
+	}
+	for _, send := range sends {
+		confirmations, err := s.walletEngine.Confirmations(ctx, send.TxID)
+		if err != nil {
+			// The row stays until a read succeeds: a chain source outage must not hide the news.
+			zerolog.Ctx(ctx).Warn().Err(err).Str("txid", send.TxID).Msg("read the state of a news send")
+			continue
+		}
+		if confirmations == 0 || (!send.Reaction && confirmations < indexerDepth) {
+			continue
+		}
+		if err := opreturns.ForgetPending(ctx, s.database, send.TxID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // BroadcastNews implements miscv1connect.MiscServiceHandler.
 func (s *Server) BroadcastNews(ctx context.Context, req *miscv1.BroadcastNewsRequest) (*miscv1.BroadcastNewsResponse, error) {
 	if req.Topic == "" {
@@ -151,7 +200,7 @@ func (s *Server) BroadcastNews(ctx context.Context, req *miscv1.BroadcastNewsReq
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
 
-	txid, err := s.walletEngine.BroadcastOpReturn(ctx, storyBytes, req.FeeSatPerVbyte, req.FeeSats)
+	txid, err := s.broadcastNews(ctx, storyBytes, req.FeeSatPerVbyte, req.FeeSats)
 	if err != nil {
 		return nil, fmt.Errorf("broadcast news: %w", err)
 	}
@@ -266,7 +315,7 @@ func (s *Server) CreateTopic(ctx context.Context, req *miscv1.CreateTopicRequest
 		return nil, connect.NewError(connect.CodeAlreadyExists, err.Error()).WithCause(err)
 	}
 
-	txid, err := s.walletEngine.BroadcastOpReturn(ctx, topicCreationBytes, 0, 0)
+	txid, err := s.broadcastNews(ctx, topicCreationBytes, 0, 0)
 	if err != nil {
 		return nil, fmt.Errorf("broadcast topic creation: %w", err)
 	}
@@ -377,6 +426,9 @@ const coinNewsPerTopic = 100
 
 // ListCoinNews implements miscv1connect.MiscServiceHandler.
 func (s *Server) ListCoinNews(ctx context.Context, req *miscv1.ListCoinNewsRequest) (*miscv1.ListCoinNewsResponse, error) {
+	if err := s.forgetConfirmed(ctx); err != nil {
+		return nil, fmt.Errorf("list coin news: %w", err)
+	}
 	known, err := opreturns.ListTopics(ctx, s.database)
 	if err != nil {
 		return nil, err
@@ -695,7 +747,7 @@ func (s *Server) CommentNews(ctx context.Context, req *miscv1.CommentNewsRequest
 		return nil, fmt.Errorf("comment news: encode comment: %w", err)
 	}
 
-	txid, err := s.walletEngine.BroadcastOpReturn(ctx, commentBytes, 0, req.FeeSats)
+	txid, err := s.broadcastNews(ctx, commentBytes, 0, req.FeeSats)
 	if err != nil {
 		return nil, fmt.Errorf("comment news: %w", err)
 	}
@@ -743,7 +795,7 @@ func (s *Server) ReactNews(ctx context.Context, req *miscv1.ReactNewsRequest) (*
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
 	}
-	txid, err := s.walletEngine.BroadcastOpReturn(ctx, payload, 0, req.FeeSats)
+	txid, err := s.broadcastNews(ctx, payload, 0, req.FeeSats)
 	if err != nil {
 		return nil, fmt.Errorf("react news: %w", err)
 	}
@@ -776,6 +828,9 @@ func (s *Server) ListComments(ctx context.Context, req *miscv1.ListCommentsReque
 	root, err := parseItemID(req.ItemId, "item_id")
 	if err != nil {
 		return nil, err
+	}
+	if err := s.forgetConfirmed(ctx); err != nil {
+		return nil, fmt.Errorf("list comments: %w", err)
 	}
 
 	comments, err := cnstore.ListThread(ctx, s.database, root)
