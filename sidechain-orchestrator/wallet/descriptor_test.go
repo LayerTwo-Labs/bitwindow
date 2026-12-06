@@ -517,6 +517,8 @@ func TestKeyPathAfterTheKeyDerivesTheAccount(t *testing.T) {
 		"wpkh(" + master.String() + "/84x/0/*)",
 		"wpkh(" + master.String() + "/84h/1h/0h/1/*)",
 		"wpkh(" + master.String() + "/84h/1h/0h/*)",
+		"wpkh(" + master.String() + "/2147483648h/0/*)",
+		"wpkh(" + master.String() + "/2147483648/0/*)",
 	} {
 		_, err := ParseDescriptor(bad)
 		assert.Error(t, err, "must reject %q", bad)
