@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sail_ui/sail_ui.dart';
 
+// ignore: constant_identifier_names
 enum Unit { BTC, mBTC, uBTC, sats }
 
 class UnitDropdown extends StatelessWidget {

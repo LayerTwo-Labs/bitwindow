@@ -55,8 +55,8 @@ class DownloadProgress {
 /// cards consult this provider before falling back to [SyncProvider]'s sync
 /// state, so a live download always shows instantly.
 class DownloadProvider extends ChangeNotifier {
-  static const Duration AGGRESSIVE_INTERVAL = Duration(milliseconds: 100);
-  static const Duration PASSIVE_INTERVAL = Duration(seconds: 2);
+  static const Duration aggressiveInterval = Duration(milliseconds: 100);
+  static const Duration passiveInterval = Duration(seconds: 2);
 
   Logger get _log => GetIt.I.get<Logger>();
   OrchestratorRPC get _orchestrator => GetIt.I.get<OrchestratorRPC>();
@@ -86,8 +86,8 @@ class DownloadProvider extends ChangeNotifier {
         fetch: _orchestrator.getDownloadStatus,
         onPoll: (resp) => _apply(resp.downloads),
         onPollError: _applyError,
-        pollInterval: PASSIVE_INTERVAL,
-        nextPollInterval: () => hasActiveDownloads ? AGGRESSIVE_INTERVAL : PASSIVE_INTERVAL,
+        pollInterval: passiveInterval,
+        nextPollInterval: () => hasActiveDownloads ? aggressiveInterval : passiveInterval,
         onTransportDeath: _orchestrator.recreateConnection,
         logger: _log,
         tag: 'DownloadProvider',

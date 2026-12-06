@@ -483,8 +483,8 @@ class CreateMultisigModalViewModel extends BaseViewModel {
   bool _lastKeyWasGenerated = false;
   String? _importedOriginPath;
 
-  static const int MULTISIG_DERIVATION_INDEX = 8000;
-  static const String MULTISIG_DERIVATION_BASE = "m/84'/1'/0'/0/";
+  static const int multisigDerivationIndex = 8000;
+  static const String multisigDerivationBase = "m/84'/1'/0'/0/";
 
   int get m => int.tryParse(mController.text) ?? 0;
   int get n => int.tryParse(nController.text) ?? 0;

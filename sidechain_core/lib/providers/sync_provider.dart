@@ -182,7 +182,7 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
     return m.progressGoal < 10;
   }
 
-  static const Duration POLL_INTERVAL = Duration(seconds: 1);
+  static const Duration pollInterval = Duration(seconds: 1);
 
   SyncInfo? mainchainSyncInfo;
   String? mainchainError;
@@ -353,12 +353,12 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
         fetch: _orchestrator.getSyncStatus,
         onPoll: (resp) => _notifyIf(_applyOrchestrator(resp)),
         onPollError: (e) => _notifyIf(_applyOrchestratorError(extractConnectException(e))),
-        pollInterval: POLL_INTERVAL,
+        pollInterval: pollInterval,
         onTransportDeath: _orchestrator.recreateConnection,
         logger: log,
         tag: 'SyncProvider',
       )..start();
-      _bitwindowdModeTimer = Timer.periodic(POLL_INTERVAL, (_) => _syncBitwindowdWatch());
+      _bitwindowdModeTimer = Timer.periodic(pollInterval, (_) => _syncBitwindowdWatch());
       _syncBitwindowdWatch();
     }
   }
@@ -404,7 +404,7 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
       fetch: () => rpc.bitwindowd.getSyncInfo(),
       onPoll: (info) => _notifyIf(_applyBitwindowd(info)),
       onPollError: (e) => _notifyIf(_applyBitwindowdError(extractConnectException(e))),
-      pollInterval: POLL_INTERVAL,
+      pollInterval: pollInterval,
       onTransportDeath: () {},
       logger: log,
       tag: 'SyncProvider.bitwindowd',
