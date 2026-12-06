@@ -597,7 +597,8 @@ func (p *ElectrumBackend) GetWalletTransaction(ctx context.Context, walletID, tx
 	if err != nil {
 		return nil, err
 	}
-	dropped, err := p.droppedSends(ctx, walletID, scan, scanTxs(scan))
+	known := scanTxs(scan)
+	dropped, err := p.droppedSends(ctx, walletID, scan, known)
 	if err != nil {
 		return nil, err
 	}
@@ -606,13 +607,21 @@ func (p *ElectrumBackend) GetWalletTransaction(ctx context.Context, walletID, tx
 		tx.Status = EsploraStatus{}
 		return p.walletTx(ctx, walletID, tx, sent.tx.Status, sent.raw, scan, tip)
 	}
+	// A cached scan that still lists txid can hide a dropped send, so only a
+	// scan without it makes a 404 proof that the chain lost the transaction.
+	lost := func(err error) error {
+		if _, cached := known[txid]; cached {
+			return err
+		}
+		return esploraTxError(err, txid)
+	}
 	tx, err := p.client.Tx(ctx, txid)
 	if err != nil {
-		return nil, err
+		return nil, lost(err)
 	}
 	rawHex, err := p.client.TxHex(ctx, txid)
 	if err != nil {
-		return nil, err
+		return nil, lost(err)
 	}
 	return p.walletTx(ctx, walletID, tx, tx.Status, rawHex, scan, tip)
 }

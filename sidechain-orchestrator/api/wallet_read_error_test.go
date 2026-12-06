@@ -80,3 +80,19 @@ func TestWalletReadsKeepTheCodeAndMessageOfAStoppedNode(t *testing.T) {
 		})
 	}
 }
+
+func TestGetTransactionDetailsSaysNotFoundForATransactionTheChainLacks(t *testing.T) {
+	log := zerolog.New(zerolog.NewTestWriter(t))
+	svc := wallet.NewService(t.TempDir(), log)
+	require.NoError(t, svc.Init())
+	t.Cleanup(func() { svc.Close() })
+	h := NewWalletHandler(svc)
+	gone := fmt.Errorf("%w: 00", wallet.ErrTxNotFound)
+	backend := &coreDownBackend{err: gone}
+	h.SetEngine(wallet.NewWalletEngine(svc, wallet.NewBackendRouter(svc, backend, nil), wallet.StaticParams(&chaincfg.RegressionNetParams), log))
+	w, err := svc.GenerateWalletWithPath("one", seedHandlerMnemonic, "", 0, "", "", nil)
+	require.NoError(t, err)
+
+	_, err = h.GetTransactionDetails(context.Background(), &pb.GetTransactionDetailsRequest{WalletId: w.ID, Txid: "00"})
+	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+}
