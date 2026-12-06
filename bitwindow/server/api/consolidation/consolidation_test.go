@@ -59,7 +59,7 @@ func TestRunsFreezeTheirCoins(t *testing.T) {
 	srv, pushed := server(t, db)
 	ctx := t.Context()
 	label := "savings"
-	require.NoError(t, utxometadata.Set(ctx, db, coinA, nil, &label))
+	require.NoError(t, utxometadata.Set(ctx, db, "w1", coinA, nil, &label))
 
 	resp, err := srv.ReplaceRuns(ctx, &pb.ReplaceRunsRequest{
 		WalletId: "w1", Runs: []*pb.Run{queued(coinA, coinB), queued(coinC)},
@@ -92,7 +92,7 @@ func TestRunsFreezeTheirCoins(t *testing.T) {
 	assert.False(t, saved.CoinsFrozen)
 	assert.Equal(t, []string{coinA, coinB}, saved.Outpoints)
 
-	metadata, err := utxometadata.Get(ctx, db, []string{coinA})
+	metadata, err := utxometadata.Get(ctx, db, "w1", []string{coinA})
 	require.NoError(t, err)
 	assert.Equal(t, "savings", metadata[coinA].Label)
 }
@@ -107,7 +107,7 @@ func TestSaveRunLeavesTheMarksWhenTheyDoNotChange(t *testing.T) {
 	resp, err := srv.ReplaceRuns(ctx, &pb.ReplaceRunsRequest{WalletId: "w1", Runs: []*pb.Run{queued(coinA)}})
 	require.NoError(t, err)
 	thawed := false
-	require.NoError(t, utxometadata.Set(ctx, db, coinA, &thawed, nil))
+	require.NoError(t, utxometadata.Set(ctx, db, "w1", coinA, &thawed, nil))
 
 	_, err = srv.SaveRun(ctx, &pb.SaveRunRequest{Run: &pb.Run{
 		Id: resp.Ids[0], Status: pb.RunStatus_RUN_STATUS_PENDING, Txid: "tx", CoinsFrozen: true,

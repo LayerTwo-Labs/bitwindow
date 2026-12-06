@@ -186,10 +186,13 @@ func insert(ctx context.Context, tx *sql.Tx, walletID string, position int, run 
 // mark sets the freeze mark of each coin of the run and keeps its label.
 func mark(ctx context.Context, tx *sql.Tx, runID string, frozen bool) error {
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO utxo_metadata (outpoint, is_frozen, label, created_at, updated_at)
-		SELECT outpoint, ?1, '', ?2, ?2 FROM consolidation_coins WHERE run_id = ?3
+		INSERT INTO utxo_metadata (wallet_id, outpoint, is_frozen, label, created_at, updated_at)
+		SELECT r.wallet_id, c.outpoint, ?1, '', ?2, ?2
+		FROM consolidation_coins c JOIN consolidation_runs r ON r.id = c.run_id
+		WHERE c.run_id = ?3
 		ON CONFLICT(outpoint) DO UPDATE SET
 			is_frozen = excluded.is_frozen,
+			wallet_id = COALESCE(utxo_metadata.wallet_id, excluded.wallet_id),
 			updated_at = excluded.updated_at`,
 		frozen, time.Now().Unix(), runID,
 	); err != nil {
