@@ -21,6 +21,9 @@ class SyncInfo {
   final Timestamp? lastBlockAt;
   final String pendingOpReturnState;
 
+  /// Changes when the user subscribes to or leaves a news topic.
+  final String newsSubscriptionState;
+
   /// Height Core verified from genesis, 0 when it loaded no UTXO snapshot.
   /// Behind a snapshot, progressCurrent reaches the tip long before this does.
   final int verifiedBlocks;
@@ -58,6 +61,7 @@ class SyncInfo {
     required this.progressGoal,
     required this.lastBlockAt,
     this.pendingOpReturnState = '',
+    this.newsSubscriptionState = '',
     this.verifiedBlocks = 0,
     this.verifiedGoal = 0,
     this.waitsForCore = false,
@@ -75,6 +79,7 @@ class SyncInfo {
         other.progressGoal == progressGoal &&
         other.lastBlockAt == lastBlockAt &&
         other.pendingOpReturnState == pendingOpReturnState &&
+        other.newsSubscriptionState == newsSubscriptionState &&
         other.verifiedBlocks == verifiedBlocks &&
         other.verifiedGoal == verifiedGoal &&
         other.waitsForCore == waitsForCore &&
@@ -88,6 +93,7 @@ class SyncInfo {
     progressGoal,
     lastBlockAt,
     pendingOpReturnState,
+    newsSubscriptionState,
     verifiedBlocks,
     verifiedGoal,
     waitsForCore,
@@ -446,6 +452,7 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
       lastBlockAt: info.tipBlockTime != Int64(0) ? Timestamp(seconds: info.tipBlockTime) : null,
       waitsForCore: info.waitsForCore,
       pendingOpReturnState: info.pendingOpReturnState,
+      newsSubscriptionState: info.newsSubscriptionState,
     );
     if (!_diff(bitwindowdSyncInfo, next) && bitwindowdError == null) {
       return false;

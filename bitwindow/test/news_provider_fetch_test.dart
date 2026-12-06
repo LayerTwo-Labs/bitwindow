@@ -10,7 +10,11 @@ import 'test_utils.dart';
 
 class _MiscAPI extends MockMiscAPI {
   List<CoinNews> served = [];
+  List<Topic> subscribed = [];
   Completer<void>? gate;
+
+  @override
+  Future<List<Topic>> listTopics() async => List<Topic>.of(subscribed);
 
   @override
   Future<ListCoinNewsResponse> listCoinNews() async {
@@ -81,5 +85,24 @@ void main() {
     await pumpEventQueue();
 
     expect(provider.news.map((story) => story.headline), ['Decoded story']);
+  });
+
+  test('the topics update after another window changes the subscriptions', () async {
+    rpc.misc.subscribed = [Topic(topic: 'a1a1a1a1', name: 'US Weekly'), Topic(topic: 'a2a2a2a2', name: 'Japan Weekly')];
+    sync.publish(
+      SyncInfo(progressCurrent: 103, progressGoal: 103, lastBlockAt: null, newsSubscriptionState: 'a1a1a1a1,a2a2a2a2'),
+    );
+    final provider = NewsProvider();
+    addTearDown(provider.dispose);
+    await pumpEventQueue();
+    expect(provider.topics.map((t) => t.name), ['US Weekly', 'Japan Weekly']);
+
+    rpc.misc.subscribed = [Topic(topic: 'a1a1a1a1', name: 'US Weekly')];
+    sync.publish(
+      SyncInfo(progressCurrent: 103, progressGoal: 103, lastBlockAt: null, newsSubscriptionState: 'a1a1a1a1'),
+    );
+    await pumpEventQueue();
+
+    expect(provider.topics.map((t) => t.name), ['US Weekly']);
   });
 }

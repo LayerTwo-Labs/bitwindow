@@ -588,19 +588,24 @@ func (s *Server) GetSyncInfo(ctx context.Context, req *emptypb.Empty) (*pb.GetSy
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
+	subscriptions, err := opreturns.SubscriptionState(ctx, s.db)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
 
 	waitsForCore := engines.WaitsForCore(tip.Msg.InitialBlockDownload, s.config.BitcoinCoreNetwork)
 
 	if processedTip == nil {
 		return &pb.GetSyncInfoResponse{
-			TipBlockHeight:       0,
-			TipBlockTime:         0,
-			TipBlockHash:         "",
-			TipBlockProcessedAt:  &timestamppb.Timestamp{},
-			HeaderHeight:         int64(tip.Msg.Headers),
-			SyncProgress:         0,
-			WaitsForCore:         waitsForCore,
-			PendingOpReturnState: pending,
+			TipBlockHeight:        0,
+			TipBlockTime:          0,
+			TipBlockHash:          "",
+			TipBlockProcessedAt:   &timestamppb.Timestamp{},
+			HeaderHeight:          int64(tip.Msg.Headers),
+			SyncProgress:          0,
+			WaitsForCore:          waitsForCore,
+			PendingOpReturnState:  pending,
+			NewsSubscriptionState: subscriptions,
 		}, nil
 	}
 
@@ -610,14 +615,15 @@ func (s *Server) GetSyncInfo(ctx context.Context, req *emptypb.Empty) (*pb.GetSy
 	}
 
 	return &pb.GetSyncInfoResponse{
-		TipBlockHeight:       int64(processedTip.Height),
-		TipBlockTime:         processedTip.ProcessedAt.Unix(),
-		TipBlockHash:         processedTip.Hash.String(),
-		TipBlockProcessedAt:  timestamppb.New(processedTip.ProcessedAt),
-		SyncProgress:         syncProgress,
-		HeaderHeight:         int64(tip.Msg.Headers),
-		WaitsForCore:         waitsForCore,
-		PendingOpReturnState: pending,
+		TipBlockHeight:        int64(processedTip.Height),
+		TipBlockTime:          processedTip.ProcessedAt.Unix(),
+		TipBlockHash:          processedTip.Hash.String(),
+		TipBlockProcessedAt:   timestamppb.New(processedTip.ProcessedAt),
+		SyncProgress:          syncProgress,
+		HeaderHeight:          int64(tip.Msg.Headers),
+		WaitsForCore:          waitsForCore,
+		PendingOpReturnState:  pending,
+		NewsSubscriptionState: subscriptions,
 	}, nil
 }
 
