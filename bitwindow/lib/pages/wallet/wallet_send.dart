@@ -8,6 +8,7 @@ import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
+import 'package:bitwindow/pages/wallet/coin_hold.dart';
 import 'package:bitwindow/pages/wallet/widgets/transaction_graph_card.dart';
 import 'package:bitwindow/widgets/tx_flow_diagram.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
@@ -1102,7 +1103,8 @@ class SendPageViewModel extends BaseViewModel {
   List<UnspentOutput> get availableUtxos => spendableAmong(allUtxos, heldOutpoints);
 
   /// The coins no new transaction may take: the frozen coins, and the coins of saved transactions.
-  Set<String> get heldOutpoints => {...coinSelectionProvider.frozenOutpoints, ...draftProvider.lockedOutpoints};
+  Set<String> get heldOutpoints =>
+      CoinHolds(frozen: coinSelectionProvider.frozenOutpoints, locked: draftProvider.lockedOutpoints).all;
 
   static List<UnspentOutput> spendableAmong(List<UnspentOutput> utxos, Set<String> held) =>
       utxos.where((u) => !held.contains(u.output)).toList();

@@ -1,4 +1,5 @@
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
+import 'package:bitwindow/pages/wallet/coin_hold.dart';
 import 'package:bitwindow/pages/wallet/wallet_utxos.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
@@ -66,10 +67,13 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
   /// Why the coins or their freeze marks did not read. The plan then uses the last good read.
   String? get _readError => _txProvider.error ?? _coinSelection.error;
 
-  bool _isLocked(String outpoint) => _drafts.lockedOutpoints.contains(outpoint);
+  /// The holds as of the last build.
+  CoinHolds _holds = CoinHolds(frozen: {}, locked: {});
+
+  bool _isLocked(String outpoint) => _holds.of(outpoint) == CoinHold.locked;
 
   /// A frozen coin, or a coin a saved transaction spends. No consolidation takes one.
-  bool _isFrozen(String outpoint) => _coinSelection.isFrozen(outpoint) || _isLocked(outpoint);
+  bool _isFrozen(String outpoint) => _holds.isHeld(outpoint);
 
   List<UnspentOutput> get _visibleCoins {
     final coins = _coins.where((c) => !_hideFrozen || !_isFrozen(c.output)).toList();
@@ -111,7 +115,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
   ConsolidationPlan get _plan => planConsolidation(
     coins: _selectedCoins,
     feeRateSatPerVbyte: _feeRate,
-    frozenOutpoints: {..._coinSelection.frozenOutpoints, ..._drafts.lockedOutpoints},
+    frozenOutpoints: _holds.all,
     destinationKind: _destinationKind,
   );
 
@@ -153,6 +157,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
     return ListenableBuilder(
       listenable: Listenable.merge([_txProvider, _coinSelection, _consolidation, _formatter, _drafts]),
       builder: (context, child) {
+        _holds = CoinHolds(frozen: _coinSelection.frozenOutpoints, locked: _drafts.lockedOutpoints);
         final blocked = consolidationBlockReason(_walletReader.activeWallet);
         if (blocked != null) {
           return SailCard(

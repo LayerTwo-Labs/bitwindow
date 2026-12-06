@@ -70,6 +70,10 @@ class PsbtDraftProvider extends ChangeNotifier implements NetworkScoped {
       if (d.txid.isEmpty) ...d.inputs,
   };
 
+  /// The saved transaction that waits to spend [outpoint], or null.
+  PsbtDraft? draftSpending(String outpoint) =>
+      drafts.where((d) => d.txid.isEmpty && d.inputs.contains(outpoint)).firstOrNull;
+
   void setBroadcastPending(String id, bool pending) {
     if (pending) {
       _broadcastPending.add(id);
