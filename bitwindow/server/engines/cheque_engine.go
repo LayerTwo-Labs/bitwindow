@@ -328,6 +328,14 @@ func (e *ChequeEngine) CheckFunding(ctx context.Context, cheque *cheques.Cheque)
 		}
 	}
 
+	gone, err := e.ownSweepGone(ctx, ownSweep, stored, utxos, spends)
+	if err != nil {
+		return ChequeFunding{}, connect.NewError(connect.CodeUnavailable, fmt.Errorf("query sweep %s: %w", ownSweep, err).Error()).WithCause(err)
+	}
+	if gone {
+		ownSweep = ""
+	}
+
 	outputs := chequeOutputs(stored, utxos, spends, ownSweep)
 	onCheck := lo.SumBy(outputs, func(out cheques.FundingOutput) uint64 {
 		return lo.Ternary(out.SpentTxid == "", uint64(out.ValueSats), 0)
@@ -371,6 +379,33 @@ func (e *ChequeEngine) CheckFunding(ctx context.Context, cheque *cheques.Cheque)
 		Txids:       updated.FundedTxids,
 		FundedAt:    updated.FundedAt,
 	}, nil
+}
+
+// ownSweepGone reports whether the own sweep of a cheque left the chain: the
+// chain holds a coin it spent, lists no spend by it, and holds no such
+// transaction. The chain can list the sweep late, so only the last answer
+// proves it gone.
+func (e *ChequeEngine) ownSweepGone(ctx context.Context, ownSweep string, stored []cheques.FundingOutput, utxos []ChequeUTXO, spends []ChequeSpend) (bool, error) {
+	if ownSweep == "" || ownSweep == sweptExternally {
+		return false, nil
+	}
+	if lo.ContainsBy(spends, func(s ChequeSpend) bool { return s.SpentBy == ownSweep }) {
+		return false, nil
+	}
+	sweptByOwn := lo.FilterMap(stored, func(out cheques.FundingOutput, _ int) (string, bool) {
+		return out.Outpoint(), out.SpentTxid == ownSweep
+	})
+	unspentAgain := lo.ContainsBy(utxos, func(u ChequeUTXO) bool {
+		return lo.Contains(sweptByOwn, cheques.FundingOutput{Txid: u.TxID, Vout: u.Vout}.Outpoint())
+	})
+	if !unspentAgain {
+		return false, nil
+	}
+	found, err := e.chain.HasTransaction(ctx, ownSweep)
+	if err != nil {
+		return false, err
+	}
+	return !found, nil
 }
 
 // chequeOutputs merges the stored outputs of a cheque with what the chain

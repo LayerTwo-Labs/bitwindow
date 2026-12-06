@@ -782,6 +782,18 @@ func (e *WalletEngine) ChequeAddressSpends(ctx context.Context, address string) 
 	return resp.Outputs, nil
 }
 
+// ChequeHasTransaction reports whether the electrum chain holds txid, in a
+// block or in the mempool.
+func (e *WalletEngine) ChequeHasTransaction(ctx context.Context, txid string) (bool, error) {
+	resp, err := e.orchClient.HasElectrumTransaction(ctx, &orchpb.HasElectrumTransactionRequest{
+		Txid: txid,
+	})
+	if err != nil {
+		return false, fmt.Errorf("electrum: transaction %s: %w", txid, err)
+	}
+	return resp.Found, nil
+}
+
 // BroadcastChequeTx broadcasts a cheque sweep over electrum, whatever wallet
 // the user has active.
 func (e *WalletEngine) BroadcastChequeTx(ctx context.Context, txHex string) (string, error) {
