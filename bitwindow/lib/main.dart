@@ -172,6 +172,7 @@ Future<void> runPooledSubWindow(
     announceShown: () => windows.sendMessageToMain(windowShownMethod, null),
     announceHidden: (windowType) => announceHiddenWindow(windowController.windowId, windowType),
   );
+  await refetchBuiltOnOpen();
   await host.start();
   await windowController.setWindowMethodHandler((call) async {
     if (call.method != openSpareMethod) {
@@ -179,7 +180,7 @@ Future<void> runPooledSubWindow(
     }
     await GetIt.I.get<SettingsProvider>().reload();
     unawaited(GetIt.I.get<BitcoinConfProvider>().loadConfig());
-    refetchBuiltOnOpen();
+    unawaited(refetchBuiltOnOpen());
     await host.open(
       jsonDecode(call.arguments as String) as Map<String, dynamic>,
     );
@@ -584,10 +585,14 @@ void refetchBuiltOnNewBlock() {
 }
 
 /// Refetches the providers that this window built at an earlier page and that do not poll.
-void refetchBuiltOnOpen() {
+/// Reads the state that can change while a sub-window is hidden. This engine
+/// does not boot, so an unread node mode counts as no local backends: its
+/// pages get no bitwindowd sync and no mempool stream.
+Future<void> refetchBuiltOnOpen() async {
   if (GetIt.I.checkLazySingletonInstanceExists<AddressBookProvider>()) {
     unawaited(GetIt.I<AddressBookProvider>().fetch());
   }
+  await GetIt.I.get<NodeModeProvider>().load();
 }
 
 Future<void> runMainWindow(
@@ -728,6 +733,7 @@ void runMultiWindow(
   await windowController.setTitle(windowTitle);
   await windowController.show();
 
+  await refetchBuiltOnOpen();
   final page = subWindowPage(arguments, logFile, {});
 
   unawaited(
