@@ -33,6 +33,9 @@ type ChequeChain interface {
 	AddressUnspent(ctx context.Context, address string) ([]ChequeUTXO, error)
 	// AddressSpends lists each output of an address that a transaction spends.
 	AddressSpends(ctx context.Context, address string) ([]ChequeSpend, error)
+	// HasTransaction is false only when the chain holds no such transaction,
+	// in a block or in the mempool.
+	HasTransaction(ctx context.Context, txid string) (bool, error)
 	FeeRateSatPerVByte(ctx context.Context, confTarget int32) (float64, error)
 	Broadcast(ctx context.Context, txHex string) (string, error)
 }
@@ -71,6 +74,10 @@ func (c *ElectrumChequeChain) AddressSpends(ctx context.Context, address string)
 	return lo.Map(spent, func(s *orchpb.AddressSpentOutput, _ int) ChequeSpend {
 		return ChequeSpend{TxID: s.Txid, Vout: s.Vout, ValueSats: s.ValueSats, SpentBy: s.SpentByTxid}
 	}), nil
+}
+
+func (c *ElectrumChequeChain) HasTransaction(ctx context.Context, txid string) (bool, error) {
+	return c.engine.ChequeHasTransaction(ctx, txid)
 }
 
 // ConfirmedHeight is the block that holds a transaction with this many

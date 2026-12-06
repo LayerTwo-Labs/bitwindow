@@ -37,6 +37,8 @@ type fakeOrchestrator struct {
 	calls   atomic.Int32
 	seedHex string
 	locked  bool
+	// gone lists the transactions the chain holds no more.
+	gone map[string]bool
 }
 
 func (f *fakeOrchestrator) GetWalletStatus(
@@ -109,6 +111,12 @@ func (f *fakeOrchestrator) GetAddressSpends(
 	context.Context, *orchpb.GetAddressSpendsRequest,
 ) (*orchpb.GetAddressSpendsResponse, error) {
 	return &orchpb.GetAddressSpendsResponse{Outputs: f.spends}, nil
+}
+
+func (f *fakeOrchestrator) HasElectrumTransaction(
+	_ context.Context, req *orchpb.HasElectrumTransactionRequest,
+) (*orchpb.HasElectrumTransactionResponse, error) {
+	return &orchpb.HasElectrumTransactionResponse{Found: !f.gone[req.Txid]}, nil
 }
 
 func TestDeleteChequeKeepsACheckWithNewCoins(t *testing.T) {
@@ -583,11 +591,12 @@ func TestCheckChequeFunding_SweptCheque(t *testing.T) {
 	swept := &orchpb.AddressUnspentOutput{Txid: fundingTxid, Vout: 1, ValueSats: 100_000, Confirmations: 2}
 	later := &orchpb.AddressUnspentOutput{Txid: laterTxid, Vout: 0, ValueSats: 70_000, Confirmations: 1}
 
-	setup := func(t *testing.T, utxos ...*orchpb.AddressUnspentOutput) (walletv1connect.WalletServiceClient, *sql.DB, int64) {
+	setup := func(t *testing.T, orch *fakeOrchestrator) (walletv1connect.WalletServiceClient, *sql.DB, int64) {
 		db := database.Test(t)
 		chequeAddr := "tb1qsweptchequeaddr0000000000000000000000000"
+		orch.address = chequeAddr
 		cli := walletv1connect.NewWalletServiceClient(
-			apitests.RPC(t, db, apitests.WithOrchestrator(&fakeOrchestrator{address: chequeAddr, utxos: utxos})),
+			apitests.RPC(t, db, apitests.WithOrchestrator(orch)),
 		)
 		chequeID, err := cheques.Create(t.Context(), db, testWalletID, 0, 100_000, chequeAddr)
 		require.NoError(t, err)
@@ -599,7 +608,7 @@ func TestCheckChequeFunding_SweptCheque(t *testing.T) {
 
 	t.Run("a chain source that still lists the swept coin keeps the cheque swept", func(t *testing.T) {
 		t.Parallel()
-		cli, db, id := setup(t, swept)
+		cli, db, id := setup(t, &fakeOrchestrator{utxos: []*orchpb.AddressUnspentOutput{swept}})
 
 		resp, err := cli.CheckChequeFunding(t.Context(), &walletv1.CheckChequeFundingRequest{WalletId: testWalletID, Id: id})
 		require.NoError(t, err)
@@ -615,7 +624,7 @@ func TestCheckChequeFunding_SweptCheque(t *testing.T) {
 
 	t.Run("a later payment puts the new coin on the cheque and keeps the cashed coin", func(t *testing.T) {
 		t.Parallel()
-		cli, db, id := setup(t, swept, later)
+		cli, db, id := setup(t, &fakeOrchestrator{utxos: []*orchpb.AddressUnspentOutput{swept, later}})
 
 		resp, err := cli.CheckChequeFunding(t.Context(), &walletv1.CheckChequeFundingRequest{WalletId: testWalletID, Id: id})
 		require.NoError(t, err)
@@ -623,6 +632,22 @@ func TestCheckChequeFunding_SweptCheque(t *testing.T) {
 		require.EqualValues(t, 170_000, resp.Cheque.GetActualAmountSats())
 		require.EqualValues(t, 70_000, resp.Cheque.OnCheckSats)
 		require.EqualValues(t, 100_000, resp.Cheque.CashedSats)
+
+		cheque, err := cheques.Get(t.Context(), db, testWalletID, id)
+		require.NoError(t, err)
+		require.Nil(t, cheque.SweptTxid)
+	})
+
+	t.Run("a sweep that left the chain puts the coin back on the cheque", func(t *testing.T) {
+		t.Parallel()
+		cli, db, id := setup(t, &fakeOrchestrator{utxos: []*orchpb.AddressUnspentOutput{swept}, gone: map[string]bool{"sweeptxid": true}})
+
+		resp, err := cli.CheckChequeFunding(t.Context(), &walletv1.CheckChequeFundingRequest{WalletId: testWalletID, Id: id})
+		require.NoError(t, err)
+		require.True(t, resp.Cheque.Funded)
+		require.Empty(t, resp.Cheque.GetSweptTxid())
+		require.EqualValues(t, 100_000, resp.Cheque.OnCheckSats)
+		require.Zero(t, resp.Cheque.CashedSats)
 
 		cheque, err := cheques.Get(t.Context(), db, testWalletID, id)
 		require.NoError(t, err)
