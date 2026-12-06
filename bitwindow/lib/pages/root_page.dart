@@ -597,7 +597,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                       onSelected: () async {
                         final result = await showThemedDialog<BitcoinURI>(
                           context: context,
-                          builder: (context) => const BitcoinURIDialog(),
+                          builder: (context) => BitcoinURIDialog(network: GetIt.I.get<BitcoinConfProvider>().network),
                         );
                         if (result != null) {
                           openWalletSubtab('Send');
