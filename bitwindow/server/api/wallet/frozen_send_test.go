@@ -37,18 +37,18 @@ func TestRejectedFrozenOutpointKeepsValidSends(t *testing.T) {
 		})
 		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 	}
-	stored, err := utxometadata.Get(t.Context(), db, nil)
+	stored, err := utxometadata.Get(t.Context(), db, apitests.FixtureWalletID, nil)
 	require.NoError(t, err)
 	require.Empty(t, stored)
 	label := "keep this label"
-	require.NoError(t, utxometadata.Set(t.Context(), db, "old-invalid", &frozen, &label))
+	require.NoError(t, utxometadata.Set(t.Context(), db, apitests.FixtureWalletID, "old-invalid", &frozen, &label))
 	frozen = false
 	_, err = cli.SetUTXOMetadata(t.Context(), &walletv1.SetUTXOMetadataRequest{
 		Outpoint: "old-invalid",
 		IsFrozen: &frozen,
 	})
 	require.NoError(t, err)
-	stored, err = utxometadata.Get(t.Context(), db, []string{"old-invalid"})
+	stored, err = utxometadata.Get(t.Context(), db, apitests.FixtureWalletID, []string{"old-invalid"})
 	require.NoError(t, err)
 	require.False(t, stored["old-invalid"].IsFrozen)
 	require.Equal(t, label, stored["old-invalid"].Label)

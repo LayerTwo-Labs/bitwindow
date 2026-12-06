@@ -1491,12 +1491,16 @@ func (s *Server) chequeToPb(ctx context.Context, c *cheques.Cheque, unlocked boo
 
 // SetUTXOMetadata implements walletv1connect.WalletServiceHandler.
 func (s *Server) SetUTXOMetadata(ctx context.Context, c *pb.SetUTXOMetadataRequest) (*emptypb.Empty, error) {
+	walletID, err := s.activeWalletID(ctx)
+	if err != nil {
+		return nil, err
+	}
 	if _, _, ok := engines.SplitOutpoint(c.Outpoint); !ok {
 		invalid := connect.NewError(connect.CodeInvalidArgument, "outpoint must use txid:vout with a nonnegative int32 output index")
 		if c.IsFrozen == nil || *c.IsFrozen {
 			return nil, invalid
 		}
-		stored, err := utxometadata.Get(ctx, s.database, []string{c.Outpoint})
+		stored, err := utxometadata.Get(ctx, s.database, walletID, []string{c.Outpoint})
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, "read UTXO metadata").WithCause(err)
 		}
@@ -1505,7 +1509,7 @@ func (s *Server) SetUTXOMetadata(ctx context.Context, c *pb.SetUTXOMetadataReque
 		}
 	}
 
-	if err := utxometadata.Set(ctx, s.database, c.Outpoint, c.IsFrozen, c.Label); err != nil {
+	if err := utxometadata.Set(ctx, s.database, walletID, c.Outpoint, c.IsFrozen, c.Label); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Sprintf("set UTXO metadata: %s", err)).WithCause(err)
 	}
 
@@ -1523,7 +1527,11 @@ func (s *Server) SetUTXOMetadata(ctx context.Context, c *pb.SetUTXOMetadataReque
 
 // GetUTXOMetadata implements walletv1connect.WalletServiceHandler.
 func (s *Server) GetUTXOMetadata(ctx context.Context, c *pb.GetUTXOMetadataRequest) (*pb.GetUTXOMetadataResponse, error) {
-	metadata, err := utxometadata.Get(ctx, s.database, c.Outpoints)
+	walletID, err := s.activeWalletID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	metadata, err := utxometadata.Get(ctx, s.database, walletID, c.Outpoints)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Sprintf("get UTXO metadata: %s", err)).WithCause(err)
 	}
@@ -1540,6 +1548,15 @@ func (s *Server) GetUTXOMetadata(ctx context.Context, c *pb.GetUTXOMetadataReque
 	return &pb.GetUTXOMetadataResponse{
 		Metadata: result,
 	}, nil
+}
+
+// activeWalletID names the wallet that coin labels and freezes belong to.
+func (s *Server) activeWalletID(ctx context.Context) (string, error) {
+	wallet, err := s.walletEngine.GetActiveWallet(ctx)
+	if err != nil {
+		return "", connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("get active wallet: %s", err)).WithCause(err)
+	}
+	return wallet.ID, nil
 }
 
 // SetCoinSelectionStrategy implements walletv1connect.WalletServiceHandler.

@@ -29,6 +29,8 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/database"
 	v1 "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/bitwindowd/v1"
 	v1connect "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/bitwindowd/v1/bitwindowdv1connect"
+	walletapipb "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/wallet/v1"
+	walletrpc "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/wallet/v1/walletv1connect"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/miningpools"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/addressbook"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/blocks"
@@ -2802,4 +2804,43 @@ func TestService_AddressBookPerWallet(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, lo.ContainsBy(resp.Entries, func(e *v1.AddressBookEntry) bool { return e.Address == imported }))
 	})
+}
+
+func TestService_CoinLabelsPerWallet(t *testing.T) {
+	t.Parallel()
+
+	db := database.Test(t)
+	ctx := t.Context()
+	open := func(id string) (v1connect.BitwindowdServiceClient, walletrpc.WalletServiceClient) {
+		orch := apitests.OpenWallet(apitests.CoreWalletOrchestrator(t), &walletpb.WalletMetadata{Id: id})
+		url := apitests.RPC(t, db, apitests.WithOrchestrator(orch))
+		return v1connect.NewBitwindowdServiceClient(url), walletrpc.NewWalletServiceClient(url)
+	}
+	alpha, alphaCoins := open("wallet-a")
+	beta, betaCoins := open("wallet-b")
+	const coin = "ab" + "cd1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcd:1"
+	const imported = "ef" + "cd1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcd:0"
+	label := "Alpha savings"
+	_, err := alphaCoins.SetUTXOMetadata(ctx, &walletapipb.SetUTXOMetadataRequest{Outpoint: coin, Label: &label})
+	require.NoError(t, err)
+
+	exported, err := beta.ExportLabels(ctx, &emptypb.Empty{})
+	require.NoError(t, err)
+	assert.NotContains(t, exported.Jsonl, coin)
+	seen, err := betaCoins.GetUTXOMetadata(ctx, &walletapipb.GetUTXOMetadataRequest{})
+	require.NoError(t, err)
+	assert.Empty(t, seen.Metadata)
+
+	exported, err = alpha.ExportLabels(ctx, &emptypb.Empty{})
+	require.NoError(t, err)
+	assert.Contains(t, exported.Jsonl, `{"type":"output","ref":"`+coin+`","label":"Alpha savings"}`)
+
+	imp, err := beta.ImportLabels(ctx, &v1.ImportLabelsRequest{
+		Jsonl: `{"type":"output","ref":"` + imported + `","label":"Beta rent"}`,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), imp.ImportedOutputs)
+	seen, err = alphaCoins.GetUTXOMetadata(ctx, &walletapipb.GetUTXOMetadataRequest{})
+	require.NoError(t, err)
+	assert.Equal(t, []string{coin}, lo.Keys(seen.Metadata))
 }
