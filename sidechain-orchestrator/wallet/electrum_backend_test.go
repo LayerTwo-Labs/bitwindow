@@ -2370,6 +2370,15 @@ func TestElectrumCreateCpfpPackageRate(t *testing.T) {
 	childFee := parentValue - tx.TxOut[0].Value
 	require.Positive(t, childFee)
 
+	// The child pays the wallet back as change, so a fee bump of the child can
+	// take the fee from its output.
+	_, outAddrs, _, err := txscript.ExtractPkScriptAddrs(tx.TxOut[0].PkScript, &chaincfg.SigNetParams)
+	require.NoError(t, err)
+	require.Len(t, outAddrs, 1)
+	owned, err := p.OwnedAddresses(ctx, w.ID, []string{outAddrs[0].EncodeAddress()})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]bool{outAddrs[0].EncodeAddress(): true}, owned, "child output must be a change address")
+
 	childVsize := computeVsize(&tx)
 	packageRate := float64(parentFee+childFee) / float64(parentVsize+childVsize)
 	assert.GreaterOrEqual(t, packageRate, float64(targetRate),
@@ -3515,6 +3524,30 @@ func TestElectrumBumpFeeTakesItFromChange(t *testing.T) {
 	require.Len(t, tx.TxOut, 2)
 	assert.Equal(t, int64(100_000), tx.TxOut[0].Value, "the payment keeps its amount")
 	assert.Equal(t, int64(98_490), tx.TxOut[1].Value, "the change pays the higher fee")
+}
+
+// The funding transaction waits in the mempool at 1 sat/vB, so the
+// replacement pays what it lacks of 10 sat/vB too, as Core's bumpfee does.
+func TestElectrumPreviewBumpFeePaysTheGapOfAnUnconfirmedParent(t *testing.T) {
+	p, fake, w, txid, _ := bumpFeeFixture(t)
+	ctx := context.Background()
+
+	funding := EsploraTx{
+		TxID:   fake.txByID[txid].Vin[0].TxID,
+		Weight: 400, // 100 vB
+		Fee:    100,
+		Status: EsploraStatus{Confirmed: false},
+		Vin:    []EsploraVin{{IsCoinbase: true}},
+		Vout:   []EsploraVout{{ScriptPubKeyAddress: fake.txByID[txid].Vin[0].Prevout.ScriptPubKeyAddress, Value: 200_000}},
+	}
+	fake.txByID[funding.TxID] = funding
+	fundingAddr := funding.Vout[0].ScriptPubKeyAddress
+	fake.txs[fundingAddr] = append([]EsploraTx{funding}, fake.txs[fundingAddr]...)
+
+	preview, err := p.PreviewBumpFee(ctx, w.ID, BumpFeeRequest{TxID: txid, NewFeeRate: 10})
+	require.NoError(t, err)
+	require.NotNil(t, preview.Plan)
+	assert.Equal(t, int64(10*151+(10*100-100)), preview.Plan.NewFeeSats)
 }
 
 func TestElectrumBumpFeeRefusesRateBelowMinimum(t *testing.T) {

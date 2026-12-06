@@ -155,10 +155,26 @@ func minBumpFeeRate(oldFeeSats, vsize int64, inputCount int) int64 {
 // bumpFeeTx is the transaction a fee bump replaces. InputCount sizes the worst
 // case the replacement can reach once it carries new signatures.
 type bumpFeeTx struct {
+	TxID        string
 	OldFeeSats  int64
 	VsizeBytes  int64
 	InputCount  int
 	OutputCount int
+	// Chain holds the transaction and each unconfirmed ancestor of it. Empty
+	// when every input is confirmed.
+	Chain map[string]unconfirmedTx
+}
+
+// ancestorFeeGap is the fee the unconfirmed ancestors of tx lack to reach
+// rate. Core's bumpfee pays it on top of the replacement's own fee, so a
+// replacement this wallet builds pays it too.
+func ancestorFeeGap(tx bumpFeeTx, rate int64) int64 {
+	if len(tx.Chain) == 0 {
+		return 0
+	}
+	paid := cpfpPaidFor(tx.TxID, tx.Chain, rate)
+	self := tx.Chain[tx.TxID]
+	return max(rate*(paid.Vsize-self.Vsize)-(paid.FeeSats-self.FeeSats), 0)
 }
 
 // checkBumpFeeRate returns an error when no replacement of tx can pay
@@ -188,7 +204,7 @@ func planBumpFee(tx bumpFeeTx, newFeeRate int64, target BumpFeeOutput) (BumpFeeP
 	}
 	oldFeeSats, vsize := tx.OldFeeSats, tx.VsizeBytes
 
-	newFee := vsize * newFeeRate
+	newFee := vsize*newFeeRate + ancestorFeeGap(tx, newFeeRate)
 	extra := newFee - oldFeeSats
 	remainder := target.AmountSats - extra
 	if remainder < 0 {

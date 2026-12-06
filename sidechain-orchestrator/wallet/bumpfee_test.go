@@ -139,3 +139,44 @@ func TestPickBumpFeeOutput(t *testing.T) {
 		t.Fatal("pick accepts an output with no address")
 	}
 }
+
+// The numbers come from Core 30: psbtbumpfee at 20 sat/vB of a 141 vB send
+// that spends the change of a 141 vB, 1 sat/vB parent asks for 5499 sats.
+func TestPlanBumpFeePaysTheGapOfAnUnconfirmedParent(t *testing.T) {
+	change := BumpFeeOutput{Vout: 1, AmountSats: 1_000_000, IsChange: true, DustSats: 294}
+	tx := bumpFeeTx{
+		TxID: "child", OldFeeSats: 423, VsizeBytes: 141, InputCount: 1, OutputCount: 2,
+		Chain: map[string]unconfirmedTx{
+			"child":  {FeeSats: 423, Vsize: 141, Parents: []string{"parent"}},
+			"parent": {FeeSats: 141, Vsize: 141},
+		},
+	}
+	plan, err := planBumpFee(tx, 20, change)
+	if err != nil {
+		t.Fatalf("plan: %v", err)
+	}
+	if plan.NewFeeSats != 5499 {
+		t.Fatalf("new fee = %d, want 5499", plan.NewFeeSats)
+	}
+	if plan.AmountAfter != 1_000_000-(5499-423) {
+		t.Fatalf("amount after = %d, want %d", plan.AmountAfter, 1_000_000-(5499-423))
+	}
+}
+
+func TestPlanBumpFeeSkipsAParentThatPaysTheRate(t *testing.T) {
+	change := BumpFeeOutput{Vout: 1, AmountSats: 1_000_000, IsChange: true, DustSats: 294}
+	tx := bumpFeeTx{
+		TxID: "child", OldFeeSats: 423, VsizeBytes: 141, InputCount: 1, OutputCount: 2,
+		Chain: map[string]unconfirmedTx{
+			"child":  {FeeSats: 423, Vsize: 141, Parents: []string{"parent"}},
+			"parent": {FeeSats: 141 * 25, Vsize: 141},
+		},
+	}
+	plan, err := planBumpFee(tx, 20, change)
+	if err != nil {
+		t.Fatalf("plan: %v", err)
+	}
+	if plan.NewFeeSats != 2820 {
+		t.Fatalf("new fee = %d, want 2820", plan.NewFeeSats)
+	}
+}

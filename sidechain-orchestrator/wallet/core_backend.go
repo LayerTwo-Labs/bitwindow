@@ -2056,11 +2056,17 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 	if rate <= 0 {
 		rate = suggested
 	}
+	chain, err := p.unconfirmedChain(ctx, req.TxID, entry)
+	if err != nil {
+		return nil, nil, err
+	}
 	bumpTx := bumpFeeTx{
+		TxID:        req.TxID,
 		OldFeeSats:  oldFee,
 		VsizeBytes:  entry.Vsize,
 		InputCount:  len(tx.Vin),
 		OutputCount: len(tx.Vout),
+		Chain:       chain,
 	}
 	// No coin Core adds can lift a rate under the replacement floor.
 	if err := checkBumpFeeRate(bumpTx, rate); err != nil {
@@ -2134,7 +2140,10 @@ func (p *CoreBackend) BumpFee(ctx context.Context, walletID string, req BumpFeeR
 		}
 	}
 
-	if !plan.ReducesPayment {
+	// Core's bumpfee adds an output to a transaction that pays only change, so
+	// a planned replacement of one is built here, as the plan says.
+	paysARecipient := lo.SomeBy(preview.Outputs, func(o BumpFeeOutput) bool { return !o.IsChange })
+	if preview.Plan == nil || (!plan.ReducesPayment && paysARecipient) {
 		newTxID, err := p.rpc.BumpFee(ctx, name, req.TxID, rate)
 		if err != nil {
 			return nil, err
@@ -2403,6 +2412,25 @@ func (p *CoreBackend) PreviewCpfp(ctx context.Context, walletID string, req Cpfp
 	return preview, err
 }
 
+// unconfirmedChain holds txid, from its mempool entry, and each unconfirmed
+// ancestor of it.
+func (p *CoreBackend) unconfirmedChain(ctx context.Context, txid string, entry *MempoolEntry) (map[string]unconfirmedTx, error) {
+	chain := map[string]unconfirmedTx{
+		txid: {FeeSats: btcToSats(entry.Fees.Base), Vsize: entry.Vsize, Parents: entry.Depends},
+	}
+	if len(entry.Depends) == 0 {
+		return chain, nil
+	}
+	ancestors, err := p.rpc.GetMempoolAncestors(ctx, txid)
+	if err != nil {
+		return nil, fmt.Errorf("get mempool ancestors of %s: %w", txid, err)
+	}
+	for ancestor, a := range ancestors {
+		chain[ancestor] = unconfirmedTx{FeeSats: btcToSats(a.Fees.Base), Vsize: a.Vsize, Parents: a.Depends}
+	}
+	return chain, nil
+}
+
 func (p *CoreBackend) previewCpfp(ctx context.Context, walletID, name string, req CpfpRequest) (*CpfpPreview, cpfpOutput, error) {
 	if req.TargetRate < 0 {
 		return nil, cpfpOutput{}, connect.NewError(connect.CodeInvalidArgument, "target fee rate must be positive")
@@ -2444,15 +2472,9 @@ func (p *CoreBackend) previewCpfp(ctx context.Context, walletID, name string, re
 	if err != nil {
 		return nil, cpfpOutput{}, err
 	}
-	ancestors, err := p.rpc.GetMempoolAncestors(ctx, req.ParentTxID)
+	chain, err := p.unconfirmedChain(ctx, req.ParentTxID, entry)
 	if err != nil {
-		return nil, cpfpOutput{}, fmt.Errorf("get parent mempool ancestors: %w", err)
-	}
-	chain := map[string]unconfirmedTx{
-		req.ParentTxID: {FeeSats: btcToSats(entry.Fees.Base), Vsize: entry.Vsize, Parents: entry.Depends},
-	}
-	for txid, a := range ancestors {
-		chain[txid] = unconfirmedTx{FeeSats: btcToSats(a.Fees.Base), Vsize: a.Vsize, Parents: a.Depends}
+		return nil, cpfpOutput{}, err
 	}
 
 	preview := &CpfpPreview{
@@ -2490,13 +2512,15 @@ func (p *CoreBackend) CreateCpfp(ctx context.Context, walletID string, req CpfpR
 		return "", connect.NewError(connect.CodeInvalidArgument, preview.Reason)
 	}
 
-	childAddr, err := p.NextReceiveAddress(ctx, walletID, p.walletScriptKind(walletID))
+	// The child pays the wallet back on the change branch, so a later fee bump
+	// of the child takes the fee from that output.
+	childAddr, err := p.NextChangeAddress(ctx, walletID)
 	if err != nil {
 		return "", err
 	}
 
 	inputs := []RawInput{{TxID: req.ParentTxID, Vout: out.Vout}}
-	outputs := []map[string]interface{}{{childAddr.Address: btcutil.Amount(preview.AmountBackSats).ToBTC()}}
+	outputs := []map[string]interface{}{{childAddr: btcutil.Amount(preview.AmountBackSats).ToBTC()}}
 	rawHex, err := p.rpc.CreateRawTransaction(ctx, inputs, outputs, 0)
 	if err != nil {
 		return "", fmt.Errorf("create child tx: %w", err)
