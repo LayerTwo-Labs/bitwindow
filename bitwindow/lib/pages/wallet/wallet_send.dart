@@ -294,6 +294,9 @@ String summarySats(int? sats, String Function(int sats) format) => sats == null 
 int? knownSummarySats(int sats, {required bool hasSend, required bool feeFailed}) =>
     hasSend && !feeFailed ? sats : null;
 
+/// Why MAX fills no amount: saved transactions and frozen coins hold every coin of the wallet.
+const everyCoinHeldError = 'Saved transactions and frozen coins hold every coin. No coin is free to send.';
+
 /// The name of a fee target in blocks. Null is a fee the user typed.
 String feeTargetLabel(int? confTarget) => switch (confTarget) {
   null => 'Custom',
@@ -1315,6 +1318,10 @@ class SendPageViewModel extends BaseViewModel {
   Future<void> onUseAvailableBalance(int index) async {
     try {
       final selectedSats = selectedUtxos.fold<int>(0, (sum, utxo) => sum + utxo.valueSats.toInt());
+      if (selectedSats == 0 && allUtxos.isNotEmpty && availableUtxos.isEmpty) {
+        setSendError(everyCoinHeldError);
+        return;
+      }
       // A send to many recipients spends every listed coin, also an unconfirmed one.
       final availableSats = selectedSats > 0
           ? selectedSats
