@@ -742,7 +742,7 @@ func (s *Server) ExportLabels(ctx context.Context, req *emptypb.Empty) (*pb.Expo
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 
-	utxos, err := utxometadata.Get(ctx, s.db, nil)
+	utxos, err := utxometadata.Get(ctx, s.db, walletID, nil)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
@@ -847,7 +847,7 @@ func (s *Server) ImportLabels(ctx context.Context, req *pb.ImportLabelsRequest) 
 			resp.ImportedTransactions++
 
 		case bip329.TypeOutput:
-			if err := utxometadata.Set(ctx, s.db, ref, nil, &label); err != nil {
+			if err := utxometadata.Set(ctx, s.db, walletID, ref, nil, &label); err != nil {
 				return nil, fmt.Errorf("import utxo label %s: %w", ref, err)
 			}
 			resp.ImportedOutputs++

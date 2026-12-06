@@ -3,6 +3,7 @@ package utxometadata
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -18,25 +19,42 @@ type Entry struct {
 	Label    string `db:"label"`
 }
 
-func Set(ctx context.Context, db *sql.DB, outpoint string, isFrozen *bool, label *string) error {
+// Set saves the freeze mark and the label of a coin of walletID. A nil value
+// keeps the stored one. A coin that another wallet labelled moves to walletID
+// without that label; its freeze mark stays.
+func Set(ctx context.Context, db *sql.DB, walletID, outpoint string, isFrozen *bool, label *string) error {
+	if walletID == "" {
+		return errors.New("set utxo metadata: no wallet")
+	}
 	now := time.Now().Unix()
 	_, err := db.ExecContext(ctx, `
-		INSERT INTO utxo_metadata (outpoint, is_frozen, label, created_at, updated_at)
-		VALUES (?1, COALESCE(?2, 0), COALESCE(?3, ''), ?4, ?4)
+		INSERT INTO utxo_metadata (wallet_id, outpoint, is_frozen, label, created_at, updated_at)
+		VALUES (?1, ?2, COALESCE(?3, 0), COALESCE(?4, ''), ?5, ?5)
 		ON CONFLICT(outpoint) DO UPDATE SET
-			is_frozen = COALESCE(?2, is_frozen),
-			label = COALESCE(?3, label),
+			is_frozen = COALESCE(?3, is_frozen),
+			label = COALESCE(?4, CASE WHEN wallet_id IS NULL OR wallet_id = ?1 THEN label ELSE '' END),
+			wallet_id = ?1,
 			updated_at = excluded.updated_at`,
-		outpoint, isFrozen, label, now,
+		walletID, outpoint, isFrozen, label, now,
 	)
 	return err
 }
 
-// Get retrieves metadata for specific outpoints, or for all outpoints when outpoints is empty.
-func Get(ctx context.Context, db *sql.DB, outpoints []string) (map[string]Entry, error) {
+// Get retrieves the metadata walletID sees for specific outpoints, or for all
+// of them when outpoints is empty. A wallet sees the labels it set and the
+// labels saved before coins had a wallet. It sees each freeze, because every
+// send leaves a frozen coin alone.
+func Get(ctx context.Context, db *sql.DB, walletID string, outpoints []string) (map[string]Entry, error) {
+	own := sq.Or{sq.Eq{"wallet_id": walletID}, sq.Eq{"wallet_id": nil}}
+	ownSQL, ownArgs, err := own.ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("build wallet filter: %w", err)
+	}
 	builder := sq.
-		Select("outpoint", "is_frozen", "label").
+		Select("outpoint", "is_frozen").
+		Column(sq.Expr("CASE WHEN "+ownSQL+" THEN label ELSE '' END AS label", ownArgs...)).
 		From("utxo_metadata").
+		Where(sq.Or{own, sq.Eq{"is_frozen": true}}).
 		PlaceholderFormat(sq.Question)
 	if len(outpoints) > 0 {
 		builder = builder.Where(sq.Eq{"outpoint": outpoints})
@@ -50,7 +68,7 @@ func Get(ctx context.Context, db *sql.DB, outpoints []string) (map[string]Entry,
 	return lo.KeyBy(entries, func(e Entry) string { return e.Outpoint }), nil
 }
 
-// FrozenOutpoints names every outpoint the user froze, as txid:vout.
+// FrozenOutpoints names every outpoint the user froze in any wallet, as txid:vout.
 func FrozenOutpoints(ctx context.Context, db *sql.DB) ([]string, error) {
 	return database.Select[string](ctx, db,
 		`SELECT outpoint FROM utxo_metadata WHERE is_frozen = 1`,
