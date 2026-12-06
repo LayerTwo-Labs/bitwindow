@@ -36,6 +36,23 @@ func lightWallet(t *testing.T) (*mocks.MockWalletManagerServiceClient, *apitests
 	return orch, apitests.ExpectSends(orch)
 }
 
+// lightWallets is lightWallet with more wallets beside the active fixture wallet.
+func lightWallets(t *testing.T, others ...*orchpb.WalletMetadata) (*mocks.MockWalletManagerServiceClient, *apitests.Sends) {
+	t.Helper()
+	orch := mocks.NewMockWalletManagerServiceClient(gomock.NewController(t))
+	orch.EXPECT().
+		GetNodeMode(gomock.Any(), gomock.Any()).
+		Return(&orchpb.GetNodeModeResponse{Mode: orchpb.NodeMode_NODE_MODE_LIGHT}, nil).
+		AnyTimes()
+	active := &orchpb.WalletMetadata{Id: apitests.FixtureWalletID, Name: "Test Wallet", WalletType: orchpb.WalletType_WALLET_TYPE_ELECTRUM}
+	orch.EXPECT().
+		ListWallets(gomock.Any(), gomock.Any()).
+		Return(&orchpb.ListWalletsResponse{Wallets: append(others, active), ActiveWalletId: active.Id}, nil).
+		AnyTimes()
+	apitests.ExpectOrchestratorReads(orch)
+	return orch, apitests.ExpectSends(orch)
+}
+
 // seededStory indexes a story in a subscribed topic and returns its ItemID.
 func seededStory(t *testing.T, cli miscv1connect.MiscServiceClient, topic opreturns.TopicID) string {
 	t.Helper()
@@ -127,6 +144,74 @@ func TestService_NewsShowsAtOnce(t *testing.T) {
 		topics, err := cli.ListTopics(t.Context(), &emptypb.Empty{})
 		require.NoError(t, err)
 		assert.True(t, lo.ContainsBy(topics.Topics, func(got *miscv1.Topic) bool { return got.Topic == topic.String() }))
+	})
+
+	t.Run("a light wallet forgets a news send that a replacement took the place of", func(t *testing.T) {
+		t.Parallel()
+		db := database.Test(t)
+		topic := validTopicID()
+		seedCurrentTopic(t, t.Context(), db, topic, "Topic", 50)
+		seedCurrentNews(t, t.Context(), db, topic, "A story", "", 1, time.Now())
+		orch, sends := lightWallet(t)
+		sends.FeeSats = 8000
+		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(orch)))
+		story := seededStory(t, cli, topic)
+		comment, err := cli.CommentNews(t.Context(), &miscv1.CommentNewsRequest{ParentId: story, Body: "first", FeeSats: 8000})
+		require.NoError(t, err)
+		reaction, err := cli.ReactNews(t.Context(), &miscv1.ReactNewsRequest{ParentId: story, Emoji: "👍", FeeSats: 8000})
+		require.NoError(t, err)
+
+		sends.Replace(comment.Txid)
+		sends.Replace(reaction.Txid)
+		thread, err := cli.ListComments(t.Context(), &miscv1.ListCommentsRequest{ItemId: story})
+		require.NoError(t, err)
+		assert.Empty(t, thread.Comments)
+		news, err := cli.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{Topic: lo.ToPtr(topic.String())})
+		require.NoError(t, err)
+		require.Len(t, news.CoinNews, 1)
+		assert.Empty(t, news.CoinNews[0].Reactions)
+	})
+
+	t.Run("a light wallet forgets a replaced news send beside a Core wallet", func(t *testing.T) {
+		t.Parallel()
+		db := database.Test(t)
+		topic := validTopicID()
+		seedCurrentTopic(t, t.Context(), db, topic, "Topic", 50)
+		seedCurrentNews(t, t.Context(), db, topic, "A story", "", 1, time.Now())
+		const core = "core-wallet"
+		orch, sends := lightWallets(t, &orchpb.WalletMetadata{Id: core, Name: "Core", WalletType: orchpb.WalletType_WALLET_TYPE_BITCOIN_CORE})
+		coreDown := errors.New("bitcoin Core RPC not configured")
+		orch.EXPECT().DeriveAddresses(gomock.Any(), gomock.Any()).Return(nil, coreDown).AnyTimes()
+		sends.FailWallet(core, coreDown)
+		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(orch)))
+		story := seededStory(t, cli, topic)
+		comment, err := cli.CommentNews(t.Context(), &miscv1.CommentNewsRequest{ParentId: story, Body: "first", FeeSats: 1000})
+		require.NoError(t, err)
+
+		sends.Replace(comment.Txid)
+		thread, err := cli.ListComments(t.Context(), &miscv1.ListCommentsRequest{ItemId: story})
+		require.NoError(t, err)
+		assert.Empty(t, thread.Comments)
+	})
+
+	t.Run("a light wallet keeps a dropped news send of a wallet that is not active", func(t *testing.T) {
+		t.Parallel()
+		db := database.Test(t)
+		topic := validTopicID()
+		seedCurrentTopic(t, t.Context(), db, topic, "Topic", 50)
+		seedCurrentNews(t, t.Context(), db, topic, "A story", "", 1, time.Now())
+		const sender = "wallet-that-sent"
+		orch, sends := lightWallets(t, &orchpb.WalletMetadata{Id: sender, Name: "Sender", WalletType: orchpb.WalletType_WALLET_TYPE_ELECTRUM})
+		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(orch)))
+		story := seededStory(t, cli, topic)
+		sent, err := cli.CommentNews(t.Context(), &miscv1.CommentNewsRequest{ParentId: story, Body: "first", FeeSats: 1000})
+		require.NoError(t, err)
+
+		sends.HoldIn(sent.Txid, sender)
+		thread, err := cli.ListComments(t.Context(), &miscv1.ListCommentsRequest{ItemId: story})
+		require.NoError(t, err)
+		require.Len(t, thread.Comments, 1)
+		assert.True(t, thread.Comments[0].Pending)
 	})
 
 	t.Run("a light wallet reads its news when the chain source fails", func(t *testing.T) {

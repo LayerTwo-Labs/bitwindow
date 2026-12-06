@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	connectv2 "connectrpc.com/connect/v2"
 	corepb "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha"
 	corerpc "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha/bitcoindv1alphaconnect"
 	"github.com/btcsuite/btcd/btcutil"
@@ -708,13 +709,40 @@ func (e *WalletEngine) SentOpReturn(ctx context.Context, txid string, data []byt
 	return opreturns.OPReturn{}, fmt.Errorf("transaction %s holds no OP_RETURN with the sent data", txid)
 }
 
-// Confirmations returns the confirmations of a transaction of the active wallet.
+// Confirmations returns the confirmations of a transaction of the active
+// wallet, or else of the first other electrum wallet that holds it. It gives
+// CodeNotFound only when no such wallet holds the transaction.
 func (e *WalletEngine) Confirmations(ctx context.Context, txid string) (int32, error) {
-	details, err := e.activeTransactionDetails(ctx, txid)
+	active, err := e.GetActiveWallet(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("get active wallet: %w", err)
+	}
+	details, err := e.GetTransactionDetails(ctx, active.ID, txid)
+	if connectv2.CodeOf(err) != connectv2.CodeNotFound {
+		if err != nil {
+			return 0, err
+		}
+		return details.Confirmations, nil
+	}
+	wallets, err := e.GetAllWallets(ctx)
 	if err != nil {
 		return 0, err
 	}
-	return details.Confirmations, nil
+	for _, w := range wallets {
+		// Without a local node, a Core wallet cannot answer.
+		if w.ID == active.ID || w.WalletType != WalletTypeElectrum {
+			continue
+		}
+		other, err := e.GetTransactionDetails(ctx, w.ID, txid)
+		if connectv2.CodeOf(err) == connectv2.CodeNotFound {
+			continue
+		}
+		if err != nil {
+			return 0, err
+		}
+		return other.Confirmations, nil
+	}
+	return 0, connectv2.NewError(connectv2.CodeNotFound, fmt.Sprintf("no wallet holds transaction %s", txid))
 }
 
 func (e *WalletEngine) activeTransactionDetails(ctx context.Context, txid string) (*orchpb.GetTransactionDetailsResponse, error) {
