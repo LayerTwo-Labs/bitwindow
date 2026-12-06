@@ -109,6 +109,36 @@ func TestElectrumGetWalletTransactionReadsADroppedSend(t *testing.T) {
 	assert.Equal(t, int32(0), tx.Confirmations)
 }
 
+func TestElectrumGetWalletTransactionSaysAReplacedSendIsGone(t *testing.T) {
+	p, fake, w, addr := droppedSendFixture(t)
+	txid := sendThatTheIndexDrops(t, p, fake, w)
+	fake.utxos[addr] = nil
+
+	_, err := p.GetWalletTransaction(context.Background(), w.ID, txid)
+	require.ErrorIs(t, err, ErrTxNotFound)
+}
+
+func TestElectrumGetWalletTransactionKeepsADroppedSendTheCachedScanHolds(t *testing.T) {
+	p, fake, w, _ := droppedSendFixture(t)
+	txid, err := p.Send(context.Background(), w.ID, SendRequest{
+		DestinationsSats: map[string]int64{electrumCancelForeignAddr: 50_000},
+		FixedFeeSats:     141,
+	})
+	require.NoError(t, err)
+	require.Len(t, fake.broadcast, 1)
+	require.Contains(t, scanTxsOf(t, p, w.ID), txid)
+
+	_, err = p.GetWalletTransaction(context.Background(), w.ID, txid)
+	assert.NotErrorIs(t, err, ErrTxNotFound)
+}
+
+func scanTxsOf(t *testing.T, p *ElectrumBackend, walletID string) map[string]EsploraTx {
+	t.Helper()
+	scan, err := p.scanWallet(context.Background(), walletID)
+	require.NoError(t, err)
+	return scanTxs(scan)
+}
+
 func TestElectrumSendAgainGivesTheDroppedSendToTheServer(t *testing.T) {
 	p, fake, w, _ := droppedSendFixture(t)
 	txid := sendThatTheIndexDrops(t, p, fake, w)

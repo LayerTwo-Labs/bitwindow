@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -139,7 +140,7 @@ func (f *fakeEsplora) Tx(_ context.Context, txid string) (EsploraTx, error) {
 	if tx, ok := f.txByID[txid]; ok {
 		return tx, nil
 	}
-	return EsploraTx{}, fmt.Errorf("tx %s not found", txid)
+	return EsploraTx{}, &esploraStatusError{code: http.StatusNotFound, msg: "Transaction not found"}
 }
 
 func (f *fakeEsplora) TxHex(_ context.Context, txid string) (string, error) {
@@ -148,7 +149,7 @@ func (f *fakeEsplora) TxHex(_ context.Context, txid string) (string, error) {
 	if h, ok := f.hexByID[txid]; ok {
 		return h, nil
 	}
-	return "", fmt.Errorf("tx %s not found", txid)
+	return "", &esploraStatusError{code: http.StatusNotFound, msg: "Transaction not found"}
 }
 
 func (f *fakeEsplora) Broadcast(_ context.Context, rawHex string) (string, error) {

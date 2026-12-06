@@ -817,6 +817,8 @@ func rpcError(err error) error {
 		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 	case errors.Is(err, wallet.ErrPSBTMismatch), errors.Is(err, wallet.ErrPSBTNotSigned):
 		return connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	case errors.Is(err, wallet.ErrTxNotFound):
+		return connect.NewError(connect.CodeNotFound, err.Error()).WithCause(err)
 	default:
 		return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
