@@ -5,6 +5,7 @@ on:
     tags:
       - "drivechain-v*"
   pull_request:
+    types: [labeled, synchronize]
     paths:
       - "sidechain-orchestrator/**"
       - "scripts/build-cli-release.sh"
@@ -17,6 +18,7 @@ env:
 jobs:
   build:
     name: ${{ matrix.goos }}-${{ matrix.goarch }}
+    if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'build') && (github.event.action != 'labeled' || github.event.label.name == 'build'))
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
