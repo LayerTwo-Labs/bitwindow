@@ -335,9 +335,9 @@ func (e *ChequeEngine) CheckFunding(ctx context.Context, cheque *cheques.Cheque)
 
 	var sweptTxid *string
 	if len(outputs) > 0 && onCheck == 0 {
-		sweptTxid = cheque.SweptTxid
-		if sweptTxid == nil {
-			sweptTxid = lo.ToPtr(sweptExternally)
+		sweptTxid = lo.ToPtr(sweptExternally)
+		if ownSweep != "" && lo.ContainsBy(outputs, func(out cheques.FundingOutput) bool { return out.SpentTxid == ownSweep }) {
+			sweptTxid = &ownSweep
 		}
 	}
 
