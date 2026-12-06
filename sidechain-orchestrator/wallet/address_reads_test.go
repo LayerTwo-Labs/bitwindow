@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/btcsuite/btcd/btcec/v2"
@@ -179,4 +182,39 @@ func TestAddressSpendsListsEachSpentOutputOfTheAddress(t *testing.T) {
 
 	_, err = f.backend.AddressSpends(t.Context(), "not-an-address")
 	require.ErrorContains(t, err, "not valid on this network")
+}
+
+func TestHasTransactionNeedsEveryRootToDenyIt(t *testing.T) {
+	var hits int32
+	holder := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/hex"):
+			_, _ = w.Write([]byte("00"))
+			return
+		case strings.HasSuffix(r.URL.Path, "/tip/height"):
+			_, _ = w.Write([]byte("100"))
+			return
+		}
+		_, _ = w.Write([]byte(`{"txid":"aa","status":{"confirmed":false}}`))
+	}))
+	t.Cleanup(holder.Close)
+	absent := countingServer(t, http.StatusNotFound, "Transaction not found", &hits)
+	alsoAbsent := countingServer(t, http.StatusNotFound, "Transaction not found", &hits)
+	down := countingServer(t, http.StatusServiceUnavailable, "busy", &hits)
+	backend := func(roots ...string) *ElectrumBackend {
+		c := NewEsploraClient(roots, zerolog.Nop())
+		c.minInterval = 0
+		return NewElectrumBackend(newTestService(t), c, StaticParams(&chaincfg.SigNetParams), zerolog.Nop())
+	}
+
+	found, err := backend(absent.URL, alsoAbsent.URL).HasTransaction(t.Context(), "aa")
+	require.NoError(t, err)
+	require.False(t, found)
+
+	found, err = backend(absent.URL, holder.URL).HasTransaction(t.Context(), "aa")
+	require.NoError(t, err)
+	require.True(t, found)
+
+	_, err = backend(absent.URL, down.URL).HasTransaction(t.Context(), "aa")
+	require.Error(t, err)
 }

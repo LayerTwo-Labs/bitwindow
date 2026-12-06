@@ -44,6 +44,10 @@ type fakeChain struct {
 	// failures makes the next reads fail, as a chain source that still boots does.
 	failures     int
 	broadcastErr error
+	// gone lists the transactions the chain holds no more.
+	gone      map[string]bool
+	txLookups []string
+	txErr     error
 }
 
 func (f *fakeChain) AddressUnspent(_ context.Context, address string) ([]ChequeUTXO, error) {
@@ -62,6 +66,13 @@ func (f *fakeChain) AddressSpends(_ context.Context, address string) ([]ChequeSp
 		return nil, f.err
 	}
 	return f.spends[address], nil
+}
+func (f *fakeChain) HasTransaction(_ context.Context, txid string) (bool, error) {
+	f.txLookups = append(f.txLookups, txid)
+	if f.txErr != nil {
+		return false, f.txErr
+	}
+	return !f.gone[txid], nil
 }
 func (f *fakeChain) FeeRateSatPerVByte(context.Context, int32) (float64, error) { return 1, nil }
 func (f *fakeChain) Broadcast(context.Context, string) (string, error) {

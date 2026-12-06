@@ -658,6 +658,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) GetWalletStatus(arg0, arg1
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWalletStatus", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetWalletStatus), arg0, arg1)
 }
 
+// HasElectrumTransaction mocks base method.
+func (m *MockWalletManagerServiceClient) HasElectrumTransaction(arg0 context.Context, arg1 *walletmanagerv1.HasElectrumTransactionRequest) (*walletmanagerv1.HasElectrumTransactionResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasElectrumTransaction", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.HasElectrumTransactionResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasElectrumTransaction indicates an expected call of HasElectrumTransaction.
+func (mr *MockWalletManagerServiceClientMockRecorder) HasElectrumTransaction(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasElectrumTransaction", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).HasElectrumTransaction), arg0, arg1)
+}
+
 // ImportWalletBackup mocks base method.
 func (m *MockWalletManagerServiceClient) ImportWalletBackup(arg0 context.Context, arg1 *walletmanagerv1.ImportWalletBackupRequest) (*walletmanagerv1.ImportWalletBackupResponse, error) {
 	m.ctrl.T.Helper()
@@ -1925,6 +1940,21 @@ func (m *MockWalletManagerServiceHandler) GetWalletStatus(arg0 context.Context, 
 func (mr *MockWalletManagerServiceHandlerMockRecorder) GetWalletStatus(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWalletStatus", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetWalletStatus), arg0, arg1)
+}
+
+// HasElectrumTransaction mocks base method.
+func (m *MockWalletManagerServiceHandler) HasElectrumTransaction(arg0 context.Context, arg1 *walletmanagerv1.HasElectrumTransactionRequest) (*walletmanagerv1.HasElectrumTransactionResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasElectrumTransaction", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.HasElectrumTransactionResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasElectrumTransaction indicates an expected call of HasElectrumTransaction.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) HasElectrumTransaction(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasElectrumTransaction", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).HasElectrumTransaction), arg0, arg1)
 }
 
 // ImportWalletBackup mocks base method.
