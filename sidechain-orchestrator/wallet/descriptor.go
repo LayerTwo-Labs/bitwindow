@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -128,15 +129,15 @@ func unwrap(body, prefix string) (string, error) {
 	return body[len(prefix) : len(body)-1], nil
 }
 
-// parseKeyExpr parses "[origin]xpub[/branch/*]". The branch suffix is validated
-// to be /0/* or /<0;1>/*; derivation always produces both account/0 and
-// account/1 chains per BIP.
+// parseKeyExpr parses "[origin]xpub[/path]/branch/*". The branch is /0/* or
+// /<0;1>/*; derivation always produces both account/0 and account/1 chains per
+// BIP. A path derives the account key from the key and extends its origin.
 func parseKeyExpr(expr string) (DescriptorKey, error) {
 	key, _, _, err := parseKeyExprKind(expr)
 	return key, err
 }
 
-// parseKeyExprKind parses "[origin]xpub[/branch/*]", normalizing SLIP-0132
+// parseKeyExprKind parses "[origin]xpub[/path]/branch/*", normalizing SLIP-0132
 // extended keys, and additionally reports the script kind a SLIP-0132 header
 // implies (hasKind=false for plain xpub/tpub, where the caller keeps its default).
 func parseKeyExprKind(expr string) (DescriptorKey, ScriptKind, bool, error) {
@@ -152,9 +153,11 @@ func parseKeyExprKind(expr string) (DescriptorKey, ScriptKind, bool, error) {
 	}
 
 	keyToken := expr
+	var steps []uint32
 	if i := strings.Index(expr, "/"); i >= 0 {
 		keyToken = expr[:i]
-		if err := validateBranchSuffix(expr[i:]); err != nil {
+		var err error
+		if steps, err = splitKeyPath(expr[i:]); err != nil {
 			return DescriptorKey{}, 0, false, err
 		}
 	}
@@ -167,7 +170,70 @@ func parseKeyExprKind(expr string) (DescriptorKey, ScriptKind, bool, error) {
 	if err != nil {
 		return DescriptorKey{}, 0, false, fmt.Errorf("parse extended key %q: %w", keyToken, err)
 	}
+	if len(steps) > 0 {
+		if origin, err = stepOrigin(acct, origin, steps); err != nil {
+			return DescriptorKey{}, 0, false, err
+		}
+		if acct, err = deriveSteps(acct, steps); err != nil {
+			return DescriptorKey{}, 0, false, err
+		}
+	}
 	return DescriptorKey{Origin: origin, Account: acct}, kind, hasKind, nil
+}
+
+// splitKeyPath reads the part after the key, "[/path]/0/*" or
+// "[/path]/<0;1>/*", and returns the steps from the key to the account.
+func splitKeyPath(suffix string) ([]uint32, error) {
+	for _, branch := range []string{"/0/*", "/<0;1>/*"} {
+		path, ok := strings.CutSuffix(suffix, branch)
+		if !ok {
+			continue
+		}
+		if path == "" {
+			return nil, nil
+		}
+		segs := strings.Split(path[1:], "/")
+		if !strings.HasPrefix(path, "/") || slices.Contains(segs, "") {
+			break
+		}
+		steps, ok := parsePathSegments(segs)
+		if !ok {
+			break
+		}
+		return steps, nil
+	}
+	return nil, fmt.Errorf("unsupported derivation branch %q (expected /0/* or /<0;1>/*)", suffix)
+}
+
+// stepOrigin is the origin of the key that steps derive from key. A master
+// key with no origin is its own root.
+func stepOrigin(key *hdkeychain.ExtendedKey, origin string, steps []uint32) (string, error) {
+	path := strings.ReplaceAll(formatOriginPath(steps), "'", "h")
+	if origin != "" {
+		return origin + "/" + path, nil
+	}
+	if key.Depth() != 0 {
+		return "", nil
+	}
+	pub, err := key.ECPubKey()
+	if err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(btcutil.Hash160(pub.SerializeCompressed())[:4]) + "/" + path, nil
+}
+
+func deriveSteps(key *hdkeychain.ExtendedKey, steps []uint32) (*hdkeychain.ExtendedKey, error) {
+	for _, step := range steps {
+		child, err := key.Derive(step)
+		if errors.Is(err, hdkeychain.ErrDeriveHardFromPublic) {
+			return nil, fmt.Errorf("hardened step %s needs the private key, not a public key", formatOriginPath([]uint32{step}))
+		}
+		if err != nil {
+			return nil, fmt.Errorf("derive step %s: %w", formatOriginPath([]uint32{step}), err)
+		}
+		key = child
+	}
+	return key, nil
 }
 
 // originScriptKind reads the script kind from a key origin's BIP purpose:
@@ -187,20 +253,6 @@ func originScriptKind(origin string, fallback ScriptKind) ScriptKind {
 		return fallback
 	}
 	return kind
-}
-
-// validateBranchSuffix accepts only the standard wallet layouts so we never
-// silently mis-derive: /0/*, or the multipath /<0;1>/*. A bare /* is
-// rejected because derivation always appends the external/change branch.
-// /1/* (change-only) is rejected: derivation always produces both chains,
-// so receive addresses would come from account/0 — outside the descriptor.
-func validateBranchSuffix(suffix string) error {
-	switch suffix {
-	case "/0/*", "/<0;1>/*":
-		return nil
-	default:
-		return fmt.Errorf("unsupported derivation branch %q (expected /0/* or /<0;1>/*)", suffix)
-	}
 }
 
 // String renders the descriptor in canonical form with a checksum, using the
