@@ -989,6 +989,21 @@ func scanSpentOutputs(scan *electrumScan, txid string) map[int]bool {
 	return spent
 }
 
+// scanHoldsUnconfirmedParentOf reports whether an input of tx spends a
+// transaction the scan holds unconfirmed. Each input is the wallet's own, so
+// the scan holds the transaction that funds it.
+func scanHoldsUnconfirmedParentOf(scan *electrumScan, tx EsploraTx) bool {
+	parents := lo.SliceToMap(tx.Vin, func(in EsploraVin) (string, bool) { return in.TxID, true })
+	for _, a := range scan.addrs {
+		for _, t := range a.txs {
+			if parents[t.TxID] && !t.Status.Confirmed {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func scanHoldsChildOf(scan *electrumScan, txid string) bool {
 	for _, a := range scan.addrs {
 		for _, t := range a.txs {
@@ -1879,11 +1894,19 @@ func (p *ElectrumBackend) previewBumpFee(ctx context.Context, scan *electrumScan
 		preview.Reason = err.Error()
 		return preview, nil
 	}
+	var chain map[string]unconfirmedTx
+	if scanHoldsUnconfirmedParentOf(scan, tx) {
+		if chain, err = p.unconfirmedChain(ctx, tx.TxID); err != nil {
+			return nil, err
+		}
+	}
 	plan, err := planBumpFee(bumpFeeTx{
+		TxID:        tx.TxID,
 		OldFeeSats:  tx.Fee,
 		VsizeBytes:  vsize,
 		InputCount:  len(tx.Vin),
 		OutputCount: len(tx.Vout),
+		Chain:       chain,
 	}, rate, target)
 	if err != nil {
 		preview.Reason = err.Error()

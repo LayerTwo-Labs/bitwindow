@@ -2056,11 +2056,17 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 	if rate <= 0 {
 		rate = suggested
 	}
+	chain, err := p.unconfirmedChain(ctx, req.TxID, entry)
+	if err != nil {
+		return nil, nil, err
+	}
 	bumpTx := bumpFeeTx{
+		TxID:        req.TxID,
 		OldFeeSats:  oldFee,
 		VsizeBytes:  entry.Vsize,
 		InputCount:  len(tx.Vin),
 		OutputCount: len(tx.Vout),
+		Chain:       chain,
 	}
 	// No coin Core adds can lift a rate under the replacement floor.
 	if err := checkBumpFeeRate(bumpTx, rate); err != nil {
@@ -2403,6 +2409,25 @@ func (p *CoreBackend) PreviewCpfp(ctx context.Context, walletID string, req Cpfp
 	return preview, err
 }
 
+// unconfirmedChain holds txid, from its mempool entry, and each unconfirmed
+// ancestor of it.
+func (p *CoreBackend) unconfirmedChain(ctx context.Context, txid string, entry *MempoolEntry) (map[string]unconfirmedTx, error) {
+	chain := map[string]unconfirmedTx{
+		txid: {FeeSats: btcToSats(entry.Fees.Base), Vsize: entry.Vsize, Parents: entry.Depends},
+	}
+	if len(entry.Depends) == 0 {
+		return chain, nil
+	}
+	ancestors, err := p.rpc.GetMempoolAncestors(ctx, txid)
+	if err != nil {
+		return nil, fmt.Errorf("get mempool ancestors of %s: %w", txid, err)
+	}
+	for ancestor, a := range ancestors {
+		chain[ancestor] = unconfirmedTx{FeeSats: btcToSats(a.Fees.Base), Vsize: a.Vsize, Parents: a.Depends}
+	}
+	return chain, nil
+}
+
 func (p *CoreBackend) previewCpfp(ctx context.Context, walletID, name string, req CpfpRequest) (*CpfpPreview, cpfpOutput, error) {
 	if req.TargetRate < 0 {
 		return nil, cpfpOutput{}, connect.NewError(connect.CodeInvalidArgument, "target fee rate must be positive")
@@ -2444,15 +2469,9 @@ func (p *CoreBackend) previewCpfp(ctx context.Context, walletID, name string, re
 	if err != nil {
 		return nil, cpfpOutput{}, err
 	}
-	ancestors, err := p.rpc.GetMempoolAncestors(ctx, req.ParentTxID)
+	chain, err := p.unconfirmedChain(ctx, req.ParentTxID, entry)
 	if err != nil {
-		return nil, cpfpOutput{}, fmt.Errorf("get parent mempool ancestors: %w", err)
-	}
-	chain := map[string]unconfirmedTx{
-		req.ParentTxID: {FeeSats: btcToSats(entry.Fees.Base), Vsize: entry.Vsize, Parents: entry.Depends},
-	}
-	for txid, a := range ancestors {
-		chain[txid] = unconfirmedTx{FeeSats: btcToSats(a.Fees.Base), Vsize: a.Vsize, Parents: a.Depends}
+		return nil, cpfpOutput{}, err
 	}
 
 	preview := &CpfpPreview{
