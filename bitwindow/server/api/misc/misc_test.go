@@ -264,9 +264,7 @@ func TestService_BroadcastNews(t *testing.T) {
 		mockOrch := mocks.NewMockWalletManagerServiceClient(ctrl)
 		apitests.ExpectOrchestratorReads(mockOrch)
 
-		mockOrch.EXPECT().
-			SendTransaction(gomock.Any(), gomock.Any()).
-			Return(&orchpb.SendTransactionResponse{Txid: "test-txid"}, nil)
+		apitests.ExpectSends(mockOrch)
 
 		database := database.Test(t)
 		ctx := t.Context()
@@ -399,9 +397,7 @@ func TestService_BroadcastNews(t *testing.T) {
 
 		topicID := validTopicID()
 
-		mockOrch.EXPECT().
-			SendTransaction(gomock.Any(), gomock.Any()).
-			Return(&orchpb.SendTransactionResponse{Txid: "test-txid"}, nil)
+		apitests.ExpectSends(mockOrch)
 
 		database := database.Test(t)
 		ctx := t.Context()
@@ -425,9 +421,7 @@ func TestService_BroadcastNews(t *testing.T) {
 		mockOrch := mocks.NewMockWalletManagerServiceClient(ctrl)
 		apitests.ExpectOrchestratorReads(mockOrch)
 
-		mockOrch.EXPECT().
-			SendTransaction(gomock.Any(), gomock.Any()).
-			Return(&orchpb.SendTransactionResponse{Txid: "test-txid"}, nil)
+		apitests.ExpectSends(mockOrch)
 
 		database := database.Test(t)
 		ctx := t.Context()
@@ -456,9 +450,7 @@ func TestService_Comments(t *testing.T) {
 		t.Helper()
 		mockOrch := mocks.NewMockWalletManagerServiceClient(gomock.NewController(t))
 		apitests.ExpectOrchestratorReads(mockOrch)
-		mockOrch.EXPECT().
-			SendTransaction(gomock.Any(), gomock.Any()).
-			Return(&orchpb.SendTransactionResponse{Txid: "test-txid"}, nil).AnyTimes()
+		apitests.ExpectSends(mockOrch)
 		return mockOrch
 	}
 
@@ -570,12 +562,9 @@ func TestService_Comments(t *testing.T) {
 				vsize := int64(110 + len(req.OpReturnHex)/2)
 				return &orchpb.PreviewSendResponse{FeeSats: 21 * vsize, VsizeVbytes: vsize}, nil
 			}).AnyTimes()
-		mockOrch.EXPECT().
-			SendTransaction(gomock.Any(), gomock.Any()).
-			DoAndReturn(func(_ context.Context, req *orchpb.SendTransactionRequest) (*orchpb.SendTransactionResponse, error) {
-				*sent = append(*sent, req.OpReturnHex)
-				return &orchpb.SendTransactionResponse{Txid: "test-txid"}, nil
-			}).AnyTimes()
+		apitests.ExpectSends(mockOrch).OnSend = func(req *orchpb.SendTransactionRequest) {
+			*sent = append(*sent, req.OpReturnHex)
+		}
 		return mockOrch
 	}
 
@@ -833,13 +822,7 @@ func TestService_CreateTopic(t *testing.T) {
 			t.Parallel()
 			mockOrch := mocks.NewMockWalletManagerServiceClient(gomock.NewController(t))
 			apitests.ExpectOrchestratorReads(mockOrch)
-			payloads := make(chan string, 1)
-			mockOrch.EXPECT().SendTransaction(gomock.Any(), gomock.Any()).DoAndReturn(
-				func(_ context.Context, req *orchpb.SendTransactionRequest) (*orchpb.SendTransactionResponse, error) {
-					payloads <- req.OpReturnHex
-					return &orchpb.SendTransactionResponse{Txid: "test-txid"}, nil
-				},
-			)
+			sends := apitests.ExpectSends(mockOrch)
 			cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, database.Test(t), apitests.WithOrchestrator(mockOrch)))
 			_, err := cli.CreateTopic(t.Context(), &miscv1.CreateTopicRequest{
 				Topic:         "deadbeef",
@@ -847,7 +830,8 @@ func TestService_CreateTopic(t *testing.T) {
 				RetentionDays: days,
 			})
 			require.NoError(t, err)
-			payload, err := hex.DecodeString(<-payloads)
+			require.Len(t, sends.Sent(), 1)
+			payload, err := hex.DecodeString(sends.Sent()[0].OpReturnHex)
 			require.NoError(t, err)
 			_, msg, err := coinnews.DecodeMessage(payload)
 			require.NoError(t, err)
@@ -863,9 +847,7 @@ func TestService_CreateTopic(t *testing.T) {
 		mockOrch := mocks.NewMockWalletManagerServiceClient(ctrl)
 		apitests.ExpectOrchestratorReads(mockOrch)
 
-		mockOrch.EXPECT().
-			SendTransaction(gomock.Any(), gomock.Any()).
-			Return(&orchpb.SendTransactionResponse{Txid: "test-txid"}, nil)
+		apitests.ExpectSends(mockOrch)
 
 		database := database.Test(t)
 		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, database, apitests.WithOrchestrator(mockOrch)))
@@ -1171,8 +1153,7 @@ func TestService_TopicSubscriptions(t *testing.T) {
 
 		mockOrch := mocks.NewMockWalletManagerServiceClient(gomock.NewController(t))
 		apitests.ExpectOrchestratorReads(mockOrch)
-		mockOrch.EXPECT().SendTransaction(gomock.Any(), gomock.Any()).
-			Return(&orchpb.SendTransactionResponse{Txid: "test-txid"}, nil)
+		apitests.ExpectSends(mockOrch)
 		db := database.Test(t)
 		ctx := t.Context()
 		topicID := validTopicID()

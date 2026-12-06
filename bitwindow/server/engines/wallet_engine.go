@@ -1,6 +1,7 @@
 package engines
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -14,12 +15,15 @@ import (
 	"connectrpc.com/connect"
 	corepb "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha"
 	corerpc "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha/bitcoindv1alphaconnect"
+	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/chaincfg"
+	"github.com/btcsuite/btcd/wire"
 	"github.com/rs/zerolog"
 	"github.com/samber/lo"
 	"golang.org/x/sync/singleflight"
 	"google.golang.org/protobuf/types/known/emptypb"
 
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/opreturns"
 	orchpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
 	orchrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1/walletmanagerv1connect"
 )
@@ -673,6 +677,52 @@ func (e *WalletEngine) GetTransactionDetails(ctx context.Context, walletID, txid
 		return nil, fmt.Errorf("get transaction details %s: %w", txid, err)
 	}
 	return resp, nil
+}
+
+// SentOpReturn reads back the OP_RETURN output with data of a transaction that the active wallet sent.
+func (e *WalletEngine) SentOpReturn(ctx context.Context, txid string, data []byte) (opreturns.OPReturn, error) {
+	details, err := e.activeTransactionDetails(ctx, txid)
+	if err != nil {
+		return opreturns.OPReturn{}, err
+	}
+	raw, err := hex.DecodeString(details.RawHex)
+	if err != nil {
+		return opreturns.OPReturn{}, fmt.Errorf("decode transaction %s hex: %w", txid, err)
+	}
+	var tx wire.MsgTx
+	if err := tx.Deserialize(bytes.NewReader(raw)); err != nil {
+		return opreturns.OPReturn{}, fmt.Errorf("decode transaction %s: %w", txid, err)
+	}
+	for vout, out := range tx.TxOut {
+		if got, ok := parseOPReturnData(out.PkScript); ok && bytes.Equal(got, data) {
+			now := time.Now()
+			return opreturns.OPReturn{
+				TxID:      txid,
+				Vout:      int32(vout),
+				Data:      data,
+				Fee:       btcutil.Amount(details.FeeSats),
+				CreatedAt: &now,
+			}, nil
+		}
+	}
+	return opreturns.OPReturn{}, fmt.Errorf("transaction %s holds no OP_RETURN with the sent data", txid)
+}
+
+// Confirmations returns the confirmations of a transaction of the active wallet.
+func (e *WalletEngine) Confirmations(ctx context.Context, txid string) (int32, error) {
+	details, err := e.activeTransactionDetails(ctx, txid)
+	if err != nil {
+		return 0, err
+	}
+	return details.Confirmations, nil
+}
+
+func (e *WalletEngine) activeTransactionDetails(ctx context.Context, txid string) (*orchpb.GetTransactionDetailsResponse, error) {
+	active, err := e.GetActiveWallet(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("get active wallet: %w", err)
+	}
+	return e.GetTransactionDetails(ctx, active.ID, txid)
 }
 
 // EnsureWatchOnlyWallet ensures a watch-only wallet exists in Bitcoin Core
