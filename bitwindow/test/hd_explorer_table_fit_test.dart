@@ -138,6 +138,35 @@ void main() {
     }
   }
 
+  Future<void> showTypedSeedKeys(WidgetTester tester, double width) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = Size(width, 1400);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SailTheme(
+          data: SailThemeData.lightTheme(
+            SailColorScheme.orange,
+            false,
+            SailFontValues.inter,
+            SailThemeStyle.bitwindowV2,
+          ),
+          child: const Scaffold(
+            body: Padding(
+              padding: EdgeInsets.symmetric(horizontal: SailStyleValues.padding12),
+              child: HDWalletTab(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, 'a typed seed');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Derive Addresses'));
+    await tester.pumpAndSettle();
+  }
+
   bool cutShort(WidgetTester tester, String text) =>
       tester.renderObject<RenderParagraph>(find.text(text)).didExceedMaxLines;
 
@@ -207,4 +236,23 @@ void main() {
       lessThanOrEqualTo(card.right - SailStyleValues.padding16),
     );
   });
+
+  for (final width in [1024.0, 1280.0]) {
+    testWidgets('each column of a typed seed key fits the card in a $width wide window', (tester) async {
+      await showTypedSeedKeys(tester, width);
+
+      final card = tester.getRect(find.byType(SailCard).last);
+      for (final header in ['Path', 'Address', 'Public Key', 'Private Key (WIF)']) {
+        expect(
+          tester.getRect(find.text(header)).right,
+          lessThanOrEqualTo(card.right),
+          reason: '$header ends past the card',
+        );
+        expect(cutShort(tester, header), isFalse, reason: '$header is cut short');
+      }
+      for (final key in [_taprootAddress, _publicKey]) {
+        expect(cutShort(tester, middleEllipsis(key, keep: 7)), isFalse, reason: '$key loses an end');
+      }
+    });
+  }
 }

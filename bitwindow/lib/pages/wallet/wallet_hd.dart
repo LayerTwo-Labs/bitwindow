@@ -601,7 +601,7 @@ class AddressTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => _table(context, narrow: showWalletUse && constraints.maxWidth < 560),
+    builder: (context, constraints) => _table(context, narrow: constraints.maxWidth < 560),
   );
 
   Widget _table(BuildContext context, {required bool narrow}) {
@@ -632,7 +632,7 @@ class AddressTable extends StatelessWidget {
             monospace: true,
             hugContent: true,
           ),
-          _middleCutCell(entry.address, fill: !showWalletUse),
+          _middleCutCell(entry.address, fill: !showWalletUse && !narrow),
           if (showWalletUse) ...[
             SailTableCell(
               value: switch (entry.used) {
