@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bitwindow/providers/coin_selection_provider.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -29,6 +30,21 @@ class _GatedBitwindow extends MockAPI {
   @override
   WalletAPI get wallet => gatedWallet;
 }
+
+class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
+  @override
+  String? activeWalletId = 'wallet-a';
+
+  void switchTo(String id) {
+    activeWalletId = id;
+    notifyListeners();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+UTXOMetadata _label(String outpoint, String label) => UTXOMetadata(outpoint: outpoint, label: label);
 
 void main() {
   late _GatedBitwindow bitwindow;
@@ -106,5 +122,44 @@ void main() {
 
     bitwindow.gatedWallet.reads[0].complete({});
     await Future<void>.delayed(Duration.zero);
+  });
+
+  group('wallet switch', () {
+    late _WalletReader reader;
+
+    setUp(() async {
+      await GetIt.I.reset();
+      bitwindow = _GatedBitwindow();
+      reader = _WalletReader();
+      GetIt.I.registerSingleton<Logger>(Logger());
+      GetIt.I.registerSingleton<BitwindowRPC>(bitwindow);
+      GetIt.I.registerSingleton<WalletReaderProvider>(reader);
+      provider = CoinSelectionProvider();
+      addTearDown(provider.dispose);
+    });
+
+    test('a switch drops the labels of the old wallet and reads the new one', () async {
+      bitwindow.gatedWallet.reads[0].complete({'a:0': _label('a:0', 'Alpha savings')});
+      await Future<void>.delayed(Duration.zero);
+      expect(provider.getLabel('a:0'), 'Alpha savings');
+
+      reader.switchTo('wallet-b');
+      expect(provider.metadata, isEmpty);
+      expect(bitwindow.gatedWallet.reads, hasLength(2));
+
+      bitwindow.gatedWallet.reads[1].complete({'b:0': _label('b:0', 'Beta rent')});
+      await Future<void>.delayed(Duration.zero);
+      expect(provider.metadata.keys, ['b:0']);
+    });
+
+    test('a read of the old wallet that ends after the switch is dropped', () async {
+      reader.switchTo('wallet-b');
+      bitwindow.gatedWallet.reads[1].complete({'b:0': _label('b:0', 'Beta rent')});
+      await Future<void>.delayed(Duration.zero);
+
+      bitwindow.gatedWallet.reads[0].complete({'a:0': _label('a:0', 'Alpha savings')});
+      await Future<void>.delayed(Duration.zero);
+      expect(provider.metadata.keys, ['b:0']);
+    });
   });
 }

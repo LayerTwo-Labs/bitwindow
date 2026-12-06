@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:bitwindow/utils/coin_selection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/classes/rpc_connection.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' as pb;
+import 'package:sidechain_core/providers/wallet_reader_provider.dart';
 import 'package:sidechain_core/rpcs/bitwindow_api.dart';
 
 /// Provider for UTXO metadata and coin selection strategy state.
@@ -17,6 +20,14 @@ class CoinSelectionProvider extends ChangeNotifier {
   String? error;
   Future<void>? _inFlight;
 
+  final WalletReaderProvider? _walletReader = GetIt.I.isRegistered<WalletReaderProvider>()
+      ? GetIt.I.get<WalletReaderProvider>()
+      : null;
+
+  /// The backend keeps the coin metadata of each wallet apart. [metadata]
+  /// belongs to this wallet.
+  String? _walletId;
+
   // Getters
   Map<String, pb.UTXOMetadata> get metadata => _metadata;
   CoinSelectionStrategy get strategy => _strategy;
@@ -25,8 +36,28 @@ class CoinSelectionProvider extends ChangeNotifier {
   Set<String> get frozenOutpoints => _metadata.entries.where((e) => e.value.isFrozen_2).map((e) => e.key).toSet();
 
   CoinSelectionProvider() {
+    _walletId = _walletReader?.activeWalletId;
     _rpc.addListener(fetch);
+    _walletReader?.addListener(_onWalletChanged);
     fetch();
+  }
+
+  void _onWalletChanged() {
+    final walletId = _walletReader?.activeWalletId;
+    if (walletId == _walletId) {
+      return;
+    }
+    _walletId = walletId;
+    _metadata = {};
+    notifyListeners();
+    unawaited(_read());
+  }
+
+  @override
+  void dispose() {
+    _rpc.removeListener(fetch);
+    _walletReader?.removeListener(_onWalletChanged);
+    super.dispose();
   }
 
   /// Fetches all UTXO metadata and coin selection strategy from backend.
@@ -79,11 +110,15 @@ class CoinSelectionProvider extends ChangeNotifier {
   }
 
   Future<Object?> _fetchOnce() async {
+    final walletId = _walletId;
     try {
       final results = await Future.wait([
         _rpc.wallet.getUTXOMetadata([]),
         _rpc.wallet.getCoinSelectionStrategy(),
       ]);
+      if (walletId != _walletId) {
+        return null;
+      }
 
       final newMetadata = results[0] as Map<String, pb.UTXOMetadata>;
       final newStrategy = _fromProto(results[1] as pb.CoinSelectionStrategy);
