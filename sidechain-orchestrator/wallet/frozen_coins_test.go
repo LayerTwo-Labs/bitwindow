@@ -323,9 +323,7 @@ func TestCoreCpfpRejectsACoinABidHolds(t *testing.T) {
 	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
 		return map[string]any{"vsize": 150, "fees": map[string]any{"base": 0.0000015}}, ""
 	})
-	fake.handle("listreceivedbyaddress", func(bitcoindCall) (any, string) {
-		return []map[string]any{{"address": childAddr, "amount": 0.0, "txids": []string{}}}, ""
-	})
+	fake.handle("getrawchangeaddress", func(bitcoindCall) (any, string) { return childAddr, "" })
 	fake.handle("createrawtransaction", func(bitcoindCall) (any, string) { return "child", "" })
 	fake.handle("signrawtransactionwithwallet", func(bitcoindCall) (any, string) {
 		return map[string]any{"hex": "child", "complete": true}, ""

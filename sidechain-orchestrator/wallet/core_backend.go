@@ -2490,13 +2490,15 @@ func (p *CoreBackend) CreateCpfp(ctx context.Context, walletID string, req CpfpR
 		return "", connect.NewError(connect.CodeInvalidArgument, preview.Reason)
 	}
 
-	childAddr, err := p.NextReceiveAddress(ctx, walletID, p.walletScriptKind(walletID))
+	// The child pays the wallet back on the change branch, so a later fee bump
+	// of the child takes the fee from that output.
+	childAddr, err := p.NextChangeAddress(ctx, walletID)
 	if err != nil {
 		return "", err
 	}
 
 	inputs := []RawInput{{TxID: req.ParentTxID, Vout: out.Vout}}
-	outputs := []map[string]interface{}{{childAddr.Address: btcutil.Amount(preview.AmountBackSats).ToBTC()}}
+	outputs := []map[string]interface{}{{childAddr: btcutil.Amount(preview.AmountBackSats).ToBTC()}}
 	rawHex, err := p.rpc.CreateRawTransaction(ctx, inputs, outputs, 0)
 	if err != nil {
 		return "", fmt.Errorf("create child tx: %w", err)
