@@ -583,6 +583,38 @@ func listPendingOPReturns(ctx context.Context, db *sql.DB) ([]OPReturn, error) {
 	`)
 }
 
+// PendingSend is an unconfirmed OP_RETURN that the indexer reads after a block.
+type PendingSend struct {
+	TxID string
+	// Reaction is true for a reaction, which the indexer adds to a total.
+	Reaction bool
+}
+
+// PendingIndexed returns the unconfirmed CoinNews messages but the topic
+// creations, which no indexer read gives.
+func PendingIndexed(ctx context.Context, db *sql.DB) ([]PendingSend, error) {
+	rows, err := listPendingOPReturns(ctx, db)
+	if err != nil {
+		return nil, fmt.Errorf("list pending indexed OP_RETURNs: %w", err)
+	}
+	var out []PendingSend
+	for _, row := range rows {
+		_, msg, err := codec.DecodeMessage(row.Data)
+		if err != nil {
+			continue
+		}
+		switch msg.(type) {
+		case *codec.TopicCreation:
+			continue
+		case *codec.Reaction:
+			out = append(out, PendingSend{TxID: row.TxID, Reaction: true})
+		default:
+			out = append(out, PendingSend{TxID: row.TxID})
+		}
+	}
+	return lo.Uniq(out), nil
+}
+
 // TopicExists reports whether a block or the mempool holds a creation of the topic.
 func TopicExists(ctx context.Context, db *sql.DB, topic TopicID) (bool, error) {
 	topics, err := ListTopics(ctx, db)
