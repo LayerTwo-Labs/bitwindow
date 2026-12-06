@@ -769,6 +769,9 @@ func (h *WalletHandler) EstimateFee(ctx context.Context, req *pb.EstimateFeeRequ
 	}
 	rate, err := h.engine.EstimateFeeRate(ctx, walletID, int(req.ConfTarget))
 	if err != nil {
+		if connect.CodeOf(err) != connect.CodeUnknown {
+			return nil, err
+		}
 		return nil, connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 	}
 	return &pb.EstimateFeeResponse{SatPerVbyte: rate}, nil
