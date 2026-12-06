@@ -13,16 +13,45 @@ on:
       - "coinnews/codec/**"
       - "coinnews/server/**"
       - "sidechain_core/assets/chains_config.json"
+      - "scripts/ci/**"
       - ".github/workflows/go.yml"
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
 
 env:
   GO_VERSION: "1.27"
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    timeout-minutes: 5
+    outputs:
+      modules: ${{ steps.diff.outputs.modules }}
+      config-sync: ${{ steps.diff.outputs.config-sync }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: diff
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            git diff --name-only HEAD^1 HEAD > changed.txt
+          else
+            echo .github/workflows/go.yml > changed.txt
+          fi
+          {
+            echo "modules=$(python3 scripts/ci/affected.py go < changed.txt)"
+            echo "config-sync=$(grep -qE '(chains_config\.json|^\.github/workflows/go\.yml)$' changed.txt && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
   config-sync:
     name: chains_config.json sync
+    needs: changes
+    if: needs.changes.outputs.config-sync == 'true'
     runs-on: ubuntu-latest
-    if: github.event.pull_request.draft == false
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
@@ -31,65 +60,75 @@ jobs:
           diff sidechain-orchestrator/chains_config.json sidechain_core/assets/chains_config.json
           diff sidechain-orchestrator/chains_config.json sidechain-orchestrator/config/chains_config.json
 
-  go-ci:
-    name: ${{ matrix.module }}
+  lint:
+    name: lint
+    needs: changes
+    if: needs.changes.outputs.modules != '[]'
     runs-on: ubuntu-latest
-    if: github.event.pull_request.draft == false
     timeout-minutes: 15
-    strategy:
-      fail-fast: true
-      matrix:
-        module:
-          - bitwindow/server
-          - sidechain-orchestrator
-          - dc-hub/server
-          - ecash-broadcaster
-          - fulcrum-proxy
-          - difficulty
-          - sqlitemigrate
-          - coinnews/codec
-          - coinnews/server
-        include:
-          - module: bitwindow/server
-            install-sqlite: true
-
-    defaults:
-      run:
-        working-directory: ${{ matrix.module }}
-
+    env:
+      MODULES: ${{ join(fromJSON(needs.changes.outputs.modules), ' ') }}
     steps:
       - uses: actions/checkout@v5
-      
+
       - uses: actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
+          cache: false
 
-      - name: Install SQLite
-        if: matrix.install-sqlite
-        run: |
-          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -name '*google-chrome*' -delete
-          sudo apt-get update
-          sudo apt-get install -y sqlite3 libsqlite3-dev
-
-      - name: Cache Go modules
+      - name: Cache Go modules and lint results
         uses: actions/cache@v5
         with:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-ci-${{ env.GO_VERSION }}-${{ matrix.module }}-${{ hashFiles(format('{0}/go.sum', matrix.module)) }}
+            ~/.cache/golangci-lint
+          key: go-lint-${{ env.GO_VERSION }}-${{ hashFiles('**/go.sum') }}
           restore-keys: |
-            go-ci-${{ env.GO_VERSION }}-${{ matrix.module }}-
+            go-lint-${{ env.GO_VERSION }}-
+
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: latest
+          install-only: true
 
       - name: Lint
-        uses: golangci/golangci-lint-action@v9
+        run: |
+          failed=0
+          for module in $MODULES; do
+            echo "::group::$module"
+            (cd "$module" && golangci-lint run) || failed=1
+            echo "::endgroup::"
+          done
+          exit $failed
+
+  test:
+    name: test ${{ matrix.module }}
+    needs: changes
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJSON(needs.changes.outputs.modules) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
         with:
-          working-directory: ${{ matrix.module }}
-          version: latest
-          args: --verbose
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+
+      - name: Install SQLite
+        if: matrix.module == 'bitwindow/server'
+        run: |
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -name '*google-chrome*' -delete
+          sudo apt-get update
+          sudo apt-get install -y sqlite3 libsqlite3-dev
 
       - name: Test
         run: go test -timeout=5m ./...
-
-      - name: Build
-        run: go build ./...

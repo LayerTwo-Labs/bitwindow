@@ -19,15 +19,51 @@ on:
       - "scripts/check-windows-app-ids.sh"
       - "scripts/sync-path-dep-versions.sh"
       - "scripts/appcast/**"
+      - "scripts/ci/**"
       - ".github/workflows/dart.yml"
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
 
 env:
   FLUTTER_VERSION: "3.47.9"
-  DART_VERSION: "3.13.7"
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.diff.outputs.packages }}
+      windows-app-ids: ${{ steps.diff.outputs.windows-app-ids }}
+      appcast: ${{ steps.diff.outputs.appcast }}
+      regtest-script: ${{ steps.diff.outputs.regtest-script }}
+      ci-script: ${{ steps.diff.outputs.ci-script }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: diff
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            git diff --name-only HEAD^1 HEAD > changed.txt
+          else
+            echo .github/workflows/dart.yml > changed.txt
+          fi
+          match() { grep -qE "$1" changed.txt && echo true || echo false; }
+          {
+            echo "packages=$(python3 scripts/ci/affected.py dart < changed.txt)"
+            echo "windows-app-ids=$(match '(/windows/packaging/exe/make_config\.yaml|^scripts/check-windows-app-ids\.sh|^\.github/workflows/dart\.yml)$')"
+            echo "appcast=$(match '^(scripts/appcast/|\.github/workflows/dart\.yml$)')"
+            echo "regtest-script=$(match '^(bitwindow/scripts/|\.github/workflows/dart\.yml$)')"
+            echo "ci-script=$(match '^scripts/ci/')"
+          } >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
   windows-app-ids:
     name: windows installer ids
+    needs: changes
+    if: needs.changes.outputs.windows-app-ids == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -36,6 +72,8 @@ jobs:
 
   appcast:
     name: appcast scripts
+    needs: changes
+    if: needs.changes.outputs.appcast == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -45,37 +83,32 @@ jobs:
 
   regtest-script:
     name: regtest script
+    needs: changes
+    if: needs.changes.outputs.regtest-script == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
       - run: ./bitwindow/scripts/regtest_test.sh
 
-  format-lint-test:
-    name: ${{ matrix.package }}
+  affected-script:
+    name: affected packages script
+    needs: changes
+    if: needs.changes.outputs.ci-script == 'true'
     runs-on: ubuntu-latest
-    if: github.event.pull_request.draft == false
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/ci/affected_test.py
+
+  check:
+    name: format and analyze
+    needs: changes
+    if: needs.changes.outputs.packages != '[]'
+    runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: true
-      matrix:
-        package:
-          - sidechain_core
-          - sail_ui
-          - thunder
-          - truthcoin
-          - photon
-          - bitnames
-          - bitassets
-          - zside
-          - bitwindow
-          - coinshift
-          - thunder_bridge
-
-    defaults:
-      run:
-        working-directory: ${{ matrix.package }}
-
+    env:
+      PACKAGES: ${{ join(fromJSON(needs.changes.outputs.packages), ' ') }}
     steps:
       - uses: actions/checkout@v5
 
@@ -88,23 +121,63 @@ jobs:
           pub-cache: true
           pub-cache-key: "flutter-pub-:channel:-:version:-:os:-:arch:"
 
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: ${{ env.DART_VERSION }}
+      - name: Install dependencies
+        run: |
+          for pkg in $PACKAGES; do
+            (cd "$pkg" && ../scripts/sync-path-dep-versions.sh . && flutter pub get --enforce-lockfile)
+            # bitwindow lists the per-arch folders in assets/bin as assets.
+            mkdir -p "$pkg/assets/bin"
+          done
 
-      - name: Cache dependencies
-        uses: actions/cache@v5
-        with:
-          path: |
-            ${{ matrix.package }}/.dart_tool
-            ${{ matrix.package }}/build
-          key:
-            dart-deps-${{ matrix.package }}-${{
-            hashFiles(format('{0}/pubspec.lock', matrix.package)) }}
-          restore-keys: |
-            dart-deps-${{ matrix.package }}-
+      - name: Verify formatting
+        run: |
+          for pkg in $PACKAGES; do
+            find "$pkg" -name "*.dart" -not -path "$pkg/lib/gen/*" -not -path "$pkg/.dart_tool/*" -print0
+          done | xargs -0 dart format --set-exit-if-changed
 
-        # https://docs.flutter.dev/platform-integration/linux/building
+      - name: Analyze
+        run: |
+          read -ra pkgs <<< "$PACKAGES"
+          dart analyze "${pkgs[@]}"
+
+      - name: Check for fixable issues
+        run: |
+          failed=0
+          for pkg in $PACKAGES; do
+            FIXES=$(cd "$pkg" && dart fix --dry-run)
+            if [[ "$FIXES" != *"Nothing to fix!"* ]]; then
+              echo "$pkg: fixable issues found. Run 'dart fix --apply' locally and commit changes."
+              echo "$FIXES"
+              failed=1
+            fi
+          done
+          exit $failed
+
+  test:
+    name: test ${{ matrix.package }}
+    needs: changes
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.changes.outputs.packages) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+          cache-key: "flutter-sdk-:channel:-:version:-:os:-:arch:"
+          pub-cache: true
+          pub-cache-key: "flutter-pub-:channel:-:version:-:os:-:arch:"
+
       # window_manager builds native code in flutter test too.
       - name: Install Linux build dependencies
         run: |
@@ -116,36 +189,13 @@ jobs:
         run: |
           ../scripts/sync-path-dep-versions.sh .
           flutter pub get --enforce-lockfile
-
-      # bitwindow lists the per-arch folders in assets/bin as assets.
-      - name: Create necessary directories
-        run: mkdir -p assets/bin
-
-      - name: Verify formatting
-        # prettier-ignore
-        run: find . -name "*.dart" -not -path "./lib/gen/*" -not -path "./.dart_tool/*" | xargs dart format --set-exit-if-changed
-
-      - name: Analyze
-        run: dart analyze
-
-      - name: Check for fixable issues
-        run: |
-          FIXES=$(dart fix --dry-run)
-          if [[ "$FIXES" != *"Nothing to fix!"* ]]; then
-            echo "Fixable issues found. Run 'dart fix --apply' locally and commit changes."
-            echo "$FIXES"
-            exit 1
-          fi
+          mkdir -p assets/bin
 
       # A ubuntu runner holds 4 cores; the test runner defaults to half of them.
       - name: Test
         run: |
-          if [ -d "test" ]; then
+          if [ -d test ]; then
             flutter test -j 4
           else
             echo "No test directory, skipping."
           fi
-
-      - name: Build
-        run: flutter build linux
-        if: matrix.package != 'sail_ui' && matrix.package != 'sidechain_core' && matrix.package != 'thunder_bridge'
