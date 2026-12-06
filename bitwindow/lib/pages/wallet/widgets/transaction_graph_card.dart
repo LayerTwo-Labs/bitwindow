@@ -47,11 +47,15 @@ class TransactionGraphCard extends StatelessWidget {
   final List<GraphLine> creates;
   final String walletName;
 
+  /// True when each recipient has an address and an amount.
+  final bool hasSend;
+
   const TransactionGraphCard({
     super.key,
     required this.spends,
     required this.creates,
     required this.walletName,
+    required this.hasSend,
   });
 
   @override
@@ -59,7 +63,9 @@ class TransactionGraphCard extends StatelessWidget {
     return SailCard(
       title: 'Transaction graph',
       child: spends.isEmpty || creates.isEmpty
-          ? SailText.secondary13('Enter an address and an amount to see the graph.')
+          ? SailText.secondary13(
+              hasSend ? 'The graph shows when the fee is known.' : 'Enter an address and an amount to see the graph.',
+            )
           : _GraphBody(spends: spends, creates: creates, walletName: walletName),
     );
   }

@@ -26,6 +26,7 @@ void main() {
         width: 1000,
         child: TransactionGraphCard(
           walletName: 'wallet1',
+          hasSend: true,
           spends: [GraphLine(sats: 100_000_000, address: 'ecash:qzx8abcdefghm4n7', kind: FlowKind.input)],
           creates: [
             GraphLine(sats: 25_000_000, address: 'ecash:qp3wabcdefghypyy', kind: FlowKind.payment),
@@ -51,12 +52,26 @@ void main() {
     await tester.pumpSailPage(
       const SizedBox(
         width: 1000,
-        child: TransactionGraphCard(walletName: 'wallet1', spends: [], creates: []),
+        child: TransactionGraphCard(walletName: 'wallet1', hasSend: false, spends: [], creates: []),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('Enter an address and an amount to see the graph.'), findsOneWidget);
+    expect(find.byType(TxFlowPlot), findsNothing);
+  });
+
+  testWidgets('a send with no known fee says the graph waits for the fee', (tester) async {
+    await tester.pumpSailPage(
+      const SizedBox(
+        width: 1000,
+        child: TransactionGraphCard(walletName: 'wallet1', hasSend: true, spends: [], creates: []),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('The graph shows when the fee is known.'), findsOneWidget);
+    expect(find.text('Enter an address and an amount to see the graph.'), findsNothing);
     expect(find.byType(TxFlowPlot), findsNothing);
   });
 }
