@@ -143,8 +143,9 @@ func (s *Server) broadcastNews(ctx context.Context, payload []byte, feeSatPerVby
 const indexerDepth = 6
 
 // forgetConfirmed drops the pending news of a light wallet that the indexer
-// holds. A reaction goes at its first confirmation, as the indexer total then
-// counts it. A topic creation stays: no indexer read gives the topics.
+// holds, or that a replacement took the place of. A reaction goes at its first
+// confirmation, as the indexer total then counts it. A topic creation stays:
+// no indexer read gives the topics.
 func (s *Server) forgetConfirmed(ctx context.Context) error {
 	if s.walletEngine.NodeMode().RunsLocalNode(ctx) {
 		return nil
@@ -155,12 +156,14 @@ func (s *Server) forgetConfirmed(ctx context.Context) error {
 	}
 	for _, send := range sends {
 		confirmations, err := s.walletEngine.Confirmations(ctx, send.TxID)
-		if err != nil {
+		switch {
+		case connect.CodeOf(err) == connect.CodeNotFound:
+			// A fee bump or a cancel replaced the send. A dropped send still reads in its wallet.
+		case err != nil:
 			// The row stays until a read succeeds: a chain source outage must not hide the news.
 			zerolog.Ctx(ctx).Warn().Err(err).Str("txid", send.TxID).Msg("read the state of a news send")
 			continue
-		}
-		if confirmations == 0 || (!send.Reaction && confirmations < indexerDepth) {
+		case confirmations == 0 || (!send.Reaction && confirmations < indexerDepth):
 			continue
 		}
 		if err := opreturns.ForgetPending(ctx, s.database, send.TxID); err != nil {
