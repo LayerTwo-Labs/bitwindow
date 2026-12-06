@@ -57,6 +57,27 @@ Map<String, String> replacementsFromEntries(List<wmpb.TransactionEntry> entries)
     if (entry.replacementTxid.isNotEmpty) entry.txid: entry.replacementTxid,
 };
 
+/// [notes], with the note of each replaced txid on the txs that took its place
+/// and have no note of their own. The note of the newest replaced tx wins.
+@visibleForTesting
+Map<String, String> notesThroughReplacements(
+  Map<String, String> notes,
+  Map<String, String> replacements, {
+  Map<String, Int64> times = const {},
+}) {
+  final out = {...notes};
+  final oldestFirst = notes.entries.sortedBy<num>((e) => (times[e.key] ?? Int64.ZERO).toInt());
+  for (final MapEntry(key: txid, value: note) in oldestFirst) {
+    final seen = {txid};
+    var next = replacements[txid];
+    while (next != null && !notes.containsKey(next) && seen.add(next)) {
+      out[next] = note;
+      next = replacements[next];
+    }
+  }
+  return out;
+}
+
 /// One row per txid, newest first. Core gives one entry per output, so the
 /// entries of a txid add up to one transaction.
 @visibleForTesting
@@ -64,13 +85,18 @@ List<WalletTransaction> walletTransactionsFromEntries(
   List<wmpb.TransactionEntry> entries,
   Map<String, String> notes,
 ) {
+  final rowNotes = notesThroughReplacements(
+    notes,
+    replacementsFromEntries(entries),
+    times: {for (final entry in entries) entry.txid: entry.time},
+  );
   // A replaced or conflicted tx never confirms. Core gives a conflicted
   // tx a negative count, and the unsigned height field cannot hold it.
   final byTxid = groupBy(
     entries.where((tx) => tx.confirmations >= 0 && !tx.replacedByTxid),
     (tx) => tx.txid,
   );
-  return byTxid.values.map((group) => _walletTransaction(group, notes[group.first.txid] ?? '')).toList()
+  return byTxid.values.map((group) => _walletTransaction(group, rowNotes[group.first.txid] ?? '')).toList()
     ..sort(newestTransactionFirst);
 }
 

@@ -36,6 +36,69 @@ void main() {
     expect(walletTransactionsFromEntries(entries, {}).map((tx) => tx.txid), unorderedEquals(['b' * 64, 'c' * 64]));
   });
 
+  test('a bump from outside the app keeps the note of the replaced send', () {
+    final rows = walletTransactionsFromEntries(
+      [
+        _entry('a' * 64, 0, -50000, confirmations: 0)
+          ..replacedByTxid = true
+          ..replacementTxid = 'b' * 64,
+        _entry('b' * 64, 0, -50000, confirmations: 0),
+      ],
+      {'a' * 64: 'Rent'},
+    );
+
+    expect(rows.single.txid, 'b' * 64);
+    expect(rows.single.note, 'Rent');
+  });
+
+  test('the note follows a chain of replacements after the last one confirms', () {
+    final rows = walletTransactionsFromEntries(
+      [
+        _entry('a' * 64, 0, -50000, confirmations: -1)..replacementTxid = 'c' * 64,
+        _entry('b' * 64, 0, -50000, confirmations: -1)..replacementTxid = 'c' * 64,
+        _entry('c' * 64, 0, -50000),
+      ],
+      {'a' * 64: 'Rent'},
+    );
+
+    expect(rows.single.note, 'Rent');
+  });
+
+  test('a replacement with a note of its own keeps it, also an empty one', () {
+    final replaced = _entry('a' * 64, 0, -50000, confirmations: -1)..replacementTxid = 'b' * 64;
+    final entries = [replaced, _entry('b' * 64, 0, -50000)];
+
+    expect(
+      walletTransactionsFromEntries(entries, {'a' * 64: 'Rent', 'b' * 64: 'Rent, faster'}).single.note,
+      'Rent, faster',
+    );
+    expect(walletTransactionsFromEntries(entries, {'a' * 64: 'Rent', 'b' * 64: ''}).single.note, '');
+  });
+
+  test('the nearest note in a chain of replacements wins', () {
+    final replacements = {'a': 'b', 'b': 'c'};
+
+    expect(notesThroughReplacements({'a': 'Rent', 'b': 'Rent, more'}, replacements)['c'], 'Rent, more');
+    expect(notesThroughReplacements({'b': 'Rent, more', 'a': 'Rent'}, replacements)['c'], 'Rent, more');
+    expect(notesThroughReplacements({'a': 'Rent', 'b': ''}, replacements)['c'], '');
+  });
+
+  test('after the last bump confirms, the note of the newest replaced send wins', () {
+    final replacements = {'a': 'c', 'b': 'c'};
+    final times = {'a': Int64(100), 'b': Int64(200), 'c': Int64(300)};
+
+    expect(
+      notesThroughReplacements({'b': 'Rent, more', 'a': 'Rent'}, replacements, times: times)['c'],
+      'Rent, more',
+    );
+    expect(notesThroughReplacements({'a': 'Rent', 'b': 'Rent, more'}, replacements, times: times)['c'], 'Rent, more');
+    expect(notesThroughReplacements({'b': '', 'a': 'Rent'}, replacements, times: times)['c'], '');
+  });
+
+  test('replacements that run in a circle end', () {
+    expect(notesThroughReplacements({'a': 'Rent'}, {'a': 'b', 'b': 'a'}), {'a': 'Rent', 'b': 'Rent'});
+  });
+
   test('a deposit with two outputs gives one row', () {
     final deposit = wmpb.SidechainDeposit(txid: _deposit, slot: 9, destination: 'QAdeposit1');
     final rows = walletTransactionsFromEntries([
