@@ -1,4 +1,5 @@
 import 'package:bitwindow/pages/overview_page.dart';
+import 'package:bitwindow/widgets/news_topics.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -274,9 +275,7 @@ void main() {
 
     expect(api.sent, [('ba042002', 0)]);
     expect(
-      find.textContaining(
-        'Failed to import 1 topic(s): Refused Topic: Bad state: title cannot be longer than 64 bytes',
-      ),
+      find.text('Failed to import 1 line.\nLine 1 (ba042003): Bad state: title cannot be longer than 64 bytes'),
       findsOneWidget,
     );
   });
@@ -404,7 +403,9 @@ void main() {
 
     expect(api.sent, isEmpty);
     expect(
-      find.text('Failed to restore 1 default topic(s): Japan Weekly: Bad state: title cannot be longer than 64 bytes'),
+      find.text(
+        'Failed to restore 1 default topic.\nJapan Weekly (a2a2a2a2): Bad state: title cannot be longer than 64 bytes',
+      ),
       findsOneWidget,
     );
   });
@@ -508,7 +509,7 @@ void main() {
     await openDialog(tester);
 
     expect(find.text('Create 1 topic?'), findsOneWidget);
-    expect(find.textContaining('Other Topic'), findsNothing);
+    expect(find.text('Other Topic (c3c3c3c3) is on the chain. It costs nothing.'), findsOneWidget);
     await tester.tap(button('Create 1 topic'));
     await settle(tester);
 
@@ -534,5 +535,77 @@ void main() {
     expect(api.subscriptions, [('c3c3c3c3', true)]);
     expect(api.priced, isEmpty);
     expect(api.sent, isEmpty);
+  });
+
+  testWidgets('Import lists the free topics and refused lines before it pays, and Cancel adds nothing', (tester) async {
+    final api = await open(tester);
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.getData') {
+        return {
+          'text': 'not a topic\n5{e5e5e5e5}QA Imported\n\n7{c3c3c3c3}Other Topic\n3{e6e6e6e6}A new name that is much too long',
+        };
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tester.tap(button('Import'));
+    await openDialog(tester);
+
+    expect(find.text('Create 1 topic?'), findsOneWidget);
+    expect(find.text('Other Topic (c3c3c3c3) is on the chain. It costs nothing.'), findsOneWidget);
+    expect(find.text('Line 1: Invalid URL format. Expected: {days}{identifier}Name'), findsOneWidget);
+    expect(find.text('Line 5 (e6e6e6e6): Name must be 20 characters or less'), findsOneWidget);
+
+    await tester.tap(button('Cancel'));
+    await settle(tester);
+    expect(api.subscriptions, isEmpty);
+    expect(api.sent, isEmpty);
+  });
+
+  testWidgets('Import of a pasted paragraph names the lines and keeps the topics in view', (tester) async {
+    await open(tester);
+    final paragraph = List.filled(12, 'A paragraph from a web page, not a topic line.').join(' ');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.getData') {
+        return {'text': '$paragraph\n$paragraph\nbad three\nbad four\nbad five'};
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await tester.tap(button('Import'));
+    await settle(tester);
+
+    expect(
+      find.text(
+        [
+          'Failed to import 5 lines.',
+          'Line 1: Invalid URL format. Expected: {days}{identifier}Name',
+          'Line 2: Invalid URL format. Expected: {days}{identifier}Name',
+          'Line 3: Invalid URL format. Expected: {days}{identifier}Name',
+          '2 more lines failed.',
+        ].join('\n'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('A paragraph from a web page'), findsNothing);
+    expect(find.text('Saved Topic').hitTestable(), findsOneWidget);
+  });
+
+  test('TopicImport counts each topic one time and numbers each line of the text', () {
+    final chain = {'c3c3c3c3': Topic(topic: 'c3c3c3c3', name: 'Other Topic')};
+    final import = TopicImport.fromText(
+      '7{A1A1A1A1}Saved\n\n7{c3c3c3c3}Other\n7{e5e5e5e5}New\n7{e5e5e5e5}New again\n7{a1a1a1a1}Saved again\nbad',
+      listed: (topic) => topic == 'a1a1a1a1',
+      onChain: (topic) => chain[topic],
+    );
+
+    expect(import.listed, 1);
+    expect(import.free.map((f) => (f.where, f.topic.topic)), [('Line 3 (c3c3c3c3)', 'c3c3c3c3')]);
+    expect(import.toCreate.map((t) => (t.where, t.line.name)), [('Line 4 (e5e5e5e5)', 'New')]);
+    expect(import.refused.map(refusedLineText), ['Line 7: Invalid URL format. Expected: {days}{identifier}Name']);
   });
 }
