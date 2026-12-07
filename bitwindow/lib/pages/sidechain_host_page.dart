@@ -366,7 +366,7 @@ class ChainStoppedCard extends StatelessWidget {
                 SailButton(
                   key: const ValueKey('chain_stopped_download'),
                   label: 'Download $name',
-                  onPressed: model.download,
+                  onPressed: () => model.download(context),
                 ),
               if (update)
                 SailButton(
@@ -660,7 +660,7 @@ class HostedChainViewModel extends BaseViewModel {
   Future<void> start() => _binaries.start(chain, background: true);
   Future<void> stop() => _binaries.stop(chain);
   Future<void> openWindow() => _binaries.start(chain);
-  Future<void> download() => _binaries.download(chain);
+  Future<void> download(BuildContext context) => downloadSidechain(context, _binaries, chain);
   Future<void> update() => _binaries.update(chain);
 
   AppRouter get _router => GetIt.I.get<AppRouter>();

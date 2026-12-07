@@ -1312,6 +1312,33 @@ class PinnedSidechainsSetting extends SettingValue<List<int>> {
   SettingValue<List<int>> withValue([List<int>? value]) => PinnedSidechainsSetting(newValue: value);
 }
 
+/// Downloads [sidechain]. A chain not made by Layer Two Labs first asks the user to accept the risk.
+Future<void> downloadSidechain(BuildContext context, BinaryProvider binaries, Sidechain sidechain) async {
+  if (!sidechain.developedByLayerTwoLabs && !await _confirmUntrustedDownload(context, sidechain)) {
+    return;
+  }
+  await binaries.download(sidechain);
+}
+
+// Third-party sidechains aren't vetted by Layer Two Labs, so make the user
+// accept the risk before the download starts.
+Future<bool> _confirmUntrustedDownload(BuildContext context, Sidechain sidechain) async {
+  final confirmed = await showThemedDialog<bool>(
+    context: context,
+    builder: (dialogContext) => SailAlertCard(
+      title: 'Download ${sidechain.name}?',
+      subtitle:
+          'This sidechain was not developed by Layer Two Labs, has not been audited for security '
+          'issues, and can introduce dangerous code at any time. Run this sidechain at your own risk.',
+      confirmText: 'Download anyway',
+      confirmButtonVariant: ButtonVariant.destructive,
+      onConfirm: () async => Navigator.of(dialogContext).pop(true),
+      onCancel: () async => Navigator.of(dialogContext).pop(false),
+    ),
+  );
+  return confirmed == true;
+}
+
 class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
   final ClientSettings _settings = GetIt.I.get<ClientSettings>();
   final SettingsProvider _settingsProvider = GetIt.I.get<SettingsProvider>();
@@ -1628,25 +1655,6 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     };
   }
 
-  // Third-party sidechains aren't vetted by Layer Two Labs, so make the user
-  // accept the risk before the download starts.
-  Future<bool> _confirmUntrustedDownload(BuildContext context, Sidechain sidechain) async {
-    final confirmed = await showThemedDialog<bool>(
-      context: context,
-      builder: (dialogContext) => SailAlertCard(
-        title: 'Download ${sidechain.name}?',
-        subtitle:
-            'This sidechain was not developed by Layer Two Labs, has not been audited for security '
-            'issues, and can introduce dangerous code at any time. Run this sidechain at your own risk.',
-        confirmText: 'Download anyway',
-        confirmButtonVariant: ButtonVariant.destructive,
-        onConfirm: () async => Navigator.of(dialogContext).pop(true),
-        onCancel: () async => Navigator.of(dialogContext).pop(false),
-      ),
-    );
-    return confirmed == true;
-  }
-
   /// The state of the node in [slot], or null when this build has no binary for it.
   SidechainStatus? statusFor(int slot) {
     final sidechain = sidechainForSlot(slot);
@@ -1747,7 +1755,7 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
         key: ValueKey('download_slot_${sidechain.slot}_${sidechain.name}'),
         label: 'Download',
         variant: ButtonVariant.outline,
-        onPressed: () => _download(context, sidechain),
+        onPressed: () => downloadSidechain(context, _binaryProvider, sidechain),
       );
     }
 
@@ -1880,13 +1888,6 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
   Future<void> refetchSidechains() => _sidechainProvider.fetch();
 
   Future<void> restartL1() => _binaryProvider.restartL1();
-
-  Future<void> _download(BuildContext context, Sidechain sidechain) async {
-    if (!sidechain.developedByLayerTwoLabs && !await _confirmUntrustedDownload(context, sidechain)) {
-      return;
-    }
-    await _binaryProvider.download(sidechain);
-  }
 
   /// The items of the "…" of the sidechain in [slot]. A phone table has no actions column, so its menu holds them.
   List<SailMenuEntity> menuItems(BuildContext context, int slot) {
