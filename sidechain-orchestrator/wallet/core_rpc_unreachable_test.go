@@ -10,6 +10,8 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/stretchr/testify/require"
+
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 )
 
 func closedPort(t *testing.T) int {
@@ -36,4 +38,26 @@ func TestCoreRPCUnreachable(t *testing.T) {
 	var unreachable *CoreUnreachableError
 	require.True(t, errors.As(wrapped, &unreachable))
 	require.Equal(t, "loadwallet", unreachable.Method)
+}
+
+func TestCoreCredentialsErrorMissingCookie(t *testing.T) {
+	missing := fmt.Errorf("%w at /tmp/regtest/.cookie", config.ErrNoRPCCookie)
+
+	err := CoreCredentialsError("getrawmempool", missing)
+
+	var unreachable *CoreUnreachableError
+	require.True(t, errors.As(err, &unreachable))
+	require.Equal(t, "getrawmempool", unreachable.Method)
+	require.Equal(t, "Bitcoin Core does not answer. Make sure it runs, then try again.", err.Error())
+	require.ErrorIs(t, err, config.ErrNoRPCCookie)
+}
+
+func TestCoreCredentialsErrorOtherFailure(t *testing.T) {
+	malformed := errors.New("no core credentials: no rpcuser/rpcpassword and no cookie at /tmp/.cookie")
+
+	err := CoreCredentialsError("getrawmempool", malformed)
+
+	var unreachable *CoreUnreachableError
+	require.False(t, errors.As(err, &unreachable))
+	require.Equal(t, "core rpc credentials: "+malformed.Error(), err.Error())
 }

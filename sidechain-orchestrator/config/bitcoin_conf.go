@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -243,22 +244,20 @@ func (m *BitcoinConfManager) resolveRPCCredentials() (string, string, error) {
 	}
 
 	if m.isLocalCore() {
-		if user, password, ok := m.cookieCredentials(); ok {
+		user, password, err := ReadCookieFile(m.GetRPCCookiePath())
+		switch {
+		case err == nil:
 			return user, password, nil
+		case errors.Is(err, fs.ErrNotExist):
+			return "", "", fmt.Errorf("%w at %s", ErrNoRPCCookie, m.GetRPCCookiePath())
 		}
 	}
 	return "", "", fmt.Errorf("no core credentials: no rpcuser/rpcpassword and no cookie at %s", m.GetRPCCookiePath())
 }
 
-// cookieCredentials reads Core's auth cookie, false when it is absent or
-// unreadable.
-func (m *BitcoinConfManager) cookieCredentials() (string, string, bool) {
-	user, password, err := ReadCookieFile(m.GetRPCCookiePath())
-	if err != nil {
-		return "", "", false
-	}
-	return user, password, true
-}
+// ErrNoRPCCookie is the credential error of a local Core with no cookie on
+// disk. Core deletes the cookie when it stops, so the node does not run.
+var ErrNoRPCCookie = errors.New("no core credentials: no rpcuser/rpcpassword and no cookie")
 
 // ReadCookieFile reads the "user:password" auth cookie a Bitcoin Core node
 // writes into its datadir on every start.

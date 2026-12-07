@@ -93,12 +93,13 @@ func TestGetRPCCredentialsRemoteCoreIgnoresLocalCookie(t *testing.T) {
 
 	_, _, err := m.GetRPCCredentials()
 	require.Error(t, err)
+	assert.NotErrorIs(t, err, ErrNoRPCCookie)
 	assert.Contains(t, err.Error(), "no core credentials")
 }
 
 func TestGetRPCCredentialsMissingCookieErrors(t *testing.T) {
 	_, _, err := confWithDatadir(t, NetworkRegtest, t.TempDir()).GetRPCCredentials()
-	require.Error(t, err)
+	require.ErrorIs(t, err, ErrNoRPCCookie)
 	assert.Contains(t, err.Error(), "no core credentials")
 }
 
@@ -108,6 +109,7 @@ func TestGetRPCCredentialsMalformedCookieErrors(t *testing.T) {
 
 	_, _, err := confWithDatadir(t, NetworkSignet, datadir).GetRPCCredentials()
 	require.Error(t, err)
+	assert.NotErrorIs(t, err, ErrNoRPCCookie)
 	assert.Contains(t, err.Error(), "no core credentials")
 }
 
