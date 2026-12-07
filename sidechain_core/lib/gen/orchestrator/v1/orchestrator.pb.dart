@@ -4169,6 +4169,7 @@ class ChainSync extends $pb.GeneratedMessage {
     $core.int? verifiedGoal,
     MainchainSyncPhase? mainchainSyncPhase,
     $core.int? mainchainTipHeight,
+    $core.String? hash,
   }) {
     final result = ChainSync._();
     if (blocks != null) result.blocks = blocks;
@@ -4179,6 +4180,7 @@ class ChainSync extends $pb.GeneratedMessage {
     if (verifiedGoal != null) result.verifiedGoal = verifiedGoal;
     if (mainchainSyncPhase != null) result.mainchainSyncPhase = mainchainSyncPhase;
     if (mainchainTipHeight != null) result.mainchainTipHeight = mainchainTipHeight;
+    if (hash != null) result.hash = hash;
     return result;
   }
 
@@ -4201,6 +4203,7 @@ class ChainSync extends $pb.GeneratedMessage {
     ..aI(9, _omitFieldNames ? '' : 'verifiedGoal')
     ..aE<MainchainSyncPhase>(10, _omitFieldNames ? '' : 'mainchainSyncPhase', enumValues: MainchainSyncPhase.values)
     ..aI(11, _omitFieldNames ? '' : 'mainchainTipHeight')
+    ..aOS(12, _omitFieldNames ? '' : 'hash')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4308,6 +4311,17 @@ class ChainSync extends $pb.GeneratedMessage {
   $core.bool hasMainchainTipHeight() => $_has(7);
   @$pb.TagNumber(11)
   void clearMainchainTipHeight() => $_clearField(11);
+
+  /// Hash of the tip block, empty when the daemon reports none.
+  /// Mainchain and enforcer only.
+  @$pb.TagNumber(12)
+  $core.String get hash => $_getSZ(8);
+  @$pb.TagNumber(12)
+  set hash($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(12)
+  $core.bool hasHash() => $_has(8);
+  @$pb.TagNumber(12)
+  void clearHash() => $_clearField(12);
 }
 
 class GetDownloadStatusRequest extends $pb.GeneratedMessage {

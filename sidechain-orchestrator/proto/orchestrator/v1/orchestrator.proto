@@ -720,6 +720,9 @@ message ChainSync {
   MainchainSyncPhase mainchain_sync_phase = 10;
   // Mainchain tip height the mainchain_sync_phase moves to, 0 when unset.
   int32 mainchain_tip_height = 11;
+  // Hash of the tip block, empty when the daemon reports none.
+  // Mainchain and enforcer only.
+  string hash = 12;
 }
 
 enum MainchainSyncPhase {

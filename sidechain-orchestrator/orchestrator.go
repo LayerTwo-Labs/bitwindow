@@ -3739,6 +3739,7 @@ func (c *enforcerSyncConnection) Fetch(ctx context.Context) (*ChainSyncResult, e
 	}
 	return &ChainSyncResult{
 		Blocks: int64(resp.GetBlockHeaderInfo().GetHeight()),
+		Hash:   resp.GetBlockHeaderInfo().GetBlockHash().GetHex().GetValue(),
 	}, nil
 }
 
@@ -3798,6 +3799,7 @@ func mainchainInfoToSync(info *MainchainBlockchainInfo) *ChainSyncResult {
 		Blocks:  int64(info.Blocks),
 		Headers: int64(info.Headers),
 		Time:    info.Time,
+		Hash:    info.BestBlockHash,
 	}
 }
 
@@ -3873,7 +3875,10 @@ type ChainSyncResult struct {
 	Blocks  int64
 	Headers int64
 	Time    int64
-	Error   string
+	// Hash is the tip block hash, empty when the daemon reports none.
+	// Mainchain and enforcer only.
+	Hash  string
+	Error string
 	// VerifiedBlocks is the height Core verified from genesis, zero when it
 	// loaded no UTXO snapshot. Mainchain only.
 	VerifiedBlocks int64
@@ -4034,6 +4039,7 @@ func (o *Orchestrator) GetSyncStatus(ctx context.Context) (*SyncStatus, error) {
 				j.slot.Blocks = res.Blocks
 				j.slot.Headers = res.Headers
 				j.slot.Time = res.Time
+				j.slot.Hash = res.Hash
 				j.slot.MainchainSyncPhase = res.MainchainSyncPhase
 				j.slot.MainchainTipHeight = res.MainchainTipHeight
 			}

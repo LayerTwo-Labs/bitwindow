@@ -607,6 +607,7 @@ func chainSyncToProto(s *orchestrator.ChainSyncResult) *pb.ChainSync {
 		Blocks:             int32(s.Blocks),
 		Headers:            int32(s.Headers),
 		Time:               s.Time,
+		Hash:               s.Hash,
 		Error:              s.Error,
 		VerifiedBlocks:     int32(s.VerifiedBlocks),
 		VerifiedGoal:       int32(s.VerifiedGoal),

@@ -1042,6 +1042,7 @@ const ChainSync$json = {
       '10': 'mainchainSyncPhase'
     },
     {'1': 'mainchain_tip_height', '3': 11, '4': 1, '5': 5, '10': 'mainchainTipHeight'},
+    {'1': 'hash', '3': 12, '4': 1, '5': 9, '10': 'hash'},
   ],
   '9': [
     {'1': 5, '2': 6},
@@ -1058,9 +1059,9 @@ final $typed_data.Uint8List chainSyncDescriptor =
         'ZmllZF9ibG9ja3MYCCABKAVSDnZlcmlmaWVkQmxvY2tzEiMKDXZlcmlmaWVkX2dvYWwYCSABKA'
         'VSDHZlcmlmaWVkR29hbBJVChRtYWluY2hhaW5fc3luY19waGFzZRgKIAEoDjIjLm9yY2hlc3Ry'
         'YXRvci52MS5NYWluY2hhaW5TeW5jUGhhc2VSEm1haW5jaGFpblN5bmNQaGFzZRIwChRtYWluY2'
-        'hhaW5fdGlwX2hlaWdodBgLIAEoBVISbWFpbmNoYWluVGlwSGVpZ2h0SgQIBRAGSgQIBhAHSgQI'
-        'BxAIUhBwZWVyX2Jlc3RfaGVpZ2h0Ug9yZWplY3RlZF9icmFuY2hSFHJlZnVzZWRfYnJhbmNoX3'
-        'N0YXJ0');
+        'hhaW5fdGlwX2hlaWdodBgLIAEoBVISbWFpbmNoYWluVGlwSGVpZ2h0EhIKBGhhc2gYDCABKAlS'
+        'BGhhc2hKBAgFEAZKBAgGEAdKBAgHEAhSEHBlZXJfYmVzdF9oZWlnaHRSD3JlamVjdGVkX2JyYW'
+        '5jaFIUcmVmdXNlZF9icmFuY2hfc3RhcnQ=');
 
 @$core.Deprecated('Use getDownloadStatusRequestDescriptor instead')
 const GetDownloadStatusRequest$json = {
