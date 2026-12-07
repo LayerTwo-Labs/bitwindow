@@ -60,6 +60,9 @@ class _FakeChecks extends ChangeNotifier implements CheckProvider {
 
 class _FakeSidechains extends ChangeNotifier implements SidechainProvider {
   @override
+  List<SidechainOverview?> sidechains = List.filled(256, null);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

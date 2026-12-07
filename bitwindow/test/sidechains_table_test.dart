@@ -15,7 +15,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
-import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:sidechain_core/providers/binaries/app_run_host.dart';
 
@@ -204,6 +203,7 @@ void main() {
   late BalanceProvider balances;
   late SyncProvider sync;
   late List<Sidechain> openedHere;
+  late List<int> openedWithdrawals;
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -220,12 +220,21 @@ void main() {
     await GetIt.I.reset();
     GetIt.I.registerSingleton<Logger>(Logger(level: Level.off));
     openedHere = [];
+    openedWithdrawals = [];
     sync = SyncProvider(startTimer: false);
     thunderRPC = _ThunderRPC();
     downloads = _Downloads();
     final sidechains = _Sidechains();
     sidechains.sidechains[9] = SidechainOverview(
-      ListSidechainsResponse_Sidechain(title: 'Thunder', slot: 9, balanceSatoshi: Int64(11000000)),
+      ListSidechainsResponse_Sidechain(
+        title: 'Thunder',
+        slot: 9,
+        balanceSatoshi: Int64(11000000),
+        description: 'Fast payments',
+        nversion: 1,
+        hashid1: 'aa11',
+        hashid2: 'bb22',
+      ),
       [],
       [],
     );
@@ -259,7 +268,10 @@ void main() {
     addTearDown(() => tester.pumpWidget(const SizedBox()));
     await tester.pumpSailPage(
       ViewModelBuilder<SidechainsViewModel>.reactive(
-        viewModelBuilder: () => SidechainsViewModel(openHere: (chain) async => openedHere.add(chain)),
+        viewModelBuilder: () => SidechainsViewModel(
+          openHere: (chain) async => openedHere.add(chain),
+          openWithdrawals: (slot) async => openedWithdrawals.add(slot),
+        ),
         builder: (context, model, child) => RepaintBoundary(
           key: const ValueKey('sidechains-table-screen'),
           child: Padding(
@@ -273,7 +285,7 @@ void main() {
                       ],
                     ),
                   )
-                : const SidechainsOverview(),
+                : const SidechainsList(smallVersion: false),
           ),
         ),
       ),
@@ -309,9 +321,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder panelPrimary(int slot) => find.byKey(ValueKey('sidechain_panel_primary_$slot'));
+  Finder action(String kind) => find.byKey(ValueKey('${kind}_slot_9_Thunder'));
 
-  SailButton panelButton(WidgetTester tester, int slot) => tester.widget<SailButton>(panelPrimary(slot));
+  Future<void> tapAction(WidgetTester tester, String kind) async {
+    await tester.tap(action(kind));
+    // The row waits for a double tap before the button gets the tap.
+    await tester.pump(kDoubleTapTimeout);
+    await tester.pumpAndSettle();
+  }
+
+  List<SailButton> rowButtons(WidgetTester tester, String rowText) {
+    final row = tester.getCenter(find.text(rowText).first).dy;
+    return [
+      for (final element in find.byType(SailButton).evaluate())
+        if ((tester.getCenter(find.byWidget(element.widget)).dy - row).abs() < 12) element.widget as SailButton,
+    ];
+  }
 
   testWidgets('on a phone the table shows slot, name and balance, with search under the title', (tester) async {
     SailStyleValues.phoneLayoutOverride = true;
@@ -325,7 +350,8 @@ void main() {
     }
     expect(find.text('Status'), findsNothing);
     expect(find.text('Your balance'), findsNothing);
-    expect(find.byType(SidechainPanel), findsNothing);
+    expect(action('start'), findsNothing, reason: 'a phone has no actions column');
+    expect(_button('Deposit'), findsNothing);
     expect(find.textContaining('BTC'), findsNothing, reason: 'the balance has no unit');
     final title = tester.getRect(find.text('Sidechains').first);
     final search = tester.getRect(find.byKey(const ValueKey('sidechains_search')));
@@ -359,7 +385,6 @@ void main() {
     expect(find.text('Downloaded'), findsOneWidget);
     expect(find.text(phoneHistoryAmount(11000000, BitcoinUnit.btc)), findsOneWidget);
     expect(find.text('—'), findsOneWidget, reason: 'a stopped chain has no wallet balance');
-    expect(find.byType(SidechainPanel), findsNothing, reason: 'no row is selected');
     expect(tester.takeException(), isNull);
   });
 
@@ -376,19 +401,9 @@ void main() {
       expect(find.text('0'), findsOneWidget);
       expect(find.text('8'), findsOneWidget);
       expect(_top(tester, '255 empty slots'), lessThan(_top(tester, '0')));
-      expect(find.byType(SidechainPanel), findsNothing, reason: 'an empty slot has no panel');
 
       await tapRow(tester, '255 empty slots');
       expect(find.text('0'), findsNothing);
-    });
-
-    testWidgets('a tap on an open empty slot opens no panel', (tester) async {
-      setUpChain(_thunder());
-      await pumpTable(tester);
-      await tapRow(tester, '255 empty slots');
-
-      await tapRow(tester, '3');
-      expect(find.byType(SidechainPanel), findsNothing);
     });
 
     test('slotRanges joins runs of three or more', () {
@@ -416,130 +431,51 @@ void main() {
     expect(find.text('25, 125, 225, 250–255'), findsOneWidget);
   });
 
-  group('panel', () {
-    void addDeposits() {
-      final provider = GetIt.I.get<SidechainProvider>() as _Sidechains;
-      provider.sidechains = List.of(provider.sidechains);
-      provider.sidechains[9] = SidechainOverview(
-        ListSidechainsResponse_Sidechain(title: 'Thunder', slot: 9, balanceSatoshi: Int64(11000000)),
-        [
-          ListSidechainDepositsResponse_SidechainDeposit(
-            txid: '9a41aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaae07c',
-            amount: Int64(50000000),
-            fee: Int64(2100),
-            confirmations: 6,
-          ),
-        ],
-        [WithdrawalBundle(m6id: 'm6aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab1f', status: 'Pending')],
-      );
-      provider.sidechains[2] = SidechainOverview(
-        ListSidechainsResponse_Sidechain(title: 'BitNames', slot: 2, balanceSatoshi: Int64(321000000)),
-        [
-          ListSidechainDepositsResponse_SidechainDeposit(
-            txid: 'c3f8bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1b2d',
-            amount: Int64(25000000),
-            fee: Int64(1800),
-            confirmations: 142,
-          ),
-        ],
-        [],
-      );
-    }
-
-    testWidgets('shows the deposits of the selected chain only, and closes with ×', (tester) async {
+  group('row actions', () {
+    testWidgets('a stopped downloaded chain shows one Start button in its row', (tester) async {
       setUpChain(_thunder());
-      addDeposits();
       await pumpTable(tester);
-      expect(find.byType(SidechainPanel), findsNothing);
 
-      await tapRow(tester, 'Thunder');
-      await _captureTable(tester, 'panel');
-      expect(find.byType(SidechainPanel), findsOneWidget);
-      expect(find.text('9a41…e07c'), findsOneWidget);
-      expect(find.text('6 conf.'), findsOneWidget);
-      expect(find.text('c3f8…1b2d'), findsNothing);
-      expect(find.text('Pending'), findsOneWidget, reason: 'the withdrawal bundle in the details');
-
-      await tester.tap(find.text('Withdrawals'));
-      await tester.pumpAndSettle();
-      expect(find.text('m6aa…ab1f'), findsOneWidget);
-      expect(find.text('9a41…e07c'), findsNothing);
-
-      await tapRow(tester, 'BitNames');
-      expect(find.text('c3f8…1b2d'), findsOneWidget);
-      expect(find.text('142 conf.'), findsOneWidget);
-      expect(find.text('9a41…e07c'), findsNothing);
-      expect(find.text('None pending'), findsOneWidget);
-
-      await tester.tap(find.text('Withdrawals'));
-      await tester.pumpAndSettle();
-      expect(find.text('No withdrawal bundles found for this sidechain'), findsOneWidget);
-
-      await tester.tap(find.byWidgetPredicate((w) => w is SailIconBoxButton && w.icon == SailSVGAsset.x));
-      await tester.pumpAndSettle();
-      expect(find.byType(SidechainPanel), findsNothing);
+      final buttons = rowButtons(tester, 'Thunder');
+      expect(buttons.map((button) => button.label), ['Start']);
+      expect(buttons.single.variant, ButtonVariant.outline);
+      expect(_button('Deposit'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a second tap on the selected row closes the panel', (tester) async {
-      setUpChain(_thunder());
-      await pumpTable(tester);
-
-      await tapRow(tester, 'Thunder');
-      expect(find.byType(SidechainPanel), findsOneWidget);
-      expect(find.text('No deposits yet'), findsOneWidget);
-      await tapRow(tester, 'Thunder');
-      expect(find.byType(SidechainPanel), findsNothing);
-    });
-
-    testWidgets('the panel is 380 px wide at the right of the table', (tester) async {
-      setUpChain(_thunder());
-      await pumpTable(tester);
-      await tapRow(tester, 'Thunder');
-
-      final panel = tester.getRect(find.byType(SidechainPanel));
-      expect(panel.width, SailSidePanel.width);
-      expect(panel.left, greaterThan(tester.getRect(find.byType(SailTable)).right));
-    });
-  });
-
-  group('primary action', () {
-    testWidgets('a downloaded chain offers Start, and Deposit stays in the menu', (tester) async {
-      setUpChain(_thunder());
-      await pumpTable(tester);
-      await tapRow(tester, 'Thunder');
-
-      expect(panelButton(tester, 9).label, 'Start');
-      expect(panelButton(tester, 9).variant, ButtonVariant.primary);
-      await openRowMenu(tester, 'Thunder');
-      expect(find.text('Deposit'), findsWidgets);
-    });
-
-    testWidgets('a running chain offers Deposit and shows its wallet balance', (tester) async {
+    testWidgets('a running chain shows one Stop button in its row', (tester) async {
       setUpChain(_thunder());
       thunderRPC.wallet = (4.1, 0.0);
       thunderRPC.setConnected(true);
       await balances.fetch();
       await pumpTable(tester);
-      await tapRow(tester, 'Thunder');
 
-      expect(panelButton(tester, 9).label, 'Deposit');
+      expect(rowButtons(tester, 'Thunder').map((button) => button.label), ['Stop']);
       expect(find.text(phoneHistoryAmount(410000000, BitcoinUnit.btc)), findsOneWidget, reason: 'the wallet column');
-      expect(find.text(GetIt.I.get<FormatterProvider>().formatBTC(4.1)), findsOneWidget, reason: 'the panel');
-      expect(find.text('Running'), findsWidgets);
-      expect(panelButton(tester, 9).onPressed, isNotNull);
+      expect(find.text('Running'), findsOneWidget);
     });
 
-    testWidgets('a chain that is not downloaded offers Download', (tester) async {
+    testWidgets('the unit sits on the line of the amount', (tester) async {
+      setUpChain(_thunder());
+      await pumpTable(tester);
+
+      final amount = tester.getCenter(find.text(phoneHistoryAmount(11000000, BitcoinUnit.btc)));
+      final unit = tester.getCenter(find.text(BitcoinUnit.btc.symbol).first);
+      expect(unit.dy, closeTo(amount.dy, 2));
+      expect(unit.dx, greaterThan(amount.dx));
+    });
+
+    testWidgets('a chain that is not downloaded shows one Download button', (tester) async {
       setUpChain(_thunder(downloaded: false));
       await pumpTable(tester);
-      await tapRow(tester, 'Thunder');
 
-      expect(panelButton(tester, 9).label, 'Download');
-      expect(find.text('Not downloaded'), findsWidgets);
+      final buttons = rowButtons(tester, 'Thunder');
+      expect(buttons.map((button) => button.label), ['Download']);
+      expect(buttons.single.variant, ButtonVariant.outline);
+      expect(find.text('Not downloaded'), findsOneWidget);
     });
 
-    testWidgets('a download in progress shows its percent and a waiting Download', (tester) async {
+    testWidgets('a download shows Downloading and a bar in the status, and no button', (tester) async {
       setUpChain(_thunder(downloaded: false));
       downloads.progress[BinaryType.BINARY_TYPE_THUNDER] = const DownloadProgress(
         binary: BinaryType.BINARY_TYPE_THUNDER,
@@ -547,14 +483,53 @@ void main() {
         mbTotal: 100,
       );
       await pumpTable(tester);
-      await tester.tap(find.text('Thunder'));
-      await tester.pump(kDoubleTapTimeout);
-      await tester.pump();
 
+      expect(action('downloading'), findsOneWidget);
+      expect(action('download'), findsNothing);
+      expect(rowButtons(tester, 'Thunder'), isEmpty);
       expect(find.text('Downloading'), findsOneWidget);
       expect(find.text('62%'), findsOneWidget);
-      expect(find.text('Downloading · 62%'), findsOneWidget);
-      expect(panelButton(tester, 9).loading, isTrue);
+    });
+
+    testWidgets('an update shows Update available in the status, and a click updates the chain', (tester) async {
+      final binaries = setUpChain(_thunder(updateAvailable: true));
+      await pumpTable(tester);
+
+      final update = tester.widget<SailButton>(action('update'));
+      expect(update.label, 'Update available');
+      expect(update.variant, ButtonVariant.link);
+      expect(update.textColor, SailTheme.of(tester.element(action('update'))).colors.orange);
+      expect(rowButtons(tester, 'Thunder').where((button) => button.label == 'Start'), hasLength(1));
+      await tapAction(tester, 'update');
+      expect(binaries.updated.single.type, BinaryType.BINARY_TYPE_THUNDER);
+      expect(openedHere, isEmpty, reason: 'the click on the link does not open the chain');
+    });
+
+    testWidgets('an update in progress shows Updating and its percent, and no button', (tester) async {
+      setUpChain(_thunder(updateAvailable: true));
+      downloads.progress[BinaryType.BINARY_TYPE_THUNDER] = const DownloadProgress(
+        binary: BinaryType.BINARY_TYPE_THUNDER,
+        mbDownloaded: 45,
+        mbTotal: 100,
+      );
+      await pumpTable(tester);
+
+      expect(action('updating'), findsOneWidget);
+      expect(find.text('Updating'), findsOneWidget);
+      expect(find.text('45%'), findsOneWidget);
+      expect(find.text('Update available'), findsNothing);
+      expect(rowButtons(tester, 'Thunder'), isEmpty);
+    });
+
+    testWidgets('the chain tile is grey for every chain', (tester) async {
+      setUpChain(_thunder());
+      await pumpTable(tester);
+
+      final tile = tester.widget<Container>(
+        find.descendant(of: find.byType(SidechainIconTile).first, matching: find.byType(Container)).first,
+      );
+      final colors = SailTheme.of(tester.element(find.byType(SidechainIconTile).first)).colors;
+      expect((tile.decoration! as BoxDecoration).color, colors.backgroundSecondary);
     });
   });
 
@@ -567,42 +542,67 @@ void main() {
   });
 
   group('row menu', () {
-    testWidgets('a running chain offers Stop, Deposit, Settings and Pin to top', (tester) async {
+    testWidgets('lists the items in order, with a divider before Node settings', (tester) async {
       setUpChain(_thunder());
       thunderRPC.setConnected(true);
       await pumpTable(tester);
       await openRowMenu(tester, 'Thunder');
 
-      for (final label in ['Stop', 'Deposit', 'Settings', 'Pin to top']) {
-        expect(find.text(label), findsOneWidget, reason: label);
+      final labels = ['Deposit', 'See withdrawals', 'Details', 'View logs', 'Node settings', 'Pin to top'];
+      final menu = find.byType(SailMenuItem);
+      for (final label in labels) {
+        expect(
+          find.descendant(of: menu, matching: find.text(label)),
+          findsOneWidget,
+          reason: label,
+        );
       }
-      expect(find.text('Start'), findsNothing);
+      for (var i = 1; i < labels.length; i++) {
+        expect(
+          _top(tester, labels[i - 1]),
+          lessThan(_top(tester, labels[i])),
+          reason: '${labels[i - 1]} before ${labels[i]}',
+        );
+      }
+      final divider = tester.getCenter(find.byType(SailMenuItemDivider)).dy;
+      expect(divider, greaterThan(_top(tester, 'View logs')));
+      expect(divider, lessThan(_top(tester, 'Node settings')));
       expect(find.text('Show Chaintip Transaction'), findsNothing, reason: 'the chain has no chaintip');
     });
 
-    testWidgets('an update adds Update to the menu, and it updates the chain', (tester) async {
-      final binaries = setUpChain(_thunder(updateAvailable: true));
+    testWidgets('See withdrawals opens the withdrawal admin at the slot', (tester) async {
+      setUpChain(_thunder());
       await pumpTable(tester);
       await openRowMenu(tester, 'Thunder');
+      await pickMenuItem(tester, 'See withdrawals');
 
-      await pickMenuItem(tester, 'Update Thunder');
-      expect(binaries.updated.single.type, BinaryType.BINARY_TYPE_THUNDER);
+      expect(openedWithdrawals, [9]);
     });
 
-    testWidgets('an update in progress shows Updating and a percent, and no Update item', (tester) async {
-      setUpChain(_thunder(updateAvailable: true));
-      downloads.progress[BinaryType.BINARY_TYPE_THUNDER] = const DownloadProgress(
-        binary: BinaryType.BINARY_TYPE_THUNDER,
-        mbDownloaded: 45,
-        mbTotal: 100,
-      );
+    testWidgets('Details shows the fields of the sidechain', (tester) async {
+      setUpChain(_thunder());
       await pumpTable(tester);
-
-      expect(find.text('Updating'), findsOneWidget);
-      expect(find.text('45%'), findsOneWidget);
       await openRowMenu(tester, 'Thunder');
-      expect(find.text('Update Thunder'), findsNothing);
-      expect(find.textContaining('Start'), findsNothing);
+      await pickMenuItem(tester, 'Details');
+
+      expect(find.text('Sidechain Details'), findsOneWidget);
+      for (final (label, value) in [
+        ('Number', '9'),
+        ('Title', 'Thunder'),
+        ('Description', 'Fast payments'),
+        ('Version', '1'),
+        ('Hash ID 1', 'aa11'),
+        ('Hash ID 2', 'bb22'),
+      ]) {
+        final line = find.widgetWithText(SailDetailLine, label);
+        expect(line, findsOneWidget, reason: label);
+        expect(
+          find.descendant(of: line, matching: find.text(value)),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+      expect(find.byType(CopyButton), findsNWidgets(2));
     });
 
     testWidgets('group and empty slot rows have no "…"', (tester) async {
@@ -711,7 +711,7 @@ void main() {
     });
   });
 
-  group('app window', () {
+  group('in a separate window', () {
     late _Orchestrator orchestrator;
 
     setUp(() async {
@@ -721,64 +721,32 @@ void main() {
       await GetIt.I.get<SettingsProvider>().updateOpenSidechainsInWindow(true);
     });
 
-    testWidgets('a running chain with its window open offers no Open window', (tester) async {
-      setUpChain(_thunder());
-      thunderRPC.setConnected(true);
-      thunderRPC.windowOpen = true;
-      await pumpTable(tester);
-      await openRowMenu(tester, 'Thunder');
-
-      expect(find.text('Stop'), findsOneWidget);
-      expect(find.text('Open window'), findsNothing);
-    });
-
-    testWidgets('a running chain with its window closed offers Open window before Stop', (tester) async {
-      setUpChain(_thunder());
-      thunderRPC.setConnected(true);
-      await pumpTable(tester);
-      await openRowMenu(tester, 'Thunder');
-
-      expect(_top(tester, 'Open window'), lessThan(_top(tester, 'Stop')));
-      await pickMenuItem(tester, 'Open window');
-      expect(orchestrator.starts, [('thunder', false)]);
-    });
-
-    testWidgets('a stopped chain lists the ways to start in its menu', (tester) async {
+    testWidgets('Start opens the window', (tester) async {
       setUpChain(_thunder());
       await pumpTable(tester);
-      await openRowMenu(tester, 'Thunder');
-
-      expect(find.text('Start with window'), findsOneWidget);
-      expect(find.text('Start in background'), findsOneWidget);
-      expect(orchestrator.starts, isEmpty);
-    });
-
-    testWidgets('Start in background starts the node and opens no window', (tester) async {
-      setUpChain(_thunder());
-      await pumpTable(tester);
-      await openRowMenu(tester, 'Thunder');
-      await pickMenuItem(tester, 'Start in background');
-
-      expect(orchestrator.starts, [('thunder', true)]);
-    });
-
-    testWidgets('Start with window starts the chain with its window', (tester) async {
-      setUpChain(_thunder());
-      await pumpTable(tester);
-      await openRowMenu(tester, 'Thunder');
-      await pickMenuItem(tester, 'Start with window');
+      await tapAction(tester, 'start');
 
       expect(orchestrator.starts, [('thunder', false)]);
+      expect(openedHere, isEmpty);
     });
 
-    testWidgets('the panel Start still opens the window', (tester) async {
+    testWidgets('a click on a stopped chain starts it with its window', (tester) async {
       setUpChain(_thunder());
       await pumpTable(tester);
       await tapRow(tester, 'Thunder');
-      await tester.tap(panelPrimary(9));
-      await tester.pumpAndSettle();
 
       expect(orchestrator.starts, [('thunder', false)]);
+      expect(openedHere, isEmpty);
+    });
+
+    testWidgets('a click on a running chain opens its window', (tester) async {
+      setUpChain(_thunder());
+      thunderRPC.setConnected(true);
+      await pumpTable(tester);
+      await tapRow(tester, 'Thunder');
+
+      expect(orchestrator.starts, [('thunder', false)]);
+      expect(openedHere, isEmpty);
     });
   });
 
@@ -795,65 +763,86 @@ void main() {
       expect(GetIt.I.get<SettingsProvider>().bitwindowSettings.openSidechainsInWindow, isFalse);
     });
 
-    testWidgets('the panel Start runs the node in the background and opens the chain here', (tester) async {
+    testWidgets('Start runs the node in the background and opens the chain here', (tester) async {
       setUpChain(_thunder());
       await pumpTable(tester);
-      await tapRow(tester, 'Thunder');
-      await tester.tap(panelPrimary(9));
-      await tester.pumpAndSettle();
+      await tapAction(tester, 'start');
 
       expect(orchestrator.starts, [('thunder', true)]);
       expect(openedHere.map((chain) => chain.name), ['Thunder']);
     });
 
-    testWidgets('the menu offers here, background and a separate window', (tester) async {
+    testWidgets('a click on a stopped chain opens it here and starts nothing', (tester) async {
       setUpChain(_thunder());
       await pumpTable(tester);
-      await openRowMenu(tester, 'Thunder');
+      await tapRow(tester, 'Thunder');
 
-      expect(find.text('Start and open here'), findsOneWidget);
-      expect(find.text('Start in background'), findsOneWidget);
-      expect(find.text('Start in a separate window'), findsOneWidget);
-      expect(find.text('Start with window'), findsNothing);
-
-      await pickMenuItem(tester, 'Start in a separate window');
-      expect(orchestrator.starts, [('thunder', false)]);
-      expect(openedHere, isEmpty);
-    });
-
-    testWidgets('Start in background opens nothing', (tester) async {
-      setUpChain(_thunder());
-      await pumpTable(tester);
-      await openRowMenu(tester, 'Thunder');
-      await pickMenuItem(tester, 'Start in background');
-
-      expect(orchestrator.starts, [('thunder', true)]);
-      expect(openedHere, isEmpty);
-    });
-
-    testWidgets('a running chain offers Open before Stop, and no Open window', (tester) async {
-      setUpChain(_thunder());
-      thunderRPC.setConnected(true);
-      await pumpTable(tester);
-      await openRowMenu(tester, 'Thunder');
-
-      expect(_top(tester, 'Open'), lessThan(_top(tester, 'Stop')));
-      expect(find.text('Open window'), findsNothing);
-      await pickMenuItem(tester, 'Open');
       expect(openedHere.map((chain) => chain.name), ['Thunder']);
       expect(orchestrator.starts, isEmpty);
     });
 
-    testWidgets('with the setting on, Start uses the window flow', (tester) async {
-      await GetIt.I.get<SettingsProvider>().updateOpenSidechainsInWindow(true);
+    testWidgets('a click on a running chain opens it here', (tester) async {
       setUpChain(_thunder());
+      thunderRPC.setConnected(true);
       await pumpTable(tester);
       await tapRow(tester, 'Thunder');
-      await tester.tap(panelPrimary(9));
+
+      expect(openedHere.map((chain) => chain.name), ['Thunder']);
+      expect(orchestrator.starts, isEmpty);
+    });
+  });
+
+  group('the open toggle', () {
+    setUp(() async {
+      GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator());
+      await registerSettings();
+    });
+
+    testWidgets('sits under its label at the right of Add or remove', (tester) async {
+      setUpChain(_thunder());
+      await pumpTable(tester);
+
+      final toggle = find.byKey(const ValueKey('open_sidechains_toggle'));
+      final segments = tester.widget<SailSegments>(toggle);
+      expect(segments.labels, ['In BitWindow', 'In a separate window']);
+      expect(segments.activeIndex, 0);
+      expect(tester.getRect(find.text('Open sidechains')).bottom, lessThanOrEqualTo(tester.getRect(toggle).top));
+      expect(tester.getRect(toggle).left, greaterThan(tester.getRect(_button('Add or remove')).right));
+    });
+
+    testWidgets('a tap on In a separate window writes the setting', (tester) async {
+      setUpChain(_thunder());
+      await pumpTable(tester);
+      await tester.tap(find.text('In a separate window'));
       await tester.pumpAndSettle();
 
-      expect(orchestrator.starts, [('thunder', false)]);
-      expect(openedHere, isEmpty);
+      expect(GetIt.I.get<SettingsProvider>().bitwindowSettings.openSidechainsInWindow, isTrue);
+      expect(tester.widget<SailSegments>(find.byKey(const ValueKey('open_sidechains_toggle'))).activeIndex, 1);
+    });
+
+    testWidgets('a phone shows no toggle', (tester) async {
+      SailStyleValues.phoneLayoutOverride = true;
+      addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
+      setUpChain(_thunder());
+      await pumpTable(tester, size: const Size(390, 844));
+
+      expect(find.byType(SailSegments), findsNothing);
+    });
+  });
+
+  group('a failed connection', () {
+    testWidgets('offers Retry connection and Reconfigure mainchain connection', (tester) async {
+      setUpChain(_thunder());
+      final sidechains = GetIt.I.get<SidechainProvider>() as _Sidechains;
+      sidechains.error = 'connection refused';
+      await pumpTable(tester);
+      sidechains.notifyListeners();
+      await tester.pumpAndSettle();
+
+      expect(find.text('connection refused'), findsOneWidget);
+      expect(_button('Retry connection'), findsOneWidget);
+      expect(_button('Reconfigure mainchain connection'), findsOneWidget);
+      expect(find.text('Thunder'), findsOneWidget, reason: 'the table stays under the actions');
     });
   });
 
@@ -916,8 +905,7 @@ void main() {
       expect(find.text(label), findsOneWidget);
       expect(find.text('41.3%'), findsOneWidget);
       // A sync must not take Stop away: the chain's own window may be closed.
-      await openRowMenu(tester, 'Thunder');
-      expect(find.text('Stop'), findsOneWidget);
+      expect(action('stop'), findsOneWidget);
     });
   }
 
@@ -966,7 +954,7 @@ void main() {
     setUpChain(_thunder());
     await pumpTable(tester);
 
-    expect(tester.widget<SailButton>(_button('Add or remove')).variant, ButtonVariant.ghost);
+    expect(tester.widget<SailButton>(_button('Add or remove')).variant, ButtonVariant.outline);
     final search = tester.getRect(find.byKey(const ValueKey('sidechains_search')));
     final button = tester.getRect(_button('Add or remove'));
     expect(button.left, greaterThan(search.right));

@@ -12,14 +12,17 @@ import 'package:sail_ui/sail_ui.dart';
 
 @RoutePage()
 class M4ExplorerPage extends StatefulWidget {
-  const M4ExplorerPage({super.key});
+  /// The sidechain slot to select when the page opens.
+  final int? initialSlot;
+
+  const M4ExplorerPage({super.key, this.initialSlot});
 
   @override
   State<M4ExplorerPage> createState() => _M4ExplorerPageState();
 }
 
 class _M4ExplorerPageState extends State<M4ExplorerPage> {
-  int? _selectedSidechainSlot;
+  late int? _selectedSidechainSlot = widget.initialSlot;
   String? _voteError;
   M4Provider get _m4Provider => GetIt.I.get<M4Provider>();
   SidechainProvider get _sidechainProvider => GetIt.I.get<SidechainProvider>();
