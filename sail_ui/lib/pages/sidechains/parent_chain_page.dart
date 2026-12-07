@@ -231,6 +231,7 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
     track('pendingBalance', _balanceProvider.pendingBalance);
     track('transactions', _transactionsProvider.sidechainTransactions);
     track('depositAddress', depositAddress);
+    track('depositError', depositError);
     notifyIfChanged();
   }
 
