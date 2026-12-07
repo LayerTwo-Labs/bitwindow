@@ -147,26 +147,28 @@ func openBalanceStream(t *testing.T, h *WalletHandler) rpc.WalletManagerServiceW
 	return stream
 }
 
-// requireStreamEnds fails unless the stream ends with an error within 2 s.
-func requireStreamEnds(t *testing.T, stream rpc.WalletManagerServiceWatchBalanceClientStream) {
+// requireErrorFrame fails unless the stream sends a read error of walletID within 2 s.
+func requireErrorFrame(t *testing.T, stream rpc.WalletManagerServiceWatchBalanceClientStream, walletID string) {
 	t.Helper()
-	done := make(chan error, 1)
+	frames := make(chan *pb.WatchBalanceResponse, 1)
 	go func() {
 		for {
 			msg, err := stream.Receive()
 			if err != nil {
-				done <- err
+				close(frames)
 				return
 			}
-			if !msg.Heartbeat && msg.Balance != nil {
-				done <- nil
+			if !msg.Heartbeat && msg.WalletId == walletID {
+				frames <- msg
 				return
 			}
 		}
 	}()
 	select {
-	case err := <-done:
-		require.Error(t, err)
+	case msg, ok := <-frames:
+		require.True(t, ok, "the stream ended with no error frame")
+		require.Nil(t, msg.Balance)
+		require.NotEmpty(t, msg.Error)
 	case <-time.After(2 * time.Second):
 		t.Fatal("the stream still waits for Core")
 	}
@@ -204,10 +206,10 @@ func TestWatchBalanceOfAnElectrumWalletWaitsForNoCore(t *testing.T) {
 	backend := &balanceBackend{btc: map[string]float64{}}
 	h, svc, _ := newBalanceHandler(t, backend)
 	h.chainData = downCore(t)
-	_, err := svc.CreateElectrumWallet("Light", nil, nil, "", "", "", "native-segwit", 0, "")
+	light, err := svc.CreateElectrumWallet("Light", nil, nil, "", "", "", "native-segwit", 0, "")
 	require.NoError(t, err)
 
-	requireStreamEnds(t, openBalanceStream(t, h))
+	requireErrorFrame(t, openBalanceStream(t, h), light.ID)
 }
 
 func TestWatchBalanceStopsTheCoreWaitAtAWalletSwitch(t *testing.T) {
@@ -229,5 +231,36 @@ func TestWatchBalanceStopsTheCoreWaitAtAWalletSwitch(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, svc.SwitchWallet(light.ID))
 
-	requireStreamEnds(t, stream)
+	requireErrorFrame(t, stream, light.ID)
+}
+
+// An electrum wallet reads from no local Core. A failed read must not leave
+// its last balance up as new.
+func TestWatchBalanceSendsTheErrorOfAnElectrumWallet(t *testing.T) {
+	var down atomic.Bool
+	electrum := downBackend{balanceBackend: &balanceBackend{btc: map[string]float64{}}, down: &down}
+	svc := wallet.NewService(t.TempDir(), zerolog.Nop())
+	require.NoError(t, svc.Init())
+	svc.SetNetwork("regtest")
+	t.Cleanup(svc.Close)
+	h := NewWalletHandler(svc)
+	h.SetEngine(wallet.NewWalletEngine(svc, wallet.NewBackendRouter(svc, &balanceBackend{btc: map[string]float64{}}, electrum), nil, zerolog.Nop()))
+	h.chainData = chaindata.New(chaindata.Config{Log: zerolog.Nop()})
+	w, err := svc.CreateElectrumWallet("Light", nil, nil, "", "", "", "native-segwit", 0, "")
+	require.NoError(t, err)
+	electrum.set(w.ID, 1)
+
+	next := watchBalanceEvery(t, h, 20*time.Millisecond)
+	require.Equal(t, 1e8, next().Balance.ConfirmedSats)
+
+	down.Store(true)
+	msg := next()
+	require.Equal(t, w.ID, msg.WalletId)
+	require.Nil(t, msg.Balance, "an old balance must not come as new while the chain source is down")
+	require.Contains(t, msg.Error, "connection refused")
+
+	down.Store(false)
+	msg = next()
+	require.Equal(t, 1e8, msg.Balance.ConfirmedSats)
+	require.Empty(t, msg.Error)
 }

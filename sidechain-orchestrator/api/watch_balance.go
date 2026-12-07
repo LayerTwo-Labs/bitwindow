@@ -67,12 +67,13 @@ func (h *WalletHandler) WatchBalance(ctx context.Context, req *pb.WatchBalanceRe
 				}
 				return last, nil
 			}
-			// While Core is down, the stream sends the error one time, stays open
-			// and reads again when Core or the wallet changes.
-			if !h.readsCore(walletID) || h.chainData.Health() == nil {
+			if h.readsCore(walletID) && h.chainData.Health() == nil {
 				return nil, err
 			}
-			if last == nil || last.WalletId != walletID || last.Error == "" {
+			// The stream sends the error and stays open. A wallet of the local Core
+			// reads again when Core or the wallet changes, other wallets at the
+			// next recheck.
+			if !h.readsCore(walletID) || last == nil || last.WalletId != walletID || last.Error == "" {
 				last = &pb.WatchBalanceResponse{WalletId: walletID, Error: err.Error()}
 				return last, nil
 			}

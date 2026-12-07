@@ -80,8 +80,14 @@ func (b *balanceBackend) set(walletID string, btc float64) {
 // send a frame after the first.
 func watchBalance(t *testing.T, h *WalletHandler) func() *pb.WatchBalanceResponse {
 	t.Helper()
+	return watchBalanceEvery(t, h, time.Hour)
+}
+
+// watchBalanceEvery is watchBalance with a recheck tick of every.
+func watchBalanceEvery(t *testing.T, h *WalletHandler, every time.Duration) func() *pb.WatchBalanceResponse {
+	t.Helper()
 	recheck := balanceRecheckInterval
-	balanceRecheckInterval = time.Hour
+	balanceRecheckInterval = every
 	t.Cleanup(func() { balanceRecheckInterval = recheck })
 
 	mux := http.NewServeMux()
