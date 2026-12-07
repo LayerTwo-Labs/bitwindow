@@ -21,6 +21,8 @@ class _StreamBitwindowdAPI extends MockBitwindowdAPI {
   int subscribes = 0;
   bool failStream = false;
   bool failBlocks = false;
+  Object? blocksFailure;
+  Object? recentFailure;
   List<Block> blocks = [];
 
   @override
@@ -32,6 +34,9 @@ class _StreamBitwindowdAPI extends MockBitwindowdAPI {
   @override
   Future<List<RecentTransaction>> listRecentTransactions() async {
     listCalls++;
+    if (recentFailure case final failure?) {
+      throw failure;
+    }
     return polled;
   }
 
@@ -39,6 +44,9 @@ class _StreamBitwindowdAPI extends MockBitwindowdAPI {
   Future<(List<Block>, bool)> listBlocks({int startHeight = 0, int pageSize = 50}) async {
     if (failBlocks) {
       throw StateError('Core is down');
+    }
+    if (blocksFailure case final failure?) {
+      throw failure;
     }
     return (blocks, false);
   }
@@ -186,5 +194,36 @@ void main() {
     await pumpEventQueue();
 
     expect(rpc.api.subscribes, subscribes + 1, reason: 'the stream does not wait out its backoff');
+  });
+
+  group('Core does not run', () {
+    const coreDown = 'Bitcoin Core does not answer. Make sure it runs, then try again.';
+
+    test('the cards show the reason of bitwindowd, with no class name', () async {
+      rpc.api.failStream = true;
+      provider.dispose();
+      provider = BlockchainProvider(streamRecent: false);
+      await pumpEventQueue();
+
+      rpc.api.recentFailure = BitwindowException(coreDown);
+      rpc.api.blocksFailure = BitwindowException(coreDown);
+      provider.clear();
+      await provider.fetch();
+
+      expect(provider.recentError, coreDown);
+      expect(provider.blocksError, coreDown);
+    });
+
+    test('load more shows the same reason', () async {
+      rpc.api.blocks = [Block(hash: 'b2', height: 2)];
+      await provider.fetch();
+      rpc.api.blocksFailure = BitwindowException(coreDown);
+      provider.hasMoreBlocks = true;
+
+      await provider.loadMoreBlocks();
+
+      expect(provider.blocksError, coreDown);
+      expect(provider.blocks.single.hash, 'b2');
+    });
   });
 }
