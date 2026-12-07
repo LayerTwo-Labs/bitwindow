@@ -59,6 +59,20 @@ func (c *Cheque) CashedSats() uint64 {
 	return cashed
 }
 
+// SweepConfirmed reports whether the cheque is swept and a block holds each
+// transaction that spent its outputs.
+func (c *Cheque) SweepConfirmed() bool {
+	if c.SweptTxid == nil {
+		return false
+	}
+	for _, out := range c.Outputs {
+		if out.SpentTxid != "" && out.SpentHeight == 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // OnCheckSats is the sum of the funding outputs that no transaction spent.
 func (c *Cheque) OnCheckSats() uint64 {
 	if len(c.Outputs) == 0 {
@@ -262,7 +276,10 @@ func attachFundingOutputs(ctx context.Context, db *sql.DB, cheques []*Cheque) er
 	}
 
 	query, args := sq.
-		Select("cheque_id", "txid", "vout", "value_sats", "COALESCE(block_height, 0) AS block_height", "COALESCE(spent_txid, '') AS spent_txid").
+		Select(
+			"cheque_id", "txid", "vout", "value_sats", "COALESCE(block_height, 0) AS block_height",
+			"COALESCE(spent_txid, '') AS spent_txid", "COALESCE(spent_height, 0) AS spent_height",
+		).
 		From("cheque_funding_outputs").
 		Where(sq.Eq{"cheque_id": slices.Collect(maps.Keys(byID))}).
 		OrderBy("cheque_id", "txid", "vout").
@@ -275,6 +292,7 @@ func attachFundingOutputs(ctx context.Context, db *sql.DB, cheques []*Cheque) er
 		ValueSats   int64  `db:"value_sats"`
 		BlockHeight uint32 `db:"block_height"`
 		SpentTxid   string `db:"spent_txid"`
+		SpentHeight uint32 `db:"spent_height"`
 	}
 	outputs, err := database.Select[fundingOutput](ctx, db, query, args...)
 	if err != nil {
@@ -286,7 +304,12 @@ func attachFundingOutputs(ctx context.Context, db *sql.DB, cheques []*Cheque) er
 			continue
 		}
 		c.Outputs = append(c.Outputs, FundingOutput{
-			Txid: out.Txid, Vout: out.Vout, ValueSats: out.ValueSats, BlockHeight: out.BlockHeight, SpentTxid: out.SpentTxid,
+			Txid:        out.Txid,
+			Vout:        out.Vout,
+			ValueSats:   out.ValueSats,
+			BlockHeight: out.BlockHeight,
+			SpentTxid:   out.SpentTxid,
+			SpentHeight: out.SpentHeight,
 		})
 		if !slices.Contains(c.FundedTxids, out.Txid) {
 			c.FundedTxids = append(c.FundedTxids, out.Txid)
@@ -304,6 +327,8 @@ type FundingOutput struct {
 	ValueSats   int64
 	BlockHeight uint32
 	SpentTxid   string
+	// SpentHeight is the block that holds SpentTxid, 0 while it is unconfirmed.
+	SpentHeight uint32
 }
 
 // Outpoint is the output as "txid:vout".
@@ -349,14 +374,19 @@ func recordFundingOutputs(ctx context.Context, tx *sql.Tx, chequeID int64, outpu
 		if out.SpentTxid != "" {
 			spent = sql.NullString{String: out.SpentTxid, Valid: true}
 		}
+		var spentHeight sql.NullInt64
+		if out.SpentHeight > 0 {
+			spentHeight = sql.NullInt64{Int64: int64(out.SpentHeight), Valid: true}
+		}
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO cheque_funding_outputs (cheque_id, txid, vout, value_sats, block_height, spent_txid)
-			VALUES (?, ?, ?, ?, ?, ?)
+			INSERT INTO cheque_funding_outputs (cheque_id, txid, vout, value_sats, block_height, spent_txid, spent_height)
+			VALUES (?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (cheque_id, txid, vout) DO UPDATE
 			SET value_sats = excluded.value_sats,
 			    block_height = COALESCE(excluded.block_height, block_height),
-			    spent_txid = excluded.spent_txid
-		`, chequeID, out.Txid, out.Vout, out.ValueSats, height, spent); err != nil {
+			    spent_txid = excluded.spent_txid,
+			    spent_height = excluded.spent_height
+		`, chequeID, out.Txid, out.Vout, out.ValueSats, height, spent, spentHeight); err != nil {
 			return fmt.Errorf("record funding output: %w", err)
 		}
 	}
@@ -384,6 +414,7 @@ func RecordSweep(ctx context.Context, db *sql.DB, walletID string, id int64, txi
 	spentBy := make([]FundingOutput, len(spent))
 	for i, out := range spent {
 		out.SpentTxid = txid
+		out.SpentHeight = 0
 		spentBy[i] = out
 	}
 	if err := recordFundingOutputs(ctx, tx, id, spentBy); err != nil {

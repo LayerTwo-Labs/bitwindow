@@ -25,6 +25,8 @@ type ChequeSpend struct {
 	Vout      int32
 	ValueSats int64
 	SpentBy   string
+	// SpentHeight is the block that holds SpentBy, 0 while it is unconfirmed.
+	SpentHeight uint32
 }
 
 // ChequeChain is the chain access a cheque needs: reads of an address the
@@ -72,7 +74,7 @@ func (c *ElectrumChequeChain) AddressSpends(ctx context.Context, address string)
 		return nil, err
 	}
 	return lo.Map(spent, func(s *orchpb.AddressSpentOutput, _ int) ChequeSpend {
-		return ChequeSpend{TxID: s.Txid, Vout: s.Vout, ValueSats: s.ValueSats, SpentBy: s.SpentByTxid}
+		return ChequeSpend{TxID: s.Txid, Vout: s.Vout, ValueSats: s.ValueSats, SpentBy: s.SpentByTxid, SpentHeight: s.SpentByHeight}
 	}), nil
 }
 

@@ -642,6 +642,33 @@ func TestChequeEngineCheckFunding(t *testing.T) {
 		assert.Empty(t, chain.txLookups)
 	})
 
+	t.Run("a sweep is confirmed only when a block holds it", func(t *testing.T) {
+		t.Parallel()
+
+		chain, engine, cheque, coin := sweptCheque(t)
+		assert.False(t, cheque.SweepConfirmed())
+
+		read := func(spentHeight uint32) *cheques.Cheque {
+			t.Helper()
+			chain.spends = map[string][]ChequeSpend{cheque.Address: {{TxID: coin.TxID, ValueSats: 100_000, SpentBy: "own", SpentHeight: spentHeight}}}
+			_, err := engine.CheckFunding(t.Context(), cheque)
+			require.NoError(t, err)
+			stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+			require.NoError(t, err)
+			return stored
+		}
+
+		chain.funded[cheque.Address] = nil
+		assert.False(t, read(0).SweepConfirmed())
+
+		// A chain source can list the coin for a short time after the block.
+		chain.funded[cheque.Address] = []ChequeUTXO{coin}
+		stored := read(102)
+		assert.True(t, stored.SweepConfirmed())
+		assert.Equal(t, "own", lo.FromPtr(stored.SweptTxid))
+		assert.Equal(t, []cheques.FundingOutput{{Txid: coin.TxID, ValueSats: 100_000, BlockHeight: 101, SpentTxid: "own", SpentHeight: 102}}, stored.Outputs)
+	})
+
 	t.Run("a failed sweep lookup keeps the stored state", func(t *testing.T) {
 		t.Parallel()
 

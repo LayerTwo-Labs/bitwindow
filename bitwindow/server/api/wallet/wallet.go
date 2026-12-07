@@ -1463,6 +1463,7 @@ func (s *Server) chequeToPb(ctx context.Context, c *cheques.Cheque, unlocked boo
 		CreatedAt:          timestamppb.New(c.CreatedAt),
 		CashedSats:         c.CashedSats(),
 		OnCheckSats:        c.OnCheckSats(),
+		SweepConfirmed:     c.SweepConfirmed(),
 	}
 
 	if c.ActualAmountSats != nil {
