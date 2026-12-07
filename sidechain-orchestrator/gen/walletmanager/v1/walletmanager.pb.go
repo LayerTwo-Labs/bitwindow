@@ -6628,11 +6628,13 @@ func (x *GetAddressSpendsRequest) GetAddress() string {
 
 // An output that paid an address, and the transaction that spends it.
 type AddressSpentOutput struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Txid          string                 `protobuf:"bytes,1,opt,name=txid,proto3" json:"txid,omitempty"`
-	Vout          int32                  `protobuf:"varint,2,opt,name=vout,proto3" json:"vout,omitempty"`
-	ValueSats     int64                  `protobuf:"varint,3,opt,name=value_sats,json=valueSats,proto3" json:"value_sats,omitempty"`
-	SpentByTxid   string                 `protobuf:"bytes,4,opt,name=spent_by_txid,json=spentByTxid,proto3" json:"spent_by_txid,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Txid        string                 `protobuf:"bytes,1,opt,name=txid,proto3" json:"txid,omitempty"`
+	Vout        int32                  `protobuf:"varint,2,opt,name=vout,proto3" json:"vout,omitempty"`
+	ValueSats   int64                  `protobuf:"varint,3,opt,name=value_sats,json=valueSats,proto3" json:"value_sats,omitempty"`
+	SpentByTxid string                 `protobuf:"bytes,4,opt,name=spent_by_txid,json=spentByTxid,proto3" json:"spent_by_txid,omitempty"`
+	// Block that confirmed the spending transaction, 0 while it is unconfirmed.
+	SpentByHeight uint32 `protobuf:"varint,5,opt,name=spent_by_height,json=spentByHeight,proto3" json:"spent_by_height,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6693,6 +6695,13 @@ func (x *AddressSpentOutput) GetSpentByTxid() string {
 		return x.SpentByTxid
 	}
 	return ""
+}
+
+func (x *AddressSpentOutput) GetSpentByHeight() uint32 {
+	if x != nil {
+		return x.SpentByHeight
+	}
+	return 0
 }
 
 type GetAddressSpendsResponse struct {
@@ -13279,13 +13288,14 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\n" +
 	"tip_height\x18\x02 \x01(\x05R\ttipHeight\"3\n" +
 	"\x17GetAddressSpendsRequest\x12\x18\n" +
-	"\aaddress\x18\x01 \x01(\tR\aaddress\"\x7f\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\"\xa7\x01\n" +
 	"\x12AddressSpentOutput\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x12\n" +
 	"\x04vout\x18\x02 \x01(\x05R\x04vout\x12\x1d\n" +
 	"\n" +
 	"value_sats\x18\x03 \x01(\x03R\tvalueSats\x12\"\n" +
-	"\rspent_by_txid\x18\x04 \x01(\tR\vspentByTxid\"`\n" +
+	"\rspent_by_txid\x18\x04 \x01(\tR\vspentByTxid\x12&\n" +
+	"\x0fspent_by_height\x18\x05 \x01(\rR\rspentByHeight\"`\n" +
 	"\x18GetAddressSpendsResponse\x12>\n" +
 	"\aoutputs\x18\x02 \x03(\v2$.walletmanager.v1.AddressSpentOutputR\aoutputsJ\x04\b\x01\x10\x02\"3\n" +
 	"\x1dHasElectrumTransactionRequest\x12\x12\n" +

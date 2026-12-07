@@ -7709,12 +7709,14 @@ class AddressSpentOutput extends $pb.GeneratedMessage {
     $core.int? vout,
     $fixnum.Int64? valueSats,
     $core.String? spentByTxid,
+    $core.int? spentByHeight,
   }) {
     final result = AddressSpentOutput._();
     if (txid != null) result.txid = txid;
     if (vout != null) result.vout = vout;
     if (valueSats != null) result.valueSats = valueSats;
     if (spentByTxid != null) result.spentByTxid = spentByTxid;
+    if (spentByHeight != null) result.spentByHeight = spentByHeight;
     return result;
   }
 
@@ -7734,6 +7736,7 @@ class AddressSpentOutput extends $pb.GeneratedMessage {
     ..aI(2, _omitFieldNames ? '' : 'vout')
     ..aInt64(3, _omitFieldNames ? '' : 'valueSats')
     ..aOS(4, _omitFieldNames ? '' : 'spentByTxid')
+    ..aI(5, _omitFieldNames ? '' : 'spentByHeight', fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -7791,6 +7794,16 @@ class AddressSpentOutput extends $pb.GeneratedMessage {
   $core.bool hasSpentByTxid() => $_has(3);
   @$pb.TagNumber(4)
   void clearSpentByTxid() => $_clearField(4);
+
+  /// Block that confirmed the spending transaction, 0 while it is unconfirmed.
+  @$pb.TagNumber(5)
+  $core.int get spentByHeight => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set spentByHeight($core.int value) => $_setUnsignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSpentByHeight() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSpentByHeight() => $_clearField(5);
 }
 
 class GetAddressSpendsResponse extends $pb.GeneratedMessage {
@@ -7839,6 +7852,115 @@ class GetAddressSpendsResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(2)
   $pb.PbList<AddressSpentOutput> get outputs => $_getList(0);
+}
+
+class HasElectrumTransactionRequest extends $pb.GeneratedMessage {
+  factory HasElectrumTransactionRequest({
+    $core.String? txid,
+  }) {
+    final result = HasElectrumTransactionRequest._();
+    if (txid != null) result.txid = txid;
+    return result;
+  }
+
+  HasElectrumTransactionRequest._();
+
+  factory HasElectrumTransactionRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HasElectrumTransactionRequest()..mergeFromBuffer(data, registry);
+  factory HasElectrumTransactionRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HasElectrumTransactionRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'HasElectrumTransactionRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: HasElectrumTransactionRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'txid')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HasElectrumTransactionRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HasElectrumTransactionRequest copyWith(void Function(HasElectrumTransactionRequest) updates) =>
+      super.copyWith((message) => updates(message as HasElectrumTransactionRequest)) as HasElectrumTransactionRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use HasElectrumTransactionRequest() / HasElectrumTransactionRequest.new instead')
+  static HasElectrumTransactionRequest create() => HasElectrumTransactionRequest._();
+  static $pb.GeneratedMessage $_createMessage() => HasElectrumTransactionRequest._();
+  @$core.override
+  HasElectrumTransactionRequest createEmptyInstance() => HasElectrumTransactionRequest._();
+  @$core.pragma('dart2js:noInline')
+  static HasElectrumTransactionRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<HasElectrumTransactionRequest>(HasElectrumTransactionRequest.$_createMessage);
+  static HasElectrumTransactionRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get txid => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set txid($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTxid() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTxid() => $_clearField(1);
+}
+
+class HasElectrumTransactionResponse extends $pb.GeneratedMessage {
+  factory HasElectrumTransactionResponse({
+    $core.bool? found,
+  }) {
+    final result = HasElectrumTransactionResponse._();
+    if (found != null) result.found = found;
+    return result;
+  }
+
+  HasElectrumTransactionResponse._();
+
+  factory HasElectrumTransactionResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HasElectrumTransactionResponse()..mergeFromBuffer(data, registry);
+  factory HasElectrumTransactionResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HasElectrumTransactionResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'HasElectrumTransactionResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: HasElectrumTransactionResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'found')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HasElectrumTransactionResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HasElectrumTransactionResponse copyWith(void Function(HasElectrumTransactionResponse) updates) =>
+      super.copyWith((message) => updates(message as HasElectrumTransactionResponse)) as HasElectrumTransactionResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use HasElectrumTransactionResponse() / HasElectrumTransactionResponse.new instead')
+  static HasElectrumTransactionResponse create() => HasElectrumTransactionResponse._();
+  static $pb.GeneratedMessage $_createMessage() => HasElectrumTransactionResponse._();
+  @$core.override
+  HasElectrumTransactionResponse createEmptyInstance() => HasElectrumTransactionResponse._();
+  @$core.pragma('dart2js:noInline')
+  static HasElectrumTransactionResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<HasElectrumTransactionResponse>(HasElectrumTransactionResponse.$_createMessage);
+  static HasElectrumTransactionResponse? _defaultInstance;
+
+  /// False only when the chain source answered that it holds no such transaction.
+  @$pb.TagNumber(1)
+  $core.bool get found => $_getBF(0);
+  @$pb.TagNumber(1)
+  set found($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFound() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFound() => $_clearField(1);
 }
 
 class BroadcastElectrumTransactionRequest extends $pb.GeneratedMessage {
@@ -15845,6 +15967,13 @@ class WalletManagerServiceApi {
   $async.Future<GetAddressSpendsResponse> getAddressSpends($pb.ClientContext? ctx, GetAddressSpendsRequest request) =>
       _client.invoke<GetAddressSpendsResponse>(
           ctx, 'WalletManagerService', 'GetAddressSpends', request, GetAddressSpendsResponse());
+
+  /// HasElectrumTransaction says whether the chain holds a transaction, in a
+  /// block or in the mempool.
+  $async.Future<HasElectrumTransactionResponse> hasElectrumTransaction(
+          $pb.ClientContext? ctx, HasElectrumTransactionRequest request) =>
+      _client.invoke<HasElectrumTransactionResponse>(
+          ctx, 'WalletManagerService', 'HasElectrumTransaction', request, HasElectrumTransactionResponse());
   $async.Future<BroadcastElectrumTransactionResponse> broadcastElectrumTransaction(
           $pb.ClientContext? ctx, BroadcastElectrumTransactionRequest request) =>
       _client.invoke<BroadcastElectrumTransactionResponse>(

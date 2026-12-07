@@ -184,6 +184,25 @@ func TestAddressSpendsListsEachSpentOutputOfTheAddress(t *testing.T) {
 	require.ErrorContains(t, err, "not valid on this network")
 }
 
+func TestAddressSpendsGivesTheBlockOfEachSpend(t *testing.T) {
+	f := newAddressUnspentFixture(t)
+	f.fake.txs[f.address] = []EsploraTx{
+		{TxID: "in-mempool", Vin: []EsploraVin{
+			{TxID: "funding-a", Vout: 0, Prevout: &EsploraVout{ScriptPubKeyAddress: f.address, Value: 60_000}},
+		}},
+		{TxID: "in-block", Status: EsploraStatus{Confirmed: true, BlockHeight: 812}, Vin: []EsploraVin{
+			{TxID: "funding-b", Vout: 1, Prevout: &EsploraVout{ScriptPubKeyAddress: f.address, Value: 40_000}},
+		}},
+	}
+
+	spent, err := f.backend.AddressSpends(t.Context(), f.address)
+	require.NoError(t, err)
+	require.Equal(t, []SpentOutput{
+		{TxID: "funding-a", Vout: 0, ValueSats: 60_000, SpentBy: "in-mempool"},
+		{TxID: "funding-b", Vout: 1, ValueSats: 40_000, SpentBy: "in-block", SpentByHeight: 812},
+	}, spent)
+}
+
 func TestHasTransactionNeedsEveryRootToDenyIt(t *testing.T) {
 	var hits int32
 	holder := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

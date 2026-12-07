@@ -2823,7 +2823,13 @@ func (h *WalletHandler) GetAddressSpends(ctx context.Context, req *pb.GetAddress
 	}
 	return &pb.GetAddressSpendsResponse{
 		Outputs: lo.Map(spent, func(s wallet.SpentOutput, _ int) *pb.AddressSpentOutput {
-			return &pb.AddressSpentOutput{Txid: s.TxID, Vout: int32(s.Vout), ValueSats: s.ValueSats, SpentByTxid: s.SpentBy}
+			return &pb.AddressSpentOutput{
+				Txid:          s.TxID,
+				Vout:          int32(s.Vout),
+				ValueSats:     s.ValueSats,
+				SpentByTxid:   s.SpentBy,
+				SpentByHeight: s.SpentByHeight,
+			}
 		}),
 	}, nil
 }
