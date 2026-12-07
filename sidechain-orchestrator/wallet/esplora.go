@@ -32,6 +32,8 @@ type ChainDataSource interface {
 	AddressStats(ctx context.Context, address string) (EsploraAddressStats, error)
 	AddressUTXOs(ctx context.Context, address string) ([]EsploraUTXO, error)
 	AddressTxs(ctx context.Context, address string) ([]EsploraTx, error)
+	// AddressMempoolTxs is the unconfirmed history of an address.
+	AddressMempoolTxs(ctx context.Context, address string) ([]EsploraTx, error)
 	Tx(ctx context.Context, txid string) (EsploraTx, error)
 	TxHex(ctx context.Context, txid string) (string, error)
 	Broadcast(ctx context.Context, rawHex string) (string, error)
@@ -527,6 +529,14 @@ func (c *EsploraClient) AddressUTXOs(ctx context.Context, address string) ([]Esp
 // seen txid; this walks every page so history is complete.
 func (c *EsploraClient) AddressTxs(ctx context.Context, address string) ([]EsploraTx, error) {
 	return c.AddressTxsFrom(ctx, address, 0)
+}
+
+func (c *EsploraClient) AddressMempoolTxs(ctx context.Context, address string) ([]EsploraTx, error) {
+	var txs []EsploraTx
+	if err := c.get(ctx, "/address/"+address+"/txs/mempool", &txs); err != nil {
+		return nil, err
+	}
+	return txs, nil
 }
 
 // AddressTxsFrom returns the mempool history of an address and its confirmed

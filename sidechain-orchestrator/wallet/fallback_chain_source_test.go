@@ -34,6 +34,11 @@ func (s *stubChainSource) AddressTxs(context.Context, string) ([]EsploraTx, erro
 	return nil, s.err
 }
 
+func (s *stubChainSource) AddressMempoolTxs(context.Context, string) ([]EsploraTx, error) {
+	s.calls++
+	return nil, s.err
+}
+
 func (s *stubChainSource) Tx(context.Context, string) (EsploraTx, error) {
 	s.calls++
 	return EsploraTx{}, s.err

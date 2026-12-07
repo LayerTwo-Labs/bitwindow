@@ -213,6 +213,14 @@ func (s *NetworkChainSource) AddressTxs(ctx context.Context, address string) ([]
 	return c.AddressTxs(ctx, address)
 }
 
+func (s *NetworkChainSource) AddressMempoolTxs(ctx context.Context, address string) ([]EsploraTx, error) {
+	c, err := s.current()
+	if err != nil {
+		return nil, err
+	}
+	return c.AddressMempoolTxs(ctx, address)
+}
+
 func (s *NetworkChainSource) Tx(ctx context.Context, txid string) (EsploraTx, error) {
 	c, err := s.current()
 	if err != nil {

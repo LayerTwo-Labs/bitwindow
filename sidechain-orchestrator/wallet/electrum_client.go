@@ -578,6 +578,26 @@ func (c *ElectrumClient) AddressTxs(ctx context.Context, address string) ([]Espl
 	return out, nil
 }
 
+func (c *ElectrumClient) AddressMempoolTxs(ctx context.Context, address string) ([]EsploraTx, error) {
+	sh, err := c.scriptHash(address)
+	if err != nil {
+		return nil, err
+	}
+	var pool []electrumHistoryItem
+	if err := c.call(ctx, &pool, "blockchain.scripthash.get_mempool", sh); err != nil {
+		return nil, err
+	}
+	out := make([]EsploraTx, 0, len(pool))
+	for _, h := range pool {
+		tx, err := c.buildTx(ctx, h.TxHash)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, tx)
+	}
+	return out, nil
+}
+
 func (c *ElectrumClient) Tx(ctx context.Context, txid string) (EsploraTx, error) {
 	return c.buildTx(ctx, txid)
 }

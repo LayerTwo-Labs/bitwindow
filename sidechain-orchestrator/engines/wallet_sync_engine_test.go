@@ -32,6 +32,9 @@ func (c *countingChain) AddressUTXOs(context.Context, string) ([]wallet.EsploraU
 func (c *countingChain) AddressTxs(context.Context, string) ([]wallet.EsploraTx, error) {
 	return nil, nil
 }
+func (c *countingChain) AddressMempoolTxs(context.Context, string) ([]wallet.EsploraTx, error) {
+	return nil, nil
+}
 func (c *countingChain) Tx(context.Context, string) (wallet.EsploraTx, error) {
 	return wallet.EsploraTx{}, nil
 }

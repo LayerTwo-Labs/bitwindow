@@ -39,6 +39,9 @@ func (e *psbtTestEsplora) AddressUTXOs(_ context.Context, a string) ([]wallet.Es
 func (e *psbtTestEsplora) AddressTxs(context.Context, string) ([]wallet.EsploraTx, error) {
 	return nil, nil
 }
+func (e *psbtTestEsplora) AddressMempoolTxs(context.Context, string) ([]wallet.EsploraTx, error) {
+	return nil, nil
+}
 func (e *psbtTestEsplora) Tx(context.Context, string) (wallet.EsploraTx, error) {
 	return wallet.EsploraTx{}, errors.New("not found")
 }
