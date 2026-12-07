@@ -1,0 +1,145 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:bitwindow/pages/sidechain_host_page.dart';
+import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:bitwindow/sidechains/hosted_modules.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:logger/logger.dart';
+import 'package:sail_ui/sail_ui.dart';
+
+import 'test_utils.dart';
+
+class _Binaries extends ChangeNotifier implements BinaryProvider {
+  final List<Binary> downloads = [];
+  Object? failure;
+
+  @override
+  List<Binary> binaries = [];
+
+  @override
+  bool isConnected(Binary binary) => false;
+
+  @override
+  bool isInitializing(Binary binary) => false;
+
+  @override
+  bool hasWindow(Binary binary) => false;
+
+  @override
+  Future<void> download(Binary binary, {bool shouldUpdate = false}) async {
+    if (failure != null) {
+      throw failure!;
+    }
+    downloads.add(binary);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Balance extends ChangeNotifier implements SidechainBalanceProvider {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Slots extends ChangeNotifier implements SidechainProvider {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+// The button spins while it waits on the dialog, so pumpAndSettle never ends.
+Future<void> settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+const _screenKey = ValueKey('chain-stopped-screen');
+
+Future<void> _capture(WidgetTester tester, String name) async {
+  const directory = String.fromEnvironment('QA_SCREEN_DIR');
+  if (directory.isEmpty) {
+    return;
+  }
+  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_screenKey));
+  await tester.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: 2);
+    try {
+      final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+      await Directory(directory).create(recursive: true);
+      await File('$directory/$name.png').writeAsBytes(bytes.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
+  });
+}
+
+void main() {
+  late _Binaries binaries;
+
+  setUpAll(() async {
+    if (const String.fromEnvironment('QA_SCREEN_DIR').isNotEmpty) {
+      await loadBundledFonts();
+    }
+  });
+
+  setUp(() async {
+    await GetIt.I.reset();
+    binaries = _Binaries();
+    GetIt.I.registerSingleton<Logger>(Logger(level: Level.off));
+    GetIt.I.registerSingleton<BinaryProvider>(binaries);
+    GetIt.I.registerSingleton<SidechainBalanceProvider>(_Balance());
+    GetIt.I.registerSingleton<SidechainProvider>(_Slots());
+    await registerTestDependencies();
+  });
+
+  tearDown(() => GetIt.I.reset());
+
+  Future<HostedChainViewModel> pumpCard(WidgetTester tester, String appName) async {
+    await tester.binding.setSurfaceSize(const Size(900, 500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final model = HostedChainViewModel(hostedModules.firstWhere((m) => m.appName == appName));
+    addTearDown(model.dispose);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: _screenKey,
+        child: SailApp(
+          dense: false,
+          builder: (context) => MaterialApp(
+            debugShowCheckedModeBanner: false,
+            home: Scaffold(body: ChainStoppedCard(model: model)),
+          ),
+          initMethod: (_) async => (),
+          accentColor: SailColorScheme.black,
+          log: GetIt.I.get<Logger>(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return model;
+  }
+
+  testWidgets('Download of a third-party chain asks first, and a cancel downloads nothing', (tester) async {
+    await pumpCard(tester, 'Sidepot');
+
+    await tester.tap(find.byKey(const ValueKey('chain_stopped_download')));
+    await settle(tester);
+    await _capture(tester, 'third-party-download');
+
+    expect(find.text('Download anyway'), findsOneWidget);
+    expect(binaries.downloads, isEmpty);
+
+    await tester.tapAt(const Offset(10, 10));
+    await settle(tester);
+    expect(binaries.downloads, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('chain_stopped_download')));
+    await settle(tester);
+    await tester.tap(find.text('Download anyway'));
+    await settle(tester);
+    expect(binaries.downloads.map((b) => b.name), ['Sidepot']);
+  });
+}
