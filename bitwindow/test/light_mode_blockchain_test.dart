@@ -1,9 +1,11 @@
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/peers_provider.dart';
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sidechain_core/gen/bitcoin/bitcoind/v1alpha/bitcoin.connect.client.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sidechain_core/mocks/mocks.dart';
@@ -330,6 +332,24 @@ void main() {
     await provider.fetch();
     expect(rpc.api.blockCalls, calls + 1);
     expect(provider.blocks.map((b) => b.height), [8]);
+  });
+
+  test('a new block at the same height and time replaces the tip row', () async {
+    final provider = await boot(wmpb.NodeMode.NODE_MODE_FULL);
+    await pumpEventQueue();
+    final sync = GetIt.I.get<SyncProvider>();
+    final time = Timestamp(seconds: Int64(1000));
+    rpc.api.pagedTip = 102;
+    sync.mainchainSyncInfo = SyncInfo(progressCurrent: 102, progressGoal: 102, lastBlockAt: time, tipHash: 'a102');
+    provider.clear();
+    await provider.fetch();
+    expect(provider.blocks.first.hash, 'a102');
+
+    rpc.api.chain = 'b';
+    sync.mainchainSyncInfo = SyncInfo(progressCurrent: 102, progressGoal: 102, lastBlockAt: time, tipHash: 'b102');
+    await provider.fetch();
+
+    expect(provider.blocks.first.hash, 'b102');
   });
 
   test('blocks poll in full mode', () async {
