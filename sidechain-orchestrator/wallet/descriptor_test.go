@@ -531,3 +531,23 @@ func neuterAt(t *testing.T, master *hdkeychain.ExtendedKey, purpose uint32) stri
 	require.NoError(t, err)
 	return neuter(t, k)
 }
+
+func TestParseDescriptorRefusesABadKeyOrigin(t *testing.T) {
+	seedHex := hex.EncodeToString(MnemonicToSeed(testMnemonic, ""))
+	acct, err := accountKeyFromSeed(seedHex, ScriptNativeSegwit, &chaincfg.TestNet3Params)
+	require.NoError(t, err)
+	tpub := neuter(t, acct)
+
+	for _, origin := range []string{"73c5da0a/84h/1h/0hx", "73c5da0a/84h/1h/2147483648h", "zz/84h/1h/0h", "73c5da0a0/84h", ""} {
+		t.Run(origin, func(t *testing.T) {
+			_, err := ParseDescriptor("wpkh([" + origin + "]" + tpub + "/0/*)")
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "key origin ["+origin+"]")
+		})
+	}
+	for _, origin := range []string{"73c5da0a/84h/1h/0h", "73c5da0a/84'/1'/0'", "73C5DA0A"} {
+		d, err := ParseDescriptor("wpkh([" + origin + "]" + tpub + "/0/*)")
+		require.NoError(t, err, origin)
+		assert.Equal(t, origin, d.Keys[0].Origin)
+	}
+}
