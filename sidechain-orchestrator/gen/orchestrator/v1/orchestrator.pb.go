@@ -3761,8 +3761,11 @@ type ChainSync struct {
 	MainchainSyncPhase MainchainSyncPhase `protobuf:"varint,10,opt,name=mainchain_sync_phase,json=mainchainSyncPhase,proto3,enum=orchestrator.v1.MainchainSyncPhase" json:"mainchain_sync_phase,omitempty"`
 	// Mainchain tip height the mainchain_sync_phase moves to, 0 when unset.
 	MainchainTipHeight int32 `protobuf:"varint,11,opt,name=mainchain_tip_height,json=mainchainTipHeight,proto3" json:"mainchain_tip_height,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Hash of the tip block, empty when the daemon reports none.
+	// Mainchain and enforcer only.
+	Hash          string `protobuf:"bytes,12,opt,name=hash,proto3" json:"hash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ChainSync) Reset() {
@@ -3849,6 +3852,13 @@ func (x *ChainSync) GetMainchainTipHeight() int32 {
 		return x.MainchainTipHeight
 	}
 	return 0
+}
+
+func (x *ChainSync) GetHash() string {
+	if x != nil {
+		return x.Hash
+	}
+	return ""
 }
 
 type GetDownloadStatusRequest struct {
@@ -6880,7 +6890,7 @@ const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
 	"\fchain_source\x18\x06 \x01(\v2\x1a.orchestrator.v1.ChainSyncR\vchainSourceJ\x04\b\x05\x10\x06R\x0fenforcer_wallet\"u\n" +
 	"\x0fSidechainStatus\x122\n" +
 	"\x04type\x18\x01 \x01(\x0e2\x1e.orchestrator.v1.SidechainTypeR\x04type\x12.\n" +
-	"\x04sync\x18\x02 \x01(\v2\x1a.orchestrator.v1.ChainSyncR\x04sync\"\x89\x03\n" +
+	"\x04sync\x18\x02 \x01(\v2\x1a.orchestrator.v1.ChainSyncR\x04sync\"\x9d\x03\n" +
 	"\tChainSync\x12\x16\n" +
 	"\x06blocks\x18\x01 \x01(\x05R\x06blocks\x12\x18\n" +
 	"\aheaders\x18\x02 \x01(\x05R\aheaders\x12\x12\n" +
@@ -6890,7 +6900,8 @@ const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
 	"\rverified_goal\x18\t \x01(\x05R\fverifiedGoal\x12U\n" +
 	"\x14mainchain_sync_phase\x18\n" +
 	" \x01(\x0e2#.orchestrator.v1.MainchainSyncPhaseR\x12mainchainSyncPhase\x120\n" +
-	"\x14mainchain_tip_height\x18\v \x01(\x05R\x12mainchainTipHeightJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bR\x10peer_best_heightR\x0frejected_branchR\x14refused_branch_start\"\x1a\n" +
+	"\x14mainchain_tip_height\x18\v \x01(\x05R\x12mainchainTipHeight\x12\x12\n" +
+	"\x04hash\x18\f \x01(\tR\x04hashJ\x04\b\x05\x10\x06J\x04\b\x06\x10\aJ\x04\b\a\x10\bR\x10peer_best_heightR\x0frejected_branchR\x14refused_branch_start\"\x1a\n" +
 	"\x18GetDownloadStatusRequest\"Z\n" +
 	"\x19GetDownloadStatusResponse\x12=\n" +
 	"\tdownloads\x18\x01 \x03(\v2\x1f.orchestrator.v1.DownloadStatusR\tdownloads\"\x1c\n" +
