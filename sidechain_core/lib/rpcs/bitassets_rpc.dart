@@ -67,9 +67,6 @@ abstract class BitAssetsRPC extends SidechainRPC {
   @override
   Future<int> getBlockCount();
 
-  /// Get wallet addresses, sorted by base58 encoding
-  Future<List<String>> getWalletAddresses();
-
   /// Get wallet UTXOs
   Future<List<dynamic>> getWalletUTXOs();
 

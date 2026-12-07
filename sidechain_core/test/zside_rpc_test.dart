@@ -273,4 +273,11 @@ void main() {
     expect(isZSideShieldedAddress('tG8idPmC9WdSBYbTBQA95ao97y6'), isFalse);
     expect(isZSideShieldedAddress(''), isFalse);
   });
+
+  test('the wallet addresses join the transparent and the shielded addresses', () async {
+    transport.nodeResults['get_transparent_wallet_addresses'] = ['t1abc'];
+    transport.nodeResults['get_shielded_wallet_addresses'] = ['zs1def'];
+
+    expect(await rpc.getWalletAddresses(), ['t1abc', 'zs1def']);
+  });
 }

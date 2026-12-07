@@ -84,6 +84,17 @@ class AddressProvider extends ChangeNotifier {
     _isFetching = false;
   }
 
+  /// Asks the node for a new deposit address. An error shows in [depositError].
+  Future<void> newDepositAddress() async {
+    try {
+      depositAddress = await rpc.getDepositAddress();
+      _depositError = null;
+    } catch (e) {
+      _depositError = e.toString();
+    }
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _retryTimer?.cancel();

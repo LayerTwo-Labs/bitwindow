@@ -56,9 +56,6 @@ abstract class PhotonRPC extends SidechainRPC {
 
   /// Set seed from mnemonic
   Future<void> setSeedFromMnemonic(String mnemonic);
-
-  /// Get wallet addresses
-  Future<List<String>> getWalletAddresses();
 }
 
 class PhotonLive extends PhotonRPC {
