@@ -73,14 +73,14 @@ class BlockchainProvider extends ChangeNotifier implements NetworkScoped {
   }
 
   /// The mainchain sync fields that listeners read through [syncProvider].
-  (bool?, double?, Timestamp?) _mainchainSync = (null, null, null);
+  (bool?, double?, Timestamp?, String?) _mainchainSync = (null, null, null, null);
 
   /// The mainchain tip that [blocks] were read at. The list changes only with the tip.
-  (double, Timestamp?)? _blocksTip;
+  (double, Timestamp?, String)? _blocksTip;
 
-  (double, Timestamp?)? get _mainchainTip {
+  (double, Timestamp?, String)? get _mainchainTip {
     final info = syncProvider.mainchainSyncInfo;
-    return info == null ? null : (info.progressCurrent, info.lastBlockAt);
+    return info == null ? null : (info.progressCurrent, info.lastBlockAt, info.tipHash);
   }
 
   /// Runs the stream only while the poll would read the list.
@@ -123,7 +123,7 @@ class BlockchainProvider extends ChangeNotifier implements NetworkScoped {
 
   void _onSyncChanged() {
     final info = syncProvider.mainchainSyncInfo;
-    final next = (info?.isSynced, info?.progressCurrent, info?.lastBlockAt);
+    final next = (info?.isSynced, info?.progressCurrent, info?.lastBlockAt, info?.tipHash);
     if (next == _mainchainSync) {
       return;
     }
