@@ -20,6 +20,7 @@ Cheque _check({
   String? swept,
   int cashed = 0,
   int? onCheck,
+  bool sweepConfirmed = false,
 }) => Cheque(
   id: Int64(1),
   address: 'bcrt1qcheck',
@@ -31,6 +32,7 @@ Cheque _check({
   sweptTxid: swept,
   cashedSats: Int64(cashed),
   onCheckSats: Int64(onCheck ?? (swept == null ? (actual ?? 0) - cashed : 0)),
+  sweepConfirmed: sweepConfirmed,
 );
 
 class _WalletAPI extends MockWalletAPI {
@@ -339,7 +341,7 @@ void main() {
     });
   });
 
-  test('the poll reads a funded check until it is swept', () {
+  test('the poll reads a funded check until a block holds its sweep', () {
     fakeAsync((async) {
       wallet.cheques = [
         _check(funded: true, actual: 1000, txids: [_txid]),
@@ -356,6 +358,20 @@ void main() {
       expect(wallet.chainReads, [1]);
       expect(provider.checks.single.sweptTxid, 'swept_externally');
       expect(provider.checks.single.onCheckSats, Int64.ZERO);
+
+      wallet.afterChainRead = [
+        _check(
+          funded: true,
+          actual: 1000,
+          txids: [_txid],
+          swept: 'swept_externally',
+          cashed: 1000,
+          sweepConfirmed: true,
+        ),
+      ];
+      wallet.chainReads.clear();
+      async.elapse(const Duration(seconds: 5));
+      expect(wallet.chainReads, [1]);
 
       wallet.chainReads.clear();
       async.elapse(const Duration(seconds: 11));
