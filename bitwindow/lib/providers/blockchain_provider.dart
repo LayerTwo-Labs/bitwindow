@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bitwindow/providers/peers_provider.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
@@ -278,7 +279,7 @@ class BlockchainProvider extends ChangeNotifier implements NetworkScoped {
 
   /// The text of [error] for the cards. A daemon that boots answers every call
   /// the same way, so that error shows nothing.
-  static String? _shown(Object? error) => error == null || isExpectedBootError(error) ? null : error.toString();
+  static String? _shown(Object? error) => error == null || isExpectedBootError(error) ? null : errorText(error);
 
   void _startFetchTimer() {
     fetch();
@@ -338,7 +339,7 @@ class BlockchainProvider extends ChangeNotifier implements NetworkScoped {
       blocks = [...blocks, ...newBlocks]..sort((a, b) => b.height.compareTo(a.height));
       hasMoreBlocks = hasMore;
     } catch (error) {
-      blocksError = error.toString();
+      blocksError = errorText(error);
     } finally {
       isLoadingMoreBlocks = false;
       notifyListeners();

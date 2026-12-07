@@ -564,8 +564,7 @@ class _BitwindowAPILive implements BitwindowAPI {
       final response = await _client.listRecentTransactions(ListRecentTransactionsRequest()..count = _recentCount);
       return response.transactions;
     } catch (e) {
-      final error = 'could not list unconfirmed transactions: ${extractConnectException(e)}';
-      throw BitwindowException(error);
+      throw BitwindowException(extractConnectException(e));
     }
   }
 
@@ -579,8 +578,7 @@ class _BitwindowAPILive implements BitwindowAPI {
       );
       return (response.recentBlocks, response.hasMore);
     } catch (e) {
-      final error = 'could not list blocks: ${extractConnectException(e)}';
-      throw BitwindowException(error);
+      throw BitwindowException(extractConnectException(e));
     }
   }
 
