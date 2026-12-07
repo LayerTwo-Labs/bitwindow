@@ -911,7 +911,8 @@ func leavesAt(oldest time.Time, window time.Duration) time.Time {
 	return oldest.Add(window + time.Second)
 }
 
-func (s *Server) ListBlocks(ctx context.Context, c *pb.ListBlocksRequest) (*pb.ListBlocksResponse, error) {
+func (s *Server) ListBlocks(ctx context.Context, c *pb.ListBlocksRequest) (_ *pb.ListBlocksResponse, err error) {
+	defer func() { err = coreDownError(err) }()
 	bitcoind, err := s.bitcoind.Get(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("bitcoind: %w", err)
@@ -1047,7 +1048,8 @@ func (s *Server) ListBlocks(ctx context.Context, c *pb.ListBlocksRequest) (*pb.L
 	}, nil
 }
 
-func (s *Server) ListRecentTransactions(ctx context.Context, c *pb.ListRecentTransactionsRequest) (*pb.ListRecentTransactionsResponse, error) {
+func (s *Server) ListRecentTransactions(ctx context.Context, c *pb.ListRecentTransactionsRequest) (_ *pb.ListRecentTransactionsResponse, err error) {
+	defer func() { err = coreDownError(err) }()
 	bitcoind, err := s.bitcoind.Get(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("bitcoind: %w", err)

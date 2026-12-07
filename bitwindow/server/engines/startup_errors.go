@@ -1,6 +1,10 @@
 package engines
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
+)
 
 // bitcoindStartupPatterns are substrings that mean "bitcoind is still booting,
 // not actually broken". -28 is the JSON-RPC code Core returns from any RPC
@@ -63,6 +67,16 @@ func isMissingCookie(errMsg string) bool {
 		}
 	}
 	return false
+}
+
+// coreUnreachableText is the text drivechaind gives a Core call that cannot
+// reach Core. It arrives as a string inside an RPC message.
+var coreUnreachableText = (&wallet.CoreUnreachableError{}).Error()
+
+// IsCoreDown reports whether an RPC failed because Core does not run: no
+// cookie on disk, or no answer on the RPC port.
+func IsCoreDown(errMsg string) bool {
+	return isMissingCookie(errMsg) || strings.Contains(errMsg, coreUnreachableText)
 }
 
 // IsBitcoinCoreStartupError reports whether the error originated from Bitcoin
