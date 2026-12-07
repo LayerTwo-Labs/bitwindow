@@ -829,57 +829,101 @@ func listCoinNewsNewFormat(ctx context.Context, db *sql.DB) ([]CoinNews, error) 
 		if err != nil {
 			return nil, fmt.Errorf("list coin news: %w", err)
 		}
-		if body := codec.FindFirst(tlvs, codec.TLVBody); body != nil {
-			out[t.idx].Content = string(body.Value)
-		}
-		if url := codec.FindFirst(tlvs, codec.TLVURL); url != nil {
-			out[t.idx].URL = string(url.Value)
-		}
-		if subtype := codec.FindFirst(tlvs, codec.TLVSubtype); subtype != nil && len(subtype.Value) > 0 {
-			out[t.idx].Subtype = int32(subtype.Value[0])
-		}
-		if nsfw := codec.FindFirst(tlvs, codec.TLVNSFW); nsfw != nil {
-			out[t.idx].NSFW = len(nsfw.Value) > 0 && nsfw.Value[0] != 0
-		}
+		url, body, _, nsfw, _, subtype := cnstore.ExtractStoryTLV(tlvs)
+		out[t.idx].Content, out[t.idx].URL, out[t.idx].Subtype, out[t.idx].NSFW = body, url, int32(subtype), nsfw
 	}
 	return lo.Filter(out, func(_ CoinNews, i int) bool { return !invalid[i] }), nil
 }
 
 // ListPendingCoinNews returns the stories in the mempool, with the fee the
-// mempool gave. They have no ItemID: a comment needs a confirmed parent.
+// mempool gave and the body of their mempool continuations. They have no
+// ItemID: a comment needs a confirmed parent.
 func ListPendingCoinNews(ctx context.Context, db *sql.DB) ([]CoinNews, error) {
 	rows, err := listPendingOPReturns(ctx, db)
 	if err != nil {
 		return nil, fmt.Errorf("list pending coin news: %w", err)
 	}
 
-	var out []CoinNews
+	type pendingStory struct {
+		row   OPReturn
+		story *codec.Story
+	}
+	var stories []pendingStory
+	chunks := map[codec.ItemID]map[byte][]byte{}
 	for _, row := range rows {
 		_, msg, err := codec.DecodeMessage(row.Data)
 		if err != nil {
 			continue
 		}
-		story, ok := msg.(*codec.Story)
-		if !ok || strings.TrimSpace(story.Headline) == "" {
-			continue
+		switch m := msg.(type) {
+		case *codec.Story:
+			if strings.TrimSpace(m.Headline) != "" {
+				stories = append(stories, pendingStory{row: row, story: m})
+			}
+		case *codec.Continuation:
+			if chunks[m.Head] == nil {
+				chunks[m.Head] = map[byte][]byte{}
+			}
+			// The first seen chunk of a seq wins, as the index keeps the first.
+			if _, found := chunks[m.Head][m.Seq]; !found {
+				chunks[m.Head][m.Seq] = m.Chunk
+			}
 		}
-		url, body, _, nsfw, _, subtype := cnstore.ExtractStoryTLV(story.TLVs)
+	}
+
+	out := make([]CoinNews, 0, len(stories))
+	for _, s := range stories {
+		tlvs, err := pendingStoryTLVs(s.row, s.story, chunks)
+		if err != nil {
+			return nil, fmt.Errorf("list pending coin news: %w", err)
+		}
+		url, body, _, nsfw, _, subtype := cnstore.ExtractStoryTLV(tlvs)
 		out = append(out, CoinNews{
-			ID:        row.ID,
-			Topic:     TopicID(story.Topic),
-			Headline:  story.Headline,
+			ID:        s.row.ID,
+			Topic:     TopicID(s.story.Topic),
+			Headline:  s.story.Headline,
 			Content:   body,
-			Fee:       row.Fee,
+			Fee:       s.row.Fee,
 			URL:       url,
 			Subtype:   int32(subtype),
 			NSFW:      nsfw,
-			TxID:      row.TxID,
-			Vout:      uint32(row.Vout),
+			TxID:      s.row.TxID,
+			Vout:      uint32(s.row.Vout),
 			Pending:   true,
-			CreatedAt: row.CreatedAt,
+			CreatedAt: s.row.CreatedAt,
 		})
 	}
 	return out, nil
+}
+
+// pendingStoryTLVs joins the mempool chunks of a pending story to its own TLVs.
+// It uses the chunks from seq 0 up to the first gap. While a chunk is still
+// missing, the joined bytes can end in a cut TLV: then the story shows its own TLVs.
+func pendingStoryTLVs(row OPReturn, story *codec.Story, chunks map[codec.ItemID]map[byte][]byte) ([]codec.TLV, error) {
+	id, err := cnstore.ItemIDOf(row.TxID, uint32(row.Vout))
+	if err != nil {
+		return nil, err
+	}
+	var parts [][]byte
+	for seq := 0; seq <= 0xff; seq++ {
+		chunk, found := chunks[id][byte(seq)]
+		if !found {
+			break
+		}
+		parts = append(parts, chunk)
+	}
+	if len(parts) == 0 {
+		return story.TLVs, nil
+	}
+	raw, err := codec.SerialiseTLVs(story.TLVs)
+	if err != nil {
+		return nil, fmt.Errorf("serialise story tlvs: %w", err)
+	}
+	tlvs, err := cnstore.JoinChunks(story.TLVs, raw, parts)
+	if errors.Is(err, cnstore.ErrInvalidContinuation) {
+		return story.TLVs, nil
+	}
+	return tlvs, err
 }
 
 // ListPendingComments returns the signed comments in the mempool, the first seen first.
