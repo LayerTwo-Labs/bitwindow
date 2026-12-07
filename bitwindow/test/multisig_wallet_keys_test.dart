@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:bitwindow/models/multisig_group.dart';
 import 'package:bitwindow/models/multisig_transaction.dart';
 import 'package:bitwindow/pages/wallet/wallet_multisig_lounge.dart';
+import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/multisig_provider.dart';
 import 'package:bitwindow/widgets/create_multisig_modal.dart';
 import 'package:connectrpc/connect.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -58,6 +60,9 @@ class _FakeLounge implements OrchestratorMultisigLoungeRPC {
   Completer<void>? hold;
   int alphaLookups = 0;
 
+  /// When set, the next lookup waits for it.
+  Completer<void>? holdNext;
+
   @override
   Future<mlpb.FindWalletKeysResponse> findWalletKeys({
     required mlpb.GroupData group,
@@ -66,6 +71,9 @@ class _FakeLounge implements OrchestratorMultisigLoungeRPC {
     if (walletId == 'alpha' && ++alphaLookups > 1) {
       await hold?.future;
     }
+    final next = holdNext;
+    holdNext = null;
+    await next?.future;
     return mlpb.FindWalletKeysResponse(
       walletKeyIndices: [if (owned[walletId] != null) owned[walletId]!],
     );
@@ -102,6 +110,14 @@ class _FakeBitwindow extends MockAPI {
 
   @override
   MultisigAPI get multisig => _multisig;
+}
+
+class _FakeHd extends ChangeNotifier implements HDWalletProvider {
+  @override
+  bool get isInitialized => false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 final _group = MultisigGroup(
@@ -235,5 +251,31 @@ void main() {
 
     expect(model.multisigGroups.map((g) => g.name), containsAll(['Shared', 'New']));
     model.dispose();
+  });
+
+  testWidgets('a read that a newer read overtakes keeps the lounge on screen', (tester) async {
+    GetIt.I.registerSingleton<HDWalletProvider>(_FakeHd());
+    await tester.pumpSailPage(const MultisigLoungeTab());
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('Shared'), findsWidgets);
+
+    final older = Completer<void>();
+    final newer = Completer<void>();
+    orchestrator.multisigLounge.holdNext = older;
+    reader.switchTo('beta');
+    await tester.pump();
+    orchestrator.multisigLounge.holdNext = newer;
+    reader.switchTo('alpha');
+    await tester.pump();
+
+    older.complete();
+    await tester.pump();
+    expect(find.text('Multisig Groups'), findsWidgets);
+
+    newer.complete();
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
   });
 }
