@@ -405,13 +405,16 @@ type CoinNews struct {
 	TopicName string
 	Headline  string
 	Content   string
-	Fee       btcutil.Amount
-	ItemID    string // hex-encoded 12-byte ItemID; comment parent
-	URL       string // optional link (TLV §10)
-	Subtype   int32  // 0=link,1=text,2=ask,3=show,4=poll,5=job
-	NSFW      bool
-	TxID      string
-	Vout      uint32
+	// HeadBody is the body TLV of the story output alone, with no continuation chunk.
+	// The comment rules of spec §7.1 count only it.
+	HeadBody string
+	Fee      btcutil.Amount
+	ItemID   string // hex-encoded 12-byte ItemID; comment parent
+	URL      string // optional link (TLV §10)
+	Subtype  int32  // 0=link,1=text,2=ask,3=show,4=poll,5=job
+	NSFW     bool
+	TxID     string
+	Vout     uint32
 	// Outdated is true for a story older than the retention of its topic.
 	Outdated bool
 	// Pending is true for a story in the mempool.
@@ -796,6 +799,7 @@ func listCoinNewsNewFormat(ctx context.Context, db *sql.DB) ([]CoinNews, error) 
 			TopicName:   row.TopicName,
 			Headline:    row.Headline,
 			Content:     row.Content,
+			HeadBody:    row.Content,
 			Fee:         row.Fee,
 			ItemID:      row.ItemID,
 			URL:         row.URL,
@@ -878,11 +882,13 @@ func ListPendingCoinNews(ctx context.Context, db *sql.DB) ([]CoinNews, error) {
 			return nil, fmt.Errorf("list pending coin news: %w", err)
 		}
 		url, body, _, nsfw, _, subtype := cnstore.ExtractStoryTLV(tlvs)
+		_, headBody, _, _, _, _ := cnstore.ExtractStoryTLV(s.story.TLVs)
 		out = append(out, CoinNews{
 			ID:        s.row.ID,
 			Topic:     TopicID(s.story.Topic),
 			Headline:  s.story.Headline,
 			Content:   body,
+			HeadBody:  headBody,
 			Fee:       s.row.Fee,
 			URL:       url,
 			Subtype:   int32(subtype),

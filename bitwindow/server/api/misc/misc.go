@@ -480,7 +480,7 @@ func (s *Server) ListCoinNews(ctx context.Context, req *miscv1.ListCoinNewsReque
 		story := coinNewsToProto(n, 0)
 		rule, found := rules[n.ItemID]
 		if !found {
-			rule = codec.StoryRules{Headline: n.Headline, Body: n.Content}
+			rule = codec.StoryRules{Headline: n.Headline, Body: n.HeadBody}
 		}
 		story.MaxCommentChars = int32(rule.MaxCommentLen())
 		story.Reactions = lo.Map(reactions[n.ItemID], func(r cnstore.Reaction, _ int) *miscv1.Reaction {

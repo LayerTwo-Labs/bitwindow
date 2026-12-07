@@ -256,3 +256,36 @@ func TestService_NewsShowsAtOnce(t *testing.T) {
 		assert.True(t, thread.Comments[0].Pending)
 	})
 }
+
+func TestService_PendingChunkedStory(t *testing.T) {
+	t.Parallel()
+	db := database.Test(t)
+	topic := validTopicID()
+	seedCurrentTopic(t, t.Context(), db, topic, "Topic", 50)
+	orch := mocks.NewMockWalletManagerServiceClient(gomock.NewController(t))
+	apitests.ExpectOrchestratorReads(orch)
+	cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(orch)))
+
+	headTxID := strings.Repeat("cd", 32)
+	head, err := opreturns.EncodeNewsMessageNewFormat(topic, "Chunked story", "")
+	require.NoError(t, err)
+	headID, err := cnstore.ItemIDOf(headTxID, 0)
+	require.NoError(t, err)
+	body := "A body that comes in a continuation."
+	tlv, err := coinnews.SerialiseTLVs([]coinnews.TLV{{Tag: coinnews.TLVBody, Value: []byte(body)}})
+	require.NoError(t, err)
+	chunk, err := coinnews.EncodeContinuation(coinnews.Continuation{Head: headID, Seq: 0, Chunk: tlv})
+	require.NoError(t, err)
+	require.NoError(t, opreturns.Persist(t.Context(), db, []opreturns.OPReturn{
+		{TxID: headTxID, Data: head, Fee: btcutil.Amount(3000)},
+		{TxID: strings.Repeat("ce", 32), Data: chunk, Fee: btcutil.Amount(3000)},
+	}))
+
+	news, err := cli.ListCoinNews(t.Context(), &miscv1.ListCoinNewsRequest{})
+	require.NoError(t, err)
+	require.Len(t, news.CoinNews, 1)
+	story := news.CoinNews[0]
+	assert.True(t, story.Pending)
+	assert.Equal(t, body, story.Content)
+	assert.EqualValues(t, len("Chunked story"), story.MaxCommentChars, "spec §7.1 counts only the body of the story output")
+}
