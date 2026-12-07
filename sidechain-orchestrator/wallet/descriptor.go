@@ -150,6 +150,9 @@ func parseKeyExprKind(expr string) (DescriptorKey, ScriptKind, bool, error) {
 		}
 		origin = expr[1:end]
 		expr = expr[end+1:]
+		if _, _, ok := parseOrigin(origin); !ok {
+			return DescriptorKey{}, 0, false, fmt.Errorf("key origin [%s] must be an 8-character hex fingerprint and a derivation path", origin)
+		}
 	}
 
 	keyToken := expr
