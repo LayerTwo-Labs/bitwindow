@@ -1103,6 +1103,25 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// HasElectrumTransaction says whether the chain holds a transaction, in a
+  /// block or in the mempool.
+  Future<walletmanagerv1walletmanager.HasElectrumTransactionResponse> hasElectrumTransaction(
+    walletmanagerv1walletmanager.HasElectrumTransactionRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.hasElectrumTransaction,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   Future<walletmanagerv1walletmanager.BroadcastElectrumTransactionResponse> broadcastElectrumTransaction(
     walletmanagerv1walletmanager.BroadcastElectrumTransactionRequest input, {
     connect.Headers? headers,

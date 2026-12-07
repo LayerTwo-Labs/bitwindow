@@ -495,6 +495,15 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.GetAddressSpendsResponse.new,
   );
 
+  /// HasElectrumTransaction says whether the chain holds a transaction, in a
+  /// block or in the mempool.
+  static const hasElectrumTransaction = connect.Spec(
+    '/$name/HasElectrumTransaction',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.HasElectrumTransactionRequest.new,
+    walletmanagerv1walletmanager.HasElectrumTransactionResponse.new,
+  );
+
   static const broadcastElectrumTransaction = connect.Spec(
     '/$name/BroadcastElectrumTransaction',
     connect.StreamType.unary,

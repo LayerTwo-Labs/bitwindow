@@ -1021,6 +1021,8 @@ message AddressSpentOutput {
   int32 vout = 2;
   int64 value_sats = 3;
   string spent_by_txid = 4;
+  // Block that confirmed the spending transaction, 0 while it is unconfirmed.
+  uint32 spent_by_height = 5;
 }
 
 message GetAddressSpendsResponse {

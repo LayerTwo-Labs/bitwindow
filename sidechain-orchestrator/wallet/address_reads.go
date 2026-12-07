@@ -89,6 +89,8 @@ type SpentOutput struct {
 	Vout      int
 	ValueSats int64
 	SpentBy   string
+	// SpentByHeight is the block that confirmed SpentBy, 0 while it is unconfirmed.
+	SpentByHeight uint32
 }
 
 // AddressSpends lists each output of address that a transaction spends,
@@ -107,7 +109,13 @@ func (p *ElectrumBackend) AddressSpends(ctx context.Context, address string) ([]
 			if in.Prevout == nil || in.Prevout.ScriptPubKeyAddress != address {
 				continue
 			}
-			spent = append(spent, SpentOutput{TxID: in.TxID, Vout: in.Vout, ValueSats: in.Prevout.Value, SpentBy: tx.TxID})
+			spent = append(spent, SpentOutput{
+				TxID:          in.TxID,
+				Vout:          in.Vout,
+				ValueSats:     in.Prevout.Value,
+				SpentBy:       tx.TxID,
+				SpentByHeight: uint32(heightFor(tx.Status)),
+			})
 		}
 	}
 	return spent, nil
