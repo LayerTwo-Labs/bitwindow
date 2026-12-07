@@ -444,6 +444,36 @@ void main() {
     hold.complete();
   });
 
+  test('the next wallet reads at once while a read of the last one hangs', () async {
+    wallet.listHold = Completer<void>().future;
+    unawaited(provider.fetch());
+    await pumpEventQueue();
+    expect(wallet.listCalls, 1);
+
+    wallet.listHold = null;
+    wallet.entries = [wmpb.TransactionEntry(txid: 'next', amountSats: Int64(5))];
+    reader.select('wallet-2');
+    await pumpEventQueue();
+
+    expect(wallet.listCalls, greaterThan(1));
+    expect(provider.walletTransactions.map((t) => t.txid), ['next']);
+    expect(provider.initialized, isTrue);
+  });
+
+  test('a read of a cleared wallet that ends with no newer read reads again', () async {
+    final hold = Completer<void>();
+    wallet.listHold = hold.future;
+    unawaited(provider.fetch());
+    await pumpEventQueue();
+    wallet.listHold = null;
+    provider.clear();
+    final calls = wallet.listCalls;
+    hold.complete();
+    await pumpEventQueue();
+
+    expect(wallet.listCalls, greaterThan(calls));
+  });
+
   test('a list read of the last wallet never shows in the next one', () async {
     final hold = Completer<void>();
     final unspent = Completer<void>();
