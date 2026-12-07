@@ -11,6 +11,7 @@ import 'package:bitwindow/pages/sidechain_activation_management_page.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/widgets/fast_withdrawal_tab.dart';
 import 'package:bitwindow/widgets/network_unavailable_body.dart';
@@ -21,6 +22,7 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sidechain_core/providers/binaries/app_run_host.dart';
+import 'package:sail_ui/pages/router.gr.dart' show BitcoinConfEditorRoute;
 import 'package:sail_ui/sail_ui.dart';
 
 /// The Sidechains tab: the slot table, or one chain inside BitWindow.
@@ -81,7 +83,7 @@ class SidechainsTab extends ViewModelWidget<SidechainsViewModel> {
               ],
             ),
           )
-        : const SidechainsOverview();
+        : const SidechainsList(smallVersion: false);
 
     if (hashWarning == null) {
       return mainContent;
@@ -94,25 +96,6 @@ class SidechainsTab extends ViewModelWidget<SidechainsViewModel> {
       children: [
         _HashMismatchBanner(names: hashWarning),
         Expanded(child: mainContent),
-      ],
-    );
-  }
-}
-
-/// The slot table, and the panel of the selected sidechain at its right.
-class SidechainsOverview extends ViewModelWidget<SidechainsViewModel> {
-  const SidechainsOverview({super.key});
-
-  @override
-  Widget build(BuildContext context, SidechainsViewModel viewModel) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Expanded(child: SidechainsList(smallVersion: false)),
-        if (viewModel.selectedSidechain != null) ...[
-          const SizedBox(width: SailStyleValues.padding12),
-          const SidechainPanel(),
-        ],
       ],
     );
   }
@@ -230,6 +213,10 @@ class _L1RequiredCard extends ViewModelWidget<SidechainsViewModel> {
               stopDaemon: NodeModeProvider.runsLocalBackends ? () => viewModel.stopDaemon(Enforcer()) : null,
               navigateToLogs: viewModel.navigateToLogs,
             ),
+            if (gate == L1Gate.stopped && NodeModeProvider.runsLocalBackends) ...[
+              const SailSpacing(SailStyleValues.padding16),
+              _ConnectionActions(onRetry: viewModel.restartL1),
+            ],
             if (gate == L1Gate.stopped &&
                 NodeModeProvider.runsLocalBackends &&
                 SailStyleValues.phoneLayout(context)) ...[
@@ -255,6 +242,43 @@ class _L1RequiredCard extends ViewModelWidget<SidechainsViewModel> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The two ways out of a failed mainchain connection.
+class _ConnectionActions extends StatelessWidget {
+  final Future<void> Function() onRetry;
+
+  const _ConnectionActions({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: SailStyleValues.padding08,
+      runSpacing: SailStyleValues.padding08,
+      children: [
+        SailButton(
+          key: const ValueKey('retry_connection'),
+          label: 'Retry connection',
+          variant: ButtonVariant.outline,
+          onPressed: () async {
+            try {
+              await onRetry();
+            } catch (error) {
+              if (context.mounted) {
+                showSailToast(context, 'Could not retry the connection: $error', variant: SailToastVariant.destructive);
+              }
+            }
+          },
+        ),
+        SailButton(
+          key: const ValueKey('reconfigure_mainchain'),
+          label: 'Reconfigure mainchain connection',
+          variant: ButtonVariant.outline,
+          onPressed: () async => GetIt.I.get<AppRouter>().push(BitcoinConfEditorRoute()),
+        ),
+      ],
     );
   }
 }
@@ -357,16 +381,30 @@ class SidechainsList extends ViewModelWidget<SidechainsViewModel> {
     );
     final addRemove = SailButton(
       label: 'Add or remove',
-      variant: ButtonVariant.ghost,
+      variant: ButtonVariant.outline,
       onPressed: viewModel.sidechainManagementUnavailable
           ? null
           : () => showSidechainActivationManagementModal(context),
     );
-    final table = SailSkeletonizer(
+    final cardError = viewModel._enforcerRPC.initializingBinary ? null : error;
+    final skeleton = SailSkeletonizer(
       description: 'Waiting for enforcer to become available..',
       enabled: viewModel.loading,
       child: const SidechainsTable(),
     );
+    final table = cardError == null
+        ? skeleton
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: phone ? MainAxisSize.min : MainAxisSize.max,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: SailStyleValues.padding12),
+                child: _ConnectionActions(onRetry: viewModel.refetchSidechains),
+              ),
+              if (phone) skeleton else Expanded(child: skeleton),
+            ],
+          );
 
     return SailCard(
       title: 'Sidechains',
@@ -376,16 +414,32 @@ class SidechainsList extends ViewModelWidget<SidechainsViewModel> {
           : viewModel.canStartSidechains
           ? null
           : 'This platform has no sidechain build.',
-      error: viewModel._enforcerRPC.initializingBinary ? null : error,
+      error: cardError,
       bottomPadding: false,
       widgetHeaderEnd: smallVersion || phone
           ? null
           : Row(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 SizedBox(width: 200, child: search),
                 const SizedBox(width: SailStyleValues.padding12),
                 addRemove,
+                const SizedBox(width: SailStyleValues.padding12),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SailText.secondary12('Open sidechains'),
+                    const SizedBox(height: SailStyleValues.padding04),
+                    SailSegments(
+                      key: const ValueKey('open_sidechains_toggle'),
+                      labels: const ['In BitWindow', 'In a separate window'],
+                      activeIndex: viewModel.openInWindow ? 1 : 0,
+                      onSelect: (index) => unawaited(viewModel.setOpenInWindow(context, index == 1)),
+                    ),
+                  ],
+                ),
               ],
             ),
       child: phone && !smallVersion
@@ -523,7 +577,7 @@ const EdgeInsets _cellPadding = EdgeInsets.symmetric(horizontal: SailStyleValues
 /// Height of the deposits and withdrawals tabs under the slot table on a phone.
 const double _phoneDepositsHeight = 280;
 
-/// The slot table. A row click selects the sidechain for the panel.
+/// The slot table, with the actions of each sidechain in its row.
 class SidechainsTable extends ViewModelWidget<SidechainsViewModel> {
   const SidechainsTable({super.key});
 
@@ -540,6 +594,7 @@ class SidechainsTable extends ViewModelWidget<SidechainsViewModel> {
     final textScale = max(1.0, MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 2).scale(12) / 12);
     final rowHeight = 48 * textScale;
     final walletHeaderWidth = _walletHeaderWidth(context, viewModel.loadedWallet);
+    final actionsWidth = _actionsWidth(viewModel, rows) * textScale;
 
     final table = ListenableBuilder(
       listenable: formatter,
@@ -549,7 +604,7 @@ class SidechainsTable extends ViewModelWidget<SidechainsViewModel> {
         shrinkWrap: phone,
         phoneColumns: const [0, 1, 3],
         resizableColumns: false,
-        minColumnWidths: {4: walletHeaderWidth},
+        minColumnWidths: {4: walletHeaderWidth, 5: actionsWidth},
         headerBuilder: (context) => [
           SailTableHeaderCell(
             name: 'Slot',
@@ -565,11 +620,12 @@ class SidechainsTable extends ViewModelWidget<SidechainsViewModel> {
             sortable: false,
           ),
           _LoadedWalletHeader(wallet: viewModel.loadedWallet),
+          const SailTableHeaderCell(name: '', sortable: false),
         ],
         rowBuilder: (context, row, selected) => switch (rows[row]) {
-          SlotRow(:final slot) => _slotCells(context, viewModel, formatter, slot),
-          final GroupLabelRow label => _labelCells(context, label),
-          final EmptySlotsRow empty => _emptySlotsCells(context, empty),
+          SlotRow(:final slot) => _slotCells(context, viewModel, formatter, slot, actionsWidth),
+          final GroupLabelRow label => _labelCells(context, label, actionsWidth),
+          final EmptySlotsRow empty => _emptySlotsCells(context, empty, actionsWidth),
         },
         rowCount: rows.length,
         emptyPlaceholder: 'No active sidechains',
@@ -590,15 +646,18 @@ class SidechainsTable extends ViewModelWidget<SidechainsViewModel> {
           }
           viewModel.selectSlot(slot);
         },
-        onRowTap: phone
-            ? (rowId) {
-                final slot = int.tryParse(rowId);
-                final sidechain = slot == null ? null : viewModel.sidechains[slot];
-                if (slot != null && sidechain != null) {
-                  unawaited(showDepositModal(context, slot, sidechain.info.title));
-                }
-              }
-            : null,
+        onRowTap: (rowId) {
+          final slot = int.tryParse(rowId);
+          final sidechain = slot == null ? null : viewModel.sidechains[slot];
+          if (slot == null || sidechain == null) {
+            return;
+          }
+          if (phone) {
+            unawaited(showDepositModal(context, slot, sidechain.info.title));
+            return;
+          }
+          unawaited(viewModel.openSlot(slot));
+        },
         onDoubleTap: (rowId) {
           final slot = int.tryParse(rowId);
           final sidechain = slot == null ? null : viewModel.sidechains[slot];
@@ -623,6 +682,23 @@ class SidechainsTable extends ViewModelWidget<SidechainsViewModel> {
     return table;
   }
 
+  double _actionsWidth(SidechainsViewModel viewModel, List<SidechainTableRow> rows) {
+    var width = 112.0;
+    for (final row in rows) {
+      if (row is! SlotRow || viewModel.sidechains[row.slot] == null) {
+        continue;
+      }
+      final sidechain = viewModel.sidechainForSlot(row.slot);
+      if (sidechain == null) {
+        continue;
+      }
+      if (viewModel._binaryProvider.isInitializing(sidechain) || viewModel._binaryProvider.isStopping(sidechain)) {
+        width = 148;
+      }
+    }
+    return width;
+  }
+
   double _walletHeaderWidth(BuildContext context, WalletData? wallet) {
     final painter = TextPainter(
       text: TextSpan(
@@ -640,7 +716,13 @@ class SidechainsTable extends ViewModelWidget<SidechainsViewModel> {
     return min(width, 200);
   }
 
-  List<Widget> _slotCells(BuildContext context, SidechainsViewModel viewModel, FormatterProvider formatter, int slot) {
+  List<Widget> _slotCells(
+    BuildContext context,
+    SidechainsViewModel viewModel,
+    FormatterProvider formatter,
+    int slot,
+    double actionsWidth,
+  ) {
     final colors = context.sailTheme.colors;
     final phone = SailStyleValues.phoneLayout(context);
     final overview = viewModel.sidechains[slot];
@@ -668,6 +750,7 @@ class SidechainsTable extends ViewModelWidget<SidechainsViewModel> {
         const SailTableCell(value: '', padding: _cellPadding, hugContent: true),
         const SailTableCell(value: '', padding: _cellPadding, hugContent: true),
         const SailTableCell(value: '', padding: _cellPadding, hugContent: true),
+        SailTableCell(value: '', width: actionsWidth),
       ];
     }
 
@@ -704,15 +787,11 @@ class SidechainsTable extends ViewModelWidget<SidechainsViewModel> {
               )
             : null,
       ),
+      _statusCell(context, viewModel, binary, status),
       SailTableCell(
-        value: status == null ? '' : '${status.label}  ${status.detail ?? ''}',
-        padding: _cellPadding,
-        hugContent: true,
-        child: status == null ? null : SidechainStatusCell(status: status),
-      ),
-      SailTableCell(
-        value: phoneHistoryAmount(balanceSats, unit),
-        secondaryValue: phone ? null : unit.symbol,
+        value: phone
+            ? phoneHistoryAmount(balanceSats, unit)
+            : '${phoneHistoryAmount(balanceSats, unit)} ${unit.symbol}',
         padding: _cellPadding,
         hugContent: !phone,
         fill: phone,
@@ -733,34 +812,85 @@ class SidechainsTable extends ViewModelWidget<SidechainsViewModel> {
               ),
             ],
           ),
-          null => null,
+          null => phone ? null : _AmountWithUnit(amount: phoneHistoryAmount(balanceSats, unit), unit: unit.symbol),
         },
       ),
       SailTableCell(
-        value: yourAmount ?? '—',
-        secondaryValue: yourAmount == null ? null : unit.symbol,
+        value: yourAmount == null ? '—' : '$yourAmount ${unit.symbol}',
         padding: _cellPadding,
         hugContent: true,
         alignment: Alignment.centerRight,
         textColor: yourAmount == null ? colors.textSecondary : colors.text,
-        child: yourBalance == null || yourBalance.pending == 0
-            ? null
-            : SailTooltip(
-                message: 'Pending ${formatter.formatBTC(yourBalance.pending)}',
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    SailText.primary13(yourAmount!, color: colors.text),
-                    SailText.secondary12(unit.symbol),
-                  ],
-                ),
-              ),
+        child: switch (yourAmount) {
+          null => null,
+          final amount when yourBalance != null && yourBalance.pending != 0 => SailTooltip(
+            message: 'Pending ${formatter.formatBTC(yourBalance.pending)}',
+            child: _AmountWithUnit(amount: amount, unit: unit.symbol),
+          ),
+          final amount => _AmountWithUnit(amount: amount, unit: unit.symbol),
+        },
+      ),
+      SailTableCell(
+        value: '',
+        width: actionsWidth,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: SailStyleValues.padding12),
+        child: _SidechainActions(viewModel: viewModel, slot: slot),
       ),
     ];
   }
 
-  List<Widget> _labelCells(BuildContext context, GroupLabelRow label) => [
+  Widget _statusCell(BuildContext context, SidechainsViewModel viewModel, Sidechain? binary, SidechainStatus? status) {
+    final orange = SailTheme.of(context).colors.orange;
+    final progress = binary == null ? null : viewModel._downloadProgressFor(binary);
+    if (binary != null && progress != null) {
+      final verb = binary.isDownloaded ? 'Updating' : 'Downloading';
+      final tooltip = progress.mbTotal > 0
+          ? '$verb ${binary.name}\n'
+                'Progress: ${formatDataSizeFromMB(progress.mbDownloaded.toDouble())}\n'
+                'Size: ${formatDataSizeFromMB(progress.mbTotal.toDouble())}'
+          : '$verb ${binary.name}\n'
+                '${formatDataSizeFromMB(progress.mbDownloaded.toDouble())} so far (size unknown)';
+      return SailTableCell(
+        value: verb,
+        leadingWidth: _statusBarWidth + 2 * SailStyleValues.padding08 + 32,
+        padding: _cellPadding,
+        hugContent: true,
+        child: _ActionProgress(
+          key: ValueKey('${verb.toLowerCase()}_slot_${binary.slot}_${binary.name}'),
+          label: verb,
+          width: _statusBarWidth,
+          current: progress.mbDownloaded.toDouble(),
+          goal: progress.mbTotal > 0 ? progress.mbTotal.toDouble() : 0,
+          color: orange,
+          tooltip: tooltip,
+        ),
+      );
+    }
+    if (binary != null && binary.updateAvailable) {
+      return SailTableCell(
+        value: 'Update available',
+        padding: _cellPadding,
+        hugContent: true,
+        child: SailButton(
+          key: ValueKey('update_slot_${binary.slot}_${binary.name}'),
+          label: 'Update available',
+          variant: ButtonVariant.link,
+          textColor: orange,
+          padding: EdgeInsets.zero,
+          onPressed: () => viewModel.update(context, binary),
+        ),
+      );
+    }
+    return SailTableCell(
+      value: status == null ? '' : '${status.label}  ${status.detail ?? ''}',
+      padding: _cellPadding,
+      hugContent: true,
+      child: status == null ? null : SidechainStatusCell(status: status),
+    );
+  }
+
+  List<Widget> _labelCells(BuildContext context, GroupLabelRow label, double actionsWidth) => [
     SailTableCell(
       value: '',
       width: SailStyleValues.phoneLayout(context) ? _phoneSlotColumnWidth : _slotColumnWidth,
@@ -779,9 +909,10 @@ class SidechainsTable extends ViewModelWidget<SidechainsViewModel> {
     const SailTableCell(value: '', padding: _cellPadding, hugContent: true),
     const SailTableCell(value: '', padding: _cellPadding, hugContent: true),
     const SailTableCell(value: '', padding: _cellPadding, hugContent: true),
+    SailTableCell(value: '', width: actionsWidth),
   ];
 
-  List<Widget> _emptySlotsCells(BuildContext context, EmptySlotsRow row) {
+  List<Widget> _emptySlotsCells(BuildContext context, EmptySlotsRow row, double actionsWidth) {
     final colors = context.sailTheme.colors;
     final phone = SailStyleValues.phoneLayout(context);
     final count = row.slots.length;
@@ -813,10 +944,11 @@ class SidechainsTable extends ViewModelWidget<SidechainsViewModel> {
       const SailTableCell(value: '', padding: _cellPadding, fill: true),
       const SailTableCell(value: '', padding: _cellPadding, hugContent: true),
       const SailTableCell(value: '', padding: _cellPadding, hugContent: true),
+      const SailTableCell(value: '', padding: _cellPadding, hugContent: true),
       SailTableCell(
         value: '',
-        padding: _cellPadding,
-        hugContent: true,
+        width: actionsWidth,
+        padding: const EdgeInsets.only(right: SailStyleValues.padding12),
         alignment: Alignment.centerRight,
         child: KeyedSubtree(
           key: const ValueKey('empty_slots_chevron'),
@@ -841,7 +973,7 @@ String? sidechainVersionLabel(Binary chain) {
   return 'v$version';
 }
 
-/// A square in the brand color of [chain] with its icon. A null chain, as in a slot with no binary, draws a grey tile.
+/// A grey square with the icon of [chain].
 class SidechainIconTile extends StatelessWidget {
   final Binary? chain;
   final double size;
@@ -868,34 +1000,31 @@ class SidechainIconTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final chain = this.chain;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: chain == null ? theme.colors.secondaryButtonBackground : chain.color,
+        color: emptySlots ? theme.colors.secondaryButtonBackground : theme.colors.backgroundSecondary,
         borderRadius: theme.chrome.radius,
       ),
       child: SailSVG.fromAsset(
         emptySlots ? SailSVGAsset.boxes : iconFor(chain),
         width: size / 2,
         height: size / 2,
-        color: chain == null ? theme.colors.text : const Color(0xFFFFFFFF),
+        color: emptySlots ? theme.colors.text : theme.colors.textSecondary,
       ),
     );
   }
 }
 
-/// The state of a sidechain node, for the Status column and the panel.
+/// The state of a sidechain node, for the Status column.
 class SidechainStatus {
   final String label;
   final String? detail;
   final SailStatusTone tone;
 
   const SidechainStatus(this.label, {this.detail, this.tone = SailStatusTone.neutral});
-
-  String get pillLabel => detail == null ? label : '$label · $detail';
 }
 
 /// A status dot, the state and its detail under it.
@@ -931,245 +1060,52 @@ class SidechainStatusCell extends StatelessWidget {
   }
 }
 
-/// The detail card of the selected sidechain.
-class SidechainPanel extends ViewModelWidget<SidechainsViewModel> {
-  const SidechainPanel({super.key});
+/// Opens the withdrawal admin with [slot] selected.
+Future<void> openWithdrawalAdmin(int slot) async {
+  await GetIt.I.get<AppRouter>().push(M4ExplorerRoute(initialSlot: slot));
+}
+
+Future<void> showSidechainDetails(BuildContext context, ListSidechainsResponse_Sidechain info) {
+  return showThemedDialog<void>(
+    context: context,
+    builder: (context) => SidechainDetailsDialog(info: info),
+  );
+}
+
+/// The fields of a sidechain as its proposal declared them.
+class SidechainDetailsDialog extends StatelessWidget {
+  final ListSidechainsResponse_Sidechain info;
+
+  const SidechainDetailsDialog({super.key, required this.info});
 
   @override
-  Widget build(BuildContext context, SidechainsViewModel viewModel) {
-    final slot = viewModel.selectedIndex;
-    final overview = slot == null ? null : viewModel.sidechains[slot];
-    if (slot == null || overview == null) {
-      return const SizedBox.shrink();
-    }
-    final formatter = GetIt.I<FormatterProvider>();
-    final binary = viewModel.sidechainForSlot(slot);
-    final title = overview.info.title;
-    final wallet = viewModel.loadedWallet;
-    final balance = viewModel.yourBalance(slot);
-    final status = viewModel.statusFor(slot);
-    final primary = viewModel.primaryAction(context, slot);
-    final version = binary == null ? null : sidechainVersionLabel(binary);
-    final bundle = overview.withdrawals.firstOrNull;
+  Widget build(BuildContext context) {
+    Widget hash(String label, String value) => SailDetailLine.child(
+      label: label,
+      trailing: CopyButton(text: value),
+      child: SelectionArea(
+        child: SailText.primary13(value, monospace: true, textAlign: TextAlign.end, maxLines: 1),
+      ),
+    );
 
-    return SailSidePanel(
-      key: ValueKey('sidechain_panel_$slot'),
-      title: title,
-      lead: SidechainIconTile(chain: binary),
-      menuItems: () => viewModel.menuItems(context, slot),
-      onClose: () async => viewModel.clearSelection(),
-      child: ListenableBuilder(
-        listenable: formatter,
-        builder: (context, _) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SailText.secondary12(wallet == null ? 'In $title' : 'In $title, ${wallet.name}'),
-            const SizedBox(height: 2),
-            SailText.primary24(balance == null ? '—' : formatter.formatBTC(balance.confirmed), bold: true),
-            if (balance != null && balance.pending != 0)
-              SailText.secondary13('Pending ${formatter.formatBTC(balance.pending)}'),
-            if (status != null) ...[
-              const SizedBox(height: SailStyleValues.padding12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: SailStatusPill(label: status.pillLabel, tone: status.tone),
-              ),
+    return SailDialogFrame(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: SailCard(
+          title: 'Sidechain Details',
+          withCloseButton: true,
+          child: SailDetailGroup(
+            children: [
+              SailDetailLine(label: 'Number', value: '${info.slot}'),
+              SailDetailLine(label: 'Title', value: info.title),
+              SailDetailLine(label: 'Description', value: info.description, wrap: true),
+              SailDetailLine(label: 'Version', value: '${info.nversion}'),
+              hash('Hash ID 1', info.hashid1),
+              hash('Hash ID 2', info.hashid2),
             ],
-            const SizedBox(height: SailStyleValues.padding16),
-            SailButton(
-              key: ValueKey('sidechain_panel_primary_$slot'),
-              label: primary.label,
-              loading: primary.loading,
-              onPressed: primary.run,
-            ),
-            const SizedBox(height: SailStyleValues.padding20),
-            SailText.primary13('Details', bold: true),
-            const SizedBox(height: SailStyleValues.padding08),
-            SailDetailGroup(
-              children: [
-                SailDetailLine(label: 'Slot', value: '$slot'),
-                if (version != null) SailDetailLine(label: 'Version', value: version),
-                SailDetailLine(
-                  label: 'Sidechain balance',
-                  value: formatter.formatSats(overview.info.balanceSatoshi.toInt()),
-                ),
-                SailDetailLine(label: 'Withdrawal bundle', value: bundle == null ? 'None pending' : bundle.status),
-              ],
-            ),
-            const SizedBox(height: SailStyleValues.padding20),
-            SidechainActivity(key: ValueKey('sidechain_activity_$slot'), overview: overview),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The deposits and the withdrawal bundles of one sidechain.
-class SidechainActivity extends StatefulWidget {
-  final SidechainOverview overview;
-
-  const SidechainActivity({super.key, required this.overview});
-
-  @override
-  State<SidechainActivity> createState() => _SidechainActivityState();
-}
-
-class _SidechainActivityState extends State<SidechainActivity> {
-  var _withdrawals = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
-    final formatter = GetIt.I<FormatterProvider>();
-    final deposits = widget.overview.deposits;
-    final bundles = widget.overview.withdrawals;
-
-    final rows = _withdrawals
-        ? [
-            for (final bundle in bundles)
-              _ActivityLine(
-                title: shortId(bundle.m6id),
-                subtitle: 'Block ${bundle.blockHeight}',
-                value: bundle.status,
-                valueSubtitle: bundle.sequenceNumber.toInt() > 0 ? 'Sequence # ${bundle.sequenceNumber}' : null,
-              ),
-          ]
-        : [
-            for (final deposit in deposits)
-              _ActivityLine(
-                title: shortId(deposit.txid),
-                subtitle: 'Fee ${formatter.formatSats(deposit.fee.toInt())}',
-                value: formatter.formatSats(deposit.amount.toInt()),
-                valueSubtitle: deposit.dropped ? 'Dropped — deposit again' : '${deposit.confirmations} conf.',
-                onTap: () => showTransactionDetails(context, deposit.txid),
-              ),
-          ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(child: SailText.primary13('Activity', bold: true)),
-            SidechainSegments(
-              labels: const ['Deposits', 'Withdrawals'],
-              activeIndex: _withdrawals ? 1 : 0,
-              onSelect: (index) => setState(() => _withdrawals = index == 1),
-            ),
-          ],
-        ),
-        const SizedBox(height: SailStyleValues.padding08),
-        SailDetailGroup(
-          children: rows.isEmpty
-              ? [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding08),
-                    child: SailText.secondary13(
-                      _withdrawals ? 'No withdrawal bundles found for this sidechain' : 'No deposits yet',
-                    ),
-                  ),
-                ]
-              : [
-                  for (final (index, row) in rows.indexed) ...[
-                    if (index > 0) Container(height: 1, color: theme.colors.divider),
-                    row,
-                  ],
-                ],
-        ),
-      ],
-    );
-  }
-}
-
-/// A segmented control: one segment per label, the active one raised.
-class SidechainSegments extends StatelessWidget {
-  final List<String> labels;
-  final int activeIndex;
-  final void Function(int index) onSelect;
-
-  const SidechainSegments({super.key, required this.labels, required this.activeIndex, required this.onSelect});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(color: theme.colors.formField, borderRadius: theme.chrome.radius),
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (index, label) in labels.indexed)
-              SailTappable(
-                onTap: () async => onSelect(index),
-                borderRadius: theme.chrome.radiusSmall,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: index == activeIndex ? theme.colors.backgroundSecondary : null,
-                    borderRadius: theme.chrome.radiusSmall,
-                  ),
-                  child: SailText.primary13(
-                    label,
-                    bold: index == activeIndex,
-                    color: index == activeIndex ? theme.colors.text : theme.colors.textSecondary,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The first and last four characters of a txid or an M6 id.
-@visibleForTesting
-String shortId(String id) => id.length <= 11 ? id : '${id.substring(0, 4)}…${id.substring(id.length - 4)}';
-
-class _ActivityLine extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final String value;
-  final String? valueSubtitle;
-  final VoidCallback? onTap;
-
-  const _ActivityLine({
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    this.valueSubtitle,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final valueSubtitle = this.valueSubtitle;
-    final line = Padding(
-      padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding08),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [SailText.primary13(title), SailText.secondary12(subtitle)],
-            ),
           ),
-          const SizedBox(width: SailStyleValues.padding12),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [SailText.primary13(value), if (valueSubtitle != null) SailText.secondary12(valueSubtitle)],
-          ),
-        ],
+        ),
       ),
-    );
-    if (onTap == null) {
-      return line;
-    }
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: line),
     );
   }
 }
@@ -1240,12 +1176,104 @@ class _ExternalWalletBadge extends StatelessWidget {
   }
 }
 
-/// One way to start a sidechain, in the row menu.
-class _StartOption {
-  final String title;
-  final Future<void> Function() onSelected;
+/// The width of the progress bar in the Status column.
+const double _statusBarWidth = 64;
 
-  const _StartOption({required this.title, required this.onSelected});
+/// An amount with its unit after it, on one line.
+class _AmountWithUnit extends StatelessWidget {
+  final String amount;
+  final String unit;
+
+  const _AmountWithUnit({required this.amount, required this.unit});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        Flexible(child: SailText.primary13(amount, maxLines: 1)),
+        const SizedBox(width: SailStyleValues.padding04),
+        SailText.secondary13(unit),
+      ],
+    );
+  }
+}
+
+/// The one node button of a sidechain row.
+class _SidechainActions extends StatelessWidget {
+  final SidechainsViewModel viewModel;
+  final int slot;
+
+  const _SidechainActions({required this.viewModel, required this.slot});
+
+  @override
+  Widget build(BuildContext context) {
+    final action = viewModel.sidechainWidget(context, slot);
+    if (action == null) {
+      return const SizedBox.shrink();
+    }
+    // Scales down when a theme font is too wide for the fixed column.
+    return FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: action);
+  }
+}
+
+/// A slim progress bar with its percent, and an optional label in front.
+class _ActionProgress extends StatelessWidget {
+  final String? label;
+  final double width;
+  final double current;
+  final double goal;
+  final Color color;
+  final String tooltip;
+
+  const _ActionProgress({
+    super.key,
+    this.label,
+    required this.width,
+    required this.current,
+    required this.goal,
+    required this.color,
+    required this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = SailTheme.of(context).colors;
+    final fraction = goal > 0 ? (current / goal).clamp(0.0, 1.0) : 0.0;
+
+    return SailTooltip(
+      message: tooltip,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (label != null) ...[
+            SailText.secondary12(label!),
+            const SizedBox(width: SailStyleValues.padding08),
+          ],
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              width: width,
+              height: 6,
+              color: colors.backgroundSecondary,
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: fraction,
+                heightFactor: 1,
+                child: ColoredBox(color: color),
+              ),
+            ),
+          ),
+          const SizedBox(width: SailStyleValues.padding08),
+          SizedBox(
+            width: 32,
+            child: SailText.secondary12(progressPercent(current, goal), textAlign: TextAlign.right),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Whole percent done, never 100% before the goal; a dash when the goal is unknown.
@@ -1290,6 +1318,9 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
 
   /// Opens a sidechain inside BitWindow.
   final Future<void> Function(Sidechain chain) openHere;
+
+  /// Opens the withdrawal admin at a slot.
+  final Future<void> Function(int slot) openWithdrawals;
   final BalanceProvider _balanceProvider = GetIt.I.get<BalanceProvider>();
   final SidechainProvider _sidechainProvider = GetIt.I.get<SidechainProvider>();
   final EnforcerRPC _enforcerRPC = GetIt.I.get<EnforcerRPC>();
@@ -1328,7 +1359,7 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     return _syncProvider.sidechains[type];
   }
 
-  SidechainsViewModel({this.openHere = openSidechainHere}) {
+  SidechainsViewModel({this.openHere = openSidechainHere, this.openWithdrawals = openWithdrawalAdmin}) {
     initChangeTracker();
     searchController.addListener(notifyListeners);
     _settingsProvider.addListener(notifyListeners);
@@ -1674,91 +1705,58 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     return const SidechainStatus('Not running', detail: 'Downloaded');
   }
 
-  /// The one main action of the panel: Deposit, Start or Download. A null run waits for the node.
-  ({String label, Future<void> Function()? run, bool loading}) primaryAction(BuildContext context, int slot) {
-    final title = sidechains[slot]?.info.title ?? '';
-    final deposit = (label: 'Deposit', run: () => showDepositModal(context, slot, title), loading: false);
+  /// The node button of the row of [slot], or null while a download runs or this build has no binary.
+  Widget? sidechainWidget(BuildContext context, int slot) {
     final sidechain = sidechainForSlot(slot);
-    if (sidechain == null || !(localBuildsAvailable || _runsInApp(sidechain))) {
-      return deposit;
+
+    if (sidechain == null || !localBuildsAvailable || _downloadProgressFor(sidechain) != null) {
+      return null;
     }
-    if (_binaryProvider.isSidechainUp(sidechain) || _binaryProvider.isStopping(sidechain)) {
-      return deposit;
+
+    if (_binaryProvider.isStopping(sidechain)) {
+      return SailButton(
+        key: ValueKey('stopping_slot_${sidechain.slot}_${sidechain.name}'),
+        label: 'Stopping...',
+        variant: ButtonVariant.outline,
+        onPressed: null,
+        loading: true,
+      );
     }
+
+    if (_binaryProvider.isSidechainUp(sidechain)) {
+      return SailButton(
+        key: ValueKey('stop_slot_${sidechain.slot}_${sidechain.name}'),
+        label: 'Stop',
+        variant: ButtonVariant.outline,
+        onPressed: () async => _binaryProvider.stop(sidechain),
+      );
+    }
+
     if (_binaryProvider.isInitializing(sidechain)) {
-      return (label: 'Start', run: null, loading: true);
+      return SailButton(
+        key: ValueKey('launching_slot_${sidechain.slot}_${sidechain.name}'),
+        label: 'Launching...',
+        variant: ButtonVariant.outline,
+        onPressed: null,
+        loading: true,
+      );
     }
-    if (_isDownloadingFor(sidechain) && !sidechain.isDownloaded) {
-      return (label: 'Download', run: null, loading: true);
-    }
+
     if (!sidechain.isDownloaded) {
-      return (label: 'Download', run: () => _download(context, sidechain), loading: false);
+      return SailButton(
+        key: ValueKey('download_slot_${sidechain.slot}_${sidechain.name}'),
+        label: 'Download',
+        variant: ButtonVariant.outline,
+        onPressed: () => _download(context, sidechain),
+      );
     }
-    return (label: 'Start', run: () => startSidechain(sidechain), loading: false);
-  }
 
-  Future<void> _download(BuildContext context, Sidechain sidechain) async {
-    if (!sidechain.developedByLayerTwoLabs && !await _confirmUntrustedDownload(context, sidechain)) {
-      return;
-    }
-    await _binaryProvider.download(sidechain);
-  }
-
-  /// The actions of the "…" of the sidechain in [slot].
-  List<SailMenuEntity> menuItems(BuildContext context, int slot) {
-    final overview = sidechains[slot];
-    if (overview == null) {
-      return [];
-    }
-    final sidechain = sidechainForSlot(slot);
-    final settingsConnection = rpcForSlot(slot);
-    final pinned = isPinned(slot);
-    SailMenuItem item(String label, Future<void> Function() run) =>
-        SailMenuItem(onSelected: () => unawaited(run()), child: SailText.primary12(label));
-
-    return [
-      if (sidechain != null && localBuildsAvailable && !SailStyleValues.phoneLayout(context))
-        ..._nodeItems(context, sidechain, item),
-      if (SailStyleValues.phoneLayout(context)) ...appRunMenuItems(slot),
-      item('Deposit', () => showDepositModal(context, slot, overview.info.title)),
-      if (settingsConnection != null)
-        item(
-          'Settings',
-          () => showThemedDialog(
-            context: context,
-            builder: (context) => ChainSettingsModal(connection: settingsConnection),
-          ),
-        ),
-      item(pinned ? 'Unpin' : 'Pin to top', () => _togglePin(context, this, slot)),
-      if (overview.info.chaintipTxid != '')
-        item('Show Chaintip Transaction', () async => showTransactionDetails(context, overview.info.chaintipTxid)),
-    ];
-  }
-
-  List<SailMenuItem> _nodeItems(
-    BuildContext context,
-    Sidechain sidechain,
-    SailMenuItem Function(String label, Future<void> Function() run) item,
-  ) {
-    final up = _binaryProvider.isSidechainUp(sidechain);
-    final busy =
-        _binaryProvider.isInitializing(sidechain) ||
-        _binaryProvider.isStopping(sidechain) ||
-        _isDownloadingFor(sidechain);
-    return [
-      if (_offersOpenHere(sidechain)) item('Open', () => openHere(sidechain)),
-      if (!_offersOpenHere(sidechain) && _offersOpenWindow(sidechain))
-        item('Open window', () => _binaryProvider.start(sidechain)),
-      if (!up && !busy && !sidechain.isDownloaded) item('Download', () => _download(context, sidechain)),
-      if (!up && !busy && sidechain.isDownloaded)
-        if (_offersStartMenu(sidechain))
-          for (final option in _startOptions(sidechain)) item(option.title, option.onSelected)
-        else
-          item('Start', () => startSidechain(sidechain)),
-      if (up && !_binaryProvider.isStopping(sidechain)) item('Stop', () => _binaryProvider.stop(sidechain)),
-      if (sidechain.updateAvailable && !_isDownloadingFor(sidechain))
-        item('Update ${sidechain.name}', () => _binaryProvider.update(sidechain)),
-    ];
+    return SailButton(
+      key: ValueKey('start_slot_${sidechain.slot}_${sidechain.name}'),
+      label: 'Start',
+      variant: ButtonVariant.outline,
+      onPressed: () => startSidechain(sidechain),
+    );
   }
 
   /// True when the app runs the node in its own process, which a phone does with no local build.
@@ -1831,39 +1829,106 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     await openHere(sidechain);
   }
 
-  List<_StartOption> _startOptions(Sidechain sidechain) {
-    if (!_opensHere(sidechain)) {
-      return [
-        _StartOption(title: 'Start with window', onSelected: () => _binaryProvider.start(sidechain)),
-        _StartOption(
-          title: 'Start in background',
-          onSelected: () => _binaryProvider.start(sidechain, background: true),
-        ),
-      ];
+  /// True opens a sidechain in a window of its own, not inside BitWindow.
+  bool get openInWindow => _settingsProvider.bitwindowSettings.openSidechainsInWindow;
+
+  Future<void> setOpenInWindow(BuildContext context, bool value) async {
+    try {
+      await _settingsProvider.updateOpenSidechainsInWindow(value);
+    } catch (error) {
+      if (context.mounted) {
+        showSailToast(context, 'Could not save the setting: $error', variant: SailToastVariant.destructive);
+      }
     }
-    return [
-      _StartOption(title: 'Start and open here', onSelected: () => startSidechain(sidechain)),
-      _StartOption(title: 'Start in background', onSelected: () => _binaryProvider.start(sidechain, background: true)),
-      if (_binaryProvider.hasWindow(sidechain))
-        _StartOption(title: 'Start in a separate window', onSelected: () => _binaryProvider.start(sidechain)),
-    ];
   }
 
-  /// The node runs, and the sidechain opens inside BitWindow.
-  bool _offersOpenHere(Sidechain sidechain) =>
-      _opensHere(sidechain) && _binaryProvider.isConnected(sidechain) && !_binaryProvider.isStopping(sidechain);
+  /// Opens the chain in [slot] the way the toggle asks: inside BitWindow, or in its own window.
+  Future<void> openSlot(int slot) async {
+    final sidechain = sidechainForSlot(slot);
+    if (sidechain == null) {
+      return;
+    }
+    if (_opensHere(sidechain)) {
+      await openHere(sidechain);
+      return;
+    }
+    if (!sidechain.isDownloaded ||
+        _binaryProvider.isStopping(sidechain) ||
+        _binaryProvider.isInitializing(sidechain) ||
+        _isDownloadingFor(sidechain)) {
+      return;
+    }
+    if (_binaryProvider.isSidechainUp(sidechain)) {
+      if (_binaryProvider.hasWindow(sidechain)) {
+        await _binaryProvider.start(sidechain);
+      }
+      return;
+    }
+    await startSidechain(sidechain);
+  }
 
-  /// The node runs, but the app window of the sidechain is closed.
-  bool _offersOpenWindow(Sidechain sidechain) =>
-      _binaryProvider.hasWindow(sidechain) &&
-      _binaryProvider.isConnected(sidechain) &&
-      !_binaryProvider.isWindowOpen(sidechain) &&
-      !_binaryProvider.isStopping(sidechain);
+  Future<void> update(BuildContext context, Sidechain sidechain) async {
+    try {
+      await _binaryProvider.update(sidechain);
+    } catch (error) {
+      if (context.mounted) {
+        showSailToast(context, 'Could not update ${sidechain.name}: $error', variant: SailToastVariant.destructive);
+      }
+    }
+  }
 
-  bool _offersStartMenu(Sidechain sidechain) =>
-      sidechain.isDownloaded &&
-      (_binaryProvider.hasWindow(sidechain) || _opensHere(sidechain)) &&
-      !_binaryProvider.isSidechainUp(sidechain);
+  Future<void> refetchSidechains() => _sidechainProvider.fetch();
+
+  Future<void> restartL1() => _binaryProvider.restartL1();
+
+  Future<void> _download(BuildContext context, Sidechain sidechain) async {
+    if (!sidechain.developedByLayerTwoLabs && !await _confirmUntrustedDownload(context, sidechain)) {
+      return;
+    }
+    await _binaryProvider.download(sidechain);
+  }
+
+  /// The items of the "…" of the sidechain in [slot]. A phone table has no actions column, so its menu holds them.
+  List<SailMenuEntity> menuItems(BuildContext context, int slot) {
+    final overview = sidechains[slot];
+    if (overview == null) {
+      return [];
+    }
+    final phone = SailStyleValues.phoneLayout(context);
+    final settingsConnection = rpcForSlot(slot);
+    final pinned = isPinned(slot);
+    SailMenuItem item(String label, Future<void> Function() run) =>
+        SailMenuItem(onSelected: () => unawaited(run()), child: SailText.primary12(label));
+
+    final binary = sidechainForSlot(slot);
+    Future<void> openSettings() => showThemedDialog(
+      context: context,
+      builder: (context) => ChainSettingsModal(connection: settingsConnection!),
+    );
+
+    if (phone) {
+      return [
+        ...appRunMenuItems(slot),
+        item('Deposit', () => showDepositModal(context, slot, overview.info.title)),
+        if (settingsConnection != null) item('Settings', openSettings),
+        item(pinned ? 'Unpin' : 'Pin to top', () => _togglePin(context, this, slot)),
+        if (overview.info.chaintipTxid != '')
+          item('Show Chaintip Transaction', () async => showTransactionDetails(context, overview.info.chaintipTxid)),
+      ];
+    }
+
+    return [
+      item('Deposit', () => showDepositModal(context, slot, overview.info.title)),
+      item('See withdrawals', () => openWithdrawals(slot)),
+      item('Details', () => showSidechainDetails(context, overview.info)),
+      if (binary != null) item('View logs', () => openLogWindow('${binary.name} Logs', binary.logPath(), binary.type)),
+      const SailMenuItemDivider(),
+      if (settingsConnection != null) item('Node settings', openSettings),
+      item(pinned ? 'Unpin' : 'Pin to top', () => _togglePin(context, this, slot)),
+      if (overview.info.chaintipTxid != '')
+        item('Show Chaintip Transaction', () async => showTransactionDetails(context, overview.info.chaintipTxid)),
+    ];
+  }
 
   int? _selectedIndex;
 
@@ -2536,6 +2601,7 @@ class _DepositModalState extends State<DepositModal> {
         GetIt.I<WalletReaderProvider>(),
         fundingBalances,
         GetIt.I<FormatterProvider>(),
+        GetIt.I<SidechainProvider>(),
       ]),
       builder: (context, _) => _buildCard(context),
     );
@@ -2694,12 +2760,58 @@ class _DepositModalState extends State<DepositModal> {
                     const SailSpacing(SailStyleValues.padding08),
                     SailInlineError(depositError!),
                   ],
+                  const SailSpacing(SailStyleValues.padding20),
+                  SailText.primary13('Your Recent Deposits', bold: true),
+                  const SailSpacing(SailStyleValues.padding08),
+                  _SlotDepositsTable(
+                    deposits:
+                        GetIt.I<SidechainProvider>().sidechains.elementAtOrNull(widget.slot)?.deposits ?? const [],
+                  ),
+                  const SailSpacing(SailStyleValues.padding08),
+                  SailText.secondary12(
+                    'BitWindow cannot know when, or if, the sidechain credits a deposit.',
+                    color: context.sailTheme.colors.textTertiary,
+                  ),
                 ],
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The deposits of the active wallet to one sidechain.
+class _SlotDepositsTable extends StatelessWidget {
+  final List<ListSidechainDepositsResponse_SidechainDeposit> deposits;
+
+  const _SlotDepositsTable({required this.deposits});
+
+  @override
+  Widget build(BuildContext context) {
+    final formatter = GetIt.I<FormatterProvider>();
+    return SailTable(
+      key: const ValueKey('deposit_modal_recent_deposits'),
+      getRowId: (index) => deposits[index].txid,
+      shrinkWrap: true,
+      phoneColumns: const [0, 1, 2],
+      headerBuilder: (context) => const [
+        SailTableHeaderCell(name: 'Txid', sortable: false),
+        SailTableHeaderCell(name: 'Amount', sortable: false),
+        SailTableHeaderCell(name: 'Confirmations', sortable: false),
+      ],
+      rowBuilder: (context, row, selected) {
+        final deposit = deposits[row];
+        return [
+          SailTableCell(value: '${deposit.txid.substring(0, min(10, deposit.txid.length))}..', copyValue: deposit.txid),
+          SailTableCell(value: formatter.formatSats(deposit.amount.toInt())),
+          SailTableCell(value: deposit.dropped ? 'Dropped — deposit again' : '${deposit.confirmations}'),
+        ];
+      },
+      rowCount: deposits.length,
+      emptyPlaceholder: 'No deposits yet',
+      onDoubleTap: (rowId) => showTransactionDetails(context, rowId),
     );
   }
 }

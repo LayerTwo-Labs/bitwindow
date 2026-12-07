@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bitwindow/pages/sidechains_page.dart';
+import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' show ListSidechainDepositsResponse_SidechainDeposit;
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sidechain_core/mocks/mocks.dart';
 
@@ -60,6 +63,14 @@ WalletData _wallet(String id, {String name = 'Enforcer', bool watchOnly = false}
   isWatchOnly: watchOnly,
 );
 
+class _Sidechains extends ChangeNotifier implements SidechainProvider {
+  @override
+  List<SidechainOverview?> sidechains = List.filled(256, null);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Finder _depositButton() => find.byWidgetPredicate((widget) => widget is SailButton && widget.label == 'Deposit');
 
 void main() {
@@ -67,6 +78,7 @@ void main() {
 
   late WalletReaderProvider walletReader;
   late Map<String, int> balanceSats;
+  late _Sidechains sidechains;
 
   setUp(() async {
     await GetIt.I.reset();
@@ -80,6 +92,8 @@ void main() {
     // No sidechain binary, so the modal reaches no RPC and prefills nothing.
     // ignore: invalid_use_of_visible_for_testing_member
     GetIt.I.registerSingleton<BinaryProvider>(BinaryProvider.test(appDir: Directory.systemTemp, binaries: []));
+    sidechains = _Sidechains();
+    GetIt.I.registerSingleton<SidechainProvider>(sidechains);
   });
 
   tearDown(() async {
@@ -109,6 +123,29 @@ void main() {
     expect(from.left, amount.left);
     expect(target.top, greaterThan(fee.bottom));
     expect(target.left, fee.left);
+  });
+
+  testWidgets('the dialog lists the recent deposits to the slot under the Deposit button', (tester) async {
+    sidechains.sidechains[9] = SidechainOverview(
+      ListSidechainsResponse_Sidechain(title: 'Thunder', slot: 9),
+      [
+        ListSidechainDepositsResponse_SidechainDeposit(
+          txid: 'abcdef0123456789',
+          amount: Int64(100000),
+          confirmations: 3,
+        ),
+      ],
+      [],
+    );
+    await tester.binding.setSurfaceSize(const Size(1440, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pumpModal(tester);
+
+    final title = find.text('Your Recent Deposits');
+    expect(title, findsOneWidget);
+    expect(tester.getRect(title).top, greaterThan(tester.getRect(_depositButton()).bottom));
+    expect(find.text('abcdef0123..'), findsOneWidget);
+    expect(find.text('BitWindow cannot know when, or if, the sidechain credits a deposit.'), findsOneWidget);
   });
 
   testWidgets('a stopped sidechain leaves the address field open for a paste', (tester) async {

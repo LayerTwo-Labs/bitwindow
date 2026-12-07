@@ -248,18 +248,48 @@ class LearnRoute extends PageRouteInfo<void> {
 
 /// generated route for
 /// [M4ExplorerPage]
-class M4ExplorerRoute extends PageRouteInfo<void> {
-  const M4ExplorerRoute({List<PageRouteInfo>? children})
-    : super(M4ExplorerRoute.name, initialChildren: children);
+class M4ExplorerRoute extends PageRouteInfo<M4ExplorerRouteArgs> {
+  M4ExplorerRoute({Key? key, int? initialSlot, List<PageRouteInfo>? children})
+    : super(
+        M4ExplorerRoute.name,
+        args: M4ExplorerRouteArgs(key: key, initialSlot: initialSlot),
+        initialChildren: children,
+      );
 
   static const String name = 'M4ExplorerRoute';
 
   static PageInfo page = PageInfo(
     name,
     builder: (data) {
-      return const M4ExplorerPage();
+      final args = data.argsAs<M4ExplorerRouteArgs>(
+        orElse: () => const M4ExplorerRouteArgs(),
+      );
+      return M4ExplorerPage(key: args.key, initialSlot: args.initialSlot);
     },
   );
+}
+
+class M4ExplorerRouteArgs {
+  const M4ExplorerRouteArgs({this.key, this.initialSlot});
+
+  final Key? key;
+
+  final int? initialSlot;
+
+  @override
+  String toString() {
+    return 'M4ExplorerRouteArgs{key: $key, initialSlot: $initialSlot}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! M4ExplorerRouteArgs) return false;
+    return key == other.key && initialSlot == other.initialSlot;
+  }
+
+  @override
+  int get hashCode => key.hashCode ^ initialSlot.hashCode;
 }
 
 /// generated route for

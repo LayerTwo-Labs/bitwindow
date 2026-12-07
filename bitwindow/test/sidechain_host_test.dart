@@ -114,7 +114,7 @@ List<String> _textsInOrder(WidgetTester tester, List<String> labels) {
 }
 
 void main() {
-  const thunderTabs = ['Parent Chain', 'Explorer', 'BMM', 'Overview', 'Console', 'Settings'];
+  const thunderTabs = ['Parent Chain', 'Explorer', 'BMM', 'Overview', 'Console', 'Settings', 'Withdrawal Explorer'];
   const bitAssetsTabs = [
     'Parent Chain',
     'Explorer',
@@ -128,6 +128,7 @@ void main() {
     'Auctions',
     'Console',
     'Settings',
+    'Withdrawal Explorer',
   ];
 
   group('host route', () {
@@ -155,19 +156,85 @@ void main() {
     });
   });
 
-  group('tab row', () {
+  group('tab rows', () {
     tearDown(() => GetIt.I.reset());
 
-    for (final (name, labels) in [('Thunder', thunderTabs), ('BitAssets', bitAssetsTabs)]) {
-      testWidgets('$name shows the module tabs in order and selects the tapped one', (tester) async {
-        var selected = -1;
-        await tester.pumpSailPage(ChainTabRow(labels: labels, activeIndex: 3, onSelect: (index) => selected = index));
+    final thunder = ThunderModule();
+    final index = ShellTabIndex.of(thunder);
 
-        expect(_textsInOrder(tester, labels), labels);
-        await tester.tap(find.text('BMM'));
-        expect(selected, labels.indexOf('BMM'));
-      });
-    }
+    testWidgets('Parent Chain comes first, then the sidechain tabs, and no parent chain tab shows on its own', (
+      tester,
+    ) async {
+      var selected = -1;
+      await tester.pumpSailPage(
+        ChainTabs(module: thunder, activeIndex: index.homepage, onSelect: (tab) => selected = tab),
+      );
+
+      expect(_textsInOrder(tester, ['Parent Chain', 'Overview', 'Explorer', 'Console', 'Settings']), [
+        'Parent Chain',
+        'Overview',
+        'Explorer',
+        'Console',
+        'Settings',
+      ]);
+      expect(find.text('BMM'), findsNothing);
+      expect(find.text('Transfer'), findsNothing);
+
+      await tester.tap(find.text('Parent Chain'));
+      expect(selected, index.parentChain);
+      await tester.tap(find.text('Console'));
+      expect(selected, index.console);
+    });
+
+    testWidgets('the sub-tabs hold Transfer, Withdrawal Explorer and BMM, and Parent Chain keeps the open one', (
+      tester,
+    ) async {
+      var selected = -1;
+      await tester.pumpSailPage(
+        Column(
+          children: [
+            ChainTabs(module: thunder, activeIndex: index.withdrawalExplorer, onSelect: (tab) => selected = tab),
+            ParentChainSubTabs(
+              index: index,
+              activeIndex: index.withdrawalExplorer,
+              onSelect: (tab) => selected = tab,
+              trailing: SailText.secondary13('Total in the Thunder slot: 2.13038800 BTC'),
+            ),
+          ],
+        ),
+      );
+
+      expect(_textsInOrder(tester, ['Transfer', 'Withdrawal Explorer', 'BMM']), [
+        'Transfer',
+        'Withdrawal Explorer',
+        'BMM',
+      ]);
+      expect(find.text('Total in the Thunder slot: 2.13038800 BTC'), findsOneWidget);
+
+      await tester.tap(find.text('BMM'));
+      expect(selected, index.bmm);
+      await tester.tap(find.text('Transfer'));
+      expect(selected, index.parentChain);
+      await tester.tap(find.text('Parent Chain'));
+      expect(selected, index.withdrawalExplorer, reason: 'Parent Chain keeps the open parent chain tab');
+    });
+
+    testWidgets('a chain that does not run dims the sidechain tabs and keeps Parent Chain', (tester) async {
+      var selected = -1;
+      await tester.pumpSailPage(
+        ChainTabs(
+          module: thunder,
+          activeIndex: index.homepage,
+          onSelect: (tab) => selected = tab,
+          chainTabsEnabled: false,
+        ),
+      );
+
+      await tester.tap(find.text('Console'));
+      expect(selected, -1);
+      await tester.tap(find.text('Parent Chain'));
+      expect(selected, index.parentChain);
+    });
   });
 
   group('host page', () {
@@ -185,6 +252,7 @@ void main() {
       GetIt.I.registerSingleton<BinaryProvider>(
         BinaryProvider.test(appDir: appDir, binaries: [Thunder(), BitAssets()]),
       );
+      GetIt.I.registerSingleton<SyncProvider>(SyncProvider(startTimer: false));
       GetIt.I.registerSingleton<BalanceProvider>(
         BalanceProvider(connections: [GetIt.I.get<ThunderRPC>(), GetIt.I.get<BitAssetsRPC>()]),
       );
@@ -201,6 +269,7 @@ void main() {
           navigatorFor: (module) => HostChainNavigator(module.chain),
         ),
       );
+      (GetIt.I.get<ThunderRPC>() as MockThunderRPC).setConnected(true);
     });
 
     tearDown(() async {
@@ -218,7 +287,10 @@ void main() {
     }
 
     Future<AppRouter> pumpHost(WidgetTester tester, {AppRouter? appRouter, bool waitForChain = false}) async {
-      addTearDown(() => tester.pumpWidget(const SizedBox()));
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(minutes: 2));
+      });
       await tester.binding.setSurfaceSize(const Size(1440, 1024));
       final router = appRouter ?? _HostRouter();
       GetIt.I.registerSingleton<AppRouter>(router);
@@ -311,66 +383,121 @@ void main() {
       await settle(tester);
     }
 
-    Finder stripDeposit() => find.descendant(
-      of: find.byType(HostedChainStrip),
-      matching: find.widgetWithText(SailButton, 'Deposit'),
-    );
+    void run(bool up) => (GetIt.I.get<ThunderRPC>() as MockThunderRPC).setConnected(up);
 
-    testWidgets('the strip has no sidebar, a chain dropdown, the state, one Deposit and a chain menu', (tester) async {
+    testWidgets('a running chain shows the rail with a green dot, the tab row and a chain menu', (tester) async {
       final router = await pumpHost(tester);
       await openThunder(tester, router);
 
-      expect(find.byType(HostedChainStrip), findsOneWidget);
-      expect(find.text('All slots'), findsNothing, reason: 'no sidebar');
-      expect(find.text('Balance'), findsOneWidget);
-      expect(find.text('Stopped'), findsOneWidget);
-      expect(stripDeposit(), findsOneWidget);
-      expect(tester.widget<SailButton>(stripDeposit()).variant, ButtonVariant.primary);
-      expect(find.widgetWithText(SailButton, 'Start'), findsNothing, reason: 'Start is in the chain menu');
+      expect(find.byType(ChainRail), findsOneWidget);
+      expect(find.byKey(const ValueKey('chain_rail_list')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chain_entry_thunder')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chain_dot_thunder')), findsOneWidget);
+      expect(find.byKey(const ValueKey('chain_entry_bitassets')), findsNothing, reason: 'a stopped chain stays off');
+      expect(find.text('Running'), findsNothing, reason: 'the head holds only the tabs');
+      expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget);
+      expect(find.byType(ChainStoppedCard), findsNothing);
 
-      await tester.tap(find.descendant(of: find.byType(HostedChainStrip), matching: find.byType(SailRowMenuButton)));
+      await tester.tap(find.byType(SailRowMenuButton));
       await tester.pumpAndSettle();
-      for (final label in ['Start', 'Edit homepage', 'View logs', 'Debug window', 'Node settings']) {
+      for (final label in ['Stop', 'Edit homepage', 'View logs', 'Debug window', 'Node settings']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      await tester.tapAt(const Offset(5, 1000));
+      await tester.tapAt(const Offset(1400, 1000));
       await tester.pumpAndSettle();
     });
 
-    testWidgets('the Parent Chain tab shows the strip with no Deposit, the other tabs keep it', (tester) async {
+    testWidgets('Parent Chain opens Transfer, and its row opens Withdrawal Explorer and BMM', (tester) async {
       final router = await pumpHost(tester);
       await openThunder(tester, router);
-      expect(stripDeposit(), findsOneWidget);
 
       await tester.tap(find.text('Parent Chain'));
       await tester.pumpAndSettle();
       expect(find.text('page ${ParentChainRoute.name}'), findsOneWidget);
-      expect(find.byType(HostedChainStrip), findsOneWidget);
-      expect(stripDeposit(), findsNothing);
-      expect(find.byType(SailRowMenuButton), findsOneWidget);
+
+      await tester.tap(find.text('Withdrawal Explorer'));
+      await tester.pumpAndSettle();
+      expect(find.text('page ${WithdrawalExplorerRoute.name}'), findsOneWidget);
+
+      await tester.tap(find.text('BMM'));
+      await tester.pumpAndSettle();
+      expect(find.text('page ${BmmRoute.name}'), findsOneWidget);
 
       await tester.tap(find.text('Console'));
       await tester.pumpAndSettle();
-      expect(stripDeposit(), findsOneWidget);
+      expect(find.text('page ${ConsoleTabRoute.name}'), findsOneWidget);
+      expect(find.text('Transfer'), findsNothing);
     });
 
-    testWidgets('the chain dropdown lists the open chain, then All slots goes back to the slot list', (tester) async {
+    testWidgets('a stopped chain shows the stopped card in place of a sidechain tab, and Parent Chain still opens', (
+      tester,
+    ) async {
+      run(false);
       final router = await pumpHost(tester);
       await openThunder(tester, router);
 
-      await tester.tap(find.byKey(const ValueKey('chain_dropdown')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('chain_entry_thunder')), findsOneWidget);
-      expect(find.textContaining('Sidechain balance'), findsOneWidget);
+      expect(find.byType(ChainStoppedCard), findsOneWidget);
+      expect(find.text('page ${SidechainHomepageRoute.name}'), findsNothing);
+      expect(find.byKey(const ValueKey('chain_entry_thunder')), findsOneWidget, reason: 'the open chain stays');
+      expect(find.byKey(const ValueKey('chain_dot_thunder')), findsNothing, reason: 'no dot on a stopped chain');
 
-      await tester.tap(find.text('All slots'));
+      await tester.tap(find.text('Parent Chain'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChainStoppedCard), findsNothing);
+      expect(find.text('page ${ParentChainRoute.name}'), findsOneWidget);
+    });
+
+    void installThunder({required bool updateAvailable}) {
+      final base = Thunder();
+      GetIt.I.get<BinaryProvider>().binaries[0] = base.copyWith(
+        metadata: base.metadata.copyWith(
+          remoteTimestamp: updateAvailable ? DateTime(2026, 2) : null,
+          downloadedTimestamp: DateTime(2026, 1),
+          binaryPath: File('/tmp/thunder'),
+          updateable: true,
+        ),
+      );
+    }
+
+    testWidgets('a stopped chain offers Start first, and View logs as a link', (tester) async {
+      run(false);
+      installThunder(updateAvailable: false);
+      final router = await pumpHost(tester);
+      await openThunder(tester, router);
+
+      expect(find.byKey(const ValueKey('chain_stopped_update')), findsNothing);
+      expect(
+        tester.widget<SailButton>(find.byKey(const ValueKey('chain_stopped_start'))).variant,
+        ButtonVariant.primary,
+      );
+      expect(tester.widget<SailButton>(find.widgetWithText(SailButton, 'View logs')).variant, ButtonVariant.link);
+    });
+
+    testWidgets('a stopped chain with an update offers Update first, as the primary button', (tester) async {
+      run(false);
+      installThunder(updateAvailable: true);
+      final router = await pumpHost(tester);
+      await openThunder(tester, router);
+
+      final update = find.byKey(const ValueKey('chain_stopped_update'));
+      final start = find.byKey(const ValueKey('chain_stopped_start'));
+      expect(tester.widget<SailButton>(update).variant, ButtonVariant.primary);
+      expect(tester.widget<SailButton>(start).variant, ButtonVariant.outline);
+      expect(tester.getCenter(update).dx, lessThan(tester.getCenter(start).dx));
+    });
+
+    testWidgets('the list icon on the rail goes back to the slot list', (tester) async {
+      final router = await pumpHost(tester);
+      await openThunder(tester, router);
+
+      await tester.tap(find.byKey(const ValueKey('chain_rail_list')));
       await tester.pumpAndSettle();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pumpAndSettle();
       expect(find.text('slot table'), findsOneWidget);
     });
 
-    testWidgets('a phone opens the chain with no sidebar, and the buttons under the title', (tester) async {
+    testWidgets('a phone opens the chain with no rail, and the buttons under the title', (tester) async {
       SailStyleValues.phoneLayoutOverride = true;
       addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
       final router = await pumpHost(tester);
@@ -381,7 +508,7 @@ void main() {
       await settle(tester);
 
       expect(tester.takeException(), isNull);
-      expect(find.text('All slots'), findsNothing, reason: 'no sidebar on a phone');
+      expect(find.byType(ChainRail), findsNothing, reason: 'no rail on a phone');
       expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget);
       final title = tester.getRect(find.text('Thunder').first);
       final deposit = tester.getRect(find.widgetWithText(SailButton, 'Deposit'));
@@ -402,10 +529,9 @@ void main() {
       await settle(tester);
 
       expect(GetIt.I.get<SidechainModule>(), isA<ThunderModule>());
-      expect(find.text('Thunder'), findsWidgets);
-      expect(find.text('Stopped'), findsWidgets);
+      expect(find.byKey(const ValueKey('chain_entry_thunder')), findsOneWidget);
       expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget);
-      for (final label in shellTabLabels(ThunderModule())) {
+      for (final label in ['Parent Chain', 'Overview', 'Explorer', 'Console', 'Settings']) {
         expect(find.text(label), findsWidgets);
       }
 
@@ -419,12 +545,10 @@ void main() {
 
       expect(GetIt.I.get<SidechainModule>(), isA<BitAssetsModule>());
       expect(GetIt.I.get<SidechainRPC>(), same(GetIt.I.get<BitAssetsRPC>()));
-      expect(GetIt.I.hasScope('sidechain-thunder'), isFalse);
+      expect(GetIt.I.hasScope('sidechain-thunder'), isTrue, reason: 'a running chain keeps its session');
       expect(find.text('Dutch Auction'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('chain_dropdown')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('All slots'));
+      await tester.tap(find.byKey(const ValueKey('chain_rail_list')));
       await tester.pumpAndSettle();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       expect(find.text('slot table'), findsOneWidget);
