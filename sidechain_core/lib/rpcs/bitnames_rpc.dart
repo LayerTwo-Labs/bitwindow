@@ -107,9 +107,6 @@ abstract class BitnamesRPC extends SidechainRPC {
   /// Get the address that holds a BitName. A message pays the holder.
   Future<String> getBitNameOwner(String bitname);
 
-  /// Get wallet addresses, sorted by base58 encoding
-  Future<List<String>> getWalletAddresses();
-
   /// Get wallet UTXOs
   Future<List<dynamic>> getWalletUTXOs();
 

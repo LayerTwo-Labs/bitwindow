@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:logger/logger.dart';
+import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as explorer_pb;
 import 'package:sidechain_core/gen/notification/v1/notification.pb.dart';
 import 'package:sidechain_core/sidechain_core.dart';
 
@@ -2039,4 +2040,21 @@ class MockBinaryProvider extends BinaryProvider {
 
   @override
   bool get hasListeners => false;
+}
+
+/// Reports no pending withdrawal bundle.
+class MockOrchestratorExplorerRPC implements OrchestratorExplorerRPC {
+  @override
+  Future<explorer_pb.GetWithdrawalsResponse> getWithdrawals(String chain) async => explorer_pb.GetWithdrawalsResponse();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class MockOrchestratorRPC implements OrchestratorRPC {
+  @override
+  final OrchestratorExplorerRPC explorer = MockOrchestratorExplorerRPC();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

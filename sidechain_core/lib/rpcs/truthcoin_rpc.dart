@@ -64,9 +64,6 @@ abstract class TruthcoinRPC extends SidechainRPC {
   /// Get transaction info
   Future<Map<String, dynamic>?> getTransactionInfo(String txid);
 
-  /// Get wallet addresses
-  Future<List<String>> getWalletAddresses();
-
   /// Get owned UTXOs (confirmed)
   Future<List<SidechainUTXO>> myUtxos();
 

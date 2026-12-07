@@ -58,9 +58,6 @@ abstract class CoinShiftRPC extends SidechainRPC {
   /// Set seed from mnemonic
   Future<void> setSeedFromMnemonic(String mnemonic);
 
-  /// Get wallet addresses
-  Future<List<String>> getWalletAddresses();
-
   /// Format deposit address
   Future<String> formatDepositAddress(String address);
 

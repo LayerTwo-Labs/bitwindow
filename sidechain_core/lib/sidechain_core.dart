@@ -167,6 +167,7 @@ export 'providers/binaries/managers/pid_file_manager.dart';
 export 'providers/binaries/managers/process_manager.dart';
 export 'providers/sidechain/address_provider.dart';
 export 'providers/sidechain/sidechain_transactions_provider.dart';
+export 'providers/sidechain/withdrawal_history_provider.dart';
 export 'providers/download_provider.dart';
 export 'providers/sync_provider.dart';
 export 'providers/update_provider.dart';

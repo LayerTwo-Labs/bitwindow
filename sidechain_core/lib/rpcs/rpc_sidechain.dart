@@ -30,6 +30,9 @@ abstract class SidechainRPC extends RPCConnection {
     bool subtractFeeFromAmount,
   );
   Future<String> getSideAddress();
+
+  /// The addresses that the wallet of the node holds.
+  Future<List<String>> getWalletAddresses() async => addressListFrom(await callRAW('get_wallet_addresses'));
   Future<double> sideEstimateFee();
   Future<List<SidechainUTXO>> listUTXOs();
 
@@ -690,3 +693,6 @@ String? ifNonEmpty(String? input) {
   }
   return input;
 }
+
+/// The addresses in a raw address list from a node.
+List<String> addressListFrom(dynamic raw) => [...?(raw as List?)?.cast<String>()];

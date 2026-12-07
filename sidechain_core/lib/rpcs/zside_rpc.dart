@@ -57,6 +57,12 @@ final zsideRPCMethods = [
 abstract class ZSideRPC extends SidechainRPC {
   ZSideRPC({required super.binaryType});
 
+  @override
+  Future<List<String>> getWalletAddresses() async => [
+    ...addressListFrom(await callRAW('get_transparent_wallet_addresses')),
+    ...addressListFrom(await callRAW('get_shielded_wallet_addresses')),
+  ];
+
   Future<double> getSidechainWealth();
   Future<String> createDeposit(String address, double amount, double fee);
   Future<void> connectPeer(String peerAddress);

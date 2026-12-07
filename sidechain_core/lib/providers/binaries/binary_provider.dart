@@ -645,6 +645,9 @@ class BinaryProvider extends ChangeNotifier {
     return _rpcFor(binary)?.connectionError;
   }
 
+  /// Why the last start of [binary] failed, or null.
+  String? startupError(Binary binary) => _rpcFor(binary)?.startupError;
+
   // =========================================================================
   // State mutation — called by BackendStateProvider to sync download/log state
   // =========================================================================
