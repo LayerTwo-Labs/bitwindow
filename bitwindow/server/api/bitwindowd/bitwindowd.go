@@ -429,9 +429,11 @@ func (s *Server) CreateAddressBookEntry(ctx context.Context, req *pb.CreateAddre
 		return nil, err
 	}
 
+	label := strings.TrimSpace(req.Label)
+
 	// A label must map to a single address. Saving the same address again
 	// sets its label.
-	if err := s.checkLabelFree(ctx, walletID, direction == addressbook.DirectionSend, strings.TrimSpace(req.Label), func(entry addressbook.Entry) bool {
+	if err := s.checkLabelFree(ctx, walletID, direction == addressbook.DirectionSend, label, func(entry addressbook.Entry) bool {
 		return entry.Address == addr
 	}); err != nil {
 		return nil, err
@@ -442,7 +444,7 @@ func (s *Server) CreateAddressBookEntry(ctx context.Context, req *pb.CreateAddre
 	if direction == addressbook.DirectionReceive {
 		owner = &walletID
 	}
-	err = addressbook.Upsert(ctx, s.db, owner, req.Label, addr, direction)
+	err = addressbook.Upsert(ctx, s.db, owner, label, addr, direction)
 	switch {
 	case errors.Is(err, addressbook.ErrOtherWallet):
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
@@ -567,13 +569,14 @@ func (s *Server) UpdateAddressBookEntry(ctx context.Context, req *pb.UpdateAddre
 		return nil, connect.NewError(connect.CodeNotFound, "address book entry not found")
 	}
 
-	if err := s.checkLabelFree(ctx, walletID, shared(target), strings.TrimSpace(req.Label), func(entry addressbook.Entry) bool {
+	label := strings.TrimSpace(req.Label)
+	if err := s.checkLabelFree(ctx, walletID, shared(target), label, func(entry addressbook.Entry) bool {
 		return entry.Address == target.Address
 	}); err != nil {
 		return nil, err
 	}
 
-	err = addressbook.UpdateLabel(ctx, s.db, req.Id, req.Label)
+	err = addressbook.UpdateLabel(ctx, s.db, req.Id, label)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return nil, connect.NewError(connect.CodeNotFound, "address book entry not found")
