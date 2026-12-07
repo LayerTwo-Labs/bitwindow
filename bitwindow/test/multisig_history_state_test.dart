@@ -140,8 +140,8 @@ void main() {
     ];
     var notifications = 0;
     void count() => notifications++;
-    TransactionStorage.notifier.addListener(count);
-    addTearDown(() => TransactionStorage.notifier.removeListener(count));
+    multisigStoreChanges.addListener(count);
+    addTearDown(() => multisigStoreChanges.removeListener(count));
 
     await MultisigStorage.restoreTransactionHistory(_group);
     expect(notifications, 1, reason: 'one restore starts one refresh');
@@ -153,6 +153,17 @@ void main() {
     expect(tx.status, multisigpb.TxStatus.TX_STATUS_CONFIRMED);
     expect(tx.confirmations, 7);
     expect(tx.id, 'local-id', reason: 'the local row stays the same row');
+  });
+
+  test('a group save tells the listeners to read the store again', () async {
+    var notifications = 0;
+    void count() => notifications++;
+    multisigStoreChanges.addListener(count);
+    addTearDown(() => multisigStoreChanges.removeListener(count));
+
+    await MultisigStorage.saveGroups([_group]);
+
+    expect(notifications, 1);
   });
 
   test('a new tx from the node needs m signatures, not n', () async {
