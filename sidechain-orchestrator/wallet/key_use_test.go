@@ -66,3 +66,13 @@ func TestElectrumKeyUseReadsKeysPastTheGap(t *testing.T) {
 	_, err = p.KeyUse(context.Background(), w.ID, []string{far})
 	require.ErrorContains(t, err, "server gone")
 }
+
+func TestElectrumKeyUseBalanceMatchesTheCoins(t *testing.T) {
+	p, fake, w, first := newElectrumFixture(t)
+	fundWithCoinbase(fake, first)
+
+	uses, err := p.KeyUse(context.Background(), w.ID, []string{first})
+
+	require.NoError(t, err)
+	require.Equal(t, map[string]KeyUse{first: {Used: true, BalanceSats: 300_000}}, uses)
+}

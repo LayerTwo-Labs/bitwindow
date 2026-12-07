@@ -51,13 +51,20 @@ func (p *ElectrumBackend) KeyUse(ctx context.Context, walletID string, addresses
 	if _, err := p.client.TipHeight(ctx); err != nil {
 		return nil, err
 	}
+	immature, err := p.immatureCoinbase(ctx, scan)
+	if err != nil {
+		return nil, err
+	}
+	held := heldSats(scan, immature)
 	out := make(map[string]KeyUse, len(addresses))
 	for _, address := range addresses {
-		stats := scan.byAddr[address].stats
-		if !scan.owns(address) {
-			if stats, err = p.client.AddressStats(ctx, address); err != nil {
-				return nil, fmt.Errorf("address stats %s: %w", address, err)
-			}
+		if scan.owns(address) {
+			out[address] = KeyUse{Used: scan.byAddr[address].stats.Used(), BalanceSats: held[address]}
+			continue
+		}
+		stats, err := p.client.AddressStats(ctx, address)
+		if err != nil {
+			return nil, fmt.Errorf("address stats %s: %w", address, err)
 		}
 		balance := stats.ChainStats.FundedTxoSum + stats.MempoolStats.FundedTxoSum -
 			stats.ChainStats.SpentTxoSum - stats.MempoolStats.SpentTxoSum

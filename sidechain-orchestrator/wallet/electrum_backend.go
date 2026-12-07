@@ -508,6 +508,11 @@ func (p *ElectrumBackend) ListReceivedByAddress(ctx context.Context, walletID st
 	if err != nil {
 		return nil, err
 	}
+	immature, err := p.immatureCoinbase(ctx, scan)
+	if err != nil {
+		return nil, err
+	}
+	held := heldSats(scan, immature)
 
 	// The scan walks the full gap-limit lookahead, but the list should stop at
 	// the highest index that has received funds, tracked per derivation chain
@@ -564,11 +569,10 @@ func (p *ElectrumBackend) ListReceivedByAddress(ctx context.Context, walletID st
 		// mempool. BalanceSats is what it still holds. The receive column reads
 		// the balance; the BIP47 import window reads the receipts.
 		gross := a.stats.ChainStats.FundedTxoSum + a.stats.MempoolStats.FundedTxoSum
-		balance := gross - a.stats.ChainStats.SpentTxoSum - a.stats.MempoolStats.SpentTxoSum
 		entry := ReceivedByAddress{
 			Address:     a.address,
 			Amount:      float64(gross) / 1e8,
-			BalanceSats: int64(balance),
+			BalanceSats: held[a.address],
 			Change:      a.change,
 			HDPath:      a.hdPath,
 		}
@@ -3580,6 +3584,20 @@ func forEachUnconfirmed(scan *electrumScan, visit func(EsploraTx) bool) {
 			}
 		}
 	}
+}
+
+// heldSats gives what each scanned address holds: its coins less the immature
+// coinbase outputs, the same set that Balance and ListUnspent read.
+func heldSats(scan *electrumScan, immature map[string]bool) map[string]int64 {
+	held := make(map[string]int64, len(scan.addrs))
+	for _, a := range scan.addrs {
+		for _, u := range a.utxos {
+			if !immature[fmt.Sprintf("%s:%d", u.TxID, u.Vout)] {
+				held[a.address] += u.Value
+			}
+		}
+	}
+	return held
 }
 
 // immatureCoinbase returns the "txid:vout" keys of the scan's unspent coinbase

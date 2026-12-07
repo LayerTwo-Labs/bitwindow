@@ -2085,6 +2085,69 @@ func TestElectrumListReceivedReportsCurrentBalance(t *testing.T) {
 	assert.InDelta(t, 0.0005, gross[addrs[1]], 1e-9)
 }
 
+// fundWithCoinbase gives addr an immature coinbase coin of 5_000_000, a mature
+// one of 200_000 and a regular coin of 100_000, at tip 300.
+func fundWithCoinbase(fake *fakeEsplora, addr string) {
+	const (
+		immatureCoin = "4444444444444444444444444444444444444444444444444444444444444444"
+		matureCoin   = "5555555555555555555555555555555555555555555555555555555555555555"
+		regularCoin  = "6666666666666666666666666666666666666666666666666666666666666666"
+	)
+	fake.tip = 300
+	coinbaseIn := []EsploraVin{{IsCoinbase: true}}
+	fake.stats[addr] = EsploraAddressStats{
+		Address:    addr,
+		ChainStats: EsploraTxoStats{FundedTxoCount: 3, FundedTxoSum: 5_300_000, TxCount: 3},
+	}
+	fake.utxos[addr] = []EsploraUTXO{
+		{TxID: immatureCoin, Value: 5_000_000, Status: EsploraStatus{Confirmed: true, BlockHeight: 202}},
+		{TxID: matureCoin, Value: 200_000, Status: EsploraStatus{Confirmed: true, BlockHeight: 201}},
+		{TxID: regularCoin, Value: 100_000, Status: EsploraStatus{Confirmed: true, BlockHeight: 290}},
+	}
+	fake.txs[addr] = []EsploraTx{
+		{TxID: immatureCoin, Vin: coinbaseIn, Vout: []EsploraVout{{ScriptPubKeyAddress: addr, Value: 5_000_000}},
+			Status: EsploraStatus{Confirmed: true, BlockHeight: 202}},
+		{TxID: matureCoin, Vin: coinbaseIn, Vout: []EsploraVout{{ScriptPubKeyAddress: addr, Value: 200_000}},
+			Status: EsploraStatus{Confirmed: true, BlockHeight: 201}},
+		{TxID: regularCoin, Vin: []EsploraVin{{TxID: "77", Vout: 0}}, Vout: []EsploraVout{{ScriptPubKeyAddress: addr, Value: 100_000}},
+			Status: EsploraStatus{Confirmed: true, BlockHeight: 290}},
+	}
+}
+
+// The receive Balance column and the coin list read one set, as on Core.
+func TestElectrumListReceivedBalanceMatchesTheCoins(t *testing.T) {
+	p, fake, w, addr := newElectrumFixture(t)
+	ctx := context.Background()
+	fundWithCoinbase(fake, addr)
+
+	recv, err := p.ListReceivedByAddress(ctx, w.ID)
+	require.NoError(t, err)
+	row, ok := lo.Find(recv, func(r ReceivedByAddress) bool { return r.Address == addr })
+	require.True(t, ok)
+	assert.EqualValues(t, 300_000, row.BalanceSats, "an immature coinbase coin is not in the coin list")
+	assert.InDelta(t, 0.053, row.Amount, 1e-9, "Amount keeps every receipt")
+
+	coins, err := p.ListUnspent(ctx, w.ID)
+	require.NoError(t, err)
+	assert.EqualValues(t, 0.003, lo.SumBy(coins, func(u UTXO) float64 { return u.Amount }))
+}
+
+// A total from the index that misses a spend must not show a spent coin.
+func TestElectrumListReceivedIgnoresAStaleTotal(t *testing.T) {
+	p, fake, w, addr := newElectrumFixture(t)
+	fake.stats[addr] = EsploraAddressStats{
+		Address:    addr,
+		ChainStats: EsploraTxoStats{FundedTxoCount: 1, FundedTxoSum: 100_000, TxCount: 1},
+	}
+	fake.utxos[addr] = []EsploraUTXO{}
+
+	recv, err := p.ListReceivedByAddress(context.Background(), w.ID)
+	require.NoError(t, err)
+	row, ok := lo.Find(recv, func(r ReceivedByAddress) bool { return r.Address == addr })
+	require.True(t, ok)
+	assert.Zero(t, row.BalanceSats)
+}
+
 func TestElectrumListReceivedReportsLastUsed(t *testing.T) {
 	net := &chaincfg.SigNetParams
 	ctx := context.Background()
