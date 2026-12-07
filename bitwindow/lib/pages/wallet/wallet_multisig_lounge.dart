@@ -52,12 +52,6 @@ class _MultisigLoungeTabState extends State<MultisigLoungeTab> with WidgetsBindi
       viewModelBuilder: () => MultisigLoungeViewModel(),
       onViewModelReady: (model) => model.initialize(),
       builder: (context, viewModel, child) {
-        if (viewModel.isLoading) {
-          return const SailPage(
-            body: Center(child: LoadingIndicator()),
-          );
-        }
-
         if (viewModel.errorMessage != null) {
           return SailPage(
             body: Center(
@@ -888,7 +882,6 @@ class MultisigLoungeViewModel extends BaseViewModel {
   WalletReaderProvider get _walletReader => GetIt.I.get<WalletReaderProvider>();
   String? _walletId;
 
-  bool isLoading = false;
   bool isLoadingGroups = false;
   bool isLoadingTransactions = false;
   String? errorMessage;
@@ -950,7 +943,6 @@ class MultisigLoungeViewModel extends BaseViewModel {
     if (_disposed) {
       return;
     }
-    isLoading = _stateManager.isLoading;
     errorMessage = _stateManager.errorMessage;
     notifyListeners();
   }
