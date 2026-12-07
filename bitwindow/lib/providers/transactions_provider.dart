@@ -255,7 +255,8 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
   bool historyRead = false;
   String? error;
 
-  bool _isFetching = false;
+  /// The clear count of the newest read in flight, or null. A read of a cleared wallet does not hold back the next.
+  int? _readingClears;
 
   /// Balance frames with new txs, so a full read can tell that one came during it.
   int _freshFrames = 0;
@@ -280,7 +281,7 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
   bool _addressRead = false;
 
   // A recreated transport abandons in-flight requests without ever completing
-  // their futures, which would latch _isFetching for the rest of the session.
+  // their futures, which would latch _readingClears for the rest of the session.
   static const _fetchTimeout = Duration(seconds: 30);
 
   String? _lastWalletId;
@@ -366,6 +367,7 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
     initialized = false;
     historyRead = false;
     error = null;
+    _refetchQueued = false;
     _listsRead = false;
     _addressRead = false;
     notifyListeners();
@@ -373,16 +375,15 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
 
   // call this function from anywhere to refetch transaction list
   Future<void> fetch() async {
-    // Queue rather than drop: a wallet swap during a poll would otherwise wait
-    // for the next timer tick, leaving the new wallet's list empty meanwhile.
-    if (_isFetching) {
+    // A read of the same wallet in flight queues one more. A read of a cleared wallet does not wait for it.
+    if (_readingClears == _clears) {
       _refetchQueued = true;
       return;
     }
-    _isFetching = true;
+    final clears = _clears;
+    _readingClears = clears;
     _idleTicks = 0;
     final framesAtStart = _freshFrames;
-    final clears = _clears;
     // The wallet or the network changed during the read, so its results are not of the active one.
     bool stale() => clears != _clears;
 
@@ -530,7 +531,6 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
       ]).timeout(_fetchTimeout);
 
       if (stale()) {
-        _refetchQueued = true;
         return;
       }
 
@@ -542,11 +542,10 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
         notifyListeners();
       }
     } catch (caught) {
-      _listsRead = false;
       if (stale()) {
-        _refetchQueued = true;
         return;
       }
+      _listsRead = false;
       final e = readFailure(caught);
       final shown = extractConnectException(e);
       if (shown != error) {
@@ -557,10 +556,12 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
         notifyListeners();
       }
     } finally {
-      _isFetching = false;
-      if (_refetchQueued) {
-        _refetchQueued = false;
-        unawaited(fetch());
+      if (_readingClears == clears) {
+        _readingClears = null;
+        if (_refetchQueued || stale()) {
+          _refetchQueued = false;
+          unawaited(fetch());
+        }
       }
     }
   }
