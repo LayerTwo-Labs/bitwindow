@@ -23,7 +23,18 @@ class _Wallet implements OrchestratorWalletRPC {
     canReplace: true,
     suggestedFeeRate: Int64(5),
     plan: wmpb.BumpFeePlan(newFeeSats: Int64(700)),
+    cancel: wmpb.CancelPlan(recoveredSats: Int64(99000), feeSats: Int64(1000)),
   );
+
+  @override
+  Future<wmpb.CancelTransactionResponse> cancelTransaction({
+    required String walletId,
+    required String txid,
+    required int maxFeeSats,
+  }) async {
+    onBump?.call();
+    return wmpb.CancelTransactionResponse(replacementTxid: 'cancel');
+  }
 
   @override
   Future<wmpb.BumpFeeResponse> bumpFee({
@@ -151,6 +162,48 @@ void main() {
     await replace(tester);
 
     expect(find.text('Replaced, but the note did not save. New txid: new'), findsOneWidget);
+    expect(find.byType(BumpFeeDialog), findsNothing);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  Future<void> cancel(WidgetTester tester) async {
+    await tester.pumpSailPage(
+      Builder(
+        builder: (context) => SailButton(
+          label: 'Open',
+          onPressed: () async => showThemedDialog<void>(
+            context: context,
+            builder: (context) => const BumpFeeDialog(txid: 'old'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byType(SailRowMenuButton));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Cancel transaction').last);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.widgetWithText(SailButton, 'Cancel transaction'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  testWidgets('the cancel keeps the note', (tester) async {
+    orchestrator.wallet.onBump = transactions.notes.clear;
+    await cancel(tester);
+
+    expect(transactions.saved, [('wallet-1', 'cancel', 'Rent')]);
+    expect(find.text('Cancelled. New txid: cancel'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a note that did not save on a cancel shows, and the cancel is still done', (tester) async {
+    transactions.saveError = Exception('bitwindowd is down');
+    await cancel(tester);
+
+    expect(find.text('Cancelled, but the note did not save. New txid: cancel'), findsOneWidget);
     expect(find.byType(BumpFeeDialog), findsNothing);
     await tester.pump(const Duration(seconds: 10));
   });
