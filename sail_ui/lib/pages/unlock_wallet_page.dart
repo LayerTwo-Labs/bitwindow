@@ -14,6 +14,7 @@ class UnlockWalletPage extends StatefulWidget {
 
 class _UnlockWalletPageState extends State<UnlockWalletPage> {
   final TextEditingController _passwordController = TextEditingController();
+  final FocusNode _passwordFocus = FocusNode();
   final Logger _logger = GetIt.I.get<Logger>();
   final WalletReaderProvider _walletReader = GetIt.I.get<WalletReaderProvider>();
   String? _errorMessage;
@@ -34,6 +35,7 @@ class _UnlockWalletPageState extends State<UnlockWalletPage> {
     _walletReader.removeListener(_closeWhenUnlocked);
     _passwordController.removeListener(_onPasswordChanged);
     _passwordController.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
@@ -92,6 +94,7 @@ class _UnlockWalletPageState extends State<UnlockWalletPage> {
       body: SafeArea(
         child: _UnlockScreen(
           passwordController: _passwordController,
+          passwordFocus: _passwordFocus,
           isUnlocking: _isUnlocking,
           errorMessage: _errorMessage,
           onUnlock: _handleUnlock,
@@ -125,6 +128,7 @@ class _UnlockWalletPageState extends State<UnlockWalletPage> {
         _isUnlocking = false;
         _passwordController.clear();
       });
+      _passwordFocus.requestFocus();
     } catch (e) {
       if (!mounted) {
         return;
@@ -133,18 +137,21 @@ class _UnlockWalletPageState extends State<UnlockWalletPage> {
         _errorMessage = 'Error unlocking wallet: ${extractConnectException(e)}';
         _isUnlocking = false;
       });
+      _passwordFocus.requestFocus();
     }
   }
 }
 
 class _UnlockScreen extends StatelessWidget {
   final TextEditingController passwordController;
+  final FocusNode passwordFocus;
   final bool isUnlocking;
   final String? errorMessage;
   final VoidCallback onUnlock;
 
   const _UnlockScreen({
     required this.passwordController,
+    required this.passwordFocus,
     required this.isUnlocking,
     required this.errorMessage,
     required this.onUnlock,
@@ -177,11 +184,12 @@ class _UnlockScreen extends StatelessWidget {
                   children: [
                     SailTextField(
                       controller: passwordController,
+                      focusNode: passwordFocus,
                       hintText: 'Enter your password',
                       obscureText: true,
                       textFieldType: TextFieldType.text,
                       size: TextFieldSize.regular,
-                      enabled: !isUnlocking,
+                      readOnly: isUnlocking,
                       onSubmitted: (_) => onUnlock(),
                       autofocus: true,
                       maxLines: 1,
