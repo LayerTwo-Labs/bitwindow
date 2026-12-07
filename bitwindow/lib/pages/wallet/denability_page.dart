@@ -373,7 +373,7 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
                         );
                       },
                       rowCount: utxos.length,
-                      emptyPlaceholder: 'No UTXOs available',
+                      emptyPlaceholder: GetIt.I<TransactionProvider>().coinsRead ? 'No UTXOs available' : null,
                       drawGrid: true,
                       sortColumnIndex: _sortColumns.indexOf(sortColumn),
                       sortAscending: sortAscending,
@@ -697,6 +697,9 @@ class _PhoneDenialList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (utxos.isEmpty) {
+      if (!GetIt.I<TransactionProvider>().coinsRead) {
+        return const SizedBox.shrink();
+      }
       return Center(child: SailText.secondary13('No UTXOs available'));
     }
     final formatter = GetIt.I<FormatterProvider>();

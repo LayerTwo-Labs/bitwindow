@@ -444,6 +444,23 @@ void main() {
     hold.complete();
   });
 
+  test('the coins of the next wallet count as read only after their read', () async {
+    expect(provider.coinsRead, isTrue, reason: 'the empty wallet of the first read counts');
+    final hold = Completer<void>();
+    wallet.unspentHold = hold.future;
+    reader.select('wallet-2');
+    await pumpEventQueue();
+    expect(provider.historyRead, isTrue);
+    expect(provider.coinsRead, isFalse, reason: 'an empty list before the read is no wallet with no coins');
+
+    var notified = 0;
+    provider.addListener(() => notified++);
+    hold.complete();
+    await pumpEventQueue();
+    expect(provider.coinsRead, isTrue);
+    expect(notified, greaterThan(0));
+  });
+
   test('the next wallet reads at once while a read of the last one hangs', () async {
     wallet.listHold = Completer<void>().future;
     unawaited(provider.fetch());
@@ -457,6 +474,7 @@ void main() {
 
     expect(wallet.listCalls, greaterThan(1));
     expect(provider.walletTransactions.map((t) => t.txid), ['next']);
+    expect(provider.coinsRead, isTrue);
     expect(provider.initialized, isTrue);
   });
 
@@ -472,6 +490,7 @@ void main() {
     await pumpEventQueue();
 
     expect(wallet.listCalls, greaterThan(calls));
+    expect(provider.coinsRead, isTrue);
   });
 
   test('a list read of the last wallet never shows in the next one', () async {

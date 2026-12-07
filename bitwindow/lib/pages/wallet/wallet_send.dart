@@ -1519,9 +1519,8 @@ class SendPageViewModel extends BaseViewModel {
       return safe;
     }
     final splittable = splittableInputs;
-    // An empty coin list means the wallet did not report its coins yet. The
-    // backend still funds from its own pool, so the send stays a risk.
-    final coinsKnown = allUtxos.isNotEmpty;
+    // Before the coins read, the backend still funds from its own pool, so the send stays a risk.
+    final coinsKnown = transactionsProvider.coinsRead;
     if (splittable.isEmpty && coinsKnown) {
       return safe;
     }
