@@ -84,6 +84,8 @@ Future<void> _press(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 100));
 }
 
+EditableText _field(WidgetTester tester) => tester.widget<EditableText>(find.byType(EditableText));
+
 void main() {
   setUpAll(() {
     if (!GetIt.I.isRegistered<Logger>()) {
@@ -114,5 +116,19 @@ void main() {
     expect(reader.unlockCalls, 2, reason: 'the key press and the button each try the password');
     expect(_stack(router), ['HomeRoute', 'WalletRoute']);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('after a wrong password and Enter the field keeps the focus for the next try', (tester) async {
+    _useReader();
+    await _pumpApp(tester);
+
+    await tester.enterText(find.byType(TextField), 'wrong');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Incorrect password. Please try again.'), findsOneWidget);
+    expect(_field(tester).controller.text, isEmpty);
+    expect(_field(tester).focusNode.hasFocus, isTrue);
   });
 }
