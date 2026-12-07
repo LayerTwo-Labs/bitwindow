@@ -1,4 +1,5 @@
 import 'package:bitwindow/pages/wallet/wallet_receive.dart';
+import 'package:connectrpc/connect.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
@@ -22,7 +23,7 @@ class _FakeAddressBook extends ChangeNotifier implements AddressBookProvider {
 
   @override
   Future<void> createEntry(String label, String address, Direction direction) async {
-    throw Exception(_duplicate);
+    throw ConnectException(Code.alreadyExists, _duplicate);
   }
 
   @override
@@ -35,6 +36,9 @@ class _FakeHDWallet extends ChangeNotifier implements HDWalletProvider {
 }
 
 class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
+  @override
+  String address = '';
+
   @override
   String? addressError;
 
@@ -91,9 +95,23 @@ void main() {
 
     expect(dialog, findsOneWidget);
     expect(
-      find.descendant(of: dialog, matching: find.widgetWithText(SailInlineError, 'Exception: $_duplicate')),
+      find.descendant(
+        of: dialog,
+        matching: find.widgetWithText(SailInlineError, 'An address book entry with label "savings" already exists'),
+      ),
       findsOneWidget,
     );
     expect(model.modelError, isNull);
+  });
+
+  testWidgets('a failed request label save shows the reason with no error code', (tester) async {
+    await registerTestDependencies();
+    final model = ReceivePageViewModel();
+    (GetIt.I<TransactionProvider>() as _FakeTransactions).address = _address;
+    model.labelController.text = 'savings';
+
+    await model.saveRequestLabel();
+
+    expect(model.labelError, 'Could not save the label: $_duplicate');
   });
 }

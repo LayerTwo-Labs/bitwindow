@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:bitwindow/providers/address_book_provider.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter/widgets.dart';
@@ -61,7 +62,7 @@ class AddressBookViewModel extends BaseViewModel {
       labelController.clear();
       addressController.clear();
     } catch (e) {
-      setErrorForObject('create', e.toString());
+      setErrorForObject('create', errorText(e));
       notifyListeners();
       rethrow;
     } finally {
@@ -82,7 +83,7 @@ class AddressBookViewModel extends BaseViewModel {
       await _provider.updateLabel(id, editLabelController.text);
       editLabelController.clear();
     } catch (e) {
-      setErrorForObject('edit', e.toString());
+      setErrorForObject('edit', errorText(e));
       notifyListeners();
       rethrow;
     } finally {
@@ -98,7 +99,7 @@ class AddressBookViewModel extends BaseViewModel {
 
       await _provider.deleteEntry(id);
     } catch (e) {
-      setErrorForObject('delete', e.toString());
+      setErrorForObject('delete', errorText(e));
       notifyListeners();
       rethrow;
     } finally {
@@ -133,7 +134,7 @@ class AddressBookViewModel extends BaseViewModel {
         showSailToast(context, 'Labels exported to ${result.toFilePath()}');
       }
     } catch (e) {
-      setErrorForObject('labels', 'Export failed: $e');
+      setErrorForObject('labels', 'Export failed: ${errorReason(e)}');
     } finally {
       setBusy(false);
     }
@@ -164,7 +165,7 @@ class AddressBookViewModel extends BaseViewModel {
         );
       }
     } catch (e) {
-      setErrorForObject('labels', 'Import failed: $e');
+      setErrorForObject('labels', 'Import failed: ${errorReason(e)}');
     } finally {
       setBusy(false);
     }
