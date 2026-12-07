@@ -224,4 +224,16 @@ void main() {
     await old;
     expect(_walletKeys(state.groups.single), [1]);
   });
+
+  test('a group that a dialog saves shows in the lounge at once', () async {
+    final model = MultisigLoungeViewModel();
+    await model.initialize();
+    expect(model.multisigGroups, hasLength(1));
+
+    await MultisigStorage.saveGroups([_group.copyWith(id: 'g2', name: 'New')]);
+    await pumpEventQueue();
+
+    expect(model.multisigGroups.map((g) => g.name), containsAll(['Shared', 'New']));
+    model.dispose();
+  });
 }

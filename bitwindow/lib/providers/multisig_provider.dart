@@ -335,17 +335,12 @@ class SigningCoordinator extends ChangeNotifier {
   }
 }
 
-class MultisigTransactionNotifier extends ChangeNotifier {
-  static final MultisigTransactionNotifier _instance = MultisigTransactionNotifier._internal();
-
-  factory MultisigTransactionNotifier() => _instance;
-
-  MultisigTransactionNotifier._internal();
-
-  void notifyTransactionChange() {
-    notifyListeners();
-  }
+/// Fires after a save of a multisig group or transaction.
+class MultisigStoreNotifier extends ChangeNotifier {
+  void notifyStoreChange() => notifyListeners();
 }
+
+final multisigStoreChanges = MultisigStoreNotifier();
 
 class MultisigLogger {
   static final Logger _logger = GetIt.I.get<Logger>();
@@ -426,7 +421,6 @@ class MultisigRPCSigner {
 }
 
 class TransactionStorage {
-  static final _notifier = MultisigTransactionNotifier();
   static MultisigAPI get _api => GetIt.I.get<BitwindowRPC>().multisig;
 
   static Future<List<MultisigTransaction>> loadTransactions() async {
@@ -444,12 +438,12 @@ class TransactionStorage {
     for (final tx in transactions) {
       await saveTransaction(tx);
     }
-    _notifier.notifyTransactionChange();
+    multisigStoreChanges.notifyStoreChange();
   }
 
   static Future<void> saveTransaction(MultisigTransaction transaction) async {
     await _api.saveTransaction(_transactionToProto(transaction));
-    _notifier.notifyTransactionChange();
+    multisigStoreChanges.notifyStoreChange();
   }
 
   /// Saves each transaction, then notifies one time, so a batch starts one refresh.
@@ -462,10 +456,8 @@ class TransactionStorage {
     for (final tx in transactions) {
       await _api.saveTransaction(_transactionToProto(tx));
     }
-    _notifier.notifyTransactionChange();
+    multisigStoreChanges.notifyStoreChange();
   }
-
-  static MultisigTransactionNotifier get notifier => _notifier;
 
   static Future<MultisigTransaction?> getTransaction(
     String transactionId,
@@ -999,6 +991,7 @@ class MultisigStorage {
     for (final group in groups) {
       await _api.saveGroup(_groupToProto(group));
     }
+    multisigStoreChanges.notifyStoreChange();
   }
 
   static Future<void> updateGroupBalance(

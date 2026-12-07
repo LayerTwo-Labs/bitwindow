@@ -883,7 +883,7 @@ class MultisigLoungeViewModel extends BaseViewModel {
     _stateManager.setSelectedGroup(group);
   }
 
-  late final VoidCallback _transactionListener;
+  late final VoidCallback _storeListener;
   late final VoidCallback _blockchainListener;
   WalletReaderProvider get _walletReader => GetIt.I.get<WalletReaderProvider>();
   String? _walletId;
@@ -901,8 +901,8 @@ class MultisigLoungeViewModel extends BaseViewModel {
   MultisigLoungeViewModel();
 
   Future<void> initialize() async {
-    _transactionListener = _readState;
-    TransactionStorage.notifier.addListener(_transactionListener);
+    _storeListener = _readState;
+    multisigStoreChanges.addListener(_storeListener);
 
     _blockchainListener = _readState;
     _blockchainProvider.addListener(_blockchainListener);
@@ -1761,7 +1761,7 @@ class MultisigLoungeViewModel extends BaseViewModel {
   @override
   void dispose() {
     _disposed = true;
-    TransactionStorage.notifier.removeListener(_transactionListener);
+    multisigStoreChanges.removeListener(_storeListener);
     _blockchainProvider.removeListener(_blockchainListener);
     _blockchainProvider.recentChanged.removeListener(_blockchainListener);
     _walletReader.removeListener(_onWalletChange);
