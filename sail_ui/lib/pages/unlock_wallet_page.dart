@@ -15,21 +15,35 @@ class UnlockWalletPage extends StatefulWidget {
 class _UnlockWalletPageState extends State<UnlockWalletPage> {
   final TextEditingController _passwordController = TextEditingController();
   final Logger _logger = GetIt.I.get<Logger>();
+  final WalletReaderProvider _walletReader = GetIt.I.get<WalletReaderProvider>();
   String? _errorMessage;
   bool _isUnlocking = false;
   String? _pendingPassword;
+  bool _closed = false;
 
   @override
   void initState() {
     super.initState();
     _passwordController.addListener(_onPasswordChanged);
+    _walletReader.addListener(_closeWhenUnlocked);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _closeWhenUnlocked());
   }
 
   @override
   void dispose() {
+    _walletReader.removeListener(_closeWhenUnlocked);
     _passwordController.removeListener(_onPasswordChanged);
     _passwordController.dispose();
     super.dispose();
+  }
+
+  /// Closes the page one time when the wallet unlocks, also when another frontend unlocks it.
+  void _closeWhenUnlocked() {
+    if (_closed || !mounted || _walletReader.needsPassword || !_walletReader.isWalletUnlocked) {
+      return;
+    }
+    _closed = true;
+    context.router.pop();
   }
 
   /// Automatically attempt decryption on each keystroke
@@ -49,23 +63,13 @@ class _UnlockWalletPageState extends State<UnlockWalletPage> {
   /// Attempt automatic decryption in background
   Future<void> _tryAutoDecrypt(String password) async {
     try {
-      final walletReader = GetIt.I.get<WalletReaderProvider>();
+      final success = await _walletReader.unlockWallet(password);
 
-      // Try to unlock wallet (runs PBKDF2 in background isolate)
-      final success = await walletReader.unlockWallet(password);
-
-      if (!mounted) {
-        return;
-      }
-      if (_pendingPassword != password) {
+      if (!mounted || _pendingPassword != password) {
         return;
       }
 
-      if (success) {
-        if (mounted) {
-          context.router.pop();
-        }
-      } else {
+      if (!success) {
         _logger.d(
           '_tryAutoDecrypt: Wrong password (length ${password.length})',
         );
@@ -110,24 +114,17 @@ class _UnlockWalletPageState extends State<UnlockWalletPage> {
     });
 
     try {
-      final walletReader = GetIt.I.get<WalletReaderProvider>();
-      final success = await walletReader.unlockWallet(_passwordController.text);
+      final success = await _walletReader.unlockWallet(_passwordController.text);
 
-      if (!mounted) {
+      if (!mounted || success) {
         return;
       }
 
-      if (success) {
-        if (mounted) {
-          context.router.pop();
-        }
-      } else {
-        setState(() {
-          _errorMessage = 'Incorrect password. Please try again.';
-          _isUnlocking = false;
-          _passwordController.clear();
-        });
-      }
+      setState(() {
+        _errorMessage = 'Incorrect password. Please try again.';
+        _isUnlocking = false;
+        _passwordController.clear();
+      });
     } catch (e) {
       if (!mounted) {
         return;
