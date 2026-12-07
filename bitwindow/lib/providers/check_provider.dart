@@ -45,8 +45,9 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
     _startFundingPolling();
   }
 
-  /// Reads each check that is not swept. Its coins can come, go back to the
-  /// payer or go to the key holder in the mempool, with no new block.
+  /// Reads each check until a block holds its sweep. Its coins can come, go
+  /// back to the payer or go to the key holder in the mempool, and a sweep in
+  /// the mempool can be replaced or dropped, with no new block.
   void _startFundingPolling() {
     _fundingPollTimer?.cancel();
     _fundingPollTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
@@ -54,11 +55,11 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
         await fetch();
         return;
       }
-      final unswept = _checks.where((c) => c.sweptTxid.isEmpty).toList();
-      if (unswept.isEmpty) {
+      final open = _checks.where((c) => !c.sweepConfirmed).toList();
+      if (open.isEmpty) {
         return;
       }
-      await _read((walletId) => _readFunding(walletId, unswept));
+      await _read((walletId) => _readFunding(walletId, open));
     });
   }
 

@@ -13,6 +13,7 @@ class _WalletAPI extends MockWalletAPI {
   List<Cheque> cheques = [];
   String scanError = '';
   int listCalls = 0;
+  final fundingReads = <int>[];
 
   @override
   Future<ListChequesResponse> listCheques(String walletId) async {
@@ -21,8 +22,10 @@ class _WalletAPI extends MockWalletAPI {
   }
 
   @override
-  Future<CheckChequeFundingResponse> checkChequeFunding(String walletId, int id) async =>
-      CheckChequeFundingResponse(cheque: cheques.firstWhere((check) => check.id.toInt() == id));
+  Future<CheckChequeFundingResponse> checkChequeFunding(String walletId, int id) async {
+    fundingReads.add(id);
+    return CheckChequeFundingResponse(cheque: cheques.firstWhere((check) => check.id.toInt() == id));
+  }
 }
 
 class _BitwindowRPC implements BitwindowRPC {
@@ -65,6 +68,42 @@ void main() {
       async.elapse(const Duration(seconds: 30));
 
       expect(rpc.wallet.listCalls, 1);
+      provider.dispose();
+    });
+  });
+
+  test('a check is polled until a block holds its sweep', () {
+    fakeAsync((async) {
+      Cheque check(int id, {String swept = '', bool confirmed = false}) => Cheque(
+        id: Int64(id),
+        address: 'bcrt1qcheck$id',
+        expectedAmountSats: Int64(1000),
+        sweptTxid: swept,
+        sweepConfirmed: confirmed,
+      );
+      rpc.wallet.cheques = [
+        check(1),
+        check(2, swept: 'own-sweep'),
+        check(3, swept: 'old-sweep', confirmed: true),
+      ];
+      final provider = CheckProvider();
+      async.flushMicrotasks();
+      rpc.wallet.fundingReads.clear();
+
+      async.elapse(const Duration(seconds: 5));
+      expect(rpc.wallet.fundingReads, unorderedEquals([1, 2]));
+
+      rpc.wallet.cheques[1] = check(2, swept: 'swept_externally');
+      rpc.wallet.fundingReads.clear();
+      async.elapse(const Duration(seconds: 5));
+      expect(rpc.wallet.fundingReads, unorderedEquals([1, 2]));
+      expect(provider.checks[1].sweptTxid, 'swept_externally');
+
+      rpc.wallet.cheques[1] = check(2, swept: 'swept_externally', confirmed: true);
+      async.elapse(const Duration(seconds: 5));
+      rpc.wallet.fundingReads.clear();
+      async.elapse(const Duration(seconds: 5));
+      expect(rpc.wallet.fundingReads, [1]);
       provider.dispose();
     });
   });
