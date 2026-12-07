@@ -1807,7 +1807,7 @@ class MockSyncProvider implements SyncProvider {
   }
 
   @override
-  void maybeFireNewBlock(int newBlocks) {
+  void maybeFireNewBlock(int newBlocks, {String hash = ''}) {
     return;
   }
 

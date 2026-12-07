@@ -5,10 +5,11 @@ import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sidechain_core/providers/sync_provider.dart';
 
-SyncInfo _at(double height, {int time = 0}) => SyncInfo(
+SyncInfo _at(double height, {int time = 0, String hash = ''}) => SyncInfo(
   progressCurrent: height,
   progressGoal: height,
   lastBlockAt: time == 0 ? null : Timestamp(seconds: Int64(time)),
+  tipHash: hash,
 );
 
 void main() {
@@ -44,6 +45,32 @@ void main() {
     sync.mainchainSyncInfo = _at(100, time: 1001);
     expect(watch.moved(sync, synced: true), isTrue);
     expect(watch.moved(sync, synced: true), isFalse);
+  });
+
+  test('a new block at the same height and time fires', () {
+    final sync = SyncProvider(startTimer: false)
+      ..mainchainSyncInfo = _at(100, time: 1000, hash: 'a')
+      ..enforcerSyncInfo = _at(100);
+    final watch = SyncedTipWatch();
+
+    expect(watch.moved(sync, synced: true), isTrue);
+    sync.mainchainSyncInfo = _at(100, time: 1000, hash: 'b');
+    expect(watch.moved(sync, synced: true), isTrue);
+    expect(watch.moved(sync, synced: true), isFalse);
+  });
+
+  test('a new block at the same height reaches the new-block listeners', () {
+    final sync = SyncProvider(startTimer: false);
+    final heights = <int>[];
+    sync.onNewBlock(heights.add);
+
+    sync.maybeFireNewBlock(100, hash: 'a');
+    sync.maybeFireNewBlock(100, hash: 'a');
+    sync.maybeFireNewBlock(100, hash: 'b');
+    sync.maybeFireNewBlock(0);
+    sync.maybeFireNewBlock(100, hash: 'b');
+
+    expect(heights, [100, 100]);
   });
 
   test('a sync that ends fires again at the same tip', () {

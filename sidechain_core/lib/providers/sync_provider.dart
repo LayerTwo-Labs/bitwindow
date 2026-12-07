@@ -19,6 +19,9 @@ class SyncInfo {
   final double progressCurrent;
   final double progressGoal;
   final Timestamp? lastBlockAt;
+
+  /// Hash of the tip block, empty when the daemon reports none.
+  final String tipHash;
   final String pendingOpReturnState;
 
   /// Changes when the user subscribes to or leaves a news topic.
@@ -60,6 +63,7 @@ class SyncInfo {
     required this.progressCurrent,
     required this.progressGoal,
     required this.lastBlockAt,
+    this.tipHash = '',
     this.pendingOpReturnState = '',
     this.newsSubscriptionState = '',
     this.verifiedBlocks = 0,
@@ -78,6 +82,7 @@ class SyncInfo {
         other.progressCurrent == progressCurrent &&
         other.progressGoal == progressGoal &&
         other.lastBlockAt == lastBlockAt &&
+        other.tipHash == tipHash &&
         other.pendingOpReturnState == pendingOpReturnState &&
         other.newsSubscriptionState == newsSubscriptionState &&
         other.verifiedBlocks == verifiedBlocks &&
@@ -92,6 +97,7 @@ class SyncInfo {
     progressCurrent,
     progressGoal,
     lastBlockAt,
+    tipHash,
     pendingOpReturnState,
     newsSubscriptionState,
     verifiedBlocks,
@@ -108,8 +114,8 @@ class SyncedTipWatch {
   Object? _last;
 
   /// True when [synced] holds and the mainchain, enforcer or bitwindowd tip
-  /// moved since the last call that returned true. A tip with a new block
-  /// time at the same height counts as a move.
+  /// moved since the last call that returned true. A new block at the same
+  /// height counts as a move.
   bool moved(SyncProvider sync, {required bool synced}) {
     final tip = synced
         ? (
@@ -134,7 +140,8 @@ class SyncedTipWatch {
     return tip != null;
   }
 
-  static (double, Timestamp?)? _tipOf(SyncInfo? info) => info == null ? null : (info.progressCurrent, info.lastBlockAt);
+  static (double, Timestamp?, String)? _tipOf(SyncInfo? info) =>
+      info == null ? null : (info.progressCurrent, info.lastBlockAt, info.tipHash);
 }
 
 /// Represents a binary that has some sort of sync-status
@@ -244,11 +251,12 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
 
   bool _isFetching = false;
 
-  /// Last seen mainchain block height. Drives the new-block broadcast — every
-  /// _fetch() compares this against the freshly-polled value and, on a strict
-  /// increment, fires [_newBlockListeners] so dependent providers (balance,
-  /// transactions, blocks list) can refetch (#1766).
+  /// Last seen mainchain tip. Drives the new-block broadcast — every
+  /// _fetch() compares this against the freshly-polled tip and, on a higher
+  /// tip or a new block at the same height, fires [_newBlockListeners] so
+  /// dependent providers (balance, transactions, blocks list) can refetch (#1766).
   int _lastMainchainBlocks = 0;
+  String _lastMainchainHash = '';
   final Set<void Function(int)> _newBlockListeners = <void Function(int)>{};
 
   /// Register a callback to fire whenever a new mainchain block arrives.
@@ -301,13 +309,21 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
   }
 
   /// Apply the dedupe-and-broadcast logic for a freshly-polled mainchain
-  /// block height. Fires registered listeners only when [newBlocks] is a
-  /// strict increment over the last seen value. Public so tests can drive
-  /// the broadcast without standing up a mocked orchestrator transport;
-  /// production callers should go through [_fetch].
+  /// tip. Fires registered listeners when [newBlocks] is above the last seen
+  /// height, or when [hash] replaces the last seen tip at the same height.
+  /// Public so tests can drive the broadcast without standing up a mocked
+  /// orchestrator transport; production callers should go through [_fetch].
   @visibleForTesting
-  void maybeFireNewBlock(int newBlocks) {
-    if (newBlocks <= _lastMainchainBlocks) {
+  void maybeFireNewBlock(int newBlocks, {String hash = ''}) {
+    if (newBlocks < _lastMainchainBlocks) {
+      return;
+    }
+    final replaced = hash.isNotEmpty && _lastMainchainHash.isNotEmpty && hash != _lastMainchainHash;
+    final higher = newBlocks > _lastMainchainBlocks;
+    if (hash.isNotEmpty) {
+      _lastMainchainHash = hash;
+    }
+    if (!higher && !replaced) {
       return;
     }
     _lastMainchainBlocks = newBlocks;
@@ -338,6 +354,7 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
     // mainnet (height 800k) → regtest (height 0) would never fire again
     // until regtest passed 800k.
     _lastMainchainBlocks = 0;
+    _lastMainchainHash = '';
     _lastSidechainBlocks.clear();
     notifyListeners();
     _refreshWatches();
@@ -450,6 +467,7 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
       progressCurrent: info.tipBlockHeight.toDouble(),
       progressGoal: info.headerHeight.toDouble(),
       lastBlockAt: info.tipBlockTime != Int64(0) ? Timestamp(seconds: info.tipBlockTime) : null,
+      tipHash: info.tipBlockHash,
       waitsForCore: info.waitsForCore,
       pendingOpReturnState: info.pendingOpReturnState,
       newsSubscriptionState: info.newsSubscriptionState,
@@ -487,11 +505,9 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
       mainchainError = _errOrNull(resp.mainchain);
       changed = true;
     }
-    // Fire the new-block broadcast on strict block-height increment. The
-    // SyncInfo equality check above includes progressGoal/lastBlockAt
-    // changes too, so we re-check the blocks delta independently to avoid
-    // false positives when only the header height moved.
-    maybeFireNewBlock(newMainchain.progressCurrent.toInt());
+    // The SyncInfo equality check above includes progressGoal changes too,
+    // so the tip is checked on its own: a header move is no new block.
+    maybeFireNewBlock(newMainchain.progressCurrent.toInt(), hash: newMainchain.tipHash);
 
     final newEnforcer = _toSyncInfo(resp.enforcer);
     if (_diff(enforcerSyncInfo, newEnforcer) || enforcerError != _errOrNull(resp.enforcer)) {
@@ -572,6 +588,7 @@ class SyncProvider extends ChangeNotifier implements NetworkScoped {
       progressCurrent: blocks,
       progressGoal: headers,
       lastBlockAt: (cs?.time ?? Int64(0)) != Int64(0) ? Timestamp(seconds: cs!.time) : null,
+      tipHash: cs?.hash ?? '',
       verifiedBlocks: cs?.verifiedBlocks ?? 0,
       verifiedGoal: cs?.verifiedGoal ?? 0,
       mainchainSyncPhase: cs?.mainchainSyncPhase ?? orch_pb.MainchainSyncPhase.MAINCHAIN_SYNC_PHASE_UNSPECIFIED,
