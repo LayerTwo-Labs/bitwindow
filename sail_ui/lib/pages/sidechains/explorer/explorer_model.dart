@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 import 'package:sail_ui/sail_ui.dart';
@@ -182,15 +183,29 @@ class ExplorerModel extends BaseViewModel {
   }
 }
 
-/// WithdrawalsModel reads the bundle the chain proposes to the mainchain.
+/// WithdrawalsModel reads the bundle the chain proposes to the mainchain, and the bundle history.
 class WithdrawalsModel extends BaseViewModel {
   final SidechainRPC _sidechain = GetIt.I.get<SidechainRPC>();
   final OrchestratorRPC _orchestrator = GetIt.I.get<OrchestratorRPC>();
+  late final bool _ownsHistory = !GetIt.I.isRegistered<WithdrawalHistoryProvider>();
+  late final WithdrawalHistoryProvider history = _ownsHistory
+      ? WithdrawalHistoryProvider(slot: () => _sidechain.chain.slot)
+      : GetIt.I.get<WithdrawalHistoryProvider>();
 
   String get chain => _sidechain.chain.registryKey;
 
   pb.GetWithdrawalsResponse? state;
   String? readError;
+
+  /// True shows only the withdrawals this wallet made.
+  bool mineOnly = false;
+
+  /// False holds [state] and [mine] as they were when the update stopped.
+  bool following = true;
+
+  /// The keys of this wallet's withdrawals in the current bundle, from [withdrawalKey].
+  List<String> mine = const [];
+  String? mineError;
 
   Timer? _timer;
 
@@ -199,18 +214,55 @@ class WithdrawalsModel extends BaseViewModel {
   bool _reading = false;
 
   WithdrawalsModel() {
+    history.addListener(notifyListeners);
     unawaited(refresh());
     _timer = Timer.periodic(explorerRefreshInterval, (_) => refresh());
   }
 
+  Future<void> setMineOnly(bool value) async {
+    mineOnly = value;
+    notifyListeners();
+    if (value && following) {
+      await _readMine();
+      notifyListeners();
+    }
+  }
+
+  /// Starts or stops the automatic update. A stop reads the wallet's withdrawals once, for the held bundle.
+  Future<void> setFollowing(bool value) async {
+    following = value;
+    notifyListeners();
+    if (value) {
+      await refresh();
+      return;
+    }
+    await _readMine();
+    notifyListeners();
+  }
+
+  Future<void> _readMine() async {
+    try {
+      final bundle = await _sidechain.callRAW('pending_withdrawal_bundle');
+      mine = myBundleWithdrawals(bundle, {...await _sidechain.getWalletAddresses()});
+      mineError = null;
+    } catch (e) {
+      mineError = e.toString();
+    }
+  }
+
   Future<void> refresh() async {
-    if (_reading) {
+    if (_reading || !following) {
       return;
     }
     _reading = true;
     try {
       final next = await _orchestrator.explorer.getWithdrawals(chain);
-      if (state?.writeToJson() != next.writeToJson()) {
+      final (mineBefore, mineErrorBefore) = (mine, mineError);
+      if (mineOnly) {
+        await _readMine();
+      }
+      final mineChanged = !const ListEquality<String>().equals(mineBefore, mine) || mineErrorBefore != mineError;
+      if (state?.writeToJson() != next.writeToJson() || mineChanged) {
         state = next;
         readError = null;
         notifyListeners();
@@ -229,6 +281,10 @@ class WithdrawalsModel extends BaseViewModel {
   @override
   void dispose() {
     _timer?.cancel();
+    history.removeListener(notifyListeners);
+    if (_ownsHistory) {
+      history.dispose();
+    }
     super.dispose();
   }
 }

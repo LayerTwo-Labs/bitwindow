@@ -46,6 +46,7 @@ List<AutoRoute> shellTabRouteConfig(List<AutoRoute> chainTabs) => [
   AutoRoute(page: ParentChainRoute.page),
   AutoRoute(page: ExplorerRoute.page),
   AutoRoute(page: BmmRoute.page),
+  AutoRoute(page: WithdrawalExplorerRoute.page),
   AutoRoute(page: SidechainHomepageRoute.page, initial: true),
   ...chainTabs,
   AutoRoute(page: SidechainSettingsRoute.page),

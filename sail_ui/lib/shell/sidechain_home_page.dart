@@ -430,7 +430,14 @@ class _SidechainHomePageState extends State<SidechainHomePage> with WidgetsBindi
                       ),
                       body: Column(
                         children: [
-                          Expanded(child: children[tabsRouter.activeIndex]),
+                          Expanded(
+                            child: ParentChainSection(
+                              index: tabIndex,
+                              activeIndex: tabsRouter.activeIndex,
+                              onSelect: tabsRouter.setActiveIndex,
+                              child: children[tabsRouter.activeIndex],
+                            ),
+                          ),
                           if (!model.editingHomepage)
                             BottomNav(
                               mainchainInfo: false,
@@ -560,6 +567,10 @@ class ShellTabIndex {
   int chainTab(int n) => homepage + 1 + n;
   int get console => homepage + 1 + chainTabCount;
   int get settings => console + 1;
+  int get withdrawalExplorer => settings + 1;
+
+  /// Transfer, Withdrawal Explorer and BMM, in the order of their sub-tabs.
+  List<int> get parentChainTabs => [parentChain, withdrawalExplorer, bmm];
 }
 
 List<PageRouteInfo> shellTabRoutes(SidechainModule module) => [
@@ -570,6 +581,7 @@ List<PageRouteInfo> shellTabRoutes(SidechainModule module) => [
   for (final tab in module.tabs) tab.route,
   ConsoleTabRoute(),
   SidechainSettingsRoute(),
+  WithdrawalExplorerRoute(),
 ];
 
 /// The labels of the shell tabs, in the order of [shellTabRoutes].
@@ -581,57 +593,101 @@ List<String> shellTabLabels(SidechainModule module) => [
   for (final tab in module.tabs) tab.label,
   'Console',
   'Settings',
+  'Withdrawal Explorer',
 ];
 
 List<TopNavRoute> shellTopNavRoutes(SidechainModule module, void Function(int index) select) {
   final index = ShellTabIndex.of(module);
+  TopNavRoute route(String label, int key) => TopNavRoute(label: label, optionalKey: key, onTap: () => select(key));
   return [
     TopNavRoute(
       label: 'Parent Chain',
-      onTap: () {
-        select(index.parentChain);
-      },
+      optionalKey: index.parentChain,
+      alsoActiveFor: index.parentChainTabs,
+      onTap: () => select(index.parentChain),
     ),
-    TopNavRoute(
-      label: 'Explorer',
-      optionalKey: index.explorer,
-      onTap: () {
-        select(index.explorer);
-      },
-    ),
-    TopNavRoute(
-      label: 'BMM',
-      optionalKey: index.bmm,
-      onTap: () {
-        select(index.bmm);
-      },
-    ),
-    TopNavRoute(
-      label: module.homeTabLabel,
-      optionalKey: index.homepage,
-      onTap: () {
-        select(index.homepage);
-      },
-    ),
-    for (final (n, tab) in module.tabs.indexed)
-      TopNavRoute(
-        label: tab.label,
-        optionalKey: index.chainTab(n),
-        onTap: () {
-          select(index.chainTab(n));
-        },
-      ),
-    TopNavRoute(
-      label: 'Console',
-      optionalKey: index.console,
-      onTap: () {
-        select(index.console);
-      },
-    ),
-    TopNavRoute(
-      icon: SailSVGAsset.settings,
-    ),
+    route(module.homeTabLabel, index.homepage),
+    route('Explorer', index.explorer),
+    route('Console', index.console),
+    for (final (n, tab) in module.tabs.indexed) route(tab.label, index.chainTab(n)),
+    TopNavRoute(icon: SailSVGAsset.settings, optionalKey: index.settings, onTap: () => select(index.settings)),
   ];
+}
+
+/// Transfer, Withdrawal Explorer and BMM: the pages under Parent Chain.
+class ParentChainSubTabs extends StatelessWidget {
+  final ShellTabIndex index;
+  final int activeIndex;
+  final void Function(int index) onSelect;
+
+  /// Shows at the right of the sub-tabs.
+  final Widget? trailing;
+
+  const ParentChainSubTabs({
+    super.key,
+    required this.index,
+    required this.activeIndex,
+    required this.onSelect,
+    this.trailing,
+  });
+
+  static const labels = ['Transfer', 'Withdrawal Explorer', 'BMM'];
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = index.parentChainTabs;
+    return Row(
+      children: [
+        SailSegments(
+          labels: labels,
+          activeIndex: tabs.indexOf(activeIndex),
+          onSelect: (n) => onSelect(tabs[n]),
+        ),
+        const Spacer(),
+        ?trailing,
+      ],
+    );
+  }
+}
+
+/// The page of a Parent Chain tab, under the sub-tabs.
+class ParentChainSection extends StatelessWidget {
+  final ShellTabIndex index;
+  final int activeIndex;
+  final void Function(int index) onSelect;
+  final Widget? trailing;
+  final Widget child;
+
+  const ParentChainSection({
+    super.key,
+    required this.index,
+    required this.activeIndex,
+    required this.onSelect,
+    this.trailing,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!index.parentChainTabs.contains(activeIndex)) {
+      return child;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            SailStyleValues.padding12,
+            SailStyleValues.padding12,
+            SailStyleValues.padding12,
+            0,
+          ),
+          child: ParentChainSubTabs(index: index, activeIndex: activeIndex, onSelect: onSelect, trailing: trailing),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
 }
 
 class NavigationTarget {

@@ -1,10 +1,46 @@
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 import 'package:sidechain_core/mocks/mocks.dart';
+
+class _Rpc extends MockThunderRPC {
+  int addressCount = 0;
+
+  @override
+  Future<int> getBlockCount() async => 900;
+
+  @override
+  Future<String> getDepositAddress() async => 's9_address${++addressCount}_abcdef';
+}
+
+class _Explorer extends Fake implements OrchestratorExplorerRPC {
+  pb.GetWithdrawalsResponse response = pb.GetWithdrawalsResponse(
+    bundle: pb.WithdrawalBundle(present: true, heightCreated: 812, totalValueSats: Int64(5000)),
+  );
+
+  Object? failure;
+
+  @override
+  Future<pb.GetWithdrawalsResponse> getWithdrawals(String chain) async {
+    if (failure != null) {
+      throw failure!;
+    }
+    return response;
+  }
+}
+
+class _Orchestrator extends Fake implements OrchestratorRPC {
+  @override
+  final OrchestratorExplorerRPC explorer;
+
+  _Orchestrator(this.explorer);
+}
 
 class _Store implements KeyValueStore {
   final _values = <String, String>{};
@@ -28,6 +64,8 @@ void main() {
   late AddressProvider addresses;
   late SidechainTransactionsProvider transactions;
   late SidechainBalanceProvider balance;
+  late _Rpc rpc;
+  late _Explorer explorer;
 
   setUpAll(() async {
     final loader = FontLoader(SailFonts.specialGothic);
@@ -39,7 +77,9 @@ void main() {
 
   setUp(() async {
     await GetIt.I.reset();
-    final rpc = MockThunderRPC();
+    rpc = _Rpc();
+    explorer = _Explorer();
+    GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator(explorer));
     final log = Logger(level: Level.off);
     GetIt.I.registerSingleton<Logger>(log);
     GetIt.I.registerSingleton<ClientSettings>(ClientSettings(store: _Store(), log: log));
@@ -97,10 +137,10 @@ void main() {
     await unmount(tester);
   });
 
-  testWidgets('Send is the one full-width button, and Clear All moved into the "…" menu', (tester) async {
+  testWidgets('Withdraw is the one full-width button, and Clear All moved into the "…" menu', (tester) async {
     await pump(tester);
 
-    final send = find.byWidgetPredicate((w) => w is SailButton && w.label == 'Send');
+    final send = find.byWidgetPredicate((w) => w is SailButton && w.label == 'Withdraw');
     expect(send, findsOneWidget);
     expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Clear All'), findsNothing);
     final fieldWidth = tester.getSize(find.byType(TextField).at(1)).width;
@@ -128,6 +168,66 @@ void main() {
       tester.getTopLeft(find.text('Total Cost')).dy,
       greaterThan(tester.getTopLeft(find.text('Mainchain Fee')).dy),
     );
+    await unmount(tester);
+  });
+
+  testWidgets('the strip shows the balance and the pending bundle', (tester) async {
+    await pump(tester);
+
+    balance.setBalance(rpc, 1.25, 0);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Your sidechain balance'), findsOneWidget);
+    expect(find.text(formatBitcoin(1.25)), findsOneWidget);
+    expect(find.text('Next withdrawal bundle'), findsOneWidget);
+    expect(find.text('Pending since height 812'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Your sidechain balance')).dy,
+      lessThan(tester.getTopLeft(find.text('Deposit from Parent Chain')).dy),
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('after a failed bundle the strip counts the blocks to the next one', (tester) async {
+    explorer.response = pb.GetWithdrawalsResponse(bundle: pb.WithdrawalBundle(), lastFailedHeight: 898);
+    await pump(tester);
+
+    expect(find.text('In 3 blocks'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('with no bundle and no failure the strip waits for withdrawals', (tester) async {
+    explorer.response = pb.GetWithdrawalsResponse();
+    await pump(tester);
+
+    expect(find.text('Waiting for withdrawals'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('the strip shows a read error, not a number', (tester) async {
+    explorer.failure = StateError('the index is down');
+    await pump(tester);
+
+    expect(find.text('Cannot read'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is Tooltip && w.message!.contains('the index is down')), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('New gives a new deposit address with its QR code', (tester) async {
+    await pump(tester);
+
+    expect(find.text('Deposit to this address from the mainchain.'), findsOneWidget);
+    expect(find.textContaining('collect a fee'), findsNothing);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump(const Duration(milliseconds: 100));
+    final first = addresses.depositAddress!;
+    expect(find.byWidgetPredicate((w) => w is QrImageView), findsOneWidget);
+
+    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'New'));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(addresses.depositAddress, isNot(first));
+    expect(find.text(addresses.depositAddress!), findsOneWidget);
     await unmount(tester);
   });
 }

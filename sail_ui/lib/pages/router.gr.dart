@@ -801,3 +801,19 @@ class UnlockWalletRoute extends _i21.PageRouteInfo<void> {
     },
   );
 }
+
+/// generated route for
+/// [_i8.WithdrawalExplorerPage]
+class WithdrawalExplorerRoute extends _i21.PageRouteInfo<void> {
+  const WithdrawalExplorerRoute({List<_i21.PageRouteInfo>? children})
+    : super(WithdrawalExplorerRoute.name, initialChildren: children);
+
+  static const String name = 'WithdrawalExplorerRoute';
+
+  static _i21.PageInfo page = _i21.PageInfo(
+    name,
+    builder: (data) {
+      return const _i8.WithdrawalExplorerPage();
+    },
+  );
+}
