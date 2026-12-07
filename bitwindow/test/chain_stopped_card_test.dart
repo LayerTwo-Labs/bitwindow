@@ -110,7 +110,9 @@ void main() {
           dense: false,
           builder: (context) => MaterialApp(
             debugShowCheckedModeBanner: false,
-            home: Scaffold(body: ChainStoppedCard(model: model)),
+            theme: ThemeData(fontFamily: SailFonts.inter),
+            builder: (context, child) => Scaffold(body: child),
+            home: ChainStoppedCard(model: model),
           ),
           initMethod: (_) async => (),
           accentColor: SailColorScheme.black,
@@ -141,5 +143,18 @@ void main() {
     await tester.tap(find.text('Download anyway'));
     await settle(tester);
     expect(binaries.downloads.map((b) => b.name), ['Sidepot']);
+  });
+
+  testWidgets('a failed Download shows the error', (tester) async {
+    binaries.failure = StateError('the orchestrator is down');
+    await pumpCard(tester, 'Thunder');
+
+    await tester.tap(find.byKey(const ValueKey('chain_stopped_download')));
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    await _capture(tester, 'stopped-card-error');
+
+    expect(find.text('Could not download Thunder: Bad state: the orchestrator is down'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
   });
 }

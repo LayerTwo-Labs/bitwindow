@@ -366,20 +366,20 @@ class ChainStoppedCard extends StatelessWidget {
                 SailButton(
                   key: const ValueKey('chain_stopped_download'),
                   label: 'Download $name',
-                  onPressed: () => model.download(context),
+                  onPressed: _showError(context, 'download', () => model.download(context)),
                 ),
               if (update)
                 SailButton(
                   key: const ValueKey('chain_stopped_update'),
                   label: 'Update $name',
-                  onPressed: model.update,
+                  onPressed: _showError(context, 'update', model.update),
                 ),
               if (downloaded)
                 SailButton(
                   key: const ValueKey('chain_stopped_start'),
                   label: 'Start $name',
                   variant: update ? ButtonVariant.outline : ButtonVariant.primary,
-                  onPressed: model.start,
+                  onPressed: _showError(context, 'start', model.start),
                 ),
               if (downloaded)
                 SailButton(label: 'View logs', variant: ButtonVariant.link, onPressed: () async => model.viewLogs()),
@@ -389,6 +389,20 @@ class ChainStoppedCard extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> Function() _showError(BuildContext context, String verb, Future<void> Function() action) => () async {
+    try {
+      await action();
+    } catch (error) {
+      if (context.mounted) {
+        showSailToast(
+          context,
+          'Could not $verb ${model.chain.name}: $error',
+          variant: SailToastVariant.destructive,
+        );
+      }
+    }
+  };
 }
 
 /// The rail at the left of the open chain: the list icon, then one tile per running chain.
