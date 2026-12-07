@@ -271,12 +271,15 @@ class WalletBalanceStrip extends StatelessWidget {
   }
 }
 
-/// The title of a history row: its note, else Received or Sent.
+/// Received or Sent, from what [tx] did to the balance of this wallet.
+String transactionDirection(WalletTransaction tx) => walletNetSats(tx) > 0 ? 'Received' : 'Sent';
+
+/// The title of a history row: its note, else its direction.
 String transactionTitle(WalletTransaction tx) {
   if (tx.note.isNotEmpty) {
     return tx.note;
   }
-  return walletNetSats(tx) > 0 ? 'Received' : 'Sent';
+  return transactionDirection(tx);
 }
 
 /// The second line of the status of a history row.
@@ -660,12 +663,13 @@ List<(String, String)> walletTransactionRows(WalletTransaction tx, FormatterProv
   ];
 }
 
-/// The history as CSV, one row per transaction.
+/// The history as CSV, one row per transaction, with the status that the history shows.
 String transactionsCsv(List<WalletTransaction> transactions) {
   final headers = [
     'Date',
     'TXID',
     'Type',
+    'Status',
     'Address',
     'Label',
     'Amount (BTC)',
@@ -679,18 +683,14 @@ String transactionsCsv(List<WalletTransaction> transactions) {
 
   for (final tx in transactions) {
     final netAmount = walletNetSats(tx);
-    final type = tx.abandoned
-        ? 'Abandoned'
-        : netAmount > 0
-        ? 'Received'
-        : 'Sent';
     final amountBTC = (netAmount / 100000000).toStringAsFixed(8);
     final date = DateFormat('yyyy-MM-dd HH:mm:ss').format(tx.confirmationTime.timestamp.toDateTime().toLocal());
 
     rows.add([
       date,
       tx.txid,
-      type,
+      transactionDirection(tx),
+      transactionStatus(tx),
       transactionAddresses(tx).join('; '),
       tx.addressLabel,
       amountBTC,
