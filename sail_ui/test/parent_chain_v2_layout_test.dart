@@ -1,5 +1,9 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -11,12 +15,18 @@ import 'package:sidechain_core/mocks/mocks.dart';
 
 class _Rpc extends MockThunderRPC {
   int addressCount = 0;
+  Object? depositFailure;
 
   @override
   Future<int> getBlockCount() async => 900;
 
   @override
-  Future<String> getDepositAddress() async => 's9_address${++addressCount}_abcdef';
+  Future<String> getDepositAddress() async {
+    if (depositFailure != null) {
+      throw depositFailure!;
+    }
+    return 's9_address${++addressCount}_abcdef';
+  }
 }
 
 class _Explorer extends Fake implements OrchestratorExplorerRPC {
@@ -60,6 +70,26 @@ class _Store implements KeyValueStore {
   }
 }
 
+const _screenKey = ValueKey('parent-chain-screen');
+const _screenDir = String.fromEnvironment('QA_SCREEN_DIR');
+
+Future<void> _capture(WidgetTester tester, String name) async {
+  if (_screenDir.isEmpty) {
+    return;
+  }
+  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_screenKey));
+  await tester.runAsync(() async {
+    final image = await boundary.toImage();
+    try {
+      final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+      await Directory(_screenDir).create(recursive: true);
+      await File('$_screenDir/$name.png').writeAsBytes(bytes.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
+  });
+}
+
 void main() {
   late AddressProvider addresses;
   late SidechainTransactionsProvider transactions;
@@ -73,6 +103,15 @@ void main() {
       loader.addFont(rootBundle.load('packages/sail_ui/assets/fonts/SpecialGothic-$weight.ttf'));
     }
     await loader.load();
+    if (_screenDir.isNotEmpty) {
+      for (final (family, file) in [('Roboto', 'Inter'), (SailFonts.inter, 'Inter'), (SailFonts.mono, 'IBMPlexMono')]) {
+        final loader = FontLoader(family);
+        for (final weight in ['Light', 'Regular', 'Medium', 'Bold']) {
+          loader.addFont(rootBundle.load('packages/sail_ui/assets/fonts/$file-$weight.ttf'));
+        }
+        await loader.load();
+      }
+    }
   });
 
   setUp(() async {
@@ -115,7 +154,11 @@ void main() {
           ),
           child: child!,
         ),
-        home: const Scaffold(body: ParentChainPage()),
+        debugShowCheckedModeBanner: false,
+        home: const RepaintBoundary(
+          key: _screenKey,
+          child: Scaffold(body: ParentChainPage()),
+        ),
       ),
     );
     await tester.pump(const Duration(milliseconds: 100));
@@ -228,6 +271,21 @@ void main() {
 
     expect(addresses.depositAddress, isNot(first));
     expect(find.text(addresses.depositAddress!), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a failed New shows the error in the deposit card', (tester) async {
+    await pump(tester);
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    rpc.setConnected(true);
+    rpc.depositFailure = StateError('the node refused a new address');
+    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'New'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await _capture(tester, 'deposit-new-error');
+
+    expect(find.textContaining('the node refused a new address'), findsOneWidget);
     await unmount(tester);
   });
 }
