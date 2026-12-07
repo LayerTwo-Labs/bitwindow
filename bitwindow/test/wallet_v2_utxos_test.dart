@@ -30,6 +30,11 @@ class _Transactions extends ChangeNotifier implements TransactionProvider {
   List<UnspentOutput> utxos = [];
 
   @override
+  bool coinsRead = true;
+
+  void changed() => notifyListeners();
+
+  @override
   String? error;
 
   @override
@@ -149,6 +154,28 @@ void main() {
     expect(find.descendant(of: strip, matching: find.text('3')), findsOneWidget);
     expect(find.byKey(const ValueKey('utxo_bar_5')), findsOneWidget);
     await _shot(tester, 'utxos');
+  });
+
+  testWidgets('before the coins read, the tab does not say the wallet holds no coins', (tester) async {
+    final coins = transactions.utxos;
+    transactions
+      ..utxos = []
+      ..coinsRead = false;
+    await tester.pumpSailPage(const SizedBox(width: 1416, height: 820, child: UTXOsTab()));
+    await tester.binding.setSurfaceSize(const Size(1440, 860));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pump();
+
+    expect(find.text('No UTXOs in wallet'), findsNothing);
+    expect(find.byType(UtxoDistributionStrip), findsNothing, reason: 'no coin count of 0');
+
+    transactions
+      ..utxos = coins
+      ..coinsRead = true
+      ..changed();
+    await tester.pump();
+    expect(find.byType(UtxoDistributionStrip), findsOneWidget);
+    expect(find.text('Exchange'), findsOneWidget);
   });
 
   testWidgets('a click on a bar opens the bucket menu', (tester) async {

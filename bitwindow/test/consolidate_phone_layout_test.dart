@@ -34,6 +34,9 @@ class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
   ];
 
   @override
+  bool coinsRead = true;
+
+  @override
   String? error;
 
   @override
@@ -222,6 +225,28 @@ void main() {
       ..notifyListeners();
     await tester.pump();
     expect(find.textContaining('connection refused'), findsOneWidget);
+  });
+
+  testWidgets('before the coins read, the tab does not say the wallet holds no coins', (tester) async {
+    final transactions = GetIt.I<TransactionProvider>() as _FakeTransactions
+      ..utxos = []
+      ..coinsRead = false;
+    await _pump(tester, phone: false);
+
+    expect(find.text('This wallet holds no coins'), findsNothing);
+    expect(find.byType(SailSkeletonizer), findsWidgets);
+    expect(
+      tester
+          .widget<SailButton>(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Consolidate 0 coins'))
+          .disabled,
+      isTrue,
+    );
+
+    transactions
+      ..coinsRead = true
+      ..notifyListeners();
+    await tester.pump();
+    expect(find.text('This wallet holds no coins'), findsOneWidget);
   });
 
   testWidgets('a long label ends in its column and the value column stays in the card', (tester) async {

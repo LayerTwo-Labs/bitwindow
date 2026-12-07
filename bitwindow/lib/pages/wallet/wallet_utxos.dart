@@ -975,7 +975,8 @@ class LatestUTXOsViewModel extends BaseViewModel with ChangeTrackingMixin {
     notifyIfChanged();
   }
 
-  bool get loading => _enforcerRPC.initializingBinary;
+  /// True until the coins of the active wallet read, so an empty list does not show as a wallet with no coins.
+  bool get loading => _enforcerRPC.initializingBinary || (!_txProvider.coinsRead && _txProvider.error == null);
 
   /// Why the coins or their freeze marks did not read. The rows then show the last good read.
   String? get readError => _txProvider.error ?? _coinSelection.error;

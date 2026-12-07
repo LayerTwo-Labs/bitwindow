@@ -253,6 +253,9 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
 
   /// True once the history of the active wallet was read. The other lists can come later.
   bool historyRead = false;
+
+  /// True once the coins of the active wallet were read. An empty [utxos] before it says nothing.
+  bool coinsRead = false;
   String? error;
 
   /// The clear count of the newest read in flight, or null. A read of a cleared wallet does not hold back the next.
@@ -366,6 +369,7 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
     _pickedAddressType = wmpb.AddressType.ADDRESS_TYPE_UNSPECIFIED;
     initialized = false;
     historyRead = false;
+    coinsRead = false;
     error = null;
     _refetchQueued = false;
     _listsRead = false;
@@ -487,7 +491,13 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
           (v) => utxos = v,
           equals: const DeepCollectionEquality().equals,
           stale: stale,
-        ),
+        ).then((changed) {
+          if (!coinsRead && !stale()) {
+            coinsRead = true;
+            notifyListeners();
+          }
+          return changed;
+        }),
         update<List<ReceiveAddress>>(
           receiveAddresses,
           () async {

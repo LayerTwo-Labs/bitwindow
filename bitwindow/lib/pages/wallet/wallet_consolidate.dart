@@ -67,6 +67,9 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
   /// Why the coins or their freeze marks did not read. The plan then uses the last good read.
   String? get _readError => _txProvider.error ?? _coinSelection.error;
 
+  /// True until the coins of the active wallet read, so an empty list does not show as a wallet with no coins.
+  bool get _coinsLoading => !_txProvider.coinsRead && _txProvider.error == null;
+
   /// The holds as of the last build.
   CoinHolds _holds = CoinHolds(frozen: {}, locked: {});
 
@@ -153,7 +156,17 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _txProvider,
+    builder: (context, child) => SailSkeletonizer(
+      description: 'Waiting for enforcer to start and wallet to sync..',
+      enabled: _coinsLoading,
+      child: child!,
+    ),
+    child: Builder(builder: _tab),
+  );
+
+  Widget _tab(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([_txProvider, _coinSelection, _consolidation, _formatter, _drafts]),
       builder: (context, child) {
@@ -231,7 +244,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
                     if (waits != null) SailText.secondary12(waits),
                     SailButton(
                       label: 'Consolidate ${plan.coinCount} coins',
-                      disabled: plan.isEmpty || running || waits != null,
+                      disabled: plan.isEmpty || running || waits != null || _coinsLoading,
                       loading: running,
                       onPressed: _start,
                     ),
@@ -310,7 +323,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
       shrinkWrap: phone,
       getRowId: (index) => coins[index].output,
       rowCount: coins.length,
-      emptyPlaceholder: 'This wallet holds no coins',
+      emptyPlaceholder: _coinsLoading ? null : 'This wallet holds no coins',
       headerBuilder: (context) => const [
         SailTableHeaderCell(name: ''),
         SailTableHeaderCell(name: 'Date'),
@@ -465,7 +478,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
             width: double.infinity,
             child: SailButton(
               label: 'Consolidate ${plan.coinCount} coins',
-              disabled: plan.isEmpty || running || waits != null,
+              disabled: plan.isEmpty || running || waits != null || _coinsLoading,
               loading: running,
               onPressed: _start,
             ),

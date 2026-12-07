@@ -14,6 +14,9 @@ import 'test_utils.dart';
 
 class _FakeTransactionProvider extends ChangeNotifier implements TransactionProvider {
   @override
+  bool coinsRead = true;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 

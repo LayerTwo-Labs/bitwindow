@@ -17,6 +17,9 @@ import 'fake_drafts.dart';
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
+  bool coinsRead = true;
+
+  @override
   List<UnspentOutput> utxos = [];
 
   @override
