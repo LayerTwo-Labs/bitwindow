@@ -762,6 +762,32 @@ func TestService_AddressBook(t *testing.T) {
 		require.NoError(t, err)
 	})
 
+	t.Run("create and update store the trimmed label", func(t *testing.T) {
+		t.Parallel()
+
+		database := database.Test(t)
+		cli := v1connect.NewBitwindowdServiceClient(apitests.RPC(t, database))
+
+		created, err := cli.CreateAddressBookEntry(t.Context(), &v1.CreateAddressBookEntryRequest{
+			Label:     "  Rent ",
+			Address:   "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh",
+			Direction: v1.Direction_DIRECTION_RECEIVE,
+		})
+		require.NoError(t, err)
+		require.Equal(t, "Rent", created.Entry.Label)
+
+		_, err = cli.UpdateAddressBookEntry(t.Context(), &v1.UpdateAddressBookEntryRequest{
+			Id:    created.Entry.Id,
+			Label: "Food\n",
+		})
+		require.NoError(t, err)
+
+		resp, err := cli.ListAddressBook(t.Context(), &emptypb.Empty{})
+		require.NoError(t, err)
+		require.Len(t, resp.Entries, 1)
+		require.Equal(t, "Food", resp.Entries[0].Label)
+	})
+
 	t.Run("create entry with empty label", func(t *testing.T) {
 		t.Parallel()
 
