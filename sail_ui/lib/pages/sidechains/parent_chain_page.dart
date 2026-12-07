@@ -5,6 +5,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 @RoutePage()
@@ -29,14 +30,108 @@ class TransferTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: SailRow(
-        spacing: SailStyleValues.padding12,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: const [
-          Expanded(child: DepositTab()),
-          Expanded(child: WithdrawTab()),
+    return const SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ParentChainStrip(),
+          SizedBox(height: SailStyleValues.padding12),
+          SailRow(
+            spacing: SailStyleValues.padding12,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: DepositTab()),
+              Expanded(child: WithdrawTab()),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// ParentChainStrip shows the sidechain balance and when the chain builds its next withdrawal bundle.
+class ParentChainStrip extends StatefulWidget {
+  const ParentChainStrip({super.key});
+
+  @override
+  State<ParentChainStrip> createState() => _ParentChainStripState();
+}
+
+class _ParentChainStripState extends State<ParentChainStrip> {
+  final SidechainBalanceProvider _balance = GetIt.I.get<SidechainBalanceProvider>();
+  final SidechainRPC _rpc = GetIt.I.get<SidechainRPC>();
+  final OrchestratorRPC _orchestrator = GetIt.I.get<OrchestratorRPC>();
+
+  String? _next;
+  String? _error;
+  Timer? _timer;
+  bool _reading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _balance.addListener(_redraw);
+    unawaited(_read());
+    _timer = Timer.periodic(explorerRefreshInterval, (_) => _read());
+  }
+
+  void _redraw() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _read() async {
+    if (_reading) {
+      return;
+    }
+    _reading = true;
+    try {
+      final state = await _orchestrator.explorer.getWithdrawals(_rpc.chain.registryKey);
+      final blockCount = await _rpc.getBlockCount();
+      _next = nextWithdrawalBundle(
+        pending: state.bundle.present,
+        heightCreated: state.bundle.heightCreated,
+        lastFailedHeight: state.lastFailedHeight,
+        blockCount: blockCount,
+      );
+      _error = null;
+    } catch (e) {
+      _error = e.toString();
+    } finally {
+      _reading = false;
+    }
+    _redraw();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _balance.removeListener(_redraw);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final next = _error != null
+        ? Tooltip(
+            message: _error!,
+            child: SailStat(label: 'Next withdrawal bundle', value: 'Cannot read', valueColor: theme.colors.error),
+          )
+        : SailStat(label: 'Next withdrawal bundle', value: _next ?? 'Reading');
+    return DecoratedBox(
+      decoration: theme.chrome.panel(theme.colors),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            SailStat(label: 'Your sidechain balance', value: formatBitcoin(_balance.balance)),
+            const Spacer(),
+            next,
+          ],
+        ),
       ),
     );
   }
@@ -119,6 +214,8 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
   );
 
   String? get depositAddress => _addressProvider.depositAddress;
+
+  Future<void> newDepositAddress() => _addressProvider.newDepositAddress();
 
   ParentChainTabViewModel() {
     initChangeTracker();
@@ -267,15 +364,35 @@ class DepositTab extends StatelessWidget {
           widgetHeaderEnd: HelpButton(
             onPressed: () async => model.castHelp(context),
           ),
-          child: SailTextField(
-            loading: LoadingDetails(
-              enabled: model.depositAddress == null,
-              description: 'Waiting for ${model.sidechainName} to boot...',
-            ),
-            controller: TextEditingController(text: model.depositAddress),
-            hintText: 'Generating deposit address...',
-            readOnly: true,
-            suffixWidget: CopyButton(text: model.depositAddress ?? ''),
+          child: SailColumn(
+            spacing: SailStyleValues.padding12,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SailText.secondary13('Deposit to this address from the mainchain.'),
+              SailRow(
+                spacing: SailStyleValues.padding08,
+                children: [
+                  Expanded(
+                    child: SailTextField(
+                      loading: LoadingDetails(
+                        enabled: model.depositAddress == null,
+                        description: 'Waiting for ${model.sidechainName} to boot...',
+                      ),
+                      controller: TextEditingController(text: model.depositAddress),
+                      hintText: 'Generating deposit address...',
+                      readOnly: true,
+                      suffixWidget: CopyButton(text: model.depositAddress ?? ''),
+                    ),
+                  ),
+                  SailButton(
+                    label: 'New',
+                    variant: ButtonVariant.outline,
+                    onPressed: model.newDepositAddress,
+                  ),
+                ],
+              ),
+              if (model.depositAddress != null) Center(child: _DepositQr(data: model.depositAddress!)),
+            ],
           ),
         );
       },
@@ -372,7 +489,7 @@ class WithdrawTab extends ViewModelWidget<ParentChainTabViewModel> {
           SizedBox(
             width: double.infinity,
             child: SailButton(
-              label: 'Send',
+              label: 'Withdraw',
               onPressed: () => viewModel.executePegOut(context),
               loading: viewModel.isBusy,
             ),
@@ -398,6 +515,26 @@ class _FeeRow extends StatelessWidget {
         SailText.primary13(label, color: theme.colors.textSecondary),
         SailText.primary13(formatBitcoin(value), monospace: true),
       ],
+    );
+  }
+}
+
+class _DepositQr extends StatelessWidget {
+  final String data;
+
+  const _DepositQr({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    return QrImageView(
+      data: data,
+      version: QrVersions.auto,
+      size: 160,
+      padding: const EdgeInsets.all(SailStyleValues.padding08),
+      eyeStyle: QrEyeStyle(color: theme.colors.text, eyeShape: QrEyeShape.square),
+      dataModuleStyle: QrDataModuleStyle(color: theme.colors.text),
+      backgroundColor: theme.colors.backgroundSecondary,
     );
   }
 }

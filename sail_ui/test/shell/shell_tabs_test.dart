@@ -51,7 +51,14 @@ void main() {
               return Column(
                 children: [
                   TopNav(routes: shellTopNavRoutes(module, tabs.setActiveIndex)),
-                  Expanded(child: child),
+                  Expanded(
+                    child: ParentChainSection(
+                      index: ShellTabIndex.of(module),
+                      activeIndex: tabs.activeIndex,
+                      onSelect: tabs.setActiveIndex,
+                      child: child,
+                    ),
+                  ),
                 ],
               );
             },
@@ -80,20 +87,42 @@ void main() {
       'MarketsTabRoute',
       'ConsoleTabRoute',
       'SidechainSettingsRoute',
+      'WithdrawalExplorerRoute',
     ]);
 
     final shown = tester.widgetList<QtTab>(find.byType(QtTab)).map((tab) => tab.label ?? tab.icon?.name).toList();
-    expect(shown, ['Parent Chain', 'Explorer', 'BMM', 'Overview', 'Swaps', 'Markets', 'Console', 'settings']);
+    expect(shown, ['Parent Chain', 'Overview', 'Explorer', 'Console', 'Swaps', 'Markets', 'settings']);
 
-    final labels = ['Parent Chain', 'Explorer', 'BMM', 'Overview', 'Swaps', 'Markets', 'Console'];
-    for (final (index, label) in labels.indexed) {
+    final index = ShellTabIndex.of(module);
+    final targets = {
+      'Parent Chain': index.parentChain,
+      'Withdrawal Explorer': index.withdrawalExplorer,
+      'BMM': index.bmm,
+      'Transfer': index.parentChain,
+      'Overview': index.homepage,
+      'Swaps': index.chainTab(0),
+      'Markets': index.chainTab(1),
+      'Console': index.console,
+      'Explorer': index.explorer,
+    };
+    for (final MapEntry(key: label, value: target) in targets.entries) {
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
-      expect(tabs.activeIndex, index, reason: label);
+      expect(tabs.activeIndex, target, reason: label);
     }
+    expect(find.text('Transfer'), findsNothing, reason: 'the sub-tabs show only under Parent Chain');
 
     await tester.tap(find.byType(QtTab).last);
     await tester.pumpAndSettle();
-    expect(tabs.activeIndex, routes.length - 1);
+    expect(tabs.activeIndex, index.settings);
+  });
+
+  testWidgets('Parent Chain stays active on each of its sub-tabs', (tester) async {
+    final index = ShellTabIndex.of(_ModuleWithTabs());
+    final parent = shellTopNavRoutes(_ModuleWithTabs(), (_) {}).first;
+    for (final tab in index.parentChainTabs) {
+      expect(parent.activeAt(0, tab), isTrue, reason: '$tab');
+    }
+    expect(parent.activeAt(0, index.homepage), isFalse);
   });
 }

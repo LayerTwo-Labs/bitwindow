@@ -5,21 +5,15 @@
 // gestures. You can also use WidgetTester to find child widgets in the widget
 // tree, read text, and verify that the values of widget properties are correct.
 
+import 'package:sidechain_core/sidechain_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:sail_ui/pages/sidechains/parent_chain_page.dart';
-import 'package:sidechain_core/providers/balance_provider.dart';
-import 'package:sidechain_core/providers/sidechain/address_provider.dart';
-import 'package:sidechain_core/providers/sidechain/sidechain_transactions_provider.dart';
-import 'package:sidechain_core/rpcs/bitcoind_connection.dart';
-import 'package:sidechain_core/rpcs/rpc_sidechain.dart';
 
 import 'mocks/rpc_mock_sidechain.dart';
 import 'test_utils.dart';
-
-import 'package:sidechain_core/rpcs/bbc_rpc.dart';
 
 final txProvider = SidechainTransactionsProvider();
 
@@ -35,6 +29,7 @@ void main() {
       () => MockBitcoindConnection(),
     );
     GetIt.I.registerLazySingleton<Logger>(() => Logger());
+    GetIt.I.registerLazySingleton<OrchestratorRPC>(() => MockOrchestratorRPC());
 
     GetIt.I.registerLazySingleton<SidechainTransactionsProvider>(
       () => txProvider,

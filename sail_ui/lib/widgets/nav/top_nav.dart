@@ -72,7 +72,7 @@ class _TopNavState extends State<TopNav> {
                             decoration: BoxDecoration(
                               border: Border(
                                 bottom: BorderSide(
-                                  color: tabsRouter.activeIndex == (entry.value.optionalKey ?? entry.key)
+                                  color: entry.value.activeAt(entry.key, tabsRouter.activeIndex)
                                       ? Colors.orange
                                       : Colors.transparent,
                                   width: 1,
@@ -82,7 +82,7 @@ class _TopNavState extends State<TopNav> {
                             child: QtTab(
                               label: entry.value.label,
                               icon: entry.value.icon,
-                              active: tabsRouter.activeIndex == entry.key,
+                              active: entry.value.activeAt(entry.key, tabsRouter.activeIndex),
                               onTap: () {
                                 if (entry.value.onTap != null) {
                                   entry.value.onTap!();
@@ -176,7 +176,7 @@ class TopNavDrawer extends StatelessWidget {
 
     Widget item(MapEntry<int, TopNavRoute> entry) {
       final route = entry.value;
-      final active = tabsRouter.activeIndex == (route.optionalKey ?? entry.key);
+      final active = route.activeAt(entry.key, tabsRouter.activeIndex);
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
@@ -304,11 +304,23 @@ class TopNavRoute {
   /// The side nav name of a route that the top nav shows as an icon.
   final String? drawerLabel;
 
-  const TopNavRoute({this.label, this.onTap, this.icon, this.optionalKey, this.drawerLabel})
-    : assert(
-        (label != null) != (icon != null),
-        'Either label or icon must be set',
-      );
+  /// More tab indexes that show this route as active.
+  final List<int> alsoActiveFor;
+
+  const TopNavRoute({
+    this.label,
+    this.onTap,
+    this.icon,
+    this.optionalKey,
+    this.drawerLabel,
+    this.alsoActiveFor = const [],
+  }) : assert(
+         (label != null) != (icon != null),
+         'Either label or icon must be set',
+       );
+
+  bool activeAt(int position, int activeIndex) =>
+      activeIndex == (optionalKey ?? position) || alsoActiveFor.contains(activeIndex);
 }
 
 class QtTab extends StatefulWidget {

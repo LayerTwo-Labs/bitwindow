@@ -131,6 +131,7 @@ enum SailSVGAsset {
   lightMode,
   lock,
   menu,
+  house,
   messageCircle,
   messageCircleWarning,
   minus,
@@ -473,6 +474,8 @@ extension AsAssetPath on SailSVGAsset {
         return 'assets/icons/lock.svg';
       case SailSVGAsset.menu:
         return 'assets/icons/list.svg';
+      case SailSVGAsset.house:
+        return 'assets/icons/house.svg';
       case SailSVGAsset.messageCircle:
         return 'assets/icons/chat-circle.svg';
       case SailSVGAsset.messageCircleWarning:

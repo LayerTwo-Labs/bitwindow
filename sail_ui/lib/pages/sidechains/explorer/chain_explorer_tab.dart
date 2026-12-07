@@ -11,8 +11,8 @@ import 'package:sidechain_core/utils/explorer_url.dart';
 /// Below this width the side column goes above the page body.
 const double _wideExplorer = 860;
 
-/// ChainExplorerTab is the explorer: the search bar, the chain or the withdrawals, and a side column
-/// with the treasury and the pending withdrawals, or the block, transaction or address a reader opened.
+/// ChainExplorerTab is the explorer: the search bar, the chain, and a side column with the treasury
+/// and the pending withdrawals, or the block, transaction or address a reader opened.
 class ChainExplorerTab extends StatefulWidget {
   const ChainExplorerTab({super.key});
 
@@ -24,7 +24,6 @@ class _ChainExplorerTabState extends State<ChainExplorerTab> {
   final TextEditingController _search = TextEditingController();
   final ExplorerModel _model = ExplorerModel();
   ExplorerTarget? _target;
-  int _tab = 0;
 
   @override
   void didChangeDependencies() {
@@ -61,12 +60,6 @@ class _ChainExplorerTabState extends State<ChainExplorerTab> {
         final colors = SailTheme.of(context).colors;
         final bar = Row(
           children: [
-            ExplorerSegments(
-              labels: const ['Chain', 'Withdrawals'],
-              activeIndex: _tab,
-              onSelect: (index) => setState(() => _tab = index),
-            ),
-            const SizedBox(width: SailStyleValues.padding12),
             Expanded(
               child: SailTextField(
                 controller: _search,
@@ -106,9 +99,7 @@ class _ChainExplorerTabState extends State<ChainExplorerTab> {
               ExplorerTargetKind.transaction || ExplorerTargetKind.deposit => target!.id,
               _ => null,
             };
-            final body = _tab == 0
-                ? _ChainBody(model: model, onOpen: _open, selectedId: selected, fill: wide)
-                : WithdrawalsTab(fill: wide);
+            final body = _ChainBody(model: model, onOpen: _open, selectedId: selected, fill: wide);
             if (!wide) {
               return SingleChildScrollView(
                 child: SailColumn(

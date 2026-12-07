@@ -157,7 +157,11 @@ class _Orchestrator extends Fake implements OrchestratorRPC {
 
 const _screen = ValueKey('explorer-screen');
 
-Future<void> _pump(WidgetTester tester, {bool dark = false}) async {
+Future<void> _pump(
+  WidgetTester tester, {
+  bool dark = false,
+  Widget page = const QtPage(child: ChainExplorerTab()),
+}) async {
   await tester.binding.setSurfaceSize(const Size(1416, 860));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final theme = dark
@@ -166,11 +170,8 @@ Future<void> _pump(WidgetTester tester, {bool dark = false}) async {
   await tester.pumpWidget(
     MaterialApp(
       builder: (context, child) => SailTheme(data: theme, child: child!),
-      home: const Scaffold(
-        body: RepaintBoundary(
-          key: _screen,
-          child: QtPage(child: ChainExplorerTab()),
-        ),
+      home: Scaffold(
+        body: RepaintBoundary(key: _screen, child: page),
       ),
     ),
   );
@@ -225,15 +226,14 @@ void main() {
 
   tearDown(() => GetIt.I.reset());
 
-  testWidgets('the bar holds the segments, the search and no broadcast menu on thunder', (tester) async {
+  testWidgets('the bar holds the search, no segments and no broadcast menu on thunder', (tester) async {
     await _pump(tester);
 
-    expect(find.text('Chain'), findsOneWidget);
-    expect(find.text('Withdrawals'), findsOneWidget);
-    expect(_top(tester, 'Chain'), lessThan(_top(tester, 'Recent transactions')));
+    expect(find.text('Withdrawals'), findsNothing);
+    expect(find.text('Treasury'), findsOneWidget);
     expect(
-      _left(tester, 'Chain'),
-      lessThan(_left(tester, 'Search a block height, a block hash, a transaction or an address')),
+      _top(tester, 'Search a block height, a block hash, a transaction or an address'),
+      lessThan(_top(tester, 'Recent transactions')),
     );
     expect(find.byType(ExplorerBroadcastButton), findsNothing);
     await _capture(tester, 'chain');
@@ -385,16 +385,12 @@ void main() {
     await _capture(tester, 'not-found');
   });
 
-  testWidgets('the Withdrawals segment shows the bundle strip and table, and keeps the escrow column', (tester) async {
-    await _pump(tester);
-
-    await tester.tap(find.text('Withdrawals'));
-    await tester.pumpAndSettle();
+  testWidgets('the withdrawal explorer shows the bundle strip and table', (tester) async {
+    await _pump(tester, page: const WithdrawalExplorerPage());
 
     expect(find.text('The bundle now'), findsOneWidget);
     expect(find.text('In this bundle'), findsOneWidget);
     expect(find.text('Total amount'), findsOneWidget);
-    expect(find.text('Treasury'), findsOneWidget);
     expect(find.text('Recent transactions'), findsNothing);
     await _capture(tester, 'withdrawals');
   });
