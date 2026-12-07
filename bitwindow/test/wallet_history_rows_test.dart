@@ -112,14 +112,34 @@ void main() {
     expect(transactionPrimary(_tx('bcrt1qext', confirmations: 0)..sentSatoshi = Int64(5)), TransactionPrimary.bumpFee);
   });
 
-  test('the CSV names an abandoned transaction', () {
+  test('the CSV gives the status that the history shows', () {
+    final droppedSend = _tx('bcrt1qext', confirmations: 0)
+      ..receivedSatoshi = Int64.ZERO
+      ..sentSatoshi = Int64(100000000)
+      ..feeSats = Int64(141)
+      ..notInMempool = true;
+    final maturing = _tx('bcrt1qown', confirmations: 7)
+      ..immature = true
+      ..maturityConfirmations = 101;
     final csv = transactionsCsv([
+      droppedSend,
+      _tx('bcrt1qown', confirmations: 0)..notInMempool = true,
       _tx('bcrt1qown', confirmations: 0)..abandoned = true,
       _tx('bcrt1qown', confirmations: 0),
-    ]).split('\r\n');
+      maturing,
+      _tx('bcrt1qown'),
+    ]).split('\r\n').map((line) => line.split(',')).toList();
 
-    expect(csv[1].split(',')[2], 'Abandoned');
-    expect(csv[2].split(',')[2], 'Received');
+    expect(csv.first.sublist(2, 4), ['Type', 'Status']);
+    expect(csv.skip(1).map((row) => row.sublist(2, 4)).toList(), [
+      ['Sent', 'Not in mempool'],
+      ['Received', 'Not in mempool'],
+      ['Received', 'Abandoned'],
+      ['Received', 'Unconfirmed'],
+      ['Received', 'Maturing (7/101)'],
+      ['Received', 'Confirmed'],
+    ]);
+    expect(csv[1].sublist(7, 9), ['-100000141', '141']);
   });
 
   test('the address cell keeps 10 characters at each end, and the label', () {
@@ -157,6 +177,6 @@ void main() {
     final tx = _tx('second')
       ..payments.addAll([TransactionPayment(address: 'second'), TransactionPayment(address: 'first')]);
 
-    expect(transactionsCsv([tx]).split('\r\n')[1].split(',')[3], 'second; first');
+    expect(transactionsCsv([tx]).split('\r\n')[1].split(',')[4], 'second; first');
   });
 }
