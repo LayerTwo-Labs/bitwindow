@@ -775,3 +775,65 @@ func TestListPendingCoinNews_KeepsABlockStoryUntilTheIndexHoldsIt(t *testing.T) 
 	require.NoError(t, err)
 	assert.Empty(t, stories, "a story that the index holds is not pending")
 }
+
+func TestListPendingCoinNews_JoinsMempoolContinuations(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := database.Test(t)
+	seen := time.Now()
+
+	headTxID := fmt.Sprintf("%064x", 8)
+	head, err := EncodeNewsMessageNewFormat(mustTopicID(t, "a1a1a1a1"), "Chunked story", "")
+	require.NoError(t, err)
+	require.NoError(t, Persist(ctx, db, []OPReturn{{TxID: headTxID, Data: head, Fee: 3000, CreatedAt: &seen}}))
+	headID, err := cnstore.ItemIDOf(headTxID, 0)
+	require.NoError(t, err)
+
+	body := strings.Repeat("a body of an 80 byte client. ", 4)
+	tlv, err := codec.SerialiseTLVs([]codec.TLV{{Tag: codec.TLVBody, Value: []byte(body)}})
+	require.NoError(t, err)
+	require.Greater(t, len(tlv), codec.ContinuationChunk)
+	persistChunk := func(seq byte, chunk []byte) {
+		data, err := codec.EncodeContinuation(codec.Continuation{Head: headID, Seq: seq, Chunk: chunk})
+		require.NoError(t, err)
+		require.NoError(t, Persist(ctx, db, []OPReturn{{TxID: fmt.Sprintf("%064x", 100+int(seq)), Data: data, Fee: 3000, CreatedAt: &seen}}))
+	}
+	pendingBody := func() string {
+		stories, err := ListPendingCoinNews(ctx, db)
+		require.NoError(t, err)
+		require.Len(t, stories, 1)
+		return stories[0].Content
+	}
+
+	persistChunk(1, tlv[codec.ContinuationChunk:])
+	assert.Empty(t, pendingBody(), "a chunk after a gap does not count")
+
+	persistChunk(0, tlv[:codec.ContinuationChunk])
+	assert.Equal(t, body, pendingBody())
+}
+
+func TestListPendingCoinNews_ShowsTheHeadWhileAChunkIsMissing(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := database.Test(t)
+	seen := time.Now()
+
+	headTxID := fmt.Sprintf("%064x", 9)
+	head, err := EncodeNewsMessageNewFormat(mustTopicID(t, "a1a1a1a1"), "Chunked story", "Head body.")
+	require.NoError(t, err)
+	require.NoError(t, Persist(ctx, db, []OPReturn{{TxID: headTxID, Data: head, Fee: 3000, CreatedAt: &seen}}))
+	headID, err := cnstore.ItemIDOf(headTxID, 0)
+	require.NoError(t, err)
+
+	tlv, err := codec.SerialiseTLVs([]codec.TLV{{Tag: codec.TLVURL, Value: []byte("https://example.com/" + strings.Repeat("x", 80))}})
+	require.NoError(t, err)
+	data, err := codec.EncodeContinuation(codec.Continuation{Head: headID, Seq: 0, Chunk: tlv[:codec.ContinuationChunk]})
+	require.NoError(t, err)
+	require.NoError(t, Persist(ctx, db, []OPReturn{{TxID: fmt.Sprintf("%064x", 200), Data: data, Fee: 3000, CreatedAt: &seen}}))
+
+	stories, err := ListPendingCoinNews(ctx, db)
+	require.NoError(t, err)
+	require.Len(t, stories, 1)
+	assert.Equal(t, "Head body.", stories[0].Content)
+	assert.Empty(t, stories[0].URL)
+}

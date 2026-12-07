@@ -469,32 +469,39 @@ func ReassembleTLVs(ctx context.Context, db *sql.DB, headID codec.ItemID, headRa
 		return nil, fmt.Errorf("coinnews: query continuations: %w", err)
 	}
 
-	full := append([]byte{}, headRawTLV...)
 	var (
-		wantSeq  int
+		parts    [][]byte
 		havePrev bool
 		prevPos  ItemRef
 	)
 	for _, c := range chunks {
 		pos := ItemRef{TxIndex: c.TxIndex, VoutIndex: c.VoutIndex}
-		if c.Seq != wantSeq {
+		if c.Seq != len(parts) {
 			return nil, fmt.Errorf("%w: sequence gap", ErrInvalidContinuation)
 		}
 		if havePrev && !prevPos.Before(pos) {
 			return nil, fmt.Errorf("%w: position order", ErrInvalidContinuation)
 		}
-		full = append(full, c.Chunk...)
-		if len(full) > codec.MaxReassembledLen {
-			return nil, fmt.Errorf("%w: length exceeds limit", ErrInvalidContinuation)
-		}
-		wantSeq++
+		parts = append(parts, c.Chunk)
 		havePrev = true
 		prevPos = pos
 	}
-	if wantSeq == 0 {
-		return headTLVs, nil // no continuations
-	}
+	return JoinChunks(headTLVs, headRawTLV, parts)
+}
 
+// JoinChunks appends the continuation chunks, in seq order from 0, to the
+// TLV section of a head and decodes the result (spec §9).
+func JoinChunks(headTLVs []codec.TLV, headRawTLV []byte, chunks [][]byte) ([]codec.TLV, error) {
+	if len(chunks) == 0 {
+		return headTLVs, nil
+	}
+	full := append([]byte{}, headRawTLV...)
+	for _, chunk := range chunks {
+		full = append(full, chunk...)
+		if len(full) > codec.MaxReassembledLen {
+			return nil, fmt.Errorf("%w: length exceeds limit", ErrInvalidContinuation)
+		}
+	}
 	tlvs, err := codec.DecodeTLVs(full)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidContinuation, err)
