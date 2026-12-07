@@ -218,6 +218,8 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
       if (walletId == null) {
         throw Exception('No active wallet');
       }
+      // The history drops the cancelled row, so its note is read before the cancel.
+      final note = _transactions.noteOf(widget.txid);
       final result = await _wallet.cancelTransaction(
         walletId: walletId,
         txid: widget.txid,
@@ -231,11 +233,18 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
           newTxid: result.replacementTxid,
         ),
       );
+      final noteSaved = await _keepNote(walletId, result.replacementTxid, note);
       if (!mounted) {
         GetIt.I<Logger>().i('cancelled ${widget.txid} with ${result.replacementTxid}');
         return;
       }
-      showSailToast(context, 'Cancelled. New txid: ${result.replacementTxid}', variant: SailToastVariant.success);
+      showSailToast(
+        context,
+        noteSaved
+            ? 'Cancelled. New txid: ${result.replacementTxid}'
+            : 'Cancelled, but the note did not save. New txid: ${result.replacementTxid}',
+        variant: noteSaved ? SailToastVariant.success : SailToastVariant.destructive,
+      );
       Navigator.of(context).pop();
       // The network holds the cancel already. A refresh that fails changes
       // nothing about that.
