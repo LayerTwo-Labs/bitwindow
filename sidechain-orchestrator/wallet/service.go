@@ -1001,8 +1001,11 @@ func (s *Service) CreateMultisig(
 		WalletType: walletType,
 		ScriptType: kind.String(),
 		Multisig:   &MultisigWalletData{M: m, N: n, Cosigners: cosigners},
-		// The cosigner keys can hold history of any age.
-		Imported: true,
+		Imported:   true,
+	}
+	if birth, ok := s.cosignersBirth(cosigners); ok {
+		wallet.Imported = false
+		wallet.CreatedAt = birth
 	}
 	if err := s.checkNewKeys(&wallet); err != nil {
 		return nil, err

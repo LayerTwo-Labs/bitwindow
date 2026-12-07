@@ -60,6 +60,25 @@ func (s *Service) RecordNewSeed(mnemonic string, birth time.Time) {
 	s.newSeeds.mnemonics[key] = birth
 }
 
+// cosignersBirth returns the oldest birth of the cosigner seeds, when this
+// process minted each one. A key of unknown age can hold coins of any age.
+func (s *Service) cosignersBirth(cosigners []MultisigCosigner) (time.Time, bool) {
+	var oldest time.Time
+	for _, c := range cosigners {
+		if c.Mnemonic == "" {
+			return time.Time{}, false
+		}
+		birth, ok := s.seedBirth(c.Mnemonic)
+		if !ok {
+			return time.Time{}, false
+		}
+		if oldest.IsZero() || birth.Before(oldest) {
+			oldest = birth
+		}
+	}
+	return oldest, !oldest.IsZero()
+}
+
 func (s *Service) seedBirth(mnemonic string) (time.Time, bool) {
 	s.newSeeds.mu.Lock()
 	defer s.newSeeds.mu.Unlock()

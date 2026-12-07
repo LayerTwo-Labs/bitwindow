@@ -2,15 +2,19 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/btcsuite/btcd/chaincfg"
+	"github.com/rs/zerolog"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 )
 
 func generateFrom(t *testing.T, h *WalletHandler, preview *pb.PreviewWalletFromEntropyRequest) bool {
@@ -93,4 +97,62 @@ func TestGenerateWalletRefusesASeedThatIsAWalletAlready(t *testing.T) {
 	assert.Equal(t, connect.CodeAlreadyExists, connect.CodeOf(err))
 	assert.Equal(t, `wallet "First" has these keys already`, err.(*connect.Error).Message())
 	assert.Len(t, h.svc.ListWallets(), before+1)
+}
+
+func newRegtestHandler(t *testing.T) *WalletHandler {
+	t.Helper()
+	log := zerolog.New(zerolog.NewTestWriter(t))
+	svc := wallet.NewService(t.TempDir(), log)
+	require.NoError(t, svc.Init())
+	t.Cleanup(func() { svc.Close() })
+	router := wallet.NewBackendRouter(svc, &recordingProvider{}, &recordingProvider{})
+	h := NewWalletHandler(svc)
+	h.SetEngine(wallet.NewWalletEngine(svc, router, wallet.StaticParams(&chaincfg.RegressionNetParams), log))
+	return h
+}
+
+func createMultisigFrom(t *testing.T, h *WalletHandler, mnemonics ...string) *pb.CreateMultisigWalletResponse {
+	t.Helper()
+	cosigners := make([]*pb.MultisigCosignerInput, len(mnemonics))
+	for i, m := range mnemonics {
+		cosigners[i] = &pb.MultisigCosignerInput{Mnemonic: m, OriginPath: fmt.Sprintf("48h/1h/%dh/2h", i)}
+	}
+	resp, err := h.CreateMultisigWallet(context.Background(), &pb.CreateMultisigWalletRequest{
+		Name:       "Multisig",
+		M:          2,
+		N:          uint32(len(mnemonics)),
+		ScriptType: "wsh",
+		WalletType: pb.WalletType_WALLET_TYPE_BITCOIN_CORE,
+		Cosigners:  cosigners,
+	})
+	require.NoError(t, err)
+	return resp
+}
+
+func TestMultisigOfMintedSeedsScansFromTheOldestMint(t *testing.T) {
+	h := newRegtestHandler(t)
+
+	before := time.Now()
+	first, err := h.PreviewWalletFromEntropy(context.Background(), &pb.PreviewWalletFromEntropyRequest{})
+	require.NoError(t, err)
+	time.Sleep(20 * time.Millisecond)
+	second, err := h.PreviewWalletFromEntropy(context.Background(), &pb.PreviewWalletFromEntropyRequest{})
+	require.NoError(t, err)
+	time.Sleep(20 * time.Millisecond)
+
+	w := h.svc.GetWalletByID(createMultisigFrom(t, h, first.Mnemonic, second.Mnemonic).WalletId)
+	assert.False(t, w.Imported)
+	assert.False(t, w.CreatedAt.Before(before))
+	assert.True(t, w.CreatedAt.Before(time.Now().Add(-30*time.Millisecond)))
+}
+
+func TestMultisigWithAKeyOfUnknownAgeIsImported(t *testing.T) {
+	h := newRegtestHandler(t)
+
+	minted, err := h.PreviewWalletFromEntropy(context.Background(), &pb.PreviewWalletFromEntropyRequest{})
+	require.NoError(t, err)
+	restored := "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+
+	w := h.svc.GetWalletByID(createMultisigFrom(t, h, minted.Mnemonic, restored).WalletId)
+	assert.True(t, w.Imported)
 }
