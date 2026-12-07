@@ -102,6 +102,25 @@ func TestElectrumCancelReturnsTheOwnInputs(t *testing.T) {
 	assert.Equal(t, int64(200_000-electrumCancelFeeSats), tx.TxOut[0].Value)
 }
 
+// A payee's spend shows only in the history of the payment address. The cancel
+// evicts it too, so it outpays its fee and names it.
+func TestElectrumCancelOutpaysThePayeeSpend(t *testing.T) {
+	p, fake, w := electrumCancelFixture(t)
+	const payeeChild = "5555555555555555555555555555555555555555555555555555555555555555"
+	fake.txs[electrumCancelForeignAddr] = []EsploraTx{
+		{TxID: payeeChild, Weight: 440, Fee: 2_000, Vin: []EsploraVin{{TxID: electrumCancelTxid, Vout: 0}}},
+	}
+
+	preview, err := p.PreviewCancel(context.Background(), w.ID, electrumCancelTxid)
+	require.NoError(t, err)
+	require.NotNil(t, preview.Plan, preview.Reason)
+	assert.Equal(t, int64(electrumCancelFeeSats+2_000), preview.Plan.FeeSats)
+	assert.ElementsMatch(t, []CancelledTx{
+		{TxID: electrumCancelChildTxid, InWallet: true, NetSats: -99_849},
+		{TxID: payeeChild, InWallet: false},
+	}, preview.Plan.AlsoCancels)
+}
+
 func TestElectrumCancelRefusesATransactionWithNoOwnInput(t *testing.T) {
 	p, fake, w := electrumCancelFixture(t)
 	tx := fake.txByID[electrumCancelTxid]

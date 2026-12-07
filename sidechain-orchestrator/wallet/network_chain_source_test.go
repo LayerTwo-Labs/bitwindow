@@ -321,6 +321,9 @@ func (c *switchOnTipClient) AddressUTXOs(context.Context, string) ([]EsploraUTXO
 func (c *switchOnTipClient) AddressTxs(context.Context, string) ([]EsploraTx, error) {
 	return nil, nil
 }
+func (c *switchOnTipClient) AddressMempoolTxs(context.Context, string) ([]EsploraTx, error) {
+	return nil, nil
+}
 func (c *switchOnTipClient) Tx(context.Context, string) (EsploraTx, error)     { return EsploraTx{}, nil }
 func (c *switchOnTipClient) TxHex(context.Context, string) (string, error)     { return "", nil }
 func (c *switchOnTipClient) Broadcast(context.Context, string) (string, error) { return "", nil }

@@ -119,6 +119,10 @@ func (c *bip47TestChain) AddressTxs(context.Context, string) ([]wallet.EsploraTx
 	return nil, nil
 }
 
+func (c *bip47TestChain) AddressMempoolTxs(context.Context, string) ([]wallet.EsploraTx, error) {
+	return nil, nil
+}
+
 func (c *bip47TestChain) Tx(_ context.Context, txid string) (wallet.EsploraTx, error) {
 	tx, ok := c.txs[txid]
 	if !ok {

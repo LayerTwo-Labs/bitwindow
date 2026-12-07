@@ -134,6 +134,12 @@ func (f *fakeEsplora) AddressTxs(_ context.Context, address string) ([]EsploraTx
 	return f.txs[address], nil
 }
 
+func (f *fakeEsplora) AddressMempoolTxs(_ context.Context, address string) ([]EsploraTx, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return lo.Filter(f.txs[address], func(tx EsploraTx, _ int) bool { return !tx.Status.Confirmed }), nil
+}
+
 func (f *fakeEsplora) Tx(_ context.Context, txid string) (EsploraTx, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -3937,6 +3943,36 @@ func TestElectrumPreviewBumpFeeRefusesAParentWithAChild(t *testing.T) {
 	for _, out := range preview.Outputs {
 		assert.Equal(t, out.Vout == 1, out.Spent, "the child spends the change, output 1")
 	}
+}
+
+// The payee's spend shows only in the history of the payment address. A
+// replacement must outpay it too, so the wallet points at CPFP and builds none.
+func TestElectrumBumpFeeSeesThePayeeSpend(t *testing.T) {
+	p, fake, w, txid, _ := bumpFeeFixture(t)
+
+	const (
+		payeeChild = "9999999999999999999999999999999999999999999999999999999999999999"
+		payeeAddr  = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"
+	)
+	fake.txs[payeeAddr] = []EsploraTx{
+		{TxID: payeeChild, Vin: []EsploraVin{{TxID: txid, Vout: 0}}, Fee: 5_499},
+		fake.txByID[txid],
+	}
+
+	preview, err := p.PreviewBumpFee(context.Background(), w.ID, BumpFeeRequest{TxID: txid, NewFeeRate: 10})
+	require.NoError(t, err)
+	assert.Nil(t, preview.Plan)
+	assert.False(t, preview.CanReplace)
+	assert.True(t, preview.HasChild)
+	assert.Contains(t, preview.Reason, "the recipient already spends this payment")
+	for _, out := range preview.Outputs {
+		assert.False(t, out.Spent, "the payee spends output 0, which is not the wallet's")
+	}
+
+	_, err = p.BumpFee(context.Background(), w.ID, BumpFeeRequest{TxID: txid, NewFeeRate: 10})
+	require.Error(t, err)
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	assert.Empty(t, fake.broadcast)
 }
 
 // A replacement drops the transaction it replaces from the history, even when

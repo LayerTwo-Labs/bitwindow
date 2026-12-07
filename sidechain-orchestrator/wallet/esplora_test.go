@@ -202,3 +202,20 @@ func TestEsploraAddressTxsFromStopsBelowTheHeight(t *testing.T) {
 	require.Equal(t, "m0", txs[0].TxID)
 	require.Equal(t, "c26", txs[len(txs)-1].TxID)
 }
+
+// A spend search reads only the mempool page, never the confirmed pages.
+func TestEsploraAddressMempoolTxsReadsOnlyTheMempool(t *testing.T) {
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		_, _ = w.Write([]byte(`[{"txid":"aa","status":{"confirmed":false}}]`))
+	}))
+	defer srv.Close()
+
+	client := NewEsploraClient([]string{srv.URL}, zerolog.Nop())
+	txs, err := client.AddressMempoolTxs(context.Background(), "bc1qaddr")
+	require.NoError(t, err)
+	require.Len(t, txs, 1)
+	require.Equal(t, "aa", txs[0].TxID)
+	require.Equal(t, []string{"/address/bc1qaddr/txs/mempool"}, paths)
+}

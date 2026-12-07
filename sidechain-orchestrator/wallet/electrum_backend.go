@@ -985,21 +985,39 @@ func holdsTx(txs []EsploraTx, txid string) bool {
 	return false
 }
 
-// scanHoldsChildOf reports whether the wallet knows a transaction that spends
-// txid. A replacement evicts such a child, so it must outpay that child too.
-// scanSpentOutputs lists the outputs of txid that a scanned transaction spends.
-func scanSpentOutputs(scan *electrumScan, txid string) map[int]bool {
-	spent := make(map[int]bool)
-	for _, a := range scan.addrs {
-		for _, t := range a.txs {
-			for _, vin := range t.Vin {
-				if vin.TxID == txid {
-					spent[vin.Vout] = true
+// unconfirmedSpenders lists the unconfirmed transactions that spend an output
+// of tx, and those that spend them in turn. A payee's spend shows only in the
+// mempool history of the address it spends from, so each output address is read.
+func (p *ElectrumBackend) unconfirmedSpenders(ctx context.Context, tx EsploraTx) ([]EsploraTx, error) {
+	var spenders []EsploraTx
+	seen := map[string]bool{tx.TxID: true}
+	queue := []EsploraTx{tx}
+	for len(queue) > 0 {
+		parent := queue[0]
+		queue = queue[1:]
+		addresses := lo.Uniq(lo.FilterMap(parent.Vout, func(o EsploraVout, _ int) (string, bool) {
+			return o.ScriptPubKeyAddress, o.ScriptPubKeyAddress != ""
+		}))
+		for _, address := range addresses {
+			pool, err := p.client.AddressMempoolTxs(ctx, address)
+			if err != nil {
+				return nil, fmt.Errorf("read the spends of %s: %w", parent.TxID, err)
+			}
+			for _, h := range pool {
+				if seen[h.TxID] || !spendsFrom(h, parent.TxID) {
+					continue
 				}
+				seen[h.TxID] = true
+				spenders = append(spenders, h)
+				queue = append(queue, h)
 			}
 		}
 	}
-	return spent
+	return spenders, nil
+}
+
+func spendsFrom(tx EsploraTx, parent string) bool {
+	return lo.SomeBy(tx.Vin, func(in EsploraVin) bool { return in.TxID == parent })
 }
 
 // scanHoldsUnconfirmedParentOf reports whether an input of tx spends a
@@ -1011,22 +1029,6 @@ func scanHoldsUnconfirmedParentOf(scan *electrumScan, tx EsploraTx) bool {
 		for _, t := range a.txs {
 			if parents[t.TxID] && !t.Status.Confirmed {
 				return true
-			}
-		}
-	}
-	return false
-}
-
-func scanHoldsChildOf(scan *electrumScan, txid string) bool {
-	for _, a := range scan.addrs {
-		for _, t := range a.txs {
-			if t.TxID == txid {
-				continue
-			}
-			for _, vin := range t.Vin {
-				if vin.TxID == txid {
-					return true
-				}
 			}
 		}
 	}
@@ -1876,8 +1878,19 @@ func (p *ElectrumBackend) previewBumpFee(ctx context.Context, scan *electrumScan
 		preview.Reason = "this wallet holds no key, so it cannot sign a replacement"
 		return preview, nil
 	}
-	if scanHoldsChildOf(scan, tx.TxID) {
-		spent := scanSpentOutputs(scan, tx.TxID)
+	spenders, err := p.unconfirmedSpenders(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	if len(spenders) > 0 {
+		spent := map[int]bool{}
+		for _, child := range spenders {
+			for _, in := range child.Vin {
+				if in.TxID == tx.TxID {
+					spent[in.Vout] = true
+				}
+			}
+		}
 		for i := range preview.Outputs {
 			preview.Outputs[i].Spent = preview.Outputs[i].IsMine && spent[preview.Outputs[i].Vout]
 		}
@@ -2104,17 +2117,18 @@ func (p *ElectrumBackend) previewCancel(ctx context.Context, walletID string, sc
 		own = append(own, RequiredInput{TxID: vin.TxID, Vout: vin.Vout, AmountSats: vin.Prevout.Value})
 	}
 
+	spenders, err := p.unconfirmedSpenders(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	evictedSats := tx.Fee
 	var descendants []CancelledTx
-	family := unconfirmedFamily(scan, txid)
-	forEachUnconfirmed(scan, func(child EsploraTx) bool {
-		if child.TxID != txid && family[child.TxID] {
-			evictedSats += child.Fee
-			ownIn, ownOut := walletFlow(child, scan)
-			descendants = append(descendants, CancelledTx{TxID: child.TxID, InWallet: true, NetSats: ownOut - ownIn})
-		}
-		return false
-	})
+	for _, child := range spenders {
+		evictedSats += child.Fee
+		ownIn, ownOut := walletFlow(child, scan)
+		inWallet := ownIn > 0 || ownOut > 0
+		descendants = append(descendants, CancelledTx{TxID: child.TxID, InWallet: inWallet, NetSats: ownOut - ownIn})
+	}
 
 	var rate int64
 	// No estimate leaves the BIP125 floor to price the cancel.

@@ -121,6 +121,16 @@ func (f *fallbackChainSource) AddressTxs(ctx context.Context, address string) ([
 	return out, err
 }
 
+func (f *fallbackChainSource) AddressMempoolTxs(ctx context.Context, address string) ([]EsploraTx, error) {
+	var out []EsploraTx
+	err := f.try(ctx, "address_mempool_txs", func(c ChainDataSource) error {
+		var err error
+		out, err = c.AddressMempoolTxs(ctx, address)
+		return err
+	})
+	return out, err
+}
+
 func (f *fallbackChainSource) Tx(ctx context.Context, txid string) (EsploraTx, error) {
 	var out EsploraTx
 	err := f.try(ctx, "tx", func(c ChainDataSource) error {
