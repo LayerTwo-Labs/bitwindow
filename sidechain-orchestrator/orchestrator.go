@@ -1370,7 +1370,7 @@ func (o *Orchestrator) coreRPC() (*wallet.CoreRPCClient, error) {
 	}
 	user, password, err := o.BitcoinConf.GetRPCCredentials()
 	if err != nil {
-		return nil, fmt.Errorf("core rpc credentials: %w", err)
+		return nil, wallet.CoreCredentialsError("", err)
 	}
 	return wallet.NewCoreRPCClient(wallet.StaticCoreEndpoint(
 		o.BitcoinConf.GetRPCHost(), o.BitcoinConf.GetRPCPort(), user, password,
@@ -4325,7 +4325,7 @@ func (o *Orchestrator) CoreStatusClient() (*CoreStatusClient, error) {
 	port := o.BitcoinConf.GetRPCPort()
 	user, password, err := o.BitcoinConf.GetRPCCredentials()
 	if err != nil {
-		return nil, fmt.Errorf("core rpc credentials: %w", err)
+		return nil, wallet.CoreCredentialsError("", err)
 	}
 
 	// Cache the client (and therefore its underlying http.Client + connection

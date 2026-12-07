@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 )
 
 // CoreEndpoint is Bitcoin Core's JSON-RPC address and credentials. Port and
@@ -54,6 +56,15 @@ func (e *CoreUnreachableError) Error() string {
 }
 
 func (e *CoreUnreachableError) Unwrap() error { return e.Cause }
+
+// CoreCredentialsError is the error of a Core call that got no credentials.
+// A local Core with no cookie does not run, so it gets the text of a refused dial.
+func CoreCredentialsError(method string, err error) error {
+	if errors.Is(err, config.ErrNoRPCCookie) {
+		return &CoreUnreachableError{Method: method, Cause: err}
+	}
+	return fmt.Errorf("core rpc credentials: %w", err)
+}
 
 func isCoreDialError(err error) bool {
 	if errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.EHOSTUNREACH) {

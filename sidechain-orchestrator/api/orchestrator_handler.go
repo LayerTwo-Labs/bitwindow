@@ -25,6 +25,7 @@ import (
 	rpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1/orchestratorv1connect"
 	jsonrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/rpc"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/sidechain"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 )
 
 var _ rpc.OrchestratorServiceHandler = new(Handler)
@@ -1225,7 +1226,7 @@ type coreRPCResult struct {
 	} `json:"error"`
 }
 
-func (h *Handler) callCoreRPC(ctx context.Context, method, paramsJSON, wallet string) (json.RawMessage, error) {
+func (h *Handler) callCoreRPC(ctx context.Context, method, paramsJSON, walletName string) (json.RawMessage, error) {
 	if h.orch.BitcoinConf == nil {
 		return nil, connect.Errorf(connect.CodeUnavailable, "bitcoin conf not loaded")
 	}
@@ -1233,7 +1234,7 @@ func (h *Handler) callCoreRPC(ctx context.Context, method, paramsJSON, wallet st
 	port := h.orch.BitcoinConf.GetRPCPort()
 	user, password, err := h.orch.BitcoinConf.GetRPCCredentials()
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("core rpc credentials: %w", err).Error())
+		return nil, connect.NewError(connect.CodeUnavailable, wallet.CoreCredentialsError(method, err).Error())
 	}
 
 	if paramsJSON == "" {
@@ -1242,8 +1243,8 @@ func (h *Handler) callCoreRPC(ctx context.Context, method, paramsJSON, wallet st
 	body := []byte(fmt.Sprintf(`{"jsonrpc":"1.0","id":"drivechaind","method":%q,"params":%s}`, method, paramsJSON))
 
 	url := "http://" + net.JoinHostPort(h.orch.BitcoinConf.GetRPCHost(), strconv.Itoa(port))
-	if wallet != "" {
-		url = strings.TrimRight(url, "/") + "/wallet/" + wallet
+	if walletName != "" {
+		url = strings.TrimRight(url, "/") + "/wallet/" + walletName
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
