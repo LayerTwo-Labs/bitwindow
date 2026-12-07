@@ -732,6 +732,7 @@ const Cheque$json = {
     {'1': 'swept_at', '3': 12, '4': 1, '5': 11, '6': '.google.protobuf.Timestamp', '9': 4, '10': 'sweptAt', '17': true},
     {'1': 'cashed_sats', '3': 13, '4': 1, '5': 4, '10': 'cashedSats'},
     {'1': 'on_check_sats', '3': 14, '4': 1, '5': 4, '10': 'onCheckSats'},
+    {'1': 'sweep_confirmed', '3': 15, '4': 1, '5': 8, '10': 'sweepConfirmed'},
   ],
   '8': [
     {'1': '_actual_amount_sats'},
@@ -754,9 +755,9 @@ final $typed_data.Uint8List chequeDescriptor =
         'lfd2lmGAogASgJSAJSDXByaXZhdGVLZXlXaWaIAQESIgoKc3dlcHRfdHhpZBgLIAEoCUgDUglz'
         'd2VwdFR4aWSIAQESOgoIc3dlcHRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW'
         '1wSARSB3N3ZXB0QXSIAQESHwoLY2FzaGVkX3NhdHMYDSABKARSCmNhc2hlZFNhdHMSIgoNb25f'
-        'Y2hlY2tfc2F0cxgOIAEoBFILb25DaGVja1NhdHNCFQoTX2FjdHVhbF9hbW91bnRfc2F0c0IMCg'
-        'pfZnVuZGVkX2F0QhIKEF9wcml2YXRlX2tleV93aWZCDQoLX3N3ZXB0X3R4aWRCCwoJX3N3ZXB0'
-        'X2F0');
+        'Y2hlY2tfc2F0cxgOIAEoBFILb25DaGVja1NhdHMSJwoPc3dlZXBfY29uZmlybWVkGA8gASgIUg'
+        '5zd2VlcENvbmZpcm1lZEIVChNfYWN0dWFsX2Ftb3VudF9zYXRzQgwKCl9mdW5kZWRfYXRCEgoQ'
+        'X3ByaXZhdGVfa2V5X3dpZkINCgtfc3dlcHRfdHhpZEILCglfc3dlcHRfYXQ=');
 
 @$core.Deprecated('Use listChequesRequestDescriptor instead')
 const ListChequesRequest$json = {

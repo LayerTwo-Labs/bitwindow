@@ -425,6 +425,7 @@ func chequeOutputs(stored []cheques.FundingOutput, utxos []ChequeUTXO, spends []
 		}
 		if out.SpentTxid == "" {
 			out.SpentTxid = old.SpentTxid
+			out.SpentHeight = old.SpentHeight
 		}
 		byOutpoint[key] = out
 	}
@@ -435,7 +436,7 @@ func chequeOutputs(stored []cheques.FundingOutput, utxos []ChequeUTXO, spends []
 		}
 	}
 	for _, s := range spends {
-		put(cheques.FundingOutput{Txid: s.TxID, Vout: s.Vout, ValueSats: s.ValueSats, SpentTxid: s.SpentBy})
+		put(cheques.FundingOutput{Txid: s.TxID, Vout: s.Vout, ValueSats: s.ValueSats, SpentTxid: s.SpentBy, SpentHeight: s.SpentHeight})
 	}
 	for _, u := range utxos {
 		// A chain source can list a coin for a short time after its spend, so

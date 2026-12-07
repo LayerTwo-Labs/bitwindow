@@ -2429,9 +2429,11 @@ type Cheque struct {
 	// Sats of the funding outputs that a transaction spent.
 	CashedSats uint64 `protobuf:"varint,13,opt,name=cashed_sats,json=cashedSats,proto3" json:"cashed_sats,omitempty"`
 	// Sats that the check address holds now.
-	OnCheckSats   uint64 `protobuf:"varint,14,opt,name=on_check_sats,json=onCheckSats,proto3" json:"on_check_sats,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	OnCheckSats uint64 `protobuf:"varint,14,opt,name=on_check_sats,json=onCheckSats,proto3" json:"on_check_sats,omitempty"`
+	// The check is swept, and a block holds each transaction that spent its coins.
+	SweepConfirmed bool `protobuf:"varint,15,opt,name=sweep_confirmed,json=sweepConfirmed,proto3" json:"sweep_confirmed,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Cheque) Reset() {
@@ -2560,6 +2562,13 @@ func (x *Cheque) GetOnCheckSats() uint64 {
 		return x.OnCheckSats
 	}
 	return 0
+}
+
+func (x *Cheque) GetSweepConfirmed() bool {
+	if x != nil {
+		return x.SweepConfirmed
+	}
+	return false
 }
 
 type ListChequesRequest struct {
@@ -4633,7 +4642,7 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\x03R\x02id\"E\n" +
 	"\x1bGetChequePrivateKeyResponse\x12&\n" +
-	"\x0fprivate_key_wif\x18\x01 \x01(\tR\rprivateKeyWif\"\x9d\x05\n" +
+	"\x0fprivate_key_wif\x18\x01 \x01(\tR\rprivateKeyWif\"\xc6\x05\n" +
 	"\x06Cheque\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12)\n" +
 	"\x10derivation_index\x18\x02 \x01(\rR\x0fderivationIndex\x12\x18\n" +
@@ -4652,7 +4661,8 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	"\bswept_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampH\x04R\asweptAt\x88\x01\x01\x12\x1f\n" +
 	"\vcashed_sats\x18\r \x01(\x04R\n" +
 	"cashedSats\x12\"\n" +
-	"\ron_check_sats\x18\x0e \x01(\x04R\vonCheckSatsB\x15\n" +
+	"\ron_check_sats\x18\x0e \x01(\x04R\vonCheckSats\x12'\n" +
+	"\x0fsweep_confirmed\x18\x0f \x01(\bR\x0esweepConfirmedB\x15\n" +
 	"\x13_actual_amount_satsB\f\n" +
 	"\n" +
 	"_funded_atB\x12\n" +

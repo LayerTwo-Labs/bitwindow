@@ -518,6 +518,43 @@ func TestCheckChequeFunding_ReportsAFailedSweptMark(t *testing.T) {
 	require.ErrorContains(t, err, "store cheque funding")
 }
 
+func TestCheckChequeFunding_SweepConfirmedFollowsTheSpendBlock(t *testing.T) {
+	t.Parallel()
+
+	const funding = "beef0000beef0000beef0000beef0000beef0000beef0000beef0000beef0000"
+	for _, tt := range []struct {
+		name        string
+		spentHeight uint32
+		want        bool
+	}{
+		{name: "spend in the mempool", spentHeight: 0, want: false},
+		{name: "spend in a block", spentHeight: 205, want: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			db := database.Test(t)
+			chequeAddr := "tb1qsweepconfirmedaddr0000000000000000000000"
+			cli := walletv1connect.NewWalletServiceClient(
+				apitests.RPC(t, db, apitests.WithOrchestrator(&fakeOrchestrator{address: chequeAddr, spends: []*orchpb.AddressSpentOutput{
+					{Txid: funding, ValueSats: 100_000, SpentByTxid: "cashed", SpentByHeight: tt.spentHeight},
+				}})),
+			)
+			chequeID, err := cheques.Create(t.Context(), db, testWalletID, 0, 100_000, chequeAddr)
+			require.NoError(t, err)
+			require.NoError(t, cheques.UpdateFunding(t.Context(), db, testWalletID, chequeID,
+				[]cheques.FundingOutput{{Txid: funding, ValueSats: 100_000}}, 100_000))
+
+			resp, err := cli.CheckChequeFunding(t.Context(), &walletv1.CheckChequeFundingRequest{
+				WalletId: testWalletID,
+				Id:       chequeID,
+			})
+			require.NoError(t, err)
+			require.NotEmpty(t, resp.Cheque.GetSweptTxid())
+			require.Equal(t, tt.want, resp.Cheque.SweepConfirmed)
+		})
+	}
+}
+
 func TestChequeReads_ReportAFailedKeyDerivation(t *testing.T) {
 	t.Parallel()
 	db := database.Test(t)

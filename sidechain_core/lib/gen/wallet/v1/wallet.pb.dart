@@ -3023,6 +3023,7 @@ class Cheque extends $pb.GeneratedMessage {
     $0.Timestamp? sweptAt,
     $fixnum.Int64? cashedSats,
     $fixnum.Int64? onCheckSats,
+    $core.bool? sweepConfirmed,
   }) {
     final result = Cheque._();
     if (id != null) result.id = id;
@@ -3039,6 +3040,7 @@ class Cheque extends $pb.GeneratedMessage {
     if (sweptAt != null) result.sweptAt = sweptAt;
     if (cashedSats != null) result.cashedSats = cashedSats;
     if (onCheckSats != null) result.onCheckSats = onCheckSats;
+    if (sweepConfirmed != null) result.sweepConfirmed = sweepConfirmed;
     return result;
   }
 
@@ -3069,6 +3071,7 @@ class Cheque extends $pb.GeneratedMessage {
     ..a<$fixnum.Int64>(13, _omitFieldNames ? '' : 'cashedSats', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
     ..a<$fixnum.Int64>(14, _omitFieldNames ? '' : 'onCheckSats', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOB(15, _omitFieldNames ? '' : 'sweepConfirmed')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3216,6 +3219,16 @@ class Cheque extends $pb.GeneratedMessage {
   $core.bool hasOnCheckSats() => $_has(13);
   @$pb.TagNumber(14)
   void clearOnCheckSats() => $_clearField(14);
+
+  /// The check is swept, and a block holds each transaction that spent its coins.
+  @$pb.TagNumber(15)
+  $core.bool get sweepConfirmed => $_getBF(14);
+  @$pb.TagNumber(15)
+  set sweepConfirmed($core.bool value) => $_setBool(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasSweepConfirmed() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearSweepConfirmed() => $_clearField(15);
 }
 
 class ListChequesRequest extends $pb.GeneratedMessage {

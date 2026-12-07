@@ -391,6 +391,8 @@ message Cheque {
   uint64 cashed_sats = 13;
   // Sats that the check address holds now.
   uint64 on_check_sats = 14;
+  // The check is swept, and a block holds each transaction that spent its coins.
+  bool sweep_confirmed = 15;
 }
 
 message ListChequesRequest {
