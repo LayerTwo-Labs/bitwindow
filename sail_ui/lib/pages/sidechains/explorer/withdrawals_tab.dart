@@ -80,7 +80,7 @@ class _WithdrawalsTabState extends State<WithdrawalsTab> {
           unawaited(
             showBundleHistory(context, model.history).then((m6id) {
               if (m6id != null && mounted) {
-                _open(m6id, model);
+                _open(txidOrder(m6id), model);
               }
             }),
           );
@@ -246,7 +246,7 @@ class _PastBundle extends StatelessWidget {
     final payout = _readPayout(bundle);
     return _SummaryPanel(
       title: 'Bundle',
-      subtitle: bundle.m6id,
+      subtitle: txidOrder(bundle.m6id),
       onHistory: onHistory,
       stats: [
         SailStat(label: 'Height created', value: '${bundle.height}'),
@@ -331,7 +331,7 @@ class BundleHistoryDialog extends StatelessWidget {
                   final row = rows[index];
                   final payout = _readPayout(row);
                   return [
-                    SailTableCell(value: row.m6id, monospace: true),
+                    SailTableCell(value: txidOrder(row.m6id), monospace: true),
                     SailTableCell(value: '${row.height}', alignment: Alignment.centerRight),
                     SailTableCell(value: payout.count, alignment: Alignment.centerRight),
                     SailTableCell(value: payout.total(context), alignment: Alignment.centerRight),

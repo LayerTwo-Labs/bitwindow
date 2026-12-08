@@ -220,7 +220,9 @@ class _M4ExplorerPageState extends State<M4ExplorerPage> {
                                                                 bundle: bundle,
                                                                 upvoted: upvote == bundle.m6id,
                                                                 onCopy: () {
-                                                                  Clipboard.setData(ClipboardData(text: bundle.m6id));
+                                                                  Clipboard.setData(
+                                                                    ClipboardData(text: txidOrder(bundle.m6id)),
+                                                                  );
                                                                   showSailToast(context, 'Copied M6 Bundle Hash');
                                                                 },
                                                                 onUpvote: () => _setUpvote(
@@ -348,9 +350,7 @@ class _BundleRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SailText.primary13(
-                    bundle.m6id.length > 24 ? '${bundle.m6id.substring(0, 24)}...' : bundle.m6id,
-                  ),
+                  SailText.primary13('${txidOrder(bundle.m6id).substring(0, 24)}...'),
                   SailText.secondary12(
                     isPending ? 'Age: ${bundle.age} / ${bundle.maxAge}' : 'Block ${bundle.blockHeight}',
                   ),

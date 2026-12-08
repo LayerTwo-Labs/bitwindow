@@ -416,10 +416,13 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
   /// Every bundle, oldest first.
   List<BundleRecord> get bundles => _cache?.bundles ?? const [];
 
-  /// find returns the bundle with hash [m6id], or null.
+  /// find returns the bundle with hash [m6id], in either byte order, or null.
   BundleRecord? find(String m6id) {
     final wanted = m6id.trim().toLowerCase();
-    return bundles.where((b) => b.m6id.toLowerCase() == wanted).firstOrNull;
+    return bundles.where((b) {
+      final id = b.m6id.toLowerCase();
+      return id == wanted || (id.length == 64 && txidOrder(id) == wanted);
+    }).firstOrNull;
   }
 
   @override
