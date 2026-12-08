@@ -415,6 +415,8 @@ type CoinNews struct {
 	NSFW     bool
 	TxID     string
 	Vout     uint32
+	// RetentionDays is the retention of the topic of the story, 0 for no limit.
+	RetentionDays int32
 	// Outdated is true for a story older than the retention of its topic.
 	Outdated bool
 	// Pending is true for a story in the mempool.
@@ -713,7 +715,7 @@ func ListCoinNews(ctx context.Context, db *sql.DB) ([]CoinNews, error) {
 	if hit && time.Since(cached.at) < listCacheTTL {
 		out := make([]CoinNews, len(cached.rows))
 		copy(out, cached.rows)
-		return out, nil
+		return withOutdated(out, time.Now()), nil
 	}
 
 	coinNews, err := listCoinNewsNewFormat(ctx, db)
@@ -726,8 +728,18 @@ func ListCoinNews(ctx context.Context, db *sql.DB) ([]CoinNews, error) {
 	coinNewsCacheMu.Lock()
 	coinNewsCacheEntries[db] = coinNewsCacheEntry{rows: snapshot, at: time.Now()}
 	coinNewsCacheMu.Unlock()
+	withOutdated(coinNews, time.Now())
 
 	return coinNews, nil
+}
+
+// withOutdated flags each story of news that is past its retention at now.
+// The flag changes with the clock, so the cache does not hold it.
+func withOutdated(news []CoinNews, now time.Time) []CoinNews {
+	for i := range news {
+		news[i].Outdated = Outdated(*news[i].CreatedAt, news[i].RetentionDays, now)
+	}
+	return news
 }
 
 func listCoinNewsNewFormat(ctx context.Context, db *sql.DB) ([]CoinNews, error) {
@@ -785,7 +797,6 @@ func listCoinNewsNewFormat(ctx context.Context, db *sql.DB) ([]CoinNews, error) 
 		itemID string
 		rawTLV []byte
 	}
-	now := time.Now()
 	var out []CoinNews
 	var toReassemble []continuationTarget
 	for _, row := range rows {
@@ -794,23 +805,23 @@ func listCoinNewsNewFormat(ctx context.Context, db *sql.DB) ([]CoinNews, error) 
 		}
 		blockTime := row.BlockTime
 		out = append(out, CoinNews{
-			ID:          row.ID,
-			Topic:       row.Topic,
-			TopicName:   row.TopicName,
-			Headline:    row.Headline,
-			Content:     row.Content,
-			HeadBody:    row.Content,
-			Fee:         row.Fee,
-			ItemID:      row.ItemID,
-			URL:         row.URL,
-			Subtype:     row.Subtype,
-			NSFW:        row.NSFW,
-			TxID:        row.TxID,
-			Vout:        row.Vout,
-			Outdated:    Outdated(blockTime, row.Retention, now),
-			BlockHeight: row.Height,
-			TxIndex:     row.TxIndex,
-			CreatedAt:   &blockTime,
+			ID:            row.ID,
+			Topic:         row.Topic,
+			TopicName:     row.TopicName,
+			Headline:      row.Headline,
+			Content:       row.Content,
+			HeadBody:      row.Content,
+			Fee:           row.Fee,
+			ItemID:        row.ItemID,
+			URL:           row.URL,
+			Subtype:       row.Subtype,
+			NSFW:          row.NSFW,
+			TxID:          row.TxID,
+			Vout:          row.Vout,
+			RetentionDays: row.Retention,
+			BlockHeight:   row.Height,
+			TxIndex:       row.TxIndex,
+			CreatedAt:     &blockTime,
 		})
 		toReassemble = append(toReassemble, continuationTarget{idx: len(out) - 1, itemID: row.ItemID, rawTLV: row.RawTLV})
 	}

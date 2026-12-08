@@ -190,6 +190,28 @@ func TestListCoinNews_RetentionIgnoresTimeZone(t *testing.T) {
 	assert.Equal(t, map[string]bool{"outside": true, "inside": false}, outdated)
 }
 
+func TestListCoinNews_CachedStoryGetsOutdated(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := database.Test(t)
+
+	topic := mustTopicID(t, "b4b4b4b4")
+	seedCurrentTopic(t, ctx, db, topic, "Weekly", 7, 1)
+	end := time.Now().Add(time.Second)
+	seedCurrentNews(t, ctx, db, topic, "ending", "ending", "ending-news", 0, 2, end.AddDate(0, 0, -7))
+
+	got, err := ListCoinNews(ctx, db)
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.False(t, got[0].Outdated)
+
+	time.Sleep(time.Until(end) + 100*time.Millisecond)
+	got, err = ListCoinNews(ctx, db)
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.True(t, got[0].Outdated, "a read from the cache flags a story past its retention")
+}
+
 func TestOutdated(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
