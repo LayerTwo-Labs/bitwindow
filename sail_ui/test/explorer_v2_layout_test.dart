@@ -125,7 +125,7 @@ class _Explorer extends Fake implements OrchestratorExplorerRPC {
   Future<List<pb.Block>> listBlocks(String chain, {int? beforeHeight, int limit = 20}) async => [];
 
   @override
-  Future<pb.GetWithdrawalsResponse> getWithdrawals(String chain) async {
+  Future<pb.GetWithdrawalsResponse> getWithdrawals(String chain, {String? m6id}) async {
     return pb.GetWithdrawalsResponse(bundle: (await getOverview(chain)).pendingBundle);
   }
 }

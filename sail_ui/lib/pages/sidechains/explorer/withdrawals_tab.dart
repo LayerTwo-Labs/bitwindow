@@ -108,7 +108,12 @@ class _WithdrawalsTabState extends State<WithdrawalsTab> {
           body = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _BundleSummary(state: state, onHistory: openHistory),
+              _BundleSummary(
+                state: state,
+                voting: model.voting,
+                votingError: model.votingError,
+                onHistory: openHistory,
+              ),
               const SizedBox(height: SailStyleValues.padding12),
               if (fill) Expanded(child: table) else SizedBox(height: 320, child: table),
             ],
@@ -183,15 +188,22 @@ class _SummaryPanel extends StatelessWidget {
 
 class _BundleSummary extends StatelessWidget {
   final pb.GetWithdrawalsResponse state;
+  final BundleRecord? voting;
+  final String? votingError;
   final VoidCallback onHistory;
 
-  const _BundleSummary({required this.state, required this.onHistory});
+  const _BundleSummary({required this.state, required this.voting, required this.votingError, required this.onHistory});
 
   @override
   Widget build(BuildContext context) {
     final bundle = state.bundle;
+    final voting = this.voting;
     final failed = state.lastFailedHeight == 0 ? '—' : 'Height ${state.lastFailedHeight}';
-    final subtitle = !bundle.present
+    final subtitle = voting != null && votingError != null
+        ? 'Bundle ${txidOrder(voting.m6id)} waits for mainchain votes. Cannot read its withdrawals: $votingError'
+        : voting != null && bundle.present
+        ? '${bundle.withdrawals.length} withdrawals, submitted at mainchain height ${voting.height}, waiting for votes'
+        : !bundle.present
         ? 'The chain proposes none'
         : bundle.heightCreated != 0
         ? '${bundle.withdrawals.length} withdrawals, pending since height ${bundle.heightCreated}'

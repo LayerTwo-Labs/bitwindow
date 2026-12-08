@@ -65,8 +65,8 @@ class OrchestratorExplorerRPC {
     return await _client.getAddress(pb.GetAddressRequest(chain: chain, address: address));
   }
 
-  /// The bundle the chain proposes to the mainchain.
-  Future<pb.GetWithdrawalsResponse> getWithdrawals(String chain) async {
-    return await _client.getWithdrawals(pb.GetWithdrawalsRequest(chain: chain));
+  /// The bundle the chain proposes to the mainchain, or the bundle [m6id] names, in consensus byte order.
+  Future<pb.GetWithdrawalsResponse> getWithdrawals(String chain, {String? m6id}) async {
+    return await _client.getWithdrawals(pb.GetWithdrawalsRequest(chain: chain, m6id: m6id));
   }
 }

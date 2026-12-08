@@ -197,6 +197,12 @@ class WithdrawalsModel extends BaseViewModel {
   pb.GetWithdrawalsResponse? state;
   String? readError;
 
+  /// The bundle the mainchain votes on while the chain proposes none. [state] then holds its withdrawals.
+  BundleRecord? voting;
+
+  /// Why the withdrawals of [voting] cannot be read.
+  String? votingError;
+
   /// True shows only the withdrawals this wallet made.
   bool mineOnly = false;
 
@@ -242,7 +248,10 @@ class WithdrawalsModel extends BaseViewModel {
 
   Future<void> _readMine() async {
     try {
-      final bundle = await _sidechain.callRAW('pending_withdrawal_bundle');
+      final voting = this.voting;
+      final bundle = voting == null
+          ? await _sidechain.callRAW('pending_withdrawal_bundle')
+          : knownBundle(await _sidechain.callRAW('get_withdrawal_bundle', [txidOrder(voting.m6id)]));
       mine = myBundleWithdrawals(bundle, {...await _sidechain.getWalletAddresses()});
       mineError = null;
     } catch (e) {
@@ -256,13 +265,25 @@ class WithdrawalsModel extends BaseViewModel {
     }
     _reading = true;
     try {
-      final next = await _orchestrator.explorer.getWithdrawals(chain);
+      var next = await _orchestrator.explorer.getWithdrawals(chain);
+      final nextVoting = next.bundle.present ? null : awaitingVotes(history.bundles);
+      String? nextVotingError;
+      if (nextVoting != null) {
+        try {
+          next = await _orchestrator.explorer.getWithdrawals(chain, m6id: nextVoting.m6id);
+        } catch (e) {
+          nextVotingError = e.toString();
+        }
+      }
+      final votingChanged = voting != nextVoting || votingError != nextVotingError;
+      voting = nextVoting;
+      votingError = nextVotingError;
       final (mineBefore, mineErrorBefore) = (mine, mineError);
       if (mineOnly) {
         await _readMine();
       }
       final mineChanged = !const ListEquality<String>().equals(mineBefore, mine) || mineErrorBefore != mineError;
-      if (state?.writeToJson() != next.writeToJson() || mineChanged) {
+      if (state?.writeToJson() != next.writeToJson() || mineChanged || votingChanged) {
         state = next;
         readError = null;
         notifyListeners();

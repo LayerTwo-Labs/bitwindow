@@ -302,6 +302,40 @@ class _TxReader {
   }
 }
 
+/// awaitingVotes returns the newest bundle the mainchain holds and still votes on, or null.
+BundleRecord? awaitingVotes(List<BundleRecord> bundles) {
+  for (final bundle in bundles.reversed) {
+    if (bundle.status == BundleStatus.pending) {
+      return bundle;
+    }
+  }
+  return null;
+}
+
+/// txidOrder reverses an M6ID from the consensus byte order the enforcer sends to the txid order a
+/// sidechain node and its CLI read.
+String txidOrder(String consensusHex) {
+  final clean = consensusHex.trim();
+  if (clean.length != 64 || !RegExp(r'^[0-9a-fA-F]+$').hasMatch(clean)) {
+    throw FormatException('an M6ID has 64 hex characters', consensusHex);
+  }
+  return [for (var i = clean.length - 2; i >= 0; i -= 2) clean.substring(i, i + 2)].join().toLowerCase();
+}
+
+/// knownBundle reads the bundle out of a get_withdrawal_bundle answer. It returns null when the node
+/// did not build the bundle, so it holds no withdrawals for it.
+Map<String, dynamic>? knownBundle(Object? record) {
+  if (record is! Map<String, dynamic>) {
+    return null;
+  }
+  final info = record['info'];
+  if (info is! Map<String, dynamic>) {
+    return null;
+  }
+  final known = info['Known'];
+  return known is Map<String, dynamic> ? known : null;
+}
+
 /// nextWithdrawalBundle describes when the chain builds its next bundle.
 /// [blockCount] is the height of the next sidechain block; [lastFailedHeight] is 0 when no bundle failed.
 String nextWithdrawalBundle({

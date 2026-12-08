@@ -2376,9 +2376,11 @@ class WithdrawalBundle extends $pb.GeneratedMessage {
 class GetWithdrawalsRequest extends $pb.GeneratedMessage {
   factory GetWithdrawalsRequest({
     $core.String? chain,
+    $core.String? m6id,
   }) {
     final result = GetWithdrawalsRequest._();
     if (chain != null) result.chain = chain;
+    if (m6id != null) result.m6id = m6id;
     return result;
   }
 
@@ -2395,6 +2397,7 @@ class GetWithdrawalsRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'explorer.v1'),
       createEmptyInstance: GetWithdrawalsRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'chain')
+    ..aOS(2, _omitFieldNames ? '' : 'm6id')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2425,6 +2428,17 @@ class GetWithdrawalsRequest extends $pb.GeneratedMessage {
   $core.bool hasChain() => $_has(0);
   @$pb.TagNumber(1)
   void clearChain() => $_clearField(1);
+
+  /// m6id names a bundle the mainchain holds, in the byte order the enforcer
+  /// sends. Empty reads the bundle the chain proposes.
+  @$pb.TagNumber(2)
+  $core.String get m6id => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set m6id($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasM6id() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearM6id() => $_clearField(2);
 }
 
 class GetWithdrawalsResponse extends $pb.GeneratedMessage {
