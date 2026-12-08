@@ -193,18 +193,8 @@ class BitcoinConfigEditorViewModel extends ChangeNotifier {
 
       // Add network-specific settings for certain presets
       if (preset == ConfigPreset.performance || preset == ConfigPreset.storageOptimized) {
-        // Add signet configuration
-        workingConfig!.setSetting(
-          'addnode',
-          '172.105.148.135:38333',
-          section: 'signet',
-        );
+        // The backend writes the signet peer and challenge from the network catalog.
         workingConfig!.setSetting('signetblocktime', '600', section: 'signet');
-        workingConfig!.setSetting(
-          'signetchallenge',
-          '00148835832e28c816b7acd8fdb19772ab2199603a56',
-          section: 'signet',
-        );
         workingConfig!.setSetting('acceptnonstdtxn', '1', section: 'signet');
       }
 
