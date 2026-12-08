@@ -250,14 +250,3 @@ func planBumpFee(tx bumpFeeTx, newFeeRate int64, target BumpFeeOutput) (BumpFeeP
 	plan.NewFeeRate = float64(plan.NewFeeSats) / float64(paidVsize)
 	return plan, nil
 }
-
-// signalsBip125 reports whether any input carries a sequence below the final
-// one, which marks a transaction its sender allows a replacement of.
-func signalsBip125(sequences []int64) bool {
-	for _, sequence := range sequences {
-		if sequence < 0xfffffffe {
-			return true
-		}
-	}
-	return false
-}
