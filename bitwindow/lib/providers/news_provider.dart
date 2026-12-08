@@ -33,6 +33,9 @@ class NewsProvider extends ChangeNotifier {
   Future<void>? _fetching;
   bool _fetchAgain = false;
 
+  /// Reads again when the next current story passes the retention of its topic.
+  Timer? _outdatedRead;
+
   /// The bitwindowd sync state. It changes when bitwindowd indexes a block or a mempool OP_RETURN.
   final indexState = ValueNotifier<SyncInfo?>(null);
   final BitwindowRPC _bitwindowd = GetIt.I.get<BitwindowRPC>();
@@ -165,14 +168,37 @@ class NewsProvider extends ChangeNotifier {
 
     if (dataChanged) {
       initialized = true;
+      _scheduleOutdatedRead();
     }
     if (dataChanged || _newsError != oldNewsError || _topicsError != oldTopicsError) {
       notifyListeners();
     }
   }
 
+  /// The server flags a story outdated at the time of the read, and a quiet chain gives no other read.
+  void _scheduleOutdatedRead() {
+    _outdatedRead?.cancel();
+    final now = DateTime.now();
+    final retention = {for (final topic in chainTopics) topic.topic: topic.retentionDays};
+    DateTime? next;
+    for (final story in news) {
+      final days = retention[story.topic] ?? 0;
+      if (story.outdated || story.pending || days <= 0) {
+        continue;
+      }
+      final end = story.createTime.toDateTime().add(Duration(days: days));
+      if (end.isAfter(now) && (next == null || end.isBefore(next))) {
+        next = end;
+      }
+    }
+    if (next != null) {
+      _outdatedRead = Timer(next.difference(now) + const Duration(seconds: 1), fetch);
+    }
+  }
+
   @override
   void dispose() {
+    _outdatedRead?.cancel();
     blockchainProvider.removeListener(fetch);
     blockchainProvider.recentChanged.removeListener(fetch);
     _syncProvider.removeListener(_onSyncChanged);
