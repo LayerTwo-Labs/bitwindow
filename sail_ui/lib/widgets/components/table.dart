@@ -104,6 +104,12 @@ class _SailTableState extends State<SailTable> {
   String? _lastFontFamily;
   List<bool> _hugging = const [];
 
+  /// Columns that take the width the other columns leave, so their value may not fit.
+  List<bool> _restColumns = const [];
+
+  /// Columns the user dragged since the last fit.
+  final Set<int> _dragged = {};
+
   double get _totalColumnWidths => _widths.fold(0, (prev, e) => prev + e);
 
   /// BitWindow v2 ends each row with a "…" that opens the row's context menu.
@@ -210,23 +216,63 @@ class _SailTableState extends State<SailTable> {
         }
       }
     } else {
-      _widenHuggedColumns();
+      _fitGrownValues();
     }
   }
 
-  /// Widens only a hugging column whose value grew, so widths the user dragged stay.
-  void _widenHuggedColumns() {
-    if (!_hugging.contains(true) || _hugging.length != _widths.length) {
+  /// Fits a value that grew while the row count stayed the same. A dragged
+  /// column keeps its width, so then only the grown columns widen.
+  void _fitGrownValues() {
+    final columns = _widths.length;
+    if (_hugging.length != columns || _restColumns.length != columns) {
       return;
     }
-    for (int row = 0; row < widget.rowCount; row++) {
+    final needed = List<double>.filled(columns, 0);
+    void measure(int row, bool Function(int col) include) {
       final cells = _cells(context, row, false);
-      for (int col = 0; col < cells.length && col < _hugging.length; col++) {
-        if (_hugging[col]) {
-          _widths[col] = max(_widths[col], _calculateColumnWidth(cells[col]));
+      for (int col = 0; col < cells.length && col < columns; col++) {
+        if (include(col)) {
+          needed[col] = max(needed[col], _calculateColumnWidth(cells[col]));
         }
       }
     }
+
+    final sample = _sampleRows();
+    for (final row in sample) {
+      measure(row, (col) => !_restColumns[col]);
+    }
+    if (_hugging.contains(true) && sample.length < widget.rowCount) {
+      for (int row = 0; row < widget.rowCount; row++) {
+        measure(row, (col) => _hugging[col]);
+      }
+    }
+
+    final grown = [
+      for (int col = 0; col < columns; col++)
+        if (!_restColumns[col] && !_dragged.contains(col) && needed[col] > _widths[col] + 0.5) col,
+    ];
+    if (grown.isEmpty) {
+      return;
+    }
+    final constraints = _currentConstraints;
+    if (_dragged.isEmpty && constraints != null) {
+      _autoSizeColumns(constraints.maxWidth);
+      return;
+    }
+    for (final col in grown) {
+      _widths[col] = needed[col];
+    }
+  }
+
+  /// All rows of a short table, else the first ten and the last ten.
+  List<int> _sampleRows() {
+    if (widget.rowCount <= 20) {
+      return List.generate(widget.rowCount, (i) => i);
+    }
+    return [
+      ...List.generate(10, (i) => i),
+      ...List.generate(10, (i) => widget.rowCount - 10 + i),
+    ];
   }
 
   void _initializeState() {
@@ -479,13 +525,7 @@ class _SailTableState extends State<SailTable> {
       columnWidths[col] = max(columnWidths[col], headerWidths[col]);
     }
 
-    final rowsToSample = <int>[];
-    if (widget.rowCount <= 20) {
-      rowsToSample.addAll(List.generate(widget.rowCount, (i) => i));
-    } else {
-      rowsToSample.addAll(List.generate(10, (i) => i));
-      rowsToSample.addAll(List.generate(10, (i) => widget.rowCount - 10 + i));
-    }
+    final rowsToSample = _sampleRows();
 
     final hugging = List<bool>.filled(_numColumns!, false);
     final filling = List<bool>.filled(_numColumns!, false);
@@ -524,6 +564,8 @@ class _SailTableState extends State<SailTable> {
     }
 
     _hugging = hugging;
+    _restColumns = [for (int i = 0; i < _numColumns!; i++) filling[i] || shrinking[i]];
+    _dragged.clear();
     for (int i = 0; i < _numColumns!; i++) {
       columnWidths[i] = max(columnWidths[i], widget.minColumnWidths[_sourceColumn(i)] ?? 0);
       if (fixedColumns[i]) {
@@ -698,6 +740,7 @@ class _SailTableState extends State<SailTable> {
       final newWidth = (_startColumnWidth + delta).clamp(minWidth, maxWidth);
 
       _widths[column] = newWidth;
+      _dragged.add(column);
       widget.onColumnWidthsChanged?.call(_widths);
     });
   }
