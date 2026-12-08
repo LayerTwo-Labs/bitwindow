@@ -170,9 +170,9 @@ void main() {
         ChainTabs(module: thunder, activeIndex: index.homepage, onSelect: (tab) => selected = tab),
       );
 
-      expect(_textsInOrder(tester, ['Parent Chain', 'Overview', 'Explorer', 'Console', 'Settings']), [
+      expect(_textsInOrder(tester, ['Parent Chain', 'Home', 'Explorer', 'Console', 'Settings']), [
         'Parent Chain',
-        'Overview',
+        'Home',
         'Explorer',
         'Console',
         'Settings',
@@ -531,7 +531,7 @@ void main() {
       expect(GetIt.I.get<SidechainModule>(), isA<ThunderModule>());
       expect(find.byKey(const ValueKey('chain_entry_thunder')), findsOneWidget);
       expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget);
-      for (final label in ['Parent Chain', 'Overview', 'Explorer', 'Console', 'Settings']) {
+      for (final label in ['Parent Chain', 'Home', 'Explorer', 'Console', 'Settings']) {
         expect(find.text(label), findsWidgets);
       }
 
