@@ -24,7 +24,7 @@ $ drivechaind \
   -server \
   -signet \
   -signetblocktime=600 \
-  -signetchallenge=00148835832e28c816b7acd8fdb19772ab2199603a56 \
+  -signetchallenge=001442016c7be29dcc0f977f93e70fb5acccbb90bd2c \
   -listen
 
 #

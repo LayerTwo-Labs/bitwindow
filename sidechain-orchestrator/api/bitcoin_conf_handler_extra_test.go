@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	orchestrator "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1"
 )
@@ -50,6 +51,7 @@ rpcport=18443
 	assert.Equal(t, "hunter2", resp.RpcPassword, "rpc_password must propagate")
 	assert.Equal(t, "signet", resp.Network)
 	assert.NotEmpty(t, resp.ConfigContent, "config_content must be non-empty so the conf editor UI has something to render")
+	assert.Equal(t, config.EsploraURLForNetwork(config.NetworkSignet), resp.EsploraUrl)
 }
 
 // TestSetBitcoinConfigNetwork_RejectsEmpty closes the trivial-but-easy-to-

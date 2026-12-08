@@ -77,6 +77,7 @@ class GetBitcoinConfigResponse extends $pb.GeneratedMessage {
     $core.bool? mustSelectDatadir,
     $core.String? ecashEsploraUrl,
     $core.String? ecashExplorerHost,
+    $core.String? esploraUrl,
   }) {
     final result = GetBitcoinConfigResponse._();
     if (network != null) result.network = network;
@@ -95,6 +96,7 @@ class GetBitcoinConfigResponse extends $pb.GeneratedMessage {
     if (mustSelectDatadir != null) result.mustSelectDatadir = mustSelectDatadir;
     if (ecashEsploraUrl != null) result.ecashEsploraUrl = ecashEsploraUrl;
     if (ecashExplorerHost != null) result.ecashExplorerHost = ecashExplorerHost;
+    if (esploraUrl != null) result.esploraUrl = esploraUrl;
     return result;
   }
 
@@ -126,6 +128,7 @@ class GetBitcoinConfigResponse extends $pb.GeneratedMessage {
     ..aOB(15, _omitFieldNames ? '' : 'mustSelectDatadir')
     ..aOS(16, _omitFieldNames ? '' : 'ecashEsploraUrl')
     ..aOS(17, _omitFieldNames ? '' : 'ecashExplorerHost')
+    ..aOS(18, _omitFieldNames ? '' : 'esploraUrl')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -304,6 +307,17 @@ class GetBitcoinConfigResponse extends $pb.GeneratedMessage {
   $core.bool hasEcashExplorerHost() => $_has(15);
   @$pb.TagNumber(17)
   void clearEcashExplorerHost() => $_clearField(17);
+
+  /// Esplora base URL the catalog publishes for the active network, empty when
+  /// it publishes none.
+  @$pb.TagNumber(18)
+  $core.String get esploraUrl => $_getSZ(16);
+  @$pb.TagNumber(18)
+  set esploraUrl($core.String value) => $_setString(16, value);
+  @$pb.TagNumber(18)
+  $core.bool hasEsploraUrl() => $_has(16);
+  @$pb.TagNumber(18)
+  void clearEsploraUrl() => $_clearField(18);
 }
 
 class ListNetworksRequest extends $pb.GeneratedMessage {

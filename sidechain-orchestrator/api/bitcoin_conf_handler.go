@@ -85,6 +85,7 @@ func (h *BitcoinConfHandler) GetBitcoinConfig(ctx context.Context, req *pb.GetBi
 		EcashNetworkId:            config.ECashNetworkID(),
 		EcashEsploraUrl:           config.EsploraURLForNetwork(config.NetworkECash),
 		EcashExplorerHost:         config.ECashExplorerHost(),
+		EsploraUrl:                config.EsploraURLForNetwork(network),
 		MustSelectDatadir:         h.orch.PlanNetworkChange(orchestrator.NetworkChangeRequest{}).MustSelectDatadir,
 	}, nil
 }

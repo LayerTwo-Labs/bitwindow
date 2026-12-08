@@ -64,6 +64,7 @@ const GetBitcoinConfigResponse$json = {
     {'1': 'must_select_datadir', '3': 15, '4': 1, '5': 8, '10': 'mustSelectDatadir'},
     {'1': 'ecash_esplora_url', '3': 16, '4': 1, '5': 9, '10': 'ecashEsploraUrl'},
     {'1': 'ecash_explorer_host', '3': 17, '4': 1, '5': 9, '10': 'ecashExplorerHost'},
+    {'1': 'esplora_url', '3': 18, '4': 1, '5': 9, '10': 'esploraUrl'},
   ],
   '9': [
     {'1': 12, '2': 13},
@@ -83,7 +84,8 @@ final $typed_data.Uint8List getBitcoinConfigResponseDescriptor =
         'YXNoX2RhdGFkaXIYDSABKAlSDGVjYXNoRGF0YWRpchIoChBlY2FzaF9uZXR3b3JrX2lkGA4gAS'
         'gJUg5lY2FzaE5ldHdvcmtJZBIuChNtdXN0X3NlbGVjdF9kYXRhZGlyGA8gASgIUhFtdXN0U2Vs'
         'ZWN0RGF0YWRpchIqChFlY2FzaF9lc3Bsb3JhX3VybBgQIAEoCVIPZWNhc2hFc3Bsb3JhVXJsEi'
-        '4KE2VjYXNoX2V4cGxvcmVyX2hvc3QYESABKAlSEWVjYXNoRXhwbG9yZXJIb3N0SgQIDBAN');
+        '4KE2VjYXNoX2V4cGxvcmVyX2hvc3QYESABKAlSEWVjYXNoRXhwbG9yZXJIb3N0Eh8KC2VzcGxv'
+        'cmFfdXJsGBIgASgJUgplc3Bsb3JhVXJsSgQIDBAN');
 
 @$core.Deprecated('Use listNetworksRequestDescriptor instead')
 const ListNetworksRequest$json = {

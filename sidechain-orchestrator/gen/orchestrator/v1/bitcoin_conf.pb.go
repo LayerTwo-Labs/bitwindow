@@ -138,8 +138,11 @@ type GetBitcoinConfigResponse struct {
 	// Explorer host the catalog publishes for the live eCash network, empty
 	// when it publishes none.
 	EcashExplorerHost string `protobuf:"bytes,17,opt,name=ecash_explorer_host,json=ecashExplorerHost,proto3" json:"ecash_explorer_host,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Esplora base URL the catalog publishes for the active network, empty when
+	// it publishes none.
+	EsploraUrl    string `protobuf:"bytes,18,opt,name=esplora_url,json=esploraUrl,proto3" json:"esplora_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetBitcoinConfigResponse) Reset() {
@@ -280,6 +283,13 @@ func (x *GetBitcoinConfigResponse) GetEcashEsploraUrl() string {
 func (x *GetBitcoinConfigResponse) GetEcashExplorerHost() string {
 	if x != nil {
 		return x.EcashExplorerHost
+	}
+	return ""
+}
+
+func (x *GetBitcoinConfigResponse) GetEsploraUrl() string {
+	if x != nil {
+		return x.EsploraUrl
 	}
 	return ""
 }
@@ -1205,7 +1215,7 @@ var File_orchestrator_v1_bitcoin_conf_proto protoreflect.FileDescriptor
 const file_orchestrator_v1_bitcoin_conf_proto_rawDesc = "" +
 	"\n" +
 	"\"orchestrator/v1/bitcoin_conf.proto\x12\x0forchestrator.v1\"\x19\n" +
-	"\x17GetBitcoinConfigRequest\"\x97\x05\n" +
+	"\x17GetBitcoinConfigRequest\"\xb8\x05\n" +
 	"\x18GetBitcoinConfigResponse\x12\x18\n" +
 	"\anetwork\x18\x01 \x01(\tR\anetwork\x12\x19\n" +
 	"\brpc_port\x18\x02 \x01(\x05R\arpcPort\x12(\n" +
@@ -1225,7 +1235,9 @@ const file_orchestrator_v1_bitcoin_conf_proto_rawDesc = "" +
 	"\x10ecash_network_id\x18\x0e \x01(\tR\x0eecashNetworkId\x12.\n" +
 	"\x13must_select_datadir\x18\x0f \x01(\bR\x11mustSelectDatadir\x12*\n" +
 	"\x11ecash_esplora_url\x18\x10 \x01(\tR\x0fecashEsploraUrl\x12.\n" +
-	"\x13ecash_explorer_host\x18\x11 \x01(\tR\x11ecashExplorerHostJ\x04\b\f\x10\r\"\x15\n" +
+	"\x13ecash_explorer_host\x18\x11 \x01(\tR\x11ecashExplorerHost\x12\x1f\n" +
+	"\vesplora_url\x18\x12 \x01(\tR\n" +
+	"esploraUrlJ\x04\b\f\x10\r\"\x15\n" +
 	"\x13ListNetworksRequest\"{\n" +
 	"\rNetworkOption\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +

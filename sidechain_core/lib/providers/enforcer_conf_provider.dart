@@ -168,21 +168,11 @@ class EnforcerConfProvider extends ChangeNotifier {
     }
   }
 
-  String? getEsploraUrlForNetwork(BitcoinNetwork network) {
-    switch (network) {
-      case BitcoinNetwork.BITCOIN_NETWORK_REGTEST:
-        return 'http://localhost:3003';
-      case BitcoinNetwork.BITCOIN_NETWORK_TESTNET:
-        return null;
-      case BitcoinNetwork.BITCOIN_NETWORK_SIGNET:
-        return 'https://explorer.signet.drivechain.info/api';
-      case BitcoinNetwork.BITCOIN_NETWORK_MAINNET:
-        return 'https://esplora.mainnet.drivechain.info';
-      case BitcoinNetwork.BITCOIN_NETWORK_ECASH:
-        return ecashEsploraUrl();
-      default:
-        return null;
-    }
+  /// The esplora URL the enforcer takes for the active network when the conf
+  /// sets none, from the backend.
+  String? get defaultEsploraUrl {
+    final url = GetIt.I.get<BitcoinConfProvider>().esploraUrl;
+    return url.isEmpty ? null : url;
   }
 
   List<String> getCliArgs(BitcoinNetwork network) {
