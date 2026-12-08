@@ -217,6 +217,13 @@ List<int> sidechainTabs(ShellTabIndex index) => [
   for (var n = 0; n < index.chainTabCount; n++) index.chainTab(n),
 ];
 
+/// The labels of the tabs of a chain inside BitWindow, in the order of [shellTabRoutes].
+List<String> hostedTabLabels(SidechainModule module) {
+  final labels = shellTabLabels(module);
+  labels[ShellTabIndex.of(module).homepage] = 'Home';
+  return labels;
+}
+
 /// Home, Explorer, Console and Settings.
 List<int> fixedChainTabs(ShellTabIndex index) => [index.homepage, index.explorer, index.console, index.settings];
 
@@ -242,7 +249,7 @@ class ChainTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final labels = shellTabLabels(module);
+    final labels = hostedTabLabels(module);
     final index = ShellTabIndex.of(module);
     final onParentChain = index.parentChainTabs.contains(activeIndex);
     final icons = {
@@ -345,7 +352,7 @@ class ChainStoppedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = model.chain.name;
-    final labels = shellTabLabels(model.module);
+    final labels = hostedTabLabels(model.module);
     final tabs = [for (final tab in sidechainTabs(ShellTabIndex.of(model.module))) labels[tab]];
     final tabList = '${tabs.sublist(0, tabs.length - 1).join(', ')} and ${tabs.last}';
     final downloaded = model.chain.isDownloaded;
