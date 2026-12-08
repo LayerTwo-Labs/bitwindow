@@ -6,9 +6,10 @@ import (
 	"fmt"
 )
 
-// purgeChequesAtOrAboveTx drops the cheque fundings and sweeps confirmed in a
-// block at or above height, so the next funding check reads them again. State
-// from a lower block, or from no known block, stays.
+// purgeChequesAtOrAboveTx drops the cheque fundings confirmed in a block at or
+// above height, and makes the spends from those blocks unconfirmed, so the
+// next funding check reads them again. State from a lower block, or from no
+// known block, stays.
 func purgeChequesAtOrAboveTx(ctx context.Context, tx *sql.Tx, height uint32) error {
 	const gone = `WITH gone(txid) AS (
 		SELECT j.value FROM processed_blocks b, json_each(b.txids) j WHERE b.height >= ?1
@@ -18,6 +19,10 @@ func purgeChequesAtOrAboveTx(ctx context.Context, tx *sql.Tx, height uint32) err
 	const kept = `(SELECT cheque_id FROM cheque_funding_outputs WHERE NOT ` + dropped + `)`
 
 	stmts := []string{
+		// A sweep from before output rows has no spend to mark unconfirmed.
+		gone + `UPDATE cheques SET swept_txid = NULL, swept_at = NULL
+		WHERE swept_txid IN (SELECT txid FROM gone)
+		  AND id NOT IN (SELECT cheque_id FROM cheque_funding_outputs)`,
 		// A lost output makes the total unknown until the next funding check. A
 		// cheque that loses every output also loses the external sweep read off it.
 		gone + `UPDATE cheques
@@ -27,8 +32,10 @@ func purgeChequesAtOrAboveTx(ctx context.Context, tx *sql.Tx, height uint32) err
 		    swept_txid = CASE WHEN swept_txid = 'swept_externally' AND id NOT IN ` + kept + ` THEN NULL ELSE swept_txid END
 		WHERE id IN (SELECT cheque_id FROM cheque_funding_outputs WHERE ` + dropped + `)`,
 		gone + `DELETE FROM cheque_funding_outputs WHERE ` + dropped,
-		gone + `UPDATE cheques SET swept_txid = NULL, swept_at = NULL
-		WHERE swept_txid IN (SELECT txid FROM gone)`,
+		// A spend from the old chain is unconfirmed again. The sweep stays, so
+		// the next funding check finds whether the new chain holds it.
+		gone + `UPDATE cheque_funding_outputs SET spent_height = NULL
+		WHERE spent_height >= ?1 OR spent_txid IN (SELECT txid FROM gone)`,
 	}
 	for i, q := range stmts {
 		if _, err := tx.ExecContext(ctx, q, height); err != nil {
