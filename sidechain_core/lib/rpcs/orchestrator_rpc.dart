@@ -252,6 +252,11 @@ class OrchestratorRPC {
     );
   }
 
+  /// Reports a bitcoind call that went around the orchestrator, so it reads a wallet change again.
+  Future<void> reportCoreCall(String method) async {
+    await _unaryClient.reportCoreCall(ReportCoreCallRequest(method: method));
+  }
+
   /// Gather (no side effects) the files/dirs that would be deleted for the
   /// given per-binary deletion spec. Used to build the reset preview.
   Future<GatherFilesToDeleteResponse> gatherFilesToDelete(List<SingleDeletion> items) {
