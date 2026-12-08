@@ -1,8 +1,12 @@
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
+import 'package:bitwindow/widgets/coinnews_window.dart';
 import 'package:bitwindow/widgets/fee_coinnews.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 import 'test_utils.dart';
@@ -11,6 +15,17 @@ const firstId = '0008c2a1';
 const secondId = '0008c2a2';
 const firstLabel = '$firstId · QA Shared Label (pending)';
 const secondLabel = '$secondId · QA Shared Label (pending)';
+const copyId = 'd1d1d1d1';
+
+CoinNews _story(String topic, String headline) => CoinNews(
+  topic: topic,
+  headline: headline,
+  content: 'Body',
+  feeSats: Int64(3000),
+  itemId: '${topic}0000000000000000',
+  txid: topic.padRight(64, '0'),
+  createTime: Timestamp.fromDateTime(DateTime.utc(2026, 12, 7)),
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -72,5 +87,68 @@ void main() {
 
     expect(model.selectedTopicIds, [secondId]);
     expect(find.text('1 topic'), findsOneWidget);
+  });
+
+  group('a topic with the name of another topic', () {
+    setUp(() {
+      final provider = GetIt.I<NewsProvider>();
+      provider.topics = [
+        Topic(topic: 'a1a1a1a1', name: 'US Weekly', confirmed: true, retentionDays: 7),
+        Topic(topic: 'a2a2a2a2', name: 'Japan Weekly', confirmed: true, retentionDays: 7),
+        Topic(topic: copyId, name: 'US Weekly', confirmed: true, retentionDays: 7),
+      ];
+      provider.news = [_story('a1a1a1a1', 'First story'), _story(copyId, 'Copy story')];
+    });
+
+    test('the label holds the identifier only for a repeated name', () {
+      final provider = GetIt.I<NewsProvider>();
+
+      expect(provider.topicLabelOf('a1a1a1a1'), 'a1a1a1a1 · US Weekly');
+      expect(provider.topicLabelOf(copyId), '$copyId · US Weekly');
+      expect(provider.topicLabelOf('a2a2a2a2'), 'Japan Weekly');
+      expect(provider.topicLabelOf('ffffffff'), isNull);
+    });
+
+    testWidgets('the window picker and title tell the two topics apart', (tester) async {
+      await loadBundledFonts();
+      await GetIt.I<ClientSettings>().setValue(FeeTopicSetting('coin_news_window_topic').withValue(copyId));
+      await tester.pumpSailPage(const SizedBox(width: 900, height: 660, child: CoinNewsWindow()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('$copyId · US Weekly'), findsNWidgets(2));
+      expect(find.text('Copy story'), findsOneWidget);
+      expect(find.text('First story'), findsNothing);
+
+      await tester.tap(find.byType(SailDropdownButton<String>));
+      await tester.pumpAndSettle();
+      expect(find.text('a1a1a1a1 · US Weekly'), findsOneWidget);
+      expect(find.text('Japan Weekly'), findsOneWidget);
+    });
+
+    testWidgets('the window story names the identifier of its topic', (tester) async {
+      await loadBundledFonts();
+      await tester.pumpSailPage(
+        SizedBox(width: 900, height: 660, child: CoinNewsWindow(story: storyKey(_story(copyId, 'Copy story')))),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('$copyId · US Weekly · '), findsOneWidget);
+    });
+
+    testWidgets('the topic column of the news table tells the two topics apart', (tester) async {
+      await loadBundledFonts();
+      final provider = GetIt.I<NewsProvider>();
+      await tester.pumpSailPage(
+        SizedBox(
+          width: 900,
+          height: 400,
+          child: CoinNewsTable(entries: provider.news, onSort: (_) {}, loading: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('a1a1a1a1 · US Weekly'), findsOneWidget);
+      expect(find.text('$copyId · US Weekly'), findsOneWidget);
+    });
   });
 }

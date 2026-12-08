@@ -205,7 +205,7 @@ class _CoinNewsWindowState extends State<CoinNewsWindow> {
                 : CoinNewsStoryPage(
                     key: ValueKey(open),
                     story: story,
-                    topicName: _news.topicName(story.topic),
+                    topicName: _news.topicLabelOf(story.topic),
                     onBack: () => setState(() => _open = null),
                   ),
           ),
@@ -263,7 +263,7 @@ class _FeedPage extends StatelessWidget {
               child: SailDropdownButton<String>(
                 value: topic?.topic,
                 hint: 'No topic',
-                items: [for (final t in topics) SailDropdownItem<String>(value: t.topic, label: t.name)],
+                items: topicDropdownItems(topics),
                 onChanged: (value) => unawaited(onTopic(value)),
               ),
             ),
@@ -281,7 +281,12 @@ class _FeedPage extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text(topic?.name ?? 'Coin News', style: _text(size: 18, bold: true))),
+                  Expanded(
+                    child: Text(
+                      topic == null ? 'Coin News' : topicLabel(topic, topics),
+                      style: _text(size: 18, bold: true),
+                    ),
+                  ),
                   Text('sorted by fee', style: _text(size: 12, color: _readGrey)),
                 ],
               ),

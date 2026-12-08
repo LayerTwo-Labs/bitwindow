@@ -68,6 +68,12 @@ class NewsProvider extends ChangeNotifier {
 
   String? topicName(String id) => topics.firstWhereOrNull((t) => t.topic == id)?.name;
 
+  /// The label of the subscribed topic [id], as [topicLabel] gives it, or null for a topic the user does not subscribe to.
+  String? topicLabelOf(String id) {
+    final topic = topics.firstWhereOrNull((t) => t.topic == id);
+    return topic == null ? null : topicLabel(topic, topics);
+  }
+
   bool _onChain(String topic) => topics.any((t) => t.topic == topic);
 
   /// [saved] when this chain has that topic, else the topic at [fallback], else the first topic.
@@ -175,3 +181,7 @@ class NewsProvider extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// The name of [topic] for the user, with its identifier first when another topic of [topics] has the same name.
+String topicLabel(Topic topic, List<Topic> topics) =>
+    topics.any((t) => t.topic != topic.topic && t.name == topic.name) ? '${topic.topic} · ${topic.name}' : topic.name;

@@ -39,13 +39,6 @@ String storyTime(CoinNews news, String Function(DateTime time) format) =>
 const double _topicItemWidth = 320;
 
 List<SailDropdownItem<String>> topicDropdownItems(List<Topic> topics) {
-  final names = <String>{};
-  final repeatedNames = <String>{};
-  for (final topic in topics) {
-    if (!names.add(topic.name)) {
-      repeatedNames.add(topic.name);
-    }
-  }
   SailDropdownItem<String> item(String id, String label) => SailDropdownItem<String>(
     value: id,
     label: label,
@@ -58,11 +51,7 @@ List<SailDropdownItem<String>> topicDropdownItems(List<Topic> topics) {
     for (final topic in topics)
       item(
         topic.topic,
-        [
-          if (repeatedNames.contains(topic.name)) '${topic.topic} · ',
-          topic.name,
-          if (!topic.confirmed) ' (pending)',
-        ].join(),
+        topic.confirmed ? topicLabel(topic, topics) : '${topicLabel(topic, topics)} (pending)',
       ),
   ];
 }
@@ -390,7 +379,7 @@ class _LargeStoryRowState extends State<_LargeStoryRow> {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final date = storyTime(widget.entry, (time) => time.toLocal().toIso8601String().substring(0, 10));
-    final topicName = GetIt.I.get<NewsProvider>().topicName(widget.entry.topic);
+    final topicName = GetIt.I.get<NewsProvider>().topicLabelOf(widget.entry.topic);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -621,7 +610,7 @@ class CoinNewsViewModel extends BaseViewModel {
     return filteredEntries;
   }
 
-  String _topicLabel(CoinNews news) => (_newsProvider.topicName(news.topic) ?? news.topic).toLowerCase();
+  String _topicLabel(CoinNews news) => (_newsProvider.topicLabelOf(news.topic) ?? news.topic).toLowerCase();
 
   List<CoinNews> get paginatedEntries {
     final start = (currentPage - 1) * pageSize;
@@ -1029,7 +1018,7 @@ class CoinNewsTable extends StatelessWidget {
               ],
               rowBuilder: (context, row, selected) {
                 final entry = entries[row];
-                final topicName = GetIt.I.get<NewsProvider>().topicName(entry.topic);
+                final topicName = GetIt.I.get<NewsProvider>().topicLabelOf(entry.topic);
 
                 return [
                   if (condensed) ...[
