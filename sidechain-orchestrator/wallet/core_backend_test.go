@@ -2220,6 +2220,26 @@ func intPtr(v int) *int { return &v }
 // A send that asks to stay replaceable must carry BIP125 sequences, so a fee
 // bump can follow it. createrawtransaction cannot set them.
 func TestCoreBackendReplaceableSendSignalsBip125(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		req  func(dest string) SendRequest
+	}{
+		{name: "replaceable", req: func(dest string) SendRequest {
+			return SendRequest{DestinationsSats: map[string]int64{dest: 500_000}, FixedFeeSats: 1_000, Replaceable: true}
+		}},
+		{name: "deposit", req: func(string) SendRequest {
+			return SendRequest{
+				RawOutputs:   []TxOutSpec{{RawScriptHex: "b4010951", AmountSats: 500_000}},
+				OpReturnHex:  hex.EncodeToString([]byte("QaDeposit")),
+				FixedFeeSats: 1_000,
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) { testCoreSendSignalsBip125(t, tc.req) })
+	}
+}
+
+func testCoreSendSignalsBip125(t *testing.T, req func(dest string) SendRequest) {
 	backend, fake, coreID := newCoreBackendFixture(t)
 	fake.stubEnsureFlow()
 	dest := p2wpkhAddr(t, fixedKey(0x21), &chaincfg.RegressionNetParams)
@@ -2239,11 +2259,7 @@ func TestCoreBackendReplaceableSendSignalsBip125(t *testing.T) {
 	})
 	fake.handle("sendrawtransaction", func(bitcoindCall) (any, string) { return "sent-txid", "" })
 
-	_, err := backend.Send(context.Background(), coreID, SendRequest{
-		DestinationsSats: map[string]int64{dest: 500_000},
-		FixedFeeSats:     1_000,
-		Replaceable:      true,
-	})
+	_, err := backend.Send(context.Background(), coreID, req(dest))
 	require.NoError(t, err)
 
 	assert.Empty(t, fake.callsFor("createrawtransaction"),

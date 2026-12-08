@@ -1331,7 +1331,8 @@ func (p *CoreBackend) fundWithCoreSelection(
 }
 
 // createRawTx builds the unsigned transaction. createrawtransaction takes only
-// addresses and OP_RETURN data, so bare scriptPubKeys are assembled here.
+// addresses and OP_RETURN data, so bare scriptPubKeys are assembled here. Each
+// input signals BIP125, as createrawtransaction's do, so a fee bump can follow.
 func (p *CoreBackend) createRawTx(
 	ctx context.Context, req SendRequest, inputs []RawInput, outputs []TxOutSpec, locktime uint32,
 ) (string, error) {
@@ -1345,10 +1346,6 @@ func (p *CoreBackend) createRawTx(
 
 	tx := wire.NewMsgTx(wire.TxVersion)
 	tx.LockTime = locktime
-	sequence := wire.MaxTxInSequenceNum
-	if locktime != 0 || req.Replaceable {
-		sequence = wire.MaxTxInSequenceNum - 2
-	}
 	for _, in := range inputs {
 		hash, err := chainhash.NewHashFromStr(in.TxID)
 		if err != nil {
@@ -1356,7 +1353,7 @@ func (p *CoreBackend) createRawTx(
 		}
 		tx.AddTxIn(&wire.TxIn{
 			PreviousOutPoint: *wire.NewOutPoint(hash, uint32(in.Vout)),
-			Sequence:         sequence,
+			Sequence:         bip125Sequence,
 		})
 	}
 	for _, out := range outputs {
