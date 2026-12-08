@@ -68,6 +68,19 @@ class _Rpc extends MockThunderRPC {
           ],
         ],
       },
+      'get_withdrawal_bundle' when (params as List).single == txidOrder(_pending) => {
+        'info': {
+          'Known': {
+            'spend_utxos': [
+              [
+                {'Regular': {}},
+                spend('mine', 'bc1qvoted', 20000, 700),
+              ],
+            ],
+          },
+        },
+        'status': 'Submitted',
+      },
       'get_wallet_addresses' => ['mine'],
       _ => null,
     };
@@ -77,8 +90,40 @@ class _Rpc extends MockThunderRPC {
 class _Explorer extends Fake implements OrchestratorExplorerRPC {
   int heightCreated = 812;
 
+  /// True makes the chain propose no bundle, as after the mainchain took it.
+  bool submitted = false;
+  String? lookupError;
+  final asked = <String?>[];
+
   @override
-  Future<pb.GetWithdrawalsResponse> getWithdrawals(String chain) async {
+  Future<pb.GetWithdrawalsResponse> getWithdrawals(String chain, {String? m6id}) async {
+    asked.add(m6id);
+    if (m6id != null) {
+      if (lookupError != null) {
+        throw Exception(lookupError);
+      }
+      return pb.GetWithdrawalsResponse(
+        bundle: pb.WithdrawalBundle(
+          present: true,
+          m6id: txidOrder(m6id),
+          totalValueSats: Int64(20000),
+          totalMainFeesSats: Int64(700),
+          totalWeight: 424,
+          maxWeight: 50000,
+          withdrawals: [
+            pb.Withdrawal(
+              mainAddress: 'bc1qvoted',
+              valueSats: Int64(20000),
+              mainFeeSats: Int64(700),
+              cumulativeWeight: 424,
+            ),
+          ],
+        ),
+      );
+    }
+    if (submitted) {
+      return pb.GetWithdrawalsResponse(bundle: pb.WithdrawalBundle(maxWeight: 50000));
+    }
     return pb.GetWithdrawalsResponse(
       bundle: pb.WithdrawalBundle(
         present: true,
@@ -328,6 +373,40 @@ void main() {
     await tester.tap(find.byType(SailCheckbox));
     await tester.pumpAndSettle();
     expect(find.text('The bundle now'), findsOneWidget);
+  });
+
+  testWidgets('a submitted bundle stays on the screen while the mainchain votes on it', (tester) async {
+    explorer.submitted = true;
+    await _pump(tester);
+
+    expect(explorer.asked, contains(_pending));
+    expect(find.text('The chain proposes none'), findsNothing);
+    expect(find.text('1 withdrawals, submitted at mainchain height 974500, waiting for votes'), findsOneWidget);
+    expect(find.text('bc1qvoted'), findsOneWidget);
+  });
+
+  testWidgets('Mine only reads the submitted bundle from the node', (tester) async {
+    explorer.submitted = true;
+    await _pump(tester);
+
+    await tester.tap(find.text('Mine only'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('bc1qvoted'), findsOneWidget);
+    expect(find.text('None of your withdrawals is in the bundle'), findsNothing);
+  });
+
+  testWidgets('a submitted bundle the node cannot read names its hash and the reason', (tester) async {
+    explorer
+      ..submitted = true
+      ..lookupError = 'thunder did not build it';
+    await _pump(tester);
+
+    expect(
+      find.textContaining('Bundle ${txidOrder(_pending)} waits for mainchain votes. Cannot read its withdrawals:'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('thunder did not build it'), findsOneWidget);
   });
 
   testWidgets('enter on an unknown hash says no bundle has it', (tester) async {

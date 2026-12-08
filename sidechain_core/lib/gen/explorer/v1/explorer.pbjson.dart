@@ -482,12 +482,14 @@ const GetWithdrawalsRequest$json = {
   '1': 'GetWithdrawalsRequest',
   '2': [
     {'1': 'chain', '3': 1, '4': 1, '5': 9, '10': 'chain'},
+    {'1': 'm6id', '3': 2, '4': 1, '5': 9, '10': 'm6id'},
   ],
 };
 
 /// Descriptor for `GetWithdrawalsRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getWithdrawalsRequestDescriptor =
-    $convert.base64Decode('ChVHZXRXaXRoZHJhd2Fsc1JlcXVlc3QSFAoFY2hhaW4YASABKAlSBWNoYWlu');
+    $convert.base64Decode('ChVHZXRXaXRoZHJhd2Fsc1JlcXVlc3QSFAoFY2hhaW4YASABKAlSBWNoYWluEhIKBG02aWQYAi'
+        'ABKAlSBG02aWQ=');
 
 @$core.Deprecated('Use getWithdrawalsResponseDescriptor instead')
 const GetWithdrawalsResponse$json = {

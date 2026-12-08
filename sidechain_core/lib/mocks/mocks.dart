@@ -2045,7 +2045,8 @@ class MockBinaryProvider extends BinaryProvider {
 /// Reports no pending withdrawal bundle.
 class MockOrchestratorExplorerRPC implements OrchestratorExplorerRPC {
   @override
-  Future<explorer_pb.GetWithdrawalsResponse> getWithdrawals(String chain) async => explorer_pb.GetWithdrawalsResponse();
+  Future<explorer_pb.GetWithdrawalsResponse> getWithdrawals(String chain, {String? m6id}) async =>
+      explorer_pb.GetWithdrawalsResponse();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

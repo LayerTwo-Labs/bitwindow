@@ -37,7 +37,7 @@ class _Explorer extends Fake implements OrchestratorExplorerRPC {
   Object? failure;
 
   @override
-  Future<pb.GetWithdrawalsResponse> getWithdrawals(String chain) async {
+  Future<pb.GetWithdrawalsResponse> getWithdrawals(String chain, {String? m6id}) async {
     if (failure != null) {
       throw failure!;
     }
