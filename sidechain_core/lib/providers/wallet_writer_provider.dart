@@ -92,7 +92,10 @@ class WalletWriterProvider extends ChangeNotifier {
     );
     final walletId = result['wallet_id'] as String?;
     if (walletId != null) {
-      await updateWalletMetadata(walletId, name, gradient);
+      // The backend gives a free name when [name] is blank or taken.
+      final listed = await _client.listWallets();
+      final saved = listed.wallets.where((w) => w.id == walletId).firstOrNull;
+      await updateWalletMetadata(walletId, saved?.name ?? name, gradient);
     }
   }
 
