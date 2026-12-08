@@ -236,7 +236,8 @@ void main() {
     late _Bitwindow bitwindow;
     late _Blockchain blockchain;
 
-    UnspentOutput coin(String output, int sats) => UnspentOutput(output: output, valueSats: Int64(sats));
+    UnspentOutput coin(String output, int sats, {bool safe = true}) =>
+        UnspentOutput(output: output, valueSats: Int64(sats), safe: safe);
 
     setUp(() async {
       await GetIt.I.reset();
@@ -632,6 +633,27 @@ void main() {
       expect(model.recipients.last.amountController.text, '0.00140000');
     });
 
+    test('MAX to one recipient counts an unconfirmed coin that the send can spend', () async {
+      balance.balance = 0.001;
+
+      await model.onUseAvailableBalance(0);
+
+      expect(model.recipients.single.amountController.text, '0.00150000');
+    });
+
+    test('MAX leaves out a coin that the send cannot spend', () async {
+      transactions.utxos = [...transactions.utxos, coin('cc:0', 30000, safe: false)];
+      balance.balance = 0.0015;
+      model.recipients.single.addressController.text = 'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69';
+      model.recipients.single.amountController.text = '0.00010000';
+      model.addRecipient();
+      model.recipients.last.addressController.text = 'bcrt1qes7qr6phulr0tgmhjkjmvqyz0hqnfrj5pdwyxd';
+
+      await model.onUseAvailableBalance(1);
+
+      expect(model.recipients.last.amountController.text, '0.00140000');
+    });
+
     test('a unit change keeps the MAX fee payer', () async {
       model.recipients.single.addressController.text = 'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69';
       model.recipients.single.amountController.text = '0.00010009';
@@ -832,12 +854,16 @@ void main() {
     );
   });
 
-  test('MAX leaves out the coins of saved transactions', () {
-    UnspentOutput coin(String output, int sats) => UnspentOutput(output: output, valueSats: Int64(sats));
+  test('MAX leaves out held coins and coins that the send cannot spend', () {
+    UnspentOutput coin(String output, int sats, {bool safe = true}) =>
+        UnspentOutput(output: output, valueSats: Int64(sats), safe: safe);
 
     expect(
-      SendPageViewModel.lockedSats([coin('aa:0', 1000), coin('bb:0', 250), coin('cc:0', 40)], {'bb:0', 'cc:0'}),
-      290,
+      SendPageViewModel.freeSats(
+        [coin('aa:0', 1000), coin('bb:0', 250), coin('cc:0', 40), coin('dd:0', 7, safe: false)],
+        {'bb:0', 'cc:0'},
+      ),
+      1000,
     );
   });
 

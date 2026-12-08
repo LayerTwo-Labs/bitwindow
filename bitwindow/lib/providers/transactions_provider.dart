@@ -474,6 +474,7 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
                     splittable: utxo.hasSplittable() ? utxo.splittable : null,
                     inputWeightUnits: utxo.inputWeightUnits,
                     confirmations: utxo.confirmations,
+                    safe: utxo.safe,
                     denialInfo: denials['${utxo.txid}:${utxo.vout}'],
                   ),
                 )

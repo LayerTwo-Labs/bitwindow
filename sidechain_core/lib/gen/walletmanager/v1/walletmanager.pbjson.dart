@@ -2427,6 +2427,7 @@ const UnspentOutput$json = {
     {'1': 'splittable', '3': 13, '4': 1, '5': 8, '9': 0, '10': 'splittable', '17': true},
     {'1': 'input_weight_units', '3': 14, '4': 1, '5': 5, '10': 'inputWeightUnits'},
     {'1': 'is_change', '3': 15, '4': 1, '5': 8, '10': 'isChange'},
+    {'1': 'safe', '3': 16, '4': 1, '5': 8, '10': 'safe'},
   ],
   '8': [
     {'1': '_splittable'},
@@ -2443,8 +2444,8 @@ final $typed_data.Uint8List unspentOutputDescriptor =
         'dhbGxldElkEjsKC3JlY2VpdmVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFt'
         'cFIKcmVjZWl2ZWRBdBInCg9kZXJpdmF0aW9uX3BhdGgYDCABKAlSDmRlcml2YXRpb25QYXRoEi'
         'MKCnNwbGl0dGFibGUYDSABKAhIAFIKc3BsaXR0YWJsZYgBARIsChJpbnB1dF93ZWlnaHRfdW5p'
-        'dHMYDiABKAVSEGlucHV0V2VpZ2h0VW5pdHMSGwoJaXNfY2hhbmdlGA8gASgIUghpc0NoYW5nZU'
-        'INCgtfc3BsaXR0YWJsZQ==');
+        'dHMYDiABKAVSEGlucHV0V2VpZ2h0VW5pdHMSGwoJaXNfY2hhbmdlGA8gASgIUghpc0NoYW5nZR'
+        'ISCgRzYWZlGBAgASgIUgRzYWZlQg0KC19zcGxpdHRhYmxl');
 
 @$core.Deprecated('Use listUnspentResponseDescriptor instead')
 const ListUnspentResponse$json = {

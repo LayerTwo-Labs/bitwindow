@@ -63,3 +63,21 @@ func TestListUnspentSendsTheChangeFlag(t *testing.T) {
 	}
 	require.Equal(t, map[int32]bool{0: false, 1: true}, change)
 }
+
+func TestListUnspentSendsTheSafeFlag(t *testing.T) {
+	fake := &utxoTimeProvider{txReads: map[string]int{}}
+	fake.utxos = []wallet.UTXO{
+		{TxID: "a", Vout: 0, Amount: 1, Safe: true},
+		{TxID: "a", Vout: 1, Amount: 2},
+	}
+	h, walletID := newDetailsHandler(t, &fake.detailsProvider)
+	h.SetEngine(wallet.NewWalletEngine(h.svc, wallet.NewBackendRouter(h.svc, fake, fake), nil, *h.svc.Log()))
+
+	resp, err := h.ListUnspent(context.Background(), &pb.ListUnspentRequest{WalletId: walletID})
+	require.NoError(t, err)
+	safe := map[int32]bool{}
+	for _, u := range resp.Utxos {
+		safe[u.Vout] = u.Safe
+	}
+	require.Equal(t, map[int32]bool{0: true, 1: false}, safe)
+}

@@ -8729,7 +8729,10 @@ type UnspentOutput struct {
 	// holds. 0 when the backend cannot report a descriptor.
 	InputWeightUnits int32 `protobuf:"varint,14,opt,name=input_weight_units,json=inputWeightUnits,proto3" json:"input_weight_units,omitempty"`
 	// True when the output pays an internal (change) address of the wallet.
-	IsChange      bool `protobuf:"varint,15,opt,name=is_change,json=isChange,proto3" json:"is_change,omitempty"`
+	IsChange bool `protobuf:"varint,15,opt,name=is_change,json=isChange,proto3" json:"is_change,omitempty"`
+	// True when a send of the wallet can spend the output without a pick. A
+	// Bitcoin Core wallet leaves out an unconfirmed output that another wallet sent.
+	Safe          bool `protobuf:"varint,16,opt,name=safe,proto3" json:"safe,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8865,6 +8868,13 @@ func (x *UnspentOutput) GetInputWeightUnits() int32 {
 func (x *UnspentOutput) GetIsChange() bool {
 	if x != nil {
 		return x.IsChange
+	}
+	return false
+}
+
+func (x *UnspentOutput) GetSafe() bool {
+	if x != nil {
+		return x.Safe
 	}
 	return false
 }
@@ -13446,7 +13456,7 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\x18ListTransactionsResponse\x12F\n" +
 	"\ftransactions\x18\x01 \x03(\v2\".walletmanager.v1.TransactionEntryR\ftransactions\"1\n" +
 	"\x12ListUnspentRequest\x12\x1b\n" +
-	"\twallet_id\x18\x01 \x01(\tR\bwalletId\"\x82\x04\n" +
+	"\twallet_id\x18\x01 \x01(\tR\bwalletId\"\x96\x04\n" +
 	"\rUnspentOutput\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x12\n" +
 	"\x04vout\x18\x02 \x01(\x05R\x04vout\x12\x18\n" +
@@ -13467,7 +13477,8 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"splittable\x18\r \x01(\bH\x00R\n" +
 	"splittable\x88\x01\x01\x12,\n" +
 	"\x12input_weight_units\x18\x0e \x01(\x05R\x10inputWeightUnits\x12\x1b\n" +
-	"\tis_change\x18\x0f \x01(\bR\bisChangeB\r\n" +
+	"\tis_change\x18\x0f \x01(\bR\bisChange\x12\x12\n" +
+	"\x04safe\x18\x10 \x01(\bR\x04safeB\r\n" +
 	"\v_splittable\"L\n" +
 	"\x13ListUnspentResponse\x125\n" +
 	"\x05utxos\x18\x01 \x03(\v2\x1f.walletmanager.v1.UnspentOutputR\x05utxos\":\n" +
