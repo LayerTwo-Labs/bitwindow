@@ -609,7 +609,8 @@ func depositTransaction(address string, deposit sidechainesplora.UTXO) *pb.Trans
 	}
 }
 
-// GetWithdrawals reads the bundle the chain proposes to the mainchain.
+// GetWithdrawals reads the bundle the chain proposes to the mainchain, or the
+// bundle the request names.
 func (h *ExplorerHandler) GetWithdrawals(
 	ctx context.Context, req *pb.GetWithdrawalsRequest,
 ) (*pb.GetWithdrawalsResponse, error) {
@@ -619,6 +620,10 @@ func (h *ExplorerHandler) GetWithdrawals(
 	}
 	out := &pb.GetWithdrawalsResponse{}
 	if src.index != nil {
+		if req.GetM6Id() != "" {
+			return nil, connect.Errorf(connect.CodeUnimplemented,
+				"the hosted %s index reads only the bundle the chain proposes", src.name)
+		}
 		state, err := src.index.Withdrawals(ctx)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
@@ -634,11 +639,18 @@ func (h *ExplorerHandler) GetWithdrawals(
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, err.Error()).WithCause(err)
 	}
-	raw, err := bundles.GetPendingWithdrawalBundle(ctx)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
+	if req.GetM6Id() != "" {
+		out.Bundle, err = nodeWithdrawalBundle(ctx, src, req.GetM6Id())
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		raw, err := bundles.GetPendingWithdrawalBundle(ctx)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
+		}
+		out.Bundle = parseBundle(raw)
 	}
-	out.Bundle = parseBundle(raw)
 	height, err := bundles.GetLatestFailedWithdrawalBundleHeight(ctx)
 	if err == nil && height >= 0 {
 		out.LastFailedHeight = uint32(height)
