@@ -105,6 +105,18 @@ func childReason(outputs []BumpFeeOutput) string {
 	return "the recipient already spends this payment, so it has no replacement"
 }
 
+// keepsOutputOrder reports a transaction with an output that has no address,
+// such as a BIP300 deposit. A protocol reads that output by its index, so a
+// replacement must keep every output in place.
+func keepsOutputOrder(outputs []BumpFeeOutput) bool {
+	for _, o := range outputs {
+		if o.Address == "" {
+			return true
+		}
+	}
+	return false
+}
+
 func changeOutput(outputs []BumpFeeOutput) (BumpFeeOutput, bool) {
 	for _, o := range outputs {
 		if o.IsChange {

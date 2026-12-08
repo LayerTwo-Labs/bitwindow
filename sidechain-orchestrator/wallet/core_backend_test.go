@@ -2060,6 +2060,74 @@ func TestCoreBackendBumpFeeBuildsAChangeOnlyReplacement(t *testing.T) {
 	assert.Equal(t, int64(99_850), tx.TxOut[1].Value)
 }
 
+// serveDeposit teaches the fake to answer for a BIP300 deposit: the treasury
+// output, the address in an OP_RETURN, then change.
+func (f *fakeBitcoind) serveDeposit(t *testing.T, changeAddr string, changeBTC float64) {
+	t.Helper()
+	previous := f.handlers["getrawtransaction"]
+	f.handle("getrawtransaction", func(c bitcoindCall) (any, string) {
+		if mustString(t, c.Params[0]) != coreBumpTxid {
+			return previous(c)
+		}
+		return map[string]any{
+			"txid":     coreBumpTxid,
+			"vsize":    150,
+			"locktime": 0,
+			"vin":      []map[string]any{{"txid": coreBumpFundingTxid, "vout": 0, "sequence": 4294967293}},
+			"vout": []map[string]any{
+				{"value": 0.001, "n": 0, "scriptPubKey": map[string]any{"hex": "b4010951", "type": "drivechain"}},
+				{"value": 0, "n": 1, "scriptPubKey": map[string]any{"hex": "6a03516131", "type": "nulldata"}},
+				{"value": changeBTC, "n": 2, "scriptPubKey": map[string]any{"address": changeAddr, "type": "witness_v0_keyhash"}},
+			},
+		}, ""
+	})
+}
+
+// A deposit's address must stay right after the treasury output, and Core's
+// bumpfee can move the change in between, so the wallet builds the replacement.
+func TestCoreBackendBumpFeeKeepsTheOutputsOfADeposit(t *testing.T) {
+	backend, fake, coreID, _, changeAddr := coreBumpFeeFixture(t)
+	fake.serveDeposit(t, changeAddr, 0.0009985)
+	var signedHex string
+	fake.handle("signrawtransactionwithwallet", func(c bitcoindCall) (any, string) {
+		signedHex = mustString(t, c.Params[0])
+		return map[string]any{"hex": signedHex, "complete": true}, ""
+	})
+	fake.handle("sendrawtransaction", func(bitcoindCall) (any, string) { return "rebuilt-txid", "" })
+
+	result, err := backend.BumpFee(context.Background(), coreID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
+	require.NoError(t, err)
+	assert.Equal(t, "rebuilt-txid", result.NewTxID)
+	assert.Empty(t, fake.callsFor("bumpfee"))
+
+	raw, err := hex.DecodeString(signedHex)
+	require.NoError(t, err)
+	var tx wire.MsgTx
+	require.NoError(t, tx.Deserialize(bytes.NewReader(raw)))
+	require.Len(t, tx.TxOut, 3)
+	assert.Equal(t, "b4010951", hex.EncodeToString(tx.TxOut[0].PkScript))
+	assert.Equal(t, int64(100_000), tx.TxOut[0].Value, "the deposit keeps its amount")
+	assert.Equal(t, "6a03516131", hex.EncodeToString(tx.TxOut[1].PkScript), "the address stays at output 1")
+	assert.Equal(t, int64(98_500), tx.TxOut[2].Value, "the change pays the higher fee")
+}
+
+// A coin Core adds would come with its own outputs, so a deposit whose change
+// cannot pay the higher fee has no replacement.
+func TestCoreBackendBumpFeeAddsNoCoinToADeposit(t *testing.T) {
+	backend, fake, coreID, _, changeAddr := coreBumpFeeFixture(t)
+	fake.serveDeposit(t, changeAddr, 0.00001)
+
+	preview, err := backend.PreviewBumpFee(context.Background(), coreID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
+	require.NoError(t, err)
+	assert.Nil(t, preview.Plan)
+	assert.False(t, preview.AddsInputs)
+	assert.NotEmpty(t, preview.Reason)
+
+	_, err = backend.BumpFee(context.Background(), coreID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
+	require.Error(t, err)
+	assert.Empty(t, fake.callsFor("bumpfee"))
+}
+
 func TestCoreBackendPreviewBumpFeeReportsTheOutputs(t *testing.T) {
 	backend, _, coreID, paymentAddr, changeAddr := coreBumpFeeFixture(t)
 
