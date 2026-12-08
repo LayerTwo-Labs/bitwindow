@@ -1399,3 +1399,10 @@ func (h *Handler) CoreRawCall(ctx context.Context, req *pb.CoreRawCallRequest) (
 	}
 	return &pb.CoreRawCallResponse{ResultJson: string(raw)}, nil
 }
+
+func (h *Handler) ReportCoreCall(ctx context.Context, req *pb.ReportCoreCallRequest) (*pb.ReportCoreCallResponse, error) {
+	if engine := h.orch.ChainData(); engine != nil {
+		engine.Wrote(req.Method)
+	}
+	return &pb.ReportCoreCallResponse{}, nil
+}

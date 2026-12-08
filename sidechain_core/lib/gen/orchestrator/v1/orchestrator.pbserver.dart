@@ -71,6 +71,7 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.GetCoreMempoolInfoRequest request);
   $async.Future<$0.GetBmmContextResponse> getBmmContext($pb.ServerContext ctx, $0.GetBmmContextRequest request);
   $async.Future<$0.CoreRawCallResponse> coreRawCall($pb.ServerContext ctx, $0.CoreRawCallRequest request);
+  $async.Future<$0.ReportCoreCallResponse> reportCoreCall($pb.ServerContext ctx, $0.ReportCoreCallRequest request);
   $async.Future<$0.GetForkStatusResponse> getForkStatus($pb.ServerContext ctx, $0.GetForkStatusRequest request);
   $async.Future<$0.PreviewECashMigrationResponse> previewECashMigration(
       $pb.ServerContext ctx, $0.PreviewECashMigrationRequest request);
@@ -160,6 +161,8 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return $0.GetBmmContextRequest();
       case 'CoreRawCall':
         return $0.CoreRawCallRequest();
+      case 'ReportCoreCall':
+        return $0.ReportCoreCallRequest();
       case 'GetForkStatus':
         return $0.GetForkStatusRequest();
       case 'PreviewECashMigration':
@@ -256,6 +259,8 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return getBmmContext(ctx, request as $0.GetBmmContextRequest);
       case 'CoreRawCall':
         return coreRawCall(ctx, request as $0.CoreRawCallRequest);
+      case 'ReportCoreCall':
+        return reportCoreCall(ctx, request as $0.ReportCoreCallRequest);
       case 'GetForkStatus':
         return getForkStatus(ctx, request as $0.GetForkStatusRequest);
       case 'PreviewECashMigration':

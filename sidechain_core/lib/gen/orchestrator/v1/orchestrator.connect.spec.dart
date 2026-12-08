@@ -351,6 +351,16 @@ abstract final class OrchestratorService {
     orchestratorv1orchestrator.CoreRawCallResponse.new,
   );
 
+  /// Reports a bitcoind RPC that a client sent around the orchestrator, such as
+  /// a console command. A call that can change a wallet makes the cached wallet
+  /// reads stale.
+  static const reportCoreCall = connect.Spec(
+    '/$name/ReportCoreCall',
+    connect.StreamType.unary,
+    orchestratorv1orchestrator.ReportCoreCallRequest.new,
+    orchestratorv1orchestrator.ReportCoreCallResponse.new,
+  );
+
   /// ─── eCash fork ───────────────────────────────────────────────────────────
   /// Report where the mainchain tip sits relative to the eCash fork height.
   /// The orchestrator is the single source of truth for the fork height; the
