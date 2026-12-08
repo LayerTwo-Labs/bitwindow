@@ -287,7 +287,7 @@ func CheckECashConversion(cat netcatalog.Catalog, fromID, toID string) error {
 	}
 	from, fromOK := cat.ByID(fromID)
 	to, toOK := cat.ByID(toID)
-	if !fromOK || !toOK || from.Family != netcatalog.FamilyECash || to.Family != netcatalog.FamilyECash {
+	if !fromOK || !toOK || !from.IsECashFork() || !to.IsECashFork() {
 		return fmt.Errorf("the catalog must include both ECX networks")
 	}
 	for _, entry := range []netcatalog.Network{from, to} {

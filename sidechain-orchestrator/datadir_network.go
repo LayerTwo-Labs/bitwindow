@@ -88,7 +88,7 @@ func (o *Orchestrator) ReadDatadirNetwork(ctx context.Context) (DatadirNetwork, 
 	// A slot and its catalog row carry different names, so a mainnet install
 	// selects "mainnet" while the row it runs is "bitcoin".
 	if out.DetectedID != "" && out.SelectedID != out.DetectedID {
-		if slot, ok := config.NetworkForCatalogEntry(out.DetectedID, ""); ok && string(slot) == out.SelectedID {
+		if slot, ok := config.LookupNetwork(out.DetectedID); ok && string(slot) == out.SelectedID {
 			out.SelectedID, out.SelectedName = out.DetectedID, out.DetectedName
 		}
 	}
@@ -193,11 +193,7 @@ func nameMagic(cat netcatalog.Catalog, magic string) (string, string) {
 // sameBlocksDir reports whether a network reads the directory the app reads
 // right now.
 func (o *Orchestrator) sameBlocksDir(cat netcatalog.Catalog, id string, running config.Network) bool {
-	family := ""
-	if entry, ok := cat.ByID(id); ok {
-		family = entry.Family
-	}
-	target, ok := config.NetworkForCatalogEntry(id, family)
+	target, ok := catalogSlot(cat, id)
 	if !ok {
 		if id != regtestOption.ID {
 			return false

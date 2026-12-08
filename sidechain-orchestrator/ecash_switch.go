@@ -49,7 +49,7 @@ func (o *Orchestrator) PlanECashSwitch(toID string) (ECashSwitchPlan, error) {
 	if !ok {
 		return ECashSwitchPlan{}, fmt.Errorf("no network %q in the catalog", toID)
 	}
-	if to.Family != netcatalog.FamilyECash {
+	if !to.IsECashFork() {
 		return ECashSwitchPlan{}, fmt.Errorf("%q is not an eCash network", toID)
 	}
 	hasChainData, err := o.hasECashData()

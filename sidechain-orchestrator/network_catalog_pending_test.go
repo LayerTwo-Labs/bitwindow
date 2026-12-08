@@ -26,7 +26,7 @@ func catalogWithECash(t *testing.T, id string) netcatalog.Catalog {
 	networks := make([]netcatalog.Network, 0, len(c.Networks))
 	ecash := false
 	for _, n := range c.Networks {
-		if n.Family != netcatalog.FamilyECash {
+		if !n.IsECashFork() {
 			networks = append(networks, n)
 			continue
 		}
@@ -51,7 +51,7 @@ func catalogWithECashRows(t *testing.T, ids ...string) netcatalog.Catalog {
 	rows := make([]netcatalog.Network, 0, len(c.Networks)+len(ids))
 	for _, n := range c.Networks {
 		rows = append(rows, n)
-		if n.Family != netcatalog.FamilyECash {
+		if !n.IsECashFork() {
 			continue
 		}
 		for _, id := range ids[1:] {

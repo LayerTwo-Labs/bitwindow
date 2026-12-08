@@ -88,7 +88,7 @@ func retiredLockTimes(cat netcatalog.Catalog, id string) []uint32 {
 	own := current.ReplayLockTimeOrDefault()
 	locks := []uint32{netcatalog.DefaultReplayLockTime}
 	for _, n := range cat.Networks {
-		if n.Family == netcatalog.FamilyECash {
+		if n.IsECashFork() {
 			locks = append(locks, n.ReplayLockTimeOrDefault())
 		}
 	}

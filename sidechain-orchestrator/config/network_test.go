@@ -110,11 +110,11 @@ func TestLookupNetworkNamesNoECashID(t *testing.T) {
 		if n, ok := LookupNetwork(id); ok {
 			t.Errorf("LookupNetwork(%q) = %q, want no network", id, n)
 		}
-		if n, ok := NetworkForCatalogEntry(id, netcatalog.FamilyECash); !ok || n != NetworkECash {
+		if n, ok := NetworkForCatalogEntry(netcatalog.Network{ID: id, Family: netcatalog.FamilyECash, Chain: "main"}); !ok || n != NetworkECash {
 			t.Errorf("NetworkForCatalogEntry(%q, ecash) = %q, %v; want ecash", id, n, ok)
 		}
 	}
-	if n, ok := NetworkForCatalogEntry("bitcoin", "bitcoin"); !ok || n != NetworkMainnet {
+	if n, ok := NetworkForCatalogEntry(netcatalog.Network{ID: "bitcoin", Family: "bitcoin", Chain: "main"}); !ok || n != NetworkMainnet {
 		t.Errorf("NetworkForCatalogEntry(bitcoin) = %q, %v; want mainnet", n, ok)
 	}
 	if got := ECashIDFromUAComment(ECashUAComment("ecash-mainnet")); got != "ecash-mainnet" {

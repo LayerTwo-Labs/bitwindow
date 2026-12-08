@@ -517,13 +517,17 @@ func ECashIDFromUAComment(uacomment string) string {
 }
 
 // NetworkForCatalogEntry maps a published catalog entry onto the slot it runs
-// in. Every eCash entry shares one slot, whatever its id; the rest are named
-// after the slot itself. false means the app cannot run that entry.
-func NetworkForCatalogEntry(id, family string) (Network, bool) {
-	if family == netcatalog.FamilyECash {
+// in. Every eCash fork shares one slot, whatever its id. A signet entry runs in
+// the signet slot, whatever its family. The rest are named after the slot
+// itself. false means the app cannot run that entry.
+func NetworkForCatalogEntry(n netcatalog.Network) (Network, bool) {
+	if n.IsECashFork() {
 		return NetworkECash, true
 	}
-	return LookupNetwork(id)
+	if n.Chain == "signet" {
+		return NetworkSignet, true
+	}
+	return LookupNetwork(n.ID)
 }
 
 // NetworkFromConfig detects the network from a parsed BitcoinConfig. eCash runs
