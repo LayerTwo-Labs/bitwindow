@@ -110,7 +110,7 @@ void main() {
         SizedBox(
           width: width,
           child: FireplaceStatsView(
-            priceLastUpdated: () => '1 minute ago',
+            priceStatus: () => 'Last updated 1 minute ago',
             price: r'$0.000031',
             priceTitle: 'ECX Price',
             stats: GetFireplaceStatsResponse(

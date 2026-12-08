@@ -5,6 +5,8 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/providers/price_provider.dart';
 
@@ -30,7 +32,7 @@ class _StatsAPI extends MockAPI {
 
 class _Price extends ChangeNotifier implements PriceProvider {
   @override
-  String get priceAge => '1 minute ago';
+  String get priceStatus => 'Last updated 1 minute ago';
 
   @override
   String get formattedPrice => r'$1';
@@ -127,7 +129,7 @@ void main() {
         SizedBox(
           width: 1300,
           child: FireplaceStatsView(
-            priceLastUpdated: () => '1 minute ago',
+            priceStatus: () => 'Last updated 1 minute ago',
             price: r'$1',
             priceTitle: 'Bitcoin Price',
             stats: null,
@@ -144,6 +146,22 @@ void main() {
     },
   );
 
+  testWidgets('a failed price read shows the failure on the price tile', (tester) async {
+    await loadBundledFonts();
+    await GetIt.I.unregister<PriceProvider>();
+    final price = PriceProvider(
+      client: MockClient((req) async => throw http.ClientException('Failed host lookup', req.url)),
+      source: () => PriceSource.blockchainInfo,
+    );
+    GetIt.I.registerSingleton<PriceProvider>(price);
+    await tester.pumpSailPage(const SizedBox(width: 1300, child: FireplaceStats()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Loading...'), findsNothing);
+    expect(find.text('Could not read the price'), findsOneWidget);
+    expect(find.textContaining('Never updated'), findsNothing);
+  });
+
   testWidgets('in v2 the four stats share one strip card in one row', (tester) async {
     await loadBundledFonts();
     SailStyleValues.phoneLayoutOverride = false;
@@ -159,7 +177,7 @@ void main() {
         child: SizedBox(
           width: 1100,
           child: FireplaceStatsView(
-            priceLastUpdated: () => '1 minute ago',
+            priceStatus: () => 'Last updated 1 minute ago',
             price: r'$0.000031',
             priceTitle: 'ECX Price',
             stats: GetFireplaceStatsResponse(

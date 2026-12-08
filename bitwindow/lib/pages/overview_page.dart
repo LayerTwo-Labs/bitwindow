@@ -56,7 +56,7 @@ class FireplaceViewModel extends BaseViewModel {
 
   bool get loading => _enforcerRPC.initializingBinary;
 
-  String get priceLastUpdated => priceProvider.priceAge;
+  String get priceStatus => priceProvider.priceStatus;
   String get price => priceProvider.formattedPrice;
   String get priceTitle => activeTicker == Ticker.bitcoin ? 'Bitcoin Price' : '${activeTicker.symbol} Price';
 
@@ -139,7 +139,7 @@ class FireplaceStats extends StatelessWidget {
     return ViewModelBuilder<FireplaceViewModel>.reactive(
       viewModelBuilder: () => FireplaceViewModel(),
       builder: (context, model, child) => FireplaceStatsView(
-        priceLastUpdated: () => model.priceLastUpdated,
+        priceStatus: () => model.priceStatus,
         price: model.price,
         priceTitle: model.priceTitle,
         stats: model.statsFailed ? null : model.stats,
@@ -2078,8 +2078,9 @@ class GraffitiTable extends StatelessWidget {
 }
 
 class FireplaceStatsView extends StatelessWidget {
-  /// Read each second, so only the price card rebuilds for the age.
-  final String Function() priceLastUpdated;
+  /// The age of the price and the failure of its last read. Read each second,
+  /// so only the price card rebuilds for the age.
+  final String Function() priceStatus;
   final String price;
   final String priceTitle;
 
@@ -2092,7 +2093,7 @@ class FireplaceStatsView extends StatelessWidget {
 
   const FireplaceStatsView({
     super.key,
-    required this.priceLastUpdated,
+    required this.priceStatus,
     required this.price,
     required this.priceTitle,
     required this.stats,
@@ -2123,7 +2124,7 @@ class FireplaceStatsView extends StatelessWidget {
           _EachSecond(
             builder: (context) => FireplaceStat(
               title: priceTitle,
-              subtitle: 'Last updated ${priceLastUpdated()}',
+              subtitle: priceStatus(),
               value: price,
               bitcoinAmount: true,
               icon: SailSVGAsset.dollarSign,
