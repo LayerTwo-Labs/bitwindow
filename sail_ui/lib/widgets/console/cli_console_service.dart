@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -190,7 +191,7 @@ class CLIConsole {
               // Drop a leading cli-name (explicit form) so `bitcoin-cli generate 1`
               // and bare `generate 1` produce the same argv to the binary.
               final effectiveArgs = command == entry.key ? args : [command, ...args];
-              return _execProcess(entry.key, entry.value, effectiveArgs);
+              return runCLI(entry.key, entry.value, effectiveArgs);
             },
           );
         }),
@@ -307,6 +308,30 @@ class CLIConsole {
     }
     return const JsonEncoder.withIndent('  ').convert(value);
   }
+
+  /// Runs [cli] with [args]. A bitcoin-cli call goes to the orchestrator too,
+  /// which caches the wallet reads and does not see this call.
+  @visibleForTesting
+  static Future<String> runCLI(String cli, String exePath, List<String> args) async {
+    final output = await _execProcess(cli, exePath, args);
+    if (cli != 'bitcoin-cli') {
+      return output;
+    }
+    final method = coreMethod(args);
+    if (method == null) {
+      return output;
+    }
+    try {
+      await GetIt.I.get<OrchestratorRPC>().reportCoreCall(method);
+    } catch (e) {
+      return '$output\n${extractConnectException(e)}';
+    }
+    return output;
+  }
+
+  /// The bitcoind method that a bitcoin-cli argv calls, or null for a bare option such as -getinfo.
+  @visibleForTesting
+  static String? coreMethod(List<String> args) => args.firstWhereOrNull((arg) => !arg.startsWith('-'));
 
   static Future<String> _execProcess(
     String cli,
