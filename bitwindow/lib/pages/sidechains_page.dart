@@ -2320,8 +2320,8 @@ class RecentWithdrawalsTable extends ViewModelWidget<SidechainsViewModel> {
         final withdrawal = viewModel.sortedWithdrawals[row];
         return [
           SailTableCell(
-            value: '${withdrawal.m6id.substring(0, 10)}...',
-            copyValue: withdrawal.m6id,
+            value: '${txidOrder(withdrawal.m6id).substring(0, 10)}...',
+            copyValue: txidOrder(withdrawal.m6id),
           ),
           SailTableCell(value: withdrawal.status),
           SailTableCell(value: withdrawal.blockHeight.toString()),

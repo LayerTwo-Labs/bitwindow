@@ -341,7 +341,10 @@ void main() {
     expect(find.text('Failed'), findsOneWidget);
     expect(find.text('Pending'), findsOneWidget);
     expect(find.byType(SailStatusDot), findsNWidgets(3));
-    expect(tester.getTopLeft(find.text(_pending)).dy, lessThan(tester.getTopLeft(find.text(_paid)).dy));
+    expect(
+      tester.getTopLeft(find.text(txidOrder(_pending))).dy,
+      lessThan(tester.getTopLeft(find.text(txidOrder(_paid))).dy),
+    );
   });
 
   testWidgets('a click on a history row closes the dialog and opens that bundle', (tester) async {
@@ -349,7 +352,7 @@ void main() {
 
     await tester.tap(_button('Bundle history'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(_paid));
+    await tester.tap(find.text(txidOrder(_paid)));
     await tester.pumpAndSettle();
 
     expect(find.text('Sidechain Withdrawal History'), findsNothing);
@@ -407,6 +410,17 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('thunder did not build it'), findsOneWidget);
+  });
+
+  testWidgets('the hash thunder-cli reads opens the same bundle', (tester) async {
+    await _pump(tester);
+
+    await tester.enterText(find.byType(TextField), txidOrder(_failed));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Failed'), findsOneWidget);
+    expect(find.text('974300'), findsOneWidget);
   });
 
   testWidgets('enter on an unknown hash says no bundle has it', (tester) async {
