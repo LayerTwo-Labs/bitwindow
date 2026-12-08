@@ -198,6 +198,7 @@ class _ButtonContent extends StatelessWidget {
         fontFamily: theme.chrome.fontFamily,
         letterSpacing: plainLabel ? null : 1.2,
         decoration: _labelDecoration(context),
+        decorationColor: foregroundColor,
       ),
     );
   }

@@ -12,8 +12,10 @@ Widget _themed(Widget child, {SailThemeStyle? style}) => Directionality(
   ),
 );
 
-TextDecoration? _decoration(WidgetTester tester) =>
-    tester.widgetList<Text>(find.byType(Text)).firstWhere((t) => t.data!.toLowerCase() == 'go').style?.decoration;
+TextStyle? _style(WidgetTester tester) =>
+    tester.widgetList<Text>(find.byType(Text)).firstWhere((t) => t.data!.toLowerCase() == 'go').style;
+
+TextDecoration? _decoration(WidgetTester tester) => _style(tester)?.decoration;
 
 void main() {
   for (final style in [null, SailThemeStyle.ecash]) {
@@ -29,6 +31,7 @@ void main() {
         );
 
         expect(_decoration(tester), TextDecoration.underline);
+        expect(_style(tester)?.decorationColor, _style(tester)?.color, reason: 'the line takes the color of the text');
       });
     }
 
