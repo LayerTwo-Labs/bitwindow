@@ -14,14 +14,17 @@ import 'package:sail_ui/sail_ui.dart';
 /// and discovered on disk; the enforcer ships no CLI of its own, hence the
 /// JSON-bridge wrapper.
 class CLIConsoleView extends StatefulWidget {
-  const CLIConsoleView({super.key});
+  /// The chain whose CLI the console offers. Null offers the CLI of the sidechain app, or every CLI in BitWindow.
+  final BinaryType? sidechain;
+
+  const CLIConsoleView({super.key, this.sidechain});
 
   @override
   State<CLIConsoleView> createState() => _CLIConsoleViewState();
 }
 
 class _CLIConsoleViewState extends State<CLIConsoleView> {
-  late final Future<List<ConsoleService>> _services = CLIConsole.buildServices();
+  late final Future<List<ConsoleService>> _services = CLIConsole.buildServices(sidechain: widget.sidechain);
 
   @override
   Widget build(BuildContext context) {
@@ -174,9 +177,9 @@ class CLIConsole {
 
   /// Build console services: real CLI binaries on disk, plus the synthetic
   /// enforcer-cli (gRPC has no native CLI client we can ship).
-  static Future<List<ConsoleService>> buildServices() async {
+  static Future<List<ConsoleService>> buildServices({BinaryType? sidechain}) async {
     final services = <ConsoleService>[];
-    final sidechain = _currentSidechain();
+    sidechain ??= _currentSidechain();
 
     final clis = await discoverCLIs(sidechain: sidechain);
     services.addAll(
