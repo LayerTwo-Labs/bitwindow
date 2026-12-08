@@ -142,6 +142,48 @@ void main() {
     expect(provider.error, contains('429'));
   });
 
+  test('a failed first read shows the failure, not a load that never ends', () async {
+    final provider = PriceProvider(
+      client: MockClient((req) async => throw http.ClientException('Failed host lookup', req.url)),
+      source: () => PriceSource.blockchainInfo,
+    );
+    addTearDown(provider.dispose);
+    expect(provider.formattedPrice, 'Loading...');
+    expect(provider.priceStatus, 'Never updated');
+    await pumpEventQueue();
+
+    expect(provider.formattedPrice, '-');
+    expect(provider.priceStatus, 'Could not read the price');
+  });
+
+  test('a failed read keeps the old price with its age and the failure', () async {
+    var fail = false;
+    final provider = PriceProvider(
+      client: MockClient((req) async {
+        if (fail) {
+          throw http.ClientException('Failed host lookup', req.url);
+        }
+        return http.Response('{"USD": {"last": 91234.5}}', 200);
+      }),
+      source: () => PriceSource.blockchainInfo,
+    );
+    addTearDown(provider.dispose);
+    await pumpEventQueue();
+    expect(provider.formattedPrice, '\$91 235');
+    expect(provider.priceStatus, startsWith('Last updated '));
+
+    fail = true;
+    provider.lastUpdated = DateTime.now().subtract(const Duration(minutes: 30));
+    await provider.fetch();
+    expect(provider.formattedPrice, '\$91 235');
+    expect(provider.priceStatus, 'Could not read. Last updated 30m ago');
+
+    fail = false;
+    provider.lastUpdated = DateTime.now().subtract(const Duration(minutes: 1));
+    await provider.fetch();
+    expect(provider.priceStatus, 'Last updated 0s ago', reason: 'the next good read clears the failure');
+  });
+
   test('a USD amount shows cents under 1000 dollars', () {
     expect(formatUsd(2.63), '\$2.63');
     expect(formatUsd(0.004), '\$0.00');

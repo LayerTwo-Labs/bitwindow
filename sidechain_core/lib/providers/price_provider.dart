@@ -171,31 +171,32 @@ class PriceProvider extends ChangeNotifier {
     }
   }
 
-  /// Format the price as a USD string
+  /// The price as a USD string. "-" when the read failed and no price is known.
   String get formattedPrice {
-    if (usdPrice == null) {
-      return 'Loading...';
+    final price = usdPrice;
+    if (price == null) {
+      return error == null ? 'Loading...' : '-';
     }
-
-    return formatUsd(usdPrice!);
+    return formatUsd(price);
   }
 
-  /// Get the age of the last price update
-  String get priceAge {
-    if (lastUpdated == null) {
-      return 'Never updated';
+  /// The line under the price: its age, and whether the last read failed.
+  String get priceStatus {
+    final last = lastUpdated;
+    if (error != null) {
+      return last == null ? 'Could not read the price' : 'Could not read. Last updated ${_age(last)}';
     }
+    return last == null ? 'Never updated' : 'Last updated ${_age(last)}';
+  }
 
-    final now = DateTime.now();
-    final difference = now.difference(lastUpdated!);
-
+  static String _age(DateTime last) {
+    final difference = DateTime.now().difference(last);
     if (difference.inSeconds < 60) {
       return '${difference.inSeconds}s ago';
     } else if (difference.inMinutes < 60) {
       return '${difference.inMinutes}m ago';
-    } else {
-      return '${difference.inHours}h ago';
     }
+    return '${difference.inHours}h ago';
   }
 
   /// Convert a coin amount to USD
