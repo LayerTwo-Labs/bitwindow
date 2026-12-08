@@ -1,6 +1,7 @@
 package cheques_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -287,4 +288,54 @@ func TestChequeBackupMatchesAnAddressThatAnotherWalletHolds(t *testing.T) {
 	held, err := cheques.GetByAddress(ctx, db, "other", "shared-address")
 	require.NoError(t, err)
 	require.Equal(t, []string{"aa"}, held.FundedTxids)
+}
+
+func TestChequeBackupKeepsTheSpendOfEachOutput(t *testing.T) {
+	ctx := t.Context()
+	source := database.Test(t)
+	id, err := cheques.Create(ctx, source, testWalletID, 0, 3000, "spent-address")
+	require.NoError(t, err)
+	sweep := "own-sweep"
+	require.NoError(t, cheques.SyncFunding(ctx, source, testWalletID, id, []cheques.FundingOutput{
+		{Txid: "fund", Vout: 0, ValueSats: 1000, BlockHeight: 101, SpentTxid: "outside", SpentHeight: 102},
+		{Txid: "fund", Vout: 1, ValueSats: 2000, BlockHeight: 101, SpentTxid: sweep, SpentHeight: 103},
+	}, &sweep))
+	backup, err := cheques.ExportBackup(ctx, source)
+	require.NoError(t, err)
+	data, err := json.Marshal(backup)
+	require.NoError(t, err)
+	var read cheques.Backup
+	require.NoError(t, json.Unmarshal(data, &read))
+
+	target := database.Test(t)
+	tx, err := target.BeginTx(ctx, nil)
+	require.NoError(t, err)
+	require.NoError(t, cheques.ImportBackupTx(ctx, tx, read))
+	require.NoError(t, tx.Commit())
+
+	restored, err := cheques.GetByAddress(ctx, target, testWalletID, "spent-address")
+	require.NoError(t, err)
+	require.Equal(t, []cheques.FundingOutput{
+		{Txid: "fund", Vout: 0, ValueSats: 1000, BlockHeight: 101, SpentTxid: "outside", SpentHeight: 102},
+		{Txid: "fund", Vout: 1, ValueSats: 2000, BlockHeight: 101, SpentTxid: sweep, SpentHeight: 103},
+	}, restored.Outputs)
+	require.Equal(t, uint64(3000), restored.CashedSats())
+	require.Zero(t, restored.OnCheckSats())
+	require.True(t, restored.SweepConfirmed())
+}
+
+func TestASweptChequeSpentEachOutputWithNoStoredSpend(t *testing.T) {
+	ctx := t.Context()
+	db := database.Test(t)
+	id, err := cheques.Create(ctx, db, testWalletID, 0, 1000, "old-sweep-address")
+	require.NoError(t, err)
+	require.NoError(t, cheques.UpdateFunding(ctx, db, testWalletID, id, []cheques.FundingOutput{{Txid: "fund", ValueSats: 1000, BlockHeight: 101}}, 1000))
+	require.NoError(t, cheques.UpdateSwept(ctx, db, testWalletID, id, "old-sweep"))
+
+	swept, err := cheques.Get(ctx, db, testWalletID, id)
+	require.NoError(t, err)
+	require.Equal(t, uint64(1000), swept.CashedSats())
+	require.Zero(t, swept.OnCheckSats())
+	require.Equal(t, "old-sweep", swept.Outputs[0].SpentTxid)
+	require.False(t, swept.SweepConfirmed(), "no block of the sweep is known until the next funding check")
 }
