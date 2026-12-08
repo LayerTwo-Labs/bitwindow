@@ -139,3 +139,18 @@ func TestSwitchToSignetKeepsTheChainOfTheCatalogChallenge(t *testing.T) {
 
 	require.DirExists(t, blocks)
 }
+
+func TestEsploraURLComesFromTheCatalog(t *testing.T) {
+	published := eCashSignet()
+	published.Backends = []netcatalog.Backend{{Kind: "esplora", URL: "https://esplora.example"}}
+	publishSignet(t, published)
+	require.Equal(t, []string{"https://esplora.example"}, EsploraURLsForNetwork(NetworkSignet))
+
+	publishSignet(t, eCashSignet())
+	embedded, ok := netcatalog.Embedded().ByID("signet")
+	require.True(t, ok)
+	require.NotEmpty(t, embedded.BackendURL("esplora"))
+	require.Equal(t, []string{embedded.BackendURL("esplora")}, EsploraURLsForNetwork(NetworkSignet))
+
+	require.Empty(t, EsploraURLsForNetwork(NetworkTestnet))
+}

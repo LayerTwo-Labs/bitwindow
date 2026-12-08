@@ -65,6 +65,9 @@ class BitcoinConfProvider extends ChangeNotifier {
 
   /// Explorer host the catalog publishes for the live eCash network.
   String ecashExplorerHost = '';
+
+  /// Esplora base URL the catalog publishes for the active network.
+  String esploraUrl = '';
   BitcoinConfig? currentConfig;
   String _configContent = '';
   late final RootStackRouter router;
@@ -235,6 +238,7 @@ class BitcoinConfProvider extends ChangeNotifier {
         ecashNetworkId != resp.ecashNetworkId ||
         ecashEsploraUrl != resp.ecashEsploraUrl ||
         ecashExplorerHost != resp.ecashExplorerHost ||
+        esploraUrl != resp.esploraUrl ||
         !listEquals(networks, newNetworks) ||
         rpcPort != resp.rpcPort ||
         mustSelectDatadir != resp.mustSelectDatadir ||
@@ -248,6 +252,7 @@ class BitcoinConfProvider extends ChangeNotifier {
     ecashNetworkId = resp.ecashNetworkId;
     ecashEsploraUrl = resp.ecashEsploraUrl;
     ecashExplorerHost = resp.ecashExplorerHost;
+    esploraUrl = resp.esploraUrl;
     networks = newNetworks;
     rpcPort = resp.rpcPort;
     mustSelectDatadir = resp.mustSelectDatadir;

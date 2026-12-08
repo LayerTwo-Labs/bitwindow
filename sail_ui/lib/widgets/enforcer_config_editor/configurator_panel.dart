@@ -408,11 +408,7 @@ class _TextInputState extends State<_TextInput> {
   Widget build(BuildContext context) {
     String hintText;
     if (widget.option.inputType == EnforcerConfigInputType.url) {
-      final confProvider = GetIt.I.get<BitcoinConfProvider>();
-      final enforcerConfProvider = GetIt.I.get<EnforcerConfProvider>();
-      final defaultUrl = enforcerConfProvider.getEsploraUrlForNetwork(
-        confProvider.network,
-      );
+      final defaultUrl = GetIt.I.get<EnforcerConfProvider>().defaultEsploraUrl;
       hintText = defaultUrl != null ? 'Default: $defaultUrl' : 'Enter ${widget.option.description.toLowerCase()}';
     } else {
       hintText = widget.option.defaultValue != null

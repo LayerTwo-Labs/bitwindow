@@ -74,6 +74,9 @@ message GetBitcoinConfigResponse {
   // Explorer host the catalog publishes for the live eCash network, empty
   // when it publishes none.
   string ecash_explorer_host = 17;
+  // Esplora base URL the catalog publishes for the active network, empty when
+  // it publishes none.
+  string esplora_url = 18;
 }
 
 // ListNetworks

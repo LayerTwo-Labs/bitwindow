@@ -244,30 +244,30 @@ func RPCPortForNetwork(n Network) int {
 }
 
 // EsploraURLsForNetwork returns the esplora API URLs for a network, primary
-// first. The wallet rotates to the next on a rate-limit/outage, so a network
-// can list multiple providers for resilience. No public esplora exists for
-// regtest, so it returns the self-hosted server of SetRegtestEndpoints, or nil.
+// first. The URL is the esplora backend the catalog publishes, else the one the
+// compiled-in catalog publishes. No public esplora exists for regtest, so it
+// returns the self-hosted server of SetRegtestEndpoints, or nil.
 func EsploraURLsForNetwork(n Network) []string {
-	switch n {
-	case NetworkSignet:
-		return []string{"https://explorer.signet.drivechain.info/api"}
-	case NetworkMainnet:
-		// drivechain's own Esplora server. Its routes sit at the root, so the
-		// base URL carries no /api suffix (the other networks' do).
-		return []string{"https://esplora.mainnet.drivechain.info"}
-	case NetworkECash:
-		if backend := ECashEndpoints().BackendURL("esplora"); backend != "" {
-			return []string{backend}
-		}
-		return nil
-	case NetworkRegtest:
+	if n == NetworkRegtest {
 		if url := CurrentRegtestEndpoints().EsploraURL; url != "" {
 			return []string{url}
 		}
 		return nil
-	default:
+	}
+	if url := PublishedEndpoints(n).BackendURL("esplora"); url != "" {
+		return []string{url}
+	}
+	// The eCash fallback is the running generation's entry, which
+	// PublishedEndpoints already returns.
+	if n == NetworkECash {
 		return nil
 	}
+	if entry, ok := netcatalog.Embedded().ForNetwork(string(n)); ok {
+		if url := entry.BackendURL("esplora"); url != "" {
+			return []string{url}
+		}
+	}
+	return nil
 }
 
 // FeeExplorerURLForNetwork names a mempool.space style explorer that reports
