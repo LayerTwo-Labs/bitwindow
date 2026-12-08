@@ -1288,6 +1288,9 @@ message UnspentOutput {
   int32 input_weight_units = 14;
   // True when the output pays an internal (change) address of the wallet.
   bool is_change = 15;
+  // True when a send of the wallet can spend the output without a pick. A
+  // Bitcoin Core wallet leaves out an unconfirmed output that another wallet sent.
+  bool safe = 16;
 }
 
 message ListUnspentResponse {

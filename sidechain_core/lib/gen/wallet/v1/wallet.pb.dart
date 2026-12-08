@@ -751,6 +751,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     $core.int? height,
     $core.int? inputWeightUnits,
     $core.int? confirmations,
+    $core.bool? safe,
   }) {
     final result = UnspentOutput._();
     if (output != null) result.output = output;
@@ -765,6 +766,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     if (height != null) result.height = height;
     if (inputWeightUnits != null) result.inputWeightUnits = inputWeightUnits;
     if (confirmations != null) result.confirmations = confirmations;
+    if (safe != null) result.safe = safe;
     return result;
   }
 
@@ -791,6 +793,7 @@ class UnspentOutput extends $pb.GeneratedMessage {
     ..aI(10, _omitFieldNames ? '' : 'height')
     ..aI(11, _omitFieldNames ? '' : 'inputWeightUnits')
     ..aI(12, _omitFieldNames ? '' : 'confirmations')
+    ..aOB(13, _omitFieldNames ? '' : 'safe')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -938,6 +941,17 @@ class UnspentOutput extends $pb.GeneratedMessage {
   $core.bool hasConfirmations() => $_has(11);
   @$pb.TagNumber(12)
   void clearConfirmations() => $_clearField(12);
+
+  /// True when a send of the wallet can spend the output without a pick. A
+  /// Bitcoin Core wallet leaves out an unconfirmed output that another wallet sent.
+  @$pb.TagNumber(13)
+  $core.bool get safe => $_getBF(12);
+  @$pb.TagNumber(13)
+  set safe($core.bool value) => $_setBool(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasSafe() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearSafe() => $_clearField(13);
 }
 
 class ListUnspentResponse extends $pb.GeneratedMessage {

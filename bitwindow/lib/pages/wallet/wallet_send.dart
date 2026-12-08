@@ -1113,9 +1113,9 @@ class SendPageViewModel extends BaseViewModel {
   static List<UnspentOutput> spendableAmong(List<UnspentOutput> utxos, Set<String> held) =>
       utxos.where((u) => !held.contains(u.output)).toList();
 
-  /// The value of the held coins, in sats.
-  static int lockedSats(List<UnspentOutput> utxos, Set<String> locked) =>
-      utxos.where((u) => locked.contains(u.output)).fold(0, (sum, u) => sum + u.valueSats.toInt());
+  /// The sats a send can spend without a pick: the safe coins that no hold keeps.
+  static int freeSats(List<UnspentOutput> utxos, Set<String> held) =>
+      utxos.where((u) => u.safe && !held.contains(u.output)).fold(0, (sum, u) => sum + u.valueSats.toInt());
 
   List<UnspentOutput> selectedUtxos = [];
 
@@ -1410,12 +1410,7 @@ class SendPageViewModel extends BaseViewModel {
         setSendError(everyCoinHeldError);
         return;
       }
-      // A send to many recipients spends every listed coin, also an unconfirmed one.
-      final availableSats = selectedSats > 0
-          ? selectedSats
-          : recipients.length > 1
-          ? availableUtxos.fold<int>(0, (sum, u) => sum + u.valueSats.toInt())
-          : btcToSatoshi(balanceProvider.balance) - lockedSats(allUtxos, heldOutpoints);
+      final availableSats = selectedSats > 0 ? selectedSats : freeSats(allUtxos, heldOutpoints);
       var otherSats = 0;
       for (var i = 0; i < recipients.length; i++) {
         if (i != index) {

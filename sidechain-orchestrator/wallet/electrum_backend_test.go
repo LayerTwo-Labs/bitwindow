@@ -226,6 +226,7 @@ func TestElectrumBalanceAndUnspent(t *testing.T) {
 	require.Len(t, utxos, 1)
 	assert.Equal(t, addr, utxos[0].Address)
 	assert.Equal(t, 11, utxos[0].Confirmations) // tip 110 - 100 + 1
+	assert.True(t, utxos[0].Safe, "a send of this backend spends every coin it lists")
 }
 
 func TestElectrumUnspentMarksChangeCoins(t *testing.T) {

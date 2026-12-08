@@ -412,8 +412,10 @@ func (p *ElectrumBackend) ListUnspent(ctx context.Context, walletID string) ([]U
 				BlockHeight:   heightFor(u.Status),
 				// Watch-only wallets hold no keys, so their coins are solvable
 				// (we know the script) but not spendable.
-				Spendable:  !scan.watchOnly,
-				Solvable:   true,
+				Spendable: !scan.watchOnly,
+				Solvable:  true,
+				// A send of this backend spends every coin it lists.
+				Safe:       true,
 				ReceivedAt: receivedAt,
 				HDPath:     a.hdPath,
 				Change:     a.change,

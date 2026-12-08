@@ -780,6 +780,9 @@ type UnspentOutput struct {
 	InputWeightUnits int32 `protobuf:"varint,11,opt,name=input_weight_units,json=inputWeightUnits,proto3" json:"input_weight_units,omitempty"`
 	// Blocks that bury the output. 0 while it waits in the mempool.
 	Confirmations int32 `protobuf:"varint,12,opt,name=confirmations,proto3" json:"confirmations,omitempty"`
+	// True when a send of the wallet can spend the output without a pick. A
+	// Bitcoin Core wallet leaves out an unconfirmed output that another wallet sent.
+	Safe          bool `protobuf:"varint,13,opt,name=safe,proto3" json:"safe,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -896,6 +899,13 @@ func (x *UnspentOutput) GetConfirmations() int32 {
 		return x.Confirmations
 	}
 	return 0
+}
+
+func (x *UnspentOutput) GetSafe() bool {
+	if x != nil {
+		return x.Safe
+	}
+	return false
 }
 
 type ListUnspentResponse struct {
@@ -4507,7 +4517,7 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	"\x0fpending_satoshi\x18\x02 \x01(\x04R\x0ependingSatoshi\x12)\n" +
 	"\x10immature_satoshi\x18\x03 \x01(\x04R\x0fimmatureSatoshi\"\\\n" +
 	"\x18ListTransactionsResponse\x12@\n" +
-	"\ftransactions\x18\x01 \x03(\v2\x1c.wallet.v1.WalletTransactionR\ftransactions\"\xea\x03\n" +
+	"\ftransactions\x18\x01 \x03(\v2\x1c.wallet.v1.WalletTransactionR\ftransactions\"\xfe\x03\n" +
 	"\rUnspentOutput\x12\x16\n" +
 	"\x06output\x18\x01 \x01(\tR\x06output\x12\x18\n" +
 	"\aaddress\x18\x02 \x01(\tR\aaddress\x12\x14\n" +
@@ -4526,7 +4536,8 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	"\x06height\x18\n" +
 	" \x01(\x05R\x06height\x12,\n" +
 	"\x12input_weight_units\x18\v \x01(\x05R\x10inputWeightUnits\x12$\n" +
-	"\rconfirmations\x18\f \x01(\x05R\rconfirmationsB\x0e\n" +
+	"\rconfirmations\x18\f \x01(\x05R\rconfirmations\x12\x12\n" +
+	"\x04safe\x18\r \x01(\bR\x04safeB\x0e\n" +
 	"\f_denial_infoB\r\n" +
 	"\v_splittable\"E\n" +
 	"\x13ListUnspentResponse\x12.\n" +

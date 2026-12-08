@@ -179,6 +179,9 @@ message UnspentOutput {
   int32 input_weight_units = 11;
   // Blocks that bury the output. 0 while it waits in the mempool.
   int32 confirmations = 12;
+  // True when a send of the wallet can spend the output without a pick. A
+  // Bitcoin Core wallet leaves out an unconfirmed output that another wallet sent.
+  bool safe = 13;
 }
 
 message ListUnspentResponse {

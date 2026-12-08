@@ -28,7 +28,8 @@ type UTXO struct {
 	BlockHeight int  `json:"-"`
 	Spendable   bool `json:"spendable"`
 	Solvable    bool `json:"solvable"`
-	// Safe is false for an unconfirmed coin that another wallet sent.
+	// Safe is true when a send of the wallet can spend the coin without a
+	// pick. Core sets it false for an unconfirmed coin that another wallet sent.
 	Safe       bool  `json:"safe"`
 	ReceivedAt int64 `json:"-"`
 	// HDPath is the BIP32 path of the owning address. Not unmarshalled: Core's
