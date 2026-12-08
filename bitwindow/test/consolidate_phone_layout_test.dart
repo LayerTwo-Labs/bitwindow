@@ -3,6 +3,7 @@ import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/utils/consolidation.dart';
 import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
@@ -386,5 +387,48 @@ void main() {
 
     expect(find.text('1 szat/vB'), findsOneWidget);
     expect(find.text('1 sat/vB'), findsNothing);
+  });
+
+  testWidgets('a selected coin with no partner shows why the plan leaves it out', (tester) async {
+    final transactions = GetIt.I<TransactionProvider>() as _FakeTransactions;
+    transactions.utxos[1].valueSats = Int64(200000);
+    transactions.utxos[2].valueSats = Int64(300000);
+    await _pump(tester, phone: false);
+
+    expect(find.text('1 coin is below the limit'), findsOneWidget);
+    expect(find.text('1 of 3 coins selected'), findsOneWidget);
+    expect(
+      find.text(
+        'The plan leaves out 1 coin, because no other selected coin can merge with it. Select one more coin.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<SailButton>(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Consolidate 0 coins'))
+          .disabled,
+      isTrue,
+    );
+  });
+
+  test('each skip reason has a note with the right count words', () {
+    UnspentOutput coin(int i) => UnspentOutput(output: '$i:0', valueSats: Int64(500), address: 'bcrt1p$i');
+    final plan = ConsolidationPlan(
+      batches: const [],
+      skipped: [
+        ConsolidationSkip(coin(0), ConsolidationSkipReason.tooSmall),
+        ConsolidationSkip(coin(1), ConsolidationSkipReason.unknownSize),
+        ConsolidationSkip(coin(2), ConsolidationSkipReason.unknownSize),
+      ],
+      feeRateSatPerVbyte: 1,
+    );
+
+    expect(consolidationSkipNotes(plan), [
+      '2 coins carry a script BitWindow cannot size. '
+          'A transaction that holds them could pass the size limit, so the plan leaves them out.',
+      '1 coin is worth less than the fee to spend it. The plan leaves it out.',
+    ]);
+    expect(coinCountText(1), '1 coin');
+    expect(coinCountText(0), '0 coins');
   });
 }
