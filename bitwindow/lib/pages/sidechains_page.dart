@@ -1005,7 +1005,7 @@ class SidechainIconTile extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: emptySlots ? theme.colors.secondaryButtonBackground : theme.colors.backgroundSecondary,
+        color: theme.colors.secondaryButtonBackground,
         borderRadius: theme.chrome.radius,
       ),
       child: SailSVG.fromAsset(

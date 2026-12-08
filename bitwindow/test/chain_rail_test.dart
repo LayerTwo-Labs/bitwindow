@@ -1,6 +1,6 @@
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -61,5 +61,82 @@ void main() {
     final model = ChainRailViewModel();
     expect(model.entries().single.state, ChainRailState.running);
     model.dispose();
+  });
+
+  Future<SailThemeData> pumpDark(WidgetTester tester, Widget child) async {
+    final theme = SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.inter);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SailTheme(
+          data: theme,
+          child: Center(child: child),
+        ),
+      ),
+    );
+    return theme;
+  }
+
+  BoxDecoration tileDecoration(WidgetTester tester) =>
+      tester
+              .widget<Container>(
+                find.descendant(of: find.byType(ChainRailTile), matching: find.byType(Container)).first,
+              )
+              .decoration!
+          as BoxDecoration;
+
+  ColorFilter? iconFilter(WidgetTester tester, Finder of) {
+    final svg = find.byWidgetPredicate((widget) => widget.runtimeType.toString() == 'SvgPicture');
+    return (tester.widget(find.descendant(of: of, matching: svg).first) as dynamic).colorFilter as ColorFilter?;
+  }
+
+  testWidgets('in dark mode the open chain keeps the grey tile and gets a border in the text color', (tester) async {
+    final entry = ChainRailEntry(module: module('Thunder'), state: ChainRailState.running);
+    final theme = await pumpDark(tester, ChainRailTile(entry: entry, selected: true));
+
+    final decoration = tileDecoration(tester);
+    expect(decoration.color, theme.colors.secondaryButtonBackground);
+    expect((decoration.border! as Border).top.color, theme.colors.text);
+    expect(iconFilter(tester, find.byType(ChainRailTile)), ColorFilter.mode(theme.colors.text, BlendMode.srcIn));
+  });
+
+  testWidgets('a chain that is not open has no border', (tester) async {
+    final entry = ChainRailEntry(module: module('Thunder'), state: ChainRailState.running);
+    final theme = await pumpDark(tester, ChainRailTile(entry: entry, selected: false));
+
+    final decoration = tileDecoration(tester);
+    expect(decoration.color, theme.colors.secondaryButtonBackground);
+    expect((decoration.border! as Border).top.color, Colors.transparent);
+    expect(
+      iconFilter(tester, find.byType(ChainRailTile)),
+      ColorFilter.mode(theme.colors.textSecondary, BlendMode.srcIn),
+    );
+  });
+
+  testWidgets('a tab draws its icon in the color of its label', (tester) async {
+    final theme = await pumpDark(
+      tester,
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ChainTab(key: const ValueKey('on'), label: 'Explorer', icon: SailSVGAsset.search, active: true, onTap: () {}),
+          ChainTab(
+            key: const ValueKey('off'),
+            label: 'Console',
+            icon: SailSVGAsset.iconTerminal,
+            active: false,
+            onTap: () {},
+          ),
+        ],
+      ),
+    );
+
+    expect(
+      iconFilter(tester, find.byKey(const ValueKey('on'))),
+      ColorFilter.mode(theme.colors.activeNavText, BlendMode.srcIn),
+    );
+    expect(
+      iconFilter(tester, find.byKey(const ValueKey('off'))),
+      ColorFilter.mode(theme.colors.inactiveNavText, BlendMode.srcIn),
+    );
   });
 }

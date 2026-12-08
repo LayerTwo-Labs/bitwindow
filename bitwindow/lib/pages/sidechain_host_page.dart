@@ -318,13 +318,13 @@ class ChainTab extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.only(bottom: SailStyleValues.padding08),
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: active ? Colors.orange : Colors.transparent, width: 2)),
+            border: Border(bottom: BorderSide(color: active ? theme.colors.orange : Colors.transparent, width: 2)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[
-                SailSVG.fromAsset(icon!, width: 16, height: 16),
+                SailSVG.fromAsset(icon!, width: 16, height: 16, color: color),
                 const SizedBox(width: 6),
               ],
               SailText.primary13(label, color: color, bold: active),
@@ -437,7 +437,9 @@ class ChainRail extends StatelessWidget {
                   child: SizedBox(
                     width: 36,
                     height: 36,
-                    child: Center(child: SailSVG.fromAsset(SailSVGAsset.menu, width: 18, height: 18)),
+                    child: Center(
+                      child: SailSVG.fromAsset(SailSVGAsset.menu, width: 18, height: 18, color: theme.colors.text),
+                    ),
                   ),
                 ),
               ),
@@ -469,7 +471,7 @@ class ChainRail extends StatelessWidget {
   }
 }
 
-/// One chain on the rail. The open chain is black. The dot is green while the chain runs, red on a problem.
+/// One chain on the rail. The open chain has a border. The dot is green while the chain runs, red on a problem.
 class ChainRailTile extends StatelessWidget {
   final ChainRailEntry entry;
   final bool selected;
@@ -497,8 +499,9 @@ class ChainRailTile extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: selected ? theme.colors.text : theme.colors.backgroundSecondary,
+            color: theme.colors.secondaryButtonBackground,
             borderRadius: theme.chrome.radius,
+            border: Border.all(color: selected ? theme.colors.text : Colors.transparent, width: 1.5),
           ),
           child: Stack(
             children: [
@@ -507,7 +510,7 @@ class ChainRailTile extends StatelessWidget {
                   SidechainIconTile.iconFor(chain),
                   width: 18,
                   height: 18,
-                  color: selected ? theme.colors.background : theme.colors.textSecondary,
+                  color: selected ? theme.colors.text : theme.colors.textSecondary,
                 ),
               ),
               if (dot != null)
