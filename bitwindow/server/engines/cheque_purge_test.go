@@ -1,7 +1,10 @@
 package engines
 
 import (
+	"fmt"
 	"testing"
+
+	"github.com/samber/lo"
 
 	"github.com/stretchr/testify/require"
 
@@ -34,6 +37,20 @@ func TestAForkPurgeKeepsChequeHistoryBelowTheFork(t *testing.T) {
 	sweptOnOldFork := cheque(3, []cheques.FundingOutput{{Txid: "fundKept"}}, "sweepOld")
 	fundedAtUnknownHeight := cheque(4, []cheques.FundingOutput{{Txid: "fundUnknown"}}, "")
 	fundedOnBothSides := cheque(5, []cheques.FundingOutput{{Txid: "fundSplitShared"}, {Txid: "fundSplitOld"}}, "")
+	spent := func(index uint32, spentHeight uint32) int64 {
+		id, err := cheques.Create(ctx, db, wallet, index, 1000, fmt.Sprintf("addrSpent%d", index))
+		require.NoError(t, err)
+		outputs := []cheques.FundingOutput{{Txid: fmt.Sprintf("fundSpent%d", index), ValueSats: 1000, BlockHeight: 95, SpentTxid: "outside", SpentHeight: spentHeight}}
+		require.NoError(t, cheques.SyncFunding(ctx, db, wallet, id, outputs, lo.ToPtr("swept_externally")))
+		return id
+	}
+	legacySweptOnOldFork, err := cheques.Create(ctx, db, wallet, 8, 1000, "addrLegacy")
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `UPDATE cheques SET actual_amount_sats = 1000, funded_at = CURRENT_TIMESTAMP,
+		swept_txid = 'sweepOld', swept_at = CURRENT_TIMESTAMP WHERE id = ?`, legacySweptOnOldFork)
+	require.NoError(t, err)
+	spentOnOldFork := spent(6, 105)
+	spentBeforeFork := spent(7, 96)
 
 	require.NoError(t, ResetChainData(ctx, db, 100))
 
@@ -58,7 +75,21 @@ func TestAForkPurgeKeepsChequeHistoryBelowTheFork(t *testing.T) {
 
 	c = get(sweptOnOldFork)
 	require.True(t, c.IsFunded())
-	require.Nil(t, c.SweptTxid)
+	require.Equal(t, "sweepOld", *c.SweptTxid, "the next funding check finds whether the new chain holds the own sweep")
+	require.False(t, c.SweepConfirmed())
+
+	c = get(legacySweptOnOldFork)
+	require.Nil(t, c.SweptTxid, "a sweep receipt with no output rows has no spend to read again")
+
+	c = get(spentOnOldFork)
+	require.Equal(t, "swept_externally", *c.SweptTxid)
+	require.Equal(t, "outside", c.Outputs[0].SpentTxid)
+	require.Zero(t, c.Outputs[0].SpentHeight)
+	require.False(t, c.SweepConfirmed(), "a spend from the old chain must be read again")
+
+	c = get(spentBeforeFork)
+	require.Equal(t, uint32(96), c.Outputs[0].SpentHeight)
+	require.True(t, c.SweepConfirmed())
 
 	c = get(fundedAtUnknownHeight)
 	require.True(t, c.IsFunded())

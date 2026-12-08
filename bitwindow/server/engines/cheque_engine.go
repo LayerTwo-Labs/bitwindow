@@ -315,7 +315,7 @@ func (e *ChequeEngine) CheckFunding(ctx context.Context, cheque *cheques.Cheque)
 	ownSweep := lo.FromPtr(cheque.SweptTxid)
 	// Only a cheque that never held coins skips the spend history.
 	var spends []ChequeSpend
-	if len(stored) > 0 || len(utxos) > 0 || cheque.ActualAmountSats != nil {
+	if len(stored) > 0 || len(utxos) > 0 || cheque.ActualAmountSats != nil || cheque.SweptTxid != nil {
 		spends, err = e.chain.AddressSpends(ctx, cheque.Address)
 		if err != nil {
 			return ChequeFunding{}, connect.NewError(connect.CodeUnavailable, fmt.Errorf("query spends of %s: %w", cheque.Address, err).Error()).WithCause(err)
@@ -345,7 +345,7 @@ func (e *ChequeEngine) CheckFunding(ctx context.Context, cheque *cheques.Cheque)
 
 	// A swept cheque from before output rows keeps its receipt when the chain
 	// holds no history for it.
-	keepLegacySweep := len(outputs) == 0 && len(stored) == 0 && cheque.SweptTxid != nil
+	keepLegacySweep := len(outputs) == 0 && len(stored) == 0 && cheque.SweptTxid != nil && cheque.ActualAmountSats != nil
 	if !keepLegacySweep {
 		if err := cheques.SyncFunding(ctx, e.db, cheque.WalletID, cheque.ID, outputs, sweptTxid); err != nil {
 			return ChequeFunding{}, connect.NewError(connect.CodeInternal, fmt.Errorf("store cheque funding: %w", err).Error()).WithCause(err)

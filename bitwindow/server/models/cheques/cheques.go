@@ -60,9 +60,10 @@ func (c *Cheque) CashedSats() uint64 {
 }
 
 // SweepConfirmed reports whether the cheque is swept and a block holds each
-// transaction that spent its outputs.
+// transaction that spent its outputs. A swept cheque with no known amount, as
+// a fork purge leaves it, is not confirmed.
 func (c *Cheque) SweepConfirmed() bool {
-	if c.SweptTxid == nil {
+	if c.SweptTxid == nil || c.ActualAmountSats == nil {
 		return false
 	}
 	for _, out := range c.Outputs {

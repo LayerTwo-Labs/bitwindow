@@ -669,6 +669,53 @@ func TestChequeEngineCheckFunding(t *testing.T) {
 		assert.Equal(t, []cheques.FundingOutput{{Txid: coin.TxID, ValueSats: 100_000, BlockHeight: 101, SpentTxid: "own", SpentHeight: 102}}, stored.Outputs)
 	})
 
+	t.Run("an own sweep that a fork moved stays the own sweep", func(t *testing.T) {
+		t.Parallel()
+
+		chain, engine, cheque, coin := sweptCheque(t)
+		_, err := engine.db.ExecContext(t.Context(), `INSERT INTO processed_blocks (height, block_hash, txids, block_time)
+			VALUES (101, 'h101', json_array(?, 'own'), CURRENT_TIMESTAMP)`, coin.TxID)
+		require.NoError(t, err)
+		require.NoError(t, ResetChainData(t.Context(), engine.db, 101))
+		purged, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "own", lo.FromPtr(purged.SweptTxid))
+		assert.False(t, purged.SweepConfirmed(), "the funding check must read the cheque again")
+
+		chain.funded[cheque.Address] = nil
+		chain.spends = map[string][]ChequeSpend{cheque.Address: {{TxID: coin.TxID, ValueSats: 100_000, SpentBy: "own", SpentHeight: 102}}}
+		funding, err := engine.CheckFunding(t.Context(), purged)
+		require.NoError(t, err)
+
+		assert.Equal(t, uint64(100_000), funding.CashedSats)
+		stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "own", lo.FromPtr(stored.SweptTxid))
+		assert.True(t, stored.SweepConfirmed())
+	})
+
+	t.Run("an own sweep whose funding a fork removed leaves an unfunded check", func(t *testing.T) {
+		t.Parallel()
+
+		chain, engine, cheque, coin := sweptCheque(t)
+		_, err := engine.db.ExecContext(t.Context(), `INSERT INTO processed_blocks (height, block_hash, txids, block_time)
+			VALUES (101, 'h101', json_array(?, 'own'), CURRENT_TIMESTAMP)`, coin.TxID)
+		require.NoError(t, err)
+		require.NoError(t, ResetChainData(t.Context(), engine.db, 101))
+		purged, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+		require.NoError(t, err)
+
+		chain.funded[cheque.Address] = nil
+		_, err = engine.CheckFunding(t.Context(), purged)
+		require.NoError(t, err)
+
+		stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, cheque.ID)
+		require.NoError(t, err)
+		assert.Nil(t, stored.SweptTxid)
+		assert.Nil(t, stored.ActualAmountSats)
+		assert.Empty(t, stored.Outputs)
+	})
+
 	t.Run("a failed sweep lookup keeps the stored state", func(t *testing.T) {
 		t.Parallel()
 
