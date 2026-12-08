@@ -310,13 +310,7 @@ func (e *ChequeEngine) CheckFunding(ctx context.Context, cheque *cheques.Cheque)
 	if err != nil {
 		return ChequeFunding{}, connect.NewError(connect.CodeUnavailable, fmt.Errorf("query UTXOs of %s: %w", cheque.Address, err).Error()).WithCause(err)
 	}
-	stored := lo.Map(cheque.Outputs, func(out cheques.FundingOutput, _ int) cheques.FundingOutput {
-		// A sweep stored before spends were tracked spent every output it knew.
-		if out.SpentTxid == "" && cheque.SweptTxid != nil {
-			out.SpentTxid = *cheque.SweptTxid
-		}
-		return out
-	})
+	stored := cheque.Outputs
 
 	ownSweep := lo.FromPtr(cheque.SweptTxid)
 	// Only a cheque that never held coins skips the spend history.

@@ -303,6 +303,11 @@ func attachFundingOutputs(ctx context.Context, db *sql.DB, cheques []*Cheque) er
 		if !ok {
 			continue
 		}
+		// A swept cheque spent every output, also one stored with no spend: a
+		// sweep from before spends were tracked, or from an older backup.
+		if out.SpentTxid == "" && c.SweptTxid != nil {
+			out.SpentTxid, out.SpentHeight = *c.SweptTxid, 0
+		}
 		c.Outputs = append(c.Outputs, FundingOutput{
 			Txid:        out.Txid,
 			Vout:        out.Vout,

@@ -19,11 +19,13 @@ type Backup struct {
 }
 
 type BackupOutput struct {
-	ChequeID    int64         `db:"cheque_id"`
-	Txid        string        `db:"txid"`
-	Vout        int32         `db:"vout"`
-	ValueSats   int64         `db:"value_sats"`
-	BlockHeight sql.NullInt64 `db:"block_height"`
+	ChequeID    int64          `db:"cheque_id"`
+	Txid        string         `db:"txid"`
+	Vout        int32          `db:"vout"`
+	ValueSats   int64          `db:"value_sats"`
+	BlockHeight sql.NullInt64  `db:"block_height"`
+	SpentTxid   sql.NullString `db:"spent_txid"`
+	SpentHeight sql.NullInt64  `db:"spent_height"`
 }
 
 type IndexCounter struct {
@@ -48,7 +50,7 @@ func ExportBackup(ctx context.Context, db *sql.DB) (*Backup, error) {
 		return nil, fmt.Errorf("export cheques: %w", err)
 	}
 	outputs, err := database.Select[BackupOutput](ctx, tx, `
-		SELECT cheque_id, txid, vout, value_sats, block_height FROM cheque_funding_outputs
+		SELECT cheque_id, txid, vout, value_sats, block_height, spent_txid, spent_height FROM cheque_funding_outputs
 		ORDER BY cheque_id, txid, vout
 	`)
 	if err != nil {
@@ -146,9 +148,9 @@ func ImportBackupTx(ctx context.Context, tx *sql.Tx, backup Backup) error {
 	for _, output := range backup.Outputs {
 		id := ids[output.ChequeID]
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO cheque_funding_outputs (cheque_id, txid, vout, value_sats, block_height)
-			VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
-		`, id, output.Txid, output.Vout, output.ValueSats, output.BlockHeight); err != nil {
+			INSERT INTO cheque_funding_outputs (cheque_id, txid, vout, value_sats, block_height, spent_txid, spent_height)
+			VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
+		`, id, output.Txid, output.Vout, output.ValueSats, output.BlockHeight, output.SpentTxid, output.SpentHeight); err != nil {
 			return fmt.Errorf("import cheque output: %w", err)
 		}
 	}
