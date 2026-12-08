@@ -349,10 +349,8 @@ chain=%s # current network
 
 # Signet-specific settings
 [signet]
-addnode=172.105.148.135:38333
-signetblocktime=600
-signetchallenge=00148835832e28c816b7acd8fdb19772ab2199603a56
-acceptnonstdtxn=1
+%ssignetblocktime=600
+%sacceptnonstdtxn=1
 fallbackfee=0.00021
 
 %s
@@ -364,7 +362,16 @@ fallbackfee=0.00021
 [regtest]
 acceptnonstdtxn=1
 fallbackfee=0.00021
-`, bitcoinConfVersionCommentPrefix, BitcoinConfMigrationsVersion, defaultDBCacheSetting(), currentNetwork, mainSection)
+`, bitcoinConfVersionCommentPrefix, BitcoinConfMigrationsVersion, defaultDBCacheSetting(), currentNetwork,
+		confLine("addnode", SignetPeer()), confLine("signetchallenge", SignetChallenge()), mainSection)
+}
+
+// confLine is a "key=value" conf line, empty for an empty value.
+func confLine(key, value string) string {
+	if value == "" {
+		return ""
+	}
+	return key + "=" + value + "\n"
 }
 
 // SaveConfig writes the current config to disk.
@@ -422,6 +429,11 @@ func (m *BitcoinConfManager) UpdateNetwork(n Network) error {
 
 	if oldGroup != newGroup {
 		m.materializeDatadirForGroup(newGroup)
+	}
+
+	if n == NetworkSignet && applySignetCatalogValues(m.Config) {
+		m.log.Info().Msg("the catalog signet challenge changed, wiping signet chain data")
+		WipeChainDataSync(NetworkSignet, m.Network, m.Config.GetEffectiveSetting("datadir", CoreSectionForNetwork(NetworkSignet)), m.log)
 	}
 
 	return m.saveConfig()

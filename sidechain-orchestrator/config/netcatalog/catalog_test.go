@@ -513,6 +513,23 @@ func TestEndpointsReadBothForms(t *testing.T) {
 	require.Error(t, json.Unmarshal([]byte(`"https://a.example"`), &e))
 }
 
+// The document drivechain.dev/config served on 2026-12-08 moved signet to the
+// eCash family on a new challenge. It is no eCash fork, so the live fork stays.
+func TestPublishedCatalogOf20261208ReadsECashSignet(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "published-2026-12-08.json"))
+	require.NoError(t, err)
+	c, err := parse(raw)
+	require.NoError(t, err)
+
+	signet, ok := c.ByID("signet")
+	require.True(t, ok)
+	require.Equal(t, FamilyECash, signet.Family)
+	require.False(t, signet.IsECashFork())
+	require.Equal(t, "001442016c7be29dcc0f977f93e70fb5acccbb90bd2c", signet.SignetChallenge)
+	require.Equal(t, "855620c3", signet.NetworkMagic)
+	require.Equal(t, "ecash", c.ECashID())
+}
+
 func TestCurrentECashSkipsASignetEntry(t *testing.T) {
 	c := Catalog{Networks: []Network{
 		{ID: "betanet", Family: FamilyECash, Chain: "main"},
@@ -527,4 +544,38 @@ func TestCurrentECashSkipsASignetEntry(t *testing.T) {
 	_, ok = only.CurrentECash()
 	require.False(t, ok)
 	require.Empty(t, only.ECashID())
+}
+
+// The challenge becomes a conf value, so only hex passes.
+func TestParseRejectsABadSignetChallenge(t *testing.T) {
+	for _, challenge := range []string{"zz", "0014\nrpcbind=0.0.0.0", "001"} {
+		doc, err := json.Marshal(map[string]any{
+			"schema_version": 1,
+			"networks": []map[string]any{
+				{"id": "signet", "family": FamilyECash, "chain": "signet", "signet_challenge": challenge},
+			},
+		})
+		require.NoError(t, err)
+		_, err = parse(doc)
+		require.ErrorContains(t, err, "signet challenge", challenge)
+	}
+}
+
+// The compiled-in signet entry is the fallback, so it must name the same chain
+// as the published one.
+func TestEmbeddedSignetMatchesThePublishedDocument(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "published-2026-12-08.json"))
+	require.NoError(t, err)
+	published, err := parse(raw)
+	require.NoError(t, err)
+	want, ok := published.ByID("signet")
+	require.True(t, ok)
+
+	got, ok := Embedded().ByID("signet")
+	require.True(t, ok)
+	require.Equal(t, want.Family, got.Family)
+	require.Equal(t, want.Chain, got.Chain)
+	require.Equal(t, want.SignetChallenge, got.SignetChallenge)
+	require.Equal(t, want.NetworkMagic, got.NetworkMagic)
+	require.Equal(t, want.P2P.Address, got.P2P.Address)
 }

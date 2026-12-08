@@ -259,7 +259,7 @@ func TestEnforcerChainDirObeysTheEnforcerDataDir(t *testing.T) {
 		{NetworkMainnet, "", filepath.Join("bitcoin", "mainnet")},
 		{NetworkECash, "betanet", filepath.Join("ecash-betanet", "mainnet")},
 		{NetworkECash, "ecash", filepath.Join("ecash", "mainnet")},
-		{NetworkSignet, "", filepath.Join("bitcoin", "signet_13182df0")},
+		{NetworkSignet, "", filepath.Join("bitcoin", "signet_855620c3")},
 		{NetworkRegtest, "", filepath.Join("bitcoin", "regtest")},
 		{NetworkTestnet, "", filepath.Join("bitcoin", "testnet3")},
 	} {
@@ -274,8 +274,8 @@ func TestEnforcerChainDirObeysTheEnforcerDataDir(t *testing.T) {
 
 // The enforcer names a custom signet directory for the BIP325 magic of its
 // challenge. The catalog magic must be the magic of the challenge BitWindow writes.
-func TestEnforcerSignetDirIsTheMagicOfTheL2LChallenge(t *testing.T) {
-	challenge, err := hex.DecodeString("00148835832e28c816b7acd8fdb19772ab2199603a56")
+func TestEnforcerSignetDirIsTheMagicOfTheCatalogChallenge(t *testing.T) {
+	challenge, err := hex.DecodeString(SignetChallenge())
 	require.NoError(t, err)
 	require.Contains(t, (&BitcoinConfManager{Network: NetworkSignet}).GetDefaultConfig(), "signetchallenge="+hex.EncodeToString(challenge))
 
@@ -307,7 +307,7 @@ func TestEnforcerPathListsHoldTheForkAndTheLegacyLayout(t *testing.T) {
 	require.True(t, strings.HasPrefix(root, home))
 
 	chain := filepath.Join("ecash-betanet", "mainnet")
-	signet := filepath.Join("bitcoin", "signet_13182df0")
+	signet := filepath.Join("bitcoin", "signet_855620c3")
 	seedEnforcerDirs(t, root,
 		filepath.Join(chain, "validator"), filepath.Join(chain, "wallet"), filepath.Join(chain, "logs"),
 		filepath.Join(signet, "validator"),
@@ -355,7 +355,7 @@ func TestWipeEnforcerChainDataTakesBothLayouts(t *testing.T) {
 	seedEnforcerDirs(t, root,
 		filepath.Join(chain, "validator"), filepath.Join(chain, "wallet"),
 		filepath.Join("validator", "bitcoin"), filepath.Join("wallet", "bitcoin"),
-		filepath.Join("bitcoin", "signet_13182df0", "validator"),
+		filepath.Join("bitcoin", "signet_855620c3", "validator"),
 	)
 
 	require.NoError(t, WipeEnforcerChainDataSync(NetworkECash, zerolog.Nop()))
@@ -364,5 +364,5 @@ func TestWipeEnforcerChainDataTakesBothLayouts(t *testing.T) {
 	require.NoDirExists(t, filepath.Join(root, "validator", "bitcoin"))
 	require.DirExists(t, filepath.Join(root, chain, "wallet"))
 	require.DirExists(t, filepath.Join(root, "wallet", "bitcoin"))
-	require.DirExists(t, filepath.Join(root, "bitcoin", "signet_13182df0", "validator"))
+	require.DirExists(t, filepath.Join(root, "bitcoin", "signet_855620c3", "validator"))
 }

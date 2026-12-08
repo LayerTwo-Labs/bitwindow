@@ -530,6 +530,36 @@ func NetworkForCatalogEntry(n netcatalog.Network) (Network, bool) {
 	return LookupNetwork(n.ID)
 }
 
+// SignetEntry is the catalog entry the signet slot runs: the published one,
+// else the compiled-in one.
+func SignetEntry() netcatalog.Network {
+	if n := PublishedEndpoints(NetworkSignet); n.ID != "" {
+		return n
+	}
+	n, _ := netcatalog.Embedded().ForNetwork(string(NetworkSignet))
+	return n
+}
+
+// SignetChallenge is the signetchallenge the signet slot writes. The
+// compiled-in value applies only when the published entry carries none.
+func SignetChallenge() string {
+	if c := SignetEntry().SignetChallenge; c != "" {
+		return c
+	}
+	n, _ := netcatalog.Embedded().ForNetwork(string(NetworkSignet))
+	return n.SignetChallenge
+}
+
+// SignetPeer is the seed node the signet slot connects to. The compiled-in
+// address applies only when the published entry carries none.
+func SignetPeer() string {
+	if a := SignetEntry().P2P.Address; a != "" {
+		return a
+	}
+	n, _ := netcatalog.Embedded().ForNetwork(string(NetworkSignet))
+	return n.P2P.Address
+}
+
 // NetworkFromConfig detects the network from a parsed BitcoinConfig. eCash runs
 // on chain=main, and the uacomment sentinel it writes into [main] tells it apart
 // from mainnet. fallback is returned when the config carries no chain=/testnet=/signet=/

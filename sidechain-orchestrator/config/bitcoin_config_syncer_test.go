@@ -28,15 +28,14 @@ func TestRunBitcoinConfMigrationsFresh(t *testing.T) {
 		t.Errorf("version = %d, want %d", config.ConfigVersion, BitcoinConfMigrationsVersion)
 	}
 
-	// Migration 3 should have set signet values
 	signet := config.NetworkSettings["signet"]
-	if signet["addnode"] != "172.105.148.135:38333" {
-		t.Errorf("signet addnode = %q, want 172.105.148.135:38333", signet["addnode"])
+	if signet["addnode"] != SignetPeer() {
+		t.Errorf("signet addnode = %q, want %s", signet["addnode"], SignetPeer())
 	}
 	if signet["signetblocktime"] != "600" {
 		t.Errorf("signet signetblocktime = %q, want 600", signet["signetblocktime"])
 	}
-	if signet["signetchallenge"] != "00148835832e28c816b7acd8fdb19772ab2199603a56" {
+	if signet["signetchallenge"] != SignetChallenge() {
 		t.Errorf("signet signetchallenge = %q", signet["signetchallenge"])
 	}
 
@@ -45,7 +44,6 @@ func TestRunBitcoinConfMigrationsFresh(t *testing.T) {
 		t.Errorf("uacomment = %q, want BitWindow-0.2", config.GlobalSettings["uacomment"])
 	}
 
-	// Migration 10 changed the signet challenge, so signet data is stale
 	if len(wipeNetworks) != 1 || wipeNetworks[0] != NetworkSignet {
 		t.Errorf("wipeNetworks = %v, want [signet]", wipeNetworks)
 	}
@@ -95,7 +93,7 @@ func TestRunBitcoinConfMigrationsWipesOnChallengeChange(t *testing.T) {
 	if len(wipeNetworks) != 1 || wipeNetworks[0] != NetworkSignet {
 		t.Errorf("wipeNetworks = %v, want [signet]", wipeNetworks)
 	}
-	if got := config.GetSetting("signetchallenge", "signet"); got != "00148835832e28c816b7acd8fdb19772ab2199603a56" {
+	if got := config.GetSetting("signetchallenge", "signet"); got != SignetChallenge() {
 		t.Errorf("signetchallenge = %q", got)
 	}
 }
@@ -364,16 +362,16 @@ func TestWipeChainDataHonoursDatadirOverride(t *testing.T) {
 	}, 5*time.Second, 20*time.Millisecond)
 }
 
-// A config that already carries the new challenge gets the version bump but
-// no wipe — nothing on disk is invalidated.
+// A config that already carries the catalog challenge gets the version bump
+// but no wipe — nothing on disk is invalidated.
 func TestRunBitcoinConfMigrationsNoWipeWhenChallengeCurrent(t *testing.T) {
 	config := NewBitcoinConfig()
-	config.ConfigVersion = 9
-	config.SetSetting("signetchallenge", "00148835832e28c816b7acd8fdb19772ab2199603a56", "signet")
+	config.ConfigVersion = 14
+	config.SetSetting("signetchallenge", SignetChallenge(), "signet")
 
 	migrated, wipeNetworks := RunBitcoinConfMigrations(config)
 	if !migrated {
-		t.Fatal("expected version bump to 10")
+		t.Fatal("expected version bump to 15")
 	}
 	if len(wipeNetworks) != 0 {
 		t.Errorf("wipeNetworks = %v, want none", wipeNetworks)

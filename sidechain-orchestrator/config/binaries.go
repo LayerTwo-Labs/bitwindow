@@ -15,7 +15,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/logfile"
 	"github.com/rs/zerolog"
 )
@@ -729,7 +728,7 @@ func EnforcerChainDir(n Network, ecashID string) (string, error) {
 }
 
 // enforcerChainName obeys NetworkParams::data_dir in bip300301_enforcer. Every
-// eCash network runs chain main. The L2L signet challenge is not the default
+// eCash fork runs chain main. The catalog signet challenge is not the default
 // one, so its directory has the signet magic as a suffix.
 func enforcerChainName(n Network) string {
 	switch n {
@@ -738,8 +737,8 @@ func enforcerChainName(n Network) string {
 	case NetworkTestnet:
 		return "testnet3"
 	case NetworkSignet:
-		if signet, ok := netcatalog.Embedded().ByID("signet"); ok && signet.NetworkMagic != "" {
-			return "signet_" + strings.ToLower(signet.NetworkMagic)
+		if magic := SignetEntry().NetworkMagic; magic != "" {
+			return "signet_" + strings.ToLower(magic)
 		}
 		return "signet"
 	default:
