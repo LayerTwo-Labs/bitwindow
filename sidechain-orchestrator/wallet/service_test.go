@@ -15,6 +15,7 @@ import (
 	orchestratorpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1"
 	"github.com/btcsuite/btcd/chaincfg"
 	"github.com/rs/zerolog"
+	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tyler-smith/go-bip39"
@@ -417,6 +418,31 @@ func TestServiceUpdateMetadata(t *testing.T) {
 	require.Len(t, wallets, 1)
 	assert.Equal(t, "Renamed", wallets[0].Name)
 	assert.JSONEq(t, `{"color":"blue"}`, string(wallets[0].Gradient))
+}
+
+func TestServiceCreatesGiveEachWalletAFreeName(t *testing.T) {
+	svc := newTestService(t)
+
+	first, err := svc.GenerateWallet("Savings", "", "", testSlots)
+	require.NoError(t, err)
+	assert.Equal(t, "Savings", first.Name)
+
+	again, err := svc.GenerateWallet(" savings ", "", "", testSlots)
+	require.NoError(t, err)
+	assert.Equal(t, "wallet1", again.Name)
+
+	blank, err := svc.GenerateWallet("  ", "", "", testSlots)
+	require.NoError(t, err)
+	assert.Equal(t, "wallet2", blank.Name)
+
+	gradient := json.RawMessage(`{"color":"blue"}`)
+	require.NoError(t, svc.CreateBitcoinCoreWallet("SAVINGS", gradient, testSlots))
+	electrum, err := svc.CreateElectrumWallet("Savings", gradient, nil, "", "", "", "", 0, "")
+	require.NoError(t, err)
+	assert.Equal(t, "wallet4", electrum.Name)
+
+	names := lo.Map(svc.ListWallets(), func(w WalletMetadata, _ int) string { return w.Name })
+	assert.Equal(t, []string{"Savings", "wallet1", "wallet2", "wallet3", "wallet4"}, names)
 }
 
 func TestServiceStarterFiles(t *testing.T) {

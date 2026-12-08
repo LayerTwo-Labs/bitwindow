@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/walletfile"
+	"github.com/samber/lo"
 )
 
 var (
@@ -172,24 +173,24 @@ func containsWalletID(wallets []WalletData, id string) bool {
 	return false
 }
 
-// freeWalletName returns name, or the first free "walletN" when another wallet
-// has that name.
+// freeWalletName returns name, or the first free "walletN" when name is blank
+// or another wallet has it.
 func freeWalletName(name string, wallets []WalletData) string {
-	taken := func(candidate string) bool {
-		for i := range wallets {
-			if strings.EqualFold(strings.TrimSpace(wallets[i].Name), strings.TrimSpace(candidate)) {
-				return true
-			}
-		}
-		return false
-	}
-	if strings.TrimSpace(name) != "" && !taken(name) {
-		return name
+	if strings.TrimSpace(name) != "" && !walletNameTaken(name, wallets, "") {
+		return strings.TrimSpace(name)
 	}
 	for i := 1; ; i++ {
 		candidate := fmt.Sprintf("wallet%d", i)
-		if !taken(candidate) {
+		if !walletNameTaken(candidate, wallets, "") {
 			return candidate
 		}
 	}
+}
+
+// walletNameTaken reports whether a wallet other than exceptID has name,
+// trimmed and case-folded.
+func walletNameTaken(name string, wallets []WalletData, exceptID string) bool {
+	return lo.ContainsBy(wallets, func(w WalletData) bool {
+		return w.ID != exceptID && strings.EqualFold(strings.TrimSpace(w.Name), strings.TrimSpace(name))
+	})
 }
