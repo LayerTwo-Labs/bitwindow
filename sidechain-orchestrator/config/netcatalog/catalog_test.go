@@ -192,7 +192,7 @@ func TestFillFromEmbeddedKeepsThePublishedForkParentHash(t *testing.T) {
 func TestEmbeddedCatalogPublishesTheForkParentHash(t *testing.T) {
 	live := EmbeddedECashID()
 	for _, entry := range Embedded().Networks {
-		if entry.Family != FamilyECash || entry.ID == live {
+		if !entry.IsECashFork() || entry.ID == live {
 			continue
 		}
 		if len(entry.ForkParentHash) != 64 {
@@ -511,4 +511,20 @@ func TestEndpointsReadBothForms(t *testing.T) {
 	}
 	var e Endpoints
 	require.Error(t, json.Unmarshal([]byte(`"https://a.example"`), &e))
+}
+
+func TestCurrentECashSkipsASignetEntry(t *testing.T) {
+	c := Catalog{Networks: []Network{
+		{ID: "betanet", Family: FamilyECash, Chain: "main"},
+		{ID: "ecash", Family: FamilyECash},
+		{ID: "signet", Family: FamilyECash, Chain: "signet"},
+	}}
+	live, ok := c.CurrentECash()
+	require.True(t, ok)
+	require.Equal(t, "ecash", live.ID)
+
+	only := Catalog{Networks: []Network{{ID: "signet", Family: FamilyECash, Chain: "signet"}}}
+	_, ok = only.CurrentECash()
+	require.False(t, ok)
+	require.Empty(t, only.ECashID())
 }

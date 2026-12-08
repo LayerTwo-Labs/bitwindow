@@ -250,3 +250,33 @@ func TestRunningECashIDKeepsAConfNetworkTheCatalogDropped(t *testing.T) {
 	}}
 	require.Equal(t, "drynet4", o.RunningECashID(trimmed))
 }
+
+// eCash Signet is in the eCash family, but it runs chain signet. It takes the
+// signet slot, so a pick is a plain network change and no eCash fork switch.
+func TestListNetworksPutsECashSignetInTheSignetSlot(t *testing.T) {
+	o := newTestOrchestrator(t)
+	o.adoptCatalog(netcatalog.Catalog{Networks: []netcatalog.Network{
+		{ID: "bitcoin", Family: "bitcoin", Chain: "main", DisplayName: "Bitcoin"},
+		{ID: "betanet", Family: netcatalog.FamilyECash, Chain: "main", DisplayName: "Betanet", ForkHeight: 967680},
+		{ID: "ecash", Family: netcatalog.FamilyECash, Chain: "main", DisplayName: "eCash", ForkHeight: 973728},
+		{ID: "signet", Family: netcatalog.FamilyECash, Chain: "signet", DisplayName: "eCash Signet"},
+	}}, "ecash")
+
+	slots := map[string]config.Network{}
+	for _, opt := range o.ListNetworks() {
+		slots[opt.ID] = opt.Network
+	}
+	require.Equal(t, config.NetworkSignet, slots["signet"])
+	require.Equal(t, config.NetworkECash, slots["ecash"])
+
+	slot, ok := o.NetworkForOption("signet")
+	require.True(t, ok)
+	require.Equal(t, config.NetworkSignet, slot)
+
+	o.mu.RLock()
+	require.Equal(t, "ecash", o.Catalog.ECashID())
+	o.mu.RUnlock()
+
+	_, err := o.PlanECashSwitch("signet")
+	require.ErrorContains(t, err, "not an eCash network")
+}

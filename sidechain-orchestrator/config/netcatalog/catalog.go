@@ -210,6 +210,12 @@ type Backend struct {
 	Label    string `json:"label"`
 }
 
+// IsECashFork reports whether the entry is an eCash fork of BTC mainnet. An
+// eCash entry on another chain, such as eCash Signet, runs in that chain's slot.
+func (n Network) IsECashFork() bool {
+	return n.Family == FamilyECash && (n.Chain == "" || n.Chain == "main")
+}
+
 // ByFamily returns the network for a family, and whether one was found.
 func (c Catalog) ByFamily(family string) (Network, bool) {
 	for _, n := range c.Networks {
@@ -245,14 +251,14 @@ func (c Catalog) ForNetwork(network string) (Network, bool) {
 	}
 }
 
-// CurrentECash returns the live eCash network. The document lists the eCash
-// networks from oldest to newest, so the last one is live. Document order — not
+// CurrentECash returns the live eCash fork. The document lists the eCash
+// forks from oldest to newest, so the last one is live. Document order — not
 // the id — decides.
 func (c Catalog) CurrentECash() (Network, bool) {
 	var live Network
 	found := false
 	for _, n := range c.Networks {
-		if n.Family == FamilyECash {
+		if n.IsECashFork() {
 			live, found = n, true
 		}
 	}

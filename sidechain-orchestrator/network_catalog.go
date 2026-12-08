@@ -399,14 +399,13 @@ func (o *Orchestrator) adoptCatalogRows(c netcatalog.Catalog, id string) {
 	// Fork heights ride along in the catalog, so a new eCash network — and the
 	// real fork — activate without a release.
 	for _, n := range c.Networks {
-		// An eCash id names no network, so writing it as one would stamp its
-		// values onto signet, which is what NetworkFromString falls back to.
-		if net, ok := config.LookupNetwork(n.ID); ok {
+		// The eCash slot takes the values of the resolved entry only, below.
+		if net, ok := config.NetworkForCatalogEntry(n); ok && net != config.NetworkECash {
 			config.SetForkHeight(net, n.ForkHeight)
 			config.SetNetworkDisplayName(net, n.DisplayName)
 			config.SetNetworkEndpoints(net, n)
 		}
-		if n.Family == netcatalog.FamilyECash {
+		if n.IsECashFork() {
 			config.SetECashPeer(n.ID, n.P2P.Address)
 		}
 	}
@@ -642,7 +641,7 @@ func (o *Orchestrator) ListNetworks() []NetworkOption {
 		if n.MigrationOnly {
 			continue
 		}
-		slot, ok := config.NetworkForCatalogEntry(n.ID, n.Family)
+		slot, ok := config.NetworkForCatalogEntry(n)
 		if !ok {
 			continue
 		}
@@ -672,7 +671,7 @@ func (o *Orchestrator) RemoteEnforcerNetworks() []string {
 		if n.MigrationOnly || n.Services.Enforcer.URL() == "" {
 			continue
 		}
-		if _, ok := config.NetworkForCatalogEntry(n.ID, n.Family); !ok {
+		if _, ok := config.NetworkForCatalogEntry(n); !ok {
 			continue
 		}
 		names = append(names, n.DisplayName)
@@ -687,8 +686,13 @@ func (o *Orchestrator) NetworkForOption(id string) (config.Network, bool) {
 	o.mu.RLock()
 	cat := o.Catalog
 	o.mu.RUnlock()
+	return catalogSlot(cat, id)
+}
+
+// catalogSlot resolves a catalog id, or a bare slot name, to the slot it runs in.
+func catalogSlot(cat netcatalog.Catalog, id string) (config.Network, bool) {
 	if entry, ok := cat.ByID(id); ok {
-		return config.NetworkForCatalogEntry(entry.ID, entry.Family)
+		return config.NetworkForCatalogEntry(entry)
 	}
 	return config.LookupNetwork(id)
 }
