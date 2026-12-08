@@ -152,7 +152,7 @@ class HostedChainView extends StatelessWidget {
           viewModelBuilder: () => HostedChainViewModel(module),
           builder: (context, model, _) {
             final onParentChain = index.parentChainTabs.contains(tabsRouter.activeIndex);
-            final page = model.idle && !onParentChain ? ChainStoppedCard(model: model) : child;
+            final page = !model.running && !onParentChain ? ChainStoppedCard(model: model) : child;
             final view = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -177,7 +177,7 @@ class HostedChainView extends StatelessWidget {
                     module: module,
                     activeIndex: tabsRouter.activeIndex,
                     onSelect: tabsRouter.setActiveIndex,
-                    chainTabsEnabled: !model.idle,
+                    chainTabsEnabled: model.running,
                     trailing: phone ? const [] : [SailRowMenuButton(items: () => chainMenuItems(context, model))],
                   ),
                 ),
@@ -357,6 +357,28 @@ class ChainStoppedCard extends StatelessWidget {
     final tabList = '${tabs.sublist(0, tabs.length - 1).join(', ')} and ${tabs.last}';
     final downloaded = model.chain.isDownloaded;
     final update = downloaded && model.chain.updateAvailable;
+    final logs = SailButton(label: 'View logs', variant: ButtonVariant.link, onPressed: () async => model.viewLogs());
+
+    if (model.starting) {
+      return Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.all(SailStyleValues.padding12),
+          child: SailCard(
+            key: const ValueKey('chain_starting'),
+            title: '$name is starting',
+            subtitle: 'You can use $tabList when $name runs.',
+            child: Row(
+              children: [
+                const SizedBox.square(dimension: 16, child: LoadingIndicator()),
+                const SizedBox(width: SailStyleValues.padding12),
+                logs,
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Align(
       alignment: Alignment.topCenter,
@@ -388,8 +410,7 @@ class ChainStoppedCard extends StatelessWidget {
                   variant: update ? ButtonVariant.outline : ButtonVariant.primary,
                   onPressed: _showError(context, 'start', model.start),
                 ),
-              if (downloaded)
-                SailButton(label: 'View logs', variant: ButtonVariant.link, onPressed: () async => model.viewLogs()),
+              if (downloaded) logs,
             ],
           ),
         ),
@@ -643,9 +664,11 @@ class HostedChainViewModel extends BaseViewModel {
   final SidechainBalanceProvider _balance = GetIt.I.get<SidechainBalanceProvider>();
   final FormatterProvider _formatter = GetIt.I.get<FormatterProvider>();
   final SidechainProvider _slots = GetIt.I.get<SidechainProvider>();
+  final SidechainRPC _rpc = GetIt.I.get<SidechainRPC>();
 
   HostedChainViewModel(this.module) {
     _binaries.addListener(notifyListeners);
+    _rpc.addListener(notifyListeners);
     _balance.addListener(notifyListeners);
     _formatter.addListener(notifyListeners);
     _slots.addListener(notifyListeners);
@@ -716,6 +739,7 @@ class HostedChainViewModel extends BaseViewModel {
   @override
   void dispose() {
     _binaries.removeListener(notifyListeners);
+    _rpc.removeListener(notifyListeners);
     _balance.removeListener(notifyListeners);
     _formatter.removeListener(notifyListeners);
     _slots.removeListener(notifyListeners);

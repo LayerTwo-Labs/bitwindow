@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/mocks/mocks.dart';
 
 import 'test_utils.dart';
 
@@ -93,6 +94,7 @@ void main() {
     GetIt.I.registerSingleton<BinaryProvider>(binaries);
     GetIt.I.registerSingleton<SidechainBalanceProvider>(_Balance());
     GetIt.I.registerSingleton<SidechainProvider>(_Slots());
+    GetIt.I.registerSingleton<SidechainRPC>(MockThunderRPC());
     await registerTestDependencies();
   });
 

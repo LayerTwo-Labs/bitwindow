@@ -473,6 +473,31 @@ void main() {
       expect(tester.widget<SailButton>(find.widgetWithText(SailButton, 'View logs')).variant, ButtonVariant.link);
     });
 
+    testWidgets('a chain that starts shows the starting card, not the homepage, until it runs', (tester) async {
+      run(false);
+      installThunder(updateAvailable: false);
+      final router = await pumpHost(tester);
+      await openThunder(tester, router);
+      expect(find.byKey(const ValueKey('chain_stopped_start')), findsOneWidget);
+
+      (GetIt.I.get<ThunderRPC>() as MockThunderRPC).setInitializing(true);
+      await tester.pump();
+
+      expect(find.text('Thunder is starting'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chain_stopped_start')), findsNothing);
+      expect(find.widgetWithText(SailButton, 'View logs'), findsOneWidget);
+      expect(tester.widget<ChainTab>(find.widgetWithText(ChainTab, 'Home')).onTap, isNull);
+
+      (GetIt.I.get<ThunderRPC>() as MockThunderRPC).setInitializing(false);
+      run(true);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Thunder is starting'), findsNothing);
+      expect(find.byKey(const ValueKey('chain_stopped_start')), findsNothing);
+      expect(tester.widget<ChainTab>(find.widgetWithText(ChainTab, 'Home')).onTap, isNotNull);
+    });
+
     testWidgets('a stopped chain with an update offers Update first, as the primary button', (tester) async {
       run(false);
       installThunder(updateAvailable: true);
