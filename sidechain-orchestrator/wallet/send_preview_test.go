@@ -298,6 +298,9 @@ func fixedFeePreviewFixture(t *testing.T) (*CoreBackend, *fakeBitcoind, string) 
 	fake.handle("getaddressinfo", func(bitcoindCall) (any, string) { return map[string]any{}, "" })
 	fake.handle("gettransaction", func(bitcoindCall) (any, string) { return map[string]any{}, "" })
 	fake.handle("getrawchangeaddress", func(bitcoindCall) (any, string) { return p2wpkhAddr(t, fixedKey(0x99), net), "" })
+	fake.handle("getmempoolinfo", func(bitcoindCall) (any, string) {
+		return map[string]any{"mempoolminfee": 0.00001, "minrelaytxfee": 0.00001}, ""
+	})
 	fake.handle("createrawtransaction", func(c bitcoindCall) (any, string) {
 		var inputs []RawInput
 		require.NoError(t, json.Unmarshal(c.Params[0], &inputs))
@@ -321,6 +324,28 @@ func fixedFeePreviewFixture(t *testing.T) (*CoreBackend, *fakeBitcoind, string) 
 		return hex.EncodeToString(buf.Bytes()), ""
 	})
 	return backend, fake, coreID
+}
+
+func TestCoreBackendPreviewSendRefusesASendNodesDoNotRelay(t *testing.T) {
+	to := p2wpkhAddr(t, fixedKey(0x88), &chaincfg.RegressionNetParams)
+	for _, tc := range []struct {
+		name    string
+		sats    int64
+		fee     int64
+		wantErr string
+	}{
+		{"dust payment", 1, 1_000, "Nodes relay a payment of 294 sats or more."},
+		{"fee below the relay floor", 50_000, 50, "Nodes relay a fee of 1.00 sat/vB or more"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			backend, _, coreID := fixedFeePreviewFixture(t)
+			_, err := backend.PreviewSend(context.Background(), coreID, SendRequest{
+				DestinationsSats: map[string]int64{to: tc.sats},
+				FixedFeeSats:     tc.fee,
+			})
+			require.ErrorContains(t, err, tc.wantErr)
+		})
+	}
 }
 
 func TestCoreBackendPreviewSendBuildsAFixedFee(t *testing.T) {

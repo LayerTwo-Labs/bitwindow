@@ -228,9 +228,49 @@ func (p *CoreBackend) PreviewSend(ctx context.Context, walletID string, req Send
 	if err != nil {
 		return nil, err
 	}
-	return &SendPreview{
+	preview := &SendPreview{
 		FeeSats: int64(math.Round(funded.Fee * 1e8)), VsizeVBytes: vsize, Inputs: spent, Outputs: outs,
-	}, nil
+	}
+	floor := 0.0
+	if req.FixedFeeSats > 0 {
+		if floor, err = p.rpc.MempoolMinFeeRate(ctx); err != nil {
+			return nil, fmt.Errorf("read the relay fee floor: %w", err)
+		}
+	}
+	if err := checkRelayable(preview, req, floor, p.net()); err != nil {
+		return nil, err
+	}
+	return preview, nil
+}
+
+// checkRelayable refuses a send that nodes do not relay: a payment below dust,
+// or a fixed fee below floorSatPerVB or above the broadcast limit. Core funding
+// and the electrum fee rate already keep a rate send inside that range.
+func checkRelayable(preview *SendPreview, req SendRequest, floorSatPerVB float64, net *chaincfg.Params) error {
+	for _, out := range preview.Outputs {
+		if out.IsChange || out.Address == "" {
+			continue
+		}
+		if minimum := dustThreshold(addressKind(out.Address, net)); out.AmountSats < minimum {
+			return connect.Errorf(connect.CodeInvalidArgument,
+				"the payment to %s is %d sats. Nodes relay a payment of %d sats or more.", out.Address, out.AmountSats, minimum)
+		}
+	}
+	if req.FixedFeeSats <= 0 || preview.VsizeVBytes <= 0 {
+		return nil
+	}
+	rate := float64(preview.FeeSats) / float64(preview.VsizeVBytes)
+	if rate < floorSatPerVB {
+		return connect.Errorf(connect.CodeInvalidArgument,
+			"the fee of %d sats is %.2f sat/vB. Nodes relay a fee of %.2f sat/vB or more, %d sats for this send.",
+			preview.FeeSats, rate, floorSatPerVB, int64(math.Ceil(floorSatPerVB*float64(preview.VsizeVBytes))))
+	}
+	if preview.FeeSats > MaxFeeSats || rate > MaxFeeRateSatPerVB {
+		return connect.Errorf(connect.CodeInvalidArgument,
+			"the fee of %d sats is %.0f sat/vB. The wallet broadcasts a fee of at most %d sats and %d sat/vB.",
+			preview.FeeSats, rate, MaxFeeSats, MaxFeeRateSatPerVB)
+	}
+	return nil
 }
 
 // PreviewSend builds the send as Send does, at req's fee rate or fixed fee, and
@@ -284,5 +324,9 @@ func (p *ElectrumBackend) PreviewSend(ctx context.Context, walletID string, req 
 	if err != nil {
 		return nil, err
 	}
-	return &SendPreview{FeeSats: feeSats, VsizeVBytes: vsize, Inputs: spent, Outputs: outs}, nil
+	preview := &SendPreview{FeeSats: feeSats, VsizeVBytes: vsize, Inputs: spent, Outputs: outs}
+	if err := checkRelayable(preview, req, minRelayFeeRate, p.params()); err != nil {
+		return nil, err
+	}
+	return preview, nil
 }
