@@ -306,8 +306,8 @@ String feeTargetLabel(int? confTarget) => switch (confTarget) {
 };
 
 /// The fee target the send shows after an estimate for [confTarget] with
-/// [estimate]. A null target is a fee the user types: the node gave no rate,
-/// or the estimate failed with [error].
+/// [estimate]. With no rate, [error] tells why: the backend has no estimate,
+/// or the estimate failed.
 Future<({int? confTarget, double? satPerVByte, String? error})> estimateFeeTarget(
   int confTarget,
   Future<double?> Function(int confTarget) estimate,
@@ -315,7 +315,11 @@ Future<({int? confTarget, double? satPerVByte, String? error})> estimateFeeTarge
   try {
     final satPerVByte = await estimate(confTarget);
     if (satPerVByte == null) {
-      return (confTarget: null, satPerVByte: null, error: null);
+      return (
+        confTarget: null,
+        satPerVByte: null,
+        error: 'No fee estimate for ${feeTargetLabel(confTarget).toLowerCase()} yet. Select Custom to type the fee.',
+      );
     }
     return (confTarget: confTarget, satPerVByte: satPerVByte, error: null);
   } catch (error) {
@@ -2093,8 +2097,8 @@ class SendPageViewModel extends BaseViewModel {
     }
   }
 
-  /// Prices the fee for a confirmation in [confTarget] blocks. A failed
-  /// estimate keeps the target with no rate, so no send goes out until an estimate succeeds.
+  /// Prices the fee for a confirmation in [confTarget] blocks. A failed or
+  /// missing estimate keeps the target with no rate, so no send goes out until an estimate succeeds.
   Future<void> selectFeeTarget(int confTarget) => _feeTargetEstimate = _estimateFeeTarget(confTarget);
 
   Future<void> _estimateFeeTarget(int confTarget) async {
@@ -2113,14 +2117,10 @@ class SendPageViewModel extends BaseViewModel {
       notifyListeners();
       return;
     }
-    if (estimate.error case final error?) {
-      selectedConfTarget = confTarget;
-      feeTargetError = error;
-      clearFeeEstimate();
-      notifyListeners();
-      return;
-    }
-    selectCustomFee();
+    selectedConfTarget = confTarget;
+    feeTargetError = estimate.error;
+    clearFeeEstimate();
+    notifyListeners();
   }
 
   int _feeTargetRequest = 0;

@@ -14,12 +14,12 @@ void main() {
       expect(estimate.error, isNull);
     });
 
-    test('falls back to a typed fee when the node has no rate', () async {
+    test('tells why when the node has no rate', () async {
       final estimate = await estimateFeeTarget(1, (_) async => null);
 
       expect(estimate.confTarget, isNull);
       expect(estimate.satPerVByte, isNull);
-      expect(estimate.error, isNull);
+      expect(estimate.error, 'No fee estimate for next block yet. Select Custom to type the fee.');
     });
 
     test('falls back to a typed fee when the estimate fails', () async {
