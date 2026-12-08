@@ -30,6 +30,36 @@ String? consolidationBlockReason(WalletData? wallet) {
   return null;
 }
 
+/// "1 coin" or "[count] coins".
+String coinCountText(int count) => count == 1 ? '1 coin' : '$count coins';
+
+/// One note for each reason [plan] leaves a selected coin out.
+List<String> consolidationSkipNotes(ConsolidationPlan plan) => [
+  for (final reason in ConsolidationSkipReason.values)
+    if (plan.skippedFor(reason).length case final count when count > 0) _skipNote(reason, count),
+];
+
+String _skipNote(ConsolidationSkipReason reason, int count) {
+  final one = count == 1;
+  switch (reason) {
+    case ConsolidationSkipReason.frozen:
+      return one ? '1 coin is frozen. The plan leaves it out.' : '$count coins are frozen. The plan leaves them out.';
+    case ConsolidationSkipReason.tooSmall:
+      return one
+          ? '1 coin is worth less than the fee to spend it. The plan leaves it out.'
+          : '$count coins are worth less than the fee to spend them. The plan leaves them out.';
+    case ConsolidationSkipReason.unknownSize:
+      return one
+          ? '1 coin carries a script BitWindow cannot size. '
+                'A transaction that holds it could pass the size limit, so the plan leaves it out.'
+          : '$count coins carry a script BitWindow cannot size. '
+                'A transaction that holds them could pass the size limit, so the plan leaves them out.';
+    case ConsolidationSkipReason.alone:
+      return 'The plan leaves out ${coinCountText(count)}, because no other selected coin can merge with '
+          '${one ? 'it' : 'them'}. Select one more coin.';
+  }
+}
+
 /// What the table selects before the user ticks a single coin.
 enum _SelectionBase { limit, all, none }
 
@@ -298,13 +328,19 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
           ),
           if (phone) ...[
             SailText.primary15(_formatter.formatSats(_limitSats), bold: true),
-            SailText.secondary12('${belowLimit.length} coins are below the limit'),
+            SailText.secondary12(
+              '${coinCountText(belowLimit.length)} ${belowLimit.length == 1 ? 'is' : 'are'} below the limit',
+            ),
             SailText.secondary12(_formatter.formatSats(belowSats)),
           ] else
             SailRow(
               spacing: SailStyleValues.padding12,
               children: [
-                Expanded(child: SailText.secondary12('${belowLimit.length} coins are below the limit')),
+                Expanded(
+                  child: SailText.secondary12(
+                    '${coinCountText(belowLimit.length)} ${belowLimit.length == 1 ? 'is' : 'are'} below the limit',
+                  ),
+                ),
                 SailText.secondary12(_formatter.formatSats(belowSats)),
               ],
             ),
@@ -428,22 +464,15 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
     );
   }
 
-  List<String> _planNotes(ConsolidationPlan plan) {
-    final tooSmall = plan.skippedFor(ConsolidationSkipReason.tooSmall).length;
-    final unknownSize = plan.skippedFor(ConsolidationSkipReason.unknownSize).length;
-    return [
-      'A new address for each transaction. Every address belongs to this wallet.',
-      'A transaction stops at $consolidationTargetVbytes vB, below the $maxStandardTxVbytes vB standard limit. '
-          'A legacy coin takes more space than a taproot coin, so the size caps a transaction, not the coin count.',
-      'BitWindow freezes each coin until its transaction confirms. '
-          'The wallet holds ${_coinsAfter(plan)} coins after this run. '
-          'Run the flow again to merge them further.',
-      if (tooSmall > 0) '$tooSmall coins are worth less than the fee to spend them. The plan leaves them out.',
-      if (unknownSize > 0)
-        '$unknownSize coins carry a script BitWindow cannot size. '
-            'A transaction that holds them could pass the size limit, so the plan leaves them out.',
-    ];
-  }
+  List<String> _planNotes(ConsolidationPlan plan) => [
+    'A new address for each transaction. Every address belongs to this wallet.',
+    'A transaction stops at $consolidationTargetVbytes vB, below the $maxStandardTxVbytes vB standard limit. '
+        'A legacy coin takes more space than a taproot coin, so the size caps a transaction, not the coin count.',
+    'BitWindow freezes each coin until its transaction confirms. '
+        'The wallet holds ${coinCountText(_coinsAfter(plan))} after this run. '
+        'Run the flow again to merge them further.',
+    ...consolidationSkipNotes(plan),
+  ];
 
   Widget _planCard() {
     final plan = _plan;
