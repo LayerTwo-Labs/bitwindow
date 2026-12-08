@@ -1896,8 +1896,11 @@ func (x *WithdrawalBundle) GetWithdrawals() []*Withdrawal {
 }
 
 type GetWithdrawalsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Chain         string                 `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Chain string                 `protobuf:"bytes,1,opt,name=chain,proto3" json:"chain,omitempty"`
+	// m6id names a bundle the mainchain holds, in the byte order the enforcer
+	// sends. Empty reads the bundle the chain proposes.
+	M6Id          string `protobuf:"bytes,2,opt,name=m6id,proto3" json:"m6id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1935,6 +1938,13 @@ func (*GetWithdrawalsRequest) Descriptor() ([]byte, []int) {
 func (x *GetWithdrawalsRequest) GetChain() string {
 	if x != nil {
 		return x.Chain
+	}
+	return ""
+}
+
+func (x *GetWithdrawalsRequest) GetM6Id() string {
+	if x != nil {
+		return x.M6Id
 	}
 	return ""
 }
@@ -2154,9 +2164,10 @@ const file_explorer_v1_explorer_proto_rawDesc = "" +
 	"\ftotal_weight\x18\x06 \x01(\rR\vtotalWeight\x12\x1d\n" +
 	"\n" +
 	"max_weight\x18\a \x01(\rR\tmaxWeight\x129\n" +
-	"\vwithdrawals\x18\b \x03(\v2\x17.explorer.v1.WithdrawalR\vwithdrawals\"-\n" +
+	"\vwithdrawals\x18\b \x03(\v2\x17.explorer.v1.WithdrawalR\vwithdrawals\"A\n" +
 	"\x15GetWithdrawalsRequest\x12\x14\n" +
-	"\x05chain\x18\x01 \x01(\tR\x05chain\"}\n" +
+	"\x05chain\x18\x01 \x01(\tR\x05chain\x12\x12\n" +
+	"\x04m6id\x18\x02 \x01(\tR\x04m6id\"}\n" +
 	"\x16GetWithdrawalsResponse\x125\n" +
 	"\x06bundle\x18\x01 \x01(\v2\x1d.explorer.v1.WithdrawalBundleR\x06bundle\x12,\n" +
 	"\x12last_failed_height\x18\x02 \x01(\rR\x10lastFailedHeight*V\n" +

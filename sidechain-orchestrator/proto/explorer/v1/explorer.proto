@@ -283,6 +283,9 @@ message WithdrawalBundle {
 
 message GetWithdrawalsRequest {
   string chain = 1;
+  // m6id names a bundle the mainchain holds, in the byte order the enforcer
+  // sends. Empty reads the bundle the chain proposes.
+  string m6id = 2;
 }
 
 message GetWithdrawalsResponse {
