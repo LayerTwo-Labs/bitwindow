@@ -396,12 +396,22 @@ void main() {
         expect(model.estimatedSatPerVByte, 2.5);
       });
 
-      testWidgets('no estimate of the wallet backend asks for a typed fee', (tester) async {
+      testWidgets('no estimate of the wallet backend keeps the target and sends nothing', (tester) async {
         orchestrator.wallet.estimateError = null;
-        await model.selectFeeTarget(1);
+        await model.selectFeeTarget(3);
+        model.recipients.single.addressController.text = address;
+        model.recipients.single.amountController.text = '0.00013';
+        await tester.pumpWidget(const SizedBox());
 
-        expect(model.customFee, isTrue);
-        expect(model.feeTargetError, isNull);
+        expect(model.selectedConfTarget, 3);
+        expect(model.feeFailed, isTrue);
+        expect(model.shownError, 'No fee estimate for 3 blocks yet. Select Custom to type the fee.');
+
+        final psbt = await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox)));
+
+        expect(psbt, isNull);
+        expect(orchestrator.wallet.psbtDestinations, isNull);
+        expect(orchestrator.wallet.previewFixedFees, isEmpty);
       });
 
       testWidgets('estimates again on a new block', (tester) async {
