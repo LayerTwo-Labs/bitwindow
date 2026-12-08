@@ -33,3 +33,36 @@ func TestUpdateWalletMetadataCodes(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, connect.CodeInternal, connect.CodeOf(err))
 }
+
+func TestUpdateWalletMetadataRefusesABlankOrTakenName(t *testing.T) {
+	svc := wallet.NewService(t.TempDir(), zerolog.New(zerolog.NewTestWriter(t)))
+	require.NoError(t, svc.Init())
+	t.Cleanup(func() { svc.Close() })
+	alpha, err := svc.GenerateWallet("Alpha", "", "", nil)
+	require.NoError(t, err)
+	beta, err := svc.GenerateWallet("Beta", "", "", nil)
+	require.NoError(t, err)
+	h := NewWalletHandler(svc)
+	ctx := context.Background()
+
+	_, err = h.UpdateWalletMetadata(ctx, &pb.UpdateWalletMetadataRequest{WalletId: beta.ID, Name: "   "})
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+
+	_, err = h.UpdateWalletMetadata(ctx, &pb.UpdateWalletMetadataRequest{WalletId: beta.ID, Name: " alpha "})
+	assert.Equal(t, connect.CodeAlreadyExists, connect.CodeOf(err))
+
+	names := func() []string {
+		var out []string
+		for _, w := range svc.ListWallets() {
+			out = append(out, w.Name)
+		}
+		return out
+	}
+	assert.Equal(t, []string{"Alpha", "Beta"}, names())
+
+	_, err = h.UpdateWalletMetadata(ctx, &pb.UpdateWalletMetadataRequest{WalletId: alpha.ID, Name: " ALPHA "})
+	require.NoError(t, err)
+	_, err = h.UpdateWalletMetadata(ctx, &pb.UpdateWalletMetadataRequest{WalletId: beta.ID, Name: "Gamma"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"ALPHA", "Gamma"}, names())
+}

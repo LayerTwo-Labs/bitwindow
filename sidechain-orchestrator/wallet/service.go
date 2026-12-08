@@ -798,8 +798,7 @@ func (s *Service) CreateBitcoinCoreWallet(name string, gradientJSON json.RawMess
 	if err != nil {
 		return err
 	}
-	// Update with user-selected gradient
-	return s.UpdateWalletMetadata(wallet.ID, name, gradientJSON)
+	return s.UpdateWalletMetadata(wallet.ID, wallet.Name, gradientJSON)
 }
 
 // CreateElectrumWallet creates an electrum wallet — chain data comes from a
@@ -836,7 +835,7 @@ func (s *Service) CreateElectrumWallet(name string, gradient json.RawMessage, sl
 	}
 
 	if len(gradient) > 0 {
-		if err := s.UpdateWalletMetadata(wallet.ID, name, gradient); err != nil {
+		if err := s.UpdateWalletMetadata(wallet.ID, wallet.Name, gradient); err != nil {
 			return nil, err
 		}
 	}
@@ -930,7 +929,7 @@ func (s *Service) storeDescriptorWallet(name string, gradient json.RawMessage, x
 		L1:         L1Wallet{Mnemonic: ""},
 		Sidechains: []SidechainWallet{},
 		ID:         walletID,
-		Name:       name,
+		Name:       freeWalletName(name, s.wallets),
 		Gradient:   gradient,
 		CreatedAt:  time.Now(),
 		WalletType: walletType,
@@ -995,7 +994,7 @@ func (s *Service) CreateMultisig(
 		L1:         L1Wallet{Mnemonic: ""},
 		Sidechains: []SidechainWallet{},
 		ID:         walletID,
-		Name:       name,
+		Name:       freeWalletName(name, s.wallets),
 		Gradient:   gradient,
 		CreatedAt:  time.Now(),
 		WalletType: walletType,
@@ -1168,6 +1167,7 @@ func (s *Service) generateWalletOfType(name, customMnemonic, passphrase string, 
 	// deterministic visual via WalletGradient.fromWalletId; storing a stub
 	// like {"background_svg":""} would round-trip as an unrenderable avatar.
 	wallet.ID = generateWalletID()
+	wallet.Name = freeWalletName(wallet.Name, s.wallets)
 	wallet.CreatedAt = time.Now()
 	// Core scans a seed from its birth, so a seed minted here starts its scan
 	// at the mint.
@@ -1584,8 +1584,18 @@ func (s *Service) UpdateWalletMetadata(walletID, name string, gradientJSON json.
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return connect.Errorf(connect.CodeInvalidArgument, "a wallet needs a name")
+	}
+
 	for i, w := range s.wallets {
 		if w.ID == walletID {
+			// Two wallets that already share a name can still change their picture.
+			renamed := !strings.EqualFold(strings.TrimSpace(w.Name), name)
+			if renamed && walletNameTaken(name, s.wallets, walletID) {
+				return connect.Errorf(connect.CodeAlreadyExists, "another wallet is named %s", name)
+			}
 			s.wallets[i].Name = name
 			if len(gradientJSON) > 0 {
 				s.wallets[i].Gradient = gradientJSON
