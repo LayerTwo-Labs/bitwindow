@@ -127,6 +127,35 @@ Widget _history(List<String> amounts) {
   );
 }
 
+Widget _fees(List<String> fees) {
+  return MaterialApp(
+    home: SailTheme(
+      data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter),
+      child: Scaffold(
+        body: SizedBox(
+          width: 600,
+          height: 400,
+          child: SailTable(
+            getRowId: (index) => 'tx$index',
+            headerBuilder: (context) => const [
+              SailTableHeaderCell(name: 'Time'),
+              SailTableHeaderCell(name: 'Fee'),
+              SailTableHeaderCell(name: 'TxID'),
+            ],
+            rowBuilder: (context, index, selected) => [
+              const SailTableCell(value: '2026-12-08 06:29:24.000'),
+              SailTableCell(value: fees[index]),
+              SailTableCell(value: 'f6949e245a4399a955e30b99d3fc0350$index'),
+            ],
+            rowCount: fees.length,
+            drawGrid: false,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 double _renderedWidth(String text, double scale) {
   final painter = TextPainter(
     text: TextSpan(
@@ -248,5 +277,38 @@ void main() {
 
     expect(statusWidth(), dragged);
     expect(tester.getSize(_cell('+0.2000,0000')).width, greaterThanOrEqualTo(_renderedWidth('+0.2000,0000', 1) + 8));
+  });
+
+  testWidgets('a column grows for a wider value at the same row count', (tester) async {
+    await tester.pumpWidget(_fees(['141', '141']));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(_fees(['1120154', '141']));
+    await tester.pumpAndSettle();
+
+    final text = find.descendant(of: _cell('1120154'), matching: find.byType(RichText));
+    expect(tester.getSize(text).height, lessThan(20));
+    expect(tester.getSize(_cell('1120154')).width, greaterThanOrEqualTo(_renderedWidth('1120154', 1) + 24));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a column that grows keeps a width the user dragged', (tester) async {
+    await tester.pumpWidget(_fees(['141', '141']));
+    await tester.pumpAndSettle();
+
+    double timeWidth() =>
+        tester.getSize(find.ancestor(of: find.text('Time'), matching: find.byType(SailTableHeaderCell))).width;
+    final handle = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_ResizeHandle').first;
+    await tester.drag(handle, const Offset(40, 0));
+    await tester.pumpAndSettle();
+    final dragged = timeWidth();
+
+    await tester.pumpWidget(_fees(['1120154', '141']));
+    await tester.pumpAndSettle();
+
+    expect(timeWidth(), dragged);
+    final text = find.descendant(of: _cell('1120154'), matching: find.byType(RichText));
+    expect(tester.getSize(text).height, lessThan(20));
+    expect(tester.getSize(_cell('1120154')).width, greaterThanOrEqualTo(_renderedWidth('1120154', 1) + 24));
   });
 }
