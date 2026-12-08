@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -72,6 +73,21 @@ func dropRawBlockPublisher(config *BitcoinConfig) bool {
 		}
 	}
 	return changed
+}
+
+// applySignetCatalogValues writes the catalog's signet peer and challenge into
+// [signet]. It reports whether the challenge changed: the signet chain on disk
+// then belongs to another network.
+func applySignetCatalogValues(config *BitcoinConfig) bool {
+	if peer := SignetPeer(); peer != "" {
+		config.SetSetting("addnode", peer, "signet")
+	}
+	challenge := SignetChallenge()
+	if challenge == "" || config.GetSetting("signetchallenge", "signet") == challenge {
+		return false
+	}
+	config.SetSetting("signetchallenge", challenge, "signet")
+	return true
 }
 
 var bitcoinConfMigrations = []BitcoinConfMigration{
@@ -228,10 +244,16 @@ var bitcoinConfMigrations = []BitcoinConfMigration{
 			},
 		},
 	},
+	{
+		// The catalog moved signet to the eCash Signet challenge.
+		Version:       15,
+		Apply:         applySignetCatalogValues,
+		WipeChainData: []Network{NetworkSignet},
+	},
 }
 
 // BitcoinConfMigrationsVersion is the highest migration version.
-var BitcoinConfMigrationsVersion = 14
+var BitcoinConfMigrationsVersion = 15
 
 // RunBitcoinConfMigrations applies pending migrations to a BitcoinConfig.
 // Returns whether any migration was applied, plus the networks whose chain
@@ -261,7 +283,11 @@ func RunBitcoinConfMigrations(config *BitcoinConfig) (bool, []Network) {
 			}
 		}
 		if changed {
-			wipeNetworks = append(wipeNetworks, m.WipeChainData...)
+			for _, n := range m.WipeChainData {
+				if !slices.Contains(wipeNetworks, n) {
+					wipeNetworks = append(wipeNetworks, n)
+				}
+			}
 		}
 		config.ConfigVersion = m.Version
 		migrated = true

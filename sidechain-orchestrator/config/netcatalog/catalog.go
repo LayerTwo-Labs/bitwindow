@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -59,6 +60,10 @@ type Network struct {
 	Chain          string `json:"chain"`
 	NetworkMagic   string `json:"network_magic,omitempty"`
 	ForkParentHash string `json:"fork_parent_hash,omitempty"`
+
+	// SignetChallenge is the hex script a signet entry writes as
+	// signetchallenge. Empty for every other chain.
+	SignetChallenge string `json:"signet_challenge,omitempty"`
 
 	Currency struct {
 		Name   string `json:"name"`
@@ -534,6 +539,9 @@ func parse(raw []byte) (Catalog, error) {
 		}
 		if strings.ContainsFunc(n.P2P.Address, unsafeConfRune) {
 			return Catalog{}, fmt.Errorf("parse catalog: network %q p2p address %q is not valid", n.ID, n.P2P.Address)
+		}
+		if _, err := hex.DecodeString(n.SignetChallenge); err != nil {
+			return Catalog{}, fmt.Errorf("parse catalog: network %q signet challenge %q is not valid", n.ID, n.SignetChallenge)
 		}
 	}
 	return c, nil

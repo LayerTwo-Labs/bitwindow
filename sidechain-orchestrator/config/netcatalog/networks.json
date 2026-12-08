@@ -51,28 +51,38 @@
     },
     {
       "id": "signet",
-      "family": "bitcoin",
-      "display_name": "L2L Signet",
-      "description": "Bitcoin signet with Drivechain (BIP300/301) enforcement",
+      "family": "ecash",
+      "display_name": "eCash Signet",
+      "description": "eCash's signet, with Drivechain (BIP300/301) enforcement",
       "chain": "signet",
       "currency": {
-        "name": "Signet Bitcoin",
-        "ticker": "sBTC"
+        "name": "eCash",
+        "ticker": "ECX"
       },
-      "network_magic": "13182df0",
+      "network_magic": "855620c3",
+      "signet_challenge": "001442016c7be29dcc0f977f93e70fb5acccbb90bd2c",
       "fork_height": null,
       "backends": [
         {
           "kind": "esplora",
           "url": "https://esplora.signet.drivechain.info",
           "tls": true,
-          "label": "L2L Esplora"
+          "label": "electrs",
+          "priority": 0
         },
         {
           "kind": "electrum",
           "url": "ssl://node.signet.drivechain.info:50002",
           "tls": true,
-          "label": "Fulcrum"
+          "label": "Fulcrum",
+          "priority": 0
+        },
+        {
+          "kind": "electrum",
+          "url": "tcp://node.signet.drivechain.info:50001",
+          "tls": false,
+          "label": "Fulcrum",
+          "priority": 1
         }
       ],
       "explorer_tx_template": "https://explorer.signet.drivechain.info/tx/{txid}",
@@ -87,6 +97,11 @@
         "coinnews": {
           "url": "https://coinnews.signet.drivechain.info"
         },
+        "enforcer": [
+          {
+            "url": "https://enforcer.signet.drivechain.info"
+          }
+        ],
         "blockbook": {
           "url": null
         },
@@ -96,13 +111,14 @@
         },
         "fast_withdrawal": [
           {
-            "url": "https://fw1.signet.drivechain.info"
+            "url": "https://fast-withdrawals-aws.signet.ecash.ninja"
+          },
+          {
+            "url": "https://fast-withdrawals-gcp.signet.ecash.ninja"
           }
-        ],
-        "enforcer": [
-          { "url": "https://enforcer.signet.drivechain.info" }
         ]
       },
+      "mirror_domain": null,
       "p2p": {
         "address": "node.signet.drivechain.info:38333"
       },
@@ -135,8 +151,8 @@
           "slot": 9,
           "title": "Thunder",
           "description": "A sidechain with a large & growing blocksize, plus fraud proofs",
-          "image": "ghcr.io/layertwo-labs/thunder:sha-2ea74b0",
-          "version": "sha-2ea74b0",
+          "image": "ghcr.io/layertwo-labs/thunder:sha-9818efe",
+          "version": "v0.19.4",
           "p2p": {
             "address": "node.signet.drivechain.info:4009",
             "transport": "quic"

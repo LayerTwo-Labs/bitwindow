@@ -19,6 +19,9 @@ datadir=/vol/forknet-chain
 port=8300
 rpcport=18301
 drivechain=1
+
+[signet]
+signetchallenge=` + SignetChallenge() + `
 `)
 
 	migrated, wipe := RunBitcoinConfMigrations(config)
