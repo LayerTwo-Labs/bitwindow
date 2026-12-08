@@ -2072,7 +2072,8 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 	}
 	// Core's own bumpfee adds a coin when the change cannot pay the higher fee,
 	// so the change path holds even when the planner finds no room.
-	preview.AddsInputs = req.FeeFromVout == nil
+	keepOrder := keepsOutputOrder(outputs)
+	preview.AddsInputs = req.FeeFromVout == nil && !keepOrder
 
 	target, err := pickBumpFeeOutput(outputs, req.FeeFromVout)
 	if err != nil {
@@ -2081,7 +2082,7 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 	}
 	// A rebuild spends exactly what the transaction it replaces spends, so only
 	// the change path reaches Core's own coin selection.
-	preview.AddsInputs = target.IsChange
+	preview.AddsInputs = target.IsChange && !keepOrder
 	plan, err := planBumpFee(bumpTx, rate, target)
 	if err != nil {
 		preview.Reason = err.Error()
@@ -2137,10 +2138,10 @@ func (p *CoreBackend) BumpFee(ctx context.Context, walletID string, req BumpFeeR
 		}
 	}
 
-	// Core's bumpfee adds an output to a transaction that pays only change, so
-	// a planned replacement of one is built here, as the plan says.
+	// Core's bumpfee adds an output to a transaction that pays only change, and
+	// can move the outputs of a deposit, so those replacements are built here.
 	paysARecipient := lo.SomeBy(preview.Outputs, func(o BumpFeeOutput) bool { return !o.IsChange })
-	if preview.Plan == nil || (!plan.ReducesPayment && paysARecipient) {
+	if preview.Plan == nil || (!plan.ReducesPayment && paysARecipient && !keepsOutputOrder(preview.Outputs)) {
 		newTxID, err := p.rpc.BumpFee(ctx, name, req.TxID, rate)
 		if err != nil {
 			return nil, err
