@@ -43,6 +43,12 @@ on:
       - "coinshift/**"
       - "thunder_bridge/**"
       - ".github/workflows/build.yml"
+  workflow_dispatch:
+    inputs:
+      clients:
+        description: 'JSON list of the clients to build and release, e.g. ["thunder","bitwindow"]'
+        required: true
+        type: string
 
 env:
   GO_VERSION: "1.27"
@@ -54,18 +60,19 @@ jobs:
     if: github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'build') && (github.event.action != 'labeled' || github.event.label.name == 'build'))
     timeout-minutes: 5
     outputs:
-      thunder: ${{ steps.filter.outputs.thunder }}
-      truthcoin: ${{ steps.filter.outputs.truthcoin }}
-      photon: ${{ steps.filter.outputs.photon }}
-      bitnames: ${{ steps.filter.outputs.bitnames }}
-      bitassets: ${{ steps.filter.outputs.bitassets }}
-      zside: ${{ steps.filter.outputs.zside }}
-      coinshift: ${{ steps.filter.outputs.coinshift }}
-      bitwindow: ${{ steps.filter.outputs.bitwindow }}
+      thunder: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON(inputs.clients), 'thunder') || steps.filter.outputs.thunder }}
+      truthcoin: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON(inputs.clients), 'truthcoin') || steps.filter.outputs.truthcoin }}
+      photon: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON(inputs.clients), 'photon') || steps.filter.outputs.photon }}
+      bitnames: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON(inputs.clients), 'bitnames') || steps.filter.outputs.bitnames }}
+      bitassets: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON(inputs.clients), 'bitassets') || steps.filter.outputs.bitassets }}
+      zside: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON(inputs.clients), 'zside') || steps.filter.outputs.zside }}
+      coinshift: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON(inputs.clients), 'coinshift') || steps.filter.outputs.coinshift }}
+      bitwindow: ${{ github.event_name == 'workflow_dispatch' && contains(fromJSON(inputs.clients), 'bitwindow') || steps.filter.outputs.bitwindow }}
       build_all: ${{ steps.filter.outputs.build_all }}
     steps:
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v4
+        if: github.event_name != 'workflow_dispatch'
         id: filter
         with:
           filters: |
@@ -566,7 +573,7 @@ jobs:
     timeout-minutes: 20
     if: |
       always() &&
-      github.event_name == 'push' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       github.ref == 'refs/heads/master' &&
       github.repository_owner == 'LayerTwo-Labs'
     steps:
