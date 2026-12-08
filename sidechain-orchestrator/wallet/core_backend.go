@@ -2012,12 +2012,6 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 		preview.Reason = childReason(preview.Outputs)
 		return preview, tx, nil
 	}
-	// Core refuses to bump a transaction that does not signal BIP125.
-	if !signalsBip125(lo.Map(tx.Vin, func(in RawTxIn, _ int) int64 { return in.Sequence })) {
-		preview.Reason = "this transaction does not signal replacement, so no replacement can follow it"
-		return preview, tx, nil
-	}
-
 	// Core reports the fee of a transaction only when this wallet paid it. A
 	// transaction with no fee here spends inputs this wallet cannot sign, so it
 	// has no replacement to build.

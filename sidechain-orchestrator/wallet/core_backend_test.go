@@ -2342,9 +2342,9 @@ func testCoreSendSignalsBip125(t *testing.T, req func(dest string) SendRequest) 
 	}
 }
 
-// Core refuses to bump a transaction that does not signal replacement, so the
-// preview says so before the dialog offers one.
-func TestCoreBackendPreviewBumpFeeRefusesAFinalTransaction(t *testing.T) {
+// The node replaces a transaction that does not signal BIP125, so the preview
+// plans a bump of one.
+func TestCoreBackendPreviewBumpFeePlansAFinalTransaction(t *testing.T) {
 	backend, fake, coreID, paymentAddr, changeAddr := coreBumpFeeFixture(t)
 	fake.handle("getrawtransaction", func(c bitcoindCall) (any, string) {
 		if mustString(t, c.Params[0]) == coreBumpFundingTxid {
@@ -2367,9 +2367,10 @@ func TestCoreBackendPreviewBumpFeeRefusesAFinalTransaction(t *testing.T) {
 
 	preview, err := backend.PreviewBumpFee(context.Background(), coreID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
 	require.NoError(t, err)
-	assert.Nil(t, preview.Plan)
-	assert.False(t, preview.CanReplace)
-	assert.Contains(t, preview.Reason, "does not signal replacement")
+	assert.True(t, preview.CanReplace)
+	assert.Empty(t, preview.Reason)
+	require.NotNil(t, preview.Plan)
+	assert.Equal(t, int64(1500), preview.Plan.NewFeeSats)
 }
 
 // Core adds a coin when the change cannot pay the higher fee, so the change
