@@ -491,6 +491,22 @@ void main() {
       expect(find.text('62%'), findsOneWidget);
     });
 
+    testWidgets('in dark mode the line under Update available is orange, not the background color', (tester) async {
+      setUpChain(_thunder(updateAvailable: true));
+      await registerTestDependencies();
+      await GetIt.I.get<ClientSettings>().setValue(ThemeSetting(newValue: SailThemeValues.dark));
+      await pumpTable(tester);
+      await tester.pump();
+      await _captureTable(tester, 'update_link_dark');
+
+      final text = tester.widget<RichText>(
+        find.descendant(of: action('update'), matching: find.byType(RichText)),
+      );
+      final style = text.text.style!;
+      expect(style.decoration, TextDecoration.underline);
+      expect(style.decorationColor, SailTheme.of(tester.element(action('update'))).colors.orange);
+    });
+
     testWidgets('an update shows Update available in the status, and a click updates the chain', (tester) async {
       final binaries = setUpChain(_thunder(updateAvailable: true));
       await pumpTable(tester);
@@ -499,6 +515,8 @@ void main() {
       expect(update.label, 'Update available');
       expect(update.variant, ButtonVariant.link);
       expect(update.textColor, SailTheme.of(tester.element(action('update'))).colors.orange);
+      final label = tester.widget<Text>(find.descendant(of: action('update'), matching: find.text('Update available')));
+      expect(label.style?.decoration, TextDecoration.underline);
       expect(rowButtons(tester, 'Thunder').where((button) => button.label == 'Start'), hasLength(1));
       await tapAction(tester, 'update');
       expect(binaries.updated.single.type, BinaryType.BINARY_TYPE_THUNDER);
@@ -529,7 +547,7 @@ void main() {
         find.descendant(of: find.byType(SidechainIconTile).first, matching: find.byType(Container)).first,
       );
       final colors = SailTheme.of(tester.element(find.byType(SidechainIconTile).first)).colors;
-      expect((tile.decoration! as BoxDecoration).color, colors.backgroundSecondary);
+      expect((tile.decoration! as BoxDecoration).color, colors.secondaryButtonBackground);
     });
   });
 
