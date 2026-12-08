@@ -6402,6 +6402,99 @@ class CoreRawCallResponse extends $pb.GeneratedMessage {
   void clearResultJson() => $_clearField(1);
 }
 
+class ReportCoreCallRequest extends $pb.GeneratedMessage {
+  factory ReportCoreCallRequest({
+    $core.String? method,
+  }) {
+    final result = ReportCoreCallRequest._();
+    if (method != null) result.method = method;
+    return result;
+  }
+
+  ReportCoreCallRequest._();
+
+  factory ReportCoreCallRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReportCoreCallRequest()..mergeFromBuffer(data, registry);
+  factory ReportCoreCallRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReportCoreCallRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ReportCoreCallRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: ReportCoreCallRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'method')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReportCoreCallRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReportCoreCallRequest copyWith(void Function(ReportCoreCallRequest) updates) =>
+      super.copyWith((message) => updates(message as ReportCoreCallRequest)) as ReportCoreCallRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ReportCoreCallRequest() / ReportCoreCallRequest.new instead')
+  static ReportCoreCallRequest create() => ReportCoreCallRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ReportCoreCallRequest._();
+  @$core.override
+  ReportCoreCallRequest createEmptyInstance() => ReportCoreCallRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ReportCoreCallRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ReportCoreCallRequest>(ReportCoreCallRequest.$_createMessage);
+  static ReportCoreCallRequest? _defaultInstance;
+
+  /// bitcoind RPC method name (e.g. "abandontransaction").
+  @$pb.TagNumber(1)
+  $core.String get method => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set method($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMethod() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMethod() => $_clearField(1);
+}
+
+class ReportCoreCallResponse extends $pb.GeneratedMessage {
+  factory ReportCoreCallResponse() => ReportCoreCallResponse._();
+
+  ReportCoreCallResponse._();
+
+  factory ReportCoreCallResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReportCoreCallResponse()..mergeFromBuffer(data, registry);
+  factory ReportCoreCallResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReportCoreCallResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ReportCoreCallResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: ReportCoreCallResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReportCoreCallResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReportCoreCallResponse copyWith(void Function(ReportCoreCallResponse) updates) =>
+      super.copyWith((message) => updates(message as ReportCoreCallResponse)) as ReportCoreCallResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ReportCoreCallResponse() / ReportCoreCallResponse.new instead')
+  static ReportCoreCallResponse create() => ReportCoreCallResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ReportCoreCallResponse._();
+  @$core.override
+  ReportCoreCallResponse createEmptyInstance() => ReportCoreCallResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ReportCoreCallResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ReportCoreCallResponse>(ReportCoreCallResponse.$_createMessage);
+  static ReportCoreCallResponse? _defaultInstance;
+}
+
 class GetForkStatusRequest extends $pb.GeneratedMessage {
   factory GetForkStatusRequest() => GetForkStatusRequest._();
 
@@ -8063,6 +8156,12 @@ class OrchestratorServiceApi {
   /// /wallet/{name} on bitcoind for wallet-scoped RPCs.
   $async.Future<CoreRawCallResponse> coreRawCall($pb.ClientContext? ctx, CoreRawCallRequest request) =>
       _client.invoke<CoreRawCallResponse>(ctx, 'OrchestratorService', 'CoreRawCall', request, CoreRawCallResponse());
+
+  /// Reports a bitcoind RPC that a client sent around the orchestrator, such as
+  /// a console command. A call that can change a wallet makes the cached wallet
+  /// reads stale.
+  $async.Future<ReportCoreCallResponse> reportCoreCall($pb.ClientContext? ctx, ReportCoreCallRequest request) => _client
+      .invoke<ReportCoreCallResponse>(ctx, 'OrchestratorService', 'ReportCoreCall', request, ReportCoreCallResponse());
 
   /// ─── eCash fork ───────────────────────────────────────────────────────────
   /// Report where the mainchain tip sits relative to the eCash fork height.

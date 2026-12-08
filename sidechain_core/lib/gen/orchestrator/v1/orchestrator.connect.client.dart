@@ -709,6 +709,26 @@ extension type OrchestratorServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Reports a bitcoind RPC that a client sent around the orchestrator, such as
+  /// a console command. A call that can change a wallet makes the cached wallet
+  /// reads stale.
+  Future<orchestratorv1orchestrator.ReportCoreCallResponse> reportCoreCall(
+    orchestratorv1orchestrator.ReportCoreCallRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.OrchestratorService.reportCoreCall,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// ─── eCash fork ───────────────────────────────────────────────────────────
   /// Report where the mainchain tip sits relative to the eCash fork height.
   /// The orchestrator is the single source of truth for the fork height; the

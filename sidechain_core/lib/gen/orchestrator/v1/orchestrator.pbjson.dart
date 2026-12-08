@@ -1473,6 +1473,27 @@ const CoreRawCallResponse$json = {
 final $typed_data.Uint8List coreRawCallResponseDescriptor =
     $convert.base64Decode('ChNDb3JlUmF3Q2FsbFJlc3BvbnNlEh8KC3Jlc3VsdF9qc29uGAEgASgJUgpyZXN1bHRKc29u');
 
+@$core.Deprecated('Use reportCoreCallRequestDescriptor instead')
+const ReportCoreCallRequest$json = {
+  '1': 'ReportCoreCallRequest',
+  '2': [
+    {'1': 'method', '3': 1, '4': 1, '5': 9, '10': 'method'},
+  ],
+};
+
+/// Descriptor for `ReportCoreCallRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List reportCoreCallRequestDescriptor =
+    $convert.base64Decode('ChVSZXBvcnRDb3JlQ2FsbFJlcXVlc3QSFgoGbWV0aG9kGAEgASgJUgZtZXRob2Q=');
+
+@$core.Deprecated('Use reportCoreCallResponseDescriptor instead')
+const ReportCoreCallResponse$json = {
+  '1': 'ReportCoreCallResponse',
+};
+
+/// Descriptor for `ReportCoreCallResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List reportCoreCallResponseDescriptor =
+    $convert.base64Decode('ChZSZXBvcnRDb3JlQ2FsbFJlc3BvbnNl');
+
 @$core.Deprecated('Use getForkStatusRequestDescriptor instead')
 const GetForkStatusRequest$json = {
   '1': 'GetForkStatusRequest',
@@ -1890,6 +1911,11 @@ const $core.Map<$core.String, $core.dynamic> OrchestratorServiceBase$json = {
     },
     {'1': 'GetBmmContext', '2': '.orchestrator.v1.GetBmmContextRequest', '3': '.orchestrator.v1.GetBmmContextResponse'},
     {'1': 'CoreRawCall', '2': '.orchestrator.v1.CoreRawCallRequest', '3': '.orchestrator.v1.CoreRawCallResponse'},
+    {
+      '1': 'ReportCoreCall',
+      '2': '.orchestrator.v1.ReportCoreCallRequest',
+      '3': '.orchestrator.v1.ReportCoreCallResponse'
+    },
     {'1': 'GetForkStatus', '2': '.orchestrator.v1.GetForkStatusRequest', '3': '.orchestrator.v1.GetForkStatusResponse'},
     {
       '1': 'PreviewECashMigration',
@@ -2015,6 +2041,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> Orchestrat
   '.orchestrator.v1.GetBmmContextResponse': GetBmmContextResponse$json,
   '.orchestrator.v1.CoreRawCallRequest': CoreRawCallRequest$json,
   '.orchestrator.v1.CoreRawCallResponse': CoreRawCallResponse$json,
+  '.orchestrator.v1.ReportCoreCallRequest': ReportCoreCallRequest$json,
+  '.orchestrator.v1.ReportCoreCallResponse': ReportCoreCallResponse$json,
   '.orchestrator.v1.GetForkStatusRequest': GetForkStatusRequest$json,
   '.orchestrator.v1.GetForkStatusResponse': GetForkStatusResponse$json,
   '.orchestrator.v1.ForkWalletClaim': ForkWalletClaim$json,
@@ -2107,20 +2135,21 @@ final $typed_data.Uint8List orchestratorServiceDescriptor =
         'b3JjaGVzdHJhdG9yLnYxLkdldEJtbUNvbnRleHRSZXF1ZXN0GiYub3JjaGVzdHJhdG9yLnYxLk'
         'dldEJtbUNvbnRleHRSZXNwb25zZRJYCgtDb3JlUmF3Q2FsbBIjLm9yY2hlc3RyYXRvci52MS5D'
         'b3JlUmF3Q2FsbFJlcXVlc3QaJC5vcmNoZXN0cmF0b3IudjEuQ29yZVJhd0NhbGxSZXNwb25zZR'
-        'JeCg1HZXRGb3JrU3RhdHVzEiUub3JjaGVzdHJhdG9yLnYxLkdldEZvcmtTdGF0dXNSZXF1ZXN0'
-        'GiYub3JjaGVzdHJhdG9yLnYxLkdldEZvcmtTdGF0dXNSZXNwb25zZRJ2ChVQcmV2aWV3RUNhc2'
-        'hNaWdyYXRpb24SLS5vcmNoZXN0cmF0b3IudjEuUHJldmlld0VDYXNoTWlncmF0aW9uUmVxdWVz'
-        'dBouLm9yY2hlc3RyYXRvci52MS5QcmV2aWV3RUNhc2hNaWdyYXRpb25SZXNwb25zZRJwChNTdG'
-        'FydEVDYXNoTWlncmF0aW9uEisub3JjaGVzdHJhdG9yLnYxLlN0YXJ0RUNhc2hNaWdyYXRpb25S'
-        'ZXF1ZXN0Giwub3JjaGVzdHJhdG9yLnYxLlN0YXJ0RUNhc2hNaWdyYXRpb25SZXNwb25zZRJ8Ch'
-        'dHZXRFQ2FzaE1pZ3JhdGlvblN0YXR1cxIvLm9yY2hlc3RyYXRvci52MS5HZXRFQ2FzaE1pZ3Jh'
-        'dGlvblN0YXR1c1JlcXVlc3QaMC5vcmNoZXN0cmF0b3IudjEuR2V0RUNhc2hNaWdyYXRpb25TdG'
-        'F0dXNSZXNwb25zZRKEAQoZV2F0Y2hFQ2FzaE1pZ3JhdGlvblN0YXR1cxIxLm9yY2hlc3RyYXRv'
-        'ci52MS5XYXRjaEVDYXNoTWlncmF0aW9uU3RhdHVzUmVxdWVzdBoyLm9yY2hlc3RyYXRvci52MS'
-        '5XYXRjaEVDYXNoTWlncmF0aW9uU3RhdHVzUmVzcG9uc2UwARJqChFHZXREYXRhZGlyTmV0d29y'
-        'axIpLm9yY2hlc3RyYXRvci52MS5HZXREYXRhZGlyTmV0d29ya1JlcXVlc3QaKi5vcmNoZXN0cm'
-        'F0b3IudjEuR2V0RGF0YWRpck5ldHdvcmtSZXNwb25zZRJdCgxXYXRjaEFwcFJ1bnMSJC5vcmNo'
-        'ZXN0cmF0b3IudjEuV2F0Y2hBcHBSdW5zUmVxdWVzdBolLm9yY2hlc3RyYXRvci52MS5XYXRjaE'
-        'FwcFJ1bnNSZXNwb25zZTABEmcKEFJlcG9ydEFwcFJ1bkV4aXQSKC5vcmNoZXN0cmF0b3IudjEu'
-        'UmVwb3J0QXBwUnVuRXhpdFJlcXVlc3QaKS5vcmNoZXN0cmF0b3IudjEuUmVwb3J0QXBwUnVuRX'
-        'hpdFJlc3BvbnNl');
+        'JhCg5SZXBvcnRDb3JlQ2FsbBImLm9yY2hlc3RyYXRvci52MS5SZXBvcnRDb3JlQ2FsbFJlcXVl'
+        'c3QaJy5vcmNoZXN0cmF0b3IudjEuUmVwb3J0Q29yZUNhbGxSZXNwb25zZRJeCg1HZXRGb3JrU3'
+        'RhdHVzEiUub3JjaGVzdHJhdG9yLnYxLkdldEZvcmtTdGF0dXNSZXF1ZXN0GiYub3JjaGVzdHJh'
+        'dG9yLnYxLkdldEZvcmtTdGF0dXNSZXNwb25zZRJ2ChVQcmV2aWV3RUNhc2hNaWdyYXRpb24SLS'
+        '5vcmNoZXN0cmF0b3IudjEuUHJldmlld0VDYXNoTWlncmF0aW9uUmVxdWVzdBouLm9yY2hlc3Ry'
+        'YXRvci52MS5QcmV2aWV3RUNhc2hNaWdyYXRpb25SZXNwb25zZRJwChNTdGFydEVDYXNoTWlncm'
+        'F0aW9uEisub3JjaGVzdHJhdG9yLnYxLlN0YXJ0RUNhc2hNaWdyYXRpb25SZXF1ZXN0Giwub3Jj'
+        'aGVzdHJhdG9yLnYxLlN0YXJ0RUNhc2hNaWdyYXRpb25SZXNwb25zZRJ8ChdHZXRFQ2FzaE1pZ3'
+        'JhdGlvblN0YXR1cxIvLm9yY2hlc3RyYXRvci52MS5HZXRFQ2FzaE1pZ3JhdGlvblN0YXR1c1Jl'
+        'cXVlc3QaMC5vcmNoZXN0cmF0b3IudjEuR2V0RUNhc2hNaWdyYXRpb25TdGF0dXNSZXNwb25zZR'
+        'KEAQoZV2F0Y2hFQ2FzaE1pZ3JhdGlvblN0YXR1cxIxLm9yY2hlc3RyYXRvci52MS5XYXRjaEVD'
+        'YXNoTWlncmF0aW9uU3RhdHVzUmVxdWVzdBoyLm9yY2hlc3RyYXRvci52MS5XYXRjaEVDYXNoTW'
+        'lncmF0aW9uU3RhdHVzUmVzcG9uc2UwARJqChFHZXREYXRhZGlyTmV0d29yaxIpLm9yY2hlc3Ry'
+        'YXRvci52MS5HZXREYXRhZGlyTmV0d29ya1JlcXVlc3QaKi5vcmNoZXN0cmF0b3IudjEuR2V0RG'
+        'F0YWRpck5ldHdvcmtSZXNwb25zZRJdCgxXYXRjaEFwcFJ1bnMSJC5vcmNoZXN0cmF0b3IudjEu'
+        'V2F0Y2hBcHBSdW5zUmVxdWVzdBolLm9yY2hlc3RyYXRvci52MS5XYXRjaEFwcFJ1bnNSZXNwb2'
+        '5zZTABEmcKEFJlcG9ydEFwcFJ1bkV4aXQSKC5vcmNoZXN0cmF0b3IudjEuUmVwb3J0QXBwUnVu'
+        'RXhpdFJlcXVlc3QaKS5vcmNoZXN0cmF0b3IudjEuUmVwb3J0QXBwUnVuRXhpdFJlc3BvbnNl');

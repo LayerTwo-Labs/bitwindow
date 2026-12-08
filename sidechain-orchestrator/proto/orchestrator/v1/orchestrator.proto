@@ -169,6 +169,11 @@ service OrchestratorService {
   // /wallet/{name} on bitcoind for wallet-scoped RPCs.
   rpc CoreRawCall(CoreRawCallRequest) returns (CoreRawCallResponse);
 
+  // Reports a bitcoind RPC that a client sent around the orchestrator, such as
+  // a console command. A call that can change a wallet makes the cached wallet
+  // reads stale.
+  rpc ReportCoreCall(ReportCoreCallRequest) returns (ReportCoreCallResponse);
+
   // ─── eCash fork ───────────────────────────────────────────────────────────
   // Report where the mainchain tip sits relative to the eCash fork height.
   // The orchestrator is the single source of truth for the fork height; the
@@ -1023,6 +1028,13 @@ message CoreRawCallResponse {
   // JSON-encoded result. Caller decodes to its expected shape.
   string result_json = 1;
 }
+
+message ReportCoreCallRequest {
+  // bitcoind RPC method name (e.g. "abandontransaction").
+  string method = 1;
+}
+
+message ReportCoreCallResponse {}
 
 // ─── eCash fork ─────────────────────────────────────────────────────────────
 

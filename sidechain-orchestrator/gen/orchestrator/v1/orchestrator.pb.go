@@ -5530,6 +5530,87 @@ func (x *CoreRawCallResponse) GetResultJson() string {
 	return ""
 }
 
+type ReportCoreCallRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// bitcoind RPC method name (e.g. "abandontransaction").
+	Method        string `protobuf:"bytes,1,opt,name=method,proto3" json:"method,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportCoreCallRequest) Reset() {
+	*x = ReportCoreCallRequest{}
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[83]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportCoreCallRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportCoreCallRequest) ProtoMessage() {}
+
+func (x *ReportCoreCallRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[83]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportCoreCallRequest.ProtoReflect.Descriptor instead.
+func (*ReportCoreCallRequest) Descriptor() ([]byte, []int) {
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{83}
+}
+
+func (x *ReportCoreCallRequest) GetMethod() string {
+	if x != nil {
+		return x.Method
+	}
+	return ""
+}
+
+type ReportCoreCallResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportCoreCallResponse) Reset() {
+	*x = ReportCoreCallResponse{}
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[84]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportCoreCallResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportCoreCallResponse) ProtoMessage() {}
+
+func (x *ReportCoreCallResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[84]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportCoreCallResponse.ProtoReflect.Descriptor instead.
+func (*ReportCoreCallResponse) Descriptor() ([]byte, []int) {
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{84}
+}
+
 type GetForkStatusRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -5538,7 +5619,7 @@ type GetForkStatusRequest struct {
 
 func (x *GetForkStatusRequest) Reset() {
 	*x = GetForkStatusRequest{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[83]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5550,7 +5631,7 @@ func (x *GetForkStatusRequest) String() string {
 func (*GetForkStatusRequest) ProtoMessage() {}
 
 func (x *GetForkStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[83]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5563,7 +5644,7 @@ func (x *GetForkStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetForkStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetForkStatusRequest) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{83}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{85}
 }
 
 // Canonical fork snapshot produced by the orchestrator's single ForkEngine.
@@ -5602,7 +5683,7 @@ type GetForkStatusResponse struct {
 
 func (x *GetForkStatusResponse) Reset() {
 	*x = GetForkStatusResponse{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[84]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5614,7 +5695,7 @@ func (x *GetForkStatusResponse) String() string {
 func (*GetForkStatusResponse) ProtoMessage() {}
 
 func (x *GetForkStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[84]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5627,7 +5708,7 @@ func (x *GetForkStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetForkStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetForkStatusResponse) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{84}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *GetForkStatusResponse) GetForkHeight() int32 {
@@ -5712,7 +5793,7 @@ type ForkWalletClaim struct {
 
 func (x *ForkWalletClaim) Reset() {
 	*x = ForkWalletClaim{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[85]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5724,7 +5805,7 @@ func (x *ForkWalletClaim) String() string {
 func (*ForkWalletClaim) ProtoMessage() {}
 
 func (x *ForkWalletClaim) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[85]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5737,7 +5818,7 @@ func (x *ForkWalletClaim) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForkWalletClaim.ProtoReflect.Descriptor instead.
 func (*ForkWalletClaim) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{85}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *ForkWalletClaim) GetWalletId() string {
@@ -5785,7 +5866,7 @@ type ForkClaimUtxo struct {
 
 func (x *ForkClaimUtxo) Reset() {
 	*x = ForkClaimUtxo{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[86]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5797,7 +5878,7 @@ func (x *ForkClaimUtxo) String() string {
 func (*ForkClaimUtxo) ProtoMessage() {}
 
 func (x *ForkClaimUtxo) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[86]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5810,7 +5891,7 @@ func (x *ForkClaimUtxo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForkClaimUtxo.ProtoReflect.Descriptor instead.
 func (*ForkClaimUtxo) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{86}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *ForkClaimUtxo) GetOutpoint() string {
@@ -5869,7 +5950,7 @@ type ShutdownRequest struct {
 
 func (x *ShutdownRequest) Reset() {
 	*x = ShutdownRequest{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[87]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5881,7 +5962,7 @@ func (x *ShutdownRequest) String() string {
 func (*ShutdownRequest) ProtoMessage() {}
 
 func (x *ShutdownRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[87]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5894,7 +5975,7 @@ func (x *ShutdownRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShutdownRequest.ProtoReflect.Descriptor instead.
 func (*ShutdownRequest) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{87}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *ShutdownRequest) GetOnlyIfLast() bool {
@@ -5919,7 +6000,7 @@ type ShutdownResponse struct {
 
 func (x *ShutdownResponse) Reset() {
 	*x = ShutdownResponse{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[88]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5931,7 +6012,7 @@ func (x *ShutdownResponse) String() string {
 func (*ShutdownResponse) ProtoMessage() {}
 
 func (x *ShutdownResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[88]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5944,7 +6025,7 @@ func (x *ShutdownResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShutdownResponse.ProtoReflect.Descriptor instead.
 func (*ShutdownResponse) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{88}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{90}
 }
 
 type AdoptOwnerRequest struct {
@@ -5957,7 +6038,7 @@ type AdoptOwnerRequest struct {
 
 func (x *AdoptOwnerRequest) Reset() {
 	*x = AdoptOwnerRequest{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[89]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5969,7 +6050,7 @@ func (x *AdoptOwnerRequest) String() string {
 func (*AdoptOwnerRequest) ProtoMessage() {}
 
 func (x *AdoptOwnerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[89]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5982,7 +6063,7 @@ func (x *AdoptOwnerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdoptOwnerRequest.ProtoReflect.Descriptor instead.
 func (*AdoptOwnerRequest) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{89}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *AdoptOwnerRequest) GetOwnerPid() int32 {
@@ -6002,7 +6083,7 @@ type AdoptOwnerResponse struct {
 
 func (x *AdoptOwnerResponse) Reset() {
 	*x = AdoptOwnerResponse{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[90]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6014,7 +6095,7 @@ func (x *AdoptOwnerResponse) String() string {
 func (*AdoptOwnerResponse) ProtoMessage() {}
 
 func (x *AdoptOwnerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[90]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6027,7 +6108,7 @@ func (x *AdoptOwnerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdoptOwnerResponse.ProtoReflect.Descriptor instead.
 func (*AdoptOwnerResponse) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{90}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *AdoptOwnerResponse) GetCanceledExit() bool {
@@ -6047,7 +6128,7 @@ type PreviewECashMigrationRequest struct {
 
 func (x *PreviewECashMigrationRequest) Reset() {
 	*x = PreviewECashMigrationRequest{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[91]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6059,7 +6140,7 @@ func (x *PreviewECashMigrationRequest) String() string {
 func (*PreviewECashMigrationRequest) ProtoMessage() {}
 
 func (x *PreviewECashMigrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[91]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6072,7 +6153,7 @@ func (x *PreviewECashMigrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewECashMigrationRequest.ProtoReflect.Descriptor instead.
 func (*PreviewECashMigrationRequest) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{91}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *PreviewECashMigrationRequest) GetFromId() string {
@@ -6098,7 +6179,7 @@ type PreviewECashMigrationResponse struct {
 
 func (x *PreviewECashMigrationResponse) Reset() {
 	*x = PreviewECashMigrationResponse{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[92]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6110,7 +6191,7 @@ func (x *PreviewECashMigrationResponse) String() string {
 func (*PreviewECashMigrationResponse) ProtoMessage() {}
 
 func (x *PreviewECashMigrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[92]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6123,7 +6204,7 @@ func (x *PreviewECashMigrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewECashMigrationResponse.ProtoReflect.Descriptor instead.
 func (*PreviewECashMigrationResponse) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{92}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *PreviewECashMigrationResponse) GetStatus() *ECashMigrationStatus {
@@ -6143,7 +6224,7 @@ type StartECashMigrationRequest struct {
 
 func (x *StartECashMigrationRequest) Reset() {
 	*x = StartECashMigrationRequest{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[93]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6155,7 +6236,7 @@ func (x *StartECashMigrationRequest) String() string {
 func (*StartECashMigrationRequest) ProtoMessage() {}
 
 func (x *StartECashMigrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[93]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6168,7 +6249,7 @@ func (x *StartECashMigrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartECashMigrationRequest.ProtoReflect.Descriptor instead.
 func (*StartECashMigrationRequest) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{93}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *StartECashMigrationRequest) GetFromId() string {
@@ -6194,7 +6275,7 @@ type StartECashMigrationResponse struct {
 
 func (x *StartECashMigrationResponse) Reset() {
 	*x = StartECashMigrationResponse{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[94]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6206,7 +6287,7 @@ func (x *StartECashMigrationResponse) String() string {
 func (*StartECashMigrationResponse) ProtoMessage() {}
 
 func (x *StartECashMigrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[94]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6219,7 +6300,7 @@ func (x *StartECashMigrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartECashMigrationResponse.ProtoReflect.Descriptor instead.
 func (*StartECashMigrationResponse) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{94}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *StartECashMigrationResponse) GetStatus() *ECashMigrationStatus {
@@ -6237,7 +6318,7 @@ type GetECashMigrationStatusRequest struct {
 
 func (x *GetECashMigrationStatusRequest) Reset() {
 	*x = GetECashMigrationStatusRequest{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[95]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6249,7 +6330,7 @@ func (x *GetECashMigrationStatusRequest) String() string {
 func (*GetECashMigrationStatusRequest) ProtoMessage() {}
 
 func (x *GetECashMigrationStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[95]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6262,7 +6343,7 @@ func (x *GetECashMigrationStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetECashMigrationStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetECashMigrationStatusRequest) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{95}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{97}
 }
 
 type GetECashMigrationStatusResponse struct {
@@ -6274,7 +6355,7 @@ type GetECashMigrationStatusResponse struct {
 
 func (x *GetECashMigrationStatusResponse) Reset() {
 	*x = GetECashMigrationStatusResponse{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[96]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6286,7 +6367,7 @@ func (x *GetECashMigrationStatusResponse) String() string {
 func (*GetECashMigrationStatusResponse) ProtoMessage() {}
 
 func (x *GetECashMigrationStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[96]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6299,7 +6380,7 @@ func (x *GetECashMigrationStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetECashMigrationStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetECashMigrationStatusResponse) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{96}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *GetECashMigrationStatusResponse) GetStatus() *ECashMigrationStatus {
@@ -6317,7 +6398,7 @@ type WatchECashMigrationStatusRequest struct {
 
 func (x *WatchECashMigrationStatusRequest) Reset() {
 	*x = WatchECashMigrationStatusRequest{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[97]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6329,7 +6410,7 @@ func (x *WatchECashMigrationStatusRequest) String() string {
 func (*WatchECashMigrationStatusRequest) ProtoMessage() {}
 
 func (x *WatchECashMigrationStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[97]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6342,7 +6423,7 @@ func (x *WatchECashMigrationStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchECashMigrationStatusRequest.ProtoReflect.Descriptor instead.
 func (*WatchECashMigrationStatusRequest) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{97}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{99}
 }
 
 type WatchECashMigrationStatusResponse struct {
@@ -6357,7 +6438,7 @@ type WatchECashMigrationStatusResponse struct {
 
 func (x *WatchECashMigrationStatusResponse) Reset() {
 	*x = WatchECashMigrationStatusResponse{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[98]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6369,7 +6450,7 @@ func (x *WatchECashMigrationStatusResponse) String() string {
 func (*WatchECashMigrationStatusResponse) ProtoMessage() {}
 
 func (x *WatchECashMigrationStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[98]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6382,7 +6463,7 @@ func (x *WatchECashMigrationStatusResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use WatchECashMigrationStatusResponse.ProtoReflect.Descriptor instead.
 func (*WatchECashMigrationStatusResponse) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{98}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *WatchECashMigrationStatusResponse) GetStatus() *ECashMigrationStatus {
@@ -6440,7 +6521,7 @@ type ECashMigrationStatus struct {
 
 func (x *ECashMigrationStatus) Reset() {
 	*x = ECashMigrationStatus{}
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[99]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6452,7 +6533,7 @@ func (x *ECashMigrationStatus) String() string {
 func (*ECashMigrationStatus) ProtoMessage() {}
 
 func (x *ECashMigrationStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[99]
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6465,7 +6546,7 @@ func (x *ECashMigrationStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ECashMigrationStatus.ProtoReflect.Descriptor instead.
 func (*ECashMigrationStatus) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{99}
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *ECashMigrationStatus) GetJobId() string {
@@ -7019,7 +7100,10 @@ const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
 	"\x06wallet\x18\x03 \x01(\tR\x06wallet\"6\n" +
 	"\x13CoreRawCallResponse\x12\x1f\n" +
 	"\vresult_json\x18\x01 \x01(\tR\n" +
-	"resultJson\"\x16\n" +
+	"resultJson\"/\n" +
+	"\x15ReportCoreCallRequest\x12\x16\n" +
+	"\x06method\x18\x01 \x01(\tR\x06method\"\x18\n" +
+	"\x16ReportCoreCallResponse\"\x16\n" +
 	"\x14GetForkStatusRequest\"\xae\x03\n" +
 	"\x15GetForkStatusResponse\x12\x1f\n" +
 	"\vfork_height\x18\x01 \x01(\x05R\n" +
@@ -7164,7 +7248,7 @@ const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
 	"\x15RESET_PHASE_MOVE_BACK\x10\x02\x12\x1c\n" +
 	"\x18RESET_PHASE_SYNC_FORWARD\x10\x03\x12\x18\n" +
 	"\x14RESET_PHASE_ENFORCER\x10\x04\x12\x14\n" +
-	"\x10RESET_PHASE_DONE\x10\x052\x89$\n" +
+	"\x10RESET_PHASE_DONE\x10\x052\xec$\n" +
 	"\x13OrchestratorService\x12[\n" +
 	"\fListBinaries\x12$.orchestrator.v1.ListBinariesRequest\x1a%.orchestrator.v1.ListBinariesResponse\x12`\n" +
 	"\rWatchBinaries\x12%.orchestrator.v1.WatchBinariesRequest\x1a&.orchestrator.v1.WatchBinariesResponse0\x01\x12i\n" +
@@ -7204,7 +7288,8 @@ const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
 	"\fResetToBlock\x12$.orchestrator.v1.ResetToBlockRequest\x1a%.orchestrator.v1.ResetToBlockResponse0\x01\x12m\n" +
 	"\x12GetCoreMempoolInfo\x12*.orchestrator.v1.GetCoreMempoolInfoRequest\x1a+.orchestrator.v1.GetCoreMempoolInfoResponse\x12^\n" +
 	"\rGetBmmContext\x12%.orchestrator.v1.GetBmmContextRequest\x1a&.orchestrator.v1.GetBmmContextResponse\x12X\n" +
-	"\vCoreRawCall\x12#.orchestrator.v1.CoreRawCallRequest\x1a$.orchestrator.v1.CoreRawCallResponse\x12^\n" +
+	"\vCoreRawCall\x12#.orchestrator.v1.CoreRawCallRequest\x1a$.orchestrator.v1.CoreRawCallResponse\x12a\n" +
+	"\x0eReportCoreCall\x12&.orchestrator.v1.ReportCoreCallRequest\x1a'.orchestrator.v1.ReportCoreCallResponse\x12^\n" +
 	"\rGetForkStatus\x12%.orchestrator.v1.GetForkStatusRequest\x1a&.orchestrator.v1.GetForkStatusResponse\x12v\n" +
 	"\x15PreviewECashMigration\x12-.orchestrator.v1.PreviewECashMigrationRequest\x1a..orchestrator.v1.PreviewECashMigrationResponse\x12p\n" +
 	"\x13StartECashMigration\x12+.orchestrator.v1.StartECashMigrationRequest\x1a,.orchestrator.v1.StartECashMigrationResponse\x12|\n" +
@@ -7228,7 +7313,7 @@ func file_orchestrator_v1_orchestrator_proto_rawDescGZIP() []byte {
 }
 
 var file_orchestrator_v1_orchestrator_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_orchestrator_v1_orchestrator_proto_msgTypes = make([]protoimpl.MessageInfo, 103)
+var file_orchestrator_v1_orchestrator_proto_msgTypes = make([]protoimpl.MessageInfo, 105)
 var file_orchestrator_v1_orchestrator_proto_goTypes = []any{
 	(SidechainType)(0),                              // 0: orchestrator.v1.SidechainType
 	(BinaryType)(0),                                 // 1: orchestrator.v1.BinaryType
@@ -7319,37 +7404,39 @@ var file_orchestrator_v1_orchestrator_proto_goTypes = []any{
 	(*GetBmmContextResponse)(nil),                   // 86: orchestrator.v1.GetBmmContextResponse
 	(*CoreRawCallRequest)(nil),                      // 87: orchestrator.v1.CoreRawCallRequest
 	(*CoreRawCallResponse)(nil),                     // 88: orchestrator.v1.CoreRawCallResponse
-	(*GetForkStatusRequest)(nil),                    // 89: orchestrator.v1.GetForkStatusRequest
-	(*GetForkStatusResponse)(nil),                   // 90: orchestrator.v1.GetForkStatusResponse
-	(*ForkWalletClaim)(nil),                         // 91: orchestrator.v1.ForkWalletClaim
-	(*ForkClaimUtxo)(nil),                           // 92: orchestrator.v1.ForkClaimUtxo
-	(*ShutdownRequest)(nil),                         // 93: orchestrator.v1.ShutdownRequest
-	(*ShutdownResponse)(nil),                        // 94: orchestrator.v1.ShutdownResponse
-	(*AdoptOwnerRequest)(nil),                       // 95: orchestrator.v1.AdoptOwnerRequest
-	(*AdoptOwnerResponse)(nil),                      // 96: orchestrator.v1.AdoptOwnerResponse
-	(*PreviewECashMigrationRequest)(nil),            // 97: orchestrator.v1.PreviewECashMigrationRequest
-	(*PreviewECashMigrationResponse)(nil),           // 98: orchestrator.v1.PreviewECashMigrationResponse
-	(*StartECashMigrationRequest)(nil),              // 99: orchestrator.v1.StartECashMigrationRequest
-	(*StartECashMigrationResponse)(nil),             // 100: orchestrator.v1.StartECashMigrationResponse
-	(*GetECashMigrationStatusRequest)(nil),          // 101: orchestrator.v1.GetECashMigrationStatusRequest
-	(*GetECashMigrationStatusResponse)(nil),         // 102: orchestrator.v1.GetECashMigrationStatusResponse
-	(*WatchECashMigrationStatusRequest)(nil),        // 103: orchestrator.v1.WatchECashMigrationStatusRequest
-	(*WatchECashMigrationStatusResponse)(nil),       // 104: orchestrator.v1.WatchECashMigrationStatusResponse
-	(*ECashMigrationStatus)(nil),                    // 105: orchestrator.v1.ECashMigrationStatus
-	nil,                                             // 106: orchestrator.v1.AppRun.EnvEntry
-	nil,                                             // 107: orchestrator.v1.StartBinaryRequest.EnvEntry
-	nil,                                             // 108: orchestrator.v1.StartWithL1Request.TargetEnvEntry
+	(*ReportCoreCallRequest)(nil),                   // 89: orchestrator.v1.ReportCoreCallRequest
+	(*ReportCoreCallResponse)(nil),                  // 90: orchestrator.v1.ReportCoreCallResponse
+	(*GetForkStatusRequest)(nil),                    // 91: orchestrator.v1.GetForkStatusRequest
+	(*GetForkStatusResponse)(nil),                   // 92: orchestrator.v1.GetForkStatusResponse
+	(*ForkWalletClaim)(nil),                         // 93: orchestrator.v1.ForkWalletClaim
+	(*ForkClaimUtxo)(nil),                           // 94: orchestrator.v1.ForkClaimUtxo
+	(*ShutdownRequest)(nil),                         // 95: orchestrator.v1.ShutdownRequest
+	(*ShutdownResponse)(nil),                        // 96: orchestrator.v1.ShutdownResponse
+	(*AdoptOwnerRequest)(nil),                       // 97: orchestrator.v1.AdoptOwnerRequest
+	(*AdoptOwnerResponse)(nil),                      // 98: orchestrator.v1.AdoptOwnerResponse
+	(*PreviewECashMigrationRequest)(nil),            // 99: orchestrator.v1.PreviewECashMigrationRequest
+	(*PreviewECashMigrationResponse)(nil),           // 100: orchestrator.v1.PreviewECashMigrationResponse
+	(*StartECashMigrationRequest)(nil),              // 101: orchestrator.v1.StartECashMigrationRequest
+	(*StartECashMigrationResponse)(nil),             // 102: orchestrator.v1.StartECashMigrationResponse
+	(*GetECashMigrationStatusRequest)(nil),          // 103: orchestrator.v1.GetECashMigrationStatusRequest
+	(*GetECashMigrationStatusResponse)(nil),         // 104: orchestrator.v1.GetECashMigrationStatusResponse
+	(*WatchECashMigrationStatusRequest)(nil),        // 105: orchestrator.v1.WatchECashMigrationStatusRequest
+	(*WatchECashMigrationStatusResponse)(nil),       // 106: orchestrator.v1.WatchECashMigrationStatusResponse
+	(*ECashMigrationStatus)(nil),                    // 107: orchestrator.v1.ECashMigrationStatus
+	nil,                                             // 108: orchestrator.v1.AppRun.EnvEntry
+	nil,                                             // 109: orchestrator.v1.StartBinaryRequest.EnvEntry
+	nil,                                             // 110: orchestrator.v1.StartWithL1Request.TargetEnvEntry
 }
 var file_orchestrator_v1_orchestrator_proto_depIdxs = []int32{
 	8,   // 0: orchestrator.v1.WatchAppRunsResponse.runs:type_name -> orchestrator.v1.AppRun
-	106, // 1: orchestrator.v1.AppRun.env:type_name -> orchestrator.v1.AppRun.EnvEntry
+	108, // 1: orchestrator.v1.AppRun.env:type_name -> orchestrator.v1.AppRun.EnvEntry
 	14,  // 2: orchestrator.v1.BinaryStatusMsg.startup_logs:type_name -> orchestrator.v1.StartupLogEntryMsg
 	13,  // 3: orchestrator.v1.ListBinariesResponse.binaries:type_name -> orchestrator.v1.BinaryStatusMsg
 	13,  // 4: orchestrator.v1.WatchBinariesResponse.binaries:type_name -> orchestrator.v1.BinaryStatusMsg
 	20,  // 5: orchestrator.v1.WatchConnectionsResponse.connections:type_name -> orchestrator.v1.BinaryConnection
 	13,  // 6: orchestrator.v1.GetBinaryStatusResponse.status:type_name -> orchestrator.v1.BinaryStatusMsg
-	107, // 7: orchestrator.v1.StartBinaryRequest.env:type_name -> orchestrator.v1.StartBinaryRequest.EnvEntry
-	108, // 8: orchestrator.v1.StartWithL1Request.target_env:type_name -> orchestrator.v1.StartWithL1Request.TargetEnvEntry
+	109, // 7: orchestrator.v1.StartBinaryRequest.env:type_name -> orchestrator.v1.StartBinaryRequest.EnvEntry
+	110, // 8: orchestrator.v1.StartWithL1Request.target_env:type_name -> orchestrator.v1.StartWithL1Request.TargetEnvEntry
 	59,  // 9: orchestrator.v1.WatchSyncStatusResponse.status:type_name -> orchestrator.v1.GetSyncStatusResponse
 	61,  // 10: orchestrator.v1.GetSyncStatusResponse.mainchain:type_name -> orchestrator.v1.ChainSync
 	61,  // 11: orchestrator.v1.GetSyncStatusResponse.enforcer:type_name -> orchestrator.v1.ChainSync
@@ -7371,12 +7458,12 @@ var file_orchestrator_v1_orchestrator_proto_depIdxs = []int32{
 	71,  // 27: orchestrator.v1.DeleteFilesRequest.items:type_name -> orchestrator.v1.SingleDeletion
 	4,   // 28: orchestrator.v1.RejectBlockResponse.outcome:type_name -> orchestrator.v1.RejectOutcome
 	5,   // 29: orchestrator.v1.ResetToBlockResponse.phase:type_name -> orchestrator.v1.ResetPhase
-	91,  // 30: orchestrator.v1.GetForkStatusResponse.claims:type_name -> orchestrator.v1.ForkWalletClaim
-	92,  // 31: orchestrator.v1.ForkWalletClaim.utxos:type_name -> orchestrator.v1.ForkClaimUtxo
-	105, // 32: orchestrator.v1.PreviewECashMigrationResponse.status:type_name -> orchestrator.v1.ECashMigrationStatus
-	105, // 33: orchestrator.v1.StartECashMigrationResponse.status:type_name -> orchestrator.v1.ECashMigrationStatus
-	105, // 34: orchestrator.v1.GetECashMigrationStatusResponse.status:type_name -> orchestrator.v1.ECashMigrationStatus
-	105, // 35: orchestrator.v1.WatchECashMigrationStatusResponse.status:type_name -> orchestrator.v1.ECashMigrationStatus
+	93,  // 30: orchestrator.v1.GetForkStatusResponse.claims:type_name -> orchestrator.v1.ForkWalletClaim
+	94,  // 31: orchestrator.v1.ForkWalletClaim.utxos:type_name -> orchestrator.v1.ForkClaimUtxo
+	107, // 32: orchestrator.v1.PreviewECashMigrationResponse.status:type_name -> orchestrator.v1.ECashMigrationStatus
+	107, // 33: orchestrator.v1.StartECashMigrationResponse.status:type_name -> orchestrator.v1.ECashMigrationStatus
+	107, // 34: orchestrator.v1.GetECashMigrationStatusResponse.status:type_name -> orchestrator.v1.ECashMigrationStatus
+	107, // 35: orchestrator.v1.WatchECashMigrationStatusResponse.status:type_name -> orchestrator.v1.ECashMigrationStatus
 	15,  // 36: orchestrator.v1.OrchestratorService.ListBinaries:input_type -> orchestrator.v1.ListBinariesRequest
 	17,  // 37: orchestrator.v1.OrchestratorService.WatchBinaries:input_type -> orchestrator.v1.WatchBinariesRequest
 	19,  // 38: orchestrator.v1.OrchestratorService.WatchConnections:input_type -> orchestrator.v1.WatchConnectionsRequest
@@ -7394,8 +7481,8 @@ var file_orchestrator_v1_orchestrator_proto_depIdxs = []int32{
 	44,  // 50: orchestrator.v1.OrchestratorService.GetPendingNetworkGeneration:input_type -> orchestrator.v1.GetPendingNetworkGenerationRequest
 	46,  // 51: orchestrator.v1.OrchestratorService.ConfirmPendingNetworkGeneration:input_type -> orchestrator.v1.ConfirmPendingNetworkGenerationRequest
 	48,  // 52: orchestrator.v1.OrchestratorService.ShutdownAll:input_type -> orchestrator.v1.ShutdownAllRequest
-	93,  // 53: orchestrator.v1.OrchestratorService.Shutdown:input_type -> orchestrator.v1.ShutdownRequest
-	95,  // 54: orchestrator.v1.OrchestratorService.AdoptOwner:input_type -> orchestrator.v1.AdoptOwnerRequest
+	95,  // 53: orchestrator.v1.OrchestratorService.Shutdown:input_type -> orchestrator.v1.ShutdownRequest
+	97,  // 54: orchestrator.v1.OrchestratorService.AdoptOwner:input_type -> orchestrator.v1.AdoptOwnerRequest
 	50,  // 55: orchestrator.v1.OrchestratorService.GetBTCPrice:input_type -> orchestrator.v1.GetBTCPriceRequest
 	52,  // 56: orchestrator.v1.OrchestratorService.GetMainchainBlockchainInfo:input_type -> orchestrator.v1.GetMainchainBlockchainInfoRequest
 	54,  // 57: orchestrator.v1.OrchestratorService.GetEnforcerBlockchainInfo:input_type -> orchestrator.v1.GetEnforcerBlockchainInfoRequest
@@ -7413,60 +7500,62 @@ var file_orchestrator_v1_orchestrator_proto_depIdxs = []int32{
 	83,  // 69: orchestrator.v1.OrchestratorService.GetCoreMempoolInfo:input_type -> orchestrator.v1.GetCoreMempoolInfoRequest
 	85,  // 70: orchestrator.v1.OrchestratorService.GetBmmContext:input_type -> orchestrator.v1.GetBmmContextRequest
 	87,  // 71: orchestrator.v1.OrchestratorService.CoreRawCall:input_type -> orchestrator.v1.CoreRawCallRequest
-	89,  // 72: orchestrator.v1.OrchestratorService.GetForkStatus:input_type -> orchestrator.v1.GetForkStatusRequest
-	97,  // 73: orchestrator.v1.OrchestratorService.PreviewECashMigration:input_type -> orchestrator.v1.PreviewECashMigrationRequest
-	99,  // 74: orchestrator.v1.OrchestratorService.StartECashMigration:input_type -> orchestrator.v1.StartECashMigrationRequest
-	101, // 75: orchestrator.v1.OrchestratorService.GetECashMigrationStatus:input_type -> orchestrator.v1.GetECashMigrationStatusRequest
-	103, // 76: orchestrator.v1.OrchestratorService.WatchECashMigrationStatus:input_type -> orchestrator.v1.WatchECashMigrationStatusRequest
-	11,  // 77: orchestrator.v1.OrchestratorService.GetDatadirNetwork:input_type -> orchestrator.v1.GetDatadirNetworkRequest
-	6,   // 78: orchestrator.v1.OrchestratorService.WatchAppRuns:input_type -> orchestrator.v1.WatchAppRunsRequest
-	9,   // 79: orchestrator.v1.OrchestratorService.ReportAppRunExit:input_type -> orchestrator.v1.ReportAppRunExitRequest
-	16,  // 80: orchestrator.v1.OrchestratorService.ListBinaries:output_type -> orchestrator.v1.ListBinariesResponse
-	18,  // 81: orchestrator.v1.OrchestratorService.WatchBinaries:output_type -> orchestrator.v1.WatchBinariesResponse
-	21,  // 82: orchestrator.v1.OrchestratorService.WatchConnections:output_type -> orchestrator.v1.WatchConnectionsResponse
-	23,  // 83: orchestrator.v1.OrchestratorService.GetBinaryStatus:output_type -> orchestrator.v1.GetBinaryStatusResponse
-	25,  // 84: orchestrator.v1.OrchestratorService.GetBinaryVersion:output_type -> orchestrator.v1.GetBinaryVersionResponse
-	27,  // 85: orchestrator.v1.OrchestratorService.DownloadBinary:output_type -> orchestrator.v1.DownloadBinaryResponse
-	29,  // 86: orchestrator.v1.OrchestratorService.StartBinary:output_type -> orchestrator.v1.StartBinaryResponse
-	31,  // 87: orchestrator.v1.OrchestratorService.StopBinary:output_type -> orchestrator.v1.StopBinaryResponse
-	33,  // 88: orchestrator.v1.OrchestratorService.StreamLogs:output_type -> orchestrator.v1.StreamLogsResponse
-	35,  // 89: orchestrator.v1.OrchestratorService.StartWithL1:output_type -> orchestrator.v1.StartWithL1Response
-	37,  // 90: orchestrator.v1.OrchestratorService.RestartDaemon:output_type -> orchestrator.v1.RestartDaemonResponse
-	39,  // 91: orchestrator.v1.OrchestratorService.RestartL1:output_type -> orchestrator.v1.RestartL1Response
-	41,  // 92: orchestrator.v1.OrchestratorService.ApplyUTXOSnapshot:output_type -> orchestrator.v1.ApplyUTXOSnapshotResponse
-	43,  // 93: orchestrator.v1.OrchestratorService.GetSnapshotStatus:output_type -> orchestrator.v1.GetSnapshotStatusResponse
-	45,  // 94: orchestrator.v1.OrchestratorService.GetPendingNetworkGeneration:output_type -> orchestrator.v1.GetPendingNetworkGenerationResponse
-	47,  // 95: orchestrator.v1.OrchestratorService.ConfirmPendingNetworkGeneration:output_type -> orchestrator.v1.ConfirmPendingNetworkGenerationResponse
-	49,  // 96: orchestrator.v1.OrchestratorService.ShutdownAll:output_type -> orchestrator.v1.ShutdownAllResponse
-	94,  // 97: orchestrator.v1.OrchestratorService.Shutdown:output_type -> orchestrator.v1.ShutdownResponse
-	96,  // 98: orchestrator.v1.OrchestratorService.AdoptOwner:output_type -> orchestrator.v1.AdoptOwnerResponse
-	51,  // 99: orchestrator.v1.OrchestratorService.GetBTCPrice:output_type -> orchestrator.v1.GetBTCPriceResponse
-	53,  // 100: orchestrator.v1.OrchestratorService.GetMainchainBlockchainInfo:output_type -> orchestrator.v1.GetMainchainBlockchainInfoResponse
-	55,  // 101: orchestrator.v1.OrchestratorService.GetEnforcerBlockchainInfo:output_type -> orchestrator.v1.GetEnforcerBlockchainInfoResponse
-	59,  // 102: orchestrator.v1.OrchestratorService.GetSyncStatus:output_type -> orchestrator.v1.GetSyncStatusResponse
-	58,  // 103: orchestrator.v1.OrchestratorService.WatchSyncStatus:output_type -> orchestrator.v1.WatchSyncStatusResponse
-	63,  // 104: orchestrator.v1.OrchestratorService.GetDownloadStatus:output_type -> orchestrator.v1.GetDownloadStatusResponse
-	65,  // 105: orchestrator.v1.OrchestratorService.WatchDownloadStatus:output_type -> orchestrator.v1.WatchDownloadStatusResponse
-	68,  // 106: orchestrator.v1.OrchestratorService.GetMainchainBalance:output_type -> orchestrator.v1.GetMainchainBalanceResponse
-	70,  // 107: orchestrator.v1.OrchestratorService.GetSidechainBalance:output_type -> orchestrator.v1.GetSidechainBalanceResponse
-	73,  // 108: orchestrator.v1.OrchestratorService.GatherFilesToDelete:output_type -> orchestrator.v1.GatherFilesToDeleteResponse
-	76,  // 109: orchestrator.v1.OrchestratorService.DeleteFiles:output_type -> orchestrator.v1.DeleteFilesResponse
-	78,  // 110: orchestrator.v1.OrchestratorService.RejectBlock:output_type -> orchestrator.v1.RejectBlockResponse
-	80,  // 111: orchestrator.v1.OrchestratorService.AcceptBlock:output_type -> orchestrator.v1.AcceptBlockResponse
-	82,  // 112: orchestrator.v1.OrchestratorService.ResetToBlock:output_type -> orchestrator.v1.ResetToBlockResponse
-	84,  // 113: orchestrator.v1.OrchestratorService.GetCoreMempoolInfo:output_type -> orchestrator.v1.GetCoreMempoolInfoResponse
-	86,  // 114: orchestrator.v1.OrchestratorService.GetBmmContext:output_type -> orchestrator.v1.GetBmmContextResponse
-	88,  // 115: orchestrator.v1.OrchestratorService.CoreRawCall:output_type -> orchestrator.v1.CoreRawCallResponse
-	90,  // 116: orchestrator.v1.OrchestratorService.GetForkStatus:output_type -> orchestrator.v1.GetForkStatusResponse
-	98,  // 117: orchestrator.v1.OrchestratorService.PreviewECashMigration:output_type -> orchestrator.v1.PreviewECashMigrationResponse
-	100, // 118: orchestrator.v1.OrchestratorService.StartECashMigration:output_type -> orchestrator.v1.StartECashMigrationResponse
-	102, // 119: orchestrator.v1.OrchestratorService.GetECashMigrationStatus:output_type -> orchestrator.v1.GetECashMigrationStatusResponse
-	104, // 120: orchestrator.v1.OrchestratorService.WatchECashMigrationStatus:output_type -> orchestrator.v1.WatchECashMigrationStatusResponse
-	12,  // 121: orchestrator.v1.OrchestratorService.GetDatadirNetwork:output_type -> orchestrator.v1.GetDatadirNetworkResponse
-	7,   // 122: orchestrator.v1.OrchestratorService.WatchAppRuns:output_type -> orchestrator.v1.WatchAppRunsResponse
-	10,  // 123: orchestrator.v1.OrchestratorService.ReportAppRunExit:output_type -> orchestrator.v1.ReportAppRunExitResponse
-	80,  // [80:124] is the sub-list for method output_type
-	36,  // [36:80] is the sub-list for method input_type
+	89,  // 72: orchestrator.v1.OrchestratorService.ReportCoreCall:input_type -> orchestrator.v1.ReportCoreCallRequest
+	91,  // 73: orchestrator.v1.OrchestratorService.GetForkStatus:input_type -> orchestrator.v1.GetForkStatusRequest
+	99,  // 74: orchestrator.v1.OrchestratorService.PreviewECashMigration:input_type -> orchestrator.v1.PreviewECashMigrationRequest
+	101, // 75: orchestrator.v1.OrchestratorService.StartECashMigration:input_type -> orchestrator.v1.StartECashMigrationRequest
+	103, // 76: orchestrator.v1.OrchestratorService.GetECashMigrationStatus:input_type -> orchestrator.v1.GetECashMigrationStatusRequest
+	105, // 77: orchestrator.v1.OrchestratorService.WatchECashMigrationStatus:input_type -> orchestrator.v1.WatchECashMigrationStatusRequest
+	11,  // 78: orchestrator.v1.OrchestratorService.GetDatadirNetwork:input_type -> orchestrator.v1.GetDatadirNetworkRequest
+	6,   // 79: orchestrator.v1.OrchestratorService.WatchAppRuns:input_type -> orchestrator.v1.WatchAppRunsRequest
+	9,   // 80: orchestrator.v1.OrchestratorService.ReportAppRunExit:input_type -> orchestrator.v1.ReportAppRunExitRequest
+	16,  // 81: orchestrator.v1.OrchestratorService.ListBinaries:output_type -> orchestrator.v1.ListBinariesResponse
+	18,  // 82: orchestrator.v1.OrchestratorService.WatchBinaries:output_type -> orchestrator.v1.WatchBinariesResponse
+	21,  // 83: orchestrator.v1.OrchestratorService.WatchConnections:output_type -> orchestrator.v1.WatchConnectionsResponse
+	23,  // 84: orchestrator.v1.OrchestratorService.GetBinaryStatus:output_type -> orchestrator.v1.GetBinaryStatusResponse
+	25,  // 85: orchestrator.v1.OrchestratorService.GetBinaryVersion:output_type -> orchestrator.v1.GetBinaryVersionResponse
+	27,  // 86: orchestrator.v1.OrchestratorService.DownloadBinary:output_type -> orchestrator.v1.DownloadBinaryResponse
+	29,  // 87: orchestrator.v1.OrchestratorService.StartBinary:output_type -> orchestrator.v1.StartBinaryResponse
+	31,  // 88: orchestrator.v1.OrchestratorService.StopBinary:output_type -> orchestrator.v1.StopBinaryResponse
+	33,  // 89: orchestrator.v1.OrchestratorService.StreamLogs:output_type -> orchestrator.v1.StreamLogsResponse
+	35,  // 90: orchestrator.v1.OrchestratorService.StartWithL1:output_type -> orchestrator.v1.StartWithL1Response
+	37,  // 91: orchestrator.v1.OrchestratorService.RestartDaemon:output_type -> orchestrator.v1.RestartDaemonResponse
+	39,  // 92: orchestrator.v1.OrchestratorService.RestartL1:output_type -> orchestrator.v1.RestartL1Response
+	41,  // 93: orchestrator.v1.OrchestratorService.ApplyUTXOSnapshot:output_type -> orchestrator.v1.ApplyUTXOSnapshotResponse
+	43,  // 94: orchestrator.v1.OrchestratorService.GetSnapshotStatus:output_type -> orchestrator.v1.GetSnapshotStatusResponse
+	45,  // 95: orchestrator.v1.OrchestratorService.GetPendingNetworkGeneration:output_type -> orchestrator.v1.GetPendingNetworkGenerationResponse
+	47,  // 96: orchestrator.v1.OrchestratorService.ConfirmPendingNetworkGeneration:output_type -> orchestrator.v1.ConfirmPendingNetworkGenerationResponse
+	49,  // 97: orchestrator.v1.OrchestratorService.ShutdownAll:output_type -> orchestrator.v1.ShutdownAllResponse
+	96,  // 98: orchestrator.v1.OrchestratorService.Shutdown:output_type -> orchestrator.v1.ShutdownResponse
+	98,  // 99: orchestrator.v1.OrchestratorService.AdoptOwner:output_type -> orchestrator.v1.AdoptOwnerResponse
+	51,  // 100: orchestrator.v1.OrchestratorService.GetBTCPrice:output_type -> orchestrator.v1.GetBTCPriceResponse
+	53,  // 101: orchestrator.v1.OrchestratorService.GetMainchainBlockchainInfo:output_type -> orchestrator.v1.GetMainchainBlockchainInfoResponse
+	55,  // 102: orchestrator.v1.OrchestratorService.GetEnforcerBlockchainInfo:output_type -> orchestrator.v1.GetEnforcerBlockchainInfoResponse
+	59,  // 103: orchestrator.v1.OrchestratorService.GetSyncStatus:output_type -> orchestrator.v1.GetSyncStatusResponse
+	58,  // 104: orchestrator.v1.OrchestratorService.WatchSyncStatus:output_type -> orchestrator.v1.WatchSyncStatusResponse
+	63,  // 105: orchestrator.v1.OrchestratorService.GetDownloadStatus:output_type -> orchestrator.v1.GetDownloadStatusResponse
+	65,  // 106: orchestrator.v1.OrchestratorService.WatchDownloadStatus:output_type -> orchestrator.v1.WatchDownloadStatusResponse
+	68,  // 107: orchestrator.v1.OrchestratorService.GetMainchainBalance:output_type -> orchestrator.v1.GetMainchainBalanceResponse
+	70,  // 108: orchestrator.v1.OrchestratorService.GetSidechainBalance:output_type -> orchestrator.v1.GetSidechainBalanceResponse
+	73,  // 109: orchestrator.v1.OrchestratorService.GatherFilesToDelete:output_type -> orchestrator.v1.GatherFilesToDeleteResponse
+	76,  // 110: orchestrator.v1.OrchestratorService.DeleteFiles:output_type -> orchestrator.v1.DeleteFilesResponse
+	78,  // 111: orchestrator.v1.OrchestratorService.RejectBlock:output_type -> orchestrator.v1.RejectBlockResponse
+	80,  // 112: orchestrator.v1.OrchestratorService.AcceptBlock:output_type -> orchestrator.v1.AcceptBlockResponse
+	82,  // 113: orchestrator.v1.OrchestratorService.ResetToBlock:output_type -> orchestrator.v1.ResetToBlockResponse
+	84,  // 114: orchestrator.v1.OrchestratorService.GetCoreMempoolInfo:output_type -> orchestrator.v1.GetCoreMempoolInfoResponse
+	86,  // 115: orchestrator.v1.OrchestratorService.GetBmmContext:output_type -> orchestrator.v1.GetBmmContextResponse
+	88,  // 116: orchestrator.v1.OrchestratorService.CoreRawCall:output_type -> orchestrator.v1.CoreRawCallResponse
+	90,  // 117: orchestrator.v1.OrchestratorService.ReportCoreCall:output_type -> orchestrator.v1.ReportCoreCallResponse
+	92,  // 118: orchestrator.v1.OrchestratorService.GetForkStatus:output_type -> orchestrator.v1.GetForkStatusResponse
+	100, // 119: orchestrator.v1.OrchestratorService.PreviewECashMigration:output_type -> orchestrator.v1.PreviewECashMigrationResponse
+	102, // 120: orchestrator.v1.OrchestratorService.StartECashMigration:output_type -> orchestrator.v1.StartECashMigrationResponse
+	104, // 121: orchestrator.v1.OrchestratorService.GetECashMigrationStatus:output_type -> orchestrator.v1.GetECashMigrationStatusResponse
+	106, // 122: orchestrator.v1.OrchestratorService.WatchECashMigrationStatus:output_type -> orchestrator.v1.WatchECashMigrationStatusResponse
+	12,  // 123: orchestrator.v1.OrchestratorService.GetDatadirNetwork:output_type -> orchestrator.v1.GetDatadirNetworkResponse
+	7,   // 124: orchestrator.v1.OrchestratorService.WatchAppRuns:output_type -> orchestrator.v1.WatchAppRunsResponse
+	10,  // 125: orchestrator.v1.OrchestratorService.ReportAppRunExit:output_type -> orchestrator.v1.ReportAppRunExitResponse
+	81,  // [81:126] is the sub-list for method output_type
+	36,  // [36:81] is the sub-list for method input_type
 	36,  // [36:36] is the sub-list for extension type_name
 	36,  // [36:36] is the sub-list for extension extendee
 	0,   // [0:36] is the sub-list for field type_name
@@ -7477,14 +7566,14 @@ func file_orchestrator_v1_orchestrator_proto_init() {
 	if File_orchestrator_v1_orchestrator_proto != nil {
 		return
 	}
-	file_orchestrator_v1_orchestrator_proto_msgTypes[86].OneofWrappers = []any{}
+	file_orchestrator_v1_orchestrator_proto_msgTypes[88].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orchestrator_v1_orchestrator_proto_rawDesc), len(file_orchestrator_v1_orchestrator_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   103,
+			NumMessages:   105,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

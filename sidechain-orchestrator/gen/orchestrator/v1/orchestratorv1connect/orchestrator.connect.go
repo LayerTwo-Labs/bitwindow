@@ -132,6 +132,9 @@ const (
 	// OrchestratorServiceCoreRawCallProcedure is the procedure name of the OrchestratorService's
 	// CoreRawCall RPC.
 	OrchestratorServiceCoreRawCallProcedure = "/orchestrator.v1.OrchestratorService/CoreRawCall"
+	// OrchestratorServiceReportCoreCallProcedure is the procedure name of the OrchestratorService's
+	// ReportCoreCall RPC.
+	OrchestratorServiceReportCoreCallProcedure = "/orchestrator.v1.OrchestratorService/ReportCoreCall"
 	// OrchestratorServiceGetForkStatusProcedure is the procedure name of the OrchestratorService's
 	// GetForkStatus RPC.
 	OrchestratorServiceGetForkStatusProcedure = "/orchestrator.v1.OrchestratorService/GetForkStatus"
@@ -411,6 +414,13 @@ var (
 			Procedure:  OrchestratorServiceCoreRawCallProcedure,
 		}
 	})
+	orchestratorServiceReportCoreCallSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("ReportCoreCall"),
+			Procedure:  OrchestratorServiceReportCoreCallProcedure,
+		}
+	})
 	orchestratorServiceGetForkStatusSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -595,6 +605,10 @@ type OrchestratorServiceClient interface {
 	// Generic raw bitcoind RPC. Optional `wallet` field routes the call to
 	// /wallet/{name} on bitcoind for wallet-scoped RPCs.
 	CoreRawCall(context.Context, *v1.CoreRawCallRequest) (*v1.CoreRawCallResponse, error)
+	// Reports a bitcoind RPC that a client sent around the orchestrator, such as
+	// a console command. A call that can change a wallet makes the cached wallet
+	// reads stale.
+	ReportCoreCall(context.Context, *v1.ReportCoreCallRequest) (*v1.ReportCoreCallResponse, error)
 	// ─── eCash fork ───────────────────────────────────────────────────────────
 	// Report where the mainchain tip sits relative to the eCash fork height.
 	// The orchestrator is the single source of truth for the fork height; the
@@ -988,6 +1002,10 @@ type OrchestratorServiceHandler interface {
 	// Generic raw bitcoind RPC. Optional `wallet` field routes the call to
 	// /wallet/{name} on bitcoind for wallet-scoped RPCs.
 	CoreRawCall(context.Context, *v1.CoreRawCallRequest) (*v1.CoreRawCallResponse, error)
+	// Reports a bitcoind RPC that a client sent around the orchestrator, such as
+	// a console command. A call that can change a wallet makes the cached wallet
+	// reads stale.
+	ReportCoreCall(context.Context, *v1.ReportCoreCallRequest) (*v1.ReportCoreCallResponse, error)
 	// ─── eCash fork ───────────────────────────────────────────────────────────
 	// Report where the mainchain tip sits relative to the eCash fork height.
 	// The orchestrator is the single source of truth for the fork height; the
@@ -1058,6 +1076,7 @@ func RegisterOrchestratorServiceHandler(server *connect.Server, svc Orchestrator
 		connect.Method{Spec: orchestratorServiceGetCoreMempoolInfoSpec(), Handler: adapter.getCoreMempoolInfo},
 		connect.Method{Spec: orchestratorServiceGetBmmContextSpec(), Handler: adapter.getBmmContext},
 		connect.Method{Spec: orchestratorServiceCoreRawCallSpec(), Handler: adapter.coreRawCall},
+		connect.Method{Spec: orchestratorServiceReportCoreCallSpec(), Handler: adapter.reportCoreCall},
 		connect.Method{Spec: orchestratorServiceGetForkStatusSpec(), Handler: adapter.getForkStatus},
 		connect.Method{Spec: orchestratorServicePreviewECashMigrationSpec(), Handler: adapter.previewECashMigration},
 		connect.Method{Spec: orchestratorServiceStartECashMigrationSpec(), Handler: adapter.startECashMigration},
@@ -1392,6 +1411,10 @@ func (UnimplementedOrchestratorServiceHandler) CoreRawCall(context.Context, *v1.
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.CoreRawCall is not implemented")
 }
 
+func (UnimplementedOrchestratorServiceHandler) ReportCoreCall(context.Context, *v1.ReportCoreCallRequest) (*v1.ReportCoreCallResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.ReportCoreCall is not implemented")
+}
+
 func (UnimplementedOrchestratorServiceHandler) GetForkStatus(context.Context, *v1.GetForkStatusRequest) (*v1.GetForkStatusResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.GetForkStatus is not implemented")
 }
@@ -1711,6 +1734,14 @@ func (c *orchestratorServiceClient) GetBmmContext(ctx context.Context, req *v1.G
 func (c *orchestratorServiceClient) CoreRawCall(ctx context.Context, req *v1.CoreRawCallRequest) (*v1.CoreRawCallResponse, error) {
 	var res v1.CoreRawCallResponse
 	if err := c.client.CallUnary(ctx, orchestratorServiceCoreRawCallSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orchestratorServiceClient) ReportCoreCall(ctx context.Context, req *v1.ReportCoreCallRequest) (*v1.ReportCoreCallResponse, error) {
+	var res v1.ReportCoreCallResponse
+	if err := c.client.CallUnary(ctx, orchestratorServiceReportCoreCallSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2172,6 +2203,18 @@ func (h orchestratorServiceHandler) coreRawCall(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.CoreRawCall(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orchestratorServiceHandler) reportCoreCall(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReportCoreCallRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReportCoreCall(ctx, &req)
 	if err != nil {
 		return err
 	}
