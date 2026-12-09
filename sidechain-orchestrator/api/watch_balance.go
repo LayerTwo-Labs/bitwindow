@@ -57,11 +57,12 @@ func (h *WalletHandler) WatchBalance(ctx context.Context, req *pb.WatchBalanceRe
 				if err != nil {
 					return nil, err
 				}
-				return &pb.WatchBalanceResponse{WalletId: walletID, Balance: last.Balance, NewestTxid: last.NewestTxid, Transactions: entries}, nil
+				return &pb.WatchBalanceResponse{WalletId: walletID, Balance: last.Balance, NewestTxid: last.NewestTxid, WalletWrites: last.WalletWrites, Transactions: entries}, nil
 			}
+			writes := h.walletWrites()
 			balance, newest, err := h.readBalanceAndNewest(ctx, walletID)
 			if err == nil {
-				last = &pb.WatchBalanceResponse{WalletId: walletID, Balance: balance, NewestTxid: newest}
+				last = &pb.WatchBalanceResponse{WalletId: walletID, Balance: balance, NewestTxid: newest, WalletWrites: writes}
 				if fresh != nil {
 					fresh.armTurn()
 				}
@@ -94,6 +95,14 @@ func (h *WalletHandler) WatchBalance(ctx context.Context, req *pb.WatchBalanceRe
 		},
 		func() error { return stream.Send(&pb.WatchBalanceResponse{Heartbeat: true}) },
 	)
+}
+
+// walletWrites counts the wallet writes of the local Core, or 0 without it.
+func (h *WalletHandler) walletWrites() uint64 {
+	if h.chainData == nil {
+		return 0
+	}
+	return h.chainData.Writes()
 }
 
 // readBalanceAndNewest reads the balance of walletID and the txid of its newest transaction.

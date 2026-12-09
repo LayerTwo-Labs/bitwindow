@@ -193,6 +193,24 @@ func TestWatchBalanceSendsANewTransactionThatKeepsTheBalance(t *testing.T) {
 	require.Equal(t, "replacement", msg.NewestTxid)
 }
 
+func TestWatchBalanceSendsAWriteThatKeepsTheBalance(t *testing.T) {
+	backend := &balanceBackend{btc: map[string]float64{}}
+	h, svc, engine := newBalanceHandler(t, backend)
+	w, err := svc.GenerateWallet("First", "", "", nil)
+	require.NoError(t, err)
+	backend.set(w.ID, 1.5)
+	backend.setNewest(w.ID, "only")
+	next := watchBalance(t, h)
+
+	first := next()
+
+	engine.Wrote("setlabel")
+	msg := next()
+	require.Equal(t, 1.5e8, msg.Balance.ConfirmedSats)
+	require.Equal(t, "only", msg.NewestTxid)
+	require.Greater(t, msg.WalletWrites, first.WalletWrites)
+}
+
 func TestWatchBalanceWaitsForAWallet(t *testing.T) {
 	backend := &balanceBackend{btc: map[string]float64{}}
 	h, svc, _ := newBalanceHandler(t, backend)

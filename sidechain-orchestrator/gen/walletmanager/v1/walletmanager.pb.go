@@ -12548,7 +12548,10 @@ type WatchBalanceResponse struct {
 	Error string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
 	// The txid of the newest transaction of the wallet. It changes when a
 	// transaction comes, also one that keeps the balance, such as a replacement.
-	NewestTxid    string `protobuf:"bytes,6,opt,name=newest_txid,json=newestTxid,proto3" json:"newest_txid,omitempty"`
+	NewestTxid string `protobuf:"bytes,6,opt,name=newest_txid,json=newestTxid,proto3" json:"newest_txid,omitempty"`
+	// Counts the Core calls that can change a wallet. It changes also after a
+	// write that keeps the balance and the newest txid, such as a new label.
+	WalletWrites  uint64 `protobuf:"varint,7,opt,name=wallet_writes,json=walletWrites,proto3" json:"wallet_writes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -12623,6 +12626,13 @@ func (x *WatchBalanceResponse) GetNewestTxid() string {
 		return x.NewestTxid
 	}
 	return ""
+}
+
+func (x *WatchBalanceResponse) GetWalletWrites() uint64 {
+	if x != nil {
+		return x.WalletWrites
+	}
+	return 0
 }
 
 type CreateDepositRequest struct {
@@ -13820,7 +13830,7 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\x05state\x18\n" +
 	" \x01(\x0e2\x1d.walletmanager.v1.WalletStateR\x05state\"2\n" +
 	"\x13WatchBalanceRequest\x12\x1b\n" +
-	"\twallet_id\x18\x01 \x01(\tR\bwalletId\"\x90\x02\n" +
+	"\twallet_id\x18\x01 \x01(\tR\bwalletId\"\xb5\x02\n" +
 	"\x14WatchBalanceResponse\x12\x1b\n" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\x12>\n" +
 	"\abalance\x18\x02 \x01(\v2$.walletmanager.v1.GetBalanceResponseR\abalance\x12\x1c\n" +
@@ -13828,7 +13838,8 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\ftransactions\x18\x04 \x03(\v2\".walletmanager.v1.TransactionEntryR\ftransactions\x12\x14\n" +
 	"\x05error\x18\x05 \x01(\tR\x05error\x12\x1f\n" +
 	"\vnewest_txid\x18\x06 \x01(\tR\n" +
-	"newestTxid\"\xa5\x01\n" +
+	"newestTxid\x12#\n" +
+	"\rwallet_writes\x18\a \x01(\x04R\fwalletWrites\"\xa5\x01\n" +
 	"\x14CreateDepositRequest\x12\x12\n" +
 	"\x04slot\x18\x01 \x01(\x05R\x04slot\x12\x1b\n" +
 	"\twallet_id\x18\x02 \x01(\tR\bwalletId\x12 \n" +
