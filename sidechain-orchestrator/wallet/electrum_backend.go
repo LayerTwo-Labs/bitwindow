@@ -29,6 +29,7 @@ import (
 	"github.com/btcsuite/btcd/wire"
 	"github.com/rs/zerolog"
 	"github.com/samber/lo"
+	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/singleflight"
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
@@ -57,6 +58,8 @@ const (
 	// previous walk saw in use, so each scan carries the chain forward from
 	// where the last one stopped.
 	electrumMaxChainScan = 10_000
+	// electrumWalkParallel is how many address reads one walk keeps in flight.
+	electrumWalkParallel = electrumGapLimit
 	// electrumOwnOutputWindow is how far past a used index the wallet derives to
 	// tell whether it owns an output of its own transaction. Core hands out a
 	// change key from a keypool it tops up 1000 at a time.
@@ -3310,6 +3313,8 @@ func (p *ElectrumBackend) scanChain(ctx context.Context, walletID, chain string,
 	found := 0
 	var keepThrough uint32
 	hitCeiling := false
+	var window []scannedAddr
+	var windowFrom uint32
 	for i := uint32(0); ; i++ {
 		a, err := derive(i)
 		if err != nil {
@@ -3335,9 +3340,14 @@ func (p *ElectrumBackend) scanChain(ctx context.Context, walletID, chain string,
 		if reportProgress {
 			p.svc.syncReporter.publish(walletID, scanProgress(chain, len(out), found))
 		}
-		if err := p.hydrate(ctx, walletID, &a, prior); err != nil {
-			return nil, false, err
+		if i-windowFrom >= uint32(len(window)) {
+			n := walkWindow(i, keepThrough, gap, consecutiveUnused, len(out), p.maxWalk, electrumMaxChainScan)
+			if window, err = p.hydrateWindow(ctx, walletID, derive, i, n, prior); err != nil {
+				return nil, false, err
+			}
+			windowFrom = i
 		}
+		a = window[i-windowFrom]
 		out = append(out, a)
 		if a.stats.Used() {
 			consecutiveUnused = 0
@@ -3351,6 +3361,39 @@ func (p *ElectrumBackend) scanChain(ctx context.Context, walletID, chain string,
 			Msg("the address walk hit its ceiling, so a coin further out waits for the next walk")
 	}
 	return out, hitCeiling, nil
+}
+
+// walkWindow is how many addresses from index i a walk reads before it can
+// stop, so a window holds no address the walk then skips.
+func walkWindow(i, keepThrough uint32, gap, unused, walked, maxWalk, maxChainScan int) int {
+	n := gap - unused
+	if i <= keepThrough {
+		n = max(n, int(keepThrough-i)+1)
+	}
+	n = min(n, maxWalk-walked, int(keepThrough)+maxChainScan-int(i))
+	return max(n, 1)
+}
+
+// hydrateWindow reads n addresses from index from, in index order, with at
+// most electrumWalkParallel reads in flight.
+func (p *ElectrumBackend) hydrateWindow(ctx context.Context, walletID string, derive chainDeriver, from uint32, n int, prior *electrumScan) ([]scannedAddr, error) {
+	window := make([]scannedAddr, n)
+	for k := range window {
+		a, err := derive(from + uint32(k))
+		if err != nil {
+			return nil, err
+		}
+		window[k] = a
+	}
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(electrumWalkParallel)
+	for k := range window {
+		g.Go(func() error { return p.hydrate(gctx, walletID, &window[k], prior) })
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+	return window, nil
 }
 
 // hydrate fills an address's stats and, when it has history, its UTXOs and

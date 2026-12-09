@@ -2351,11 +2351,15 @@ func TestElectrumScanPersistsUTXOsAndTxs(t *testing.T) {
 type recordingEsplora struct {
 	ChainDataSource
 	svc   *Service
+	mu    sync.Mutex
 	snaps []SyncProgress
 }
 
 func (r *recordingEsplora) AddressStats(ctx context.Context, address string) (EsploraAddressStats, error) {
-	r.snaps = append(r.snaps, r.svc.ActiveSyncStatus())
+	snap := r.svc.ActiveSyncStatus()
+	r.mu.Lock()
+	r.snaps = append(r.snaps, snap)
+	r.mu.Unlock()
 	return r.ChainDataSource.AddressStats(ctx, address)
 }
 
