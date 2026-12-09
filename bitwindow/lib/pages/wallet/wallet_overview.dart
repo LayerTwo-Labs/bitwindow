@@ -762,6 +762,31 @@ Future<void> showTransactionNoteDialog(
   );
 }
 
+/// [entries] sorted by [column]. Rows with the same value keep the date order, newest first.
+List<WalletTransaction> sortTransactions(
+  List<WalletTransaction> entries, {
+  required String column,
+  required bool ascending,
+}) {
+  int byColumn(WalletTransaction a, WalletTransaction b) => switch (column) {
+    'txid' => a.txid.compareTo(b.txid),
+    'address' => a.address.compareTo(b.address),
+    'note' => a.note.compareTo(b.note),
+    'title' => transactionTitle(a).compareTo(transactionTitle(b)),
+    'status' => a.confirmations.compareTo(b.confirmations),
+    'amount' => walletNetSats(a).abs().compareTo(walletNetSats(b).abs()),
+    _ => 0,
+  };
+
+  return List<WalletTransaction>.from(entries)..sort((a, b) {
+    final order = ascending ? byColumn(a, b) : byColumn(b, a);
+    if (order != 0) {
+      return order;
+    }
+    return column == 'date' && ascending ? newestTransactionFirst(b, a) : newestTransactionFirst(a, b);
+  });
+}
+
 class TransactionTable extends StatefulWidget {
   final Widget searchWidget;
   final OverviewViewModel model;
@@ -786,47 +811,8 @@ class _TransactionTableState extends State<TransactionTable> {
   String sortColumn = 'date';
   bool sortAscending = false;
 
-  List<WalletTransaction> get sortedEntries {
-    final entries = List<WalletTransaction>.from(widget.model.entries);
-    entries.sort((a, b) {
-      dynamic aValue, bValue;
-      switch (sortColumn) {
-        case 'date':
-          return sortAscending ? newestTransactionFirst(b, a) : newestTransactionFirst(a, b);
-        case 'txid':
-          aValue = a.txid;
-          bValue = b.txid;
-          break;
-        case 'address':
-          aValue = a.address;
-          bValue = b.address;
-          break;
-        case 'note':
-          aValue = a.note;
-          bValue = b.note;
-          break;
-        case 'title':
-          aValue = transactionTitle(a);
-          bValue = transactionTitle(b);
-          break;
-        case 'status':
-          aValue = a.confirmations;
-          bValue = b.confirmations;
-          break;
-        case 'amount':
-          aValue = walletNetSats(a).abs();
-          bValue = walletNetSats(b).abs();
-          break;
-        default:
-          aValue = a.confirmationTime.timestamp.seconds;
-          bValue = b.confirmationTime.timestamp.seconds;
-      }
-      aValue ??= '';
-      bValue ??= '';
-      return sortAscending ? aValue.compareTo(bValue) : bValue.compareTo(aValue);
-    });
-    return entries;
-  }
+  List<WalletTransaction> get sortedEntries =>
+      sortTransactions(widget.model.entries, column: sortColumn, ascending: sortAscending);
 
   void onSort(String column) {
     setState(() {
