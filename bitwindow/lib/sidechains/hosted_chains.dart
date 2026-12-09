@@ -22,6 +22,9 @@ class SidechainSession {
   final SidechainTransactionsProvider transactions;
   final GenericSidechainConfProvider conf;
   final SidechainHomepageProvider homepage;
+
+  /// The bundle history of the chain. It reads on each new block, so Withdrawal Explorer opens with it.
+  final WithdrawalHistoryProvider withdrawals;
   final VoidCallback _stopEvents;
 
   SidechainSession._(
@@ -34,6 +37,7 @@ class SidechainSession {
     required this.transactions,
     required this.conf,
     required this.homepage,
+    required this.withdrawals,
   });
 
   /// Builds the providers of [module]. The chain-only types go in a scope of their
@@ -65,8 +69,10 @@ class SidechainSession {
       GetIt.I.findAll<Object>(onlyInScope: scope, instantiateLazySingletons: true);
       final transactions = SidechainTransactionsProvider(rpc: rpc);
       final balance = _balanceOf(rpc);
+      final withdrawals = WithdrawalHistoryProvider(slot: () => module.chain.slot);
+      unawaited(withdrawals.fetch());
       return SidechainSession._(
-        _watch(module, navigator, transactions, balance),
+        _watch(module, navigator, transactions, balance, withdrawals),
         module: module,
         rpc: rpc,
         navigator: navigator,
@@ -75,6 +81,7 @@ class SidechainSession {
         transactions: transactions,
         conf: conf,
         homepage: SidechainHomepageProvider(module),
+        withdrawals: withdrawals,
       );
     } catch (_) {
       conf.dispose();
@@ -100,6 +107,7 @@ class SidechainSession {
     ChainNavigator navigator,
     SidechainTransactionsProvider transactions,
     SidechainBalanceProvider balance,
+    WithdrawalHistoryProvider withdrawals,
   ) {
     final stopEvents = GetIt.I.isRegistered<NotificationProvider>()
         ? startChainEvents(
@@ -118,6 +126,7 @@ class SidechainSession {
     void refetch() {
       unawaited(transactions.fetch());
       unawaited(balance.fetch());
+      unawaited(withdrawals.fetch());
     }
 
     void onSync() {
@@ -152,6 +161,7 @@ class SidechainSession {
     getIt.registerSingleton<SidechainTransactionsProvider>(transactions);
     getIt.registerSingleton<GenericSidechainConfProvider>(conf);
     getIt.registerSingleton<SidechainHomepageProvider>(homepage);
+    getIt.registerSingleton<WithdrawalHistoryProvider>(withdrawals);
   }
 
   Future<void> _close() async {
@@ -162,6 +172,7 @@ class SidechainSession {
     transactions.dispose();
     conf.dispose();
     homepage.dispose();
+    withdrawals.dispose();
     await GetIt.I.dropScope(sidechainSessionScope(module));
   }
 }

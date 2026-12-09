@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:bitnames/bitnames_module.dart';
+import 'package:connectrpc/connect.dart';
 import 'package:bitnames/providers/bitnames_provider.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/routing/router.dart';
@@ -26,6 +27,33 @@ class _Bmm extends ChangeNotifier implements BMMProvider {
 class _Homepage extends ChangeNotifier implements HomepageProvider {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// An enforcer that counts the reads of the mainchain, and answers none.
+class _Enforcer extends MockEnforcerRPC implements Transport {
+  int reads = 0;
+
+  @override
+  ValidatorServiceClient get validator => ValidatorServiceClient(this);
+
+  @override
+  Future<UnaryResponse<I, O>> unary<I extends Object, O extends Object>(
+    Spec<I, O> spec,
+    I input, [
+    CallOptions? options,
+  ]) async {
+    reads++;
+    throw ConnectException(Code.unavailable, 'no mainchain in this test');
+  }
+
+  @override
+  Future<StreamResponse<I, O>> stream<I extends Object, O extends Object>(
+    Spec<I, O> spec,
+    Stream<I> input, [
+    CallOptions? options,
+  ]) {
+    throw UnimplementedError(spec.procedure);
+  }
 }
 
 /// Node state that a test sets by hand.
@@ -60,6 +88,7 @@ void main() {
   late HomepageProvider bitwindowHomepage;
   late AppRouter bitwindowRouter;
   late _Binaries binaries;
+  late _Enforcer enforcer;
   late HostedChains hosted;
   final log = Logger(level: Level.off);
   final thunder = ThunderModule();
@@ -86,6 +115,8 @@ void main() {
     GetIt.I.registerSingleton<BMMProvider>(bitwindowBmm);
     GetIt.I.registerSingleton<HomepageProvider>(bitwindowHomepage);
     GetIt.I.registerSingleton<AppRouter>(bitwindowRouter);
+    enforcer = _Enforcer();
+    GetIt.I.registerSingleton<EnforcerRPC>(enforcer);
     binaries = _Binaries();
     hosted = HostedChains(
       binaries: binaries,
@@ -117,6 +148,7 @@ void main() {
     expect(GetIt.I.get<SidechainTransactionsProvider>().rpc, same(rpc));
     expect(GetIt.I.get<SidechainHomepageProvider>().module, same(module));
     expect(GetIt.I.isRegistered<SidechainBMMProvider>(), isTrue);
+    expect(GetIt.I.get<WithdrawalHistoryProvider>(), same(hosted.session(module)!.withdrawals));
     expectBitWindowInstances();
   }
 
@@ -172,6 +204,14 @@ void main() {
     expect(() => priceHistory.addListener(() {}), returnsNormally);
   });
 
+  test('a running chain reads its bundle history before a view opens it', () async {
+    binaries.setUp(thunder.chain, true);
+    await idle();
+
+    expect(enforcer.reads, greaterThan(0), reason: 'Withdrawal Explorer must open with the history');
+    expect(GetIt.I.isRegistered<WithdrawalHistoryProvider>(), isFalse, reason: 'only a view holds the shared types');
+  });
+
   test('the session closes and disposes its providers when the node stops', () async {
     binaries.setUp(truthcoin.chain, true);
     await idle();
@@ -183,6 +223,7 @@ void main() {
 
     expect(hosted.session(truthcoin), isNull);
     expect(() => session.transactions.addListener(() {}), throwsFlutterError);
+    expect(() => session.withdrawals.addListener(() {}), throwsFlutterError);
     expect(() => priceHistory.addListener(() {}), throwsFlutterError);
     expect(GetIt.I.isRegistered<PriceHistoryProvider>(), isFalse);
     expect(GetIt.I.isRegistered<SidechainModule>(), isFalse);
