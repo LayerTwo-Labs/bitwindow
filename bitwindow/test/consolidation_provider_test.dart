@@ -4,6 +4,7 @@ import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/consolidation.dart';
+import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -115,6 +116,7 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
   final List<(String, String)> detailRequests = [];
   final List<(String, String)> sentAgain = [];
   bool failSendAgain = false;
+  Object? sendError;
 
   @override
   Future<void> sendAgain({required String walletId, required String txid}) async {
@@ -148,6 +150,9 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
     UnspentOutput? notificationInput,
     bool allowReplay = false,
   }) async {
+    if (sendError case final error?) {
+      throw error;
+    }
     if (failSend) {
       throw Exception('node refused the transaction');
     }
@@ -376,6 +381,20 @@ void main() {
     expect(provider.runs.single.status, ConsolidationRunStatus.failed);
     expect(provider.runs.single.error, contains('node refused'));
     expect(provider.runs.single.canUnfreeze, isTrue, reason: 'the user can release them');
+  });
+
+  test('shows the reason of a failed send with no RPC code', () async {
+    orchestrator.wallet.sendError = ConnectException(
+      Code.unavailable,
+      'Bitcoin Core does not answer. Make sure it runs, then try again.',
+    );
+
+    await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
+
+    expect(
+      provider.runs.single.error,
+      startsWith('Bitcoin Core does not answer. Make sure it runs, then try again.\nThe coins stay frozen'),
+    );
   });
 
   test('gives the coins back when the address request fails', () async {

@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/consolidation.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:collection/collection.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
-import 'package:sidechain_core/classes/rpc_connection.dart';
 import 'package:sidechain_core/gen/consolidation/v1/consolidation.pb.dart' as pb;
 import 'package:sidechain_core/providers/bitcoin_conf_provider.dart';
 import 'package:sidechain_core/providers/network_scoped.dart';
@@ -206,7 +206,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
       _syncConfirmations();
     } catch (e) {
       if (_ownerKey == owner && _loadedOwner != owner) {
-        loadError = e.toString();
+        loadError = errorText(e);
         notifyListeners();
       }
     } finally {
@@ -280,7 +280,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     try {
       await _wallet.sendAgain(walletId: walletId, txid: txid);
     } catch (e) {
-      run.error = _joinError(run.error, '$_sendAgainFailed${extractConnectException(e)}');
+      run.error = _joinError(run.error, '$_sendAgainFailed${errorText(e)}');
       notifyListeners();
       return;
     }
@@ -363,7 +363,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     } catch (e) {
       for (final run in active) {
         run.status = ConsolidationRunStatus.failed;
-        run.error = e.toString();
+        run.error = errorText(e);
       }
       _finish(active);
       return;
@@ -471,7 +471,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     try {
       await _save(run, frozen: false);
     } catch (e) {
-      run.error = _joinError(_dropLine(run.error, _unfreezeFailed), '$_unfreezeFailed$e');
+      run.error = _joinError(_dropLine(run.error, _unfreezeFailed), '$_unfreezeFailed${errorText(e)}');
       notifyListeners();
       return;
     }
@@ -526,7 +526,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
       try {
         await _save(run, frozen: false);
       } catch (e) {
-        run.error = _joinError(_dropLine(run.error, _unfreezeFailed), '$_unfreezeFailed$e');
+        run.error = _joinError(_dropLine(run.error, _unfreezeFailed), '$_unfreezeFailed${errorText(e)}');
       }
       notifyListeners();
       return;
@@ -561,7 +561,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
         await _rpc.consolidation.replaceRuns(walletId, []);
       }
     } catch (e) {
-      cleared.first.error = _joinError(_dropLine(cleared.first.error, _clearFailed), '$_clearFailed$e');
+      cleared.first.error = _joinError(_dropLine(cleared.first.error, _clearFailed), '$_clearFailed${errorText(e)}');
       notifyListeners();
       return;
     }
@@ -621,7 +621,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
       await _save(run, frozen: false);
     } catch (e) {
       run.status = ConsolidationRunStatus.failed;
-      run.error = 'BitWindow could not release the coins for the send: $e';
+      run.error = 'BitWindow could not release the coins for the send: ${errorText(e)}';
       notifyListeners();
       await _saveOrShow(run);
       return;
@@ -658,7 +658,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
       // A lost reply does not mean a lost transaction. The node may hold it,
       // so the coins freeze again and the user releases them on purpose.
       run.status = ConsolidationRunStatus.failed;
-      run.error = '$e\n$_nodeMayHoldIt';
+      run.error = '${errorText(e)}\n$_nodeMayHoldIt';
     }
     notifyListeners();
     await _freezeAgain(run, chain);
@@ -685,7 +685,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
       notifyListeners();
       return true;
     } catch (error) {
-      run.error = _joinError(run.error, error.toString());
+      run.error = _joinError(run.error, errorText(error));
       notifyListeners();
       return null;
     }
@@ -703,7 +703,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     try {
       await _save(run, frozen: true);
     } catch (e) {
-      run.error = _joinError(run.error, 'BitWindow could not freeze the coins again: $e');
+      run.error = _joinError(run.error, 'BitWindow could not freeze the coins again: ${errorText(e)}');
       _log.e('consolidation run ${run.index + 1}: freeze after the send: $e');
     }
     notifyListeners();
@@ -715,7 +715,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     // Record first, always. A guard protects a database write, never the run's
     // own record: a run with no record has no action, and its coins no way out.
     run.status = ConsolidationRunStatus.failed;
-    run.error = error.toString();
+    run.error = errorText(error);
 
     // A chain change moves the metadata database. Unfreezing would write the
     // old chain's outpoints into the new one, so the coins stay marked there.
@@ -729,7 +729,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     try {
       await _save(run, frozen: false);
     } catch (unfreezeError) {
-      run.error = '${run.error}\nBitWindow could not unfreeze the coins: $unfreezeError';
+      run.error = '${run.error}\nBitWindow could not unfreeze the coins: ${errorText(unfreezeError)}';
       _log.e('consolidation run ${run.index + 1}: unfreeze after a failed freeze: $unfreezeError');
     }
     notifyListeners();
@@ -760,7 +760,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     try {
       await _save(run, frozen: run.status == ConsolidationRunStatus.stopped ? false : null);
     } catch (e) {
-      run.error = _joinError(run.error, '$_saveFailed$e');
+      run.error = _joinError(run.error, '$_saveFailed${errorText(e)}');
       _log.e('consolidation run ${run.index + 1}: save: $e');
     }
     notifyListeners();
@@ -775,7 +775,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
       await _save(run, frozen: false);
     } catch (e) {
       // The coins stay marked, so the run keeps its Unfreeze action.
-      run.error = _joinError(_dropLine(run.error, _unfreezeFailed), '$_unfreezeFailed$e');
+      run.error = _joinError(_dropLine(run.error, _unfreezeFailed), '$_unfreezeFailed${errorText(e)}');
     }
     notifyListeners();
   }

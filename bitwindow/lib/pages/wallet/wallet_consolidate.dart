@@ -6,6 +6,7 @@ import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/consolidation.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -180,7 +181,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
       await _consolidation.start(walletId: walletId, plan: _plan);
     } catch (e) {
       if (mounted) {
-        setState(() => _error = e.toString());
+        setState(() => _error = errorText(e));
       }
     }
   }

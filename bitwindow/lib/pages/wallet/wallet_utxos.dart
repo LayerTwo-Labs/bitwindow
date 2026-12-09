@@ -7,6 +7,7 @@ import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/widgets/draft_panel.dart';
 
 import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
@@ -433,7 +434,7 @@ Future<void> toggleCoinFreeze(BuildContext context, String outpoint) async {
     if (context.mounted) {
       showSailToast(
         context,
-        'BitWindow could not ${freeze ? 'freeze' : 'unfreeze'} the coin: $e',
+        'BitWindow could not ${freeze ? 'freeze' : 'unfreeze'} the coin: ${errorText(e)}',
         variant: SailToastVariant.destructive,
       );
     }
@@ -476,7 +477,11 @@ Future<void> showUtxoLabelDialog(BuildContext context, UnspentOutput utxo) async
     await GetIt.I<CoinSelectionProvider>().setLabel(utxo.output, result);
   } catch (e) {
     if (context.mounted) {
-      showSailToast(context, 'BitWindow could not save the label: $e', variant: SailToastVariant.destructive);
+      showSailToast(
+        context,
+        'BitWindow could not save the label: ${errorText(e)}',
+        variant: SailToastVariant.destructive,
+      );
     }
   }
 }

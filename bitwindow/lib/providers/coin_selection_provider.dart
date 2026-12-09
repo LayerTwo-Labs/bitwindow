@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bitwindow/utils/coin_selection.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -138,8 +139,9 @@ class CoinSelectionProvider extends ChangeNotifier {
       }
       return null;
     } catch (e) {
-      if (e.toString() != error) {
-        error = e.toString();
+      final shown = errorText(e);
+      if (shown != error) {
+        error = shown;
         if (!isExpectedBootError(e)) {
           _log.w('Failed to fetch coin selection data: $e');
         }
