@@ -13,7 +13,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as mlpb;
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sail_ui/sail_ui.dart';
 
@@ -72,8 +71,6 @@ class MultisigWalletSpec {
   final int n;
   final String scriptType;
   final List<CosignerKeystore> cosigners;
-  final String receiveDescriptor;
-  final String changeDescriptor;
 
   /// Which backend watches the wallet: electrum | core.
   final String provider;
@@ -83,8 +80,6 @@ class MultisigWalletSpec {
     required this.n,
     required this.scriptType,
     required this.cosigners,
-    required this.receiveDescriptor,
-    required this.changeDescriptor,
     this.provider = 'electrum',
   });
 
@@ -631,24 +626,6 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
 
     setState(() => _building = true);
     try {
-      final group = mlpb.MultisigGroup(
-        m: _threshold,
-        n: _total,
-        keys: _keystores.map(
-          (k) => mlpb.MultisigKey(
-            xpub: k.xpub,
-            derivationPath: k.derivationPath,
-            fingerprint: k.fingerprint ?? '',
-            originPath: k.originPath ?? '',
-            isWallet: k.isWallet,
-          ),
-        ),
-      );
-
-      final resp = await GetIt.I.get<OrchestratorRPC>().multisigLounge.buildDescriptors(
-        group,
-        scriptType: _scriptType,
-      );
       await _configure(
         WalletSetupResult.multisig(
           MultisigWalletSpec(
@@ -656,14 +633,10 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
             n: _total,
             scriptType: _scriptType,
             cosigners: List.of(_keystores),
-            receiveDescriptor: resp.receiveDescriptor,
-            changeDescriptor: resp.changeDescriptor,
             provider: _effectiveProvider,
           ),
         ),
       );
-    } catch (e) {
-      setState(() => _error = 'Failed to build descriptor: $e');
     } finally {
       if (mounted) {
         setState(() => _building = false);
@@ -1847,17 +1820,23 @@ CosignerKeystore? _parseKeyFile(String content, String scriptType) {
 
 /// Shows the finished multisig wallet's descriptors so the user can back them
 /// up or import the wallet into Bitcoin Core as watch-only.
+/// The Bitcoin Core command that watches the created multisig wallet, with a rescan from its first possible coin.
+String multisigCoreImportCommand(wmpb.CreateMultisigWalletResponse export) {
+  final from = export.rescanFrom.toInt();
+  return "importdescriptors '["
+      '{"desc":"${export.receiveDescriptor}","active":true,"internal":false,"timestamp":$from,"range":[0,999]},'
+      '{"desc":"${export.changeDescriptor}","active":true,"internal":true,"timestamp":$from,"range":[0,999]}'
+      "]'";
+}
+
 Future<void> showMultisigExportDialog(
   BuildContext context, {
-  required String receive,
-  required String change,
+  required wmpb.CreateMultisigWalletResponse export,
   String? coldcardConfig,
 }) {
-  final importCommand =
-      "importdescriptors '["
-      '{"desc":"$receive","active":true,"internal":false,"timestamp":"now","range":[0,999]},'
-      '{"desc":"$change","active":true,"internal":true,"timestamp":"now","range":[0,999]}'
-      "]'";
+  final receive = export.receiveDescriptor;
+  final change = export.changeDescriptor;
+  final importCommand = multisigCoreImportCommand(export);
 
   Widget field(String label, String value) {
     return Column(

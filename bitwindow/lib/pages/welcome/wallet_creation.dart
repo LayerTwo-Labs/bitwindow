@@ -4,8 +4,11 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
-/// Creates the wallet [result] describes and returns its name.
-Future<String> createWalletFromSetup(WalletSetupResult result) async {
+/// A wallet that setup created. [multisig] holds the watch-only export of a multisig wallet.
+typedef CreatedWallet = ({String name, wmpb.CreateMultisigWalletResponse? multisig});
+
+/// Creates the wallet [result] describes.
+Future<CreatedWallet> createWalletFromSetup(WalletSetupResult result) async {
   if (result.multisig case final spec?) {
     return createMultisigWallet(
       m: spec.m,
@@ -55,11 +58,11 @@ Future<String> createWalletFromSetup(WalletSetupResult result) async {
       derivationPath: single.derivationPath ?? '',
     );
   }
-  return name;
+  return (name: name, multisig: null);
 }
 
-/// Creates a multisig wallet over [cosigners] and returns its name.
-Future<String> createMultisigWallet({
+/// Creates a multisig wallet over [cosigners].
+Future<CreatedWallet> createMultisigWallet({
   required int m,
   required int n,
   required String scriptType,
@@ -67,7 +70,7 @@ Future<String> createMultisigWallet({
   required String provider,
 }) async {
   final name = _nextName();
-  await GetIt.I.get<WalletWriterProvider>().createMultisigWallet(
+  final created = await GetIt.I.get<WalletWriterProvider>().createMultisigWallet(
     name: name,
     gradient: WalletGradient.fromWalletId(name),
     m: m,
@@ -78,12 +81,12 @@ Future<String> createMultisigWallet({
         ? wmpb.WalletType.WALLET_TYPE_BITCOIN_CORE
         : wmpb.WalletType.WALLET_TYPE_ELECTRUM,
   );
-  return name;
+  return (name: name, multisig: created);
 }
 
 /// Creates a single-sig wallet from [seed] at the standard path.
-Future<String> createWalletFromSeed(SeedBackup seed) {
-  return createWalletFromSetup(
+Future<String> createWalletFromSeed(SeedBackup seed) async {
+  final created = await createWalletFromSetup(
     WalletSetupResult.single(
       SingleSigResult(
         scriptType: hotScriptType('wpkh'),
@@ -93,6 +96,7 @@ Future<String> createWalletFromSeed(SeedBackup seed) {
       ),
     ),
   );
+  return created.name;
 }
 
 /// Creates a watch-only or multisig wallet from an output descriptor.
@@ -100,13 +104,14 @@ Future<String> importDescriptorWallet(String descriptor) async {
   final provider = defaultWalletProvider(runsLocalBackends: NodeModeProvider.runsLocalBackends);
   final policy = await GetIt.I.get<OrchestratorRPC>().wallet.validateDescriptor(descriptor);
   if (policy.multisig) {
-    return createMultisigWallet(
+    final created = await createMultisigWallet(
       m: policy.m,
       n: policy.n,
       scriptType: policy.scriptType,
       cosigners: keystoresFromPolicy(policy),
       provider: provider,
     );
+    return created.name;
   }
   if (policy.keys.any((k) => k.xprv.isNotEmpty)) {
     final name = _nextName();
@@ -119,7 +124,7 @@ Future<String> importDescriptorWallet(String descriptor) async {
     }
     return name;
   }
-  return createWalletFromSetup(
+  final created = await createWalletFromSetup(
     WalletSetupResult.single(
       SingleSigResult(
         scriptType: hotScriptType(policy.scriptType),
@@ -128,18 +133,20 @@ Future<String> importDescriptorWallet(String descriptor) async {
       ),
     ),
   );
+  return created.name;
 }
 
 /// Creates a multisig wallet from the content of a multisig config file.
 Future<String> importMultisigConfigWallet(String content) async {
   final config = await GetIt.I.get<OrchestratorRPC>().wallet.parseMultisigConfig(content);
-  return createMultisigWallet(
+  final created = await createMultisigWallet(
     m: config.m,
     n: config.n,
     scriptType: config.scriptType.isEmpty ? 'wsh' : config.scriptType,
     cosigners: keystoresFromConfig(config),
     provider: defaultWalletProvider(runsLocalBackends: NodeModeProvider.runsLocalBackends),
   );
+  return created.name;
 }
 
 String _nextName() => nextWalletName(GetIt.I.get<WalletReaderProvider>().availableWallets.map((w) => w.name));
