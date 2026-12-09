@@ -442,11 +442,14 @@ class LeadingBundleStatus extends StatelessWidget {
   /// Opens Withdrawal Explorer.
   final VoidCallback onOpen;
 
-  const LeadingBundleStatus({super.key, required this.onOpen});
+  /// The bundle history to show. Null reads the one in GetIt.
+  final WithdrawalHistoryProvider? history;
+
+  const LeadingBundleStatus({super.key, required this.onOpen, this.history});
 
   @override
   Widget build(BuildContext context) {
-    final history = GetIt.I.get<WithdrawalHistoryProvider>();
+    final history = this.history ?? GetIt.I.get<WithdrawalHistoryProvider>();
     return ListenableBuilder(
       listenable: history,
       builder: (context, _) {

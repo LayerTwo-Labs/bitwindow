@@ -396,6 +396,22 @@ void main() {
     expect(GetIt.I.get<WithdrawalHistoryProvider>().takeRevealed(), _pending);
   });
 
+  testWidgets('the bottom bar shows the history it gets, also when GetIt holds none', (tester) async {
+    GetIt.I.unregister<WithdrawalHistoryProvider>();
+    final history = _History();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LeadingBundleStatus(history: history, onOpen: () {}),
+        ),
+      ),
+    );
+
+    final label = 'Leading bundle ${shortenId(txidOrder(_pending))}: 1506 / 6048 votes';
+    await tester.tap(find.text(label));
+    expect(history.takeRevealed(), _pending);
+  });
+
   testWidgets('the bottom bar shows no bundle while no bundle has a vote', (tester) async {
     GetIt.I.unregister<WithdrawalHistoryProvider>();
     GetIt.I.registerSingleton<WithdrawalHistoryProvider>(_History(votes: const {}));

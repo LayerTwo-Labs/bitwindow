@@ -1172,6 +1172,7 @@ class _StatusBarState extends State<StatusBar> {
         mainchainInfo: true,
         balanceEndWidgets: const [GetCoinsButton()],
         endWidgets: [
+          if (GetIt.I.isRegistered<HostedChains>()) const HostedLeadingBundle(),
           // Electrum wallets run no local bitcoind, so block height and peer
           // counts don't apply — only show them when a Bitcoin Core backend runs.
           if (NodeModeProvider.runsLocalBackends) ...[

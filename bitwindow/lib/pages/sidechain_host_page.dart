@@ -52,6 +52,43 @@ class HostChainNavigator implements ChainNavigator {
   Future<void> pop() => _router.maybePop();
 }
 
+/// The leading bundle of the chain on screen, for the BitWindow bottom bar.
+class HostedLeadingBundle extends StatelessWidget {
+  const HostedLeadingBundle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final hosted = GetIt.I.get<HostedChains>();
+    return ListenableBuilder(
+      listenable: hosted,
+      builder: (context, _) {
+        final session = hosted.viewed;
+        if (session == null) {
+          return const SizedBox.shrink();
+        }
+        return ListenableBuilder(
+          listenable: session.withdrawals,
+          builder: (context, _) {
+            if (session.withdrawals.leading == null) {
+              return const SizedBox.shrink();
+            }
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LeadingBundleStatus(
+                  history: session.withdrawals,
+                  onOpen: () => unawaited(session.navigator.openTab(const WithdrawalExplorerRoute())),
+                ),
+                const DividerDot(),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 /// One sidechain inside BitWindow.
 @RoutePage()
 class SidechainHostPage extends StatelessWidget {
