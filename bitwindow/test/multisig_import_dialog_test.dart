@@ -212,8 +212,8 @@ void main() {
     ('keeps payments from a cosigner file', 'Bob', true, false, false, false),
     ('loads the watch wallet to find change', 'Bob', false, false, false, false),
     ('refuses an initial file from another group', 'Initial', true, true, false, false),
-    ('assigns a legacy file to the cosigner named Initial', 'Initial', true, false, true, false),
-    ('keeps an explicit initial export separate from that cosigner', 'Initial', true, false, true, true),
+    ('signs no key for a legacy file and a cosigner named Initial', 'Initial', true, false, true, false),
+    ('signs no key for an explicit initial export', 'Initial', true, false, true, true),
   ]) {
     testWidgets('PSBT import $description', (tester) async {
       final bitwindow = _Bitwindow(_group(initialCosigner: initialCosigner));
@@ -292,8 +292,7 @@ void main() {
 
       expect(imported, isTrue);
       final saved = bitwindow.multisig.transaction!;
-      final cosignerPacket = saved.keyPsbts.singleWhere((item) => item.keyId == 'bob').psbt;
-      expect(cosignerPacket, owner == 'Bob' || (initialCosigner && !initialExport) ? 'unsigned-packet' : '');
+      expect(saved.keyPsbts.singleWhere((item) => item.keyId == 'bob').psbt, 'unsigned-packet');
       expect(saved.initialPsbt, 'unsigned-packet');
       expect(saved.fee, 0.00000028);
       expect((saved.amount * 100000000).round(), 1234568);

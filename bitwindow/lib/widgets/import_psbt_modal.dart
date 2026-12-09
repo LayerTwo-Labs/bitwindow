@@ -3,12 +3,9 @@ import 'dart:io';
 
 import 'package:bitwindow/models/multisig_group.dart';
 import 'package:bitwindow/models/multisig_transaction.dart';
-import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/multisig_provider.dart';
-import 'package:bitwindow/widgets/create_multisig_modal.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
-import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 class ImportPSBTModal extends StatefulWidget {
@@ -33,7 +30,6 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
   String? _modalError;
   String? _selectedFileName;
   Map<String, dynamic>? _importedData;
-  HDWalletProvider get _hdWallet => GetIt.I.get<HDWalletProvider>();
 
   @override
   void dispose() {
@@ -81,77 +77,6 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
       setState(() {
         _modalError = 'Failed to load file: $e';
       });
-    }
-  }
-
-  Future<MultisigKey?> _findTargetKey(MultisigGroup group, String keyOwner, int? derivationIndex) async {
-    if (derivationIndex != null) {
-      final walletDerivedXpub = await _getDerivedXpubAtPath(derivationIndex);
-      if (walletDerivedXpub != null) {
-        final matchingKey = group.keys.where((k) => k.xpub == walletDerivedXpub).firstOrNull;
-        if (matchingKey != null) {
-          return matchingKey;
-        }
-
-        final derivedKey = await _rederiveAndStoreMissingKey(derivationIndex, keyOwner);
-        if (derivedKey != null) {
-          group.keys.add(derivedKey);
-          return derivedKey;
-        }
-      }
-    }
-
-    final candidates = group.keys.where((k) => k.owner == keyOwner).toList();
-    if (candidates.isNotEmpty) {
-      return candidates.firstWhere(
-        (k) => k.isWallet,
-        orElse: () => candidates.first,
-      );
-    }
-
-    return null;
-  }
-
-  Future<String?> _getDerivedXpubAtPath(int derivationIndex) async {
-    try {
-      final isMainnet = GetIt.I.get<BitcoinConfProvider>().usesMainnetParams;
-      final keyInfo = await _hdWallet.generateWalletXpub(derivationIndex, isMainnet);
-
-      return keyInfo['xpub'];
-    } catch (e) {
-      return null;
-    }
-  }
-
-  Future<MultisigKey?> _rederiveAndStoreMissingKey(int derivationIndex, String keyOwner) async {
-    try {
-      final isMainnet = GetIt.I.get<BitcoinConfProvider>().usesMainnetParams;
-
-      final keyInfo = await _hdWallet.generateWalletXpub(derivationIndex, isMainnet);
-
-      if (keyInfo.isEmpty || keyInfo['xpub'] == null) {
-        throw Exception('Failed to derive key at index $derivationIndex');
-      }
-
-      final multisigKey = MultisigKey(
-        owner: keyOwner,
-        xpub: keyInfo['xpub']!,
-        derivationPath: keyInfo['derivation_path'] ?? "m/84'/1'/$derivationIndex'",
-        fingerprint: keyInfo['fingerprint'],
-        originPath: keyInfo['origin_path'],
-        isWallet: true,
-      );
-
-      final soloKeys = await MultisigStorage.loadSoloKeys();
-      final existingKeyIndex = soloKeys.indexWhere((key) => key['xpub'] == multisigKey.xpub);
-
-      if (existingKeyIndex == -1) {
-        await MultisigStorage.addSoloKey(multisigKey.toJson());
-      }
-
-      return multisigKey;
-    } catch (e) {
-      return null;
     }
   }
 
@@ -220,35 +145,15 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
         orElse: () => throw Exception('Group not found'),
       );
 
-      final String? keyOwner = _importedData?['key_owner'];
-      final int? derivationIndex = _importedData?['derivation_index'];
-      final isInitialExport =
-          _importedData?['is_initial'] == true ||
-          (keyOwner == 'Initial' && !group.keys.any((key) => key.owner == keyOwner));
-      final isSigned = await PSBTValidator.hasAnySignatures(
-        cleanPsbt,
-        group.n,
-        group: isInitialExport ? group : null,
-      );
-
       final txId = _txIdController.text.trim();
 
-      var existingTx = await TransactionStorage.getTransaction(txId);
+      final existingTx = await TransactionStorage.getTransaction(txId);
       if (existingTx != null && existingTx.groupId != _selectedGroupId) {
         throw Exception('PSBT targets a transaction in another group');
       }
 
-      if (keyOwner == null) {
-        throw Exception('key_owner is required in PSBT import data');
-      }
-
-      final isInitialPacket = isInitialExport && !isSigned;
-      final targetKey = isInitialPacket ? null : await _findTargetKey(group, keyOwner, derivationIndex);
-      if (!isInitialPacket && targetKey == null) {
-        throw Exception('Could not find or derive key for $keyOwner');
-      }
-
       if (existingTx == null) {
+        await PSBTValidator.signedKeys(cleanPsbt, group);
         final tx = decodedPsbt['tx'] as Map<String, dynamic>;
         final outputs = tx['vout'] as List<dynamic>;
         final inputs = tx['vin'] as List<dynamic>? ?? [];
@@ -314,81 +219,14 @@ class _ImportPSBTModalState extends State<ImportPSBTModal> {
         await TransactionStorage.saveTransaction(newTx);
       }
 
-      if (isSigned) {
-        await TransactionStorage.addOrUpdateKeyPSBT(
-          txId,
-          targetKey!.xpub,
-          cleanPsbt,
-          true,
-        );
-      } else {
-        final allRelevantKeys = <MultisigKey>[];
-
-        final walletKeys = group.keys.where((k) => k.isWallet).toList();
-        allRelevantKeys.addAll(walletKeys);
-
-        if (targetKey != null && !targetKey.isWallet && !allRelevantKeys.any((k) => k.xpub == targetKey.xpub)) {
-          allRelevantKeys.add(targetKey);
-        }
-
-        final existingTx = await TransactionStorage.getTransaction(txId);
-
-        for (final key in allRelevantKeys) {
-          bool shouldSkip = false;
-          if (existingTx != null) {
-            final existingKeyPSBT = existingTx.keyPSBTs.where((kp) => kp.keyId == key.xpub).firstOrNull;
-            if (existingKeyPSBT != null && existingKeyPSBT.isSigned) {
-              shouldSkip = true;
-            }
-          }
-
-          if (!shouldSkip) {
-            await TransactionStorage.addOrUpdateKeyPSBT(
-              txId,
-              key.xpub,
-              cleanPsbt,
-              false,
-            );
-          }
-        }
-      }
-
-      final finalTx = await TransactionStorage.getTransaction(txId);
-      if (finalTx != null) {
-        final signedCount = finalTx.keyPSBTs.where((kp) => kp.isSigned).length;
-
-        if (signedCount >= group.m) {
-          await TransactionStatusManager.updateTransactionStatus(
-            transactionId: txId,
-            newStatus: TxStatus.readyToCombine,
-            reason: 'Sufficient signatures imported',
-          );
-        } else {
-          await TransactionStatusManager.updateTransactionStatus(
-            transactionId: txId,
-            newStatus: TxStatus.needsSignatures,
-            reason: 'Insufficient signatures',
-          );
-        }
-      }
-
-      final allGroups = await MultisigStorage.loadGroups();
-      final existingIndex = allGroups.indexWhere((g) => g.id == group.id);
-
-      if (existingIndex != -1) {
-        allGroups[existingIndex] = group;
-      } else {
-        allGroups.add(group);
-      }
-
-      await MultisigStorage.saveGroups(allGroups);
+      final signers = await TransactionStorage.recordPSBT(txId, cleanPsbt);
 
       widget.onImportSuccess();
 
       if (mounted) {
         showSailToast(
           context,
-          'PSBT imported successfully${isSigned ? ' (signed)' : ' (unsigned)'}',
+          'PSBT imported successfully${signers.isEmpty ? ' (unsigned)' : ' (signed)'}',
           variant: SailToastVariant.success,
         );
         Navigator.of(context).pop(true);

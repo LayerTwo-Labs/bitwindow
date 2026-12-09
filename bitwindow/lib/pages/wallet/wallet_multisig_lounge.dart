@@ -1628,22 +1628,7 @@ class MultisigLoungeViewModel extends BaseViewModel {
         group: group,
       );
 
-      final ownedKeys = walletKeys.where((key) => key.isWallet).toList();
-      final unsignedOwnedKeys = ownedKeys
-          .where(
-            (key) => !tx.keyPSBTs.any((kp) => kp.keyId == key.xpub && kp.isSigned),
-          )
-          .toList();
-
-      for (final key in unsignedOwnedKeys) {
-        await TransactionStorage.updateKeyPSBT(
-          tx.id,
-          key.xpub,
-          signingResult.signedPsbt,
-          signatureThreshold: group.m,
-          isOwnedKey: true,
-        );
-      }
+      await TransactionStorage.recordPSBT(tx.id, signingResult.signedPsbt);
 
       if (context.mounted) {
         final updatedTx = await TransactionStorage.getTransaction(tx.id);
