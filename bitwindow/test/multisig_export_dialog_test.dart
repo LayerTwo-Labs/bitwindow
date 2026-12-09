@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:bitwindow/pages/welcome/multisig_config_step.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
 String _descriptor(int keys) {
   final xpubs = List.generate(
@@ -32,13 +34,30 @@ void main() {
     unawaited(
       showMultisigExportDialog(
         tester.element(find.byType(SizedBox).first),
-        receive: _descriptor(5),
-        change: _descriptor(5),
+        export: wmpb.CreateMultisigWalletResponse(receiveDescriptor: _descriptor(5), changeDescriptor: _descriptor(5)),
         coldcardConfig: 'Name: w\nPolicy: 3 of 5\nFormat: P2WSH\n${_descriptor(5)}',
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('Multisig wallet created'), findsOneWidget);
+  });
+
+  test('the Core import command rescans from the wallet start', () {
+    final fromGenesis = multisigCoreImportCommand(
+      wmpb.CreateMultisigWalletResponse(receiveDescriptor: 'wsh(r)#aaaaaaaa', changeDescriptor: 'wsh(c)#bbbbbbbb'),
+    );
+    expect(fromGenesis, contains('{"desc":"wsh(r)#aaaaaaaa","active":true,"internal":false,"timestamp":0,'));
+    expect(fromGenesis, contains('{"desc":"wsh(c)#bbbbbbbb","active":true,"internal":true,"timestamp":0,'));
+    expect(fromGenesis, isNot(contains('now')));
+
+    final fromBirth = multisigCoreImportCommand(
+      wmpb.CreateMultisigWalletResponse(
+        receiveDescriptor: 'wsh(r)#aaaaaaaa',
+        changeDescriptor: 'wsh(c)#bbbbbbbb',
+        rescanFrom: Int64(1796794017),
+      ),
+    );
+    expect('"timestamp":1796794017'.allMatches(fromBirth).length, 2);
   });
 }

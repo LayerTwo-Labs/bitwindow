@@ -74,16 +74,15 @@ class _CreateAnotherWalletPageState extends State<CreateAnotherWalletPage> {
     _isCreating = true;
 
     try {
-      final name = await createWalletFromSetup(result);
+      final created = await createWalletFromSetup(result);
       if (!mounted) {
         return;
       }
-      if (result.multisig case final spec?) {
+      if ((result.multisig, created.multisig) case (final spec?, final export?)) {
         await showMultisigExportDialog(
           context,
-          receive: spec.receiveDescriptor,
-          change: spec.changeDescriptor,
-          coldcardConfig: spec.coldcardConfig(name),
+          export: export,
+          coldcardConfig: spec.coldcardConfig(created.name),
         );
       }
       await _leaveSetup();

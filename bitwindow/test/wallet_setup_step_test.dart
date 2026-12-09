@@ -42,8 +42,6 @@ void main() {
             ..fingerprint = fingerprint
             ..originPath = "48'/1'/0'/2'",
         ],
-        receiveDescriptor: '',
-        changeDescriptor: '',
       );
     }
 

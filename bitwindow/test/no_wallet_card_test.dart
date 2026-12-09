@@ -67,7 +67,7 @@ class _FakeWriter extends WalletWriterProvider {
   }
 
   @override
-  Future<void> createMultisigWallet({
+  Future<wmpb.CreateMultisigWalletResponse> createMultisigWallet({
     required String name,
     required WalletGradient gradient,
     required int m,
@@ -81,6 +81,7 @@ class _FakeWriter extends WalletWriterProvider {
     this.m = m;
     this.n = n;
     this.cosigners = cosigners;
+    return wmpb.CreateMultisigWalletResponse(walletId: name);
   }
 }
 

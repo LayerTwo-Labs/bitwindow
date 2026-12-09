@@ -143,7 +143,7 @@ class WalletWriterProvider extends ChangeNotifier {
 
   /// Creates an m-of-n multisig wallet on the [walletType] backend. Cosigners carrying a mnemonic
   /// or xprv are held on disk and can sign; the rest are watch-only legs.
-  Future<void> createMultisigWallet({
+  Future<wmpb.CreateMultisigWalletResponse> createMultisigWallet({
     required String name,
     required WalletGradient gradient,
     required int m,
@@ -167,6 +167,7 @@ class WalletWriterProvider extends ChangeNotifier {
 
       await _walletReader.init();
       notifyListeners();
+      return resp;
     } catch (e) {
       _logger.e('createMultisigWallet: failed: $e');
       rethrow;
