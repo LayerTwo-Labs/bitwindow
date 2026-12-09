@@ -170,6 +170,20 @@ class MultisigTransaction {
         _ => false,
       };
 
+  /// The status of this draft from its signed key slots. A draft that the
+  /// wallet signed waits for the other keys.
+  TxStatus draftStatus(MultisigGroup group) {
+    final signed = {
+      for (final slot in keyPSBTs)
+        if (slot.isSigned) slot.keyId,
+    };
+    final signedKeys = group.keys.where((k) => signed.contains(k.xpub));
+    if (signedKeys.length >= group.m) {
+      return status == TxStatus.readyForBroadcast ? status : TxStatus.readyToCombine;
+    }
+    return signedKeys.any((k) => k.isWallet) ? TxStatus.awaitingSignedPSBTs : TxStatus.needsSignatures;
+  }
+
   /// Signatures out of the [m] that a spend needs, such as "2/2".
   String signatureProgress(int m) => '${signatureCount > m ? m : signatureCount}/$m';
 

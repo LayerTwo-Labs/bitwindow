@@ -135,10 +135,10 @@ void main() {
     await GetIt.I.reset();
   });
 
-  test('updateKeyPSBT throws and saves nothing when validatePsbt fails', () async {
+  test('recordPSBT throws and saves nothing when validatePsbt fails', () async {
     lounge.error = ConnectException(Code.unavailable, 'orchestrator down');
 
-    await expectLater(TransactionStorage.updateKeyPSBT(_txId, _ownKey, 'signed'), throwsA(isA<ConnectException>()));
+    await expectLater(TransactionStorage.recordPSBT(_txId, 'signed'), throwsA(isA<ConnectException>()));
     expect(api.saveTransactionCalls, 0);
   });
 
@@ -158,11 +158,12 @@ void main() {
     await expectLater(TransactionStorage.getTransactionByTxid('txid'), throwsA(isA<MultisigException>()));
   });
 
-  test('updateKeyPSBT throws when the owned key PSBT is not stored in the group', () async {
+  test('recordPSBT throws when the owned key PSBT is not stored in the group', () async {
     api.saveGroupError = MultisigException('could not save group');
+    lounge.response = mlpb.ValidatePsbtResponse(hasSignatures: true, signatureCount: 1, signedXpubs: [_ownKey]);
 
     await expectLater(
-      TransactionStorage.updateKeyPSBT(_txId, _ownKey, 'signed', isOwnedKey: true),
+      TransactionStorage.recordPSBT(_txId, 'signed'),
       throwsA(isA<MultisigException>()),
     );
   });

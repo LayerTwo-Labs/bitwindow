@@ -150,6 +150,19 @@ class PSBTValidator {
     }
     return res.hasSignatures;
   }
+
+  /// The xpubs of the [group] keys whose signature is on every input.
+  static Future<Set<String>> signedKeys(String psbtBase64, MultisigGroup group) async {
+    final res = await _multisigLounge.validatePsbt(
+      psbtBase64: psbtBase64,
+      requiredSigs: group.m,
+      group: _groupToLoungeProto(group),
+    );
+    if (res.error.isNotEmpty) {
+      throw Exception('invalid PSBT: ${res.error}');
+    }
+    return res.signedXpubs.toSet();
+  }
 }
 
 class BalanceManager {
@@ -492,19 +505,16 @@ class TransactionStorage {
     }
   }
 
-  static Future<void> updateKeyPSBT(
-    String transactionId,
-    String keyId,
-    String signedPSBT, {
-    int? signatureThreshold,
-    bool? isOwnedKey,
-  }) async {
+  /// Records [psbt] on the draft [transactionId]. Each group key that signed
+  /// every input holds the PSBT as signed. A key slot with no PSBT gets it to
+  /// sign. Returns the xpubs of the keys that signed it.
+  static Future<Set<String>> recordPSBT(String transactionId, String psbt) async {
     final transaction = await getTransaction(transactionId);
     if (transaction == null) {
       throw Exception('Transaction not found: $transactionId');
     }
-    if (transaction.status == TxStatus.voided) {
-      throw Exception('Transaction $transactionId is voided');
+    if (!transaction.isDraft) {
+      throw Exception('Transaction $transactionId is ${transaction.status.displayName.toLowerCase()}');
     }
 
     final groups = await MultisigStorage.loadGroups();
@@ -513,50 +523,32 @@ class TransactionStorage {
       orElse: () => throw Exception('Group not found: ${transaction.groupId}'),
     );
 
-    final isActuallySigned = await PSBTValidator.hasAnySignatures(
-      signedPSBT,
-      group.n,
-    );
-
-    final updatedKeyPSBTs = transaction.keyPSBTs.map((keyPSBT) {
-      if (keyPSBT.keyId == keyId) {
-        return KeyPSBTStatus(
-          keyId: keyId,
-          psbt: signedPSBT,
-          isSigned: isActuallySigned, // Use RPC validation result instead of hardcoded true
-          signedAt: isActuallySigned ? DateTime.now() : null,
-        );
+    final signers = await PSBTValidator.signedKeys(psbt, group);
+    final now = DateTime.now();
+    final slots = {for (final slot in transaction.keyPSBTs) slot.keyId: slot};
+    final newlySigned = <String>{};
+    final keyPSBTs = <KeyPSBTStatus>[];
+    for (final key in group.keys) {
+      final slot = slots[key.xpub];
+      if (slot != null && slot.isSigned) {
+        keyPSBTs.add(slot);
+      } else if (signers.contains(key.xpub)) {
+        newlySigned.add(key.xpub);
+        keyPSBTs.add(KeyPSBTStatus(keyId: key.xpub, psbt: psbt, isSigned: true, signedAt: now));
+      } else if (slot != null && slot.psbt != null) {
+        keyPSBTs.add(slot);
+      } else {
+        keyPSBTs.add(KeyPSBTStatus(keyId: key.xpub, psbt: psbt, isSigned: false, signedAt: null));
       }
-      return keyPSBT;
-    }).toList();
-
-    final signedCount = updatedKeyPSBTs.where((k) => k.isSigned).length;
-    final threshold = signatureThreshold ?? transaction.requiredSignatures;
-
-    TxStatus newStatus;
-    if (signedCount >= threshold) {
-      newStatus = TxStatus.readyToCombine;
-    } else if (isOwnedKey == true && signedCount > 0) {
-      newStatus = TxStatus.awaitingSignedPSBTs;
-    } else {
-      newStatus = TxStatus.needsSignatures;
     }
 
-    final updatedTransaction = transaction.copyWith(
-      keyPSBTs: updatedKeyPSBTs,
-      status: newStatus,
-    );
+    final recorded = transaction.copyWith(keyPSBTs: keyPSBTs);
+    await saveTransaction(recorded.copyWith(status: recorded.draftStatus(group)));
 
-    await saveTransaction(updatedTransaction);
-
-    if (isOwnedKey == true) {
-      await _storePSBTInGroup(
-        transactionId,
-        keyId,
-        transaction.initialPSBT,
-        signedPSBT,
-      );
+    for (final key in group.keys.where((k) => k.isWallet && newlySigned.contains(k.xpub))) {
+      await _storePSBTInGroup(transactionId, key.xpub, transaction.initialPSBT, psbt);
     }
+    return signers;
   }
 
   static Future<void> _storePSBTInGroup(
@@ -646,66 +638,6 @@ class TransactionStorage {
     } catch (e) {
       GetIt.I.get<Logger>().w('Failed to cleanup PSBT data: $e');
     }
-  }
-
-  static Future<void> addOrUpdateKeyPSBT(
-    String transactionId,
-    String keyId,
-    String psbt,
-    bool isSigned,
-  ) async {
-    final transaction = await getTransaction(transactionId);
-    if (transaction == null) {
-      throw Exception('Transaction not found: $transactionId');
-    }
-    if (transaction.status == TxStatus.voided) {
-      throw Exception('Transaction $transactionId is voided');
-    }
-
-    final groups = await MultisigStorage.loadGroups();
-    final group = groups.firstWhere(
-      (g) => g.id == transaction.groupId,
-      orElse: () => throw Exception('Group not found: ${transaction.groupId}'),
-    );
-
-    // Only the owning group's keys may hold a PSBT slot on its transaction. An
-    // existing slot proves nothing: a wallet corrupted before this check holds
-    // foreign slots already, so drop them instead of trusting them.
-    bool isMember(String xpub) => group.keys.any((k) => k.xpub == xpub);
-    if (!isMember(keyId)) {
-      throw Exception('Key is not a member of group ${group.id}: $keyId');
-    }
-
-    final keyPSBTs = List<KeyPSBTStatus>.from(transaction.keyPSBTs)..removeWhere((k) => !isMember(k.keyId));
-    final existingIndex = keyPSBTs.indexWhere((k) => k.keyId == keyId);
-
-    final actualSignedStatus = await PSBTValidator.hasAnySignatures(
-      psbt,
-      group.n,
-    );
-
-    final newKeyPSBT = KeyPSBTStatus(
-      keyId: keyId,
-      psbt: psbt,
-      isSigned: actualSignedStatus, // Use validated status instead of claimed status
-      signedAt: actualSignedStatus ? DateTime.now() : null,
-    );
-
-    if (existingIndex != -1) {
-      keyPSBTs[existingIndex] = newKeyPSBT;
-    } else {
-      keyPSBTs.add(newKeyPSBT);
-    }
-
-    final signedCount = keyPSBTs.where((k) => k.isSigned).length;
-    final newStatus = signedCount >= group.m ? TxStatus.readyToCombine : TxStatus.needsSignatures;
-
-    final updatedTransaction = transaction.copyWith(
-      keyPSBTs: keyPSBTs,
-      status: newStatus,
-    );
-
-    await saveTransaction(updatedTransaction);
   }
 
   // ─── Proto ↔ Model converters ─────────────────────────────────────

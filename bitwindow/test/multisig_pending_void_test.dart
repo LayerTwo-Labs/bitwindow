@@ -213,11 +213,7 @@ void main() {
     await TransactionStorage.saveTransaction(_tx('d1', TxStatus.voided));
 
     await expectLater(
-      TransactionStorage.addOrUpdateKeyPSBT('d1', 'xpub-b', 'cHNidP8', true),
-      throwsA(isA<Exception>().having((e) => '$e', 'message', contains('voided'))),
-    );
-    await expectLater(
-      TransactionStorage.updateKeyPSBT('d1', 'xpub-a', 'cHNidP8', isOwnedKey: true),
+      TransactionStorage.recordPSBT('d1', 'cHNidP8'),
       throwsA(isA<Exception>().having((e) => '$e', 'message', contains('voided'))),
     );
     expect(api.rows['d1']!.status, multisigpb.TxStatus.TX_STATUS_VOIDED);
