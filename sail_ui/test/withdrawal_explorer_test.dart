@@ -268,7 +268,13 @@ void main() {
 
     expect(_stat('Height created', '974500'), findsOneWidget);
     expect(_stat('Mainchain status', '1506 / 6048 votes'), findsOneWidget);
-    expect(_inList(find.text('1506 / 6048 votes · leading')), findsOneWidget);
+    expect(find.text('Leading bundle'), findsOneWidget);
+    expect(find.text(txidOrder(_pending)), findsOneWidget);
+    expect(_inList(find.byTooltip('Leading bundle')), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Leading bundle')).dy,
+      lessThan(tester.getTopLeft(find.text('Bundles')).dy),
+    );
     expect(find.text('bc1qvoted'), findsOneWidget);
     expect(find.text('424 wBytes'), findsOneWidget);
   });
@@ -279,7 +285,8 @@ void main() {
     await _pump(tester);
 
     expect(_stat('Height created', '974600'), findsOneWidget);
-    expect(_inList(find.textContaining('· leading')), findsNothing);
+    expect(_inList(find.byTooltip('Leading bundle')), findsNothing);
+    expect(find.text('Selected bundle'), findsOneWidget);
   });
 
   testWidgets('the list shows each bundle with its status, newest first', (tester) async {
@@ -313,6 +320,7 @@ void main() {
     expect(_stat('Height created', '974100'), findsOneWidget);
     expect(_stat('Withdrawals', '2'), findsOneWidget);
     expect(_stat('Mainchain status', 'Paid out'), findsOneWidget);
+    expect(find.text('Selected bundle'), findsOneWidget);
   });
 
   testWidgets('the hash field filters the list', (tester) async {

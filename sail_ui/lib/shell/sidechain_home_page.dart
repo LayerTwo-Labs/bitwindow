@@ -646,6 +646,10 @@ class ParentChainSubTabs extends StatelessWidget {
           activeIndex: tabs.indexOf(activeIndex),
           onSelect: (n) => onSelect(tabs[n]),
         ),
+        if (activeIndex == index.withdrawalExplorer) ...[
+          const SizedBox(width: SailStyleValues.padding12),
+          const WithdrawalViewSegments(),
+        ],
         const Spacer(),
         ?trailing,
       ],

@@ -11,40 +11,61 @@ class WithdrawalsTab extends StatefulWidget {
   /// True makes the table fill the height it gets.
   final bool fill;
 
-  const WithdrawalsTab({super.key, this.fill = true});
+  /// True shows the Bundle Explorer and Next Bundle tabs above the page. The shell shows them in the sub-tab row.
+  final bool views;
+
+  const WithdrawalsTab({super.key, this.fill = true, this.views = true});
 
   @override
   State<WithdrawalsTab> createState() => _WithdrawalsTabState();
 }
 
 class _WithdrawalsTabState extends State<WithdrawalsTab> {
-  int _tab = 0;
-
   @override
   Widget build(BuildContext context) {
     return ViewModelBuilder<WithdrawalsModel>.reactive(
       viewModelBuilder: () => WithdrawalsModel(),
-      builder: (context, model, child) {
-        final phone = SailStyleValues.phoneLayout(context);
-        final fill = widget.fill && !phone;
-        final body = _tab == 0 ? _BundleExplorer(model: model, fill: fill) : _NextBundle(model: model, fill: fill);
-        final page = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SailSegments(
-                labels: const ['Bundle Explorer', 'Next Bundle'],
-                activeIndex: _tab,
-                onSelect: (index) => setState(() => _tab = index),
-              ),
-            ),
-            const SizedBox(height: SailStyleValues.padding12),
-            if (fill) Expanded(child: body) else body,
-          ],
-        );
-        return phone && widget.fill ? SingleChildScrollView(child: page) : page;
-      },
+      builder: (context, model, child) => ValueListenableBuilder<int>(
+        valueListenable: withdrawalExplorerView,
+        builder: (context, view, _) {
+          final phone = SailStyleValues.phoneLayout(context);
+          final nextFills = widget.fill && !phone;
+          final body = view == 0
+              ? _BundleExplorer(model: model, fill: false)
+              : _NextBundle(model: model, fill: nextFills);
+          final page = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.views) ...[
+                const Align(alignment: Alignment.centerLeft, child: WithdrawalViewSegments()),
+                const SizedBox(height: SailStyleValues.padding12),
+              ],
+              if (view == 1 && nextFills) Expanded(child: body) else body,
+            ],
+          );
+          return widget.fill && (view == 0 || !nextFills) ? SingleChildScrollView(child: page) : page;
+        },
+      ),
+    );
+  }
+}
+
+/// The view Withdrawal Explorer shows: 0 for Bundle Explorer, 1 for Next Bundle.
+final withdrawalExplorerView = ValueNotifier<int>(0);
+
+/// The Bundle Explorer and Next Bundle tabs of Withdrawal Explorer.
+class WithdrawalViewSegments extends StatelessWidget {
+  const WithdrawalViewSegments({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: withdrawalExplorerView,
+      builder: (context, view, _) => SailSegments(
+        labels: const ['Bundle Explorer', 'Next Bundle'],
+        activeIndex: view,
+        onSelect: (index) => withdrawalExplorerView.value = index,
+      ),
     );
   }
 }
@@ -95,17 +116,25 @@ class _BundleExplorerState extends State<_BundleExplorer> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        filter,
-        const SizedBox(height: SailStyleValues.padding12),
-        SizedBox(height: 240, child: BundleList(model: model)),
-        const SizedBox(height: SailStyleValues.padding12),
         _BundleFigures(
+          title: shown == null
+              ? 'No bundle'
+              : shown.m6id == model.history.leading?.m6id
+              ? 'Leading bundle'
+              : 'Selected bundle',
           bundle: shown,
           contents: contents,
           status: shown == null ? '—' : _statusText(shown, model.history),
         ),
         const SizedBox(height: SailStyleValues.padding12),
-        if (widget.fill) Expanded(child: table) else SizedBox(height: 320, child: table),
+        filter,
+        const SizedBox(height: SailStyleValues.padding12),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 400),
+          child: BundleList(model: model),
+        ),
+        const SizedBox(height: SailStyleValues.padding12),
+        SizedBox(height: 400, child: table),
       ],
     );
   }
@@ -133,12 +162,14 @@ class BundleList extends StatelessWidget {
     final history = model.history;
     final rows = model.listed;
     final leading = history.leading?.m6id;
+    final theme = SailTheme.of(context);
     return SailCard(
       title: 'Bundles',
       subtitle: SailStyleValues.phoneLayout(context) ? null : 'Newest first. The leading bundle shows first.',
       error: history.error,
       bottomPadding: false,
       child: SailTable(
+        shrinkWrap: true,
         getRowId: (index) => rows[index].m6id,
         selectedRowId: model.shown?.m6id,
         headerBuilder: (context) => const [
@@ -152,7 +183,8 @@ class BundleList extends StatelessWidget {
           final row = rows[index];
           final hash = txidOrder(row.m6id);
           final payout = _readPayout(row, model.contentsOf(row.m6id));
-          final status = row.m6id == leading ? '${_statusText(row, history)} · leading' : _statusText(row, history);
+          final status = _statusText(row, history);
+          final isLeading = row.m6id == leading;
           return [
             SailTableCell(value: shortenId(hash), copyValue: hash, monospace: true),
             SailTableCell(value: '${row.height}', alignment: Alignment.centerRight),
@@ -162,7 +194,21 @@ class BundleList extends StatelessWidget {
               value: status,
               hugContent: true,
               leadingWidth: 13,
-              child: ExplorerStatus(label: status, tone: _tone(row.status)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: ExplorerStatus(label: status, tone: _tone(row.status)),
+                  ),
+                  if (isLeading) ...[
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message: 'Leading bundle',
+                      child: SailSVG.fromAsset(SailSVGAsset.star, width: 14, height: 14, color: theme.colors.primary),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ];
         },
@@ -183,21 +229,22 @@ class _BundleFigures extends StatelessWidget {
   final BundleRecord? bundle;
   final pb.WithdrawalBundle? contents;
   final String status;
+  final String title;
 
-  const _BundleFigures({required this.bundle, required this.contents, required this.status});
+  const _BundleFigures({required this.title, required this.bundle, required this.contents, required this.status});
 
   @override
   Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
     final bundle = this.bundle;
     final contents = this.contents;
     final known = contents != null && contents.present;
     final payout = bundle == null ? null : _readPayout(bundle, contents);
     String figure(String Function() read) => known ? read() : '—';
-    return DecoratedBox(
-      decoration: theme.chrome.panel(theme.colors),
+    return SailCard(
+      title: title,
+      subtitle: bundle == null ? null : txidOrder(bundle.m6id),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.only(top: SailStyleValues.padding08),
         child: Wrap(
           spacing: 40,
           runSpacing: SailStyleValues.padding12,
