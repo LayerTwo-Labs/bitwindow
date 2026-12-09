@@ -745,6 +745,58 @@ final $typed_data.Uint8List getCtipResponseDescriptor =
         'x1ZRgDIAEoBFIFdmFsdWUSJwoPc2VxdWVuY2VfbnVtYmVyGAQgASgEUg5zZXF1ZW5jZU51bWJl'
         'ckIHCgVfY3RpcA==');
 
+@$core.Deprecated('Use getSeenBmmRequestsRequestDescriptor instead')
+const GetSeenBmmRequestsRequest$json = {
+  '1': 'GetSeenBmmRequestsRequest',
+  '2': [
+    {'1': 'prev_block_hash', '3': 1, '4': 1, '5': 11, '6': '.cusf.common.v1.ReverseHex', '10': 'prevBlockHash'},
+    {'1': 'sidechain_number', '3': 2, '4': 1, '5': 11, '6': '.google.protobuf.UInt32Value', '10': 'sidechainNumber'},
+  ],
+};
+
+/// Descriptor for `GetSeenBmmRequestsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getSeenBmmRequestsRequestDescriptor =
+    $convert.base64Decode('ChlHZXRTZWVuQm1tUmVxdWVzdHNSZXF1ZXN0EkIKD3ByZXZfYmxvY2tfaGFzaBgBIAEoCzIaLm'
+        'N1c2YuY29tbW9uLnYxLlJldmVyc2VIZXhSDXByZXZCbG9ja0hhc2gSRwoQc2lkZWNoYWluX251'
+        'bWJlchgCIAEoCzIcLmdvb2dsZS5wcm90b2J1Zi5VSW50MzJWYWx1ZVIPc2lkZWNoYWluTnVtYm'
+        'Vy');
+
+@$core.Deprecated('Use getSeenBmmRequestsResponseDescriptor instead')
+const GetSeenBmmRequestsResponse$json = {
+  '1': 'GetSeenBmmRequestsResponse',
+  '2': [
+    {
+      '1': 'requests',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.cusf.mainchain.v1.GetSeenBmmRequestsResponse.BmmRequest',
+      '10': 'requests'
+    },
+  ],
+  '3': [GetSeenBmmRequestsResponse_BmmRequest$json],
+};
+
+@$core.Deprecated('Use getSeenBmmRequestsResponseDescriptor instead')
+const GetSeenBmmRequestsResponse_BmmRequest$json = {
+  '1': 'BmmRequest',
+  '2': [
+    {'1': 'sidechain_number', '3': 1, '4': 1, '5': 13, '10': 'sidechainNumber'},
+    {'1': 'txid', '3': 2, '4': 1, '5': 11, '6': '.cusf.common.v1.ReverseHex', '10': 'txid'},
+    {'1': 'critical_hash', '3': 3, '4': 1, '5': 11, '6': '.cusf.common.v1.ConsensusHex', '10': 'criticalHash'},
+    {'1': 'bid_sats', '3': 4, '4': 1, '5': 4, '10': 'bidSats'},
+  ],
+};
+
+/// Descriptor for `GetSeenBmmRequestsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getSeenBmmRequestsResponseDescriptor =
+    $convert.base64Decode('ChpHZXRTZWVuQm1tUmVxdWVzdHNSZXNwb25zZRJUCghyZXF1ZXN0cxgBIAMoCzI4LmN1c2YubW'
+        'FpbmNoYWluLnYxLkdldFNlZW5CbW1SZXF1ZXN0c1Jlc3BvbnNlLkJtbVJlcXVlc3RSCHJlcXVl'
+        'c3RzGsUBCgpCbW1SZXF1ZXN0EikKEHNpZGVjaGFpbl9udW1iZXIYASABKA1SD3NpZGVjaGFpbk'
+        '51bWJlchIuCgR0eGlkGAIgASgLMhouY3VzZi5jb21tb24udjEuUmV2ZXJzZUhleFIEdHhpZBJB'
+        'Cg1jcml0aWNhbF9oYXNoGAMgASgLMhwuY3VzZi5jb21tb24udjEuQ29uc2Vuc3VzSGV4Ugxjcm'
+        'l0aWNhbEhhc2gSGQoIYmlkX3NhdHMYBCABKARSB2JpZFNhdHM=');
+
 @$core.Deprecated('Use getSidechainProposalsRequestDescriptor instead')
 const GetSidechainProposalsRequest$json = {
   '1': 'GetSidechainProposalsRequest',
@@ -952,6 +1004,55 @@ final $typed_data.Uint8List getTwoWayPegDataResponseDescriptor =
         'Fpbi52MS5CbG9ja0hlYWRlckluZm9SD2Jsb2NrSGVhZGVySW5mbxI7CgpibG9ja19pbmZvGAIg'
         'ASgLMhwuY3VzZi5tYWluY2hhaW4udjEuQmxvY2tJbmZvUglibG9ja0luZm8=');
 
+@$core.Deprecated('Use getWithdrawalBundleProposalsRequestDescriptor instead')
+const GetWithdrawalBundleProposalsRequest$json = {
+  '1': 'GetWithdrawalBundleProposalsRequest',
+  '2': [
+    {'1': 'sidechain_id', '3': 1, '4': 1, '5': 11, '6': '.google.protobuf.UInt32Value', '10': 'sidechainId'},
+  ],
+};
+
+/// Descriptor for `GetWithdrawalBundleProposalsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getWithdrawalBundleProposalsRequestDescriptor =
+    $convert.base64Decode('CiNHZXRXaXRoZHJhd2FsQnVuZGxlUHJvcG9zYWxzUmVxdWVzdBI/CgxzaWRlY2hhaW5faWQYAS'
+        'ABKAsyHC5nb29nbGUucHJvdG9idWYuVUludDMyVmFsdWVSC3NpZGVjaGFpbklk');
+
+@$core.Deprecated('Use getWithdrawalBundleProposalsResponseDescriptor instead')
+const GetWithdrawalBundleProposalsResponse$json = {
+  '1': 'GetWithdrawalBundleProposalsResponse',
+  '2': [
+    {
+      '1': 'proposals',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.cusf.mainchain.v1.GetWithdrawalBundleProposalsResponse.ResponseItem',
+      '10': 'proposals'
+    },
+  ],
+  '3': [GetWithdrawalBundleProposalsResponse_ResponseItem$json],
+};
+
+@$core.Deprecated('Use getWithdrawalBundleProposalsResponseDescriptor instead')
+const GetWithdrawalBundleProposalsResponse_ResponseItem$json = {
+  '1': 'ResponseItem',
+  '2': [
+    {'1': 'm6id', '3': 1, '4': 1, '5': 11, '6': '.cusf.common.v1.ConsensusHex', '10': 'm6id'},
+    {'1': 'vote_count', '3': 2, '4': 1, '5': 11, '6': '.google.protobuf.UInt32Value', '10': 'voteCount'},
+    {'1': 'proposal_height', '3': 3, '4': 1, '5': 11, '6': '.google.protobuf.UInt32Value', '10': 'proposalHeight'},
+  ],
+};
+
+/// Descriptor for `GetWithdrawalBundleProposalsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getWithdrawalBundleProposalsResponseDescriptor =
+    $convert.base64Decode('CiRHZXRXaXRoZHJhd2FsQnVuZGxlUHJvcG9zYWxzUmVzcG9uc2USYgoJcHJvcG9zYWxzGAEgAy'
+        'gLMkQuY3VzZi5tYWluY2hhaW4udjEuR2V0V2l0aGRyYXdhbEJ1bmRsZVByb3Bvc2Fsc1Jlc3Bv'
+        'bnNlLlJlc3BvbnNlSXRlbVIJcHJvcG9zYWxzGsQBCgxSZXNwb25zZUl0ZW0SMAoEbTZpZBgBIA'
+        'EoCzIcLmN1c2YuY29tbW9uLnYxLkNvbnNlbnN1c0hleFIEbTZpZBI7Cgp2b3RlX2NvdW50GAIg'
+        'ASgLMhwuZ29vZ2xlLnByb3RvYnVmLlVJbnQzMlZhbHVlUgl2b3RlQ291bnQSRQoPcHJvcG9zYW'
+        'xfaGVpZ2h0GAMgASgLMhwuZ29vZ2xlLnByb3RvYnVmLlVJbnQzMlZhbHVlUg5wcm9wb3NhbEhl'
+        'aWdodA==');
+
 @$core.Deprecated('Use subscribeEventsRequestDescriptor instead')
 const SubscribeEventsRequest$json = {
   '1': 'SubscribeEventsRequest',
@@ -1130,6 +1231,12 @@ const $core.Map<$core.String, $core.dynamic> ValidatorServiceBase$json = {
       '4': {'34': 1},
     },
     {
+      '1': 'GetSeenBmmRequests',
+      '2': '.cusf.mainchain.v1.GetSeenBmmRequestsRequest',
+      '3': '.cusf.mainchain.v1.GetSeenBmmRequestsResponse',
+      '4': {'34': 1},
+    },
+    {
       '1': 'GetSidechainProposals',
       '2': '.cusf.mainchain.v1.GetSidechainProposalsRequest',
       '3': '.cusf.mainchain.v1.GetSidechainProposalsResponse',
@@ -1145,6 +1252,12 @@ const $core.Map<$core.String, $core.dynamic> ValidatorServiceBase$json = {
       '1': 'GetTwoWayPegData',
       '2': '.cusf.mainchain.v1.GetTwoWayPegDataRequest',
       '3': '.cusf.mainchain.v1.GetTwoWayPegDataResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'GetWithdrawalBundleProposals',
+      '2': '.cusf.mainchain.v1.GetWithdrawalBundleProposalsRequest',
+      '3': '.cusf.mainchain.v1.GetWithdrawalBundleProposalsResponse',
       '4': {'34': 1},
     },
     {
@@ -1220,6 +1333,9 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> ValidatorS
   '.cusf.mainchain.v1.GetCtipRequest': GetCtipRequest$json,
   '.cusf.mainchain.v1.GetCtipResponse': GetCtipResponse$json,
   '.cusf.mainchain.v1.GetCtipResponse.Ctip': GetCtipResponse_Ctip$json,
+  '.cusf.mainchain.v1.GetSeenBmmRequestsRequest': GetSeenBmmRequestsRequest$json,
+  '.cusf.mainchain.v1.GetSeenBmmRequestsResponse': GetSeenBmmRequestsResponse$json,
+  '.cusf.mainchain.v1.GetSeenBmmRequestsResponse.BmmRequest': GetSeenBmmRequestsResponse_BmmRequest$json,
   '.cusf.mainchain.v1.GetSidechainProposalsRequest': GetSidechainProposalsRequest$json,
   '.cusf.mainchain.v1.GetSidechainProposalsResponse': GetSidechainProposalsResponse$json,
   '.cusf.mainchain.v1.GetSidechainProposalsResponse.SidechainProposal':
@@ -1232,6 +1348,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> ValidatorS
   '.cusf.mainchain.v1.GetTwoWayPegDataRequest': GetTwoWayPegDataRequest$json,
   '.cusf.mainchain.v1.GetTwoWayPegDataResponse': GetTwoWayPegDataResponse$json,
   '.cusf.mainchain.v1.GetTwoWayPegDataResponse.ResponseItem': GetTwoWayPegDataResponse_ResponseItem$json,
+  '.cusf.mainchain.v1.GetWithdrawalBundleProposalsRequest': GetWithdrawalBundleProposalsRequest$json,
+  '.cusf.mainchain.v1.GetWithdrawalBundleProposalsResponse': GetWithdrawalBundleProposalsResponse$json,
+  '.cusf.mainchain.v1.GetWithdrawalBundleProposalsResponse.ResponseItem':
+      GetWithdrawalBundleProposalsResponse_ResponseItem$json,
   '.cusf.mainchain.v1.SubscribeEventsRequest': SubscribeEventsRequest$json,
   '.cusf.mainchain.v1.SubscribeEventsResponse': SubscribeEventsResponse$json,
   '.cusf.mainchain.v1.SubscribeEventsResponse.Event': SubscribeEventsResponse_Event$json,
@@ -1259,17 +1379,22 @@ final $typed_data.Uint8List validatorServiceDescriptor =
         'aXBSZXNwb25zZSIDkAIBEm0KD0dldENvaW5iYXNlUFNCVBIpLmN1c2YubWFpbmNoYWluLnYxLk'
         'dldENvaW5iYXNlUFNCVFJlcXVlc3QaKi5jdXNmLm1haW5jaGFpbi52MS5HZXRDb2luYmFzZVBT'
         'QlRSZXNwb25zZSIDkAIBElUKB0dldEN0aXASIS5jdXNmLm1haW5jaGFpbi52MS5HZXRDdGlwUm'
-        'VxdWVzdBoiLmN1c2YubWFpbmNoYWluLnYxLkdldEN0aXBSZXNwb25zZSIDkAIBEn8KFUdldFNp'
-        'ZGVjaGFpblByb3Bvc2FscxIvLmN1c2YubWFpbmNoYWluLnYxLkdldFNpZGVjaGFpblByb3Bvc2'
-        'Fsc1JlcXVlc3QaMC5jdXNmLm1haW5jaGFpbi52MS5HZXRTaWRlY2hhaW5Qcm9wb3NhbHNSZXNw'
-        'b25zZSIDkAIBEmcKDUdldFNpZGVjaGFpbnMSJy5jdXNmLm1haW5jaGFpbi52MS5HZXRTaWRlY2'
-        'hhaW5zUmVxdWVzdBooLmN1c2YubWFpbmNoYWluLnYxLkdldFNpZGVjaGFpbnNSZXNwb25zZSID'
-        'kAIBEnAKEEdldFR3b1dheVBlZ0RhdGESKi5jdXNmLm1haW5jaGFpbi52MS5HZXRUd29XYXlQZW'
-        'dEYXRhUmVxdWVzdBorLmN1c2YubWFpbmNoYWluLnYxLkdldFR3b1dheVBlZ0RhdGFSZXNwb25z'
-        'ZSIDkAIBEm8KD1N1YnNjcmliZUV2ZW50cxIpLmN1c2YubWFpbmNoYWluLnYxLlN1YnNjcmliZU'
-        'V2ZW50c1JlcXVlc3QaKi5jdXNmLm1haW5jaGFpbi52MS5TdWJzY3JpYmVFdmVudHNSZXNwb25z'
-        'ZSIDkAIBMAESkwEKG1N1YnNjcmliZUhlYWRlclN5bmNQcm9ncmVzcxI1LmN1c2YubWFpbmNoYW'
-        'luLnYxLlN1YnNjcmliZUhlYWRlclN5bmNQcm9ncmVzc1JlcXVlc3QaNi5jdXNmLm1haW5jaGFp'
-        'bi52MS5TdWJzY3JpYmVIZWFkZXJTeW5jUHJvZ3Jlc3NSZXNwb25zZSIDkAIBMAESTAoEU3RvcB'
-        'IeLmN1c2YubWFpbmNoYWluLnYxLlN0b3BSZXF1ZXN0Gh8uY3VzZi5tYWluY2hhaW4udjEuU3Rv'
-        'cFJlc3BvbnNlIgOQAgI=');
+        'VxdWVzdBoiLmN1c2YubWFpbmNoYWluLnYxLkdldEN0aXBSZXNwb25zZSIDkAIBEnYKEkdldFNl'
+        'ZW5CbW1SZXF1ZXN0cxIsLmN1c2YubWFpbmNoYWluLnYxLkdldFNlZW5CbW1SZXF1ZXN0c1JlcX'
+        'Vlc3QaLS5jdXNmLm1haW5jaGFpbi52MS5HZXRTZWVuQm1tUmVxdWVzdHNSZXNwb25zZSIDkAIB'
+        'En8KFUdldFNpZGVjaGFpblByb3Bvc2FscxIvLmN1c2YubWFpbmNoYWluLnYxLkdldFNpZGVjaG'
+        'FpblByb3Bvc2Fsc1JlcXVlc3QaMC5jdXNmLm1haW5jaGFpbi52MS5HZXRTaWRlY2hhaW5Qcm9w'
+        'b3NhbHNSZXNwb25zZSIDkAIBEmcKDUdldFNpZGVjaGFpbnMSJy5jdXNmLm1haW5jaGFpbi52MS'
+        '5HZXRTaWRlY2hhaW5zUmVxdWVzdBooLmN1c2YubWFpbmNoYWluLnYxLkdldFNpZGVjaGFpbnNS'
+        'ZXNwb25zZSIDkAIBEnAKEEdldFR3b1dheVBlZ0RhdGESKi5jdXNmLm1haW5jaGFpbi52MS5HZX'
+        'RUd29XYXlQZWdEYXRhUmVxdWVzdBorLmN1c2YubWFpbmNoYWluLnYxLkdldFR3b1dheVBlZ0Rh'
+        'dGFSZXNwb25zZSIDkAIBEpQBChxHZXRXaXRoZHJhd2FsQnVuZGxlUHJvcG9zYWxzEjYuY3VzZi'
+        '5tYWluY2hhaW4udjEuR2V0V2l0aGRyYXdhbEJ1bmRsZVByb3Bvc2Fsc1JlcXVlc3QaNy5jdXNm'
+        'Lm1haW5jaGFpbi52MS5HZXRXaXRoZHJhd2FsQnVuZGxlUHJvcG9zYWxzUmVzcG9uc2UiA5ACAR'
+        'JvCg9TdWJzY3JpYmVFdmVudHMSKS5jdXNmLm1haW5jaGFpbi52MS5TdWJzY3JpYmVFdmVudHNS'
+        'ZXF1ZXN0GiouY3VzZi5tYWluY2hhaW4udjEuU3Vic2NyaWJlRXZlbnRzUmVzcG9uc2UiA5ACAT'
+        'ABEpMBChtTdWJzY3JpYmVIZWFkZXJTeW5jUHJvZ3Jlc3MSNS5jdXNmLm1haW5jaGFpbi52MS5T'
+        'dWJzY3JpYmVIZWFkZXJTeW5jUHJvZ3Jlc3NSZXF1ZXN0GjYuY3VzZi5tYWluY2hhaW4udjEuU3'
+        'Vic2NyaWJlSGVhZGVyU3luY1Byb2dyZXNzUmVzcG9uc2UiA5ACATABEkwKBFN0b3ASHi5jdXNm'
+        'Lm1haW5jaGFpbi52MS5TdG9wUmVxdWVzdBofLmN1c2YubWFpbmNoYWluLnYxLlN0b3BSZXNwb2'
+        '5zZSIDkAIC');
