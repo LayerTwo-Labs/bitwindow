@@ -101,6 +101,28 @@ class NewsProvider extends ChangeNotifier {
     return known;
   }
 
+  /// The text of a story list that shows no current story of [topicIds], with [search] as its search text.
+  String noStoriesText(List<String> topicIds, {String search = ''}) {
+    if (topicIds.isEmpty) {
+      return 'Select a topic to show its stories.';
+    }
+    if (search.isNotEmpty) {
+      return 'No stories match "$search".';
+    }
+    final outdated = news.where((story) => story.outdated && topicIds.contains(story.topic)).length;
+    if (outdated == 0) {
+      return 'No stories yet.';
+    }
+    final older = '$outdated older ${outdated == 1 ? 'story is' : 'stories are'} outdated.';
+    final days = topicIds.length == 1
+        ? topics.firstWhereOrNull((t) => t.topic == topicIds.single)?.retentionDays
+        : null;
+    if (days == null || days <= 0) {
+      return 'No current stories. $older';
+    }
+    return 'No stories in the last $days ${days == 1 ? 'day' : 'days'}. $older';
+  }
+
   /// True until the first read of news and topics, when no read failed.
   bool get loading => !initialized && readError == null;
 

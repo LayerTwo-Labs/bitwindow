@@ -37,6 +37,7 @@ void main() {
       SailStyleValues.phoneLayoutOverride = phone;
       await tester.pumpSailPage(
         FeeCoinNewsTable(
+          emptyText: 'No stories yet.',
           entries: [CoinNews(headline: '${'a' * 63}🚀 rocket', topic: _longId)],
           loading: false,
         ),

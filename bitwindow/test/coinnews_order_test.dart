@@ -107,6 +107,7 @@ void main() {
   testWidgets('the table header shows the sorted column and its direction', (tester) async {
     await tester.pumpSailPage(
       CoinNewsTable(
+        emptyText: 'No stories yet.',
         entries: [story('Story')],
         onSort: (_) {},
         sortColumn: 'readtime',
@@ -127,6 +128,7 @@ void main() {
       ListenableBuilder(
         listenable: model,
         builder: (context, _) => CoinNewsTable(
+          emptyText: 'No stories yet.',
           entries: model.paginatedEntries,
           onSort: model.sortEntries,
           sortColumn: model.sortColumn,

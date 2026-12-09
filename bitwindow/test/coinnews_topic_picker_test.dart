@@ -142,7 +142,7 @@ void main() {
         SizedBox(
           width: 900,
           height: 400,
-          child: CoinNewsTable(entries: provider.news, onSort: (_) {}, loading: false),
+          child: CoinNewsTable(emptyText: 'No stories yet.', entries: provider.news, onSort: (_) {}, loading: false),
         ),
       );
       await tester.pumpAndSettle();
