@@ -241,7 +241,7 @@ class WithdrawalsModel extends BaseViewModel {
   }
 
   void _historyChanged() {
-    _readShown();
+    _readContents();
     notifyListeners();
   }
 
@@ -249,7 +249,7 @@ class WithdrawalsModel extends BaseViewModel {
   void open(String hash) {
     opened = hash.trim();
     following = false;
-    _readShown();
+    _readContents();
     notifyListeners();
   }
 
@@ -258,7 +258,7 @@ class WithdrawalsModel extends BaseViewModel {
     if (value) {
       opened = null;
     }
-    _readShown();
+    _readContents();
     notifyListeners();
   }
 
@@ -271,12 +271,15 @@ class WithdrawalsModel extends BaseViewModel {
     }
   }
 
-  void _readShown() {
-    final bundle = shown;
-    if (bundle == null) {
-      return;
+  /// Reads the withdrawals of the shown bundle, and of each bundle with no M6 transaction to read its amount from.
+  void _readContents() {
+    final shown = this.shown;
+    for (final bundle in [?shown, ...history.bundles.where((b) => b.transactionHex.isEmpty)]) {
+      _readBundle(bundle.m6id);
     }
-    final m6id = bundle.m6id;
+  }
+
+  void _readBundle(String m6id) {
     if (_contents.containsKey(m6id) || _contentsReading.contains(m6id)) {
       return;
     }
@@ -316,7 +319,7 @@ class WithdrawalsModel extends BaseViewModel {
     }
     _reading = true;
     try {
-      _readShown();
+      _readContents();
       final before = (next?.writeToJson(), nextError, mine, mineError);
       try {
         next = await _orchestrator.explorer.getWithdrawals(chain);

@@ -323,6 +323,17 @@ void main() {
     );
   });
 
+  // The amount of a bundle with no M6 transaction showed only after a reader opened that bundle.
+  testWidgets('the history dialog shows each amount before a reader opens the bundle', (tester) async {
+    await _pump(tester);
+
+    await tester.tap(_button('Bundle History'));
+    await tester.pumpAndSettle();
+
+    expect(explorer.asked, containsAll([_failed, _pending]));
+    expect(inDialog(find.text('—')), findsNothing);
+  });
+
   testWidgets('a click on a history row closes the dialog and opens that bundle', (tester) async {
     await _pump(tester);
 
