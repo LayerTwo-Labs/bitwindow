@@ -184,4 +184,69 @@ void main() {
     expect(model.currentPage, 1);
     expect(model.paginatedEntries.map((n) => n.headline), ['Story 4']);
   });
+
+  Future<CoinNewsViewModel> tableOf(List<CoinNews> news) async {
+    await registerTestDependencies();
+    final provider = GetIt.I.get<NewsProvider>();
+    await provider.fetch();
+    provider.news = news;
+    provider.initialized = true;
+    final model = CoinNewsViewModel();
+    addTearDown(model.dispose);
+    await model.setSelectedTopics(['a1a1a1a1', 'a2a2a2a2']);
+    model.pageSize = 3;
+    return model;
+  }
+
+  CoinNews story(int day, {String topic = 'a1a1a1a1'}) => CoinNews(
+    topic: topic,
+    headline: 'Story $day',
+    createTime: Timestamp.fromDateTime(DateTime.utc(2026, 11, day)),
+  );
+
+  test('a topic change shows page one', () async {
+    final model = await tableOf([for (var i = 1; i <= 9; i++) story(i, topic: i.isOdd ? 'a1a1a1a1' : 'a2a2a2a2')]);
+    model.setPage(3);
+
+    await model.setSelectedTopics(['a1a1a1a1']);
+
+    expect(model.currentPage, 1);
+    expect(model.paginatedEntries.map((n) => n.headline), ['Story 9', 'Story 7', 'Story 5']);
+  });
+
+  test('an empty search shows page one, not the page before the search', () async {
+    final model = await tableOf([for (var i = 1; i <= 9; i++) story(i)]);
+    model.setPage(3);
+    model.searchController.text = 'Story 4';
+
+    model.searchController.text = '';
+
+    expect(model.currentPage, 1);
+    expect(model.paginatedEntries.map((n) => n.headline), ['Story 9', 'Story 8', 'Story 7']);
+  });
+
+  test('a new story keeps the table on the page that the user sees', () async {
+    final model = await tableOf([for (var i = 1; i <= 9; i++) story(i)]);
+    model.setPage(3);
+    final provider = GetIt.I.get<NewsProvider>();
+    provider.news = [story(1), story(2), story(3)];
+    provider.notifyListeners();
+    expect(model.currentPage, 1);
+
+    provider.news = [...provider.news, story(20)];
+    provider.notifyListeners();
+
+    expect(model.currentPage, 1);
+    expect(model.paginatedEntries.first.headline, 'Story 20');
+  });
+
+  test('a page past the last page selects the last page', () async {
+    final model = await tableOf([for (var i = 1; i <= 4; i++) story(i)]);
+
+    model.setPage(5);
+    GetIt.I.get<NewsProvider>().news = [for (var i = 1; i <= 9; i++) story(i)];
+    GetIt.I.get<NewsProvider>().notifyListeners();
+
+    expect(model.currentPage, 2);
+  });
 }
