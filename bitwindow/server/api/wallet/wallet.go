@@ -1037,7 +1037,7 @@ func (s *Server) GetStats(ctx context.Context, c *pb.GetStatsRequest) (*pb.GetSt
 			transactionCountSinceMonth++
 		}
 		switch {
-		case tx.Abandoned:
+		case tx.Abandoned, tx.NotInMempool:
 		case tx.Confirmations > 0:
 			if newestBlock == nil || laterBlock(tx, newestBlock) {
 				newestBlock = tx

@@ -179,6 +179,16 @@ func TestStatsLastActivityCountsUnconfirmedTransactions(t *testing.T) {
 			wantAt:     seen - 600,
 			wantHeight: 103,
 		},
+		{
+			name: "a transaction the node dropped from its mempool is no activity",
+			txs: []*orchpb.TransactionEntry{
+				confirmed(103, seen-600),
+				{Txid: "dropped-send", Category: "send", AmountSats: -100_000_000, Fee: -0.00000141, Time: seen, NotInMempool: true},
+				{Txid: "dropped-payment", Category: "receive", AmountSats: 70_000_000, Time: seen, NotInMempool: true},
+			},
+			wantAt:     seen - 600,
+			wantHeight: 103,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			response := coreStats(t, tc.txs, nil)
