@@ -65,12 +65,12 @@ class BitcoinURI {
           continue;
         }
 
-        final key = param.substring(0, separator);
+        final key = _decode(param.substring(0, separator));
         if (key.startsWith('req-')) {
           throw FormatException('Required parameter not understood: $key');
         }
 
-        params[_decode(key)] = _decode(param.substring(separator + 1));
+        params[key] = _decode(param.substring(separator + 1));
       }
     }
 

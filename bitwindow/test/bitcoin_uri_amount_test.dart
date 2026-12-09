@@ -112,6 +112,7 @@ void main() {
       ('bitcoin:$own?amount=1,5', 'Invalid amount format'),
       ('bitcoin:$_address?amount=0.001', '$_address is not a Regtest address'),
       ('bitcoin:$own?req-pop=x', 'Required parameter not understood: req-pop'),
+      ('bitcoin:$own?amount=1&req%2Dpop=x', 'Required parameter not understood: req-pop'),
     ]) {
       test('"$text" stays in the field with an error and pays no address', () {
         final r = RecipientModel(address: text);
