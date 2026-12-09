@@ -329,7 +329,7 @@ func TestPublishedCatalogOf20261026TakesEcashWithItsCompiledInValues(t *testing.
 	require.EqualValues(t, 499999998, live.ReplayLockTimeOrDefault())
 }
 
-func TestFillFromEmbeddedKeepsAlphanetMigrationOnly(t *testing.T) {
+func TestFillFromEmbeddedKeepsRetiredNetworksMigrationOnly(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("testdata", "published-2026-10-19.json"))
 	require.NoError(t, err)
 	c, err := parse(raw)
@@ -338,10 +338,27 @@ func TestFillFromEmbeddedKeepsAlphanetMigrationOnly(t *testing.T) {
 	require.True(t, ok)
 	require.False(t, published.MigrationOnly)
 
-	filled, _ := mustFill(t, c, Embedded()).ByID("alphanet")
-	require.True(t, filled.MigrationOnly)
-	betanet, _ := mustFill(t, c, Embedded()).ByID("betanet")
-	require.False(t, betanet.MigrationOnly)
+	filled := mustFill(t, c, Embedded())
+	for _, id := range []string{"alphanet", "betanet"} {
+		retired, _ := filled.ByID(id)
+		require.True(t, retired.MigrationOnly, id)
+	}
+}
+
+func TestFillFromEmbeddedKeepsLiveNetworksRunnable(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "published-2026-12-08.json"))
+	require.NoError(t, err)
+	c, err := parse(raw)
+	require.NoError(t, err)
+
+	filled := mustFill(t, c, Embedded())
+	for _, id := range []string{"bitcoin", "signet", "ecash"} {
+		live, ok := filled.ByID(id)
+		require.True(t, ok, id)
+		require.False(t, live.MigrationOnly, id)
+	}
+	betanet, _ := filled.ByID("betanet")
+	require.True(t, betanet.MigrationOnly)
 }
 
 func mustFill(t *testing.T, c, from Catalog) Catalog {

@@ -243,6 +243,7 @@
       "fork_height": 967680,
       "replay_lock_time": 499999999,
       "release_channel": "betanet",
+      "migration_only": true,
       "backends": [
         {
           "kind": "esplora",
