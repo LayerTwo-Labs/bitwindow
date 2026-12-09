@@ -1064,14 +1064,84 @@ func TestCoreBackendCreateCpfp(t *testing.T) {
 	// The child output equals parentValue - childFee, and the package clears the
 	// target rate.
 	childVsize := int64(11 + inputVsize(ScriptNativeSegwit) + outputVsizeForKind(ScriptNativeSegwit))
-	childFee, outputSats, err := cpfpChildPlan(targetRate, parentVsize, parentFee, childVsize, parentValue)
-	require.NoError(t, err)
+	childFee := packageChildFee(targetRate, parentVsize, parentFee, childVsize, 1)
+	outputSats := parentValue - childFee
 	require.Len(t, builtOutputs, 1, "self-send: single output")
 	assert.InDelta(t, btcutil.Amount(outputSats).ToBTC(), builtOutputs[0][childAddr], 1e-12)
 
 	packageRate := float64(parentFee+childFee) / float64(parentVsize+childVsize)
 	assert.GreaterOrEqual(t, packageRate, float64(targetRate))
 	assert.Positive(t, outputSats)
+}
+
+// TestCoreBackendCreateCpfpAddsACoinForADustChild lifts a 5000-sat payment
+// to 20 sat/vB. The payment alone leaves a dust output, so the child adds the
+// smallest confirmed coin that is not frozen.
+func TestCoreBackendCreateCpfpAddsACoinForADustChild(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+
+	const (
+		parentTxid  = "66666666666666666666666666666666666666666666666666666666666666ad"
+		smallTxid   = "66666666666666666666666666666666666666666666666666666666666666ae"
+		coinTxid    = "66666666666666666666666666666666666666666666666666666666666666af"
+		frozenTxid  = "66666666666666666666666666666666666666666666666666666666666666b0"
+		parentValue = int64(5_000)
+		coinValue   = int64(100_000)
+		parentVsize = int64(141)
+		parentFee   = int64(141)
+		targetRate  = int64(20)
+	)
+	childAddr := p2wpkhAddr(t, fixedKey(0x7b), &chaincfg.RegressionNetParams)
+	walletAddr := p2wpkhAddr(t, fixedKey(0x7c), &chaincfg.RegressionNetParams)
+	const desc = "wpkh([d34db33f/84h/1h/0h/0/0]03a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)"
+	backend.svc.SetHeldCoins([]Outpoint{{TxID: frozenTxid, Vout: 0}})
+
+	fake.handle("listunspent", func(bitcoindCall) (any, string) {
+		return []map[string]any{
+			{"txid": parentTxid, "vout": 0, "address": walletAddr, "amount": 0.00005, "spendable": true, "safe": false, "confirmations": 0, "desc": desc},
+			{"txid": smallTxid, "vout": 0, "address": walletAddr, "amount": 0.00001, "spendable": true, "safe": true, "confirmations": 3, "desc": desc},
+			{"txid": coinTxid, "vout": 1, "address": walletAddr, "amount": 0.001, "spendable": true, "safe": true, "confirmations": 3, "desc": desc},
+			{"txid": frozenTxid, "vout": 0, "address": walletAddr, "amount": 0.0002, "spendable": true, "safe": true, "confirmations": 3, "desc": desc},
+		}, ""
+	})
+	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
+		return map[string]any{"vsize": parentVsize, "fees": map[string]any{"base": float64(parentFee) / 1e8}}, ""
+	})
+	fake.handle("getrawchangeaddress", func(bitcoindCall) (any, string) { return childAddr, "" })
+	var builtInputs []RawInput
+	var builtOutputs []map[string]any
+	fake.handle("createrawtransaction", func(c bitcoindCall) (any, string) {
+		require.NoError(t, json.Unmarshal(c.Params[0], &builtInputs))
+		require.NoError(t, json.Unmarshal(c.Params[1], &builtOutputs))
+		return "deadbeefcpfp", ""
+	})
+	fake.handle("signrawtransactionwithwallet", func(c bitcoindCall) (any, string) {
+		return map[string]any{"hex": mustString(t, c.Params[0]), "complete": true}, ""
+	})
+	fake.handle("sendrawtransaction", func(bitcoindCall) (any, string) { return "child-txid", "" })
+
+	preview, err := backend.PreviewCpfp(context.Background(), coreID, CpfpRequest{
+		ParentTxID: parentTxid, AnyVout: true, TargetRate: targetRate,
+	})
+	require.NoError(t, err)
+	require.Empty(t, preview.Reason)
+	require.NotNil(t, preview.AddedCoin)
+	assert.Equal(t, coinTxid, preview.AddedCoin.Outpoint.TxID)
+	assert.Equal(t, coinValue, preview.AddedCoin.ValueSats)
+
+	_, err = backend.CreateCpfp(context.Background(), coreID, CpfpRequest{
+		ParentTxID: parentTxid, ParentVout: 0, TargetRate: targetRate,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []RawInput{{TxID: parentTxid, Vout: 0}, {TxID: coinTxid, Vout: 1}}, builtInputs)
+	require.Len(t, builtOutputs, 1)
+
+	back := btcToSats(builtOutputs[0][childAddr].(float64))
+	childFee := parentValue + coinValue - back
+	assert.GreaterOrEqual(t, back, dustThreshold(ScriptNativeSegwit))
+	childVsize := int64(11 + 2*inputVsize(ScriptNativeSegwit) + outputVsizeForKind(ScriptNativeSegwit))
+	assert.GreaterOrEqual(t, float64(parentFee+childFee)/float64(parentVsize+childVsize), float64(targetRate))
 }
 
 // TestCoreBackendCreateCpfpPaysForUnconfirmedAncestors lifts a parent that
@@ -1183,16 +1253,15 @@ func TestCoreBackendCreateCpfpBip47Parent(t *testing.T) {
 
 	childVsize := int64(11 + inputVsize(ScriptLegacy) + outputVsizeForKind(ScriptNativeSegwit))
 	require.Equal(t, int64(190), childVsize)
-	childFee, outputSats, err := cpfpChildPlan(targetRate, parentVsize, parentFee, childVsize, parentValue)
-	require.NoError(t, err)
+	childFee := packageChildFee(targetRate, parentVsize, parentFee, childVsize, 1)
+	outputSats := parentValue - childFee
 	require.Len(t, builtOutputs, 1, "self-send: single output")
 	assert.InDelta(t, btcutil.Amount(outputSats).ToBTC(), builtOutputs[0][childAddr], 1e-12)
 
 	assert.GreaterOrEqual(t, float64(parentFee+childFee)/float64(parentVsize+childVsize), float64(targetRate))
 
 	walletSized := int64(11 + inputVsize(ScriptNativeSegwit) + outputVsizeForKind(ScriptNativeSegwit))
-	underFee, _, err := cpfpChildPlan(targetRate, parentVsize, parentFee, walletSized, parentValue)
-	require.NoError(t, err)
+	underFee := packageChildFee(targetRate, parentVsize, parentFee, walletSized, 1)
 	assert.Less(t, float64(parentFee+underFee)/float64(parentVsize+childVsize), float64(targetRate))
 }
 
@@ -1265,8 +1334,7 @@ func TestCoreBackendCreateCpfpTaproot(t *testing.T) {
 
 	// The child output is sized with TAPROOT vsize, not native segwit.
 	childVsize := int64(11 + inputVsize(ScriptTaproot) + outputVsizeForKind(ScriptTaproot))
-	_, outputSats, err := cpfpChildPlan(targetRate, parentVsize, parentFee, childVsize, parentValue)
-	require.NoError(t, err)
+	outputSats := parentValue - packageChildFee(targetRate, parentVsize, parentFee, childVsize, 1)
 	require.Len(t, builtOutputs, 1)
 	assert.InDelta(t, btcutil.Amount(outputSats).ToBTC(), builtOutputs[0][taprootAddr], 1e-12)
 
@@ -1365,41 +1433,32 @@ func TestCoreBackendCpfpBase58Kinds(t *testing.T) {
 			assert.Equal(t, "child-58", childTxid)
 
 			childVsize := int64(11 + inputVsize(tc.kind) + outputVsizeForKind(tc.kind))
-			_, outputSats, err := cpfpChildPlan(targetRate, parentVsize, parentFee, childVsize, parentValue)
-			require.NoError(t, err)
+			outputSats := parentValue - packageChildFee(targetRate, parentVsize, parentFee, childVsize, 1)
 			require.Len(t, builtOutputs, 1)
 			assert.InDelta(t, btcutil.Amount(outputSats).ToBTC(), builtOutputs[0][childAddr], 1e-12)
 		})
 	}
 }
 
-func TestCpfpChildPlanMeetsTargetRate(t *testing.T) {
+func TestPackageChildFeeMeetsTargetRate(t *testing.T) {
 	cases := []struct {
-		name                                                        string
-		targetRate, parentVsize, parentFee, childVsize, parentValue int64
+		name                                           string
+		targetRate, parentVsize, parentFee, childVsize int64
 	}{
-		{"parent_underpaid", 20, 150, 150, 110, 200_000},
-		{"parent_zero_fee", 10, 200, 0, 110, 500_000},
-		{"high_target", 100, 250, 500, 110, 1_000_000},
-		{"parent_already_ok_child_min_relay", 5, 150, 750, 110, 100_000},
+		{"parent_underpaid", 20, 150, 150, 110},
+		{"parent_zero_fee", 10, 200, 0, 110},
+		{"high_target", 100, 250, 500, 110},
+		{"parent_already_ok_child_min_relay", 5, 150, 750, 110},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			childFee, outputSats, err := cpfpChildPlan(tc.targetRate, tc.parentVsize, tc.parentFee, tc.childVsize, tc.parentValue)
-			require.NoError(t, err)
-			assert.Equal(t, tc.parentValue-childFee, outputSats)
-			assert.Positive(t, outputSats)
+			childFee := packageChildFee(tc.targetRate, tc.parentVsize, tc.parentFee, tc.childVsize, 1)
 			packageRate := float64(tc.parentFee+childFee) / float64(tc.parentVsize+tc.childVsize)
 			assert.GreaterOrEqual(t, packageRate, float64(tc.targetRate),
 				"package rate %.2f must reach target %d", packageRate, tc.targetRate)
 			assert.GreaterOrEqual(t, childFee, tc.childVsize, "child fee must clear 1 sat/vB min relay")
 		})
 	}
-}
-
-func TestCpfpChildPlanRejectsFeeExceedingParent(t *testing.T) {
-	_, _, err := cpfpChildPlan(1000, 150, 0, 110, 1_000)
-	require.Error(t, err)
 }
 
 func TestCoreBackendWatchKeys(t *testing.T) {

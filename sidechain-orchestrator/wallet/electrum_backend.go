@@ -2198,18 +2198,40 @@ func (p *ElectrumBackend) previewCpfp(ctx context.Context, walletID string, scan
 		return nil, electrumUTXO{}, err
 	}
 	// A BIP47 watch key has no hdPath and spends as P2PKH.
-	inVsize := walletInputVsize(d)
-	if a, ok := scan.byAddr[out.Address]; ok && a.hdPath == "" {
-		inVsize = inputVsize(ScriptLegacy)
+	inVsize := func(address string) int {
+		if a, ok := scan.byAddr[address]; ok && a.hdPath == "" {
+			return inputVsize(ScriptLegacy)
+		}
+		return walletInputVsize(d)
 	}
 	preview := &CpfpPreview{
 		ParentVout:      out.Vout,
 		ParentValueSats: out.ValueSats,
-		ChildVsize:      int64(11 + inVsize + outputVsizeForKind(d.Kind)),
+		ChildVsize:      int64(11 + inVsize(out.Address) + outputVsizeForKind(d.Kind)),
 		TargetRate:      req.TargetRate,
 	}
+	immature, err := p.immatureCoinbase(ctx, scan)
+	if err != nil {
+		return nil, electrumUTXO{}, err
+	}
+	pool, err := p.dropFrozenCoins(ctx, walletID, lo.Filter(p.spendableUTXOs(scan), func(u electrumUTXO, _ int) bool {
+		return u.confirmed && u.txid != req.ParentTxID && !immature[fmt.Sprintf("%s:%d", u.txid, u.vout)]
+	}))
+	if err != nil {
+		return nil, electrumUTXO{}, err
+	}
+	extra := CpfpCoins{
+		OutputDustSats: dustThreshold(d.Kind),
+		Coins: lo.Map(pool, func(u electrumUTXO, _ int) CpfpCoin {
+			return CpfpCoin{
+				Outpoint:   Outpoint{TxID: u.txid, Vout: u.vout, Confirmed: true},
+				ValueSats:  u.amountSats,
+				InputVsize: int64(inVsize(u.address)),
+			}
+		}),
+	}
 	estimate, estimateErr := p.FeeRateForTarget(ctx, electrumBumpFeeTarget)
-	planCpfp(preview, req.ParentTxID, chain, estimate, estimateErr == nil)
+	planCpfp(preview, req.ParentTxID, chain, estimate, estimateErr == nil, extra)
 	if scan.watchOnly {
 		preview.Reason = "this watch-only wallet cannot sign a child transaction"
 	}
@@ -2296,11 +2318,15 @@ func (p *ElectrumBackend) CreateCpfp(ctx context.Context, walletID string, req C
 		return "", fmt.Errorf("derive child address: %w", err)
 	}
 
+	inputs := []RequiredInput{{TxID: parentUTXO.txid, Vout: parentUTXO.vout, AmountSats: parentUTXO.amountSats}}
+	if coin := preview.AddedCoin; coin != nil {
+		inputs = append(inputs, RequiredInput{TxID: coin.Outpoint.TxID, Vout: coin.Outpoint.Vout, AmountSats: coin.ValueSats})
+	}
 	req2 := SendRequest{
-		DestinationsSats:      map[string]int64{childAddr.address: parentUTXO.amountSats},
+		DestinationsSats:      map[string]int64{childAddr.address: preview.AmountBackSats + preview.ChildFeeSats},
 		FixedFeeSats:          preview.ChildFeeSats,
 		SubtractFeeFromAmount: true,
-		RequiredInputs:        []RequiredInput{{TxID: parentUTXO.txid, Vout: parentUTXO.vout, AmountSats: parentUTXO.amountSats}},
+		RequiredInputs:        inputs,
 	}
 	packet, psbtInputs, effect, err := p.buildSendPSBT(ctx, walletID, scan, req2)
 	if err != nil {

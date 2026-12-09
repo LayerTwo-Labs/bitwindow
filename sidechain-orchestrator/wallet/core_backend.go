@@ -2476,12 +2476,43 @@ func (p *CoreBackend) previewCpfp(ctx context.Context, walletID, name string, re
 			outputVsizeForKind(p.walletScriptKind(walletID))),
 		TargetRate: req.TargetRate,
 	}
+	extra, err := p.cpfpCoins(ctx, walletID, utxos, req.ParentTxID)
+	if err != nil {
+		return nil, cpfpOutput{}, err
+	}
 	estimate, estimateErr := p.rpc.EstimateSmartFee(ctx, coreBumpFeeTarget)
-	planCpfp(preview, req.ParentTxID, chain, estimate, estimateErr == nil)
+	planCpfp(preview, req.ParentTxID, chain, estimate, estimateErr == nil, extra)
 	if w := p.svc.GetWalletByID(walletID); w != nil && w.Multisig != nil && !w.holdsQuorum() {
 		preview.Reason = "this wallet holds fewer keys than the signatures a child transaction needs"
 	}
 	return preview, out, nil
+}
+
+// cpfpCoins lists the confirmed coins of utxos a child of parent can add.
+func (p *CoreBackend) cpfpCoins(ctx context.Context, walletID string, utxos []UTXO, parent string) (CpfpCoins, error) {
+	confirmed := lo.Filter(utxos, func(u UTXO, _ int) bool {
+		return u.TxID != parent && u.Confirmations > 0 && u.Spendable && u.Safe
+	})
+	frozen, err := p.svc.FrozenCoins(ctx, walletID, lo.Map(confirmed, func(u UTXO, _ int) Outpoint {
+		return Outpoint{TxID: u.TxID, Vout: u.Vout, Confirmed: true}
+	}))
+	if err != nil {
+		return CpfpCoins{}, err
+	}
+	extra := CpfpCoins{OutputDustSats: dustThreshold(p.walletScriptKind(walletID))}
+	for _, u := range confirmed {
+		outpoint := Outpoint{TxID: u.TxID, Vout: u.Vout, Confirmed: true}
+		if frozen[outpoint.Key()] {
+			continue
+		}
+		// A coin with no known size cannot be priced into the child fee.
+		weight, err := InputWeightUnits(u.Descriptor)
+		if err != nil {
+			continue
+		}
+		extra.Coins = append(extra.Coins, CpfpCoin{Outpoint: outpoint, ValueSats: utxoSats(u), InputVsize: int64(weight+3) / 4})
+	}
+	return extra, nil
 }
 
 func (p *CoreBackend) CreateCpfp(ctx context.Context, walletID string, req CpfpRequest) (string, error) {
@@ -2512,6 +2543,9 @@ func (p *CoreBackend) CreateCpfp(ctx context.Context, walletID string, req CpfpR
 	}
 
 	inputs := []RawInput{{TxID: req.ParentTxID, Vout: out.Vout}}
+	if coin := preview.AddedCoin; coin != nil {
+		inputs = append(inputs, RawInput{TxID: coin.Outpoint.TxID, Vout: coin.Outpoint.Vout})
+	}
 	outputs := []map[string]interface{}{{childAddr: btcutil.Amount(preview.AmountBackSats).ToBTC()}}
 	rawHex, err := p.rpc.CreateRawTransaction(ctx, inputs, outputs, 0)
 	if err != nil {

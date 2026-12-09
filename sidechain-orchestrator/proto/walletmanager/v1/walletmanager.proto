@@ -1585,6 +1585,10 @@ message PreviewCpfpResponse {
   int64 target_fee_rate = 10;
   int64 suggested_fee_rate = 11;
   string reason = 12;  // why no child reaches the target; empty when the plan holds
+  // The confirmed wallet coin the child also spends, when the parent output
+  // alone cannot pay the child fee and an output above dust. Empty otherwise.
+  string added_coin = 13;  // txid:vout
+  int64 added_coin_sats = 14;
 }
 
 message DeriveAddressesRequest {

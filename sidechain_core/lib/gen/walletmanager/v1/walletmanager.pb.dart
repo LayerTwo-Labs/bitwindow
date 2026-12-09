@@ -13301,6 +13301,8 @@ class PreviewCpfpResponse extends $pb.GeneratedMessage {
     $fixnum.Int64? targetFeeRate,
     $fixnum.Int64? suggestedFeeRate,
     $core.String? reason,
+    $core.String? addedCoin,
+    $fixnum.Int64? addedCoinSats,
   }) {
     final result = PreviewCpfpResponse._();
     if (parentVout != null) result.parentVout = parentVout;
@@ -13315,6 +13317,8 @@ class PreviewCpfpResponse extends $pb.GeneratedMessage {
     if (targetFeeRate != null) result.targetFeeRate = targetFeeRate;
     if (suggestedFeeRate != null) result.suggestedFeeRate = suggestedFeeRate;
     if (reason != null) result.reason = reason;
+    if (addedCoin != null) result.addedCoin = addedCoin;
+    if (addedCoinSats != null) result.addedCoinSats = addedCoinSats;
     return result;
   }
 
@@ -13342,6 +13346,8 @@ class PreviewCpfpResponse extends $pb.GeneratedMessage {
     ..aInt64(10, _omitFieldNames ? '' : 'targetFeeRate')
     ..aInt64(11, _omitFieldNames ? '' : 'suggestedFeeRate')
     ..aOS(12, _omitFieldNames ? '' : 'reason')
+    ..aOS(13, _omitFieldNames ? '' : 'addedCoin')
+    ..aInt64(14, _omitFieldNames ? '' : 'addedCoinSats')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -13472,6 +13478,26 @@ class PreviewCpfpResponse extends $pb.GeneratedMessage {
   $core.bool hasReason() => $_has(11);
   @$pb.TagNumber(12)
   void clearReason() => $_clearField(12);
+
+  /// The confirmed wallet coin the child also spends, when the parent output
+  /// alone cannot pay the child fee and an output above dust. Empty otherwise.
+  @$pb.TagNumber(13)
+  $core.String get addedCoin => $_getSZ(12);
+  @$pb.TagNumber(13)
+  set addedCoin($core.String value) => $_setString(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasAddedCoin() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearAddedCoin() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $fixnum.Int64 get addedCoinSats => $_getI64(13);
+  @$pb.TagNumber(14)
+  set addedCoinSats($fixnum.Int64 value) => $_setInt64(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasAddedCoinSats() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearAddedCoinSats() => $_clearField(14);
 }
 
 class DeriveAddressesRequest extends $pb.GeneratedMessage {

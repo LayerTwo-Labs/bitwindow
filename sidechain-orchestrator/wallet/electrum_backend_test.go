@@ -2460,6 +2460,99 @@ func TestElectrumCreateCpfpPackageRate(t *testing.T) {
 		"package fee rate (%.2f) must reach target (%d)", packageRate, targetRate)
 }
 
+// A 5000-sat payment at 20 sat/vB leaves a dust child output, so the child
+// adds the smallest confirmed coin that pays.
+func TestElectrumCreateCpfpAddsACoinForADustChild(t *testing.T) {
+	p, fake, w, addr := newElectrumFixture(t)
+	ctx := context.Background()
+
+	const (
+		parentTxid  = "2626262626262626262626262626262626262626262626262626262626262626"
+		smallTxid   = "2727272727272727272727272727272727272727272727272727272727272727"
+		coinTxid    = "2828282828282828282828282828282828282828282828282828282828282828"
+		parentValue = int64(5_000)
+		smallValue  = int64(1_000)
+		coinValue   = int64(100_000)
+		parentVsize = int64(141)
+		parentFee   = int64(141)
+		targetRate  = int64(20)
+	)
+	fake.stats[addr] = EsploraAddressStats{
+		Address:      addr,
+		ChainStats:   EsploraTxoStats{FundedTxoCount: 2, FundedTxoSum: smallValue + coinValue, TxCount: 2},
+		MempoolStats: EsploraTxoStats{FundedTxoCount: 1, FundedTxoSum: parentValue, TxCount: 1},
+	}
+	fake.utxos[addr] = []EsploraUTXO{
+		{TxID: parentTxid, Vout: 0, Value: parentValue, Status: EsploraStatus{Confirmed: false}},
+		{TxID: smallTxid, Vout: 0, Value: smallValue, Status: EsploraStatus{Confirmed: true, BlockHeight: 100}},
+		{TxID: coinTxid, Vout: 1, Value: coinValue, Status: EsploraStatus{Confirmed: true, BlockHeight: 100}},
+	}
+	fake.txByID[parentTxid] = EsploraTx{
+		TxID: parentTxid, Weight: int32(parentVsize * 4), Fee: parentFee, Status: EsploraStatus{Confirmed: false},
+	}
+
+	preview, err := p.PreviewCpfp(ctx, w.ID, CpfpRequest{ParentTxID: parentTxid, AnyVout: true, TargetRate: targetRate})
+	require.NoError(t, err)
+	require.Empty(t, preview.Reason)
+	require.NotNil(t, preview.AddedCoin)
+	assert.Equal(t, coinTxid, preview.AddedCoin.Outpoint.TxID)
+
+	_, err = p.CreateCpfp(ctx, w.ID, CpfpRequest{ParentTxID: parentTxid, ParentVout: 0, TargetRate: targetRate})
+	require.NoError(t, err)
+	require.Len(t, fake.broadcast, 1)
+	raw, err := hex.DecodeString(fake.broadcast[0])
+	require.NoError(t, err)
+	var tx wire.MsgTx
+	require.NoError(t, tx.Deserialize(bytes.NewReader(raw)))
+
+	require.Len(t, tx.TxIn, 2)
+	assert.Equal(t, parentTxid, tx.TxIn[0].PreviousOutPoint.Hash.String())
+	assert.Equal(t, coinTxid, tx.TxIn[1].PreviousOutPoint.Hash.String())
+	require.Len(t, tx.TxOut, 1)
+	assert.Equal(t, parentValue+coinValue-preview.ChildFeeSats, tx.TxOut[0].Value)
+	assert.GreaterOrEqual(t, tx.TxOut[0].Value, dustThreshold(ScriptNativeSegwit))
+	childFee := parentValue + coinValue - tx.TxOut[0].Value
+	packageRate := float64(parentFee+childFee) / float64(parentVsize+computeVsize(&tx))
+	assert.GreaterOrEqual(t, packageRate, float64(targetRate))
+}
+
+// An immature coinbase coin cannot go into the child, also when it is the
+// smallest coin that pays.
+func TestElectrumPreviewCpfpSkipsAnImmatureCoinbase(t *testing.T) {
+	p, fake, w, addr := newElectrumFixture(t)
+	ctx := context.Background()
+
+	const (
+		parentTxid   = "2929292929292929292929292929292929292929292929292929292929292929"
+		immatureTxid = "3030303030303030303030303030303030303030303030303030303030303030"
+		regularTxid  = "3131313131313131313131313131313131313131313131313131313131313131"
+	)
+	fake.tip = 300
+	fake.stats[addr] = EsploraAddressStats{
+		Address:      addr,
+		ChainStats:   EsploraTxoStats{FundedTxoCount: 2, FundedTxoSum: 120_000, TxCount: 2},
+		MempoolStats: EsploraTxoStats{FundedTxoCount: 1, FundedTxoSum: 5_000, TxCount: 1},
+	}
+	fake.utxos[addr] = []EsploraUTXO{
+		{TxID: parentTxid, Vout: 0, Value: 5_000, Status: EsploraStatus{Confirmed: false}},
+		{TxID: immatureTxid, Vout: 0, Value: 20_000, Status: EsploraStatus{Confirmed: true, BlockHeight: 290}},
+		{TxID: regularTxid, Vout: 0, Value: 100_000, Status: EsploraStatus{Confirmed: true, BlockHeight: 290}},
+	}
+	fake.txs[addr] = []EsploraTx{
+		{TxID: immatureTxid, Vin: []EsploraVin{{IsCoinbase: true}}, Vout: []EsploraVout{{ScriptPubKeyAddress: addr, Value: 20_000}},
+			Status: EsploraStatus{Confirmed: true, BlockHeight: 290}},
+		{TxID: regularTxid, Vin: []EsploraVin{{TxID: "77", Vout: 0}}, Vout: []EsploraVout{{ScriptPubKeyAddress: addr, Value: 100_000}},
+			Status: EsploraStatus{Confirmed: true, BlockHeight: 290}},
+	}
+	fake.txByID[parentTxid] = EsploraTx{TxID: parentTxid, Weight: 141 * 4, Fee: 141, Status: EsploraStatus{Confirmed: false}}
+
+	preview, err := p.PreviewCpfp(ctx, w.ID, CpfpRequest{ParentTxID: parentTxid, AnyVout: true, TargetRate: 20})
+	require.NoError(t, err)
+	require.Empty(t, preview.Reason)
+	require.NotNil(t, preview.AddedCoin)
+	assert.Equal(t, regularTxid, preview.AddedCoin.Outpoint.TxID)
+}
+
 func TestElectrumCreateCpfpPaysForUnconfirmedAncestors(t *testing.T) {
 	p, fake, w, addr := newElectrumFixture(t)
 	ctx := context.Background()

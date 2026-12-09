@@ -2160,6 +2160,10 @@ func (h *WalletHandler) PreviewCpfp(ctx context.Context, req *pb.PreviewCpfpRequ
 		SuggestedFeeRate:    preview.SuggestedRate,
 		Reason:              preview.Reason,
 	}
+	if coin := preview.AddedCoin; coin != nil {
+		resp.AddedCoin = coin.Outpoint.Key()
+		resp.AddedCoinSats = coin.ValueSats
+	}
 	// The child spends the parent output, so a freeze on it stops the plan.
 	parent := wallet.Outpoint{TxID: req.ParentTxid, Vout: preview.ParentVout}
 	if h.svc.HeldCoins()[parent.Key()] {
