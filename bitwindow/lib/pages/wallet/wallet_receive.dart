@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bitwindow/models/burn_ecx_amount.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/hd_wallet_provider.dart';
@@ -1003,6 +1005,7 @@ class ReceivePageViewModel extends BaseViewModel {
   String? labelError;
 
   String _requestAddress = '';
+  String? _requestWalletId;
   String _savedLabel = '';
   BitcoinUnit _amountUnit = BitcoinUnit.btc;
 
@@ -1040,12 +1043,21 @@ class ReceivePageViewModel extends BaseViewModel {
   void _syncRequest() {
     final saved = matchingEntry.label;
     if (address != _requestAddress) {
+      // A payment can move the wallet to the next address while the label field holds an unsaved label.
+      final walletId = GetIt.I.get<WalletReaderProvider>().activeWalletId;
+      final paidAddress = _requestAddress;
+      final pendingLabel = labelController.text.trim();
+      final unsaved = walletId == _requestWalletId && address.isNotEmpty && pendingLabel != _savedLabel;
       _requestAddress = address;
+      _requestWalletId = walletId;
       amountController.clear();
       messageController.clear();
       labelController.text = saved;
       _savedLabel = saved;
       labelError = null;
+      if (unsaved) {
+        unawaited(_storeLabel(paidAddress, pendingLabel));
+      }
     } else if (saved != _savedLabel && labelController.text == _savedLabel) {
       labelController.text = saved;
       _savedLabel = saved;
@@ -1077,8 +1089,13 @@ class ReceivePageViewModel extends BaseViewModel {
   /// Save the request label as the label of the shown address.
   Future<void> saveRequestLabel() async {
     final label = labelController.text.trim();
-    final target = address;
-    if (target.isEmpty || label == _savedLabel) {
+    if (label != _savedLabel) {
+      await _storeLabel(address, label);
+    }
+  }
+
+  Future<void> _storeLabel(String target, String label) async {
+    if (target.isEmpty) {
       return;
     }
     try {
