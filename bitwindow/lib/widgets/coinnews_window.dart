@@ -195,6 +195,7 @@ class _CoinNewsWindowState extends State<CoinNewsWindow> {
                     topics: _news.topics,
                     topic: _currentTopic(),
                     stories: _stories(),
+                    emptyText: _news.noStoriesText([?_currentTopic()?.topic]),
                     read: _read,
                     error: _news.readError,
                     onTopic: _pickTopic,
@@ -232,6 +233,7 @@ class _FeedPage extends StatelessWidget {
   final List<Topic> topics;
   final Topic? topic;
   final List<CoinNews> stories;
+  final String emptyText;
   final List<String> read;
   final String? error;
   final Future<void> Function(String?) onTopic;
@@ -241,6 +243,7 @@ class _FeedPage extends StatelessWidget {
     required this.topics,
     required this.topic,
     required this.stories,
+    required this.emptyText,
     required this.read,
     required this.error,
     required this.onTopic,
@@ -292,7 +295,7 @@ class _FeedPage extends StatelessWidget {
               ),
               const SizedBox(height: 1, child: ColoredBox(color: _ink)),
               if (error != null) Text(error, style: _text(size: 12)),
-              if (stories.isEmpty && error == null) Text('No stories in this topic.', style: _text(size: 13)),
+              if (stories.isEmpty && error == null) Text(emptyText, style: _text(size: 13)),
               for (final story in stories)
                 _FeedRow(story: story, read: read.contains(storyKey(story)), onTap: () => onStory(story)),
             ],

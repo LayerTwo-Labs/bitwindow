@@ -77,7 +77,7 @@ void main() {
       SizedBox(
         width: 700,
         height: 300,
-        child: FeeCoinNewsTable(entries: [pending], loading: false),
+        child: FeeCoinNewsTable(emptyText: 'No stories yet.', entries: [pending], loading: false),
       ),
     );
     await tester.pumpAndSettle();

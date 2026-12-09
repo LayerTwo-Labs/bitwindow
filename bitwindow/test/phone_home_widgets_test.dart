@@ -44,7 +44,12 @@ void main() {
       await tester.pumpSailPage(
         SizedBox(
           width: 390,
-          child: FeeCoinNewsTable(entries: news, loading: false, onArticleSelected: onSelected),
+          child: FeeCoinNewsTable(
+            emptyText: 'No stories yet.',
+            entries: news,
+            loading: false,
+            onArticleSelected: onSelected,
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -220,7 +225,7 @@ void main() {
       await tester.pumpSailPage(
         SizedBox(
           width: width,
-          child: CoinNewsTable(entries: news, onSort: (_) {}, loading: false),
+          child: CoinNewsTable(emptyText: 'No stories yet.', entries: news, onSort: (_) {}, loading: false),
         ),
       );
       await tester.pumpAndSettle();

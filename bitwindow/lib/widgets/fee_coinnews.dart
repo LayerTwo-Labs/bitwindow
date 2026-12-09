@@ -63,6 +63,7 @@ class FeeCoinNewsView extends ViewModelWidget<FeeCoinNewsViewModel> {
           else
             FeeCoinNewsTable(
               entries: viewModel.entries,
+              emptyText: viewModel.emptyText,
               loading: viewModel.loading,
               onArticleSelected: (news) => showCoinNewsArticle(context, news),
             ),
@@ -97,6 +98,8 @@ class FeeCoinNewsViewModel extends BaseViewModel {
 
     return _newsProvider.currentNews.where((news) => news.topic == selectedTopic).toList();
   }
+
+  String get emptyText => _newsProvider.noStoriesText([?selectedTopic]);
 
   Future<void> _loadTopic() async {
     if (Environment.isInTest) {
@@ -145,6 +148,7 @@ class FeeCoinNewsLargeView extends ViewModelWidget<FeeCoinNewsLargeViewModel> {
         empty: viewModel.noTopics ? const NoNewsTopics() : null,
         readError: viewModel.readError,
         entries: viewModel.leftEntries,
+        emptyText: viewModel.emptyTextFor(viewModel.leftTopic),
         loading: viewModel.loading,
       ),
       _TopicCard(
@@ -173,6 +177,7 @@ class FeeCoinNewsLargeView extends ViewModelWidget<FeeCoinNewsLargeViewModel> {
         empty: viewModel.noTopics ? const NoNewsTopics(withAction: false) : null,
         readError: viewModel.readError,
         entries: viewModel.rightEntries,
+        emptyText: viewModel.emptyTextFor(viewModel.rightTopic),
         loading: viewModel.loading,
       ),
     ];
@@ -201,6 +206,7 @@ class _TopicCard extends StatelessWidget {
   final Widget? empty;
   final String? readError;
   final List<CoinNews> entries;
+  final String emptyText;
   final bool loading;
 
   const _TopicCard({
@@ -208,6 +214,7 @@ class _TopicCard extends StatelessWidget {
     required this.empty,
     required this.readError,
     required this.entries,
+    required this.emptyText,
     required this.loading,
   });
 
@@ -218,6 +225,7 @@ class _TopicCard extends StatelessWidget {
         empty ??
         FeeCoinNewsTable(
           entries: entries,
+          emptyText: emptyText,
           loading: loading,
           shrinkWrap: phone,
           onArticleSelected: (news) => showCoinNewsArticle(context, news),
@@ -259,6 +267,8 @@ class FeeCoinNewsLargeViewModel extends BaseViewModel {
 
   List<CoinNews> get leftEntries => _entriesFor(leftTopic);
   List<CoinNews> get rightEntries => _entriesFor(rightTopic);
+
+  String emptyTextFor(String topic) => _newsProvider.noStoriesText([if (topic.isNotEmpty) topic]);
 
   List<CoinNews> _entriesFor(String topic) {
     if (loading) {
@@ -302,6 +312,9 @@ class FeeCoinNewsLargeViewModel extends BaseViewModel {
 
 class FeeCoinNewsTable extends StatelessWidget {
   final List<CoinNews> entries;
+
+  /// The text in place of the stories when [entries] is empty.
+  final String emptyText;
   final bool loading;
   final bool shrinkWrap;
   final void Function(CoinNews news)? onArticleSelected;
@@ -309,6 +322,7 @@ class FeeCoinNewsTable extends StatelessWidget {
   const FeeCoinNewsTable({
     super.key,
     required this.entries,
+    required this.emptyText,
     required this.loading,
     this.shrinkWrap = true,
     this.onArticleSelected,
@@ -325,8 +339,12 @@ class FeeCoinNewsTable extends StatelessWidget {
         duration: const Duration(seconds: 3),
         child: ListenableBuilder(
           listenable: formatter,
-          builder: (context, child) =>
-              _FeeStoryList(entries: entries, shrinkWrap: shrinkWrap, onArticleSelected: onArticleSelected),
+          builder: (context, child) => _FeeStoryList(
+            entries: entries,
+            emptyText: emptyText,
+            shrinkWrap: shrinkWrap,
+            onArticleSelected: onArticleSelected,
+          ),
         ),
       );
     }
@@ -355,7 +373,7 @@ class FeeCoinNewsTable extends StatelessWidget {
             ];
           },
           rowCount: entries.length,
-          emptyPlaceholder: 'No news articles yet',
+          emptyPlaceholder: emptyText,
           drawGrid: true,
           onRowTap: (rowId) {
             if (onArticleSelected == null) {
@@ -395,17 +413,23 @@ SailTableCell _headlineCell(String headline) => SailTableCell(
 /// The phone form of [FeeCoinNewsTable]: one row per story, with the headline and time at the left and the fee at the right.
 class _FeeStoryList extends StatelessWidget {
   final List<CoinNews> entries;
+  final String emptyText;
   final bool shrinkWrap;
   final void Function(CoinNews news)? onArticleSelected;
 
-  const _FeeStoryList({required this.entries, required this.shrinkWrap, required this.onArticleSelected});
+  const _FeeStoryList({
+    required this.entries,
+    required this.emptyText,
+    required this.shrinkWrap,
+    required this.onArticleSelected,
+  });
 
   @override
   Widget build(BuildContext context) {
     if (entries.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding16),
-        child: Center(child: SailText.secondary13('No news articles yet')),
+        child: Center(child: SailText.secondary13(emptyText, textAlign: TextAlign.center)),
       );
     }
     return ListView.builder(

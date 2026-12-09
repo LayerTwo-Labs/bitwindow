@@ -156,6 +156,7 @@ class CoinNewsView extends ViewModelWidget<CoinNewsViewModel> {
                 else ...[
                   CoinNewsTable(
                     entries: viewModel.paginatedEntries,
+                    emptyText: viewModel.emptyText,
                     onSort: viewModel.sortEntries,
                     sortColumn: viewModel.sortColumn,
                     sortAscending: viewModel.sortAscending,
@@ -340,6 +341,9 @@ class _LargeColumn extends StatelessWidget {
     if (viewModel.noTopics) {
       return NoNewsTopics(withAction: withTopicAction);
     }
+    if (entries.isEmpty && outdatedCount > 0) {
+      return Center(child: SailText.secondary12(viewModel.emptyTextFor(topic), textAlign: TextAlign.center));
+    }
     if (entries.isEmpty) {
       return Center(
         child: SailColumn(
@@ -463,6 +467,8 @@ class CoinNewsLargeViewModel extends BaseViewModel {
     showOutdated = !showOutdated;
     notifyListeners();
   }
+
+  String emptyTextFor(String topic) => _newsProvider.noStoriesText([if (topic.isNotEmpty) topic]);
 
   int outdatedCountFor(String topic) {
     return _allFor(topic).where((news) => news.outdated).length;
@@ -619,6 +625,8 @@ class CoinNewsViewModel extends BaseViewModel {
   }
 
   int get totalPages => (entries.length / pageSize).ceil().clamp(1, 9999);
+
+  String get emptyText => _newsProvider.noStoriesText(selectedTopicIds, search: searchController.text);
 
   void setPage(int page) {
     _currentPage = page.clamp(1, totalPages);
@@ -968,6 +976,9 @@ class _CoinNewsEntryState extends State<CoinNewsEntry> {
 
 class CoinNewsTable extends StatelessWidget {
   final List<CoinNews> entries;
+
+  /// The text in place of the stories when [entries] is empty.
+  final String emptyText;
   final Function(String) onSort;
 
   /// The column the entries are sorted by, and its direction.
@@ -982,6 +993,7 @@ class CoinNewsTable extends StatelessWidget {
   const CoinNewsTable({
     super.key,
     required this.entries,
+    required this.emptyText,
     required this.onSort,
     this.sortColumn,
     this.sortAscending = false,
@@ -1067,7 +1079,7 @@ class CoinNewsTable extends StatelessWidget {
                 ];
               },
               rowCount: entries.length,
-              emptyPlaceholder: 'No news articles yet',
+              emptyPlaceholder: emptyText,
               drawGrid: true,
               onSort: (columnIndex, ascending) => onSort(columns[columnIndex]),
               onRowTap: (rowId) {
