@@ -7,6 +7,8 @@ import 'package:bitwindow/pages/wallet/wallet_send.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
+import 'package:bitwindow/providers/fork_provider.dart';
+import 'package:bitwindow/signing/psbt_signer.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/coin_selection.dart';
@@ -40,12 +42,18 @@ class _Balance implements BalanceProvider {
   double balance = 0;
 
   @override
+  Future<void> fetch() async {}
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
   List<UnspentOutput> utxos = [];
+
+  @override
+  Future<void> fetch() async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -83,6 +91,9 @@ class _Settings extends ChangeNotifier implements SettingsProvider {
 
 class _AddressBook extends ChangeNotifier implements AddressBookProvider {
   @override
+  Future<void> fetch() async {}
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -116,6 +127,24 @@ class _Wallet implements OrchestratorWalletRPC {
       wmpb.PreviewSendResponse(feeSats: Int64(fixedFeeSats));
 
   Object? estimateError = Exception('chain source down');
+  Object? broadcastError;
+  final broadcasts = <String>[];
+
+  @override
+  Future<String> combinePsbt({required List<String> psbtsBase64}) async => psbtsBase64.last;
+
+  @override
+  Future<String> finalizePsbt({required String psbtBase64}) async => 'raw-$psbtBase64';
+
+  @override
+  Future<String> broadcastTransaction({required String walletId, required String txHex}) async {
+    if (broadcastError case final error?) {
+      throw error;
+    }
+    broadcasts.add(txHex);
+    return 'txid-1';
+  }
+
   final estimateWallets = <String?>[];
 
   @override
@@ -175,6 +204,46 @@ class _Wallet implements OrchestratorWalletRPC {
     expect(feeRateSatPerVbyte, 0);
     return wmpb.PreviewSendResponse(notificationFeeSats: Int64(520));
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Signer implements PsbtSigner {
+  bool cancel = false;
+
+  @override
+  Future<String> signPsbt(String unsignedPsbtBase64, BuildContext context) async {
+    if (cancel) {
+      throw const PsbtSigningCancelled();
+    }
+    return 'signed';
+  }
+}
+
+class _Fork extends ChangeNotifier implements ForkProvider {
+  @override
+  bool get replayProtectionAvailable => false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Notifications extends ChangeNotifier implements NotificationProvider {
+  final titles = <String>[];
+
+  @override
+  void add({
+    required String title,
+    required String content,
+    required DialogType dialogType,
+    List<NotificationLink> links = const [],
+    Future<void> Function()? onPressed,
+    NotificationStyle style = NotificationStyle.toast,
+    String action = '',
+    Map<String, String> data = const {},
+    String? id,
+  }) => titles.add(title);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -295,6 +364,58 @@ void main() {
     tearDown(() async {
       model.dispose();
       await GetIt.I.reset();
+    });
+
+    group('an external signer', () {
+      const address = 'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69';
+      late _Signer signer;
+      late _Notifications notifications;
+
+      setUp(() {
+        signer = _Signer();
+        notifications = _Notifications();
+        GetIt.I.registerSingleton<ForkProvider>(_Fork());
+        GetIt.I.registerSingleton<NotificationProvider>(notifications);
+        model.recipients.single.addressController.text = address;
+        model.recipients.single.amountController.text = '0.3';
+        model.feeController.text = '0.00001000';
+      });
+
+      testWidgets('clears the form after its broadcast, so a second press pays nothing', (tester) async {
+        await tester.pumpWidget(const SizedBox());
+
+        await model.signExternally(tester.element(find.byType(SizedBox)), signer);
+
+        expect(orchestrator.wallet.broadcasts, ['raw-signed']);
+        expect(notifications.titles, ['Transaction broadcast']);
+        expect(model.recipients.single.address, isEmpty);
+        expect(model.recipients.single.amountController.text, isEmpty);
+        expect(model.hasSend, isFalse);
+        expect(model.sendError, isNull);
+      });
+
+      testWidgets('keeps the form and shows why when the broadcast fails', (tester) async {
+        orchestrator.wallet.broadcastError = Exception('mempool full');
+        await tester.pumpWidget(const SizedBox());
+
+        await model.signExternally(tester.element(find.byType(SizedBox)), signer);
+
+        expect(orchestrator.wallet.broadcasts, isEmpty);
+        expect(model.recipients.single.address, address);
+        expect(model.recipients.single.amountController.text, '0.3');
+        expect(model.sendError, 'Failed to broadcast: Exception: mempool full');
+      });
+
+      testWidgets('keeps the form when the user closes the signer', (tester) async {
+        signer.cancel = true;
+        await tester.pumpWidget(const SizedBox());
+
+        await model.signExternally(tester.element(find.byType(SizedBox)), signer);
+
+        expect(orchestrator.wallet.broadcasts, isEmpty);
+        expect(model.recipients.single.address, address);
+        expect(model.sendError, isNull);
+      });
     });
 
     testWidgets('PSBT creation accepts a recipient address with a newline', (tester) async {
