@@ -155,6 +155,9 @@ Future<void> initSidechainDependencies({
   if (!GetIt.I.isRegistered<SidechainBMMProvider>()) {
     GetIt.I.registerLazySingleton<SidechainBMMProvider>(() => SidechainBMMProvider());
   }
+  if (!GetIt.I.isRegistered<WithdrawalHistoryProvider>()) {
+    GetIt.I.registerLazySingleton<WithdrawalHistoryProvider>(() => WithdrawalHistoryProvider());
+  }
   if (!GetIt.I.isRegistered<AppRouter>()) {
     GetIt.I.registerLazySingleton<AppRouter>(() => AppRouter());
   }

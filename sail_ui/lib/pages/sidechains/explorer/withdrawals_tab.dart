@@ -1,7 +1,6 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get_it/get_it.dart';
 import 'package:sail_ui/pages/sidechains/explorer/explorer_parts.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
@@ -61,70 +60,24 @@ class _BundleExplorer extends StatefulWidget {
 }
 
 class _BundleExplorerState extends State<_BundleExplorer> {
-  final TextEditingController _search = TextEditingController();
-  String? _shownHash;
+  final TextEditingController _filter = TextEditingController();
 
   @override
   void dispose() {
-    _search.dispose();
+    _filter.dispose();
     super.dispose();
-  }
-
-  void _openHistory() {
-    // The dialog must not hold the button in its loading state while it is open.
-    unawaited(
-      showBundleHistory(context, widget.model).then((m6id) {
-        if (m6id != null && mounted) {
-          widget.model.open(txidOrder(m6id));
-        }
-      }),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
     final shown = model.shown;
-    // The field shows the hash of the shown bundle, as in the Qt wallet. Typed text stays until the bundle changes.
-    final hash = shown != null ? txidOrder(shown.m6id) : (model.following ? '' : model.opened ?? '');
-    if (hash != _shownHash) {
-      _shownHash = hash;
-      _search.text = hash;
-    }
 
-    final search = SailTextField(
-      controller: _search,
-      hintText: 'Enter a withdrawal bundle hash and press enter',
-      onSubmitted: model.open,
+    final filter = SailTextField(
+      controller: _filter,
+      hintText: 'Filter bundles by hash',
+      onChanged: model.setFilter,
     );
-    final follow = SailCheckbox(
-      label: 'Automatically update to latest',
-      value: model.following,
-      onChanged: model.setFollowing,
-    );
-    final history = SailButton(
-      label: 'Bundle History',
-      variant: ButtonVariant.outline,
-      onPressed: () async => _openHistory(),
-    );
-    final bar = SailStyleValues.phoneLayout(context)
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              search,
-              const SizedBox(height: SailStyleValues.padding08),
-              Row(children: [follow, const Spacer(), history]),
-            ],
-          )
-        : Row(
-            children: [
-              Expanded(child: search),
-              const SizedBox(width: SailStyleValues.padding16),
-              follow,
-              const SizedBox(width: SailStyleValues.padding16),
-              history,
-            ],
-          );
 
     final contents = shown == null ? null : model.contentsOf(shown.m6id);
     final contentsError = shown == null ? null : model.contentsErrorOf(shown.m6id);
@@ -142,7 +95,9 @@ class _BundleExplorerState extends State<_BundleExplorer> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        bar,
+        filter,
+        const SizedBox(height: SailStyleValues.padding12),
+        SizedBox(height: 240, child: BundleList(model: model)),
         const SizedBox(height: SailStyleValues.padding12),
         _BundleFigures(
           bundle: shown,
@@ -163,7 +118,63 @@ class _BundleExplorerState extends State<_BundleExplorer> {
     if (!history.loaded) {
       return 'Reading the bundle history';
     }
-    return model.following ? 'None yet. Waiting for withdrawals.' : 'No bundle in the history has this hash';
+    return 'None yet. Waiting for withdrawals.';
+  }
+}
+
+/// Every bundle the mainchain saw for this sidechain, newest first. A click on a row shows that bundle.
+class BundleList extends StatelessWidget {
+  final WithdrawalsModel model;
+
+  const BundleList({super.key, required this.model});
+
+  @override
+  Widget build(BuildContext context) {
+    final history = model.history;
+    final rows = model.listed;
+    final leading = history.leading?.m6id;
+    return SailCard(
+      title: 'Bundles',
+      subtitle: SailStyleValues.phoneLayout(context) ? null : 'Newest first. The leading bundle shows first.',
+      error: history.error,
+      bottomPadding: false,
+      child: SailTable(
+        getRowId: (index) => rows[index].m6id,
+        selectedRowId: model.shown?.m6id,
+        headerBuilder: (context) => const [
+          SailTableHeaderCell(name: 'Bundle hash'),
+          SailTableHeaderCell(name: 'Mainchain block #', alignment: Alignment.centerRight),
+          SailTableHeaderCell(name: 'Withdrawals', alignment: Alignment.centerRight),
+          SailTableHeaderCell(name: 'Amount', alignment: Alignment.centerRight),
+          SailTableHeaderCell(name: 'Status'),
+        ],
+        rowBuilder: (context, index, selected) {
+          final row = rows[index];
+          final hash = txidOrder(row.m6id);
+          final payout = _readPayout(row, model.contentsOf(row.m6id));
+          final status = row.m6id == leading ? '${_statusText(row, history)} · leading' : _statusText(row, history);
+          return [
+            SailTableCell(value: shortenId(hash), copyValue: hash, monospace: true),
+            SailTableCell(value: '${row.height}', alignment: Alignment.centerRight),
+            SailTableCell(value: payout.count, alignment: Alignment.centerRight),
+            SailTableCell(value: payout.total(context), alignment: Alignment.centerRight),
+            SailTableCell(
+              value: status,
+              hugContent: true,
+              leadingWidth: 13,
+              child: ExplorerStatus(label: status, tone: _tone(row.status)),
+            ),
+          ];
+        },
+        rowCount: rows.length,
+        onRowTap: model.select,
+        emptyPlaceholder: !history.loaded
+            ? 'Reading the bundle history'
+            : history.bundles.isEmpty
+            ? 'No withdrawal bundles yet'
+            : 'No bundle has this hash',
+      ),
+    );
   }
 }
 
@@ -365,75 +376,44 @@ String bundleStatusLabel(BundleStatus status) => switch (status) {
   BundleStatus.failed => 'Failed',
 };
 
+/// The leading bundle and its votes, for the bottom bar. Shows nothing while no bundle has a vote.
+class LeadingBundleStatus extends StatelessWidget {
+  /// Opens Withdrawal Explorer.
+  final VoidCallback onOpen;
+
+  const LeadingBundleStatus({super.key, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final history = GetIt.I.get<WithdrawalHistoryProvider>();
+    return ListenableBuilder(
+      listenable: history,
+      builder: (context, _) {
+        final leading = history.leading;
+        if (leading == null) {
+          return const SizedBox.shrink();
+        }
+        final votes = bundleVotes(history.votesOf(leading.m6id), history.voteThreshold);
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding08),
+          child: InkWell(
+            onTap: () {
+              history.reveal(leading.m6id);
+              onOpen();
+            },
+            child: Tooltip(
+              message: 'Open Withdrawal Explorer',
+              child: SailText.secondary12('Leading bundle ${shortenId(txidOrder(leading.m6id))}: $votes votes'),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 SailStatusTone _tone(BundleStatus status) => switch (status) {
   BundleStatus.pending => SailStatusTone.warning,
   BundleStatus.paidOut => SailStatusTone.success,
   BundleStatus.failed => SailStatusTone.error,
 };
-
-/// Shows every bundle the mainchain saw for this sidechain. Returns the hash of the row a reader clicked.
-Future<String?> showBundleHistory(BuildContext context, WithdrawalsModel model) {
-  return showThemedDialog<String>(
-    context: context,
-    builder: (context) => BundleHistoryDialog(model: model),
-  );
-}
-
-class BundleHistoryDialog extends StatelessWidget {
-  final WithdrawalsModel model;
-
-  const BundleHistoryDialog({super.key, required this.model});
-
-  @override
-  Widget build(BuildContext context) {
-    return SailModal(
-      constraints: const BoxConstraints(maxWidth: 900),
-      child: ListenableBuilder(
-        listenable: model,
-        builder: (context, _) {
-          final history = model.history;
-          final rows = history.bundles.reversed.toList();
-          return SailCard(
-            title: 'Withdrawal Bundle History',
-            subtitle: 'A click on a row opens the bundle in Bundle Explorer.',
-            error: history.error,
-            withCloseButton: true,
-            bottomPadding: false,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 400),
-              child: SailTable(
-                shrinkWrap: true,
-                getRowId: (index) => rows[index].m6id,
-                headerBuilder: (context) => const [
-                  SailTableHeaderCell(name: 'Mainchain block #', alignment: Alignment.centerRight),
-                  SailTableHeaderCell(name: 'Hash'),
-                  SailTableHeaderCell(name: 'Amount', alignment: Alignment.centerRight),
-                  SailTableHeaderCell(name: 'Status'),
-                ],
-                rowBuilder: (context, index, selected) {
-                  final row = rows[index];
-                  final hash = txidOrder(row.m6id);
-                  final payout = _readPayout(row, model.contentsOf(row.m6id));
-                  return [
-                    SailTableCell(value: '${row.height}', alignment: Alignment.centerRight),
-                    SailTableCell(value: shortenId(hash), copyValue: hash, monospace: true),
-                    SailTableCell(value: payout.total(context), alignment: Alignment.centerRight),
-                    SailTableCell(
-                      value: _statusText(row, history),
-                      hugContent: true,
-                      leadingWidth: 13,
-                      child: ExplorerStatus(label: _statusText(row, history), tone: _tone(row.status)),
-                    ),
-                  ];
-                },
-                rowCount: rows.length,
-                onRowTap: (m6id) => Navigator.of(context).pop(m6id),
-                emptyPlaceholder: history.loaded ? 'No withdrawal bundles yet' : 'Reading the bundle history',
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}

@@ -448,6 +448,36 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
   /// The votes a bundle needs to pay out, or 0 when the enforcer does not say.
   int get voteThreshold => _cache?.voteThreshold ?? 0;
 
+  /// The pending bundle with the most votes, the newest on a tie, or null while no bundle has a vote.
+  BundleRecord? get leading {
+    BundleRecord? best;
+    var bestVotes = 0;
+    for (final bundle in bundles) {
+      final votes = votesOf(bundle.m6id) ?? 0;
+      if (bundle.status == BundleStatus.pending && votes > 0 && votes >= bestVotes) {
+        best = bundle;
+        bestVotes = votes;
+      }
+    }
+    return best;
+  }
+
+  /// The hash a reader asked Withdrawal Explorer to show, until the explorer takes it.
+  String? _revealed;
+
+  /// Asks Withdrawal Explorer to show the bundle with [m6id].
+  void reveal(String m6id) {
+    _revealed = m6id;
+    notifyListeners();
+  }
+
+  /// Returns the hash from [reveal] one time, or null.
+  String? takeRevealed() {
+    final out = _revealed;
+    _revealed = null;
+    return out;
+  }
+
   /// find returns the bundle with hash [m6id], in either byte order, or null.
   BundleRecord? find(String m6id) {
     final wanted = m6id.trim().toLowerCase();
