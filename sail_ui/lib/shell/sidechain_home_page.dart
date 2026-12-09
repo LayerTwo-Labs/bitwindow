@@ -639,14 +639,28 @@ class ParentChainSubTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tabs = index.parentChainTabs;
+    final subTabs = SailSegments(
+      labels: labels,
+      activeIndex: tabs.indexOf(activeIndex),
+      onSelect: (n) => onSelect(tabs[n]),
+    );
+    final views = activeIndex == index.withdrawalExplorer;
+    if (SailStyleValues.phoneLayout(context)) {
+      return SailColumn(
+        spacing: SailStyleValues.padding08,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          subTabs,
+          if (views) const WithdrawalViewSegments(),
+          ?trailing,
+        ],
+      );
+    }
     return Row(
       children: [
-        SailSegments(
-          labels: labels,
-          activeIndex: tabs.indexOf(activeIndex),
-          onSelect: (n) => onSelect(tabs[n]),
-        ),
-        if (activeIndex == index.withdrawalExplorer) ...[
+        subTabs,
+        if (views) ...[
           const SizedBox(width: SailStyleValues.padding12),
           const WithdrawalViewSegments(),
         ],
