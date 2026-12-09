@@ -270,7 +270,11 @@ void main() {
     expect(_stat('Mainchain status', '1506 / 6048 votes'), findsOneWidget);
     expect(find.text('Leading bundle'), findsOneWidget);
     expect(find.text(txidOrder(_pending)), findsOneWidget);
-    expect(_inList(find.byTooltip('Leading bundle')), findsOneWidget);
+    final star = _inList(find.byTooltip('Leading bundle'));
+    expect(star, findsOneWidget);
+    final hash = _inList(find.text(shortenId(txidOrder(_pending))));
+    expect(tester.getCenter(star).dx, lessThan(tester.getTopLeft(hash).dx), reason: 'the star shows before the hash');
+    expect(tester.getCenter(star).dy, closeTo(tester.getCenter(hash).dy, 1));
     expect(
       tester.getTopLeft(find.text('Leading bundle')).dy,
       lessThan(tester.getTopLeft(find.text('Bundles')).dy),

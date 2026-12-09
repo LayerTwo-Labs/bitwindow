@@ -186,7 +186,35 @@ class BundleList extends StatelessWidget {
           final status = _statusText(row, history);
           final isLeading = row.m6id == leading;
           return [
-            SailTableCell(value: shortenId(hash), copyValue: hash, monospace: true),
+            SailTableCell(
+              value: shortenId(hash),
+              copyValue: hash,
+              monospace: true,
+              leadingWidth: _starWidth,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: _starWidth,
+                    child: isLeading
+                        ? Align(
+                            alignment: Alignment.centerLeft,
+                            child: Tooltip(
+                              message: 'Leading bundle',
+                              child: SailSVG.fromAsset(
+                                SailSVGAsset.star,
+                                width: 14,
+                                height: 14,
+                                color: theme.colors.primary,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                  Flexible(child: SailText.primary13(shortenId(hash), monospace: true, overflow: null)),
+                ],
+              ),
+            ),
             SailTableCell(value: '${row.height}', alignment: Alignment.centerRight),
             SailTableCell(value: payout.count, alignment: Alignment.centerRight),
             SailTableCell(value: payout.total(context), alignment: Alignment.centerRight),
@@ -194,21 +222,7 @@ class BundleList extends StatelessWidget {
               value: status,
               hugContent: true,
               leadingWidth: 13,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: ExplorerStatus(label: status, tone: _tone(row.status)),
-                  ),
-                  if (isLeading) ...[
-                    const SizedBox(width: 6),
-                    Tooltip(
-                      message: 'Leading bundle',
-                      child: SailSVG.fromAsset(SailSVGAsset.star, width: 14, height: 14, color: theme.colors.primary),
-                    ),
-                  ],
-                ],
-              ),
+              child: ExplorerStatus(label: status, tone: _tone(row.status)),
             ),
           ];
         },
@@ -458,6 +472,9 @@ class LeadingBundleStatus extends StatelessWidget {
     );
   }
 }
+
+/// The space before each bundle hash, where the star of the leading bundle shows.
+const _starWidth = 20.0;
 
 SailStatusTone _tone(BundleStatus status) => switch (status) {
   BundleStatus.pending => SailStatusTone.warning,
