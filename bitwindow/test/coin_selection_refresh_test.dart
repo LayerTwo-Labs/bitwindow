@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bitwindow/providers/coin_selection_provider.dart';
+import 'package:connectrpc/connect.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -110,6 +111,18 @@ void main() {
 
     await pending;
     expect(provider.error, contains('the database is closed'));
+  });
+
+  test('shows the reason of a failed read with no RPC code', () async {
+    bitwindow.gatedWallet.reads[0].complete({});
+    await Future<void>.delayed(Duration.zero);
+
+    final pending = provider.fetch();
+    await Future<void>.delayed(Duration.zero);
+    bitwindow.gatedWallet.reads.last.completeError(ConnectException(Code.unavailable, 'bitwindowd does not answer'));
+
+    await pending;
+    expect(provider.error, 'Bitwindowd does not answer');
   });
 
   test('fetch joins the read in flight instead of starting another', () async {
