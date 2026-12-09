@@ -144,6 +144,7 @@ class HostedChainView extends StatelessWidget {
     final index = ShellTabIndex.of(module);
 
     return AutoTabsRouter(
+      duration: Duration.zero,
       homeIndex: index.homepage,
       routes: shellTabRoutes(module),
       builder: (context, child) {
