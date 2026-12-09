@@ -2399,6 +2399,7 @@ class ValidatePsbtResponse extends $pb.GeneratedMessage {
     $core.bool? isComplete,
     $core.bool? finalizable,
     $core.String? error,
+    $core.Iterable<$core.String>? signedXpubs,
   }) {
     final result = ValidatePsbtResponse._();
     if (hasSignatures != null) result.hasSignatures = hasSignatures;
@@ -2406,6 +2407,7 @@ class ValidatePsbtResponse extends $pb.GeneratedMessage {
     if (isComplete != null) result.isComplete = isComplete;
     if (finalizable != null) result.finalizable = finalizable;
     if (error != null) result.error = error;
+    if (signedXpubs != null) result.signedXpubs.addAll(signedXpubs);
     return result;
   }
 
@@ -2426,6 +2428,7 @@ class ValidatePsbtResponse extends $pb.GeneratedMessage {
     ..aOB(3, _omitFieldNames ? '' : 'isComplete')
     ..aOB(4, _omitFieldNames ? '' : 'finalizable')
     ..aOS(5, _omitFieldNames ? '' : 'error')
+    ..pPS(6, _omitFieldNames ? '' : 'signedXpubs')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2497,6 +2500,11 @@ class ValidatePsbtResponse extends $pb.GeneratedMessage {
   $core.bool hasError() => $_has(4);
   @$pb.TagNumber(5)
   void clearError() => $_clearField(5);
+
+  /// Xpubs of the group keys that signed every input, as the request names them.
+  /// Set only when the request has a group.
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get signedXpubs => $_getList(5);
 }
 
 /// MultisigLoungeService builds watch-only multisig descriptors and validates

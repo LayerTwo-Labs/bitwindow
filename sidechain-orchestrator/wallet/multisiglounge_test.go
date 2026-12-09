@@ -130,6 +130,17 @@ func TestBuildDescriptorsBIP67Order(t *testing.T) {
 // produce the requested number of partial signatures.
 func loungeMultisigPSBT(t *testing.T, accts []*hdkeychain.ExtendedKey, signWith int) *psbt.Packet {
 	t.Helper()
+	signers := make([]int, signWith)
+	for i := range signers {
+		signers[i] = i
+	}
+	return loungeMultisigPSBTSignedBy(t, accts, signers...)
+}
+
+// loungeMultisigPSBTSignedBy builds the same 2-of-3 spend, signed by the
+// account keys at the given indexes.
+func loungeMultisigPSBTSignedBy(t *testing.T, accts []*hdkeychain.ExtendedKey, signers ...int) *psbt.Packet {
+	t.Helper()
 	net := &chaincfg.SigNetParams
 	const amount = int64(100_000)
 	const dest = "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"
@@ -148,8 +159,8 @@ func loungeMultisigPSBT(t *testing.T, accts []*hdkeychain.ExtendedKey, signWith 
 	prevTx.AddTxIn(wire.NewTxIn(&wire.OutPoint{Index: 0xffffffff}, []byte{0x00}, nil))
 	prevTx.AddTxOut(wire.NewTxOut(amount, ds.scriptPubKey))
 
-	privs := make([]*btcec.PrivateKey, 0, signWith)
-	for i := 0; i < signWith; i++ {
+	privs := make([]*btcec.PrivateKey, 0, len(signers))
+	for _, i := range signers {
 		p, ok, err := deriveChildPrivIfPossible(accts[i], 0, 0)
 		require.NoError(t, err)
 		require.True(t, ok)
@@ -167,7 +178,7 @@ func loungeMultisigPSBT(t *testing.T, accts []*hdkeychain.ExtendedKey, signWith 
 	out := []TxOutSpec{{Address: dest, AmountBTC: float64(amount-1000) / 1e8}}
 	packet, err := buildPSBT([]psbtInput{in}, out, net, nil)
 	require.NoError(t, err)
-	if signWith > 0 {
+	if len(signers) > 0 {
 		_, err = signPSBT(packet, []psbtInput{in}, net)
 		require.NoError(t, err)
 	}
@@ -264,6 +275,38 @@ func TestValidatePsbtGroupMatch(t *testing.T) {
 	_, err = ValidateMultisigPsbt(foreign, 2, &group)
 	require.Error(t, err, "foreign PSBT must be rejected")
 	assert.Contains(t, err.Error(), "foreign input rejected")
+}
+
+// TestValidatePsbtSignedKeys names the group keys whose signature the PSBT
+// holds, so a client does not have to trust a label for the signer.
+func TestValidatePsbtSignedKeys(t *testing.T) {
+	group, _ := loungeTestKeys(t)
+	accts := loungeTestAccts(t)
+
+	for _, tc := range []struct {
+		name    string
+		signers []int
+	}{
+		{"unsigned", nil},
+		{"third key only", []int{2}},
+		{"first and third key", []int{0, 2}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b64 := psbtToBase64(t, loungeMultisigPSBTSignedBy(t, accts, tc.signers...))
+
+			res, err := ValidateMultisigPsbt(b64, 2, &group)
+			require.NoError(t, err)
+			want := tc.signers
+			if want == nil {
+				want = []int{}
+			}
+			assert.Equal(t, want, res.SignedKeys)
+		})
+	}
+
+	res, err := ValidateMultisigPsbt(psbtToBase64(t, loungeMultisigPSBTSignedBy(t, accts, 1)), 2, nil)
+	require.NoError(t, err)
+	assert.Nil(t, res.SignedKeys, "no group, no key to name")
 }
 
 // loungeForeignPSBT builds a 2-of-3 multisig PSBT from a different mnemonic, so

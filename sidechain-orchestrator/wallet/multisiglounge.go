@@ -233,6 +233,9 @@ type MultisigPsbtValidation struct {
 	SignatureCount int
 	IsComplete     bool
 	Finalizable    bool
+	// SignedKeys holds the index in the group's keys of each key that signed
+	// every input. Set only when a group is given.
+	SignedKeys []int
 }
 
 func decodePsbt(psbtBase64 string) (*psbt.Packet, error) {
@@ -278,6 +281,7 @@ func ValidateMultisigPsbt(psbtBase64 string, requiredSigs int, group *MultisigLo
 		return MultisigPsbtValidation{}, errors.New("psbt has no inputs")
 	}
 
+	var signedKeys []int
 	if group != nil {
 		origins, err := groupKeyOrigins(*group)
 		if err != nil {
@@ -287,13 +291,27 @@ func ValidateMultisigPsbt(psbtBase64 string, requiredSigs int, group *MultisigLo
 		if err != nil {
 			return MultisigPsbtValidation{}, err
 		}
+		signedAll := make([]bool, len(accts))
+		for k := range signedAll {
+			signedAll[k] = true
+		}
 		for i := range packet.Inputs {
 			prevOut, err := authenticatedPrevOut(packet, i)
 			if err != nil {
 				return MultisigPsbtValidation{}, fmt.Errorf("input %d %w", i, err)
 			}
-			if err := verifyInputBelongsToGroup(packet.Inputs[i], prevOut, group.M, accts, origins); err != nil {
+			bound, err := verifyInputBelongsToGroup(packet.Inputs[i], prevOut, group.M, accts, origins)
+			if err != nil {
 				return MultisigPsbtValidation{}, fmt.Errorf("input %d %w", i, err)
+			}
+			for k, pub := range bound.pubs {
+				signedAll[k] = signedAll[k] && inputSignedBy(packet.Inputs[i], pub, bound.kind == ScriptMultisigTaproot)
+			}
+		}
+		signedKeys = []int{}
+		for k, signed := range signedAll {
+			if signed {
+				signedKeys = append(signedKeys, k)
 			}
 		}
 	}
@@ -302,7 +320,9 @@ func ValidateMultisigPsbt(psbtBase64 string, requiredSigs int, group *MultisigLo
 	// is finalizable at exactly its multi_a threshold.
 	for i := range packet.Inputs {
 		if len(packet.Inputs[i].TaprootLeafScript) > 0 {
-			return validateTaprootMultisigPsbt(packet, requiredSigs), nil
+			res := validateTaprootMultisigPsbt(packet, requiredSigs)
+			res.SignedKeys = signedKeys
+			return res, nil
 		}
 	}
 
@@ -331,7 +351,28 @@ func ValidateMultisigPsbt(psbtBase64 string, requiredSigs int, group *MultisigLo
 		SignatureCount: maxSigs,
 		IsComplete:     allMeetThreshold,
 		Finalizable:    finalizable,
+		SignedKeys:     signedKeys,
 	}, nil
+}
+
+// inputSignedBy reports whether the input carries a partial signature of pub.
+func inputSignedBy(in psbt.PInput, pub *btcec.PublicKey, taproot bool) bool {
+	if taproot {
+		want := schnorr.SerializePubKey(pub)
+		for _, sig := range in.TaprootScriptSpendSig {
+			if bytes.Equal(sig.XOnlyPubKey, want) {
+				return true
+			}
+		}
+		return false
+	}
+	want := pub.SerializeCompressed()
+	for _, sig := range in.PartialSigs {
+		if bytes.Equal(sig.PubKey, want) {
+			return true
+		}
+	}
+	return false
 }
 
 // ParseMultisigConfig parses a multisig wallet definition — an output descriptor,
@@ -570,16 +611,19 @@ func groupKeyOrigins(g MultisigLoungeGroup) ([]keyOrigin, error) {
 // one the group's own cosigner keys re-derive, so an input the group cannot own
 // is refused whatever its metadata claims. The origin allow-list is kept as an
 // additional constraint on records claiming a fingerprint the group declares.
-func verifyInputBelongsToGroup(in psbt.PInput, prevOut *wire.TxOut, m int, accts []*hdkeychain.ExtendedKey, origins []keyOrigin) error {
+func verifyInputBelongsToGroup(in psbt.PInput, prevOut *wire.TxOut, m int, accts []*hdkeychain.ExtendedKey, origins []keyOrigin) (boundInput, error) {
 	// The script check runs first, because it establishes which derivation
 	// family the input actually uses. To pick that family from whatever
 	// metadata happens to be present lets one stray taproot record stand in for
 	// a whole set of missing ECDSA records.
 	bound, err := verifyInputScript(in, prevOut, m, accts)
 	if err != nil {
-		return err
+		return boundInput{}, err
 	}
-	return verifyInputOrigins(in, origins, bound)
+	if err := verifyInputOrigins(in, origins, bound); err != nil {
+		return boundInput{}, err
+	}
+	return bound, nil
 }
 
 // boundInput is what the script check proves: the family the input spends, the

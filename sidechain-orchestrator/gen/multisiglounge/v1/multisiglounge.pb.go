@@ -1893,7 +1893,10 @@ type ValidatePsbtResponse struct {
 	// The PSBT can be finalized into a broadcastable transaction.
 	Finalizable bool `protobuf:"varint,4,opt,name=finalizable,proto3" json:"finalizable,omitempty"`
 	// Non-empty on validation failure (e.g. foreign input, parse error).
-	Error         string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	Error string `protobuf:"bytes,5,opt,name=error,proto3" json:"error,omitempty"`
+	// Xpubs of the group keys that signed every input, as the request names them.
+	// Set only when the request has a group.
+	SignedXpubs   []string `protobuf:"bytes,6,rep,name=signed_xpubs,json=signedXpubs,proto3" json:"signed_xpubs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1961,6 +1964,13 @@ func (x *ValidatePsbtResponse) GetError() string {
 		return x.Error
 	}
 	return ""
+}
+
+func (x *ValidatePsbtResponse) GetSignedXpubs() []string {
+	if x != nil {
+		return x.SignedXpubs
+	}
+	return nil
 }
 
 var File_multisiglounge_v1_multisiglounge_proto protoreflect.FileDescriptor
@@ -2108,14 +2118,15 @@ const file_multisiglounge_v1_multisiglounge_proto_rawDesc = "" +
 	"\vpsbt_base64\x18\x01 \x01(\tR\n" +
 	"psbtBase64\x12#\n" +
 	"\rrequired_sigs\x18\x02 \x01(\rR\frequiredSigs\x126\n" +
-	"\x05group\x18\x03 \x01(\v2 .multisiglounge.v1.MultisigGroupR\x05group\"\xbf\x01\n" +
+	"\x05group\x18\x03 \x01(\v2 .multisiglounge.v1.MultisigGroupR\x05group\"\xe2\x01\n" +
 	"\x14ValidatePsbtResponse\x12%\n" +
 	"\x0ehas_signatures\x18\x01 \x01(\bR\rhasSignatures\x12'\n" +
 	"\x0fsignature_count\x18\x02 \x01(\rR\x0esignatureCount\x12\x1f\n" +
 	"\vis_complete\x18\x03 \x01(\bR\n" +
 	"isComplete\x12 \n" +
 	"\vfinalizable\x18\x04 \x01(\bR\vfinalizable\x12\x14\n" +
-	"\x05error\x18\x05 \x01(\tR\x05error2\x96\t\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\x12!\n" +
+	"\fsigned_xpubs\x18\x06 \x03(\tR\vsignedXpubs2\x96\t\n" +
 	"\x15MultisigLoungeService\x12k\n" +
 	"\x10BuildDescriptors\x12*.multisiglounge.v1.BuildDescriptorsRequest\x1a+.multisiglounge.v1.BuildDescriptorsResponse\x12_\n" +
 	"\fValidatePsbt\x12&.multisiglounge.v1.ValidatePsbtRequest\x1a'.multisiglounge.v1.ValidatePsbtResponse\x12_\n" +

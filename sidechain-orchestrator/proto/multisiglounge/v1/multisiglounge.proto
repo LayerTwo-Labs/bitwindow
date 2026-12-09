@@ -296,4 +296,7 @@ message ValidatePsbtResponse {
   bool finalizable = 4;
   // Non-empty on validation failure (e.g. foreign input, parse error).
   string error = 5;
+  // Xpubs of the group keys that signed every input, as the request names them.
+  // Set only when the request has a group.
+  repeated string signed_xpubs = 6;
 }
