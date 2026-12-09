@@ -209,6 +209,9 @@ class HostedChains extends ChangeNotifier {
   /// The session of [module], or null while none runs.
   SidechainSession? session(SidechainModule module) => _sessions[module.chain.registryKey];
 
+  /// The session of the chain on screen, or null while no chain view shows.
+  SidechainSession? get viewed => _viewed == null ? null : _sessions[_viewed];
+
   /// Opens the session of [module] if necessary, and puts its view scope on top.
   Future<void> openView(SidechainModule module) {
     final key = module.chain.registryKey;
@@ -223,6 +226,7 @@ class HostedChains extends ChangeNotifier {
         _viewed = null;
       }
       _pushView(_sessions[key]!);
+      notifyListeners();
     });
   }
 
@@ -234,6 +238,7 @@ class HostedChains extends ChangeNotifier {
       if (_views[key] == 0 && _viewed == key) {
         await GetIt.I.dropScope(_viewScope);
         _viewed = null;
+        notifyListeners();
       }
       _reconcileOne(module);
     });

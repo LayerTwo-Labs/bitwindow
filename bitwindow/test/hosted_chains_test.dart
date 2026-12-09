@@ -204,6 +204,22 @@ void main() {
     expect(() => priceHistory.addListener(() {}), returnsNormally);
   });
 
+  test('viewed names the session on screen, and a change of view notifies', () async {
+    var notes = 0;
+    hosted.addListener(() => notes++);
+    expect(hosted.viewed, isNull);
+
+    await hosted.openView(thunder);
+    expect(hosted.viewed, same(hosted.session(thunder)));
+    final opened = notes;
+    expect(opened, greaterThan(0));
+
+    await hosted.closeView(thunder);
+    await idle();
+    expect(hosted.viewed, isNull);
+    expect(notes, greaterThan(opened));
+  });
+
   test('a running chain reads its bundle history before a view opens it', () async {
     binaries.setUp(thunder.chain, true);
     await idle();
