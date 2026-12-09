@@ -4,6 +4,7 @@
 //
 
 import "package:connectrpc/connect.dart" as connect;
+
 import "validator.pb.dart" as cusfmainchainv1validator;
 
 abstract final class ValidatorService {
@@ -73,6 +74,15 @@ abstract final class ValidatorService {
     idempotency: connect.Idempotency.noSideEffects,
   );
 
+  /// Fetches the live BMM requests (M8) built on a mainchain block.
+  static const getSeenBmmRequests = connect.Spec(
+    '/$name/GetSeenBmmRequests',
+    connect.StreamType.unary,
+    cusfmainchainv1validator.GetSeenBmmRequestsRequest.new,
+    cusfmainchainv1validator.GetSeenBmmRequestsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
   static const getSidechainProposals = connect.Spec(
     '/$name/GetSidechainProposals',
     connect.StreamType.unary,
@@ -94,6 +104,14 @@ abstract final class ValidatorService {
     connect.StreamType.unary,
     cusfmainchainv1validator.GetTwoWayPegDataRequest.new,
     cusfmainchainv1validator.GetTwoWayPegDataResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  static const getWithdrawalBundleProposals = connect.Spec(
+    '/$name/GetWithdrawalBundleProposals',
+    connect.StreamType.unary,
+    cusfmainchainv1validator.GetWithdrawalBundleProposalsRequest.new,
+    cusfmainchainv1validator.GetWithdrawalBundleProposalsResponse.new,
     idempotency: connect.Idempotency.noSideEffects,
   );
 

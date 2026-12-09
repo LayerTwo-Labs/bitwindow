@@ -4,10 +4,11 @@
 //
 
 import "package:connectrpc/connect.dart" as connect;
+
 import "validator.pb.dart" as cusfmainchainv1validator;
 import "validator.connect.spec.dart" as specs;
 
-extension type ValidatorServiceClient (connect.Transport _transport) {
+extension type ValidatorServiceClient(connect.Transport _transport) {
   /// Fetches information about a specific mainchain block header,
   /// and optionally, it's ancestors
   Future<cusfmainchainv1validator.GetBlockHeaderInfoResponse> getBlockHeaderInfo(
@@ -134,6 +135,24 @@ extension type ValidatorServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// Fetches the live BMM requests (M8) built on a mainchain block.
+  Future<cusfmainchainv1validator.GetSeenBmmRequestsResponse> getSeenBmmRequests(
+    cusfmainchainv1validator.GetSeenBmmRequestsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ValidatorService.getSeenBmmRequests,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   Future<cusfmainchainv1validator.GetSidechainProposalsResponse> getSidechainProposals(
     cusfmainchainv1validator.GetSidechainProposalsRequest input, {
     connect.Headers? headers,
@@ -177,6 +196,23 @@ extension type ValidatorServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.ValidatorService.getTwoWayPegData,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  Future<cusfmainchainv1validator.GetWithdrawalBundleProposalsResponse> getWithdrawalBundleProposals(
+    cusfmainchainv1validator.GetWithdrawalBundleProposalsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ValidatorService.getWithdrawalBundleProposals,
       input,
       signal: signal,
       headers: headers,

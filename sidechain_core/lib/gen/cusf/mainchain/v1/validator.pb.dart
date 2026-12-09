@@ -2610,6 +2610,226 @@ class GetCtipResponse extends $pb.GeneratedMessage {
   GetCtipResponse_Ctip ensureCtip() => $_ensure(0);
 }
 
+class GetSeenBmmRequestsRequest extends $pb.GeneratedMessage {
+  factory GetSeenBmmRequestsRequest({
+    $0.ReverseHex? prevBlockHash,
+    $1.UInt32Value? sidechainNumber,
+  }) {
+    final result = GetSeenBmmRequestsRequest._();
+    if (prevBlockHash != null) result.prevBlockHash = prevBlockHash;
+    if (sidechainNumber != null) result.sidechainNumber = sidechainNumber;
+    return result;
+  }
+
+  GetSeenBmmRequestsRequest._();
+
+  factory GetSeenBmmRequestsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSeenBmmRequestsRequest()..mergeFromBuffer(data, registry);
+  factory GetSeenBmmRequestsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSeenBmmRequestsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetSeenBmmRequestsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'cusf.mainchain.v1'),
+      createEmptyInstance: GetSeenBmmRequestsRequest.$_createMessage)
+    ..aOM<$0.ReverseHex>(1, _omitFieldNames ? '' : 'prevBlockHash', subBuilder: $0.ReverseHex.$_createMessage)
+    ..aOM<$1.UInt32Value>(2, _omitFieldNames ? '' : 'sidechainNumber', subBuilder: $1.UInt32Value.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSeenBmmRequestsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSeenBmmRequestsRequest copyWith(void Function(GetSeenBmmRequestsRequest) updates) =>
+      super.copyWith((message) => updates(message as GetSeenBmmRequestsRequest)) as GetSeenBmmRequestsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetSeenBmmRequestsRequest() / GetSeenBmmRequestsRequest.new instead')
+  static GetSeenBmmRequestsRequest create() => GetSeenBmmRequestsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetSeenBmmRequestsRequest._();
+  @$core.override
+  GetSeenBmmRequestsRequest createEmptyInstance() => GetSeenBmmRequestsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetSeenBmmRequestsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetSeenBmmRequestsRequest>(GetSeenBmmRequestsRequest.$_createMessage);
+  static GetSeenBmmRequestsRequest? _defaultInstance;
+
+  /// Mainchain block the requests are built on.
+  @$pb.TagNumber(1)
+  $0.ReverseHex get prevBlockHash => $_getN(0);
+  @$pb.TagNumber(1)
+  set prevBlockHash($0.ReverseHex value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPrevBlockHash() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPrevBlockHash() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ReverseHex ensurePrevBlockHash() => $_ensure(0);
+
+  /// If set, return for this sidechain slot alone.
+  @$pb.TagNumber(2)
+  $1.UInt32Value get sidechainNumber => $_getN(1);
+  @$pb.TagNumber(2)
+  set sidechainNumber($1.UInt32Value value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSidechainNumber() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSidechainNumber() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $1.UInt32Value ensureSidechainNumber() => $_ensure(1);
+}
+
+class GetSeenBmmRequestsResponse_BmmRequest extends $pb.GeneratedMessage {
+  factory GetSeenBmmRequestsResponse_BmmRequest({
+    $core.int? sidechainNumber,
+    $0.ReverseHex? txid,
+    $0.ConsensusHex? criticalHash,
+    $fixnum.Int64? bidSats,
+  }) {
+    final result = GetSeenBmmRequestsResponse_BmmRequest._();
+    if (sidechainNumber != null) result.sidechainNumber = sidechainNumber;
+    if (txid != null) result.txid = txid;
+    if (criticalHash != null) result.criticalHash = criticalHash;
+    if (bidSats != null) result.bidSats = bidSats;
+    return result;
+  }
+
+  GetSeenBmmRequestsResponse_BmmRequest._();
+
+  factory GetSeenBmmRequestsResponse_BmmRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSeenBmmRequestsResponse_BmmRequest()..mergeFromBuffer(data, registry);
+  factory GetSeenBmmRequestsResponse_BmmRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSeenBmmRequestsResponse_BmmRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetSeenBmmRequestsResponse.BmmRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'cusf.mainchain.v1'),
+      createEmptyInstance: GetSeenBmmRequestsResponse_BmmRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'sidechainNumber', fieldType: $pb.PbFieldType.OU3)
+    ..aOM<$0.ReverseHex>(2, _omitFieldNames ? '' : 'txid', subBuilder: $0.ReverseHex.$_createMessage)
+    ..aOM<$0.ConsensusHex>(3, _omitFieldNames ? '' : 'criticalHash', subBuilder: $0.ConsensusHex.$_createMessage)
+    ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'bidSats', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSeenBmmRequestsResponse_BmmRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSeenBmmRequestsResponse_BmmRequest copyWith(void Function(GetSeenBmmRequestsResponse_BmmRequest) updates) =>
+      super.copyWith((message) => updates(message as GetSeenBmmRequestsResponse_BmmRequest))
+          as GetSeenBmmRequestsResponse_BmmRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetSeenBmmRequestsResponse_BmmRequest() / GetSeenBmmRequestsResponse_BmmRequest.new instead')
+  static GetSeenBmmRequestsResponse_BmmRequest create() => GetSeenBmmRequestsResponse_BmmRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetSeenBmmRequestsResponse_BmmRequest._();
+  @$core.override
+  GetSeenBmmRequestsResponse_BmmRequest createEmptyInstance() => GetSeenBmmRequestsResponse_BmmRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetSeenBmmRequestsResponse_BmmRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetSeenBmmRequestsResponse_BmmRequest>(
+          GetSeenBmmRequestsResponse_BmmRequest.$_createMessage);
+  static GetSeenBmmRequestsResponse_BmmRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get sidechainNumber => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set sidechainNumber($core.int value) => $_setUnsignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSidechainNumber() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSidechainNumber() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $0.ReverseHex get txid => $_getN(1);
+  @$pb.TagNumber(2)
+  set txid($0.ReverseHex value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTxid() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTxid() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $0.ReverseHex ensureTxid() => $_ensure(1);
+
+  /// The sidechain block the request commits to.
+  @$pb.TagNumber(3)
+  $0.ConsensusHex get criticalHash => $_getN(2);
+  @$pb.TagNumber(3)
+  set criticalHash($0.ConsensusHex value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCriticalHash() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCriticalHash() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $0.ConsensusHex ensureCriticalHash() => $_ensure(2);
+
+  /// Fee the M8 pays, in sats. The fee is the bid.
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get bidSats => $_getI64(3);
+  @$pb.TagNumber(4)
+  set bidSats($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasBidSats() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearBidSats() => $_clearField(4);
+}
+
+class GetSeenBmmRequestsResponse extends $pb.GeneratedMessage {
+  factory GetSeenBmmRequestsResponse({
+    $core.Iterable<GetSeenBmmRequestsResponse_BmmRequest>? requests,
+  }) {
+    final result = GetSeenBmmRequestsResponse._();
+    if (requests != null) result.requests.addAll(requests);
+    return result;
+  }
+
+  GetSeenBmmRequestsResponse._();
+
+  factory GetSeenBmmRequestsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSeenBmmRequestsResponse()..mergeFromBuffer(data, registry);
+  factory GetSeenBmmRequestsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSeenBmmRequestsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetSeenBmmRequestsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'cusf.mainchain.v1'),
+      createEmptyInstance: GetSeenBmmRequestsResponse.$_createMessage)
+    ..pPM<GetSeenBmmRequestsResponse_BmmRequest>(1, _omitFieldNames ? '' : 'requests',
+        subBuilder: GetSeenBmmRequestsResponse_BmmRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSeenBmmRequestsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSeenBmmRequestsResponse copyWith(void Function(GetSeenBmmRequestsResponse) updates) =>
+      super.copyWith((message) => updates(message as GetSeenBmmRequestsResponse)) as GetSeenBmmRequestsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetSeenBmmRequestsResponse() / GetSeenBmmRequestsResponse.new instead')
+  static GetSeenBmmRequestsResponse create() => GetSeenBmmRequestsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetSeenBmmRequestsResponse._();
+  @$core.override
+  GetSeenBmmRequestsResponse createEmptyInstance() => GetSeenBmmRequestsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetSeenBmmRequestsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetSeenBmmRequestsResponse>(GetSeenBmmRequestsResponse.$_createMessage);
+  static GetSeenBmmRequestsResponse? _defaultInstance;
+
+  /// Sorted richest bid first.
+  @$pb.TagNumber(1)
+  $pb.PbList<GetSeenBmmRequestsResponse_BmmRequest> get requests => $_getList(0);
+}
+
 class GetSidechainProposalsRequest extends $pb.GeneratedMessage {
   factory GetSidechainProposalsRequest() => GetSidechainProposalsRequest._();
 
@@ -3271,6 +3491,206 @@ class GetTwoWayPegDataResponse extends $pb.GeneratedMessage {
   $pb.PbList<GetTwoWayPegDataResponse_ResponseItem> get blocks => $_getList(0);
 }
 
+class GetWithdrawalBundleProposalsRequest extends $pb.GeneratedMessage {
+  factory GetWithdrawalBundleProposalsRequest({
+    $1.UInt32Value? sidechainId,
+  }) {
+    final result = GetWithdrawalBundleProposalsRequest._();
+    if (sidechainId != null) result.sidechainId = sidechainId;
+    return result;
+  }
+
+  GetWithdrawalBundleProposalsRequest._();
+
+  factory GetWithdrawalBundleProposalsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWithdrawalBundleProposalsRequest()..mergeFromBuffer(data, registry);
+  factory GetWithdrawalBundleProposalsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWithdrawalBundleProposalsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetWithdrawalBundleProposalsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'cusf.mainchain.v1'),
+      createEmptyInstance: GetWithdrawalBundleProposalsRequest.$_createMessage)
+    ..aOM<$1.UInt32Value>(1, _omitFieldNames ? '' : 'sidechainId', subBuilder: $1.UInt32Value.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWithdrawalBundleProposalsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWithdrawalBundleProposalsRequest copyWith(void Function(GetWithdrawalBundleProposalsRequest) updates) =>
+      super.copyWith((message) => updates(message as GetWithdrawalBundleProposalsRequest))
+          as GetWithdrawalBundleProposalsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetWithdrawalBundleProposalsRequest() / GetWithdrawalBundleProposalsRequest.new instead')
+  static GetWithdrawalBundleProposalsRequest create() => GetWithdrawalBundleProposalsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetWithdrawalBundleProposalsRequest._();
+  @$core.override
+  GetWithdrawalBundleProposalsRequest createEmptyInstance() => GetWithdrawalBundleProposalsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetWithdrawalBundleProposalsRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetWithdrawalBundleProposalsRequest>(
+          GetWithdrawalBundleProposalsRequest.$_createMessage);
+  static GetWithdrawalBundleProposalsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $1.UInt32Value get sidechainId => $_getN(0);
+  @$pb.TagNumber(1)
+  set sidechainId($1.UInt32Value value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSidechainId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSidechainId() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $1.UInt32Value ensureSidechainId() => $_ensure(0);
+}
+
+class GetWithdrawalBundleProposalsResponse_ResponseItem extends $pb.GeneratedMessage {
+  factory GetWithdrawalBundleProposalsResponse_ResponseItem({
+    $0.ConsensusHex? m6id,
+    $1.UInt32Value? voteCount,
+    $1.UInt32Value? proposalHeight,
+  }) {
+    final result = GetWithdrawalBundleProposalsResponse_ResponseItem._();
+    if (m6id != null) result.m6id = m6id;
+    if (voteCount != null) result.voteCount = voteCount;
+    if (proposalHeight != null) result.proposalHeight = proposalHeight;
+    return result;
+  }
+
+  GetWithdrawalBundleProposalsResponse_ResponseItem._();
+
+  factory GetWithdrawalBundleProposalsResponse_ResponseItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWithdrawalBundleProposalsResponse_ResponseItem()..mergeFromBuffer(data, registry);
+  factory GetWithdrawalBundleProposalsResponse_ResponseItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWithdrawalBundleProposalsResponse_ResponseItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetWithdrawalBundleProposalsResponse.ResponseItem',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'cusf.mainchain.v1'),
+      createEmptyInstance: GetWithdrawalBundleProposalsResponse_ResponseItem.$_createMessage)
+    ..aOM<$0.ConsensusHex>(1, _omitFieldNames ? '' : 'm6id', subBuilder: $0.ConsensusHex.$_createMessage)
+    ..aOM<$1.UInt32Value>(2, _omitFieldNames ? '' : 'voteCount', subBuilder: $1.UInt32Value.$_createMessage)
+    ..aOM<$1.UInt32Value>(3, _omitFieldNames ? '' : 'proposalHeight', subBuilder: $1.UInt32Value.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWithdrawalBundleProposalsResponse_ResponseItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWithdrawalBundleProposalsResponse_ResponseItem copyWith(
+          void Function(GetWithdrawalBundleProposalsResponse_ResponseItem) updates) =>
+      super.copyWith((message) => updates(message as GetWithdrawalBundleProposalsResponse_ResponseItem))
+          as GetWithdrawalBundleProposalsResponse_ResponseItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetWithdrawalBundleProposalsResponse_ResponseItem() / GetWithdrawalBundleProposalsResponse_ResponseItem.new instead')
+  static GetWithdrawalBundleProposalsResponse_ResponseItem create() =>
+      GetWithdrawalBundleProposalsResponse_ResponseItem._();
+  static $pb.GeneratedMessage $_createMessage() => GetWithdrawalBundleProposalsResponse_ResponseItem._();
+  @$core.override
+  GetWithdrawalBundleProposalsResponse_ResponseItem createEmptyInstance() =>
+      GetWithdrawalBundleProposalsResponse_ResponseItem._();
+  @$core.pragma('dart2js:noInline')
+  static GetWithdrawalBundleProposalsResponse_ResponseItem getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetWithdrawalBundleProposalsResponse_ResponseItem>(
+          GetWithdrawalBundleProposalsResponse_ResponseItem.$_createMessage);
+  static GetWithdrawalBundleProposalsResponse_ResponseItem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $0.ConsensusHex get m6id => $_getN(0);
+  @$pb.TagNumber(1)
+  set m6id($0.ConsensusHex value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasM6id() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearM6id() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.ConsensusHex ensureM6id() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $1.UInt32Value get voteCount => $_getN(1);
+  @$pb.TagNumber(2)
+  set voteCount($1.UInt32Value value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasVoteCount() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearVoteCount() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $1.UInt32Value ensureVoteCount() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  $1.UInt32Value get proposalHeight => $_getN(2);
+  @$pb.TagNumber(3)
+  set proposalHeight($1.UInt32Value value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasProposalHeight() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearProposalHeight() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $1.UInt32Value ensureProposalHeight() => $_ensure(2);
+}
+
+class GetWithdrawalBundleProposalsResponse extends $pb.GeneratedMessage {
+  factory GetWithdrawalBundleProposalsResponse({
+    $core.Iterable<GetWithdrawalBundleProposalsResponse_ResponseItem>? proposals,
+  }) {
+    final result = GetWithdrawalBundleProposalsResponse._();
+    if (proposals != null) result.proposals.addAll(proposals);
+    return result;
+  }
+
+  GetWithdrawalBundleProposalsResponse._();
+
+  factory GetWithdrawalBundleProposalsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWithdrawalBundleProposalsResponse()..mergeFromBuffer(data, registry);
+  factory GetWithdrawalBundleProposalsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWithdrawalBundleProposalsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetWithdrawalBundleProposalsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'cusf.mainchain.v1'),
+      createEmptyInstance: GetWithdrawalBundleProposalsResponse.$_createMessage)
+    ..pPM<GetWithdrawalBundleProposalsResponse_ResponseItem>(1, _omitFieldNames ? '' : 'proposals',
+        subBuilder: GetWithdrawalBundleProposalsResponse_ResponseItem.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWithdrawalBundleProposalsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWithdrawalBundleProposalsResponse copyWith(void Function(GetWithdrawalBundleProposalsResponse) updates) =>
+      super.copyWith((message) => updates(message as GetWithdrawalBundleProposalsResponse))
+          as GetWithdrawalBundleProposalsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetWithdrawalBundleProposalsResponse() / GetWithdrawalBundleProposalsResponse.new instead')
+  static GetWithdrawalBundleProposalsResponse create() => GetWithdrawalBundleProposalsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetWithdrawalBundleProposalsResponse._();
+  @$core.override
+  GetWithdrawalBundleProposalsResponse createEmptyInstance() => GetWithdrawalBundleProposalsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetWithdrawalBundleProposalsResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetWithdrawalBundleProposalsResponse>(
+          GetWithdrawalBundleProposalsResponse.$_createMessage);
+  static GetWithdrawalBundleProposalsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<GetWithdrawalBundleProposalsResponse_ResponseItem> get proposals => $_getList(0);
+}
+
 class SubscribeEventsRequest extends $pb.GeneratedMessage {
   factory SubscribeEventsRequest({
     $1.UInt32Value? sidechainId,
@@ -3814,6 +4234,12 @@ class ValidatorServiceApi {
           ctx, 'ValidatorService', 'GetCoinbasePSBT', request, GetCoinbasePSBTResponse());
   $async.Future<GetCtipResponse> getCtip($pb.ClientContext? ctx, GetCtipRequest request) =>
       _client.invoke<GetCtipResponse>(ctx, 'ValidatorService', 'GetCtip', request, GetCtipResponse());
+
+  /// Fetches the live BMM requests (M8) built on a mainchain block.
+  $async.Future<GetSeenBmmRequestsResponse> getSeenBmmRequests(
+          $pb.ClientContext? ctx, GetSeenBmmRequestsRequest request) =>
+      _client.invoke<GetSeenBmmRequestsResponse>(
+          ctx, 'ValidatorService', 'GetSeenBmmRequests', request, GetSeenBmmRequestsResponse());
   $async.Future<GetSidechainProposalsResponse> getSidechainProposals(
           $pb.ClientContext? ctx, GetSidechainProposalsRequest request) =>
       _client.invoke<GetSidechainProposalsResponse>(
@@ -3823,6 +4249,10 @@ class ValidatorServiceApi {
   $async.Future<GetTwoWayPegDataResponse> getTwoWayPegData($pb.ClientContext? ctx, GetTwoWayPegDataRequest request) =>
       _client.invoke<GetTwoWayPegDataResponse>(
           ctx, 'ValidatorService', 'GetTwoWayPegData', request, GetTwoWayPegDataResponse());
+  $async.Future<GetWithdrawalBundleProposalsResponse> getWithdrawalBundleProposals(
+          $pb.ClientContext? ctx, GetWithdrawalBundleProposalsRequest request) =>
+      _client.invoke<GetWithdrawalBundleProposalsResponse>(
+          ctx, 'ValidatorService', 'GetWithdrawalBundleProposals', request, GetWithdrawalBundleProposalsResponse());
   $async.Future<SubscribeEventsResponse> subscribeEvents($pb.ClientContext? ctx, SubscribeEventsRequest request) =>
       _client.invoke<SubscribeEventsResponse>(
           ctx, 'ValidatorService', 'SubscribeEvents', request, SubscribeEventsResponse());

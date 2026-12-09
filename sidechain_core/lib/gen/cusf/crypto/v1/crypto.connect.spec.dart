@@ -4,6 +4,7 @@
 //
 
 import "package:connectrpc/connect.dart" as connect;
+
 import "crypto.pb.dart" as cusfcryptov1crypto;
 
 abstract final class CryptoService {

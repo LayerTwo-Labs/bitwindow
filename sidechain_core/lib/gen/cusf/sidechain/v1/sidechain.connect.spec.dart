@@ -4,6 +4,7 @@
 //
 
 import "package:connectrpc/connect.dart" as connect;
+
 import "sidechain.pb.dart" as cusfsidechainv1sidechain;
 
 abstract final class SidechainService {
