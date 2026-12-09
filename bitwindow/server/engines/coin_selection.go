@@ -222,10 +222,10 @@ func selectBranchAndBound(
 	var remaining = poolTotal
 	tries := branchAndBoundMaxTries
 
-	var search func(depth int, currValue int64) bool
-	search = func(depth int, currValue int64) bool {
+	var search func(depth int, currValue int64)
+	search = func(depth int, currValue int64) {
 		if tries <= 0 {
-			return false
+			return
 		}
 
 		if currValue >= target {
@@ -235,13 +235,10 @@ func selectBranchAndBound(
 				bestSelection = make([]bool, len(currSelection))
 				copy(bestSelection, currSelection)
 			}
-			return true
+			return
 		}
-		if depth >= len(pool) {
-			return false
-		}
-		if currValue+remaining < target {
-			return false
+		if depth >= len(pool) || currValue+remaining < target {
+			return
 		}
 
 		tries--
@@ -255,7 +252,6 @@ func selectBranchAndBound(
 
 		// Omit branch.
 		search(depth+1, currValue)
-		return false
 	}
 
 	search(0, 0)
