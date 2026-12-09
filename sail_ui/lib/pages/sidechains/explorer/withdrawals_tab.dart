@@ -144,7 +144,11 @@ class _BundleExplorerState extends State<_BundleExplorer> {
       children: [
         bar,
         const SizedBox(height: SailStyleValues.padding12),
-        _BundleFigures(bundle: shown, contents: contents),
+        _BundleFigures(
+          bundle: shown,
+          contents: contents,
+          status: shown == null ? '—' : _statusText(shown, model.history),
+        ),
         const SizedBox(height: SailStyleValues.padding12),
         if (widget.fill) Expanded(child: table) else SizedBox(height: 320, child: table),
       ],
@@ -167,8 +171,9 @@ class _BundleExplorerState extends State<_BundleExplorer> {
 class _BundleFigures extends StatelessWidget {
   final BundleRecord? bundle;
   final pb.WithdrawalBundle? contents;
+  final String status;
 
-  const _BundleFigures({required this.bundle, required this.contents});
+  const _BundleFigures({required this.bundle, required this.contents, required this.status});
 
   @override
   Widget build(BuildContext context) {
@@ -188,7 +193,7 @@ class _BundleFigures extends StatelessWidget {
           children: [
             SailStat(label: 'Height created', value: bundle == null ? '—' : '${bundle.height}'),
             SailStat(label: 'Withdrawals', value: payout?.count ?? '—'),
-            SailStat(label: 'Mainchain status', value: bundle == null ? '—' : bundleStatusLabel(bundle.status)),
+            SailStat(label: 'Mainchain status', value: status),
             SailStat(
               label: 'Total mainchain fees',
               value: figure(() => explorerAmount(context, contents!.totalMainFeesSats.toInt())),
@@ -345,6 +350,15 @@ _PayoutText _readPayout(BundleRecord bundle, [pb.WithdrawalBundle? contents]) {
   }
 }
 
+/// The status of [bundle], with its votes while the mainchain votes on it.
+String _statusText(BundleRecord bundle, WithdrawalHistoryProvider history) {
+  final votes = history.votesOf(bundle.m6id);
+  if (bundle.status == BundleStatus.pending && votes != null) {
+    return '${bundleVotes(votes, history.voteThreshold)} votes';
+  }
+  return bundleStatusLabel(bundle.status);
+}
+
 String bundleStatusLabel(BundleStatus status) => switch (status) {
   BundleStatus.pending => 'Waiting for votes',
   BundleStatus.paidOut => 'Paid out',
@@ -405,10 +419,10 @@ class BundleHistoryDialog extends StatelessWidget {
                     SailTableCell(value: shortenId(hash), copyValue: hash, monospace: true),
                     SailTableCell(value: payout.total(context), alignment: Alignment.centerRight),
                     SailTableCell(
-                      value: bundleStatusLabel(row.status),
+                      value: _statusText(row, history),
                       hugContent: true,
                       leadingWidth: 13,
-                      child: ExplorerStatus(label: bundleStatusLabel(row.status), tone: _tone(row.status)),
+                      child: ExplorerStatus(label: _statusText(row, history), tone: _tone(row.status)),
                     ),
                   ];
                 },

@@ -40,6 +40,12 @@ class _History extends WithdrawalHistoryProvider {
   bool get loaded => true;
 
   @override
+  int? votesOf(String m6id) => m6id == _pending ? 1506 : null;
+
+  @override
+  int get voteThreshold => 6048;
+
+  @override
   Future<void> fetch() async {}
 }
 
@@ -256,7 +262,7 @@ void main() {
 
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, txidOrder(_pending));
     expect(find.text('974500'), findsOneWidget);
-    expect(find.text('Waiting for votes'), findsOneWidget);
+    expect(find.text('1506 / 6048 votes'), findsOneWidget);
     expect(find.text('bc1qvoted'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
     expect(find.text('424 wBytes'), findsOneWidget);
@@ -315,7 +321,7 @@ void main() {
     }
     expect(inDialog(find.text('Paid out')), findsOneWidget);
     expect(inDialog(find.text('Failed')), findsOneWidget);
-    expect(inDialog(find.text('Waiting for votes')), findsOneWidget);
+    expect(inDialog(find.text('1506 / 6048 votes')), findsOneWidget);
     expect(find.byType(SailStatusDot), findsNWidgets(3));
     expect(
       tester.getTopLeft(find.text(shortenId(txidOrder(_pending)))).dy,

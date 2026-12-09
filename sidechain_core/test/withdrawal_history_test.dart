@@ -66,6 +66,7 @@ class _Chain implements Transport {
   String Function(int height) hashAt = (height) => 'hash$height';
   final Map<int, List<WithdrawalBundleEvent>> events;
   final List<String> pegStarts = [];
+  Map<String, int> votes = {};
 
   _Chain({required this.tip, required this.events});
 
@@ -104,6 +105,21 @@ class _Chain implements Transport {
                 ),
               ),
           ],
+        );
+      case '/cusf.mainchain.v1.ValidatorService/GetWithdrawalBundleProposals':
+        expect((input as GetWithdrawalBundleProposalsRequest).sidechainId.value, _slot);
+        return GetWithdrawalBundleProposalsResponse(
+          proposals: [
+            for (final MapEntry(:key, :value) in votes.entries)
+              GetWithdrawalBundleProposalsResponse_ResponseItem(
+                m6id: ConsensusHex(hex: StringValue(value: key)),
+                voteCount: UInt32Value(value: value),
+              ),
+          ],
+        );
+      case '/cusf.mainchain.v1.ValidatorService/GetChainInfo':
+        return GetChainInfoResponse(
+          bip300Constants: GetChainInfoResponse_Bip300Constants(withdrawalBundleInclusionThreshold: 6048),
         );
     }
     throw UnimplementedError(procedure);
@@ -278,6 +294,20 @@ void main() {
     });
   });
 
+  group('bundleVotes', () {
+    test('shows the votes against the threshold', () {
+      expect(bundleVotes(1506, 6048), '1506 / 6048');
+    });
+
+    test('shows the votes alone when the enforcer gives no threshold', () {
+      expect(bundleVotes(7, 0), '7');
+    });
+
+    test('shows a dash for a bundle the mainchain decided', () {
+      expect(bundleVotes(null, 6048), '—');
+    });
+  });
+
   group('readWithdrawalHistory', () {
     late _Chain chain;
     late ValidatorServiceClient validator;
@@ -328,6 +358,18 @@ void main() {
       final next = await readWithdrawalHistory(validator, _slot, first);
       expect(chain.pegStarts.last, 'hash$_activation');
       expect(next.bundles.single.status, BundleStatus.pending);
+    });
+
+    test('a read holds the votes of each bundle that waits for votes', () async {
+      chain.votes = {'bb': 42};
+      final first = await readWithdrawalHistory(validator, _slot, null);
+      expect(first.votes, {'bb': 42});
+      expect(first.voteThreshold, 6048);
+
+      chain.tip = 111;
+      chain.votes = {'bb': 43};
+      final next = await readWithdrawalHistory(validator, _slot, first);
+      expect(next.votes, {'bb': 43});
     });
 
     test('an inactive slot is an error', () async {

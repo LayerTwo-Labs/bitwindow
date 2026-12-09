@@ -68,11 +68,19 @@ class WithdrawalHistoryCache {
   final int lastBlockHeight;
   final int activationHeight;
 
+  /// The mainchain votes of each bundle that still waits for votes, by M6ID.
+  final Map<String, int> votes;
+
+  /// The votes a bundle needs to pay out, or 0 when the enforcer does not say.
+  final int voteThreshold;
+
   const WithdrawalHistoryCache({
     required this.bundles,
     required this.lastBlockHash,
     required this.lastBlockHeight,
     required this.activationHeight,
+    this.votes = const {},
+    this.voteThreshold = 0,
   });
 }
 
@@ -210,11 +218,21 @@ Future<WithdrawalHistoryCache> readWithdrawalHistory(
     ),
   );
 
+  final (proposals, chainInfo) = await (
+    validator.getWithdrawalBundleProposals(GetWithdrawalBundleProposalsRequest(sidechainId: UInt32Value(value: slot))),
+    validator.getChainInfo(GetChainInfoRequest()),
+  ).wait;
+
   return WithdrawalHistoryCache(
     bundles: mergeBundles(existing, bundleEvents(pegData.blocks)),
     lastBlockHash: tipHash,
     lastBlockHeight: tip.height,
     activationHeight: activation,
+    votes: {
+      for (final p in proposals.proposals)
+        if (p.hasM6id() && p.hasVoteCount()) p.m6id.hex.value: p.voteCount.value,
+    },
+    voteThreshold: chainInfo.hasBip300Constants() ? chainInfo.bip300Constants.withdrawalBundleInclusionThreshold : 0,
   );
 }
 
@@ -300,6 +318,14 @@ class _TxReader {
       _ => first,
     };
   }
+}
+
+/// bundleVotes shows the votes of a bundle against the votes it needs. [votes] is null for a decided bundle.
+String bundleVotes(int? votes, int threshold) {
+  if (votes == null) {
+    return '—';
+  }
+  return threshold > 0 ? '$votes / $threshold' : '$votes';
 }
 
 /// awaitingVotes returns the newest bundle the mainchain holds and still votes on, or null.
@@ -415,6 +441,12 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
 
   /// Every bundle, oldest first.
   List<BundleRecord> get bundles => _cache?.bundles ?? const [];
+
+  /// The votes of the bundle with [m6id], or null when the mainchain no longer votes on it.
+  int? votesOf(String m6id) => _cache?.votes[m6id];
+
+  /// The votes a bundle needs to pay out, or 0 when the enforcer does not say.
+  int get voteThreshold => _cache?.voteThreshold ?? 0;
 
   /// find returns the bundle with hash [m6id], in either byte order, or null.
   BundleRecord? find(String m6id) {
