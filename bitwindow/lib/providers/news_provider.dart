@@ -26,6 +26,7 @@ class NewsProvider extends ChangeNotifier {
   /// Each topic in a block or in the mempool, subscribed or not.
   List<Topic> chainTopics = [];
   bool initialized = false;
+  bool _newsRead = false;
   bool _topicsRead = false;
   String? _newsError;
   String? _topicsError;
@@ -102,7 +103,11 @@ class NewsProvider extends ChangeNotifier {
   }
 
   /// The text of a story list that shows no current story of [topicIds], with [search] as its search text.
+  /// Empty until news and topics both read one time: before that, no text is true.
   String noStoriesText(List<String> topicIds, {String search = ''}) {
+    if (!_newsRead || !_topicsRead) {
+      return '';
+    }
     if (topicIds.isEmpty) {
       return 'Select a topic to show its stories.';
     }
@@ -162,6 +167,10 @@ class NewsProvider extends ChangeNotifier {
       _newsError = response.indexerError.isEmpty
           ? null
           : errorText('could not list coin news: ${response.indexerError}');
+      if (!_newsRead) {
+        _newsRead = true;
+        dataChanged = true;
+      }
       if (!listEquals(news, response.coinNews)) {
         news = response.coinNews;
         dataChanged = true;

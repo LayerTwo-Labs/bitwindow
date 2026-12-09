@@ -66,6 +66,24 @@ void main() {
     expect(provider.readError, contains('connection refused'));
   });
 
+  test('a failed first read gives no empty text, and the next good read gives it', () async {
+    rpc.misc.failTopics = true;
+    final provider = NewsProvider();
+    addTearDown(provider.dispose);
+    await provider.fetch();
+
+    expect(provider.noStoriesText([]), isEmpty);
+    expect(provider.noStoriesText(['a1a1a1a1']), isEmpty);
+
+    rpc.misc.failTopics = false;
+    await provider.fetch();
+    expect(provider.noStoriesText(['a1a1a1a1']), isEmpty);
+
+    rpc.misc.fail = false;
+    await provider.fetch();
+    expect(provider.noStoriesText(['b1b1b1b1']), 'No stories yet.');
+  });
+
   test('a failed indexer read keeps the local stories and gives the reason', () async {
     rpc.misc
       ..fail = false
@@ -170,6 +188,30 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.textContaining('Could not read the news.'), findsNWidgets(2));
     expect(find.text('Bitcoin price hits new all-time high'), findsNothing);
+  });
+
+  testWidgets('the Coin News cards show only the reason when the first news and topic reads fail', (tester) async {
+    await loadBundledFonts();
+    rpc.misc.failTopics = true;
+    await GetIt.I.unregister<NewsProvider>();
+    final provider = NewsProvider();
+    GetIt.I.registerSingleton<NewsProvider>(provider);
+    await tester.runAsync(provider.fetch);
+
+    await tester.pumpSailPage(
+      SizedBox(
+        width: 1400,
+        child: ViewModelBuilder<FeeCoinNewsLargeViewModel>.reactive(
+          viewModelBuilder: () => FeeCoinNewsLargeViewModel(),
+          builder: (context, model, child) => const FeeCoinNewsLargeView(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Could not read the news.'), findsNWidgets(2));
+    expect(find.text('Select a topic to show its stories.'), findsNothing);
   });
 
   testWidgets('the Hacker Coin News card shows the reason, not Loading', (tester) async {
