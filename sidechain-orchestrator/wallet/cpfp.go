@@ -1,9 +1,11 @@
 package wallet
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
+	"slices"
 
 	"connectrpc.com/connect/v2"
 )
@@ -31,6 +33,9 @@ type CpfpPreview struct {
 	ChildVsize      int64
 	ChildFeeSats    int64
 	AmountBackSats  int64
+	// AddedCoin is the confirmed wallet coin the child also spends, because the
+	// parent output alone cannot pay the child fee and an output above dust.
+	AddedCoin *CpfpCoin
 	// PaidFor holds the parent and each unconfirmed ancestor the child pays for.
 	PaidFor       CpfpPaidFor
 	PackageRate   float64
@@ -38,6 +43,19 @@ type CpfpPreview struct {
 	SuggestedRate int64
 	// Reason tells why no child reaches TargetRate. Empty when the plan holds.
 	Reason string
+}
+
+// CpfpCoin is a confirmed wallet coin a child can spend next to the parent output.
+type CpfpCoin struct {
+	Outpoint   Outpoint
+	ValueSats  int64
+	InputVsize int64
+}
+
+// CpfpCoins are the coins a child can add, and the dust limit of its output.
+type CpfpCoins struct {
+	Coins          []CpfpCoin
+	OutputDustSats int64
 }
 
 // CpfpPaidFor sums the unconfirmed transactions a child lifts with its fee.
@@ -144,21 +162,13 @@ func packageChildFee(targetRate, parentVsize, parentFee, childVsize, minRelayRat
 	return pkg
 }
 
-// cpfpChildPlan computes the child fee and the child's single self-send output
-// amount for a CPFP spend of a parentValue UTXO. childFee comes from
-// packageChildFee; outputSats is what's left for the self-send. Returns an error
-// when the child fee would consume the whole parent output.
-func cpfpChildPlan(targetRate, parentVsize, parentFee, childVsize, parentValue int64) (childFee, outputSats int64, err error) {
-	childFee = packageChildFee(targetRate, parentVsize, parentFee, childVsize, 1)
-	if childFee >= parentValue {
-		return 0, 0, fmt.Errorf("child fee %d sats exceeds parent output value %d sats", childFee, parentValue)
-	}
-	return childFee, parentValue - childFee, nil
-}
-
-// planCpfp fills the child of preview for the chain under parent. It sets
-// Reason when the chain pays the rate already or the output cannot pay.
-func planCpfp(preview *CpfpPreview, parent string, chain map[string]unconfirmedTx, estimate float64, hasEstimate bool) {
+// planCpfp fills the child of preview for the chain under parent. When the
+// parent output cannot pay the child fee and an output above dust, the child
+// adds the smallest coin that can. It sets Reason when the chain pays the rate
+// already or no coin helps.
+func planCpfp(
+	preview *CpfpPreview, parent string, chain map[string]unconfirmedTx, estimate float64, hasEstimate bool, extra CpfpCoins,
+) {
 	rate := chainRate(parent, chain)
 	preview.SuggestedRate = int64(math.Floor(rate)) + 1
 	if hasEstimate {
@@ -179,16 +189,44 @@ func planCpfp(preview *CpfpPreview, parent string, chain map[string]unconfirmedT
 		}
 		return
 	}
-	fee, out, err := cpfpChildPlan(preview.TargetRate, paid.Vsize, paid.FeeSats, preview.ChildVsize, preview.ParentValueSats)
-	if err != nil {
-		preview.ChildFeeSats = packageChildFee(preview.TargetRate, paid.Vsize, paid.FeeSats, preview.ChildVsize, 1)
-		preview.Reason = fmt.Sprintf("the child fee of %d sats is more than the %d sats it spends",
-			preview.ChildFeeSats, preview.ParentValueSats)
+	childFee := func(vsize int64) int64 {
+		return packageChildFee(preview.TargetRate, paid.Vsize, paid.FeeSats, vsize, 1)
+	}
+	plan := func(vsize, fee, spent int64, coin *CpfpCoin) {
+		preview.ChildVsize = vsize
+		preview.ChildFeeSats = fee
+		preview.AmountBackSats = spent - fee
+		preview.AddedCoin = coin
+		preview.PackageRate = float64(paid.FeeSats+fee) / float64(paid.Vsize+vsize)
+	}
+
+	minBack := max(extra.OutputDustSats, 1)
+	alone := childFee(preview.ChildVsize)
+	if preview.ParentValueSats-alone >= minBack {
+		plan(preview.ChildVsize, alone, preview.ParentValueSats, nil)
 		return
 	}
-	preview.ChildFeeSats = fee
-	preview.AmountBackSats = out
-	preview.PackageRate = float64(paid.FeeSats+fee) / float64(paid.Vsize+preview.ChildVsize)
+	coins := slices.SortedStableFunc(slices.Values(extra.Coins), func(a, b CpfpCoin) int {
+		return cmp.Compare(a.ValueSats, b.ValueSats)
+	})
+	for _, coin := range coins {
+		vsize := preview.ChildVsize + coin.InputVsize
+		fee := childFee(vsize)
+		spent := preview.ParentValueSats + coin.ValueSats
+		if spent-fee >= minBack {
+			plan(vsize, fee, spent, &coin)
+			return
+		}
+	}
+
+	preview.ChildFeeSats = alone
+	if alone >= preview.ParentValueSats {
+		preview.Reason = fmt.Sprintf("the child fee of %d sats is more than the %d sats it spends, "+
+			"and no confirmed coin of this wallet can pay the rest", alone, preview.ParentValueSats)
+		return
+	}
+	preview.Reason = fmt.Sprintf("the child pays back %d sats, under the %d-sat dust limit, "+
+		"and no confirmed coin of this wallet can pay the rest", preview.ParentValueSats-alone, extra.OutputDustSats)
 }
 
 // pickCpfpOutput selects the parent output the child spends from the

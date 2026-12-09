@@ -2951,6 +2951,8 @@ const PreviewCpfpResponse$json = {
     {'1': 'target_fee_rate', '3': 10, '4': 1, '5': 3, '10': 'targetFeeRate'},
     {'1': 'suggested_fee_rate', '3': 11, '4': 1, '5': 3, '10': 'suggestedFeeRate'},
     {'1': 'reason', '3': 12, '4': 1, '5': 9, '10': 'reason'},
+    {'1': 'added_coin', '3': 13, '4': 1, '5': 9, '10': 'addedCoin'},
+    {'1': 'added_coin_sats', '3': 14, '4': 1, '5': 3, '10': 'addedCoinSats'},
   ],
 };
 
@@ -2965,7 +2967,8 @@ final $typed_data.Uint8List previewCpfpResponseDescriptor =
         'ASgDUhJwYWlkRm9yVnNpemVWYnl0ZXMSNAoXcGFja2FnZV9mZWVfcmF0ZV9zYXRfdmIYCSABKA'
         'FSE3BhY2thZ2VGZWVSYXRlU2F0VmISJgoPdGFyZ2V0X2ZlZV9yYXRlGAogASgDUg10YXJnZXRG'
         'ZWVSYXRlEiwKEnN1Z2dlc3RlZF9mZWVfcmF0ZRgLIAEoA1IQc3VnZ2VzdGVkRmVlUmF0ZRIWCg'
-        'ZyZWFzb24YDCABKAlSBnJlYXNvbg==');
+        'ZyZWFzb24YDCABKAlSBnJlYXNvbhIdCgphZGRlZF9jb2luGA0gASgJUglhZGRlZENvaW4SJgoP'
+        'YWRkZWRfY29pbl9zYXRzGA4gASgDUg1hZGRlZENvaW5TYXRz');
 
 @$core.Deprecated('Use deriveAddressesRequestDescriptor instead')
 const DeriveAddressesRequest$json = {

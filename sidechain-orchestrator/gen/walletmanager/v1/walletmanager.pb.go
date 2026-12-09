@@ -10915,8 +10915,12 @@ type PreviewCpfpResponse struct {
 	TargetFeeRate       int64   `protobuf:"varint,10,opt,name=target_fee_rate,json=targetFeeRate,proto3" json:"target_fee_rate,omitempty"`
 	SuggestedFeeRate    int64   `protobuf:"varint,11,opt,name=suggested_fee_rate,json=suggestedFeeRate,proto3" json:"suggested_fee_rate,omitempty"`
 	Reason              string  `protobuf:"bytes,12,opt,name=reason,proto3" json:"reason,omitempty"` // why no child reaches the target; empty when the plan holds
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// The confirmed wallet coin the child also spends, when the parent output
+	// alone cannot pay the child fee and an output above dust. Empty otherwise.
+	AddedCoin     string `protobuf:"bytes,13,opt,name=added_coin,json=addedCoin,proto3" json:"added_coin,omitempty"` // txid:vout
+	AddedCoinSats int64  `protobuf:"varint,14,opt,name=added_coin_sats,json=addedCoinSats,proto3" json:"added_coin_sats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PreviewCpfpResponse) Reset() {
@@ -11031,6 +11035,20 @@ func (x *PreviewCpfpResponse) GetReason() string {
 		return x.Reason
 	}
 	return ""
+}
+
+func (x *PreviewCpfpResponse) GetAddedCoin() string {
+	if x != nil {
+		return x.AddedCoin
+	}
+	return ""
+}
+
+func (x *PreviewCpfpResponse) GetAddedCoinSats() int64 {
+	if x != nil {
+		return x.AddedCoinSats
+	}
+	return 0
 }
 
 type DeriveAddressesRequest struct {
@@ -13708,7 +13726,7 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\x12\x1f\n" +
 	"\vparent_txid\x18\x02 \x01(\tR\n" +
 	"parentTxid\x12&\n" +
-	"\x0ftarget_fee_rate\x18\x03 \x01(\x03R\rtargetFeeRate\"\x88\x04\n" +
+	"\x0ftarget_fee_rate\x18\x03 \x01(\x03R\rtargetFeeRate\"\xcf\x04\n" +
 	"\x13PreviewCpfpResponse\x12\x1f\n" +
 	"\vparent_vout\x18\x01 \x01(\x05R\n" +
 	"parentVout\x12*\n" +
@@ -13723,7 +13741,10 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\x0ftarget_fee_rate\x18\n" +
 	" \x01(\x03R\rtargetFeeRate\x12,\n" +
 	"\x12suggested_fee_rate\x18\v \x01(\x03R\x10suggestedFeeRate\x12\x16\n" +
-	"\x06reason\x18\f \x01(\tR\x06reason\"l\n" +
+	"\x06reason\x18\f \x01(\tR\x06reason\x12\x1d\n" +
+	"\n" +
+	"added_coin\x18\r \x01(\tR\taddedCoin\x12&\n" +
+	"\x0fadded_coin_sats\x18\x0e \x01(\x03R\raddedCoinSats\"l\n" +
 	"\x16DeriveAddressesRequest\x12\x1b\n" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\x12\x1f\n" +
 	"\vstart_index\x18\x02 \x01(\x05R\n" +
