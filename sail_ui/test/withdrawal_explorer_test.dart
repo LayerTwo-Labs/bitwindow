@@ -283,6 +283,19 @@ void main() {
     expect(find.text('424 wBytes'), findsOneWidget);
   });
 
+  testWidgets('the withdrawals of a bundle start at the left edge of each column', (tester) async {
+    await _pump(tester);
+
+    final card = find.ancestor(of: find.text('Withdrawals bundled'), matching: find.byType(SailCard));
+    final headers = tester.widgetList<SailTableHeaderCell>(
+      find.descendant(of: card, matching: find.byType(SailTableHeaderCell)),
+    );
+    final cells = tester.widgetList<SailTableCell>(find.descendant(of: card, matching: find.byType(SailTableCell)));
+    expect(headers.map((h) => h.name), ['Amount', 'Mainchain fee', 'Destination']);
+    expect(cells, isNotEmpty);
+    expect([...headers.map((h) => h.alignment), ...cells.map((c) => c.alignment)], everyElement(Alignment.centerLeft));
+  });
+
   testWidgets('the explorer shows the newest bundle while no bundle has a vote', (tester) async {
     GetIt.I.unregister<WithdrawalHistoryProvider>();
     GetIt.I.registerSingleton<WithdrawalHistoryProvider>(_History(votes: const {}));

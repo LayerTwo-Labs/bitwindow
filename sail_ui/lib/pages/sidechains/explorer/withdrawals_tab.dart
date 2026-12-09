@@ -361,16 +361,16 @@ class _WithdrawalTable extends StatelessWidget {
       child: SailTable(
         getRowId: (index) => '${rows[index].mainAddress}:$index',
         headerBuilder: (context) => [
-          const SailTableHeaderCell(name: 'Amount', alignment: Alignment.centerRight),
-          const SailTableHeaderCell(name: 'Mainchain fee', alignment: Alignment.centerRight),
+          const SailTableHeaderCell(name: 'Amount'),
+          const SailTableHeaderCell(name: 'Mainchain fee'),
           const SailTableHeaderCell(name: 'Destination'),
           if (maxWeight != null) const SailTableHeaderCell(name: 'Bundle weight', alignment: Alignment.centerRight),
         ],
         rowBuilder: (context, index, selected) {
           final row = rows[index];
           return [
-            SailTableCell(value: explorerAmount(context, row.valueSats.toInt()), alignment: Alignment.centerRight),
-            SailTableCell(value: explorerAmount(context, row.mainFeeSats.toInt()), alignment: Alignment.centerRight),
+            SailTableCell(value: explorerAmount(context, row.valueSats.toInt())),
+            SailTableCell(value: explorerAmount(context, row.mainFeeSats.toInt())),
             SailTableCell(value: row.mainAddress, monospace: true),
             if (maxWeight != null)
               SailTableCell(
