@@ -429,6 +429,20 @@ void main() {
       expect(find.text('Transfer'), findsNothing);
     });
 
+    testWidgets('a tab shows at full opacity in the first frame after the click', (tester) async {
+      final router = await pumpHost(tester);
+      await openThunder(tester, router);
+
+      await tester.tap(find.text('Parent Chain'));
+      await tester.pump();
+
+      final page = find.text('page ${ParentChainRoute.name}');
+      expect(page, findsOneWidget);
+      final fades = tester.widgetList<FadeTransition>(find.ancestor(of: page, matching: find.byType(FadeTransition)));
+      expect(fades.map((f) => f.opacity.value), everyElement(1.0));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('a stopped chain shows the stopped card in place of a sidechain tab, and Parent Chain still opens', (
       tester,
     ) async {
