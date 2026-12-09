@@ -650,8 +650,9 @@ class ParentChainSubTabs extends StatelessWidget {
           const SizedBox(width: SailStyleValues.padding12),
           const WithdrawalViewSegments(),
         ],
-        const Spacer(),
-        ?trailing,
+        Expanded(
+          child: Align(alignment: Alignment.centerRight, child: trailing),
+        ),
       ],
     );
   }
