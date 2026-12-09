@@ -2627,7 +2627,7 @@ func (p *CoreBackend) ensureBip47NotificationDescriptor(ctx context.Context, wal
 	if err != nil {
 		return fmt.Errorf("encode notification wif: %w", err)
 	}
-	rescanFrom := Bip47RescanFrom(w)
+	rescanFrom := RescanFrom(w)
 	if !p.bip47Waiting[walletID] {
 		p.log.Info().Str("wallet", walletName).Int64("rescan_from", rescanFrom).Msg("importing the bip47 notification key")
 	}
@@ -2698,11 +2698,9 @@ func (p *CoreBackend) importBip47NotificationKey(ctx context.Context, walletName
 	return nil
 }
 
-// Bip47RescanFrom is the unix time a backend scans a wallet's own BIP47
-// notification key from. 0 means genesis. A payment code derives from the seed,
-// so a sender can notify before the backend ever watches the key. Scanning from
-// the tip would drop that notification, and every payment behind it.
-func Bip47RescanFrom(w *WalletData) int64 {
+// RescanFrom is the unix time a scan for the coins of a wallet starts at. 0
+// means genesis.
+func RescanFrom(w *WalletData) int64 {
 	// A restored seed holds history of any age. A wallet whose birthday this
 	// install never recorded could have received one at any time.
 	if w == nil || w.Imported || w.CreatedAt.IsZero() {
@@ -2714,7 +2712,7 @@ func Bip47RescanFrom(w *WalletData) int64 {
 // importTimestamp is what Core rescans from: the seed's birth, or genesis when
 // the seed is restored or its birth is unknown.
 func importTimestamp(w *WalletData) any {
-	return Bip47RescanFrom(w)
+	return RescanFrom(w)
 }
 
 // retryBip47NotificationDescriptor re-imports a notification descriptor whose

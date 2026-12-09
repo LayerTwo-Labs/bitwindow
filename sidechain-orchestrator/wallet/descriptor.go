@@ -282,6 +282,24 @@ func (d *Descriptor) String() (string, error) {
 	return AddDescriptorChecksum(body)
 }
 
+// public returns a copy of d with each private account key neutered.
+func (d *Descriptor) public() (*Descriptor, error) {
+	out := *d
+	out.Keys = make([]DescriptorKey, len(d.Keys))
+	for i, k := range d.Keys {
+		out.Keys[i] = k
+		if !k.Account.IsPrivate() {
+			continue
+		}
+		pub, err := k.Account.Neuter()
+		if err != nil {
+			return nil, err
+		}
+		out.Keys[i].Account = pub
+	}
+	return &out, nil
+}
+
 // coreImports renders the descriptor as the receive and change descriptors
 // Bitcoin Core imports, each key as the wallet holds it.
 func (d *Descriptor) coreImports(net *chaincfg.Params, timestamp any) ([]ImportDescriptor, error) {

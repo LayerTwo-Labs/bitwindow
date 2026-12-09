@@ -642,6 +642,11 @@ message CreateMultisigWalletRequest {
 
 message CreateMultisigWalletResponse {
   string wallet_id = 1;
+  // Watch-only receive and change descriptors of the wallet, with key origins and checksums.
+  string receive_descriptor = 2;
+  string change_descriptor = 3;
+  // Unix time in seconds that a rescan for the coins of the wallet starts at. 0 is genesis.
+  int64 rescan_from = 4;
 }
 
 message ParseMultisigConfigRequest {

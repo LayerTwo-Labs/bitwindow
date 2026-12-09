@@ -565,7 +565,16 @@ func (h *WalletHandler) CreateMultisigWallet(ctx context.Context, req *pb.Create
 	if err != nil {
 		return nil, rpcError(err)
 	}
-	return &pb.CreateMultisigWalletResponse{WalletId: w.ID}, nil
+	imports, err := wallet.MultisigWatchImports(w, net)
+	if err != nil {
+		return nil, fmt.Errorf("watch descriptors of multisig wallet %s: %w", w.ID, err)
+	}
+	return &pb.CreateMultisigWalletResponse{
+		WalletId:          w.ID,
+		ReceiveDescriptor: imports[0].Desc,
+		ChangeDescriptor:  imports[1].Desc,
+		RescanFrom:        wallet.RescanFrom(w),
+	}, nil
 }
 
 // multisigInfoProto exposes a wallet's multisig policy to the frontend. Private

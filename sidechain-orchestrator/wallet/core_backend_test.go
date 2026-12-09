@@ -2732,7 +2732,7 @@ func ownNotificationKey(t *testing.T, w *WalletData) WatchKey {
 	require.NoError(t, err)
 	wif, err := btcutil.NewWIF(priv, net, true)
 	require.NoError(t, err)
-	return WatchKey{WIF: wif.String(), RescanFrom: Bip47RescanFrom(w)}
+	return WatchKey{WIF: wif.String(), RescanFrom: RescanFrom(w)}
 }
 
 type lockedLog struct {

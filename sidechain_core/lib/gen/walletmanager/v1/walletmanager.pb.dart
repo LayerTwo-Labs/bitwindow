@@ -4035,9 +4035,15 @@ class CreateMultisigWalletRequest extends $pb.GeneratedMessage {
 class CreateMultisigWalletResponse extends $pb.GeneratedMessage {
   factory CreateMultisigWalletResponse({
     $core.String? walletId,
+    $core.String? receiveDescriptor,
+    $core.String? changeDescriptor,
+    $fixnum.Int64? rescanFrom,
   }) {
     final result = CreateMultisigWalletResponse._();
     if (walletId != null) result.walletId = walletId;
+    if (receiveDescriptor != null) result.receiveDescriptor = receiveDescriptor;
+    if (changeDescriptor != null) result.changeDescriptor = changeDescriptor;
+    if (rescanFrom != null) result.rescanFrom = rescanFrom;
     return result;
   }
 
@@ -4054,6 +4060,9 @@ class CreateMultisigWalletResponse extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
       createEmptyInstance: CreateMultisigWalletResponse.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'walletId')
+    ..aOS(2, _omitFieldNames ? '' : 'receiveDescriptor')
+    ..aOS(3, _omitFieldNames ? '' : 'changeDescriptor')
+    ..aInt64(4, _omitFieldNames ? '' : 'rescanFrom')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4084,6 +4093,35 @@ class CreateMultisigWalletResponse extends $pb.GeneratedMessage {
   $core.bool hasWalletId() => $_has(0);
   @$pb.TagNumber(1)
   void clearWalletId() => $_clearField(1);
+
+  /// Watch-only receive and change descriptors of the wallet, with key origins and checksums.
+  @$pb.TagNumber(2)
+  $core.String get receiveDescriptor => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set receiveDescriptor($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReceiveDescriptor() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReceiveDescriptor() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get changeDescriptor => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set changeDescriptor($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasChangeDescriptor() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearChangeDescriptor() => $_clearField(3);
+
+  /// Unix time in seconds that a rescan for the coins of the wallet starts at. 0 is genesis.
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get rescanFrom => $_getI64(3);
+  @$pb.TagNumber(4)
+  set rescanFrom($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRescanFrom() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRescanFrom() => $_clearField(4);
 }
 
 class ParseMultisigConfigRequest extends $pb.GeneratedMessage {

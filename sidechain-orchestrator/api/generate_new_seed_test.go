@@ -156,3 +156,47 @@ func TestMultisigWithAKeyOfUnknownAgeIsImported(t *testing.T) {
 	w := h.svc.GetWalletByID(createMultisigFrom(t, h, minted.Mnemonic, restored).WalletId)
 	assert.True(t, w.Imported)
 }
+
+func TestCreateMultisigReturnsTheWatchExport(t *testing.T) {
+	h := newRegtestHandler(t)
+
+	minted, err := h.PreviewWalletFromEntropy(context.Background(), &pb.PreviewWalletFromEntropyRequest{})
+	require.NoError(t, err)
+	pasted, err := wallet.DeriveKeystore(context.Background(), wallet.KeystoreSource{
+		Mnemonic: "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+	}, "wsh", true, 1, "", &chaincfg.RegressionNetParams)
+	require.NoError(t, err)
+
+	resp, err := h.CreateMultisigWallet(context.Background(), &pb.CreateMultisigWalletRequest{
+		Name:       "Multisig",
+		M:          2,
+		N:          2,
+		ScriptType: "wsh",
+		WalletType: pb.WalletType_WALLET_TYPE_BITCOIN_CORE,
+		Cosigners: []*pb.MultisigCosignerInput{
+			{Mnemonic: minted.Mnemonic, OriginPath: "48h/1h/0h/2h"},
+			{Xpub: pasted.Xpub, Fingerprint: pasted.Fingerprint, OriginPath: pasted.OriginPath},
+		},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, int64(0), resp.RescanFrom, "a key of unknown age can hold coins of any age")
+	assert.Contains(t, resp.ReceiveDescriptor, "[73c5da0a/48h/1h/1h/2h]tpub")
+	assert.Contains(t, resp.ReceiveDescriptor, "/0/*")
+	assert.Contains(t, resp.ChangeDescriptor, "/1/*")
+	assert.NotContains(t, resp.ReceiveDescriptor+resp.ChangeDescriptor, "prv")
+	_, err = wallet.ParseDescriptor(resp.ReceiveDescriptor)
+	require.NoError(t, err)
+}
+
+func TestCreateMultisigOfMintedSeedsRescansFromTheMint(t *testing.T) {
+	h := newRegtestHandler(t)
+
+	first, err := h.PreviewWalletFromEntropy(context.Background(), &pb.PreviewWalletFromEntropyRequest{})
+	require.NoError(t, err)
+	second, err := h.PreviewWalletFromEntropy(context.Background(), &pb.PreviewWalletFromEntropyRequest{})
+	require.NoError(t, err)
+
+	resp := createMultisigFrom(t, h, first.Mnemonic, second.Mnemonic)
+	assert.Equal(t, h.svc.GetWalletByID(resp.WalletId).CreatedAt.Unix(), resp.RescanFrom)
+	assert.NotZero(t, resp.RescanFrom)
+}
