@@ -183,7 +183,8 @@ class ExplorerModel extends BaseViewModel {
   }
 }
 
-/// WithdrawalsModel reads the bundle the chain proposes to the mainchain, and the bundle history.
+/// WithdrawalsModel holds the two views of the Qt Withdrawal Explorer: one bundle the mainchain knows
+/// (Bundle Explorer), and the withdrawals the chain collects for its next bundle (Next Bundle).
 class WithdrawalsModel extends BaseViewModel {
   final SidechainRPC _sidechain = GetIt.I.get<SidechainRPC>();
   final OrchestratorRPC _orchestrator = GetIt.I.get<OrchestratorRPC>();
@@ -194,64 +195,114 @@ class WithdrawalsModel extends BaseViewModel {
 
   String get chain => _sidechain.chain.registryKey;
 
-  pb.GetWithdrawalsResponse? state;
-  String? readError;
-
-  /// The bundle the mainchain votes on while the chain proposes none. [state] then holds its withdrawals.
-  BundleRecord? voting;
-
-  /// Why the withdrawals of [voting] cannot be read.
-  String? votingError;
-
-  /// True shows only the withdrawals this wallet made.
-  bool mineOnly = false;
-
-  /// False holds [state] and [mine] as they were when the update stopped.
+  /// True shows the newest bundle. False holds the bundle a reader opened.
   bool following = true;
 
-  /// The keys of this wallet's withdrawals in the current bundle, from [withdrawalKey].
+  /// The hash a reader opened, as typed. Used while [following] is false.
+  String? opened;
+
+  /// The bundle that Bundle Explorer shows, or null when the history has none.
+  BundleRecord? get shown => following
+      ? (history.bundles.isEmpty ? null : history.bundles.last)
+      : (opened == null ? null : history.find(opened!));
+
+  final Map<String, pb.WithdrawalBundle> _contents = {};
+  final Map<String, String> _contentsErrors = {};
+  final Set<String> _contentsReading = {};
+
+  /// The withdrawals of the bundle with [m6id], or null until the node answers.
+  pb.WithdrawalBundle? contentsOf(String m6id) => _contents[m6id];
+
+  /// Why the node cannot give the withdrawals of the bundle with [m6id].
+  String? contentsErrorOf(String m6id) => _contentsErrors[m6id];
+
+  /// The withdrawals the chain collects for its next bundle.
+  pb.GetWithdrawalsResponse? next;
+  String? nextError;
+
+  /// True shows only the withdrawals this wallet made, in Next Bundle.
+  bool mineOnly = false;
+
+  /// The keys of this wallet's withdrawals in the next bundle, from [withdrawalKey].
   List<String> mine = const [];
   String? mineError;
 
   Timer? _timer;
+  bool _disposed = false;
 
   /// _reading holds one read at a time. A slow answer must not land on top of
   /// a newer one.
   bool _reading = false;
 
   WithdrawalsModel() {
-    history.addListener(notifyListeners);
+    history.addListener(_historyChanged);
     unawaited(refresh());
     _timer = Timer.periodic(explorerRefreshInterval, (_) => refresh());
+  }
+
+  void _historyChanged() {
+    _readShown();
+    notifyListeners();
+  }
+
+  /// Opens the bundle with [hash] and stops the automatic update.
+  void open(String hash) {
+    opened = hash.trim();
+    following = false;
+    _readShown();
+    notifyListeners();
+  }
+
+  void setFollowing(bool value) {
+    following = value;
+    if (value) {
+      opened = null;
+    }
+    _readShown();
+    notifyListeners();
   }
 
   Future<void> setMineOnly(bool value) async {
     mineOnly = value;
     notifyListeners();
-    if (value && following) {
+    if (value) {
       await _readMine();
       notifyListeners();
     }
   }
 
-  /// Starts or stops the automatic update. A stop reads the wallet's withdrawals once, for the held bundle.
-  Future<void> setFollowing(bool value) async {
-    following = value;
-    notifyListeners();
-    if (value) {
-      await refresh();
+  void _readShown() {
+    final bundle = shown;
+    if (bundle == null) {
       return;
     }
-    await _readMine();
-    notifyListeners();
+    final m6id = bundle.m6id;
+    if (_contents.containsKey(m6id) || _contentsReading.contains(m6id)) {
+      return;
+    }
+    _contentsReading.add(m6id);
+    _orchestrator.explorer
+        .getWithdrawals(chain, m6id: m6id)
+        .then(
+          (res) {
+            _contents[m6id] = res.bundle;
+            _contentsErrors.remove(m6id);
+          },
+          onError: (Object e) {
+            _contentsErrors[m6id] = e.toString();
+          },
+        )
+        .whenComplete(() {
+          _contentsReading.remove(m6id);
+          if (!_disposed) {
+            notifyListeners();
+          }
+        });
   }
 
   Future<void> _readMine() async {
     try {
-      final voting = this.voting;
-      final bundle = voting == null
-          ? await _sidechain.callRAW('pending_withdrawal_bundle')
-          : knownBundle(await _sidechain.callRAW('get_withdrawal_bundle', [txidOrder(voting.m6id)]));
+      final bundle = await _sidechain.callRAW('pending_withdrawal_bundle');
       mine = myBundleWithdrawals(bundle, {...await _sidechain.getWalletAddresses()});
       mineError = null;
     } catch (e) {
@@ -259,47 +310,30 @@ class WithdrawalsModel extends BaseViewModel {
     }
   }
 
-  /// The withdrawals of the bundle with [m6id], in the byte order the enforcer uses.
-  Future<pb.WithdrawalBundle> readBundle(String m6id) async {
-    final res = await _orchestrator.explorer.getWithdrawals(chain, m6id: m6id);
-    return res.bundle;
-  }
-
   Future<void> refresh() async {
-    if (_reading || !following) {
+    if (_reading) {
       return;
     }
     _reading = true;
     try {
-      var next = await _orchestrator.explorer.getWithdrawals(chain);
-      final nextVoting = next.bundle.present ? null : awaitingVotes(history.bundles);
-      String? nextVotingError;
-      if (nextVoting != null) {
-        try {
-          next = await _orchestrator.explorer.getWithdrawals(chain, m6id: nextVoting.m6id);
-        } catch (e) {
-          nextVotingError = e.toString();
-        }
+      _readShown();
+      final before = (next?.writeToJson(), nextError, mine, mineError);
+      try {
+        next = await _orchestrator.explorer.getWithdrawals(chain);
+        nextError = null;
+      } catch (e) {
+        nextError = e.toString();
       }
-      final votingChanged = voting != nextVoting || votingError != nextVotingError;
-      voting = nextVoting;
-      votingError = nextVotingError;
-      final (mineBefore, mineErrorBefore) = (mine, mineError);
       if (mineOnly) {
         await _readMine();
       }
-      final mineChanged = !const ListEquality<String>().equals(mineBefore, mine) || mineErrorBefore != mineError;
-      if (state?.writeToJson() != next.writeToJson() || mineChanged || votingChanged) {
-        state = next;
-        readError = null;
-        notifyListeners();
-      } else if (readError != null) {
-        readError = null;
+      final after = (next?.writeToJson(), nextError, mine, mineError);
+      if (before.$1 != after.$1 ||
+          before.$2 != after.$2 ||
+          !const ListEquality<String>().equals(before.$3, after.$3) ||
+          before.$4 != after.$4) {
         notifyListeners();
       }
-    } catch (e) {
-      readError = e.toString();
-      notifyListeners();
     } finally {
       _reading = false;
     }
@@ -307,8 +341,9 @@ class WithdrawalsModel extends BaseViewModel {
 
   @override
   void dispose() {
+    _disposed = true;
     _timer?.cancel();
-    history.removeListener(notifyListeners);
+    history.removeListener(_historyChanged);
     if (_ownsHistory) {
       history.dispose();
     }

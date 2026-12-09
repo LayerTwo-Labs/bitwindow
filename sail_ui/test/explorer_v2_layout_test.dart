@@ -385,12 +385,12 @@ void main() {
     await _capture(tester, 'not-found');
   });
 
-  testWidgets('the withdrawal explorer shows the bundle strip and table', (tester) async {
+  testWidgets('the withdrawal explorer shows the bundle figures and table', (tester) async {
     await _pump(tester, page: const WithdrawalExplorerPage());
 
-    expect(find.text('The bundle now'), findsOneWidget);
-    expect(find.text('In this bundle'), findsOneWidget);
-    expect(find.text('Total amount'), findsOneWidget);
+    expect(find.text('Bundle Explorer'), findsOneWidget);
+    expect(find.text('Withdrawals bundled'), findsOneWidget);
+    expect(find.text('Total withdrawal amount'), findsOneWidget);
     expect(find.text('Recent transactions'), findsNothing);
     await _capture(tester, 'withdrawals');
   });

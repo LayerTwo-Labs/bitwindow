@@ -227,119 +227,95 @@ void main() {
 
   tearDown(() => GetIt.I.reset());
 
-  testWidgets('the search and the follow checkbox sit above the bundle, and follow is on', (tester) async {
-    await _pump(tester);
-
-    expect(find.text('Enter a withdrawal bundle hash and press enter'), findsOneWidget);
-    expect(find.text('Automatically update to latest'), findsOneWidget);
-    expect(tester.widget<SailCheckbox>(find.byType(SailCheckbox)).value, isTrue);
-    expect(
-      tester.getTopLeft(find.text('Automatically update to latest')).dy,
-      lessThan(tester.getTopLeft(find.text('The bundle now')).dy),
-    );
-    expect(_button('Bundle history'), findsOneWidget);
-  });
-
-  testWidgets('with the checkbox off, the shown bundle stays when the chain builds a new one', (tester) async {
-    await _pump(tester);
-    expect(find.text('2 withdrawals, pending since height 812'), findsOneWidget);
-
-    await tester.tap(find.text('Automatically update to latest'));
+  Future<void> openHash(WidgetTester tester, String hash) async {
+    await tester.enterText(find.byType(TextField), hash);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    explorer.heightCreated = 900;
-    await tester.pump(const Duration(seconds: 4));
-    await tester.pumpAndSettle();
-
-    expect(find.text('2 withdrawals, pending since height 812'), findsOneWidget);
-
-    await tester.tap(find.text('Automatically update to latest'));
-    await tester.pumpAndSettle();
-    expect(find.text('2 withdrawals, pending since height 900'), findsOneWidget);
-  });
-
-  for (final mineFirst in [true, false]) {
-    testWidgets('a held bundle keeps its own withdrawals under Mine only, Mine only first: $mineFirst', (tester) async {
-      await _pump(tester);
-      Future<void> mineOnly() async {
-        await tester.tap(find.text('Mine only'));
-        await tester.pumpAndSettle();
-      }
-
-      Future<void> stopFollow() async {
-        await tester.tap(find.text('Automatically update to latest'));
-        await tester.pumpAndSettle();
-      }
-
-      if (mineFirst) {
-        await mineOnly();
-        await stopFollow();
-      } else {
-        await stopFollow();
-        await mineOnly();
-      }
-      rpc.paidOut = true;
-      explorer.heightCreated = 900;
-      await tester.pump(const Duration(seconds: 4));
-      await tester.pumpAndSettle();
-
-      expect(find.text('bc1qmine'), findsOneWidget);
-      expect(find.text('bc1qtheirs'), findsNothing);
-    });
   }
 
-  testWidgets('a phone keeps Mine only on the screen', (tester) async {
-    SailStyleValues.phoneLayoutOverride = true;
-    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
-    await _pump(tester);
-    await tester.binding.setSurfaceSize(const Size(402, 874));
+  Future<void> nextBundle(WidgetTester tester) async {
+    await tester.tap(find.text('Next Bundle'));
     await tester.pumpAndSettle();
+  }
 
-    expect(tester.takeException(), isNull);
-    expect(find.text('Sorted by mainchain fee. Each withdrawal uses 136 mainchain wBytes.'), findsNothing);
-    final toggle = tester.getRect(find.text('Mine only'));
-    expect(toggle.right, lessThanOrEqualTo(402));
+  Finder inDialog(Finder finder) => find.descendant(of: find.byType(BundleHistoryDialog), matching: finder);
+
+  testWidgets('Bundle Explorer has the Qt controls, and follow is on', (tester) async {
+    await _pump(tester);
+
+    expect(find.text('Bundle Explorer'), findsOneWidget);
+    expect(find.text('Next Bundle'), findsOneWidget);
+    expect(find.text('Enter a withdrawal bundle hash and press enter'), findsOneWidget);
+    expect(tester.widget<SailCheckbox>(find.byType(SailCheckbox)).value, isTrue);
+    expect(_button('Bundle History'), findsOneWidget);
   });
 
-  testWidgets('the bundle table names its sort order and the weight of one withdrawal', (tester) async {
+  // A reader could not tell which bundle the page showed.
+  testWidgets('the hash field names the newest bundle the page shows', (tester) async {
     await _pump(tester);
 
-    expect(find.text('Sorted by mainchain fee. Each withdrawal uses 136 mainchain wBytes.'), findsOneWidget);
-    expect(find.text('bc1qmine'), findsOneWidget);
-    expect(find.text('bc1qtheirs'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('bc1qmine')).dy,
-      lessThan(tester.getTopLeft(find.text('bc1qtheirs')).dy),
-    );
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, txidOrder(_pending));
+    expect(find.text('974500'), findsOneWidget);
+    expect(find.text('Waiting for votes'), findsOneWidget);
+    expect(find.text('bc1qvoted'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('424 wBytes'), findsOneWidget);
   });
 
-  testWidgets('Mine only keeps the withdrawals this wallet made', (tester) async {
+  testWidgets('enter on a known hash opens that bundle and stops the update', (tester) async {
     await _pump(tester);
 
-    await tester.tap(find.text('Mine only'));
-    await tester.pumpAndSettle();
+    await openHash(tester, txidOrder(_failed));
 
-    expect(find.text('bc1qmine'), findsOneWidget);
-    expect(find.text('bc1qtheirs'), findsNothing);
+    expect(find.text('Failed'), findsOneWidget);
+    expect(find.text('974300'), findsOneWidget);
+    expect(tester.widget<SailCheckbox>(find.byType(SailCheckbox)).value, isFalse);
+    expect(explorer.asked, contains(_failed));
 
-    await tester.tap(find.text('Mine only'));
+    await tester.tap(find.byType(SailCheckbox));
     await tester.pumpAndSettle();
-    expect(find.text('bc1qtheirs'), findsOneWidget);
+    expect(find.text('974500'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, txidOrder(_pending));
+  });
+
+  testWidgets('the hash the enforcer sends opens the same bundle', (tester) async {
+    await _pump(tester);
+
+    await openHash(tester, _failed);
+
+    expect(find.text('Failed'), findsOneWidget);
+    expect(find.text('974300'), findsOneWidget);
+  });
+
+  testWidgets('enter on an unknown hash says no bundle has it', (tester) async {
+    await _pump(tester);
+
+    await openHash(tester, 'ffff');
+
+    expect(find.text('No bundle in the history has this hash'), findsOneWidget);
+  });
+
+  testWidgets('a bundle the node cannot read names the reason', (tester) async {
+    explorer.lookupError = 'thunder did not build it';
+    await _pump(tester);
+
+    expect(find.textContaining('thunder did not build it'), findsOneWidget);
+    expect(find.text('974500'), findsOneWidget);
   });
 
   testWidgets('the history dialog lists every bundle with its status, newest first', (tester) async {
     await _pump(tester);
 
-    await tester.tap(_button('Bundle history'));
+    await tester.tap(_button('Bundle History'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sidechain Withdrawal History'), findsOneWidget);
-    expect(find.text('A click on a row opens the bundle in the Withdrawal Explorer.'), findsOneWidget);
-    for (final column in ['Bundle hash', 'Status', 'Height', 'Withdrawals', 'Total amount']) {
-      expect(find.descendant(of: find.byType(BundleHistoryDialog), matching: find.text(column)), findsOneWidget);
+    expect(find.text('Withdrawal Bundle History'), findsOneWidget);
+    for (final column in ['Mainchain block #', 'Hash', 'Amount', 'Status']) {
+      expect(inDialog(find.text(column)), findsOneWidget);
     }
-    expect(find.text('Paid out'), findsOneWidget);
-    expect(find.text('Failed'), findsOneWidget);
-    expect(find.text('Pending'), findsOneWidget);
+    expect(inDialog(find.text('Paid out')), findsOneWidget);
+    expect(inDialog(find.text('Failed')), findsOneWidget);
+    expect(inDialog(find.text('Waiting for votes')), findsOneWidget);
     expect(find.byType(SailStatusDot), findsNWidgets(3));
     expect(
       tester.getTopLeft(find.text(shortenId(txidOrder(_pending)))).dy,
@@ -350,113 +326,61 @@ void main() {
   testWidgets('a click on a history row closes the dialog and opens that bundle', (tester) async {
     await _pump(tester);
 
-    await tester.tap(_button('Bundle history'));
+    await tester.tap(_button('Bundle History'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(shortenId(txidOrder(_paid))));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sidechain Withdrawal History'), findsNothing);
+    expect(find.text('Withdrawal Bundle History'), findsNothing);
     expect(tester.widget<SailCheckbox>(find.byType(SailCheckbox)).value, isFalse);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, txidOrder(_paid));
     expect(find.text('Paid out'), findsOneWidget);
     expect(find.text('974100'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
-    expect(find.text('The bundle now'), findsNothing);
   });
 
-  // A pending bundle has no payout transaction yet, so its withdrawals come from the node.
-  testWidgets('a looked-up pending bundle lists its withdrawals from the node', (tester) async {
+  testWidgets('Next Bundle lists the candidate withdrawals by mainchain fee', (tester) async {
     await _pump(tester);
+    await nextBundle(tester);
 
-    await tester.enterText(find.byType(TextField), txidOrder(_pending));
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-
-    expect(find.text('In this bundle'), findsOneWidget);
-    expect(find.text('bc1qvoted'), findsOneWidget);
-    expect(find.text('Mine only'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Sorted by mainchain fee. Each withdrawal uses 136 mainchain wBytes.'), findsOneWidget);
+    expect(find.text('Bundle weight'), findsOneWidget);
+    expect(find.text('424 / 50000'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('bc1qmine')).dy,
+      lessThan(tester.getTopLeft(find.text('bc1qtheirs')).dy),
+    );
   });
 
-  // The heading column took the full page height and pushed the figures to its middle.
-  testWidgets('the panel of a looked-up bundle keeps its figures next to the title', (tester) async {
+  testWidgets('Mine only keeps the withdrawals this wallet made', (tester) async {
     await _pump(tester);
-
-    await tester.enterText(find.byType(TextField), txidOrder(_paid));
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-
-    final title = tester.getTopLeft(find.text('Bundle')).dy;
-    expect(tester.getTopLeft(find.text('Height created')).dy - title, lessThan(40));
-  });
-
-  testWidgets('enter on a known hash opens the bundle, and the checkbox goes back to the newest', (tester) async {
-    await _pump(tester);
-
-    await tester.enterText(find.byType(TextField), _failed);
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Failed'), findsOneWidget);
-    expect(find.text('974300'), findsOneWidget);
-
-    await tester.tap(find.byType(SailCheckbox));
-    await tester.pumpAndSettle();
-    expect(find.text('The bundle now'), findsOneWidget);
-  });
-
-  testWidgets('a submitted bundle stays on the screen while the mainchain votes on it', (tester) async {
-    explorer.submitted = true;
-    await _pump(tester);
-
-    expect(explorer.asked, contains(_pending));
-    expect(find.text('The chain proposes none'), findsNothing);
-    expect(find.text('1 withdrawals, submitted at mainchain height 974500, waiting for votes'), findsOneWidget);
-    expect(find.text('bc1qvoted'), findsOneWidget);
-  });
-
-  testWidgets('Mine only reads the submitted bundle from the node', (tester) async {
-    explorer.submitted = true;
-    await _pump(tester);
+    await nextBundle(tester);
 
     await tester.tap(find.text('Mine only'));
     await tester.pumpAndSettle();
 
-    expect(find.text('bc1qvoted'), findsOneWidget);
-    expect(find.text('None of your withdrawals is in the bundle'), findsNothing);
+    expect(find.text('bc1qmine'), findsOneWidget);
+    expect(find.text('bc1qtheirs'), findsNothing);
   });
 
-  testWidgets('a submitted bundle the node cannot read names its hash and the reason', (tester) async {
-    explorer
-      ..submitted = true
-      ..lookupError = 'thunder did not build it';
+  testWidgets('Next Bundle waits for withdrawals while the chain collects none', (tester) async {
+    explorer.submitted = true;
     await _pump(tester);
+    await nextBundle(tester);
 
-    expect(
-      find.textContaining('Bundle ${txidOrder(_pending)} waits for mainchain votes. Cannot read its withdrawals:'),
-      findsOneWidget,
-    );
-    expect(find.textContaining('thunder did not build it'), findsOneWidget);
+    expect(find.text('Waiting for withdrawals.'), findsOneWidget);
   });
 
-  testWidgets('the hash thunder-cli reads opens the same bundle', (tester) async {
+  testWidgets('a phone keeps Mine only on the screen', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
     await _pump(tester);
-
-    await tester.enterText(find.byType(TextField), txidOrder(_failed));
-    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.binding.setSurfaceSize(const Size(402, 874));
     await tester.pumpAndSettle();
+    await nextBundle(tester);
 
-    expect(find.text('Failed'), findsOneWidget);
-    expect(find.text('974300'), findsOneWidget);
-  });
-
-  testWidgets('enter on an unknown hash says no bundle has it', (tester) async {
-    await _pump(tester);
-
-    await tester.enterText(find.byType(TextField), 'ffff');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Bundle not found'), findsOneWidget);
-    expect(find.text('No bundle in the history has this hash'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    final toggle = tester.getRect(find.text('Mine only'));
+    expect(toggle.right, lessThanOrEqualTo(402));
   });
 }
