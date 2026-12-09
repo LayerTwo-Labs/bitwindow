@@ -23,7 +23,7 @@ func TestBackupKeepsChequeRecoveryRange(t *testing.T) {
 	chain.funded[address] = testUTXOs()
 	before, err := source.ScanForFunds(t.Context(), chequeWalletID, chequeGapLimit)
 	require.NoError(t, err)
-	require.Len(t, before, 1)
+	require.Len(t, before.Funded, 1)
 	sourceDir := t.TempDir()
 	walletData := []byte(fmt.Sprintf(`{"wallets":[{"id":%q,"master":{"seed_hex":%q},"l1":{}}]}`, chequeWalletID, chequeSeedHex))
 	require.NoError(t, os.WriteFile(filepath.Join(sourceDir, "wallet.json"), walletData, 0o600))

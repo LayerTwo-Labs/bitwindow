@@ -108,8 +108,11 @@ func (f *fakeOrchestrator) GetAddressUnspent(
 }
 
 func (f *fakeOrchestrator) GetAddressSpends(
-	context.Context, *orchpb.GetAddressSpendsRequest,
+	_ context.Context, req *orchpb.GetAddressSpendsRequest,
 ) (*orchpb.GetAddressSpendsResponse, error) {
+	if req.Address != f.address {
+		return &orchpb.GetAddressSpendsResponse{}, nil
+	}
 	return &orchpb.GetAddressSpendsResponse{Outputs: f.spends}, nil
 }
 

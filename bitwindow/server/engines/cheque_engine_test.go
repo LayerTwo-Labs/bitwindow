@@ -65,8 +65,9 @@ func TestScanForFunds(t *testing.T) {
 		require.NoError(t, err)
 		chain.funded[address] = testUTXOs()
 
-		recoveries, err := engine.ScanForFunds(t.Context(), chequeWalletID, 20)
+		scan, err := engine.ScanForFunds(t.Context(), chequeWalletID, 20)
 		require.NoError(t, err)
+		recoveries := scan.Funded
 		require.Len(t, recoveries, 1)
 		assert.Equal(t, uint32(3), recoveries[0].Index)
 		assert.Equal(t, address, recoveries[0].Address)
@@ -85,8 +86,9 @@ func TestScanForFunds(t *testing.T) {
 			chain.funded[address] = testUTXOs()
 		}
 
-		recoveries, err := engine.ScanForFunds(t.Context(), chequeWalletID, 20)
+		scan, err := engine.ScanForFunds(t.Context(), chequeWalletID, 20)
 		require.NoError(t, err)
+		recoveries := scan.Funded
 		assert.Equal(t, []uint32{5, 25}, lo.Map(recoveries, func(r ChequeRecovery, _ int) uint32 { return r.Index }))
 		assert.Len(t, chain.queried, 66)
 	})
@@ -101,12 +103,85 @@ func TestScanForFunds(t *testing.T) {
 		require.NoError(t, err)
 		chain.funded[address] = testUTXOs()
 
-		recoveries, err := engine.ScanForFunds(t.Context(), chequeWalletID, 20)
+		scan, err := engine.ScanForFunds(t.Context(), chequeWalletID, 20)
 		require.NoError(t, err)
+		recoveries := scan.Funded
 		require.Len(t, recoveries, 1)
 		assert.Equal(t, uint32(39), recoveries[0].Index)
 		assert.Len(t, chain.queried, 80)
 	})
+}
+
+func testChequeAddress(t *testing.T, engine *ChequeEngine, index uint32) string {
+	t.Helper()
+	root, _, err := engine.chequeRoot(t.Context(), chequeWalletID, chequeSeedHex, engine.network)
+	require.NoError(t, err)
+	address, err := engine.chequeIndexAddress(root, index)
+	require.NoError(t, err)
+	return address
+}
+
+func cashedSpend(address string) []ChequeSpend {
+	return []ChequeSpend{{TxID: "c4" + strings.Repeat("0", 62), ValueSats: 50_000, SpentBy: "cash-" + address}}
+}
+
+func TestScanForFundsCountsCashedChecks(t *testing.T) {
+	t.Run("finds a funded index after more cashed indices than the gap", func(t *testing.T) {
+		chain := &fakeChain{funded: map[string][]ChequeUTXO{}, spends: map[string][]ChequeSpend{}}
+		engine := testChequeEngine(t, chain)
+		for index := range uint32(25) {
+			address := testChequeAddress(t, engine, index)
+			chain.spends[address] = cashedSpend(address)
+		}
+		funded := testChequeAddress(t, engine, 25)
+		chain.funded[funded] = testUTXOs()
+
+		scan, err := engine.ScanForFunds(t.Context(), chequeWalletID, 20)
+		require.NoError(t, err)
+		require.Len(t, scan.Funded, 1)
+		assert.Equal(t, uint32(25), scan.Funded[0].Index)
+		assert.Len(t, scan.Cashed, 25)
+	})
+
+	t.Run("returns the error of a spends read", func(t *testing.T) {
+		chain := &fakeChain{funded: map[string][]ChequeUTXO{}}
+		engine := testChequeEngine(t, chain)
+		engine.chain = spendsFailChain{fakeChain: chain}
+
+		_, err := engine.ScanForFunds(t.Context(), chequeWalletID, 20)
+		require.ErrorContains(t, err, "read spends of cheque address")
+	})
+}
+
+type spendsFailChain struct {
+	*fakeChain
+}
+
+func (spendsFailChain) AddressSpends(context.Context, string) ([]ChequeSpend, error) {
+	return nil, errors.New("connection refused")
+}
+
+// A new install restores the wallet from its seed, with no stored counter.
+func TestRecoverWalletKeepsCashedKeysFromNewCheques(t *testing.T) {
+	chain := &fakeChain{funded: map[string][]ChequeUTXO{}, spends: map[string][]ChequeSpend{}}
+	engine := testChequeEngine(t, chain)
+	ctx := t.Context()
+
+	funded := testChequeAddress(t, engine, 0)
+	chain.funded[funded] = testUTXOs()
+	cashed := []string{testChequeAddress(t, engine, 1), testChequeAddress(t, engine, 2)}
+	for _, address := range cashed {
+		chain.spends[address] = cashedSpend(address)
+	}
+
+	count, err := engine.RecoverWallet(ctx, chequeWalletID)
+	require.NoError(t, err)
+	require.Equal(t, 1, count)
+
+	cheque, err := engine.CreateCheque(ctx, chequeWalletID, 10_000)
+	require.NoError(t, err)
+	assert.Equal(t, uint32(3), cheque.DerivationIndex)
+	assert.NotContains(t, append(cashed, funded), cheque.Address)
 }
 
 func TestRecoverChequesOnUnlockPersistsFundedCheques(t *testing.T) {
