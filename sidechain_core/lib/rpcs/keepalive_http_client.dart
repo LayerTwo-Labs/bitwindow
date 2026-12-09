@@ -63,6 +63,21 @@ HttpClient streamingHttpClient() {
   );
 }
 
+/// HTTP/2 transport for gRPC calls to the enforcer bridge.
+///
+/// gRPC sends its status in HTTP trailers, and the Dart HTTP/1.1 parser
+/// rejects a chunked reply that carries trailers.
+HttpClient enforcerHttpClient() {
+  return createHttpClient(
+    transport: Http2ClientTransport(
+      pingInterval: const Duration(seconds: 20),
+      pingTimeout: const Duration(seconds: 10),
+      pingIdleConnections: false,
+      idleConnectionTimeout: const Duration(minutes: 1),
+    ),
+  );
+}
+
 /// Back-compat alias for callers (like `bitwindow_api.dart`) that mix unary
 /// and streaming on the same transport and haven't been split yet.
 /// Prefer [unaryHttpClient] / [streamingHttpClient] in new code.
