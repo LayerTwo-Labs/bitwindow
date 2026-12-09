@@ -18,6 +18,9 @@ type downChain struct {
 	release chan struct{}
 }
 
+// oneWalk is the reads one walk of a new wallet makes before the first answer.
+const oneWalk = int64(electrumGapLimit)
+
 func (d *downChain) AddressStats(ctx context.Context, _ string) (EsploraAddressStats, error) {
 	d.calls.Add(1)
 	select {
@@ -43,7 +46,7 @@ func TestScanWalletReadersShareOneFailedScan(t *testing.T) {
 			_, errs[i] = p.scanWallet(context.Background(), w.ID)
 		}()
 	}
-	require.Eventually(t, func() bool { return down.calls.Load() == 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return down.calls.Load() == oneWalk }, time.Second, 5*time.Millisecond)
 	time.Sleep(100 * time.Millisecond)
 	close(down.release)
 	wg.Wait()
@@ -51,7 +54,7 @@ func TestScanWalletReadersShareOneFailedScan(t *testing.T) {
 	for _, err := range errs {
 		require.ErrorContains(t, err, "chain source down")
 	}
-	require.Equal(t, int64(1), down.calls.Load())
+	require.Equal(t, oneWalk, down.calls.Load())
 }
 
 func TestScanWalletReaderLeavesOnItsOwnContext(t *testing.T) {
@@ -70,7 +73,7 @@ func TestScanWalletReaderLeavesOnItsOwnContext(t *testing.T) {
 	}()
 	_, err = p.scanWallet(context.Background(), w.ID)
 	require.ErrorContains(t, err, "chain source down")
-	require.Equal(t, int64(1), down.calls.Load())
+	require.Equal(t, oneWalk, down.calls.Load())
 }
 
 func TestScanWalletAfterNetworkResetDoesNotJoinTheOldWalk(t *testing.T) {
@@ -83,7 +86,7 @@ func TestScanWalletAfterNetworkResetDoesNotJoinTheOldWalk(t *testing.T) {
 		_, err := p.scanWallet(context.Background(), w.ID)
 		oldWalk <- err
 	}()
-	require.Eventually(t, func() bool { return down.calls.Load() == 1 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return down.calls.Load() == oneWalk }, time.Second, 5*time.Millisecond)
 	p.ResetNetworkState()
 
 	newWalk := make(chan error, 1)
@@ -91,7 +94,7 @@ func TestScanWalletAfterNetworkResetDoesNotJoinTheOldWalk(t *testing.T) {
 		_, err := p.scanWallet(context.Background(), w.ID)
 		newWalk <- err
 	}()
-	require.Eventually(t, func() bool { return down.calls.Load() == 2 }, time.Second, 5*time.Millisecond)
+	require.Eventually(t, func() bool { return down.calls.Load() == 2*oneWalk }, time.Second, 5*time.Millisecond)
 	close(down.release)
 	require.Error(t, <-oldWalk)
 	require.ErrorContains(t, <-newWalk, "chain source down")
