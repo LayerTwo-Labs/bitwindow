@@ -158,6 +158,27 @@ func checkKeyVersion(version uint32, domain, scope string) error {
 	return nil
 }
 
+// ReserveIndex raises the next cheque index of the key domain past index, so
+// that no new cheque gets the key of index.
+func ReserveIndex(ctx context.Context, db *sql.DB, walletID string, index, keyVersion uint32, keyDomain string) error {
+	if keyVersion != 0 && keyDomain == "" {
+		return errors.New("a version 1 cheque must have a key domain")
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer database.SafeDefer(ctx, tx.Rollback)
+
+	if err := bumpKeyCounter(ctx, tx, walletID, index, keyVersion, keyDomain); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit cheque index: %w", err)
+	}
+	return nil
+}
+
 func bumpKeyCounter(ctx context.Context, tx *sql.Tx, walletID string, index, keyVersion uint32, keyDomain string) error {
 	if keyVersion == 0 {
 		return bumpIndexCounter(ctx, tx, walletID, index)

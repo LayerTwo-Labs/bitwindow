@@ -34,6 +34,21 @@ type ChequeRecovery struct {
 	KeyScope   string
 }
 
+// ChequeKey is one cheque index under a key version and domain.
+type ChequeKey struct {
+	Index      uint32
+	KeyVersion uint32
+	KeyDomain  string
+}
+
+// ChequeScan is what a recovery scan found on the chain.
+type ChequeScan struct {
+	// Funded lists each index that holds coins.
+	Funded []ChequeRecovery
+	// Cashed lists each index that holds no coins, but that a transaction spent from.
+	Cashed []ChequeKey
+}
+
 // ChequeEngine derives cheque keys from the wallet seed, and reads their
 // addresses off the chain.
 type ChequeEngine struct {
@@ -137,76 +152,110 @@ func (e *ChequeEngine) chequeKeyWIF(chequeKey *hdkeychain.ExtendedKey) (string, 
 	return wif.String(), nil
 }
 
-// chequeGapLimit is the number of empty cheque indices in a row after the
+// chequeGapLimit is the number of unused cheque indices in a row after the
 // stored counter that ends a recovery scan.
 const chequeGapLimit = 20
 
 // ScanForFunds reads each cheque address from index 0 until gapLimit indices
-// in a row at or above the stored counter hold no UTXO.
-func (e *ChequeEngine) ScanForFunds(ctx context.Context, walletID string, gapLimit int) ([]ChequeRecovery, error) {
+// in a row at or above the stored counter hold no UTXO and no spent output.
+func (e *ChequeEngine) ScanForFunds(ctx context.Context, walletID string, gapLimit int) (ChequeScan, error) {
 	seedHex, err := e.walletEngine.GetWalletSeed(ctx, walletID)
 	if err != nil {
-		return nil, err
+		return ChequeScan{}, err
 	}
 	nextIndex, err := cheques.GetNextIndex(ctx, e.db, walletID)
 	if err != nil {
-		return nil, err
+		return ChequeScan{}, err
 	}
 
 	legacyRoot, err := e.legacyChequeRoot(seedHex)
 	if err != nil {
-		return nil, err
+		return ChequeScan{}, err
 	}
 	legacy, err := e.scanChequeFunds(ctx, legacyRoot, nextIndex, gapLimit, 0, "", "")
 	if err != nil {
-		return nil, err
+		return ChequeScan{}, err
 	}
 	root, domain, err := e.chequeRoot(ctx, walletID, seedHex, e.network)
 	if err != nil {
-		return nil, err
+		return ChequeScan{}, err
 	}
 	nextIndex, err = cheques.GetNextDomainIndex(ctx, e.db, domain)
 	if err != nil {
-		return nil, err
+		return ChequeScan{}, err
 	}
 	current, err := e.scanChequeFunds(ctx, root, nextIndex, gapLimit, 1, domain, e.network)
 	if err != nil {
-		return nil, err
+		return ChequeScan{}, err
 	}
-	return append(legacy, current...), nil
+	return ChequeScan{
+		Funded: append(legacy.Funded, current.Funded...),
+		Cashed: append(legacy.Cashed, current.Cashed...),
+	}, nil
 }
 
-func (e *ChequeEngine) scanChequeFunds(ctx context.Context, root *hdkeychain.ExtendedKey, nextIndex uint32, gapLimit int, version uint32, domain, scope string) ([]ChequeRecovery, error) {
-	var recoveries []ChequeRecovery
+func (e *ChequeEngine) scanChequeFunds(ctx context.Context, root *hdkeychain.ExtendedKey, nextIndex uint32, gapLimit int, version uint32, domain, scope string) (ChequeScan, error) {
+	var scan ChequeScan
 
 	empty := 0
 	for i := uint32(0); empty < gapLimit; i++ {
 		recovery, err := e.readChequeFunds(ctx, root, i, version, domain, scope)
 		if err != nil {
-			return nil, err
+			return ChequeScan{}, err
 		}
-		if recovery == nil {
-			if i >= nextIndex {
-				empty++
-			}
+		switch {
+		case recovery != nil:
+			scan.Funded = append(scan.Funded, *recovery)
+		case i < nextIndex:
 			continue
+		default:
+			cashed, err := e.chequeIndexCashed(ctx, root, i)
+			if err != nil {
+				return ChequeScan{}, err
+			}
+			if !cashed {
+				empty++
+				continue
+			}
+			scan.Cashed = append(scan.Cashed, ChequeKey{Index: i, KeyVersion: version, KeyDomain: domain})
 		}
 		empty = 0
-		recoveries = append(recoveries, *recovery)
 	}
 
-	return recoveries, nil
+	return scan, nil
+}
+
+// chequeIndexCashed reports whether a transaction spent an output that paid
+// the cheque address of index.
+func (e *ChequeEngine) chequeIndexCashed(ctx context.Context, root *hdkeychain.ExtendedKey, index uint32) (bool, error) {
+	address, err := e.chequeIndexAddress(root, index)
+	if err != nil {
+		return false, err
+	}
+	spends, err := e.chain.AddressSpends(ctx, address)
+	if err != nil {
+		return false, fmt.Errorf("read spends of cheque address %s: %w", address, err)
+	}
+	return len(spends) > 0, nil
+}
+
+func (e *ChequeEngine) chequeIndexAddress(root *hdkeychain.ExtendedKey, index uint32) (string, error) {
+	key, err := root.Derive(index)
+	if err != nil {
+		return "", fmt.Errorf("derive cheque key %d: %w", index, err)
+	}
+	address, err := e.chequeKeyAddress(key)
+	if err != nil {
+		return "", fmt.Errorf("derive cheque address %d: %w", index, err)
+	}
+	return address, nil
 }
 
 // readChequeFunds reads the coins of one cheque index, nil when it has none.
 func (e *ChequeEngine) readChequeFunds(ctx context.Context, root *hdkeychain.ExtendedKey, index, version uint32, domain, scope string) (*ChequeRecovery, error) {
-	key, err := root.Derive(index)
+	address, err := e.chequeIndexAddress(root, index)
 	if err != nil {
-		return nil, fmt.Errorf("derive cheque key %d: %w", index, err)
-	}
-	address, err := e.chequeKeyAddress(key)
-	if err != nil {
-		return nil, fmt.Errorf("derive cheque address %d: %w", index, err)
+		return nil, err
 	}
 
 	utxos, err := e.chain.AddressUnspent(ctx, address)
@@ -575,9 +624,10 @@ func (e *ChequeEngine) Start(ctx context.Context) <-chan struct{} {
 }
 
 // RecoverWallet stores each funded cheque of the wallet seed that the chain
-// holds, and gives the wallet the cheques of its seed that a removed wallet
-// owned. After the first scan of a run it reads only the deleted cheques. It
-// returns the number of funded cheques found.
+// holds, keeps each cashed cheque key from a new cheque, and gives the wallet
+// the cheques of its seed that a removed wallet owned. After the first scan of
+// a run it reads only the deleted cheques. It returns the number of funded
+// cheques found.
 func (e *ChequeEngine) RecoverWallet(ctx context.Context, walletID string) (int, error) {
 	log := zerolog.Ctx(ctx)
 
@@ -588,8 +638,11 @@ func (e *ChequeEngine) RecoverWallet(ctx context.Context, walletID string) (int,
 	firstScan := !e.isRecovered(walletID)
 	var recoveries []ChequeRecovery
 	var err error
+	var cashed []ChequeKey
 	if firstScan {
-		recoveries, err = e.ScanForFunds(ctx, walletID, chequeGapLimit)
+		var scan ChequeScan
+		scan, err = e.ScanForFunds(ctx, walletID, chequeGapLimit)
+		recoveries, cashed = scan.Funded, scan.Cashed
 	} else {
 		recoveries, err = e.scanDeletedCheques(ctx, walletID)
 	}
@@ -612,6 +665,12 @@ func (e *ChequeEngine) RecoverWallet(ctx context.Context, walletID string) (int,
 			ctx, e.db, walletID, recovery.Index, recovery.Address, recovery.Outputs, recovery.Amount, recovery.KeyVersion, recovery.KeyDomain, recovery.KeyScope,
 		); err != nil {
 			return 0, fmt.Errorf("save recovered cheque %d: %w", recovery.Index, err)
+		}
+	}
+
+	for _, key := range cashed {
+		if err := cheques.ReserveIndex(ctx, e.db, walletID, key.Index, key.KeyVersion, key.KeyDomain); err != nil {
+			return 0, fmt.Errorf("reserve cashed cheque index %d: %w", key.Index, err)
 		}
 	}
 
