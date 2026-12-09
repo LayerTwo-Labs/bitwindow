@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -77,6 +78,22 @@ void main() {
     expect(notified, 1);
 
     mainchain.frames.add(_frame(2e8)..newestTxid = 'replacement');
+    await pumpEventQueue();
+    expect(notified, 1);
+  });
+
+  test('a wallet write that keeps the balance tells the listeners', () async {
+    mainchain.frames.add(_frame(2e8)..walletWrites = Int64(4));
+    await pumpEventQueue();
+    var notified = 0;
+    provider.addListener(() => notified++);
+
+    mainchain.frames.add(_frame(2e8)..walletWrites = Int64(5));
+    await pumpEventQueue();
+    expect(provider.balance, 2.0);
+    expect(notified, 1);
+
+    mainchain.frames.add(_frame(2e8)..walletWrites = Int64(5));
     await pumpEventQueue();
     expect(notified, 1);
   });

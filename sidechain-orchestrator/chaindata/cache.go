@@ -228,6 +228,11 @@ func (e *Engine) Wrote(method string) {
 	}
 }
 
+// Writes counts the calls that can change a wallet.
+func (e *Engine) Writes() uint64 {
+	return e.gen(EventWrite)
+}
+
 // Call reads a Core method through the cache. A call that can change a
 // wallet goes to Core and marks the wallet reads as stale.
 func (e *Engine) Call(ctx context.Context, wallet, method string, params []any, fetch func(context.Context) (json.RawMessage, error)) (json.RawMessage, error) {

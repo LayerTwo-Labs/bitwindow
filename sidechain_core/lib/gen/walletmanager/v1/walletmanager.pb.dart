@@ -15359,6 +15359,7 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
     $core.Iterable<TransactionEntry>? transactions,
     $core.String? error,
     $core.String? newestTxid,
+    $fixnum.Int64? walletWrites,
   }) {
     final result = WatchBalanceResponse._();
     if (walletId != null) result.walletId = walletId;
@@ -15367,6 +15368,7 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
     if (transactions != null) result.transactions.addAll(transactions);
     if (error != null) result.error = error;
     if (newestTxid != null) result.newestTxid = newestTxid;
+    if (walletWrites != null) result.walletWrites = walletWrites;
     return result;
   }
 
@@ -15388,6 +15390,8 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
     ..pPM<TransactionEntry>(4, _omitFieldNames ? '' : 'transactions', subBuilder: TransactionEntry.$_createMessage)
     ..aOS(5, _omitFieldNames ? '' : 'error')
     ..aOS(6, _omitFieldNames ? '' : 'newestTxid')
+    ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'walletWrites', $pb.PbFieldType.OU6,
+        defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -15466,6 +15470,17 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
   $core.bool hasNewestTxid() => $_has(5);
   @$pb.TagNumber(6)
   void clearNewestTxid() => $_clearField(6);
+
+  /// Counts the Core calls that can change a wallet. It changes also after a
+  /// write that keeps the balance and the newest txid, such as a new label.
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get walletWrites => $_getI64(6);
+  @$pb.TagNumber(7)
+  set walletWrites($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasWalletWrites() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearWalletWrites() => $_clearField(7);
 }
 
 class CreateDepositRequest extends $pb.GeneratedMessage {

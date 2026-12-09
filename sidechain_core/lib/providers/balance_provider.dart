@@ -2,6 +2,7 @@ import 'package:sidechain_core/providers/network_scoped.dart';
 
 import 'dart:async';
 
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -34,6 +35,10 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
   /// The newest transaction of the wallet of each streamed connection. A new
   /// one tells the listeners, also when the balance stays the same.
   final Map<RPCConnection, String> _newestTxids = {};
+
+  /// The wallet write count of each streamed connection. A new count tells the
+  /// listeners, so a write that keeps the balance, such as a label, shows.
+  final Map<RPCConnection, Int64> _walletWrites = {};
 
   /// Why the last balance read of each connection failed. Its old balance is not current then.
   final Map<RPCConnection, String> _readErrors = {};
@@ -191,13 +196,15 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
     _loggedError.remove(rpc);
     final newTx = _newestTxids[rpc] != frame.newestTxid;
     _newestTxids[rpc] = frame.newestTxid;
+    final wrote = _walletWrites[rpc] != frame.walletWrites;
+    _walletWrites[rpc] = frame.walletWrites;
     final changed = _store(
       rpc,
       satoshiToBTC(frame.balance.confirmedSats.round()),
       satoshiToBTC(frame.balance.unconfirmedSats.round()),
       satoshiToBTC(frame.balance.immatureSats.round()),
     );
-    return changed || newTx;
+    return changed || newTx || wrote;
   }
 
   /// Returns true if the balance of [rpc] changed or was not read before.
@@ -257,6 +264,7 @@ class BalanceProvider extends ChangeNotifier implements NetworkScoped {
     }
     _maturing.clear();
     _newestTxids.clear();
+    _walletWrites.clear();
     _reported.clear();
     _loggedError.clear();
     _readErrors.clear();
