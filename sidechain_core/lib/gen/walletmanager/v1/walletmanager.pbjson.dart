@@ -1016,13 +1016,18 @@ const CreateMultisigWalletResponse$json = {
   '1': 'CreateMultisigWalletResponse',
   '2': [
     {'1': 'wallet_id', '3': 1, '4': 1, '5': 9, '10': 'walletId'},
+    {'1': 'receive_descriptor', '3': 2, '4': 1, '5': 9, '10': 'receiveDescriptor'},
+    {'1': 'change_descriptor', '3': 3, '4': 1, '5': 9, '10': 'changeDescriptor'},
+    {'1': 'rescan_from', '3': 4, '4': 1, '5': 3, '10': 'rescanFrom'},
   ],
 };
 
 /// Descriptor for `CreateMultisigWalletResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List createMultisigWalletResponseDescriptor =
     $convert.base64Decode('ChxDcmVhdGVNdWx0aXNpZ1dhbGxldFJlc3BvbnNlEhsKCXdhbGxldF9pZBgBIAEoCVIId2FsbG'
-        'V0SWQ=');
+        'V0SWQSLQoScmVjZWl2ZV9kZXNjcmlwdG9yGAIgASgJUhFyZWNlaXZlRGVzY3JpcHRvchIrChFj'
+        'aGFuZ2VfZGVzY3JpcHRvchgDIAEoCVIQY2hhbmdlRGVzY3JpcHRvchIfCgtyZXNjYW5fZnJvbR'
+        'gEIAEoA1IKcmVzY2FuRnJvbQ==');
 
 @$core.Deprecated('Use parseMultisigConfigRequestDescriptor instead')
 const ParseMultisigConfigRequest$json = {

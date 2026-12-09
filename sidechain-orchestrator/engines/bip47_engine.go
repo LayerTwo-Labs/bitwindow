@@ -153,7 +153,7 @@ func (e *BIP47Engine) ensureNotificationWatched(ctx context.Context, backend wal
 	if err != nil {
 		return fmt.Errorf("encode notification wif: %w", err)
 	}
-	key := wallet.WatchKey{WIF: wif.String(), RescanFrom: wallet.Bip47RescanFrom(w)}
+	key := wallet.WatchKey{WIF: wif.String(), RescanFrom: wallet.RescanFrom(w)}
 	if err := backend.EnsureNotificationWatched(ctx, w.ID, key); err != nil {
 		return err
 	}

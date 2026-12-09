@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/btcsuite/btcd/btcec/v2"
 	"github.com/btcsuite/btcd/btcutil/hdkeychain"
@@ -146,6 +147,38 @@ func multisigDescriptor(w *WalletData, onlyXpub string, net *chaincfg.Params) (*
 		return nil, err
 	}
 	return ParseDescriptor(receive)
+}
+
+// MultisigWatchImports returns the receive and change descriptors that let a
+// Core wallet watch the multisig wallet w: public keys with their origins, h as
+// the hardened marker, and the rescan start of w.
+func MultisigWatchImports(w *WalletData, net *chaincfg.Params) ([]ImportDescriptor, error) {
+	if net == nil {
+		return nil, errors.New("no chain params for this network; cannot derive the wallet")
+	}
+	d, err := multisigDescriptor(w, "", net)
+	if err != nil {
+		return nil, err
+	}
+	pub, err := d.public()
+	if err != nil {
+		return nil, err
+	}
+	imports, err := pub.coreImports(net, RescanFrom(w))
+	if err != nil {
+		return nil, err
+	}
+	// A ' would end the single-quoted argument of a shell command.
+	for i := range imports {
+		body, err := stripDescriptorChecksum(imports[i].Desc)
+		if err != nil {
+			return nil, err
+		}
+		if imports[i].Desc, err = AddDescriptorChecksum(strings.ReplaceAll(body, "'", "h")); err != nil {
+			return nil, err
+		}
+	}
+	return imports, nil
 }
 
 // cosignerXprv derives the account xprv of a cosigner held as a mnemonic. It

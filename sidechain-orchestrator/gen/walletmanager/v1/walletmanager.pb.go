@@ -3676,8 +3676,13 @@ func (x *CreateMultisigWalletRequest) GetWalletType() WalletType {
 }
 
 type CreateMultisigWalletResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WalletId      string                 `protobuf:"bytes,1,opt,name=wallet_id,json=walletId,proto3" json:"wallet_id,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	WalletId string                 `protobuf:"bytes,1,opt,name=wallet_id,json=walletId,proto3" json:"wallet_id,omitempty"`
+	// Watch-only receive and change descriptors of the wallet, with key origins and checksums.
+	ReceiveDescriptor string `protobuf:"bytes,2,opt,name=receive_descriptor,json=receiveDescriptor,proto3" json:"receive_descriptor,omitempty"`
+	ChangeDescriptor  string `protobuf:"bytes,3,opt,name=change_descriptor,json=changeDescriptor,proto3" json:"change_descriptor,omitempty"`
+	// Unix time in seconds that a rescan for the coins of the wallet starts at. 0 is genesis.
+	RescanFrom    int64 `protobuf:"varint,4,opt,name=rescan_from,json=rescanFrom,proto3" json:"rescan_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3717,6 +3722,27 @@ func (x *CreateMultisigWalletResponse) GetWalletId() string {
 		return x.WalletId
 	}
 	return ""
+}
+
+func (x *CreateMultisigWalletResponse) GetReceiveDescriptor() string {
+	if x != nil {
+		return x.ReceiveDescriptor
+	}
+	return ""
+}
+
+func (x *CreateMultisigWalletResponse) GetChangeDescriptor() string {
+	if x != nil {
+		return x.ChangeDescriptor
+	}
+	return ""
+}
+
+func (x *CreateMultisigWalletResponse) GetRescanFrom() int64 {
+	if x != nil {
+		return x.RescanFrom
+	}
+	return 0
 }
 
 type ParseMultisigConfigRequest struct {
@@ -13065,9 +13091,13 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"scriptType\x12E\n" +
 	"\tcosigners\x18\x06 \x03(\v2'.walletmanager.v1.MultisigCosignerInputR\tcosigners\x12=\n" +
 	"\vwallet_type\x18\a \x01(\x0e2\x1c.walletmanager.v1.WalletTypeR\n" +
-	"walletType\";\n" +
+	"walletType\"\xb8\x01\n" +
 	"\x1cCreateMultisigWalletResponse\x12\x1b\n" +
-	"\twallet_id\x18\x01 \x01(\tR\bwalletId\"6\n" +
+	"\twallet_id\x18\x01 \x01(\tR\bwalletId\x12-\n" +
+	"\x12receive_descriptor\x18\x02 \x01(\tR\x11receiveDescriptor\x12+\n" +
+	"\x11change_descriptor\x18\x03 \x01(\tR\x10changeDescriptor\x12\x1f\n" +
+	"\vrescan_from\x18\x04 \x01(\x03R\n" +
+	"rescanFrom\"6\n" +
 	"\x1aParseMultisigConfigRequest\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\tR\acontent\"{\n" +
 	"\x0eParsedCosigner\x12\x12\n" +
