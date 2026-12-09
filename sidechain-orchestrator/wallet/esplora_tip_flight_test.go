@@ -132,6 +132,33 @@ func TestEsploraFailedRetryChainAnswersOtherRequestsForAShortTime(t *testing.T) 
 	require.Equal(t, int32(2), atomic.LoadInt32(calls))
 }
 
+func TestEsploraDownServerGetsOneTryAfterTheShortTime(t *testing.T) {
+	c, calls, code := downServer(t, http.StatusServiceUnavailable)
+	c.maxAttempts = 3
+
+	_, err := c.AddressStats(context.Background(), "abc")
+	require.ErrorContains(t, err, "503 Service Unavailable: chain source down")
+	require.Equal(t, int32(3), atomic.LoadInt32(calls))
+
+	time.Sleep(250 * time.Millisecond)
+	start := time.Now()
+	_, err = c.AddressStats(context.Background(), "abc")
+	require.ErrorContains(t, err, "503 Service Unavailable: chain source down")
+	require.Equal(t, int32(4), atomic.LoadInt32(calls))
+	require.Less(t, time.Since(start), esploraBackoffBase)
+
+	_, err = c.AddressStats(context.Background(), "abc")
+	require.Error(t, err)
+	require.Equal(t, int32(4), atomic.LoadInt32(calls))
+
+	code.Store(http.StatusOK)
+	time.Sleep(250 * time.Millisecond)
+	stats, err := c.AddressStats(context.Background(), "abc")
+	require.NoError(t, err)
+	require.Equal(t, "abc", stats.Address)
+	require.Equal(t, int32(5), atomic.LoadInt32(calls))
+}
+
 func TestEsploraClientErrorDoesNotStopOtherRequests(t *testing.T) {
 	c, calls, _ := downServer(t, http.StatusBadRequest)
 
