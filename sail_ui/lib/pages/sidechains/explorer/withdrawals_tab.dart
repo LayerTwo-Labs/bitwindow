@@ -6,8 +6,8 @@ import 'package:sail_ui/pages/sidechains/explorer/explorer_parts.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 
-/// WithdrawalsTab reads the bundle the chain proposes to the mainchain, the withdrawals inside it,
-/// and any older bundle a reader looks up by hash.
+/// WithdrawalsTab is the Withdrawal Explorer of the Qt sidechain wallet: Bundle Explorer shows one
+/// bundle the mainchain knows, and Next Bundle shows the withdrawals the chain collects.
 class WithdrawalsTab extends StatefulWidget {
   /// True makes the table fill the height it gets.
   final bool fill;
@@ -19,28 +19,7 @@ class WithdrawalsTab extends StatefulWidget {
 }
 
 class _WithdrawalsTabState extends State<WithdrawalsTab> {
-  final TextEditingController _search = TextEditingController();
-  String? _wanted;
-
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
-  void _open(String m6id, WithdrawalsModel model) {
-    _search.text = m6id;
-    setState(() => _wanted = m6id.trim());
-    unawaited(model.setFollowing(false));
-  }
-
-  void _setFollow(bool value, WithdrawalsModel model) {
-    if (value) {
-      _search.clear();
-    }
-    setState(() => _wanted = null);
-    unawaited(model.setFollowing(value));
-  }
+  int _tab = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -49,77 +28,18 @@ class _WithdrawalsTabState extends State<WithdrawalsTab> {
       builder: (context, model, child) {
         final phone = SailStyleValues.phoneLayout(context);
         final fill = widget.fill && !phone;
-        final search = SailTextField(
-          controller: _search,
-          hintText: 'Enter a withdrawal bundle hash and press enter',
-          onSubmitted: (m6id) => _open(m6id, model),
-        );
-        final follow = SailCheckbox(
-          label: 'Automatically update to latest',
-          value: model.following,
-          onChanged: (value) => _setFollow(value, model),
-        );
-        final bar = phone
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  search,
-                  const SizedBox(height: SailStyleValues.padding08),
-                  follow,
-                ],
-              )
-            : Row(
-                children: [
-                  Expanded(child: search),
-                  const SizedBox(width: SailStyleValues.padding16),
-                  follow,
-                ],
-              );
-        // The dialog must not hold the button in its loading state while it is open.
-        void openHistory() {
-          unawaited(
-            showBundleHistory(context, model.history).then((m6id) {
-              if (m6id != null && mounted) {
-                _open(txidOrder(m6id), model);
-              }
-            }),
-          );
-        }
-
-        final Widget body;
-        final wanted = _wanted;
-        final state = model.state;
-        if (!model.following && wanted != null && wanted.isNotEmpty) {
-          body = _PastBundle(model: model, m6id: wanted, fill: fill, onHistory: openHistory);
-        } else if (state == null) {
-          body = Align(
-            alignment: Alignment.topCenter,
-            child: SailCard(
-              title: 'Withdrawals',
-              subtitle: model.readError ?? 'Reading the bundle',
-              child: const SizedBox(height: 40),
-            ),
-          );
-        } else {
-          final table = _BundleTable(model: model, bundle: state.bundle);
-          body = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _BundleSummary(
-                state: state,
-                voting: model.voting,
-                votingError: model.votingError,
-                onHistory: openHistory,
-              ),
-              const SizedBox(height: SailStyleValues.padding12),
-              if (fill) Expanded(child: table) else SizedBox(height: 320, child: table),
-            ],
-          );
-        }
+        final body = _tab == 0 ? _BundleExplorer(model: model, fill: fill) : _NextBundle(model: model, fill: fill);
         final page = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            bar,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SailSegments(
+                labels: const ['Bundle Explorer', 'Next Bundle'],
+                activeIndex: _tab,
+                onSelect: (index) => setState(() => _tab = index),
+              ),
+            ),
             const SizedBox(height: SailStyleValues.padding12),
             if (fill) Expanded(child: body) else body,
           ],
@@ -130,197 +50,271 @@ class _WithdrawalsTabState extends State<WithdrawalsTab> {
   }
 }
 
-class _SummaryPanel extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final List<Widget> stats;
-  final VoidCallback onHistory;
+class _BundleExplorer extends StatefulWidget {
+  final WithdrawalsModel model;
+  final bool fill;
 
-  const _SummaryPanel({required this.title, required this.subtitle, required this.stats, required this.onHistory});
+  const _BundleExplorer({required this.model, required this.fill});
+
+  @override
+  State<_BundleExplorer> createState() => _BundleExplorerState();
+}
+
+class _BundleExplorerState extends State<_BundleExplorer> {
+  final TextEditingController _search = TextEditingController();
+  String? _shownHash;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _openHistory() {
+    // The dialog must not hold the button in its loading state while it is open.
+    unawaited(
+      showBundleHistory(context, widget.model).then((m6id) {
+        if (m6id != null && mounted) {
+          widget.model.open(txidOrder(m6id));
+        }
+      }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final model = widget.model;
+    final shown = model.shown;
+    // The field shows the hash of the shown bundle, as in the Qt wallet. Typed text stays until the bundle changes.
+    final hash = shown != null ? txidOrder(shown.m6id) : (model.following ? '' : model.opened ?? '');
+    if (hash != _shownHash) {
+      _shownHash = hash;
+      _search.text = hash;
+    }
+
+    final search = SailTextField(
+      controller: _search,
+      hintText: 'Enter a withdrawal bundle hash and press enter',
+      onSubmitted: model.open,
+    );
+    final follow = SailCheckbox(
+      label: 'Automatically update to latest',
+      value: model.following,
+      onChanged: model.setFollowing,
+    );
+    final history = SailButton(
+      label: 'Bundle History',
+      variant: ButtonVariant.outline,
+      onPressed: () async => _openHistory(),
+    );
+    final bar = SailStyleValues.phoneLayout(context)
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              search,
+              const SizedBox(height: SailStyleValues.padding08),
+              Row(children: [follow, const Spacer(), history]),
+            ],
+          )
+        : Row(
+            children: [
+              Expanded(child: search),
+              const SizedBox(width: SailStyleValues.padding16),
+              follow,
+              const SizedBox(width: SailStyleValues.padding16),
+              history,
+            ],
+          );
+
+    final contents = shown == null ? null : model.contentsOf(shown.m6id);
+    final contentsError = shown == null ? null : model.contentsErrorOf(shown.m6id);
+    final table = _WithdrawalTable(
+      title: 'Withdrawals bundled',
+      error: contentsError,
+      rows: contents?.withdrawals ?? const [],
+      emptyPlaceholder: shown == null
+          ? _absent(model)
+          : contents == null && contentsError == null
+          ? 'Reading the withdrawals'
+          : 'No withdrawals in the bundle',
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        bar,
+        const SizedBox(height: SailStyleValues.padding12),
+        _BundleFigures(bundle: shown, contents: contents),
+        const SizedBox(height: SailStyleValues.padding12),
+        if (widget.fill) Expanded(child: table) else SizedBox(height: 320, child: table),
+      ],
+    );
+  }
+
+  String _absent(WithdrawalsModel model) {
+    final history = model.history;
+    if (history.error != null) {
+      return history.error!;
+    }
+    if (!history.loaded) {
+      return 'Reading the bundle history';
+    }
+    return model.following ? 'None yet. Waiting for withdrawals.' : 'No bundle in the history has this hash';
+  }
+}
+
+/// The facts of one bundle, as the Qt wallet shows them above its withdrawals.
+class _BundleFigures extends StatelessWidget {
+  final BundleRecord? bundle;
+  final pb.WithdrawalBundle? contents;
+
+  const _BundleFigures({required this.bundle, required this.contents});
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final heading = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SailText.primary15(title, bold: true),
-        SailText.secondary13(subtitle),
-      ],
-    );
-    final figures = Wrap(spacing: 40, runSpacing: SailStyleValues.padding08, children: stats);
-    final history = SailButton(
-      label: 'Bundle history',
-      variant: ButtonVariant.outline,
-      onPressed: () async => onHistory(),
-    );
+    final bundle = this.bundle;
+    final contents = this.contents;
+    final known = contents != null && contents.present;
+    final payout = bundle == null ? null : _readPayout(bundle, contents);
+    String figure(String Function() read) => known ? read() : '—';
     return DecoratedBox(
       decoration: theme.chrome.panel(theme.colors),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: SailStyleValues.phoneLayout(context)
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  heading,
-                  const SizedBox(height: SailStyleValues.padding12),
-                  figures,
-                  const SizedBox(height: SailStyleValues.padding12),
-                  history,
-                ],
-              )
-            : Row(
-                children: [
-                  Expanded(child: heading),
-                  const SizedBox(width: SailStyleValues.padding16),
-                  figures,
-                  const SizedBox(width: SailStyleValues.padding16),
-                  history,
-                ],
-              ),
+        child: Wrap(
+          spacing: 40,
+          runSpacing: SailStyleValues.padding12,
+          children: [
+            SailStat(label: 'Height created', value: bundle == null ? '—' : '${bundle.height}'),
+            SailStat(label: 'Withdrawals', value: payout?.count ?? '—'),
+            SailStat(label: 'Mainchain status', value: bundle == null ? '—' : bundleStatusLabel(bundle.status)),
+            SailStat(
+              label: 'Total mainchain fees',
+              value: figure(() => explorerAmount(context, contents!.totalMainFeesSats.toInt())),
+            ),
+            SailStat(label: 'Total transaction size', value: figure(() => '${contents!.totalWeight} wBytes')),
+            SailStat(label: 'Total withdrawal amount', value: payout?.total(context) ?? '—'),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _BundleSummary extends StatelessWidget {
-  final pb.GetWithdrawalsResponse state;
-  final BundleRecord? voting;
-  final String? votingError;
-  final VoidCallback onHistory;
-
-  const _BundleSummary({required this.state, required this.voting, required this.votingError, required this.onHistory});
-
-  @override
-  Widget build(BuildContext context) {
-    final bundle = state.bundle;
-    final voting = this.voting;
-    final failed = state.lastFailedHeight == 0 ? '—' : 'Height ${state.lastFailedHeight}';
-    final subtitle = voting != null && votingError != null
-        ? 'Bundle ${txidOrder(voting.m6id)} waits for mainchain votes. Cannot read its withdrawals: $votingError'
-        : voting != null && bundle.present
-        ? '${bundle.withdrawals.length} withdrawals, submitted at mainchain height ${voting.height}, waiting for votes'
-        : !bundle.present
-        ? 'The chain proposes none'
-        : bundle.heightCreated != 0
-        ? '${bundle.withdrawals.length} withdrawals, pending since height ${bundle.heightCreated}'
-        : '${bundle.withdrawals.length} withdrawals pending';
-    return _SummaryPanel(
-      title: 'The bundle now',
-      subtitle: subtitle,
-      onHistory: onHistory,
-      stats: [
-        if (bundle.present) ...[
-          SailStat(label: 'Total amount', value: '${bundle.totalValueSats} sats'),
-          SailStat(label: 'Total mainchain fees', value: '${bundle.totalMainFeesSats} sats'),
-          SailStat(label: 'Bundle weight', value: '${bundle.totalWeight} / ${bundle.maxWeight}'),
-        ],
-        SailStat(label: 'Last failed bundle', value: failed),
-      ],
-    );
-  }
-}
-
-/// The facts the mainchain holds on one bundle a reader looked up by hash, and its withdrawals.
-class _PastBundle extends StatefulWidget {
+class _NextBundle extends StatelessWidget {
   final WithdrawalsModel model;
-  final String m6id;
   final bool fill;
-  final VoidCallback onHistory;
 
-  const _PastBundle({required this.model, required this.m6id, required this.fill, required this.onHistory});
+  const _NextBundle({required this.model, required this.fill});
 
-  @override
-  State<_PastBundle> createState() => _PastBundleState();
-}
-
-class _PastBundleState extends State<_PastBundle> {
-  String? _read;
-  pb.WithdrawalBundle? _bundle;
-  String? _error;
-
-  void _load(String m6id) {
-    if (_read == m6id) {
-      return;
+  List<pb.Withdrawal> _rows(pb.WithdrawalBundle bundle) {
+    if (!model.mineOnly) {
+      return bundle.withdrawals;
     }
-    _read = m6id;
-    _bundle = null;
-    _error = null;
-    widget.model
-        .readBundle(m6id)
-        .then(
-          (bundle) {
-            if (mounted && _read == m6id) {
-              setState(() => _bundle = bundle);
-            }
-          },
-          onError: (Object e) {
-            if (mounted && _read == m6id) {
-              setState(() => _error = e.toString());
-            }
-          },
-        );
+    final left = <String, int>{};
+    for (final key in model.mine) {
+      left[key] = (left[key] ?? 0) + 1;
+    }
+    final out = <pb.Withdrawal>[];
+    for (final row in bundle.withdrawals) {
+      final key = withdrawalKey(row.mainAddress, row.valueSats.toInt(), row.mainFeeSats.toInt());
+      final count = left[key] ?? 0;
+      if (count > 0) {
+        left[key] = count - 1;
+        out.add(row);
+      }
+    }
+    return out;
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: widget.model.history,
-      builder: (context, _) {
-        final history = widget.model.history;
-        final record = history.find(widget.m6id);
-        if (record == null) {
-          final subtitle = history.error != null
-              ? history.error!
-              : history.loaded
-              ? 'No bundle in the history has this hash'
-              : 'Reading the bundle history';
-          return Align(
-            alignment: Alignment.topCenter,
-            child: _SummaryPanel(
-              title: 'Bundle not found',
-              subtitle: subtitle,
-              stats: const [],
-              onHistory: widget.onHistory,
-            ),
-          );
-        }
-        _load(record.m6id);
-        final bundle = _bundle;
-        final payout = _readPayout(record, bundle);
-        final summary = _SummaryPanel(
-          title: 'Bundle',
-          subtitle: txidOrder(record.m6id),
-          onHistory: widget.onHistory,
-          stats: [
-            SailStat(label: 'Height created', value: '${record.height}'),
-            SailStat(label: 'Mainchain status', value: bundleStatusLabel(record.status)),
-            SailStat(label: 'Withdrawals', value: payout.count),
-            SailStat(label: 'Total amount', value: payout.total(context)),
-          ],
-        );
-        final Widget table = bundle != null
-            ? _BundleTable(model: widget.model, bundle: bundle, mineFilter: false)
-            : SailCard(
-                title: 'In this bundle',
-                subtitle: _error ?? 'Reading the withdrawals',
-                child: const SizedBox(height: 40),
-              );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            summary,
-            const SizedBox(height: SailStyleValues.padding12),
-            if (widget.fill && bundle != null)
-              Expanded(child: table)
-            else if (bundle != null)
-              SizedBox(height: 320, child: table)
-            else
-              table,
-          ],
-        );
-      },
+    final next = model.next?.bundle;
+    final rows = next == null || !next.present ? const <pb.Withdrawal>[] : _rows(next);
+    final table = _WithdrawalTable(
+      title: 'Candidate withdrawals',
+      subtitle: SailStyleValues.phoneLayout(context)
+          ? null
+          : 'Sorted by mainchain fee. Each withdrawal uses $withdrawalOutputWeight mainchain wBytes.',
+      headerEnd: SailCheckbox(label: 'Mine only', value: model.mineOnly, onChanged: model.setMineOnly),
+      error: model.nextError ?? (model.mineOnly ? model.mineError : null),
+      rows: rows,
+      maxWeight: next?.maxWeight,
+      emptyPlaceholder: model.next == null && model.nextError == null
+          ? 'Reading the next bundle'
+          : model.mineOnly && next != null && next.present
+          ? 'None of your withdrawals is in the next bundle'
+          : 'Waiting for withdrawals.',
+    );
+    return fill ? table : SizedBox(height: 360, child: table);
+  }
+}
+
+/// The withdrawals of one bundle. With [maxWeight], a last column shows the bundle weight after each row.
+class _WithdrawalTable extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Widget? headerEnd;
+  final String? error;
+  final List<pb.Withdrawal> rows;
+  final int? maxWeight;
+  final String emptyPlaceholder;
+
+  const _WithdrawalTable({
+    required this.title,
+    this.subtitle,
+    this.headerEnd,
+    this.error,
+    required this.rows,
+    this.maxWeight,
+    required this.emptyPlaceholder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final maxWeight = this.maxWeight;
+    return SailCard(
+      title: title,
+      subtitle: subtitle,
+      widgetHeaderEnd: headerEnd,
+      error: error,
+      bottomPadding: false,
+      child: SailTable(
+        getRowId: (index) => '${rows[index].mainAddress}:$index',
+        headerBuilder: (context) => [
+          const SailTableHeaderCell(name: 'Amount', alignment: Alignment.centerRight),
+          const SailTableHeaderCell(name: 'Mainchain fee', alignment: Alignment.centerRight),
+          const SailTableHeaderCell(name: 'Destination'),
+          if (maxWeight != null) const SailTableHeaderCell(name: 'Bundle weight', alignment: Alignment.centerRight),
+        ],
+        rowBuilder: (context, index, selected) {
+          final row = rows[index];
+          return [
+            SailTableCell(value: explorerAmount(context, row.valueSats.toInt()), alignment: Alignment.centerRight),
+            SailTableCell(value: explorerAmount(context, row.mainFeeSats.toInt()), alignment: Alignment.centerRight),
+            SailTableCell(value: row.mainAddress, monospace: true),
+            if (maxWeight != null)
+              SailTableCell(
+                value: '${row.cumulativeWeight} / $maxWeight',
+                alignment: Alignment.centerRight,
+                textColor: row.cumulativeWeight > maxWeight ? theme.colors.error : null,
+              ),
+          ];
+        },
+        rowCount: rows.length,
+        contextMenuItems: (rowId) => [
+          SailMenuItem(
+            onSelected: () async {
+              final address = rowId.substring(0, rowId.lastIndexOf(':'));
+              await Clipboard.setData(ClipboardData(text: address));
+            },
+            child: SailText.primary12('Copy address'),
+          ),
+        ],
+        emptyPlaceholder: emptyPlaceholder,
+      ),
     );
   }
 }
@@ -352,7 +346,7 @@ _PayoutText _readPayout(BundleRecord bundle, [pb.WithdrawalBundle? contents]) {
 }
 
 String bundleStatusLabel(BundleStatus status) => switch (status) {
-  BundleStatus.pending => 'Pending',
+  BundleStatus.pending => 'Waiting for votes',
   BundleStatus.paidOut => 'Paid out',
   BundleStatus.failed => 'Failed',
 };
@@ -364,29 +358,30 @@ SailStatusTone _tone(BundleStatus status) => switch (status) {
 };
 
 /// Shows every bundle the mainchain saw for this sidechain. Returns the hash of the row a reader clicked.
-Future<String?> showBundleHistory(BuildContext context, WithdrawalHistoryProvider history) {
+Future<String?> showBundleHistory(BuildContext context, WithdrawalsModel model) {
   return showThemedDialog<String>(
     context: context,
-    builder: (context) => BundleHistoryDialog(history: history),
+    builder: (context) => BundleHistoryDialog(model: model),
   );
 }
 
 class BundleHistoryDialog extends StatelessWidget {
-  final WithdrawalHistoryProvider history;
+  final WithdrawalsModel model;
 
-  const BundleHistoryDialog({super.key, required this.history});
+  const BundleHistoryDialog({super.key, required this.model});
 
   @override
   Widget build(BuildContext context) {
     return SailModal(
       constraints: const BoxConstraints(maxWidth: 900),
       child: ListenableBuilder(
-        listenable: history,
+        listenable: model,
         builder: (context, _) {
+          final history = model.history;
           final rows = history.bundles.reversed.toList();
           return SailCard(
-            title: 'Sidechain Withdrawal History',
-            subtitle: 'A click on a row opens the bundle in the Withdrawal Explorer.',
+            title: 'Withdrawal Bundle History',
+            subtitle: 'A click on a row opens the bundle in Bundle Explorer.',
             error: history.error,
             withCloseButton: true,
             bottomPadding: false,
@@ -396,27 +391,25 @@ class BundleHistoryDialog extends StatelessWidget {
                 shrinkWrap: true,
                 getRowId: (index) => rows[index].m6id,
                 headerBuilder: (context) => const [
-                  SailTableHeaderCell(name: 'Bundle hash'),
+                  SailTableHeaderCell(name: 'Mainchain block #', alignment: Alignment.centerRight),
+                  SailTableHeaderCell(name: 'Hash'),
+                  SailTableHeaderCell(name: 'Amount', alignment: Alignment.centerRight),
                   SailTableHeaderCell(name: 'Status'),
-                  SailTableHeaderCell(name: 'Height', alignment: Alignment.centerRight),
-                  SailTableHeaderCell(name: 'Withdrawals', alignment: Alignment.centerRight),
-                  SailTableHeaderCell(name: 'Total amount', alignment: Alignment.centerRight),
                 ],
                 rowBuilder: (context, index, selected) {
                   final row = rows[index];
                   final hash = txidOrder(row.m6id);
-                  final payout = _readPayout(row);
+                  final payout = _readPayout(row, model.contentsOf(row.m6id));
                   return [
+                    SailTableCell(value: '${row.height}', alignment: Alignment.centerRight),
                     SailTableCell(value: shortenId(hash), copyValue: hash, monospace: true),
+                    SailTableCell(value: payout.total(context), alignment: Alignment.centerRight),
                     SailTableCell(
                       value: bundleStatusLabel(row.status),
                       hugContent: true,
                       leadingWidth: 13,
                       child: ExplorerStatus(label: bundleStatusLabel(row.status), tone: _tone(row.status)),
                     ),
-                    SailTableCell(value: '${row.height}', alignment: Alignment.centerRight),
-                    SailTableCell(value: payout.count, alignment: Alignment.centerRight),
-                    SailTableCell(value: payout.total(context), alignment: Alignment.centerRight),
                   ];
                 },
                 rowCount: rows.length,
@@ -426,95 +419,6 @@ class BundleHistoryDialog extends StatelessWidget {
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _BundleTable extends StatelessWidget {
-  final WithdrawalsModel model;
-  final pb.WithdrawalBundle bundle;
-
-  /// False hides the Mine only toggle. [WithdrawalsModel.mine] holds the matches of the live bundle only.
-  final bool mineFilter;
-
-  const _BundleTable({required this.model, required this.bundle, this.mineFilter = true});
-
-  bool get _mineOnly => mineFilter && model.mineOnly;
-
-  List<pb.Withdrawal> _rows() {
-    if (!_mineOnly) {
-      return bundle.withdrawals;
-    }
-    final left = <String, int>{};
-    for (final key in model.mine) {
-      left[key] = (left[key] ?? 0) + 1;
-    }
-    final out = <pb.Withdrawal>[];
-    for (final row in bundle.withdrawals) {
-      final key = withdrawalKey(row.mainAddress, row.valueSats.toInt(), row.mainFeeSats.toInt());
-      final count = left[key] ?? 0;
-      if (count > 0) {
-        left[key] = count - 1;
-        out.add(row);
-      }
-    }
-    return out;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
-    final rows = _rows();
-    final mineError = _mineOnly ? model.mineError : null;
-    return SailCard(
-      title: 'In this bundle',
-      widgetHeaderEnd: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (!SailStyleValues.phoneLayout(context)) ...[
-            SailText.secondary13(
-              'Sorted by mainchain fee. Each withdrawal uses $withdrawalOutputWeight mainchain wBytes.',
-            ),
-            const SizedBox(width: SailStyleValues.padding16),
-          ],
-          if (mineFilter) SailToggle(label: 'Mine only', value: model.mineOnly, onChanged: model.setMineOnly),
-        ],
-      ),
-      error: mineError,
-      bottomPadding: false,
-      child: SailTable(
-        getRowId: (index) => '${rows[index].mainAddress}:$index',
-        headerBuilder: (context) => const [
-          SailTableHeaderCell(name: 'Amount', alignment: Alignment.centerRight),
-          SailTableHeaderCell(name: 'Mainchain fee', alignment: Alignment.centerRight),
-          SailTableHeaderCell(name: 'Destination address'),
-          SailTableHeaderCell(name: 'Bundle weight', alignment: Alignment.centerRight),
-        ],
-        rowBuilder: (context, index, selected) {
-          final row = rows[index];
-          return [
-            SailTableCell(value: explorerAmount(context, row.valueSats.toInt()), alignment: Alignment.centerRight),
-            SailTableCell(value: explorerAmount(context, row.mainFeeSats.toInt()), alignment: Alignment.centerRight),
-            SailTableCell(value: row.mainAddress, monospace: true),
-            SailTableCell(
-              value: '${row.cumulativeWeight} / ${bundle.maxWeight}',
-              alignment: Alignment.centerRight,
-              textColor: row.cumulativeWeight > bundle.maxWeight ? theme.colors.error : null,
-            ),
-          ];
-        },
-        rowCount: rows.length,
-        contextMenuItems: (rowId) => [
-          SailMenuItem(
-            onSelected: () async {
-              final address = rowId.substring(0, rowId.lastIndexOf(':'));
-              await Clipboard.setData(ClipboardData(text: address));
-            },
-            child: SailText.primary12('Copy address'),
-          ),
-        ],
-        emptyPlaceholder: _mineOnly ? 'None of your withdrawals is in the bundle' : 'No withdrawals in the bundle',
       ),
     );
   }
