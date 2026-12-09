@@ -287,7 +287,7 @@ class LatestTransactionTable extends StatefulWidget {
 }
 
 class _LatestTransactionTableState extends State<LatestTransactionTable> {
-  String sortColumn = 'time';
+  String sortColumn = 'height';
   bool sortAscending = false;
 
   void onSort(String column) {
@@ -297,12 +297,15 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
     });
   }
 
+  /// A mempool transaction is newer than each confirmed one.
+  static int _height(RecentTransaction tx) => tx.hasConfirmedInBlock() ? tx.confirmedInBlock : 1 << 32;
+
   int compare(RecentTransaction a, RecentTransaction b) {
     final result = switch (sortColumn) {
       'fee' => a.feeSats.compareTo(b.feeSats),
       'txid' => a.txid.compareTo(b.txid),
       'size' => a.virtualSize.compareTo(b.virtualSize),
-      'height' => a.confirmedInBlock.compareTo(b.confirmedInBlock),
+      'height' => _height(a).compareTo(_height(b)),
       _ => a.time.toDateTime().compareTo(b.time.toDateTime()),
     };
     return sortAscending ? result : -result;
@@ -310,7 +313,7 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
 
   @override
   Widget build(BuildContext context) {
-    final entries = [...widget.entries]..sort(compare);
+    final entries = sortedInChainOrder(widget.entries, compare);
     final phone = SailStyleValues.phoneLayout(context);
     return SailTable(
       getRowId: (index) => entries[index].txid,
@@ -364,6 +367,17 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
 
 const _transactionColumns = ['time', 'fee', 'txid', 'size', 'height'];
 
+/// Sorts [rows] by [compare]. Equal rows keep the chain order of the server.
+@visibleForTesting
+List<T> sortedInChainOrder<T>(List<T> rows, int Function(T a, T b) compare) {
+  final indexed = rows.indexed.toList()
+    ..sort((a, b) {
+      final result = compare(a.$2, b.$2);
+      return result != 0 ? result : a.$1.compareTo(b.$1);
+    });
+  return [for (final (_, row) in indexed) row];
+}
+
 const _blockColumns = ['time', 'height', 'hash', 'pool'];
 
 class LatestBlocksTable extends StatefulWidget {
@@ -379,7 +393,7 @@ class LatestBlocksTable extends StatefulWidget {
 }
 
 class _LatestBlocksTableState extends State<LatestBlocksTable> {
-  String sortColumn = 'time';
+  String sortColumn = 'height';
   bool sortAscending = false;
 
   void onSort(String column) {
@@ -401,7 +415,7 @@ class _LatestBlocksTableState extends State<LatestBlocksTable> {
 
   @override
   Widget build(BuildContext context) {
-    final blocks = [...widget.blocks]..sort(compare);
+    final blocks = sortedInChainOrder(widget.blocks, compare);
     return SailTable(
       getRowId: (index) => blocks[index].hash,
       phoneColumns: const [0, 1, 3],
