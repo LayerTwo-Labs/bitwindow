@@ -118,44 +118,6 @@ class SendTab extends ViewModelWidget<SendPageViewModel> {
   }
 }
 
-/// Builds the unsigned PSBT, signs it with [signer], then broadcasts.
-Future<void> _externalSign(BuildContext context, SendPageViewModel viewModel, PsbtSigner signer) async {
-  final walletId = GetIt.I<WalletReaderProvider>().activeWalletId;
-  if (walletId == null) {
-    return;
-  }
-  viewModel.setSendError(null);
-  final plan = await viewModel.askReplayProtect(context);
-  if (plan == null || !context.mounted) {
-    return;
-  }
-  final psbt = await viewModel.buildUnsignedPsbtForAirgap(context, allowReplay: plan.allowReplay);
-  if (psbt == null || !context.mounted) {
-    return;
-  }
-  try {
-    final txid = await signAndBroadcast(
-      context,
-      walletId: walletId,
-      unsignedPsbtBase64: psbt,
-      signer: signer,
-    );
-    if (txid == null) {
-      return;
-    }
-    if (plan.risky && plan.allowReplay) {
-      GetIt.I<ForkProvider>().rememberUnprotectedSend(txid);
-    }
-    if (!context.mounted) {
-      return;
-    }
-    showSailToast(context, 'Transaction broadcast', variant: SailToastVariant.success);
-    await viewModel.onAirgapBroadcast();
-  } catch (e) {
-    viewModel.setSendError('Failed to broadcast: ${errorReason(e)}');
-  }
-}
-
 const double sendWideLayoutMinWidth = 1000;
 const double sendSideColumnWidth = SailSidePanel.width;
 
@@ -743,11 +705,10 @@ class SummaryCard extends ViewModelWidget<SendPageViewModel> {
           : () async => unawaited(viewModel.createTransaction(context)),
       onCancel: viewModel.cancelCreate,
       onClear: viewModel.clearAll,
-      onAirgap: oneKey ? () => _externalSign(context, viewModel, AirgapPsbtSigner()) : null,
+      onAirgap: oneKey ? () => viewModel.signExternally(context, AirgapPsbtSigner()) : null,
       deviceType: oneKey && viewModel.isHardwareWallet ? viewModel.hardwareDeviceType : null,
-      onDevice: () => _externalSign(
+      onDevice: () => viewModel.signExternally(
         context,
-        viewModel,
         HwiPsbtSigner(
           wmpb.HardwareDeviceSelector(
             type: viewModel.hardwareDeviceType,
@@ -1623,10 +1584,15 @@ class SendPageViewModel extends BaseViewModel {
     } finally {
       setBusy(false);
       notifyListeners();
-      await transactionsProvider.fetch();
-      await addressBookProvider.fetch();
-      await balanceProvider.fetch();
+      await _readWallet();
     }
+  }
+
+  /// Reads the coins, the address book and the balance again after a send.
+  Future<void> _readWallet() async {
+    await transactionsProvider.fetch();
+    await addressBookProvider.fetch();
+    await balanceProvider.fetch();
   }
 
   /// True while [createTransaction] builds, signs, and saves.
@@ -1753,10 +1719,39 @@ class SendPageViewModel extends BaseViewModel {
     }
   }
 
-  Future<void> onAirgapBroadcast() async {
-    await transactionsProvider.fetch();
-    await addressBookProvider.fetch();
-    await balanceProvider.fetch();
+  /// Builds the send, lets [signer] sign it, and broadcasts it. A broadcast clears the form, as a send does.
+  Future<void> signExternally(BuildContext context, PsbtSigner signer) async {
+    final walletId = activeWalletId;
+    if (walletId == null) {
+      return;
+    }
+    setSendError(null);
+    final plan = await askReplayProtect(context);
+    if (plan == null || !context.mounted) {
+      return;
+    }
+    final psbt = await buildUnsignedPsbtForAirgap(context, allowReplay: plan.allowReplay);
+    if (psbt == null || !context.mounted) {
+      return;
+    }
+    final String? txid;
+    try {
+      txid = await signAndBroadcast(context, walletId: walletId, unsignedPsbtBase64: psbt, signer: signer);
+    } catch (e) {
+      setSendError('Failed to broadcast: ${errorReason(e)}');
+      return;
+    }
+    if (txid == null) {
+      return;
+    }
+    if (plan.risky && plan.allowReplay) {
+      GetIt.I<ForkProvider>().rememberUnprotectedSend(txid);
+    }
+    if (context.mounted) {
+      showSailToast(context, 'Transaction broadcast', variant: SailToastVariant.success);
+    }
+    await clearAll();
+    await _readWallet();
   }
 
   Future<void> clearAll() async {
