@@ -334,16 +334,16 @@ void main() {
 
     expect(find.text('Sidechain Withdrawal History'), findsOneWidget);
     expect(find.text('A click on a row opens the bundle in the Withdrawal Explorer.'), findsOneWidget);
-    for (final column in ['Bundle hash', 'Height created', 'Withdrawals', 'Mainchain status']) {
-      expect(find.text(column), findsOneWidget);
+    for (final column in ['Bundle hash', 'Status', 'Height', 'Withdrawals', 'Total amount']) {
+      expect(find.descendant(of: find.byType(BundleHistoryDialog), matching: find.text(column)), findsOneWidget);
     }
     expect(find.text('Paid out'), findsOneWidget);
     expect(find.text('Failed'), findsOneWidget);
     expect(find.text('Pending'), findsOneWidget);
     expect(find.byType(SailStatusDot), findsNWidgets(3));
     expect(
-      tester.getTopLeft(find.text(txidOrder(_pending))).dy,
-      lessThan(tester.getTopLeft(find.text(txidOrder(_paid))).dy),
+      tester.getTopLeft(find.text(shortenId(txidOrder(_pending)))).dy,
+      lessThan(tester.getTopLeft(find.text(shortenId(txidOrder(_paid)))).dy),
     );
   });
 
@@ -352,7 +352,7 @@ void main() {
 
     await tester.tap(_button('Bundle history'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(txidOrder(_paid)));
+    await tester.tap(find.text(shortenId(txidOrder(_paid))));
     await tester.pumpAndSettle();
 
     expect(find.text('Sidechain Withdrawal History'), findsNothing);
@@ -361,6 +361,32 @@ void main() {
     expect(find.text('974100'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('The bundle now'), findsNothing);
+  });
+
+  // A pending bundle has no payout transaction yet, so its withdrawals come from the node.
+  testWidgets('a looked-up pending bundle lists its withdrawals from the node', (tester) async {
+    await _pump(tester);
+
+    await tester.enterText(find.byType(TextField), txidOrder(_pending));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.text('In this bundle'), findsOneWidget);
+    expect(find.text('bc1qvoted'), findsOneWidget);
+    expect(find.text('Mine only'), findsNothing);
+    expect(find.text('1'), findsOneWidget);
+  });
+
+  // The heading column took the full page height and pushed the figures to its middle.
+  testWidgets('the panel of a looked-up bundle keeps its figures next to the title', (tester) async {
+    await _pump(tester);
+
+    await tester.enterText(find.byType(TextField), txidOrder(_paid));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    final title = tester.getTopLeft(find.text('Bundle')).dy;
+    expect(tester.getTopLeft(find.text('Height created')).dy - title, lessThan(40));
   });
 
   testWidgets('enter on a known hash opens the bundle, and the checkbox goes back to the newest', (tester) async {

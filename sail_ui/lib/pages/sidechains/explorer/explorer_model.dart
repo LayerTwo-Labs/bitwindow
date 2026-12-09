@@ -259,6 +259,12 @@ class WithdrawalsModel extends BaseViewModel {
     }
   }
 
+  /// The withdrawals of the bundle with [m6id], in the byte order the enforcer uses.
+  Future<pb.WithdrawalBundle> readBundle(String m6id) async {
+    final res = await _orchestrator.explorer.getWithdrawals(chain, m6id: m6id);
+    return res.bundle;
+  }
+
   Future<void> refresh() async {
     if (_reading || !following) {
       return;
