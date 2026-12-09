@@ -144,6 +144,7 @@ class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
 
 late _FakeAddressBook _book;
 late _FakeTransactions _transactions;
+late _FakeWalletReader _reader;
 
 Future<void> _pumpReceiveTab(WidgetTester tester) async {
   addTearDown(() async {
@@ -156,7 +157,8 @@ Future<void> _pumpReceiveTab(WidgetTester tester) async {
   GetIt.I.registerSingleton<AddressBookProvider>(_book);
   GetIt.I.registerSingleton<HDWalletProvider>(_FakeHDWallet());
   GetIt.I.registerSingleton<TransactionProvider>(_transactions);
-  GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
+  _reader = _FakeWalletReader();
+  GetIt.I.registerSingleton<WalletReaderProvider>(_reader);
   GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
   GetIt.I.registerSingleton<BitcoinConfProvider>(_FakeConf());
 
@@ -344,6 +346,40 @@ void main() {
     expect(input('Amount').controller!.text, '');
     expect(input('Message').controller!.text, '');
     expect(input('Label').controller!.text, 'Old invoice');
+    expect(_book.saved.map((e) => '${e.address}=${e.label}'), ['$_second=Old invoice', '$_first=Invoice 42']);
+  });
+
+  testWidgets('a payment that moves the address saves the typed label on the paid address', (tester) async {
+    await _pumpReceiveTab(tester);
+
+    await _enter(tester, 'Label', ' Invoice 42 ');
+    _transactions.moveTo(_second);
+    await tester.pump();
+
+    expect(_book.saved.map((e) => '${e.address}=${e.label}'), ['$_first=Invoice 42']);
+    expect(_qrData(tester), _second);
+  });
+
+  testWidgets('a failed save of the label of the paid address shows the error', (tester) async {
+    await _pumpReceiveTab(tester);
+    _book.failWith = 'bitwindowd down';
+
+    await _enter(tester, 'Label', 'Invoice 42');
+    _transactions.moveTo(_second);
+    await tester.pump();
+
+    expect(find.textContaining('Could not save the label: Exception: bitwindowd down'), findsOneWidget);
+  });
+
+  testWidgets('a wallet switch does not save the typed label in the other wallet', (tester) async {
+    await _pumpReceiveTab(tester);
+
+    await _enter(tester, 'Label', 'Invoice 42');
+    _reader.activeWalletId = 'wallet-2';
+    _transactions.moveTo(_second);
+    await tester.pump();
+
+    expect(_book.saved, isEmpty);
   });
 
   testWidgets('a saved label that loads later fills the label field', (tester) async {
