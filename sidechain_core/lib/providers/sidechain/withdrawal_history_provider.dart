@@ -431,6 +431,7 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
   String? error;
   Timer? _timer;
   bool _reading = false;
+  bool _disposed = false;
 
   WithdrawalHistoryProvider({ValidatorServiceClient Function()? validator, int Function()? slot})
     : _validator = validator ?? (() => GetIt.I.get<EnforcerRPC>().validator),
@@ -513,6 +514,9 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
     _reading = true;
     try {
       final next = await readWithdrawalHistory(_validator(), _slot(), _cache);
+      if (_disposed) {
+        return;
+      }
       final changed = !identical(next, _cache) || error != null;
       _cache = next;
       error = null;
@@ -520,6 +524,9 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
         notifyListeners();
       }
     } catch (e) {
+      if (_disposed) {
+        return;
+      }
       error = e.toString();
       notifyListeners();
     } finally {
@@ -529,6 +536,7 @@ class WithdrawalHistoryProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _timer?.cancel();
     super.dispose();
   }

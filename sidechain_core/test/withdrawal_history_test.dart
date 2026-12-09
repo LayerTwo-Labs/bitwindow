@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,6 +61,30 @@ WithdrawalBundleEvent _succeeded(String m6id) => WithdrawalBundleEvent(
     ),
   ),
 );
+
+/// A mainchain that answers each call with an error when [answer] completes.
+class _Held implements Transport {
+  final answer = Completer<void>();
+
+  @override
+  Future<UnaryResponse<I, O>> unary<I extends Object, O extends Object>(
+    Spec<I, O> spec,
+    I input, [
+    CallOptions? options,
+  ]) async {
+    await answer.future;
+    throw ConnectException(Code.unavailable, 'the enforcer stopped');
+  }
+
+  @override
+  Future<StreamResponse<I, O>> stream<I extends Object, O extends Object>(
+    Spec<I, O> spec,
+    Stream<I> input, [
+    CallOptions? options,
+  ]) {
+    throw UnimplementedError(spec.procedure);
+  }
+}
 
 /// A mainchain with one block per height, from the activation height up to [tip].
 class _Chain implements Transport {
@@ -375,5 +401,17 @@ void main() {
     test('an inactive slot is an error', () async {
       await expectLater(readWithdrawalHistory(validator, 3, null), throwsStateError);
     });
+  });
+
+  test('a read that ends after dispose leaves the provider alone', () async {
+    final held = _Held();
+    final provider = WithdrawalHistoryProvider(validator: () => ValidatorServiceClient(held), slot: () => _slot);
+    provider.addListener(() {});
+
+    provider.dispose();
+    held.answer.complete();
+    await pumpEventQueue();
+
+    expect(provider.error, isNull);
   });
 }
