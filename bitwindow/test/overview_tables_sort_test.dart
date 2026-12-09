@@ -57,11 +57,42 @@ void main() {
 
     await tester.tap(find.text('Height'));
     await tester.pumpAndSettle();
-    expect(rowOrder(tester, txids), ['tx-b', 'tx-a', 'tx-c']);
+    expect(rowOrder(tester, txids), ['tx-a', 'tx-c', 'tx-b']);
 
     await tester.tap(find.text('Height'));
     await tester.pumpAndSettle();
-    expect(rowOrder(tester, txids), ['tx-c', 'tx-a', 'tx-b']);
+    expect(rowOrder(tester, txids), ['tx-b', 'tx-c', 'tx-a']);
+  });
+
+  testWidgets('latest transactions start in chain order, mempool first', (tester) async {
+    RecentTransaction at(String txid, int height, int minute) =>
+        tx(txid, 100, height)..time = Timestamp.fromDateTime(DateTime.utc(2026, 11, 16, 16, minute));
+    // Block 102 has a header time ahead of its child and of the mempool.
+    final entries = [at('pending', 0, 10), at('tip-2', 103, 5), at('tip-1', 103, 5), at('parent', 102, 59)];
+    await tester.pumpSailPage(sized(LatestTransactionTable(entries: entries)));
+    await tester.pumpAndSettle();
+
+    expect(rowOrder(tester, ['pending', 'tip-1', 'tip-2', 'parent']), ['pending', 'tip-2', 'tip-1', 'parent']);
+  });
+
+  testWidgets('latest blocks start with the tip when header times are out of order', (tester) async {
+    Block at(int height, int minute) =>
+        block(height)..blockTime = Timestamp.fromDateTime(DateTime.utc(2026, 11, 16, 16, minute));
+    await tester.pumpSailPage(sized(LatestBlocksTable(blocks: [at(104, 12), at(103, 11), at(102, 59), at(101, 1)])));
+    await tester.pumpAndSettle();
+
+    expect(rowOrder(tester, ['hash101', 'hash102', 'hash103', 'hash104']), [
+      'hash104',
+      'hash103',
+      'hash102',
+      'hash101',
+    ]);
+  });
+
+  test('equal rows keep the order of the server', () {
+    final rows = List.generate(40, (i) => (key: i % 2, id: i));
+    final sorted = sortedInChainOrder(rows, (a, b) => a.key.compareTo(b.key));
+    expect(sorted.map((r) => r.id), [for (var i = 0; i < 40; i += 2) i, for (var i = 1; i < 40; i += 2) i]);
   });
 
   testWidgets('latest blocks keep the chosen sort when new data arrives', (tester) async {
