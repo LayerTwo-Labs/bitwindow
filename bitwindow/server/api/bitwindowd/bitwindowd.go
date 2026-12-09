@@ -1107,21 +1107,11 @@ func (s *Server) ListRecentTransactions(ctx context.Context, c *pb.ListRecentTra
 			})
 		}
 	}
-	transactions = append(transactions, confirmed[:min(count, int64(len(confirmed)))]...)
-
-	// Sort by time, newest first
-	slices.SortStableFunc(transactions, func(a, b *pb.RecentTransaction) int {
-		return cmp.Compare(b.Time.AsTime().Unix(), a.Time.AsTime().Unix())
-	})
-
-	// Limit to requested count
-	if count > int64(len(transactions)) {
-		count = int64(len(transactions))
-	}
-	transactions = transactions[:count]
-
+	// Chain order, not time order: a block header time can be hours ahead of
+	// its child and of the mempool, and would push newer transactions out.
+	transactions = append(transactions, confirmed...)
 	return &pb.ListRecentTransactionsResponse{
-		Transactions: transactions,
+		Transactions: transactions[:min(count, int64(len(transactions)))],
 	}, nil
 }
 

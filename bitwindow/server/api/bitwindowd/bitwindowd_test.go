@@ -2187,6 +2187,38 @@ func TestService_ListRecentTransactions(t *testing.T) {
 		assert.Equal(t, []uint32{3, 3}, mempool.counts())
 	})
 
+	t.Run("a parent block with a later header time keeps chain order", func(t *testing.T) {
+		t.Parallel()
+
+		ctrl := gomock.NewController(t)
+		mockBitcoind := mocks.NewMockBitcoinServiceClient(ctrl)
+		apitests.ExpectCoreWalletSetup(mockBitcoind)
+
+		mockBitcoind.EXPECT().
+			GetBlockchainInfo(gomock.Any(), gomock.Any()).
+			Return(connectv1.NewResponse(&corepb.GetBlockchainInfoResponse{Blocks: 8, BestBlockHash: "hash8"}), nil)
+
+		now := time.Now()
+		blocks := map[string]*corepb.GetBlockResponse{
+			"hash8": {Hash: "hash8", Height: 8, Time: timestamppb.New(now.Add(time.Minute)), PreviousBlockHash: "hash7",
+				Transactions: []*corepb.GetBlockResponse_Transaction{{Txid: "coinbase8"}, {Txid: "tip_tx", Vsize: 141, Fee: 0.00001}}},
+			"hash7": {Hash: "hash7", Height: 7, Time: timestamppb.New(now.Add(2 * time.Hour)),
+				Transactions: []*corepb.GetBlockResponse_Transaction{{Txid: "coinbase7"}, {Txid: "parent_tx1", Vsize: 141, Fee: 0.00001}, {Txid: "parent_tx2", Vsize: 141, Fee: 0.00001}}},
+		}
+		mockBitcoind.EXPECT().
+			GetBlock(gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, req *connectv1.Request[corepb.GetBlockRequest]) (*connectv1.Response[corepb.GetBlockResponse], error) {
+				return connectv1.NewResponse(blocks[req.Msg.Hash]), nil
+			}).AnyTimes()
+
+		mempool := &fakeMempool{txs: []*mempoolpb.Transaction{{Txid: "pending", Vsize: 150, FeeSats: 1000, Time: timestamppb.New(now)}}}
+		cli := v1connect.NewBitwindowdServiceClient(apitests.RPC(t, database.Test(t), apitests.WithBitcoind(mockBitcoind), apitests.WithMempool(mempool)))
+
+		resp, err := cli.ListRecentTransactions(t.Context(), &v1.ListRecentTransactionsRequest{Count: 3})
+		require.NoError(t, err)
+		assert.Equal(t, []string{"pending", "tip_tx", "parent_tx1"}, lo.Map(resp.Transactions, func(tx *v1.RecentTransaction, _ int) string { return tx.Txid }))
+	})
+
 	t.Run("a new tip reads only the new blocks", func(t *testing.T) {
 		t.Parallel()
 
