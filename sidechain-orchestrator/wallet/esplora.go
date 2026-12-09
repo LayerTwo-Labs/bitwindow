@@ -307,16 +307,22 @@ func (c *EsploraClient) get(ctx context.Context, path string, out interface{}) e
 }
 
 func (c *EsploraClient) do(ctx context.Context, method, path string, reqBody io.Reader) ([]byte, error) {
+	roots := c.BaseURLs()
+	attempts := c.maxAttempts
 	c.downMu.Lock()
-	if c.downErr != nil && time.Since(c.downAt) < c.downTTL {
-		reason := c.downErr.reason
-		c.downMu.Unlock()
-		return nil, newEsploraDownError(method, path, reason)
+	if c.downErr != nil {
+		if time.Since(c.downAt) < c.downTTL {
+			reason := c.downErr.reason
+			c.downMu.Unlock()
+			return nil, newEsploraDownError(method, path, reason)
+		}
+		// A full chain outlasts the read limit of the app, so a down source gets one try per server.
+		attempts = min(attempts, max(len(roots), 1))
 	}
 	c.downMu.Unlock()
 
 	gen := c.srcGen.Load()
-	body, err := c.doWith(ctx, c.BaseURLs(), c.maxAttempts, method, path, reqBody)
+	body, err := c.doWith(ctx, roots, attempts, method, path, reqBody)
 	var down *esploraDownError
 	c.downMu.Lock()
 	defer c.downMu.Unlock()
