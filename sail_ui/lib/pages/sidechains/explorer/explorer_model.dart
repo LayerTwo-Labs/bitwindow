@@ -195,16 +195,25 @@ class WithdrawalsModel extends BaseViewModel {
 
   String get chain => _sidechain.chain.registryKey;
 
-  /// True shows the newest bundle. False holds the bundle a reader opened.
-  bool following = true;
+  /// The hash of the bundle a reader selected, or null to show the leading bundle.
+  String? selected;
 
-  /// The hash a reader opened, as typed. Used while [following] is false.
-  String? opened;
+  /// The text that filters the bundle list by hash.
+  String filter = '';
 
-  /// The bundle that Bundle Explorer shows, or null when the history has none.
-  BundleRecord? get shown => following
-      ? (history.bundles.isEmpty ? null : history.bundles.last)
-      : (opened == null ? null : history.find(opened!));
+  /// The selected bundle, else the leading bundle, else the newest bundle.
+  BundleRecord? get shown {
+    final picked = selected == null ? null : history.find(selected!);
+    return picked ?? history.leading ?? history.bundles.lastOrNull;
+  }
+
+  /// The bundles that match [filter], newest first.
+  List<BundleRecord> get listed {
+    final wanted = filter.trim().toLowerCase();
+    return history.bundles.reversed
+        .where((b) => wanted.isEmpty || b.m6id.contains(wanted) || txidOrder(b.m6id).contains(wanted))
+        .toList();
+  }
 
   final Map<String, pb.WithdrawalBundle> _contents = {};
   final Map<String, String> _contentsErrors = {};
@@ -235,30 +244,27 @@ class WithdrawalsModel extends BaseViewModel {
   bool _reading = false;
 
   WithdrawalsModel() {
+    selected = history.takeRevealed();
     history.addListener(_historyChanged);
     unawaited(refresh());
     _timer = Timer.periodic(explorerRefreshInterval, (_) => refresh());
   }
 
   void _historyChanged() {
+    selected = history.takeRevealed() ?? selected;
     _readContents();
     notifyListeners();
   }
 
-  /// Opens the bundle with [hash] and stops the automatic update.
-  void open(String hash) {
-    opened = hash.trim();
-    following = false;
+  /// Shows the bundle with [m6id].
+  void select(String m6id) {
+    selected = m6id;
     _readContents();
     notifyListeners();
   }
 
-  void setFollowing(bool value) {
-    following = value;
-    if (value) {
-      opened = null;
-    }
-    _readContents();
+  void setFilter(String value) {
+    filter = value;
     notifyListeners();
   }
 

@@ -466,6 +466,9 @@ class _SidechainHomePageState extends State<SidechainHomePage> with WidgetsBindi
                                     }
                                   : null,
                               endWidgets: [
+                                LeadingBundleStatus(
+                                  onOpen: () => tabsRouter.setActiveIndex(tabIndex.withdrawalExplorer),
+                                ),
                                 ResetButton(
                                   onTap: () async {
                                     SidechainSettingsPage.setSection(1);
