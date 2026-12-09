@@ -621,7 +621,7 @@ class CoinNewsViewModel extends BaseViewModel {
   int get totalPages => (entries.length / pageSize).ceil().clamp(1, 9999);
 
   void setPage(int page) {
-    _currentPage = page;
+    _currentPage = page.clamp(1, totalPages);
     notifyListeners();
   }
 
@@ -645,11 +645,28 @@ class CoinNewsViewModel extends BaseViewModel {
   /// The topic for a new story: the one selected topic, or null when more topics are selected.
   String? get broadcastTopic => selectedTopicIds.length == 1 ? selectedTopicIds.single : null;
 
+  String _search = '';
+
   CoinNewsViewModel() {
-    _newsProvider.addListener(notifyListeners);
+    _newsProvider.addListener(_onNewsChanged);
     _loadSelectedTopics();
     _loadPageSize();
-    searchController.addListener(notifyListeners);
+    searchController.addListener(_onSearchChanged);
+  }
+
+  /// Keeps the page that the user sees, so a later story cannot move the table to another page.
+  void _onNewsChanged() {
+    _currentPage = currentPage;
+    notifyListeners();
+  }
+
+  void _onSearchChanged() {
+    if (searchController.text == _search) {
+      return;
+    }
+    _search = searchController.text;
+    _currentPage = 1;
+    notifyListeners();
   }
 
   Future<void> _loadSelectedTopics() async {
@@ -675,6 +692,7 @@ class CoinNewsViewModel extends BaseViewModel {
 
   Future<void> setSelectedTopics(List<String> topicIds) async {
     _selectedTopicIds = topicIds;
+    _currentPage = 1;
 
     await _settings.mergeValue(SelectedTopicsSetting(), (config) => config.copyWith(selectedTopics: topicIds));
 
@@ -704,8 +722,8 @@ class CoinNewsViewModel extends BaseViewModel {
 
   @override
   void dispose() {
-    _newsProvider.removeListener(notifyListeners);
-    searchController.removeListener(notifyListeners);
+    _newsProvider.removeListener(_onNewsChanged);
+    searchController.removeListener(_onSearchChanged);
     searchController.dispose();
     super.dispose();
   }
