@@ -136,11 +136,16 @@ func (h *MultisigLoungeHandler) ValidatePsbt(
 	if err != nil {
 		return &pb.ValidatePsbtResponse{Error: err.Error()}, nil
 	}
+	signed := make([]string, 0, len(res.SignedKeys))
+	for _, k := range res.SignedKeys {
+		signed = append(signed, group.Keys[k].Xpub)
+	}
 	return &pb.ValidatePsbtResponse{
 		HasSignatures:  res.HasSignatures,
 		SignatureCount: uint32(res.SignatureCount),
 		IsComplete:     res.IsComplete,
 		Finalizable:    res.Finalizable,
+		SignedXpubs:    signed,
 	}, nil
 }
 

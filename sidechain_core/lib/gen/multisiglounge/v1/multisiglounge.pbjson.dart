@@ -499,6 +499,7 @@ const ValidatePsbtResponse$json = {
     {'1': 'is_complete', '3': 3, '4': 1, '5': 8, '10': 'isComplete'},
     {'1': 'finalizable', '3': 4, '4': 1, '5': 8, '10': 'finalizable'},
     {'1': 'error', '3': 5, '4': 1, '5': 9, '10': 'error'},
+    {'1': 'signed_xpubs', '3': 6, '4': 3, '5': 9, '10': 'signedXpubs'},
   ],
 };
 
@@ -507,7 +508,8 @@ final $typed_data.Uint8List validatePsbtResponseDescriptor =
     $convert.base64Decode('ChRWYWxpZGF0ZVBzYnRSZXNwb25zZRIlCg5oYXNfc2lnbmF0dXJlcxgBIAEoCFINaGFzU2lnbm'
         'F0dXJlcxInCg9zaWduYXR1cmVfY291bnQYAiABKA1SDnNpZ25hdHVyZUNvdW50Eh8KC2lzX2Nv'
         'bXBsZXRlGAMgASgIUgppc0NvbXBsZXRlEiAKC2ZpbmFsaXphYmxlGAQgASgIUgtmaW5hbGl6YW'
-        'JsZRIUCgVlcnJvchgFIAEoCVIFZXJyb3I=');
+        'JsZRIUCgVlcnJvchgFIAEoCVIFZXJyb3ISIQoMc2lnbmVkX3hwdWJzGAYgAygJUgtzaWduZWRY'
+        'cHVicw==');
 
 const $core.Map<$core.String, $core.dynamic> MultisigLoungeServiceBase$json = {
   '1': 'MultisigLoungeService',
