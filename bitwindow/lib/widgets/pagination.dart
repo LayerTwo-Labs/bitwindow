@@ -87,8 +87,8 @@ class Pagination extends StatelessWidget {
       widgets.add(
         SailButton(
           small: true,
-          variant: ButtonVariant.outline,
-          onPressed: page == currentPage ? null : () async => onPageChanged(page),
+          variant: page == currentPage ? ButtonVariant.primary : ButtonVariant.outline,
+          onPressed: () async => onPageChanged(page),
           label: '$page',
         ),
       );
