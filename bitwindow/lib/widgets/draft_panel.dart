@@ -726,7 +726,7 @@ class _DraftPanelState extends State<DraftPanel> {
       return 'a moment ago';
     }
     if (elapsed.inHours < 1) {
-      return '${elapsed.inMinutes} min ago';
+      return '${compactDuration(elapsed)} ago';
     }
     return formatDate(at, long: false);
   }

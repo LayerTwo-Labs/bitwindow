@@ -1183,11 +1183,7 @@ func (s *Server) recentConfirmed(ctx context.Context, bitcoind corerpc.BitcoinSe
 		if i == 0 {
 			tipHeight = blockRes.Msg.Height
 		}
-		for idx, tx := range blockRes.Msg.Transactions {
-			if idx == 0 {
-				continue
-			}
-
+		for _, tx := range blockRes.Msg.Transactions {
 			fee, err := btcutil.NewAmount(tx.Fee)
 			if err != nil {
 				return nil, fmt.Errorf("fee of %s: %w", tx.Txid, err)

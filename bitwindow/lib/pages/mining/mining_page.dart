@@ -1,6 +1,8 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/mining/mining_tab.dart';
 import 'package:bitwindow/pages/mining/pools_tab.dart';
+import 'package:bitwindow/pages/mining/regtest_mining_tab.dart';
+import 'package:bitwindow/providers/regtest_mining_provider.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -13,6 +15,9 @@ bool hasMiningTab({bool? mobile}) => !(mobile ?? isMobile);
 bool minesHere() {
   return GetIt.I.get<BitcoinConfProvider>().network == BitcoinNetwork.BITCOIN_NETWORK_ECASH;
 }
+
+/// On regtest the user mines every block from the Mining tab.
+bool regtestMines() => RegtestMiningProvider.isRegtest && GetIt.I.isRegistered<RegtestMiningProvider>();
 
 @RoutePage()
 class MiningPage extends StatelessWidget {
@@ -70,6 +75,7 @@ class MiningPage extends StatelessWidget {
           key: tabKey,
           tabs: [
             if (minesHere()) const SingleTabItem(label: miningSubtabLabel, child: MiningTab()),
+            if (regtestMines()) const SingleTabItem(label: miningSubtabLabel, child: RegtestMiningTab()),
             const SingleTabItem(label: poolsSubtabLabel, child: PoolsTab()),
           ],
         ),

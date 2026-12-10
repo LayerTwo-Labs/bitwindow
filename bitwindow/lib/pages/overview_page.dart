@@ -5,6 +5,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:collection/collection.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:bitwindow/env.dart';
+import 'package:bitwindow/main.dart' show SubWindowTypes;
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/news_provider.dart';
@@ -343,9 +344,9 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
       rowBuilder: (context, row, selected) {
         final entry = entries[row];
         return [
-          SailTableCell(value: entry.time.toDateTime().toLocal().toString()),
+          SailTableCell(value: compactTime(entry.time)),
           SailTableCell(value: entry.feeSats.toString(), hugContent: phone),
-          SailTableCell(value: entry.txid),
+          SailTableCell(value: shortHash(entry.txid), copyValue: entry.txid),
           SailTableCell(value: entry.virtualSize.toString()),
           SailTableCell(
             value: entry.confirmedInBlock == 0 ? '-' : entry.confirmedInBlock.toString(),
@@ -378,7 +379,19 @@ List<T> sortedInChainOrder<T>(List<T> rows, int Function(T a, T b) compare) {
   return [for (final (_, row) in indexed) row];
 }
 
-const _blockColumns = ['time', 'height', 'hash', 'pool'];
+const _blockColumns = ['time', 'height', 'hash', 'txs', 'pool'];
+
+/// A local time such as 10-Dec-26 16:56.
+String compactTime(Timestamp time) =>
+    cachedDateFormat('d-MMM-yy H:mm', Intl.getCurrentLocale()).format(time.toDateTime().toLocal());
+
+/// The first and last 8 characters of [hash].
+String shortHash(String hash) =>
+    hash.length <= 19 ? hash : '${hash.substring(0, 8)}...${hash.substring(hash.length - 8)}';
+
+/// Opens the Block Explorer window at the block [hash].
+void openBlockInExplorer(String hash) =>
+    unawaited(GetIt.I.get<WindowProvider>().open(SubWindowTypes.blockExplorer, arguments: {'block_hash': hash}));
 
 class LatestBlocksTable extends StatefulWidget {
   final List<Block> blocks;
@@ -407,6 +420,7 @@ class _LatestBlocksTableState extends State<LatestBlocksTable> {
     final result = switch (sortColumn) {
       'height' => a.height.compareTo(b.height),
       'hash' => a.hash.compareTo(b.hash),
+      'txs' => a.txids.length.compareTo(b.txids.length),
       'pool' => a.pool.name.compareTo(b.pool.name),
       _ => a.blockTime.toDateTime().compareTo(b.blockTime.toDateTime()),
     };
@@ -418,22 +432,32 @@ class _LatestBlocksTableState extends State<LatestBlocksTable> {
     final blocks = sortedInChainOrder(widget.blocks, compare);
     return SailTable(
       getRowId: (index) => blocks[index].hash,
-      phoneColumns: const [0, 1, 3],
+      phoneColumns: const [0, 1, 4],
       headerBuilder: (context) => [
         const SailTableHeaderCell(name: 'Time'),
         const SailTableHeaderCell(name: 'Height'),
         const SailTableHeaderCell(name: 'Block Hash'),
+        const SailTableHeaderCell(name: 'Txs'),
         const SailTableHeaderCell(name: 'Pool'),
       ],
       rowBuilder: (context, row, selected) {
         final entry = blocks[row];
         return [
-          SailTableCell(value: entry.blockTime.toDateTime().toLocal().format()),
+          SailTableCell(value: compactTime(entry.blockTime)),
           SailTableCell(value: entry.height.toString()),
-          SailTableCell(value: entry.hash),
+          SailTableCell(value: shortHash(entry.hash), copyValue: entry.hash),
+          SailTableCell(value: entry.txids.length.toString()),
           SailTableCell(value: entry.hasPool() ? entry.pool.name : ''),
         ];
       },
+      onDoubleTap: openBlockInExplorer,
+      rowMenuButton: false,
+      contextMenuItems: (hash) => [
+        SailMenuItem(
+          onSelected: () => openBlockInExplorer(hash),
+          child: SailText.primary12('View on Block Explorer'),
+        ),
+      ],
       rowCount: blocks.length,
       emptyPlaceholder: 'No blocks yet',
       drawGrid: true,

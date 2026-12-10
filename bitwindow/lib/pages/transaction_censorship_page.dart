@@ -332,19 +332,7 @@ String emptyPlaceholder(MempoolWatchProvider provider) {
   return provider.txidSearch.isEmpty ? 'The mempool is empty' : 'No transaction matches';
 }
 
-String formatWait(MempoolTransaction tx) {
-  final d = waitedFor(tx, DateTime.now());
-  if (d.inMinutes < 1) {
-    return '${d.inSeconds}s';
-  }
-  if (d.inHours < 1) {
-    return '${d.inMinutes}m';
-  }
-  if (d.inDays < 1) {
-    return '${d.inHours}h ${d.inMinutes % 60}m';
-  }
-  return '${d.inDays}d ${d.inHours % 24}h';
-}
+String formatWait(MempoolTransaction tx) => compactDuration(waitedFor(tx, DateTime.now()));
 
 class TransactionCensorshipViewModel extends BaseViewModel {
   final MempoolWatchProvider provider = GetIt.I.get<MempoolWatchProvider>();

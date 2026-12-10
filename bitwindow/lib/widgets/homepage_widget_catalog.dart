@@ -6,6 +6,7 @@ import 'package:bitwindow/widgets/coinnews.dart';
 import 'package:bitwindow/widgets/fee_coinnews.dart';
 import 'package:bitwindow/widgets/fast_withdrawal_tab.dart';
 import 'package:bitwindow/widgets/mempool_widget.dart';
+import 'package:bitwindow/widgets/nav_controls.dart';
 import 'package:bitwindow/widgets/network_stats_widget.dart';
 import 'package:bitwindow/widgets/peers_table_widget.dart';
 import 'package:bitwindow/widgets/traffic_graph_widget.dart';
@@ -20,7 +21,7 @@ class HomepageWidgetCatalog {
       name: 'Quotes',
       sizes: [WidgetSize.bar],
       group: 'News',
-      builder: (_) => const QuoteBar(),
+      builder: (_) => const BitwindowQuoteBar(),
     ),
     'coin_news': HomepageWidgetInfo(
       id: 'coin_news',

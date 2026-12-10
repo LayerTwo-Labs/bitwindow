@@ -167,7 +167,9 @@ class _StepTile extends StatelessWidget {
       );
       if (step.duration != null) {
         final duration = step.duration!;
-        if (duration.inSeconds > 0) {
+        if (duration.inMinutes > 0) {
+          timeText = compactDuration(duration);
+        } else if (duration.inSeconds > 0) {
           timeText = '${duration.inSeconds}.${(duration.inMilliseconds % 1000).toString().padLeft(3, '0')}s';
         } else {
           timeText = '${duration.inMilliseconds}ms';

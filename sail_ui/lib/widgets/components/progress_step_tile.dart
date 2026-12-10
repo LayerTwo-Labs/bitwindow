@@ -34,7 +34,9 @@ class ProgressStepTile extends StatelessWidget {
       );
       if (duration != null) {
         final d = duration!;
-        if (d.inSeconds > 0) {
+        if (d.inMinutes > 0) {
+          timeText = compactDuration(d);
+        } else if (d.inSeconds > 0) {
           timeText = '${d.inSeconds}.${(d.inMilliseconds % 1000).toString().padLeft(3, '0')}s';
         } else {
           timeText = '${d.inMilliseconds}ms';

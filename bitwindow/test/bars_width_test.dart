@@ -447,13 +447,13 @@ void main() {
       lastBlockAt: Timestamp.fromDateTime(DateTime.now().subtract(const Duration(seconds: 5))),
     );
     await pumpBars(tester, 1440);
-    expect(find.text('Last block: 5 seconds ago'), findsOneWidget);
+    expect(find.text('Last block: 5s ago'), findsOneWidget);
     final bar = tester.widget<BottomNav>(find.byType(BottomNav));
 
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1100)));
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('Last block: 6 seconds ago'), findsOneWidget);
+    expect(find.text('Last block: 6s ago'), findsOneWidget);
     expect(tester.widget<BottomNav>(find.byType(BottomNav)), same(bar));
   });
 

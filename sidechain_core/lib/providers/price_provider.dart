@@ -8,6 +8,7 @@ import 'package:sidechain_core/env.dart';
 import 'package:sidechain_core/extensions/formatting.dart';
 import 'package:sidechain_core/providers/bitcoin_conf_provider.dart';
 import 'package:sidechain_core/ticker.dart';
+import 'package:sidechain_core/utils/compact_duration.dart';
 
 /// A USD price feed for one coin.
 class PriceSource {
@@ -189,15 +190,7 @@ class PriceProvider extends ChangeNotifier {
     return last == null ? 'Never updated' : 'Last updated ${_age(last)}';
   }
 
-  static String _age(DateTime last) {
-    final difference = DateTime.now().difference(last);
-    if (difference.inSeconds < 60) {
-      return '${difference.inSeconds}s ago';
-    } else if (difference.inMinutes < 60) {
-      return '${difference.inMinutes}m ago';
-    }
-    return '${difference.inHours}h ago';
-  }
+  static String _age(DateTime last) => '${compactDuration(DateTime.now().difference(last))} ago';
 
   /// Convert a coin amount to USD
   double? toUsd(double amount) {

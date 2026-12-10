@@ -208,20 +208,20 @@ void main() {
 
     test('relative time', () {
       final now = DateTime(2026, 9, 19, 12);
-      expect(formatAgo(now.subtract(const Duration(seconds: 3)), now), '3 s ago');
-      expect(formatAgo(now.subtract(const Duration(minutes: 5)), now), '5 min ago');
-      expect(formatAgo(now.subtract(const Duration(hours: 2)), now), '2 h ago');
-      expect(formatAgo(now.subtract(const Duration(days: 4)), now), '4 d ago');
-      expect(formatAgo(now.add(const Duration(seconds: 2)), now), '0 s ago');
+      expect(formatAgo(now.subtract(const Duration(seconds: 3)), now), '3s ago');
+      expect(formatAgo(now.subtract(const Duration(minutes: 5)), now), '5m ago');
+      expect(formatAgo(now.subtract(const Duration(hours: 2)), now), '2h ago');
+      expect(formatAgo(now.subtract(const Duration(days: 4)), now), '4d ago');
+      expect(formatAgo(now.add(const Duration(seconds: 2)), now), '0s ago');
     });
 
     test('expected time to a block', () {
       expect(expectedTimeToBlock(1000, 0), isNull);
       // Difficulty 1 takes 2^32 hashes.
       expect(expectedTimeToBlock(1, 4294967296), const Duration(seconds: 1));
-      expect(formatLongDuration(expectedTimeToBlock(90e12, 6e12)!), '2042 years');
-      expect(formatLongDuration(const Duration(hours: 5)), '5 hours');
-      expect(formatLongDuration(const Duration(days: 1)), '1 day');
+      expect(formatLongDuration(expectedTimeToBlock(90e12, 6e12)!), '2042y46w');
+      expect(formatLongDuration(const Duration(hours: 5)), '5h');
+      expect(formatLongDuration(const Duration(days: 1)), '1d');
     });
   });
 }

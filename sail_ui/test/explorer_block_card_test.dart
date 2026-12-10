@@ -18,13 +18,13 @@ void main() {
       expect(explorerAge(-1), '');
     });
 
-    test('reads minutes, hours and days', () {
+    test('reads the age in compact form', () {
       expect(explorerAge(agoBy(const Duration(seconds: 20))), 'just now');
-      expect(explorerAge(agoBy(const Duration(minutes: 1, seconds: 5))), '1 minute ago');
-      expect(explorerAge(agoBy(const Duration(minutes: 34))), '34 minutes ago');
-      expect(explorerAge(agoBy(const Duration(hours: 1, minutes: 2))), '1 hour ago');
-      expect(explorerAge(agoBy(const Duration(hours: 9))), '9 hours ago');
-      expect(explorerAge(agoBy(const Duration(days: 2, hours: 3))), '2 days ago');
+      expect(explorerAge(agoBy(const Duration(minutes: 1, seconds: 5))), '1m05s ago');
+      expect(explorerAge(agoBy(const Duration(minutes: 34))), '34m ago');
+      expect(explorerAge(agoBy(const Duration(hours: 1, minutes: 2))), '1h02m ago');
+      expect(explorerAge(agoBy(const Duration(hours: 9))), '9h ago');
+      expect(explorerAge(agoBy(const Duration(days: 2, hours: 3))), '2d03h ago');
     });
   });
 

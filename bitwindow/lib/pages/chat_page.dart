@@ -481,14 +481,7 @@ class ChatPage extends StatelessWidget {
     final now = DateTime.now();
     final diff = now.difference(time);
 
-    if (diff.inDays > 0) {
-      return '${diff.inDays}d';
-    } else if (diff.inHours > 0) {
-      return '${diff.inHours}h';
-    } else if (diff.inMinutes > 0) {
-      return '${diff.inMinutes}m';
-    }
-    return 'now';
+    return diff.inMinutes > 0 ? compactDuration(diff) : 'now';
   }
 
   String _formatMessageTime(DateTime time) {

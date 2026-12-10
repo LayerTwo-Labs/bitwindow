@@ -2171,20 +2171,25 @@ func TestService_ListRecentTransactions(t *testing.T) {
 		cli := v1connect.NewBitwindowdServiceClient(apitests.RPC(t, db, apitests.WithBitcoind(mockBitcoind), apitests.WithMempool(mempool)))
 
 		for range 2 {
-			resp, err := cli.ListRecentTransactions(t.Context(), &v1.ListRecentTransactionsRequest{Count: 3})
+			resp, err := cli.ListRecentTransactions(t.Context(), &v1.ListRecentTransactionsRequest{Count: 4})
 			require.NoError(t, err)
-			require.Len(t, resp.Transactions, 3)
+			require.Len(t, resp.Transactions, 4)
 			assert.Equal(t, "pending", resp.Transactions[0].Txid)
 			assert.Zero(t, resp.Transactions[0].GetConfirmedInBlock())
 			assert.Equal(t, "next_pending", resp.Transactions[1].Txid)
 			assert.Zero(t, resp.Transactions[1].GetConfirmedInBlock())
 			assert.EqualValues(t, 1100, resp.Transactions[1].FeeSats)
-			assert.Equal(t, "tx1", resp.Transactions[2].Txid)
+			// The coinbase counts as a confirmed transaction.
+			assert.Equal(t, "coinbase", resp.Transactions[2].Txid)
 			assert.Equal(t, uint32(7), resp.Transactions[2].GetConfirmedInBlock())
-			assert.Equal(t, uint64(2000), resp.Transactions[2].FeeSats)
-			assert.Equal(t, uint32(141), resp.Transactions[2].VirtualSize)
+			assert.Zero(t, resp.Transactions[2].FeeSats)
+			assert.Equal(t, uint32(100), resp.Transactions[2].VirtualSize)
+			assert.Equal(t, "tx1", resp.Transactions[3].Txid)
+			assert.Equal(t, uint32(7), resp.Transactions[3].GetConfirmedInBlock())
+			assert.Equal(t, uint64(2000), resp.Transactions[3].FeeSats)
+			assert.Equal(t, uint32(141), resp.Transactions[3].VirtualSize)
 		}
-		assert.Equal(t, []uint32{3, 3}, mempool.counts())
+		assert.Equal(t, []uint32{4, 4}, mempool.counts())
 	})
 
 	t.Run("a parent block with a later header time keeps chain order", func(t *testing.T) {
@@ -2214,9 +2219,9 @@ func TestService_ListRecentTransactions(t *testing.T) {
 		mempool := &fakeMempool{txs: []*mempoolpb.Transaction{{Txid: "pending", Vsize: 150, FeeSats: 1000, Time: timestamppb.New(now)}}}
 		cli := v1connect.NewBitwindowdServiceClient(apitests.RPC(t, database.Test(t), apitests.WithBitcoind(mockBitcoind), apitests.WithMempool(mempool)))
 
-		resp, err := cli.ListRecentTransactions(t.Context(), &v1.ListRecentTransactionsRequest{Count: 3})
+		resp, err := cli.ListRecentTransactions(t.Context(), &v1.ListRecentTransactionsRequest{Count: 5})
 		require.NoError(t, err)
-		assert.Equal(t, []string{"pending", "tip_tx", "parent_tx1"}, lo.Map(resp.Transactions, func(tx *v1.RecentTransaction, _ int) string { return tx.Txid }))
+		assert.Equal(t, []string{"pending", "coinbase8", "tip_tx", "coinbase7", "parent_tx1"}, lo.Map(resp.Transactions, func(tx *v1.RecentTransaction, _ int) string { return tx.Txid }))
 	})
 
 	t.Run("a new tip reads only the new blocks", func(t *testing.T) {
@@ -2226,7 +2231,7 @@ func TestService_ListRecentTransactions(t *testing.T) {
 		mockBitcoind := mocks.NewMockBitcoinServiceClient(ctrl)
 		apitests.ExpectCoreWalletSetup(mockBitcoind)
 
-		// Blocks 1 to 102 each hold one tx. The walk reads 100 blocks.
+		// Blocks 1 to 102 each hold a coinbase and one tx. The walk reads 100 blocks.
 		var tip atomic.Uint32
 		tip.Store(100)
 		mockBitcoind.EXPECT().
@@ -2248,7 +2253,7 @@ func TestService_ListRecentTransactions(t *testing.T) {
 					Height: height,
 					Time:   timestamppb.New(time.Unix(int64(height)*600, 0)),
 					Transactions: []*corepb.GetBlockResponse_Transaction{
-						{Txid: "coinbase"},
+						{Txid: fmt.Sprintf("coinbase%d", height)},
 						{Txid: fmt.Sprintf("tx%d", height), Vsize: 141, Fee: 0.00001},
 					},
 				}
@@ -2267,7 +2272,7 @@ func TestService_ListRecentTransactions(t *testing.T) {
 		want := func(top uint32) []string {
 			var txids []string
 			for h := top; h > top-100; h-- {
-				txids = append(txids, fmt.Sprintf("tx%d", h))
+				txids = append(txids, fmt.Sprintf("coinbase%d", h), fmt.Sprintf("tx%d", h))
 			}
 			return txids
 		}

@@ -15,7 +15,7 @@ Usage: scripts/regtest.sh <command> [args]
   restore <name>     Stop, then replace the regtest state with <name>.
   snapshots          List the saved states.
   cli <args>         Run bitcoin-cli against the regtest node.
-  mine [n] [addr]    Mine n blocks (default 1) to addr (default: an anyone-can-spend output).
+  mine [n] [addr]    Mine n blocks (default 1) to addr (default: the active wallet, else an anyone-can-spend output).
   env                Print the exports that point `flutter test` at this datadir on regtest.
   log                Follow the app log.
 
@@ -60,6 +60,7 @@ external_state=(
 )
 
 app_ports=($((30301 + offset)) $((30400 + offset)))
+drivechaind_port=$((30400 + offset))
 rpc_port=$((18443 + offset))
 
 check_datadir() {
@@ -256,12 +257,27 @@ cmd_snapshots() {
     [[ -d "$snapshots_dir" ]] && ls -1 "$snapshots_dir"
 }
 
+# A new receive address of the active wallet, or nothing when there is no wallet.
+wallet_address() {
+    local cli out
+    cli=$(find "$D/assets/bin" -name drivechain-cli -type f -perm -u+x 2>/dev/null | head -1)
+    [[ -n "$cli" ]] || die "no drivechain-cli in $D/assets/bin; run start first"
+    if out=$("$cli" --rpcserver="localhost:$drivechaind_port" --bitwindow-dir="$D" --network=regtest wallet new-address 2>&1); then
+        echo "$out" | tail -1
+    elif [[ "$out" != *"no active wallet"* ]]; then
+        die "get a wallet address: $out"
+    fi
+}
+
 cmd_mine() {
     local n=${1:-1} addr=${2:-}
     [[ "$n" =~ ^[0-9]+$ ]] || die "block count must be a number"
+    if [[ -z "$addr" ]]; then addr=$(wallet_address) || exit 1; fi
     if [[ -n "$addr" ]]; then
+        echo "regtest: mine to $addr"
         bitcoin_cli generatetoaddress "$n" "$addr" >/dev/null
     else
+        echo "regtest: no active wallet, mine to an anyone-can-spend output"
         bitcoin_cli generatetodescriptor "$n" "raw(51)#8lvh9jxk" >/dev/null
     fi
     echo "regtest: block height $(bitcoin_cli getblockcount)"

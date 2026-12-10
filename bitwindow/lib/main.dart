@@ -46,6 +46,7 @@ import 'package:bitwindow/providers/mempool_watch_provider.dart';
 import 'package:bitwindow/providers/mining_pools_provider.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/providers/notification_stream_provider.dart';
+import 'package:bitwindow/providers/regtest_mining_provider.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
@@ -535,6 +536,8 @@ Future<(Directory, File, Logger)> init(String arguments) async {
   putScoped<HDWalletProvider>(() => HDWalletProvider());
   putScoped<MempoolWatchProvider>(() => MempoolWatchProvider());
   putScoped<MiningPoolsProvider>(() => MiningPoolsProvider());
+  // Bootstrap mining runs in the main window only.
+  putScoped<RegtestMiningProvider>(() => RegtestMiningProvider()..start(bootstrap: !isSubWindow));
   put<BitDriveProvider>(() => BitDriveProvider());
   // Eager initialization so it can listen for wallet unlock events
   putScoped<CheckProvider>(() => CheckProvider());
@@ -799,7 +802,7 @@ const _subWindowAccent = Color.fromARGB(255, 255, 153, 0);
       break;
 
     case SubWindowTypes.blockExplorerId:
-      child = const BlockExplorerDialog();
+      child = BlockExplorerDialog(initialBlockHash: arguments['block_hash'] as String?);
       break;
 
     case SubWindowTypes.addressbookId:
@@ -1709,7 +1712,7 @@ Widget inAppWindowPage(
     case SubWindowTypes.deniabilityId:
       return DeniabilityTab(newWindowButton: null);
     case SubWindowTypes.blockExplorerId:
-      return const BlockExplorerDialog();
+      return BlockExplorerDialog(initialBlockHash: arguments['block_hash'] as String?);
     case SubWindowTypes.addressbookId:
       return AddressBookTable();
     case SubWindowTypes.messageSignerId:

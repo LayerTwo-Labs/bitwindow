@@ -238,9 +238,9 @@ void main() {
       expect(find.text('Topic'), findsNothing);
       const shortDate = 'Oct 31';
       expect(cellWidth(tester, shortDate), closeTo(72, 1));
-      expect(cellWidth(tester, '1 min'), closeTo(89, 1));
+      expect(cellWidth(tester, '1m'), closeTo(89, 1));
       expect(cellWidth(tester, news.first.headline), closeTo(390 - 72 - 88, 2));
-      expect(tester.getSize(find.text(shortDate).first).height, tester.getSize(find.text('1 min').first).height);
+      expect(tester.getSize(find.text(shortDate).first).height, tester.getSize(find.text('1m').first).height);
       expect(tester.takeException(), isNull);
     });
 

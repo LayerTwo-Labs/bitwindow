@@ -231,6 +231,11 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		return fmt.Errorf("init wallet service: %w", err)
 	}
 	defer walletSvc.Close()
+	if made, err := walletSvc.EnsureRegtestWallet(orchestrator.WalletSidechainSlots()); err != nil {
+		log.Warn().Err(err).Msg("create the regtest wallet")
+	} else if made {
+		log.Info().Msg("created the regtest wallet")
+	}
 	orch.WalletSvc = walletSvc
 
 	// A saved job that stopped in its download changed no file, but it refuses every node start.

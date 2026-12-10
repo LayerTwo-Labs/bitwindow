@@ -210,6 +210,7 @@ export 'settings/theme_settings.dart';
 export 'settings/web_storage.dart';
 export 'settings/homepage_configuration_setting.dart';
 export 'utils/change_tracker.dart';
+export 'utils/compact_duration.dart';
 export 'utils/file_overrides.dart';
 export 'utils/encryption_key.dart';
 export 'utils/instance.dart';

@@ -9,6 +9,7 @@ class TopNav extends StatefulWidget implements PreferredSizeWidget {
   final bool leadingPadding;
   final Widget? leadingWidget;
   final Widget? endWidget;
+  final bool showBell;
 
   /// Dims the bar and blocks its taps, while the user edits the homepage.
   final bool locked;
@@ -19,6 +20,7 @@ class TopNav extends StatefulWidget implements PreferredSizeWidget {
     this.leadingPadding = true,
     this.leadingWidget,
     this.endWidget,
+    this.showBell = true,
     this.locked = false,
     this.height = 53,
   });
@@ -102,7 +104,7 @@ class _TopNavState extends State<TopNav> {
                         ),
                         const Expanded(child: SizedBox()),
                         if (widget.endWidget != null) widget.endWidget!,
-                        const NotificationBell(),
+                        if (widget.showBell) const NotificationBell(),
                       ],
                     ),
                   ),

@@ -180,7 +180,7 @@ void main() {
     await tester.longPress(find.text('Unconfirmed'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Copy value'), findsOneWidget);
+    expect(find.text('Copy'), findsOneWidget);
     expect(find.text('Bump fee'), findsOneWidget);
   });
 
@@ -192,11 +192,11 @@ void main() {
     await tester.longPress(find.text('Unconfirmed'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Copy value'), findsNothing);
+    expect(find.text('Copy'), findsNothing);
   });
 
   for (final phone in [false, true]) {
-    testWidgets('Copy value closes the row menu on a ${phone ? 'phone' : 'desktop'}', (tester) async {
+    testWidgets('Copy closes the row menu on a ${phone ? 'phone' : 'desktop'}', (tester) async {
       SailStyleValues.phoneLayoutOverride = phone;
       await tester.pumpWidget(_table());
       await tester.pumpAndSettle();
@@ -207,10 +207,10 @@ void main() {
         await tester.tap(find.text('Unconfirmed'), buttons: kSecondaryButton);
       }
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Copy value'));
+      await tester.tap(find.text('Copy'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Copy value'), findsNothing);
+      expect(find.text('Copy'), findsNothing);
     });
   }
 }
