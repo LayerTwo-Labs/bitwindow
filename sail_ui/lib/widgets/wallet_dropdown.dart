@@ -1,6 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:sail_ui/sail_ui.dart';
 
+/// What the wallet menu shows under the name of a wallet and at the right of its row.
+class WalletMenuSummary {
+  /// Such as "Bitcoin and 2 sidechains".
+  final String subtitle;
+
+  /// The total of every account of the wallet, with no unit. Null when no balance is known.
+  final String? total;
+  final String unit;
+
+  const WalletMenuSummary({required this.subtitle, this.total, this.unit = ''});
+}
+
+/// One more action at the end of the wallet menu.
+class WalletMenuAction {
+  final SailSVGAsset icon;
+  final String label;
+  final VoidCallback onSelected;
+
+  const WalletMenuAction({required this.icon, required this.label, required this.onSelected});
+}
+
 /// Dropdown widget for wallet selection using SailDropdownButton
 class WalletDropdown extends StatelessWidget {
   final WalletMetadata? currentWallet;
@@ -16,6 +37,13 @@ class WalletDropdown extends StatelessWidget {
   /// keeps "Create new wallet".
   final ({VoidCallback onGenerate, VoidCallback onPasteSeed, VoidCallback onImportDescriptor})? noWalletActions;
 
+  /// The line and the total of each wallet, by wallet id. Non-null lists every wallet, the active one with a
+  /// check, and an Edit on each row.
+  final Map<String, WalletMenuSummary>? summaries;
+
+  /// The actions after "Create new wallet" while a wallet exists.
+  final List<WalletMenuAction> moreActions;
+
   const WalletDropdown({
     super.key,
     required this.currentWallet,
@@ -25,6 +53,8 @@ class WalletDropdown extends StatelessWidget {
     this.onEditWallet,
     this.walletsNeedingAttention = const {},
     this.noWalletActions,
+    this.summaries,
+    this.moreActions = const [],
   });
 
   @override
@@ -32,6 +62,10 @@ class WalletDropdown extends StatelessWidget {
     final empty = availableWallets.isEmpty ? noWalletActions : null;
     if (SailStyleValues.phoneLayout(context)) {
       return _PhoneWalletButton(dropdown: this);
+    }
+    final summaries = this.summaries;
+    if (summaries != null) {
+      return _summaryDropdown(context, summaries, empty);
     }
 
     return SizedBox(
@@ -98,18 +132,186 @@ class WalletDropdown extends StatelessWidget {
   }
 }
 
+extension on WalletDropdown {
+  Widget _summaryDropdown(
+    BuildContext context,
+    Map<String, WalletMenuSummary> summaries,
+    ({VoidCallback onGenerate, VoidCallback onPasteSeed, VoidCallback onImportDescriptor})? empty,
+  ) {
+    final theme = SailTheme.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 200),
+      child: SailDropdownButton<String>(
+        key: ValueKey('wallet_dropdown_${currentWallet?.id}_${currentWallet?.gradient.backgroundSvg}'),
+        value: currentWallet?.id,
+        hint: empty == null ? null : 'No wallet',
+        neutralHint: empty != null,
+        itemHeight: 52,
+        items: [
+          for (final wallet in availableWallets)
+            SailDropdownItem<String>(
+              key: ValueKey('wallet_item_${wallet.id}_${wallet.gradient.backgroundSvg}'),
+              value: wallet.id,
+              triggerChild: SailText.primary13(wallet.name, maxLines: 1),
+              child: _SummaryRow(
+                wallet: wallet,
+                summary: summaries[wallet.id],
+                active: wallet.id == currentWallet?.id,
+                attention: walletsNeedingAttention.contains(wallet.id),
+                onEdit: onEditWallet == null ? null : () async => onEditWallet!(wallet),
+              ),
+            ),
+        ],
+        onChanged: (walletId) async {
+          if (walletId != null && walletId != currentWallet?.id) {
+            onWalletSelected(walletId);
+          }
+        },
+        menuChildren: [
+          if (availableWallets.isNotEmpty)
+            Divider(key: const Key('wallet_menu_divider'), height: 9, color: theme.colors.divider),
+          if (empty == null) ...[
+            _MenuAction(icon: SailSVGAsset.plus, label: 'Create new wallet', onSelected: onCreateWallet, plain: true),
+            for (final action in moreActions)
+              _MenuAction(icon: action.icon, label: action.label, onSelected: action.onSelected, plain: true),
+          ] else ...[
+            _MenuAction(icon: SailSVGAsset.plus, label: 'Generate wallet', onSelected: empty.onGenerate, plain: true),
+            _MenuAction(
+              icon: SailSVGAsset.clipboardPaste,
+              label: 'Paste seed phrase',
+              onSelected: empty.onPasteSeed,
+              plain: true,
+            ),
+            _MenuAction(
+              icon: SailSVGAsset.download,
+              label: 'Import descriptor',
+              onSelected: empty.onImportDescriptor,
+              plain: true,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A wallet in the menu: picture, name, line, total, a check on the active one, and Edit.
+class _SummaryRow extends StatelessWidget {
+  final WalletMetadata wallet;
+  final WalletMenuSummary? summary;
+  final bool active;
+  final bool attention;
+  final Future<void> Function()? onEdit;
+
+  const _SummaryRow({
+    required this.wallet,
+    required this.summary,
+    required this.active,
+    required this.attention,
+    this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final summary = this.summary;
+    final total = summary?.total;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: active ? theme.colors.backgroundSecondary : null,
+        borderRadius: theme.chrome.radius,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Row(
+          key: ValueKey('wallet_row_${wallet.id}_${wallet.gradient.backgroundSvg}'),
+          children: [
+            WalletBlobAvatar(
+              key: ValueKey('wallet_avatar_${wallet.id}_${wallet.gradient.backgroundSvg}'),
+              gradient: wallet.gradient,
+              size: 28,
+            ),
+            const SizedBox(width: 12),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SailText.primary13(wallet.name, bold: true),
+                    if (attention) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(color: theme.colors.error, shape: BoxShape.circle),
+                      ),
+                    ],
+                  ],
+                ),
+                if (summary != null) SailText.primary12(summary.subtitle, color: theme.colors.textSecondary),
+              ],
+            ),
+            const SizedBox(width: 24),
+            const Spacer(),
+            if (total != null)
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  SailText.primary13(total, bold: true),
+                  if (summary!.unit.isNotEmpty) SailText.primary12(summary.unit, color: theme.colors.textSecondary),
+                ],
+              ),
+            SizedBox(
+              width: 28,
+              child: active
+                  ? Align(
+                      alignment: Alignment.centerRight,
+                      child: SailSVG.fromAsset(SailSVGAsset.check, width: 14, height: 14, color: theme.colors.text),
+                    )
+                  : null,
+            ),
+            if (onEdit != null) ...[
+              const SizedBox(width: 12),
+              SailTappable(
+                onTap: onEdit!,
+                child: SailText.primary12('Edit', color: theme.colors.textSecondary),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _MenuAction extends StatelessWidget {
   final SailSVGAsset icon;
   final String label;
   final VoidCallback onSelected;
 
-  const _MenuAction({required this.icon, required this.label, required this.onSelected});
+  /// True draws the icon with no round fill.
+  final bool plain;
+
+  const _MenuAction({required this.icon, required this.label, required this.onSelected, this.plain = false});
 
   @override
   Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
     return SailMenuItem(
       onSelected: () async => onSelected(),
-      child: _ActionLabel(icon: icon, label: label),
+      child: plain
+          ? Row(
+              children: [
+                const SizedBox(width: 4),
+                SailSVG.fromAsset(icon, width: 16, height: 16, color: theme.colors.text),
+                const SizedBox(width: 12),
+                SailText.primary13(label, bold: true),
+              ],
+            )
+          : _ActionLabel(icon: icon, label: label),
     );
   }
 }
