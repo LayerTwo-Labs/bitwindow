@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
@@ -51,10 +52,7 @@ class FeeEstimate {
   final int blocks; // Confirmation target in blocks
   final double feeRate; // ${activeTicker.feeRate}
 
-  FeeEstimate({
-    required this.blocks,
-    required this.feeRate,
-  });
+  FeeEstimate({required this.blocks, required this.feeRate});
 
   @override
   bool operator ==(Object other) => other is FeeEstimate && other.blocks == blocks && other.feeRate == feeRate;
@@ -135,7 +133,13 @@ class MempoolProvider extends ChangeNotifier {
   OrchestratorRPC get _orchestrator => GetIt.I.get<OrchestratorRPC>();
 
   MempoolStats stats = MempoolStats.empty();
-  String? error;
+
+  String? _statsError;
+  String? _estimatesError;
+  String? _shownError;
+
+  /// The reason of the last failed read, or null after a good read.
+  String? get error => _statsError ?? _estimatesError;
   bool isFetching = false;
 
   Timer? _fetchTimer;
@@ -180,8 +184,9 @@ class MempoolProvider extends ChangeNotifier {
     )..start();
   }
 
-  static GetStatsRequest get _statsRequest =>
-      GetStatsRequest(bucketEdges: [for (final (minFee, _) in _bucketRanges) minFee]);
+  static GetStatsRequest get _statsRequest => GetStatsRequest(
+    bucketEdges: [for (final (minFee, _) in _bucketRanges) minFee],
+  );
 
   /// Applies one WatchStats frame.
   @visibleForTesting
@@ -212,15 +217,21 @@ class MempoolProvider extends ChangeNotifier {
     isFetching = true;
 
     try {
-      final estimatesReq = Future.wait(_confTargets.map(_estimate));
+      try {
+        _estimates = (await Future.wait(_confTargets.map(_estimate))).nonNulls.toList();
+        _estimatesError = null;
+      } catch (e) {
+        log.e('Error fetching fee estimates: $e');
+        _estimatesError = errorText(e);
+      }
       final streamed = _streams ? _streamed : null;
       final res = streamed ?? await _orchestrator.mempool.getStats(_statsRequest);
-      _estimates = (await estimatesReq).nonNulls.toList();
       // A frame that came during the read is newer.
       _show(_streams ? _streamed! : res);
     } catch (e) {
-      error = e.toString();
       log.e('Error fetching mempool: $e');
+      _statsError = errorText(e);
+      _notifyError();
     } finally {
       isFetching = false;
     }
@@ -247,28 +258,36 @@ class MempoolProvider extends ChangeNotifier {
       feeBuckets: feeBuckets,
       feeEstimates: _estimates,
     );
-    if (next != stats || error != null) {
+    _statsError = null;
+    if (next != stats) {
       stats = next;
-      error = null;
+      _shownError = error;
+      notifyListeners();
+      return;
+    }
+    _notifyError();
+  }
+
+  void _notifyError() {
+    if (error != _shownError) {
+      _shownError = error;
       notifyListeners();
     }
   }
 
   /// The fee estimate for [target], or null when the node has none.
   Future<FeeEstimate?> _estimate(int target) async {
-    try {
-      final estimate = await _orchestrator.bitcoind.estimateSmartFee(
-        EstimateSmartFeeRequest()..confTarget = Int64(target),
-      );
-      if (estimate.feeRate <= 0) {
-        return null;
-      }
-      // Convert BTC/kB to ${activeTicker.feeRate}
-      return FeeEstimate(blocks: target, feeRate: (estimate.feeRate * 100000000 / 1000).toDouble());
-    } catch (e) {
-      // Skip failed estimates
+    final estimate = await _orchestrator.bitcoind.estimateSmartFee(
+      EstimateSmartFeeRequest()..confTarget = Int64(target),
+    );
+    if (estimate.feeRate <= 0) {
       return null;
     }
+    // Convert BTC/kB to ${activeTicker.feeRate}
+    return FeeEstimate(
+      blocks: target,
+      feeRate: (estimate.feeRate * 100000000 / 1000).toDouble(),
+    );
   }
 
   @override
