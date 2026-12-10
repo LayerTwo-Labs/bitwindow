@@ -42,6 +42,7 @@ class SailTable extends StatefulWidget {
     this.rowBackgroundColor,
     this.headerBackgroundColor,
     this.emptyPlaceholder,
+    this.sectionLabel,
     super.key,
   });
 
@@ -84,6 +85,9 @@ class SailTable extends StatefulWidget {
 
   /// The column indices that the phone layout shows. Null shows every column.
   final List<int>? phoneColumns;
+
+  /// The group heading that row [row] shows in place of its cells, or null for a normal row.
+  final String? Function(int row)? sectionLabel;
 
   @override
   State<SailTable> createState() => _SailTableState();
@@ -253,6 +257,9 @@ class _SailTableState extends State<SailTable> {
     }
     if (_hugging.contains(true) && sample.length < widget.rowCount) {
       for (int row = 0; row < widget.rowCount; row++) {
+        if (_isSection(row)) {
+          continue;
+        }
         measure(row, (col) => _hugging[col]);
       }
     }
@@ -277,13 +284,20 @@ class _SailTableState extends State<SailTable> {
   /// All rows of a short table, else the first ten and the last ten.
   List<int> _sampleRows() {
     if (widget.rowCount <= 20) {
-      return List.generate(widget.rowCount, (i) => i);
+      return [
+        for (var i = 0; i < widget.rowCount; i++)
+          if (!_isSection(i)) i,
+      ];
     }
     return [
-      ...List.generate(10, (i) => i),
-      ...List.generate(10, (i) => widget.rowCount - 10 + i),
+      for (var i = 0; i < 10; i++)
+        if (!_isSection(i)) i,
+      for (var i = widget.rowCount - 10; i < widget.rowCount; i++)
+        if (!_isSection(i)) i,
     ];
   }
+
+  bool _isSection(int row) => widget.sectionLabel?.call(row) != null;
 
   void _initializeState() {
     _selectedId = widget.selectedRowId;
@@ -486,6 +500,16 @@ class _SailTableState extends State<SailTable> {
   }
 
   Widget _buildRow(BuildContext context, int index) {
+    final section = widget.sectionLabel?.call(index);
+    if (section != null) {
+      final theme = SailTheme.of(context);
+      return Container(
+        height: widget.cellHeight,
+        alignment: Alignment.bottomLeft,
+        padding: const EdgeInsets.fromLTRB(SailStyleValues.padding08, 0, SailStyleValues.padding08, 8),
+        child: SailText.primary12(section, bold: true, color: theme.colors.textSecondary),
+      );
+    }
     final rowId = widget.getRowId(index);
     final isSelected = rowId == _selectedId;
     final isLastRow = index == widget.rowCount - 1;
@@ -563,6 +587,9 @@ class _SailTableState extends State<SailTable> {
     // render in a column too narrow for it.
     if (hugging.contains(true) && rowsToSample.length < widget.rowCount) {
       for (int row = 0; row < widget.rowCount; row++) {
+        if (_isSection(row)) {
+          continue;
+        }
         final cells = _cells(context, row, false);
         for (int col = 0; col < cells.length && col < _numColumns!; col++) {
           if (!hugging[col]) {
