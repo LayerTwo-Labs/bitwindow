@@ -2183,7 +2183,8 @@
             "items": {
               "type": "string"
             },
-            "description": "Plaintext names of the bitnames to be registered as ICANN domains"
+            "description": "Plaintext names of the bitnames to be registered as ICANN domains",
+            "minItems": 1
           },
           "signature": {
             "$ref": "#/components/schemas/Signature",
@@ -2625,6 +2626,27 @@
                 "properties": {
                   "m6id": {
                     "$ref": "#/components/schemas/M6id"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Implicitly spent by a batch ICANN registration transaction",
+            "required": [
+              "BatchIcann"
+            ],
+            "properties": {
+              "BatchIcann": {
+                "type": "object",
+                "description": "Implicitly spent by a batch ICANN registration transaction",
+                "required": [
+                  "txid"
+                ],
+                "properties": {
+                  "txid": {
+                    "$ref": "#/components/schemas/Txid"
                   }
                 }
               }
