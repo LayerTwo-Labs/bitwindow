@@ -168,7 +168,7 @@ class _Blockchain extends ChangeNotifier implements BlockchainProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-const _tabs = ['Overview', 'Wallet', 'Sidechains', 'Mining', 'Learn', 'Console', 'Chat'];
+final _tabs = [for (final t in bitwindowNavTabs(drivechain: true, mining: true)) ?t.nav.label];
 
 void main() {
   late SyncProvider sync;
@@ -220,7 +220,8 @@ void main() {
 
   Finder sailTooltip(String message) => find.byWidgetPredicate((w) => w is SailTooltip && w.message == message);
 
-  Future<void> pumpBars(WidgetTester tester, double width, {List<String> tabs = _tabs, bool phone = false}) async {
+  Future<void> pumpBars(WidgetTester tester, double width, {List<String>? tabs, bool phone = false}) async {
+    final shown = tabs ?? _tabs;
     SailStyleValues.phoneLayoutOverride = phone;
     addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
     tester.view.physicalSize = Size(width, 700);
@@ -240,7 +241,7 @@ void main() {
           initial: true,
           builder: (context, data) => AutoTabsRouter(
             routes: [
-              for (final tab in [...tabs, 'Settings']) NamedRoute('${tab}Route'),
+              for (final tab in [...shown, 'Settings']) NamedRoute('${tab}Route'),
             ],
             builder: (context, child) => Scaffold(
               appBar: TopNav(
@@ -251,7 +252,7 @@ void main() {
                   onCreateWallet: () {},
                 ),
                 routes: [
-                  for (final tab in tabs) TopNavRoute(label: tab),
+                  for (final tab in shown) TopNavRoute(label: tab),
                   TopNavRoute(icon: SailSVGAsset.settings),
                 ],
                 endWidget: SailRow(
@@ -280,7 +281,7 @@ void main() {
             ),
           ),
           children: [
-            for (final tab in [...tabs, 'Settings'])
+            for (final tab in [...shown, 'Settings'])
               NamedRouteDef(name: '${tab}Route', builder: (_, _) => const SizedBox()),
           ],
         ),
@@ -294,6 +295,18 @@ void main() {
     );
     await tester.pump();
   }
+
+  testWidgets('the top nav keeps the order of master, with Sidechains after Wallet', (tester) async {
+    await pumpBars(tester, 1416);
+
+    expect(tester.takeException(), isNull);
+    final xs = [for (final tab in _tabs) tester.getTopLeft(find.text(tab)).dx];
+    expect(xs, orderedEquals([...xs]..sort()));
+    expect(_tabs, ['Overview', 'Wallet', 'Sidechains', 'Mining', 'Learn', 'Console', 'Chat']);
+    if (Platform.environment['ACCOUNTS_SHOT_DIR'] case final dir?) {
+      await expectLater(find.byType(TopNav), matchesGoldenFile('$dir/built-nav.png'));
+    }
+  });
 
   testWidgets('the top nav and the status bar fit a 1024 px window with a wallet that syncs', (tester) async {
     await pumpBars(tester, 1024);

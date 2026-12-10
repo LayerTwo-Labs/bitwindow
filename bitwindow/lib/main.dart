@@ -73,6 +73,7 @@ import 'package:intl/intl_standalone.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/config/fonts.dart';
 import 'package:sidechain_core/providers/price_provider.dart';
+import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -694,6 +695,8 @@ Future<void> runMainWindow(
       navigatorFor: (module) => HostChainNavigator(module.chain),
     ),
   );
+
+  GetIt.I.registerLazySingleton<AccountsProvider>(AccountsProvider.new);
 
   final claimsTruthcoinLinks = !GetIt.I.get<SettingsProvider>().bitwindowSettings.openSidechainsInWindow;
   if (truthcoinLinksServe(Platform.operatingSystem)) {

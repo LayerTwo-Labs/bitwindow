@@ -10,6 +10,8 @@ import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/pages/settings/settings_network.dart';
 import 'package:bitwindow/pages/settings_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
+import 'package:bitwindow/pages/accounts/accounts_page.dart';
+import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/utils/navigation_registry.dart';
 import 'package:bitwindow/dialogs/change_password_dialog.dart';
 import 'package:bitwindow/dialogs/encrypt_wallet_dialog.dart';
@@ -99,29 +101,11 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
 
   List<Topic> get topics => _newsProvider.topics;
 
-  // Single source of truth for the nav tabs, in display order. The Sidechains
-  // tab is omitted when the network has no drivechain backend (mainnet runs a
-  // wallet-only electrum mode), so the router routes and the TopNav routes stay
-  // index-aligned and navigation resolves by logical id, never a fixed literal.
-  List<({int id, PageRouteInfo route, TopNavRoute nav})> get _navTabs => [
-    (id: TabIndices.overview, route: OverviewRoute(), nav: TopNavRoute(label: 'Overview')),
-    (id: TabIndices.wallet, route: WalletRoute(), nav: TopNavRoute(label: 'Wallet')),
-    if (_confProvider.drivechainFeaturesAvailable)
-      (
-        id: TabIndices.sidechains,
-        route: SidechainsRoute(),
-        nav: TopNavRoute(label: 'Sidechains', onTap: _openSidechainsTab),
-      ),
-    if (hasMiningTab()) (id: TabIndices.mining, route: MiningRoute(), nav: TopNavRoute(label: 'Mining')),
-    (id: TabIndices.learn, route: LearnRoute(), nav: TopNavRoute(label: 'Learn')),
-    (id: TabIndices.console, route: ConsoleRoute(), nav: TopNavRoute(label: 'Console')),
-    (id: TabIndices.chat, route: ChatRoute(), nav: TopNavRoute(label: 'Chat')),
-    (
-      id: TabIndices.settings,
-      route: SettingsRoute(),
-      nav: const TopNavRoute(icon: SailSVGAsset.settings, drawerLabel: 'Settings'),
-    ),
-  ];
+  List<({int id, PageRouteInfo route, TopNavRoute nav})> get _navTabs => bitwindowNavTabs(
+    drivechain: _confProvider.drivechainFeaturesAvailable,
+    mining: hasMiningTab(),
+    onSidechains: _openSidechainsTab,
+  );
 
   void _openSidechainsTab() {
     final tabsRouter = _routerKey.currentState?.controller;
@@ -942,8 +926,24 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                               ],
                             )
                           : ListenableBuilder(
-                              listenable: GetIt.I<ForkProvider>(),
+                              listenable: Listenable.merge([
+                                GetIt.I<ForkProvider>(),
+                                if (GetIt.I.isRegistered<AccountsProvider>()) GetIt.I<AccountsProvider>(),
+                              ]),
                               builder: (context, _) => WalletDropdown(
+                                summaries: walletMenuSummaries(),
+                                moreActions: [
+                                  WalletMenuAction(
+                                    icon: SailSVGAsset.plus,
+                                    label: 'Generate wallet',
+                                    onSelected: () => unawaited(openGenerateWallet(context)),
+                                  ),
+                                  WalletMenuAction(
+                                    icon: SailSVGAsset.arrowDown,
+                                    label: 'Import descriptor',
+                                    onSelected: () => unawaited(showImportDescriptorDialog(context)),
+                                  ),
+                                ],
                                 currentWallet: _walletReader.availableWallets
                                     .where((w) => w.id == _walletReader.activeWalletId)
                                     .firstOrNull,
@@ -1109,6 +1109,52 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
   }
 }
 
+// Single source of truth for the nav tabs, in display order. The Sidechains
+// tab is omitted when the network has no drivechain backend (mainnet runs a
+// wallet-only electrum mode), so the router routes and the TopNav routes stay
+// index-aligned and navigation resolves by logical id, never a fixed literal.
+List<({int id, PageRouteInfo route, TopNavRoute nav})> bitwindowNavTabs({
+  required bool drivechain,
+  required bool mining,
+  VoidCallback? onSidechains,
+}) => [
+  (id: TabIndices.overview, route: OverviewRoute(), nav: TopNavRoute(label: 'Overview')),
+  (id: TabIndices.wallet, route: WalletRoute(), nav: TopNavRoute(label: 'Wallet')),
+  if (drivechain)
+    (
+      id: TabIndices.sidechains,
+      route: SidechainsRoute(),
+      nav: TopNavRoute(label: 'Sidechains', onTap: onSidechains),
+    ),
+  if (mining) (id: TabIndices.mining, route: MiningRoute(), nav: TopNavRoute(label: 'Mining')),
+  (id: TabIndices.learn, route: LearnRoute(), nav: TopNavRoute(label: 'Learn')),
+  (id: TabIndices.console, route: ConsoleRoute(), nav: TopNavRoute(label: 'Console')),
+  (id: TabIndices.chat, route: ChatRoute(), nav: TopNavRoute(label: 'Chat')),
+  (
+    id: TabIndices.settings,
+    route: SettingsRoute(),
+    nav: const TopNavRoute(icon: SailSVGAsset.settings, drawerLabel: 'Settings'),
+  ),
+];
+
+/// The line and the total of each wallet in the wallet menu.
+Map<String, WalletMenuSummary>? walletMenuSummaries() {
+  if (!GetIt.I.isRegistered<AccountsProvider>()) {
+    return null;
+  }
+  final formatter = GetIt.I<FormatterProvider>();
+  return {
+    for (final MapEntry(:key, :value) in GetIt.I<AccountsProvider>().walletTotals.entries)
+      key: WalletMenuSummary(
+        subtitle: value.subtitle,
+        total: value.totalSats == null
+            ? null
+            : formatter.formatSats(value.totalSats!).replaceAll(' ${formatter.currentUnit.symbol}', ''),
+        unit: formatter.currentUnit.symbol,
+      ),
+  };
+}
+
 /// Window width under which each part of the status bar goes compact.
 const double statusBarFullWidth = 1440;
 
@@ -1160,6 +1206,7 @@ class _StatusBarState extends State<StatusBar> {
               )
             : null,
         additionalConnection: ConnectionMonitor(rpc: bitwindow, name: 'BitWindow'),
+        balance: GetIt.I.isRegistered<AccountsProvider>() ? const AccountsStatusBalance() : null,
         modeChip: const NodeModeChip(),
         onRunLocally: NodeModeChip.open,
         navigateToLogs: openLogWindow,

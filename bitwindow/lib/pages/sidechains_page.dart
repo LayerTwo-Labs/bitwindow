@@ -1339,6 +1339,140 @@ Future<bool> _confirmUntrustedDownload(BuildContext context, Sidechain sidechain
   return confirmed == true;
 }
 
+/// The RPC connection of [sidechain], or null when it has none.
+RPCConnection? sidechainConnection(Sidechain sidechain) {
+  // Check if binary is running
+  final rpc = switch (sidechain) {
+    var b when b is BitcoinCore =>
+      GetIt.I.isRegistered<BitcoindConnection>() ? GetIt.I.get<BitcoindConnection>() : null,
+    var b when b is Enforcer => GetIt.I.isRegistered<EnforcerRPC>() ? GetIt.I.get<EnforcerRPC>() : null,
+    var b when b is BitWindow => GetIt.I.isRegistered<BitwindowRPC>() ? GetIt.I.get<BitwindowRPC>() : null,
+    var b when b is Thunder => GetIt.I.isRegistered<ThunderRPC>() ? GetIt.I.get<ThunderRPC>() : null,
+    var b when b is BitNames => GetIt.I.isRegistered<BitnamesRPC>() ? GetIt.I.get<BitnamesRPC>() : null,
+    var b when b is BitAssets => GetIt.I.isRegistered<BitAssetsRPC>() ? GetIt.I.get<BitAssetsRPC>() : null,
+    var b when b is ZSide => GetIt.I.isRegistered<ZSideRPC>() ? GetIt.I.get<ZSideRPC>() : null,
+    var b when b is Truthcoin => GetIt.I.isRegistered<TruthcoinRPC>() ? GetIt.I.get<TruthcoinRPC>() : null,
+    var b when b is Photon => GetIt.I.isRegistered<PhotonRPC>() ? GetIt.I.get<PhotonRPC>() : null,
+    var b when b is CoinShift => GetIt.I.isRegistered<CoinShiftRPC>() ? GetIt.I.get<CoinShiftRPC>() : null,
+    var b when b is Sidepot => GetIt.I.isRegistered<SidepotRPC>() ? GetIt.I.get<SidepotRPC>() : null,
+    _ => null,
+  };
+
+  return rpc;
+}
+
+/// The state of the node of [sidechain]: download, sync, run or stop.
+SidechainStatus sidechainNodeStatus(Sidechain sidechain) {
+  final binaries = GetIt.I.get<BinaryProvider>();
+  final progress = (GetIt.I.isRegistered<DownloadProvider>()
+      ? GetIt.I.get<DownloadProvider>().statusFor(sidechain.type)
+      : null);
+  if (progress != null) {
+    return SidechainStatus(
+      sidechain.isDownloaded ? 'Updating' : 'Downloading',
+      detail: progressPercent(
+        progress.mbDownloaded.toDouble(),
+        progress.mbTotal > 0 ? progress.mbTotal.toDouble() : 0,
+      ),
+      tone: SailStatusTone.warning,
+    );
+  }
+  if (binaries.isStopping(sidechain)) {
+    return const SidechainStatus('Stopping', tone: SailStatusTone.warning);
+  }
+  if (binaries.isSidechainUp(sidechain)) {
+    final sync = _sidechainSyncInfo(sidechain);
+    if (sync != null && sync.mainchainSyncing) {
+      final (label, _) = mainchainSyncText(sync.mainchainSyncPhase);
+      final done = sync.progressCurrent;
+      final total = sync.progressGoal;
+      final fraction = total > 0 ? (done / total).clamp(0.0, 1.0) : 0.0;
+      final percent = done < total ? min(fraction * 100, 99.9) : fraction * 100;
+      return SidechainStatus(label, detail: '${percent.toStringAsFixed(1)}%', tone: SailStatusTone.warning);
+    }
+    if (sync != null && !sync.isSynced && sync.progressGoal > 0) {
+      return SidechainStatus(
+        'Syncing',
+        detail: progressPercent(sync.progressCurrent, sync.progressGoal),
+        tone: SailStatusTone.warning,
+      );
+    }
+    return SidechainStatus(
+      'Running',
+      detail: sync != null && sync.progressCurrent > 0 ? 'block ${formatProgress(sync.progressCurrent, false)}' : null,
+      tone: SailStatusTone.success,
+    );
+  }
+  if (binaries.isInitializing(sidechain)) {
+    return const SidechainStatus('Starting', tone: SailStatusTone.warning);
+  }
+  final error = binaries.connectionError(sidechain) ?? sidechainConnection(sidechain)?.startupError;
+  if (error != null) {
+    return SidechainStatus('Not running', detail: error, tone: SailStatusTone.error);
+  }
+  if (!sidechain.isDownloaded) {
+    return const SidechainStatus('Not downloaded');
+  }
+  return const SidechainStatus('Not running', detail: 'Downloaded');
+}
+
+SyncInfo? _sidechainSyncInfo(Binary b) {
+  final type = switch (b) {
+    Thunder() => SidechainType.SIDECHAIN_TYPE_THUNDER,
+    ZSide() => SidechainType.SIDECHAIN_TYPE_ZSIDE,
+    BitNames() => SidechainType.SIDECHAIN_TYPE_BITNAMES,
+    BitAssets() => SidechainType.SIDECHAIN_TYPE_BITASSETS,
+    Truthcoin() => SidechainType.SIDECHAIN_TYPE_TRUTHCOIN,
+    Photon() => SidechainType.SIDECHAIN_TYPE_PHOTON,
+    CoinShift() => SidechainType.SIDECHAIN_TYPE_COINSHIFT,
+    Sidepot() => SidechainType.SIDECHAIN_TYPE_SIDEPOT,
+    _ => null,
+  };
+  return type == null ? null : GetIt.I.get<SyncProvider>().sidechains[type];
+}
+
+/// True when [sidechain] opens inside BitWindow, not in a window of its own.
+bool sidechainOpensHere(Sidechain sidechain) =>
+    !GetIt.I.get<SettingsProvider>().bitwindowSettings.openSidechainsInWindow && hostedModuleFor(sidechain) != null;
+
+/// Starts [sidechain] the way the settings ask: its node with the view inside BitWindow, or its app window.
+Future<void> startSidechainNode(
+  Sidechain sidechain, {
+  Future<void> Function(Sidechain chain) openHere = openSidechainHere,
+}) async {
+  final binaries = GetIt.I.get<BinaryProvider>();
+  if (!sidechainOpensHere(sidechain)) {
+    await binaries.start(sidechain);
+    return;
+  }
+  await binaries.start(sidechain, background: true);
+  await openHere(sidechain);
+}
+
+/// Opens [sidechain] the way the settings ask: inside BitWindow, or in its own window.
+Future<void> openSidechain(
+  Sidechain sidechain, {
+  Future<void> Function(Sidechain chain) openHere = openSidechainHere,
+}) async {
+  if (sidechainOpensHere(sidechain)) {
+    await openHere(sidechain);
+    return;
+  }
+  final binaries = GetIt.I.get<BinaryProvider>();
+  final downloading =
+      GetIt.I.isRegistered<DownloadProvider>() && GetIt.I.get<DownloadProvider>().statusFor(sidechain.type) != null;
+  if (!sidechain.isDownloaded || binaries.isStopping(sidechain) || binaries.isInitializing(sidechain) || downloading) {
+    return;
+  }
+  if (binaries.isSidechainUp(sidechain)) {
+    if (binaries.hasWindow(sidechain)) {
+      await binaries.start(sidechain);
+    }
+    return;
+  }
+  await startSidechainNode(sidechain, openHere: openHere);
+}
+
 class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
   final ClientSettings _settings = GetIt.I.get<ClientSettings>();
   final SettingsProvider _settingsProvider = GetIt.I.get<SettingsProvider>();
@@ -1359,32 +1493,9 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
       GetIt.I.isRegistered<DownloadProvider>() ? GetIt.I.get<DownloadProvider>() : null;
   WalletReaderProvider get _walletReader => GetIt.I<WalletReaderProvider>();
 
-  // Resolve a Sidechain Binary to its SidechainType enum (key into
-  // SyncProvider.sidechains). bitwindowd is intentionally absent — the
-  // orchestrator doesn't manage it, so it never shows up there.
-  SidechainType? _sidechainType(Binary b) => switch (b) {
-    Thunder() => SidechainType.SIDECHAIN_TYPE_THUNDER,
-    ZSide() => SidechainType.SIDECHAIN_TYPE_ZSIDE,
-    BitNames() => SidechainType.SIDECHAIN_TYPE_BITNAMES,
-    BitAssets() => SidechainType.SIDECHAIN_TYPE_BITASSETS,
-    Truthcoin() => SidechainType.SIDECHAIN_TYPE_TRUTHCOIN,
-    Photon() => SidechainType.SIDECHAIN_TYPE_PHOTON,
-    CoinShift() => SidechainType.SIDECHAIN_TYPE_COINSHIFT,
-    Sidepot() => SidechainType.SIDECHAIN_TYPE_SIDEPOT,
-    _ => null,
-  };
-
   DownloadProgress? _downloadProgressFor(Binary b) => _downloadProvider?.statusFor(b.type);
 
   bool _isDownloadingFor(Binary b) => _downloadProgressFor(b) != null;
-
-  SyncInfo? _syncInfoFor(Binary b) {
-    final type = _sidechainType(b);
-    if (type == null) {
-      return null;
-    }
-    return _syncProvider.sidechains[type];
-  }
 
   SidechainsViewModel({this.openHere = openSidechainHere, this.openWithdrawals = openWithdrawalAdmin}) {
     initChangeTracker();
@@ -1559,28 +1670,7 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
 
   RPCConnection? rpcForSlot(int slot) {
     final sidechain = sidechainForSlot(slot);
-    if (sidechain == null) {
-      return null;
-    }
-
-    // Check if binary is running
-    final rpc = switch (sidechain) {
-      var b when b is BitcoinCore =>
-        GetIt.I.isRegistered<BitcoindConnection>() ? GetIt.I.get<BitcoindConnection>() : null,
-      var b when b is Enforcer => GetIt.I.isRegistered<EnforcerRPC>() ? GetIt.I.get<EnforcerRPC>() : null,
-      var b when b is BitWindow => GetIt.I.isRegistered<BitwindowRPC>() ? GetIt.I.get<BitwindowRPC>() : null,
-      var b when b is Thunder => GetIt.I.isRegistered<ThunderRPC>() ? GetIt.I.get<ThunderRPC>() : null,
-      var b when b is BitNames => GetIt.I.isRegistered<BitnamesRPC>() ? GetIt.I.get<BitnamesRPC>() : null,
-      var b when b is BitAssets => GetIt.I.isRegistered<BitAssetsRPC>() ? GetIt.I.get<BitAssetsRPC>() : null,
-      var b when b is ZSide => GetIt.I.isRegistered<ZSideRPC>() ? GetIt.I.get<ZSideRPC>() : null,
-      var b when b is Truthcoin => GetIt.I.isRegistered<TruthcoinRPC>() ? GetIt.I.get<TruthcoinRPC>() : null,
-      var b when b is Photon => GetIt.I.isRegistered<PhotonRPC>() ? GetIt.I.get<PhotonRPC>() : null,
-      var b when b is CoinShift => GetIt.I.isRegistered<CoinShiftRPC>() ? GetIt.I.get<CoinShiftRPC>() : null,
-      var b when b is Sidepot => GetIt.I.isRegistered<SidepotRPC>() ? GetIt.I.get<SidepotRPC>() : null,
-      _ => null,
-    };
-
-    return rpc;
+    return sidechain == null ? null : sidechainConnection(sidechain);
   }
 
   /// Returns names of sidechains with hash mismatches, formatted for display.
@@ -1658,59 +1748,7 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
   /// The state of the node in [slot], or null when this build has no binary for it.
   SidechainStatus? statusFor(int slot) {
     final sidechain = sidechainForSlot(slot);
-    if (sidechain == null) {
-      return null;
-    }
-    final progress = _downloadProgressFor(sidechain);
-    if (progress != null) {
-      return SidechainStatus(
-        sidechain.isDownloaded ? 'Updating' : 'Downloading',
-        detail: progressPercent(
-          progress.mbDownloaded.toDouble(),
-          progress.mbTotal > 0 ? progress.mbTotal.toDouble() : 0,
-        ),
-        tone: SailStatusTone.warning,
-      );
-    }
-    if (_binaryProvider.isStopping(sidechain)) {
-      return const SidechainStatus('Stopping', tone: SailStatusTone.warning);
-    }
-    if (_binaryProvider.isSidechainUp(sidechain)) {
-      final sync = _syncInfoFor(sidechain);
-      if (sync != null && sync.mainchainSyncing) {
-        final (label, _) = mainchainSyncText(sync.mainchainSyncPhase);
-        final done = sync.progressCurrent;
-        final total = sync.progressGoal;
-        final fraction = total > 0 ? (done / total).clamp(0.0, 1.0) : 0.0;
-        final percent = done < total ? min(fraction * 100, 99.9) : fraction * 100;
-        return SidechainStatus(label, detail: '${percent.toStringAsFixed(1)}%', tone: SailStatusTone.warning);
-      }
-      if (sync != null && !sync.isSynced && sync.progressGoal > 0) {
-        return SidechainStatus(
-          'Syncing',
-          detail: progressPercent(sync.progressCurrent, sync.progressGoal),
-          tone: SailStatusTone.warning,
-        );
-      }
-      return SidechainStatus(
-        'Running',
-        detail: sync != null && sync.progressCurrent > 0
-            ? 'block ${formatProgress(sync.progressCurrent, false)}'
-            : null,
-        tone: SailStatusTone.success,
-      );
-    }
-    if (_binaryProvider.isInitializing(sidechain)) {
-      return const SidechainStatus('Starting', tone: SailStatusTone.warning);
-    }
-    final error = _binaryProvider.connectionError(sidechain) ?? rpcForSlot(slot)?.startupError;
-    if (error != null) {
-      return SidechainStatus('Not running', detail: error, tone: SailStatusTone.error);
-    }
-    if (!sidechain.isDownloaded) {
-      return const SidechainStatus('Not downloaded');
-    }
-    return const SidechainStatus('Not running', detail: 'Downloaded');
+    return sidechain == null ? null : sidechainNodeStatus(sidechain);
   }
 
   /// The node button of the row of [slot], or null while a download runs or this build has no binary.
@@ -1823,19 +1861,8 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     return (label: 'Start', run: () => startSidechain(sidechain));
   }
 
-  /// True when the sidechain opens inside BitWindow, not in a window of its own.
-  bool _opensHere(Sidechain sidechain) =>
-      !_settingsProvider.bitwindowSettings.openSidechainsInWindow && hostedModuleFor(sidechain) != null;
-
   /// Starts the sidechain the way the settings ask: its node with the view inside BitWindow, or its app window.
-  Future<void> startSidechain(Sidechain sidechain) async {
-    if (!_opensHere(sidechain)) {
-      await _binaryProvider.start(sidechain);
-      return;
-    }
-    await _binaryProvider.start(sidechain, background: true);
-    await openHere(sidechain);
-  }
+  Future<void> startSidechain(Sidechain sidechain) => startSidechainNode(sidechain, openHere: openHere);
 
   /// True opens a sidechain in a window of its own, not inside BitWindow.
   bool get openInWindow => _settingsProvider.bitwindowSettings.openSidechainsInWindow;
@@ -1856,23 +1883,7 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     if (sidechain == null) {
       return;
     }
-    if (_opensHere(sidechain)) {
-      await openHere(sidechain);
-      return;
-    }
-    if (!sidechain.isDownloaded ||
-        _binaryProvider.isStopping(sidechain) ||
-        _binaryProvider.isInitializing(sidechain) ||
-        _isDownloadingFor(sidechain)) {
-      return;
-    }
-    if (_binaryProvider.isSidechainUp(sidechain)) {
-      if (_binaryProvider.hasWindow(sidechain)) {
-        await _binaryProvider.start(sidechain);
-      }
-      return;
-    }
-    await startSidechain(sidechain);
+    await openSidechain(sidechain, openHere: openHere);
   }
 
   Future<void> update(BuildContext context, Sidechain sidechain) async {

@@ -46,12 +46,16 @@ class _Window extends ChangeNotifier implements WindowProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// The host route of BitWindow, with a text in place of each tab page.
+/// The Accounts route of BitWindow, with a text in place of each page.
 List<AutoRoute> _sidechainsChildren() => [
   AutoRoute(
     path: '',
-    page: PageInfo(SidechainSlotsRoute.name, builder: (_) => const Text('slot table')),
+    page: PageInfo(AccountsRoute.name, builder: (_) => const Text('accounts home')),
     initial: true,
+  ),
+  AutoRoute(
+    path: 'slots',
+    page: PageInfo(SidechainSlotsRoute.name, builder: (_) => const Text('slot table')),
   ),
   AutoRoute(
     path: ':chain',
@@ -317,7 +321,7 @@ void main() {
 
     testWidgets('a click on a chain notification opens the chain at its tab', (tester) async {
       await pumpHost(tester);
-      expect(find.text('slot table'), findsOneWidget);
+      expect(find.text('accounts home'), findsOneWidget);
 
       final handler = sidechainTabHandler(
         moduleFor: hostedModuleByKey,
@@ -333,7 +337,7 @@ void main() {
         data: const {'chain': 'thunder', 'tab': 'ConsoleTabRoute'},
       );
       var opened = false;
-      unawaited(handler(tester.element(find.text('slot table')), item).then((value) => opened = value));
+      unawaited(handler(tester.element(find.text('accounts home')), item).then((value) => opened = value));
       // The navigation and the session read files, which a fake clock never runs.
       for (var i = 0; i < 100 && find.text('page ${ConsoleTabRoute.name}').evaluate().isEmpty; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -358,7 +362,7 @@ void main() {
       expect(shown(), isFalse);
     });
 
-    testWidgets('a click on the active sidechains tab goes back to the slot list', (tester) async {
+    testWidgets('a click on the active Sidechains tab goes back to the Accounts home', (tester) async {
       await pumpHost(tester, appRouter: _TabsRouter(), waitForChain: true);
       final tabs = AutoTabsRouter.of(tester.element(find.byType(SidechainHostPage, skipOffstage: false)));
 
@@ -373,7 +377,7 @@ void main() {
       await openSidechainsTab(tabs, 0);
       await tester.pumpAndSettle();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      expect(find.text('slot table'), findsOneWidget);
+      expect(find.text('accounts home'), findsOneWidget);
       expect(find.byType(SidechainHostPage), findsNothing);
     });
 
@@ -525,7 +529,7 @@ void main() {
       expect(tester.getCenter(update).dx, lessThan(tester.getCenter(start).dx));
     });
 
-    testWidgets('the list icon on the rail goes back to the slot list', (tester) async {
+    testWidgets('the list icon on the rail goes back to the Accounts home', (tester) async {
       final router = await pumpHost(tester);
       await openThunder(tester, router);
 
@@ -533,7 +537,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pumpAndSettle();
-      expect(find.text('slot table'), findsOneWidget);
+      expect(find.text('accounts home'), findsOneWidget);
     });
 
     testWidgets('a phone opens the chain with no rail, and the buttons under the title', (tester) async {
@@ -561,7 +565,7 @@ void main() {
 
     testWidgets('a chain opens with its tabs, and a switch swaps the chain scope', (tester) async {
       final router = await pumpHost(tester);
-      expect(find.text('slot table'), findsOneWidget);
+      expect(find.text('accounts home'), findsOneWidget);
 
       await router.navigate(SidechainsRoute(children: [SidechainHostRoute(chain: 'thunder')]));
       await tester.pump();
@@ -590,7 +594,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('chain_rail_list')));
       await tester.pumpAndSettle();
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      expect(find.text('slot table'), findsOneWidget);
+      expect(find.text('accounts home'), findsOneWidget);
       expect(GetIt.I.isRegistered<SidechainModule>(), isFalse);
     });
   });

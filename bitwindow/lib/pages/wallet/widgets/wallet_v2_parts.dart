@@ -195,12 +195,14 @@ class WalletSearchField extends StatelessWidget {
   final TextEditingController controller;
   final String hintText;
   final double width;
+  final void Function(String)? onSubmitted;
 
   const WalletSearchField({
     super.key,
     required this.controller,
     required this.hintText,
     this.width = 260,
+    this.onSubmitted,
   });
 
   @override
@@ -212,6 +214,7 @@ class WalletSearchField extends StatelessWidget {
         controller: controller,
         hintText: hintText,
         size: TextFieldSize.small,
+        onSubmitted: onSubmitted,
         prefixIcon: Padding(
           padding: const EdgeInsets.only(left: 10, right: 6),
           child: SailSVG.icon(

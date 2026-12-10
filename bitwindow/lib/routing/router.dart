@@ -1,5 +1,7 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/dialogs/network_statistics_dialog.dart';
+import 'package:bitwindow/pages/accounts/accounts_tab_page.dart';
+import 'package:bitwindow/pages/accounts/activity_page.dart';
 import 'package:bitwindow/pages/chat_page.dart';
 import 'package:bitwindow/pages/console_page.dart';
 import 'package:bitwindow/pages/explorer/m4_explorer_page.dart';
@@ -76,7 +78,9 @@ class AppRouter extends RootStackRouter {
           path: 'sidechains',
           page: SidechainsRoute.page,
           children: [
-            AutoRoute(path: '', page: SidechainSlotsRoute.page, initial: true),
+            AutoRoute(path: '', page: AccountsRoute.page, initial: true),
+            AutoRoute(path: 'activity', page: ActivityRoute.page),
+            AutoRoute(path: 'slots', page: SidechainSlotsRoute.page),
             AutoRoute(path: ':chain', page: SidechainHostRoute.page, children: hostedTabRoutes()),
           ],
         ),
