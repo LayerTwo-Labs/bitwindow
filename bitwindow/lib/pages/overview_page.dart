@@ -2026,7 +2026,7 @@ class GraffitiTable extends StatelessWidget {
     required this.onSort,
   });
 
-  static const _phoneTimeWidth = 136.0;
+  static const _phoneTimeWidth = 140.0;
   static const _phoneHeightWidth = 76.0;
 
   @override

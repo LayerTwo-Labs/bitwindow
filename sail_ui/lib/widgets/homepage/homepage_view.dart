@@ -93,7 +93,7 @@ class _HomepageViewState extends State<HomepageView> {
             child: SingleChildScrollView(
               clipBehavior: Clip.none,
               child: SailColumn(
-                spacing: gap,
+                spacing: _unscaled(context, gap),
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ..._rows(context, editing),
@@ -155,7 +155,7 @@ class _HomepageViewState extends State<HomepageView> {
     ];
     Widget scrolled(List<HomepageWidgetEntry> column, {Widget? footer}) => SingleChildScrollView(
       child: SailColumn(
-        spacing: gap,
+        spacing: _unscaled(context, gap),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [for (final e in column) _cell(e, false), ?footer],
       ),
@@ -220,7 +220,7 @@ class _HomepageViewState extends State<HomepageView> {
     Widget row(List<HomepageWidgetEntry> cells) => cells.length == 1
         ? cell(cells.single)
         : SailRow(
-            spacing: _gap(context),
+            spacing: _unscaled(context, _gap(context)),
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [for (final entry in cells) Expanded(child: cell(entry))],
           );
@@ -245,7 +245,7 @@ class _HomepageViewState extends State<HomepageView> {
     }
     final gap = _gap(context);
     Widget column(List<HomepageWidgetEntry> entries) => SailColumn(
-      spacing: gap,
+      spacing: _unscaled(context, gap),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [for (final e in entries) cell(e)],
     );
@@ -334,8 +334,12 @@ const _sideColumnHalves = 3;
 /// Below this page height the tables keep their own height and the page scrolls.
 const _minFilledHeight = 480.0;
 
+/// [gap] for a SailRow or SailColumn, which scale their spacing.
+double _unscaled(BuildContext context, double gap) => gap / SailTheme.of(context).chrome.density.spacingScale;
+
 double _gap(BuildContext context) =>
-    SailTheme.of(context).isBitwindowV2 ? SailStyleValues.padding12 : SailStyleValues.padding16;
+    SailTheme.of(context).chrome.density.homepageGap ??
+    (SailTheme.of(context).isBitwindowV2 ? SailStyleValues.padding12 : SailStyleValues.padding16);
 
 class HomepageWidgetEntry {
   final HomepageWidgetInfo info;

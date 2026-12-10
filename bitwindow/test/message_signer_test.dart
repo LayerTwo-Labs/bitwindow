@@ -164,7 +164,8 @@ void main() {
 
     final card = tester.getRect(find.byType(SailCard));
     final sign = tester.getRect(find.widgetWithText(SailButton, 'Sign Message').last);
-    expect(sign.width, closeTo(card.width - 2 * SailStyleValues.padding16, 2));
+    final cardPadding = SailTheme.of(tester.element(find.byType(SailCard))).chrome.density.cardPadding;
+    expect(sign.width, closeTo(card.width - 2 * cardPadding, 2));
     expect(tester.widget<InlineTabBar>(find.byType(InlineTabBar)).tabs.map((t) => t.icon), everyElement(isNull));
   });
 

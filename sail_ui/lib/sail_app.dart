@@ -112,7 +112,7 @@ class SailAppState extends State<SailApp> with WidgetsBindingObserver {
   ClientSettings get settings => GetIt.I.get<ClientSettings>();
 
   late SailThemeData theme;
-  SailThemeStyle _style = SailThemeStyle.bitwindowV2;
+  SailThemeStyle _style = SailThemeStyle.classic;
   double _fontScale = 1.0;
 
   @override

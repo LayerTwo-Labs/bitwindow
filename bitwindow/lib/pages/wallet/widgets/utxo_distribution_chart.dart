@@ -114,7 +114,7 @@ class UTXOBars extends StatelessWidget {
                       color: buckets[i].count == 0 ? theme.colors.divider : theme.colors.orange,
                     ),
                     SizedBox(height: compact ? 4 : SailStyleValues.padding08),
-                    SailText.secondary12(buckets[i].label),
+                    FittedBox(fit: BoxFit.scaleDown, child: SailText.secondary12(buckets[i].label)),
                   ],
                 ),
               ),

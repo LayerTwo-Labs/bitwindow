@@ -12,12 +12,7 @@ class QtPage extends StatelessWidget {
       child: Container(
         color: context.sailTheme.colors.background,
         child: Padding(
-          padding: const EdgeInsets.only(
-            left: SailStyleValues.padding12,
-            right: SailStyleValues.padding12,
-            top: SailStyleValues.padding12,
-            bottom: SailStyleValues.padding12,
-          ),
+          padding: EdgeInsets.all(context.sailTheme.chrome.density.pagePadding),
           child: child,
         ),
       ),

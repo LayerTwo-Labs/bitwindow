@@ -111,8 +111,8 @@ class _SailMenuBarState extends State<SailMenuBar> {
         MouseRegion(
           onHover: (event) => _aim.updatePointer(event.position),
           child: Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+            height: context.sailTheme.chrome.density.menuBarHeight,
+            padding: EdgeInsets.symmetric(horizontal: 5, vertical: 4 * context.sailTheme.chrome.density.spacingScale),
             decoration: BoxDecoration(
               color: context.sailTheme.colors.background,
               border: Border(bottom: BorderSide(color: context.sailTheme.colors.border)),
@@ -330,7 +330,7 @@ class _MenuButtonState extends State<_MenuButton> {
           // shadow, so its shape matches but its side stays empty.
           shape: WidgetStatePropertyAll(
             RoundedRectangleBorder(
-              borderRadius: context.sailTheme.chrome.beveled ? BorderRadius.zero : BorderRadius.circular(6),
+              borderRadius: _square(context) ? BorderRadius.zero : BorderRadius.circular(6),
             ),
           ),
           elevation: const WidgetStatePropertyAll(4),
@@ -340,11 +340,11 @@ class _MenuButtonState extends State<_MenuButton> {
           return TextButton(
             style: TextButton.styleFrom(
               minimumSize: Size.zero,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: context.sailTheme.chrome.density.menuButtonPadding,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               backgroundColor: controller.isOpen ? context.sailTheme.colors.backgroundSecondary : Colors.transparent,
               shape: RoundedRectangleBorder(
-                borderRadius: context.sailTheme.chrome.beveled ? BorderRadius.zero : BorderRadius.circular(4),
+                borderRadius: _square(context) ? BorderRadius.zero : BorderRadius.circular(4),
               ),
             ),
             onPressed: () {
@@ -495,3 +495,6 @@ class _MenuButtonState extends State<_MenuButton> {
     return '';
   }
 }
+
+bool _square(BuildContext context) =>
+    context.sailTheme.chrome.beveled || context.sailTheme.chrome.radius == BorderRadius.zero;

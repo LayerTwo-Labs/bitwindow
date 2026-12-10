@@ -36,6 +36,7 @@ class SailColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    final spacing = this.spacing * theme.chrome.density.spacingScale;
 
     return Column(
       mainAxisAlignment: mainAxisAlignment,
@@ -43,13 +44,13 @@ class SailColumn extends StatelessWidget {
       mainAxisSize: mainAxisSize,
       children: [
         for (int i = 0; i < children.length; i++) ...[
-          if (i == 0 && leadingSpacing) SailSpacing(spacing),
+          if (i == 0 && leadingSpacing) SizedBox.square(dimension: spacing),
           children[i],
-          if (notLastOrFirst(i) && (isNotOptional(i) || isOptionalWithValue(i))) SailSpacing(spacing),
+          if (notLastOrFirst(i) && (isNotOptional(i) || isOptionalWithValue(i))) SizedBox.square(dimension: spacing),
           if (notLastOrFirst(i) && withDivider) Divider(height: 1, thickness: 0.5, color: theme.colors.divider),
           // add spacing before and after divider
-          if (notLastOrFirst(i) && withDivider) SailSpacing(spacing),
-          if (i == (children.length - 1) && trailingSpacing) SailSpacing(spacing),
+          if (notLastOrFirst(i) && withDivider) SizedBox.square(dimension: spacing),
+          if (i == (children.length - 1) && trailingSpacing) SizedBox.square(dimension: spacing),
         ],
       ],
     );
@@ -78,6 +79,7 @@ class SailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final spacing = this.spacing * SailTheme.of(context).chrome.density.spacingScale;
     return Row(
       mainAxisAlignment: mainAxisAlignment,
       crossAxisAlignment: crossAxisAlignment,

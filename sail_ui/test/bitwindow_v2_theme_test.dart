@@ -23,11 +23,11 @@ BoxDecoration _track(WidgetTester tester) =>
 
 void main() {
   group('registry', () {
-    test('new installs and unknown ids get the BitWindow v2 style', () {
-      expect(defaultThemeStyleId, SailThemeStyle.bitwindowV2.id);
-      expect(sailBundleForId(defaultThemeStyleId).style, SailThemeStyle.bitwindowV2);
-      expect(sailBundleForId('removed-style').style, SailThemeStyle.bitwindowV2);
-      expect(sailBundleForId(null).style, SailThemeStyle.bitwindowV2);
+    test('new installs and unknown ids get the Classic style', () {
+      expect(defaultThemeStyleId, SailThemeStyle.classic.id);
+      expect(sailBundleForId(defaultThemeStyleId).style, SailThemeStyle.classic);
+      expect(sailBundleForId('removed-style').style, SailThemeStyle.classic);
+      expect(sailBundleForId(null).style, SailThemeStyle.classic);
     });
 
     test('a saved style still loads', () {
@@ -121,10 +121,10 @@ void main() {
       expect(panel.color, data.colors.backgroundSecondary);
     });
 
-    test('only the BitWindow v2 style reports itself as v2', () {
+    test('only the Modern and Classic styles take the v2 layouts', () {
       for (final style in SailThemeStyle.values) {
         final data = SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.inter, style);
-        expect(data.isBitwindowV2, style == SailThemeStyle.bitwindowV2);
+        expect(data.isBitwindowV2, style == SailThemeStyle.bitwindowV2 || style == SailThemeStyle.classic);
       }
     });
 

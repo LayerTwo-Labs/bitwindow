@@ -21,8 +21,8 @@ class SailThemeData with Diagnosticable {
 
   bool isLightMode() => type == SailThemeValues.light;
 
-  /// True for the square, dense BitWindow v2 style.
-  bool get isBitwindowV2 => style == SailThemeStyle.bitwindowV2;
+  /// True for the BitWindow v2 layouts, which Classic shares.
+  bool get isBitwindowV2 => style == SailThemeStyle.bitwindowV2 || style == SailThemeStyle.classic;
 
   factory SailThemeData.lightTheme(
     Color primary,

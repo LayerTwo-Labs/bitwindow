@@ -5,7 +5,7 @@ import 'package:logger/logger.dart';
 import 'package:sidechain_core/sidechain_core.dart';
 
 // First-run theme. A user's choice persists and overrides this.
-const String defaultThemeStyleId = 'bitwindowV2';
+const String defaultThemeStyleId = 'classic';
 
 // BitwindowSettings is a special kind of setting. It is *global* bitwindow
 // settings that can be accessed by bitwindow (duh), but also all sidechains!

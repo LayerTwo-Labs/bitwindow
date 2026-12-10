@@ -222,7 +222,7 @@ class BottomNav extends StatelessWidget {
       }),
     );
     final bar = SizedBox(
-      height: 36,
+      height: SailTheme.of(context).chrome.density.statusBarHeight,
       child: DecoratedBox(
         decoration: BoxDecoration(
           border: Border(

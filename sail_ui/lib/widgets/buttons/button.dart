@@ -100,7 +100,14 @@ class _SailButtonState extends State<SailButton> {
     final colors = theme.colors;
     final terminalStyle = theme.chrome.terminalStyle;
 
-    final style = _getVariantStyle(widget.variant, colors, widget.textColor, terminalStyle);
+    final style = _getVariantStyle(
+      widget.variant,
+      colors,
+      widget.textColor,
+      terminalStyle,
+      theme.chrome.borderedButtons,
+    );
+    final dense = theme.chrome.density.buttonPadding;
     final content = _ButtonContent(
       foregroundColor: style.foregroundColor,
       variant: widget.variant,
@@ -132,15 +139,18 @@ class _SailButtonState extends State<SailButton> {
             (widget.insideTable
                 ? EdgeInsets.only(top: 4, bottom: 4, left: 6, right: 6)
                 : (widget.variant == ButtonVariant.icon
-                      ? widget.small
+                      ? dense != null
+                            ? EdgeInsets.all(dense.top - 1)
+                            : widget.small
                             ? EdgeInsets.all(8)
                             : EdgeInsets.all(12)
-                      : const EdgeInsets.only(
-                          top: 8,
-                          bottom: 8,
-                          left: 12,
-                          right: 12,
-                        ))),
+                      : dense ??
+                            const EdgeInsets.only(
+                              top: 8,
+                              bottom: 8,
+                              left: 12,
+                              right: 12,
+                            ))),
         child: content,
       ),
     );
@@ -283,27 +293,32 @@ _ButtonVariantStyle _getVariantStyle(
   SailColor colors,
   Color? textColor,
   bool terminalStyle,
+  bool bordered,
 ) {
   if (terminalStyle) {
     return _getTerminalVariantStyle(variant, colors, textColor);
   }
+  final border = bordered ? colors.outlineButtonBorder : null;
   switch (variant) {
     case ButtonVariant.primary:
       return _ButtonVariantStyle(
         backgroundColor: colors.primaryButtonBackground,
         foregroundColor: textColor ?? colors.primaryButtonText,
+        borderColor: bordered ? colors.primary : null,
         hoverColor: colors.primaryButtonHover,
       );
     case ButtonVariant.secondary:
       return _ButtonVariantStyle(
         backgroundColor: colors.secondaryButtonBackground,
         foregroundColor: textColor ?? colors.secondaryButtonText,
+        borderColor: border,
         hoverColor: colors.secondaryButtonHover,
       );
     case ButtonVariant.destructive:
       return _ButtonVariantStyle(
         backgroundColor: colors.destructiveButtonBackground,
         foregroundColor: textColor ?? colors.destructiveButtonText,
+        borderColor: border,
         hoverColor: colors.destructiveButtonHover,
       );
     case ButtonVariant.outline:

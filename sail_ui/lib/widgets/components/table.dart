@@ -26,7 +26,7 @@ class SailTable extends StatefulWidget {
     this.onDoubleTap,
     this.contextMenuItems,
     this.rowHasMenu,
-    this.cellHeight = 40.0,
+    this.cellHeight,
     this.minColumnWidths = const {},
     this.shrinkWrap = false,
     this.drawGrid = false,
@@ -62,7 +62,9 @@ class SailTable extends StatefulWidget {
 
   /// False hides the "…" of that row, as on a group label row. Null shows it on every row.
   final bool Function(String rowId)? rowHasMenu;
-  final double cellHeight;
+
+  /// null takes the theme's row height.
+  final double? cellHeight;
 
   /// Minimum widths in logical pixels, by column index.
   final Map<int, double> minColumnWidths;
@@ -94,6 +96,8 @@ class SailTable extends StatefulWidget {
 }
 
 class _SailTableState extends State<SailTable> {
+  double get _cellHeight => widget.cellHeight ?? SailTheme.of(context).chrome.density.tableRowHeight;
+
   final ScrollController _horizontalController = ScrollController();
   final ScrollController _verticalController = ScrollController();
   final List<double> _widths = [];
@@ -175,12 +179,12 @@ class _SailTableState extends State<SailTable> {
     super.didUpdateWidget(oldWidget);
 
     if (oldWidget.cellHeight != widget.cellHeight && _verticalController.hasClients) {
-      final row = _verticalController.offset / oldWidget.cellHeight;
+      final row = _verticalController.offset / (oldWidget.cellHeight ?? _cellHeight);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _verticalController.hasClients) {
           final position = _verticalController.position;
           _verticalController.jumpTo(
-            (row * widget.cellHeight).clamp(position.minScrollExtent, position.maxScrollExtent),
+            (row * _cellHeight).clamp(position.minScrollExtent, position.maxScrollExtent),
           );
         }
       });
@@ -427,18 +431,18 @@ class _SailTableState extends State<SailTable> {
           rowsSized = widget.shrinkWrap || !constraints.hasBoundedHeight;
           rowsContent = _LazyRows(
             rowCount: widget.rowCount,
-            rowHeight: widget.cellHeight,
+            rowHeight: _cellHeight,
             // The table context, so a lookup in a row rebuilds the table and
             // drops the rows that _LazyRows keeps.
             builder: (_, index) => _buildRow(context, index),
           );
           if (rowsSized) {
-            rowsContent = SizedBox(height: widget.rowCount * widget.cellHeight, child: rowsContent);
+            rowsContent = SizedBox(height: widget.rowCount * _cellHeight, child: rowsContent);
           }
         } else if (widget.shrinkWrap) {
           // Rows past a bounded height are clipped, so they are not built.
           final builtRows = constraints.hasBoundedHeight
-              ? min(widget.rowCount, (constraints.maxHeight / widget.cellHeight).ceil())
+              ? min(widget.rowCount, (constraints.maxHeight / _cellHeight).ceil())
               : widget.rowCount;
           rowsContent = Column(
             mainAxisAlignment: MainAxisAlignment.start,
@@ -451,7 +455,7 @@ class _SailTableState extends State<SailTable> {
             padding: EdgeInsets.zero,
             controller: _verticalController,
             itemCount: widget.rowCount,
-            itemExtent: widget.cellHeight,
+            itemExtent: _cellHeight,
             itemBuilder: _buildRow,
           );
         }
@@ -479,7 +483,9 @@ class _SailTableState extends State<SailTable> {
                           bottom: BorderSide(color: theme.colors.divider),
                         ),
                       ),
-                      padding: EdgeInsets.symmetric(vertical: v2 ? 6 : SailStyleValues.padding10),
+                      padding: EdgeInsets.symmetric(
+                        vertical: theme.chrome.density.tableHeaderPadding ?? (v2 ? 6 : SailStyleValues.padding10),
+                      ),
                       child: Row(
                         children: [
                           ...headerCells,
@@ -504,7 +510,7 @@ class _SailTableState extends State<SailTable> {
     if (section != null) {
       final theme = SailTheme.of(context);
       return Container(
-        height: widget.cellHeight,
+        height: _cellHeight,
         alignment: Alignment.bottomLeft,
         padding: const EdgeInsets.fromLTRB(SailStyleValues.padding08, 0, SailStyleValues.padding08, 8),
         child: SailText.primary12(section, bold: true, color: theme.colors.textSecondary),
@@ -518,7 +524,7 @@ class _SailTableState extends State<SailTable> {
     return _TableRow(
       cells: _cells(context, index, isSelected),
       widths: _widths,
-      height: widget.cellHeight,
+      height: _cellHeight,
       selected: isSelected,
       backgroundColor: bgColor,
       grid: widget.drawGrid,
@@ -682,7 +688,9 @@ class _SailTableState extends State<SailTable> {
       textStyle = SailStyleValues.thirteen.copyWith(
         fontFamily: SailTheme.of(context).chrome.textFamily(monospace: widget.monospace),
       );
-      final textWidth = _calculateTextWidth(text, textStyle, widget.padding.horizontal) + widget.leadingWidth;
+      final textWidth =
+          _calculateTextWidth(text, textStyle, (widget.padding ?? _cellPadding(context)).horizontal) +
+          widget.leadingWidth;
       final width = min(textWidth, widget.maxColumnWidth ?? double.infinity);
       final secondary = widget.secondaryValue;
       if (secondary == null || widget.child != null) {
@@ -691,17 +699,23 @@ class _SailTableState extends State<SailTable> {
       final secondaryStyle = SailStyleValues.twelve.copyWith(
         fontFamily: SailTheme.of(context).chrome.textFamily(monospace: widget.monospace),
       );
-      return max(width, _calculateTextWidth(secondary, secondaryStyle, widget.padding.horizontal));
+      if (_secondaryInline(context)) {
+        return width + _inlineGap + _calculateTextWidth(secondary, secondaryStyle, 0);
+      }
+      return max(
+        width,
+        _calculateTextWidth(secondary, secondaryStyle, (widget.padding ?? _cellPadding(context)).horizontal),
+      );
     } else if (widget is SailTableHeaderCell) {
       text = widget.name;
       textStyle = SailStyleValues.thirteen.copyWith(
         fontFamily: SailTheme.of(context).chrome.textFamily(),
         fontWeight: SailStyleValues.boldWeight,
       );
-      return _calculateTextWidth(text, textStyle, widget.padding.horizontal);
+      return _calculateTextWidth(text, textStyle, (widget.padding ?? _cellPadding(context)).horizontal);
     }
 
-    return _calculateTextWidth(text, SailStyleValues.thirteen, 24);
+    return _calculateTextWidth(text, SailStyleValues.thirteen, _cellPadding(context).horizontal);
   }
 
   double _calculateTextWidth(String text, TextStyle textStyle, double padding) {
@@ -1239,9 +1253,9 @@ class _TableRowState extends State<_TableRow> {
       contents = DecoratedBox(
         decoration: BoxDecoration(
           color: widget.selected
-              ? theme.colors.formField
+              ? theme.chrome.tableSelection ?? theme.colors.formField
               : isHovered
-              ? theme.colors.formField.withValues(alpha: 0.5)
+              ? (theme.chrome.tableSelection ?? theme.colors.formField).withValues(alpha: 0.5)
               : widget.backgroundColor,
           border: widget.drawBorder ? Border(bottom: BorderSide(color: theme.colors.divider)) : null,
         ),
@@ -1298,7 +1312,7 @@ class SailTableCell extends StatelessWidget {
     this.child,
     this.width,
     this.alignment = Alignment.centerLeft,
-    this.padding = const EdgeInsets.symmetric(horizontal: SailStyleValues.padding12),
+    this.padding,
     this.plainIconTheme,
     this.selectedIconTheme,
     this.textColor,
@@ -1339,7 +1353,9 @@ class SailTableCell extends StatelessWidget {
   /// The width of what [child] shows before [value], such as a dot.
   final double leadingWidth;
   final Alignment alignment;
-  final EdgeInsets padding;
+
+  /// null takes the theme's cell padding.
+  final EdgeInsets? padding;
   final SailSVGAsset? plainIconTheme;
   final SailSVGAsset? selectedIconTheme;
   final Color? textColor;
@@ -1353,12 +1369,34 @@ class SailTableCell extends StatelessWidget {
 
     return Container(
       alignment: alignment,
-      padding: padding,
+      padding: padding ?? _cellPadding(context),
       color: backgroundColor,
       child:
           child ??
           (secondaryValue == null
               ? SailText.primary13(value, color: textColor, monospace: monospace, italic: italic, overflow: null)
+              : _secondaryInline(context)
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: _inlineGap,
+                  children: [
+                    Flexible(
+                      child: SailText.primary13(
+                        value,
+                        color: textColor,
+                        monospace: monospace,
+                        italic: italic,
+                        maxLines: 1,
+                      ),
+                    ),
+                    SailText.primary12(
+                      secondaryValue!,
+                      color: SailTheme.of(context).colors.textSecondary,
+                      monospace: monospace,
+                      maxLines: 1,
+                    ),
+                  ],
+                )
               : Column(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -1382,7 +1420,7 @@ class SailTableHeaderCell extends StatelessWidget {
   const SailTableHeaderCell({
     required this.name,
     this.alignment = Alignment.centerLeft,
-    this.padding = const EdgeInsets.symmetric(horizontal: SailStyleValues.padding12),
+    this.padding,
     this.onSort,
     this.sortable = true,
     this.isSorted = false,
@@ -1393,7 +1431,9 @@ class SailTableHeaderCell extends StatelessWidget {
 
   final String name;
   final Alignment alignment;
-  final EdgeInsets padding;
+
+  /// null takes the theme's cell padding.
+  final EdgeInsets? padding;
   final VoidCallback? onSort;
 
   /// False when a tap on the header must not sort the table.
@@ -1411,7 +1451,7 @@ class SailTableHeaderCell extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: Container(
         width: double.infinity,
-        padding: padding,
+        padding: padding ?? _cellPadding(context),
         alignment: alignment,
         child: Row(
           children: [
@@ -1489,3 +1529,11 @@ bool _is24HourLocale(String locale) {
   ];
   return !twelveHourLocales.contains(locale);
 }
+
+const _inlineGap = 4.0;
+
+/// True when a row is too short for a second line, so the secondary value follows the value.
+bool _secondaryInline(BuildContext context) => SailTheme.of(context).chrome.density.tableRowHeight < 36;
+
+EdgeInsets _cellPadding(BuildContext context) =>
+    EdgeInsets.symmetric(horizontal: SailTheme.of(context).chrome.density.tableCellPadding);
