@@ -377,6 +377,7 @@ const WalletTransaction$json = {
     {'1': 'payments', '3': 15, '4': 3, '5': 11, '6': '.wallet.v1.TransactionPayment', '10': 'payments'},
     {'1': 'maturity_confirmations', '3': 16, '4': 1, '5': 13, '10': 'maturityConfirmations'},
     {'1': 'not_in_mempool', '3': 17, '4': 1, '5': 8, '10': 'notInMempool'},
+    {'1': 'coinbase', '3': 18, '4': 1, '5': 8, '10': 'coinbase'},
   ],
 };
 
@@ -394,7 +395,8 @@ final $typed_data.Uint8List walletTransactionDescriptor =
         'gNUg1jb25maXJtYXRpb25zEhwKCWFiYW5kb25lZBgOIAEoCFIJYWJhbmRvbmVkEjkKCHBheW1l'
         'bnRzGA8gAygLMh0ud2FsbGV0LnYxLlRyYW5zYWN0aW9uUGF5bWVudFIIcGF5bWVudHMSNQoWbW'
         'F0dXJpdHlfY29uZmlybWF0aW9ucxgQIAEoDVIVbWF0dXJpdHlDb25maXJtYXRpb25zEiQKDm5v'
-        'dF9pbl9tZW1wb29sGBEgASgIUgxub3RJbk1lbXBvb2w=');
+        'dF9pbl9tZW1wb29sGBEgASgIUgxub3RJbk1lbXBvb2wSGgoIY29pbmJhc2UYEiABKAhSCGNvaW'
+        '5iYXNl');
 
 @$core.Deprecated('Use transactionPaymentDescriptor instead')
 const TransactionPayment$json = {

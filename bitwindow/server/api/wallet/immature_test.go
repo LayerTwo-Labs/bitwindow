@@ -24,6 +24,14 @@ func immatureByTxid(txs []*walletv1.WalletTransaction) map[string]bool {
 	return out
 }
 
+func coinbaseByTxid(txs []*walletv1.WalletTransaction) map[string]bool {
+	out := make(map[string]bool, len(txs))
+	for _, tx := range txs {
+		out[tx.Txid] = tx.Coinbase
+	}
+	return out
+}
+
 func TestImmatureCoinbase(t *testing.T) {
 	t.Parallel()
 
@@ -69,6 +77,7 @@ func TestImmatureCoinbase(t *testing.T) {
 		resp, err := cli.ListTransactions(t.Context(), &walletv1.ListTransactionsRequest{WalletId: testWalletID})
 		require.NoError(t, err)
 		require.Equal(t, map[string]bool{"maturing": true, "mature": false, "payment": false}, immatureByTxid(resp.Transactions))
+		require.Equal(t, map[string]bool{"maturing": true, "mature": true, "payment": false}, coinbaseByTxid(resp.Transactions))
 		maturing := resp.Transactions[0]
 		require.Equal(t, "maturing", maturing.Txid)
 		require.Equal(t, uint32(191), maturing.ConfirmationTime.Height)
@@ -121,6 +130,7 @@ func TestImmatureCoinbase(t *testing.T) {
 		resp, err := cli.ListTransactions(t.Context(), &walletv1.ListTransactionsRequest{WalletId: testWalletID})
 		require.NoError(t, err)
 		require.Equal(t, map[string]bool{"maturing": true, "mature": false, "payment": false}, immatureByTxid(resp.Transactions))
+		require.Equal(t, map[string]bool{"maturing": true, "mature": true, "payment": false}, coinbaseByTxid(resp.Transactions))
 		require.Equal(t, uint32(101), resp.Transactions[0].MaturityConfirmations)
 	})
 }
