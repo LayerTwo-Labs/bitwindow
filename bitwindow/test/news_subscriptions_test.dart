@@ -343,6 +343,36 @@ void main() {
     expect(api.sent, isEmpty);
   });
 
+  testWidgets('Create Topic with a name of 17 emoji gives the byte limit, not the character limit', (tester) async {
+    final api = await open(tester);
+    await tester.tap(find.text('Create Topic'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(EditableText).hitTestable();
+    await tester.enterText(fields.at(0), '😀' * 17);
+    await tester.enterText(fields.at(1), topicId);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    await tester.tap(button('Create Topic'));
+    await settle(tester);
+
+    expect(api.sent, isEmpty);
+    expect(api.priced, isEmpty);
+    expect(
+      find.text('Name must be 64 bytes or less. It is 68 bytes now. An emoji takes 4 bytes or more.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('characters or less'), findsNothing);
+  });
+
+  test('topicError gives the character limit and the byte limit apart', () {
+    String? error(String name) => topicError(topic: topicId, name: name, retentionDays: 7);
+
+    expect(error('a' * 20), isNull);
+    expect(error('😀' * 16), isNull);
+    expect(error('a' * 21), 'Name must be 20 characters or less');
+    expect(error('🇳🇴' * 9), 'Name must be 64 bytes or less. It is 72 bytes now. An emoji takes 4 bytes or more.');
+  });
+
   for (final (id, line) in [
     ('A1A1A1A1', 'Saved Topic (a1a1a1a1) is already in Your Topics. It costs nothing.'),
     ('c3c3c3c3', 'Other Topic (c3c3c3c3) is on the chain. Subscribe to it on the Subscribe tab at no cost.'),
