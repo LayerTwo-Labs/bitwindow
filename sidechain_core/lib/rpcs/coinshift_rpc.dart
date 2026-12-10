@@ -23,6 +23,9 @@ abstract class CoinShiftRPC extends SidechainRPC {
   CoinShiftRPC({required super.binaryType});
 
   @override
+  bool get listsTransactions => false;
+
+  @override
   bool get listsSpentOutputs => false;
 
   /// Get total sidechain wealth in BTC

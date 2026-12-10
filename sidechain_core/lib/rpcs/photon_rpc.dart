@@ -21,6 +21,9 @@ import 'package:sidechain_core/models/core_transaction.dart';
 abstract class PhotonRPC extends SidechainRPC {
   PhotonRPC({required super.binaryType});
 
+  @override
+  bool get listsTransactions => false;
+
   /// Get total sidechain wealth in BTC
   Future<double> getSidechainWealth();
 
