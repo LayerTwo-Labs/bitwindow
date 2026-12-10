@@ -1,7 +1,9 @@
+import 'package:bitwindow/models/bandwidth_data.dart';
 import 'package:bitwindow/pages/mining/mining_page.dart';
 import 'package:bitwindow/pages/mining/pools_tab.dart';
 import 'package:bitwindow/pages/mining/regtest_mining_tab.dart';
 import 'package:bitwindow/providers/mining_pools_provider.dart';
+import 'package:bitwindow/providers/network_provider.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,6 +71,20 @@ class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakeNetwork extends ChangeNotifier implements NetworkProvider {
+  @override
+  GetNetworkStatsResponse? stats = GetNetworkStatsResponse();
+
+  @override
+  List<BandwidthDataPoint> bandwidthHistory = [];
+
+  @override
+  String? error;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 final _shares = [
   poolShare('bip300.xyz', _bip300, 61),
   poolShare('eCPool.tech', _ecpool, 43, feeBps: 50, mode: 'proportional'),
@@ -84,6 +100,7 @@ Future<_FakeStratum> _register({
   setUp?.call(stratum);
   GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator(stratum));
   GetIt.I.registerSingleton<BitcoinConfProvider>(_FakeConf(network));
+  GetIt.I.registerSingleton<NetworkProvider>(_FakeNetwork());
   GetIt.I.registerSingleton<MiningPoolsProvider>(FakeMiningPools(_shares));
   final provider = StratumProvider();
   GetIt.I.registerSingleton<StratumProvider>(provider);
@@ -239,6 +256,7 @@ void main() {
 
     await _register(network: BitcoinNetwork.BITCOIN_NETWORK_SIGNET);
     await tester.pumpSailPage(const MiningPage(key: ValueKey('signet')));
+    MiningPage.openSubtab(MiningPage.poolsSubtabLabel);
     await tester.pump();
 
     expect(find.text(MiningPage.miningSubtabLabel), findsNothing);
@@ -250,6 +268,7 @@ void main() {
     GetIt.I.registerSingleton<EnforcerRPC>(MockEnforcerRPC());
     GetIt.I.registerSingleton<RegtestMiningProvider>(RegtestMiningProvider(mine: (_, _) async {}));
     await tester.pumpSailPage(const MiningPage(key: ValueKey('regtest')));
+    MiningPage.openSubtab(MiningPage.miningSubtabLabel);
     await tester.pump();
 
     expect(find.text(MiningPage.miningSubtabLabel), findsOneWidget);

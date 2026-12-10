@@ -168,7 +168,10 @@ class _Blockchain extends ChangeNotifier implements BlockchainProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-final _tabs = [for (final t in bitwindowNavTabs(drivechain: true, mining: true)) ?t.nav.label];
+final _navs = [for (final t in bitwindowNavTabs(drivechain: true)) t.nav];
+
+/// The test route of a tab: the label with no slash, then Route.
+String _routeName(TopNavRoute nav) => '${nav.label!.replaceAll('/', '')}Route';
 
 void main() {
   late SyncProvider sync;
@@ -220,8 +223,8 @@ void main() {
 
   Finder sailTooltip(String message) => find.byWidgetPredicate((w) => w is SailTooltip && w.message == message);
 
-  Future<void> pumpBars(WidgetTester tester, double width, {List<String>? tabs, bool phone = false}) async {
-    final shown = tabs ?? _tabs;
+  Future<void> pumpBars(WidgetTester tester, double width, {List<TopNavRoute>? tabs, bool phone = false}) async {
+    final shown = tabs ?? _navs;
     SailStyleValues.phoneLayoutOverride = phone;
     addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
     tester.view.physicalSize = Size(width, 700);
@@ -240,9 +243,7 @@ void main() {
           name: 'HomeRoute',
           initial: true,
           builder: (context, data) => AutoTabsRouter(
-            routes: [
-              for (final tab in [...shown, 'Settings']) NamedRoute('${tab}Route'),
-            ],
+            routes: [for (final nav in shown) NamedRoute(_routeName(nav))],
             builder: (context, child) => Scaffold(
               appBar: TopNav(
                 leadingWidget: WalletDropdown(
@@ -251,10 +252,7 @@ void main() {
                   onWalletSelected: (_) {},
                   onCreateWallet: () {},
                 ),
-                routes: [
-                  for (final tab in shown) TopNavRoute(label: tab),
-                  TopNavRoute(icon: SailSVGAsset.settings),
-                ],
+                routes: shown,
                 endWidget: SailRow(
                   children: [
                     SailDropdownButton<String>(
@@ -281,8 +279,7 @@ void main() {
             ),
           ),
           children: [
-            for (final tab in [...shown, 'Settings'])
-              NamedRouteDef(name: '${tab}Route', builder: (_, _) => const SizedBox()),
+            for (final nav in shown) NamedRouteDef(name: _routeName(nav), builder: (_, _) => const SizedBox()),
           ],
         ),
       ],
@@ -296,13 +293,14 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('the top nav keeps the order of master, with Sidechains after Wallet', (tester) async {
+  testWidgets('the top nav shows each tab in order, with Sidechains after Send/Receive', (tester) async {
     await pumpBars(tester, 1416);
 
     expect(tester.takeException(), isNull);
-    final xs = [for (final tab in _tabs) tester.getTopLeft(find.text(tab)).dx];
+    final labels = [for (final nav in _navs) nav.label!];
+    final xs = [for (final label in labels) tester.getTopLeft(find.text(label)).dx];
     expect(xs, orderedEquals([...xs]..sort()));
-    expect(_tabs, ['Overview', 'Wallet', 'Sidechains', 'Mining', 'Learn', 'Console', 'Chat']);
+    expect(labels, ['Overview', 'Send/Receive', 'Sidechains', 'Network', 'Tools', 'Console', 'Chat', 'Settings']);
     if (Platform.environment['ACCOUNTS_SHOT_DIR'] case final dir?) {
       await expectLater(find.byType(TopNav), matchesGoldenFile('$dir/built-nav.png'));
     }
@@ -346,7 +344,7 @@ void main() {
       expect(tester.getTopRight(find.byType(ResetButton)).dx, lessThanOrEqualTo(width));
       await tester.tap(find.byType(ResetButton));
       await tester.pump();
-      expect(AutoTabsRouter.of(tester.element(find.byType(StatusBar))).activeIndex, _tabs.length);
+      expect(AutoTabsRouter.of(tester.element(find.byType(StatusBar))).activeIndex, _navs.length - 1);
     });
   }
 
@@ -397,14 +395,14 @@ void main() {
     expect(tester.getSize(find.byType(WalletDropdown)).width, lessThan(200));
   });
 
-  testWidgets('Reset opens the Settings tab when a phone hides Mining', (tester) async {
-    final phoneTabs = _tabs.where((t) => t != 'Mining').toList();
-    await pumpBars(tester, 1280, tabs: phoneTabs);
+  testWidgets('Reset opens the Settings tab on a network with no Sidechains tab', (tester) async {
+    final tabs = [for (final t in bitwindowNavTabs(drivechain: false)) t.nav];
+    await pumpBars(tester, 1280, tabs: tabs);
 
     await tester.tap(find.byType(ResetButton));
     await tester.pump();
 
-    expect(AutoTabsRouter.of(tester.element(find.byType(StatusBar))).activeIndex, phoneTabs.length);
+    expect(AutoTabsRouter.of(tester.element(find.byType(StatusBar))).activeIndex, tabs.length - 1);
   });
 
   for (final width in [1024.0, 1200.0, 1280.0, 1439.0, 1440.0]) {

@@ -120,9 +120,18 @@ void main() {
       for (final t in tabs) t.nav.label ?? t.nav.drawerLabel,
     ];
 
-    test('the nav keeps the tabs of master, and Sidechains holds the Accounts pages', () {
-      final tabs = bitwindowNavTabs(drivechain: true, mining: true);
-      expect(labels(tabs), ['Overview', 'Wallet', 'Sidechains', 'Mining', 'Learn', 'Console', 'Chat', 'Settings']);
+    test('the nav shows its tabs in order, and Sidechains holds the Accounts pages', () {
+      final tabs = bitwindowNavTabs(drivechain: true);
+      expect(labels(tabs), [
+        'Overview',
+        'Send/Receive',
+        'Sidechains',
+        'Network',
+        'Tools',
+        'Console',
+        'Chat',
+        'Settings',
+      ]);
       expect(tabs[1].route.routeName, WalletRoute.name);
       expect(tabs[2].id, TabIndices.sidechains);
       expect(tabs[2].route.routeName, SidechainsRoute.name);
@@ -131,10 +140,11 @@ void main() {
     });
 
     test('a network with no drivechain has no Sidechains tab', () {
-      expect(labels(bitwindowNavTabs(drivechain: false, mining: false)), [
+      expect(labels(bitwindowNavTabs(drivechain: false)), [
         'Overview',
-        'Wallet',
-        'Learn',
+        'Send/Receive',
+        'Network',
+        'Tools',
         'Console',
         'Chat',
         'Settings',

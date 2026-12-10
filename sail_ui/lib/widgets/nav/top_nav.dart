@@ -4,6 +4,9 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:sail_ui/sail_ui.dart';
 
+/// The gap between two top nav tabs.
+const double topNavTabGap = 6;
+
 class TopNav extends StatefulWidget implements PreferredSizeWidget {
   final List<TopNavRoute> routes;
   final bool leadingPadding;
@@ -76,33 +79,35 @@ class _TopNavState extends State<TopNav> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         if (widget.leadingWidget != null) widget.leadingWidget!,
-                        ...widget.routes.asMap().entries.map(
-                          (entry) => DecoratedBox(
-                            decoration: BoxDecoration(
-                              border: Border(
-                                bottom: BorderSide(
-                                  color: entry.value.activeAt(entry.key, tabsRouter.activeIndex)
-                                      ? theme.chrome.navIndicator ?? Colors.orange
-                                      : Colors.transparent,
-                                  width: 1,
-                                ),
+                        // Shrinks the tabs, rather than overflow, when the bar runs out of room.
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: topNavTabGap,
+                                children: [
+                                  for (final entry in widget.routes.asMap().entries)
+                                    QtTab(
+                                      label: entry.value.label,
+                                      icon: entry.value.icon,
+                                      active: entry.value.activeAt(entry.key, tabsRouter.activeIndex),
+                                      onTap: () {
+                                        if (entry.value.onTap != null) {
+                                          entry.value.onTap!();
+                                        } else {
+                                          tabsRouter.setActiveIndex(entry.key);
+                                        }
+                                      },
+                                    ),
+                                ],
                               ),
-                            ),
-                            child: QtTab(
-                              label: entry.value.label,
-                              icon: entry.value.icon,
-                              active: entry.value.activeAt(entry.key, tabsRouter.activeIndex),
-                              onTap: () {
-                                if (entry.value.onTap != null) {
-                                  entry.value.onTap!();
-                                } else {
-                                  tabsRouter.setActiveIndex(entry.key);
-                                }
-                              },
                             ),
                           ),
                         ),
-                        const Expanded(child: SizedBox()),
                         if (widget.endWidget != null) widget.endWidget!,
                         if (widget.showBell) const NotificationBell(),
                       ],
@@ -237,10 +242,10 @@ class TopNavDrawer extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final entry in entries.where((e) => e.value.label != null)) item(entry),
+                    for (final entry in entries.where((e) => !e.value.inDrawerFooter)) item(entry),
                     for (final menu in menus.whereType<PlatformMenu>()) _DrawerMenuSection(menu: menu),
                     const Spacer(),
-                    for (final entry in entries.where((e) => e.value.label == null)) item(entry),
+                    for (final entry in entries.where((e) => e.value.inDrawerFooter)) item(entry),
                   ],
                 ),
               ),
@@ -317,6 +322,9 @@ class TopNavRoute {
   /// The side nav name of a route that the top nav shows as an icon.
   final String? drawerLabel;
 
+  /// Puts the route at the bottom of the side nav.
+  final bool drawerFooter;
+
   /// More tab indexes that show this route as active.
   final List<int> alsoActiveFor;
 
@@ -326,16 +334,17 @@ class TopNavRoute {
     this.icon,
     this.optionalKey,
     this.drawerLabel,
+    this.drawerFooter = false,
     this.alsoActiveFor = const [],
-  }) : assert(
-         (label != null) != (icon != null),
-         'Either label or icon must be set',
-       );
+  }) : assert(label != null || icon != null, 'Set a label, an icon or both');
+
+  bool get inDrawerFooter => drawerFooter || label == null;
 
   bool activeAt(int position, int activeIndex) =>
       activeIndex == (optionalKey ?? position) || alsoActiveFor.contains(activeIndex);
 }
 
+/// A top nav tab: an icon and a label. The active tab sits in a rounded box.
 class QtTab extends StatefulWidget {
   final String? label;
   final SailSVGAsset? icon;
@@ -348,10 +357,7 @@ class QtTab extends StatefulWidget {
     this.icon,
     required this.active,
     required this.onTap,
-  }) : assert(
-         (label != null) != (icon != null),
-         'Either label or icon must be set',
-       );
+  }) : assert(label != null || icon != null, 'Set a label, an icon or both');
 
   @override
   State<QtTab> createState() => _QtTabState();
@@ -363,37 +369,47 @@ class _QtTabState extends State<QtTab> {
   @override
   Widget build(BuildContext context) {
     final theme = context.sailTheme;
+    final color = widget.active || isHovered ? theme.colors.activeNavText : theme.colors.inactiveNavText;
+    final fontSize = theme.chrome.density.topNavFontSize;
 
-    Color getColor() {
-      if (widget.active || isHovered) {
-        return theme.colors.activeNavText;
-      }
-      return theme.colors.inactiveNavText;
-    }
-
-    Widget tab = SelectionContainer.disabled(
+    return SelectionContainer.disabled(
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         onEnter: (_) => setState(() => isHovered = true),
         onExit: (_) => setState(() => isHovered = false),
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
-          child: widget.label != null
-              ? Text(
-                widget.label!,
-                maxLines: 1,
-                style: SailStyleValues.thirteen.copyWith(
-                  fontSize: theme.chrome.density.topNavFontSize,
-                  fontWeight: SailStyleValues.boldWeight,
-                  color: getColor(),
-                  fontFamily: theme.chrome.textFamily(),
-                ),
-              )
-              : SailSVG.fromAsset(widget.icon!, color: getColor(), width: 18),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: widget.active ? theme.chrome.tableSelection ?? theme.colors.backgroundSecondary : null,
+              border: Border.all(
+                color: widget.active ? theme.chrome.navIndicator ?? theme.colors.primary : Colors.transparent,
+              ),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                if (widget.icon != null) SailSVG.fromAsset(widget.icon!, color: color, width: fontSize + 2),
+                if (widget.label != null)
+                  Text(
+                    widget.label!,
+                    maxLines: 1,
+                    style: SailStyleValues.thirteen.copyWith(
+                      fontSize: fontSize,
+                      fontWeight: SailStyleValues.boldWeight,
+                      color: color,
+                      fontFamily: theme.chrome.textFamily(),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
-
-    return tab;
   }
 }

@@ -54,7 +54,7 @@ Future<void> _hotPaths(WidgetTester tester, PhoneUi ui, RegtestControl regtest) 
   await ui.shot('overview-with-wallet');
 
   ui.step('receive');
-  await ui.navigate('Wallet');
+  await ui.navigate('Send/Receive');
   await ui.tapText('Receive');
   await ui.waitUntil(() => ui.fieldText(_bcrt).isNotEmpty, 'a receive address');
   final address = ui.fieldText(_bcrt);
@@ -100,7 +100,7 @@ Future<void> _hotPaths(WidgetTester tester, PhoneUi ui, RegtestControl regtest) 
   ui.step('side-nav');
   await ui.openSideNav();
   await ui.shot('side-nav');
-  for (final page in ['Sidechains', 'Learn', 'Console', 'Chat', 'Overview']) {
+  for (final page in ['Sidechains', 'Tools', 'Console', 'Chat', 'Overview']) {
     ui.step('side-nav $page');
     await ui.tapText(page);
     await ui.settle(const Duration(seconds: 2));
@@ -111,7 +111,7 @@ Future<void> _hotPaths(WidgetTester tester, PhoneUi ui, RegtestControl regtest) 
   }
 
   ui.step('bump-fee');
-  await ui.navigate('Wallet');
+  await ui.navigate('Send/Receive');
   await ui.tapText('Send');
   await ui.tap(ui.topmost(find.text('Create Transaction')));
   await ui.enter(find.textContaining('Enter a single L1'), await regtest.newAddress());

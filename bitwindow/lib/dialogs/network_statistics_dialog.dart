@@ -8,7 +8,10 @@ import 'package:sail_ui/sail_ui.dart';
 
 @RoutePage()
 class NetworkStatisticsPage extends StatefulWidget {
-  const NetworkStatisticsPage({super.key});
+  /// Shows the statistics in a card on the page, not in a dialog.
+  final bool embedded;
+
+  const NetworkStatisticsPage({super.key, this.embedded = false});
 
   @override
   State<NetworkStatisticsPage> createState() => _NetworkStatisticsPageState();
@@ -46,245 +49,247 @@ class _NetworkStatisticsPageState extends State<NetworkStatisticsPage> {
     final phone = SailStyleValues.phoneLayout(context);
     final gap = phone ? SailStyleValues.padding12 : 32.0;
 
-    return SailDialog(
-      title: 'Network Statistics',
-      withCloseButton: true,
-      subtitle: 'Real-time Bitcoin network metrics with bandwidth graph',
-      maxWidth: phone ? 900 : 760,
-      maxHeight: 700,
-      child: isLoading && stats == null
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(40),
-                child: LoadingIndicator(),
+    const title = 'Network Statistics';
+    const subtitle = 'Real-time Bitcoin network metrics with bandwidth graph';
+    final Widget body = isLoading && stats == null
+        ? const Center(
+            child: Padding(
+              padding: EdgeInsets.all(40),
+              child: LoadingIndicator(),
+            ),
+          )
+        : error != null
+        ? Center(
+            child: Padding(
+              padding: const EdgeInsets.all(40),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SailSVG.fromAsset(SailSVGAsset.circleAlert, width: 48, color: theme.colors.error),
+                  const SizedBox(height: 16),
+                  SailText.primary15('Error loading network statistics'),
+                  const SizedBox(height: 8),
+                  SailText.secondary13(error!),
+                  const SizedBox(height: 24),
+                  SailButton(
+                    label: 'Retry',
+                    onPressed: () async {
+                      await _networkProvider.fetch();
+                    },
+                  ),
+                ],
               ),
-            )
-          : error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(40),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SailSVG.fromAsset(SailSVGAsset.circleAlert, width: 48, color: theme.colors.error),
-                    const SizedBox(height: 16),
-                    SailText.primary15('Error loading network statistics'),
-                    const SizedBox(height: 8),
-                    SailText.secondary13(error!),
-                    const SizedBox(height: 24),
-                    SailButton(
-                      label: 'Retry',
-                      onPressed: () async {
-                        await _networkProvider.fetch();
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : stats != null && !phone
-          ? Builder(
-              builder: (_) {
-                final stats = this.stats!;
-                Widget group(String title, List<(String, String)> rows) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SailDetailHeading(title),
-                    const SizedBox(height: SailStyleValues.padding08),
-                    SailDetailGroup(
-                      fill: SailDetailFill.canvas,
-                      children: [
-                        for (final (label, value) in rows) SailDetailLine(wrap: true, label: label, value: value),
-                      ],
-                    ),
-                  ],
-                );
-                const gap = SizedBox(height: SailStyleValues.padding12);
-
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.only(top: SailStyleValues.padding04),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+            ),
+          )
+        : stats != null && !phone
+        ? Builder(
+            builder: (_) {
+              final stats = this.stats!;
+              Widget group(String title, List<(String, String)> rows) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SailDetailHeading(title),
+                  const SizedBox(height: SailStyleValues.padding08),
+                  SailDetailGroup(
+                    fill: SailDetailFill.canvas,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                group('Blockchain', [
-                                  ('Block Height', stats.blockHeight.toString()),
-                                  (
-                                    'Average Block Time',
-                                    compactDuration(Duration(milliseconds: (stats.avgBlockTime * 1000).round())),
-                                  ),
-                                  ('Difficulty', stats.difficulty > 0 ? stats.difficulty.toString() : 'N/A'),
-                                  (
-                                    'Network Hashrate',
-                                    stats.networkHashrate > 0 ? _formatHashrate(stats.networkHashrate) : 'N/A',
-                                  ),
-                                ]),
-                                gap,
-                                group('Network', [
-                                  ('Total Peers', stats.peerCount.toString()),
-                                  ('Inbound Connections', stats.connectionsIn.toString()),
-                                  ('Outbound Connections', stats.connectionsOut.toString()),
-                                  (
-                                    'Network Version',
-                                    stats.networkVersion > 0 ? stats.networkVersion.toString() : 'N/A',
-                                  ),
-                                  if (stats.subversion.isNotEmpty) ('Subversion', stats.subversion),
-                                ]),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: SailStyleValues.padding12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                group('Data Transfer', [
-                                  (
-                                    'Total Received',
-                                    stats.totalBytesReceived > 0
-                                        ? _formatBytes(stats.totalBytesReceived.toInt())
-                                        : 'N/A',
-                                  ),
-                                  (
-                                    'Total Sent',
-                                    stats.totalBytesSent > 0 ? _formatBytes(stats.totalBytesSent.toInt()) : 'N/A',
-                                  ),
-                                ]),
-                                if (stats.hasBitcoindBandwidth() || stats.hasEnforcerBandwidth()) ...[
-                                  gap,
-                                  group('Processes', [
-                                    if (stats.hasBitcoindBandwidth()) ...[
-                                      ('bitcoind PID', stats.bitcoindBandwidth.pid.toString()),
-                                      ('bitcoind Connections', stats.bitcoindBandwidth.connectionCount.toString()),
-                                    ],
-                                    if (stats.hasEnforcerBandwidth()) ...[
-                                      ('enforcer PID', stats.enforcerBandwidth.pid.toString()),
-                                      ('enforcer Connections', stats.enforcerBandwidth.connectionCount.toString()),
-                                    ],
-                                  ]),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      gap,
-                      if (bandwidthHistory.length > 1)
-                        _BandwidthGraph(bandwidthHistory: bandwidthHistory, formatBandwidth: _formatBandwidth)
-                      else
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: SailText.secondary12('Auto-refreshing every 5s'),
-                        ),
+                      for (final (label, value) in rows) SailDetailLine(wrap: true, label: label, value: value),
                     ],
                   ),
-                );
-              },
-            )
-          : stats != null
-          ? SingleChildScrollView(
-              child: Padding(
-                padding: phone ? const EdgeInsets.only(top: SailStyleValues.padding12) : const EdgeInsets.all(24),
+                ],
+              );
+              const gap = SizedBox(height: SailStyleValues.padding12);
+
+              return SingleChildScrollView(
+                padding: const EdgeInsets.only(top: SailStyleValues.padding04),
                 child: Column(
-                  crossAxisAlignment: phone ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    StatSection(
-                      title: 'Blockchain',
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        StatRow(label: 'Block Height', value: stats!.blockHeight.toString()),
-                        StatRow(
-                          label: 'Average Block Time',
-                          value: compactDuration(Duration(milliseconds: (stats!.avgBlockTime * 1000).round())),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              group('Blockchain', [
+                                ('Block Height', stats.blockHeight.toString()),
+                                (
+                                  'Average Block Time',
+                                  compactDuration(Duration(milliseconds: (stats.avgBlockTime * 1000).round())),
+                                ),
+                                ('Difficulty', stats.difficulty > 0 ? stats.difficulty.toString() : 'N/A'),
+                                (
+                                  'Network Hashrate',
+                                  stats.networkHashrate > 0 ? _formatHashrate(stats.networkHashrate) : 'N/A',
+                                ),
+                              ]),
+                              gap,
+                              group('Network', [
+                                ('Total Peers', stats.peerCount.toString()),
+                                ('Inbound Connections', stats.connectionsIn.toString()),
+                                ('Outbound Connections', stats.connectionsOut.toString()),
+                                (
+                                  'Network Version',
+                                  stats.networkVersion > 0 ? stats.networkVersion.toString() : 'N/A',
+                                ),
+                                if (stats.subversion.isNotEmpty) ('Subversion', stats.subversion),
+                              ]),
+                            ],
+                          ),
                         ),
-                        StatRow(
-                          label: 'Difficulty',
-                          value: stats!.difficulty > 0 ? stats!.difficulty.toString() : 'N/A',
-                        ),
-                        StatRow(
-                          label: 'Network Hashrate',
-                          value: stats!.networkHashrate > 0 ? _formatHashrate(stats!.networkHashrate) : 'N/A',
+                        const SizedBox(width: SailStyleValues.padding12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              group('Data Transfer', [
+                                (
+                                  'Total Received',
+                                  stats.totalBytesReceived > 0 ? _formatBytes(stats.totalBytesReceived.toInt()) : 'N/A',
+                                ),
+                                (
+                                  'Total Sent',
+                                  stats.totalBytesSent > 0 ? _formatBytes(stats.totalBytesSent.toInt()) : 'N/A',
+                                ),
+                              ]),
+                              if (stats.hasBitcoindBandwidth() || stats.hasEnforcerBandwidth()) ...[
+                                gap,
+                                group('Processes', [
+                                  if (stats.hasBitcoindBandwidth()) ...[
+                                    ('bitcoind PID', stats.bitcoindBandwidth.pid.toString()),
+                                    ('bitcoind Connections', stats.bitcoindBandwidth.connectionCount.toString()),
+                                  ],
+                                  if (stats.hasEnforcerBandwidth()) ...[
+                                    ('enforcer PID', stats.enforcerBandwidth.pid.toString()),
+                                    ('enforcer Connections', stats.enforcerBandwidth.connectionCount.toString()),
+                                  ],
+                                ]),
+                              ],
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                    SizedBox(height: gap),
-                    StatSection(
-                      title: 'Network',
-                      children: [
-                        StatRow(label: 'Total Peers', value: stats!.peerCount.toString()),
-                        StatRow(label: 'Inbound Connections', value: stats!.connectionsIn.toString()),
-                        StatRow(label: 'Outbound Connections', value: stats!.connectionsOut.toString()),
-                        StatRow(
-                          label: 'Network Version',
-                          value: stats!.networkVersion > 0 ? stats!.networkVersion.toString() : 'N/A',
-                        ),
-                        if (stats!.subversion.isNotEmpty) StatRow(label: 'Subversion', value: stats!.subversion),
-                      ],
-                    ),
-                    SizedBox(height: gap),
-                    StatSection(
-                      title: 'Data Transfer',
-                      children: [
-                        StatRow(
-                          label: 'Total Received',
-                          value: stats!.totalBytesReceived > 0
-                              ? _formatBytes(stats!.totalBytesReceived.toInt())
-                              : 'N/A',
-                        ),
-                        StatRow(
-                          label: 'Total Sent',
-                          value: stats!.totalBytesSent > 0 ? _formatBytes(stats!.totalBytesSent.toInt()) : 'N/A',
-                        ),
-                      ],
-                    ),
-                    if (bandwidthHistory.length > 1) ...[
-                      SizedBox(height: gap),
-                      _BandwidthGraph(
-                        bandwidthHistory: bandwidthHistory,
-                        formatBandwidth: _formatBandwidth,
+                    gap,
+                    if (bandwidthHistory.length > 1)
+                      _BandwidthGraph(bandwidthHistory: bandwidthHistory, formatBandwidth: _formatBandwidth)
+                    else
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: SailText.secondary12('Auto-refreshing every 5s'),
                       ),
-                    ],
-                    if (stats!.hasBitcoindBandwidth() || stats!.hasEnforcerBandwidth()) ...[
-                      SizedBox(height: gap),
-                      StatSection(
-                        title: 'Processes',
-                        children: [
-                          if (stats!.hasBitcoindBandwidth()) ...[
-                            StatRow(label: 'bitcoind PID', value: stats!.bitcoindBandwidth.pid.toString()),
-                            StatRow(
-                              label: 'bitcoind Connections',
-                              value: stats!.bitcoindBandwidth.connectionCount.toString(),
-                            ),
-                          ],
-                          if (stats!.hasEnforcerBandwidth()) ...[
-                            const SizedBox(height: 16),
-                            StatRow(label: 'enforcer PID', value: stats!.enforcerBandwidth.pid.toString()),
-                            StatRow(
-                              label: 'enforcer Connections',
-                              value: stats!.enforcerBandwidth.connectionCount.toString(),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                    SizedBox(height: phone ? SailStyleValues.padding12 : 24),
-                    Align(
-                      alignment: phone ? Alignment.centerLeft : Alignment.center,
-                      child: SailText.secondary12(
-                        'Auto-refreshing every 5s',
-                      ),
-                    ),
                   ],
                 ),
+              );
+            },
+          )
+        : stats != null
+        ? SingleChildScrollView(
+            child: Padding(
+              padding: phone ? const EdgeInsets.only(top: SailStyleValues.padding12) : const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: phone ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+                children: [
+                  StatSection(
+                    title: 'Blockchain',
+                    children: [
+                      StatRow(label: 'Block Height', value: stats!.blockHeight.toString()),
+                      StatRow(
+                        label: 'Average Block Time',
+                        value: compactDuration(Duration(milliseconds: (stats!.avgBlockTime * 1000).round())),
+                      ),
+                      StatRow(
+                        label: 'Difficulty',
+                        value: stats!.difficulty > 0 ? stats!.difficulty.toString() : 'N/A',
+                      ),
+                      StatRow(
+                        label: 'Network Hashrate',
+                        value: stats!.networkHashrate > 0 ? _formatHashrate(stats!.networkHashrate) : 'N/A',
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: gap),
+                  StatSection(
+                    title: 'Network',
+                    children: [
+                      StatRow(label: 'Total Peers', value: stats!.peerCount.toString()),
+                      StatRow(label: 'Inbound Connections', value: stats!.connectionsIn.toString()),
+                      StatRow(label: 'Outbound Connections', value: stats!.connectionsOut.toString()),
+                      StatRow(
+                        label: 'Network Version',
+                        value: stats!.networkVersion > 0 ? stats!.networkVersion.toString() : 'N/A',
+                      ),
+                      if (stats!.subversion.isNotEmpty) StatRow(label: 'Subversion', value: stats!.subversion),
+                    ],
+                  ),
+                  SizedBox(height: gap),
+                  StatSection(
+                    title: 'Data Transfer',
+                    children: [
+                      StatRow(
+                        label: 'Total Received',
+                        value: stats!.totalBytesReceived > 0 ? _formatBytes(stats!.totalBytesReceived.toInt()) : 'N/A',
+                      ),
+                      StatRow(
+                        label: 'Total Sent',
+                        value: stats!.totalBytesSent > 0 ? _formatBytes(stats!.totalBytesSent.toInt()) : 'N/A',
+                      ),
+                    ],
+                  ),
+                  if (bandwidthHistory.length > 1) ...[
+                    SizedBox(height: gap),
+                    _BandwidthGraph(
+                      bandwidthHistory: bandwidthHistory,
+                      formatBandwidth: _formatBandwidth,
+                    ),
+                  ],
+                  if (stats!.hasBitcoindBandwidth() || stats!.hasEnforcerBandwidth()) ...[
+                    SizedBox(height: gap),
+                    StatSection(
+                      title: 'Processes',
+                      children: [
+                        if (stats!.hasBitcoindBandwidth()) ...[
+                          StatRow(label: 'bitcoind PID', value: stats!.bitcoindBandwidth.pid.toString()),
+                          StatRow(
+                            label: 'bitcoind Connections',
+                            value: stats!.bitcoindBandwidth.connectionCount.toString(),
+                          ),
+                        ],
+                        if (stats!.hasEnforcerBandwidth()) ...[
+                          const SizedBox(height: 16),
+                          StatRow(label: 'enforcer PID', value: stats!.enforcerBandwidth.pid.toString()),
+                          StatRow(
+                            label: 'enforcer Connections',
+                            value: stats!.enforcerBandwidth.connectionCount.toString(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                  SizedBox(height: phone ? SailStyleValues.padding12 : 24),
+                  Align(
+                    alignment: phone ? Alignment.centerLeft : Alignment.center,
+                    child: SailText.secondary12(
+                      'Auto-refreshing every 5s',
+                    ),
+                  ),
+                ],
               ),
-            )
-          : const SizedBox.shrink(),
+            ),
+          )
+        : const SizedBox.shrink();
+    if (widget.embedded) {
+      return SailCard(title: title, subtitle: subtitle, child: body);
+    }
+    return SailDialog(
+      title: title,
+      withCloseButton: true,
+      subtitle: subtitle,
+      maxWidth: phone ? 900 : 760,
+      maxHeight: 700,
+      child: body,
     );
   }
 

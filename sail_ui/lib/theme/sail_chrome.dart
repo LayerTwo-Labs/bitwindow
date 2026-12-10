@@ -70,7 +70,7 @@ class SailDensity {
     this.menuButtonPadding = const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
     this.topNavHeight = 53,
     this.topNavSpacing = 30,
-    this.topNavFontSize = 13,
+    this.topNavFontSize = 14,
     this.statusBarHeight = 36,
   });
 
@@ -88,7 +88,7 @@ class SailDensity {
     homepageGap: 4,
     menuBarHeight: 26,
     menuButtonPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-    topNavHeight: 40,
+    topNavHeight: 46,
     topNavSpacing: 18,
     topNavFontSize: 16,
     statusBarHeight: 22,
@@ -142,7 +142,7 @@ class SailChrome {
   /// A 1px border on filled buttons.
   final bool borderedButtons;
 
-  /// The colour of the line under the active top nav tab. null is orange.
+  /// The colour that marks the active top nav tab.
   final Color? navIndicator;
 
   final SailDensity density;

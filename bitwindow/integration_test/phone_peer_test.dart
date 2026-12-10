@@ -64,7 +64,7 @@ Future<void> _newWallet(PhoneUi ui) async {
 }
 
 Future<String> _receiveAddress(PhoneUi ui) async {
-  await ui.navigate('Wallet');
+  await ui.navigate('Send/Receive');
   await ui.tapText('Receive');
   await ui.waitUntil(() => ui.fieldText(_bcrt).isNotEmpty, 'a receive address');
   return ui.fieldText(_bcrt);
@@ -206,7 +206,7 @@ Future<void> _back(WidgetTester tester, PhoneUi ui, RegtestControl regtest) asyn
   await ui.waitFor(find.text('wallet1'), timeout: const Duration(minutes: 2));
 
   ui.step('received-from-android');
-  await ui.navigate('Wallet');
+  await ui.navigate('Send/Receive');
   await ui.waitUntil(
     () => find.textContaining('+0.2500').evaluate().isNotEmpty,
     'the payment from Android',
