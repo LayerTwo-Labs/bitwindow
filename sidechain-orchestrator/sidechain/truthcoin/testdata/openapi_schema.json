@@ -179,6 +179,1203 @@
         }
       }
     },
+    "cancel_offer": {
+      "post": {
+        "description": "Cancel an offer of a wallet address before it expires, paying\n`fee_rate` sat/byte (default 1)",
+        "operationId": "cancel_offer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fee_rate": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      }
+                    ]
+                  },
+                  "offer_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_close": {
+      "post": {
+        "description": "Post a state of a channel, or pay the channel out",
+        "operationId": "channel_close",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Request to post a state of a channel, or to pay the channel out",
+                "required": [
+                  "channel_id",
+                  "closer"
+                ],
+                "properties": {
+                  "accept": {
+                    "type": "boolean",
+                    "description": "With no `state`, pay out the other party's pending post at once. The\nwallet asks for this when the closer signed a state above 2, because\na reorg that drops the post would turn this into a post of the\nopening. Waiting for the post's window to pass needs no call."
+                  },
+                  "channel_id": {
+                    "$ref": "#/components/schemas/ChannelId"
+                  },
+                  "closer": {
+                    "$ref": "#/components/schemas/Address",
+                    "description": "The wallet party that closes"
+                  },
+                  "fee_rate": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "u-int64",
+                    "description": "Miner fee rate in sat/byte, default 1",
+                    "minimum": 0
+                  },
+                  "state": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/components/schemas/SignedChannelState",
+                        "description": "A state signed by the other party: an update to post, or a close to\npay out at once"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_export": {
+      "post": {
+        "description": "Every channel record of this wallet, to keep as a backup",
+        "operationId": "channel_export",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "description": "One record of a backup of this wallet's channels",
+                    "required": [
+                      "channel_id",
+                      "party",
+                      "record"
+                    ],
+                    "properties": {
+                      "channel_id": {
+                        "$ref": "#/components/schemas/ChannelId"
+                      },
+                      "party": {
+                        "$ref": "#/components/schemas/Address"
+                      },
+                      "record": {
+                        "$ref": "#/components/schemas/ChannelRecord"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_forget": {
+      "post": {
+        "description": "Drop an opening this wallet built, and what it recorded for the\nchannel. Only for a channel that never opened: one that is\nneither on chain nor in the mempool.",
+        "operationId": "channel_forget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "default": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_get": {
+      "post": {
+        "description": "Get a channel by its id",
+        "operationId": "channel_get",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "market_id",
+                        "parties",
+                        "window",
+                        "step_fee_sats",
+                        "reserve_sats",
+                        "opening",
+                        "funding",
+                        "settled"
+                      ],
+                      "properties": {
+                        "funding": {
+                          "$ref": "#/components/schemas/OutPoint",
+                          "description": "The opening transaction's output that holds the channel's sats"
+                        },
+                        "market_id": {
+                          "$ref": "#/components/schemas/MarketId"
+                        },
+                        "opening": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ChannelBalance"
+                          },
+                          "description": "State 1"
+                        },
+                        "parties": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Address"
+                          }
+                        },
+                        "pending": {
+                          "oneOf": [
+                            {
+                              "type": "null"
+                            },
+                            {
+                              "$ref": "#/components/schemas/PendingClose"
+                            }
+                          ]
+                        },
+                        "reserve_sats": {
+                          "type": "integer",
+                          "format": "u-int64",
+                          "minimum": 0
+                        },
+                        "settled": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/SettledPayout"
+                          },
+                          "description": "Settlement payouts the channel received; empty while the market\ntrades"
+                        },
+                        "step_fee_sats": {
+                          "type": "integer",
+                          "format": "u-int64",
+                          "description": "Copied from the market when the channel opens",
+                          "minimum": 0
+                        },
+                        "window": {
+                          "type": "integer",
+                          "format": "u-int32",
+                          "description": "Waiting period after a post, in blocks",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_import": {
+      "post": {
+        "description": "Take channel records from a backup. Each is marked restored: its\nparty can leave the channel and punish the other party, and\nneither signs nor posts. Returns the number of records taken.",
+        "operationId": "channel_import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "description": "One record of a backup of this wallet's channels",
+                  "required": [
+                    "channel_id",
+                    "party",
+                    "record"
+                  ],
+                  "properties": {
+                    "channel_id": {
+                      "$ref": "#/components/schemas/ChannelId"
+                    },
+                    "party": {
+                      "$ref": "#/components/schemas/Address"
+                    },
+                    "record": {
+                      "$ref": "#/components/schemas/ChannelRecord"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "integer",
+                  "format": "u-int32",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_list": {
+      "post": {
+        "description": "List the open channels, or those `party` is a party of",
+        "operationId": "channel_list",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/Channel"
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "channel_id"
+                        ],
+                        "properties": {
+                          "channel_id": {
+                            "$ref": "#/components/schemas/ChannelId"
+                          }
+                        }
+                      }
+                    ],
+                    "description": "A channel with its id"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_list_mine": {
+      "post": {
+        "description": "Every channel this wallet keeps a record of, with the channel\nas it stands on chain, and the openings it has yet to send",
+        "operationId": "channel_list_mine",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "channels",
+                    "pending_opens"
+                  ],
+                  "properties": {
+                    "channels": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OwnChannel"
+                      }
+                    },
+                    "pending_opens": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ChannelId"
+                      },
+                      "description": "Openings this wallet built that await another wallet's signature"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_open": {
+      "post": {
+        "description": "Build the transaction that opens a channel, funded by this\nwallet. It is signed and sent when this wallet holds the key of\nthe party that puts shares in, or when no party does.",
+        "operationId": "channel_open",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Request to open a channel. This wallet's coins pay the two opening\n`sats` amounts and the miner fee.",
+                "required": [
+                  "market_id",
+                  "parties",
+                  "opening",
+                  "window"
+                ],
+                "properties": {
+                  "fee_rate": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "u-int64",
+                    "description": "Miner fee rate in sat/byte, default 1",
+                    "minimum": 0
+                  },
+                  "market_id": {
+                    "type": "string"
+                  },
+                  "opening": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChannelBalance"
+                    },
+                    "description": "The opening balance of each party, in the order of `parties`"
+                  },
+                  "parties": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Address"
+                    }
+                  },
+                  "window": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "description": "Waiting period after a post, in blocks",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "channel_id",
+                    "transaction"
+                  ],
+                  "properties": {
+                    "channel_id": {
+                      "$ref": "#/components/schemas/ChannelId"
+                    },
+                    "transaction": {
+                      "$ref": "#/components/schemas/Transaction"
+                    },
+                    "txid": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Txid",
+                          "description": "Set when this wallet signed and sent the transaction. Otherwise the\nparty that puts shares in signs it with `channel_sign_actor`, and\n`channel_send_open` sends it."
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_propose": {
+      "post": {
+        "description": "Build the next update of a channel that carries out `trade` for\nthe wallet party `party`, and the lock-in that follows it. Both\nare unsigned. A trade with its lock-in costs two step fees.",
+        "operationId": "channel_propose",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "channel_id": {
+                    "type": "string"
+                  },
+                  "party": {
+                    "type": "string"
+                  },
+                  "trade": {
+                    "type": "object",
+                    "description": "A trade inside a channel, from the side of one party",
+                    "required": [
+                      "outcome_index",
+                      "shares",
+                      "sats",
+                      "fee_payer"
+                    ],
+                    "properties": {
+                      "fee_payer": {
+                        "$ref": "#/components/schemas/Address",
+                        "description": "The party that bears the step fees"
+                      },
+                      "outcome_index": {
+                        "type": "integer",
+                        "format": "u-int32",
+                        "minimum": 0
+                      },
+                      "sats": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Sats the party pays, or receives when negative"
+                      },
+                      "shares": {
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Shares the party receives, or gives when negative"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The two unsigned states of a trade",
+                  "required": [
+                    "update",
+                    "lock_in"
+                  ],
+                  "properties": {
+                    "lock_in": {
+                      "$ref": "#/components/schemas/ChannelState",
+                      "description": "The same split under the next number, which makes the trade final"
+                    },
+                    "update": {
+                      "$ref": "#/components/schemas/ChannelState",
+                      "description": "The state that carries out the trade"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_punish": {
+      "post": {
+        "description": "Show that a party of a channel broke its rules. The other party\ntakes the channel.",
+        "operationId": "channel_punish",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Request to show that a party of a channel broke its rules",
+                "required": [
+                  "channel_id",
+                  "second"
+                ],
+                "properties": {
+                  "channel_id": {
+                    "$ref": "#/components/schemas/ChannelId"
+                  },
+                  "fee_rate": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "u-int64",
+                    "description": "Miner fee rate in sat/byte, default 1",
+                    "minimum": 0
+                  },
+                  "first": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/components/schemas/SignedChannelState"
+                      }
+                    ]
+                  },
+                  "second": {
+                    "$ref": "#/components/schemas/SignedChannelState"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_record": {
+      "post": {
+        "description": "What the wallet party `party` signed, holds and posted for a\nchannel.",
+        "operationId": "channel_record",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "channel_id": {
+                    "type": "string"
+                  },
+                  "party": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "description": "What one wallet party of a channel signed, holds and posted",
+                      "required": [
+                        "signed",
+                        "signed_close",
+                        "held",
+                        "posted",
+                        "restored"
+                      ],
+                      "properties": {
+                        "evidence": {
+                          "type": [
+                            "array",
+                            "null"
+                          ],
+                          "items": {
+                            "$ref": "#/components/schemas/SignedChannelState"
+                          },
+                          "description": "Two states that show the other party guilty, in the order a\n`ChannelPunish` takes them"
+                        },
+                        "gone_height": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "format": "u-int32",
+                          "description": "The height at which the wallet first found the channel absent from\nthe chain. The record is deleted `CHANNEL_MAX_WINDOW` blocks later.",
+                          "minimum": 0
+                        },
+                        "held": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/SignedChannelState"
+                          },
+                          "description": "The last two states held with the other party's signature"
+                        },
+                        "posted": {
+                          "type": "boolean",
+                          "description": "Whether this party posted a state of the channel"
+                        },
+                        "restored": {
+                          "type": "boolean",
+                          "description": "Whether the record was rebuilt from the chain or from a backup. Such\na record may miss what this party signed, so the party neither signs\nnor posts."
+                        },
+                        "signed": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ChannelState"
+                          },
+                          "description": "The last two states this party signed"
+                        },
+                        "signed_close": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_send_open": {
+      "post": {
+        "description": "Sign and send the opening this wallet built for a channel, with\nthe actor proof of the party that puts shares in",
+        "operationId": "channel_send_open",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actor_proof": {
+                    "type": "object",
+                    "required": [
+                      "verifying_key",
+                      "signature"
+                    ],
+                    "properties": {
+                      "signature": {
+                        "$ref": "#/components/schemas/Signature"
+                      },
+                      "verifying_key": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "channel_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_sign": {
+      "post": {
+        "description": "Sign a channel state as the wallet party `signer`. Refuses a\nstate that could make the signer guilty.",
+        "operationId": "channel_sign",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "signer": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "object",
+                    "required": [
+                      "channel_id",
+                      "number",
+                      "type",
+                      "balances"
+                    ],
+                    "properties": {
+                      "balances": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/ChannelBalance"
+                        }
+                      },
+                      "channel_id": {
+                        "$ref": "#/components/schemas/ChannelId"
+                      },
+                      "number": {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      },
+                      "type": {
+                        "$ref": "#/components/schemas/ChannelStateType"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "state",
+                    "authorization"
+                  ],
+                  "properties": {
+                    "authorization": {
+                      "$ref": "#/components/schemas/Authorization"
+                    },
+                    "state": {
+                      "$ref": "#/components/schemas/ChannelState"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_sign_actor": {
+      "post": {
+        "description": "Sign another wallet's channel opening as `party`, which puts\nshares in without owning an input. Refuses an opening that does\nnot give `party` exactly `balance`, or that spends a coin of\nthis wallet.",
+        "operationId": "channel_sign_actor",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "balance": {
+                    "type": "object",
+                    "description": "What one party owns inside a channel",
+                    "required": [
+                      "sats",
+                      "shares"
+                    ],
+                    "properties": {
+                      "sats": {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      },
+                      "shares": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "format": "u-int64",
+                          "minimum": 0
+                        },
+                        "description": "One entry per tradeable outcome, in the order of the market's shares"
+                      }
+                    }
+                  },
+                  "party": {
+                    "type": "string"
+                  },
+                  "transaction": {
+                    "type": "object",
+                    "required": [
+                      "inputs",
+                      "proof",
+                      "outputs"
+                    ],
+                    "properties": {
+                      "data": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "$ref": "#/components/schemas/TxData"
+                          }
+                        ]
+                      },
+                      "inputs": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": false,
+                          "prefixItems": [
+                            {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "required": [
+                                    "Regular"
+                                  ],
+                                  "properties": {
+                                    "Regular": {
+                                      "type": "object",
+                                      "required": [
+                                        "txid",
+                                        "vout"
+                                      ],
+                                      "properties": {
+                                        "txid": {
+                                          "$ref": "#/components/schemas/Txid"
+                                        },
+                                        "vout": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "minimum": 0
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "object",
+                                  "required": [
+                                    "Coinbase"
+                                  ],
+                                  "properties": {
+                                    "Coinbase": {
+                                      "type": "object",
+                                      "required": [
+                                        "txid",
+                                        "vout"
+                                      ],
+                                      "properties": {
+                                        "txid": {
+                                          "$ref": "#/components/schemas/CoinbaseTxid"
+                                        },
+                                        "vout": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "minimum": 0
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "object",
+                                  "required": [
+                                    "Deposit"
+                                  ],
+                                  "properties": {
+                                    "Deposit": {
+                                      "$ref": "#/components/schemas/bitcoin.OutPoint"
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "object",
+                                  "description": "Market funds: the treasury (`is_fee == false`) or the author fees\n(`is_fee == true`)",
+                                  "required": [
+                                    "MarketFunds"
+                                  ],
+                                  "properties": {
+                                    "MarketFunds": {
+                                      "type": "object",
+                                      "description": "Market funds: the treasury (`is_fee == false`) or the author fees\n(`is_fee == true`)",
+                                      "required": [
+                                        "market_id",
+                                        "block_height",
+                                        "is_fee"
+                                      ],
+                                      "properties": {
+                                        "block_height": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "minimum": 0
+                                        },
+                                        "is_fee": {
+                                          "type": "boolean"
+                                        },
+                                        "market_id": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "integer",
+                                            "format": "u-int8",
+                                            "minimum": 0
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "object",
+                                  "description": "Created by market trades and market settlement",
+                                  "required": [
+                                    "Payout"
+                                  ],
+                                  "properties": {
+                                    "Payout": {
+                                      "type": "object",
+                                      "description": "Created by market trades and market settlement",
+                                      "required": [
+                                        "hash",
+                                        "vout"
+                                      ],
+                                      "properties": {
+                                        "hash": {
+                                          "$ref": "#/components/schemas/MerkleRoot"
+                                        },
+                                        "vout": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "minimum": 0
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "object",
+                                  "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                                  "required": [
+                                    "UnsuccessfulWithdrawal"
+                                  ],
+                                  "properties": {
+                                    "UnsuccessfulWithdrawal": {
+                                      "type": "object",
+                                      "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                                      "required": [
+                                        "m6id",
+                                        "height",
+                                        "vout"
+                                      ],
+                                      "properties": {
+                                        "height": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "description": "Sidechain block height at which the outputs were recreated",
+                                          "minimum": 0
+                                        },
+                                        "m6id": {
+                                          "$ref": "#/components/schemas/M6id",
+                                          "description": "M6ID of the unsuccessful withdrawal bundle"
+                                        },
+                                        "vout": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "description": "Index of the spent output within the bundle's spend_utxos",
+                                          "minimum": 0
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "object",
+                                  "description": "Pool of the decision listing fees of a period",
+                                  "required": [
+                                    "ListingFees"
+                                  ],
+                                  "properties": {
+                                    "ListingFees": {
+                                      "type": "object",
+                                      "description": "Pool of the decision listing fees of a period",
+                                      "required": [
+                                        "period",
+                                        "block_height"
+                                      ],
+                                      "properties": {
+                                        "block_height": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "minimum": 0
+                                        },
+                                        "period": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "minimum": 0
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "outputs": {
+                        "$ref": "#/components/schemas/Outputs"
+                      },
+                      "proof": {
+                        "$ref": "#/components/schemas/utreexo.Proof",
+                        "description": "Utreexo proof for inputs"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "verifying_key",
+                    "signature"
+                  ],
+                  "properties": {
+                    "signature": {
+                      "$ref": "#/components/schemas/Signature"
+                    },
+                    "verifying_key": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "channel_store": {
+      "post": {
+        "description": "Check a state the other party signed and keep it. Returns\nwhether the wallet now holds proof that the other party is guilty.",
+        "operationId": "channel_store",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "state",
+                  "authorization"
+                ],
+                "properties": {
+                  "authorization": {
+                    "$ref": "#/components/schemas/Authorization"
+                  },
+                  "state": {
+                    "$ref": "#/components/schemas/ChannelState"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "connect_block": {
       "post": {
         "description": "Connect a block template for which a BMM request was included in the\nspecified mainchain block. Returns `true` if it was accepted as the new\ntip.",
@@ -295,6 +1492,65 @@
         }
       }
     },
+    "create_offer": {
+      "post": {
+        "description": "Sign an offer to sell `amount` votecoin for `price_sats`, paid to\n`pay_to` or else the seller, and post it to the offer board. The\nseller is `seller` or else the one wallet address that holds\nvotecoin. The offer expires when the current voting period ends.",
+        "operationId": "create_offer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "integer",
+                    "format": "u-int64",
+                    "minimum": 0
+                  },
+                  "pay_to": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "price_sats": {
+                    "type": "integer",
+                    "format": "u-int64",
+                    "minimum": 0
+                  },
+                  "seller": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "create_trade": {
       "post": {
         "description": "Build and sign a Trade transaction with a caller-supplied\n`prev_block_hash`, returning the hex-encoded signed\n`AuthorizedTransaction` *without* submitting it to the mempool.\n\nIntended for tests that need to exercise the validator's\nchain-binding behavior (e.g. submitting a trade bound to an\nout-of-window block hash). The returned tx can be submitted via\n[`push_tx`].",
@@ -304,34 +1560,32 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Request to build and sign (but not submit) a Trade transaction with\na caller-supplied `prev_block_hash`.\n\n`shares_amount` is positive for buy, negative for sell. For sells,\n`trader_address` must be supplied and must own the shares.",
+                "description": "Request to build and sign (but not submit) a Trade transaction with\na caller-supplied `prev_block_hash`.\n\nFor a trade that sells, `trader_address` must be supplied and must own\nthe shares.",
                 "required": [
                   "market_id",
-                  "outcome_index",
-                  "shares_amount",
-                  "limit_sats",
+                  "deltas",
+                  "max_cost",
                   "prev_block_hash"
                 ],
                 "properties": {
-                  "limit_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
+                  "deltas": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ShareDelta"
+                    },
+                    "description": "Shares of each outcome to buy (positive) or sell (negative)"
                   },
                   "market_id": {
                     "type": "string"
                   },
-                  "outcome_index": {
+                  "max_cost": {
                     "type": "integer",
-                    "minimum": 0
+                    "format": "int64",
+                    "description": "The most the trade may cost, without the miner fee; negative is the\nleast it must pay out"
                   },
                   "prev_block_hash": {
                     "type": "string",
                     "description": "Hex-encoded block hash to bind the trade's PoW preimage and\nchain-recency check to."
-                  },
-                  "shares_amount": {
-                    "type": "integer",
-                    "format": "int64"
                   },
                   "trader_address": {
                     "oneOf": [
@@ -378,7 +1632,7 @@
     },
     "create_transfer": {
       "post": {
-        "description": "Create a tx that transfers funds to the specified address",
+        "description": "Create a tx that transfers funds to the specified address, paying\n`fee_rate` sat/byte (default 1)",
         "operationId": "create_transfer",
         "requestBody": {
           "content": {
@@ -389,10 +1643,17 @@
                   "dest": {
                     "type": "string"
                   },
-                  "fee_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
+                  "fee_rate": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      }
+                    ]
                   },
                   "value_sats": {
                     "type": "integer",
@@ -420,7 +1681,7 @@
     },
     "create_transfer_many": {
       "post": {
-        "description": "Create a tx that transfers funds to each address in `dests`,\nwhich maps an address to a value in sats. The outputs come in\naddress order, and the change output comes last.",
+        "description": "Create a tx that transfers funds to each address in `dests`,\nwhich maps an address to a value in sats. The outputs come in\naddress order, and the change output comes last. The tx pays\n`fee_rate` sat/byte (default 1).",
         "operationId": "create_transfer_many",
         "requestBody": {
           "content": {
@@ -440,10 +1701,17 @@
                       "type": "string"
                     }
                   },
-                  "fee_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
+                  "fee_rate": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      }
+                    ]
                   }
                 }
               }
@@ -466,7 +1734,7 @@
     },
     "create_withdrawal": {
       "post": {
-        "description": "Creates a tx that initiates a withdrawal to the specified mainchain\naddress",
+        "description": "Creates a tx that initiates a withdrawal to the specified mainchain\naddress. The tx pays `fee_rate` sat/byte (default 1) on the\nsidechain, and `mainchain_fee_sats` on the mainchain.",
         "operationId": "create_withdrawal",
         "requestBody": {
           "content": {
@@ -479,10 +1747,17 @@
                     "format": "u-int64",
                     "minimum": 0
                   },
-                  "fee_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
+                  "fee_rate": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      }
+                    ]
                   },
                   "mainchain_address": {
                     "type": "string"
@@ -522,8 +1797,7 @@
                 "type": "object",
                 "required": [
                   "decision_type",
-                  "decisions",
-                  "tx_fee_sats"
+                  "decisions"
                 ],
                 "properties": {
                   "decision_type": {
@@ -534,6 +1808,15 @@
                     "items": {
                       "$ref": "#/components/schemas/DecisionClaimItem"
                     }
+                  },
+                  "fee_rate": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "u-int64",
+                    "description": "Miner fee rate in sat/byte, default 1",
+                    "minimum": 0
                   },
                   "increment": {
                     "type": [
@@ -564,11 +1847,6 @@
                       "null"
                     ],
                     "format": "double"
-                  },
-                  "tx_fee_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
                   }
                 }
               }
@@ -1194,7 +2472,7 @@
     },
     "get_block_index": {
       "post": {
-        "description": "Get the transaction ids, sizes and encodings of a block, with the\nmainchain deposits and withdrawal bundle spends it applied",
+        "description": "Get the txids, sizes and encodings of the transactions of a block\nin the active chain, with the outputs that the block created or\nspent outside its body",
         "operationId": "get_block_index",
         "requestBody": {
           "content": {
@@ -1216,22 +2494,46 @@
                   "required": [
                     "txs",
                     "deposits",
-                    "bundle_spends"
+                    "bundle_spends",
+                    "bundle_returns",
+                    "market_creates",
+                    "market_deletes"
                   ],
                   "properties": {
+                    "bundle_returns": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BlockIndexOutput"
+                      },
+                      "description": "Outputs that a failed or dropped withdrawal bundle created again"
+                    },
                     "bundle_spends": {
                       "type": "array",
                       "items": {
                         "$ref": "#/components/schemas/BlockIndexSpend"
                       },
-                      "description": "Outputs that a withdrawal bundle removed"
+                      "description": "Outputs that a withdrawal bundle spent"
                     },
                     "deposits": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/BlockIndexDeposit"
+                        "$ref": "#/components/schemas/BlockIndexOutput"
                       },
                       "description": "Outputs that mainchain deposits created"
+                    },
+                    "market_creates": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MarketUtxo"
+                      },
+                      "description": "Outputs that market trades and settlement created outside any\ntransaction"
+                    },
+                    "market_deletes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MarketUtxo"
+                      },
+                      "description": "Outputs that market trades and settlement removed outside any\ntransaction. Apply them after `market_creates`, because settlement can\nremove a treasury that the same block created."
                     },
                     "txs": {
                       "type": "array",
@@ -1532,117 +2834,6 @@
         }
       }
     },
-    "get_two_way_peg_events": {
-      "post": {
-        "description": "Get the coin movements that a block applied outside its body: a\nmainchain deposit, a withdrawal bundle spend, and the outputs a\nfailed bundle returned. The list keeps the order the node applied.",
-        "operationId": "get_two_way_peg_events",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "string"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "oneOf": [
-                      {
-                        "type": "object",
-                        "description": "A mainchain deposit created this output",
-                        "required": [
-                          "Deposit"
-                        ],
-                        "properties": {
-                          "Deposit": {
-                            "type": "object",
-                            "description": "A mainchain deposit created this output",
-                            "required": [
-                              "outpoint",
-                              "output"
-                            ],
-                            "properties": {
-                              "outpoint": {
-                                "$ref": "#/components/schemas/OutPoint"
-                              },
-                              "output": {
-                                "$ref": "#/components/schemas/Output"
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "object",
-                        "description": "A withdrawal bundle spent this output",
-                        "required": [
-                          "BundleSpend"
-                        ],
-                        "properties": {
-                          "BundleSpend": {
-                            "type": "object",
-                            "description": "A withdrawal bundle spent this output",
-                            "required": [
-                              "outpoint",
-                              "m6id"
-                            ],
-                            "properties": {
-                              "m6id": {
-                                "$ref": "#/components/schemas/M6id"
-                              },
-                              "outpoint": {
-                                "$ref": "#/components/schemas/OutPoint"
-                              }
-                            }
-                          }
-                        }
-                      },
-                      {
-                        "type": "object",
-                        "description": "A failed withdrawal bundle returned this output to the UTXO set",
-                        "required": [
-                          "BundleReturn"
-                        ],
-                        "properties": {
-                          "BundleReturn": {
-                            "type": "object",
-                            "description": "A failed withdrawal bundle returned this output to the UTXO set",
-                            "required": [
-                              "outpoint",
-                              "output",
-                              "m6id"
-                            ],
-                            "properties": {
-                              "m6id": {
-                                "$ref": "#/components/schemas/M6id"
-                              },
-                              "outpoint": {
-                                "$ref": "#/components/schemas/OutPoint"
-                              },
-                              "output": {
-                                "$ref": "#/components/schemas/Output"
-                              }
-                            }
-                          }
-                        }
-                      }
-                    ],
-                    "description": "A coin movement that a block applied outside its body"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "get_unconfirmed_wallet_utxos": {
       "post": {
         "description": "Get the unconfirmed wallet UTXOs that the wallet may spend. The\n`--spend-unconfirmed` option decides which ones qualify.",
@@ -1742,7 +2933,7 @@
     },
     "get_wallet_addresses": {
       "post": {
-        "description": "Get wallet addresses, sorted by base58 encoding",
+        "description": "Get the issued wallet addresses, sorted by base58 encoding",
         "operationId": "get_wallet_addresses",
         "responses": {
           "200": {
@@ -1860,6 +3051,33 @@
         }
       }
     },
+    "import_private_key": {
+      "post": {
+        "description": "Import a ristretto255 private key (a 32-byte FROST-serialized\nscalar, hex) into the wallet, and return its address. The wallet\nmust have a seed. The seed does not back up an imported key.",
+        "operationId": "import_private_key",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "invalidate_block": {
       "post": {
         "description": "Invalidate a block, potentially re-orging to a valid ancestor of\nthe current tip.",
@@ -1916,7 +3134,7 @@
     },
     "list_mempool": {
       "post": {
-        "description": "List the transactions the mempool holds, in no particular order.",
+        "description": "List the transactions that the mempool holds, in no particular\norder",
         "operationId": "list_mempool",
         "responses": {
           "200": {
@@ -1927,7 +3145,7 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "description": "One transaction the mempool holds",
+                    "description": "One transaction that the mempool holds",
                     "required": [
                       "txid",
                       "size",
@@ -1937,7 +3155,7 @@
                     "properties": {
                       "raw": {
                         "type": "string",
-                        "description": "Borsh encoding, as hex"
+                        "description": "Canonical borsh encoding, as hex"
                       },
                       "size": {
                         "type": "integer",
@@ -1949,8 +3167,60 @@
                         "$ref": "#/components/schemas/Transaction"
                       },
                       "txid": {
-                        "$ref": "#/components/schemas/Txid",
-                        "description": "Blake3 over the canonical encoding"
+                        "$ref": "#/components/schemas/Txid"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "list_offers": {
+      "post": {
+        "description": "List the votecoin sell offers on the board, cheapest price per\nvotecoin first",
+        "operationId": "list_offers",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "offer_id",
+                      "seller",
+                      "amount",
+                      "price_sats",
+                      "pay_to",
+                      "voting_period"
+                    ],
+                    "properties": {
+                      "amount": {
+                        "$ref": "#/components/schemas/Votecoin"
+                      },
+                      "offer_id": {
+                        "$ref": "#/components/schemas/OfferId"
+                      },
+                      "pay_to": {
+                        "$ref": "#/components/schemas/Address"
+                      },
+                      "price_sats": {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      },
+                      "seller": {
+                        "$ref": "#/components/schemas/Address"
+                      },
+                      "voting_period": {
+                        "type": "integer",
+                        "format": "u-int32",
+                        "minimum": 0
                       }
                     }
                   }
@@ -2199,6 +3469,7 @@
                       "null"
                     ],
                     "format": "u-int64",
+                    "description": "The most the buy may cost, as LMSR cost plus trading fee. The miner\nfee, the larger of 1,000 sats and 1 sat/byte, comes on top.",
                     "minimum": 0
                   },
                   "outcome_index": {
@@ -2269,8 +3540,7 @@
                 "required": [
                   "title",
                   "description",
-                  "dimensions",
-                  "tx_fee_sats"
+                  "dimensions"
                 ],
                 "properties": {
                   "beta": {
@@ -2289,6 +3559,15 @@
                       "$ref": "#/components/schemas/DimensionInput"
                     }
                   },
+                  "fee_rate": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "u-int64",
+                    "description": "Miner fee rate in sat/byte, default 1",
+                    "minimum": 0
+                  },
                   "initial_liquidity": {
                     "type": [
                       "integer",
@@ -2306,6 +3585,15 @@
                     "description": "Optional cap on the total listing fee paid for new claims.\nIf the computed total exceeds this, the RPC errors before broadcasting.",
                     "minimum": 0
                   },
+                  "step_fee_sats": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "u-int64",
+                    "description": "Sats paid to the market for each `SendShares` and each step of a\nchannel. Defaults to the protocol's step fee.",
+                    "minimum": 0
+                  },
                   "title": {
                     "type": "string"
                   },
@@ -2315,11 +3603,6 @@
                       "null"
                     ],
                     "format": "double"
-                  },
-                  "tx_fee_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
                   },
                   "tx_pow_difficulty": {
                     "type": [
@@ -2423,6 +3706,7 @@
                         "treasury_sats",
                         "total_volume_sats",
                         "trading_fee_rate",
+                        "step_fee_sats",
                         "tx_pow_hash_selector",
                         "tx_pow_ordering",
                         "tx_pow_difficulty"
@@ -2486,6 +3770,12 @@
                         },
                         "state": {
                           "$ref": "#/components/schemas/MarketStatus"
+                        },
+                        "step_fee_sats": {
+                          "type": "integer",
+                          "format": "u-int64",
+                          "description": "Sats paid to the market for each `SendShares` and each step of a\nchannel.",
+                          "minimum": 0
                         },
                         "tags": {
                           "type": "array",
@@ -2843,6 +4133,189 @@
         }
       }
     },
+    "market_send_shares": {
+      "post": {
+        "description": "Send shares of one outcome to another address, paying the market\nits step fee",
+        "operationId": "market_send_shares",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Request to send shares of one outcome to another address. The sender\npays the market its step fee on top of the miner fee.",
+                "required": [
+                  "market_id",
+                  "outcome_index",
+                  "shares",
+                  "sender",
+                  "dest"
+                ],
+                "properties": {
+                  "dest": {
+                    "$ref": "#/components/schemas/Address"
+                  },
+                  "fee_rate": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "u-int64",
+                    "description": "Miner fee rate in sat/byte, default 1",
+                    "minimum": 0
+                  },
+                  "market_id": {
+                    "type": "string"
+                  },
+                  "outcome_index": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "minimum": 0
+                  },
+                  "sender": {
+                    "$ref": "#/components/schemas/Address",
+                    "description": "Address holding the shares to send"
+                  },
+                  "shares": {
+                    "type": "integer",
+                    "format": "u-int64",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "market_trade": {
+      "post": {
+        "description": "Move a market's share vector: buy and sell any of its outcomes in\none transaction (with dry_run support for the quote)",
+        "operationId": "market_trade",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Request to move a market's share vector: buy and sell any of its\noutcomes in one transaction, at the LMSR cost of the whole move",
+                "required": [
+                  "market_id",
+                  "deltas"
+                ],
+                "properties": {
+                  "deltas": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ShareDelta"
+                    },
+                    "description": "Shares of each outcome to buy (positive) or sell (negative)"
+                  },
+                  "dry_run": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "market_id": {
+                    "type": "string"
+                  },
+                  "max_cost": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "The most the trade may cost, without the miner fee. A negative value\nis the least it must pay out. Required unless `dry_run`."
+                  },
+                  "trader_address": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/components/schemas/Address",
+                        "description": "Address of the share-holder, required when any leg sells. Otherwise\nthe wallet's first address trades."
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Cost of a share-vector trade",
+                  "required": [
+                    "buy_cost_sats",
+                    "sell_gross_sats",
+                    "trading_fee_sats",
+                    "net_cost_sats",
+                    "new_prices"
+                  ],
+                  "properties": {
+                    "buy_cost_sats": {
+                      "type": "integer",
+                      "format": "u-int64",
+                      "description": "LMSR cost of the buy legs",
+                      "minimum": 0
+                    },
+                    "net_cost_sats": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "What the trader pays, or receives when negative, without the miner\nfee"
+                    },
+                    "new_prices": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "format": "double"
+                      },
+                      "description": "Price of every outcome after the trade"
+                    },
+                    "sell_gross_sats": {
+                      "type": "integer",
+                      "format": "u-int64",
+                      "description": "LMSR proceeds of the sell legs",
+                      "minimum": 0
+                    },
+                    "trading_fee_sats": {
+                      "type": "integer",
+                      "format": "u-int64",
+                      "description": "Trading fee on the gross of both, to the market author",
+                      "minimum": 0
+                    },
+                    "txid": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Transaction ID (None for dry runs)"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "mine": {
       "post": {
         "description": "Attempt to mine a sidechain block",
@@ -3075,6 +4548,71 @@
                                             "$ref": "#/components/schemas/MerkleRoot"
                                           },
                                           "vout": {
+                                            "type": "integer",
+                                            "format": "u-int32",
+                                            "minimum": 0
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "object",
+                                    "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                                    "required": [
+                                      "UnsuccessfulWithdrawal"
+                                    ],
+                                    "properties": {
+                                      "UnsuccessfulWithdrawal": {
+                                        "type": "object",
+                                        "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                                        "required": [
+                                          "m6id",
+                                          "height",
+                                          "vout"
+                                        ],
+                                        "properties": {
+                                          "height": {
+                                            "type": "integer",
+                                            "format": "u-int32",
+                                            "description": "Sidechain block height at which the outputs were recreated",
+                                            "minimum": 0
+                                          },
+                                          "m6id": {
+                                            "$ref": "#/components/schemas/M6id",
+                                            "description": "M6ID of the unsuccessful withdrawal bundle"
+                                          },
+                                          "vout": {
+                                            "type": "integer",
+                                            "format": "u-int32",
+                                            "description": "Index of the spent output within the bundle's spend_utxos",
+                                            "minimum": 0
+                                          }
+                                        }
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "object",
+                                    "description": "Pool of the decision listing fees of a period",
+                                    "required": [
+                                      "ListingFees"
+                                    ],
+                                    "properties": {
+                                      "ListingFees": {
+                                        "type": "object",
+                                        "description": "Pool of the decision listing fees of a period",
+                                        "required": [
+                                          "period",
+                                          "block_height"
+                                        ],
+                                        "properties": {
+                                          "block_height": {
+                                            "type": "integer",
+                                            "format": "u-int32",
+                                            "minimum": 0
+                                          },
+                                          "period": {
                                             "type": "integer",
                                             "format": "u-int32",
                                             "minimum": 0
@@ -3486,6 +5024,71 @@
                                       }
                                     }
                                   }
+                                },
+                                {
+                                  "type": "object",
+                                  "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                                  "required": [
+                                    "UnsuccessfulWithdrawal"
+                                  ],
+                                  "properties": {
+                                    "UnsuccessfulWithdrawal": {
+                                      "type": "object",
+                                      "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                                      "required": [
+                                        "m6id",
+                                        "height",
+                                        "vout"
+                                      ],
+                                      "properties": {
+                                        "height": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "description": "Sidechain block height at which the outputs were recreated",
+                                          "minimum": 0
+                                        },
+                                        "m6id": {
+                                          "$ref": "#/components/schemas/M6id",
+                                          "description": "M6ID of the unsuccessful withdrawal bundle"
+                                        },
+                                        "vout": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "description": "Index of the spent output within the bundle's spend_utxos",
+                                          "minimum": 0
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "object",
+                                  "description": "Pool of the decision listing fees of a period",
+                                  "required": [
+                                    "ListingFees"
+                                  ],
+                                  "properties": {
+                                    "ListingFees": {
+                                      "type": "object",
+                                      "description": "Pool of the decision listing fees of a period",
+                                      "required": [
+                                        "period",
+                                        "block_height"
+                                      ],
+                                      "properties": {
+                                        "block_height": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "minimum": 0
+                                        },
+                                        "period": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "minimum": 0
+                                        }
+                                      }
+                                    }
+                                  }
                                 }
                               ]
                             },
@@ -3638,9 +5241,63 @@
         }
       }
     },
+    "take_offer": {
+      "post": {
+        "description": "Take an offer from the board: pay its price and receive its\nvotecoin at `buyer`, or else at a new wallet address. The tx pays\n`fee_rate` sat/byte (default 1).",
+        "operationId": "take_offer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "buyer": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "fee_rate": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      }
+                    ]
+                  },
+                  "offer_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "transfer_votecoin": {
       "post": {
-        "description": "Transfer votecoin to the specified address",
+        "description": "Transfer votecoin to the specified address, from `sender` or else\nthe one wallet address that holds votecoin. The sender pays the\nfee, at `fee_rate` sat/byte (default 1), from its own coins, or\nfrom any wallet coin if it has none.",
         "operationId": "transfer_votecoin",
         "requestBody": {
           "content": {
@@ -3649,16 +5306,34 @@
                 "type": "object",
                 "properties": {
                   "amount": {
-                    "type": "number",
-                    "format": "double"
+                    "type": "integer",
+                    "format": "u-int64",
+                    "minimum": 0
                   },
                   "dest": {
                     "type": "string"
                   },
-                  "fee_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
+                  "fee_rate": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      }
+                    ]
+                  },
+                  "sender": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
                   }
                 }
               }
@@ -3694,6 +5369,8 @@
                     "description": "Domain seperation tag for signing messages",
                     "enum": [
                       "transaction",
+                      "votecoinoffer",
+                      "channelstate",
                       "arbitrary"
                     ]
                   },
@@ -3923,9 +5600,65 @@
         }
       }
     },
+    "vote_reveal": {
+      "post": {
+        "description": "Reveal the voter's sealed ballot for a period once its voting\ncloses, paying `fee_rate` sat/byte (default 1).",
+        "operationId": "vote_reveal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fee_rate": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      }
+                    ]
+                  },
+                  "voter": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
+                  },
+                  "voting_period": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "vote_submit": {
       "post": {
-        "description": "Submit one or more votes (batch)",
+        "description": "Seal the voter's one ballot for a period, voting on every\ndecision in it, paying `fee_rate` sat/byte (default 1).\nThe voter is `voter`, or else the one wallet address that holds\nvotecoin.",
         "operationId": "vote_submit",
         "requestBody": {
           "content": {
@@ -3933,10 +5666,27 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "fee_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
+                  "fee_rate": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      }
+                    ]
+                  },
+                  "voter": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ]
                   },
                   "votes": {
                     "type": "array",
@@ -3944,17 +5694,19 @@
                       "type": "object",
                       "description": "A single vote in a ballot submission.",
                       "required": [
-                        "decision_id",
-                        "vote_value"
+                        "decision_id"
                       ],
                       "properties": {
                         "decision_id": {
                           "type": "string"
                         },
                         "vote_value": {
-                          "type": "number",
+                          "type": [
+                            "number",
+                            "null"
+                          ],
                           "format": "double",
-                          "description": "The vote value in real units (e.g., 270 for electoral votes).\nFor scaled decisions, the value must equal `min + k * increment`\nfor some non-negative integer `k`, with `vote_value \u003c= max`.\nFor binary decisions, use 0.0 (No) or 1.0 (Yes)."
+                          "description": "The vote value in real units (e.g., 270 for electoral votes).\nFor scaled decisions, the value must equal `min + k * increment`\nfor some non-negative integer `k`, with `vote_value \u003c= max`.\nFor binary decisions, use 0.0 (No), 1.0 (Yes) or 0.5 (Inconclusive).\n`None` votes Inconclusive: 0.5 on a binary decision, the range\nmidpoint on a scaled one, and the Inconclusive option on a\ncategorical one. Prefer `None` to typing a scaled midpoint, which\nfloat rounding can push off 0.5."
                         }
                       }
                     }
@@ -4038,8 +5790,7 @@
                           "minimum": 0
                         },
                         "votecoin_balance": {
-                          "type": "number",
-                          "format": "double"
+                          "$ref": "#/components/schemas/Votecoin"
                         }
                       }
                     }
@@ -4083,8 +5834,7 @@
                         "minimum": 0
                       },
                       "votecoin_balance": {
-                        "type": "number",
-                        "format": "double"
+                        "$ref": "#/components/schemas/Votecoin"
                       }
                     }
                   }
@@ -4114,8 +5864,52 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "number",
-                  "format": "double"
+                  "type": "integer",
+                  "format": "u-int64",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "voter_addresses": {
+      "post": {
+        "description": "List this wallet's addresses that hold votecoin",
+        "operationId": "voter_addresses",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "address",
+                      "votecoin_balance",
+                      "total_votes",
+                      "is_active"
+                    ],
+                    "properties": {
+                      "address": {
+                        "type": "string"
+                      },
+                      "is_active": {
+                        "type": "boolean"
+                      },
+                      "total_votes": {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      },
+                      "votecoin_balance": {
+                        "$ref": "#/components/schemas/Votecoin"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -4148,17 +5942,19 @@
         "type": "object",
         "description": "A single vote in a ballot submission.",
         "required": [
-          "decision_id",
-          "vote_value"
+          "decision_id"
         ],
         "properties": {
           "decision_id": {
             "type": "string"
           },
           "vote_value": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double",
-            "description": "The vote value in real units (e.g., 270 for electoral votes).\nFor scaled decisions, the value must equal `min + k * increment`\nfor some non-negative integer `k`, with `vote_value \u003c= max`.\nFor binary decisions, use 0.0 (No) or 1.0 (Yes)."
+            "description": "The vote value in real units (e.g., 270 for electoral votes).\nFor scaled decisions, the value must equal `min + k * increment`\nfor some non-negative integer `k`, with `vote_value \u003c= max`.\nFor binary decisions, use 0.0 (No), 1.0 (Yes) or 0.5 (Inconclusive).\n`None` votes Inconclusive: 0.5 on a binary decision, the range\nmidpoint on a scaled one, and the Inconclusive option on a\ncategorical one. Prefer `None` to typing a scaled midpoint, which\nfloat rounding can push off 0.5."
           }
         }
       },
@@ -4180,9 +5976,9 @@
       "BlockHash": {
         "type": "string"
       },
-      "BlockIndexDeposit": {
+      "BlockIndexOutput": {
         "type": "object",
-        "description": "One output a mainchain deposit created",
+        "description": "One output that the block created outside its body",
         "required": [
           "outpoint",
           "output"
@@ -4198,7 +5994,7 @@
       },
       "BlockIndexSpend": {
         "type": "object",
-        "description": "One output a withdrawal bundle removed, with the bundle that took it",
+        "description": "One output that a withdrawal bundle spent, with the bundle that spent it",
         "required": [
           "outpoint",
           "m6id"
@@ -4214,22 +6010,27 @@
       },
       "BlockIndexTx": {
         "type": "object",
-        "description": "One transaction of a block, with the fields its body omits",
+        "description": "One transaction of a block, with the fields that its body does not carry",
         "required": [
           "txid",
           "size",
-          "raw"
+          "raw",
+          "skipped"
         ],
         "properties": {
           "raw": {
             "type": "string",
-            "description": "Borsh encoding, as hex"
+            "description": "Canonical borsh encoding, as hex"
           },
           "size": {
             "type": "integer",
             "format": "u-int64",
             "description": "Canonical size in bytes",
             "minimum": 0
+          },
+          "skipped": {
+            "type": "boolean",
+            "description": "True for a trade that failed its price limit: the block keeps it in\nthe body, but it spends no input and creates no output"
           },
           "txid": {
             "$ref": "#/components/schemas/Txid"
@@ -4328,6 +6129,194 @@
             }
           }
         }
+      },
+      "Channel": {
+        "type": "object",
+        "required": [
+          "market_id",
+          "parties",
+          "window",
+          "step_fee_sats",
+          "reserve_sats",
+          "opening",
+          "funding",
+          "settled"
+        ],
+        "properties": {
+          "funding": {
+            "$ref": "#/components/schemas/OutPoint",
+            "description": "The opening transaction's output that holds the channel's sats"
+          },
+          "market_id": {
+            "$ref": "#/components/schemas/MarketId"
+          },
+          "opening": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelBalance"
+            },
+            "description": "State 1"
+          },
+          "parties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Address"
+            }
+          },
+          "pending": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PendingClose"
+              }
+            ]
+          },
+          "reserve_sats": {
+            "type": "integer",
+            "format": "u-int64",
+            "minimum": 0
+          },
+          "settled": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettledPayout"
+            },
+            "description": "Settlement payouts the channel received; empty while the market\ntrades"
+          },
+          "step_fee_sats": {
+            "type": "integer",
+            "format": "u-int64",
+            "description": "Copied from the market when the channel opens",
+            "minimum": 0
+          },
+          "window": {
+            "type": "integer",
+            "format": "u-int32",
+            "description": "Waiting period after a post, in blocks",
+            "minimum": 0
+          }
+        }
+      },
+      "ChannelBalance": {
+        "type": "object",
+        "description": "What one party owns inside a channel",
+        "required": [
+          "sats",
+          "shares"
+        ],
+        "properties": {
+          "sats": {
+            "type": "integer",
+            "format": "u-int64",
+            "minimum": 0
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "u-int64",
+              "minimum": 0
+            },
+            "description": "One entry per tradeable outcome, in the order of the market's shares"
+          }
+        }
+      },
+      "ChannelId": {
+        "type": "string"
+      },
+      "ChannelRecord": {
+        "type": "object",
+        "description": "What one wallet party of a channel signed, holds and posted",
+        "required": [
+          "signed",
+          "signed_close",
+          "held",
+          "posted",
+          "restored"
+        ],
+        "properties": {
+          "evidence": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SignedChannelState"
+            },
+            "description": "Two states that show the other party guilty, in the order a\n`ChannelPunish` takes them"
+          },
+          "gone_height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "u-int32",
+            "description": "The height at which the wallet first found the channel absent from\nthe chain. The record is deleted `CHANNEL_MAX_WINDOW` blocks later.",
+            "minimum": 0
+          },
+          "held": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignedChannelState"
+            },
+            "description": "The last two states held with the other party's signature"
+          },
+          "posted": {
+            "type": "boolean",
+            "description": "Whether this party posted a state of the channel"
+          },
+          "restored": {
+            "type": "boolean",
+            "description": "Whether the record was rebuilt from the chain or from a backup. Such\na record may miss what this party signed, so the party neither signs\nnor posts."
+          },
+          "signed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelState"
+            },
+            "description": "The last two states this party signed"
+          },
+          "signed_close": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ChannelState": {
+        "type": "object",
+        "required": [
+          "channel_id",
+          "number",
+          "type",
+          "balances"
+        ],
+        "properties": {
+          "balances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelBalance"
+            }
+          },
+          "channel_id": {
+            "$ref": "#/components/schemas/ChannelId"
+          },
+          "number": {
+            "type": "integer",
+            "format": "u-int64",
+            "minimum": 0
+          },
+          "type": {
+            "$ref": "#/components/schemas/ChannelStateType"
+          }
+        }
+      },
+      "ChannelStateType": {
+        "type": "string",
+        "enum": [
+          "Update",
+          "Close"
+        ]
       },
       "ClaimDecisionPayload": {
         "type": "object",
@@ -4634,6 +6623,7 @@
           "Created",
           "Claimed",
           "Voting",
+          "Revealing",
           "Resolved",
           "Invalid"
         ]
@@ -5084,7 +7074,7 @@
           },
           "full_state_index": {
             "type": "integer",
-            "description": "Index into the full Cartesian state tensor, including non-tradeable\nabstain coordinates.",
+            "description": "Index into the full Cartesian state tensor, including non-tradeable\nInconclusive coordinates.",
             "minimum": 0
           },
           "label": {
@@ -5135,7 +7125,46 @@
           "settled"
         ]
       },
+      "MarketUtxo": {
+        "type": "object",
+        "description": "An output that market code created or removed outside any transaction",
+        "required": [
+          "outpoint",
+          "output",
+          "reason"
+        ],
+        "properties": {
+          "outpoint": {
+            "$ref": "#/components/schemas/OutPoint"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/MarketUtxoReason"
+          }
+        }
+      },
+      "MarketUtxoReason": {
+        "type": "string",
+        "description": "What a market output that no transaction created or spent holds",
+        "enum": [
+          "Treasury",
+          "AuthorFee",
+          "TradeChange",
+          "SharePayout",
+          "FeePayout",
+          "CreatorRefund",
+          "ListingPool",
+          "ListingPayout",
+          "ChannelFunds",
+          "ChannelPayout"
+        ]
+      },
       "MerkleRoot": {
+        "type": "string"
+      },
+      "OfferId": {
         "type": "string"
       },
       "OutPoint": {
@@ -5263,6 +7292,71 @@
                 }
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+            "required": [
+              "UnsuccessfulWithdrawal"
+            ],
+            "properties": {
+              "UnsuccessfulWithdrawal": {
+                "type": "object",
+                "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                "required": [
+                  "m6id",
+                  "height",
+                  "vout"
+                ],
+                "properties": {
+                  "height": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "description": "Sidechain block height at which the outputs were recreated",
+                    "minimum": 0
+                  },
+                  "m6id": {
+                    "$ref": "#/components/schemas/M6id",
+                    "description": "M6ID of the unsuccessful withdrawal bundle"
+                  },
+                  "vout": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "description": "Index of the spent output within the bundle's spend_utxos",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Pool of the decision listing fees of a period",
+            "required": [
+              "ListingFees"
+            ],
+            "properties": {
+              "ListingFees": {
+                "type": "object",
+                "description": "Pool of the decision listing fees of a period",
+                "required": [
+                  "period",
+                  "block_height"
+                ],
+                "properties": {
+                  "block_height": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "minimum": 0
+                  },
+                  "period": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
           }
         ]
       },
@@ -5360,6 +7454,33 @@
                 }
               }
             }
+          },
+          {
+            "type": "object",
+            "required": [
+              "ListingFees"
+            ],
+            "properties": {
+              "ListingFees": {
+                "type": "object",
+                "required": [
+                  "period",
+                  "amount"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "integer",
+                    "format": "u-int64",
+                    "minimum": 0
+                  },
+                  "period": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
           }
         ],
         "description": ""
@@ -5368,6 +7489,57 @@
         "type": "array",
         "items": {
           "$ref": "#/components/schemas/Output"
+        }
+      },
+      "OwnChannel": {
+        "type": "object",
+        "description": "What this wallet keeps for one party of a channel",
+        "required": [
+          "channel_id",
+          "party",
+          "record"
+        ],
+        "properties": {
+          "agreed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ChannelState",
+                "description": "The highest state both parties signed. None while that is state 1."
+              }
+            ]
+          },
+          "channel": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Channel",
+                "description": "The channel on chain. None before it opens and after it ends."
+              }
+            ]
+          },
+          "channel_id": {
+            "$ref": "#/components/schemas/ChannelId"
+          },
+          "party": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "record": {
+            "$ref": "#/components/schemas/ChannelRecord"
+          },
+          "window_end": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "u-int32",
+            "description": "The height from which a pending close pays out",
+            "minimum": 0
+          }
         }
       },
       "ParticipationStats": {
@@ -5400,12 +7572,53 @@
           }
         }
       },
+      "Party": {
+        "type": "string",
+        "description": "One of the two parties of a channel, in the order the opening names them",
+        "enum": [
+          "Zero",
+          "One"
+        ]
+      },
       "PeerConnectionStatus": {
         "type": "string",
         "enum": [
           "Connecting",
           "Connected"
         ]
+      },
+      "PendingClose": {
+        "type": "object",
+        "description": "A posted state, paid out once its window passes",
+        "required": [
+          "number",
+          "balances",
+          "poster",
+          "height"
+        ],
+        "properties": {
+          "balances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelBalance"
+            }
+          },
+          "height": {
+            "type": "integer",
+            "format": "u-int32",
+            "description": "Height of the block that holds the post",
+            "minimum": 0
+          },
+          "number": {
+            "type": "integer",
+            "format": "u-int64",
+            "minimum": 0
+          },
+          "poster": {
+            "$ref": "#/components/schemas/Party",
+            "description": "The party that posted it"
+          }
+        }
       },
       "PeriodStats": {
         "type": "object",
@@ -5445,12 +7658,54 @@
         ],
         "properties": {
           "new_score": {
-            "type": "number",
-            "format": "double"
+            "$ref": "#/components/schemas/Votecoin"
           },
           "old_score": {
-            "type": "number",
-            "format": "double"
+            "$ref": "#/components/schemas/Votecoin"
+          }
+        }
+      },
+      "SettledPayout": {
+        "type": "object",
+        "description": "A settlement payout that a channel's address received",
+        "required": [
+          "outcome_index",
+          "outpoint",
+          "sats"
+        ],
+        "properties": {
+          "outcome_index": {
+            "type": "integer",
+            "format": "u-int32",
+            "minimum": 0
+          },
+          "outpoint": {
+            "$ref": "#/components/schemas/OutPoint"
+          },
+          "sats": {
+            "type": "integer",
+            "format": "u-int64",
+            "minimum": 0
+          }
+        }
+      },
+      "ShareDelta": {
+        "type": "object",
+        "description": "One leg of a trade: shares of one tradeable outcome to buy (positive) or\nsell (negative)",
+        "required": [
+          "outcome_index",
+          "shares"
+        ],
+        "properties": {
+          "outcome_index": {
+            "type": "integer",
+            "format": "u-int32",
+            "description": "Position within the market's tradeable outcomes",
+            "minimum": 0
+          },
+          "shares": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -5506,6 +7761,36 @@
       },
       "Signature": {
         "type": "string"
+      },
+      "SignedChannelState": {
+        "type": "object",
+        "required": [
+          "state",
+          "authorization"
+        ],
+        "properties": {
+          "authorization": {
+            "$ref": "#/components/schemas/Authorization"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ChannelState"
+          }
+        }
+      },
+      "SignedOffer": {
+        "type": "object",
+        "required": [
+          "offer",
+          "authorization"
+        ],
+        "properties": {
+          "authorization": {
+            "$ref": "#/components/schemas/Authorization"
+          },
+          "offer": {
+            "$ref": "#/components/schemas/VotecoinOffer"
+          }
+        }
       },
       "SpentOutput": {
         "type": "object",
@@ -5672,6 +7957,71 @@
                           }
                         }
                       }
+                    },
+                    {
+                      "type": "object",
+                      "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                      "required": [
+                        "UnsuccessfulWithdrawal"
+                      ],
+                      "properties": {
+                        "UnsuccessfulWithdrawal": {
+                          "type": "object",
+                          "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                          "required": [
+                            "m6id",
+                            "height",
+                            "vout"
+                          ],
+                          "properties": {
+                            "height": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "description": "Sidechain block height at which the outputs were recreated",
+                              "minimum": 0
+                            },
+                            "m6id": {
+                              "$ref": "#/components/schemas/M6id",
+                              "description": "M6ID of the unsuccessful withdrawal bundle"
+                            },
+                            "vout": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "description": "Index of the spent output within the bundle's spend_utxos",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "description": "Pool of the decision listing fees of a period",
+                      "required": [
+                        "ListingFees"
+                      ],
+                      "properties": {
+                        "ListingFees": {
+                          "type": "object",
+                          "description": "Pool of the decision listing fees of a period",
+                          "required": [
+                            "period",
+                            "block_height"
+                          ],
+                          "properties": {
+                            "block_height": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "minimum": 0
+                            },
+                            "period": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      }
                     }
                   ]
                 },
@@ -5760,6 +8110,14 @@
                       "$ref": "#/components/schemas/ClaimDecisionPayload"
                     }
                   },
+                  "step_fee_sats": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "u-int64",
+                    "minimum": 0
+                  },
                   "title": {
                     "type": "string"
                   },
@@ -5800,42 +8158,37 @@
           },
           {
             "type": "object",
-            "description": "Trade shares in a prediction market (buy or sell).\n`outcome_index` is the position within the market's tradeable outcomes\n(i.e. index into `Market::get_valid_state_combos()`), not a full-state\ncombo index. Abstain/invalid states are voter-only and never tradeable.",
+            "description": "Move a market's share vector: buy and sell any of its tradeable\noutcomes at once, at the LMSR cost of the whole move. `max_cost` bounds\nthe net cost; a negative value is the least the trader accepts.",
             "required": [
               "Trade"
             ],
             "properties": {
               "Trade": {
                 "type": "object",
-                "description": "Trade shares in a prediction market (buy or sell).\n`outcome_index` is the position within the market's tradeable outcomes\n(i.e. index into `Market::get_valid_state_combos()`), not a full-state\ncombo index. Abstain/invalid states are voter-only and never tradeable.",
+                "description": "Move a market's share vector: buy and sell any of its tradeable\noutcomes at once, at the LMSR cost of the whole move. `max_cost` bounds\nthe net cost; a negative value is the least the trader accepts.",
                 "required": [
                   "market_id",
-                  "outcome_index",
-                  "shares",
+                  "deltas",
                   "trader",
-                  "limit_sats",
+                  "max_cost",
                   "prev_block_hash"
                 ],
                 "properties": {
-                  "limit_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
+                  "deltas": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ShareDelta"
+                    }
                   },
                   "market_id": {
                     "$ref": "#/components/schemas/MarketId"
                   },
-                  "outcome_index": {
+                  "max_cost": {
                     "type": "integer",
-                    "format": "u-int32",
-                    "minimum": 0
+                    "format": "int64"
                   },
                   "prev_block_hash": {
                     "$ref": "#/components/schemas/BlockHash"
-                  },
-                  "shares": {
-                    "type": "integer",
-                    "format": "int64"
                   },
                   "trader": {
                     "$ref": "#/components/schemas/Address"
@@ -5854,32 +8207,27 @@
           },
           {
             "type": "object",
-            "description": "Submit a vote for a decision",
+            "description": "Seal a voter's one ballot for a voting period",
             "required": [
-              "SubmitVote"
+              "SubmitBallot"
             ],
             "properties": {
-              "SubmitVote": {
+              "SubmitBallot": {
                 "type": "object",
-                "description": "Submit a vote for a decision",
+                "description": "Seal a voter's one ballot for a voting period",
                 "required": [
                   "voter",
-                  "decision_id_bytes",
-                  "vote_value",
-                  "voting_period"
+                  "voting_period",
+                  "commitment"
                 ],
                 "properties": {
-                  "decision_id_bytes": {
+                  "commitment": {
                     "type": "array",
                     "items": {
                       "type": "integer",
                       "format": "u-int8",
                       "minimum": 0
                     }
-                  },
-                  "vote_value": {
-                    "type": "number",
-                    "format": "double"
                   },
                   "voter": {
                     "$ref": "#/components/schemas/Address"
@@ -5895,20 +8243,29 @@
           },
           {
             "type": "object",
-            "description": "Submit multiple votes efficiently",
+            "description": "Open a sealed ballot after its voting period closes",
             "required": [
-              "SubmitBallot"
+              "RevealBallot"
             ],
             "properties": {
-              "SubmitBallot": {
+              "RevealBallot": {
                 "type": "object",
-                "description": "Submit multiple votes efficiently",
+                "description": "Open a sealed ballot after its voting period closes",
                 "required": [
                   "voter",
+                  "voting_period",
                   "votes",
-                  "voting_period"
+                  "salt"
                 ],
                 "properties": {
+                  "salt": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "format": "u-int8",
+                      "minimum": 0
+                    }
+                  },
                   "voter": {
                     "$ref": "#/components/schemas/Address"
                   },
@@ -5942,8 +8299,7 @@
                 ],
                 "properties": {
                   "amount": {
-                    "type": "number",
-                    "format": "double"
+                    "$ref": "#/components/schemas/Votecoin"
                   },
                   "dest": {
                     "$ref": "#/components/schemas/Address"
@@ -5985,6 +8341,206 @@
                 }
               }
             }
+          },
+          {
+            "type": "object",
+            "required": [
+              "TakeOffer"
+            ],
+            "properties": {
+              "TakeOffer": {
+                "type": "object",
+                "required": [
+                  "offer",
+                  "buyer"
+                ],
+                "properties": {
+                  "buyer": {
+                    "$ref": "#/components/schemas/Address"
+                  },
+                  "offer": {
+                    "$ref": "#/components/schemas/SignedOffer"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "CancelOffer"
+            ],
+            "properties": {
+              "CancelOffer": {
+                "type": "object",
+                "required": [
+                  "offer"
+                ],
+                "properties": {
+                  "offer": {
+                    "$ref": "#/components/schemas/VotecoinOffer"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Move shares of one outcome to another address. `step_fee_sats` is the\nmarket's step fee, paid into the market's fee pool.",
+            "required": [
+              "SendShares"
+            ],
+            "properties": {
+              "SendShares": {
+                "type": "object",
+                "description": "Move shares of one outcome to another address. `step_fee_sats` is the\nmarket's step fee, paid into the market's fee pool.",
+                "required": [
+                  "market_id",
+                  "outcome_index",
+                  "shares",
+                  "sender",
+                  "dest",
+                  "step_fee_sats"
+                ],
+                "properties": {
+                  "dest": {
+                    "$ref": "#/components/schemas/Address"
+                  },
+                  "market_id": {
+                    "$ref": "#/components/schemas/MarketId"
+                  },
+                  "outcome_index": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "minimum": 0
+                  },
+                  "sender": {
+                    "$ref": "#/components/schemas/Address"
+                  },
+                  "shares": {
+                    "type": "integer",
+                    "format": "u-int64",
+                    "minimum": 0
+                  },
+                  "step_fee_sats": {
+                    "type": "integer",
+                    "format": "u-int64",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Open a channel between two parties over one market's shares",
+            "required": [
+              "ChannelOpen"
+            ],
+            "properties": {
+              "ChannelOpen": {
+                "type": "object",
+                "description": "Open a channel between two parties over one market's shares",
+                "required": [
+                  "market_id",
+                  "parties",
+                  "opening",
+                  "window"
+                ],
+                "properties": {
+                  "market_id": {
+                    "$ref": "#/components/schemas/MarketId"
+                  },
+                  "opening": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChannelBalance"
+                    }
+                  },
+                  "parties": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Address"
+                    }
+                  },
+                  "window": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Post a state of a channel, or pay the channel out",
+            "required": [
+              "ChannelClose"
+            ],
+            "properties": {
+              "ChannelClose": {
+                "type": "object",
+                "description": "Post a state of a channel, or pay the channel out",
+                "required": [
+                  "channel_id",
+                  "closer"
+                ],
+                "properties": {
+                  "channel_id": {
+                    "$ref": "#/components/schemas/ChannelId"
+                  },
+                  "closer": {
+                    "$ref": "#/components/schemas/Address"
+                  },
+                  "state": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/components/schemas/SignedChannelState"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Show that a party of a channel broke its rules",
+            "required": [
+              "ChannelPunish"
+            ],
+            "properties": {
+              "ChannelPunish": {
+                "type": "object",
+                "description": "Show that a party of a channel broke its rules",
+                "required": [
+                  "channel_id",
+                  "second"
+                ],
+                "properties": {
+                  "channel_id": {
+                    "$ref": "#/components/schemas/ChannelId"
+                  },
+                  "first": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "$ref": "#/components/schemas/SignedChannelState"
+                      }
+                    ]
+                  },
+                  "second": {
+                    "$ref": "#/components/schemas/SignedChannelState"
+                  }
+                }
+              }
+            }
           }
         ]
       },
@@ -6008,6 +8564,48 @@
       },
       "Txid": {
         "type": "string"
+      },
+      "Votecoin": {
+        "type": "integer",
+        "format": "u-int64",
+        "minimum": 0
+      },
+      "VotecoinOffer": {
+        "type": "object",
+        "required": [
+          "seller",
+          "amount",
+          "price_sats",
+          "pay_to",
+          "voting_period",
+          "nonce"
+        ],
+        "properties": {
+          "amount": {
+            "$ref": "#/components/schemas/Votecoin"
+          },
+          "nonce": {
+            "type": "integer",
+            "format": "u-int64",
+            "minimum": 0
+          },
+          "pay_to": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "price_sats": {
+            "type": "integer",
+            "format": "u-int64",
+            "minimum": 0
+          },
+          "seller": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "voting_period": {
+            "type": "integer",
+            "format": "u-int32",
+            "minimum": 0
+          }
+        }
       },
       "WinningOutcome": {
         "type": "object",
@@ -6161,6 +8759,71 @@
                               "$ref": "#/components/schemas/MerkleRoot"
                             },
                             "vout": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                      "required": [
+                        "UnsuccessfulWithdrawal"
+                      ],
+                      "properties": {
+                        "UnsuccessfulWithdrawal": {
+                          "type": "object",
+                          "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                          "required": [
+                            "m6id",
+                            "height",
+                            "vout"
+                          ],
+                          "properties": {
+                            "height": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "description": "Sidechain block height at which the outputs were recreated",
+                              "minimum": 0
+                            },
+                            "m6id": {
+                              "$ref": "#/components/schemas/M6id",
+                              "description": "M6ID of the unsuccessful withdrawal bundle"
+                            },
+                            "vout": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "description": "Index of the spent output within the bundle's spend_utxos",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "description": "Pool of the decision listing fees of a period",
+                      "required": [
+                        "ListingFees"
+                      ],
+                      "properties": {
+                        "ListingFees": {
+                          "type": "object",
+                          "description": "Pool of the decision listing fees of a period",
+                          "required": [
+                            "period",
+                            "block_height"
+                          ],
+                          "properties": {
+                            "block_height": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "minimum": 0
+                            },
+                            "period": {
                               "type": "integer",
                               "format": "u-int32",
                               "minimum": 0
@@ -6353,6 +9016,71 @@
                                   "$ref": "#/components/schemas/MerkleRoot"
                                 },
                                 "vout": {
+                                  "type": "integer",
+                                  "format": "u-int32",
+                                  "minimum": 0
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                          "required": [
+                            "UnsuccessfulWithdrawal"
+                          ],
+                          "properties": {
+                            "UnsuccessfulWithdrawal": {
+                              "type": "object",
+                              "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                              "required": [
+                                "m6id",
+                                "height",
+                                "vout"
+                              ],
+                              "properties": {
+                                "height": {
+                                  "type": "integer",
+                                  "format": "u-int32",
+                                  "description": "Sidechain block height at which the outputs were recreated",
+                                  "minimum": 0
+                                },
+                                "m6id": {
+                                  "$ref": "#/components/schemas/M6id",
+                                  "description": "M6ID of the unsuccessful withdrawal bundle"
+                                },
+                                "vout": {
+                                  "type": "integer",
+                                  "format": "u-int32",
+                                  "description": "Index of the spent output within the bundle's spend_utxos",
+                                  "minimum": 0
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "description": "Pool of the decision listing fees of a period",
+                          "required": [
+                            "ListingFees"
+                          ],
+                          "properties": {
+                            "ListingFees": {
+                              "type": "object",
+                              "description": "Pool of the decision listing fees of a period",
+                              "required": [
+                                "period",
+                                "block_height"
+                              ],
+                              "properties": {
+                                "block_height": {
+                                  "type": "integer",
+                                  "format": "u-int32",
+                                  "minimum": 0
+                                },
+                                "period": {
                                   "type": "integer",
                                   "format": "u-int32",
                                   "minimum": 0
