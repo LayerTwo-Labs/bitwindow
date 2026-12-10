@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:bitwindow/dialogs/change_password_dialog.dart';
-import 'package:bitwindow/dialogs/remove_encryption_dialog.dart';
 import 'package:bitwindow/pages/remove_encryption_page.dart';
 import 'package:connectrpc/connect.dart';
 import 'package:flutter/material.dart';
@@ -56,13 +55,6 @@ Future<void> _changePassword(WidgetTester tester) async {
   await _press(tester, 'Change Password');
 }
 
-Future<void> _removeEncryption(WidgetTester tester) async {
-  await _openDialog(tester, RemoveEncryptionDialog.show);
-  final field = find.descendant(of: find.byType(RemoveEncryptionDialog), matching: find.byType(TextField));
-  await tester.enterText(field, 'old-password');
-  await _press(tester, 'Remove Encryption');
-}
-
 Future<void> _removeEncryptionPage(WidgetTester tester) async {
   await tester.pumpSailPage(const RemoveEncryptionPage());
   await tester.enterText(find.byType(TextField), 'old-password');
@@ -85,22 +77,6 @@ void main() {
       await _changePassword(tester);
 
       expect(find.text('Error changing password: read wallet file: permission denied'), findsOneWidget);
-    });
-  });
-
-  group('Remove encryption dialog', () {
-    testWidgets('a wrong password says so', (tester) async {
-      _useReader(_wrongPassword);
-      await _removeEncryption(tester);
-
-      expect(find.text('Incorrect password'), findsOneWidget);
-    });
-
-    testWidgets('another failure shows its reason', (tester) async {
-      _useReader(_unreadable);
-      await _removeEncryption(tester);
-
-      expect(find.text('Error removing encryption: read wallet file: permission denied'), findsOneWidget);
     });
   });
 
