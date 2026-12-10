@@ -17,7 +17,6 @@ import 'package:truthcoin/widgets/market_stat_tile.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
 
 const double _sideWidth = 380;
-const int _votecoinNetworkFeeSats = 1000;
 
 @RoutePage()
 class PortfolioPage extends StatelessWidget {
@@ -398,12 +397,9 @@ class _SendVotecoinCard extends StatelessWidget {
             textFieldType: TextFieldType.bitcoin,
             onChanged: (_) => model.onSendFormChanged(),
           ),
-          SailTextField(
-            controller: model.votecoinFeeController,
-            label: 'Network fee (${activeTicker.subunit})',
-            hintText: '$_votecoinNetworkFeeSats',
-            textFieldType: TextFieldType.number,
-            onChanged: (_) => model.onSendFormChanged(),
+          SailDetailGroup(
+            fill: SailDetailFill.canvas,
+            children: [SailDetailLine(wrap: true, label: 'Network fee', value: model.networkFeeRate)],
           ),
           if (model.sendError != null) SailInlineError(model.sendError!),
           SizedBox(
@@ -440,7 +436,6 @@ class PortfolioViewModel extends BaseViewModel {
 
   final TextEditingController votecoinDestController = TextEditingController();
   final TextEditingController votecoinAmountController = TextEditingController();
-  final TextEditingController votecoinFeeController = TextEditingController(text: '$_votecoinNetworkFeeSats');
   bool isSendingVotecoin = false;
   String? sendError;
 
@@ -452,10 +447,9 @@ class PortfolioViewModel extends BaseViewModel {
   ];
 
   double get votecoinAmount => double.tryParse(votecoinAmountController.text) ?? 0;
-  int get votecoinFeeSats => int.tryParse(votecoinFeeController.text) ?? 0;
+  String get networkFeeRate => '${_rpc.feeRateSatPerByte} sat/byte';
 
-  bool get canSendVotecoin =>
-      votecoinDestController.text.trim().isNotEmpty && votecoinAmount > 0 && votecoinFeeSats > 0;
+  bool get canSendVotecoin => votecoinDestController.text.trim().isNotEmpty && votecoinAmount > 0;
 
   double get profitPercent => totalCostBasisSats > 0 ? totalProfitSats / totalCostBasisSats * 100 : 0;
   bool get hasProfit => totalProfitSats > 0;
@@ -609,7 +603,6 @@ class PortfolioViewModel extends BaseViewModel {
     _marketProvider.removeListener(_onProviderChange);
     votecoinDestController.dispose();
     votecoinAmountController.dispose();
-    votecoinFeeController.dispose();
     super.dispose();
   }
 }
