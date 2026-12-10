@@ -425,6 +425,15 @@ func TestRestoreHistoryNetsRowsPerTxid(t *testing.T) {
 		{"txid":"aa","address":"payee","category":"send","amount":-0.5,"confirmations":7,"time":100}
 	]`
 	const depositRows = `[{"txid":"aa","address":"grp","category":"receive","amount":1.0,"confirmations":7,"time":100}]`
+	// The group pays 0.1 to its own receive address; Core omits the change.
+	const selfRows = `[
+		{"txid":"aa","address":"grp","category":"receive","amount":0.1,"confirmations":7,"time":100},
+		{"txid":"aa","address":"grp","category":"send","amount":-0.1,"confirmations":7,"time":100}
+	]`
+	const twoPayeeRows = `[
+		{"txid":"aa","address":"payee","category":"send","amount":-0.1,"confirmations":7,"time":100},
+		{"txid":"aa","address":"other","category":"send","amount":-0.2,"confirmations":7,"time":100}
+	]`
 	// The group's own address is vout[0], as when Core randomises change first.
 	const raw = `{"txid":"aa","hex":"0100","vin":[{"txid":"bb","vout":0}],
 		"vout":[{"scriptPubKey":{"address":"grp"}},{"scriptPubKey":{"address":"payee"}}]}`
@@ -438,6 +447,8 @@ func TestRestoreHistoryNetsRowsPerTxid(t *testing.T) {
 	}{
 		{"spend with change to a group address", spendRows, false, 50_000_000, "payee"},
 		{"deposit", depositRows, true, 100_000_000, "grp"},
+		{"payment to the group itself", selfRows, false, 10_000_000, "grp"},
+		{"payment to two payees", twoPayeeRows, false, 30_000_000, "payee"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

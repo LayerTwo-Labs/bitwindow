@@ -852,43 +852,14 @@ func (h *MultisigLoungeHandler) RestoreHistory(
 		}
 		seen[wtx.Txid] = true
 
-		// Core emits one row per wallet-relevant output, and lists a tx's receive
-		// rows before its send rows. Net every row for the txid, or a spend whose
-		// change pays a group address reads as an inbound deposit of that change.
-		// gettransaction carries the whole row set, so a transaction split by the
-		// listtransactions count boundary still nets completely.
+		// gettransaction holds every row of the txid; a listtransactions page can split them.
 		walletTx, err := h.walletTx(ctx, name, wtx.Txid)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 		}
 		details, raw := walletTx.Details, walletTx.Decoded
 
-		net := 0.0
-		owned := map[string]bool{}
-		for _, r := range details {
-			net += r.Amount
-			if r.Category == "receive" && r.Address != "" {
-				owned[r.Address] = true
-			}
-		}
-
-		// The payee is the first output paid outside the group; change back to the
-		// group is either omitted or paired with a receive row. A deposit or a
-		// self-send has no external payee, so fall back to the group's own address.
-		payee := ""
-		for _, r := range details {
-			if r.Address == "" {
-				continue
-			}
-			if r.Category == "send" && !owned[r.Address] {
-				payee = r.Address
-				break
-			}
-			if payee == "" {
-				payee = r.Address
-			}
-		}
-
+		amount, isDeposit, payee := historyPayment(details)
 		destination := "Unknown"
 		if payee != "" {
 			destination = payee
@@ -909,8 +880,8 @@ func (h *MultisigLoungeHandler) RestoreHistory(
 		out = append(out, &pb.MultisigHistoryTx{
 			Txid:           wtx.Txid,
 			FeeSats:        feeSats,
-			AmountSats:     btcToSatsInt(absFloat(net)),
-			IsDeposit:      net > 0,
+			AmountSats:     btcToSatsInt(amount),
+			IsDeposit:      isDeposit,
 			Destination:    destination,
 			Confirmations:  uint32(maxInt32(wtx.Confirmations, 0)),
 			SignatureCount: uint32(wallet.CountMultisigSignatures(raw.Vin)),
@@ -999,6 +970,52 @@ func (h *MultisigLoungeHandler) CreateSpendPsbt(
 		FeeSats:    btcToSatsInt(res.Fee),
 		Inputs:     inputs,
 	}, nil
+}
+
+// historyPayment reads the payment of one wallet transaction from its rows.
+// A spend pays the outputs outside the group. A spend with none pays the group
+// itself, so its own send rows are the payment. A tx with no send row is a deposit.
+func historyPayment(details []walletTxRow) (amount float64, isDeposit bool, payee string) {
+	owned := map[string]bool{}
+	net := 0.0
+	for _, r := range details {
+		net += r.Amount
+		if r.Category == "receive" && r.Address != "" {
+			owned[r.Address] = true
+		}
+	}
+
+	var external, self []walletTxRow
+	for _, r := range details {
+		if r.Category != "send" {
+			continue
+		}
+		if owned[r.Address] {
+			self = append(self, r)
+		} else {
+			external = append(external, r)
+		}
+	}
+	sends := external
+	if len(sends) == 0 {
+		sends = self
+	}
+	if len(sends) == 0 {
+		for _, r := range details {
+			if r.Address != "" {
+				payee = r.Address
+				break
+			}
+		}
+		return absFloat(net), net > 0, payee
+	}
+	for _, r := range sends {
+		amount -= r.Amount
+		if payee == "" {
+			payee = r.Address
+		}
+	}
+	return amount, false, payee
 }
 
 func btcToSatsInt(btc float64) int64 {
