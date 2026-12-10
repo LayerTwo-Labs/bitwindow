@@ -12,9 +12,12 @@ class _FakeWalletReader extends WalletReaderProvider {
   _FakeWalletReader(this.result) : super(Directory.systemTemp);
 
   final Object result;
+  int calls = 0;
 
   @override
   Future<bool> unlockWallet(String password) async {
+    calls++;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
     final r = result;
     if (r is bool) {
       return r;
@@ -38,9 +41,11 @@ Future<void> _press(WidgetTester tester, String label) async {
   await tester.pump();
 }
 
-void _useReader(Object result) {
-  GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader(result));
+_FakeWalletReader _useReader(Object result) {
+  final reader = _FakeWalletReader(result);
+  GetIt.I.registerSingleton<WalletReaderProvider>(reader);
   addTearDown(() => GetIt.I.unregister<WalletReaderProvider>());
+  return reader;
 }
 
 final _unreadable = ConnectException(Code.internal, 'read wallet file: permission denied');
@@ -98,6 +103,75 @@ void main() {
 
       expect(find.text('Unlock Wallet'), findsNothing);
       expect(unlocked, isTrue);
+    });
+  });
+
+  group('UnlockWalletDialog keys', () {
+    Future<Future<bool>> openEmpty(WidgetTester tester) async {
+      late Future<bool> result;
+      await tester.pumpWidget(
+        _app(
+          (context) => TextButton(
+            onPressed: () => result = showUnlockWalletDialog(context, message: 'Enter your password'),
+            child: const Text('open'),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      return result;
+    }
+
+    Future<void> enter(WidgetTester tester) async {
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('the password field has the focus when the dialog opens', (tester) async {
+      _useReader(true);
+      await openEmpty(tester);
+
+      expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('Enter in the password field unlocks', (tester) async {
+      final reader = _useReader(true);
+      final result = await openEmpty(tester);
+
+      await tester.enterText(find.byType(TextField), 'hunter2');
+      await enter(tester);
+      await tester.pumpAndSettle();
+
+      expect(reader.calls, 1);
+      expect(find.text('Unlock Wallet'), findsNothing);
+      expect(await result, isTrue);
+    });
+
+    testWidgets('after a wrong password, Enter tries the next password', (tester) async {
+      final reader = _useReader(false);
+      await openEmpty(tester);
+
+      await tester.enterText(find.byType(TextField), 'wrong');
+      await enter(tester);
+      expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
+
+      tester.testTextInput.enterText('next');
+      await enter(tester);
+      expect(reader.calls, 2);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('Enter and a click at the same time send one unlock', (tester) async {
+      final reader = _useReader(true);
+      await openEmpty(tester);
+
+      await tester.enterText(find.byType(TextField), 'hunter2');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await _press(tester, 'Unlock');
+      await tester.pumpAndSettle();
+
+      expect(reader.calls, 1);
+      expect(tester.takeException(), isNull);
     });
   });
 
