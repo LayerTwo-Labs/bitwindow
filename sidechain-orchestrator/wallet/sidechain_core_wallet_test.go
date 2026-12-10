@@ -81,7 +81,7 @@ func stubStarterDescriptors(fake *fakeBitcoind, ts int64) {
 	fake.handle("listdescriptors", func(bitcoindCall) (any, string) {
 		mu.Lock()
 		defer mu.Unlock()
-		d := map[string]any{"desc": "wpkh(x)", "active": true, "timestamp": birthday}
+		d := map[string]any{"desc": "wpkh([73c5da0a/84h/1h/0h]tpub/0/*)#x", "active": true, "timestamp": birthday}
 		return map[string]any{"descriptors": []any{d, d}}, ""
 	})
 }
@@ -106,4 +106,21 @@ func TestEnsureCoreWalletFromMnemonicRescansAnOldStarter(t *testing.T) {
 	for _, imp := range imports {
 		assert.Equal(t, float64(0), asFloat(t, imp.Timestamp))
 	}
+}
+
+// A Core wallet of the same name that another seed made is never used, and
+// never gets the keys of this seed.
+func TestEnsureCoreWalletFromMnemonicRefusesAWalletOfAnotherSeed(t *testing.T) {
+	fake := newFakeBitcoind(t)
+	fake.stubEnsureFlow()
+	fake.handle("listwallets", func(bitcoindCall) (any, string) { return []string{"starter"}, "" })
+	fake.handle("listdescriptors", func(bitcoindCall) (any, string) {
+		d := map[string]any{"desc": "wpkh([0badf00d/84h/1h/0h]tpub/0/*)#x", "active": true, "timestamp": 1}
+		return map[string]any{"descriptors": []any{d, d}}, ""
+	})
+
+	err := EnsureCoreWalletFromMnemonic(context.Background(), fake.client(t), zerolog.Nop(), "starter", testMnemonic, &chaincfg.RegressionNetParams)
+
+	require.ErrorIs(t, err, ErrCoreWalletOtherSeed)
+	require.Empty(t, fake.callsFor("importdescriptors"))
 }
