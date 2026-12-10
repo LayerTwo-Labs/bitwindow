@@ -12,6 +12,9 @@ import 'package:sidechain_core/sidechain_core.dart';
 abstract class BitAssetsRPC extends SidechainRPC {
   BitAssetsRPC({required super.binaryType});
 
+  @override
+  bool get listsSpentOutputs => false;
+
   /// Get balance in sats
   Future<BalanceResponse> getBalance();
 
