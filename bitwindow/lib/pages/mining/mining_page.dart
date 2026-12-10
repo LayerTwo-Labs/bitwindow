@@ -1,4 +1,6 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:bitwindow/dialogs/network_statistics_dialog.dart';
+import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/mining/mining_tab.dart';
 import 'package:bitwindow/pages/mining/pools_tab.dart';
 import 'package:bitwindow/pages/mining/regtest_mining_tab.dart';
@@ -19,12 +21,16 @@ bool minesHere() {
 /// On regtest the user mines every block from the Mining tab.
 bool regtestMines() => RegtestMiningProvider.isRegtest && GetIt.I.isRegistered<RegtestMiningProvider>();
 
+/// The Network tab: the network overview, the block explorer, mining and the logs.
 @RoutePage()
 class MiningPage extends StatelessWidget {
   const MiningPage({super.key});
 
+  static const String overviewSubtabLabel = 'Overview';
+  static const String blockExplorerSubtabLabel = 'Block Explorer';
   static const String miningSubtabLabel = 'Mining';
   static const String poolsSubtabLabel = 'Pools';
+  static const String logsSubtabLabel = 'Logs';
 
   static final GlobalKey<InlineTabBarState> tabKey = GlobalKey<InlineTabBarState>();
 
@@ -68,18 +74,36 @@ class MiningPage extends StatelessWidget {
     }
     // A kept-alive tab that is not shown stops the tickers and listeners below it.
     final tabs = TabsRouterScope.of(context, watch: true)?.controller;
+    final shown = tabs == null || tabs.current.name == MiningRoute.name;
+    final mining = hasMiningTab();
     return TickerMode(
-      enabled: tabs == null || tabs.current.name == MiningRoute.name,
+      enabled: shown,
       child: QtPage(
         child: InlineTabBar(
           key: tabKey,
           tabs: [
-            if (minesHere()) const SingleTabItem(label: miningSubtabLabel, child: MiningTab()),
-            if (regtestMines()) const SingleTabItem(label: miningSubtabLabel, child: RegtestMiningTab()),
-            const SingleTabItem(label: poolsSubtabLabel, child: PoolsTab()),
+            // The statistics poll while they show, so they leave with the tab.
+            SingleTabItem(
+              label: overviewSubtabLabel,
+              child: shown ? const NetworkStatisticsPage(embedded: true) : const SizedBox.shrink(),
+            ),
+            const SingleTabItem(label: blockExplorerSubtabLabel, child: BlockExplorerDialog()),
+            if (mining && minesHere()) const SingleTabItem(label: miningSubtabLabel, child: MiningTab()),
+            if (mining && regtestMines()) const SingleTabItem(label: miningSubtabLabel, child: RegtestMiningTab()),
+            if (mining) const SingleTabItem(label: poolsSubtabLabel, child: PoolsTab()),
+            const SingleTabItem(label: logsSubtabLabel, child: _Logs()),
           ],
         ),
       ),
     );
   }
+}
+
+/// The app log, as the View Logs window shows it.
+class _Logs extends StatelessWidget {
+  const _Logs();
+
+  @override
+  Widget build(BuildContext context) =>
+      LogPage(logPath: GetIt.I.get<WindowProvider>().logFile.path, title: 'Bitwindow Logs', backBar: false);
 }

@@ -60,7 +60,7 @@ Future<void> _thunder(WidgetTester tester, PhoneUi ui, RegtestControl regtest, T
   await ui.shot('wallet');
 
   ui.step('receive');
-  await ui.navigate('Wallet');
+  await ui.navigate('Send/Receive');
   await ui.tapText('Receive');
   await ui.waitUntil(() => ui.fieldText(_bcrt).isNotEmpty, 'a receive address');
   final address = ui.fieldText(_bcrt);
