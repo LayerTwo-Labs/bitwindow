@@ -53,6 +53,17 @@ class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakeWalletReader extends ChangeNotifier implements WalletReaderProvider {
+  @override
+  String? get activeWalletId => 'wallet-1';
+
+  @override
+  WalletData? get activeWallet => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   late _FakeBitwindow bitwindow;
   late _FakeTransactions transactions;
@@ -68,6 +79,7 @@ void main() {
     GetIt.I.registerSingleton<BitwindowRPC>(bitwindow);
     GetIt.I.registerSingleton<AddressBookProvider>(_FakeAddressBook());
     GetIt.I.registerSingleton<HDWalletProvider>(_FakeHDWallet());
+    GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
     GetIt.I.registerSingleton<TransactionProvider>(transactions);
   });
 

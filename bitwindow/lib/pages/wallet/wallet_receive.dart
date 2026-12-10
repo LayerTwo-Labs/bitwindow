@@ -945,6 +945,7 @@ class ReceivePageViewModel extends BaseViewModel {
   final AddressBookProvider _addressBookProvider = GetIt.I<AddressBookProvider>();
   final BitwindowRPC _bitwindowRPC = GetIt.I<BitwindowRPC>();
   final HDWalletProvider _hdWalletProvider = GetIt.I<HDWalletProvider>();
+  final WalletReaderProvider _walletReader = GetIt.I<WalletReaderProvider>();
   TransactionProvider get transactionsProvider => GetIt.I<TransactionProvider>();
 
   String get address => transactionsProvider.address;
@@ -960,19 +961,14 @@ class ReceivePageViewModel extends BaseViewModel {
     null => null,
   };
   String get addressDerivationPath => transactionsProvider.addressDerivationPath;
-  String get bip47PaymentCode => _hdWalletProvider.bip47PaymentCode;
+  String get bip47PaymentCode => _walletReader.activeWallet?.bip47PaymentCode ?? '';
 
   wmpb.AddressType get addressType => transactionsProvider.addressType;
   List<wmpb.AddressType> get addressTypes => transactionsProvider.addressTypes;
   Future<void> setAddressType(wmpb.AddressType type) => transactionsProvider.setAddressType(type);
 
-  /// Hide the BIP47 card for the wallets the backend derives no code for, so
-  /// the receive tab shows no row that can never fill.
-  bool get hideBip47 {
-    final reader = GetIt.I.get<WalletReaderProvider>();
-    final active = reader.activeWallet;
-    return active != null && (active.isWatchOnly || active.isMultisig);
-  }
+  /// True when the loaded wallet has no BIP47 payment code, so its row can never fill.
+  bool get hideBip47 => _walletReader.activeWallet?.bip47PaymentCode.isEmpty ?? false;
 
   /// The wallet addresses, with the label from the address book where it has one.
   List<ReceiveAddress> get receiveAddresses {
@@ -1044,7 +1040,7 @@ class ReceivePageViewModel extends BaseViewModel {
     final saved = matchingEntry.label;
     if (address != _requestAddress) {
       // A payment can move the wallet to the next address while the label field holds an unsaved label.
-      final walletId = GetIt.I.get<WalletReaderProvider>().activeWalletId;
+      final walletId = _walletReader.activeWalletId;
       final paidAddress = _requestAddress;
       final pendingLabel = labelController.text.trim();
       final unsaved = walletId == _requestWalletId && address.isNotEmpty && pendingLabel != _savedLabel;
@@ -1117,6 +1113,7 @@ class ReceivePageViewModel extends BaseViewModel {
     transactionsProvider.addListener(_onChanged);
     _addressBookProvider.addListener(_onChanged);
     _hdWalletProvider.addListener(notifyListeners);
+    _walletReader.addListener(notifyListeners);
     amountController.addListener(notifyListeners);
     labelController.addListener(notifyListeners);
     messageController.addListener(notifyListeners);
@@ -1136,6 +1133,7 @@ class ReceivePageViewModel extends BaseViewModel {
     transactionsProvider.removeListener(_onChanged);
     _addressBookProvider.removeListener(_onChanged);
     _hdWalletProvider.removeListener(notifyListeners);
+    _walletReader.removeListener(notifyListeners);
     labelFocus.removeListener(_onLabelFocus);
     GetIt.I<SettingsProvider>().removeListener(_onUnitChanged);
     amountController.dispose();

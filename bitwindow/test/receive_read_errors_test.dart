@@ -87,7 +87,7 @@ class _FakeWalletReader extends ChangeNotifier implements WalletReaderProvider {
   String? activeWalletId = 'wallet-1';
 
   @override
-  WalletData? get activeWallet => null;
+  WalletData? activeWallet;
 
   @override
   bool get isWalletLocked => false;
@@ -127,7 +127,23 @@ class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<_FakeTransactions> _pumpReceiveTab(WidgetTester tester) async {
+const _code =
+    'PM8TJTLJbPRGxSbc8EJi42Wrr6QbNSaSSVJ5Y3E4pbCYiTHUskHg13935Ubb7q8tx9GVbh2UuRnBc3WSyJHhUrw8KhprKnn9eDznYGieTzFcwQRya4GA';
+
+WalletData _wallet({String code = ''}) => WalletData(
+  version: 1,
+  master: MasterWallet(mnemonic: '', seedHex: '', masterKey: '', chainCode: ''),
+  l1: L1Wallet(mnemonic: ''),
+  sidechains: const [],
+  id: 'wallet-1',
+  name: 'wallet',
+  gradient: WalletGradient.fromWalletId('wallet-1'),
+  createdAt: DateTime(2026),
+  walletType: BinaryType.BINARY_TYPE_BITCOIND,
+  bip47PaymentCode: code,
+);
+
+Future<_FakeTransactions> _pumpReceiveTab(WidgetTester tester, {_FakeWalletReader? reader}) async {
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox.shrink());
     await GetIt.I.reset();
@@ -137,7 +153,7 @@ Future<_FakeTransactions> _pumpReceiveTab(WidgetTester tester) async {
   GetIt.I.registerSingleton<AddressBookProvider>(_FakeAddressBook());
   GetIt.I.registerSingleton<HDWalletProvider>(_FakeHDWallet());
   GetIt.I.registerSingleton<TransactionProvider>(transactions);
-  GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
+  GetIt.I.registerSingleton<WalletReaderProvider>(reader ?? _FakeWalletReader());
   GetIt.I.registerSingleton<BitcoinConfProvider>(_FakeConf());
   GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
 
@@ -342,5 +358,43 @@ void main() {
     expect(copied, ['bitcoin:$_address?amount=0.1']);
     expect(find.text('Payment request copied to clipboard'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
+  });
+  testWidgets('a wallet with no BIP47 code shows no payment code line', (tester) async {
+    final transactions = await _pumpReceiveTab(tester, reader: _FakeWalletReader()..activeWallet = _wallet());
+    transactions
+      ..address = _address
+      ..notifyListeners();
+    await tester.pump();
+
+    final strip = find.byType(ReceiveAddressStrip);
+    expect(find.descendant(of: strip, matching: find.text('BIP47 payment code')), findsNothing);
+    expect(find.descendant(of: strip, matching: find.text('Waiting for wallet to sync..')), findsNothing);
+  });
+
+  testWidgets('the payment code line waits for the wallet, then shows its code', (tester) async {
+    final reader = _FakeWalletReader();
+    final transactions = await _pumpReceiveTab(tester, reader: reader);
+    transactions
+      ..address = _address
+      ..notifyListeners();
+    await tester.pump();
+    final strip = find.byType(ReceiveAddressStrip);
+    expect(find.descendant(of: strip, matching: find.text('Waiting for wallet to sync..')), findsOneWidget);
+
+    reader
+      ..activeWallet = _wallet(code: _code)
+      ..notifyListeners();
+    await tester.pump();
+
+    expect(find.descendant(of: strip, matching: find.text('BIP47 payment code')), findsOneWidget);
+    expect(find.descendant(of: strip, matching: find.text('Waiting for wallet to sync..')), findsNothing);
+  });
+
+  testWidgets('on a phone a wallet with no BIP47 code shows no payment code card', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
+    await _pumpReceiveTab(tester, reader: _FakeWalletReader()..activeWallet = _wallet());
+
+    expect(find.byType(PaymentCodeField), findsNothing);
   });
 }
