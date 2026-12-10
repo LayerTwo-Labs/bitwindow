@@ -14,6 +14,7 @@ class RemoveEncryptionPage extends StatefulWidget {
 
 class _RemoveEncryptionPageState extends State<RemoveEncryptionPage> {
   final _passwordController = TextEditingController();
+  final _passwordFocus = FocusNode();
   bool _isRemoving = false;
   String? _errorMessage;
   bool _obscurePassword = true;
@@ -21,10 +22,14 @@ class _RemoveEncryptionPageState extends State<RemoveEncryptionPage> {
   @override
   void dispose() {
     _passwordController.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
   Future<void> _removeEncryption() async {
+    if (_isRemoving) {
+      return;
+    }
     if (_passwordController.text.isEmpty) {
       setState(() => _errorMessage = 'Please enter your password');
       return;
@@ -54,6 +59,7 @@ class _RemoveEncryptionPageState extends State<RemoveEncryptionPage> {
             : 'Error removing encryption: ${extractConnectException(e)}';
         _isRemoving = false;
       });
+      _passwordFocus.requestFocus();
     }
   }
 
@@ -78,7 +84,8 @@ class _RemoveEncryptionPageState extends State<RemoveEncryptionPage> {
         label: 'Current Password',
         hintText: 'Enter your current password',
         obscureText: _obscurePassword,
-        enabled: !_isRemoving,
+        focusNode: _passwordFocus,
+        readOnly: _isRemoving,
         autofocus: true,
         maxLines: 1,
         onSubmitted: (_) => _removeEncryption(),

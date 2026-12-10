@@ -22,6 +22,7 @@ class EncryptWalletDialog extends StatefulWidget {
 class _EncryptWalletDialogState extends State<EncryptWalletDialog> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _passwordFocus = FocusNode();
   bool _isEncrypting = false;
   String? _errorMessage;
   bool _obscurePassword = true;
@@ -31,10 +32,14 @@ class _EncryptWalletDialogState extends State<EncryptWalletDialog> {
   void dispose() {
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
   Future<void> _encrypt() async {
+    if (_isEncrypting) {
+      return;
+    }
     // Validate passwords
     if (_passwordController.text.isEmpty) {
       setState(() => _errorMessage = 'Please enter a password');
@@ -69,6 +74,7 @@ class _EncryptWalletDialogState extends State<EncryptWalletDialog> {
         _errorMessage = 'Error encrypting wallet: $e';
         _isEncrypting = false;
       });
+      _passwordFocus.requestFocus();
     }
   }
 
@@ -119,7 +125,8 @@ class _EncryptWalletDialogState extends State<EncryptWalletDialog> {
             label: 'Password',
             hintText: 'Enter a password',
             obscureText: _obscurePassword,
-            enabled: !_isEncrypting,
+            focusNode: _passwordFocus,
+            readOnly: _isEncrypting,
             autofocus: true,
             maxLines: 1,
             suffixWidget: GestureDetector(
@@ -138,7 +145,7 @@ class _EncryptWalletDialogState extends State<EncryptWalletDialog> {
             label: 'Confirm Password',
             hintText: 'Confirm password',
             obscureText: _obscureConfirmPassword,
-            enabled: !_isEncrypting,
+            readOnly: _isEncrypting,
             maxLines: 1,
             onSubmitted: (_) => _encrypt(),
             suffixWidget: GestureDetector(
