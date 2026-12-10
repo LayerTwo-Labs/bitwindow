@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:bitwindow/models/multisig_group.dart';
 import 'package:bitwindow/models/multisig_transaction.dart';
 import 'package:bitwindow/providers/multisig_provider.dart';
+import 'package:bitwindow/utils/bitcoin_address.dart' as bitcoin_address;
 import 'package:crypto/crypto.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
@@ -50,10 +51,12 @@ class PSBTCoordinatorModal extends StatelessWidget {
                   controller: viewModel.destinationController,
                   hintText: 'Enter destination address',
                   size: TextFieldSize.small,
+                  errorText: viewModel.addressError,
                 ),
                 NumericField(
                   label: 'Amount (BTC)',
                   controller: viewModel.amountController,
+                  error: viewModel.amountError,
                   suffixWidget: SailButton(
                     label: 'MAX',
                     variant: ButtonVariant.link,
@@ -166,23 +169,39 @@ class CreateTransactionViewModel extends BaseViewModel {
   String? _error;
   bool isCreating = false;
 
-  CreateTransactionViewModel({required this.group}) {
+  /// The network of the destination address. Null reads the network of the node.
+  final BitcoinNetwork? addressNetwork;
+
+  BitcoinNetwork get network => addressNetwork ?? GetIt.I.get<BitcoinConfProvider>().network;
+
+  CreateTransactionViewModel({required this.group, this.addressNetwork}) {
     destinationController.addListener(notifyListeners);
     amountController.addListener(notifyListeners);
   }
 
-  bool get canCreateTransaction {
-    if (destinationController.text.isEmpty || amountController.text.isEmpty) {
-      return false;
-    }
+  String get destination => destinationController.text.trim();
 
-    final amount = double.tryParse(amountController.text);
+  /// Why the destination is not an address of [network], or null.
+  String? get addressError => destination.isEmpty ? null : bitcoin_address.addressError(destination, network);
+
+  /// Why the amount cannot be sent from the group, or null.
+  String? get amountError {
+    final text = amountController.text.trim();
+    if (text.isEmpty) {
+      return null;
+    }
+    final amount = double.tryParse(text);
     if (amount == null || amount <= 0) {
-      return false;
+      return 'The amount must be more than zero.';
     }
-
-    return amount <= group.balance;
+    if ((amount * 100000000).roundToDouble() > (group.balance * 100000000).roundToDouble()) {
+      return 'The amount is more than the available balance.';
+    }
+    return null;
   }
+
+  bool get canCreateTransaction =>
+      destination.isNotEmpty && amountController.text.trim().isNotEmpty && addressError == null && amountError == null;
 
   String? get modalError => _error;
 
@@ -214,7 +233,7 @@ class CreateTransactionViewModel extends BaseViewModel {
       isCreating = true;
       notifyListeners();
 
-      final amount = double.parse(amountController.text);
+      final amount = double.parse(amountController.text.trim());
       final sats = (amount * 100000000).round();
       // A spend of the full balance has no coin left for the fee.
       final subtractFee = sats >= (group.balance * 100000000).round();
@@ -227,7 +246,7 @@ class CreateTransactionViewModel extends BaseViewModel {
         group: multisigGroupToProto(group),
         walletId: walletId,
         destinations: [
-          mlpb.SpendDestination(address: destinationController.text, sats: Int64(sats)),
+          mlpb.SpendDestination(address: destination, sats: Int64(sats)),
         ],
         subtractFeeFromOutputs: subtractFee,
       );
@@ -237,7 +256,7 @@ class CreateTransactionViewModel extends BaseViewModel {
 
       await Clipboard.setData(ClipboardData(text: psbt));
 
-      final txId = _generateTransactionId(psbt, destinationController.text);
+      final txId = _generateTransactionId(psbt, destination);
 
       final keyPSBTs = group.keys
           .map(
@@ -258,7 +277,7 @@ class CreateTransactionViewModel extends BaseViewModel {
         inputs: resp.inputs
             .map((i) => UtxoInfo(txid: i.txid, vout: i.vout, amount: 0.0, confirmations: 0, address: ''))
             .toList(),
-        destination: destinationController.text,
+        destination: destination,
         amount: subtractFee ? (sats - resp.feeSats.toInt()) / 100000000.0 : amount,
         status: TxStatus.needsSignatures,
         type: TxType.withdrawal,
