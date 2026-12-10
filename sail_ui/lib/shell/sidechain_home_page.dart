@@ -56,16 +56,6 @@ class _SidechainHomePageState extends State<SidechainHomePage> with WidgetsBindi
       }
     }
 
-    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.keyK) {
-      final isMetaPressed = HardwareKeyboard.instance.isMetaPressed;
-      final isControlPressed = HardwareKeyboard.instance.isControlPressed;
-
-      if (Platform.isMacOS ? isMetaPressed : isControlPressed) {
-        _openCommandPalette();
-        return true;
-      }
-    }
-
     if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.keyP) {
       final isMetaPressed = HardwareKeyboard.instance.isMetaPressed;
       final isControlPressed = HardwareKeyboard.instance.isControlPressed;

@@ -42,6 +42,7 @@ import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/utils/bitcoin_uri.dart';
 import 'package:bitwindow/utils/second_clock.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -74,6 +75,37 @@ AutoTabsRouter rootTabsRouter({Key? key, required List<PageRouteInfo> routes, re
     routes: routes,
     builder: builder,
   );
+}
+
+/// Switches the top tab on Ctrl+Left/Right (wrapping) and Alt+1..9. A focused text field keeps Ctrl+arrows.
+bool handleTabKey(KeyEvent event, TabsRouter tabs) {
+  final kb = HardwareKeyboard.instance;
+  final key = event.logicalKey;
+  if (event is KeyUpEvent || kb.isShiftPressed || kb.isMetaPressed || tabs.pageCount == 0) {
+    return false;
+  }
+  final inTextField = FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() != null;
+  if (kb.isControlPressed &&
+      !kb.isAltPressed &&
+      (key == LogicalKeyboardKey.arrowRight || key == LogicalKeyboardKey.arrowLeft)) {
+    if (inTextField) return false;
+    tabs.setActiveIndex((tabs.activeIndex + (key == LogicalKeyboardKey.arrowRight ? 1 : -1)) % tabs.pageCount);
+    return true;
+  }
+  final n = key.keyId - LogicalKeyboardKey.digit1.keyId;
+  // macOS types characters with Option+digit.
+  final altDigitTypes = inTextField && defaultTargetPlatform == TargetPlatform.macOS;
+  if (event is KeyDownEvent &&
+      kb.isAltPressed &&
+      !kb.isControlPressed &&
+      !altDigitTypes &&
+      n >= 0 &&
+      n < 9 &&
+      n < tabs.pageCount) {
+    tabs.setActiveIndex(n);
+    return true;
+  }
+  return false;
 }
 
 @RoutePage()
@@ -173,6 +205,10 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
       }
     }
 
+    final tabs = _routerKey.currentState?.controller;
+    if (tabs != null && mounted && !_homepageProvider.editing && (ModalRoute.isCurrentOf(context) ?? true)) {
+      return handleTabKey(event, tabs);
+    }
     return false;
   }
 
