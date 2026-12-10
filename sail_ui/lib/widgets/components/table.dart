@@ -125,6 +125,16 @@ class _SailTableState extends State<SailTable> {
     return visible == null ? i : visible[i];
   }
 
+  /// The shown index of the caller's column [source], or null when the layout hides it.
+  int? _shownColumn(int source) {
+    final visible = _visibleColumns(context);
+    if (visible == null) {
+      return source;
+    }
+    final shown = visible.indexOf(source);
+    return shown < 0 ? null : shown;
+  }
+
   List<Widget> _pick(BuildContext context, List<Widget> all) {
     final visible = _visibleColumns(context);
     return visible == null ? all : [for (final i in visible) all[i]];
@@ -363,7 +373,7 @@ class _SailTableState extends State<SailTable> {
             headerCells.add(
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => _handleSort(i),
+                onTap: () => _handleSort(_sourceColumn(i)),
                 child: SizedBox(
                   width: _widths[i],
                   child: ClipRect(child: cell),
@@ -520,7 +530,7 @@ class _SailTableState extends State<SailTable> {
     final headerWidths = List<double>.filled(_numColumns!, 0);
     for (int col = 0; col < headers.length; col++) {
       final header = headers[col];
-      final sorted = header is SailTableHeaderCell && header.sortable && col == _sortColumnIndex;
+      final sorted = header is SailTableHeaderCell && header.sortable && _sourceColumn(col) == _sortColumnIndex;
       headerWidths[col] = _calculateColumnWidth(header) + (sorted ? _sortArrowGap + _sortArrowSize : 0);
       columnWidths[col] = max(columnWidths[col], headerWidths[col]);
     }
@@ -702,11 +712,12 @@ class _SailTableState extends State<SailTable> {
 
   /// Widens only the sorted column, so widths the user dragged stay.
   void _fitSortedHeader() {
-    final index = _sortColumnIndex;
+    final source = _sortColumnIndex;
+    final index = source == null ? null : _shownColumn(source);
     if (index == null || index >= _widths.length) {
       return;
     }
-    final header = widget.headerBuilder(context)[index];
+    final header = _headers(context)[index];
     if (header is! SailTableHeaderCell || !header.sortable) {
       return;
     }
@@ -735,7 +746,7 @@ class _SailTableState extends State<SailTable> {
     }
 
     setState(() {
-      final minWidth = max(defaultMinColumnWidth, widget.minColumnWidths[column] ?? 0);
+      final minWidth = max(defaultMinColumnWidth, widget.minColumnWidths[_sourceColumn(column)] ?? 0);
       final maxWidth = max(minWidth, _currentConstraints!.maxWidth);
       final newWidth = (_startColumnWidth + delta).clamp(minWidth, maxWidth);
 
