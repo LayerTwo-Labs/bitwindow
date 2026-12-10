@@ -196,13 +196,13 @@
           "network_magic": null
         },
         {
-          "slot": 255,
+          "slot": 15,
           "title": "Coinshift",
           "description": "Sidechain with a P2P, trustless L2-L1 swap system",
           "image": "ghcr.io/layertwo-labs/coinshift:sha-9eeb5b2",
           "version": "sha-9eeb5b2",
           "p2p": {
-            "address": "node.signet.drivechain.info:4255",
+            "address": "node.signet.drivechain.info:4015",
             "transport": "quic"
           },
           "network_magic": null

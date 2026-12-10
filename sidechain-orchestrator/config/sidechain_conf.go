@@ -733,10 +733,11 @@ var KnownSidechainSpecs = map[string]SidechainConfSpec{
 		EnforcerArg:    "mainchain-grpc-url",
 		Name:           "CoinShift",
 		ConfigFilename: "coinshift.conf",
-		BasePort:       6255,
+		BasePort:       6015,
 		CliArgKeys:     []string{"net-addr", "mainchain-grpc-url"},
 		PortStyle:      "grpc",
 		RPCKey:         "rpc-addr",
+		PrivateRPCKey:  "private-rpc-addr",
 		DirKey:         "coinshift",
 	},
 	"sidepot": {

@@ -128,7 +128,7 @@ func TestBareBetanetNodeDialsTheSeedHost(t *testing.T) {
 		"thunder":   {"--headless", "--add-peer=seed.beta.ecash.eu.com:4009"},
 		"bitnames":  {"--headless", "--add-peer=seed.beta.ecash.eu.com:4002"},
 		"bitassets": {"--headless", "--add-peer=seed.beta.ecash.eu.com:4004"},
-		"coinshift": {"--headless", "--add-peer=seed.beta.ecash.eu.com:4255"},
+		"coinshift": {"--headless", "--add-peer=seed.beta.ecash.eu.com:4015"},
 		"truthcoin": {"--headless", "--add-peer=seed.beta.ecash.eu.com:4013"},
 		"zside":     {"--headless", "--add-peer=seed.beta.ecash.eu.com:4098"},
 		// Photon takes no --add-peer, and an unknown flag stops its node.
