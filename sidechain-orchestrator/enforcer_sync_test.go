@@ -1,4 +1,4 @@
-package api
+package orchestrator
 
 import (
 	"testing"
@@ -6,30 +6,28 @@ import (
 	"connectrpc.com/connect/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	orchestrator "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator"
 )
 
-func syncStatus(mainchain, enforcer *orchestrator.ChainSyncResult) *orchestrator.SyncStatus {
-	return &orchestrator.SyncStatus{Mainchain: mainchain, Enforcer: enforcer}
+func syncStatus(mainchain, enforcer *ChainSyncResult) *SyncStatus {
+	return &SyncStatus{Mainchain: mainchain, Enforcer: enforcer}
 }
 
-func withChainSource(status *orchestrator.SyncStatus, source *orchestrator.ChainSyncResult) *orchestrator.SyncStatus {
+func withChainSource(status *SyncStatus, source *ChainSyncResult) *SyncStatus {
 	status.ChainSource = source
 	return status
 }
 
-func TestEnforcerBiddingBlocked(t *testing.T) {
-	synced := func() *orchestrator.ChainSyncResult {
-		return &orchestrator.ChainSyncResult{Blocks: 8725, Headers: 8725}
+func TestEnforcerSyncBlocked(t *testing.T) {
+	synced := func() *ChainSyncResult {
+		return &ChainSyncResult{Blocks: 8725, Headers: 8725}
 	}
-	coreDown := func() *orchestrator.ChainSyncResult {
-		return &orchestrator.ChainSyncResult{Error: "not running"}
+	coreDown := func() *ChainSyncResult {
+		return &ChainSyncResult{Error: "not running"}
 	}
 
 	tests := []struct {
 		name      string
-		status    *orchestrator.SyncStatus
+		status    *SyncStatus
 		readsCore bool
 		code      connect.Code
 		reason    string
@@ -41,35 +39,35 @@ func TestEnforcerBiddingBlocked(t *testing.T) {
 		},
 		{
 			name:      "enforcer trails core",
-			status:    syncStatus(synced(), &orchestrator.ChainSyncResult{Blocks: 4000, Headers: 8725}),
+			status:    syncStatus(synced(), &ChainSyncResult{Blocks: 4000, Headers: 8725}),
 			readsCore: true,
 			code:      connect.CodeFailedPrecondition,
 			reason:    "still syncing",
 		},
 		{
 			name:      "enforcer ahead of core",
-			status:    syncStatus(synced(), &orchestrator.ChainSyncResult{Blocks: 8726, Headers: 8725}),
+			status:    syncStatus(synced(), &ChainSyncResult{Blocks: 8726, Headers: 8725}),
 			readsCore: true,
 			code:      connect.CodeFailedPrecondition,
 			reason:    "still syncing",
 		},
 		{
 			name:      "nothing synced yet",
-			status:    syncStatus(&orchestrator.ChainSyncResult{}, &orchestrator.ChainSyncResult{}),
+			status:    syncStatus(&ChainSyncResult{}, &ChainSyncResult{}),
 			readsCore: true,
 			code:      connect.CodeFailedPrecondition,
 			reason:    "still syncing",
 		},
 		{
 			name:      "enforcer not running",
-			status:    syncStatus(synced(), &orchestrator.ChainSyncResult{Error: "not running"}),
+			status:    syncStatus(synced(), &ChainSyncResult{Error: "not running"}),
 			readsCore: true,
 			code:      connect.CodeFailedPrecondition,
 			reason:    "enforcer is not available",
 		},
 		{
 			name:      "core not running",
-			status:    syncStatus(&orchestrator.ChainSyncResult{Error: "not running"}, synced()),
+			status:    syncStatus(&ChainSyncResult{Error: "not running"}, synced()),
 			readsCore: true,
 			code:      connect.CodeFailedPrecondition,
 			reason:    "bitcoin core is not available",
@@ -82,24 +80,24 @@ func TestEnforcerBiddingBlocked(t *testing.T) {
 		},
 		{
 			name:   "no core, enforcer trails the chain source",
-			status: withChainSource(syncStatus(coreDown(), &orchestrator.ChainSyncResult{Blocks: 8700, Headers: 8700}), synced()),
+			status: withChainSource(syncStatus(coreDown(), &ChainSyncResult{Blocks: 8700, Headers: 8700}), synced()),
 			code:   connect.CodeFailedPrecondition,
 			reason: "still syncing",
 		},
 		{
 			// An electrum server that trails the enforcer must not stop a bid.
 			name:   "no core, enforcer ahead of the chain source",
-			status: withChainSource(syncStatus(coreDown(), &orchestrator.ChainSyncResult{Blocks: 8726, Headers: 8726}), synced()),
+			status: withChainSource(syncStatus(coreDown(), &ChainSyncResult{Blocks: 8726, Headers: 8726}), synced()),
 		},
 		{
 			name:   "no core, no chain source tip",
-			status: withChainSource(syncStatus(coreDown(), synced()), &orchestrator.ChainSyncResult{Error: "electrum is not reachable"}),
+			status: withChainSource(syncStatus(coreDown(), synced()), &ChainSyncResult{Error: "electrum is not reachable"}),
 			code:   connect.CodeUnavailable,
 			reason: "no tip to measure the enforcer against",
 		},
 		{
 			name:   "no core, remote enforcer down",
-			status: withChainSource(syncStatus(coreDown(), &orchestrator.ChainSyncResult{Error: "remote validator is not ready"}), synced()),
+			status: withChainSource(syncStatus(coreDown(), &ChainSyncResult{Error: "remote validator is not ready"}), synced()),
 			code:   connect.CodeFailedPrecondition,
 			reason: "enforcer is not available",
 		},
@@ -113,7 +111,7 @@ func TestEnforcerBiddingBlocked(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			err := enforcerBiddingBlocked(tc.status, tc.readsCore)
+			err := EnforcerSyncBlocked(tc.status, tc.readsCore)
 			if tc.reason == "" {
 				assert.NoError(t, err)
 				return
