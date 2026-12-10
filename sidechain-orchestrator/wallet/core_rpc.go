@@ -446,6 +446,36 @@ func (c *CoreRPCClient) ActiveDescriptorTimestamps(ctx context.Context, walletNa
 	return stamps, nil
 }
 
+// ActiveDescriptorFingerprints returns the master key fingerprint of each
+// active descriptor, empty for a descriptor with no key origin.
+func (c *CoreRPCClient) ActiveDescriptorFingerprints(ctx context.Context, walletName string) ([]string, error) {
+	result, err := c.call(ctx, walletName, "listdescriptors")
+	if err != nil {
+		return nil, err
+	}
+	var res struct {
+		Descriptors []struct {
+			Desc   string `json:"desc"`
+			Active bool   `json:"active"`
+		} `json:"descriptors"`
+	}
+	if err := json.Unmarshal(result, &res); err != nil {
+		return nil, fmt.Errorf("decode listdescriptors: %w", err)
+	}
+	var fingerprints []string
+	for _, d := range res.Descriptors {
+		if !d.Active {
+			continue
+		}
+		fp := ""
+		if _, origin, ok := strings.Cut(d.Desc, "["); ok {
+			fp, _, _ = strings.Cut(origin, "/")
+		}
+		fingerprints = append(fingerprints, fp)
+	}
+	return fingerprints, nil
+}
+
 func (c *CoreRPCClient) ListTransactionsRange(ctx context.Context, walletName string, count, skip int) ([]WalletTransaction, error) {
 	if count <= 0 {
 		count = 100
