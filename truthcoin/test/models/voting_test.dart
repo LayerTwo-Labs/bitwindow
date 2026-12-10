@@ -30,6 +30,10 @@ void main() {
     });
 
     group('SlotListItem', () {
+      test('reads a Revealing decision as voting', () {
+        expect(SlotState.fromString('Revealing'), SlotState.voting);
+      });
+
       test('parses from JSON correctly', () {
         final slot = SlotListItem.fromJson(TestData.sampleSlotList.first);
 
