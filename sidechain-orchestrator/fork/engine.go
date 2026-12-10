@@ -179,8 +179,9 @@ func (e *Engine) compute(ctx context.Context) (*ForkState, error) {
 	}
 
 	// Claim-before-countdown: never show the next-fork timer while coins are
-	// still unclaimed. This gate lives here and only here.
-	st.ShowCountdown = !st.HasFundsToClaim && (simulated || tip.Headers < forkHeight)
+	// still unclaimed. Regtest runs the eCash build, so it has no fork ahead.
+	// This gate lives here and only here.
+	st.ShowCountdown = tip.Network != "regtest" && !st.HasFundsToClaim && (simulated || tip.Headers < forkHeight)
 	return st, nil
 }
 
