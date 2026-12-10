@@ -26,7 +26,7 @@ class NumericField extends StatefulWidget {
     this.onSubmitted,
     this.hintText = '0.00',
     this.enabled = true,
-    this.error = '',
+    this.error,
     this.suffixWidget,
     this.inputFormatters,
     this.textFieldType = TextFieldType.bitcoin,
@@ -59,6 +59,7 @@ class _NumericFieldState extends State<NumericField> {
       size: TextFieldSize.small,
       enabled: widget.enabled,
       suffixWidget: widget.suffixWidget,
+      errorText: widget.error,
       onSubmitted: widget.onSubmitted != null ? (value) => widget.onSubmitted!(value) : null,
       inputFormatters: widget.inputFormatters,
     );
