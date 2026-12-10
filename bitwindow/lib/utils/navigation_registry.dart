@@ -14,8 +14,7 @@ class TabIndices {
   static const int network = 3;
   static const int tools = 4;
   static const int console = 5;
-  static const int chat = 6;
-  static const int settings = 7;
+  static const int settings = 6;
 }
 
 // Wallet subtab indices (matches InlineTabBar order in wallet_page.dart)
@@ -42,7 +41,6 @@ final Map<String, NavigationTarget> navigationRegistry = {
   'overview_page.dart': NavigationTarget(tabIndex: TabIndices.overview),
   'sidechains_page.dart': NavigationTarget(tabIndex: TabIndices.sidechains),
   'mining_page.dart': NavigationTarget(tabIndex: TabIndices.network),
-  'chat_page.dart': NavigationTarget(tabIndex: TabIndices.chat),
   'learn_page.dart': NavigationTarget(tabIndex: TabIndices.tools),
   'console_page.dart': NavigationTarget(tabIndex: TabIndices.console),
   'bitwindow_console_tab.dart': NavigationTarget(tabIndex: TabIndices.console),

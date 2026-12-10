@@ -2,6 +2,7 @@ import 'package:bitwindow/models/bandwidth_data.dart';
 import 'package:bitwindow/pages/mining/mining_page.dart';
 import 'package:bitwindow/pages/mining/pools_tab.dart';
 import 'package:bitwindow/pages/mining/regtest_mining_tab.dart';
+import 'package:bitwindow/pages/mining/mining_tab.dart';
 import 'package:bitwindow/providers/mining_pools_provider.dart';
 import 'package:bitwindow/providers/network_provider.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
@@ -66,6 +67,9 @@ class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
 
   @override
   BitcoinNetwork network;
+
+  @override
+  BitcoinConfig? currentConfig;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -246,7 +250,7 @@ void main() {
     expect(_button('Mine here'), findsNothing);
   });
 
-  testWidgets('the Mining page carries the Mining tab on eCash only', (tester) async {
+  testWidgets('the Mining page carries the miner on eCash only', (tester) async {
     await _register();
     await tester.pumpSailPage(const MiningPage());
     await tester.pump();
@@ -259,7 +263,7 @@ void main() {
     MiningPage.openSubtab(MiningPage.poolsSubtabLabel);
     await tester.pump();
 
-    expect(find.text(MiningPage.miningSubtabLabel), findsNothing);
+    expect(find.byType(MiningTab), findsNothing);
     expect(find.text('Pools on the network'), findsOneWidget);
   });
 

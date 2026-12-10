@@ -129,7 +129,6 @@ void main() {
         'Network',
         'Tools',
         'Console',
-        'Chat',
         'Settings',
       ]);
       expect(tabs[1].route.routeName, WalletRoute.name);
@@ -146,7 +145,6 @@ void main() {
         'Network',
         'Tools',
         'Console',
-        'Chat',
         'Settings',
       ]);
     });
