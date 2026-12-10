@@ -3205,7 +3205,7 @@ func TestCoreBackendListUnspentGivesEachCoinItsPath(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, utxos, 3)
 		for _, u := range utxos {
-			assert.Equal(t, paths[u.Address], u.HDPath, u.TxID)
+			assert.Equal(t, apostropheHardened(paths[u.Address]), u.HDPath, u.TxID)
 		}
 	}
 	assert.Equal(t, 1, reads["bcrt1qfirst"], "a path never changes")
@@ -3387,7 +3387,7 @@ func TestCoreBackendListReceivedListsSpentChange(t *testing.T) {
 	assert.False(t, rows[receiveAddr].Change)
 	require.Contains(t, rows, changeAddr)
 	assert.True(t, rows[changeAddr].Change)
-	assert.Equal(t, "m/84h/1h/0h/1/0", rows[changeAddr].HDPath)
+	assert.Equal(t, "m/84'/1'/0'/1/0", rows[changeAddr].HDPath)
 	assert.Equal(t, []string{"c1"}, rows[changeAddr].TxIDs)
 	assert.EqualValues(t, 0, rows[changeAddr].BalanceSats)
 }
@@ -3420,7 +3420,7 @@ func TestCoreBackendListReceivedReportsHDPath(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, recv, 2)
 		for _, r := range recv {
-			assert.Equal(t, paths[r.Address], r.HDPath)
+			assert.Equal(t, apostropheHardened(paths[r.Address]), r.HDPath)
 		}
 	}
 	reads := map[string]int{}
@@ -3467,7 +3467,7 @@ func TestCoreBackendImportedKeyHasNoSeedPath(t *testing.T) {
 	recv, err := backend.ListReceivedByAddress(context.Background(), coreID)
 	require.NoError(t, err)
 	paths := lo.SliceToMap(recv, func(r ReceivedByAddress) (string, string) { return r.Address, r.HDPath })
-	assert.Equal(t, map[string]string{seedAddr: "m/84h/1h/0h/0/0", fundedKey: ""}, paths,
+	assert.Equal(t, map[string]string{seedAddr: "m/84'/1'/0'/0/0", fundedKey: ""}, paths,
 		"an imported key shows only after it received, and with no path")
 
 	fake.handle("listunspent", func(bitcoindCall) (any, string) {
@@ -4052,4 +4052,12 @@ func TestWithForeignInputFeesKeepsAGain(t *testing.T) {
 		assert.Zero(t, row.Fee)
 	}
 	assert.EqualValues(t, 10_00000000, net)
+}
+
+// A Core wallet and an Electrum wallet write the same path in the same form.
+func TestCoreSeedPathMatchesElectrumForm(t *testing.T) {
+	core := AddressInfo{HDKeyPath: "m/84h/1h/0h/0/6", ParentDesc: rangedParentDesc}
+	electrum := descriptorHDPath(&Descriptor{Kind: ScriptNativeSegwit}, &chaincfg.RegressionNetParams, false, 6)
+	assert.Equal(t, electrum, core.SeedPath())
+	assert.Equal(t, "m/48'/1'/0'/2'/1/0", apostropheHardened("m/48H/1h/0'/2h/1/0"))
 }

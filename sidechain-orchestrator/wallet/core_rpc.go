@@ -1096,13 +1096,27 @@ func (a *AddressInfo) Ranged() bool {
 	return strings.Contains(a.ParentDesc, "*")
 }
 
-// SeedPath is the BIP32 path of the address from the wallet seed, or "" for
-// a key that the wallet imported alone.
+// SeedPath is the BIP32 path of the address from the wallet seed, with ' for a
+// hardened level, or "" for a key that the wallet imported alone.
 func (a *AddressInfo) SeedPath() string {
 	if !a.Ranged() {
 		return ""
 	}
-	return a.HDKeyPath
+	return apostropheHardened(a.HDKeyPath)
+}
+
+// apostropheHardened writes each hardened level of path with ', the form every
+// other wallet backend uses. Core writes h.
+func apostropheHardened(path string) string {
+	levels := strings.Split(path, "/")
+	for i, level := range levels {
+		if trimmed, ok := strings.CutSuffix(level, "h"); ok {
+			levels[i] = trimmed + "'"
+		} else if trimmed, ok := strings.CutSuffix(level, "H"); ok {
+			levels[i] = trimmed + "'"
+		}
+	}
+	return strings.Join(levels, "/")
 }
 
 // keyOriginPath matches the path in a key origin of a descriptor.
