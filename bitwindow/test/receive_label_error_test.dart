@@ -66,11 +66,23 @@ class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakeWalletReader extends ChangeNotifier implements WalletReaderProvider {
+  @override
+  String? get activeWalletId => 'wallet-1';
+
+  @override
+  WalletData? get activeWallet => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   setUp(() async {
     await GetIt.I.reset();
     GetIt.I.registerSingleton<AddressBookProvider>(_FakeAddressBook());
     GetIt.I.registerSingleton<HDWalletProvider>(_FakeHDWallet());
+    GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
     GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
     GetIt.I.registerSingleton<BitcoinConfProvider>(_FakeConf());
   });
