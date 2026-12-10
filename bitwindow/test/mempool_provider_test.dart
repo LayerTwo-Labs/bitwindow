@@ -1,5 +1,7 @@
 import 'package:bitwindow/providers/mempool_provider.dart';
+import 'package:bitwindow/widgets/mempool_widget.dart';
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -10,12 +12,15 @@ import 'package:sidechain_core/gen/mempool/v1/mempool.pb.dart' as mempoolpb;
 import 'package:sidechain_core/sidechain_core.dart';
 
 import 'mocks/api_mock.dart';
+import 'test_utils.dart';
 
 /// Answers as drivechaind does: a plain getrawmempool holds txids only, and
 /// GetStats sums the mempool in sats.
 class _Transport implements connect.Transport {
   Map<String, (int vsize, int feeSats)> mempool = {};
   int mempoolCalls = 0;
+  Object? statsError;
+  Object? estimateError;
 
   @override
   Future<connect.UnaryResponse<I, O>> unary<I extends Object, O extends Object>(
@@ -29,13 +34,26 @@ class _Transport implements connect.Transport {
       out = GetRawMempoolResponse(txids: mempool.keys);
     } else if (input is mempoolpb.GetStatsRequest) {
       mempoolCalls++;
+      if (statsError case final error?) {
+        throw error;
+      }
       out = _stats(input.bucketEdges);
     } else if (input is EstimateSmartFeeRequest) {
-      out = EstimateSmartFeeResponse(feeRate: input.confTarget.toInt() == 144 ? 0 : 0.00002);
+      if (estimateError case final error?) {
+        throw error;
+      }
+      out = EstimateSmartFeeResponse(
+        feeRate: input.confTarget.toInt() == 144 ? 0 : 0.00002,
+      );
     } else {
       throw UnimplementedError('$input');
     }
-    return connect.UnaryResponse(spec, connect.Headers(), out as O, connect.Headers());
+    return connect.UnaryResponse(
+      spec,
+      connect.Headers(),
+      out as O,
+      connect.Headers(),
+    );
   }
 
   mempoolpb.GetStatsResponse _stats(List<double> edges) {
@@ -86,7 +104,9 @@ void main() {
   setUp(() async {
     await GetIt.I.reset();
     GetIt.I.registerSingleton<Logger>(Logger(level: Level.off));
-    GetIt.I.registerSingleton<BitwindowRPC>(MockAPI(binaryType: BinaryType.BINARY_TYPE_BITWINDOWD)..connected = true);
+    GetIt.I.registerSingleton<BitwindowRPC>(
+      MockAPI(binaryType: BinaryType.BINARY_TYPE_BITWINDOWD)..connected = true,
+    );
     transport = _Transport();
     GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator(transport));
   });
@@ -106,7 +126,12 @@ void main() {
   });
 
   test('the stats hold the buckets, the median and the estimates', () async {
-    transport.mempool = {'a': _tx(100, 50), 'b': _tx(100, 300), 'c': _tx(200, 600), 'd': _tx(100, 15000)};
+    transport.mempool = {
+      'a': _tx(100, 50),
+      'b': _tx(100, 300),
+      'c': _tx(200, 600),
+      'd': _tx(100, 15000),
+    };
     final provider = MempoolProvider();
 
     await provider.fetch();
@@ -117,12 +142,10 @@ void main() {
     expect(stats.totalFees, 15950);
     expect(stats.medianFeeRate, 3);
     expect(
-      [for (final b in stats.feeBuckets) '${b.label}:${b.txCount}:${b.totalVsize}:${b.totalFees}'],
       [
-        '0-1:1:100:50.0',
-        '2-5:2:300:900.0',
-        '100+:1:100:15000.0',
+        for (final b in stats.feeBuckets) '${b.label}:${b.txCount}:${b.totalVsize}:${b.totalFees}',
       ],
+      ['0-1:1:100:50.0', '2-5:2:300:900.0', '100+:1:100:15000.0'],
     );
     expect([for (final e in stats.feeEstimates) e.blocks], [1, 3, 6, 12, 24]);
     expect(stats.feeEstimates.first.feeRate, closeTo(2, 1e-9));
@@ -154,7 +177,11 @@ void main() {
     final calls = transport.mempoolCalls;
 
     transport.mempool = {'a': _tx(100, 300), 'b': _tx(100, 900)};
-    provider.applyFrame(mempoolpb.WatchStatsResponse(stats: transport._stats([0, 1, 2, 5, 10, 20, 50, 100])));
+    provider.applyFrame(
+      mempoolpb.WatchStatsResponse(
+        stats: transport._stats([0, 1, 2, 5, 10, 20, 50, 100]),
+      ),
+    );
     expect(notified, 1);
     expect(provider.stats.txCount, 2);
     expect(provider.stats.feeEstimates, isNotEmpty);
@@ -162,5 +189,84 @@ void main() {
     provider.applyFrame(mempoolpb.WatchStatsResponse(heartbeat: true));
     expect(notified, 1);
     expect(transport.mempoolCalls, calls, reason: 'a frame reads nothing');
+  });
+
+  const coreDown = 'Bitcoin Core does not answer. Make sure it runs, then try again.';
+
+  test('a failed read shows its reason until a good read', () async {
+    transport.mempool = {'a': _tx(100, 300)};
+    final provider = MempoolProvider();
+    await provider.fetch();
+    var notified = 0;
+    provider.addListener(() => notified++);
+    await pumpEventQueue();
+
+    transport.statsError = connect.ConnectException(
+      connect.Code.unavailable,
+      coreDown,
+    );
+    await provider.fetch();
+    expect(provider.error, coreDown);
+    expect(notified, 1);
+
+    await provider.fetch();
+    expect(notified, 1, reason: 'the same error notifies one time');
+
+    transport.statsError = null;
+    await provider.fetch();
+    expect(provider.error, isNull);
+    expect(notified, 2);
+  });
+
+  test('a failed fee estimate read shows its reason', () async {
+    transport.mempool = {'a': _tx(100, 300)};
+    transport.estimateError = connect.ConnectException(
+      connect.Code.unavailable,
+      coreDown,
+    );
+    final provider = MempoolProvider();
+
+    await provider.fetch();
+
+    expect(provider.error, coreDown);
+  });
+
+  test('a stats frame keeps a failed fee estimate read', () async {
+    transport.mempool = {'a': _tx(100, 300)};
+    transport.estimateError = connect.ConnectException(
+      connect.Code.unavailable,
+      coreDown,
+    );
+    final provider = MempoolProvider();
+    await provider.fetch();
+
+    transport.mempool = {'a': _tx(100, 300), 'b': _tx(100, 900)};
+    provider.applyFrame(
+      mempoolpb.WatchStatsResponse(
+        stats: transport._stats([0, 1, 2, 5, 10, 20, 50, 100]),
+      ),
+    );
+    expect(provider.stats.txCount, 2);
+    expect(provider.error, coreDown);
+
+    transport.estimateError = null;
+    await provider.fetch();
+    expect(provider.error, isNull);
+  });
+
+  testWidgets('the card shows a failed read', (tester) async {
+    transport.mempool = {'a': _tx(100, 300)};
+    transport.statsError = connect.ConnectException(
+      connect.Code.unavailable,
+      coreDown,
+    );
+    GetIt.I.registerSingleton<MempoolProvider>(MempoolProvider());
+
+    await tester.pumpSailPage(
+      const SingleChildScrollView(child: MempoolWidget()),
+    );
+    await tester.pump();
+
+    expect(find.text('Could not read the mempool: $coreDown'), findsOneWidget);
   });
 }

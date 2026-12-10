@@ -10,15 +10,15 @@ class MempoolWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final provider = GetIt.I.get<MempoolProvider>();
     return ListenableBuilder(
-      listenable: GetIt.I.get<MempoolProvider>(),
+      listenable: provider,
       builder: (context, child) {
-        final provider = GetIt.I.get<MempoolProvider>();
         final stats = provider.stats;
 
         return SailCard(
           title: 'Mempool',
-          subtitle: provider.error != null ? 'Error: ${provider.error}' : null,
+          error: provider.error == null ? null : 'Could not read the mempool: ${provider.error}',
           child: LayoutBuilder(
             builder: (context, constraints) {
               // Use column layout for narrow widgets, row for wide
