@@ -83,6 +83,9 @@ class BottomNav extends StatelessWidget {
   /// daemon status dialog, with a button that calls this.
   final VoidCallback? onRunLocally;
 
+  /// Takes the place of the wallet balance at the left. Null shows [BottomNavBalance].
+  final Widget? balance;
+
   const BottomNav({
     super.key,
     required this.endWidgets,
@@ -97,11 +100,13 @@ class BottomNav extends StatelessWidget {
     this.statusOverride,
     this.modeChip,
     this.onRunLocally,
+    this.balance,
   });
 
   @override
   Widget build(BuildContext context) {
     final phone = SailStyleValues.phoneLayout(context);
+    final balance = this.balance ?? const BottomNavBalance();
     final status = ViewModelBuilder.reactive(
       viewModelBuilder: () => BottomNavViewModel(
         additionalConnection: additionalConnection,
@@ -227,7 +232,7 @@ class BottomNav extends StatelessWidget {
           trailingSpacing: true,
           children: [
             const SailSpacing(SailStyleValues.padding04),
-            if (!phone) const BottomNavBalance(),
+            if (!phone) balance,
             if (!phone && balanceEndWidgets.isNotEmpty) ...[
               const SailSpacing(SailStyleValues.padding08),
               ...balanceEndWidgets,
@@ -241,10 +246,10 @@ class BottomNav extends StatelessWidget {
                         constraints: BoxConstraints(
                           maxWidth: math.max(0, constraints.maxWidth - _phoneStatusMinWidth),
                         ),
-                        child: const FittedBox(
+                        child: FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
-                          child: BottomNavBalance(),
+                          child: balance,
                         ),
                       ),
                       const SizedBox(width: SailStyleValues.padding04),
