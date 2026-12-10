@@ -78,7 +78,8 @@ class SendTab extends ViewModelWidget<SendPageViewModel> {
                   spends: viewModel.graphSpends,
                   creates: viewModel.graphCreates,
                   walletName: viewModel.walletName,
-                  hasSend: viewModel.hasSend && !viewModel.feeIsEstimate,
+                  hasSend: viewModel.hasSend,
+                  coinsAtSend: viewModel.feeIsEstimate,
                   unit: viewModel.currentUnit,
                 )
               : null;
