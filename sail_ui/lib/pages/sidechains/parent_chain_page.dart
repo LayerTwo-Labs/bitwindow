@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:auto_route/auto_route.dart';
@@ -44,6 +45,8 @@ class TransferTab extends StatelessWidget {
               Expanded(child: WithdrawTab()),
             ],
           ),
+          SizedBox(height: SailStyleValues.padding12),
+          YourWithdrawals(),
         ],
       ),
     );
@@ -191,13 +194,21 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
   SidechainRPC get _rpc => GetIt.I.get<SidechainRPC>();
   SidechainBalanceProvider get _balanceProvider => GetIt.I.get<SidechainBalanceProvider>();
   AddressProvider get _addressProvider => GetIt.I.get<AddressProvider>();
+  OrchestratorRPC get _orchestrator => GetIt.I.get<OrchestratorRPC>();
 
   final bitcoinAddressController = TextEditingController();
   final bitcoinAmountController = TextEditingController();
+  final mainchainFeeController = TextEditingController(text: '0.0001');
   final labelController = TextEditingController();
 
   double? sidechainFee;
-  double? mainchainFee;
+  double? get mainchainFee => double.tryParse(mainchainFeeController.text);
+
+  /// Why the parent chain does not take the Pay To address, or null.
+  String? addressError;
+  String _checkedAddress = '';
+  Timer? _addressTimer;
+  Future<bool>? _addressCheck;
 
   String? get depositError => _addressProvider.depositError;
   String? withdrawError;
@@ -236,12 +247,45 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
   }
 
   void _initControllers() {
-    bitcoinAddressController.addListener(notifyListeners);
+    bitcoinAddressController.addListener(_onAddressChanged);
     bitcoinAmountController.addListener(_capAmount);
+    mainchainFeeController.addListener(_capAmount);
   }
 
-  Future<void> _initFees() async {
-    await Future.wait([estimateSidechainFee(), estimateMainchainFee()]);
+  Future<void> _initFees() => estimateSidechainFee();
+
+  void _onAddressChanged() {
+    final address = bitcoinAddressController.text.trim();
+    if (address == _checkedAddress) {
+      return;
+    }
+    _checkedAddress = address;
+    _addressTimer?.cancel();
+    _addressCheck = null;
+    addressError = null;
+    notifyListeners();
+    if (address.isNotEmpty) {
+      _addressTimer = Timer(const Duration(milliseconds: 300), () => _addressCheck = _checkAddress(address));
+    }
+  }
+
+  /// Asks the parent chain node if it takes [address], and shows the answer while the field still holds it.
+  Future<bool> _checkAddress(String address) async {
+    String? error;
+    try {
+      final res = await _orchestrator.coreRawCall('validateaddress', paramsJson: jsonEncode([address]));
+      error = isValidAddressResult(res.resultJson) ? null : notParentChainAddress;
+    } catch (e) {
+      error = 'Cannot check the address: $e';
+      if (address == _checkedAddress) {
+        _addressCheck = null;
+      }
+    }
+    if (address == _checkedAddress) {
+      addressError = error;
+      notifyListeners();
+    }
+    return error == null;
   }
 
   void _capAmount() {
@@ -260,16 +304,18 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
     notifyListeners();
   }
 
-  Future<void> estimateMainchainFee() async {
-    mainchainFee = 0.0001;
-    notifyListeners();
-  }
-
   Future<void> executePegOut(BuildContext context) async {
     if (pegAmount == null) {
       withdrawError = 'Invalid amount or fees not calculated';
       notifyListeners();
       log.e('Invalid peg out parameters');
+      return;
+    }
+
+    final mainFee = mainchainFee;
+    if (mainFee == null || mainFee <= 0) {
+      withdrawError = 'Enter a mainchain fee';
+      notifyListeners();
       return;
     }
 
@@ -281,9 +327,29 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
       }
     }
 
-    if (bitcoinAddressController.text.isEmpty) {
+    final address = bitcoinAddressController.text.trim();
+    if (address.isEmpty) {
       withdrawError = 'Bitcoin address is required';
       notifyListeners();
+      return;
+    }
+
+    _addressTimer?.cancel();
+    final check = _addressCheck ??= _checkAddress(address);
+    if (!await check || !context.mounted) {
+      return;
+    }
+
+    final confirmed = await showThemedDialog<bool>(
+      context: context,
+      builder: (context) => ConfirmWithdrawalDialog(
+        address: address,
+        amount: pegAmount!,
+        sidechainFee: sidechainFee!,
+        mainchainFee: mainFee,
+      ),
+    );
+    if (confirmed != true || !context.mounted) {
       return;
     }
 
@@ -291,10 +357,10 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
     withdrawError = null;
     try {
       final withdrawalTxid = await _rpc.withdraw(
-        bitcoinAddressController.text,
+        address,
         btcToSatoshi(pegAmount!),
         btcToSatoshi(sidechainFee!),
-        btcToSatoshi(mainchainFee!),
+        btcToSatoshi(mainFee),
       );
 
       if (!context.mounted) {
@@ -340,8 +406,10 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
 
   @override
   void dispose() {
+    _addressTimer?.cancel();
     bitcoinAddressController.dispose();
     bitcoinAmountController.dispose();
+    mainchainFeeController.dispose();
     labelController.dispose();
     _transactionsProvider.removeListener(_onChange);
     _balanceProvider.removeListener(_onChange);
@@ -432,24 +500,39 @@ class WithdrawTab extends ViewModelWidget<ParentChainTabViewModel> {
             label: 'Pay To',
             controller: viewModel.bitcoinAddressController,
             hintText: 'Enter a L1 bitcoin-address (e.g. 1NS17iag9jJgTHD1VXjvLCEnZuQ3rJDE9L)',
+            errorText: viewModel.addressError,
             suffixWidget: PasteButton(
               onPaste: (text) {
                 viewModel.bitcoinAddressController.text = text;
               },
             ),
           ),
-          NumericField(
-            label: 'Amount',
-            controller: viewModel.bitcoinAmountController,
-            suffixWidget: SailButton(
-              label: 'MAX',
-              variant: ButtonVariant.link,
-              onPressed: () async {
-                if (viewModel.maxAmount != null) {
-                  viewModel.bitcoinAmountController.text = viewModel.maxAmount.toString();
-                }
-              },
-            ),
+          SailRow(
+            spacing: SailStyleValues.padding12,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: NumericField(
+                  label: 'Amount',
+                  controller: viewModel.bitcoinAmountController,
+                  suffixWidget: SailButton(
+                    label: 'MAX',
+                    variant: ButtonVariant.link,
+                    onPressed: () async {
+                      if (viewModel.maxAmount != null) {
+                        viewModel.bitcoinAmountController.text = viewModel.maxAmount.toString();
+                      }
+                    },
+                  ),
+                ),
+              ),
+              Expanded(
+                child: NumericField(
+                  label: 'Mainchain Fee',
+                  controller: viewModel.mainchainFeeController,
+                ),
+              ),
+            ],
           ),
           SailTextField(
             label: 'Label (optional)',
@@ -493,7 +576,71 @@ class WithdrawTab extends ViewModelWidget<ParentChainTabViewModel> {
               label: 'Withdraw',
               onPressed: () => viewModel.executePegOut(context),
               loading: viewModel.isBusy,
+              disabled: viewModel.addressError == notParentChainAddress,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The error under Pay To when the parent chain does not take the address.
+const notParentChainAddress = 'This is not a valid parent chain address.';
+
+/// True when a validateaddress result says the address is valid.
+bool isValidAddressResult(String resultJson) {
+  final result = jsonDecode(resultJson);
+  if (result is! Map<String, dynamic> || result['isvalid'] is! bool) {
+    throw const FormatException('validateaddress gave no isvalid');
+  }
+  return result['isvalid'] as bool;
+}
+
+/// Shows a withdrawal before it goes out. Pops true when the user withdraws.
+class ConfirmWithdrawalDialog extends StatelessWidget {
+  final String address;
+  final double amount;
+  final double sidechainFee;
+  final double mainchainFee;
+
+  const ConfirmWithdrawalDialog({
+    super.key,
+    required this.address,
+    required this.amount,
+    required this.sidechainFee,
+    required this.mainchainFee,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SailDialog(
+      title: 'Confirm withdrawal',
+      subtitle: 'Check the address before you withdraw. You cannot cancel a withdrawal.',
+      withCloseButton: true,
+      maxWidth: 480,
+      action: SailDialogAction(label: 'Withdraw', onPressed: () async => Navigator.of(context).pop(true)),
+      child: SailColumn(
+        spacing: SailStyleValues.padding12,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SailDetailGroup(
+            title: 'Pay to',
+            children: [
+              SailText.primary13(formatBitcoin(amount), bold: true, monospace: true),
+              SailText.secondary12(address, monospace: true),
+            ],
+          ),
+          SailDetailGroup(
+            children: [
+              SailDetailLine(label: 'Sidechain fee', value: formatBitcoin(sidechainFee), monospace: true),
+              SailDetailLine(label: 'Mainchain fee', value: formatBitcoin(mainchainFee), monospace: true),
+              SailDetailLine(
+                label: 'Total',
+                value: formatBitcoin(amount + sidechainFee + mainchainFee),
+                monospace: true,
+              ),
+            ],
           ),
         ],
       ),
