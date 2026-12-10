@@ -9,6 +9,7 @@ import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/widgets/burn_ecx_card.dart';
 import 'package:bitwindow/widgets/claim_ecx_card.dart';
+import 'package:bitwindow/widgets/regtest_wallet_warning.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
@@ -43,7 +44,13 @@ class ReceiveTab extends StatelessWidget {
       onViewModelReady: (model) => model.init(),
       builder: (context, model, child) {
         if (!SailStyleValues.phoneLayout(context)) {
-          return ReceiveDesktop(model: model);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const RegtestWalletWarning(),
+              Expanded(child: ReceiveDesktop(model: model)),
+            ],
+          );
         }
         return SingleChildScrollView(
           child: SailColumn(

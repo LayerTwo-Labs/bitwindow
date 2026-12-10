@@ -8,7 +8,7 @@ import (
 )
 
 // RegtestWalletName names the wallet made for a regtest launch with no wallet.
-const RegtestWalletName = "Regtest"
+const RegtestWalletName = "Regtest Wallet"
 
 // RegtestMnemonic is the fixed regtest seed: the first 16 bytes of sha256("0").
 func RegtestMnemonic() (string, error) {

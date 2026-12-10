@@ -130,13 +130,13 @@ class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
 const _code =
     'PM8TJTLJbPRGxSbc8EJi42Wrr6QbNSaSSVJ5Y3E4pbCYiTHUskHg13935Ubb7q8tx9GVbh2UuRnBc3WSyJHhUrw8KhprKnn9eDznYGieTzFcwQRya4GA';
 
-WalletData _wallet({String code = ''}) => WalletData(
+WalletData _wallet({String code = '', String name = 'wallet'}) => WalletData(
   version: 1,
   master: MasterWallet(mnemonic: '', seedHex: '', masterKey: '', chainCode: ''),
   l1: L1Wallet(mnemonic: ''),
   sidechains: const [],
   id: 'wallet-1',
-  name: 'wallet',
+  name: name,
   gradient: WalletGradient.fromWalletId('wallet-1'),
   createdAt: DateTime(2026),
   walletType: BinaryType.BINARY_TYPE_BITCOIND,
@@ -147,6 +147,7 @@ Future<_FakeTransactions> _pumpReceiveTab(
   WidgetTester tester, {
   _FakeWalletReader? reader,
   SailThemeStyle? style,
+  BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST,
 }) async {
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox.shrink());
@@ -158,7 +159,7 @@ Future<_FakeTransactions> _pumpReceiveTab(
   GetIt.I.registerSingleton<HDWalletProvider>(_FakeHDWallet());
   GetIt.I.registerSingleton<TransactionProvider>(transactions);
   GetIt.I.registerSingleton<WalletReaderProvider>(reader ?? _FakeWalletReader());
-  GetIt.I.registerSingleton<BitcoinConfProvider>(_FakeConf());
+  GetIt.I.registerSingleton<BitcoinConfProvider>(_FakeConf()..network = network);
   GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
 
   await tester.pumpSailPage(const ReceiveTab(), style: style);
@@ -409,5 +410,25 @@ void main() {
     await _pumpReceiveTab(tester, reader: _FakeWalletReader()..activeWallet = _wallet());
 
     expect(find.byType(PaymentCodeField), findsNothing);
+  });
+
+  group('the public regtest wallet', () {
+    const warning =
+        "Do not send real money to 'Regtest Wallet' as its keys are known! Generate your own wallet instead!";
+    for (final (network, name, shown) in [
+      (BitcoinNetwork.BITCOIN_NETWORK_MAINNET, 'Regtest Wallet', true),
+      (BitcoinNetwork.BITCOIN_NETWORK_ECASH, 'Regtest Wallet', true),
+      (BitcoinNetwork.BITCOIN_NETWORK_REGTEST, 'Regtest Wallet', false),
+      (BitcoinNetwork.BITCOIN_NETWORK_MAINNET, 'wallet', false),
+    ]) {
+      testWidgets('${shown ? 'warns' : 'stays quiet'} for $name on ${network.name}', (tester) async {
+        await _pumpReceiveTab(
+          tester,
+          reader: _FakeWalletReader()..activeWallet = _wallet(name: name),
+          network: network,
+        );
+        expect(find.text(warning), shown ? findsOneWidget : findsNothing);
+      });
+    }
   });
 }
