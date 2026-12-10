@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -103,6 +104,210 @@ class SailMenuBar extends StatefulWidget {
 
 class _SailMenuBarState extends State<SailMenuBar> {
   final _MenuAimController _aim = _MenuAimController();
+  List<PlatformMenu> _menus = const [];
+  List<int?> _marks = const [];
+  List<GlobalKey<_MenuButtonState>> _keys = const [];
+  // Keyboard-selected top menu; null outside keyboard mode.
+  int? _active;
+  bool _alt = false;
+  bool _altTap = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+    FocusManager.instance.addEarlyKeyEventHandler(_onKey);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+  }
+
+  @override
+  void didUpdateWidget(SailMenuBar old) {
+    super.didUpdateWidget(old);
+    if (old.menus != widget.menus) {
+      _sync();
+    }
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_onKey);
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    super.dispose();
+  }
+
+  void _sync() {
+    _menus = widget.menus.whereType<PlatformMenu>().toList();
+    _marks = _mnemonics([for (final m in _menus) m.label]);
+    if (_keys.length != _menus.length) {
+      _keys = [for (final _ in _menus) GlobalKey<_MenuButtonState>()];
+    }
+    if ((_active ?? 0) >= _menus.length) {
+      _active = null;
+    }
+  }
+
+  void _onPointer(PointerEvent event) {
+    if (event is! PointerDownEvent) {
+      return;
+    }
+    _altTap = false;
+    if (_active != null) {
+      setState(() => _active = null);
+    }
+  }
+
+  KeyEventResult _onKey(KeyEvent event) {
+    if (!mounted || _menus.isEmpty) {
+      return KeyEventResult.ignored;
+    }
+    final kb = HardwareKeyboard.instance;
+    final key = event.logicalKey;
+    if (_alt != kb.isAltPressed) {
+      setState(() => _alt = kb.isAltPressed);
+    }
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) {
+      return KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.altLeft || key == LogicalKeyboardKey.altRight) {
+      // Synthesized Alt (e.g. on refocus after Alt+Tab) is never a tap.
+      if (event is KeyDownEvent) {
+        _altTap = !event.synthesized && kb.logicalKeysPressed.length == 1;
+      } else if (event is KeyUpEvent) {
+        final tap = _altTap && !event.synthesized;
+        _altTap = false;
+        if (tap) {
+          _toggle();
+          return KeyEventResult.handled;
+        }
+      }
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyUpEvent) {
+      return KeyEventResult.ignored;
+    }
+    _altTap = false;
+    final mods = kb.isControlPressed || kb.isMetaPressed;
+    final letter = !mods && key.keyId >= LogicalKeyboardKey.keyA.keyId && key.keyId <= LogicalKeyboardKey.keyZ.keyId
+        ? String.fromCharCode(key.keyId)
+        : null;
+    if (key == LogicalKeyboardKey.f10 && !mods && !kb.isAltPressed && !kb.isShiftPressed) {
+      _toggle();
+      return KeyEventResult.handled;
+    }
+    if (_active == null) {
+      final top = letter != null && kb.isAltPressed ? _topMatch(letter) : null;
+      if (top != null) {
+        _select(top, open: true);
+        return KeyEventResult.handled;
+      }
+      return event is KeyDownEvent && _runShortcut(event) ? KeyEventResult.handled : KeyEventResult.ignored;
+    }
+    _navigate(key, letter, kb.isAltPressed);
+    return KeyEventResult.handled;
+  }
+
+  void _navigate(LogicalKeyboardKey key, String? letter, bool alt) {
+    final i = _active!;
+    final button = _keys[i].currentState;
+    final open = button?.isOpen ?? false;
+    switch (key) {
+      case LogicalKeyboardKey.escape:
+        open ? button!.close() : _leave();
+      case LogicalKeyboardKey.arrowLeft:
+        _select(i - 1, open: open);
+      case LogicalKeyboardKey.arrowRight:
+        _select(i + 1, open: open);
+      case LogicalKeyboardKey.arrowDown:
+        open ? button!.move(1) : button?.openByKey();
+      case LogicalKeyboardKey.arrowUp:
+        open ? button!.move(-1) : button?.openByKey(last: true);
+      case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter || LogicalKeyboardKey.space:
+        if (!open) {
+          button?.openByKey();
+        } else if (button!.highlighted case final item?) {
+          _run(item);
+        }
+      default:
+        if (letter == null) {
+          return;
+        }
+        if (open && !alt) {
+          if (button!.match(letter) case final item?) {
+            _run(item);
+          }
+          return;
+        }
+        if (_topMatch(letter) case final top?) {
+          _select(top, open: true);
+        }
+    }
+  }
+
+  int? _topMatch(String letter) {
+    for (var i = 0; i < _menus.length; i++) {
+      final m = _marks[i];
+      if (m != null && _menus[i].label[m].toLowerCase() == letter) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  bool _runShortcut(KeyEvent event) {
+    for (final item in _menus.expand((m) => _leavesOf(m.menus))) {
+      final s = item.shortcut;
+      // Shortcuts are authored with meta for macOS Cmd; Ctrl here.
+      if (s is SingleActivator &&
+          item.onSelected != null &&
+          SingleActivator(
+            s.trigger,
+            control: s.control || s.meta,
+            shift: s.shift,
+            alt: s.alt,
+          ).accepts(event, HardwareKeyboard.instance)) {
+        item.onSelected!();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _toggle() => _active == null ? _select(0, open: false) : _leave();
+
+  void _select(int i, {required bool open}) {
+    final next = i % _menus.length;
+    setState(() => _active = next);
+    if (open) {
+      _keys[next].currentState?.openByKey();
+    } else {
+      _closeAll();
+    }
+  }
+
+  void _leave() {
+    setState(() => _active = null);
+    _closeAll();
+  }
+
+  void _closeAll({int? except}) {
+    for (var i = 0; i < _keys.length; i++) {
+      if (i != except) {
+        _keys[i].currentState?.close();
+      }
+    }
+  }
+
+  void _opened(int i) {
+    _closeAll(except: i);
+    if (_active != null && _active != i) {
+      setState(() => _active = i);
+    }
+  }
+
+  void _run(PlatformMenuItem item) {
+    _leave();
+    item.onSelected?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -119,14 +324,115 @@ class _SailMenuBarState extends State<SailMenuBar> {
             ),
             child: Row(
               children: [
-                for (final menu in widget.menus)
-                  if (menu is PlatformMenu) _MenuButton(menu: menu, aim: _aim),
+                for (var i = 0; i < _menus.length; i++)
+                  _MenuButton(
+                    key: _keys[i],
+                    menu: _menus[i],
+                    aim: _aim,
+                    mark: _marks[i],
+                    showMarks: _alt || _active != null,
+                    selected: _active == i,
+                    keyboard: _active != null,
+                    onOpened: () => _opened(i),
+                  ),
               ],
             ),
           ),
         ),
         Expanded(child: widget.child),
       ],
+    );
+  }
+}
+
+Iterable<PlatformMenuItem> _leavesOf(List<PlatformMenuItem> items) sync* {
+  for (final item in items) {
+    if (item is PlatformMenuItemGroup) {
+      yield* _leavesOf(item.members);
+    } else if (item is PlatformMenu) {
+      yield* _leavesOf(item.menus);
+    } else {
+      yield item;
+    }
+  }
+}
+
+final _letter = RegExp('[a-z]');
+
+// Index of each label's mnemonic letter: a free word initial first, else any free letter.
+List<int?> _mnemonics(List<String> labels) {
+  final used = <String>{};
+  return [
+    for (final label in labels)
+      () {
+        final s = label.toLowerCase();
+        bool initial(int i) => i == 0 || s[i - 1] == ' ';
+        final letters = [
+          for (var i = 0; i < s.length; i++)
+            if (_letter.hasMatch(s[i])) i,
+        ];
+        for (final i in [...letters.where(initial), ...letters.where((i) => !initial(i))]) {
+          if (used.add(s[i])) {
+            return i;
+          }
+        }
+        return null;
+      }(),
+  ];
+}
+
+class _MnemonicText extends StatelessWidget {
+  final String label;
+  final int? mark;
+  final Color? color;
+
+  const _MnemonicText(this.label, this.mark, {this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final m = mark;
+    return Text.rich(
+      TextSpan(
+        children: m == null
+            ? [TextSpan(text: label)]
+            : [
+                TextSpan(text: label.substring(0, m)),
+                TextSpan(
+                  text: label[m],
+                  style: const TextStyle(decoration: TextDecoration.underline),
+                ),
+                TextSpan(text: label.substring(m + 1)),
+              ],
+      ),
+      style: SailStyleValues.thirteen.copyWith(
+        color: color ?? theme.colors.text,
+        fontFamily: theme.chrome.textFamily(),
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 2),
+    );
+  }
+}
+
+// Paints the keyboard highlight behind a menu item.
+class _Highlighted extends StatelessWidget implements SailMenuEntity {
+  final SailMenuItem item;
+  final bool on;
+
+  const _Highlighted(this.item, this.on);
+
+  @override
+  double get height => item.height;
+  @override
+  double get width => item.width;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: on ? context.sailTheme.colors.backgroundSecondary : Colors.transparent,
+      child: item,
     );
   }
 }
@@ -245,8 +551,22 @@ class _MenuAimController {
 class _MenuButton extends StatefulWidget {
   final PlatformMenu menu;
   final _MenuAimController aim;
+  final int? mark;
+  final bool showMarks;
+  final bool selected;
+  final bool keyboard;
+  final VoidCallback onOpened;
 
-  const _MenuButton({required this.menu, required this.aim});
+  const _MenuButton({
+    super.key,
+    required this.menu,
+    required this.aim,
+    required this.mark,
+    required this.showMarks,
+    required this.selected,
+    required this.keyboard,
+    required this.onOpened,
+  });
 
   @override
   State<_MenuButton> createState() => _MenuButtonState();
@@ -257,6 +577,47 @@ class _MenuButtonState extends State<_MenuButton> {
   final GlobalKey _menuKey = GlobalKey();
   bool _isInButton = false;
   bool _isInMenu = false;
+  // Keyboard-highlighted leaf item.
+  int? _item;
+  int _leafIndex = 0;
+
+  List<PlatformMenuItem> get _leaves => _leavesOf(widget.menu.menus).toList();
+
+  bool get isOpen => _controller.isOpen;
+
+  PlatformMenuItem? get highlighted => _item == null ? null : _leaves[_item!];
+
+  void openByKey({bool last = false}) {
+    _open();
+    setState(() => _item = null);
+    move(last ? -1 : 1);
+  }
+
+  // Highlights the next enabled item in [step]'s direction, wrapping.
+  void move(int step) {
+    final leaves = _leaves;
+    for (var n = 1; n <= leaves.length; n++) {
+      final i = ((_item ?? (step > 0 ? -1 : 0)) + step * n) % leaves.length;
+      if (leaves[i].onSelected != null) {
+        setState(() => _item = i);
+        return;
+      }
+    }
+  }
+
+  PlatformMenuItem? match(String letter) {
+    final leaves = _leaves;
+    final marks = _mnemonics([for (final l in leaves) l.label]);
+    for (var i = 0; i < leaves.length; i++) {
+      final m = marks[i];
+      if (m != null && leaves[i].onSelected != null && leaves[i].label[m].toLowerCase() == letter) {
+        return leaves[i];
+      }
+    }
+    return null;
+  }
+
+  void close() => _close();
 
   @override
   void initState() {
@@ -267,7 +628,7 @@ class _MenuButtonState extends State<_MenuButton> {
   void _checkShouldClose() {
     // Add delay to make menu more forgiving when moving between areas
     Future.delayed(const Duration(milliseconds: 150), () {
-      if (mounted && !_isInButton && !_isInMenu) {
+      if (mounted && !_isInButton && !_isInMenu && !widget.keyboard) {
         _close();
       }
     });
@@ -276,6 +637,7 @@ class _MenuButtonState extends State<_MenuButton> {
   void _open() {
     if (!_controller.isOpen) {
       _controller.open();
+      widget.onOpened();
     }
     // Capture the dropdown's rect once it has laid out so the aim controller
     // can test the safety triangle against it.
@@ -288,6 +650,7 @@ class _MenuButtonState extends State<_MenuButton> {
     if (_controller.isOpen) {
       _controller.close();
     }
+    _item = null;
     widget.aim.notifyClosed(this);
   }
 
@@ -342,7 +705,9 @@ class _MenuButtonState extends State<_MenuButton> {
               minimumSize: Size.zero,
               padding: context.sailTheme.chrome.density.menuButtonPadding,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              backgroundColor: controller.isOpen ? context.sailTheme.colors.backgroundSecondary : Colors.transparent,
+              backgroundColor: controller.isOpen || widget.selected
+                  ? context.sailTheme.colors.backgroundSecondary
+                  : Colors.transparent,
               shape: RoundedRectangleBorder(
                 borderRadius: _square(context) ? BorderRadius.zero : BorderRadius.circular(4),
               ),
@@ -354,7 +719,7 @@ class _MenuButtonState extends State<_MenuButton> {
                 _open();
               }
             },
-            child: SailText.primary13(widget.menu.label),
+            child: _MnemonicText(widget.menu.label, widget.showMarks ? widget.mark : null),
           );
         },
         menuChildren: [
@@ -384,9 +749,11 @@ class _MenuButtonState extends State<_MenuButton> {
     PlatformMenu menu,
   ) {
     final items = <SailMenuEntity>[];
+    _leafIndex = 0;
+    final marks = widget.showMarks ? _mnemonics([for (final l in _leaves) l.label]) : null;
 
     for (final entry in menu.menus) {
-      _addEntry(context, items, entry);
+      _addEntry(context, items, entry, marks);
       items.add(const SailMenuItemDivider());
     }
 
@@ -397,10 +764,10 @@ class _MenuButtonState extends State<_MenuButton> {
     return items;
   }
 
-  void _addEntry(BuildContext context, List<SailMenuEntity> items, PlatformMenuItem entry) {
+  void _addEntry(BuildContext context, List<SailMenuEntity> items, PlatformMenuItem entry, List<int?>? marks) {
     if (entry is PlatformMenuItemGroup) {
       for (final member in entry.members) {
-        _addEntry(context, items, member);
+        _addEntry(context, items, member, marks);
       }
       return;
     }
@@ -409,11 +776,12 @@ class _MenuButtonState extends State<_MenuButton> {
     if (entry is PlatformMenu) {
       items.add(_sectionHeader(context, entry.label));
       for (final child in entry.menus) {
-        _addEntry(context, items, child);
+        _addEntry(context, items, child, marks);
       }
       return;
     }
-    items.add(_leafItem(context, entry));
+    final i = _leafIndex++;
+    items.add(_Highlighted(_leafItem(context, entry, marks?[i]), widget.keyboard && _item == i));
   }
 
   // SailMenuItem is a fixed 200 by default, which clips the longer labels in
@@ -444,7 +812,7 @@ class _MenuButtonState extends State<_MenuButton> {
     );
   }
 
-  SailMenuEntity _leafItem(BuildContext context, PlatformMenuItem item) {
+  SailMenuItem _leafItem(BuildContext context, PlatformMenuItem item, int? mark) {
     final bool isEnabled = item.onSelected != null;
     final shortcut = item.shortcut == null ? '' : _getShortcutLabel(item.shortcut!);
 
@@ -455,8 +823,9 @@ class _MenuButtonState extends State<_MenuButton> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
-            child: SailText.primary13(
+            child: _MnemonicText(
               item.label,
+              mark,
               color: isEnabled ? context.sailTheme.colors.text : context.sailTheme.colors.text.withValues(alpha: 0.3),
             ),
           ),
