@@ -1880,7 +1880,7 @@ func (p *ElectrumBackend) previewBumpFee(ctx context.Context, scan *electrumScan
 	}
 
 	if scan.watchOnly {
-		preview.Reason = "this wallet holds no key, so it cannot sign a replacement"
+		preview.Reason = signReplacement.noKey
 		return preview, nil
 	}
 	spenders, err := p.unconfirmedSpenders(ctx, tx)
@@ -2104,14 +2104,14 @@ func (p *ElectrumBackend) previewCancel(ctx context.Context, walletID string, sc
 		return nil, fmt.Errorf("transaction %s reports no weight", txid)
 	}
 	if scan.watchOnly {
-		return &CancelPreview{Reason: "this wallet holds no key, so it cannot sign a cancel"}, nil
+		return &CancelPreview{Reason: signCancel.noKey}, nil
 	}
 	w := p.svc.GetWalletByID(walletID)
 	if w == nil {
 		return nil, fmt.Errorf("wallet %s not found", walletID)
 	}
 	if w.Multisig != nil && !w.holdsQuorum() {
-		return &CancelPreview{Reason: "this wallet holds fewer keys than the signatures a cancel needs"}, nil
+		return &CancelPreview{Reason: signCancel.fewKeys}, nil
 	}
 
 	var own []RequiredInput
@@ -2233,7 +2233,7 @@ func (p *ElectrumBackend) previewCpfp(ctx context.Context, walletID string, scan
 	estimate, estimateErr := p.FeeRateForTarget(ctx, electrumBumpFeeTarget)
 	planCpfp(preview, req.ParentTxID, chain, estimate, estimateErr == nil, extra)
 	if scan.watchOnly {
-		preview.Reason = "this watch-only wallet cannot sign a child transaction"
+		preview.Reason = signChild.noKey
 	}
 	utxo := electrumUTXO{txid: req.ParentTxID, vout: out.Vout, address: out.Address, amountSats: out.ValueSats}
 	return preview, utxo, nil

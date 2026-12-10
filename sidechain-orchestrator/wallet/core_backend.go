@@ -1952,6 +1952,8 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 		return nil, nil, fmt.Errorf("transaction %s reports no size", req.TxID)
 	}
 	oldFee := btcToSats(entry.Fees.Base)
+	// A wallet with no key for its outputs can spend none of them with a child.
+	noSign := p.svc.GetWalletByID(walletID).cannotSign(signReplacement)
 
 	outputs := make([]BumpFeeOutput, 0, len(tx.Vout))
 	for _, vout := range tx.Vout {
@@ -1968,8 +1970,8 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 			if err != nil {
 				return nil, nil, err
 			}
-			out.IsMine = info.IsMine
-			out.IsChange = info.IsMine && info.IsChange
+			out.IsMine = info.IsMine && noSign == ""
+			out.IsChange = out.IsMine && info.IsChange
 		} else {
 			out.VsizeBytes = int64(outputVsizeForKind(ScriptLegacy))
 		}
@@ -1991,6 +1993,10 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 		SuggestedRate: suggested,
 		Outputs:       outputs,
 		NotInMempool:  entry.NotInMempool,
+	}
+	if noSign != "" {
+		preview.Reason = noSign
+		return preview, tx, nil
 	}
 
 	// A replacement must outpay the transaction it replaces and every child of
@@ -2035,10 +2041,6 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 	// signs them all again, and Core's own bumpfee refuses a foreign input too.
 	if btcToSats(-*walletTx.Fee) != oldFee {
 		preview.Reason = "this wallet signs only part of the inputs, so it cannot replace the transaction"
-		return preview, tx, nil
-	}
-	if w := p.svc.GetWalletByID(walletID); w != nil && w.Multisig != nil && !w.holdsQuorum() {
-		preview.Reason = "this wallet holds fewer keys than the signatures a replacement needs"
 		return preview, tx, nil
 	}
 
@@ -2249,10 +2251,8 @@ func (p *CoreBackend) CancelTransaction(ctx context.Context, walletID, txid stri
 
 // previewCancel also reports whether txid waits for a block in no mempool.
 func (p *CoreBackend) previewCancel(ctx context.Context, walletID, name, txid string) (*CancelPreview, bool, error) {
-	if w := p.svc.GetWalletByID(walletID); w != nil && w.IsWatchOnly() {
-		return &CancelPreview{Reason: "this wallet holds no key, so it cannot sign a cancel"}, false, nil
-	} else if w != nil && w.Multisig != nil && !w.holdsQuorum() {
-		return &CancelPreview{Reason: "this wallet holds fewer keys than the signatures a cancel needs"}, false, nil
+	if reason := p.svc.GetWalletByID(walletID).cannotSign(signCancel); reason != "" {
+		return &CancelPreview{Reason: reason}, false, nil
 	}
 	entry, tx, err := p.replaceableEntry(ctx, name, txid)
 	if err != nil {
@@ -2482,8 +2482,8 @@ func (p *CoreBackend) previewCpfp(ctx context.Context, walletID, name string, re
 	}
 	estimate, estimateErr := p.rpc.EstimateSmartFee(ctx, coreBumpFeeTarget)
 	planCpfp(preview, req.ParentTxID, chain, estimate, estimateErr == nil, extra)
-	if w := p.svc.GetWalletByID(walletID); w != nil && w.Multisig != nil && !w.holdsQuorum() {
-		preview.Reason = "this wallet holds fewer keys than the signatures a child transaction needs"
+	if reason := p.svc.GetWalletByID(walletID).cannotSign(signChild); reason != "" {
+		preview.Reason = reason
 	}
 	return preview, out, nil
 }
@@ -2523,9 +2523,8 @@ func (p *CoreBackend) CreateCpfp(ctx context.Context, walletID string, req CpfpR
 	if req.TargetRate <= 0 {
 		return "", connect.NewError(connect.CodeInvalidArgument, "target fee rate must be positive")
 	}
-	if w := p.svc.GetWalletByID(walletID); w != nil && w.Multisig != nil && !w.holdsQuorum() {
-		return "", connect.NewError(connect.CodeFailedPrecondition,
-			"this wallet holds fewer keys than the signatures a child transaction needs")
+	if reason := p.svc.GetWalletByID(walletID).cannotSign(signChild); reason != "" {
+		return "", connect.NewError(connect.CodeFailedPrecondition, reason)
 	}
 	preview, out, err := p.previewCpfp(ctx, walletID, name, req)
 	if err != nil {

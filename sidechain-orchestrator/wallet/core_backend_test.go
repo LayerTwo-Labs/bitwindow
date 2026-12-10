@@ -4061,3 +4061,51 @@ func TestCoreSeedPathMatchesElectrumForm(t *testing.T) {
 	assert.Equal(t, electrum, core.SeedPath())
 	assert.Equal(t, "m/48'/1'/0'/2'/1/0", apostropheHardened("m/48H/1h/0'/2h/1/0"))
 }
+
+// Core lists the outputs of a watch-only wallet as its own and spendable, but
+// the wallet holds no key. Every action that signs must refuse before it plans.
+func TestCoreBackendWatchOnlySignsNothing(t *testing.T) {
+	backend, fake, _, _, changeAddr := coreBumpFeeFixture(t)
+	seedHex := hex.EncodeToString(MnemonicToSeed(testMnemonic, ""))
+	zpub := reencodeVersion(t, accountXpub(t, seedHex, &chaincfg.MainNetParams), 0x04B24746)
+	require.NoError(t, backend.svc.CreateWatchOnlyWallet("Watch", zpub, `{"background_svg":""}`))
+	watch := backend.svc.GetWalletByID(backend.svc.ActiveWalletID())
+	require.True(t, watch.IsWatchOnly())
+	fake.handle("getaddressinfo", func(c bitcoindCall) (any, string) {
+		address := mustString(t, c.Params[0])
+		return map[string]any{"address": address, "ismine": address == changeAddr, "ischange": address == changeAddr}, ""
+	})
+	fake.handle("listunspent", func(bitcoindCall) (any, string) {
+		return []map[string]any{{
+			"txid": coreBumpTxid, "vout": 1, "address": changeAddr, "amount": 0.0009985,
+			"spendable": true, "safe": false, "confirmations": 0,
+			"desc": "wpkh([d34db33f/84h/1h/0h/1/0]03a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)",
+		}}, ""
+	})
+
+	preview, err := backend.PreviewBumpFee(context.Background(), watch.ID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
+	require.NoError(t, err)
+	assert.False(t, preview.CanReplace)
+	assert.Nil(t, preview.Plan)
+	assert.Equal(t, signReplacement.noKey, preview.Reason)
+	for _, out := range preview.Outputs {
+		assert.False(t, out.IsMine, "no child can spend an output the wallet holds no key for")
+	}
+	_, err = backend.BumpFee(context.Background(), watch.ID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
+	require.ErrorContains(t, err, signReplacement.noKey)
+
+	cancel, err := backend.PreviewCancel(context.Background(), watch.ID, coreBumpTxid)
+	require.NoError(t, err)
+	assert.Nil(t, cancel.Plan)
+	assert.Equal(t, signCancel.noKey, cancel.Reason)
+
+	cpfp, err := backend.PreviewCpfp(context.Background(), watch.ID, CpfpRequest{ParentTxID: coreBumpTxid, AnyVout: true, TargetRate: 20})
+	require.NoError(t, err)
+	assert.Equal(t, signChild.noKey, cpfp.Reason)
+	_, err = backend.CreateCpfp(context.Background(), watch.ID, CpfpRequest{ParentTxID: coreBumpTxid, ParentVout: 1, TargetRate: 20})
+	require.ErrorContains(t, err, signChild.noKey)
+
+	for _, method := range []string{"bumpfee", "psbtbumpfee", "createrawtransaction", "signrawtransactionwithwallet", "sendrawtransaction"} {
+		assert.Empty(t, fake.callsFor(method), method)
+	}
+}
