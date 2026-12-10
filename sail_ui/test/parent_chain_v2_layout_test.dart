@@ -21,6 +21,19 @@ class _Rpc extends MockThunderRPC {
   int addressCount = 0;
   Object? depositFailure;
   List<MyWithdrawal> myRows = const [];
+  int? feeRate;
+  double fixedFee = 0.00001;
+
+  @override
+  int? get feeRateSatPerByte => feeRate;
+
+  double reserve = 0;
+
+  @override
+  double get feeRateReserve => reserve;
+
+  @override
+  Future<double> sideEstimateFee() async => fixedFee;
   Object? bundleJson;
   final withdrawals = <(String, int, int, int)>[];
 
@@ -390,6 +403,54 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(rpc.withdrawals, [(_validAddress, 10000000, 1000, 2000)]);
+    await unmount(tester);
+  });
+
+  testWidgets('a chain with a fee rate shows the rate and adds no sidechain fee', (tester) async {
+    rpc
+      ..feeRate = 1
+      ..fixedFee = 0;
+    await pump(tester);
+
+    expect(find.text('Sidechain Fee'), findsNothing);
+    expect(find.text('Network fee'), findsOneWidget);
+    expect(find.text('1 sat/byte'), findsOneWidget);
+
+    await fillWithdrawal(tester);
+    await tester.ensureVisible(withdrawButton);
+    await tester.tap(withdrawButton);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final dialog = find.byType(Dialog);
+    expect(find.descendant(of: dialog, matching: find.text('Sidechain fee')), findsNothing);
+    expect(find.descendant(of: dialog, matching: find.text('Network fee')), findsOneWidget);
+    expect(find.descendant(of: dialog, matching: find.text('1 sat/byte')), findsOneWidget);
+    expect(find.descendant(of: dialog, matching: find.text(formatBitcoin(0.1 + 0.00002))), findsOneWidget);
+
+    await tester.tap(withdrawButton.last);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(rpc.withdrawals, [(_validAddress, 10000000, 0, 2000)]);
+    await unmount(tester);
+  });
+
+  testWidgets('MAX keeps back the fee rate reserve', (tester) async {
+    rpc
+      ..feeRate = 1
+      ..fixedFee = 0
+      ..reserve = 0.00001;
+    await pump(tester);
+    balance.setBalance(rpc, 0.5, 0);
+    await tester.enterText(textField(3), '0.00002');
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final max = find.text('MAX');
+    await tester.ensureVisible(max);
+    await tester.tap(max);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final amount = tester.widget<TextField>(textField(2)).controller!.text;
+    expect(double.parse(amount), closeTo(0.5 - 0.00001 - 0.00002, 1e-9));
     await unmount(tester);
   });
 

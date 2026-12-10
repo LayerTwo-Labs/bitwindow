@@ -38,7 +38,16 @@ abstract class SidechainRPC extends RPCConnection {
 
   /// The addresses that the wallet of the node holds.
   Future<List<String>> getWalletAddresses() async => addressListFrom(await callRAW('get_wallet_addresses'));
+
+  /// Fixed fee of a send in BTC, on top of any [feeRateSatPerByte] fee.
   Future<double> sideEstimateFee();
+
+  /// Fee rate in sat/byte when the node sets the fee from the size, or null.
+  int? get feeRateSatPerByte => null;
+
+  /// BTC that MAX keeps back for a [feeRateSatPerByte] fee.
+  double get feeRateReserve => 0;
+
   Future<List<SidechainUTXO>> listUTXOs();
 
   /// List all UTXOs (not just wallet UTXOs)

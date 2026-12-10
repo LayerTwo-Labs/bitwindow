@@ -606,11 +606,6 @@ class MockTruthcoinRPC extends TruthcoinRPC {
   }
 
   @override
-  Future<double> sideEstimateFee() {
-    return Future.value(0.00001);
-  }
-
-  @override
   Future<String> sideSend(
     String address,
     double amount,

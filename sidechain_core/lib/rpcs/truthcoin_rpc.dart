@@ -34,6 +34,15 @@ abstract class TruthcoinRPC extends SidechainRPC {
   @override
   bool get listsTransactions => false;
 
+  @override
+  int get feeRateSatPerByte => 1;
+
+  @override
+  double get feeRateReserve => 0.00001;
+
+  @override
+  Future<double> sideEstimateFee() async => 0;
+
   /// Get total sidechain wealth in BTC
   Future<double> getSidechainWealth();
 
@@ -362,9 +371,6 @@ class TruthcoinLive extends TruthcoinRPC {
     );
     return resp.txid;
   }
-
-  @override
-  Future<double> sideEstimateFee() async => 0.00001;
 
   @override
   Future<String> sideSend(String address, double amount, bool subtractFeeFromAmount) async {

@@ -202,6 +202,13 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
   final labelController = TextEditingController();
 
   double? sidechainFee;
+
+  /// The sidechain fee rate as text, or null when the sidechain takes a fixed fee.
+  String? get sidechainFeeRate => switch (_rpc.feeRateSatPerByte) {
+    final rate? => '$rate sat/byte',
+    null => null,
+  };
+
   double? get mainchainFee => double.tryParse(mainchainFeeController.text);
 
   /// Why the parent chain does not take the Pay To address, or null.
@@ -215,7 +222,7 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
 
   double? get pegAmount => double.tryParse(bitcoinAmountController.text);
   double? get maxAmount => max(
-    _balanceProvider.balance - (sidechainFee ?? 0) - (mainchainFee ?? 0),
+    _balanceProvider.balance - (sidechainFee ?? 0) - _rpc.feeRateReserve - (mainchainFee ?? 0),
     0,
   );
   String get sidechainName => _rpc.chain.name;
@@ -348,6 +355,7 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
         address: address,
         amount: amount,
         sidechainFee: sideFee,
+        sidechainFeeRate: sidechainFeeRate,
         mainchainFee: mainFee,
       ),
     );
@@ -555,19 +563,24 @@ class WithdrawTab extends ViewModelWidget<ParentChainTabViewModel> {
               children: [
                 _FeeRow(
                   label: 'Withdrawal Amount',
-                  value: viewModel.pegAmount ?? 0,
+                  value: formatBitcoin(viewModel.pegAmount ?? 0),
                 ),
-                _FeeRow(
-                  label: 'Sidechain Fee',
-                  value: viewModel.sidechainFee ?? 0,
-                ),
+                if (viewModel.sidechainFeeRate case final rate?)
+                  _FeeRow(label: 'Network fee', value: rate)
+                else
+                  _FeeRow(
+                    label: 'Sidechain Fee',
+                    value: formatBitcoin(viewModel.sidechainFee ?? 0),
+                  ),
                 _FeeRow(
                   label: 'Mainchain Fee',
-                  value: viewModel.mainchainFee ?? 0,
+                  value: formatBitcoin(viewModel.mainchainFee ?? 0),
                 ),
                 _FeeRow(
                   label: 'Total Cost',
-                  value: (viewModel.pegAmount ?? 0) + (viewModel.sidechainFee ?? 0) + (viewModel.mainchainFee ?? 0),
+                  value: formatBitcoin(
+                    (viewModel.pegAmount ?? 0) + (viewModel.sidechainFee ?? 0) + (viewModel.mainchainFee ?? 0),
+                  ),
                 ),
               ],
             ),
@@ -604,6 +617,9 @@ class ConfirmWithdrawalDialog extends StatelessWidget {
   final String address;
   final double amount;
   final double sidechainFee;
+
+  /// Takes the place of [sidechainFee] when the sidechain sets its fee from a rate.
+  final String? sidechainFeeRate;
   final double mainchainFee;
 
   const ConfirmWithdrawalDialog({
@@ -611,6 +627,7 @@ class ConfirmWithdrawalDialog extends StatelessWidget {
     required this.address,
     required this.amount,
     required this.sidechainFee,
+    this.sidechainFeeRate,
     required this.mainchainFee,
   });
 
@@ -635,7 +652,10 @@ class ConfirmWithdrawalDialog extends StatelessWidget {
           ),
           SailDetailGroup(
             children: [
-              SailDetailLine(label: 'Sidechain fee', value: formatBitcoin(sidechainFee), monospace: true),
+              if (sidechainFeeRate case final rate?)
+                SailDetailLine(label: 'Network fee', value: rate, monospace: true)
+              else
+                SailDetailLine(label: 'Sidechain fee', value: formatBitcoin(sidechainFee), monospace: true),
               SailDetailLine(label: 'Mainchain fee', value: formatBitcoin(mainchainFee), monospace: true),
               SailDetailLine(
                 label: 'Total',
@@ -652,7 +672,7 @@ class ConfirmWithdrawalDialog extends StatelessWidget {
 
 class _FeeRow extends StatelessWidget {
   final String label;
-  final double value;
+  final String value;
 
   const _FeeRow({required this.label, required this.value});
 
@@ -663,7 +683,7 @@ class _FeeRow extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         SailText.primary13(label, color: theme.colors.textSecondary),
-        SailText.primary13(formatBitcoin(value), monospace: true),
+        SailText.primary13(value, monospace: true),
       ],
     );
   }
