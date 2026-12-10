@@ -19,11 +19,11 @@ This downloads all required binaries and starts the app.
 
 ## Regtest
 
-`scripts/regtest.sh` runs the app on a regtest datadir that stays between runs.
+`scripts/regtest.sh` runs the app on a regtest datadir that stays between runs. With no wallet, the first start creates one named "Regtest" from the public seed sha256("0"). Never send real coins to it.
 
 ```bash
 scripts/regtest.sh start         # start the app on regtest
-scripts/regtest.sh mine 101      # mine blocks
+scripts/regtest.sh mine 101      # mine blocks to the wallet
 scripts/regtest.sh save funded   # save the state
 scripts/regtest.sh restore funded
 scripts/regtest.sh reset         # delete the wallet and the chain, keep the binaries

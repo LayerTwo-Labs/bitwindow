@@ -189,7 +189,10 @@ class _StepRow extends StatelessWidget {
             spacing: SailStyleValues.padding04,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SailText.primary13(active ? '${step.label} (${seconds}s)' : step.label, overflow: TextOverflow.visible),
+              SailText.primary13(
+                active ? '${step.label} (${compactDuration(Duration(seconds: seconds))})' : step.label,
+                overflow: TextOverflow.visible,
+              ),
               SailText.secondary12(step.detail, overflow: TextOverflow.visible),
             ],
           ),

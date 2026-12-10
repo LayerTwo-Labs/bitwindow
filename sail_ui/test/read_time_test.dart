@@ -6,7 +6,7 @@ void main() {
 
   test('the read time counts words between line breaks', () {
     expect(readTimeMinutes(words(600, '\n')), 3);
-    expect(expectedReadTime(words(600, '\n\n')), '3 min');
+    expect(expectedReadTime(words(600, '\n\n')), '3m');
   });
 
   test('the read time counts words between spaces', () {

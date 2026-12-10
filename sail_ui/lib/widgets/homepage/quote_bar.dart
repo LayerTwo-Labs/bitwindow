@@ -15,7 +15,10 @@ import 'package:sail_ui/sail_ui.dart';
 class QuoteBar extends StatefulWidget {
   final List<Map<String, String>>? quotes;
 
-  const QuoteBar({super.key, this.quotes});
+  /// Controls shown left of the quote, behind a divider.
+  final Widget? leading;
+
+  const QuoteBar({super.key, this.quotes, this.leading});
 
   @override
   State<QuoteBar> createState() => _QuoteBarState();
@@ -103,9 +106,10 @@ class _QuoteBarState extends State<QuoteBar> {
   Widget build(BuildContext context) {
     final colors = SailTheme.of(context).colors;
     final quote = _quotes.isEmpty ? null : _quotes[_index];
+    final leading = widget.leading;
 
     return Container(
-      constraints: const BoxConstraints(minHeight: 56, maxHeight: 72),
+      constraints: BoxConstraints(minHeight: 56, maxHeight: leading == null ? 72 : double.infinity),
       decoration: BoxDecoration(
         color: colors.backgroundSecondary,
         border: Border.all(color: colors.border),
@@ -115,6 +119,15 @@ class _QuoteBarState extends State<QuoteBar> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          if (leading != null)
+            Container(
+              padding: const EdgeInsets.only(left: 4, right: 12),
+              margin: const EdgeInsets.only(right: 8),
+              decoration: BoxDecoration(
+                border: Border(right: BorderSide(color: colors.border)),
+              ),
+              child: leading,
+            ),
           SailButton(
             key: const ValueKey('quote_bar_prev'),
             icon: SailSVGAsset.chevronLeft,
@@ -167,6 +180,36 @@ class _QuoteBarState extends State<QuoteBar> {
       ),
     );
   }
+}
+
+/// Rows of label, control and action, aligned in columns.
+class QuoteBarControls extends StatelessWidget {
+  final List<({String label, Widget control, Widget action})> rows;
+
+  const QuoteBarControls({super.key, required this.rows});
+
+  @override
+  Widget build(BuildContext context) {
+    return Table(
+      defaultColumnWidth: const IntrinsicColumnWidth(),
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      children: [
+        for (final (i, row) in rows.indexed)
+          TableRow(
+            children: [
+              _cell(i, SailText.secondary13(row.label), right: 8),
+              _cell(i, row.control, right: 12),
+              _cell(i, row.action),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _cell(int row, Widget child, {double right = 0}) => Padding(
+    padding: EdgeInsets.only(top: row == 0 ? 0 : 4, right: right),
+    child: Align(alignment: Alignment.centerLeft, child: child),
+  );
 }
 
 class _Quote {

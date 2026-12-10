@@ -17,7 +17,7 @@ class _Bitcoind {
   late final BitcoinServiceClient client = BitcoinServiceClient(
     FakeTransportBuilder().unary(BitcoinService.getBlock, (req, _) {
       requests.add(req);
-      if (req.height == 7) {
+      if (req.height == 7 || req.hash == 'ab' * 32) {
         return GetBlockResponse(height: 7, hash: 'ab' * 32);
       }
       throw connect.ConnectException(connect.Code.unknown, 'Block height out of range');
@@ -71,6 +71,14 @@ void main() {
     await search(tester, '7');
 
     expect(find.text('No block at height 99999999.'), findsNothing);
+    expect(find.text('Block Details'), findsOneWidget);
+  });
+
+  testWidgets('an initial block hash opens that block', (tester) async {
+    await tester.pumpSailPage(BlockExplorerDialog(initialBlockHash: 'ab' * 32));
+    await tester.pumpAndSettle();
+
+    expect(orchestrator.fake.requests.single.hash, 'ab' * 32);
     expect(find.text('Block Details'), findsOneWidget);
   });
 

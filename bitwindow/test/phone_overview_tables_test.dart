@@ -14,7 +14,7 @@ void main() {
   tearDown(() => SailStyleValues.phoneLayoutOverride = null);
 
   final time = DateTime.utc(2026, 11, 1, 9, 42, 13);
-  final timeText = time.toLocal().toString();
+  final timeText = compactTime(Timestamp.fromDateTime(time));
 
   RecentTransaction tx({int fee = 141, int? height = 1022811}) => RecentTransaction(
     txid: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6${fee.toRadixString(16).padLeft(4, '0')}',

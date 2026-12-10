@@ -30,6 +30,7 @@ import 'package:bitwindow/widgets/peer_count.dart';
 import 'package:bitwindow/widgets/import_descriptor_dialog.dart';
 import 'package:bitwindow/widgets/no_wallet_card.dart';
 import 'package:bitwindow/widgets/node_mode_chip.dart';
+import 'package:bitwindow/widgets/nav_controls.dart';
 import 'package:bitwindow/widgets/datadir_network_notice.dart';
 import 'package:bitwindow/widgets/ecash_migration_dialog.dart';
 import 'package:bitwindow/widgets/edit_wallet_flow.dart';
@@ -317,7 +318,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
         category: 'Crypto Tools',
         onSelected: () => GetIt.I.get<WindowProvider>().open(SubWindowTypes.converter),
       ),
-      if (hasMiningTab() && minesHere())
+      if (hasMiningTab() && (minesHere() || regtestMines()))
         CommandItem(
           label: 'Mine',
           category: 'Work for Bitcoin',
@@ -726,7 +727,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
               menus: [
                 PlatformMenuItemGroup(
                   members: [
-                    if (hasMiningTab() && minesHere())
+                    if (hasMiningTab() && (minesHere() || regtestMines()))
                       PlatformMenuItem(label: 'Mine', onSelected: () => _openMining(MiningPage.miningSubtabLabel)),
                     PlatformMenuItem(
                       label: 'Network Statistics',
@@ -905,6 +906,118 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                 final theme = SailTheme.of(context);
 
                 final phone = SailStyleValues.phoneLayout(context);
+                final controlsInQuote = !phone && _homepageProvider.widgets.any((w) => w.widgetId == quoteBarWidgetId);
+                final walletControl = _isWalletSwitching
+                    ? Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: LoadingIndicator.insideButton(theme.colors.primary),
+                          ),
+                          const SizedBox(width: 12),
+                          SailText.primary13('Switching wallet...', bold: true),
+                        ],
+                      )
+                    : ListenableBuilder(
+                        listenable: Listenable.merge([
+                          GetIt.I<ForkProvider>(),
+                          if (GetIt.I.isRegistered<AccountsProvider>()) GetIt.I<AccountsProvider>(),
+                        ]),
+                        builder: (context, _) => WalletDropdown(
+                          summaries: walletMenuSummaries(),
+                          moreActions: [
+                            WalletMenuAction(
+                              icon: SailSVGAsset.plus,
+                              label: 'Generate wallet',
+                              onSelected: () => unawaited(openGenerateWallet(context)),
+                            ),
+                            WalletMenuAction(
+                              icon: SailSVGAsset.arrowDown,
+                              label: 'Import descriptor',
+                              onSelected: () => unawaited(showImportDescriptorDialog(context)),
+                            ),
+                          ],
+                          currentWallet: _walletReader.availableWallets
+                              .where((w) => w.id == _walletReader.activeWalletId)
+                              .firstOrNull,
+                          availableWallets: _walletReader.availableWallets,
+                          walletsNeedingAttention: GetIt.I<ForkProvider>().walletsWithClaims,
+                          onWalletSelected: (walletId) async {
+                            if (_isWalletSwitching) {
+                              return;
+                            }
+
+                            void showSwitchError(Object e) {
+                              GetIt.I.get<Logger>().e('Failed to switch wallet: $e');
+                              if (mounted) {
+                                showSailToast(
+                                  this.context,
+                                  'Could not switch wallet: ${extractConnectException(e)}',
+                                  variant: SailToastVariant.destructive,
+                                );
+                              }
+                            }
+
+                            // Resolve anything the backend needs from the
+                            // user before the spinner goes up.
+                            final String switchDataDir;
+                            try {
+                              switchDataDir = await _walletReader.resolveSwitchRequirements(context, walletId);
+                            } on NetworkChangeDeclined {
+                              return;
+                            } catch (e) {
+                              showSwitchError(e);
+                              return;
+                            }
+
+                            setState(() => _isWalletSwitching = true);
+                            try {
+                              await _walletReader
+                                  .switchWallet(walletId, dataDir: switchDataDir)
+                                  .timeout(
+                                    const Duration(minutes: 5),
+                                    onTimeout: () => throw TimeoutException('switchWallet timed out'),
+                                  );
+                            } catch (e) {
+                              showSwitchError(e);
+                            } finally {
+                              if (mounted) {
+                                setState(() => _isWalletSwitching = false);
+                              }
+                            }
+                          },
+                          onCreateWallet: () async {
+                            await GetIt.I.get<AppRouter>().push(CreateAnotherWalletRoute());
+                          },
+                          onEditWallet: (wallet) async => editWallet(context, wallet),
+                          noWalletActions: (
+                            onGenerate: () => unawaited(openGenerateWallet(context)),
+                            onPasteSeed: () => unawaited(openPasteSeed(context)),
+                            onImportDescriptor: () => unawaited(showImportDescriptorDialog(context)),
+                          ),
+                        ),
+                      );
+                final networkControl = SailDropdownButton<String>(
+                  value: _confProvider.currentNetworkOptionId,
+                  items: [
+                    for (final option in _confProvider.networkOptions)
+                      SailDropdownItem<String>(value: option.id, label: option.displayName),
+                  ],
+                  onChanged: (String? id) async {
+                    final option = id == null ? null : _confProvider.optionById(id);
+                    if (option == null || _confProvider.hasPrivateBitcoinConf) {
+                      return;
+                    }
+                    await swapNetworkWithDatadirPrompt(
+                      context,
+                      _confProvider,
+                      _confProvider.networkFromOption(option),
+                      networkId: option.id,
+                    );
+                  },
+                );
                 return SailSelectionArea(
                   child: SailScaffold(
                     backgroundColor: theme.colors.background,
@@ -914,131 +1027,12 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                     appBar: TopNav(
                       height: SailTheme.of(context).chrome.density.topNavHeight,
                       locked: _homepageProvider.editing,
-                      leadingWidget: _isWalletSwitching
-                          ? Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: LoadingIndicator.insideButton(theme.colors.primary),
-                                ),
-                                const SizedBox(width: 12),
-                                SailText.primary13('Switching wallet...', bold: true),
-                              ],
-                            )
-                          : ListenableBuilder(
-                              listenable: Listenable.merge([
-                                GetIt.I<ForkProvider>(),
-                                if (GetIt.I.isRegistered<AccountsProvider>()) GetIt.I<AccountsProvider>(),
-                              ]),
-                              builder: (context, _) => WalletDropdown(
-                                summaries: walletMenuSummaries(),
-                                moreActions: [
-                                  WalletMenuAction(
-                                    icon: SailSVGAsset.plus,
-                                    label: 'Generate wallet',
-                                    onSelected: () => unawaited(openGenerateWallet(context)),
-                                  ),
-                                  WalletMenuAction(
-                                    icon: SailSVGAsset.arrowDown,
-                                    label: 'Import descriptor',
-                                    onSelected: () => unawaited(showImportDescriptorDialog(context)),
-                                  ),
-                                ],
-                                currentWallet: _walletReader.availableWallets
-                                    .where((w) => w.id == _walletReader.activeWalletId)
-                                    .firstOrNull,
-                                availableWallets: _walletReader.availableWallets,
-                                walletsNeedingAttention: GetIt.I<ForkProvider>().walletsWithClaims,
-                                onWalletSelected: (walletId) async {
-                                  if (_isWalletSwitching) {
-                                    return;
-                                  }
-
-                                  void showSwitchError(Object e) {
-                                    GetIt.I.get<Logger>().e('Failed to switch wallet: $e');
-                                    if (mounted) {
-                                      showSailToast(
-                                        this.context,
-                                        'Could not switch wallet: ${extractConnectException(e)}',
-                                        variant: SailToastVariant.destructive,
-                                      );
-                                    }
-                                  }
-
-                                  // Resolve anything the backend needs from the
-                                  // user before the spinner goes up.
-                                  final String switchDataDir;
-                                  try {
-                                    switchDataDir = await _walletReader.resolveSwitchRequirements(context, walletId);
-                                  } on NetworkChangeDeclined {
-                                    return;
-                                  } catch (e) {
-                                    showSwitchError(e);
-                                    return;
-                                  }
-
-                                  setState(() => _isWalletSwitching = true);
-                                  try {
-                                    await _walletReader
-                                        .switchWallet(walletId, dataDir: switchDataDir)
-                                        .timeout(
-                                          const Duration(minutes: 5),
-                                          onTimeout: () => throw TimeoutException('switchWallet timed out'),
-                                        );
-                                  } catch (e) {
-                                    showSwitchError(e);
-                                  } finally {
-                                    if (mounted) {
-                                      setState(() => _isWalletSwitching = false);
-                                    }
-                                  }
-                                },
-                                onCreateWallet: () async {
-                                  await GetIt.I.get<AppRouter>().push(CreateAnotherWalletRoute());
-                                },
-                                onEditWallet: (wallet) async => editWallet(context, wallet),
-                                noWalletActions: (
-                                  onGenerate: () => unawaited(openGenerateWallet(context)),
-                                  onPasteSeed: () => unawaited(openPasteSeed(context)),
-                                  onImportDescriptor: () => unawaited(showImportDescriptorDialog(context)),
-                                ),
-                              ),
-                            ),
                       routes: [for (final t in _navTabs) t.nav],
-                      endWidget: SailRow(
-                        children: [
-                          SailDropdownButton<String>(
-                            value: _confProvider.currentNetworkOptionId,
-                            items: [
-                              for (final option in _confProvider.networkOptions)
-                                SailDropdownItem<String>(value: option.id, label: option.displayName),
-                            ],
-                            onChanged: (String? id) async {
-                              final option = id == null ? null : _confProvider.optionById(id);
-                              if (option == null || _confProvider.hasPrivateBitcoinConf) {
-                                return;
-                              }
-                              await swapNetworkWithDatadirPrompt(
-                                context,
-                                _confProvider,
-                                _confProvider.networkFromOption(option),
-                                networkId: option.id,
-                              );
-                            },
-                          ),
-                          if (!phone)
-                            SailButton(
-                              onPressed: () async {
-                                await openUrl(Uri.parse('https://t.me/DcInsiders'));
-                              },
-                              variant: ButtonVariant.icon,
-                              icon: SailSVGAsset.telegram,
-                              small: true,
-                            ),
-                        ],
-                      ),
+                      showBell: !controlsInQuote,
+                      leadingWidget: controlsInQuote ? null : walletControl,
+                      endWidget: controlsInQuote
+                          ? null
+                          : SailRow(children: [networkControl, if (!phone) const TelegramButton()]),
                     ),
                     body: Column(
                       children: [
@@ -1047,7 +1041,14 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                             child: Column(
                               children: [
                                 const NotificationBanner(),
-                                Expanded(child: child),
+                                Expanded(
+                                  child: NavControls(
+                                    wallet: walletControl,
+                                    network: networkControl,
+                                    inQuoteBar: controlsInQuote,
+                                    child: child,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -1315,22 +1316,7 @@ class _LastBlockAgeState extends State<LastBlockAge> {
       return 'Unknown';
     }
 
-    final difference = DateTime.now().difference(lastBlockAt.toDateTime().toLocal());
-
-    if (difference.inDays > 0) {
-      return '${formatTimeDifference(difference.inDays, 'day')} ago';
-    } else if (difference.inHours > 0) {
-      return '${formatTimeDifference(difference.inHours, 'hour')} ago';
-    } else if (difference.inMinutes > 0) {
-      final minutes = difference.inMinutes;
-      final seconds = difference.inSeconds % 60;
-      if (seconds > 0) {
-        return '${formatTimeDifference(minutes, 'minute')} ${formatTimeDifference(seconds, 'second')} ago';
-      }
-      return '${formatTimeDifference(minutes, 'minute')} ago';
-    } else {
-      return '${formatTimeDifference(difference.inSeconds, 'second')} ago';
-    }
+    return '${compactDuration(DateTime.now().difference(lastBlockAt.toDateTime()))} ago';
   }
 
   @override

@@ -64,8 +64,12 @@ String blockSearchError(String query, Object e) {
 }
 
 class BlockExplorerDialog extends StatelessWidget {
+  /// The block to open once the explorer loads.
+  final String? initialBlockHash;
+
   const BlockExplorerDialog({
     super.key,
+    this.initialBlockHash,
   });
 
   /// Narrower panes show the block details in a dialog, not in the side panel.
@@ -79,7 +83,7 @@ class BlockExplorerDialog extends StatelessWidget {
           await _showBlockDetails(context, block);
         },
       ),
-      onViewModelReady: (model) => model.init(),
+      onViewModelReady: (model) => model.init(initialBlockHash: initialBlockHash),
       builder: (context, model, child) {
         final phone = SailStyleValues.phoneLayout(context);
         if (!phone) {
@@ -373,9 +377,20 @@ class BlockExplorerViewModel extends BaseViewModel {
     return blockchainProvider.blocks;
   }
 
-  Future<void> init() async {
+  Future<void> init({String? initialBlockHash}) async {
     await blockchainProvider.fetch();
     notifyListeners();
+    if (initialBlockHash == null || initialBlockHash.isEmpty) {
+      return;
+    }
+    // The first layout sets usePanel.
+    await WidgetsBinding.instance.endOfFrame;
+    final loaded = blocks.firstWhereOrNull((b) => b.hash == initialBlockHash);
+    if (loaded != null) {
+      await openBlock(loaded);
+    } else {
+      await searchBlock(initialBlockHash);
+    }
   }
 
   @override

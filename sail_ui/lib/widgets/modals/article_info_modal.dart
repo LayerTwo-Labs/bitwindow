@@ -180,7 +180,7 @@ int readTimeMinutes(String text) {
   return minutes < 1 ? 1 : minutes;
 }
 
-String expectedReadTime(String markdown) => '${readTimeMinutes(markdown)} min';
+String expectedReadTime(String markdown) => compactDuration(Duration(minutes: readTimeMinutes(markdown)));
 
 class Article {
   final String title;

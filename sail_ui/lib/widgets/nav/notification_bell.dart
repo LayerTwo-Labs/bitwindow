@@ -6,7 +6,10 @@ const _panelWidth = 380.0;
 const _panelMaxListHeight = 360.0;
 
 class NotificationBell extends StatelessWidget {
-  const NotificationBell({super.key});
+  /// Shows a labelled outline button instead of the bell icon.
+  final String? label;
+
+  const NotificationBell({super.key, this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -16,15 +19,16 @@ class NotificationBell extends StatelessWidget {
     final provider = GetIt.I.get<NotificationProvider>();
 
     return SailButton(
-      variant: ButtonVariant.icon,
+      variant: label == null ? ButtonVariant.icon : ButtonVariant.outline,
       icon: SailSVGAsset.bell,
+      label: label,
       small: true,
       onPressed: () async {
         final bounds = getGlobalBoundsForContext(context);
         await showSailMenu(
           context: context,
-          preferredAnchorPoint: bounds.bottomRight,
-          alignment: Alignment.topRight,
+          preferredAnchorPoint: label == null ? bounds.bottomRight : bounds.bottomLeft,
+          alignment: label == null ? Alignment.topRight : Alignment.topLeft,
           menu: SailMenu(
             width: _panelWidth,
             items: [_NotificationPanel(provider: provider)],
@@ -209,11 +213,5 @@ String _timeAgo(DateTime t) {
   if (d.inSeconds < 60) {
     return 'just now';
   }
-  if (d.inMinutes < 60) {
-    return '${d.inMinutes}m ago';
-  }
-  if (d.inHours < 24) {
-    return '${d.inHours}h ago';
-  }
-  return '${d.inDays}d ago';
+  return '${compactDuration(d)} ago';
 }

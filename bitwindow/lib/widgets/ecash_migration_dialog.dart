@@ -64,19 +64,9 @@ String migrationRecordLabel(ECashMigrationStatus status) {
   return '${groupDigits(status.recordsDone)} of ${groupDigits(status.recordsTotal)} records · $percent%';
 }
 
-/// Time since the job started, as minutes and seconds.
-String migrationElapsedLabel(int startedAtUnix, {DateTime? now}) {
-  final started = DateTime.fromMillisecondsSinceEpoch(startedAtUnix * 1000);
-  final seconds = (now ?? DateTime.now()).difference(started).inSeconds;
-  if (seconds < 0) {
-    return '0 s';
-  }
-  if (seconds < 60) {
-    return '$seconds s';
-  }
-  final rest = (seconds % 60).toString().padLeft(2, '0');
-  return '${seconds ~/ 60} min $rest s';
-}
+/// Time since the job started, such as `14m02s`.
+String migrationElapsedLabel(int startedAtUnix, {DateTime? now}) =>
+    compactDuration((now ?? DateTime.now()).difference(DateTime.fromMillisecondsSinceEpoch(startedAtUnix * 1000)));
 
 Future<PlanECashSwitchResponse?> planECashMigration(
   BitcoinConfProvider provider,

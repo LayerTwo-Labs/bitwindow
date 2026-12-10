@@ -303,7 +303,7 @@ void main() {
       ]) {
         expect(inPanel(find.text(text)), findsOneWidget, reason: text);
       }
-      expect(inPanel(find.text('3 minutes ago')), findsOneWidget);
+      expect(inPanel(find.textContaining(RegExp(r'^3m\d\ds ago$'))), findsOneWidget);
       expect(inPanel(find.byType(SailButton)), findsOneWidget);
       expect(find.text('Treasury'), findsNothing);
       expect(tester.widgetList<SailTable>(find.byType(SailTable)).single.selectedRowId, _deposit);

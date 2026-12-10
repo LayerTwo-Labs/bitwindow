@@ -291,12 +291,12 @@ void main() {
       ),
     );
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('59 seconds ago'), findsOneWidget);
+    expect(find.text('59s ago'), findsOneWidget);
 
     now = now.add(const Duration(seconds: 2));
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('1 minute ago'), findsOneWidget);
+    expect(find.text('1m01s ago'), findsOneWidget);
     expect(find.text('at block 103'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     model.dispose();
@@ -315,12 +315,12 @@ void main() {
         builder: (age) => SailStat(label: 'Last activity', value: age),
       ),
     );
-    expect(find.text('59 seconds ago'), findsOneWidget);
+    expect(find.text('59s ago'), findsOneWidget);
 
     now = now.add(const Duration(seconds: 2));
     await tester.pump(const Duration(seconds: 1));
 
-    expect(find.text('1 minute ago'), findsOneWidget);
+    expect(find.text('1m01s ago'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }
