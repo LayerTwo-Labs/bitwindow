@@ -109,6 +109,8 @@ class MockEnforcerRPC extends EnforcerRPC {
 
   @override
   ValidatorServiceClient get validator => throw UnimplementedError();
+  @override
+  MiningServiceClient get mining => throw UnimplementedError();
 
   @override
   Future<BlockchainInfo> getBlockchainInfo() {

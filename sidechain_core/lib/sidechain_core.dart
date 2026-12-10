@@ -22,6 +22,8 @@ export 'gen/cusf/crypto/v1/crypto.pbserver.dart';
 export 'gen/cusf/mainchain/v1/common.pb.dart';
 export 'gen/cusf/mainchain/v1/common.pbenum.dart';
 export 'gen/cusf/mainchain/v1/common.pbjson.dart';
+export 'gen/cusf/mainchain/v1/mining.connect.client.dart';
+export 'gen/cusf/mainchain/v1/mining.pb.dart';
 export 'gen/cusf/mainchain/v1/validator.connect.client.dart';
 export 'gen/cusf/mainchain/v1/validator.connect.spec.dart';
 export 'gen/cusf/mainchain/v1/validator.pb.dart';
