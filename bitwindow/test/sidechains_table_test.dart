@@ -491,7 +491,7 @@ void main() {
       expect(find.text('62%'), findsOneWidget);
     });
 
-    testWidgets('in dark mode the line under Update available is orange, not the background color', (tester) async {
+    testWidgets('in dark mode the line under Update available is grey, not the background color', (tester) async {
       setUpChain(_thunder(updateAvailable: true));
       await registerTestDependencies();
       await GetIt.I.get<ClientSettings>().setValue(ThemeSetting(newValue: SailThemeValues.dark));
@@ -504,7 +504,7 @@ void main() {
       );
       final style = text.text.style!;
       expect(style.decoration, TextDecoration.underline);
-      expect(style.decorationColor, SailTheme.of(tester.element(action('update'))).colors.orange);
+      expect(style.decorationColor, SailTheme.of(tester.element(action('update'))).colors.textSecondary);
     });
 
     testWidgets('an update shows Update available in the status, and a click updates the chain', (tester) async {
@@ -514,7 +514,7 @@ void main() {
       final update = tester.widget<SailButton>(action('update'));
       expect(update.label, 'Update available');
       expect(update.variant, ButtonVariant.link);
-      expect(update.textColor, SailTheme.of(tester.element(action('update'))).colors.orange);
+      expect(update.textColor, SailTheme.of(tester.element(action('update'))).colors.textSecondary);
       final label = tester.widget<Text>(find.descendant(of: action('update'), matching: find.text('Update available')));
       expect(label.style?.decoration, TextDecoration.underline);
       expect(rowButtons(tester, 'Thunder').where((button) => button.label == 'Start'), hasLength(1));

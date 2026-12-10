@@ -165,7 +165,7 @@ class FeeCoinNewsLargeView extends ViewModelWidget<FeeCoinNewsLargeViewModel> {
           const SizedBox(width: SailStyleValues.padding12),
           SailButton(
             label: 'Broadcast News',
-            variant: ButtonVariant.primary,
+            variant: ButtonVariant.secondary,
             onPressed: viewModel.topics.isEmpty
                 ? null
                 : () => displayBroadcastNewsDialog(context, topic: viewModel.rightTopic),

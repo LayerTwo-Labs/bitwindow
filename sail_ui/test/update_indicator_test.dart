@@ -24,7 +24,7 @@ void main() {
   tearDown(() => GetIt.I.reset());
 
   for (final light in [true, false]) {
-    testWidgets('the update chip takes the theme success color in ${light ? 'light' : 'dark'} mode', (tester) async {
+    testWidgets('the update chip is grey in ${light ? 'light' : 'dark'} mode', (tester) async {
       final theme = _theme(light: light);
       await tester.pumpWidget(
         SailTheme(
@@ -33,7 +33,7 @@ void main() {
         ),
       );
 
-      expect(tester.widget<Text>(find.text('Update available')).style?.color, theme.colors.success);
+      expect(tester.widget<Text>(find.text('Update available')).style?.color, theme.colors.textSecondary);
     });
   }
 }

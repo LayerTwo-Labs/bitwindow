@@ -288,7 +288,7 @@ void main() {
     expect(model.needsEnforcer, isTrue);
     expect(model.needsAdditional, isTrue);
     expect(model.allConnected, isTrue);
-    expect(model.connectionColor, SailColorScheme.green);
+    expect(model.connectionColor, SailColorScheme.grey);
   });
 
   test('a stopped sidechain keeps light mode disconnected', () {
@@ -351,7 +351,7 @@ void main() {
     expect(model.initializingAny, isFalse);
     expect(model.connectionStatus, 'All binaries connected');
     expect(model.allConnected, isTrue);
-    expect(model.connectionColor, SailColorScheme.green);
+    expect(model.connectionColor, SailColorScheme.grey);
   });
 
   test('the Bitcoin light wallet uses a published remote enforcer', () {

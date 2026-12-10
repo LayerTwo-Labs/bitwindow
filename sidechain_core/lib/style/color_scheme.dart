@@ -25,6 +25,8 @@ abstract class SailColorScheme {
   static const greyDark = Color(0xff3C3B3B);
   static const greyMiddle = Color(0xffC1C1C1);
   static const greyLight = Color(0xffE0E0E0);
+  // Status that needs no attention.
+  static const grey = Color(0xff71717A);
 
   static const superLightGreen = Color(0xffEEF8ED);
   static const lightGreen = Color(0xffEEF8ED);
