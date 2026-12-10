@@ -716,7 +716,7 @@ class _DraftPanelState extends State<DraftPanel> {
     return _relativeTime(at);
   }
 
-  String _fmt(int sats) => formatBitcoin(satoshiToBTC(sats));
+  String _fmt(int sats) => formatBitcoinWithUnit(satoshiToBTC(sats), GetIt.I.get<SettingsProvider>().bitcoinUnit);
 
   static String _capitalize(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
@@ -975,7 +975,8 @@ Future<bool> confirmDeleteDraft(BuildContext context, PsbtDraft draft, DecodedTr
   var summary = name;
   final payment = decoded?.details.outputs.firstOrNull;
   if (payment != null) {
-    summary = '$name · ${formatBitcoin(satoshiToBTC(payment.valueSats.toInt()))}';
+    summary =
+        '$name · ${formatBitcoinWithUnit(satoshiToBTC(payment.valueSats.toInt()), GetIt.I.get<SettingsProvider>().bitcoinUnit)}';
   }
   final subtitle = draft.txid.isNotEmpty
       ? '$summary. The transaction is already broadcast — the delete only removes this tab. The coins moved.'

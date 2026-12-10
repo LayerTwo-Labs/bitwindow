@@ -79,6 +79,7 @@ class SendTab extends ViewModelWidget<SendPageViewModel> {
                   creates: viewModel.graphCreates,
                   walletName: viewModel.walletName,
                   hasSend: viewModel.hasSend && !viewModel.feeIsEstimate,
+                  unit: viewModel.currentUnit,
                 )
               : null;
 
@@ -298,12 +299,12 @@ const List<int> sendFeeTargets = [1, 3, 6];
 
 /// What "Pay from" shows: the coin selection strategy, or the coins the user
 /// picked by hand.
-String payFromLabel(CoinSelectionStrategy strategy, List<UnspentOutput> selected) {
+String payFromLabel(CoinSelectionStrategy strategy, List<UnspentOutput> selected, BitcoinUnit unit) {
   if (selected.isEmpty) {
     return strategy.displayName;
   }
   final total = selected.fold<int>(0, (sum, u) => sum + u.valueSats.toInt());
-  return '${selected.length} ${selected.length == 1 ? 'UTXO' : 'UTXOs'} · ${formatBitcoin(satoshiToBTC(total))}';
+  return '${selected.length} ${selected.length == 1 ? 'UTXO' : 'UTXOs'} · ${formatBitcoinWithUnit(satoshiToBTC(total), unit)}';
 }
 
 /// The outputs and the fee of a previewed send, as graph lines. The payments
@@ -663,7 +664,9 @@ class SummaryCard extends ViewModelWidget<SendPageViewModel> {
             side: SailPopoverSide.bottom,
             alignment: SailPopoverAlignment.end,
             popover: const PayFromPanel(),
-            child: _SummaryChoice(payFromLabel(viewModel.coinSelectionStrategy, viewModel.selectedUtxos)),
+            child: _SummaryChoice(
+              payFromLabel(viewModel.coinSelectionStrategy, viewModel.selectedUtxos, viewModel.currentUnit),
+            ),
           ),
         ),
         SailDetailLine.child(
@@ -834,6 +837,7 @@ class PayFromPanel extends ViewModelWidget<SendPageViewModel> {
               allUtxos: viewModel.availableUtxos,
               selectedUtxos: viewModel.selectedUtxos,
               onSelectionChanged: viewModel.onSelectionChanged,
+              unit: viewModel.currentUnit,
             ),
             SailRow(
               spacing: SailStyleValues.padding12,
@@ -2180,12 +2184,14 @@ class UTXOSelector extends StatefulWidget {
   final List<UnspentOutput> allUtxos;
   final List<UnspentOutput> selectedUtxos;
   final ValueChanged<List<UnspentOutput>> onSelectionChanged;
+  final BitcoinUnit unit;
 
   const UTXOSelector({
     super.key,
     required this.allUtxos,
     required this.selectedUtxos,
     required this.onSelectionChanged,
+    required this.unit,
   });
 
   @override
@@ -2199,7 +2205,7 @@ class _UTXOSelectorState extends State<UTXOSelector> {
   }
 
   String formatUnspentOutput(UnspentOutput u, {bool long = true}) {
-    final amount = formatBitcoin(satoshiToBTC(u.valueSats.toInt()));
+    final amount = formatBitcoinWithUnit(satoshiToBTC(u.valueSats.toInt()), widget.unit);
     final receivedSuffix = long && u.hasReceivedAt()
         ? ' received ${formatDate(u.receivedAt.toDateTime(), long: false)}'
         : '';

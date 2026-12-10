@@ -50,12 +50,16 @@ class TransactionGraphCard extends StatelessWidget {
   /// True when each recipient has an address and an amount.
   final bool hasSend;
 
+  /// The unit of each amount.
+  final BitcoinUnit unit;
+
   const TransactionGraphCard({
     super.key,
     required this.spends,
     required this.creates,
     required this.walletName,
     required this.hasSend,
+    required this.unit,
   });
 
   @override
@@ -66,7 +70,7 @@ class TransactionGraphCard extends StatelessWidget {
           ? SailText.secondary13(
               hasSend ? 'The graph shows when the fee is known.' : 'Enter an address and an amount to see the graph.',
             )
-          : _GraphBody(spends: spends, creates: creates, walletName: walletName),
+          : _GraphBody(spends: spends, creates: creates, walletName: walletName, unit: unit),
     );
   }
 }
@@ -75,11 +79,13 @@ class _GraphBody extends StatelessWidget {
   final List<GraphLine> spends;
   final List<GraphLine> creates;
   final String walletName;
+  final BitcoinUnit unit;
 
-  const _GraphBody({required this.spends, required this.creates, required this.walletName});
+  const _GraphBody({required this.spends, required this.creates, required this.walletName, required this.unit});
 
   @override
   Widget build(BuildContext context) {
+    String fmt(int sats) => formatBitcoinWithUnit(satoshiToBTC(sats), unit);
     final rows = max(spends.length, creates.length);
     final plotHeight = max(_minPlotHeight, rows * (graphLabelRowHeight + 6));
     final spendsTotal = spends.fold<int>(0, (sum, l) => sum + l.sats);
@@ -95,7 +101,7 @@ class _GraphBody extends StatelessWidget {
             Expanded(
               flex: 3,
               child: SailText.secondary12(
-                'SPENDS · ${spends.length} ${spends.length == 1 ? 'coin' : 'coins'} · ${_fmt(spendsTotal)}',
+                'SPENDS · ${spends.length} ${spends.length == 1 ? 'coin' : 'coins'} · ${fmt(spendsTotal)}',
                 bold: true,
               ),
             ),
@@ -120,7 +126,7 @@ class _GraphBody extends StatelessWidget {
                 child: _LabelStack(
                   lines: spends,
                   height: plotHeight,
-                  row: (l) => _SpendLabel(line: l),
+                  row: (l) => _SpendLabel(line: l, amount: fmt(l.sats)),
                 ),
               ),
               Expanded(
@@ -136,7 +142,7 @@ class _GraphBody extends StatelessWidget {
                 child: _LabelStack(
                   lines: creates,
                   height: plotHeight,
-                  row: (l) => _CreateLabel(line: l, walletName: walletName),
+                  row: (l) => _CreateLabel(line: l, amount: fmt(l.sats), walletName: walletName),
                 ),
               ),
             ],
@@ -176,15 +182,16 @@ class _LabelStack extends StatelessWidget {
 
 class _SpendLabel extends StatelessWidget {
   final GraphLine line;
+  final String amount;
 
-  const _SpendLabel({required this.line});
+  const _SpendLabel({required this.line, required this.amount});
 
   @override
   Widget build(BuildContext context) {
     return SailRow(
       spacing: SailStyleValues.padding12,
       children: [
-        SailText.primary13(_fmt(line.sats), monospace: true),
+        SailText.primary13(amount, monospace: true),
         Flexible(child: SailText.secondary13(shortGraphAddress(line.address), monospace: true)),
       ],
     );
@@ -193,9 +200,10 @@ class _SpendLabel extends StatelessWidget {
 
 class _CreateLabel extends StatelessWidget {
   final GraphLine line;
+  final String amount;
   final String walletName;
 
-  const _CreateLabel({required this.line, required this.walletName});
+  const _CreateLabel({required this.line, required this.amount, required this.walletName});
 
   @override
   Widget build(BuildContext context) {
@@ -204,7 +212,7 @@ class _CreateLabel extends StatelessWidget {
       return SailRow(
         spacing: SailStyleValues.padding12,
         children: [
-          SailText.secondary13(_fmt(line.sats), monospace: true),
+          SailText.secondary13(amount, monospace: true),
           Flexible(child: SailText.secondary13('fee, paid to the miner', color: theme.colors.textTertiary)),
         ],
       );
@@ -214,7 +222,7 @@ class _CreateLabel extends StatelessWidget {
     return SailRow(
       spacing: SailStyleValues.padding12,
       children: [
-        SailText.primary13(_fmt(line.sats), monospace: true),
+        SailText.primary13(amount, monospace: true),
         Flexible(child: SailText.secondary13(where, monospace: true)),
         FlowChip(
           label: isChange ? 'change' : 'payment',
@@ -224,5 +232,3 @@ class _CreateLabel extends StatelessWidget {
     );
   }
 }
-
-String _fmt(int sats) => formatBitcoin(satoshiToBTC(sats));
