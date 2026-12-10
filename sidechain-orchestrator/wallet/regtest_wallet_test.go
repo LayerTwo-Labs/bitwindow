@@ -34,7 +34,7 @@ func TestEnsureRegtestWalletCreatesOnRegtestWithNoWallet(t *testing.T) {
 	assert.Equal(t, StateUnlocked, svc.State())
 	w := svc.GetWalletByID(svc.ActiveWalletID())
 	require.NotNil(t, w)
-	assert.Equal(t, RegtestWalletName, w.Name)
+	assert.Equal(t, "Regtest Wallet", w.Name)
 	m, _ := RegtestMnemonic()
 	assert.Equal(t, m, w.Master.Mnemonic)
 	recipient, err := svc.CoinbaseRecipient(&chaincfg.RegressionNetParams)

@@ -1,0 +1,34 @@
+import 'package:flutter/widgets.dart';
+import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
+
+/// The name drivechaind gives the wallet it makes from the public regtest seed.
+const regtestWalletName = 'Regtest Wallet';
+
+/// Warns against real coins when the active wallet is the public regtest one on a real network.
+class RegtestWalletWarning extends StatelessWidget {
+  const RegtestWalletWarning({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final conf = GetIt.I.get<BitcoinConfProvider>();
+    final wallets = GetIt.I.get<WalletReaderProvider>();
+    return ListenableBuilder(
+      listenable: Listenable.merge([conf, wallets]),
+      builder: (context, _) {
+        final realNetwork =
+            conf.network == BitcoinNetwork.BITCOIN_NETWORK_MAINNET ||
+            conf.network == BitcoinNetwork.BITCOIN_NETWORK_ECASH;
+        if (!realNetwork || wallets.activeWallet?.name != regtestWalletName) return const SizedBox.shrink();
+        return const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: SailInfoBox(
+            type: InfoType.warn,
+            text:
+                "Do not send real money to '$regtestWalletName' as its keys are known! Generate your own wallet instead!",
+          ),
+        );
+      },
+    );
+  }
+}
