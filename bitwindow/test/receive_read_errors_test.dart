@@ -390,6 +390,15 @@ void main() {
     expect(find.descendant(of: strip, matching: find.text('Waiting for wallet to sync..')), findsNothing);
   });
 
+  testWidgets('on a phone the payment code card names a BIP47 payment code', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
+    await _pumpReceiveTab(tester, reader: _FakeWalletReader()..activeWallet = _wallet(code: _code));
+
+    expect(find.text('Your BIP47 payment code'), findsOneWidget);
+    expect(find.textContaining('v3'), findsNothing);
+  });
+
   testWidgets('on a phone a wallet with no BIP47 code shows no payment code card', (tester) async {
     SailStyleValues.phoneLayoutOverride = true;
     addTearDown(() => SailStyleValues.phoneLayoutOverride = null);

@@ -28,7 +28,7 @@ class WalletData {
   /// True for the one wallet whose seed derives the L1 and sidechain starters.
   /// Each wallet carries its own seed, so this never moves once recorded.
   final bool isStarter;
-  // BIP47 v3 payment code from orchestrator's WatchWalletData stream.
+  // BIP47 v1 payment code from orchestrator's WatchWalletData stream; empty when the wallet has none.
   // Not persisted — populated only from the proto, not from wallet.json.
   final String bip47PaymentCode;
 
