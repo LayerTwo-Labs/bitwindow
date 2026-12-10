@@ -20,11 +20,15 @@ class LogPage extends StatefulWidget {
   final String title;
   final BinaryType? binaryType;
 
+  /// Shows a back bar when the page can pop. Off where the page sits in a tab.
+  final bool backBar;
+
   const LogPage({
     super.key,
     required this.logPath,
     required this.title,
     this.binaryType,
+    this.backBar = true,
   });
 
   @override
@@ -37,7 +41,7 @@ class _LogPageState extends State<LogPage> {
     final theme = SailTheme.of(context);
     return Scaffold(
       backgroundColor: theme.colors.background,
-      appBar: Navigator.canPop(context) ? SailAppBar.build(context) : null,
+      appBar: widget.backBar && Navigator.canPop(context) ? SailAppBar.build(context) : null,
       body: Padding(
         padding: const EdgeInsets.all(SailStyleValues.padding12),
         child: InlineTabBar(

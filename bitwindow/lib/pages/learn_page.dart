@@ -1,29 +1,54 @@
 import 'package:auto_route/auto_route.dart';
+import 'package:bitwindow/dialogs/merkle_tree_dialog.dart';
+import 'package:bitwindow/pages/wallet/wallet_hd.dart';
 import 'package:bitwindow/providers/content_provider.dart';
+import 'package:bitwindow/widgets/converter_window.dart';
+import 'package:bitwindow/widgets/hash_calculator_modal.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/widgets/core/cover_image.dart';
 
+/// The Tools tab: the crypto tools, then the articles.
 @RoutePage()
 class LearnPage extends StatelessWidget {
   const LearnPage({super.key});
+
+  static const String learnSubtabLabel = 'Learn';
+
+  @override
+  Widget build(BuildContext context) {
+    return const QtPage(
+      child: InlineTabBar(
+        tabs: [
+          SingleTabItem(label: 'Hash Calculator', child: HashCalculator()),
+          SingleTabItem(label: 'Merkle Tree', child: MerkleTreeDialog(embedded: true)),
+          SingleTabItem(label: 'Converter', child: ConverterWindow()),
+          SingleTabItem(label: 'HD Wallet Explorer', child: HDWalletTab()),
+          SingleTabItem(label: learnSubtabLabel, child: LearnArticles()),
+        ],
+      ),
+    );
+  }
+}
+
+/// The article groups.
+class LearnArticles extends StatelessWidget {
+  const LearnArticles({super.key});
 
   @override
   Widget build(BuildContext context) {
     return ViewModelBuilder<LearnPageViewModel>.reactive(
       viewModelBuilder: () => LearnPageViewModel(),
       builder: (context, model, child) {
-        return QtPage(
-          child: SingleChildScrollView(
-            child: SailColumn(
-              spacing: SailStyleValues.padding12,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ArticleGroupCarousel(viewModel: model),
-              ],
-            ),
+        return SingleChildScrollView(
+          child: SailColumn(
+            spacing: SailStyleValues.padding12,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ArticleGroupCarousel(viewModel: model),
+            ],
           ),
         );
       },

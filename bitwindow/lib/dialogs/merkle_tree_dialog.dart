@@ -14,10 +14,14 @@ class MerkleTreeDialog extends StatefulWidget {
   final List<String>? initialTxids;
   final String? expectedRoot;
 
+  /// Shows the tool on the page, with no dialog frame or close button.
+  final bool embedded;
+
   const MerkleTreeDialog({
     super.key,
     this.initialTxids,
     this.expectedRoot,
+    this.embedded = false,
   });
 
   @override
@@ -104,87 +108,89 @@ class _MerkleTreeDialogState extends State<MerkleTreeDialog> {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
 
-    return SailModal(
-      child: Container(
-        width: 900,
-        constraints: const BoxConstraints(maxHeight: 800),
-        padding: const EdgeInsets.all(SailStyleValues.padding16),
-        decoration: BoxDecoration(
-          color: theme.colors.backgroundSecondary,
-          borderRadius: theme.chrome.radiusLarge,
-          border: Border.all(color: theme.colors.border),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(child: SailText.primary15('Merkle Tree', bold: true)),
-                SailIconBoxButton(
-                  icon: SailSVGAsset.x,
-                  tooltip: 'Close',
-                  onPressed: () async => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: SailStyleValues.padding12),
-            Flexible(
-              child: InlineTabBar(
-                initialIndex: 0,
-                tabs: [
-                  TabItem(
-                    label: 'Merkle Tree',
-                    child: _TreeTab(
-                      txidsController: _txidsController,
-                      tree: _tree,
-                      rcbTree: _rcbTree,
-                      formattedText: _formattedText,
-                      error: _error,
-                      expectedRoot: widget.expectedRoot,
-                      onCalculate: _calculateTree,
-                      onCopy: _copyToClipboard,
-                      onInputChanged: () {
-                        if (_tree != null || _error != null) {
-                          setState(() {
-                            _tree = null;
-                            _rcbTree = null;
-                            _error = null;
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                  const TabItem(label: 'Help', child: _HelpTab()),
-                ],
+    final content = Column(
+      mainAxisSize: widget.embedded ? MainAxisSize.max : MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!widget.embedded) ...[
+          Row(
+            children: [
+              Expanded(child: SailText.primary15('Merkle Tree', bold: true)),
+              SailIconBoxButton(
+                icon: SailSVGAsset.x,
+                tooltip: 'Close',
+                onPressed: () async => Navigator.of(context).pop(),
               ),
-            ),
-            const SizedBox(height: SailStyleValues.padding12),
-            Row(
-              children: [
-                SailCheckbox(
-                  value: _showRCB,
-                  label: 'Display RCB',
-                  onChanged: (value) {
-                    setState(() => _showRCB = value);
-                    if (_tree != null) {
-                      unawaited(_calculateTree());
+            ],
+          ),
+          const SizedBox(height: SailStyleValues.padding12),
+        ],
+        Flexible(
+          child: InlineTabBar(
+            initialIndex: 0,
+            tabs: [
+              TabItem(
+                label: 'Merkle Tree',
+                child: _TreeTab(
+                  txidsController: _txidsController,
+                  tree: _tree,
+                  rcbTree: _rcbTree,
+                  formattedText: _formattedText,
+                  error: _error,
+                  expectedRoot: widget.expectedRoot,
+                  onCalculate: _calculateTree,
+                  onCopy: _copyToClipboard,
+                  onInputChanged: () {
+                    if (_tree != null || _error != null) {
+                      setState(() {
+                        _tree = null;
+                        _rcbTree = null;
+                        _error = null;
+                      });
                     }
                   },
                 ),
-                const SizedBox(width: 8),
-                SailTooltip(
-                  message:
-                      'Reversed & Concatenated Bytes\n'
-                      'Used for manual verification with hash calculators',
-                  child: SailSVG.fromAsset(SailSVGAsset.info, width: 16, color: theme.colors.textSecondary),
-                ),
-              ],
+              ),
+              const TabItem(label: 'Help', child: _HelpTab()),
+            ],
+          ),
+        ),
+        const SizedBox(height: SailStyleValues.padding12),
+        Row(
+          children: [
+            SailCheckbox(
+              value: _showRCB,
+              label: 'Display RCB',
+              onChanged: (value) {
+                setState(() => _showRCB = value);
+                if (_tree != null) {
+                  unawaited(_calculateTree());
+                }
+              },
+            ),
+            const SizedBox(width: 8),
+            SailTooltip(
+              message:
+                  'Reversed & Concatenated Bytes\n'
+                  'Used for manual verification with hash calculators',
+              child: SailSVG.fromAsset(SailSVGAsset.info, width: 16, color: theme.colors.textSecondary),
             ),
           ],
         ),
-      ),
+      ],
     );
+    final frame = Container(
+      width: widget.embedded ? null : 900,
+      constraints: widget.embedded ? null : const BoxConstraints(maxHeight: 800),
+      padding: const EdgeInsets.all(SailStyleValues.padding16),
+      decoration: BoxDecoration(
+        color: theme.colors.backgroundSecondary,
+        borderRadius: theme.chrome.radiusLarge,
+        border: Border.all(color: theme.colors.border),
+      ),
+      child: content,
+    );
+    return widget.embedded ? frame : SailModal(child: frame);
   }
 }
 

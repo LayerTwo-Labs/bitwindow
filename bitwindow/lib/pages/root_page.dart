@@ -60,8 +60,8 @@ void openWalletSubtab(String subtab) {
   WalletPage.openSubtab(subtab);
 }
 
-/// Opens a tab of the Mining page.
-void _openMining(String subtab) {
+/// Opens a tab of the Network page.
+void _openNetwork(String subtab) {
   GetIt.I.get<AppRouter>().navigate(const MiningRoute());
   MiningPage.openSubtab(subtab);
 }
@@ -137,7 +137,6 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
 
   List<({int id, PageRouteInfo route, TopNavRoute nav})> get _navTabs => bitwindowNavTabs(
     drivechain: _confProvider.drivechainFeaturesAvailable,
-    mining: hasMiningTab(),
     onSidechains: _openSidechainsTab,
   );
 
@@ -358,13 +357,13 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
         CommandItem(
           label: 'Mine',
           category: 'Work for Bitcoin',
-          onSelected: () => _openMining(MiningPage.miningSubtabLabel),
+          onSelected: () => _openNetwork(MiningPage.miningSubtabLabel),
         ),
       if (hasMiningTab())
         CommandItem(
           label: 'Mining Pools',
           category: 'Work for Bitcoin',
-          onSelected: () => _openMining(MiningPage.poolsSubtabLabel),
+          onSelected: () => _openNetwork(MiningPage.poolsSubtabLabel),
         ),
 
       // This Node
@@ -764,7 +763,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                 PlatformMenuItemGroup(
                   members: [
                     if (hasMiningTab() && (minesHere() || regtestMines()))
-                      PlatformMenuItem(label: 'Mine', onSelected: () => _openMining(MiningPage.miningSubtabLabel)),
+                      PlatformMenuItem(label: 'Mine', onSelected: () => _openNetwork(MiningPage.miningSubtabLabel)),
                     PlatformMenuItem(
                       label: 'Network Statistics',
                       onSelected: () {
@@ -774,7 +773,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                     if (hasMiningTab())
                       PlatformMenuItem(
                         label: 'Mining Pools',
-                        onSelected: () => _openMining(MiningPage.poolsSubtabLabel),
+                        onSelected: () => _openNetwork(MiningPage.poolsSubtabLabel),
                       ),
                     PlatformMenuItem(
                       label: 'Sidechain Activation',
@@ -1154,25 +1153,44 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
 // index-aligned and navigation resolves by logical id, never a fixed literal.
 List<({int id, PageRouteInfo route, TopNavRoute nav})> bitwindowNavTabs({
   required bool drivechain,
-  required bool mining,
   VoidCallback? onSidechains,
 }) => [
-  (id: TabIndices.overview, route: OverviewRoute(), nav: TopNavRoute(label: 'Overview')),
-  (id: TabIndices.wallet, route: WalletRoute(), nav: TopNavRoute(label: 'Wallet')),
+  (
+    id: TabIndices.overview,
+    route: OverviewRoute(),
+    nav: const TopNavRoute(label: 'Overview', icon: SailSVGAsset.house),
+  ),
+  (
+    id: TabIndices.wallet,
+    route: WalletRoute(),
+    nav: const TopNavRoute(label: 'Send/Receive', icon: SailSVGAsset.wallet),
+  ),
   if (drivechain)
     (
       id: TabIndices.sidechains,
       route: SidechainsRoute(),
-      nav: TopNavRoute(label: 'Sidechains', onTap: onSidechains),
+      nav: TopNavRoute(label: 'Sidechains', icon: SailSVGAsset.arrowRightLeft, onTap: onSidechains),
     ),
-  if (mining) (id: TabIndices.mining, route: MiningRoute(), nav: TopNavRoute(label: 'Mining')),
-  (id: TabIndices.learn, route: LearnRoute(), nav: TopNavRoute(label: 'Learn')),
-  (id: TabIndices.console, route: ConsoleRoute(), nav: TopNavRoute(label: 'Console')),
-  (id: TabIndices.chat, route: ChatRoute(), nav: TopNavRoute(label: 'Chat')),
+  (
+    id: TabIndices.network,
+    route: const MiningRoute(),
+    nav: const TopNavRoute(label: 'Network', icon: SailSVGAsset.iconGlobe),
+  ),
+  (
+    id: TabIndices.tools,
+    route: const LearnRoute(),
+    nav: const TopNavRoute(label: 'Tools', icon: SailSVGAsset.iconTools),
+  ),
+  (
+    id: TabIndices.console,
+    route: const ConsoleRoute(),
+    nav: const TopNavRoute(label: 'Console', icon: SailSVGAsset.iconTerminal),
+  ),
+  (id: TabIndices.chat, route: ChatRoute(), nav: const TopNavRoute(label: 'Chat', icon: SailSVGAsset.messageCircle)),
   (
     id: TabIndices.settings,
     route: SettingsRoute(),
-    nav: const TopNavRoute(icon: SailSVGAsset.settings, drawerLabel: 'Settings'),
+    nav: const TopNavRoute(label: 'Settings', icon: SailSVGAsset.settings, drawerFooter: true),
   ),
 ];
 
