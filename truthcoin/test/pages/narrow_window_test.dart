@@ -27,6 +27,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
+    await loadSailFonts();
     final mockRpc = TestTruthcoinRPC();
     mockRpc.marketListResponse = TestData.sampleMarketList;
     mockRpc.marketGetResponse = TestData.sampleMarketDetail;

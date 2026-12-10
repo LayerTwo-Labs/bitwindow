@@ -38,6 +38,7 @@ void main() {
   late TestTruthcoinRPC mockRpc;
 
   setUpAll(() async {
+    await loadSailFonts();
     mockRpc = TestTruthcoinRPC();
     mockRpc.slotListResponse = TestData.sampleSlotList;
     mockRpc.openPeriodsResponse = _periods;
@@ -98,6 +99,15 @@ void main() {
       expect(find.text('Preview'), findsOneWidget);
       expect(find.text('Cost'), findsOneWidget);
       expect(find.text('What happens next'), findsOneWidget);
+    });
+
+    testWidgets('the cost shows the fee rate and a total before the network fee', (WidgetTester tester) async {
+      await tester.pumpSailPage(const MarketCreationPage());
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 sat/byte'), findsOneWidget);
+      expect(find.text('Total before network fee'), findsOneWidget);
+      expect(find.text('Total'), findsNothing);
     });
 
     testWidgets('shows the create button', (WidgetTester tester) async {
@@ -327,7 +337,7 @@ void main() {
       model.newDecisions.last.header.text = _blockTimeHeader;
 
       expect(model.listingFeeSats, 27);
-      expect(model.totalCostSats, 100000 + 27 + 1000);
+      expect(model.totalCostSats, 100000 + 27);
 
       model.dispose();
     });
@@ -466,7 +476,7 @@ void main() {
       final model = MarketCreationViewModel()..liquidityController.text = '250000';
 
       expect(model.subsidySats, 250000);
-      expect(model.totalCostSats, 251000);
+      expect(model.totalCostSats, 250000);
 
       model.dispose();
     });
@@ -525,7 +535,7 @@ void main() {
 
       expect(model.liquidityPreview, null);
       expect(model.subsidySats, 300000);
-      expect(model.totalCostSats, 301000);
+      expect(model.totalCostSats, 300000);
 
       model.dispose();
     });

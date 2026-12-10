@@ -19,7 +19,6 @@ const double _twoColumnWidth = 900;
 
 /// From this width the decisions get their own column.
 const double _threeColumnWidth = 1300;
-const int _networkFeeSats = 1000;
 
 @RoutePage()
 class MarketCreationPage extends StatelessWidget {
@@ -662,11 +661,11 @@ class _PreviewCard extends StatelessWidget {
                 SailDetailLine(
                   wrap: true,
                   label: 'Network fee',
-                  value: formatter.formatSats(_networkFeeSats),
+                  value: model.networkFeeRate,
                 ),
                 SailDetailLine(
                   wrap: true,
-                  label: 'Total',
+                  label: 'Total before network fee',
                   value: model.totalCostSats == null ? '—' : formatter.formatSats(model.totalCostSats!),
                 ),
               ],
@@ -724,6 +723,7 @@ class _PreviewCard extends StatelessWidget {
 class MarketCreationViewModel extends BaseViewModel {
   final MarketProvider _marketProvider = GetIt.I.get<MarketProvider>();
   final VotingProvider _votingProvider = GetIt.I.get<VotingProvider>();
+  final TruthcoinRPC _rpc = GetIt.I.get<TruthcoinRPC>();
 
   final TextEditingController titleController = TextEditingController();
   final TextEditingController descriptionController = TextEditingController();
@@ -896,9 +896,11 @@ class MarketCreationViewModel extends BaseViewModel {
     return liquidityPreview?.initialLiquiditySats;
   }
 
+  String get networkFeeRate => '${_rpc.feeRateSatPerByte} sat/byte';
+
   int? get totalCostSats {
     final subsidy = subsidySats;
-    return subsidy == null ? null : subsidy + listingFeeSats + _networkFeeSats;
+    return subsidy == null ? null : subsidy + listingFeeSats;
   }
 
   /// Outcomes of the market: the product of the outcomes of each dimension.

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -11,6 +12,21 @@ import 'package:truthcoin/providers/voting_provider.dart';
 
 import 'mocks/mock_truthcoin_rpc.dart';
 import 'mocks/storage_mock.dart';
+
+/// Loads the real sail_ui fonts, so text widths match the app and not the Ahem test font.
+Future<void> loadSailFonts() async {
+  for (final (family, file) in [
+    (SailFonts.inter, 'Inter'),
+    (SailFonts.specialGothic, 'SpecialGothic'),
+    (SailFonts.mono, 'IBMPlexMono'),
+  ]) {
+    final loader = FontLoader(family);
+    for (final weight in ['Regular', 'Medium', 'Bold']) {
+      loader.addFont(rootBundle.load('packages/sail_ui/assets/fonts/$file-$weight.ttf'));
+    }
+    await loader.load();
+  }
+}
 
 Future<void> _setDeviceSize() async {
   final TestWidgetsFlutterBinding binding = TestWidgetsFlutterBinding.ensureInitialized();

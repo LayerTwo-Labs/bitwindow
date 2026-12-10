@@ -1,7 +1,7 @@
 import 'package:truthcoin/widgets/market_stat_tile.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart'
-    show SailButton, SailRowMenuButton, SailStatList, SailStatRow, SailStyleValues, SailTheme;
+    show SailButton, SailRowMenuButton, SailStatList, SailStatRow, SailStyleValues, SailTextField, SailTheme;
 import 'package:truthcoin/widgets/v2_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -232,6 +232,15 @@ void main() {
 
       mockRpc.marketGetById = {};
       model.dispose();
+    });
+
+    testWidgets('Send Votecoin shows the fee rate, not a fee field', (tester) async {
+      await tester.pumpSailPage(const PortfolioPage());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Network fee'), findsOneWidget);
+      expect(find.text('1 sat/byte'), findsOneWidget);
+      expect(find.byType(SailTextField), findsNWidgets(2));
     });
 
     testWidgets('Send Votecoin sends a decimal amount and no fee', (tester) async {
