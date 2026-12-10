@@ -20,6 +20,10 @@ abstract class SidechainRPC extends RPCConnection {
   Future<dynamic> callRAW(String method, [List<dynamic>? params]);
 
   Future<List<CoreTransaction>> listTransactions();
+
+  /// False when the node has no wallet history, so [listTransactions] is empty or throws.
+  bool get listsTransactions => true;
+
   List<String> getMethods();
 
   Future<String> getDepositAddress();

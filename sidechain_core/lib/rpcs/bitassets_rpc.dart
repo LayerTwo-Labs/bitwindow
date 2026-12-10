@@ -13,6 +13,9 @@ abstract class BitAssetsRPC extends SidechainRPC {
   BitAssetsRPC({required super.binaryType});
 
   @override
+  bool get listsTransactions => false;
+
+  @override
   bool get listsSpentOutputs => false;
 
   /// Get balance in sats

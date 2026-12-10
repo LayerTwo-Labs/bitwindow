@@ -22,6 +22,9 @@ import 'package:sidechain_core/models/core_transaction.dart';
 abstract class TruthcoinRPC extends SidechainRPC {
   TruthcoinRPC({required super.binaryType});
 
+  @override
+  bool get listsTransactions => false;
+
   /// Get total sidechain wealth in BTC
   Future<double> getSidechainWealth();
 

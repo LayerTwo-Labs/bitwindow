@@ -23,6 +23,9 @@ import 'package:sidechain_core/models/core_transaction.dart';
 abstract class BitnamesRPC extends SidechainRPC {
   BitnamesRPC({required super.binaryType});
 
+  @override
+  bool get listsTransactions => false;
+
   /// Get balance in sats
   Future<BalanceResponse> getBalance();
 
