@@ -92,6 +92,8 @@ type SidechainConfSpec struct {
 	// boot, and a port it does not share with BinaryConfig.Port hides it from
 	// the health check.
 	CliArgKeys []string
+	// RegtestArgs are extra flags the daemon gets on regtest.
+	RegtestArgs []string
 	// EnforcerArg is the daemon flag for its mainchain URL or host.
 	EnforcerArg string
 	// PortStyle names the second endpoint the daemon binds, next to its RPC
@@ -367,6 +369,9 @@ func (m *SidechainConfManager) GetCliArgs() []string {
 	if m.BitcoinConf != nil {
 		if name := CusfNetworkName(m.BitcoinConf.Network, ECashNetworkID()); name != "" {
 			args = append(args, fmt.Sprintf("%s=%s", CliNetworkFlag, name))
+		}
+		if m.BitcoinConf.Network == NetworkRegtest {
+			args = append(args, m.Spec.RegtestArgs...)
 		}
 	}
 
@@ -717,6 +722,7 @@ var KnownSidechainSpecs = map[string]SidechainConfSpec{
 		ConfigFilename:    "truthcoin.conf",
 		BasePort:          6013,
 		CliArgKeys:        []string{"net-addr", "mainchain-grpc-url"},
+		RegtestArgs:       []string{"--decision-config-testing=20"},
 		PortStyle:         "grpc",
 		RPCKey:            "rpc-addr",
 		PrivateRPCKey:     "private-rpc-addr",
