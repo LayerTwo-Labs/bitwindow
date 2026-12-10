@@ -305,7 +305,8 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
   }
 
   Future<void> executePegOut(BuildContext context) async {
-    if (pegAmount == null) {
+    final amount = pegAmount;
+    if (amount == null) {
       withdrawError = 'Invalid amount or fees not calculated';
       notifyListeners();
       log.e('Invalid peg out parameters');
@@ -326,6 +327,7 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
         notifyListeners();
       }
     }
+    final sideFee = sidechainFee!;
 
     final address = bitcoinAddressController.text.trim();
     if (address.isEmpty) {
@@ -344,8 +346,8 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
       context: context,
       builder: (context) => ConfirmWithdrawalDialog(
         address: address,
-        amount: pegAmount!,
-        sidechainFee: sidechainFee!,
+        amount: amount,
+        sidechainFee: sideFee,
         mainchainFee: mainFee,
       ),
     );
@@ -358,8 +360,8 @@ class ParentChainTabViewModel extends BaseViewModel with ChangeTrackingMixin {
     try {
       final withdrawalTxid = await _rpc.withdraw(
         address,
-        btcToSatoshi(pegAmount!),
-        btcToSatoshi(sidechainFee!),
+        btcToSatoshi(amount),
+        btcToSatoshi(sideFee),
         btcToSatoshi(mainFee),
       );
 
