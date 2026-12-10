@@ -179,14 +179,15 @@ void main() {
     final hide = tester.getRect(find.widgetWithText(SailButton, 'Hide frozen (0)'));
     final clear = tester.getRect(find.widgetWithText(SailButton, 'Clear'));
     final coinsCard = tester.getRect(find.ancestor(of: find.text('Hide frozen (0)'), matching: find.byType(SailCard)));
-    expect(hide.left, closeTo(coinsCard.left + 17, 1));
-    expect(clear.right, closeTo(coinsCard.right - 17, 1));
+    final pad = SailTheme.of(tester.element(slider)).chrome.density.cardPadding;
+    expect(hide.left, closeTo(coinsCard.left + pad, 1));
+    expect(clear.right, closeTo(coinsCard.right - pad, 1));
     expect(find.byType(SailCheckbox), findsNWidgets(3), reason: 'one per coin, none in the card head');
     final runs = tester.getRect(find.text('Consolidation runs'));
     expect(runs.top, greaterThan(coins.bottom));
     expect(plan.top, greaterThan(runs.bottom));
     final card = tester.getRect(find.ancestor(of: slider, matching: find.byType(SailCard)).first);
-    expect(tester.getSize(slider).width, closeTo(card.width - 32 - 2, 2));
+    expect(tester.getSize(slider).width, closeTo(card.width - 2 * pad, 1));
   });
 
   testWidgets('on a phone each run is a two-line row with Show at the right', (tester) async {

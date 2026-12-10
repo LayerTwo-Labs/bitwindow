@@ -912,6 +912,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                         ? TopNavDrawer(routes: [for (final t in _navTabs) t.nav], menus: phoneMenus(_cachedMenuList!))
                         : null,
                     appBar: TopNav(
+                      height: SailTheme.of(context).chrome.density.topNavHeight,
                       locked: _homepageProvider.editing,
                       leadingWidget: _isWalletSwitching
                           ? Row(

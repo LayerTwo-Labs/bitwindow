@@ -407,6 +407,7 @@ class _SidechainHomePageState extends State<SidechainHomePage> with WidgetsBindi
                     return SailScaffold(
                       backgroundColor: theme.colors.background,
                       appBar: TopNav(
+                        height: SailTheme.of(context).chrome.density.topNavHeight,
                         locked: model.editingHomepage,
                         routes: shellTopNavRoutes(module, tabsRouter.setActiveIndex),
                         endWidget: SailRow(

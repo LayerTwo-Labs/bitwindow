@@ -127,7 +127,8 @@ void main() {
     final random = tester.getRect(find.widgetWithText(SailButton, 'Random'));
     final copy = tester.getRect(find.widgetWithText(SailButton, 'Copy').first);
     final card = tester.getRect(find.byType(SailCard).first);
-    expect(field.width, closeTo(card.width - 32 - 2, 2));
+    final cardPadding = SailTheme.of(tester.element(find.byType(SailCard).first)).chrome.density.cardPadding;
+    expect(field.width, closeTo(card.width - 2 * cardPadding - 2, 2));
     expect(random.bottom, lessThan(field.top));
     expect(tester.getRect(find.widgetWithText(SailButton, 'Use Wallet')).left, closeTo(field.left, 1));
     expect(copy.top, greaterThan(field.bottom));

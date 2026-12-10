@@ -304,7 +304,11 @@ void main() {
     final button = find.descendant(of: _addressCard(), matching: find.widgetWithText(SailButton, 'New address'));
     expect(button, findsOneWidget);
     expect(find.text('Generate new address'), findsNothing);
-    expect(tester.getSize(button).width, tester.getSize(_addressField()).width + tester.getSize(_qr()).width + 40);
+    // The button spans from the address field's left edge to the QR card's right edge, whatever the theme's gaps and padding.
+    final qrCard = tester.getRect(find.ancestor(of: _qr(), matching: find.byType(SailCard)).first);
+    final buttonRect = tester.getRect(button);
+    expect(buttonRect.left, tester.getRect(_addressField()).left);
+    expect(buttonRect.right, qrCard.right);
 
     await tester.tap(button);
     await tester.pump();

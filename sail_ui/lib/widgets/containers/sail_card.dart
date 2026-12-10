@@ -181,10 +181,10 @@ class SailCard extends StatelessWidget {
                     Padding(
                       padding: padding
                           ? EdgeInsets.only(
-                              top: inSeparateWindow ? SailStyleValues.padding32 : SailStyleValues.padding16,
-                              left: SailStyleValues.padding16,
-                              right: SailStyleValues.padding16,
-                              bottom: (bottomPadding ? SailStyleValues.padding16 : 0) + bottomInset,
+                              top: inSeparateWindow ? SailStyleValues.padding32 : theme.chrome.density.cardPadding,
+                              left: theme.chrome.density.cardPadding,
+                              right: theme.chrome.density.cardPadding,
+                              bottom: (bottomPadding ? theme.chrome.density.cardPadding : 0) + bottomInset,
                             )
                           : EdgeInsets.only(bottom: bottomInset),
                       child: Column(

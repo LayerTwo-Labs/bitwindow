@@ -24,6 +24,10 @@ Future<void> _pump(WidgetTester tester, {required bool phone}) async {
   await tester.pump();
 }
 
+/// The active theme's card inset (16 in v2, denser in Classic).
+double _cardPad(WidgetTester tester) =>
+    SailTheme.of(tester.element(find.byType(SailCard).first)).chrome.density.cardPadding;
+
 void main() {
   setUpAll(loadBundledFonts);
 
@@ -62,7 +66,7 @@ void main() {
     final create = tester.getRect(find.widgetWithText(SailButton, 'Create Transaction'));
     final psbt = tester.getRect(find.widgetWithText(SailButton, 'Import PSBT'));
     final combine = tester.getRect(find.widgetWithText(SailButton, 'Combine & Broadcast'));
-    expect(create.width, closeTo(card.width - 32 - 2, 2));
+    expect(create.width, closeTo(card.width - 2 * _cardPad(tester) - 2, 2));
     expect(psbt.top, greaterThan(create.bottom));
     expect(combine.center.dy, closeTo(psbt.center.dy, 1));
     expect(combine.right, closeTo(create.right, 1));

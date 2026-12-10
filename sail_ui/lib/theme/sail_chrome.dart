@@ -27,6 +27,74 @@ class SailBevel {
   );
 }
 
+/// Spacing and sizes of the shared widgets. The defaults are the roomy look.
+class SailDensity {
+  /// Scales the gaps of SailRow, SailColumn and SailSpacing.
+  final double spacingScale;
+  final double pagePadding;
+  final double cardPadding;
+  final bool cardShadow;
+
+  /// Small bold card titles instead of large ones.
+  final bool smallTitles;
+  final double tableRowHeight;
+  final double tableCellPadding;
+
+  /// Vertical padding of a table header. null keeps the style default.
+  final double? tableHeaderPadding;
+
+  /// Padding of a text button. null keeps the default.
+  final EdgeInsets? buttonPadding;
+
+  /// Gap between homepage widgets. null keeps the style default.
+  final double? homepageGap;
+  final double menuBarHeight;
+  final EdgeInsets menuButtonPadding;
+  final double topNavHeight;
+  final double topNavSpacing;
+  final double topNavFontSize;
+  final double statusBarHeight;
+
+  const SailDensity({
+    this.spacingScale = 1,
+    this.pagePadding = 12,
+    this.cardPadding = 16,
+    this.cardShadow = true,
+    this.smallTitles = false,
+    this.tableRowHeight = 40,
+    this.tableCellPadding = 12,
+    this.tableHeaderPadding,
+    this.buttonPadding,
+    this.homepageGap,
+    this.menuBarHeight = 40,
+    this.menuButtonPadding = const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    this.topNavHeight = 53,
+    this.topNavSpacing = 30,
+    this.topNavFontSize = 13,
+    this.statusBarHeight = 36,
+  });
+
+  /// Dense, like a classic desktop app.
+  static const compact = SailDensity(
+    spacingScale: 0.5,
+    pagePadding: 4,
+    cardPadding: 6,
+    cardShadow: false,
+    smallTitles: true,
+    tableRowHeight: 22,
+    tableCellPadding: 4,
+    tableHeaderPadding: 2,
+    buttonPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    homepageGap: 4,
+    menuBarHeight: 26,
+    menuButtonPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    topNavHeight: 40,
+    topNavSpacing: 18,
+    topNavFontSize: 16,
+    statusBarHeight: 22,
+  );
+}
+
 /// Per-theme visual chrome consumed by sail_ui components alongside [SailColor].
 /// A bundle's chrome is what makes "the same SailButton" render rounded-and-flat
 /// in the sail theme but raised-and-square in win95 — components read these
@@ -71,6 +139,17 @@ class SailChrome {
   /// Flat controls: buttons with no 3D layer, a 30x18 switch with no border, and a primary checkbox.
   final bool flatControls;
 
+  /// A 1px border on filled buttons.
+  final bool borderedButtons;
+
+  /// The colour of the line under the active top nav tab. null is orange.
+  final Color? navIndicator;
+
+  final SailDensity density;
+
+  /// The fill of a selected table row. null is the form field colour.
+  final Color? tableSelection;
+
   const SailChrome({
     required this.radius,
     required this.radiusSmall,
@@ -84,6 +163,10 @@ class SailChrome {
     this.tooltipBackground,
     this.terminalStyle = false,
     this.flatControls = false,
+    this.borderedButtons = false,
+    this.navIndicator,
+    this.density = const SailDensity(),
+    this.tableSelection,
     this.sansFamily = SailFonts.inter,
     this.sansName = 'Inter',
     this.tableFontFeatures,

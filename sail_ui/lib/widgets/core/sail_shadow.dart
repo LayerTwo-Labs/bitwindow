@@ -15,11 +15,10 @@ class SailShadow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (shadowSize == ShadowSize.none) {
+    final theme = SailTheme.of(context);
+    if (shadowSize == ShadowSize.none || !theme.chrome.density.cardShadow) {
       return child;
     }
-
-    final theme = SailTheme.of(context);
 
     return Stack(
       children: [

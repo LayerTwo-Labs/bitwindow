@@ -80,7 +80,9 @@ final _deposit = walletpb.WalletTransaction(
 );
 
 Future<void> _pumpTable(WidgetTester tester, _Overview model, {bool settle = true}) async {
+  // Rows tall enough for a second line.
   await tester.pumpSailPage(
+    style: SailThemeStyle.bitwindowV2,
     Align(
       alignment: Alignment.topLeft,
       child: SizedBox(

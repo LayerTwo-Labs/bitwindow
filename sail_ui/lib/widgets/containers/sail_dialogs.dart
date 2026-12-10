@@ -390,11 +390,18 @@ class CardHeader extends StatelessWidget {
         SailRow(
           spacing: SailStyleValues.padding04,
           children: [
-            Flexible(child: SailText.primary16(title, bold: true)),
+            Flexible(
+              child: theme.chrome.density.smallTitles
+                  ? SailText.primary13(title, bold: true)
+                  : SailText.primary16(title, bold: true),
+            ),
             if (titleTooltip != null) SailInfoIcon(title: title, message: titleTooltip!),
           ],
         ),
-        if (headerValue != null) SailText.primary22(headerValue!, bold: true),
+        if (headerValue != null)
+          theme.chrome.density.smallTitles
+              ? SailText.primary15(headerValue!, bold: true)
+              : SailText.primary22(headerValue!, bold: true),
         if (error != null || subtitle != null)
           SailText.primary13(
             error ?? subtitle!,

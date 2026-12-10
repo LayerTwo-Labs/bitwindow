@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:sail_ui/sail_ui.dart';
 
 class SailSpacing extends StatelessWidget {
   final double spacing;
@@ -6,6 +7,6 @@ class SailSpacing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox.square(dimension: spacing);
+    return SizedBox.square(dimension: spacing * SailTheme.of(context).chrome.density.spacingScale);
   }
 }

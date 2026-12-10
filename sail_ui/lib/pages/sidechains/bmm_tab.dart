@@ -704,7 +704,9 @@ class _DotCell extends StatelessWidget {
 }
 
 /// Height a bordered table takes: its header, plus one line per row.
-double tableFrameHeight(int rows) => rows == 0 ? 100 : (rows * 40) + 42;
+double tableFrameHeight(int rows, [SailDensity density = const SailDensity()]) => rows == 0
+    ? 100
+    : rows * density.tableRowHeight + (density.tableHeaderPadding == null ? 42 : 2 * density.tableHeaderPadding! + 18);
 
 SailMenuItem _explorerItem(String label, String url) =>
     SailMenuItem(onSelected: () => unawaited(openUrl(Uri.parse(url))), child: SailText.primary13(label));
@@ -789,7 +791,10 @@ class _BidsOnNextBlock extends StatelessWidget {
               'Every bid for slot ${viewModel.slot} in the mainchain mempool, highest first. '
               'Updates as bids arrive.',
         ),
-        if (fill) Expanded(child: table) else _TableFrame(height: tableFrameHeight(bids.length), child: table),
+        if (fill)
+          Expanded(child: table)
+        else
+          _TableFrame(height: tableFrameHeight(bids.length, SailTheme.of(context).chrome.density), child: table),
       ],
     );
   }
@@ -949,7 +954,9 @@ class _HistoricBids extends StatelessWidget {
           Expanded(child: table)
         else
           _TableFrame(
-            height: phone ? tableFrameHeight(rows.length).clamp(100, 362) : tableFrameHeight(rows.length),
+            height: phone
+                ? tableFrameHeight(rows.length, SailTheme.of(context).chrome.density).clamp(100, 362)
+                : tableFrameHeight(rows.length, SailTheme.of(context).chrome.density),
             child: table,
           ),
       ],
@@ -1174,7 +1181,7 @@ class BMMViewModel extends BaseViewModel {
               ),
               Container(
                 width: double.infinity,
-                height: tableFrameHeight(bids.length),
+                height: tableFrameHeight(bids.length, SailTheme.of(context).chrome.density),
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(color: colors.formField, borderRadius: SailTheme.of(context).chrome.radius),
                 child: SailTable(

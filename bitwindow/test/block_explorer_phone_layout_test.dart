@@ -87,7 +87,8 @@ void main() {
     final field = tester.getRect(find.byType(SailTextField));
     final search = tester.getRect(find.widgetWithText(SailButton, 'Search'));
     final load = tester.getRect(find.widgetWithText(SailButton, 'Load transaction'));
-    expect(field.width, closeTo(card.width - 32 - 2, 2));
+    final cardPadding = SailTheme.of(tester.element(find.byType(SailCard).first)).chrome.density.cardPadding;
+    expect(field.width, closeTo(card.width - 2 * cardPadding - 2, 2));
     expect(search.top, greaterThan(field.bottom));
     expect(search.left, closeTo(field.left, 1));
     expect(load.center.dy, closeTo(search.center.dy, 1));
