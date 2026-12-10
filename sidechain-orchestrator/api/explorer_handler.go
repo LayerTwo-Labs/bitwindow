@@ -120,7 +120,7 @@ func (h *ExplorerHandler) sourceFor(chain string) (source, error) {
 	if cfg.Slot >= 0 && cfg.Slot <= 255 {
 		out.slot = uint32(cfg.Slot)
 	}
-	node, err := sidechainNode(cfg, network)
+	node, err := sidechainNode(cfg, network, h.orch.CoreSidechainWallet(cfg))
 	if err != nil {
 		return source{}, connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 	}

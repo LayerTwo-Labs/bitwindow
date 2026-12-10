@@ -289,6 +289,10 @@ type Orchestrator struct {
 	remoteUpstream      string
 	// refusedRuns holds, per sidechain, the run whose seed refusal is handled.
 	refusedRuns sync.Map
+	// coreSidechainWallets holds, per Core derived sidechain, a coreSidechainWallet.
+	coreSidechainWallets sync.Map
+	// coreWalletMu serializes the wallet loads of the Core derived sidechains.
+	coreWalletMu sync.Mutex
 
 	// stopBinary is the Stop primitive used by SetCoreVariant. Production wires
 	// this to o.Stop; tests override it to inject force/graceful failures.
@@ -1303,35 +1307,6 @@ func (o *Orchestrator) injectSidechainStarter(config BinaryConfig, opts *StartOp
 	return nil
 }
 
-// ensureCoreSidechainWallet gives a Core derived sidechain the wallet its slot
-// starter describes, which is what the CUSF chains get from the seed flag. The
-// node must be accepting RPC; Core creates no wallet on its own, so without
-// this every wallet call answers "no wallet is loaded".
-func (o *Orchestrator) ensureCoreSidechainWallet(ctx context.Context, cfg BinaryConfig) error {
-	if !cfg.IsBitcoinCore || cfg.ChainLayer != 2 || cfg.Slot <= 0 || o.WalletSvc == nil {
-		return nil
-	}
-	mnemonic, err := o.WalletSvc.GetOrDeriveSidechainStarter(cfg.Slot, cfg.DisplayName)
-	if err != nil {
-		return fmt.Errorf("sidechain starter: %w", err)
-	}
-	dirs, ok := config.DirConfigByName(cfg.Name)
-	if !ok {
-		return fmt.Errorf("no directory config for %s", cfg.Name)
-	}
-	cookiePath := filepath.Join(dirs.DatadirNetwork(config.Network(o.CurrentNetwork()), ""), ".cookie")
-	netParams := o.NetParams.Resolve()
-	user, password, err := config.ReadCookieFile(cookiePath)
-	if err != nil {
-		return err
-	}
-	rpc := wallet.NewCoreRPCClient(wallet.StaticCoreEndpoint(cfg.RPCHost(), cfg.Port, user, password))
-
-	return wallet.EnsureCoreWalletFromMnemonic(
-		ctx, rpc, o.log, sidechain.CoreWalletName, mnemonic, netParams,
-	)
-}
-
 // EstimateFee is what a transaction pays per vByte to enter the next block. It
 // is the floor a BMM bid opens at, because a miner leaves a cheaper bid in the
 // mempool and the engine raises only against a competitor.
@@ -1491,7 +1466,7 @@ func (o *Orchestrator) appendSidechainArgs(ctx context.Context, cfg BinaryConfig
 	if cfg.ChainLayer != 2 {
 		return nil
 	}
-	node, err := nodes.New(cfg.Name, cfg.RPCHost(), cfg.Port, cfg.IsBitcoinCore, config.NetworkFromString(o.CurrentNetwork()))
+	node, err := o.SidechainNode(cfg, config.NetworkFromString(o.CurrentNetwork()))
 	if err != nil {
 		return err
 	}
@@ -1527,7 +1502,7 @@ func (o *Orchestrator) SeededNodes() ([]engines.SeededNode, error) {
 		if seed == "" {
 			continue
 		}
-		node, err := nodes.New(cfg.Name, cfg.RPCHost(), cfg.Port, cfg.IsBitcoinCore, network)
+		node, err := o.SidechainNode(cfg, network)
 		if err != nil {
 			return nil, err
 		}
@@ -2309,6 +2284,10 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 			if _, err := o.process.StartWithOptions(restartCtx, config, targetArgs, targetEnv, procOpts); err != nil {
 				return err
 			}
+			if isCoreSidechain(config) {
+				o.loadCoreSidechainWalletWhenUp(config, targetMon)
+				return nil
+			}
 			// The old arguments name the old seed, and a wallet change while the
 			// daemon was down found it stopped.
 			loaded, err := o.LoadedSidechainWallet(config)
@@ -2739,7 +2718,7 @@ func (o *Orchestrator) callBitcoindStopRPC() error {
 }
 
 func (o *Orchestrator) callSidechainStopRPC(cfg BinaryConfig) error {
-	node, err := nodes.New(cfg.Name, cfg.RPCHost(), cfg.Port, cfg.IsBitcoinCore, config.Network(o.CurrentNetwork()))
+	node, err := o.SidechainNode(cfg, config.Network(o.CurrentNetwork()))
 	if err != nil {
 		return fmt.Errorf("%s RPC stop: %w: %w", cfg.Name, errNoStopClient, err)
 	}
@@ -3781,7 +3760,7 @@ func (c *sidechainSyncConnection) Fetch(ctx context.Context) (*ChainSyncResult, 
 	}
 	// A Core fork reports no mainchain sync of its own.
 	if cfg.IsBitcoinCore {
-		node, err := nodes.New(cfg.Name, cfg.RPCHost(), cfg.Port, true, config.Network(c.o.CurrentNetwork()))
+		node, err := c.o.SidechainNode(cfg, config.Network(c.o.CurrentNetwork()))
 		if err != nil {
 			return nil, err
 		}

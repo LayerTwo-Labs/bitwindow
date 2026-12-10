@@ -22,9 +22,9 @@ type Client struct {
 }
 
 // NewClient creates a client pointed at host:port. cookiePath is the node's
-// .cookie.
-func NewClient(host string, port int, cookiePath string) *Client {
-	return &Client{Client: corenode.New("bbc", host, port, cookiePath)}
+// .cookie, and wallet names the Core wallet that wallet RPCs go to.
+func NewClient(host string, port int, cookiePath string, wallet func() string) *Client {
+	return &Client{Client: corenode.New("bbc", host, port, cookiePath, wallet)}
 }
 
 // SidechainInfo is the node's view of its link to the mainchain.

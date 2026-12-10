@@ -678,7 +678,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 				continue
 			}
 			cookie := filepath.Join(dirs.DatadirNetwork(config.Network(orch.Network), ""), ".cookie")
-			h := bbcsvc.NewHandler(bbcsvc.NewClient(cfg.RPCHost(), cfg.Port, cookie))
+			h := bbcsvc.NewHandler(bbcsvc.NewClient(cfg.RPCHost(), cfg.Port, cookie, func() string { return orch.CoreSidechainWallet(cfg) }))
 			bbcrpc.RegisterBbcServiceHandler(sidechainServer, h)
 			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")
 		}

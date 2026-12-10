@@ -98,7 +98,6 @@ type WithdrawalNode interface {
 	GetLatestFailedWithdrawalBundleHeight(ctx context.Context) (int64, error)
 }
 
-// CoreWalletName is the wallet a Bitcoin Core derived sidechain loads. Core
-// creates none on its own, so the orchestrator seeds this one from the chain's
-// slot starter and every wallet RPC is scoped to it.
+// CoreWalletName is the Core wallet of the starter wallet on a Bitcoin Core
+// derived sidechain. Each other wallet gets CoreWalletName-<wallet id>.
 const CoreWalletName = "orchestrator"

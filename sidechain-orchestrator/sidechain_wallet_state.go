@@ -280,13 +280,15 @@ func refusedSeed(run *ManagedProcess) bool {
 	})
 }
 
-// LoadedSidechainWallet names the wallet whose wallet.mdb a sidechain holds.
-// Empty for a sidechain that never started with a wallet.
+// LoadedSidechainWallet names the wallet whose wallet.mdb or Core wallet a
+// sidechain holds. Empty for a sidechain that never started with a wallet.
 func (o *Orchestrator) LoadedSidechainWallet(cfg BinaryConfig) (string, error) {
-	// A Core derived sidechain keeps its wallet in Core, made from the starter
-	// wallet.
-	if cfg.ChainLayer == 2 && cfg.IsBitcoinCore && o.WalletSvc != nil {
-		return o.WalletSvc.StarterWalletID(), nil
+	if isCoreSidechain(cfg) {
+		loaded, ok := o.loadedCoreSidechainWallet(cfg)
+		if !ok {
+			return "", nil
+		}
+		return loaded.walletID, nil
 	}
 	dir, _, ok := o.sidechainWalletDir(cfg)
 	if !ok {
@@ -318,8 +320,9 @@ func (o *Orchestrator) HasExternalWallet(cfg BinaryConfig) bool {
 	return found
 }
 
-// ReloadSidechainWallets restarts each running sidechain that holds another
-// wallet than the one the sidechains load.
+// ReloadSidechainWallets gives each running sidechain that holds another
+// wallet the one the sidechains load: a restart for a wallet file, a load for
+// a Core wallet.
 func (o *Orchestrator) ReloadSidechainWallets(ctx context.Context) error {
 	if o.WalletSvc == nil {
 		return nil
@@ -331,6 +334,10 @@ func (o *Orchestrator) ReloadSidechainWallets(ctx context.Context) error {
 	if walletID == "" {
 		return nil
 	}
+	return errors.Join(o.restartSidechainsWithAnotherWallet(ctx, walletID), o.reloadCoreSidechainWallets(ctx, walletID))
+}
+
+func (o *Orchestrator) restartSidechainsWithAnotherWallet(ctx context.Context, walletID string) error {
 	stale, err := o.sidechainsWithAnotherWallet(walletID)
 	if err != nil {
 		return err

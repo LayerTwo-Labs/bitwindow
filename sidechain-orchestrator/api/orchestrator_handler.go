@@ -814,7 +814,7 @@ func (h *Handler) fetchSidechainBalance(ctx context.Context, cfg orchestrator.Bi
 		return confirmed, pending, nil
 	}
 
-	node, err := sidechainNode(cfg, config.NetworkFromString(h.orch.CurrentNetwork()))
+	node, err := sidechainNode(cfg, config.NetworkFromString(h.orch.CurrentNetwork()), h.orch.CoreSidechainWallet(cfg))
 	if err != nil {
 		return 0, 0, err
 	}
@@ -832,7 +832,7 @@ func (h *Handler) mempoolDelta(ctx context.Context, cfg orchestrator.BinaryConfi
 	if cfg.IsBitcoinCore {
 		return sidechain.MempoolDelta{}, nil
 	}
-	node, err := sidechainNode(cfg, config.NetworkFromString(h.orch.CurrentNetwork()))
+	node, err := sidechainNode(cfg, config.NetworkFromString(h.orch.CurrentNetwork()), h.orch.CoreSidechainWallet(cfg))
 	if err != nil {
 		return sidechain.MempoolDelta{}, fmt.Errorf("mempool delta of %s: %w", cfg.Name, err)
 	}

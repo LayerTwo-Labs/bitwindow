@@ -9,7 +9,6 @@ import (
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/sidechain"
-	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/sidechain/nodes"
 	"github.com/samber/lo"
 )
 
@@ -217,7 +216,7 @@ func (o *Orchestrator) SetNodeMode(ctx context.Context, mode NodeMode) error {
 // runs in, from the command line of a running daemon.
 func (o *Orchestrator) dropModeArgs(cfg BinaryConfig, args []string) ([]string, error) {
 	flags := []string{"--mainchain-grpc-url", "--mainchain-grpc-host", "--mainchain-grpc-port", "--mnemonic-seed-phrase-path"}
-	node, err := nodes.New(cfg.Name, cfg.RPCHost(), cfg.Port, cfg.IsBitcoinCore, config.Network(o.CurrentNetwork()))
+	node, err := o.SidechainNode(cfg, config.Network(o.CurrentNetwork()))
 	if err != nil {
 		return nil, err
 	}

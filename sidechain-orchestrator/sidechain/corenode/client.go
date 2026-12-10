@@ -12,6 +12,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
@@ -26,6 +27,7 @@ type Client struct {
 	name       string
 	baseURL    string
 	cookiePath string
+	wallet     func() string
 	http       *http.Client
 	// timeout is the deadline one method gets. http.Client.Timeout would cap
 	// every method at the shortest of them.
@@ -34,12 +36,14 @@ type Client struct {
 
 // New creates a client pointed at host:port. name prefixes an RPC error, so a
 // log names the chain that failed. cookiePath is the node's .cookie, read on
-// every call because Core rewrites it on each restart.
-func New(name, host string, port int, cookiePath string) *Client {
+// every call because Core rewrites it on each restart. wallet names, on each
+// call, the Core wallet that wallet RPCs go to.
+func New(name, host string, port int, cookiePath string, wallet func() string) *Client {
 	return &Client{
 		name:       name,
 		baseURL:    fmt.Sprintf("http://%s:%d", host, port),
 		cookiePath: cookiePath,
+		wallet:     wallet,
 		http:       &http.Client{},
 		timeout:    rpc.MethodTimeout,
 	}
@@ -84,9 +88,13 @@ func IsMethodNotFound(err error) bool {
 	return errors.As(err, &rpcErr) && rpcErr.Code == -32601
 }
 
-// WalletCall sends one wallet RPC to the wallet the orchestrator seeds.
+// WalletCall sends one wallet RPC to the wallet the client names.
 func (c *Client) WalletCall(ctx context.Context, method string, params any) (json.RawMessage, error) {
-	return c.callAt(ctx, "/wallet/"+sidechain.CoreWalletName, method, params)
+	wallet := c.wallet()
+	if wallet == "" {
+		return nil, fmt.Errorf("%s has no wallet: no wallet holds a seed", c.name)
+	}
+	return c.callAt(ctx, "/wallet/"+url.PathEscape(wallet), method, params)
 }
 
 // Call sends one node RPC to the root endpoint.

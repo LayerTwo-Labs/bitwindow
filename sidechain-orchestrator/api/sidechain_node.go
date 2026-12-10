@@ -9,16 +9,17 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/sidechain/nodes"
 )
 
-// sidechainNode builds the RPC client for a sidechain.
-func sidechainNode(cfg orchestrator.BinaryConfig, network config.Network) (sidechain.Node, error) {
-	return nodes.New(cfg.Name, cfg.RPCHost(), cfg.Port, cfg.IsBitcoinCore, network)
+// sidechainNode builds the RPC client for a sidechain. coreWallet is the Core
+// wallet of a Core derived chain.
+func sidechainNode(cfg orchestrator.BinaryConfig, network config.Network, coreWallet string) (sidechain.Node, error) {
+	return nodes.New(cfg.Name, cfg.RPCHost(), cfg.Port, cfg.IsBitcoinCore, network, coreWallet)
 }
 
 // bmmNode is the same client, for a chain whose blocks the BMM engine produces.
 // A chain that mines its own blocks is refused here rather than deeper down,
 // where the node's own error text says nothing about why.
-func bmmNode(cfg orchestrator.BinaryConfig, network config.Network) (sidechain.BMMNode, error) {
-	node, err := sidechainNode(cfg, network)
+func bmmNode(cfg orchestrator.BinaryConfig, network config.Network, coreWallet string) (sidechain.BMMNode, error) {
+	node, err := sidechainNode(cfg, network, coreWallet)
 	if err != nil {
 		return nil, err
 	}
