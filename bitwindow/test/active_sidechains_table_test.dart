@@ -137,7 +137,7 @@ void main() {
 
     await tester.tap(find.text('Chain D'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
-    expect(find.text('Copy value'), findsOneWidget);
+    expect(find.text('Copy'), findsOneWidget);
     expect(tester.getSize(find.byType(SailMenu)).width, greaterThan(100));
     expect(find.text('Show Chaintip Transaction'), findsNothing);
 

@@ -552,7 +552,7 @@ class _BitwindowAPILive implements BitwindowAPI {
   @override
   Stream<WatchFireplaceStatsResponse> watchFireplaceStats() => _client.watchFireplaceStats(Empty());
 
-  static final _recentCount = Int64(20);
+  static final _recentCount = Int64(50);
 
   @override
   Stream<WatchRecentTransactionsResponse> watchRecentTransactions() =>

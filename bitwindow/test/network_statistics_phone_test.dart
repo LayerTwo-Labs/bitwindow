@@ -129,7 +129,7 @@ void main() {
     expect(find.byKey(const ValueKey('bandwidth-legend-dash')), findsNWidgets(2));
     expect(find.byKey(const ValueKey('bandwidth-legend-dot')), findsNothing);
     final legend = tester.getRect(find.text('Received'));
-    final refresh = tester.getRect(find.text('Auto-refreshing every 5 seconds'));
+    final refresh = tester.getRect(find.text('Auto-refreshing every 5s'));
     expect(refresh.center.dy, closeTo(legend.center.dy, 1));
   });
 }

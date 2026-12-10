@@ -25,6 +25,7 @@ class SailTable extends StatefulWidget {
     this.onRowTap,
     this.onDoubleTap,
     this.contextMenuItems,
+    this.rowMenuButton = true,
     this.rowHasMenu,
     this.cellHeight,
     this.minColumnWidths = const {},
@@ -59,6 +60,9 @@ class SailTable extends StatefulWidget {
   final ValueChanged<String>? onRowTap;
   final void Function(String rowId)? onDoubleTap;
   final List<SailMenuEntity> Function(String rowId)? contextMenuItems;
+
+  /// False leaves [contextMenuItems] to the right click only.
+  final bool rowMenuButton;
 
   /// False hides the "…" of that row, as on a group label row. Null shows it on every row.
   final bool Function(String rowId)? rowHasMenu;
@@ -122,7 +126,10 @@ class _SailTableState extends State<SailTable> {
 
   /// BitWindow v2 ends each row with a "…" that opens the row's context menu.
   bool _menuColumn(BuildContext context) =>
-      widget.contextMenuItems != null && SailTheme.of(context).isBitwindowV2 && !SailStyleValues.phoneLayout(context);
+      widget.contextMenuItems != null &&
+      widget.rowMenuButton &&
+      SailTheme.of(context).isBitwindowV2 &&
+      !SailStyleValues.phoneLayout(context);
 
   List<int>? _visibleColumns(BuildContext context) =>
       widget.phoneColumns != null && SailStyleValues.phoneLayout(context) ? widget.phoneColumns : null;
@@ -1155,7 +1162,7 @@ class _TableRowState extends State<_TableRow> {
             onSelected: () {
               Clipboard.setData(ClipboardData(text: value));
             },
-            child: SailText.primary12('Copy value'),
+            child: SailText.primary12('Copy'),
           ),
           ...?widget.contextMenuItems?.call(rowId),
         ],

@@ -548,13 +548,7 @@ String explorerAge(int unixSeconds) {
   if (age.inMinutes < 1) {
     return 'just now';
   }
-  if (age.inMinutes < 60) {
-    return '${age.inMinutes} ${age.inMinutes == 1 ? 'minute' : 'minutes'} ago';
-  }
-  if (age.inHours < 24) {
-    return '${age.inHours} ${age.inHours == 1 ? 'hour' : 'hours'} ago';
-  }
-  return '${age.inDays} ${age.inDays == 1 ? 'day' : 'days'} ago';
+  return '${compactDuration(age)} ago';
 }
 
 String _shorten(String id) {

@@ -1,11 +1,14 @@
 import 'package:bitwindow/pages/mining/mining_page.dart';
 import 'package:bitwindow/pages/mining/pools_tab.dart';
+import 'package:bitwindow/pages/mining/regtest_mining_tab.dart';
 import 'package:bitwindow/providers/mining_pools_provider.dart';
+import 'package:bitwindow/providers/regtest_mining_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/stratum/v1/stratum.pb.dart';
+import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:sidechain_core/rpcs/orchestrator_stratum_rpc.dart';
 
 import 'mocks/mining_pools_mock.dart';
@@ -240,6 +243,18 @@ void main() {
 
     expect(find.text(MiningPage.miningSubtabLabel), findsNothing);
     expect(find.text('Pools on the network'), findsOneWidget);
+  });
+
+  testWidgets('the Mining page carries the regtest Mining tab on regtest', (tester) async {
+    await _register(network: BitcoinNetwork.BITCOIN_NETWORK_REGTEST);
+    GetIt.I.registerSingleton<EnforcerRPC>(MockEnforcerRPC());
+    GetIt.I.registerSingleton<RegtestMiningProvider>(RegtestMiningProvider(mine: (_, _) async {}));
+    await tester.pumpSailPage(const MiningPage(key: ValueKey('regtest')));
+    await tester.pump();
+
+    expect(find.text(MiningPage.miningSubtabLabel), findsOneWidget);
+    expect(find.byType(RegtestMiningTab), findsOneWidget);
+    expect(find.text('You are in regtest mode, so you are the only miner.'), findsOneWidget);
   });
 
   testWidgets('a row click opens the pool panel with one Mine here', (tester) async {

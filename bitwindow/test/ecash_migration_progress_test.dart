@@ -113,7 +113,7 @@ void main() {
     test('under a minute reads as seconds', () {
       expect(
         migrationElapsedLabel(started.millisecondsSinceEpoch ~/ 1000, now: started.add(const Duration(seconds: 42))),
-        '42 s',
+        '42s',
       );
     });
 
@@ -123,7 +123,7 @@ void main() {
           started.millisecondsSinceEpoch ~/ 1000,
           now: started.add(const Duration(minutes: 14, seconds: 2)),
         ),
-        '14 min 02 s',
+        '14m02s',
       );
     });
 
@@ -133,7 +133,7 @@ void main() {
           started.millisecondsSinceEpoch ~/ 1000,
           now: started.subtract(const Duration(seconds: 5)),
         ),
-        '0 s',
+        '0s',
       );
     });
   });

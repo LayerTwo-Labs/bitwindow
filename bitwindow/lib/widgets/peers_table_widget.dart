@@ -250,17 +250,7 @@ class PeersTable extends StatelessWidget {
     try {
       final int seconds = connectedAt.seconds.toInt();
       final connectedTime = DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
-      final duration = DateTime.now().difference(connectedTime);
-
-      if (duration.inDays > 0) {
-        return '${duration.inDays}d ${duration.inHours % 24}h';
-      } else if (duration.inHours > 0) {
-        return '${duration.inHours}h ${duration.inMinutes % 60}m';
-      } else if (duration.inMinutes > 0) {
-        return '${duration.inMinutes}m';
-      } else {
-        return '${duration.inSeconds}s';
-      }
+      return compactDuration(DateTime.now().difference(connectedTime));
     } catch (e) {
       return '-';
     }

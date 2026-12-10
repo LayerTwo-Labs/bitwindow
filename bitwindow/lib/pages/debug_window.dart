@@ -248,7 +248,9 @@ class _NetworkTabState extends State<NetworkTab> {
               title: 'Block Information',
               details: {
                 'Current Height': _networkStats!.blockHeight.toString(),
-                'Average Block Time': '${_networkStats!.avgBlockTime.toStringAsFixed(1)}s',
+                'Average Block Time': compactDuration(
+                  Duration(milliseconds: (_networkStats!.avgBlockTime * 1000).round()),
+                ),
                 'Difficulty': _networkStats!.difficulty.toStringAsFixed(2),
               },
             ),

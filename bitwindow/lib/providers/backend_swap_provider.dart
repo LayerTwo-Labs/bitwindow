@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:sidechain_core/utils/compact_duration.dart';
 
 /// A step of the backend swap, in the order BitWindow does them.
 enum BackendSwapStep {
@@ -63,7 +64,7 @@ class BackendSwapProvider extends ChangeNotifier {
     if (step == null) {
       return '';
     }
-    return '${step.label} (${seconds}s)';
+    return '${step.label} (${compactDuration(Duration(seconds: seconds))})';
   }
 
   /// Names the step BitWindow starts. Repeat calls for the same step keep the

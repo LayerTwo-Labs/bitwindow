@@ -36,18 +36,11 @@ void main() {
       expect(denialNextExecutionLabel(at(const Duration(seconds: -5)), now), 'now');
     });
 
-    test('rounds seconds up to minutes', () {
-      expect(denialNextExecutionLabel(at(const Duration(seconds: 1)), now), 'in 1 min');
-      expect(denialNextExecutionLabel(at(const Duration(minutes: 14, seconds: 30)), now), 'in 15 min');
-    });
-
-    test('shows hours from one hour', () {
-      expect(denialNextExecutionLabel(at(const Duration(minutes: 59, seconds: 30)), now), 'in 1 hour');
-      expect(denialNextExecutionLabel(at(const Duration(hours: 2, minutes: 10)), now), 'in 2 hours');
-    });
-
-    test('shows days from two days', () {
-      expect(denialNextExecutionLabel(at(const Duration(days: 2, hours: 3)), now), 'in 2 days');
+    test('shows the time left in compact form', () {
+      expect(denialNextExecutionLabel(at(const Duration(seconds: 1)), now), 'in 1s');
+      expect(denialNextExecutionLabel(at(const Duration(minutes: 14, seconds: 30)), now), 'in 14m30s');
+      expect(denialNextExecutionLabel(at(const Duration(hours: 2, minutes: 10)), now), 'in 2h10m');
+      expect(denialNextExecutionLabel(at(const Duration(days: 2, hours: 3)), now), 'in 2d03h');
     });
   });
 

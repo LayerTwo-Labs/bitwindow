@@ -116,7 +116,10 @@ class _NetworkStatisticsPageState extends State<NetworkStatisticsPage> {
                               children: [
                                 group('Blockchain', [
                                   ('Block Height', stats.blockHeight.toString()),
-                                  ('Average Block Time', '${stats.avgBlockTime.toStringAsFixed(1)}s'),
+                                  (
+                                    'Average Block Time',
+                                    compactDuration(Duration(milliseconds: (stats.avgBlockTime * 1000).round())),
+                                  ),
                                   ('Difficulty', stats.difficulty > 0 ? stats.difficulty.toString() : 'N/A'),
                                   (
                                     'Network Hashrate',
@@ -178,7 +181,7 @@ class _NetworkStatisticsPageState extends State<NetworkStatisticsPage> {
                       else
                         Align(
                           alignment: Alignment.centerRight,
-                          child: SailText.secondary12('Auto-refreshing every 5 seconds'),
+                          child: SailText.secondary12('Auto-refreshing every 5s'),
                         ),
                     ],
                   ),
@@ -196,7 +199,10 @@ class _NetworkStatisticsPageState extends State<NetworkStatisticsPage> {
                       title: 'Blockchain',
                       children: [
                         StatRow(label: 'Block Height', value: stats!.blockHeight.toString()),
-                        StatRow(label: 'Average Block Time', value: '${stats!.avgBlockTime.toStringAsFixed(1)}s'),
+                        StatRow(
+                          label: 'Average Block Time',
+                          value: compactDuration(Duration(milliseconds: (stats!.avgBlockTime * 1000).round())),
+                        ),
                         StatRow(
                           label: 'Difficulty',
                           value: stats!.difficulty > 0 ? stats!.difficulty.toString() : 'N/A',
@@ -271,7 +277,7 @@ class _NetworkStatisticsPageState extends State<NetworkStatisticsPage> {
                     Align(
                       alignment: phone ? Alignment.centerLeft : Alignment.center,
                       child: SailText.secondary12(
-                        'Auto-refreshing every 5 seconds',
+                        'Auto-refreshing every 5s',
                       ),
                     ),
                   ],
@@ -401,7 +407,7 @@ class _BandwidthGraph extends StatelessWidget {
       return StatSection(
         title: 'Bandwidth Graph',
         children: [
-          SailText.secondary13('Last ${bandwidthHistory.length * 5} seconds'),
+          SailText.secondary13('Last ${compactDuration(Duration(seconds: bandwidthHistory.length * 5))}'),
           const SizedBox(height: SailStyleValues.padding12),
           SizedBox(
             height: 180,
@@ -442,7 +448,7 @@ class _BandwidthGraph extends StatelessWidget {
           Row(
             children: [
               Expanded(child: SailText.primary13('Bandwidth Graph', bold: true)),
-              SailText.secondary12('Last ${bandwidthHistory.length * 5} seconds'),
+              SailText.secondary12('Last ${compactDuration(Duration(seconds: bandwidthHistory.length * 5))}'),
             ],
           ),
           const SizedBox(height: SailStyleValues.padding16),
@@ -468,7 +474,7 @@ class _BandwidthGraph extends StatelessWidget {
               const SizedBox(width: SailStyleValues.padding12),
               SailText.secondary12('Sent'),
               const Spacer(),
-              SailText.secondary12('Auto-refreshing every 5 seconds'),
+              SailText.secondary12('Auto-refreshing every 5s'),
             ],
           ),
         ],

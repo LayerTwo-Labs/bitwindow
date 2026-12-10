@@ -6,6 +6,7 @@ import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/gen/stratum/v1/stratum.pb.dart';
 import 'package:sidechain_core/rpcs/orchestrator_rpc.dart';
 import 'package:sidechain_core/rpcs/orchestrator_stratum_rpc.dart';
+import 'package:sidechain_core/utils/compact_duration.dart';
 
 /// Status of the orchestrator's Stratum server, read every two seconds while
 /// a widget listens or the server runs.
@@ -201,20 +202,8 @@ String formatDifficulty(double difficulty) {
   return suffix == 0 ? value.toStringAsFixed(0) : '${value.toStringAsFixed(2)}${_difficultySuffixes[suffix]}';
 }
 
-/// A past time relative to now, such as `3 s ago`.
-String formatAgo(DateTime time, DateTime now) {
-  final seconds = max(0, now.difference(time).inSeconds);
-  if (seconds < 60) {
-    return '$seconds s ago';
-  }
-  if (seconds < 3600) {
-    return '${seconds ~/ 60} min ago';
-  }
-  if (seconds < 86400) {
-    return '${seconds ~/ 3600} h ago';
-  }
-  return '${seconds ~/ 86400} d ago';
-}
+/// A past time relative to now, such as `14m14s ago`.
+String formatAgo(DateTime time, DateTime now) => '${compactDuration(now.difference(time))} ago';
 
 /// The time the hashrate needs on average to find a block, or null at zero
 /// hashrate.
@@ -230,21 +219,5 @@ Duration? expectedTimeToBlock(double networkDifficulty, double hashesPerSecond) 
   return Duration(seconds: seconds.round());
 }
 
-/// A long duration in its largest unit, such as `3 days`.
-String formatLongDuration(Duration d) {
-  final seconds = d.inSeconds;
-  String unit(int n, String name) => '$n $name${n == 1 ? '' : 's'}';
-  if (seconds < 60) {
-    return unit(seconds, 'second');
-  }
-  if (seconds < 3600) {
-    return unit(seconds ~/ 60, 'minute');
-  }
-  if (seconds < 86400) {
-    return unit(seconds ~/ 3600, 'hour');
-  }
-  if (seconds < 86400 * 365) {
-    return unit(seconds ~/ 86400, 'day');
-  }
-  return unit(seconds ~/ (86400 * 365), 'year');
-}
+/// A long duration, such as `2d03h`.
+String formatLongDuration(Duration d) => compactDuration(d);

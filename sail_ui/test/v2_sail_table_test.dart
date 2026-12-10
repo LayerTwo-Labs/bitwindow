@@ -139,7 +139,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Copy row1'), findsOneWidget);
-    expect(find.text('Copy value'), findsNothing);
+    expect(find.text('Copy'), findsNothing);
     expect(h.taps, isEmpty);
 
     await tester.tap(find.text('Copy row1'));
@@ -147,7 +147,7 @@ void main() {
     expect(h.picked, ['copy row1']);
   });
 
-  testWidgets('a right click keeps its menu with "Copy value"', (tester) async {
+  testWidgets('a right click keeps its menu with "Copy"', (tester) async {
     final h = _Harness();
     await tester.pumpWidget(_table(_theme(SailThemeStyle.bitwindowV2), h));
     await tester.pumpAndSettle();
@@ -155,7 +155,7 @@ void main() {
     await tester.tap(find.text('Title 0'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
 
-    expect(find.text('Copy value'), findsOneWidget);
+    expect(find.text('Copy'), findsOneWidget);
     expect(find.text('Copy row0'), findsOneWidget);
   });
 

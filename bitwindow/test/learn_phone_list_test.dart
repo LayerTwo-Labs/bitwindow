@@ -43,7 +43,7 @@ void main() {
 
     final picture = find.descendant(of: find.byType(SailStatList), matching: find.byType(CoverImage)).first;
     expect(tester.getSize(picture), const Size(48, 48));
-    expect(tester.getRect(find.text('Read time: 1 min').first).top, greaterThanOrEqualTo(first.bottom));
+    expect(tester.getRect(find.text('Read time: 1m').first).top, greaterThanOrEqualTo(first.bottom));
 
     final chevron = find
         .descendant(

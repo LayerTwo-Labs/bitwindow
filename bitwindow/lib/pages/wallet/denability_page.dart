@@ -84,24 +84,13 @@ String denialHopsLabel(UnspentOutput utxo) {
 List<String> denialHopTxids(DenialInfo info) =>
     info.executions.map((e) => e.toTxid).toSet().take(info.hopsCompleted).toList();
 
-/// Time until the next hop, such as "in 2 hours", or '-' when no hop is scheduled.
+/// Time until the next hop, such as "in 2h05m", or '-' when no hop is scheduled.
 String denialNextExecutionLabel(DenialInfo info, DateTime now) {
   if (!denialHasScheduledNextExecution(info)) {
     return '-';
   }
-  final seconds = info.nextExecutionTime.toDateTime().difference(now).inSeconds;
-  if (seconds <= 0) {
-    return 'now';
-  }
-  final minutes = (seconds + 59) ~/ 60;
-  if (minutes < 60) {
-    return 'in $minutes min';
-  }
-  final hours = minutes ~/ 60;
-  if (hours < 48) {
-    return 'in $hours ${hours == 1 ? 'hour' : 'hours'}';
-  }
-  return 'in ${hours ~/ 24} days';
+  final left = info.nextExecutionTime.toDateTime().difference(now);
+  return left.inSeconds <= 0 ? 'now' : 'in ${compactDuration(left)}';
 }
 
 class DeniabilityTab extends StatelessWidget {

@@ -171,7 +171,7 @@ class TrafficGraphContent extends StatelessWidget {
                       if (seconds == 0) {
                         return SailText.secondary12('now');
                       }
-                      return SailText.secondary12('-${seconds}s');
+                      return SailText.secondary12('-${compactDuration(Duration(seconds: seconds))}');
                     },
                   ),
                 ),
