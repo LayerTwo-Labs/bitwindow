@@ -333,6 +333,23 @@ void main() {
     await _shot(tester, 'built-C');
   });
 
+  testWidgets('the From Bitcoin receive view says only a drivechain wallet can pay the address', (tester) async {
+    await pumpPage(
+      tester,
+      SidechainAccountPage(accountKey: 'thunder', now: () => fixtureNow),
+      size: const Size(1416, 1000),
+    );
+
+    await tester.tap(find.byKey(const Key('strip_receive')));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('From Bitcoin'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.textContaining('Only BitWindow or another drivechain wallet can pay this address.'), findsOneWidget);
+    expect(find.textContaining('from any Bitcoin wallet'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the home and a sidechain page build in the dark theme', (tester) async {
     await pumpPage(tester, AccountsHome(now: () => fixtureNow), dark: true);
     expect(tester.takeException(), isNull);
