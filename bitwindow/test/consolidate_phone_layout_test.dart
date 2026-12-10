@@ -46,7 +46,7 @@ class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
 
 class _FakeCoinSelection extends ChangeNotifier implements CoinSelectionProvider {
   @override
-  bool isFrozen(String outpoint) => false;
+  bool isFrozen(String outpoint) => frozenOutpoints.contains(outpoint);
 
   Map<String, String> labels = {};
 
@@ -54,7 +54,7 @@ class _FakeCoinSelection extends ChangeNotifier implements CoinSelectionProvider
   String getLabel(String outpoint) => labels[outpoint] ?? '';
 
   @override
-  Set<String> get frozenOutpoints => {};
+  Set<String> frozenOutpoints = {};
 
   @override
   String? error;
@@ -81,10 +81,10 @@ class _FakeConsolidation extends ChangeNotifier implements ConsolidationProvider
   bool running = true;
 
   @override
-  int get sentCount => 1;
+  int sentCount = 1;
 
   @override
-  int get confirmedCount => 0;
+  int confirmedCount = 0;
 
   @override
   String? startBlockReason;
@@ -292,7 +292,7 @@ void main() {
     expect(find.text('Hidden address label'), findsNothing);
   });
 
-  testWidgets('the button is off, with the reason above it, while the last run waits', (tester) async {
+  testWidgets('the button is off, with the reason under it, while the last run waits', (tester) async {
     const reason =
         'The last consolidation still waits. Let it confirm, or unfreeze its coins, before you start another.';
     final consolidation = GetIt.I<ConsolidationProvider>() as _FakeConsolidation
@@ -302,7 +302,7 @@ void main() {
 
     final button = find.widgetWithText(SailButton, 'Consolidate 3 coins');
     expect(tester.widget<SailButton>(button).disabled, isTrue);
-    expect(tester.getRect(find.text(reason)).bottom, lessThanOrEqualTo(tester.getRect(button).top));
+    expect(tester.getRect(find.text(reason)).top, greaterThanOrEqualTo(tester.getRect(button).bottom));
 
     consolidation
       ..startBlockReason = null
@@ -430,5 +430,45 @@ void main() {
     ]);
     expect(coinCountText(1), '1 coin');
     expect(coinCountText(0), '0 coins');
+  });
+
+  testWidgets('in a short window the plan button stays in view while the last run waits', (tester) async {
+    const reason = 'The last consolidation still waits.';
+    GetIt.I<ConsolidationProvider>() as _FakeConsolidation
+      ..running = false
+      ..startBlockReason = reason;
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _pump(tester, phone: false, size: const Size(1024, 560));
+
+    final button = tester.getRect(find.widgetWithText(SailButton, 'Consolidate 3 coins'));
+    expect(button.bottom, lessThanOrEqualTo(560));
+    for (final note in ['A new address for each transaction. Every address belongs to this wallet.', reason]) {
+      expect(tester.getRect(find.text(note)).top, greaterThanOrEqualTo(button.bottom));
+    }
+  });
+
+  testWidgets('the limit card counts only the coins the limit can select', (tester) async {
+    final transactions = GetIt.I<TransactionProvider>() as _FakeTransactions;
+    final coins = GetIt.I<CoinSelectionProvider>() as _FakeCoinSelection;
+    coins.frozenOutpoints = {transactions.utxos[2].output};
+    await _pump(tester, phone: false);
+
+    final formatter = GetIt.I<FormatterProvider>();
+    expect(find.text('2 coins are below the limit'), findsOneWidget);
+    expect(find.text(formatter.formatSats(4000 + 4001)), findsOneWidget);
+    expect(find.text('2 of 3 coins selected'), findsOneWidget);
+  });
+
+  testWidgets('each count word agrees with its number', (tester) async {
+    final transactions = GetIt.I<TransactionProvider>() as _FakeTransactions;
+    transactions.utxos = [transactions.utxos.first];
+    final consolidation = GetIt.I<ConsolidationProvider>() as _FakeConsolidation
+      ..running = false
+      ..confirmedCount = 1;
+    consolidation.runs = [consolidation.runs.first..status = ConsolidationRunStatus.confirmed];
+    await _pump(tester, phone: false);
+
+    expect(find.text('1 of 1 coin selected'), findsOneWidget);
+    expect(find.text('BitWindow sent 1 of 1 transaction. 1 transaction confirmed.'), findsOneWidget);
   });
 }
