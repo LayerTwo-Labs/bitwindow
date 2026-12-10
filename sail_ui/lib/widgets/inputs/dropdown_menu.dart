@@ -20,6 +20,9 @@ class SailDropdownButton<T> extends StatefulWidget {
   /// primary fill behind it.
   final bool neutralHint;
 
+  /// The height of each row in the open list. Null keeps the menu default.
+  final double? itemHeight;
+
   const SailDropdownButton({
     required this.items,
     required this.onChanged,
@@ -33,6 +36,7 @@ class SailDropdownButton<T> extends StatefulWidget {
     this.hideCurrentlySelectedFromList = false,
     this.variant,
     this.neutralHint = false,
+    this.itemHeight,
     super.key,
   });
 
@@ -71,13 +75,22 @@ class _SailDropdownButtonState<T> extends State<SailDropdownButton<T>> {
           (e) => !widget.hideCurrentlySelectedFromList || e.value != widget.value,
         )
         .map(
-          (e) => SailMenuItem(
-            onSelected: () {
-              widget.onChanged(e.value);
-              _controller.close();
-            },
-            child: e,
-          ),
+          (e) => widget.itemHeight == null
+              ? SailMenuItem(
+                  onSelected: () {
+                    widget.onChanged(e.value);
+                    _controller.close();
+                  },
+                  child: e,
+                )
+              : SailMenuItem(
+                  height: widget.itemHeight!,
+                  onSelected: () {
+                    widget.onChanged(e.value);
+                    _controller.close();
+                  },
+                  child: e,
+                ),
         )
         .toList();
 
