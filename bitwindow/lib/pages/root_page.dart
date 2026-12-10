@@ -1186,7 +1186,6 @@ List<({int id, PageRouteInfo route, TopNavRoute nav})> bitwindowNavTabs({
     route: const ConsoleRoute(),
     nav: const TopNavRoute(label: 'Console', icon: SailSVGAsset.iconTerminal),
   ),
-  (id: TabIndices.chat, route: ChatRoute(), nav: const TopNavRoute(label: 'Chat', icon: SailSVGAsset.messageCircle)),
   (
     id: TabIndices.settings,
     route: SettingsRoute(),

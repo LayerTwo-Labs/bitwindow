@@ -4,6 +4,7 @@ import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/mining/mining_tab.dart';
 import 'package:bitwindow/pages/mining/pools_tab.dart';
 import 'package:bitwindow/pages/mining/regtest_mining_tab.dart';
+import 'package:bitwindow/pages/mining/signet_mining_tab.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:flutter/widgets.dart';
@@ -17,6 +18,9 @@ bool hasMiningTab({bool? mobile}) => !(mobile ?? isMobile);
 bool minesHere() {
   return GetIt.I.get<BitcoinConfProvider>().network == BitcoinNetwork.BITCOIN_NETWORK_ECASH;
 }
+
+/// On signet one server signs every block.
+bool signetOnly() => GetIt.I.get<BitcoinConfProvider>().network == BitcoinNetwork.BITCOIN_NETWORK_SIGNET;
 
 /// On regtest the user mines every block from the Mining tab.
 bool regtestMines() => RegtestMiningProvider.isRegtest && GetIt.I.isRegistered<RegtestMiningProvider>();
@@ -90,6 +94,7 @@ class MiningPage extends StatelessWidget {
             const SingleTabItem(label: blockExplorerSubtabLabel, child: BlockExplorerDialog()),
             if (mining && minesHere()) const SingleTabItem(label: miningSubtabLabel, child: MiningTab()),
             if (mining && regtestMines()) const SingleTabItem(label: miningSubtabLabel, child: RegtestMiningTab()),
+            if (mining && signetOnly()) const SingleTabItem(label: miningSubtabLabel, child: SignetMiningTab()),
             if (mining) const SingleTabItem(label: poolsSubtabLabel, child: PoolsTab()),
             const SingleTabItem(label: logsSubtabLabel, child: _Logs()),
           ],
