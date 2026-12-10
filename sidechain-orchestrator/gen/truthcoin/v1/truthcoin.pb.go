@@ -342,11 +342,12 @@ func (x *GetNewAddressResponse) GetAddress() string {
 }
 
 type WithdrawRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Address       string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
-	AmountSats    int64                  `protobuf:"varint,2,opt,name=amount_sats,json=amountSats,proto3" json:"amount_sats,omitempty"`
-	SideFeeSats   int64                  `protobuf:"varint,3,opt,name=side_fee_sats,json=sideFeeSats,proto3" json:"side_fee_sats,omitempty"`
-	MainFeeSats   int64                  `protobuf:"varint,4,opt,name=main_fee_sats,json=mainFeeSats,proto3" json:"main_fee_sats,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Address     string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	AmountSats  int64                  `protobuf:"varint,2,opt,name=amount_sats,json=amountSats,proto3" json:"amount_sats,omitempty"`
+	MainFeeSats int64                  `protobuf:"varint,4,opt,name=main_fee_sats,json=mainFeeSats,proto3" json:"main_fee_sats,omitempty"`
+	// Miner fee rate in sat/byte. The node default applies when unset.
+	FeeRate       *int64 `protobuf:"varint,5,opt,name=fee_rate,json=feeRate,proto3,oneof" json:"fee_rate,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -395,16 +396,16 @@ func (x *WithdrawRequest) GetAmountSats() int64 {
 	return 0
 }
 
-func (x *WithdrawRequest) GetSideFeeSats() int64 {
+func (x *WithdrawRequest) GetMainFeeSats() int64 {
 	if x != nil {
-		return x.SideFeeSats
+		return x.MainFeeSats
 	}
 	return 0
 }
 
-func (x *WithdrawRequest) GetMainFeeSats() int64 {
-	if x != nil {
-		return x.MainFeeSats
+func (x *WithdrawRequest) GetFeeRate() int64 {
+	if x != nil && x.FeeRate != nil {
+		return *x.FeeRate
 	}
 	return 0
 }
@@ -454,10 +455,11 @@ func (x *WithdrawResponse) GetTxid() string {
 }
 
 type TransferRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Address       string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
-	AmountSats    int64                  `protobuf:"varint,2,opt,name=amount_sats,json=amountSats,proto3" json:"amount_sats,omitempty"`
-	FeeSats       int64                  `protobuf:"varint,3,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Address    string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	AmountSats int64                  `protobuf:"varint,2,opt,name=amount_sats,json=amountSats,proto3" json:"amount_sats,omitempty"`
+	// Miner fee rate in sat/byte. The node default applies when unset.
+	FeeRate       *int64 `protobuf:"varint,4,opt,name=fee_rate,json=feeRate,proto3,oneof" json:"fee_rate,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -506,9 +508,9 @@ func (x *TransferRequest) GetAmountSats() int64 {
 	return 0
 }
 
-func (x *TransferRequest) GetFeeSats() int64 {
-	if x != nil {
-		return x.FeeSats
+func (x *TransferRequest) GetFeeRate() int64 {
+	if x != nil && x.FeeRate != nil {
+		return *x.FeeRate
 	}
 	return 0
 }
@@ -2580,7 +2582,6 @@ type MarketCreateRequest struct {
 	Title             string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
 	Description       string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	Dimensions        string                 `protobuf:"bytes,3,opt,name=dimensions,proto3" json:"dimensions,omitempty"`
-	FeeSats           int64                  `protobuf:"varint,4,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
 	Beta              *float64               `protobuf:"fixed64,5,opt,name=beta,proto3,oneof" json:"beta,omitempty"`
 	InitialLiquidity  *int64                 `protobuf:"varint,6,opt,name=initial_liquidity,json=initialLiquidity,proto3,oneof" json:"initial_liquidity,omitempty"`
 	TradingFee        *float64               `protobuf:"fixed64,7,opt,name=trading_fee,json=tradingFee,proto3,oneof" json:"trading_fee,omitempty"`
@@ -2588,8 +2589,10 @@ type MarketCreateRequest struct {
 	CategoryTxids     []string               `protobuf:"bytes,9,rep,name=category_txids,json=categoryTxids,proto3" json:"category_txids,omitempty"`
 	ResidualNames     []string               `protobuf:"bytes,10,rep,name=residual_names,json=residualNames,proto3" json:"residual_names,omitempty"`
 	MaxListingFeeSats *int64                 `protobuf:"varint,11,opt,name=max_listing_fee_sats,json=maxListingFeeSats,proto3,oneof" json:"max_listing_fee_sats,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Miner fee rate in sat/byte. The node default applies when unset.
+	FeeRate       *int64 `protobuf:"varint,12,opt,name=fee_rate,json=feeRate,proto3,oneof" json:"fee_rate,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MarketCreateRequest) Reset() {
@@ -2643,13 +2646,6 @@ func (x *MarketCreateRequest) GetDimensions() string {
 	return ""
 }
 
-func (x *MarketCreateRequest) GetFeeSats() int64 {
-	if x != nil {
-		return x.FeeSats
-	}
-	return 0
-}
-
 func (x *MarketCreateRequest) GetBeta() float64 {
 	if x != nil && x.Beta != nil {
 		return *x.Beta
@@ -2695,6 +2691,13 @@ func (x *MarketCreateRequest) GetResidualNames() []string {
 func (x *MarketCreateRequest) GetMaxListingFeeSats() int64 {
 	if x != nil && x.MaxListingFeeSats != nil {
 		return *x.MaxListingFeeSats
+	}
+	return 0
+}
+
+func (x *MarketCreateRequest) GetFeeRate() int64 {
+	if x != nil && x.FeeRate != nil {
+		return *x.FeeRate
 	}
 	return 0
 }
@@ -2917,7 +2920,6 @@ type MarketBuyRequest struct {
 	OutcomeIndex  int32                  `protobuf:"varint,2,opt,name=outcome_index,json=outcomeIndex,proto3" json:"outcome_index,omitempty"`
 	SharesAmount  float64                `protobuf:"fixed64,3,opt,name=shares_amount,json=sharesAmount,proto3" json:"shares_amount,omitempty"`
 	DryRun        *bool                  `protobuf:"varint,4,opt,name=dry_run,json=dryRun,proto3,oneof" json:"dry_run,omitempty"`
-	FeeSats       *int64                 `protobuf:"varint,5,opt,name=fee_sats,json=feeSats,proto3,oneof" json:"fee_sats,omitempty"`
 	MaxCost       *int64                 `protobuf:"varint,6,opt,name=max_cost,json=maxCost,proto3,oneof" json:"max_cost,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2981,13 +2983,6 @@ func (x *MarketBuyRequest) GetDryRun() bool {
 	return false
 }
 
-func (x *MarketBuyRequest) GetFeeSats() int64 {
-	if x != nil && x.FeeSats != nil {
-		return *x.FeeSats
-	}
-	return 0
-}
-
 func (x *MarketBuyRequest) GetMaxCost() int64 {
 	if x != nil && x.MaxCost != nil {
 		return *x.MaxCost
@@ -3046,7 +3041,6 @@ type MarketSellRequest struct {
 	SharesAmount  int64                  `protobuf:"varint,3,opt,name=shares_amount,json=sharesAmount,proto3" json:"shares_amount,omitempty"`
 	SellerAddress string                 `protobuf:"bytes,4,opt,name=seller_address,json=sellerAddress,proto3" json:"seller_address,omitempty"`
 	DryRun        *bool                  `protobuf:"varint,5,opt,name=dry_run,json=dryRun,proto3,oneof" json:"dry_run,omitempty"`
-	FeeSats       *int64                 `protobuf:"varint,6,opt,name=fee_sats,json=feeSats,proto3,oneof" json:"fee_sats,omitempty"`
 	MinProceeds   *int64                 `protobuf:"varint,7,opt,name=min_proceeds,json=minProceeds,proto3,oneof" json:"min_proceeds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3115,13 +3109,6 @@ func (x *MarketSellRequest) GetDryRun() bool {
 		return *x.DryRun
 	}
 	return false
-}
-
-func (x *MarketSellRequest) GetFeeSats() int64 {
-	if x != nil && x.FeeSats != nil {
-		return *x.FeeSats
-	}
-	return 0
 }
 
 func (x *MarketSellRequest) GetMinProceeds() int64 {
@@ -3632,15 +3619,16 @@ func (x *SlotGetResponse) GetSlotJson() string {
 }
 
 type SlotClaimRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	FeeSats       int64                  `protobuf:"varint,1,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
-	PeriodIndex   int32                  `protobuf:"varint,2,opt,name=period_index,json=periodIndex,proto3" json:"period_index,omitempty"`
-	SlotIndex     int32                  `protobuf:"varint,3,opt,name=slot_index,json=slotIndex,proto3" json:"slot_index,omitempty"`
-	Question      string                 `protobuf:"bytes,4,opt,name=question,proto3" json:"question,omitempty"`
-	IsStandard    bool                   `protobuf:"varint,5,opt,name=is_standard,json=isStandard,proto3" json:"is_standard,omitempty"`
-	IsScaled      *bool                  `protobuf:"varint,6,opt,name=is_scaled,json=isScaled,proto3,oneof" json:"is_scaled,omitempty"`
-	Min           *int32                 `protobuf:"varint,7,opt,name=min,proto3,oneof" json:"min,omitempty"`
-	Max           *int32                 `protobuf:"varint,8,opt,name=max,proto3,oneof" json:"max,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	PeriodIndex int32                  `protobuf:"varint,2,opt,name=period_index,json=periodIndex,proto3" json:"period_index,omitempty"`
+	SlotIndex   int32                  `protobuf:"varint,3,opt,name=slot_index,json=slotIndex,proto3" json:"slot_index,omitempty"`
+	Question    string                 `protobuf:"bytes,4,opt,name=question,proto3" json:"question,omitempty"`
+	IsStandard  bool                   `protobuf:"varint,5,opt,name=is_standard,json=isStandard,proto3" json:"is_standard,omitempty"`
+	IsScaled    *bool                  `protobuf:"varint,6,opt,name=is_scaled,json=isScaled,proto3,oneof" json:"is_scaled,omitempty"`
+	Min         *int32                 `protobuf:"varint,7,opt,name=min,proto3,oneof" json:"min,omitempty"`
+	Max         *int32                 `protobuf:"varint,8,opt,name=max,proto3,oneof" json:"max,omitempty"`
+	// Miner fee rate in sat/byte. The node default applies when unset.
+	FeeRate       *int64 `protobuf:"varint,9,opt,name=fee_rate,json=feeRate,proto3,oneof" json:"fee_rate,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3673,13 +3661,6 @@ func (x *SlotClaimRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use SlotClaimRequest.ProtoReflect.Descriptor instead.
 func (*SlotClaimRequest) Descriptor() ([]byte, []int) {
 	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{80}
-}
-
-func (x *SlotClaimRequest) GetFeeSats() int64 {
-	if x != nil {
-		return x.FeeSats
-	}
-	return 0
 }
 
 func (x *SlotClaimRequest) GetPeriodIndex() int32 {
@@ -3731,6 +3712,13 @@ func (x *SlotClaimRequest) GetMax() int32 {
 	return 0
 }
 
+func (x *SlotClaimRequest) GetFeeRate() int64 {
+	if x != nil && x.FeeRate != nil {
+		return *x.FeeRate
+	}
+	return 0
+}
+
 type SlotClaimResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Txid          string                 `protobuf:"bytes,1,opt,name=txid,proto3" json:"txid,omitempty"`
@@ -3776,10 +3764,11 @@ func (x *SlotClaimResponse) GetTxid() string {
 }
 
 type SlotClaimCategoryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SlotsJson     string                 `protobuf:"bytes,1,opt,name=slots_json,json=slotsJson,proto3" json:"slots_json,omitempty"`
-	IsStandard    bool                   `protobuf:"varint,2,opt,name=is_standard,json=isStandard,proto3" json:"is_standard,omitempty"`
-	FeeSats       int64                  `protobuf:"varint,3,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	SlotsJson  string                 `protobuf:"bytes,1,opt,name=slots_json,json=slotsJson,proto3" json:"slots_json,omitempty"`
+	IsStandard bool                   `protobuf:"varint,2,opt,name=is_standard,json=isStandard,proto3" json:"is_standard,omitempty"`
+	// Miner fee rate in sat/byte. The node default applies when unset.
+	FeeRate       *int64 `protobuf:"varint,4,opt,name=fee_rate,json=feeRate,proto3,oneof" json:"fee_rate,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3828,9 +3817,9 @@ func (x *SlotClaimCategoryRequest) GetIsStandard() bool {
 	return false
 }
 
-func (x *SlotClaimCategoryRequest) GetFeeSats() int64 {
-	if x != nil {
-		return x.FeeSats
+func (x *SlotClaimCategoryRequest) GetFeeRate() int64 {
+	if x != nil && x.FeeRate != nil {
+		return *x.FeeRate
 	}
 	return 0
 }
@@ -4128,9 +4117,10 @@ func (x *VoteVotersResponse) GetVotersJson() string {
 }
 
 type VoteSubmitRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	VotesJson     string                 `protobuf:"bytes,1,opt,name=votes_json,json=votesJson,proto3" json:"votes_json,omitempty"`
-	FeeSats       int64                  `protobuf:"varint,2,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	VotesJson string                 `protobuf:"bytes,1,opt,name=votes_json,json=votesJson,proto3" json:"votes_json,omitempty"`
+	// Miner fee rate in sat/byte. The node default applies when unset.
+	FeeRate       *int64 `protobuf:"varint,3,opt,name=fee_rate,json=feeRate,proto3,oneof" json:"fee_rate,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4172,9 +4162,9 @@ func (x *VoteSubmitRequest) GetVotesJson() string {
 	return ""
 }
 
-func (x *VoteSubmitRequest) GetFeeSats() int64 {
-	if x != nil {
-		return x.FeeSats
+func (x *VoteSubmitRequest) GetFeeRate() int64 {
+	if x != nil && x.FeeRate != nil {
+		return *x.FeeRate
 	}
 	return 0
 }
@@ -4418,13 +4408,13 @@ func (x *VotePeriodResponse) GetPeriodJson() string {
 type VotecoinTransferRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Dest  string                 `protobuf:"bytes,1,opt,name=dest,proto3" json:"dest,omitempty"`
-	// Deprecated: Marked as deprecated in truthcoin/v1/truthcoin.proto.
-	Amount         int64    `protobuf:"varint,2,opt,name=amount,proto3" json:"amount,omitempty"`
-	FeeSats        int64    `protobuf:"varint,3,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
-	Memo           *string  `protobuf:"bytes,4,opt,name=memo,proto3,oneof" json:"memo,omitempty"`
-	VotecoinAmount *float64 `protobuf:"fixed64,5,opt,name=votecoin_amount,json=votecoinAmount,proto3,oneof" json:"votecoin_amount,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	Memo  *string                `protobuf:"bytes,4,opt,name=memo,proto3,oneof" json:"memo,omitempty"`
+	// Votecoin units; the supply is 1,000,000.
+	VotecoinUnits int64 `protobuf:"varint,6,opt,name=votecoin_units,json=votecoinUnits,proto3" json:"votecoin_units,omitempty"`
+	// Miner fee rate in sat/byte. The node default applies when unset.
+	FeeRate       *int64 `protobuf:"varint,7,opt,name=fee_rate,json=feeRate,proto3,oneof" json:"fee_rate,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *VotecoinTransferRequest) Reset() {
@@ -4464,21 +4454,6 @@ func (x *VotecoinTransferRequest) GetDest() string {
 	return ""
 }
 
-// Deprecated: Marked as deprecated in truthcoin/v1/truthcoin.proto.
-func (x *VotecoinTransferRequest) GetAmount() int64 {
-	if x != nil {
-		return x.Amount
-	}
-	return 0
-}
-
-func (x *VotecoinTransferRequest) GetFeeSats() int64 {
-	if x != nil {
-		return x.FeeSats
-	}
-	return 0
-}
-
 func (x *VotecoinTransferRequest) GetMemo() string {
 	if x != nil && x.Memo != nil {
 		return *x.Memo
@@ -4486,9 +4461,16 @@ func (x *VotecoinTransferRequest) GetMemo() string {
 	return ""
 }
 
-func (x *VotecoinTransferRequest) GetVotecoinAmount() float64 {
-	if x != nil && x.VotecoinAmount != nil {
-		return *x.VotecoinAmount
+func (x *VotecoinTransferRequest) GetVotecoinUnits() int64 {
+	if x != nil {
+		return x.VotecoinUnits
+	}
+	return 0
+}
+
+func (x *VotecoinTransferRequest) GetFeeRate() int64 {
+	if x != nil && x.FeeRate != nil {
+		return *x.FeeRate
 	}
 	return 0
 }
@@ -4583,11 +4565,10 @@ func (x *VotecoinBalanceRequest) GetAddress() string {
 
 type VotecoinBalanceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Deprecated: Marked as deprecated in truthcoin/v1/truthcoin.proto.
-	Balance         int64   `protobuf:"varint,1,opt,name=balance,proto3" json:"balance,omitempty"`
-	VotecoinBalance float64 `protobuf:"fixed64,2,opt,name=votecoin_balance,json=votecoinBalance,proto3" json:"votecoin_balance,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Votecoin units; the supply is 1,000,000.
+	VotecoinUnits int64 `protobuf:"varint,3,opt,name=votecoin_units,json=votecoinUnits,proto3" json:"votecoin_units,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *VotecoinBalanceResponse) Reset() {
@@ -4620,17 +4601,9 @@ func (*VotecoinBalanceResponse) Descriptor() ([]byte, []int) {
 	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{99}
 }
 
-// Deprecated: Marked as deprecated in truthcoin/v1/truthcoin.proto.
-func (x *VotecoinBalanceResponse) GetBalance() int64 {
+func (x *VotecoinBalanceResponse) GetVotecoinUnits() int64 {
 	if x != nil {
-		return x.Balance
-	}
-	return 0
-}
-
-func (x *VotecoinBalanceResponse) GetVotecoinBalance() float64 {
-	if x != nil {
-		return x.VotecoinBalance
+		return x.VotecoinUnits
 	}
 	return 0
 }
@@ -4638,13 +4611,13 @@ func (x *VotecoinBalanceResponse) GetVotecoinBalance() float64 {
 type TransferVotecoinRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Dest  string                 `protobuf:"bytes,1,opt,name=dest,proto3" json:"dest,omitempty"`
-	// Deprecated: Marked as deprecated in truthcoin/v1/truthcoin.proto.
-	Amount         int64    `protobuf:"varint,2,opt,name=amount,proto3" json:"amount,omitempty"`
-	FeeSats        int64    `protobuf:"varint,3,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
-	Memo           *string  `protobuf:"bytes,4,opt,name=memo,proto3,oneof" json:"memo,omitempty"`
-	VotecoinAmount *float64 `protobuf:"fixed64,5,opt,name=votecoin_amount,json=votecoinAmount,proto3,oneof" json:"votecoin_amount,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	Memo  *string                `protobuf:"bytes,4,opt,name=memo,proto3,oneof" json:"memo,omitempty"`
+	// Votecoin units; the supply is 1,000,000.
+	VotecoinUnits int64 `protobuf:"varint,6,opt,name=votecoin_units,json=votecoinUnits,proto3" json:"votecoin_units,omitempty"`
+	// Miner fee rate in sat/byte. The node default applies when unset.
+	FeeRate       *int64 `protobuf:"varint,7,opt,name=fee_rate,json=feeRate,proto3,oneof" json:"fee_rate,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TransferVotecoinRequest) Reset() {
@@ -4684,21 +4657,6 @@ func (x *TransferVotecoinRequest) GetDest() string {
 	return ""
 }
 
-// Deprecated: Marked as deprecated in truthcoin/v1/truthcoin.proto.
-func (x *TransferVotecoinRequest) GetAmount() int64 {
-	if x != nil {
-		return x.Amount
-	}
-	return 0
-}
-
-func (x *TransferVotecoinRequest) GetFeeSats() int64 {
-	if x != nil {
-		return x.FeeSats
-	}
-	return 0
-}
-
 func (x *TransferVotecoinRequest) GetMemo() string {
 	if x != nil && x.Memo != nil {
 		return *x.Memo
@@ -4706,9 +4664,16 @@ func (x *TransferVotecoinRequest) GetMemo() string {
 	return ""
 }
 
-func (x *TransferVotecoinRequest) GetVotecoinAmount() float64 {
-	if x != nil && x.VotecoinAmount != nil {
-		return *x.VotecoinAmount
+func (x *TransferVotecoinRequest) GetVotecoinUnits() int64 {
+	if x != nil {
+		return x.VotecoinUnits
+	}
+	return 0
+}
+
+func (x *TransferVotecoinRequest) GetFeeRate() int64 {
+	if x != nil && x.FeeRate != nil {
+		return *x.FeeRate
 	}
 	return 0
 }
@@ -5438,20 +5403,22 @@ const file_truthcoin_v1_truthcoin_proto_rawDesc = "" +
 	"\fStopResponse\"\x16\n" +
 	"\x14GetNewAddressRequest\"1\n" +
 	"\x15GetNewAddressResponse\x12\x18\n" +
-	"\aaddress\x18\x01 \x01(\tR\aaddress\"\x94\x01\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\"\xa3\x01\n" +
 	"\x0fWithdrawRequest\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1f\n" +
 	"\vamount_sats\x18\x02 \x01(\x03R\n" +
 	"amountSats\x12\"\n" +
-	"\rside_fee_sats\x18\x03 \x01(\x03R\vsideFeeSats\x12\"\n" +
-	"\rmain_fee_sats\x18\x04 \x01(\x03R\vmainFeeSats\"&\n" +
+	"\rmain_fee_sats\x18\x04 \x01(\x03R\vmainFeeSats\x12\x1e\n" +
+	"\bfee_rate\x18\x05 \x01(\x03H\x00R\afeeRate\x88\x01\x01B\v\n" +
+	"\t_fee_rateJ\x04\b\x03\x10\x04\"&\n" +
 	"\x10WithdrawResponse\x12\x12\n" +
-	"\x04txid\x18\x01 \x01(\tR\x04txid\"g\n" +
+	"\x04txid\x18\x01 \x01(\tR\x04txid\"\x7f\n" +
 	"\x0fTransferRequest\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1f\n" +
 	"\vamount_sats\x18\x02 \x01(\x03R\n" +
-	"amountSats\x12\x19\n" +
-	"\bfee_sats\x18\x03 \x01(\x03R\afeeSats\"&\n" +
+	"amountSats\x12\x1e\n" +
+	"\bfee_rate\x18\x04 \x01(\x03H\x00R\afeeRate\x88\x01\x01B\v\n" +
+	"\t_fee_rateJ\x04\b\x03\x10\x04\"&\n" +
 	"\x10TransferResponse\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\"\x1b\n" +
 	"\x19GetSidechainWealthRequest\"0\n" +
@@ -5555,14 +5522,13 @@ const file_truthcoin_v1_truthcoin_proto_rawDesc = "" +
 	"\v_dimensions\"D\n" +
 	"!CalculateInitialLiquidityResponse\x12\x1f\n" +
 	"\vresult_json\x18\x01 \x01(\tR\n" +
-	"resultJson\"\xd9\x03\n" +
+	"resultJson\"\xf1\x03\n" +
 	"\x13MarketCreateRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1e\n" +
 	"\n" +
 	"dimensions\x18\x03 \x01(\tR\n" +
-	"dimensions\x12\x19\n" +
-	"\bfee_sats\x18\x04 \x01(\x03R\afeeSats\x12\x17\n" +
+	"dimensions\x12\x17\n" +
 	"\x04beta\x18\x05 \x01(\x01H\x00R\x04beta\x88\x01\x01\x120\n" +
 	"\x11initial_liquidity\x18\x06 \x01(\x03H\x01R\x10initialLiquidity\x88\x01\x01\x12$\n" +
 	"\vtrading_fee\x18\a \x01(\x01H\x02R\n" +
@@ -5571,11 +5537,13 @@ const file_truthcoin_v1_truthcoin_proto_rawDesc = "" +
 	"\x0ecategory_txids\x18\t \x03(\tR\rcategoryTxids\x12%\n" +
 	"\x0eresidual_names\x18\n" +
 	" \x03(\tR\rresidualNames\x124\n" +
-	"\x14max_listing_fee_sats\x18\v \x01(\x03H\x03R\x11maxListingFeeSats\x88\x01\x01B\a\n" +
+	"\x14max_listing_fee_sats\x18\v \x01(\x03H\x03R\x11maxListingFeeSats\x88\x01\x01\x12\x1e\n" +
+	"\bfee_rate\x18\f \x01(\x03H\x04R\afeeRate\x88\x01\x01B\a\n" +
 	"\x05_betaB\x14\n" +
 	"\x12_initial_liquidityB\x0e\n" +
 	"\f_trading_feeB\x17\n" +
-	"\x15_max_listing_fee_sats\"*\n" +
+	"\x15_max_listing_fee_satsB\v\n" +
+	"\t_fee_rateJ\x04\b\x04\x10\x05\"*\n" +
 	"\x14MarketCreateResponse\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\"\x13\n" +
 	"\x11MarketListRequest\"7\n" +
@@ -5585,33 +5553,29 @@ const file_truthcoin_v1_truthcoin_proto_rawDesc = "" +
 	"\tmarket_id\x18\x01 \x01(\tR\bmarketId\"4\n" +
 	"\x11MarketGetResponse\x12\x1f\n" +
 	"\vmarket_json\x18\x01 \x01(\tR\n" +
-	"marketJson\"\xfd\x01\n" +
+	"marketJson\"\xd6\x01\n" +
 	"\x10MarketBuyRequest\x12\x1b\n" +
 	"\tmarket_id\x18\x01 \x01(\tR\bmarketId\x12#\n" +
 	"\routcome_index\x18\x02 \x01(\x05R\foutcomeIndex\x12#\n" +
 	"\rshares_amount\x18\x03 \x01(\x01R\fsharesAmount\x12\x1c\n" +
 	"\adry_run\x18\x04 \x01(\bH\x00R\x06dryRun\x88\x01\x01\x12\x1e\n" +
-	"\bfee_sats\x18\x05 \x01(\x03H\x01R\afeeSats\x88\x01\x01\x12\x1e\n" +
-	"\bmax_cost\x18\x06 \x01(\x03H\x02R\amaxCost\x88\x01\x01B\n" +
+	"\bmax_cost\x18\x06 \x01(\x03H\x01R\amaxCost\x88\x01\x01B\n" +
 	"\n" +
 	"\b_dry_runB\v\n" +
-	"\t_fee_satsB\v\n" +
-	"\t_max_cost\"4\n" +
+	"\t_max_costJ\x04\b\x05\x10\x06\"4\n" +
 	"\x11MarketBuyResponse\x12\x1f\n" +
 	"\vresult_json\x18\x01 \x01(\tR\n" +
-	"resultJson\"\xb1\x02\n" +
+	"resultJson\"\x8a\x02\n" +
 	"\x11MarketSellRequest\x12\x1b\n" +
 	"\tmarket_id\x18\x01 \x01(\tR\bmarketId\x12#\n" +
 	"\routcome_index\x18\x02 \x01(\x05R\foutcomeIndex\x12#\n" +
 	"\rshares_amount\x18\x03 \x01(\x03R\fsharesAmount\x12%\n" +
 	"\x0eseller_address\x18\x04 \x01(\tR\rsellerAddress\x12\x1c\n" +
-	"\adry_run\x18\x05 \x01(\bH\x00R\x06dryRun\x88\x01\x01\x12\x1e\n" +
-	"\bfee_sats\x18\x06 \x01(\x03H\x01R\afeeSats\x88\x01\x01\x12&\n" +
-	"\fmin_proceeds\x18\a \x01(\x03H\x02R\vminProceeds\x88\x01\x01B\n" +
+	"\adry_run\x18\x05 \x01(\bH\x00R\x06dryRun\x88\x01\x01\x12&\n" +
+	"\fmin_proceeds\x18\a \x01(\x03H\x01R\vminProceeds\x88\x01\x01B\n" +
 	"\n" +
-	"\b_dry_runB\v\n" +
-	"\t_fee_satsB\x0f\n" +
-	"\r_min_proceeds\"5\n" +
+	"\b_dry_runB\x0f\n" +
+	"\r_min_proceedsJ\x04\b\x06\x10\a\"5\n" +
 	"\x12MarketSellResponse\x12\x1f\n" +
 	"\vresult_json\x18\x01 \x01(\tR\n" +
 	"resultJson\"s\n" +
@@ -5645,9 +5609,8 @@ const file_truthcoin_v1_truthcoin_proto_rawDesc = "" +
 	"\x0eSlotGetRequest\x12\x17\n" +
 	"\aslot_id\x18\x01 \x01(\tR\x06slotId\".\n" +
 	"\x0fSlotGetResponse\x12\x1b\n" +
-	"\tslot_json\x18\x01 \x01(\tR\bslotJson\"\x9a\x02\n" +
-	"\x10SlotClaimRequest\x12\x19\n" +
-	"\bfee_sats\x18\x01 \x01(\x03R\afeeSats\x12!\n" +
+	"\tslot_json\x18\x01 \x01(\tR\bslotJson\"\xb2\x02\n" +
+	"\x10SlotClaimRequest\x12!\n" +
 	"\fperiod_index\x18\x02 \x01(\x05R\vperiodIndex\x12\x1d\n" +
 	"\n" +
 	"slot_index\x18\x03 \x01(\x05R\tslotIndex\x12\x1a\n" +
@@ -5656,19 +5619,22 @@ const file_truthcoin_v1_truthcoin_proto_rawDesc = "" +
 	"isStandard\x12 \n" +
 	"\tis_scaled\x18\x06 \x01(\bH\x00R\bisScaled\x88\x01\x01\x12\x15\n" +
 	"\x03min\x18\a \x01(\x05H\x01R\x03min\x88\x01\x01\x12\x15\n" +
-	"\x03max\x18\b \x01(\x05H\x02R\x03max\x88\x01\x01B\f\n" +
+	"\x03max\x18\b \x01(\x05H\x02R\x03max\x88\x01\x01\x12\x1e\n" +
+	"\bfee_rate\x18\t \x01(\x03H\x03R\afeeRate\x88\x01\x01B\f\n" +
 	"\n" +
 	"_is_scaledB\x06\n" +
 	"\x04_minB\x06\n" +
-	"\x04_max\"'\n" +
+	"\x04_maxB\v\n" +
+	"\t_fee_rateJ\x04\b\x01\x10\x02\"'\n" +
 	"\x11SlotClaimResponse\x12\x12\n" +
-	"\x04txid\x18\x01 \x01(\tR\x04txid\"u\n" +
+	"\x04txid\x18\x01 \x01(\tR\x04txid\"\x8d\x01\n" +
 	"\x18SlotClaimCategoryRequest\x12\x1d\n" +
 	"\n" +
 	"slots_json\x18\x01 \x01(\tR\tslotsJson\x12\x1f\n" +
 	"\vis_standard\x18\x02 \x01(\bR\n" +
-	"isStandard\x12\x19\n" +
-	"\bfee_sats\x18\x03 \x01(\x03R\afeeSats\"/\n" +
+	"isStandard\x12\x1e\n" +
+	"\bfee_rate\x18\x04 \x01(\x03H\x00R\afeeRate\x88\x01\x01B\v\n" +
+	"\t_fee_rateJ\x04\b\x03\x10\x04\"/\n" +
 	"\x19SlotClaimCategoryResponse\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\"\x18\n" +
 	"\x16GetVoterAddressRequest\"3\n" +
@@ -5682,11 +5648,12 @@ const file_truthcoin_v1_truthcoin_proto_rawDesc = "" +
 	"\x11VoteVotersRequest\"5\n" +
 	"\x12VoteVotersResponse\x12\x1f\n" +
 	"\vvoters_json\x18\x01 \x01(\tR\n" +
-	"votersJson\"M\n" +
+	"votersJson\"e\n" +
 	"\x11VoteSubmitRequest\x12\x1d\n" +
 	"\n" +
-	"votes_json\x18\x01 \x01(\tR\tvotesJson\x12\x19\n" +
-	"\bfee_sats\x18\x02 \x01(\x03R\afeeSats\"(\n" +
+	"votes_json\x18\x01 \x01(\tR\tvotesJson\x12\x1e\n" +
+	"\bfee_rate\x18\x03 \x01(\x03H\x00R\afeeRate\x88\x01\x01B\v\n" +
+	"\t_fee_rateJ\x04\b\x02\x10\x03\"(\n" +
 	"\x12VoteSubmitResponse\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\"\x9c\x01\n" +
 	"\x0fVoteListRequest\x12\x19\n" +
@@ -5707,30 +5674,27 @@ const file_truthcoin_v1_truthcoin_proto_rawDesc = "" +
 	"_period_id\"5\n" +
 	"\x12VotePeriodResponse\x12\x1f\n" +
 	"\vperiod_json\x18\x01 \x01(\tR\n" +
-	"periodJson\"\xc8\x01\n" +
+	"periodJson\"\xb5\x01\n" +
 	"\x17VotecoinTransferRequest\x12\x12\n" +
-	"\x04dest\x18\x01 \x01(\tR\x04dest\x12\x1a\n" +
-	"\x06amount\x18\x02 \x01(\x03B\x02\x18\x01R\x06amount\x12\x19\n" +
-	"\bfee_sats\x18\x03 \x01(\x03R\afeeSats\x12\x17\n" +
-	"\x04memo\x18\x04 \x01(\tH\x00R\x04memo\x88\x01\x01\x12,\n" +
-	"\x0fvotecoin_amount\x18\x05 \x01(\x01H\x01R\x0evotecoinAmount\x88\x01\x01B\a\n" +
-	"\x05_memoB\x12\n" +
-	"\x10_votecoin_amount\".\n" +
+	"\x04dest\x18\x01 \x01(\tR\x04dest\x12\x17\n" +
+	"\x04memo\x18\x04 \x01(\tH\x00R\x04memo\x88\x01\x01\x12%\n" +
+	"\x0evotecoin_units\x18\x06 \x01(\x03R\rvotecoinUnits\x12\x1e\n" +
+	"\bfee_rate\x18\a \x01(\x03H\x01R\afeeRate\x88\x01\x01B\a\n" +
+	"\x05_memoB\v\n" +
+	"\t_fee_rateJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04J\x04\b\x05\x10\x06\".\n" +
 	"\x18VotecoinTransferResponse\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\"2\n" +
 	"\x16VotecoinBalanceRequest\x12\x18\n" +
-	"\aaddress\x18\x01 \x01(\tR\aaddress\"b\n" +
-	"\x17VotecoinBalanceResponse\x12\x1c\n" +
-	"\abalance\x18\x01 \x01(\x03B\x02\x18\x01R\abalance\x12)\n" +
-	"\x10votecoin_balance\x18\x02 \x01(\x01R\x0fvotecoinBalance\"\xc8\x01\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\"L\n" +
+	"\x17VotecoinBalanceResponse\x12%\n" +
+	"\x0evotecoin_units\x18\x03 \x01(\x03R\rvotecoinUnitsJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03\"\xb5\x01\n" +
 	"\x17TransferVotecoinRequest\x12\x12\n" +
-	"\x04dest\x18\x01 \x01(\tR\x04dest\x12\x1a\n" +
-	"\x06amount\x18\x02 \x01(\x03B\x02\x18\x01R\x06amount\x12\x19\n" +
-	"\bfee_sats\x18\x03 \x01(\x03R\afeeSats\x12\x17\n" +
-	"\x04memo\x18\x04 \x01(\tH\x00R\x04memo\x88\x01\x01\x12,\n" +
-	"\x0fvotecoin_amount\x18\x05 \x01(\x01H\x01R\x0evotecoinAmount\x88\x01\x01B\a\n" +
-	"\x05_memoB\x12\n" +
-	"\x10_votecoin_amount\".\n" +
+	"\x04dest\x18\x01 \x01(\tR\x04dest\x12\x17\n" +
+	"\x04memo\x18\x04 \x01(\tH\x00R\x04memo\x88\x01\x01\x12%\n" +
+	"\x0evotecoin_units\x18\x06 \x01(\x03R\rvotecoinUnits\x12\x1e\n" +
+	"\bfee_rate\x18\a \x01(\x03H\x01R\afeeRate\x88\x01\x01B\a\n" +
+	"\x05_memoB\v\n" +
+	"\t_fee_rateJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04J\x04\b\x05\x10\x06\".\n" +
 	"\x18TransferVotecoinResponse\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\"\x1c\n" +
 	"\x1aGetNewEncryptionKeyRequest\"/\n" +
@@ -6101,6 +6065,8 @@ func file_truthcoin_v1_truthcoin_proto_init() {
 	if File_truthcoin_v1_truthcoin_proto != nil {
 		return
 	}
+	file_truthcoin_v1_truthcoin_proto_msgTypes[8].OneofWrappers = []any{}
+	file_truthcoin_v1_truthcoin_proto_msgTypes[10].OneofWrappers = []any{}
 	file_truthcoin_v1_truthcoin_proto_msgTypes[58].OneofWrappers = []any{}
 	file_truthcoin_v1_truthcoin_proto_msgTypes[60].OneofWrappers = []any{}
 	file_truthcoin_v1_truthcoin_proto_msgTypes[66].OneofWrappers = []any{}
@@ -6108,6 +6074,8 @@ func file_truthcoin_v1_truthcoin_proto_init() {
 	file_truthcoin_v1_truthcoin_proto_msgTypes[70].OneofWrappers = []any{}
 	file_truthcoin_v1_truthcoin_proto_msgTypes[76].OneofWrappers = []any{}
 	file_truthcoin_v1_truthcoin_proto_msgTypes[80].OneofWrappers = []any{}
+	file_truthcoin_v1_truthcoin_proto_msgTypes[82].OneofWrappers = []any{}
+	file_truthcoin_v1_truthcoin_proto_msgTypes[90].OneofWrappers = []any{}
 	file_truthcoin_v1_truthcoin_proto_msgTypes[92].OneofWrappers = []any{}
 	file_truthcoin_v1_truthcoin_proto_msgTypes[94].OneofWrappers = []any{}
 	file_truthcoin_v1_truthcoin_proto_msgTypes[96].OneofWrappers = []any{}

@@ -55,7 +55,6 @@ func TestMarketCreateSendsRequestObject(t *testing.T) {
 		Title:       "Will it rain?",
 		Description: "weather market",
 		Dimensions:  `[{"type":"existing","id":"deadbeef"}]`,
-		FeeSats:     1000,
 		Beta:        &beta,
 		TradingFee:  &tradingFee,
 		Tags:        []string{"weather"},
@@ -68,7 +67,6 @@ func TestMarketCreateSendsRequestObject(t *testing.T) {
 		"title": "Will it rain?",
 		"description": "weather market",
 		"dimensions": [{"type":"existing","id":"deadbeef"}],
-		"tx_fee_sats": 1000,
 		"beta": 7.0,
 		"trading_fee": 0.005
 	}]`, string((*params)[0]))
@@ -78,11 +76,12 @@ func TestMarketCreateSendsMaxListingFee(t *testing.T) {
 	h, params := capturingRPC(t, `{"txid":"txid123","market_id":"market1","claimed_decisions":[]}`)
 
 	maxListingFee := int64(156)
+	feeRate := int64(3)
 	_, err := h.MarketCreate(context.Background(), &pb.MarketCreateRequest{
 		Title:             "Will it rain?",
 		Description:       "weather market",
 		Dimensions:        `[{"type":"new","period_index":21,"decision_type":"binary","header":"rain"}]`,
-		FeeSats:           1000,
+		FeeRate:           &feeRate,
 		MaxListingFeeSats: &maxListingFee,
 	})
 	require.NoError(t, err)
@@ -92,7 +91,7 @@ func TestMarketCreateSendsMaxListingFee(t *testing.T) {
 		"title": "Will it rain?",
 		"description": "weather market",
 		"dimensions": [{"type":"new","period_index":21,"decision_type":"binary","header":"rain"}],
-		"tx_fee_sats": 1000,
+		"fee_rate": 3,
 		"max_listing_fee_sats": 156
 	}]`, string((*params)[0]))
 }
@@ -104,7 +103,6 @@ func TestMarketCreateRejectsNonJSONDimensions(t *testing.T) {
 		Title:       "Will it rain?",
 		Description: "weather market",
 		Dimensions:  "[deadbeef]",
-		FeeSats:     1000,
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unmarshal dimensions")
@@ -114,14 +112,12 @@ func TestMarketBuySendsRequestObject(t *testing.T) {
 	h, params := capturingRPC(t, `{"cost_sats":100,"trading_fee_sats":1,"new_price":0.6}`)
 
 	dryRun := true
-	feeSats := int64(1000)
 	maxCost := int64(5000)
 	_, err := h.MarketBuy(context.Background(), &pb.MarketBuyRequest{
 		MarketId:     "market1",
 		OutcomeIndex: 2,
 		SharesAmount: 7,
 		DryRun:       &dryRun,
-		FeeSats:      &feeSats,
 		MaxCost:      &maxCost,
 	})
 	require.NoError(t, err)
@@ -162,7 +158,6 @@ func TestMarketSellSendsRequestObject(t *testing.T) {
 	h, params := capturingRPC(t, `{"proceeds_sats":100,"trading_fee_sats":1,"net_proceeds_sats":99,"new_price":0.4}`)
 
 	dryRun := false
-	feeSats := int64(1000)
 	minProceeds := int64(50)
 	_, err := h.MarketSell(context.Background(), &pb.MarketSellRequest{
 		MarketId:      "market1",
@@ -170,7 +165,6 @@ func TestMarketSellSendsRequestObject(t *testing.T) {
 		SharesAmount:  7,
 		SellerAddress: "tNaddr",
 		DryRun:        &dryRun,
-		FeeSats:       &feeSats,
 		MinProceeds:   &minProceeds,
 	})
 	require.NoError(t, err)
@@ -230,15 +224,6 @@ func TestCalculateInitialLiquiditySendsOutcomeCount(t *testing.T) {
 
 	require.Len(t, *params, 1)
 	assert.JSONEq(t, `[{"beta": 7.0, "num_outcomes": 3}]`, string((*params)[0]))
-}
-
-// The node reports Votecoin as a fraction of the supply.
-func TestVotecoinBalanceReadsFraction(t *testing.T) {
-	h, _ := capturingRPC(t, `0.25`)
-
-	resp, err := h.VotecoinBalance(context.Background(), &pb.VotecoinBalanceRequest{Address: "3dWL5oSH54rxzXbU5RVi7bBkeuWd"})
-	require.NoError(t, err)
-	assert.Equal(t, 0.25, resp.VotecoinBalance)
 }
 
 func TestMarketGetUnknownMarketIsEmpty(t *testing.T) {

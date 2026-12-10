@@ -224,10 +224,12 @@ message GetNewAddressResponse {
 // Withdraw
 
 message WithdrawRequest {
+  reserved 3;
   string address = 1;
   int64 amount_sats = 2;
-  int64 side_fee_sats = 3;
   int64 main_fee_sats = 4;
+  // Miner fee rate in sat/byte. The node default applies when unset.
+  optional int64 fee_rate = 5;
 }
 
 message WithdrawResponse {
@@ -237,9 +239,11 @@ message WithdrawResponse {
 // Transfer
 
 message TransferRequest {
+  reserved 3;
   string address = 1;
   int64 amount_sats = 2;
-  int64 fee_sats = 3;
+  // Miner fee rate in sat/byte. The node default applies when unset.
+  optional int64 fee_rate = 4;
 }
 
 message TransferResponse {
@@ -468,8 +472,8 @@ message CalculateInitialLiquidityResponse {
 message MarketCreateRequest {
   string title = 1;
   string description = 2;
+  reserved 4;
   string dimensions = 3;
-  int64 fee_sats = 4;
   optional double beta = 5;
   optional int64 initial_liquidity = 6;
   optional double trading_fee = 7;
@@ -477,6 +481,8 @@ message MarketCreateRequest {
   repeated string category_txids = 9;
   repeated string residual_names = 10;
   optional int64 max_listing_fee_sats = 11;
+  // Miner fee rate in sat/byte. The node default applies when unset.
+  optional int64 fee_rate = 12;
 }
 
 message MarketCreateResponse {
@@ -506,9 +512,9 @@ message MarketGetResponse {
 message MarketBuyRequest {
   string market_id = 1;
   int32 outcome_index = 2;
+  reserved 5;
   double shares_amount = 3;
   optional bool dry_run = 4;
-  optional int64 fee_sats = 5;
   optional int64 max_cost = 6;
 }
 
@@ -523,8 +529,8 @@ message MarketSellRequest {
   int32 outcome_index = 2;
   int64 shares_amount = 3;
   string seller_address = 4;
+  reserved 6;
   optional bool dry_run = 5;
-  optional int64 fee_sats = 6;
   optional int64 min_proceeds = 7;
 }
 
@@ -588,7 +594,7 @@ message SlotGetResponse {
 // SlotClaim
 
 message SlotClaimRequest {
-  int64 fee_sats = 1;
+  reserved 1;
   int32 period_index = 2;
   int32 slot_index = 3;
   string question = 4;
@@ -596,6 +602,8 @@ message SlotClaimRequest {
   optional bool is_scaled = 6;
   optional int32 min = 7;
   optional int32 max = 8;
+  // Miner fee rate in sat/byte. The node default applies when unset.
+  optional int64 fee_rate = 9;
 }
 
 message SlotClaimResponse {
@@ -606,8 +614,10 @@ message SlotClaimResponse {
 
 message SlotClaimCategoryRequest {
   string slots_json = 1;
+  reserved 3;
   bool is_standard = 2;
-  int64 fee_sats = 3;
+  // Miner fee rate in sat/byte. The node default applies when unset.
+  optional int64 fee_rate = 4;
 }
 
 message SlotClaimCategoryResponse {
@@ -645,8 +655,10 @@ message VoteVotersResponse {
 // VoteSubmit
 
 message VoteSubmitRequest {
+  reserved 2;
   string votes_json = 1;
-  int64 fee_sats = 2;
+  // Miner fee rate in sat/byte. The node default applies when unset.
+  optional int64 fee_rate = 3;
 }
 
 message VoteSubmitResponse {
@@ -680,11 +692,13 @@ message VotePeriodResponse {
 // VotecoinTransfer
 
 message VotecoinTransferRequest {
+  reserved 2, 3, 5;
   string dest = 1;
-  int64 amount = 2 [deprecated = true];
-  int64 fee_sats = 3;
   optional string memo = 4;
-  optional double votecoin_amount = 5;
+  // Votecoin units; the supply is 1,000,000.
+  int64 votecoin_units = 6;
+  // Miner fee rate in sat/byte. The node default applies when unset.
+  optional int64 fee_rate = 7;
 }
 
 message VotecoinTransferResponse {
@@ -698,18 +712,21 @@ message VotecoinBalanceRequest {
 }
 
 message VotecoinBalanceResponse {
-  int64 balance = 1 [deprecated = true];
-  double votecoin_balance = 2;
+  reserved 1, 2;
+  // Votecoin units; the supply is 1,000,000.
+  int64 votecoin_units = 3;
 }
 
 // TransferVotecoin
 
 message TransferVotecoinRequest {
+  reserved 2, 3, 5;
   string dest = 1;
-  int64 amount = 2 [deprecated = true];
-  int64 fee_sats = 3;
   optional string memo = 4;
-  optional double votecoin_amount = 5;
+  // Votecoin units; the supply is 1,000,000.
+  int64 votecoin_units = 6;
+  // Miner fee rate in sat/byte. The node default applies when unset.
+  optional int64 fee_rate = 7;
 }
 
 message TransferVotecoinResponse {

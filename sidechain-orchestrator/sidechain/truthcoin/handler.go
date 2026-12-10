@@ -72,7 +72,7 @@ func (h *Handler) GetNewAddress(ctx context.Context, req *pb.GetNewAddressReques
 }
 
 func (h *Handler) Withdraw(ctx context.Context, req *pb.WithdrawRequest) (*pb.WithdrawResponse, error) {
-	params := []any{req.Address, req.AmountSats, req.SideFeeSats, req.MainFeeSats}
+	params := []any{req.Address, req.AmountSats, req.FeeRate, req.MainFeeSats}
 	var txid string
 	if err := h.proxy.Client.Call(ctx, "create_withdrawal", params, &txid); err != nil {
 		return nil, err
@@ -81,7 +81,7 @@ func (h *Handler) Withdraw(ctx context.Context, req *pb.WithdrawRequest) (*pb.Wi
 }
 
 func (h *Handler) Transfer(ctx context.Context, req *pb.TransferRequest) (*pb.TransferResponse, error) {
-	params := []any{req.Address, req.AmountSats, req.FeeSats}
+	params := []any{req.Address, req.AmountSats, req.FeeRate}
 	var txid string
 	if err := h.proxy.Client.Call(ctx, "create_transfer", params, &txid); err != nil {
 		return nil, err
@@ -304,7 +304,9 @@ func (h *Handler) MarketCreate(ctx context.Context, req *pb.MarketCreateRequest)
 		"title":       req.Title,
 		"description": req.Description,
 		"dimensions":  dimensions,
-		"tx_fee_sats": req.FeeSats,
+	}
+	if req.FeeRate != nil {
+		request["fee_rate"] = *req.FeeRate
 	}
 	if req.Beta != nil {
 		request["beta"] = *req.Beta
@@ -457,16 +459,19 @@ func (h *Handler) SlotClaim(ctx context.Context, req *pb.SlotClaimRequest) (*pb.
 	if req.GetIsScaled() {
 		decisionType = "scaled"
 	}
-	txid, err := h.claimDecisions(ctx, map[string]any{
+	claim := map[string]any{
 		"decision_type": decisionType,
 		"decisions": []any{map[string]any{
 			"period_index": req.PeriodIndex,
 			"header":       req.Question,
 		}},
-		"min":         req.Min,
-		"max":         req.Max,
-		"tx_fee_sats": req.FeeSats,
-	})
+		"min": req.Min,
+		"max": req.Max,
+	}
+	if req.FeeRate != nil {
+		claim["fee_rate"] = *req.FeeRate
+	}
+	txid, err := h.claimDecisions(ctx, claim)
 	if err != nil {
 		return nil, err
 	}
@@ -480,11 +485,14 @@ func (h *Handler) SlotClaimCategory(ctx context.Context, req *pb.SlotClaimCatego
 			return nil, fmt.Errorf("unmarshal slots: %w", err)
 		}
 	}
-	txid, err := h.claimDecisions(ctx, map[string]any{
+	claim := map[string]any{
 		"decision_type": "category",
 		"decisions":     decisions,
-		"tx_fee_sats":   req.FeeSats,
-	})
+	}
+	if req.FeeRate != nil {
+		claim["fee_rate"] = *req.FeeRate
+	}
+	txid, err := h.claimDecisions(ctx, claim)
 	if err != nil {
 		return nil, err
 	}
@@ -525,7 +533,7 @@ func (h *Handler) VoteSubmit(ctx context.Context, req *pb.VoteSubmitRequest) (*p
 		}
 	}
 	var txid string
-	params := []any{votes, req.FeeSats}
+	params := []any{votes, req.FeeRate}
 	if err := h.proxy.Client.Call(ctx, "vote_submit", params, &txid); err != nil {
 		return nil, err
 	}
@@ -557,7 +565,7 @@ func (h *Handler) VotePeriod(ctx context.Context, req *pb.VotePeriodRequest) (*p
 
 func (h *Handler) VotecoinTransfer(ctx context.Context, req *pb.VotecoinTransferRequest) (*pb.VotecoinTransferResponse, error) {
 	var txid string
-	params := []any{req.Dest, votecoinAmount(req.VotecoinAmount, req.Amount), req.FeeSats} //nolint:staticcheck // old clients send Amount
+	params := []any{req.Dest, req.VotecoinUnits, req.FeeRate}
 	if err := h.proxy.Client.Call(ctx, "transfer_votecoin", params, &txid); err != nil {
 		return nil, err
 	}
@@ -565,25 +573,16 @@ func (h *Handler) VotecoinTransfer(ctx context.Context, req *pb.VotecoinTransfer
 }
 
 func (h *Handler) VotecoinBalance(ctx context.Context, req *pb.VotecoinBalanceRequest) (*pb.VotecoinBalanceResponse, error) {
-	var balance float64
-	if err := h.proxy.Client.Call(ctx, "votecoin_balance", []any{req.Address}, &balance); err != nil {
+	var units int64
+	if err := h.proxy.Client.Call(ctx, "votecoin_balance", []any{req.Address}, &units); err != nil {
 		return nil, err
 	}
-	return &pb.VotecoinBalanceResponse{Balance: int64(balance), VotecoinBalance: balance}, nil //nolint:staticcheck // old clients read Balance
-}
-
-// votecoinAmount reads the deprecated whole-unit amount when an old client
-// leaves the fractional field unset.
-func votecoinAmount(amount *float64, deprecatedAmount int64) float64 {
-	if amount != nil {
-		return *amount
-	}
-	return float64(deprecatedAmount)
+	return &pb.VotecoinBalanceResponse{VotecoinUnits: units}, nil
 }
 
 func (h *Handler) TransferVotecoin(ctx context.Context, req *pb.TransferVotecoinRequest) (*pb.TransferVotecoinResponse, error) {
 	var txid string
-	params := []any{req.Dest, votecoinAmount(req.VotecoinAmount, req.Amount), req.FeeSats} //nolint:staticcheck // old clients send Amount
+	params := []any{req.Dest, req.VotecoinUnits, req.FeeRate}
 	if err := h.proxy.Client.Call(ctx, "transfer_votecoin", params, &txid); err != nil {
 		return nil, err
 	}
