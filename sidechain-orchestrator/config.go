@@ -320,13 +320,23 @@ func LogDir(dataDir string) string {
 	return filepath.Join(dataDir, "logs")
 }
 
-// BinaryPath returns the full path to a binary executable.
+// BinaryPath returns the full path to a binary executable, or the local build
+// that BinaryOverrideEnv(binaryName) names.
 func BinaryPath(dataDir, binaryName string) string {
+	if path := os.Getenv(BinaryOverrideEnv(binaryName)); path != "" {
+		return path
+	}
 	name := binaryName
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
 	return filepath.Join(BinDir(dataDir), name)
+}
+
+// BinaryOverrideEnv names the env var that points a binary at a local build,
+// e.g. ORCHESTRATOR_COINSHIFT_BIN for "coinshift".
+func BinaryOverrideEnv(binaryName string) string {
+	return "ORCHESTRATOR_" + strings.ToUpper(strings.ReplaceAll(binaryName, "-", "_")) + "_BIN"
 }
 
 // DefaultDataDir returns the default data directory for the orchestrator.

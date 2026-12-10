@@ -879,8 +879,8 @@ void main() {
         ),
       ]),
     );
-    GetIt.I.get<SidechainProvider>().sidechains[255] = SidechainOverview(
-      ListSidechainsResponse_Sidechain(title: 'CoinShift', slot: 255, balanceSatoshi: Int64(5000000)),
+    GetIt.I.get<SidechainProvider>().sidechains[15] = SidechainOverview(
+      ListSidechainsResponse_Sidechain(title: 'CoinShift', slot: 15, balanceSatoshi: Int64(5000000)),
       [],
       [],
     );
@@ -1009,8 +1009,8 @@ void main() {
         ),
       ]),
     );
-    GetIt.I.get<SidechainProvider>().sidechains[255] = SidechainOverview(
-      ListSidechainsResponse_Sidechain(title: 'CoinShift', slot: 255),
+    GetIt.I.get<SidechainProvider>().sidechains[15] = SidechainOverview(
+      ListSidechainsResponse_Sidechain(title: 'CoinShift', slot: 15),
       [],
       [],
     );

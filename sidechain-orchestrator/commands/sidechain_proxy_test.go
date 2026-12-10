@@ -43,7 +43,7 @@ func TestSidechainPorts(t *testing.T) {
 		{"bitnames", 6002},
 		{"thunder", 6009},
 		{"bitassets", 6004},
-		{"coinshift", 6255},
+		{"coinshift", 6015},
 		{"photon", 6099},
 		{"sidepot", 6088},
 		{"truthcoin", 6013},
