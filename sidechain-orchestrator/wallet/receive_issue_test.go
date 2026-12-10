@@ -57,7 +57,7 @@ func TestCoreIssueReceiveAddress(t *testing.T) {
 	next, err := backend.IssueReceiveAddress(ctx, coreID, ScriptNativeSegwit)
 	require.NoError(t, err)
 	require.Equal(t, addrs[2], next.Address)
-	require.Equal(t, "m/84h/1h/0h/0/2", next.HDPath)
+	require.Equal(t, "m/84'/1'/0'/0/2", next.HDPath)
 
 	current, err = backend.NextReceiveAddress(ctx, coreID, ScriptNativeSegwit)
 	require.NoError(t, err)
