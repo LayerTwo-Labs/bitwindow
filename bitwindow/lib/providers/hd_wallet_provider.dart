@@ -21,7 +21,7 @@ class HDWalletProvider extends ChangeNotifier implements NetworkScoped {
   bool get isProcessing => _isProcessing;
   String? get mnemonic => _mnemonic;
 
-  /// BIP47 v3 payment code — computed server-side by the orchestrator and
+  /// BIP47 v1 payment code — computed server-side by the orchestrator and
   /// delivered on the WatchWalletData stream. No local crypto involved.
   String get bip47PaymentCode => GetIt.I.get<WalletReaderProvider>().activeWallet?.bip47PaymentCode ?? '';
 

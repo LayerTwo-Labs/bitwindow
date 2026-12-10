@@ -181,7 +181,7 @@ class ReceiveTab extends StatelessWidget {
 
               if (!model.hideBip47)
                 SailCard(
-                  title: 'Your BIP47 v3 Payment Code',
+                  title: 'Your BIP47 payment code',
                   child: SailColumn(
                     spacing: SailStyleValues.padding16,
                     mainAxisSize: MainAxisSize.min,
@@ -512,7 +512,7 @@ class PaymentCodeField extends StatelessWidget {
     return SailTextField(
       loading: LoadingDetails(enabled: code.isEmpty, description: 'Waiting for wallet to sync..'),
       controller: TextEditingController(text: code),
-      hintText: 'A Drivechain address',
+      hintText: '',
       readOnly: true,
       minLines: phone ? 1 : null,
       maxLines: phone ? null : 1,
