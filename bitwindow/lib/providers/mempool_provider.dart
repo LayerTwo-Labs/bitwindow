@@ -47,9 +47,9 @@ class FeeBucket {
   }
 }
 
-/// Fee estimate for a specific confirmation target
+/// Fee estimate for the confirmation target that Core answered.
 class FeeEstimate {
-  final int blocks; // Confirmation target in blocks
+  final int blocks; // Confirmation target in blocks, as Core answered it
   final double feeRate; // ${activeTicker.feeRate}
 
   FeeEstimate({required this.blocks, required this.feeRate});
@@ -60,21 +60,21 @@ class FeeEstimate {
   @override
   int get hashCode => Object.hash(blocks, feeRate);
 
-  String get urgency {
-    if (blocks <= 1) {
-      return 'Next block';
+  /// The expected time to confirm, at 10 minutes per block.
+  String get label {
+    final minutes = blocks * 10;
+    if (minutes < 60) {
+      return '$minutes minutes';
     }
-    if (blocks <= 3) {
-      return 'High priority';
+    if (minutes % 1440 == 0) {
+      return _count(minutes ~/ 1440, 'day');
     }
-    if (blocks <= 6) {
-      return 'Medium priority';
-    }
-    if (blocks <= 24) {
-      return 'Low priority';
-    }
-    return 'Economy';
+    final hours = _count(minutes ~/ 60, 'hour');
+    final rest = minutes % 60;
+    return rest == 0 ? hours : '$hours ${_count(rest, 'minute')}';
   }
+
+  static String _count(int n, String unit) => '$n $unit${n == 1 ? '' : 's'}';
 }
 
 /// Overall mempool statistics
@@ -159,7 +159,8 @@ class MempoolProvider extends ChangeNotifier {
     (50.0, 100.0),
     (100.0, double.infinity),
   ];
-  static const _confTargets = [1, 3, 6, 12, 24, 144];
+  // Core estimates 2 blocks at the least.
+  static const _confTargets = [2, 3, 6, 12, 24, 144];
 
   /// Polls only while a widget listens.
   @override
@@ -216,7 +217,7 @@ class MempoolProvider extends ChangeNotifier {
 
     try {
       try {
-        _estimates = (await Future.wait(_confTargets.map(_estimate))).nonNulls.toList();
+        _estimates = _distinctTargets(await Future.wait(_confTargets.map(_estimate)));
         _estimatesError = null;
       } catch (e) {
         log.e('Error fetching fee estimates: $e');
@@ -273,19 +274,28 @@ class MempoolProvider extends ChangeNotifier {
     }
   }
 
-  /// The fee estimate for [target], or null when the node has none.
+  /// The fee estimate for [target], or null when the node has none. Core
+  /// can answer a shorter or longer target than [target].
   Future<FeeEstimate?> _estimate(int target) async {
     final estimate = await _orchestrator.bitcoind.estimateSmartFee(
       EstimateSmartFeeRequest()..confTarget = Int64(target),
     );
-    if (estimate.feeRate <= 0) {
+    if (estimate.feeRate <= 0 || estimate.blocks <= 0) {
       return null;
     }
     // Convert BTC/kB to ${activeTicker.feeRate}
     return FeeEstimate(
-      blocks: target,
+      blocks: estimate.blocks.toInt(),
       feeRate: (estimate.feeRate * 100000000 / 1000).toDouble(),
     );
+  }
+
+  static List<FeeEstimate> _distinctTargets(List<FeeEstimate?> estimates) {
+    final byTarget = <int, FeeEstimate>{};
+    for (final estimate in estimates.nonNulls) {
+      byTarget.putIfAbsent(estimate.blocks, () => estimate);
+    }
+    return byTarget.values.toList()..sort((a, b) => a.blocks.compareTo(b.blocks));
   }
 
   @override
