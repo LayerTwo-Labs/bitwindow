@@ -44,6 +44,9 @@ class TopicLine {
 /// The longest name of a new topic. A topic of another app can have a longer name.
 const topicNameCharacters = 20;
 
+/// The longest name of a topic in UTF-8 bytes, as the server checks it.
+const topicNameBytes = 64;
+
 /// Why a new topic is not valid, or null when it is.
 String? topicError({required String topic, required String name, required int? retentionDays}) {
   if (topic.length != 8) {
@@ -55,8 +58,12 @@ String? topicError({required String topic, required String name, required int? r
   if (name.trim().isEmpty) {
     return 'Enter a name';
   }
-  if (name.characters.length > topicNameCharacters || utf8.encode(name).length > 64) {
+  if (name.characters.length > topicNameCharacters) {
     return 'Name must be $topicNameCharacters characters or less';
+  }
+  final bytes = utf8.encode(name).length;
+  if (bytes > topicNameBytes) {
+    return 'Name must be $topicNameBytes bytes or less. It is $bytes bytes now. An emoji takes 4 bytes or more.';
   }
   if (retentionDays == null || retentionDays < 0 || retentionDays > 255) {
     return 'Retention days must be between 0 and 255 (0 = infinite)';
