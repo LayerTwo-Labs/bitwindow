@@ -25,6 +25,7 @@ import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/pages/wallet/bitcoin_uri_dialog.dart';
 import 'package:bitwindow/providers/ecash_migration_provider.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
+import 'package:bitwindow/widgets/new_block_button.dart';
 import 'package:bitwindow/widgets/peer_count.dart';
 import 'package:bitwindow/widgets/import_descriptor_dialog.dart';
 import 'package:bitwindow/widgets/no_wallet_card.dart';
@@ -1233,6 +1234,7 @@ class _StatusBarState extends State<StatusBar> {
               ),
             ),
             const DividerDot(),
+            if (NewBlockButton.visible) ...[const NewBlockButton(), const DividerDot()],
             SailSkeletonizer(
               description: 'Waiting for bitcoind to connect..',
               enabled: !blockchainProvider.mainchain.connected,

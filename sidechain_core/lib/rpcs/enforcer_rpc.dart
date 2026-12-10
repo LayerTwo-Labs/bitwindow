@@ -11,6 +11,7 @@ abstract class EnforcerRPC extends RPCConnection {
   EnforcerRPC({required super.binaryType});
 
   ValidatorServiceClient get validator;
+  MiningServiceClient get mining;
 
   Future<dynamic> callRAW(String url, [String body = '{}']);
   Future<Map<String, dynamic>> getBlockTemplate();
@@ -20,6 +21,8 @@ abstract class EnforcerRPC extends RPCConnection {
 class EnforcerLive extends EnforcerRPC {
   @override
   late ValidatorServiceClient validator;
+  @override
+  late MiningServiceClient mining;
   late grpc.Transport _grpcTransport;
 
   final String _host;
@@ -47,6 +50,7 @@ class EnforcerLive extends EnforcerRPC {
     );
 
     validator = ValidatorServiceClient(_grpcTransport);
+    mining = MiningServiceClient(_grpcTransport);
   }
 
   @override
