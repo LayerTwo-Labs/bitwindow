@@ -119,6 +119,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('on a phone the path field gets its own line and the menu sits under it', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    await loadBundledFonts();
+    await tester.pumpSailPage(
+      SizedBox(width: 390, height: 720, child: MultisigConfigStep(onConfigured: (_) async {})),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull, reason: 'the row must not overflow');
+    final label = tester.getRect(find.text('Derivation Path'));
+    final field = tester.getRect(find.widgetWithText(SailTextField, _defaultPath));
+    final menu = tester.getRect(find.byType(SailDropdownButton<String>));
+    final help = tester.getRect(find.byWidgetPredicate((w) => w is Tooltip && w.message!.startsWith('The account')));
+    expect(field.top, greaterThanOrEqualTo(label.bottom));
+    expect(field.right, closeTo(help.right, 2), reason: 'the field spans the full line');
+    expect(menu.top, greaterThanOrEqualTo(field.bottom));
+    expect(help.right, lessThanOrEqualTo(390));
+    expect(help.center.dy, closeTo(menu.center.dy, 4));
+  });
+
   testWidgets('on the desktop the key sources keep the large buttons and dotted links', (tester) async {
     SailStyleValues.phoneLayoutOverride = false;
     addTearDown(() => tester.pumpWidget(const SizedBox()));

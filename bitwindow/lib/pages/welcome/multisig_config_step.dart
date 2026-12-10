@@ -1393,55 +1393,73 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
     final k = _keystores[index];
     final editable = !k.isHardware;
     final theme = SailTheme.of(context);
+    final phone = SailStyleValues.phoneLayout(context);
+    final field = SailTextField(
+      controller: _path,
+      focusNode: _pathFocus,
+      hintText: "m/84'/0'/0'",
+      size: TextFieldSize.small,
+      monospace: true,
+      readOnly: !editable,
+      onChanged: (v) => _onPathChanged(index, v),
+    );
+    final standardPaths = SailDropdownButton<String>(
+      value: _pathOptions.any((o) => o.path == _path.text) ? _path.text : null,
+      hint: 'Standard paths',
+      enabled: editable,
+      onChanged: (v) async {
+        if (v == null) {
+          return;
+        }
+        _path.text = v;
+        await _onPathChanged(index, v);
+      },
+      items: _pathOptions
+          .map(
+            (o) => SailDropdownItem<String>(value: o.path, label: '${o.path}   ${o.label}'),
+          )
+          .toList(),
+    );
+    final help = Tooltip(
+      message: editable
+          ? 'The account this key comes from. Pick a standard path or type your own.'
+          : 'Remove this key to read the device at another path.',
+      child: SailSVG.icon(SailSVGAsset.circleHelp, width: 16, color: theme.colors.textSecondary),
+    );
+    final error = _pathError == null ? null : SailText.secondary12(_pathError!, color: theme.colors.error);
+    if (phone) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SailText.secondary13('Derivation Path'),
+          const SizedBox(height: 8),
+          field,
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: standardPaths),
+              const SizedBox(width: 8),
+              help,
+            ],
+          ),
+          if (error != null) Padding(padding: const EdgeInsets.only(top: 6), child: error),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             SizedBox(width: 110, child: SailText.secondary13('Derivation Path')),
-            Expanded(
-              child: SailTextField(
-                controller: _path,
-                focusNode: _pathFocus,
-                hintText: "m/84'/0'/0'",
-                size: TextFieldSize.small,
-                monospace: true,
-                readOnly: !editable,
-                onChanged: (v) => _onPathChanged(index, v),
-              ),
-            ),
+            Expanded(child: field),
             const SizedBox(width: 8),
-            SailDropdownButton<String>(
-              value: _pathOptions.any((o) => o.path == _path.text) ? _path.text : null,
-              hint: 'Standard paths',
-              enabled: editable,
-              onChanged: (v) async {
-                if (v == null) {
-                  return;
-                }
-                _path.text = v;
-                await _onPathChanged(index, v);
-              },
-              items: _pathOptions
-                  .map(
-                    (o) => SailDropdownItem<String>(value: o.path, label: '${o.path}   ${o.label}'),
-                  )
-                  .toList(),
-            ),
+            standardPaths,
             const SizedBox(width: 8),
-            Tooltip(
-              message: editable
-                  ? 'The account this key comes from. Pick a standard path or type your own.'
-                  : 'Remove this key to read the device at another path.',
-              child: SailSVG.icon(SailSVGAsset.circleHelp, width: 16, color: theme.colors.textSecondary),
-            ),
+            help,
           ],
         ),
-        if (_pathError != null)
-          Padding(
-            padding: const EdgeInsets.only(left: 110, top: 6),
-            child: SailText.secondary12(_pathError!, color: theme.colors.error),
-          ),
+        if (error != null) Padding(padding: const EdgeInsets.only(left: 110, top: 6), child: error),
       ],
     );
   }
