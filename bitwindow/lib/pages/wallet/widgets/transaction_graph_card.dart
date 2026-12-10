@@ -50,6 +50,9 @@ class TransactionGraphCard extends StatelessWidget {
   /// True when each recipient has an address and an amount.
   final bool hasSend;
 
+  /// True for a first BIP47 payment, which selects its coins when it sends.
+  final bool coinsAtSend;
+
   /// The unit of each amount.
   final BitcoinUnit unit;
 
@@ -59,6 +62,7 @@ class TransactionGraphCard extends StatelessWidget {
     required this.creates,
     required this.walletName,
     required this.hasSend,
+    this.coinsAtSend = false,
     required this.unit,
   });
 
@@ -67,9 +71,12 @@ class TransactionGraphCard extends StatelessWidget {
     return SailCard(
       title: 'Transaction graph',
       child: spends.isEmpty || creates.isEmpty
-          ? SailText.secondary13(
-              hasSend ? 'The graph shows when the fee is known.' : 'Enter an address and an amount to see the graph.',
-            )
+          ? SailText.secondary13(switch ((hasSend, coinsAtSend)) {
+              (false, _) => 'Enter an address and an amount to see the graph.',
+              (true, true) =>
+                'A first BIP47 payment selects its coins when it sends. The graph cannot show them before the send.',
+              (true, false) => 'The graph shows when the fee is known.',
+            })
           : _GraphBody(spends: spends, creates: creates, walletName: walletName, unit: unit),
     );
   }

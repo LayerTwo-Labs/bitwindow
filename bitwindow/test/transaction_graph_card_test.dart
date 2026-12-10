@@ -89,6 +89,29 @@ void main() {
     expect(find.byType(TxFlowPlot), findsNothing);
   });
 
+  testWidgets('a first BIP47 payment says why the graph shows no coins', (tester) async {
+    await tester.pumpSailPage(
+      const SizedBox(
+        width: 1000,
+        child: TransactionGraphCard(
+          walletName: 'wallet1',
+          hasSend: true,
+          coinsAtSend: true,
+          unit: BitcoinUnit.btc,
+          spends: [],
+          creates: [],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('A first BIP47 payment selects its coins when it sends. The graph cannot show them before the send.'),
+      findsOneWidget,
+    );
+    expect(find.text('Enter an address and an amount to see the graph.'), findsNothing);
+  });
+
   testWidgets('the card shows each amount in the selected unit', (tester) async {
     await tester.pumpSailPage(
       const SizedBox(
