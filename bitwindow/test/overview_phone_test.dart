@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/pages/wallet/wallet_overview.dart';
+import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,9 +114,9 @@ void main() {
     await GetIt.I.reset();
   });
 
-  testWidgets('on a phone each row is one line: date, status, and the amount with no unit', (tester) async {
+  testWidgets('on a phone each row shows the date, the full status with its detail, and the amount', (tester) async {
     SailStyleValues.phoneLayoutOverride = true;
-    final at = DateTime(2026, 10, 31, 18, 42);
+    final at = DateTime(DateTime.now().year, 10, 31, 18, 42);
     Timestamp stamp(DateTime t) => Timestamp.fromDateTime(t.toUtc());
     final unconfirmed = walletpb.WalletTransaction(
       txid: 'cd' * 32,
@@ -130,25 +131,24 @@ void main() {
     );
     await _pumpTable(tester, _Overview([unconfirmed, confirmed]));
 
-    final date = find.text('2026-10-31 18:42');
+    final date = find.text('31 Oct');
+    final time = find.text('18:42').first;
     final status = find.text('Unconfirmed');
     final amount = find.text('-0.2500,0000');
     expect(date, findsOneWidget);
+    expect(find.text('0 confirmations'), findsOneWidget);
     expect(amount, findsOneWidget);
     expect(find.textContaining('BTC'), findsNothing);
-    final line = tester.getSize(find.text('Confirmed')).height;
-    for (final cell in [date, status, amount]) {
-      expect(tester.getSize(cell).height, line, reason: 'one line');
-    }
-    final statusText = tester.widget<Text>(status);
-    final painter = TextPainter(
-      text: TextSpan(text: 'Unconfirmed', style: statusText.style),
+    expect(tester.getRect(time).top, greaterThanOrEqualTo(tester.getRect(date).bottom));
+    expect(tester.getRect(status).left, greaterThan(tester.getRect(date).right));
+    final header = find.text('Date');
+    final headerPainter = TextPainter(
+      text: TextSpan(text: 'Date', style: tester.widget<Text>(header).style),
       textDirection: TextDirection.ltr,
     )..layout();
-    expect(tester.getSize(status).width, greaterThanOrEqualTo(painter.width - 0.5), reason: 'no ellipsis');
-    painter.dispose();
-    expect(tester.getRect(status).left, greaterThan(tester.getRect(date).right));
-    expect(tester.getRect(find.text('Date')).left, closeTo(tester.getRect(date).left, 1));
+    expect(tester.getSize(header).width, greaterThanOrEqualTo(headerPainter.width - 0.5), reason: 'the header shows');
+    headerPainter.dispose();
+    expect(tester.getRect(header).left, closeTo(tester.getRect(date).left, 1));
     expect(tester.getRect(find.text('Amount')).left, closeTo(tester.getRect(amount).left, 1));
     expect(tester.getRect(amount).left, greaterThan(tester.getRect(status).right));
     expect(
@@ -158,6 +158,65 @@ void main() {
     );
     expect(tester.widget<SailTable>(find.byType(SailTable)).drawGrid, isFalse);
     expect(tester.widget<SailTable>(find.byType(SailTable)).resizableColumns, isFalse, reason: 'no header dividers');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on a phone a dropped send and a maturing coinbase show the same status as the desktop', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    final at = Timestamp.fromDateTime(DateTime.utc(2026, 11, 18, 12));
+    final dropped = walletpb.WalletTransaction(
+      txid: 'cd' * 32,
+      confirmationTime: walletpb.Confirmation(timestamp: at),
+      sentSatoshi: Int64(100000141),
+      feeSats: Int64(141),
+      notInMempool: true,
+    );
+    final pending = walletpb.WalletTransaction(
+      txid: 'ab' * 32,
+      confirmationTime: walletpb.Confirmation(timestamp: at),
+      receivedSatoshi: Int64(70000000),
+    );
+    final maturing = walletpb.WalletTransaction(
+      txid: 'ef' * 32,
+      confirmations: 98,
+      maturityConfirmations: 101,
+      immature: true,
+      confirmationTime: walletpb.Confirmation(height: 105, timestamp: at),
+      receivedSatoshi: Int64(5000000000),
+    );
+    await _pumpTable(tester, _Overview([dropped, pending, maturing]));
+
+    SailStatusTone toneOf(String status) => tester
+        .widget<WalletStatusCell>(find.ancestor(of: find.text(status), matching: find.byType(WalletStatusCell)))
+        .tone;
+    expect(toneOf('Not in mempool'), SailStatusTone.error);
+    expect(toneOf('Unconfirmed'), SailStatusTone.warning);
+    expect(find.text('Not in balance'), findsOneWidget);
+    expect(find.text('3 blocks left'), findsOneWidget);
+
+    final status = find.text('Maturing (98/101)');
+    final painter = TextPainter(
+      text: TextSpan(text: 'Maturing (98/101)', style: tester.widget<Text>(status).style),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    expect(tester.getSize(status).width, greaterThanOrEqualTo(painter.width - 0.5), reason: 'no ellipsis');
+    painter.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on a phone a long status leaves the amount inside the table', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    final deposit = walletpb.WalletTransaction(
+      txid: 'ab' * 32,
+      confirmationTime: walletpb.Confirmation(timestamp: Timestamp.fromDateTime(DateTime.utc(2026, 11, 18, 12))),
+      sentSatoshi: Int64(123456789),
+      depositRequest: walletpb.DepositRequest(slot: 255),
+    );
+    await _pumpTable(tester, _Overview([deposit]));
+
+    final amount = find.text('-1.2345,6789');
+    expect(amount, findsOneWidget);
+    expect(tester.getRect(amount).right, lessThanOrEqualTo(tester.getRect(find.byType(SailTable)).right));
     expect(tester.takeException(), isNull);
   });
 

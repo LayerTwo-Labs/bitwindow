@@ -33,15 +33,10 @@ void main() {
     });
   });
 
-  group('transactionColumns', () {
-    test('holds one key per column, and the action column sorts nothing', () {
-      expect(transactionColumns, ['date', 'txid', 'address', 'note', 'status', 'amount', '']);
-      expect(transactionColumns.last, isEmpty);
-    });
-
-    test('every sortable key is unique', () {
-      final sortable = transactionColumns.where((c) => c.isNotEmpty).toList();
-      expect(sortable.toSet().length, sortable.length);
+  group('phoneTransactionColumns', () {
+    test('holds one unique key per phone column', () {
+      expect(phoneTransactionColumns, ['date', 'status', 'amount']);
+      expect(phoneTransactionColumns.toSet().length, phoneTransactionColumns.length);
     });
   });
 }
