@@ -883,4 +883,41 @@ extension type OrchestratorServiceClient(connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Read whether the boot starts each downloaded sidechain once the enforcer
+  /// is synced.
+  Future<orchestratorv1orchestrator.GetSidechainAutoStartResponse> getSidechainAutoStart(
+    orchestratorv1orchestrator.GetSidechainAutoStartRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.OrchestratorService.getSidechainAutoStart,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Turn the boot start of the downloaded sidechains on or off.
+  Future<orchestratorv1orchestrator.SetSidechainAutoStartResponse> setSidechainAutoStart(
+    orchestratorv1orchestrator.SetSidechainAutoStartRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.OrchestratorService.setSidechainAutoStart,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

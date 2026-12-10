@@ -327,6 +327,12 @@ type Orchestrator struct {
 	// Drains that started but have not finished. A reset issued while one runs
 	// cannot tell its own generation from the drain's, so it refuses instead.
 	drainsActive atomic.Int64
+
+	// userStopped holds the binaries the user stopped in this run. The boot
+	// auto-start leaves them down.
+	userStopped sync.Map
+	// autoStarts holds, per sidechain, the cancel of its pending boot start.
+	autoStarts sync.Map
 }
 
 // DownloadStateForTest exposes the DownloadManager's per-binary state to

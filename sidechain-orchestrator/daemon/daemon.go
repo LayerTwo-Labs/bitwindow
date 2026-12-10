@@ -745,6 +745,16 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	// wallet swap parks wallet.mdb under the eCash network and may start L1.
 	orch.WatchSidechainWallets(ctx)
 
+	// A sidechain app boots its own chain with --binary; only the BitWindow boot
+	// starts the rest.
+	if len(cfg.Binaries) == 0 {
+		go func() {
+			if err := orch.AutoStartSidechains(ctx); err != nil && ctx.Err() == nil {
+				log.Error().Err(err).Msg("could not start the downloaded sidechains")
+			}
+		}()
+	}
+
 	// Auto-boot sidechains specified via --binary flags
 	binariesToBoot := cfg.Binaries
 	forceBackend := orch.BackendOnly()

@@ -159,6 +159,12 @@ const (
 	// OrchestratorServiceReportAppRunExitProcedure is the procedure name of the OrchestratorService's
 	// ReportAppRunExit RPC.
 	OrchestratorServiceReportAppRunExitProcedure = "/orchestrator.v1.OrchestratorService/ReportAppRunExit"
+	// OrchestratorServiceGetSidechainAutoStartProcedure is the procedure name of the
+	// OrchestratorService's GetSidechainAutoStart RPC.
+	OrchestratorServiceGetSidechainAutoStartProcedure = "/orchestrator.v1.OrchestratorService/GetSidechainAutoStart"
+	// OrchestratorServiceSetSidechainAutoStartProcedure is the procedure name of the
+	// OrchestratorService's SetSidechainAutoStart RPC.
+	OrchestratorServiceSetSidechainAutoStartProcedure = "/orchestrator.v1.OrchestratorService/SetSidechainAutoStart"
 )
 
 var (
@@ -477,6 +483,20 @@ var (
 			Procedure:  OrchestratorServiceReportAppRunExitProcedure,
 		}
 	})
+	orchestratorServiceGetSidechainAutoStartSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("GetSidechainAutoStart"),
+			Procedure:  OrchestratorServiceGetSidechainAutoStartProcedure,
+		}
+	})
+	orchestratorServiceSetSidechainAutoStartSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("SetSidechainAutoStart"),
+			Procedure:  OrchestratorServiceSetSidechainAutoStartProcedure,
+		}
+	})
 )
 
 // OrchestratorServiceClient is a client for the orchestrator.v1.OrchestratorService service.
@@ -636,6 +656,11 @@ type OrchestratorServiceClient interface {
 	WatchAppRuns(context.Context, *v1.WatchAppRunsRequest) (OrchestratorServiceWatchAppRunsClientStream, error)
 	// Report that a run of WatchAppRuns ended.
 	ReportAppRunExit(context.Context, *v1.ReportAppRunExitRequest) (*v1.ReportAppRunExitResponse, error)
+	// Read whether the boot starts each downloaded sidechain once the enforcer
+	// is synced.
+	GetSidechainAutoStart(context.Context, *v1.GetSidechainAutoStartRequest) (*v1.GetSidechainAutoStartResponse, error)
+	// Turn the boot start of the downloaded sidechains on or off.
+	SetSidechainAutoStart(context.Context, *v1.SetSidechainAutoStartRequest) (*v1.SetSidechainAutoStartResponse, error)
 }
 
 // NewOrchestratorServiceClient constructs a client for the orchestrator.v1.OrchestratorService
@@ -1033,6 +1058,11 @@ type OrchestratorServiceHandler interface {
 	WatchAppRuns(context.Context, *v1.WatchAppRunsRequest, OrchestratorServiceWatchAppRunsServerStream) error
 	// Report that a run of WatchAppRuns ended.
 	ReportAppRunExit(context.Context, *v1.ReportAppRunExitRequest) (*v1.ReportAppRunExitResponse, error)
+	// Read whether the boot starts each downloaded sidechain once the enforcer
+	// is synced.
+	GetSidechainAutoStart(context.Context, *v1.GetSidechainAutoStartRequest) (*v1.GetSidechainAutoStartResponse, error)
+	// Turn the boot start of the downloaded sidechains on or off.
+	SetSidechainAutoStart(context.Context, *v1.SetSidechainAutoStartRequest) (*v1.SetSidechainAutoStartResponse, error)
 }
 
 // RegisterOrchestratorServiceHandler registers svc as the orchestrator.v1.OrchestratorService
@@ -1085,6 +1115,8 @@ func RegisterOrchestratorServiceHandler(server *connect.Server, svc Orchestrator
 		connect.Method{Spec: orchestratorServiceGetDatadirNetworkSpec(), Handler: adapter.getDatadirNetwork},
 		connect.Method{Spec: orchestratorServiceWatchAppRunsSpec(), Handler: adapter.watchAppRuns},
 		connect.Method{Spec: orchestratorServiceReportAppRunExitSpec(), Handler: adapter.reportAppRunExit},
+		connect.Method{Spec: orchestratorServiceGetSidechainAutoStartSpec(), Handler: adapter.getSidechainAutoStart},
+		connect.Method{Spec: orchestratorServiceSetSidechainAutoStartSpec(), Handler: adapter.setSidechainAutoStart},
 	)
 }
 
@@ -1447,6 +1479,14 @@ func (UnimplementedOrchestratorServiceHandler) ReportAppRunExit(context.Context,
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.ReportAppRunExit is not implemented")
 }
 
+func (UnimplementedOrchestratorServiceHandler) GetSidechainAutoStart(context.Context, *v1.GetSidechainAutoStartRequest) (*v1.GetSidechainAutoStartResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.GetSidechainAutoStart is not implemented")
+}
+
+func (UnimplementedOrchestratorServiceHandler) SetSidechainAutoStart(context.Context, *v1.SetSidechainAutoStartRequest) (*v1.SetSidechainAutoStartResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.SetSidechainAutoStart is not implemented")
+}
+
 type orchestratorServiceClient struct {
 	client *connect.Client
 }
@@ -1806,6 +1846,22 @@ func (c *orchestratorServiceClient) WatchAppRuns(ctx context.Context, req *v1.Wa
 func (c *orchestratorServiceClient) ReportAppRunExit(ctx context.Context, req *v1.ReportAppRunExitRequest) (*v1.ReportAppRunExitResponse, error) {
 	var res v1.ReportAppRunExitResponse
 	if err := c.client.CallUnary(ctx, orchestratorServiceReportAppRunExitSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orchestratorServiceClient) GetSidechainAutoStart(ctx context.Context, req *v1.GetSidechainAutoStartRequest) (*v1.GetSidechainAutoStartResponse, error) {
+	var res v1.GetSidechainAutoStartResponse
+	if err := c.client.CallUnary(ctx, orchestratorServiceGetSidechainAutoStartSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orchestratorServiceClient) SetSidechainAutoStart(ctx context.Context, req *v1.SetSidechainAutoStartRequest) (*v1.SetSidechainAutoStartResponse, error) {
+	var res v1.SetSidechainAutoStartResponse
+	if err := c.client.CallUnary(ctx, orchestratorServiceSetSidechainAutoStartSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2303,6 +2359,30 @@ func (h orchestratorServiceHandler) reportAppRunExit(ctx context.Context, _ conn
 		return err
 	}
 	res, err := h.svc.ReportAppRunExit(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orchestratorServiceHandler) getSidechainAutoStart(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSidechainAutoStartRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSidechainAutoStart(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orchestratorServiceHandler) setSidechainAutoStart(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetSidechainAutoStartRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetSidechainAutoStart(ctx, &req)
 	if err != nil {
 		return err
 	}

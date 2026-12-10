@@ -2101,6 +2101,190 @@ class StopBinaryResponse extends $pb.GeneratedMessage {
   static StopBinaryResponse? _defaultInstance;
 }
 
+class GetSidechainAutoStartRequest extends $pb.GeneratedMessage {
+  factory GetSidechainAutoStartRequest() => GetSidechainAutoStartRequest._();
+
+  GetSidechainAutoStartRequest._();
+
+  factory GetSidechainAutoStartRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSidechainAutoStartRequest()..mergeFromBuffer(data, registry);
+  factory GetSidechainAutoStartRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSidechainAutoStartRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetSidechainAutoStartRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: GetSidechainAutoStartRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSidechainAutoStartRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSidechainAutoStartRequest copyWith(void Function(GetSidechainAutoStartRequest) updates) =>
+      super.copyWith((message) => updates(message as GetSidechainAutoStartRequest)) as GetSidechainAutoStartRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetSidechainAutoStartRequest() / GetSidechainAutoStartRequest.new instead')
+  static GetSidechainAutoStartRequest create() => GetSidechainAutoStartRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetSidechainAutoStartRequest._();
+  @$core.override
+  GetSidechainAutoStartRequest createEmptyInstance() => GetSidechainAutoStartRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetSidechainAutoStartRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetSidechainAutoStartRequest>(GetSidechainAutoStartRequest.$_createMessage);
+  static GetSidechainAutoStartRequest? _defaultInstance;
+}
+
+class GetSidechainAutoStartResponse extends $pb.GeneratedMessage {
+  factory GetSidechainAutoStartResponse({
+    $core.bool? enabled,
+  }) {
+    final result = GetSidechainAutoStartResponse._();
+    if (enabled != null) result.enabled = enabled;
+    return result;
+  }
+
+  GetSidechainAutoStartResponse._();
+
+  factory GetSidechainAutoStartResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSidechainAutoStartResponse()..mergeFromBuffer(data, registry);
+  factory GetSidechainAutoStartResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSidechainAutoStartResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetSidechainAutoStartResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: GetSidechainAutoStartResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSidechainAutoStartResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSidechainAutoStartResponse copyWith(void Function(GetSidechainAutoStartResponse) updates) =>
+      super.copyWith((message) => updates(message as GetSidechainAutoStartResponse)) as GetSidechainAutoStartResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetSidechainAutoStartResponse() / GetSidechainAutoStartResponse.new instead')
+  static GetSidechainAutoStartResponse create() => GetSidechainAutoStartResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetSidechainAutoStartResponse._();
+  @$core.override
+  GetSidechainAutoStartResponse createEmptyInstance() => GetSidechainAutoStartResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetSidechainAutoStartResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetSidechainAutoStartResponse>(GetSidechainAutoStartResponse.$_createMessage);
+  static GetSidechainAutoStartResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+}
+
+class SetSidechainAutoStartRequest extends $pb.GeneratedMessage {
+  factory SetSidechainAutoStartRequest({
+    $core.bool? enabled,
+  }) {
+    final result = SetSidechainAutoStartRequest._();
+    if (enabled != null) result.enabled = enabled;
+    return result;
+  }
+
+  SetSidechainAutoStartRequest._();
+
+  factory SetSidechainAutoStartRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetSidechainAutoStartRequest()..mergeFromBuffer(data, registry);
+  factory SetSidechainAutoStartRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetSidechainAutoStartRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetSidechainAutoStartRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: SetSidechainAutoStartRequest.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetSidechainAutoStartRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetSidechainAutoStartRequest copyWith(void Function(SetSidechainAutoStartRequest) updates) =>
+      super.copyWith((message) => updates(message as SetSidechainAutoStartRequest)) as SetSidechainAutoStartRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetSidechainAutoStartRequest() / SetSidechainAutoStartRequest.new instead')
+  static SetSidechainAutoStartRequest create() => SetSidechainAutoStartRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetSidechainAutoStartRequest._();
+  @$core.override
+  SetSidechainAutoStartRequest createEmptyInstance() => SetSidechainAutoStartRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetSidechainAutoStartRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetSidechainAutoStartRequest>(SetSidechainAutoStartRequest.$_createMessage);
+  static SetSidechainAutoStartRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+}
+
+class SetSidechainAutoStartResponse extends $pb.GeneratedMessage {
+  factory SetSidechainAutoStartResponse() => SetSidechainAutoStartResponse._();
+
+  SetSidechainAutoStartResponse._();
+
+  factory SetSidechainAutoStartResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetSidechainAutoStartResponse()..mergeFromBuffer(data, registry);
+  factory SetSidechainAutoStartResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetSidechainAutoStartResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetSidechainAutoStartResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: SetSidechainAutoStartResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetSidechainAutoStartResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetSidechainAutoStartResponse copyWith(void Function(SetSidechainAutoStartResponse) updates) =>
+      super.copyWith((message) => updates(message as SetSidechainAutoStartResponse)) as SetSidechainAutoStartResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetSidechainAutoStartResponse() / SetSidechainAutoStartResponse.new instead')
+  static SetSidechainAutoStartResponse create() => SetSidechainAutoStartResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetSidechainAutoStartResponse._();
+  @$core.override
+  SetSidechainAutoStartResponse createEmptyInstance() => SetSidechainAutoStartResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetSidechainAutoStartResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetSidechainAutoStartResponse>(SetSidechainAutoStartResponse.$_createMessage);
+  static SetSidechainAutoStartResponse? _defaultInstance;
+}
+
 class StreamLogsRequest extends $pb.GeneratedMessage {
   factory StreamLogsRequest({
     $core.String? name,
@@ -8216,6 +8400,19 @@ class OrchestratorServiceApi {
   $async.Future<ReportAppRunExitResponse> reportAppRunExit($pb.ClientContext? ctx, ReportAppRunExitRequest request) =>
       _client.invoke<ReportAppRunExitResponse>(
           ctx, 'OrchestratorService', 'ReportAppRunExit', request, ReportAppRunExitResponse());
+
+  /// Read whether the boot starts each downloaded sidechain once the enforcer
+  /// is synced.
+  $async.Future<GetSidechainAutoStartResponse> getSidechainAutoStart(
+          $pb.ClientContext? ctx, GetSidechainAutoStartRequest request) =>
+      _client.invoke<GetSidechainAutoStartResponse>(
+          ctx, 'OrchestratorService', 'GetSidechainAutoStart', request, GetSidechainAutoStartResponse());
+
+  /// Turn the boot start of the downloaded sidechains on or off.
+  $async.Future<SetSidechainAutoStartResponse> setSidechainAutoStart(
+          $pb.ClientContext? ctx, SetSidechainAutoStartRequest request) =>
+      _client.invoke<SetSidechainAutoStartResponse>(
+          ctx, 'OrchestratorService', 'SetSidechainAutoStart', request, SetSidechainAutoStartResponse());
 }
 
 const $core.bool _omitFieldNames = $core.bool.fromEnvironment('protobuf.omit_field_names');

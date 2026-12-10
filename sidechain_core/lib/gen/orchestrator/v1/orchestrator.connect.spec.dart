@@ -435,4 +435,21 @@ abstract final class OrchestratorService {
     orchestratorv1orchestrator.ReportAppRunExitRequest.new,
     orchestratorv1orchestrator.ReportAppRunExitResponse.new,
   );
+
+  /// Read whether the boot starts each downloaded sidechain once the enforcer
+  /// is synced.
+  static const getSidechainAutoStart = connect.Spec(
+    '/$name/GetSidechainAutoStart',
+    connect.StreamType.unary,
+    orchestratorv1orchestrator.GetSidechainAutoStartRequest.new,
+    orchestratorv1orchestrator.GetSidechainAutoStartResponse.new,
+  );
+
+  /// Turn the boot start of the downloaded sidechains on or off.
+  static const setSidechainAutoStart = connect.Spec(
+    '/$name/SetSidechainAutoStart',
+    connect.StreamType.unary,
+    orchestratorv1orchestrator.SetSidechainAutoStartRequest.new,
+    orchestratorv1orchestrator.SetSidechainAutoStartResponse.new,
+  );
 }

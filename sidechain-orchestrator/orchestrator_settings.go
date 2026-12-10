@@ -49,6 +49,9 @@ type OrchestratorSettings struct {
 	TorProxy string `json:"tor_proxy"`
 	// Stratum is where the Stratum server sends its miners' work.
 	Stratum StratumSettings `json:"stratum"`
+	// SidechainAutoStart starts each downloaded sidechain once the enforcer is
+	// synced at boot. Default true.
+	SidechainAutoStart bool `json:"sidechain_auto_start"`
 }
 
 // StratumSettings is the work target of the Stratum server.
@@ -80,7 +83,7 @@ type StratumSettings struct {
 const DefaultTorProxy = "127.0.0.1:9050"
 
 func defaultOrchestratorSettings() OrchestratorSettings {
-	return OrchestratorSettings{CoreVariant: DefaultCoreVariantID}
+	return OrchestratorSettings{CoreVariant: DefaultCoreVariantID, SidechainAutoStart: true}
 }
 
 // SettingsPath returns the path to orchestrator_settings.json.
@@ -411,6 +414,28 @@ func (s *SettingsStore) SetStratumSettings(stratum StratumSettings) error {
 	defer s.mu.Unlock()
 	next := s.current
 	next.Stratum = stratum
+	if err := SaveSettings(s.bitwindowDir, next); err != nil {
+		return err
+	}
+	s.current = next
+	return nil
+}
+
+// SidechainAutoStart reports whether the boot starts the downloaded sidechains.
+func (s *SettingsStore) SidechainAutoStart() bool {
+	return s.Get().SidechainAutoStart
+}
+
+// SetSidechainAutoStart persists whether the boot starts the downloaded
+// sidechains.
+func (s *SettingsStore) SetSidechainAutoStart(enabled bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current.SidechainAutoStart == enabled {
+		return nil
+	}
+	next := s.current
+	next.SidechainAutoStart = enabled
 	if err := SaveSettings(s.bitwindowDir, next); err != nil {
 		return err
 	}
