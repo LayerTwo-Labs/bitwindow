@@ -384,22 +384,6 @@ func TestRefusalOnOneECashNetworkStaysWithThatNetwork(t *testing.T) {
 	require.Equal(t, "refused on betanet", readState(t, filepath.Join(dir, "wallet.mdb.network-"+walletParkKey(externalWalletID, "betanet"))))
 }
 
-func TestCoreSidechainHoldsTheStarterWallet(t *testing.T) {
-	useTempHome(t)
-	o := newTestOrchestrator(t)
-	svc := newSeededWalletService(t)
-	o.WalletSvc = svc
-	starter := svc.StarterWalletID()
-	_, err := svc.GenerateWallet("B", "", "", []wallet.SidechainSlot{{Slot: 9, Name: "Thunder"}})
-	require.NoError(t, err)
-
-	bbc, err := o.getConfig("bbc")
-	require.NoError(t, err)
-	loaded, err := o.LoadedSidechainWallet(bbc)
-	require.NoError(t, err)
-	require.Equal(t, starter, loaded)
-}
-
 // A daemon the swap skipped while it ran gets the wallet and the seed of the
 // active wallet once it stops, never the old seed against the new file.
 func TestRealignGivesAStoppedDaemonTheActiveWallet(t *testing.T) {

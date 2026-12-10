@@ -57,7 +57,7 @@ func cookieFile(t *testing.T, contents string) string {
 
 func clientFor(t *testing.T, srv *httptest.Server, cookiePath string) *Client {
 	t.Helper()
-	c := New("testchain", "127.0.0.1", 0, cookiePath)
+	c := New("testchain", "127.0.0.1", 0, cookiePath, func() string { return "orchestrator" })
 	c.baseURL = srv.URL
 	c.http = srv.Client()
 	return c
@@ -209,7 +209,31 @@ func TestConnectBlockStopsAtItsOwnDeadline(t *testing.T) {
 }
 
 func TestMethodTimeoutBindsTheCoreTransport(t *testing.T) {
-	client := New("testchain", "127.0.0.1", 0, "")
+	client := New("testchain", "127.0.0.1", 0, "", func() string { return "orchestrator" })
 	assert.Equal(t, rpc.ConnectBlockTimeout, client.timeout("connect_block"))
 	assert.Equal(t, rpc.CallTimeout, client.timeout("getblockcount"))
+}
+
+func TestWalletRPCsGoToTheNamedWallet(t *testing.T) {
+	srv, seen := fakeNode(t, map[string]json.RawMessage{"getnewaddress": json.RawMessage(`"bcrt1qexample"`)})
+	defer srv.Close()
+	client := clientFor(t, srv, cookieFile(t, "__cookie__:secret"))
+	client.wallet = func() string { return "orchestrator-ABC" }
+
+	_, err := client.GetNewAddress(context.Background())
+	require.NoError(t, err)
+
+	require.Len(t, *seen, 1)
+	assert.Equal(t, "/wallet/orchestrator-ABC", (*seen)[0].path)
+}
+
+func TestWalletRPCFailsWithNoWallet(t *testing.T) {
+	srv, seen := fakeNode(t, map[string]json.RawMessage{"getnewaddress": json.RawMessage(`"bcrt1qexample"`)})
+	defer srv.Close()
+	client := clientFor(t, srv, cookieFile(t, "__cookie__:secret"))
+	client.wallet = func() string { return "" }
+
+	_, err := client.GetNewAddress(context.Background())
+	require.Error(t, err)
+	assert.Empty(t, *seen)
 }

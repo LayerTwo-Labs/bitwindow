@@ -44,7 +44,7 @@ func (h *Handler) depositPendingSats(ctx context.Context, cfg orchestrator.Binar
 		return 0, nil
 	}
 
-	node, err := sidechainNode(cfg, config.NetworkFromString(h.orch.CurrentNetwork()))
+	node, err := sidechainNode(cfg, config.NetworkFromString(h.orch.CurrentNetwork()), h.orch.CoreSidechainWallet(cfg))
 	if err != nil {
 		return 0, err
 	}

@@ -41,7 +41,7 @@ func TestEveryBmmSidechainTakesAnAuditedTransport(t *testing.T) {
 
 	for _, chain := range chains {
 		t.Run(chain.name, func(t *testing.T) {
-			node, err := New(chain.name, "127.0.0.1", 1, chain.core, config.NetworkSignet)
+			node, err := New(chain.name, "127.0.0.1", 1, chain.core, config.NetworkSignet, "orchestrator")
 			require.NoError(t, err)
 
 			bmm, ok := node.(sidechain.BMMNode)
@@ -59,7 +59,7 @@ func TestEveryBmmSidechainTakesAnAuditedTransport(t *testing.T) {
 func TestSelfMinedSidechainIsNoBmmNode(t *testing.T) {
 	for _, name := range []string{"bitassets", "photon"} {
 		t.Run(name, func(t *testing.T) {
-			node, err := New(name, "127.0.0.1", 1, false, config.NetworkSignet)
+			node, err := New(name, "127.0.0.1", 1, false, config.NetworkSignet, "")
 			require.NoError(t, err)
 
 			_, isBMM := node.(sidechain.BMMNode)
@@ -100,7 +100,7 @@ func TestProxySendsTheNodeCookie(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			got = "unset"
-			node, err := New(name, host, port, false, config.NetworkSignet)
+			node, err := New(name, host, port, false, config.NetworkSignet, "")
 			require.NoError(t, err)
 
 			_, err = node.GetBlockCount(t.Context())
@@ -135,7 +135,7 @@ func TestBareBetanetNodeDialsTheSeedHost(t *testing.T) {
 		"photon": {"--headless"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			node, err := New(name, "127.0.0.1", 1, false, config.NetworkECash)
+			node, err := New(name, "127.0.0.1", 1, false, config.NetworkECash, "")
 			require.NoError(t, err)
 
 			args, err := node.Args(context.Background(), bootHost{backendOnly: true})
@@ -163,7 +163,7 @@ func TestNodeOffBetanetKeepsItsOwnSeeds(t *testing.T) {
 	} {
 		t.Run(test.generation+"/"+string(test.network), func(t *testing.T) {
 			config.SetECashNetworkID(test.generation)
-			node, err := New("zside", "127.0.0.1", 1, false, test.network)
+			node, err := New("zside", "127.0.0.1", 1, false, test.network, "")
 			require.NoError(t, err)
 
 			args, err := node.Args(context.Background(), bootHost{backendOnly: true})

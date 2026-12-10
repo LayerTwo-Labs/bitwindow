@@ -18,9 +18,9 @@ import (
 )
 
 // New returns the client for a sidechain. A Core derived chain speaks Core's
-// JSON-RPC authenticated by the cookie its node writes on start; the CUSF
-// chains speak the JSON-RPC that Proxy builds.
-func New(name, host string, port int, isBitcoinCore bool, network config.Network) (sidechain.Node, error) {
+// JSON-RPC authenticated by the cookie its node writes on start, and sends
+// wallet RPCs to coreWallet; the CUSF chains speak the JSON-RPC that Proxy builds.
+func New(name, host string, port int, isBitcoinCore bool, network config.Network, coreWallet string) (sidechain.Node, error) {
 	if !isBitcoinCore {
 		switch name {
 		case "zside":
@@ -44,7 +44,7 @@ func New(name, host string, port int, isBitcoinCore bool, network config.Network
 	datadir := dirs.DatadirNetwork(network, "")
 	cookie := filepath.Join(datadir, ".cookie")
 
-	return bbc.NewClient(host, port, cookie), nil
+	return bbc.NewClient(host, port, cookie, func() string { return coreWallet }), nil
 }
 
 // Proxy returns the JSON-RPC proxy of a CUSF sidechain. Truthcoin and

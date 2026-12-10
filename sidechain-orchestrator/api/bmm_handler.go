@@ -1219,7 +1219,7 @@ func (h *BMMHandler) sidechainTarget(
 	if err != nil {
 		return orchestrator.BinaryConfig{}, nil, err
 	}
-	node, err := bmmNode(cfg, config.NetworkFromString(h.orch.CurrentNetwork()))
+	node, err := bmmNode(cfg, config.NetworkFromString(h.orch.CurrentNetwork()), h.orch.CoreSidechainWallet(cfg))
 	if err != nil {
 		return orchestrator.BinaryConfig{}, nil, connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 	}

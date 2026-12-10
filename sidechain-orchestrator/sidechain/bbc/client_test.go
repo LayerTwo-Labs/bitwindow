@@ -47,7 +47,7 @@ func clientFor(t *testing.T, srv *httptest.Server) *Client {
 
 	cookie := filepath.Join(t.TempDir(), ".cookie")
 	require.NoError(t, os.WriteFile(cookie, []byte("__cookie__:secret"), 0o600))
-	return NewClient(host, port, cookie)
+	return NewClient(host, port, cookie, func() string { return "orchestrator" })
 }
 
 func TestSidechainInfoReportsTheMainchainLink(t *testing.T) {
@@ -117,7 +117,7 @@ func TestChainHoldsMissesABlockOffTheChain(t *testing.T) {
 // The BMM engine drives Bbc blocks, but Bbc settles withdrawals elsewhere. The
 // explorer reads that from the type rather than from a stub error.
 func TestBbcDrivesBmmButProposesNoBundle(t *testing.T) {
-	var node sidechain.Node = NewClient("127.0.0.1", 1, "")
+	var node sidechain.Node = NewClient("127.0.0.1", 1, "", func() string { return "orchestrator" })
 
 	_, drivesBMM := node.(sidechain.BMMNode)
 	assert.True(t, drivesBMM)
