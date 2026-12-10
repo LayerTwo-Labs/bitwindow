@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:bitwindow/models/account_activity.dart';
+import 'package:bitwindow/models/account_bundles.dart';
+import 'package:bitwindow/models/account_utxos.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
@@ -9,6 +11,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 
 /// The state of the node behind an account.
 enum AccountNode { synced, syncing, running, starting, stopped }
@@ -74,6 +77,10 @@ class AccountInfo {
   /// "Running · block 12 044", or the state alone when the height is unknown.
   String get nodeText => height == null ? nodeLabel : '$nodeLabel · block ${formatWithThousandSpacers(height!)}';
 }
+
+/// The icon of the account with [key].
+SailSVGAsset accountIconByKey(String key) =>
+    key == bitcoinAccountKey ? accountIcon(null) : accountIcon(hostedModuleByKey(key)?.chain);
 
 /// The icon of the account of [chain].
 SailSVGAsset accountIcon(Binary? chain) => switch (chain) {
@@ -150,8 +157,14 @@ class AccountsProvider extends ChangeNotifier {
   List<AccountInfo> accounts;
   List<ActivityItem> activity;
 
-  /// The names of the sidechains that are downloaded but do not run.
-  List<String> stoppedChains;
+  /// The coins of every account, newest first.
+  List<AccountUtxo> utxos;
+
+  /// The withdrawal bundles of each running sidechain.
+  List<ChainBundles> bundles;
+
+  /// The sidechains that are downloaded but do not run.
+  List<AccountInfo> stoppedAccounts;
 
   /// The total of each wallet, by wallet id.
   Map<String, WalletTotal> walletTotals;
@@ -167,16 +180,23 @@ class AccountsProvider extends ChangeNotifier {
   AccountsProvider.fixed({
     required this.accounts,
     this.activity = const [],
-    this.stoppedChains = const [],
+    this.utxos = const [],
+    this.bundles = const [],
+    this.stoppedAccounts = const [],
     this.walletTotals = const {},
     this.readError,
     this.activityLoaded = true,
-  }) : _live = false;
+    Map<String, BMMProvider> bmm = const {},
+  }) : _fixedBmm = bmm,
+       _live = false;
 
   AccountsProvider()
     : accounts = const [],
       activity = const [],
-      stoppedChains = const [],
+      utxos = const [],
+      bundles = const [],
+      stoppedAccounts = const [],
+      _fixedBmm = const {},
       walletTotals = const {},
       activityLoaded = false,
       _live = true {
@@ -190,6 +210,14 @@ class AccountsProvider extends ChangeNotifier {
     _otherWalletTimer = Timer.periodic(const Duration(minutes: 1), (_) => unawaited(_loadOtherWallets()));
     unawaited(_loadOtherWallets());
   }
+
+  /// The names of the sidechains that are downloaded but do not run.
+  List<String> get stoppedChains => [for (final a in stoppedAccounts) a.name];
+
+  final Map<String, BMMProvider> _fixedBmm;
+
+  /// The auto-bidder of the sidechain account [key], or null while its node does not run.
+  BMMProvider? bmm(String key) => _live ? session(key)?.bmm : _fixedBmm[key];
 
   int get totalSats => accounts.fold(0, (sum, a) => sum + a.balanceSats);
   int get pendingSats => accounts.fold(0, (sum, a) => sum + a.pendingSats);
@@ -339,8 +367,10 @@ class AccountsProvider extends ChangeNotifier {
         balanceError: _balance.error,
       ),
     ];
-    final stopped = <String>[];
+    final stopped = <AccountInfo>[];
     final errors = <String>[?_transactions.error];
+    final coins = <SidechainCoins>[];
+    final chainBundles = <ChainBundles>[];
     for (final module in hostedModules) {
       final chain = module.chain;
       final binary = _binaries.binaries.firstWhere((b) => b.type == chain.type, orElse: () => chain);
@@ -348,7 +378,16 @@ class AccountsProvider extends ChangeNotifier {
       final starting = !up && _binaries.isInitializing(binary);
       if (watchOnly || (!up && !starting)) {
         if (binary.isDownloaded && !watchOnly) {
-          stopped.add(module.appName);
+          stopped.add(
+            AccountInfo(
+              key: chain.registryKey,
+              name: module.appName,
+              slot: chain.slot,
+              icon: accountIcon(chain),
+              node: AccountNode.stopped,
+              loaded: false,
+            ),
+          );
         }
         continue;
       }
@@ -385,6 +424,35 @@ class AccountsProvider extends ChangeNotifier {
             live: up && session.transactions.initialized && session.transactions.rpc.listsTransactions,
           ),
         );
+        coins.add(
+          SidechainCoins(
+            key: chain.registryKey,
+            utxos: session.transactions.utxos,
+            transactions: session.transactions.sidechainTransactions,
+          ),
+        );
+        final history = session.withdrawals;
+        if (history.error case final error?) {
+          errors.add('${module.appName} bundles: $error');
+        }
+        chainBundles.add(
+          ChainBundles(
+            key: chain.registryKey,
+            name: module.appName,
+            slot: chain.slot,
+            icon: accountIcon(chain),
+            bundles: history.bundles,
+            votes: {
+              for (final b in history.bundles) b.m6id: ?history.votesOf(b.m6id),
+            },
+            voteThreshold: history.voteThreshold,
+            leading: history.leading?.m6id,
+            next: reader?.next,
+            contents: reader?.contents ?? const {},
+            contentErrors: reader?.contentErrors ?? const {},
+            mine: withdrawals,
+          ),
+        );
       }
     }
 
@@ -402,7 +470,9 @@ class AccountsProvider extends ChangeNotifier {
     }
 
     accounts = next;
-    stoppedChains = stopped;
+    stoppedAccounts = stopped;
+    utxos = mergeUtxos(bitcoin: _transactions.utxos, sidechains: coins);
+    bundles = chainBundles;
     activity = mergeActivity(
       bitcoin: _transactions.walletTransactions,
       sidechains: histories,
@@ -543,6 +613,15 @@ class _WithdrawalReader {
   String? _proposedM6id;
   String? error;
 
+  /// The bundle the node assembles, or null before the first read.
+  pb.WithdrawalBundle? next;
+
+  /// The withdrawals of each bundle the mainchain saw, by M6ID.
+  final Map<String, pb.WithdrawalBundle> contents = {};
+
+  /// Why the node could not tell the withdrawals of a bundle, by M6ID.
+  final Map<String, String> contentErrors = {};
+
   _WithdrawalReader(this.session, this.onChange) {
     session.withdrawals.addListener(onChange);
     unawaited(read());
@@ -580,11 +659,25 @@ class _WithdrawalReader {
     try {
       final mine = await rpc.myWithdrawals();
       final proposed = bundleOutpoints(await rpc.callRAW('pending_withdrawal_bundle'));
-      final next = await GetIt.I.get<OrchestratorRPC>().explorer.getWithdrawals(rpc.chain.registryKey);
+      final explorer = GetIt.I.get<OrchestratorRPC>().explorer;
+      final assembling = await explorer.getWithdrawals(rpc.chain.registryKey);
       _mine = mine;
       _proposed = proposed;
-      _proposedM6id = next.bundle.present ? next.bundle.m6id : null;
+      _proposedM6id = assembling.bundle.present ? assembling.bundle.m6id : null;
+      next = assembling.bundle;
       error = null;
+      for (final bundle in session.withdrawals.bundles) {
+        final m6id = bundle.m6id;
+        if (contents.containsKey(m6id) || _disposed) {
+          continue;
+        }
+        try {
+          contents[m6id] = (await explorer.getWithdrawals(rpc.chain.registryKey, m6id: m6id)).bundle;
+          contentErrors.remove(m6id);
+        } catch (e) {
+          contentErrors[m6id] = e.toString();
+        }
+      }
     } catch (e) {
       error = e.toString();
     } finally {
