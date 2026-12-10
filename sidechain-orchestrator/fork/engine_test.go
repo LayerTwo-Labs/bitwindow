@@ -77,6 +77,16 @@ func TestFixedHeightNoClaimsBeforeFork(t *testing.T) {
 	if st.HasFundsToClaim {
 		t.Fatal("no claims before the fork height is reached")
 	}
+	if st.ShowCountdown {
+		t.Fatal("regtest never shows the countdown")
+	}
+}
+
+func TestFixedHeightCountdownBeforeFork(t *testing.T) {
+	st := state(t, Tip{Network: "mainnet", Blocks: 100, Headers: 100}, walletsAt(51))
+	if st.ForkHeight != 100_000 || st.HasFundsToClaim {
+		t.Fatalf("mainnet fixed: fork=%d claims=%v", st.ForkHeight, st.HasFundsToClaim)
+	}
 	if !st.ShowCountdown {
 		t.Fatal("countdown should show before the fork")
 	}
@@ -114,7 +124,7 @@ func TestFixedHeightNoClaimsBeforeForkByHeaders(t *testing.T) {
 	if st.HasFundsToClaim {
 		t.Fatal("no claims before the chain reaches the fork height")
 	}
-	if !st.ShowCountdown {
-		t.Fatal("countdown should show before the fork")
+	if st.ShowCountdown {
+		t.Fatal("regtest never shows the countdown")
 	}
 }
