@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:auto_route/auto_route.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -9,13 +11,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:sail_ui/pages/router.gr.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/shell/chain_navigator.dart';
 import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 import 'package:sidechain_core/mocks/mocks.dart';
 
 class _Rpc extends MockThunderRPC {
   int addressCount = 0;
   Object? depositFailure;
+  List<MyWithdrawal> myRows = const [];
+  Object? bundleJson;
+  final withdrawals = <(String, int, int, int)>[];
+
+  @override
+  Future<List<MyWithdrawal>> myWithdrawals() async => myRows;
+
+  @override
+  Future<dynamic> callRAW(String method, [dynamic params]) async =>
+      method == 'pending_withdrawal_bundle' ? bundleJson : null;
+
+  @override
+  Future<String> withdraw(String address, int amountSats, int sidechainFeeSats, int mainchainFeeSats) async {
+    withdrawals.add((address, amountSats, sidechainFeeSats, mainchainFeeSats));
+    return 'withdrawal-txid';
+  }
 
   @override
   Future<int> getBlockCount() async => 900;
@@ -49,8 +69,49 @@ class _Orchestrator extends Fake implements OrchestratorRPC {
   @override
   final OrchestratorExplorerRPC explorer;
 
+  /// The addresses validateaddress accepts.
+  Set<String> validAddresses = {_validAddress};
+  Object? validateFailure;
+
   _Orchestrator(this.explorer);
+
+  @override
+  Future<CoreRawCallResponse> coreRawCall(String method, {String paramsJson = '', String wallet = ''}) async {
+    expect(method, 'validateaddress');
+    if (validateFailure != null) {
+      throw validateFailure!;
+    }
+    final address = (jsonDecode(paramsJson) as List).single as String;
+    return CoreRawCallResponse(resultJson: jsonEncode({'isvalid': validAddresses.contains(address)}));
+  }
 }
+
+class _Navigator implements ChainNavigator {
+  final tabs = <PageRouteInfo>[];
+
+  @override
+  Future<void> openTab(PageRouteInfo tab) async => tabs.add(tab);
+
+  @override
+  Future<void> push(PageRouteInfo route) async {}
+
+  @override
+  Future<void> pop() async {}
+}
+
+class _History extends WithdrawalHistoryProvider {
+  _History() : super(slot: () => 9);
+
+  List<BundleRecord> records = const [];
+
+  @override
+  List<BundleRecord> get bundles => records;
+
+  @override
+  Future<void> fetch() async {}
+}
+
+const _validAddress = 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh';
 
 class _Store implements KeyValueStore {
   final _values = <String, String>{};
@@ -96,6 +157,8 @@ void main() {
   late SidechainBalanceProvider balance;
   late _Rpc rpc;
   late _Explorer explorer;
+  late _Orchestrator orchestrator;
+  late _History history;
 
   setUpAll(() async {
     final loader = FontLoader(SailFonts.specialGothic);
@@ -118,7 +181,10 @@ void main() {
     await GetIt.I.reset();
     rpc = _Rpc();
     explorer = _Explorer();
-    GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator(explorer));
+    orchestrator = _Orchestrator(explorer);
+    GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+    history = _History();
+    GetIt.I.registerSingleton<WithdrawalHistoryProvider>(history);
     final log = Logger(level: Level.off);
     GetIt.I.registerSingleton<Logger>(log);
     GetIt.I.registerSingleton<ClientSettings>(ClientSettings(store: _Store(), log: log));
@@ -204,12 +270,14 @@ void main() {
   testWidgets('the fee rows stay, with the total last', (tester) async {
     await pump(tester);
 
-    for (final label in ['Withdrawal Amount', 'Sidechain Fee', 'Mainchain Fee', 'Total Cost']) {
+    for (final label in ['Withdrawal Amount', 'Sidechain Fee', 'Total Cost']) {
       expect(find.text(label), findsOneWidget);
     }
+    // The Mainchain Fee field, then its row in the fee rows.
+    expect(find.text('Mainchain Fee'), findsNWidgets(2));
     expect(
       tester.getTopLeft(find.text('Total Cost')).dy,
-      greaterThan(tester.getTopLeft(find.text('Mainchain Fee')).dy),
+      greaterThan(tester.getTopLeft(find.text('Mainchain Fee').last).dy),
     );
     await unmount(tester);
   });
@@ -287,5 +355,211 @@ void main() {
 
     expect(find.textContaining('the node refused a new address'), findsOneWidget);
     await unmount(tester);
+  });
+
+  Finder textField(int index) => find.byType(TextField).at(index);
+  final withdrawButton = find.byWidgetPredicate((w) => w is SailButton && w.label == 'Withdraw');
+
+  Future<void> fillWithdrawal(WidgetTester tester, {String address = _validAddress, String fee = '0.00002'}) async {
+    balance.setBalance(rpc, 1.25, 0);
+    await tester.pump();
+    await tester.enterText(textField(1), address);
+    await tester.enterText(textField(2), '0.1');
+    await tester.enterText(textField(3), fee);
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  testWidgets('Mainchain Fee is a field, and the withdrawal pays the fee typed in it', (tester) async {
+    await pump(tester);
+    await fillWithdrawal(tester);
+
+    await tester.ensureVisible(withdrawButton);
+    await tester.tap(withdrawButton);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Confirm withdrawal'), findsOneWidget);
+    expect(find.text('Check the address before you withdraw. You cannot cancel a withdrawal.'), findsOneWidget);
+    expect(find.text(_validAddress), findsNWidgets(2));
+    expect(
+      find.descendant(of: find.byType(Dialog), matching: find.text(formatBitcoin(0.1 + 0.00001 + 0.00002))),
+      findsOneWidget,
+    );
+    expect(rpc.withdrawals, isEmpty);
+
+    await tester.tap(withdrawButton.last);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(rpc.withdrawals, [(_validAddress, 10000000, 1000, 2000)]);
+    await unmount(tester);
+  });
+
+  testWidgets('closing the confirm dialog sends nothing', (tester) async {
+    await pump(tester);
+    await fillWithdrawal(tester);
+
+    await tester.ensureVisible(withdrawButton);
+    await tester.tap(withdrawButton);
+    await tester.pump(const Duration(milliseconds: 300));
+    Navigator.of(tester.element(find.text('Confirm withdrawal'))).pop();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Confirm withdrawal'), findsNothing);
+    expect(rpc.withdrawals, isEmpty);
+    await unmount(tester);
+  });
+
+  testWidgets('an address the parent chain refuses shows an error and blocks Withdraw', (tester) async {
+    await pump(tester);
+    await fillWithdrawal(tester, address: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wl');
+
+    expect(find.text(notParentChainAddress), findsOneWidget);
+    expect(tester.widget<SailButton>(withdrawButton).disabled, isTrue);
+
+    await tester.enterText(textField(1), _validAddress);
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text(notParentChainAddress), findsNothing);
+    expect(tester.widget<SailButton>(withdrawButton).disabled, isFalse);
+    await unmount(tester);
+  });
+
+  testWidgets('a failed address check shows why, and Withdraw checks again', (tester) async {
+    orchestrator.validateFailure = StateError('bitcoind is down');
+    await pump(tester);
+    await fillWithdrawal(tester);
+
+    expect(find.textContaining('Cannot check the address: Bad state: bitcoind is down'), findsOneWidget);
+    expect(tester.widget<SailButton>(withdrawButton).disabled, isFalse);
+    expect(rpc.withdrawals, isEmpty);
+
+    orchestrator.validateFailure = null;
+    await tester.ensureVisible(withdrawButton);
+    await tester.tap(withdrawButton);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.textContaining('Cannot check the address'), findsNothing);
+    expect(find.text('Confirm withdrawal'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('a zero mainchain fee does not open the confirm dialog', (tester) async {
+    await pump(tester);
+    await fillWithdrawal(tester, fee: '0');
+
+    await tester.ensureVisible(withdrawButton);
+    await tester.tap(withdrawButton);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Enter a mainchain fee'), findsOneWidget);
+    expect(find.text('Confirm withdrawal'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('Your withdrawals shows each withdrawal with its status', (tester) async {
+    final proposed = 'ab' * 32;
+    final paid = 'cd' * 32;
+    final failed = 'ef' * 32;
+    explorer.response = pb.GetWithdrawalsResponse(
+      bundle: pb.WithdrawalBundle(present: true, m6id: proposed, heightCreated: 812),
+    );
+    rpc.myRows = [
+      const MyWithdrawal(outpoint: 'a:0', mainAddress: 'bc1qwait', valueSats: 5000000, mainFeeSats: 1200),
+      const MyWithdrawal(outpoint: 'b:0', mainAddress: 'bc1qbundle', valueSats: 2000000, mainFeeSats: 1200),
+      MyWithdrawal(outpoint: 'c:0', mainAddress: 'bc1qpaid', valueSats: 1500000, mainFeeSats: 1200, paidIn: paid),
+      MyWithdrawal(outpoint: 'd:0', mainAddress: 'bc1qfailed', valueSats: 1000000, mainFeeSats: 1200, paidIn: failed),
+    ];
+    history.records = [
+      BundleRecord(m6id: txidOrder(paid), height: 800, status: BundleStatus.paidOut),
+      BundleRecord(m6id: txidOrder(failed), height: 790, status: BundleStatus.failed),
+    ];
+    rpc.bundleJson = {
+      'spend_utxos': [
+        [
+          {
+            'Regular': {'txid': 'b', 'vout': 0},
+          },
+          {'address': 'mine', 'content': <String, dynamic>{}},
+        ],
+      ],
+    };
+    await pump(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('Your withdrawals'), findsOneWidget);
+    expect(find.text('Waiting for a bundle'), findsOneWidget);
+    expect(find.text('In bundle ${shortenId(proposed)}'), findsOneWidget);
+    expect(find.text('Paid out in bundle ${shortenId(paid)}'), findsOneWidget);
+    expect(find.text('Bundle ${shortenId(failed)} failed'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Your withdrawals')).dy,
+      greaterThan(tester.getTopLeft(find.text('Withdraw to Parent Chain')).dy),
+    );
+    await unmount(tester);
+  });
+
+  testWidgets('a row opens its bundle, or Next Bundle when the mainchain does not have it yet', (tester) async {
+    final proposed = 'ab' * 32;
+    final paid = 'cd' * 32;
+    final navigator = _Navigator();
+    GetIt.I.registerSingleton<ChainNavigator>(navigator);
+    history.records = [BundleRecord(m6id: txidOrder(paid), height: 800, status: BundleStatus.paidOut)];
+    final model = YourWithdrawalsModel();
+    final waiting = MyWithdrawal(outpoint: 'a:0', mainAddress: 'bc1q', valueSats: 1, mainFeeSats: 1);
+
+    await model.open(YourWithdrawalRow(withdrawal: waiting, bundle: proposed, status: ''));
+    expect(withdrawalExplorerView.value, 1);
+    expect(history.takeRevealed(), isNull);
+
+    await model.open(YourWithdrawalRow(withdrawal: waiting, bundle: paid, status: ''));
+    expect(withdrawalExplorerView.value, 0);
+    expect(history.takeRevealed(), txidOrder(paid));
+    expect(navigator.tabs, [const WithdrawalExplorerRoute(), const WithdrawalExplorerRoute()]);
+    model.dispose();
+  });
+
+  testWidgets('Your withdrawals says so when the wallet made none', (tester) async {
+    await pump(tester);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.text('No withdrawals yet.'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  group('withdrawalStatus', () {
+    const waiting = MyWithdrawal(outpoint: 'a:0', mainAddress: 'bc1q', valueSats: 1, mainFeeSats: 1);
+    final hash = 'ab' * 32;
+
+    test('a withdrawal in no bundle waits', () {
+      expect(withdrawalBundle(waiting, proposed: const {}, proposedM6id: hash), isNull);
+      expect(
+        withdrawalStatus(bundle: null, hash: null, status: null, votes: null, threshold: 0),
+        'Waiting for a bundle',
+      );
+    });
+
+    test('a withdrawal in the proposed bundle shows the bundle and its votes', () {
+      expect(withdrawalBundle(waiting, proposed: const {'a:0'}, proposedM6id: hash), hash);
+      expect(
+        withdrawalStatus(bundle: hash, hash: hash, status: BundleStatus.pending, votes: 1506, threshold: 6048),
+        'In bundle ${shortenId(hash)} · 1506 / 6048 votes',
+      );
+    });
+
+    test('a spent withdrawal is paid only when its bundle paid out', () {
+      final spent = MyWithdrawal(outpoint: 'a:0', mainAddress: 'bc1q', valueSats: 1, mainFeeSats: 1, paidIn: hash);
+      expect(withdrawalBundle(spent, proposed: const {}, proposedM6id: null), hash);
+      expect(
+        withdrawalStatus(bundle: hash, hash: hash, status: BundleStatus.paidOut, votes: null, threshold: 0),
+        'Paid out in bundle ${shortenId(hash)}',
+      );
+      expect(
+        withdrawalStatus(bundle: hash, hash: hash, status: BundleStatus.failed, votes: null, threshold: 0),
+        'Bundle ${shortenId(hash)} failed',
+      );
+      expect(
+        withdrawalStatus(bundle: hash, hash: hash, status: null, votes: null, threshold: 0),
+        'In bundle ${shortenId(hash)}',
+      );
+    });
   });
 }
