@@ -3,6 +3,7 @@ import 'package:bitwindow/utils/coin_selection.dart';
 import 'package:bitwindow/widgets/tx_flow_diagram.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sidechain_core/bitcoin.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' show PreviewSendOutput, PreviewSendResponse;
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' hide CoinSelectionStrategy;
 
@@ -44,7 +45,7 @@ void main() {
   group('payFromLabel', () {
     test('no coins picked shows the strategy', () {
       expect(
-        payFromLabel(CoinSelectionStrategy.largestFirst, const []),
+        payFromLabel(CoinSelectionStrategy.largestFirst, const [], BitcoinUnit.btc),
         CoinSelectionStrategy.largestFirst.displayName,
       );
     });
@@ -54,7 +55,21 @@ void main() {
         UnspentOutput(output: 'a:0', valueSats: Int64(100_000_000)),
         UnspentOutput(output: 'b:1', valueSats: Int64(25_000_000)),
       ];
-      expect(payFromLabel(CoinSelectionStrategy.largestFirst, coins), startsWith('2 UTXOs · 1.2500,0000'));
+      expect(
+        payFromLabel(CoinSelectionStrategy.largestFirst, coins, BitcoinUnit.btc),
+        startsWith('2 UTXOs · 1.2500,0000'),
+      );
+    });
+
+    test('the total uses the selected unit', () {
+      final coins = [
+        UnspentOutput(output: 'a:0', valueSats: Int64(100_000_000)),
+        UnspentOutput(output: 'b:1', valueSats: Int64(25_000_000)),
+      ];
+      expect(
+        payFromLabel(CoinSelectionStrategy.largestFirst, coins, BitcoinUnit.sats),
+        '2 UTXOs · ${formatSatoshis(125_000_000)}',
+      );
     });
   });
 

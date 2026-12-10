@@ -273,6 +273,20 @@ void main() {
     expect(find.text('Hide diagram'), findsOneWidget);
   });
 
+  testWidgets('the Flow card shows each amount in the selected unit', (tester) async {
+    final draftId = await setUpPanelDeps();
+    await GetIt.I.get<SettingsProvider>().updateBitcoinUnit(BitcoinUnit.sats);
+
+    await tester.pumpSailPage(DraftPanel(walletId: 'wallet-1', draftId: draftId));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('SPENDS · 2 coins · ${formatSatoshis(40000000)}'), findsOneWidget);
+    for (final sats in [30000000, 10000000, 19997800, 2200]) {
+      expect(find.text(formatSatoshis(sats)), findsWidgets);
+    }
+    expect(find.text(formatBitcoin(satoshiToBTC(30000000))), findsNothing);
+  });
+
   testWidgets('the keys table renders one row per cosigner', (tester) async {
     final draftId = await setUpPanelDeps();
 

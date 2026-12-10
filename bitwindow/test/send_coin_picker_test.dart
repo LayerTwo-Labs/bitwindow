@@ -4,6 +4,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sidechain_core/bitcoin.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' show UnspentOutput;
 
 import 'test_utils.dart';
@@ -22,6 +23,9 @@ class _SendModel extends Fake implements SendPageViewModel {
 
   @override
   CoinSelectionStrategy get coinSelectionStrategy => CoinSelectionStrategy.largestFirst;
+
+  @override
+  BitcoinUnit get currentUnit => BitcoinUnit.btc;
 
   @override
   void onSelectionChanged(List<UnspentOutput> selected) {}

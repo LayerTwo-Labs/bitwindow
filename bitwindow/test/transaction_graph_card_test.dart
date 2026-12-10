@@ -2,6 +2,7 @@ import 'package:bitwindow/pages/wallet/widgets/transaction_graph_card.dart';
 import 'package:bitwindow/widgets/tx_flow_diagram.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sidechain_core/sidechain_core.dart';
 
 import 'test_utils.dart';
 
@@ -27,6 +28,7 @@ void main() {
         child: TransactionGraphCard(
           walletName: 'wallet1',
           hasSend: true,
+          unit: BitcoinUnit.btc,
           spends: [GraphLine(sats: 100_000_000, address: 'ecash:qzx8abcdefghm4n7', kind: FlowKind.input)],
           creates: [
             GraphLine(sats: 25_000_000, address: 'ecash:qp3wabcdefghypyy', kind: FlowKind.payment),
@@ -52,7 +54,13 @@ void main() {
     await tester.pumpSailPage(
       const SizedBox(
         width: 1000,
-        child: TransactionGraphCard(walletName: 'wallet1', hasSend: false, spends: [], creates: []),
+        child: TransactionGraphCard(
+          walletName: 'wallet1',
+          hasSend: false,
+          unit: BitcoinUnit.btc,
+          spends: [],
+          creates: [],
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -65,7 +73,13 @@ void main() {
     await tester.pumpSailPage(
       const SizedBox(
         width: 1000,
-        child: TransactionGraphCard(walletName: 'wallet1', hasSend: true, spends: [], creates: []),
+        child: TransactionGraphCard(
+          walletName: 'wallet1',
+          hasSend: true,
+          unit: BitcoinUnit.btc,
+          spends: [],
+          creates: [],
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -73,5 +87,31 @@ void main() {
     expect(find.text('The graph shows when the fee is known.'), findsOneWidget);
     expect(find.text('Enter an address and an amount to see the graph.'), findsNothing);
     expect(find.byType(TxFlowPlot), findsNothing);
+  });
+
+  testWidgets('the card shows each amount in the selected unit', (tester) async {
+    await tester.pumpSailPage(
+      const SizedBox(
+        width: 1000,
+        child: TransactionGraphCard(
+          walletName: 'wallet1',
+          hasSend: true,
+          unit: BitcoinUnit.sats,
+          spends: [GraphLine(sats: 100_000_000, address: 'bcrt1qcoin', kind: FlowKind.input)],
+          creates: [
+            GraphLine(sats: 25_000_000, address: 'bcrt1qpay', kind: FlowKind.payment),
+            GraphLine(sats: 74_999_774, address: '', kind: FlowKind.change),
+            GraphLine(sats: 226, address: '', kind: FlowKind.fee),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('SPENDS · 1 coin · ${formatSatoshis(100_000_000)}'), findsOneWidget);
+    for (final sats in [100_000_000, 25_000_000, 74_999_774, 226]) {
+      expect(find.text(formatSatoshis(sats)), findsOneWidget);
+    }
+    expect(find.textContaining(activeTicker.symbol), findsNothing);
   });
 }
