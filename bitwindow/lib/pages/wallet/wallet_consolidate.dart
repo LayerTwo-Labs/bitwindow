@@ -34,6 +34,9 @@ String? consolidationBlockReason(WalletData? wallet) {
 /// "1 coin" or "[count] coins".
 String coinCountText(int count) => count == 1 ? '1 coin' : '$count coins';
 
+/// "1 transaction" or "[count] transactions".
+String transactionCountText(int count) => count == 1 ? '1 transaction' : '$count transactions';
+
 /// One note for each reason [plan] leaves a selected coin out.
 List<String> consolidationSkipNotes(ConsolidationPlan plan) => [
   for (final reason in ConsolidationSkipReason.values)
@@ -271,14 +274,14 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
                         ),
                       ],
                     ),
-                    for (final note in _planNotes(plan)) SailText.secondary12(note),
-                    if (waits != null) SailText.secondary12(waits),
                     SailButton(
                       label: 'Consolidate ${plan.coinCount} coins',
                       disabled: plan.isEmpty || running || waits != null || _coinsLoading,
                       loading: running,
                       onPressed: _start,
                     ),
+                    if (waits != null) SailText.secondary12(waits),
+                    for (final note in _planNotes(plan)) SailText.secondary12(note),
                   ],
                 ),
               ),
@@ -303,7 +306,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
   }
 
   Widget _limitCard() {
-    final belowLimit = _coins.where((c) => c.valueSats.toInt() <= _limitSats).toList();
+    final belowLimit = _coins.where((c) => !_isFrozen(c.output) && c.valueSats.toInt() <= _limitSats).toList();
     final belowSats = belowLimit.fold<int>(0, (sum, c) => sum + c.valueSats.toInt());
     final phone = SailStyleValues.phoneLayout(context);
 
@@ -408,7 +411,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
     if (phone) {
       return SailCard(
         title: 'Coins',
-        subtitle: '${_selectedCoins.length} of ${_coins.length} coins selected',
+        subtitle: '${_selectedCoins.length} of ${coinCountText(_coins.length)} selected',
         error: _readError,
         child: SailColumn(
           spacing: SailStyleValues.padding08,
@@ -442,7 +445,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
 
     return SailCard(
       title: 'Coins',
-      subtitle: '${_selectedCoins.length} of ${_coins.length} coins selected',
+      subtitle: '${_selectedCoins.length} of ${coinCountText(_coins.length)} selected',
       error: _readError,
       bottomPadding: false,
       widgetHeaderEnd: SailRow(
@@ -644,8 +647,8 @@ class _ProgressCard extends StatelessWidget {
     return SailCard(
       title: 'Consolidation runs',
       subtitle:
-          'BitWindow sent ${consolidation.sentCount} of ${runs.length} transactions. '
-          '${consolidation.confirmedCount} transactions confirmed.',
+          'BitWindow sent ${consolidation.sentCount} of ${transactionCountText(runs.length)}. '
+          '${transactionCountText(consolidation.confirmedCount)} confirmed.',
       widgetHeaderEnd: phone
           ? SailRow(
               spacing: SailStyleValues.padding08,
