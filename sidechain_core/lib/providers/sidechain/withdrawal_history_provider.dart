@@ -30,12 +30,16 @@ class BundleRecord {
   /// The M6 transaction. Only a paid-out bundle has one.
   final String transactionHex;
 
+  /// The time of the mainchain block at [height], or null when the enforcer did not send it.
+  final DateTime? time;
+
   const BundleRecord({
     required this.m6id,
     required this.height,
     required this.status,
     this.sequenceNumber,
     this.transactionHex = '',
+    this.time,
   });
 
   /// The payouts of the M6 transaction, or null when the mainchain did not pay the bundle.
@@ -48,10 +52,11 @@ class BundleRecord {
       other.height == height &&
       other.status == status &&
       other.sequenceNumber == sequenceNumber &&
-      other.transactionHex == transactionHex;
+      other.transactionHex == transactionHex &&
+      other.time == time;
 
   @override
-  int get hashCode => Object.hash(m6id, height, status, sequenceNumber, transactionHex);
+  int get hashCode => Object.hash(m6id, height, status, sequenceNumber, transactionHex, time);
 }
 
 /// The withdrawals an M6 transaction paid out.
@@ -99,6 +104,9 @@ List<BundleRecord> bundleEvents(Iterable<GetTwoWayPegDataResponse_ResponseItem> 
       final bundle = event.withdrawalBundle;
       final m6id = bundle.m6id.hex.value;
       final height = block.blockHeaderInfo.height;
+      final time = block.blockHeaderInfo.hasTimestamp()
+          ? DateTime.fromMillisecondsSinceEpoch(block.blockHeaderInfo.timestamp.toInt() * 1000)
+          : null;
       switch (bundle.event.whichEvent()) {
         case WithdrawalBundleEvent_Event_Event.succeeded:
           final succeeded = bundle.event.succeeded;
@@ -109,13 +117,14 @@ List<BundleRecord> bundleEvents(Iterable<GetTwoWayPegDataResponse_ResponseItem> 
               status: BundleStatus.paidOut,
               sequenceNumber: succeeded.hasSequenceNumber() ? succeeded.sequenceNumber.value.toInt() : null,
               transactionHex: succeeded.hasTransaction() ? succeeded.transaction.hex.value : '',
+              time: time,
             ),
           );
         case WithdrawalBundleEvent_Event_Event.failed:
-          out.add(BundleRecord(m6id: m6id, height: height, status: BundleStatus.failed));
+          out.add(BundleRecord(m6id: m6id, height: height, status: BundleStatus.failed, time: time));
         case WithdrawalBundleEvent_Event_Event.submitted:
         case WithdrawalBundleEvent_Event_Event.notSet:
-          out.add(BundleRecord(m6id: m6id, height: height, status: BundleStatus.pending));
+          out.add(BundleRecord(m6id: m6id, height: height, status: BundleStatus.pending, time: time));
       }
     }
   }
@@ -138,6 +147,7 @@ List<BundleRecord> mergeBundles(List<BundleRecord> existing, List<BundleRecord> 
         status: bundle.status,
         sequenceNumber: bundle.sequenceNumber,
         transactionHex: bundle.transactionHex,
+        time: known.time,
       ),
       // A bundle can be proposed again after it expires, at a new height.
       BundleStatus.pending => bundle,

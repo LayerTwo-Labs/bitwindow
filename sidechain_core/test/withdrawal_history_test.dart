@@ -186,6 +186,17 @@ void main() {
       expect(records.last.transactionHex, _m6tx);
     });
 
+    test('reads the time of the mainchain block', () {
+      final block = _block(101, [_submitted('aa')]);
+      block.blockHeaderInfo.timestamp = Int64(1761962400);
+      final records = bundleEvents([
+        block,
+        _block(102, [_failed('bb')]),
+      ]);
+      expect(records.first.time, DateTime.fromMillisecondsSinceEpoch(1761962400 * 1000));
+      expect(records.last.time, isNull);
+    });
+
     test('skips a block with no block info', () {
       final records = bundleEvents([GetTwoWayPegDataResponse_ResponseItem(blockHeaderInfo: _header(101, 'x'))]);
       expect(records, isEmpty);
@@ -196,10 +207,19 @@ void main() {
     test('a decided bundle keeps the height of its submit', () {
       final merged = mergeBundles(
         [const BundleRecord(m6id: 'aa', height: 101, status: BundleStatus.pending)],
-        [BundleRecord(m6id: 'aa', height: 140, status: BundleStatus.paidOut, transactionHex: _m6tx)],
+        [
+          BundleRecord(
+            m6id: 'aa',
+            height: 140,
+            status: BundleStatus.paidOut,
+            transactionHex: _m6tx,
+            time: DateTime(2026),
+          ),
+        ],
       );
       expect(merged.single.height, 101);
       expect(merged.single.status, BundleStatus.paidOut);
+      expect(merged.single.time, isNull);
       expect(merged.single.transactionHex, _m6tx);
     });
 
