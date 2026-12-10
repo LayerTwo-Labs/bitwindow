@@ -211,12 +211,11 @@ func TestOrchestrator_ListCoreVariants(t *testing.T) {
 		network string
 		want    []string
 	}{
-		// core/patched/knots are available on every chain except eCash, which
-		// has a dedicated build as its sole option.
+		// eCash and regtest run only the eCash build.
 		{"mainnet", []string{"core", "knots", "patched"}},
 		{"signet", []string{"core", "knots", "patched"}},
 		{"testnet", []string{"core", "knots", "patched"}},
-		{"regtest", []string{"core", "knots", "patched"}},
+		{"regtest", []string{"ecash"}},
 		{"ecash", []string{"ecash"}},
 	}
 	for _, tc := range cases {
