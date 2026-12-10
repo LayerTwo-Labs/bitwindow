@@ -238,6 +238,10 @@ class HostedChains extends ChangeNotifier {
       if (_views[key] == 0 && _viewed == key) {
         await GetIt.I.dropScope(_viewScope);
         _viewed = null;
+        final other = _views.entries.where((e) => e.value > 0 && _sessions.containsKey(e.key)).firstOrNull;
+        if (other != null) {
+          _pushView(_sessions[other.key]!);
+        }
         notifyListeners();
       }
       _reconcileOne(module);
