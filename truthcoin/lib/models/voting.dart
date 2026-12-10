@@ -37,7 +37,7 @@ enum SlotState {
     final lower = str.toLowerCase();
     if (lower == 'available') return SlotState.available;
     if (lower == 'claimed') return SlotState.claimed;
-    if (lower == 'voting') return SlotState.voting;
+    if (lower == 'voting' || lower == 'revealing') return SlotState.voting;
     if (lower == 'ossified' || lower == 'resolved') return SlotState.ossified;
     return SlotState.available;
   }
