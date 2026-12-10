@@ -7,6 +7,7 @@ import 'package:sidechain_core/classes/rpc_connection.dart';
 import 'package:sidechain_core/config/binaries.dart';
 import 'package:sidechain_core/config/sidechains.dart';
 import 'package:sidechain_core/providers/bitcoin_conf_provider.dart';
+import 'package:sidechain_core/providers/sidechain/withdrawal_history_provider.dart';
 import 'package:sidechain_core/rpcs/thunder_utxo.dart';
 import 'package:sidechain_core/models/core_transaction.dart';
 
@@ -43,6 +44,19 @@ abstract class SidechainRPC extends RPCConnection {
   Future<BmmResult> mine(int feeSats);
 
   Future<PendingWithdrawalBundle?> getPendingWithdrawalBundle();
+
+  /// True when the node answers get_stxos, so [myWithdrawals] also lists the paid ones.
+  bool get listsSpentOutputs => true;
+
+  /// The withdrawals of this wallet: the ones the chain holds, then the ones a bundle paid out.
+  Future<List<MyWithdrawal>> myWithdrawals() async {
+    final unpaid = unpaidWithdrawals(await callRAW('get_wallet_utxos'));
+    if (!listsSpentOutputs) {
+      return unpaid;
+    }
+    final paid = paidWithdrawals(await callRAW('get_stxos', [await getWalletAddresses()]));
+    return [...unpaid, ...paid];
+  }
 
   /// Get the height of the latest failed withdrawal bundle
   Future<int?> getLatestFailedWithdrawalBundleHeight();

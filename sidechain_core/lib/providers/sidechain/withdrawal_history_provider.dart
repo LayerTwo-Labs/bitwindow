@@ -8,6 +8,7 @@ import 'package:sidechain_core/gen/cusf/mainchain/v1/validator.connect.client.da
 import 'package:sidechain_core/gen/cusf/mainchain/v1/validator.pb.dart';
 import 'package:sidechain_core/rpcs/enforcer_rpc.dart';
 import 'package:sidechain_core/rpcs/rpc_sidechain.dart';
+import 'package:sidechain_core/rpcs/thunder_utxo.dart';
 
 /// The number of sidechain blocks after a failed bundle before the chain builds a new one.
 const withdrawalBundleFailureGap = 4;
@@ -397,25 +398,151 @@ List<String> myBundleWithdrawals(Object? bundleJson, Set<String> walletAddresses
     throw const FormatException('the bundle has no spend_utxos list');
   }
   final out = <String>[];
-  for (final pair in spent) {
-    if (pair is! List || pair.length != 2 || pair[1] is! Map<String, dynamic>) {
-      throw const FormatException('a spend_utxos entry is not an [outpoint, output] pair');
-    }
-    final output = pair[1] as Map<String, dynamic>;
+  for (final (_, output) in _spendPairs(spent)) {
     if (!walletAddresses.contains(output['address'])) {
       continue;
     }
-    final content = output['content'];
-    if (content is! Map<String, dynamic>) {
+    final payout = _payoutOf(output);
+    if (payout == null) {
       continue;
     }
-    final payout = content['Withdrawal'] ?? content['BitcoinWithdrawal'];
-    if (payout is! Map<String, dynamic>) {
+    out.add(withdrawalKey(payout.mainAddress, payout.valueSats, payout.mainFeeSats));
+  }
+  return out;
+}
+
+/// bundleOutpoints returns the outpoint of each output in a node's pending bundle JSON.
+Set<String> bundleOutpoints(Object? bundleJson) {
+  if (bundleJson is! Map<String, dynamic>) {
+    return const {};
+  }
+  final spent = bundleJson['spend_utxos'];
+  if (spent is! List) {
+    throw const FormatException('the bundle has no spend_utxos list');
+  }
+  return {for (final (outpoint, _) in _spendPairs(spent)) Outpoint.fromJson(outpoint).id};
+}
+
+Iterable<(Map<String, dynamic>, Map<String, dynamic>)> _spendPairs(List<dynamic> spent) sync* {
+  for (final pair in spent) {
+    if (pair is! List || pair.length != 2 || pair[0] is! Map<String, dynamic> || pair[1] is! Map<String, dynamic>) {
+      throw const FormatException('a spend_utxos entry is not an [outpoint, output] pair');
+    }
+    yield (pair[0] as Map<String, dynamic>, pair[1] as Map<String, dynamic>);
+  }
+}
+
+/// One withdrawal of this wallet.
+class MyWithdrawal {
+  final String outpoint;
+  final String mainAddress;
+  final int valueSats;
+  final int mainFeeSats;
+
+  /// The M6ID of the bundle that paid it out, or null while the chain still holds it.
+  final String? paidIn;
+
+  const MyWithdrawal({
+    required this.outpoint,
+    required this.mainAddress,
+    required this.valueSats,
+    required this.mainFeeSats,
+    this.paidIn,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is MyWithdrawal &&
+      other.outpoint == outpoint &&
+      other.mainAddress == mainAddress &&
+      other.valueSats == valueSats &&
+      other.mainFeeSats == mainFeeSats &&
+      other.paidIn == paidIn;
+
+  @override
+  int get hashCode => Object.hash(outpoint, mainAddress, valueSats, mainFeeSats, paidIn);
+}
+
+typedef _Payout = ({String mainAddress, int valueSats, int mainFeeSats});
+
+/// The payout of a withdrawal output, or null for any other output.
+_Payout? _payoutOf(Map<String, dynamic> output) {
+  final content = output['content'];
+  if (content is! Map<String, dynamic>) {
+    return null;
+  }
+  final payout = content['Withdrawal'] ?? content['BitcoinWithdrawal'];
+  if (payout is! Map<String, dynamic>) {
+    return null;
+  }
+  return (
+    mainAddress: payout['main_address'] as String,
+    valueSats: (payout['value_sats'] ?? payout['value']) as int,
+    mainFeeSats: (payout['main_fee_sats'] ?? payout['main_fee']) as int,
+  );
+}
+
+Map<String, dynamic> _pointed(Object? item) {
+  if (item is! Map<String, dynamic> ||
+      item['outpoint'] is! Map<String, dynamic> ||
+      item['output'] is! Map<String, dynamic>) {
+    throw const FormatException('an entry is not an {outpoint, output} pair');
+  }
+  return item;
+}
+
+/// unpaidWithdrawals returns the withdrawals in a node's get_wallet_utxos JSON.
+List<MyWithdrawal> unpaidWithdrawals(Object? utxosJson) {
+  if (utxosJson is! List) {
+    throw const FormatException('the wallet UTXOs are not a list');
+  }
+  final out = <MyWithdrawal>[];
+  for (final item in utxosJson) {
+    final pointed = _pointed(item);
+    final payout = _payoutOf(pointed['output'] as Map<String, dynamic>);
+    if (payout == null) {
       continue;
     }
-    final value = (payout['value_sats'] ?? payout['value']) as int;
-    final fee = (payout['main_fee_sats'] ?? payout['main_fee']) as int;
-    out.add(withdrawalKey(payout['main_address'] as String, value, fee));
+    out.add(
+      MyWithdrawal(
+        outpoint: Outpoint.fromJson(pointed['outpoint'] as Map<String, dynamic>).id,
+        mainAddress: payout.mainAddress,
+        valueSats: payout.valueSats,
+        mainFeeSats: payout.mainFeeSats,
+      ),
+    );
+  }
+  return out;
+}
+
+/// paidWithdrawals returns the withdrawals a bundle paid out, from a node's get_stxos JSON.
+List<MyWithdrawal> paidWithdrawals(Object? stxosJson) {
+  if (stxosJson is! List) {
+    throw const FormatException('the spent outputs are not a list');
+  }
+  final out = <MyWithdrawal>[];
+  for (final item in stxosJson) {
+    final pointed = _pointed(item);
+    final spent = pointed['output'] as Map<String, dynamic>;
+    final output = spent['output'];
+    if (output is! Map<String, dynamic>) {
+      throw const FormatException('a spent output has no output');
+    }
+    final payout = _payoutOf(output);
+    final inpoint = spent['inpoint'];
+    final bundle = inpoint is Map<String, dynamic> ? inpoint['Withdrawal'] : null;
+    if (payout == null || bundle is! Map<String, dynamic>) {
+      continue;
+    }
+    out.add(
+      MyWithdrawal(
+        outpoint: Outpoint.fromJson(pointed['outpoint'] as Map<String, dynamic>).id,
+        mainAddress: payout.mainAddress,
+        valueSats: payout.valueSats,
+        mainFeeSats: payout.mainFeeSats,
+        paidIn: bundle['m6id'] as String,
+      ),
+    );
   }
   return out;
 }
