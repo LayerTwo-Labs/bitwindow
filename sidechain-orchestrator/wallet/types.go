@@ -106,6 +106,39 @@ func (w *WalletData) holdsQuorum() bool {
 	return lo.CountBy(w.Multisig.Cosigners, MultisigCosigner.Held) >= w.Multisig.M
 }
 
+// signTarget is a transaction a wallet signs alone, with the reasons it cannot.
+type signTarget struct {
+	noKey   string
+	fewKeys string
+}
+
+var (
+	signReplacement = signTarget{
+		noKey:   "this wallet holds no key, so it cannot sign a replacement",
+		fewKeys: "this wallet holds fewer keys than the signatures a replacement needs",
+	}
+	signCancel = signTarget{
+		noKey:   "this wallet holds no key, so it cannot sign a cancel",
+		fewKeys: "this wallet holds fewer keys than the signatures a cancel needs",
+	}
+	signChild = signTarget{
+		noKey:   "this watch-only wallet cannot sign a child transaction",
+		fewKeys: "this wallet holds fewer keys than the signatures a child transaction needs",
+	}
+)
+
+// cannotSign says why w cannot sign target with its own keys, or "" when it can.
+func (w *WalletData) cannotSign(target signTarget) string {
+	switch {
+	case w == nil || w.holdsQuorum():
+		return ""
+	case w.IsWatchOnly():
+		return target.noKey
+	default:
+		return target.fewKeys
+	}
+}
+
 // IsHardware reports whether this cosigner signs on a USB hardware device.
 func (c MultisigCosigner) IsHardware() bool { return c.HardwareDeviceType != "" }
 
