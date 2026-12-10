@@ -245,7 +245,7 @@ func TestReleaseCheckerRunFollowsANetworkSwap(t *testing.T) {
 
 	// Run probes one time before it waits on the ticker, so a single call is
 	// one full pass over the configs.
-	go checker.Run(ctx, func() []BinaryConfig { return []BinaryConfig{config} }, networkOf)
+	go checker.Run(ctx, func() []BinaryConfig { return []BinaryConfig{config} }, networkOf, nil)
 
 	require.Eventually(t, func() bool {
 		mu.Lock()

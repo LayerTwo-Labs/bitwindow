@@ -70,7 +70,7 @@ func (o *Orchestrator) StartReleaseChecks(ctx context.Context) {
 	//
 	// Accessors, not values: a network swap or a config reload has to reach the
 	// next tick, and a snapshot taken at startup never would.
-	go o.releases.Run(ctx, func() []BinaryConfig { return lo.Values(o.Configs()) }, o.CurrentNetwork)
+	go o.releases.Run(ctx, func() []BinaryConfig { return lo.Values(o.Configs()) }, o.CurrentNetwork, o.updateECashNodeAfterReleaseCheck)
 }
 
 // Check compares the published build against the binary at binPath. ok is
@@ -108,7 +108,8 @@ func (r *ReleaseChecker) CheckDownloads(config BinaryConfig, network string, opt
 
 // Run probes every binary at once, then again on each tick, until ctx ends.
 // It reads configs and network on every tick, so a swap takes effect at once.
-func (r *ReleaseChecker) Run(ctx context.Context, configs func() []BinaryConfig, network func() string) {
+// afterPass, when set, runs after each pass.
+func (r *ReleaseChecker) Run(ctx context.Context, configs func() []BinaryConfig, network func() string, afterPass func(context.Context)) {
 	ticker := time.NewTicker(ReleaseCheckInterval)
 	defer ticker.Stop()
 
@@ -124,6 +125,9 @@ func (r *ReleaseChecker) Run(ctx context.Context, configs func() []BinaryConfig,
 			}(config)
 		}
 		wg.Wait()
+		if afterPass != nil {
+			afterPass(ctx)
+		}
 	}
 
 	refreshAll()
