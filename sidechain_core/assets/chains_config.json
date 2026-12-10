@@ -1,5 +1,5 @@
 {
-  "version": 33,
+  "version": 34,
   "binaries": {
     "bitcoincore": {
       "type": "core",
@@ -60,7 +60,7 @@
               "macos-arm64": "bitcoin-30.2-arm64-apple-darwin.tar.gz",
               "windows-x86_64": "bitcoin-30.2-win64.zip"
             },
-            "available_networks": ["mainnet", "signet", "testnet", "regtest"]
+            "available_networks": ["mainnet", "signet", "testnet"]
           },
           "patched": {
             "subfolder": "drivechain-patched",
@@ -71,7 +71,7 @@
               "macos-arm64": "L1-bitcoin-patched-v30.2-aarch64-apple-darwin.zip",
               "windows-x86_64": "L1-bitcoin-patched-latest-x86_64-w64-msvc.zip"
             },
-            "available_networks": ["mainnet", "signet", "testnet", "regtest"]
+            "available_networks": ["mainnet", "signet", "testnet"]
           },
           "ecash": {
             "subfolder": "{ecash}",
@@ -82,7 +82,7 @@
               "macos-arm64": "L1-ecash-bitcoin-latest-aarch64-apple-darwin.zip",
               "windows-x86_64": "L1-ecash-bitcoin-latest-x86_64-w64-msvc.zip"
             },
-            "available_networks": ["ecash"]
+            "available_networks": ["ecash", "regtest"]
           },
           "knots": {
             "subfolder": "knots",
@@ -93,7 +93,7 @@
               "macos-arm64": "bitcoin-29.3.knots20260210-arm64-apple-darwin.tar.gz",
               "windows-x86_64": "bitcoin-29.3.knots20260210-win64-pgpverifiable.zip"
             },
-            "available_networks": ["mainnet", "signet", "testnet", "regtest"]
+            "available_networks": ["mainnet", "signet", "testnet"]
           }
         }
       },
