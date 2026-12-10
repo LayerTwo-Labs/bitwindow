@@ -12,7 +12,7 @@ class MempoolWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = GetIt.I.get<MempoolProvider>();
     return ListenableBuilder(
-      listenable: provider,
+      listenable: Listenable.merge([provider, GetIt.I.get<FormatterProvider>()]),
       builder: (context, child) {
         final stats = provider.stats;
 
@@ -67,6 +67,17 @@ class MempoolWidget extends StatelessWidget {
   }
 }
 
+/// A virtual size in vB, kvB or MvB.
+String formatVsize(int vbytes) {
+  if (vbytes < 1000) {
+    return '$vbytes vB';
+  }
+  if (vbytes < 999995) {
+    return '${(vbytes / 1000).toStringAsFixed(2)} kvB';
+  }
+  return '${(vbytes / 1000000).toStringAsFixed(2)} MvB';
+}
+
 class MempoolStatsRow extends StatelessWidget {
   final MempoolStats stats;
 
@@ -75,6 +86,8 @@ class MempoolStatsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    final size = formatVsize(stats.totalVsize);
+    final fees = GetIt.I.get<FormatterProvider>().formatSats(stats.totalFees.toInt());
 
     if (SailStyleValues.phoneLayout(context)) {
       return SailColumn(
@@ -82,12 +95,9 @@ class MempoolStatsRow extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _StatLine(label: 'Transactions', value: stats.txCount.toString()),
-          _StatLine(label: 'Size', value: '${stats.totalVsizeMB.toStringAsFixed(2)} MB'),
+          _StatLine(label: 'Size', value: size),
           _StatLine(label: 'Median Fee', value: '${stats.medianFeeRate.toStringAsFixed(1)} ${activeTicker.feeRate}'),
-          _StatLine(
-            label: 'Total Fees',
-            value: '${(stats.totalFees / 100000000).toStringAsFixed(4)} ${activeTicker.symbol}',
-          ),
+          _StatLine(label: 'Total Fees', value: fees),
         ],
       );
     }
@@ -104,7 +114,7 @@ class MempoolStatsRow extends StatelessWidget {
         ),
         _StatCard(
           label: 'Size',
-          value: '${stats.totalVsizeMB.toStringAsFixed(2)} MB',
+          value: size,
           icon: SailSVGAsset.blocks,
           theme: theme,
         ),
@@ -116,7 +126,7 @@ class MempoolStatsRow extends StatelessWidget {
         ),
         _StatCard(
           label: 'Total Fees',
-          value: '${(stats.totalFees / 100000000).toStringAsFixed(4)} ${activeTicker.symbol}',
+          value: fees,
           icon: SailSVGAsset.iconWallet,
           theme: theme,
         ),

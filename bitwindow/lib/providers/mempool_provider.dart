@@ -95,8 +95,6 @@ class MempoolStats {
     required this.feeEstimates,
   });
 
-  double get totalVsizeMB => totalVsize / 1000000;
-
   @override
   bool operator ==(Object other) =>
       other is MempoolStats &&

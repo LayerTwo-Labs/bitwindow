@@ -269,4 +269,34 @@ void main() {
 
     expect(find.text('Could not read the mempool: $coreDown'), findsOneWidget);
   });
+
+  testWidgets('small fees and sizes show their exact values', (tester) async {
+    final stats = MempoolStats(
+      txCount: 1,
+      totalVsize: 208,
+      totalFees: 208,
+      medianFeeRate: 1,
+      feeBuckets: const [],
+      feeEstimates: const [],
+    );
+
+    await tester.pumpSailPage(
+      SizedBox(width: 800, child: MempoolStatsRow(stats: stats)),
+    );
+
+    expect(find.text('208 vB'), findsOneWidget);
+    expect(
+      find.text(GetIt.I.get<FormatterProvider>().formatSats(208)),
+      findsOneWidget,
+    );
+  });
+
+  test('a virtual size shows in vB, kvB or MvB', () {
+    expect(formatVsize(0), '0 vB');
+    expect(formatVsize(999), '999 vB');
+    expect(formatVsize(1121), '1.12 kvB');
+    expect(formatVsize(999994), '999.99 kvB');
+    expect(formatVsize(999995), '1.00 MvB');
+    expect(formatVsize(1820000), '1.82 MvB');
+  });
 }
