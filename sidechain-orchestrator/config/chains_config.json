@@ -690,12 +690,12 @@
     },
     "coinshift": {
       "type": "sidechain",
-      "slot": 255,
+      "slot": 15,
       "name": "CoinShift",
       "version": "latest",
       "description": "CoinShift sidechain",
       "repo_url": "https://github.com/LayerTwo-Labs/coinshift-rs",
-      "port": 6255,
+      "port": 6015,
       "chain_layer": 2,
       "color": "orange",
       "health_check": {

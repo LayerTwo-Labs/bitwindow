@@ -1,0 +1,10 @@
+{
+  "version": 35,
+  "migration": "patch",
+  "binaries": {
+    "coinshift": {
+      "slot": 15,
+      "port": 6015
+    }
+  }
+}

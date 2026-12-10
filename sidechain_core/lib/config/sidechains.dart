@@ -945,7 +945,7 @@ class CoinShift extends Sidechain {
     super.repoUrl = 'https://github.com/LayerTwo-Labs/coinshift-rs',
     DirectoryConfig? directories,
     MetadataConfig? metadata,
-    super.port = 6255,
+    super.port = 6015,
     super.chainLayer = 2,
     super.downloadInfo = const DownloadInfo(),
     super.extraBootArgs = const [],
@@ -1000,7 +1000,7 @@ class CoinShift extends Sidechain {
        );
 
   @override
-  final int slot = 255;
+  final int slot = 15;
 
   @override
   BinaryType get type => BinaryType.BINARY_TYPE_COINSHIFT;

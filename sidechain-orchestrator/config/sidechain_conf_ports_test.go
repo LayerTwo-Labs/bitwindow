@@ -17,7 +17,7 @@ var provedChainFlags = map[string][]string{
 	"photon":    {"datadir", "headless", "log-dir", "log-level-file", "log-level", "mainchain-grpc-url", "mnemonic-seed-phrase-path", "net-addr", "network", "network-magic", "rpc-addr"},
 	"truthcoin": {"add-peer", "datadir", "decision-config-testing", "headless", "log-dir", "log-level-file", "log-level", "mainchain-grpc-url", "mnemonic-seed-phrase-path", "net-addr", "network", "network-magic", "private-rpc-addr", "rpc-addr", "server-name", "wallet-dir"},
 	"zside":     {"add-peer", "datadir", "headless", "log-dir", "log-level-file", "log-level", "mainchain-grpc-url", "mnemonic-seed-phrase-path", "net-addr", "network", "network-magic", "private-rpc-addr", "rpc-addr", "server-name", "wallet-dir"},
-	"coinshift": {"add-peer", "datadir", "headless", "log-dir", "log-level-file", "log-level", "mainchain-grpc-url", "mnemonic-seed-phrase-path", "net-addr", "network", "network-magic", "rpc-addr", "server-name", "l1-signet", "l1-bch-testnet4"},
+	"coinshift": {"add-peer", "datadir", "headless", "log-dir", "log-level-file", "log-level", "mainchain-grpc-ca-cert", "mainchain-grpc-url", "mnemonic-seed-phrase-path", "net-addr", "network", "network-magic", "private-rpc-addr", "rpc-addr", "server-name", "wallet-dir"},
 }
 
 // A seeded chain gets --add-peer on every betanet boot, so a chain whose node
@@ -79,7 +79,7 @@ func TestRpcEndpointFollowsTheBinary(t *testing.T) {
 		"bitassets": "36004",
 		"bitnames":  "127.0.0.1:36002",
 		"photon":    "127.0.0.1:36099",
-		"coinshift": "127.0.0.1:36255",
+		"coinshift": "127.0.0.1:36015",
 		"truthcoin": "127.0.0.1:36013",
 		"zside":     "127.0.0.1:36098",
 	} {
@@ -164,7 +164,7 @@ func TestECashKeepsTheDaemonDefaults(t *testing.T) {
 		"bitassets": {"rpc-port": "6004", "net-addr": "0.0.0.0:4004", "zmq-addr": "127.0.0.1:28004"},
 		"bitnames":  {"rpc-addr": "127.0.0.1:6002", "net-addr": "0.0.0.0:4002", "zmq-addr": "127.0.0.1:28002"},
 		"photon":    {"rpc-addr": "127.0.0.1:6099", "net-addr": "0.0.0.0:4099"},
-		"coinshift": {"rpc-addr": "127.0.0.1:6255", "net-addr": "0.0.0.0:4255"},
+		"coinshift": {"rpc-addr": "127.0.0.1:6015", "net-addr": "0.0.0.0:4015"},
 		"truthcoin": {"rpc-addr": "127.0.0.1:6013", "net-addr": "0.0.0.0:4013"},
 		"zside":     {"rpc-addr": "127.0.0.1:6098", "net-addr": "0.0.0.0:4098"},
 	} {
