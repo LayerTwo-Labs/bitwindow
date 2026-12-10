@@ -1536,6 +1536,23 @@ func (o *Orchestrator) SeededNodes() ([]engines.SeededNode, error) {
 	return seeded, nil
 }
 
+// RunningSidechainNode returns the node of a running sidechain, and false
+// when it does not run.
+func (o *Orchestrator) RunningSidechainNode(name string) (sidechain.Node, bool, error) {
+	if !o.process.IsRunning(name) {
+		return nil, false, nil
+	}
+	cfg, ok := o.Configs()[name]
+	if !ok {
+		return nil, false, fmt.Errorf("no config for %s", name)
+	}
+	node, err := nodes.New(cfg.Name, cfg.RPCHost(), cfg.Port, cfg.IsBitcoinCore, config.Network(o.CurrentNetwork()))
+	if err != nil {
+		return nil, false, err
+	}
+	return node, true, nil
+}
+
 // bootHost answers what only the orchestrator knows, for a chain that builds
 // its own command line.
 type bootHost struct {

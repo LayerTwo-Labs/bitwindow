@@ -510,6 +510,13 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		}
 	}()
 
+	ballotReveal := engines.NewBallotRevealEngine(log, orch)
+	go func() {
+		if err := ballotReveal.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			log.Error().Err(err).Msg("ballot reveal engine exited")
+		}
+	}()
+
 	// BMM engine: bids for sidechain blocks on every new mainchain tip and
 	// connects the blocks miners take, with no frontend attached.
 	bmmHandler := api.NewBMMHandler(orch, walletHandler)
