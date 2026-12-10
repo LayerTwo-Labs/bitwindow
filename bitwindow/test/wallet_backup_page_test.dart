@@ -220,6 +220,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('on a phone the words show in 2 columns on every step', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    await loadBundledFonts();
+    await tester.binding.setSurfaceSize(const Size(390, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_app(SeedEntryMode.generate, null));
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<SailMnemonicGrid>(find.byType(SailMnemonicGrid)).columns, 2);
+    await _toReenter(tester);
+    expect(tester.widget<SailMnemonicGrid>(find.byType(SailMnemonicGrid)).columns, 2);
+    expect(tester.getSize(find.byType(TextField).first).width, greaterThan(100));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on the desktop the words keep 3 columns', (tester) async {
+    await _pumpPage(tester);
+
+    expect(tester.widget<SailMnemonicGrid>(find.byType(SailMnemonicGrid)).columns, 3);
+  });
+
   testWidgets('on the desktop Shuffle stays on the board corner', (tester) async {
     await _pumpPage(tester);
 
@@ -597,6 +618,32 @@ void main() {
 
       expect(created.single.mnemonic, phrase);
       expect(created.single.passphrase, 'my secret');
+    });
+
+    testWidgets('on a phone the title, the hint and the word count menu each get a full line', (tester) async {
+      SailStyleValues.phoneLayoutOverride = true;
+      await loadBundledFonts();
+      await tester.binding.setSurfaceSize(const Size(390, 2400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(_app(SeedEntryMode.importExisting, null));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).first, phrase);
+      await tester.pump();
+      await tester.pump();
+
+      final title = tester.getRect(find.text('Mnemonic Words (BIP39)'));
+      final hint = tester.getRect(find.text('Paste the whole phrase into the first box, or fill them one by one.'));
+      final menu = tester.getRect(find.byType(SailDropdownButton<int>));
+      expect(title.height, lessThan(25), reason: 'the title fits on one line');
+      expect(hint.top, greaterThanOrEqualTo(title.bottom));
+      expect(menu.top, greaterThanOrEqualTo(hint.bottom));
+      expect(menu.width, closeTo(title.left - menu.left + hint.width, 40));
+      expect(tester.widget<SailMnemonicGrid>(find.byType(SailMnemonicGrid)).columns, 2);
+      final box = tester.getSize(find.byType(TextField).first).width;
+      final word = tester.getSize(find.text('abandon').first).width;
+      expect(box, greaterThan(word + 20), reason: 'the typed word shows in full');
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('opens on an empty grid without minting a seed', (tester) async {
