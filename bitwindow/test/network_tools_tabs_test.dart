@@ -22,6 +22,13 @@ class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
   BitcoinNetwork network;
 
   @override
+  BitcoinConfig? currentConfig = BitcoinConfig()
+    ..networkSettings['signet'] = {
+      'addnode': 'node.signet.drivechain.info:38333',
+      'signetchallenge': '001442016c7be29dcc0f977f93e70fb5acccbb90bd2c',
+    };
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -57,7 +64,6 @@ void main() {
         ('Network', SailSVGAsset.iconGlobe),
         ('Tools', SailSVGAsset.iconTools),
         ('Console', SailSVGAsset.iconTerminal),
-        ('Chat', SailSVGAsset.messageCircle),
         ('Settings', SailSVGAsset.settings),
       ],
     );
@@ -71,7 +77,6 @@ void main() {
         TabIndices.network,
         TabIndices.tools,
         TabIndices.console,
-        TabIndices.chat,
         TabIndices.settings,
       ],
     );
@@ -94,10 +99,19 @@ void main() {
       expect(find.text('101'), findsOneWidget);
     });
 
-    testWidgets('signet has no Mining subtab, and keeps the explorer and the logs', (tester) async {
+    testWidgets('signet: the Mining subtab names the server that signs every block', (tester) async {
       await pumpNetwork(tester, BitcoinNetwork.BITCOIN_NETWORK_SIGNET);
 
-      expect(_subtabs(tester), ['Overview', 'Block Explorer', 'Pools', 'Logs']);
+      expect(_subtabs(tester), ['Overview', 'Block Explorer', 'Mining', 'Pools', 'Logs']);
+      MiningPage.openSubtab(MiningPage.miningSubtabLabel);
+      await tester.pump();
+      expect(
+        find.text(
+          'On Signet, you cannot mine. Mining is done by a server located at node.signet.drivechain.info:38333, '
+          'which signs blocks using key 42016c7b…bd2c.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Logs shows the app log, with no back bar', (tester) async {

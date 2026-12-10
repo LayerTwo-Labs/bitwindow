@@ -300,7 +300,7 @@ void main() {
     final labels = [for (final nav in _navs) nav.label!];
     final xs = [for (final label in labels) tester.getTopLeft(find.text(label)).dx];
     expect(xs, orderedEquals([...xs]..sort()));
-    expect(labels, ['Overview', 'Send/Receive', 'Sidechains', 'Network', 'Tools', 'Console', 'Chat', 'Settings']);
+    expect(labels, ['Overview', 'Send/Receive', 'Sidechains', 'Network', 'Tools', 'Console', 'Settings']);
     if (Platform.environment['ACCOUNTS_SHOT_DIR'] case final dir?) {
       await expectLater(find.byType(TopNav), matchesGoldenFile('$dir/built-nav.png'));
     }
