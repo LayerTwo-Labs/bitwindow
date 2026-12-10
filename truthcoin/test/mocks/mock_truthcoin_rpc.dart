@@ -160,9 +160,6 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   }
 
   @override
-  Future<double> sideEstimateFee() async => 0.00001;
-
-  @override
   Future<String> sideSend(String address, double amount, bool subtractFeeFromAmount) async {
     return 'send_txid';
   }

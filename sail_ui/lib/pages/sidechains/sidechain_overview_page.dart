@@ -271,7 +271,7 @@ class OverviewTabViewModel extends BaseViewModel with ChangeTrackingMixin {
 
   // Properties for sending
   double? get sendAmount => double.tryParse(bitcoinAmountController.text);
-  double? get maxAmount => max(_balanceProvider.balance - (sidechainFee ?? 0), 0);
+  double? get maxAmount => max(_balanceProvider.balance - (sidechainFee ?? 0) - _rpc.feeRateReserve, 0);
   String get ticker => _rpc.chain.ticker;
   String get sidechainName => _rpc.chain.name;
   List<CoreTransaction> get transactions => _transactionsProvider.sidechainTransactions;
