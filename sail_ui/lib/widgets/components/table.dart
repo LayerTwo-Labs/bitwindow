@@ -796,7 +796,8 @@ class _SailTableState extends State<SailTable> {
 }
 
 /// A sliver that holds a box with a [SailTable] in a scroll view. The box is
-/// [minHeight] tall, or taller so that each row shows. The table builds only
+/// [minHeight] tall, or taller so that each row shows. With a [minHeight] of 0,
+/// the box takes the height of its content. The table builds only
 /// the rows in or near the viewport, and does not scroll on its own.
 class SliverSailTable extends StatelessWidget {
   const SliverSailTable({super.key, required this.minHeight, required this.child});
@@ -870,7 +871,7 @@ class _RenderSailTableFit extends RenderProxyBox {
   @override
   void performLayout() {
     final child = this.child!;
-    child.layout(_upTo(_minHeight), parentUsesSize: true);
+    child.layout(_upTo(_minHeight > 0 ? _minHeight : double.infinity), parentUsesSize: true);
     final missing = _missing;
     if (missing > 0) {
       child.layout(_upTo(child.size.height + missing), parentUsesSize: true);

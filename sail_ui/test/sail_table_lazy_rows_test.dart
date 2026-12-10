@@ -225,4 +225,27 @@ void main() {
     expect(_rows.evaluate().length, lessThanOrEqualTo(10));
     expect(find.text('row 0'), findsOneWidget);
   });
+
+  testWidgets('a SliverSailTable with a min height of 0 takes the height of a shrink-wrapped table', (tester) async {
+    tester.view.physicalSize = const Size(900, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      _app(
+        CustomScrollView(
+          slivers: [
+            const SliverToBoxAdapter(child: SizedBox(height: 120)),
+            SliverSailTable(minHeight: 0, child: _card(5, shrinkWrap: true)),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Coins'), findsOneWidget);
+    expect(find.text('row 4'), findsOneWidget);
+    expect(tester.getSize(find.byType(SailCard)).height, greaterThan(5 * 40));
+  });
 }
