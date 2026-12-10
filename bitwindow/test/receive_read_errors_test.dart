@@ -143,7 +143,11 @@ WalletData _wallet({String code = ''}) => WalletData(
   bip47PaymentCode: code,
 );
 
-Future<_FakeTransactions> _pumpReceiveTab(WidgetTester tester, {_FakeWalletReader? reader}) async {
+Future<_FakeTransactions> _pumpReceiveTab(
+  WidgetTester tester, {
+  _FakeWalletReader? reader,
+  SailThemeStyle? style,
+}) async {
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox.shrink());
     await GetIt.I.reset();
@@ -157,7 +161,7 @@ Future<_FakeTransactions> _pumpReceiveTab(WidgetTester tester, {_FakeWalletReade
   GetIt.I.registerSingleton<BitcoinConfProvider>(_FakeConf());
   GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
 
-  await tester.pumpSailPage(const ReceiveTab());
+  await tester.pumpSailPage(const ReceiveTab(), style: style);
   await tester.pump();
   return transactions;
 }
@@ -277,7 +281,7 @@ void main() {
 
   testWidgets('the address table fits at 1024 wide with a Taproot address', (tester) async {
     await loadBundledFonts();
-    final transactions = await _pumpReceiveTab(tester);
+    final transactions = await _pumpReceiveTab(tester, style: SailThemeStyle.bitwindowV2);
     await tester.binding.setSurfaceSize(const Size(1024, 700));
     transactions
       ..address = _address

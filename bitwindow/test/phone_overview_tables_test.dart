@@ -107,11 +107,11 @@ void main() {
     await pumpGraffiti(tester, 390);
 
     const shortTime = '2026-05-22 08:08';
-    expect(cellWidth(tester, shortTime), closeTo(136, 1));
+    expect(cellWidth(tester, shortTime), closeTo(140, 1));
     expect(cellWidth(tester, '1022745'), closeTo(76, 1));
     expect(find.text('TXID'), findsNothing);
     final message = cellWidth(tester, 'Chancellor on brink of second bailout for banks');
-    expect(message, closeTo(390 - 136 - 76, 2));
+    expect(message, closeTo(390 - 140 - 76, 2));
     expect(tester.getSize(find.text(shortTime)).height, tester.getSize(find.text('1022745')).height);
     expect(tester.takeException(), isNull);
   });

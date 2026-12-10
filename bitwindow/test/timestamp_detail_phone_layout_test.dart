@@ -41,6 +41,10 @@ Future<void> _pump(WidgetTester tester, {required bool phone}) async {
   await tester.pump();
 }
 
+/// The active theme's card inset (16 in v2, denser in Classic).
+double _cardPad(WidgetTester tester) =>
+    SailTheme.of(tester.element(find.byType(SailCard).first)).chrome.density.cardPadding;
+
 void main() {
   setUpAll(loadBundledFonts);
 
@@ -87,7 +91,7 @@ void main() {
     final close = tester.getRect(find.widgetWithText(SailButton, 'Close'));
     expect(close.top, greaterThan(tester.getRect(find.text('Block Height')).bottom));
     expect(close.bottom, lessThan(panel.bottom));
-    expect(close.right, closeTo(panel.right - 16 - 1, 1));
+    expect(close.right, closeTo(panel.right - _cardPad(tester) - 1, 1));
   });
 
   testWidgets('the desktop keeps the page title and the 150 px label column', (tester) async {

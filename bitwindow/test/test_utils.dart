@@ -19,15 +19,20 @@ Future<void> _setDeviceSize() async {
 }
 
 extension TestExtension on WidgetTester {
+  /// [style] pins the theme style; null takes the default.
   Future<void> pumpSailPage(
-    Widget child,
-  ) async {
+    Widget child, {
+    SailThemeStyle? style,
+  }) async {
     await _setDeviceSize();
     await registerTestDependencies();
 
     await pumpWidget(
       SailApp(
         dense: false,
+        look: style == null
+            ? null
+            : SailAppLook(theme: SailThemeValues.light, font: SailFontValues.inter, fontScale: 1, style: style),
         builder: (context) {
           return MaterialApp(home: SailTestPage(child: child));
         },

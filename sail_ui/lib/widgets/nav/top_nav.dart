@@ -20,10 +20,13 @@ class TopNav extends StatefulWidget implements PreferredSizeWidget {
     this.leadingWidget,
     this.endWidget,
     this.locked = false,
+    this.height = 53,
   });
 
+  final double height;
+
   @override
-  Size get preferredSize => const Size.fromHeight(53);
+  Size get preferredSize => Size.fromHeight(height);
 
   @override
   State<TopNav> createState() => _TopNavState();
@@ -43,7 +46,7 @@ class _TopNavState extends State<TopNav> {
     }
 
     return PreferredSize(
-      preferredSize: const Size.fromHeight(53),
+      preferredSize: Size.fromHeight(widget.height),
       child: Builder(
         builder: (context) {
           final tabsRouter = AutoTabsRouter.of(context);
@@ -62,7 +65,11 @@ class _TopNavState extends State<TopNav> {
                       bottom: 4,
                     ),
                     child: SailRow(
-                      spacing: SailStyleValues.compactBars(context) ? 16 : 30,
+                      spacing:
+                          (SailStyleValues.compactBars(context)
+                              ? min(16, theme.chrome.density.topNavSpacing)
+                              : theme.chrome.density.topNavSpacing) /
+                          theme.chrome.density.spacingScale,
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
@@ -73,7 +80,7 @@ class _TopNavState extends State<TopNav> {
                               border: Border(
                                 bottom: BorderSide(
                                   color: entry.value.activeAt(entry.key, tabsRouter.activeIndex)
-                                      ? Colors.orange
+                                      ? theme.chrome.navIndicator ?? Colors.orange
                                       : Colors.transparent,
                                   width: 1,
                                 ),
@@ -193,7 +200,11 @@ class TopNavDrawer extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: active ? Colors.orange : Colors.transparent)),
+                border: Border(
+                  bottom: BorderSide(
+                    color: active ? theme.chrome.navIndicator ?? Colors.orange : Colors.transparent,
+                  ),
+                ),
               ),
               child: SailText.primary16(
                 route.label ?? route.drawerLabel ?? '',
@@ -366,7 +377,16 @@ class _QtTabState extends State<QtTab> {
         child: GestureDetector(
           onTap: widget.onTap,
           child: widget.label != null
-              ? SailText.primary13(widget.label!, color: getColor(), bold: true)
+              ? Text(
+                widget.label!,
+                maxLines: 1,
+                style: SailStyleValues.thirteen.copyWith(
+                  fontSize: theme.chrome.density.topNavFontSize,
+                  fontWeight: SailStyleValues.boldWeight,
+                  color: getColor(),
+                  fontFamily: theme.chrome.textFamily(),
+                ),
+              )
               : SailSVG.fromAsset(widget.icon!, color: getColor(), width: 18),
         ),
       ),

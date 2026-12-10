@@ -162,6 +162,10 @@ bool _inCard(String text) =>
 
 double? _fontSize(WidgetTester tester, String text) => tester.widget<Text>(find.text(text)).style!.fontSize;
 
+/// The active theme's card inset (16 in v2, denser in Classic).
+double _cardPad(WidgetTester tester) =>
+    SailTheme.of(tester.element(find.byType(SailCard).first)).chrome.density.cardPadding;
+
 void main() {
   setUpAll(loadBundledFonts);
 
@@ -313,7 +317,7 @@ void main() {
       expect(copy.center.dy, closeTo(address.center.dy, 2));
 
       final button = tester.getRect(find.widgetWithText(SailButton, 'Fund with Wallet'));
-      expect(button.width, closeTo(card.width - 32 - 2, 2));
+      expect(button.width, closeTo(card.width - 2 * _cardPad(tester) - 2, 2));
     });
 
     testWidgets('a funded check on a phone shows a full-width sweep button', (tester) async {
@@ -324,7 +328,7 @@ void main() {
       expect(_inCard('Funded'), isTrue);
       final card = tester.getRect(find.byType(SailCard));
       final button = tester.getRect(find.widgetWithText(SailButton, 'Sweep Check to Wallet'));
-      expect(button.width, closeTo(card.width - 32 - 2, 2));
+      expect(button.width, closeTo(card.width - 2 * _cardPad(tester) - 2, 2));
     });
 
     testWidgets('the desktop keeps the rings and the 400 px button', (tester) async {
@@ -405,7 +409,7 @@ void main() {
       final card = tester.getRect(find.byType(SailCard));
       final done = tester.getRect(find.widgetWithText(SailButton, 'Done'));
       expect(_inCard('Done'), isTrue);
-      expect(done.right, closeTo(card.right - 16 - 1, 1));
+      expect(done.right, closeTo(card.right - _cardPad(tester) - 1, 1));
     });
 
     testWidgets('the desktop keeps the large title and the colon labels', (tester) async {
