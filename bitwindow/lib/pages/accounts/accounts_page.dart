@@ -803,7 +803,7 @@ class AccountsStatusBalance extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SailStatusDot(tone: error == null ? SailStatusTone.success : SailStatusTone.error),
+              SailStatusDot(tone: error == null ? SailStatusTone.neutral : SailStatusTone.error),
               const SizedBox(width: 8),
               SailText.secondary12('$total on $count chain${count == 1 ? '' : 's'}'),
             ],

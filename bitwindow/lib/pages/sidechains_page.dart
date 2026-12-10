@@ -876,7 +876,7 @@ class SidechainsTable extends ViewModelWidget<SidechainsViewModel> {
           key: ValueKey('update_slot_${binary.slot}_${binary.name}'),
           label: 'Update available',
           variant: ButtonVariant.link,
-          textColor: orange,
+          textColor: SailTheme.of(context).colors.textSecondary,
           padding: EdgeInsets.zero,
           onPressed: () => viewModel.update(context, binary),
         ),
