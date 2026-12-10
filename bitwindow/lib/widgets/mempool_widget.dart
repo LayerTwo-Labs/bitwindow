@@ -348,7 +348,7 @@ class _FeeEstimateRow extends StatelessWidget {
       children: [
         Expanded(
           child: SailText.secondary12(
-            estimate.urgency,
+            estimate.label,
             overflow: TextOverflow.ellipsis,
           ),
         ),

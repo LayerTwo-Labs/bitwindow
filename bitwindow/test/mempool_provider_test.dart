@@ -1,6 +1,7 @@
 import 'package:bitwindow/providers/mempool_provider.dart';
 import 'package:bitwindow/widgets/mempool_widget.dart';
 import 'package:connectrpc/connect.dart' as connect;
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -22,6 +23,9 @@ class _Transport implements connect.Transport {
   Object? statsError;
   Object? estimateError;
 
+  /// The longest target that Core has data for. Core clamps each request to 2 at the least and to this at the most.
+  int maxTarget = 1008;
+
   @override
   Future<connect.UnaryResponse<I, O>> unary<I extends Object, O extends Object>(
     connect.Spec<I, O> spec,
@@ -42,9 +46,10 @@ class _Transport implements connect.Transport {
       if (estimateError case final error?) {
         throw error;
       }
-      out = EstimateSmartFeeResponse(
-        feeRate: input.confTarget.toInt() == 144 ? 0 : 0.00002,
-      );
+      final target = input.confTarget.toInt().clamp(2, maxTarget);
+      out = target == 144
+          ? EstimateSmartFeeResponse(errors: ['Insufficient data or no feerate found'])
+          : EstimateSmartFeeResponse(feeRate: 0.00002 * 12 / target, blocks: Int64(target));
     } else {
       throw UnimplementedError('$input');
     }
@@ -147,8 +152,8 @@ void main() {
       ],
       ['0-1:1:100:50.0', '2-5:2:300:900.0', '100+:1:100:15000.0'],
     );
-    expect([for (final e in stats.feeEstimates) e.blocks], [1, 3, 6, 12, 24]);
-    expect(stats.feeEstimates.first.feeRate, closeTo(2, 1e-9));
+    expect([for (final e in stats.feeEstimates) e.blocks], [2, 3, 6, 12, 24]);
+    expect(stats.feeEstimates.first.feeRate, closeTo(12, 1e-9));
   });
 
   test('a fetch with the same mempool does not notify', () async {
@@ -289,6 +294,47 @@ void main() {
       find.text(GetIt.I.get<FormatterProvider>().formatSats(208)),
       findsOneWidget,
     );
+  });
+
+  test('each estimate holds the target that Core answered, one time', () async {
+    transport.maxTarget = 14;
+    final provider = MempoolProvider();
+
+    await provider.fetch();
+
+    expect(
+      [for (final e in provider.stats.feeEstimates) '${e.blocks}:${e.feeRate.toStringAsFixed(3)}'],
+      ['2:12.000', '3:8.000', '6:4.000', '12:2.000', '14:1.714'],
+    );
+  });
+
+  test('an estimate is named by its time at 10 minutes per block', () {
+    String label(int blocks) => FeeEstimate(blocks: blocks, feeRate: 1).label;
+    expect(label(2), '20 minutes');
+    expect(label(3), '30 minutes');
+    expect(label(6), '1 hour');
+    expect(label(12), '2 hours');
+    expect(label(14), '2 hours 20 minutes');
+    expect(label(24), '4 hours');
+    expect(label(144), '1 day');
+    expect(label(1008), '7 days');
+  });
+
+  testWidgets('the card names each estimate by the target Core answered', (tester) async {
+    transport.maxTarget = 14;
+    GetIt.I.registerSingleton<MempoolProvider>(MempoolProvider());
+
+    await tester.pumpSailPage(
+      const SingleChildScrollView(child: MempoolWidget()),
+    );
+    await tester.pump();
+
+    for (final label in ['20 minutes', '30 minutes', '1 hour', '2 hours', '2 hours 20 minutes']) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(find.text('Next block'), findsNothing);
+    expect(find.text('Low priority'), findsNothing);
+    expect(find.text('Economy'), findsNothing);
   });
 
   test('a virtual size shows in vB, kvB or MvB', () {
