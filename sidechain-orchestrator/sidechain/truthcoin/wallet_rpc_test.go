@@ -55,96 +55,78 @@ func recordingHandler(t *testing.T, result string) (*Handler, *[]recordedCall) {
 	return NewHandler(&sidechain.JSONRPCProxy{Client: rpc.New(host, port)}), calls
 }
 
-// Truthcoin 0.20 dropped transfer and withdraw. create_transfer and
-// create_withdrawal sign, send and return the txid.
+// create_transfer and create_withdrawal take a fee rate in sat/byte. A null
+// rate takes the node default.
 func TestHandlerSendsTheCreateMethods(t *testing.T) {
 	h, calls := recordingHandler(t, `"txid1"`)
+	feeRate := int64(2)
 
 	transfer, err := h.Transfer(context.Background(), &pb.TransferRequest{
-		Address: "dest", AmountSats: 5000, FeeSats: 100,
+		Address: "dest", AmountSats: 5000, FeeRate: &feeRate,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "txid1", transfer.Txid)
 
 	withdraw, err := h.Withdraw(context.Background(), &pb.WithdrawRequest{
-		Address: "bc1qmain", AmountSats: 7000, SideFeeSats: 100, MainFeeSats: 200,
+		Address: "bc1qmain", AmountSats: 7000, MainFeeSats: 200,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "txid1", withdraw.Txid)
 
 	require.Len(t, *calls, 2)
 	assert.Equal(t, "create_transfer", (*calls)[0].Method)
-	assert.JSONEq(t, `["dest",5000,100]`, string((*calls)[0].Params))
+	assert.JSONEq(t, `["dest",5000,2]`, string((*calls)[0].Params))
 	assert.Equal(t, "create_withdrawal", (*calls)[1].Method)
-	assert.JSONEq(t, `["bc1qmain",7000,100,200]`, string((*calls)[1].Params))
+	assert.JSONEq(t, `["bc1qmain",7000,null,200]`, string((*calls)[1].Params))
 }
 
 func TestClientSendsTheCreateMethods(t *testing.T) {
 	host, port, calls := callRecorder(t, `"txid1"`)
 	c := NewClient(host, port, "")
+	feeRate := int64(2)
 
-	_, err := c.Transfer(context.Background(), "dest", 5000, 100)
+	_, err := c.Transfer(context.Background(), "dest", 5000, nil)
 	require.NoError(t, err)
-	_, err = c.Withdraw(context.Background(), "bc1qmain", 7000, 100, 200)
+	_, err = c.Withdraw(context.Background(), "bc1qmain", 7000, &feeRate, 200)
 	require.NoError(t, err)
 
 	require.Len(t, *calls, 2)
 	assert.Equal(t, "create_transfer", (*calls)[0].Method)
-	assert.JSONEq(t, `["dest",5000,100]`, string((*calls)[0].Params))
+	assert.JSONEq(t, `["dest",5000,null]`, string((*calls)[0].Params))
 	assert.Equal(t, "create_withdrawal", (*calls)[1].Method)
-	assert.JSONEq(t, `["bc1qmain",7000,100,200]`, string((*calls)[1].Params))
+	assert.JSONEq(t, `["bc1qmain",7000,2,200]`, string((*calls)[1].Params))
 }
 
-// transfer_votecoin takes no memo since truthcoin 0.20.
-func TestVotecoinTransferSendsNoMemo(t *testing.T) {
+// transfer_votecoin takes no memo, and an amount in votecoin units.
+func TestVotecoinTransferSendsUnitsAndNoMemo(t *testing.T) {
 	h, calls := recordingHandler(t, `"txid1"`)
 	memo := "hello"
+	feeRate := int64(2)
 
 	_, err := h.VotecoinTransfer(context.Background(), &pb.VotecoinTransferRequest{
-		Dest: "dest", Amount: 3, FeeSats: 100, Memo: &memo, //nolint:staticcheck // old clients send Amount
+		Dest: "dest", VotecoinUnits: 250000, FeeRate: &feeRate, Memo: &memo,
 	})
 	require.NoError(t, err)
 	_, err = h.TransferVotecoin(context.Background(), &pb.TransferVotecoinRequest{
-		Dest: "dest", Amount: 3, FeeSats: 100, Memo: &memo, //nolint:staticcheck // old clients send Amount
+		Dest: "dest", VotecoinUnits: 250000, Memo: &memo,
 	})
 	require.NoError(t, err)
 
 	require.Len(t, *calls, 2)
 	for _, call := range *calls {
 		assert.Equal(t, "transfer_votecoin", call.Method)
-		assert.JSONEq(t, `["dest",3,100]`, string(call.Params))
 	}
+	assert.JSONEq(t, `["dest",250000,2]`, string((*calls)[0].Params))
+	assert.JSONEq(t, `["dest",250000,null]`, string((*calls)[1].Params))
 }
 
-// transfer_votecoin takes an f64 amount.
-func TestVotecoinTransferSendsTheFractionalAmount(t *testing.T) {
-	h, calls := recordingHandler(t, `"txid1"`)
-	amount := 0.25
-
-	_, err := h.VotecoinTransfer(context.Background(), &pb.VotecoinTransferRequest{
-		Dest: "dest", VotecoinAmount: &amount, FeeSats: 100,
-	})
-	require.NoError(t, err)
-	_, err = h.TransferVotecoin(context.Background(), &pb.TransferVotecoinRequest{
-		Dest: "dest", VotecoinAmount: &amount, FeeSats: 100,
-	})
-	require.NoError(t, err)
-
-	require.Len(t, *calls, 2)
-	for _, call := range *calls {
-		assert.Equal(t, "transfer_votecoin", call.Method)
-		assert.JSONEq(t, `["dest",0.25,100]`, string(call.Params))
-	}
-}
-
-// votecoin_balance answers an f64.
-func TestVotecoinBalanceReadsAFraction(t *testing.T) {
-	h, _ := recordingHandler(t, `0.75`)
+// votecoin_balance answers votecoin units.
+func TestVotecoinBalanceReadsUnits(t *testing.T) {
+	h, _ := recordingHandler(t, `750000`)
 
 	resp, err := h.VotecoinBalance(context.Background(), &pb.VotecoinBalanceRequest{Address: "voter"})
 	require.NoError(t, err)
-	assert.InDelta(t, 0.75, resp.VotecoinBalance, 0)
-	assert.Equal(t, int64(0), resp.Balance) //nolint:staticcheck // old clients read Balance
+	assert.Equal(t, int64(750000), resp.VotecoinUnits)
 }
 
 // get_bmm_inclusions answers a list of mainchain block hashes.

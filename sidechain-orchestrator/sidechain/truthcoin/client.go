@@ -154,9 +154,9 @@ func (c *Client) ListUTXOs(ctx context.Context) (json.RawMessage, error) {
 	return c.call(ctx, "list_utxos", nil)
 }
 
-// Transfer sends funds.
-func (c *Client) Transfer(ctx context.Context, dest string, valueSats, feeSats int64) (string, error) {
-	params := []interface{}{dest, valueSats, feeSats}
+// Transfer sends funds. A nil feeRate (sat/byte) takes the node default.
+func (c *Client) Transfer(ctx context.Context, dest string, valueSats int64, feeRate *int64) (string, error) {
+	params := []interface{}{dest, valueSats, feeRate}
 	return unmarshal[string](c, ctx, "create_transfer", params)
 }
 
@@ -165,9 +165,10 @@ func (c *Client) CreateDeposit(ctx context.Context, address string, valueSats, f
 	return unmarshal[string](c, ctx, "create_deposit", []interface{}{address, valueSats, feeSats})
 }
 
-// Withdraw initiates a withdrawal to the mainchain.
-func (c *Client) Withdraw(ctx context.Context, mainchainAddr string, amountSats, sidechainFeeSats, mainchainFeeSats int64) (string, error) {
-	return unmarshal[string](c, ctx, "create_withdrawal", []interface{}{mainchainAddr, amountSats, sidechainFeeSats, mainchainFeeSats})
+// Withdraw initiates a withdrawal to the mainchain. A nil feeRate (sat/byte)
+// takes the node default.
+func (c *Client) Withdraw(ctx context.Context, mainchainAddr string, amountSats int64, feeRate *int64, mainchainFeeSats int64) (string, error) {
+	return unmarshal[string](c, ctx, "create_withdrawal", []interface{}{mainchainAddr, amountSats, feeRate, mainchainFeeSats})
 }
 
 // SidechainWealthSats returns the total sidechain wealth in satoshis.

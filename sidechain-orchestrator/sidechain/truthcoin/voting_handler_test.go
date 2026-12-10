@@ -57,6 +57,7 @@ func TestVotingHandlersCallNodeMethods(t *testing.T) {
 	isScaled := true
 	minValue, maxValue := int32(0), int32(100)
 	voter := "tNvoter"
+	feeRate := int64(2)
 
 	cases := []struct {
 		name       string
@@ -113,7 +114,7 @@ func TestVotingHandlersCallNodeMethods(t *testing.T) {
 			result: `{"txid":"claimtx","decision_ids":["002a0001"],"listing_fee_paid_sats":100}`,
 			call: func(ctx context.Context, h *Handler) (string, error) {
 				resp, err := h.SlotClaim(ctx, &pb.SlotClaimRequest{
-					FeeSats:     1000,
+					FeeRate:     &feeRate,
 					PeriodIndex: 3,
 					Question:    "Inflation?",
 					IsScaled:    &isScaled,
@@ -126,7 +127,7 @@ func TestVotingHandlersCallNodeMethods(t *testing.T) {
 				return resp.Txid, nil
 			},
 			wantMethod: "decision_claim",
-			wantParams: `[{"decision_type":"scaled","decisions":[{"period_index":3,"header":"Inflation?"}],"min":0,"max":100,"tx_fee_sats":1000}]`,
+			wantParams: `[{"decision_type":"scaled","decisions":[{"period_index":3,"header":"Inflation?"}],"min":0,"max":100,"fee_rate":2}]`,
 			wantResult: `claimtx`,
 		},
 		{
@@ -135,7 +136,6 @@ func TestVotingHandlersCallNodeMethods(t *testing.T) {
 			call: func(ctx context.Context, h *Handler) (string, error) {
 				resp, err := h.SlotClaimCategory(ctx, &pb.SlotClaimCategoryRequest{
 					SlotsJson: `[{"period_index":3,"header":"Winner?","option_labels":["A","B"]}]`,
-					FeeSats:   1000,
 				})
 				if err != nil {
 					return "", err
@@ -143,7 +143,7 @@ func TestVotingHandlersCallNodeMethods(t *testing.T) {
 				return resp.Txid, nil
 			},
 			wantMethod: "decision_claim",
-			wantParams: `[{"decision_type":"category","decisions":[{"period_index":3,"header":"Winner?","option_labels":["A","B"]}],"tx_fee_sats":1000}]`,
+			wantParams: `[{"decision_type":"category","decisions":[{"period_index":3,"header":"Winner?","option_labels":["A","B"]}]}]`,
 			wantResult: `cattx`,
 		},
 		{
@@ -151,8 +151,7 @@ func TestVotingHandlersCallNodeMethods(t *testing.T) {
 			result: `"votetx"`,
 			call: func(ctx context.Context, h *Handler) (string, error) {
 				resp, err := h.VoteSubmit(ctx, &pb.VoteSubmitRequest{
-					VotesJson: `[{"decision_id":"002a0001","vote_value":1.0}]`,
-					FeeSats:   1000,
+					VotesJson: `[{"decision_id":"002a0001","vote_value":1.0},{"decision_id":"002a0002","vote_value":null}]`,
 				})
 				if err != nil {
 					return "", err
@@ -160,7 +159,7 @@ func TestVotingHandlersCallNodeMethods(t *testing.T) {
 				return resp.Txid, nil
 			},
 			wantMethod: "vote_submit",
-			wantParams: `[[{"decision_id":"002a0001","vote_value":1.0}],1000]`,
+			wantParams: `[[{"decision_id":"002a0001","vote_value":1.0},{"decision_id":"002a0002","vote_value":null}],null]`,
 			wantResult: `votetx`,
 		},
 		{
@@ -196,9 +195,9 @@ func TestVotingHandlersCallNodeMethods(t *testing.T) {
 			result: `"vctx"`,
 			call: func(ctx context.Context, h *Handler) (string, error) {
 				resp, err := h.VotecoinTransfer(ctx, &pb.VotecoinTransferRequest{
-					Dest:    "tNdest",
-					Amount:  5, //nolint:staticcheck // old clients send Amount
-					FeeSats: 1000,
+					Dest:          "tNdest",
+					VotecoinUnits: 5,
+					FeeRate:       &feeRate,
 				})
 				if err != nil {
 					return "", err
@@ -206,7 +205,7 @@ func TestVotingHandlersCallNodeMethods(t *testing.T) {
 				return resp.Txid, nil
 			},
 			wantMethod: "transfer_votecoin",
-			wantParams: `["tNdest",5,1000]`,
+			wantParams: `["tNdest",5,2]`,
 			wantResult: `vctx`,
 		},
 	}
