@@ -398,7 +398,7 @@ class _GetCoinsButtonState extends State<GetCoinsButton> {
       label: 'Get Coins',
       loading: _isClaiming,
       loadingLabel: 'Claiming',
-      variant: _transactionProvider.balanceProvider.balance == 0 ? ButtonVariant.primary : ButtonVariant.secondary,
+      variant: ButtonVariant.secondary,
       insideTable: true,
     );
     final error = _claimError;

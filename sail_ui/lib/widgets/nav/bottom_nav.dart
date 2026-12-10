@@ -172,7 +172,11 @@ class BottomNav extends StatelessWidget {
                           width: 24,
                           height: 20,
                           // The swap stops the daemons on purpose, so the red alarm would misread.
-                          color: statusOverride == null ? model.connectionColor : SailTheme.of(context).colors.primary,
+                          color: statusOverride != null
+                              ? SailTheme.of(context).colors.primary
+                              : model.connectionColor == SailColorScheme.grey
+                              ? SailTheme.of(context).colors.textSecondary
+                              : model.connectionColor,
                         ),
                       ),
                       if (statusText) ...[
@@ -648,7 +652,7 @@ class BottomNavViewModel extends BaseViewModel with ChangeTrackingMixin {
     //  2. not all connected   -> amber (any !connected, regardless of startupError/init)
     //  3. any download        -> amber
     //  4. any binary !in-sync -> amber
-    //  5. else                -> green
+    //  5. else                -> grey
     //
     // `connected` is the authoritative "healthy" signal — stale startupError /
     // initializingBinary on an already-connected daemon are ignored.
@@ -680,7 +684,7 @@ class BottomNavViewModel extends BaseViewModel with ChangeTrackingMixin {
     }
 
     if (allConnected) {
-      return SailColorScheme.green;
+      return SailColorScheme.grey;
     }
 
     return SailColorScheme.orange;
@@ -994,7 +998,7 @@ class BalanceDisplay extends StatelessWidget {
                 children: [
                   SailSVG.icon(
                     SailSVGAsset.iconCoins,
-                    color: SailColorScheme.green,
+                    color: SailTheme.of(context).colors.textSecondary,
                     width: SailStyleValues.iconSizeSecondary,
                     height: SailStyleValues.iconSizeSecondary,
                   ),
@@ -1140,11 +1144,9 @@ class UpdateIndicator extends StatelessWidget {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: theme.colors.success.withValues(alpha: 0.2),
+                    color: theme.colors.chip,
                     borderRadius: theme.chrome.radiusSmall,
-                    border: Border.all(
-                      color: theme.colors.success.withValues(alpha: 0.5),
-                    ),
+                    border: Border.all(color: theme.colors.border),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1153,13 +1155,10 @@ class UpdateIndicator extends StatelessWidget {
                         SailSVGAsset.clockClockwise,
                         width: 14,
                         height: 14,
-                        color: theme.colors.success,
+                        color: theme.colors.textSecondary,
                       ),
                       const SizedBox(width: 4),
-                      SailText.primary12(
-                        'Update available',
-                        color: theme.colors.success,
-                      ),
+                      SailText.secondary12('Update available'),
                     ],
                   ),
                 ),
@@ -1300,7 +1299,7 @@ class _MiningStatusState extends State<MiningStatus> {
                   SailSVG.icon(
                     SailSVGAsset.pickaxe,
                     width: 13,
-                    color: theme.colors.orange,
+                    color: theme.colors.textSecondary,
                   ),
                   const SizedBox(width: SailStyleValues.padding08),
                   SailText.secondary12('Mining at ${formatHashrate(stratum.status.hashrate)}'),

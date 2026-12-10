@@ -69,7 +69,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('each topic has its own card, with Broadcast News as the one primary button', (tester) async {
+  testWidgets('each topic has its own card, with no primary button', (tester) async {
     await pumpCard(tester);
 
     final cards = find.byType(SailCard);
@@ -83,7 +83,7 @@ void main() {
         .widgetList<SailButton>(find.byType(SailButton))
         .where((button) => button.variant == ButtonVariant.primary)
         .map((button) => button.label);
-    expect(primaries, ['Broadcast News']);
+    expect(primaries, isEmpty);
     expect(find.text('Manage Topics'), findsNothing);
     expect(find.text('Graffiti Explorer'), findsNothing);
   });
