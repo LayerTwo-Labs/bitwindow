@@ -1521,7 +1521,7 @@ func (o *Orchestrator) RunningSidechainNode(name string) (sidechain.Node, bool, 
 	if !ok {
 		return nil, false, fmt.Errorf("no config for %s", name)
 	}
-	node, err := nodes.New(cfg.Name, cfg.RPCHost(), cfg.Port, cfg.IsBitcoinCore, config.Network(o.CurrentNetwork()))
+	node, err := o.SidechainNode(cfg, config.Network(o.CurrentNetwork()))
 	if err != nil {
 		return nil, false, err
 	}
