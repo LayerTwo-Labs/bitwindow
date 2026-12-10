@@ -23,6 +23,7 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
   final _oldPasswordController = TextEditingController();
   final _newPasswordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _oldPasswordFocus = FocusNode();
   bool _isChanging = false;
   String? _errorMessage;
   bool _obscureOldPassword = true;
@@ -34,10 +35,14 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
     _oldPasswordController.dispose();
     _newPasswordController.dispose();
     _confirmPasswordController.dispose();
+    _oldPasswordFocus.dispose();
     super.dispose();
   }
 
   Future<void> _changePassword() async {
+    if (_isChanging) {
+      return;
+    }
     // Validate inputs
     if (_oldPasswordController.text.isEmpty) {
       setState(() => _errorMessage = 'Please enter your current password');
@@ -87,6 +92,7 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
             : 'Error changing password: ${extractConnectException(e)}';
         _isChanging = false;
       });
+      _oldPasswordFocus.requestFocus();
     }
   }
 
@@ -113,7 +119,8 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
             label: 'Current Encryption Password',
             hintText: 'Enter your current encryption password',
             obscureText: _obscureOldPassword,
-            enabled: !_isChanging,
+            focusNode: _oldPasswordFocus,
+            readOnly: _isChanging,
             autofocus: true,
             maxLines: 1,
             suffixWidget: GestureDetector(
@@ -131,7 +138,7 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
             label: 'New Encryption Password',
             hintText: 'Choose a new encryption password',
             obscureText: _obscureNewPassword,
-            enabled: !_isChanging,
+            readOnly: _isChanging,
             maxLines: 1,
             suffixWidget: GestureDetector(
               onTap: () => setState(() => _obscureNewPassword = !_obscureNewPassword),
@@ -148,7 +155,7 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
             label: 'Confirm New Encryption Password',
             hintText: 'Confirm your new encryption password',
             obscureText: _obscureConfirmPassword,
-            enabled: !_isChanging,
+            readOnly: _isChanging,
             maxLines: 1,
             onSubmitted: (_) => _changePassword(),
             suffixWidget: GestureDetector(
