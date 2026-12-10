@@ -12,6 +12,9 @@ const String bitcoinAccountKey = 'bitcoin';
 /// The name of the Bitcoin account.
 const String bitcoinAccountName = 'Bitcoin';
 
+/// The place that holds the coins of the chain [key]: "Bitcoin wallet" for Bitcoin, else the sidechain [name].
+String chainPlaceName(String? key, String? name) => key == bitcoinAccountKey ? 'Bitcoin wallet' : name ?? '';
+
 /// What one activity row did.
 enum ActivityKind { received, sent, miningReward, deposit, withdrawal }
 
@@ -227,7 +230,7 @@ class ActivityItem {
   /// The address cell in the view of [accountKey].
   String addressLabel(String accountKey) {
     if (kind == ActivityKind.deposit) {
-      return accountKey == account ? '$toAccountName account' : '$accountName account';
+      return accountKey == account ? chainPlaceName(toAccount, toAccountName) : chainPlaceName(account, accountName);
     }
     return address ?? '';
   }
@@ -565,7 +568,7 @@ bool activityMatches(ActivityItem item, String query) {
 
 /// The activity as CSV, one row per item, with amounts as [accountKey] sees them, or all accounts when null.
 List<List<String>> activityCsvRows(List<ActivityItem> items, {String? accountKey}) => [
-  ['Date', 'Activity', 'Account', 'Status', 'TXID', 'Address', 'Amount (sats)', 'Fee (sats)', 'Note'],
+  ['Date', 'Activity', 'Chain', 'Status', 'TXID', 'Address', 'Amount (sats)', 'Fee (sats)', 'Note'],
   for (final item in items)
     [
       item.time == null ? '' : DateFormat('yyyy-MM-dd HH:mm:ss').format(item.time!),

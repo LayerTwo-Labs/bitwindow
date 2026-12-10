@@ -11,6 +11,38 @@
 part of 'router.dart';
 
 /// generated route for
+/// [AccountsPage]
+class AccountsRoute extends PageRouteInfo<void> {
+  const AccountsRoute({List<PageRouteInfo>? children})
+    : super(AccountsRoute.name, initialChildren: children);
+
+  static const String name = 'AccountsRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const AccountsPage();
+    },
+  );
+}
+
+/// generated route for
+/// [ActivityPage]
+class ActivityRoute extends PageRouteInfo<void> {
+  const ActivityRoute({List<PageRouteInfo>? children})
+    : super(ActivityRoute.name, initialChildren: children);
+
+  static const String name = 'ActivityRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const ActivityPage();
+    },
+  );
+}
+
+/// generated route for
 /// [CashCheckPage]
 class CashCheckRoute extends PageRouteInfo<void> {
   const CashCheckRoute({List<PageRouteInfo>? children})

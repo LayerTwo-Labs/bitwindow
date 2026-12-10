@@ -211,9 +211,6 @@ class AccountsProvider extends ChangeNotifier {
     unawaited(_loadOtherWallets());
   }
 
-  /// The names of the sidechains that are downloaded but do not run.
-  List<String> get stoppedChains => [for (final a in stoppedAccounts) a.name];
-
   final Map<String, BMMProvider> _fixedBmm;
 
   /// The auto-bidder of the sidechain account [key], or null while its node does not run.
@@ -541,7 +538,7 @@ class AccountsProvider extends ChangeNotifier {
     _stored = {..._stored, key: record};
     unawaited(
       _settings.mergeValue(AccountBalancesSetting(), (current) => {...current, key: record}).catchError((Object e) {
-        readError = 'Could not save the account balances: $e';
+        readError = 'Could not save the chain balances: $e';
         notifyListeners();
         return AccountBalancesSetting();
       }),

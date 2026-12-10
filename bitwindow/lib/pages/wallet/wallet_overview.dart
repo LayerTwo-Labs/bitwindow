@@ -24,7 +24,8 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-String _formatTimeAgo(DateTime when, DateTime now) {
+/// "3 hours ago", from [when] to [now].
+String formatTimeAgo(DateTime when, DateTime now) {
   final d = now.difference(when);
   if (d.inDays > 0) {
     return '${d.inDays} day${d.inDays == 1 ? '' : 's'} ago';
@@ -1496,7 +1497,7 @@ class _LastActivityStatsState extends State<LastActivityStats> {
   Widget build(BuildContext context) {
     final stats = widget.stats;
     final age = stats != null && stats.hasLastTxAt()
-        ? _formatTimeAgo(stats.lastTxAt.toDateTime().toLocal(), widget.now())
+        ? formatTimeAgo(stats.lastTxAt.toDateTime().toLocal(), widget.now())
         : 'No activity';
     final builder = widget.builder;
     if (builder != null) {
