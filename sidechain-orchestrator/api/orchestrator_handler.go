@@ -151,10 +151,21 @@ func (h *Handler) StartBinary(ctx context.Context, req *pb.StartBinaryRequest) (
 
 func (h *Handler) StopBinary(ctx context.Context, req *pb.StopBinaryRequest) (*pb.StopBinaryResponse, error) {
 	opts := orchestrator.StopOptions{ForceBackend: req.ForceBackend}
-	if err := h.orch.Stop(ctx, req.Name, req.Force, opts); err != nil {
+	if err := h.orch.StopByUser(ctx, req.Name, req.Force, opts); err != nil {
 		return nil, err
 	}
 	return &pb.StopBinaryResponse{}, nil
+}
+
+func (h *Handler) GetSidechainAutoStart(ctx context.Context, req *pb.GetSidechainAutoStartRequest) (*pb.GetSidechainAutoStartResponse, error) {
+	return &pb.GetSidechainAutoStartResponse{Enabled: h.orch.Settings.SidechainAutoStart()}, nil
+}
+
+func (h *Handler) SetSidechainAutoStart(ctx context.Context, req *pb.SetSidechainAutoStartRequest) (*pb.SetSidechainAutoStartResponse, error) {
+	if err := h.orch.Settings.SetSidechainAutoStart(req.Enabled); err != nil {
+		return nil, err
+	}
+	return &pb.SetSidechainAutoStartResponse{}, nil
 }
 
 func (h *Handler) StreamLogs(ctx context.Context, req *pb.StreamLogsRequest, stream rpc.OrchestratorServiceStreamLogsServerStream) error {

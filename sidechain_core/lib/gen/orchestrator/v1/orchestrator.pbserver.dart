@@ -86,6 +86,10 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
   $async.Future<$0.WatchAppRunsResponse> watchAppRuns($pb.ServerContext ctx, $0.WatchAppRunsRequest request);
   $async.Future<$0.ReportAppRunExitResponse> reportAppRunExit(
       $pb.ServerContext ctx, $0.ReportAppRunExitRequest request);
+  $async.Future<$0.GetSidechainAutoStartResponse> getSidechainAutoStart(
+      $pb.ServerContext ctx, $0.GetSidechainAutoStartRequest request);
+  $async.Future<$0.SetSidechainAutoStartResponse> setSidechainAutoStart(
+      $pb.ServerContext ctx, $0.SetSidechainAutoStartRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -179,6 +183,10 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return $0.WatchAppRunsRequest();
       case 'ReportAppRunExit':
         return $0.ReportAppRunExitRequest();
+      case 'GetSidechainAutoStart':
+        return $0.GetSidechainAutoStartRequest();
+      case 'SetSidechainAutoStart':
+        return $0.SetSidechainAutoStartRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -277,6 +285,10 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return watchAppRuns(ctx, request as $0.WatchAppRunsRequest);
       case 'ReportAppRunExit':
         return reportAppRunExit(ctx, request as $0.ReportAppRunExitRequest);
+      case 'GetSidechainAutoStart':
+        return getSidechainAutoStart(ctx, request as $0.GetSidechainAutoStartRequest);
+      case 'SetSidechainAutoStart':
+        return setSidechainAutoStart(ctx, request as $0.SetSidechainAutoStartRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

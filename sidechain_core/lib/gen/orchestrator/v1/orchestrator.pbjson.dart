@@ -596,6 +596,50 @@ const StopBinaryResponse$json = {
 /// Descriptor for `StopBinaryResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List stopBinaryResponseDescriptor = $convert.base64Decode('ChJTdG9wQmluYXJ5UmVzcG9uc2U=');
 
+@$core.Deprecated('Use getSidechainAutoStartRequestDescriptor instead')
+const GetSidechainAutoStartRequest$json = {
+  '1': 'GetSidechainAutoStartRequest',
+};
+
+/// Descriptor for `GetSidechainAutoStartRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getSidechainAutoStartRequestDescriptor =
+    $convert.base64Decode('ChxHZXRTaWRlY2hhaW5BdXRvU3RhcnRSZXF1ZXN0');
+
+@$core.Deprecated('Use getSidechainAutoStartResponseDescriptor instead')
+const GetSidechainAutoStartResponse$json = {
+  '1': 'GetSidechainAutoStartResponse',
+  '2': [
+    {'1': 'enabled', '3': 1, '4': 1, '5': 8, '10': 'enabled'},
+  ],
+};
+
+/// Descriptor for `GetSidechainAutoStartResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getSidechainAutoStartResponseDescriptor =
+    $convert.base64Decode('Ch1HZXRTaWRlY2hhaW5BdXRvU3RhcnRSZXNwb25zZRIYCgdlbmFibGVkGAEgASgIUgdlbmFibG'
+        'Vk');
+
+@$core.Deprecated('Use setSidechainAutoStartRequestDescriptor instead')
+const SetSidechainAutoStartRequest$json = {
+  '1': 'SetSidechainAutoStartRequest',
+  '2': [
+    {'1': 'enabled', '3': 1, '4': 1, '5': 8, '10': 'enabled'},
+  ],
+};
+
+/// Descriptor for `SetSidechainAutoStartRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setSidechainAutoStartRequestDescriptor =
+    $convert.base64Decode('ChxTZXRTaWRlY2hhaW5BdXRvU3RhcnRSZXF1ZXN0EhgKB2VuYWJsZWQYASABKAhSB2VuYWJsZW'
+        'Q=');
+
+@$core.Deprecated('Use setSidechainAutoStartResponseDescriptor instead')
+const SetSidechainAutoStartResponse$json = {
+  '1': 'SetSidechainAutoStartResponse',
+};
+
+/// Descriptor for `SetSidechainAutoStartResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setSidechainAutoStartResponseDescriptor =
+    $convert.base64Decode('Ch1TZXRTaWRlY2hhaW5BdXRvU3RhcnRSZXNwb25zZQ==');
+
 @$core.Deprecated('Use streamLogsRequestDescriptor instead')
 const StreamLogsRequest$json = {
   '1': 'StreamLogsRequest',
@@ -1954,6 +1998,16 @@ const $core.Map<$core.String, $core.dynamic> OrchestratorServiceBase$json = {
       '2': '.orchestrator.v1.ReportAppRunExitRequest',
       '3': '.orchestrator.v1.ReportAppRunExitResponse'
     },
+    {
+      '1': 'GetSidechainAutoStart',
+      '2': '.orchestrator.v1.GetSidechainAutoStartRequest',
+      '3': '.orchestrator.v1.GetSidechainAutoStartResponse'
+    },
+    {
+      '1': 'SetSidechainAutoStart',
+      '2': '.orchestrator.v1.SetSidechainAutoStartRequest',
+      '3': '.orchestrator.v1.SetSidechainAutoStartResponse'
+    },
   ],
 };
 
@@ -2064,6 +2118,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> Orchestrat
   '.orchestrator.v1.AppRun.EnvEntry': AppRun_EnvEntry$json,
   '.orchestrator.v1.ReportAppRunExitRequest': ReportAppRunExitRequest$json,
   '.orchestrator.v1.ReportAppRunExitResponse': ReportAppRunExitResponse$json,
+  '.orchestrator.v1.GetSidechainAutoStartRequest': GetSidechainAutoStartRequest$json,
+  '.orchestrator.v1.GetSidechainAutoStartResponse': GetSidechainAutoStartResponse$json,
+  '.orchestrator.v1.SetSidechainAutoStartRequest': SetSidechainAutoStartRequest$json,
+  '.orchestrator.v1.SetSidechainAutoStartResponse': SetSidechainAutoStartResponse$json,
 };
 
 /// Descriptor for `OrchestratorService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -2152,4 +2210,9 @@ final $typed_data.Uint8List orchestratorServiceDescriptor =
         'F0YWRpck5ldHdvcmtSZXNwb25zZRJdCgxXYXRjaEFwcFJ1bnMSJC5vcmNoZXN0cmF0b3IudjEu'
         'V2F0Y2hBcHBSdW5zUmVxdWVzdBolLm9yY2hlc3RyYXRvci52MS5XYXRjaEFwcFJ1bnNSZXNwb2'
         '5zZTABEmcKEFJlcG9ydEFwcFJ1bkV4aXQSKC5vcmNoZXN0cmF0b3IudjEuUmVwb3J0QXBwUnVu'
-        'RXhpdFJlcXVlc3QaKS5vcmNoZXN0cmF0b3IudjEuUmVwb3J0QXBwUnVuRXhpdFJlc3BvbnNl');
+        'RXhpdFJlcXVlc3QaKS5vcmNoZXN0cmF0b3IudjEuUmVwb3J0QXBwUnVuRXhpdFJlc3BvbnNlEn'
+        'YKFUdldFNpZGVjaGFpbkF1dG9TdGFydBItLm9yY2hlc3RyYXRvci52MS5HZXRTaWRlY2hhaW5B'
+        'dXRvU3RhcnRSZXF1ZXN0Gi4ub3JjaGVzdHJhdG9yLnYxLkdldFNpZGVjaGFpbkF1dG9TdGFydF'
+        'Jlc3BvbnNlEnYKFVNldFNpZGVjaGFpbkF1dG9TdGFydBItLm9yY2hlc3RyYXRvci52MS5TZXRT'
+        'aWRlY2hhaW5BdXRvU3RhcnRSZXF1ZXN0Gi4ub3JjaGVzdHJhdG9yLnYxLlNldFNpZGVjaGFpbk'
+        'F1dG9TdGFydFJlc3BvbnNl');

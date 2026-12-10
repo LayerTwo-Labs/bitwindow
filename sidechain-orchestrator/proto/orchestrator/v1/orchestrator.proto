@@ -208,6 +208,13 @@ service OrchestratorService {
 
   // Report that a run of WatchAppRuns ended.
   rpc ReportAppRunExit(ReportAppRunExitRequest) returns (ReportAppRunExitResponse);
+
+  // Read whether the boot starts each downloaded sidechain once the enforcer
+  // is synced.
+  rpc GetSidechainAutoStart(GetSidechainAutoStartRequest) returns (GetSidechainAutoStartResponse);
+
+  // Turn the boot start of the downloaded sidechains on or off.
+  rpc SetSidechainAutoStart(SetSidechainAutoStartRequest) returns (SetSidechainAutoStartResponse);
 }
 
 message WatchAppRunsRequest {}
@@ -430,6 +437,20 @@ message StopBinaryRequest {
 }
 
 message StopBinaryResponse {}
+
+// SidechainAutoStart
+
+message GetSidechainAutoStartRequest {}
+
+message GetSidechainAutoStartResponse {
+  bool enabled = 1;
+}
+
+message SetSidechainAutoStartRequest {
+  bool enabled = 1;
+}
+
+message SetSidechainAutoStartResponse {}
 
 // StreamLogs
 
