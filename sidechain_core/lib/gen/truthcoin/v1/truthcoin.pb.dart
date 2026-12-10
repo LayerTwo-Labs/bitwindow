@@ -384,14 +384,14 @@ class WithdrawRequest extends $pb.GeneratedMessage {
   factory WithdrawRequest({
     $core.String? address,
     $fixnum.Int64? amountSats,
-    $fixnum.Int64? sideFeeSats,
     $fixnum.Int64? mainFeeSats,
+    $fixnum.Int64? feeRate,
   }) {
     final result = WithdrawRequest._();
     if (address != null) result.address = address;
     if (amountSats != null) result.amountSats = amountSats;
-    if (sideFeeSats != null) result.sideFeeSats = sideFeeSats;
     if (mainFeeSats != null) result.mainFeeSats = mainFeeSats;
+    if (feeRate != null) result.feeRate = feeRate;
     return result;
   }
 
@@ -408,8 +408,8 @@ class WithdrawRequest extends $pb.GeneratedMessage {
       createEmptyInstance: WithdrawRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'address')
     ..aInt64(2, _omitFieldNames ? '' : 'amountSats')
-    ..aInt64(3, _omitFieldNames ? '' : 'sideFeeSats')
     ..aInt64(4, _omitFieldNames ? '' : 'mainFeeSats')
+    ..aInt64(5, _omitFieldNames ? '' : 'feeRate')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -450,23 +450,24 @@ class WithdrawRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearAmountSats() => $_clearField(2);
 
-  @$pb.TagNumber(3)
-  $fixnum.Int64 get sideFeeSats => $_getI64(2);
-  @$pb.TagNumber(3)
-  set sideFeeSats($fixnum.Int64 value) => $_setInt64(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasSideFeeSats() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearSideFeeSats() => $_clearField(3);
-
   @$pb.TagNumber(4)
-  $fixnum.Int64 get mainFeeSats => $_getI64(3);
+  $fixnum.Int64 get mainFeeSats => $_getI64(2);
   @$pb.TagNumber(4)
-  set mainFeeSats($fixnum.Int64 value) => $_setInt64(3, value);
+  set mainFeeSats($fixnum.Int64 value) => $_setInt64(2, value);
   @$pb.TagNumber(4)
-  $core.bool hasMainFeeSats() => $_has(3);
+  $core.bool hasMainFeeSats() => $_has(2);
   @$pb.TagNumber(4)
   void clearMainFeeSats() => $_clearField(4);
+
+  /// Miner fee rate in sat/byte. The node default applies when unset.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get feeRate => $_getI64(3);
+  @$pb.TagNumber(5)
+  set feeRate($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(5)
+  $core.bool hasFeeRate() => $_has(3);
+  @$pb.TagNumber(5)
+  void clearFeeRate() => $_clearField(5);
 }
 
 class WithdrawResponse extends $pb.GeneratedMessage {
@@ -527,12 +528,12 @@ class TransferRequest extends $pb.GeneratedMessage {
   factory TransferRequest({
     $core.String? address,
     $fixnum.Int64? amountSats,
-    $fixnum.Int64? feeSats,
+    $fixnum.Int64? feeRate,
   }) {
     final result = TransferRequest._();
     if (address != null) result.address = address;
     if (amountSats != null) result.amountSats = amountSats;
-    if (feeSats != null) result.feeSats = feeSats;
+    if (feeRate != null) result.feeRate = feeRate;
     return result;
   }
 
@@ -549,7 +550,7 @@ class TransferRequest extends $pb.GeneratedMessage {
       createEmptyInstance: TransferRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'address')
     ..aInt64(2, _omitFieldNames ? '' : 'amountSats')
-    ..aInt64(3, _omitFieldNames ? '' : 'feeSats')
+    ..aInt64(4, _omitFieldNames ? '' : 'feeRate')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -590,14 +591,15 @@ class TransferRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearAmountSats() => $_clearField(2);
 
-  @$pb.TagNumber(3)
-  $fixnum.Int64 get feeSats => $_getI64(2);
-  @$pb.TagNumber(3)
-  set feeSats($fixnum.Int64 value) => $_setInt64(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasFeeSats() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearFeeSats() => $_clearField(3);
+  /// Miner fee rate in sat/byte. The node default applies when unset.
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get feeRate => $_getI64(2);
+  @$pb.TagNumber(4)
+  set feeRate($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFeeRate() => $_has(2);
+  @$pb.TagNumber(4)
+  void clearFeeRate() => $_clearField(4);
 }
 
 class TransferResponse extends $pb.GeneratedMessage {
@@ -3056,7 +3058,6 @@ class MarketCreateRequest extends $pb.GeneratedMessage {
     $core.String? title,
     $core.String? description,
     $core.String? dimensions,
-    $fixnum.Int64? feeSats,
     $core.double? beta,
     $fixnum.Int64? initialLiquidity,
     $core.double? tradingFee,
@@ -3064,12 +3065,12 @@ class MarketCreateRequest extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? categoryTxids,
     $core.Iterable<$core.String>? residualNames,
     $fixnum.Int64? maxListingFeeSats,
+    $fixnum.Int64? feeRate,
   }) {
     final result = MarketCreateRequest._();
     if (title != null) result.title = title;
     if (description != null) result.description = description;
     if (dimensions != null) result.dimensions = dimensions;
-    if (feeSats != null) result.feeSats = feeSats;
     if (beta != null) result.beta = beta;
     if (initialLiquidity != null) result.initialLiquidity = initialLiquidity;
     if (tradingFee != null) result.tradingFee = tradingFee;
@@ -3077,6 +3078,7 @@ class MarketCreateRequest extends $pb.GeneratedMessage {
     if (categoryTxids != null) result.categoryTxids.addAll(categoryTxids);
     if (residualNames != null) result.residualNames.addAll(residualNames);
     if (maxListingFeeSats != null) result.maxListingFeeSats = maxListingFeeSats;
+    if (feeRate != null) result.feeRate = feeRate;
     return result;
   }
 
@@ -3095,7 +3097,6 @@ class MarketCreateRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'title')
     ..aOS(2, _omitFieldNames ? '' : 'description')
     ..aOS(3, _omitFieldNames ? '' : 'dimensions')
-    ..aInt64(4, _omitFieldNames ? '' : 'feeSats')
     ..aD(5, _omitFieldNames ? '' : 'beta')
     ..aInt64(6, _omitFieldNames ? '' : 'initialLiquidity')
     ..aD(7, _omitFieldNames ? '' : 'tradingFee')
@@ -3103,6 +3104,7 @@ class MarketCreateRequest extends $pb.GeneratedMessage {
     ..pPS(9, _omitFieldNames ? '' : 'categoryTxids')
     ..pPS(10, _omitFieldNames ? '' : 'residualNames')
     ..aInt64(11, _omitFieldNames ? '' : 'maxListingFeeSats')
+    ..aInt64(12, _omitFieldNames ? '' : 'feeRate')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3152,59 +3154,60 @@ class MarketCreateRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearDimensions() => $_clearField(3);
 
-  @$pb.TagNumber(4)
-  $fixnum.Int64 get feeSats => $_getI64(3);
-  @$pb.TagNumber(4)
-  set feeSats($fixnum.Int64 value) => $_setInt64(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasFeeSats() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearFeeSats() => $_clearField(4);
-
   @$pb.TagNumber(5)
-  $core.double get beta => $_getN(4);
+  $core.double get beta => $_getN(3);
   @$pb.TagNumber(5)
-  set beta($core.double value) => $_setDouble(4, value);
+  set beta($core.double value) => $_setDouble(3, value);
   @$pb.TagNumber(5)
-  $core.bool hasBeta() => $_has(4);
+  $core.bool hasBeta() => $_has(3);
   @$pb.TagNumber(5)
   void clearBeta() => $_clearField(5);
 
   @$pb.TagNumber(6)
-  $fixnum.Int64 get initialLiquidity => $_getI64(5);
+  $fixnum.Int64 get initialLiquidity => $_getI64(4);
   @$pb.TagNumber(6)
-  set initialLiquidity($fixnum.Int64 value) => $_setInt64(5, value);
+  set initialLiquidity($fixnum.Int64 value) => $_setInt64(4, value);
   @$pb.TagNumber(6)
-  $core.bool hasInitialLiquidity() => $_has(5);
+  $core.bool hasInitialLiquidity() => $_has(4);
   @$pb.TagNumber(6)
   void clearInitialLiquidity() => $_clearField(6);
 
   @$pb.TagNumber(7)
-  $core.double get tradingFee => $_getN(6);
+  $core.double get tradingFee => $_getN(5);
   @$pb.TagNumber(7)
-  set tradingFee($core.double value) => $_setDouble(6, value);
+  set tradingFee($core.double value) => $_setDouble(5, value);
   @$pb.TagNumber(7)
-  $core.bool hasTradingFee() => $_has(6);
+  $core.bool hasTradingFee() => $_has(5);
   @$pb.TagNumber(7)
   void clearTradingFee() => $_clearField(7);
 
   @$pb.TagNumber(8)
-  $pb.PbList<$core.String> get tags => $_getList(7);
+  $pb.PbList<$core.String> get tags => $_getList(6);
 
   @$pb.TagNumber(9)
-  $pb.PbList<$core.String> get categoryTxids => $_getList(8);
+  $pb.PbList<$core.String> get categoryTxids => $_getList(7);
 
   @$pb.TagNumber(10)
-  $pb.PbList<$core.String> get residualNames => $_getList(9);
+  $pb.PbList<$core.String> get residualNames => $_getList(8);
 
   @$pb.TagNumber(11)
-  $fixnum.Int64 get maxListingFeeSats => $_getI64(10);
+  $fixnum.Int64 get maxListingFeeSats => $_getI64(9);
   @$pb.TagNumber(11)
-  set maxListingFeeSats($fixnum.Int64 value) => $_setInt64(10, value);
+  set maxListingFeeSats($fixnum.Int64 value) => $_setInt64(9, value);
   @$pb.TagNumber(11)
-  $core.bool hasMaxListingFeeSats() => $_has(10);
+  $core.bool hasMaxListingFeeSats() => $_has(9);
   @$pb.TagNumber(11)
   void clearMaxListingFeeSats() => $_clearField(11);
+
+  /// Miner fee rate in sat/byte. The node default applies when unset.
+  @$pb.TagNumber(12)
+  $fixnum.Int64 get feeRate => $_getI64(10);
+  @$pb.TagNumber(12)
+  set feeRate($fixnum.Int64 value) => $_setInt64(10, value);
+  @$pb.TagNumber(12)
+  $core.bool hasFeeRate() => $_has(10);
+  @$pb.TagNumber(12)
+  void clearFeeRate() => $_clearField(12);
 }
 
 class MarketCreateResponse extends $pb.GeneratedMessage {
@@ -3467,7 +3470,6 @@ class MarketBuyRequest extends $pb.GeneratedMessage {
     $core.int? outcomeIndex,
     $core.double? sharesAmount,
     $core.bool? dryRun,
-    $fixnum.Int64? feeSats,
     $fixnum.Int64? maxCost,
   }) {
     final result = MarketBuyRequest._();
@@ -3475,7 +3477,6 @@ class MarketBuyRequest extends $pb.GeneratedMessage {
     if (outcomeIndex != null) result.outcomeIndex = outcomeIndex;
     if (sharesAmount != null) result.sharesAmount = sharesAmount;
     if (dryRun != null) result.dryRun = dryRun;
-    if (feeSats != null) result.feeSats = feeSats;
     if (maxCost != null) result.maxCost = maxCost;
     return result;
   }
@@ -3496,7 +3497,6 @@ class MarketBuyRequest extends $pb.GeneratedMessage {
     ..aI(2, _omitFieldNames ? '' : 'outcomeIndex')
     ..aD(3, _omitFieldNames ? '' : 'sharesAmount')
     ..aOB(4, _omitFieldNames ? '' : 'dryRun')
-    ..aInt64(5, _omitFieldNames ? '' : 'feeSats')
     ..aInt64(6, _omitFieldNames ? '' : 'maxCost')
     ..hasRequiredFields = false;
 
@@ -3556,21 +3556,12 @@ class MarketBuyRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearDryRun() => $_clearField(4);
 
-  @$pb.TagNumber(5)
-  $fixnum.Int64 get feeSats => $_getI64(4);
-  @$pb.TagNumber(5)
-  set feeSats($fixnum.Int64 value) => $_setInt64(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasFeeSats() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearFeeSats() => $_clearField(5);
-
   @$pb.TagNumber(6)
-  $fixnum.Int64 get maxCost => $_getI64(5);
+  $fixnum.Int64 get maxCost => $_getI64(4);
   @$pb.TagNumber(6)
-  set maxCost($fixnum.Int64 value) => $_setInt64(5, value);
+  set maxCost($fixnum.Int64 value) => $_setInt64(4, value);
   @$pb.TagNumber(6)
-  $core.bool hasMaxCost() => $_has(5);
+  $core.bool hasMaxCost() => $_has(4);
   @$pb.TagNumber(6)
   void clearMaxCost() => $_clearField(6);
 }
@@ -3636,7 +3627,6 @@ class MarketSellRequest extends $pb.GeneratedMessage {
     $fixnum.Int64? sharesAmount,
     $core.String? sellerAddress,
     $core.bool? dryRun,
-    $fixnum.Int64? feeSats,
     $fixnum.Int64? minProceeds,
   }) {
     final result = MarketSellRequest._();
@@ -3645,7 +3635,6 @@ class MarketSellRequest extends $pb.GeneratedMessage {
     if (sharesAmount != null) result.sharesAmount = sharesAmount;
     if (sellerAddress != null) result.sellerAddress = sellerAddress;
     if (dryRun != null) result.dryRun = dryRun;
-    if (feeSats != null) result.feeSats = feeSats;
     if (minProceeds != null) result.minProceeds = minProceeds;
     return result;
   }
@@ -3667,7 +3656,6 @@ class MarketSellRequest extends $pb.GeneratedMessage {
     ..aInt64(3, _omitFieldNames ? '' : 'sharesAmount')
     ..aOS(4, _omitFieldNames ? '' : 'sellerAddress')
     ..aOB(5, _omitFieldNames ? '' : 'dryRun')
-    ..aInt64(6, _omitFieldNames ? '' : 'feeSats')
     ..aInt64(7, _omitFieldNames ? '' : 'minProceeds')
     ..hasRequiredFields = false;
 
@@ -3736,21 +3724,12 @@ class MarketSellRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   void clearDryRun() => $_clearField(5);
 
-  @$pb.TagNumber(6)
-  $fixnum.Int64 get feeSats => $_getI64(5);
-  @$pb.TagNumber(6)
-  set feeSats($fixnum.Int64 value) => $_setInt64(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasFeeSats() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearFeeSats() => $_clearField(6);
-
   @$pb.TagNumber(7)
-  $fixnum.Int64 get minProceeds => $_getI64(6);
+  $fixnum.Int64 get minProceeds => $_getI64(5);
   @$pb.TagNumber(7)
-  set minProceeds($fixnum.Int64 value) => $_setInt64(6, value);
+  set minProceeds($fixnum.Int64 value) => $_setInt64(5, value);
   @$pb.TagNumber(7)
-  $core.bool hasMinProceeds() => $_has(6);
+  $core.bool hasMinProceeds() => $_has(5);
   @$pb.TagNumber(7)
   void clearMinProceeds() => $_clearField(7);
 }
@@ -4368,7 +4347,6 @@ class SlotGetResponse extends $pb.GeneratedMessage {
 
 class SlotClaimRequest extends $pb.GeneratedMessage {
   factory SlotClaimRequest({
-    $fixnum.Int64? feeSats,
     $core.int? periodIndex,
     $core.int? slotIndex,
     $core.String? question,
@@ -4376,9 +4354,9 @@ class SlotClaimRequest extends $pb.GeneratedMessage {
     $core.bool? isScaled,
     $core.int? min,
     $core.int? max,
+    $fixnum.Int64? feeRate,
   }) {
     final result = SlotClaimRequest._();
-    if (feeSats != null) result.feeSats = feeSats;
     if (periodIndex != null) result.periodIndex = periodIndex;
     if (slotIndex != null) result.slotIndex = slotIndex;
     if (question != null) result.question = question;
@@ -4386,6 +4364,7 @@ class SlotClaimRequest extends $pb.GeneratedMessage {
     if (isScaled != null) result.isScaled = isScaled;
     if (min != null) result.min = min;
     if (max != null) result.max = max;
+    if (feeRate != null) result.feeRate = feeRate;
     return result;
   }
 
@@ -4401,7 +4380,6 @@ class SlotClaimRequest extends $pb.GeneratedMessage {
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SlotClaimRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
       createEmptyInstance: SlotClaimRequest.$_createMessage)
-    ..aInt64(1, _omitFieldNames ? '' : 'feeSats')
     ..aI(2, _omitFieldNames ? '' : 'periodIndex')
     ..aI(3, _omitFieldNames ? '' : 'slotIndex')
     ..aOS(4, _omitFieldNames ? '' : 'question')
@@ -4409,6 +4387,7 @@ class SlotClaimRequest extends $pb.GeneratedMessage {
     ..aOB(6, _omitFieldNames ? '' : 'isScaled')
     ..aI(7, _omitFieldNames ? '' : 'min')
     ..aI(8, _omitFieldNames ? '' : 'max')
+    ..aInt64(9, _omitFieldNames ? '' : 'feeRate')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4431,77 +4410,78 @@ class SlotClaimRequest extends $pb.GeneratedMessage {
       _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SlotClaimRequest>(SlotClaimRequest.$_createMessage);
   static SlotClaimRequest? _defaultInstance;
 
-  @$pb.TagNumber(1)
-  $fixnum.Int64 get feeSats => $_getI64(0);
-  @$pb.TagNumber(1)
-  set feeSats($fixnum.Int64 value) => $_setInt64(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasFeeSats() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearFeeSats() => $_clearField(1);
-
   @$pb.TagNumber(2)
-  $core.int get periodIndex => $_getIZ(1);
+  $core.int get periodIndex => $_getIZ(0);
   @$pb.TagNumber(2)
-  set periodIndex($core.int value) => $_setSignedInt32(1, value);
+  set periodIndex($core.int value) => $_setSignedInt32(0, value);
   @$pb.TagNumber(2)
-  $core.bool hasPeriodIndex() => $_has(1);
+  $core.bool hasPeriodIndex() => $_has(0);
   @$pb.TagNumber(2)
   void clearPeriodIndex() => $_clearField(2);
 
   @$pb.TagNumber(3)
-  $core.int get slotIndex => $_getIZ(2);
+  $core.int get slotIndex => $_getIZ(1);
   @$pb.TagNumber(3)
-  set slotIndex($core.int value) => $_setSignedInt32(2, value);
+  set slotIndex($core.int value) => $_setSignedInt32(1, value);
   @$pb.TagNumber(3)
-  $core.bool hasSlotIndex() => $_has(2);
+  $core.bool hasSlotIndex() => $_has(1);
   @$pb.TagNumber(3)
   void clearSlotIndex() => $_clearField(3);
 
   @$pb.TagNumber(4)
-  $core.String get question => $_getSZ(3);
+  $core.String get question => $_getSZ(2);
   @$pb.TagNumber(4)
-  set question($core.String value) => $_setString(3, value);
+  set question($core.String value) => $_setString(2, value);
   @$pb.TagNumber(4)
-  $core.bool hasQuestion() => $_has(3);
+  $core.bool hasQuestion() => $_has(2);
   @$pb.TagNumber(4)
   void clearQuestion() => $_clearField(4);
 
   @$pb.TagNumber(5)
-  $core.bool get isStandard => $_getBF(4);
+  $core.bool get isStandard => $_getBF(3);
   @$pb.TagNumber(5)
-  set isStandard($core.bool value) => $_setBool(4, value);
+  set isStandard($core.bool value) => $_setBool(3, value);
   @$pb.TagNumber(5)
-  $core.bool hasIsStandard() => $_has(4);
+  $core.bool hasIsStandard() => $_has(3);
   @$pb.TagNumber(5)
   void clearIsStandard() => $_clearField(5);
 
   @$pb.TagNumber(6)
-  $core.bool get isScaled => $_getBF(5);
+  $core.bool get isScaled => $_getBF(4);
   @$pb.TagNumber(6)
-  set isScaled($core.bool value) => $_setBool(5, value);
+  set isScaled($core.bool value) => $_setBool(4, value);
   @$pb.TagNumber(6)
-  $core.bool hasIsScaled() => $_has(5);
+  $core.bool hasIsScaled() => $_has(4);
   @$pb.TagNumber(6)
   void clearIsScaled() => $_clearField(6);
 
   @$pb.TagNumber(7)
-  $core.int get min => $_getIZ(6);
+  $core.int get min => $_getIZ(5);
   @$pb.TagNumber(7)
-  set min($core.int value) => $_setSignedInt32(6, value);
+  set min($core.int value) => $_setSignedInt32(5, value);
   @$pb.TagNumber(7)
-  $core.bool hasMin() => $_has(6);
+  $core.bool hasMin() => $_has(5);
   @$pb.TagNumber(7)
   void clearMin() => $_clearField(7);
 
   @$pb.TagNumber(8)
-  $core.int get max => $_getIZ(7);
+  $core.int get max => $_getIZ(6);
   @$pb.TagNumber(8)
-  set max($core.int value) => $_setSignedInt32(7, value);
+  set max($core.int value) => $_setSignedInt32(6, value);
   @$pb.TagNumber(8)
-  $core.bool hasMax() => $_has(7);
+  $core.bool hasMax() => $_has(6);
   @$pb.TagNumber(8)
   void clearMax() => $_clearField(8);
+
+  /// Miner fee rate in sat/byte. The node default applies when unset.
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get feeRate => $_getI64(7);
+  @$pb.TagNumber(9)
+  set feeRate($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(9)
+  $core.bool hasFeeRate() => $_has(7);
+  @$pb.TagNumber(9)
+  void clearFeeRate() => $_clearField(9);
 }
 
 class SlotClaimResponse extends $pb.GeneratedMessage {
@@ -4562,12 +4542,12 @@ class SlotClaimCategoryRequest extends $pb.GeneratedMessage {
   factory SlotClaimCategoryRequest({
     $core.String? slotsJson,
     $core.bool? isStandard,
-    $fixnum.Int64? feeSats,
+    $fixnum.Int64? feeRate,
   }) {
     final result = SlotClaimCategoryRequest._();
     if (slotsJson != null) result.slotsJson = slotsJson;
     if (isStandard != null) result.isStandard = isStandard;
-    if (feeSats != null) result.feeSats = feeSats;
+    if (feeRate != null) result.feeRate = feeRate;
     return result;
   }
 
@@ -4585,7 +4565,7 @@ class SlotClaimCategoryRequest extends $pb.GeneratedMessage {
       createEmptyInstance: SlotClaimCategoryRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'slotsJson')
     ..aOB(2, _omitFieldNames ? '' : 'isStandard')
-    ..aInt64(3, _omitFieldNames ? '' : 'feeSats')
+    ..aInt64(4, _omitFieldNames ? '' : 'feeRate')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4626,14 +4606,15 @@ class SlotClaimCategoryRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearIsStandard() => $_clearField(2);
 
-  @$pb.TagNumber(3)
-  $fixnum.Int64 get feeSats => $_getI64(2);
-  @$pb.TagNumber(3)
-  set feeSats($fixnum.Int64 value) => $_setInt64(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasFeeSats() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearFeeSats() => $_clearField(3);
+  /// Miner fee rate in sat/byte. The node default applies when unset.
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get feeRate => $_getI64(2);
+  @$pb.TagNumber(4)
+  set feeRate($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(4)
+  $core.bool hasFeeRate() => $_has(2);
+  @$pb.TagNumber(4)
+  void clearFeeRate() => $_clearField(4);
 }
 
 class SlotClaimCategoryResponse extends $pb.GeneratedMessage {
@@ -4985,11 +4966,11 @@ class VoteVotersResponse extends $pb.GeneratedMessage {
 class VoteSubmitRequest extends $pb.GeneratedMessage {
   factory VoteSubmitRequest({
     $core.String? votesJson,
-    $fixnum.Int64? feeSats,
+    $fixnum.Int64? feeRate,
   }) {
     final result = VoteSubmitRequest._();
     if (votesJson != null) result.votesJson = votesJson;
-    if (feeSats != null) result.feeSats = feeSats;
+    if (feeRate != null) result.feeRate = feeRate;
     return result;
   }
 
@@ -5006,7 +4987,7 @@ class VoteSubmitRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
       createEmptyInstance: VoteSubmitRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'votesJson')
-    ..aInt64(2, _omitFieldNames ? '' : 'feeSats')
+    ..aInt64(3, _omitFieldNames ? '' : 'feeRate')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5038,14 +5019,15 @@ class VoteSubmitRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearVotesJson() => $_clearField(1);
 
-  @$pb.TagNumber(2)
-  $fixnum.Int64 get feeSats => $_getI64(1);
-  @$pb.TagNumber(2)
-  set feeSats($fixnum.Int64 value) => $_setInt64(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasFeeSats() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearFeeSats() => $_clearField(2);
+  /// Miner fee rate in sat/byte. The node default applies when unset.
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get feeRate => $_getI64(1);
+  @$pb.TagNumber(3)
+  set feeRate($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFeeRate() => $_has(1);
+  @$pb.TagNumber(3)
+  void clearFeeRate() => $_clearField(3);
 }
 
 class VoteSubmitResponse extends $pb.GeneratedMessage {
@@ -5344,17 +5326,15 @@ class VotePeriodResponse extends $pb.GeneratedMessage {
 class VotecoinTransferRequest extends $pb.GeneratedMessage {
   factory VotecoinTransferRequest({
     $core.String? dest,
-    @$core.Deprecated('This field is deprecated.') $fixnum.Int64? amount,
-    $fixnum.Int64? feeSats,
     $core.String? memo,
-    $core.double? votecoinAmount,
+    $fixnum.Int64? votecoinUnits,
+    $fixnum.Int64? feeRate,
   }) {
     final result = VotecoinTransferRequest._();
     if (dest != null) result.dest = dest;
-    if (amount != null) result.amount = amount;
-    if (feeSats != null) result.feeSats = feeSats;
     if (memo != null) result.memo = memo;
-    if (votecoinAmount != null) result.votecoinAmount = votecoinAmount;
+    if (votecoinUnits != null) result.votecoinUnits = votecoinUnits;
+    if (feeRate != null) result.feeRate = feeRate;
     return result;
   }
 
@@ -5371,10 +5351,9 @@ class VotecoinTransferRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
       createEmptyInstance: VotecoinTransferRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'dest')
-    ..aInt64(2, _omitFieldNames ? '' : 'amount')
-    ..aInt64(3, _omitFieldNames ? '' : 'feeSats')
     ..aOS(4, _omitFieldNames ? '' : 'memo')
-    ..aD(5, _omitFieldNames ? '' : 'votecoinAmount')
+    ..aInt64(6, _omitFieldNames ? '' : 'votecoinUnits')
+    ..aInt64(7, _omitFieldNames ? '' : 'feeRate')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5406,45 +5385,34 @@ class VotecoinTransferRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearDest() => $_clearField(1);
 
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(2)
-  $fixnum.Int64 get amount => $_getI64(1);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(2)
-  set amount($fixnum.Int64 value) => $_setInt64(1, value);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(2)
-  $core.bool hasAmount() => $_has(1);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(2)
-  void clearAmount() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $fixnum.Int64 get feeSats => $_getI64(2);
-  @$pb.TagNumber(3)
-  set feeSats($fixnum.Int64 value) => $_setInt64(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasFeeSats() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearFeeSats() => $_clearField(3);
-
   @$pb.TagNumber(4)
-  $core.String get memo => $_getSZ(3);
+  $core.String get memo => $_getSZ(1);
   @$pb.TagNumber(4)
-  set memo($core.String value) => $_setString(3, value);
+  set memo($core.String value) => $_setString(1, value);
   @$pb.TagNumber(4)
-  $core.bool hasMemo() => $_has(3);
+  $core.bool hasMemo() => $_has(1);
   @$pb.TagNumber(4)
   void clearMemo() => $_clearField(4);
 
-  @$pb.TagNumber(5)
-  $core.double get votecoinAmount => $_getN(4);
-  @$pb.TagNumber(5)
-  set votecoinAmount($core.double value) => $_setDouble(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasVotecoinAmount() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearVotecoinAmount() => $_clearField(5);
+  /// Votecoin units; the supply is 1,000,000.
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get votecoinUnits => $_getI64(2);
+  @$pb.TagNumber(6)
+  set votecoinUnits($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(6)
+  $core.bool hasVotecoinUnits() => $_has(2);
+  @$pb.TagNumber(6)
+  void clearVotecoinUnits() => $_clearField(6);
+
+  /// Miner fee rate in sat/byte. The node default applies when unset.
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get feeRate => $_getI64(3);
+  @$pb.TagNumber(7)
+  set feeRate($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(7)
+  $core.bool hasFeeRate() => $_has(3);
+  @$pb.TagNumber(7)
+  void clearFeeRate() => $_clearField(7);
 }
 
 class VotecoinTransferResponse extends $pb.GeneratedMessage {
@@ -5557,12 +5525,10 @@ class VotecoinBalanceRequest extends $pb.GeneratedMessage {
 
 class VotecoinBalanceResponse extends $pb.GeneratedMessage {
   factory VotecoinBalanceResponse({
-    @$core.Deprecated('This field is deprecated.') $fixnum.Int64? balance,
-    $core.double? votecoinBalance,
+    $fixnum.Int64? votecoinUnits,
   }) {
     final result = VotecoinBalanceResponse._();
-    if (balance != null) result.balance = balance;
-    if (votecoinBalance != null) result.votecoinBalance = votecoinBalance;
+    if (votecoinUnits != null) result.votecoinUnits = votecoinUnits;
     return result;
   }
 
@@ -5578,8 +5544,7 @@ class VotecoinBalanceResponse extends $pb.GeneratedMessage {
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'VotecoinBalanceResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
       createEmptyInstance: VotecoinBalanceResponse.$_createMessage)
-    ..aInt64(1, _omitFieldNames ? '' : 'balance')
-    ..aD(2, _omitFieldNames ? '' : 'votecoinBalance')
+    ..aInt64(3, _omitFieldNames ? '' : 'votecoinUnits')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5602,43 +5567,29 @@ class VotecoinBalanceResponse extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<VotecoinBalanceResponse>(VotecoinBalanceResponse.$_createMessage);
   static VotecoinBalanceResponse? _defaultInstance;
 
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $fixnum.Int64 get balance => $_getI64(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  set balance($fixnum.Int64 value) => $_setInt64(0, value);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  $core.bool hasBalance() => $_has(0);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(1)
-  void clearBalance() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.double get votecoinBalance => $_getN(1);
-  @$pb.TagNumber(2)
-  set votecoinBalance($core.double value) => $_setDouble(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasVotecoinBalance() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearVotecoinBalance() => $_clearField(2);
+  /// Votecoin units; the supply is 1,000,000.
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get votecoinUnits => $_getI64(0);
+  @$pb.TagNumber(3)
+  set votecoinUnits($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(3)
+  $core.bool hasVotecoinUnits() => $_has(0);
+  @$pb.TagNumber(3)
+  void clearVotecoinUnits() => $_clearField(3);
 }
 
 class TransferVotecoinRequest extends $pb.GeneratedMessage {
   factory TransferVotecoinRequest({
     $core.String? dest,
-    @$core.Deprecated('This field is deprecated.') $fixnum.Int64? amount,
-    $fixnum.Int64? feeSats,
     $core.String? memo,
-    $core.double? votecoinAmount,
+    $fixnum.Int64? votecoinUnits,
+    $fixnum.Int64? feeRate,
   }) {
     final result = TransferVotecoinRequest._();
     if (dest != null) result.dest = dest;
-    if (amount != null) result.amount = amount;
-    if (feeSats != null) result.feeSats = feeSats;
     if (memo != null) result.memo = memo;
-    if (votecoinAmount != null) result.votecoinAmount = votecoinAmount;
+    if (votecoinUnits != null) result.votecoinUnits = votecoinUnits;
+    if (feeRate != null) result.feeRate = feeRate;
     return result;
   }
 
@@ -5655,10 +5606,9 @@ class TransferVotecoinRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
       createEmptyInstance: TransferVotecoinRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'dest')
-    ..aInt64(2, _omitFieldNames ? '' : 'amount')
-    ..aInt64(3, _omitFieldNames ? '' : 'feeSats')
     ..aOS(4, _omitFieldNames ? '' : 'memo')
-    ..aD(5, _omitFieldNames ? '' : 'votecoinAmount')
+    ..aInt64(6, _omitFieldNames ? '' : 'votecoinUnits')
+    ..aInt64(7, _omitFieldNames ? '' : 'feeRate')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5690,45 +5640,34 @@ class TransferVotecoinRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearDest() => $_clearField(1);
 
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(2)
-  $fixnum.Int64 get amount => $_getI64(1);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(2)
-  set amount($fixnum.Int64 value) => $_setInt64(1, value);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(2)
-  $core.bool hasAmount() => $_has(1);
-  @$core.Deprecated('This field is deprecated.')
-  @$pb.TagNumber(2)
-  void clearAmount() => $_clearField(2);
-
-  @$pb.TagNumber(3)
-  $fixnum.Int64 get feeSats => $_getI64(2);
-  @$pb.TagNumber(3)
-  set feeSats($fixnum.Int64 value) => $_setInt64(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasFeeSats() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearFeeSats() => $_clearField(3);
-
   @$pb.TagNumber(4)
-  $core.String get memo => $_getSZ(3);
+  $core.String get memo => $_getSZ(1);
   @$pb.TagNumber(4)
-  set memo($core.String value) => $_setString(3, value);
+  set memo($core.String value) => $_setString(1, value);
   @$pb.TagNumber(4)
-  $core.bool hasMemo() => $_has(3);
+  $core.bool hasMemo() => $_has(1);
   @$pb.TagNumber(4)
   void clearMemo() => $_clearField(4);
 
-  @$pb.TagNumber(5)
-  $core.double get votecoinAmount => $_getN(4);
-  @$pb.TagNumber(5)
-  set votecoinAmount($core.double value) => $_setDouble(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasVotecoinAmount() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearVotecoinAmount() => $_clearField(5);
+  /// Votecoin units; the supply is 1,000,000.
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get votecoinUnits => $_getI64(2);
+  @$pb.TagNumber(6)
+  set votecoinUnits($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(6)
+  $core.bool hasVotecoinUnits() => $_has(2);
+  @$pb.TagNumber(6)
+  void clearVotecoinUnits() => $_clearField(6);
+
+  /// Miner fee rate in sat/byte. The node default applies when unset.
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get feeRate => $_getI64(3);
+  @$pb.TagNumber(7)
+  set feeRate($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(7)
+  $core.bool hasFeeRate() => $_has(3);
+  @$pb.TagNumber(7)
+  void clearFeeRate() => $_clearField(7);
 }
 
 class TransferVotecoinResponse extends $pb.GeneratedMessage {

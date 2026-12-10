@@ -234,7 +234,7 @@ void main() {
       model.dispose();
     });
 
-    testWidgets('Send Votecoin sends a decimal amount', (tester) async {
+    testWidgets('Send Votecoin sends a decimal amount and no fee', (tester) async {
       await tester.pumpSailPage(const PortfolioPage());
       await tester.pumpAndSettle();
       expect(find.text('Send Votecoin'), findsWidgets);
@@ -249,7 +249,7 @@ void main() {
 
       expect(mockRpc.lastVotecoinDest, 'tb1qdest');
       expect(mockRpc.lastVotecoinAmount, 0.005);
-      expect(mockRpc.lastVotecoinFeeSats, 1000);
+      expect(mockRpc.lastVotecoinFeeRate, isNull);
       expect(model.sendError, isNull);
       expect(model.votecoinAmountController.text, isEmpty);
 

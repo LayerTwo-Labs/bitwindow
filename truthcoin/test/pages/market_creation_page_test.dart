@@ -397,7 +397,6 @@ void main() {
         title: model.titleController.text,
         description: model.descriptionController.text,
         dimensions: model.dimensionInputs,
-        feeSats: 1000,
         initialLiquidity: int.parse(model.liquidityController.text),
       );
 

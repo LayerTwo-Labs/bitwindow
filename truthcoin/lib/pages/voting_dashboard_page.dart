@@ -872,7 +872,7 @@ class VotingDashboardViewModel extends BaseViewModel {
     isSubmitting = true;
     notifyListeners();
 
-    final txid = await _votingProvider.submitVotes(1000);
+    final txid = await _votingProvider.submitVotes();
     if (txid != null) await loadYourVotes();
 
     isSubmitting = false;

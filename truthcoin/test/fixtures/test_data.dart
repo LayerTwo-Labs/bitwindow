@@ -184,7 +184,7 @@ class TestData {
   /// Sample voter info response
   static Map<String, dynamic> get sampleVoterInfo => {
     'address': 'tb1qtest1234567890',
-    'votecoin_balance': 0.25,
+    'votecoin_balance': 250000,
     'total_votes': 156,
     'periods_active': 3,
     'is_active': true,

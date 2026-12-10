@@ -99,16 +99,22 @@ const WithdrawRequest$json = {
   '2': [
     {'1': 'address', '3': 1, '4': 1, '5': 9, '10': 'address'},
     {'1': 'amount_sats', '3': 2, '4': 1, '5': 3, '10': 'amountSats'},
-    {'1': 'side_fee_sats', '3': 3, '4': 1, '5': 3, '10': 'sideFeeSats'},
     {'1': 'main_fee_sats', '3': 4, '4': 1, '5': 3, '10': 'mainFeeSats'},
+    {'1': 'fee_rate', '3': 5, '4': 1, '5': 3, '9': 0, '10': 'feeRate', '17': true},
+  ],
+  '8': [
+    {'1': '_fee_rate'},
+  ],
+  '9': [
+    {'1': 3, '2': 4},
   ],
 };
 
 /// Descriptor for `WithdrawRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List withdrawRequestDescriptor =
     $convert.base64Decode('Cg9XaXRoZHJhd1JlcXVlc3QSGAoHYWRkcmVzcxgBIAEoCVIHYWRkcmVzcxIfCgthbW91bnRfc2'
-        'F0cxgCIAEoA1IKYW1vdW50U2F0cxIiCg1zaWRlX2ZlZV9zYXRzGAMgASgDUgtzaWRlRmVlU2F0'
-        'cxIiCg1tYWluX2ZlZV9zYXRzGAQgASgDUgttYWluRmVlU2F0cw==');
+        'F0cxgCIAEoA1IKYW1vdW50U2F0cxIiCg1tYWluX2ZlZV9zYXRzGAQgASgDUgttYWluRmVlU2F0'
+        'cxIeCghmZWVfcmF0ZRgFIAEoA0gAUgdmZWVSYXRliAEBQgsKCV9mZWVfcmF0ZUoECAMQBA==');
 
 @$core.Deprecated('Use withdrawResponseDescriptor instead')
 const WithdrawResponse$json = {
@@ -128,14 +134,21 @@ const TransferRequest$json = {
   '2': [
     {'1': 'address', '3': 1, '4': 1, '5': 9, '10': 'address'},
     {'1': 'amount_sats', '3': 2, '4': 1, '5': 3, '10': 'amountSats'},
-    {'1': 'fee_sats', '3': 3, '4': 1, '5': 3, '10': 'feeSats'},
+    {'1': 'fee_rate', '3': 4, '4': 1, '5': 3, '9': 0, '10': 'feeRate', '17': true},
+  ],
+  '8': [
+    {'1': '_fee_rate'},
+  ],
+  '9': [
+    {'1': 3, '2': 4},
   ],
 };
 
 /// Descriptor for `TransferRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List transferRequestDescriptor =
     $convert.base64Decode('Cg9UcmFuc2ZlclJlcXVlc3QSGAoHYWRkcmVzcxgBIAEoCVIHYWRkcmVzcxIfCgthbW91bnRfc2'
-        'F0cxgCIAEoA1IKYW1vdW50U2F0cxIZCghmZWVfc2F0cxgDIAEoA1IHZmVlU2F0cw==');
+        'F0cxgCIAEoA1IKYW1vdW50U2F0cxIeCghmZWVfcmF0ZRgEIAEoA0gAUgdmZWVSYXRliAEBQgsK'
+        'CV9mZWVfcmF0ZUoECAMQBA==');
 
 @$core.Deprecated('Use transferResponseDescriptor instead')
 const TransferResponse$json = {
@@ -700,7 +713,6 @@ const MarketCreateRequest$json = {
     {'1': 'title', '3': 1, '4': 1, '5': 9, '10': 'title'},
     {'1': 'description', '3': 2, '4': 1, '5': 9, '10': 'description'},
     {'1': 'dimensions', '3': 3, '4': 1, '5': 9, '10': 'dimensions'},
-    {'1': 'fee_sats', '3': 4, '4': 1, '5': 3, '10': 'feeSats'},
     {'1': 'beta', '3': 5, '4': 1, '5': 1, '9': 0, '10': 'beta', '17': true},
     {'1': 'initial_liquidity', '3': 6, '4': 1, '5': 3, '9': 1, '10': 'initialLiquidity', '17': true},
     {'1': 'trading_fee', '3': 7, '4': 1, '5': 1, '9': 2, '10': 'tradingFee', '17': true},
@@ -708,26 +720,31 @@ const MarketCreateRequest$json = {
     {'1': 'category_txids', '3': 9, '4': 3, '5': 9, '10': 'categoryTxids'},
     {'1': 'residual_names', '3': 10, '4': 3, '5': 9, '10': 'residualNames'},
     {'1': 'max_listing_fee_sats', '3': 11, '4': 1, '5': 3, '9': 3, '10': 'maxListingFeeSats', '17': true},
+    {'1': 'fee_rate', '3': 12, '4': 1, '5': 3, '9': 4, '10': 'feeRate', '17': true},
   ],
   '8': [
     {'1': '_beta'},
     {'1': '_initial_liquidity'},
     {'1': '_trading_fee'},
     {'1': '_max_listing_fee_sats'},
+    {'1': '_fee_rate'},
+  ],
+  '9': [
+    {'1': 4, '2': 5},
   ],
 };
 
 /// Descriptor for `MarketCreateRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List marketCreateRequestDescriptor =
     $convert.base64Decode('ChNNYXJrZXRDcmVhdGVSZXF1ZXN0EhQKBXRpdGxlGAEgASgJUgV0aXRsZRIgCgtkZXNjcmlwdG'
-        'lvbhgCIAEoCVILZGVzY3JpcHRpb24SHgoKZGltZW5zaW9ucxgDIAEoCVIKZGltZW5zaW9ucxIZ'
-        'CghmZWVfc2F0cxgEIAEoA1IHZmVlU2F0cxIXCgRiZXRhGAUgASgBSABSBGJldGGIAQESMAoRaW'
-        '5pdGlhbF9saXF1aWRpdHkYBiABKANIAVIQaW5pdGlhbExpcXVpZGl0eYgBARIkCgt0cmFkaW5n'
-        'X2ZlZRgHIAEoAUgCUgp0cmFkaW5nRmVliAEBEhIKBHRhZ3MYCCADKAlSBHRhZ3MSJQoOY2F0ZW'
-        'dvcnlfdHhpZHMYCSADKAlSDWNhdGVnb3J5VHhpZHMSJQoOcmVzaWR1YWxfbmFtZXMYCiADKAlS'
-        'DXJlc2lkdWFsTmFtZXMSNAoUbWF4X2xpc3RpbmdfZmVlX3NhdHMYCyABKANIA1IRbWF4TGlzdG'
-        'luZ0ZlZVNhdHOIAQFCBwoFX2JldGFCFAoSX2luaXRpYWxfbGlxdWlkaXR5Qg4KDF90cmFkaW5n'
-        'X2ZlZUIXChVfbWF4X2xpc3RpbmdfZmVlX3NhdHM=');
+        'lvbhgCIAEoCVILZGVzY3JpcHRpb24SHgoKZGltZW5zaW9ucxgDIAEoCVIKZGltZW5zaW9ucxIX'
+        'CgRiZXRhGAUgASgBSABSBGJldGGIAQESMAoRaW5pdGlhbF9saXF1aWRpdHkYBiABKANIAVIQaW'
+        '5pdGlhbExpcXVpZGl0eYgBARIkCgt0cmFkaW5nX2ZlZRgHIAEoAUgCUgp0cmFkaW5nRmVliAEB'
+        'EhIKBHRhZ3MYCCADKAlSBHRhZ3MSJQoOY2F0ZWdvcnlfdHhpZHMYCSADKAlSDWNhdGVnb3J5VH'
+        'hpZHMSJQoOcmVzaWR1YWxfbmFtZXMYCiADKAlSDXJlc2lkdWFsTmFtZXMSNAoUbWF4X2xpc3Rp'
+        'bmdfZmVlX3NhdHMYCyABKANIA1IRbWF4TGlzdGluZ0ZlZVNhdHOIAQESHgoIZmVlX3JhdGUYDC'
+        'ABKANIBFIHZmVlUmF0ZYgBAUIHCgVfYmV0YUIUChJfaW5pdGlhbF9saXF1aWRpdHlCDgoMX3Ry'
+        'YWRpbmdfZmVlQhcKFV9tYXhfbGlzdGluZ19mZWVfc2F0c0ILCglfZmVlX3JhdGVKBAgEEAU=');
 
 @$core.Deprecated('Use marketCreateResponseDescriptor instead')
 const MarketCreateResponse$json = {
@@ -794,13 +811,14 @@ const MarketBuyRequest$json = {
     {'1': 'outcome_index', '3': 2, '4': 1, '5': 5, '10': 'outcomeIndex'},
     {'1': 'shares_amount', '3': 3, '4': 1, '5': 1, '10': 'sharesAmount'},
     {'1': 'dry_run', '3': 4, '4': 1, '5': 8, '9': 0, '10': 'dryRun', '17': true},
-    {'1': 'fee_sats', '3': 5, '4': 1, '5': 3, '9': 1, '10': 'feeSats', '17': true},
-    {'1': 'max_cost', '3': 6, '4': 1, '5': 3, '9': 2, '10': 'maxCost', '17': true},
+    {'1': 'max_cost', '3': 6, '4': 1, '5': 3, '9': 1, '10': 'maxCost', '17': true},
   ],
   '8': [
     {'1': '_dry_run'},
-    {'1': '_fee_sats'},
     {'1': '_max_cost'},
+  ],
+  '9': [
+    {'1': 5, '2': 6},
   ],
 };
 
@@ -808,9 +826,8 @@ const MarketBuyRequest$json = {
 final $typed_data.Uint8List marketBuyRequestDescriptor =
     $convert.base64Decode('ChBNYXJrZXRCdXlSZXF1ZXN0EhsKCW1hcmtldF9pZBgBIAEoCVIIbWFya2V0SWQSIwoNb3V0Y2'
         '9tZV9pbmRleBgCIAEoBVIMb3V0Y29tZUluZGV4EiMKDXNoYXJlc19hbW91bnQYAyABKAFSDHNo'
-        'YXJlc0Ftb3VudBIcCgdkcnlfcnVuGAQgASgISABSBmRyeVJ1bogBARIeCghmZWVfc2F0cxgFIA'
-        'EoA0gBUgdmZWVTYXRziAEBEh4KCG1heF9jb3N0GAYgASgDSAJSB21heENvc3SIAQFCCgoIX2Ry'
-        'eV9ydW5CCwoJX2ZlZV9zYXRzQgsKCV9tYXhfY29zdA==');
+        'YXJlc0Ftb3VudBIcCgdkcnlfcnVuGAQgASgISABSBmRyeVJ1bogBARIeCghtYXhfY29zdBgGIA'
+        'EoA0gBUgdtYXhDb3N0iAEBQgoKCF9kcnlfcnVuQgsKCV9tYXhfY29zdEoECAUQBg==');
 
 @$core.Deprecated('Use marketBuyResponseDescriptor instead')
 const MarketBuyResponse$json = {
@@ -833,13 +850,14 @@ const MarketSellRequest$json = {
     {'1': 'shares_amount', '3': 3, '4': 1, '5': 3, '10': 'sharesAmount'},
     {'1': 'seller_address', '3': 4, '4': 1, '5': 9, '10': 'sellerAddress'},
     {'1': 'dry_run', '3': 5, '4': 1, '5': 8, '9': 0, '10': 'dryRun', '17': true},
-    {'1': 'fee_sats', '3': 6, '4': 1, '5': 3, '9': 1, '10': 'feeSats', '17': true},
-    {'1': 'min_proceeds', '3': 7, '4': 1, '5': 3, '9': 2, '10': 'minProceeds', '17': true},
+    {'1': 'min_proceeds', '3': 7, '4': 1, '5': 3, '9': 1, '10': 'minProceeds', '17': true},
   ],
   '8': [
     {'1': '_dry_run'},
-    {'1': '_fee_sats'},
     {'1': '_min_proceeds'},
+  ],
+  '9': [
+    {'1': 6, '2': 7},
   ],
 };
 
@@ -848,9 +866,8 @@ final $typed_data.Uint8List marketSellRequestDescriptor =
     $convert.base64Decode('ChFNYXJrZXRTZWxsUmVxdWVzdBIbCgltYXJrZXRfaWQYASABKAlSCG1hcmtldElkEiMKDW91dG'
         'NvbWVfaW5kZXgYAiABKAVSDG91dGNvbWVJbmRleBIjCg1zaGFyZXNfYW1vdW50GAMgASgDUgxz'
         'aGFyZXNBbW91bnQSJQoOc2VsbGVyX2FkZHJlc3MYBCABKAlSDXNlbGxlckFkZHJlc3MSHAoHZH'
-        'J5X3J1bhgFIAEoCEgAUgZkcnlSdW6IAQESHgoIZmVlX3NhdHMYBiABKANIAVIHZmVlU2F0c4gB'
-        'ARImCgxtaW5fcHJvY2VlZHMYByABKANIAlILbWluUHJvY2VlZHOIAQFCCgoIX2RyeV9ydW5CCw'
-        'oJX2ZlZV9zYXRzQg8KDV9taW5fcHJvY2VlZHM=');
+        'J5X3J1bhgFIAEoCEgAUgZkcnlSdW6IAQESJgoMbWluX3Byb2NlZWRzGAcgASgDSAFSC21pblBy'
+        'b2NlZWRziAEBQgoKCF9kcnlfcnVuQg8KDV9taW5fcHJvY2VlZHNKBAgGEAc=');
 
 @$core.Deprecated('Use marketSellResponseDescriptor instead')
 const MarketSellResponse$json = {
@@ -1000,7 +1017,6 @@ final $typed_data.Uint8List slotGetResponseDescriptor =
 const SlotClaimRequest$json = {
   '1': 'SlotClaimRequest',
   '2': [
-    {'1': 'fee_sats', '3': 1, '4': 1, '5': 3, '10': 'feeSats'},
     {'1': 'period_index', '3': 2, '4': 1, '5': 5, '10': 'periodIndex'},
     {'1': 'slot_index', '3': 3, '4': 1, '5': 5, '10': 'slotIndex'},
     {'1': 'question', '3': 4, '4': 1, '5': 9, '10': 'question'},
@@ -1008,22 +1024,27 @@ const SlotClaimRequest$json = {
     {'1': 'is_scaled', '3': 6, '4': 1, '5': 8, '9': 0, '10': 'isScaled', '17': true},
     {'1': 'min', '3': 7, '4': 1, '5': 5, '9': 1, '10': 'min', '17': true},
     {'1': 'max', '3': 8, '4': 1, '5': 5, '9': 2, '10': 'max', '17': true},
+    {'1': 'fee_rate', '3': 9, '4': 1, '5': 3, '9': 3, '10': 'feeRate', '17': true},
   ],
   '8': [
     {'1': '_is_scaled'},
     {'1': '_min'},
     {'1': '_max'},
+    {'1': '_fee_rate'},
+  ],
+  '9': [
+    {'1': 1, '2': 2},
   ],
 };
 
 /// Descriptor for `SlotClaimRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List slotClaimRequestDescriptor =
-    $convert.base64Decode('ChBTbG90Q2xhaW1SZXF1ZXN0EhkKCGZlZV9zYXRzGAEgASgDUgdmZWVTYXRzEiEKDHBlcmlvZF'
-        '9pbmRleBgCIAEoBVILcGVyaW9kSW5kZXgSHQoKc2xvdF9pbmRleBgDIAEoBVIJc2xvdEluZGV4'
-        'EhoKCHF1ZXN0aW9uGAQgASgJUghxdWVzdGlvbhIfCgtpc19zdGFuZGFyZBgFIAEoCFIKaXNTdG'
-        'FuZGFyZBIgCglpc19zY2FsZWQYBiABKAhIAFIIaXNTY2FsZWSIAQESFQoDbWluGAcgASgFSAFS'
-        'A21pbogBARIVCgNtYXgYCCABKAVIAlIDbWF4iAEBQgwKCl9pc19zY2FsZWRCBgoEX21pbkIGCg'
-        'RfbWF4');
+    $convert.base64Decode('ChBTbG90Q2xhaW1SZXF1ZXN0EiEKDHBlcmlvZF9pbmRleBgCIAEoBVILcGVyaW9kSW5kZXgSHQ'
+        'oKc2xvdF9pbmRleBgDIAEoBVIJc2xvdEluZGV4EhoKCHF1ZXN0aW9uGAQgASgJUghxdWVzdGlv'
+        'bhIfCgtpc19zdGFuZGFyZBgFIAEoCFIKaXNTdGFuZGFyZBIgCglpc19zY2FsZWQYBiABKAhIAF'
+        'IIaXNTY2FsZWSIAQESFQoDbWluGAcgASgFSAFSA21pbogBARIVCgNtYXgYCCABKAVIAlIDbWF4'
+        'iAEBEh4KCGZlZV9yYXRlGAkgASgDSANSB2ZlZVJhdGWIAQFCDAoKX2lzX3NjYWxlZEIGCgRfbW'
+        'luQgYKBF9tYXhCCwoJX2ZlZV9yYXRlSgQIARAC');
 
 @$core.Deprecated('Use slotClaimResponseDescriptor instead')
 const SlotClaimResponse$json = {
@@ -1043,15 +1064,21 @@ const SlotClaimCategoryRequest$json = {
   '2': [
     {'1': 'slots_json', '3': 1, '4': 1, '5': 9, '10': 'slotsJson'},
     {'1': 'is_standard', '3': 2, '4': 1, '5': 8, '10': 'isStandard'},
-    {'1': 'fee_sats', '3': 3, '4': 1, '5': 3, '10': 'feeSats'},
+    {'1': 'fee_rate', '3': 4, '4': 1, '5': 3, '9': 0, '10': 'feeRate', '17': true},
+  ],
+  '8': [
+    {'1': '_fee_rate'},
+  ],
+  '9': [
+    {'1': 3, '2': 4},
   ],
 };
 
 /// Descriptor for `SlotClaimCategoryRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List slotClaimCategoryRequestDescriptor =
     $convert.base64Decode('ChhTbG90Q2xhaW1DYXRlZ29yeVJlcXVlc3QSHQoKc2xvdHNfanNvbhgBIAEoCVIJc2xvdHNKc2'
-        '9uEh8KC2lzX3N0YW5kYXJkGAIgASgIUgppc1N0YW5kYXJkEhkKCGZlZV9zYXRzGAMgASgDUgdm'
-        'ZWVTYXRz');
+        '9uEh8KC2lzX3N0YW5kYXJkGAIgASgIUgppc1N0YW5kYXJkEh4KCGZlZV9yYXRlGAQgASgDSABS'
+        'B2ZlZVJhdGWIAQFCCwoJX2ZlZV9yYXRlSgQIAxAE');
 
 @$core.Deprecated('Use slotClaimCategoryResponseDescriptor instead')
 const SlotClaimCategoryResponse$json = {
@@ -1135,14 +1162,20 @@ const VoteSubmitRequest$json = {
   '1': 'VoteSubmitRequest',
   '2': [
     {'1': 'votes_json', '3': 1, '4': 1, '5': 9, '10': 'votesJson'},
-    {'1': 'fee_sats', '3': 2, '4': 1, '5': 3, '10': 'feeSats'},
+    {'1': 'fee_rate', '3': 3, '4': 1, '5': 3, '9': 0, '10': 'feeRate', '17': true},
+  ],
+  '8': [
+    {'1': '_fee_rate'},
+  ],
+  '9': [
+    {'1': 2, '2': 3},
   ],
 };
 
 /// Descriptor for `VoteSubmitRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List voteSubmitRequestDescriptor =
-    $convert.base64Decode('ChFWb3RlU3VibWl0UmVxdWVzdBIdCgp2b3Rlc19qc29uGAEgASgJUgl2b3Rlc0pzb24SGQoIZm'
-        'VlX3NhdHMYAiABKANSB2ZlZVNhdHM=');
+    $convert.base64Decode('ChFWb3RlU3VibWl0UmVxdWVzdBIdCgp2b3Rlc19qc29uGAEgASgJUgl2b3Rlc0pzb24SHgoIZm'
+        'VlX3JhdGUYAyABKANIAFIHZmVlUmF0ZYgBAUILCglfZmVlX3JhdGVKBAgCEAM=');
 
 @$core.Deprecated('Use voteSubmitResponseDescriptor instead')
 const VoteSubmitResponse$json = {
@@ -1222,30 +1255,27 @@ const VotecoinTransferRequest$json = {
   '1': 'VotecoinTransferRequest',
   '2': [
     {'1': 'dest', '3': 1, '4': 1, '5': 9, '10': 'dest'},
-    {
-      '1': 'amount',
-      '3': 2,
-      '4': 1,
-      '5': 3,
-      '8': {'3': true},
-      '10': 'amount',
-    },
-    {'1': 'fee_sats', '3': 3, '4': 1, '5': 3, '10': 'feeSats'},
     {'1': 'memo', '3': 4, '4': 1, '5': 9, '9': 0, '10': 'memo', '17': true},
-    {'1': 'votecoin_amount', '3': 5, '4': 1, '5': 1, '9': 1, '10': 'votecoinAmount', '17': true},
+    {'1': 'votecoin_units', '3': 6, '4': 1, '5': 3, '10': 'votecoinUnits'},
+    {'1': 'fee_rate', '3': 7, '4': 1, '5': 3, '9': 1, '10': 'feeRate', '17': true},
   ],
   '8': [
     {'1': '_memo'},
-    {'1': '_votecoin_amount'},
+    {'1': '_fee_rate'},
+  ],
+  '9': [
+    {'1': 2, '2': 3},
+    {'1': 3, '2': 4},
+    {'1': 5, '2': 6},
   ],
 };
 
 /// Descriptor for `VotecoinTransferRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List votecoinTransferRequestDescriptor =
-    $convert.base64Decode('ChdWb3RlY29pblRyYW5zZmVyUmVxdWVzdBISCgRkZXN0GAEgASgJUgRkZXN0EhoKBmFtb3VudB'
-        'gCIAEoA0ICGAFSBmFtb3VudBIZCghmZWVfc2F0cxgDIAEoA1IHZmVlU2F0cxIXCgRtZW1vGAQg'
-        'ASgJSABSBG1lbW+IAQESLAoPdm90ZWNvaW5fYW1vdW50GAUgASgBSAFSDnZvdGVjb2luQW1vdW'
-        '50iAEBQgcKBV9tZW1vQhIKEF92b3RlY29pbl9hbW91bnQ=');
+    $convert.base64Decode('ChdWb3RlY29pblRyYW5zZmVyUmVxdWVzdBISCgRkZXN0GAEgASgJUgRkZXN0EhcKBG1lbW8YBC'
+        'ABKAlIAFIEbWVtb4gBARIlCg52b3RlY29pbl91bml0cxgGIAEoA1INdm90ZWNvaW5Vbml0cxIe'
+        'CghmZWVfcmF0ZRgHIAEoA0gBUgdmZWVSYXRliAEBQgcKBV9tZW1vQgsKCV9mZWVfcmF0ZUoECA'
+        'IQA0oECAMQBEoECAUQBg==');
 
 @$core.Deprecated('Use votecoinTransferResponseDescriptor instead')
 const VotecoinTransferResponse$json = {
@@ -1275,52 +1305,45 @@ final $typed_data.Uint8List votecoinBalanceRequestDescriptor =
 const VotecoinBalanceResponse$json = {
   '1': 'VotecoinBalanceResponse',
   '2': [
-    {
-      '1': 'balance',
-      '3': 1,
-      '4': 1,
-      '5': 3,
-      '8': {'3': true},
-      '10': 'balance',
-    },
-    {'1': 'votecoin_balance', '3': 2, '4': 1, '5': 1, '10': 'votecoinBalance'},
+    {'1': 'votecoin_units', '3': 3, '4': 1, '5': 3, '10': 'votecoinUnits'},
+  ],
+  '9': [
+    {'1': 1, '2': 2},
+    {'1': 2, '2': 3},
   ],
 };
 
 /// Descriptor for `VotecoinBalanceResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List votecoinBalanceResponseDescriptor =
-    $convert.base64Decode('ChdWb3RlY29pbkJhbGFuY2VSZXNwb25zZRIcCgdiYWxhbmNlGAEgASgDQgIYAVIHYmFsYW5jZR'
-        'IpChB2b3RlY29pbl9iYWxhbmNlGAIgASgBUg92b3RlY29pbkJhbGFuY2U=');
+    $convert.base64Decode('ChdWb3RlY29pbkJhbGFuY2VSZXNwb25zZRIlCg52b3RlY29pbl91bml0cxgDIAEoA1INdm90ZW'
+        'NvaW5Vbml0c0oECAEQAkoECAIQAw==');
 
 @$core.Deprecated('Use transferVotecoinRequestDescriptor instead')
 const TransferVotecoinRequest$json = {
   '1': 'TransferVotecoinRequest',
   '2': [
     {'1': 'dest', '3': 1, '4': 1, '5': 9, '10': 'dest'},
-    {
-      '1': 'amount',
-      '3': 2,
-      '4': 1,
-      '5': 3,
-      '8': {'3': true},
-      '10': 'amount',
-    },
-    {'1': 'fee_sats', '3': 3, '4': 1, '5': 3, '10': 'feeSats'},
     {'1': 'memo', '3': 4, '4': 1, '5': 9, '9': 0, '10': 'memo', '17': true},
-    {'1': 'votecoin_amount', '3': 5, '4': 1, '5': 1, '9': 1, '10': 'votecoinAmount', '17': true},
+    {'1': 'votecoin_units', '3': 6, '4': 1, '5': 3, '10': 'votecoinUnits'},
+    {'1': 'fee_rate', '3': 7, '4': 1, '5': 3, '9': 1, '10': 'feeRate', '17': true},
   ],
   '8': [
     {'1': '_memo'},
-    {'1': '_votecoin_amount'},
+    {'1': '_fee_rate'},
+  ],
+  '9': [
+    {'1': 2, '2': 3},
+    {'1': 3, '2': 4},
+    {'1': 5, '2': 6},
   ],
 };
 
 /// Descriptor for `TransferVotecoinRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List transferVotecoinRequestDescriptor =
-    $convert.base64Decode('ChdUcmFuc2ZlclZvdGVjb2luUmVxdWVzdBISCgRkZXN0GAEgASgJUgRkZXN0EhoKBmFtb3VudB'
-        'gCIAEoA0ICGAFSBmFtb3VudBIZCghmZWVfc2F0cxgDIAEoA1IHZmVlU2F0cxIXCgRtZW1vGAQg'
-        'ASgJSABSBG1lbW+IAQESLAoPdm90ZWNvaW5fYW1vdW50GAUgASgBSAFSDnZvdGVjb2luQW1vdW'
-        '50iAEBQgcKBV9tZW1vQhIKEF92b3RlY29pbl9hbW91bnQ=');
+    $convert.base64Decode('ChdUcmFuc2ZlclZvdGVjb2luUmVxdWVzdBISCgRkZXN0GAEgASgJUgRkZXN0EhcKBG1lbW8YBC'
+        'ABKAlIAFIEbWVtb4gBARIlCg52b3RlY29pbl91bml0cxgGIAEoA1INdm90ZWNvaW5Vbml0cxIe'
+        'CghmZWVfcmF0ZRgHIAEoA0gBUgdmZWVSYXRliAEBQgcKBV9tZW1vQgsKCV9mZWVfcmF0ZUoECA'
+        'IQA0oECAMQBEoECAUQBg==');
 
 @$core.Deprecated('Use transferVotecoinResponseDescriptor instead')
 const TransferVotecoinResponse$json = {

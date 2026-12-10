@@ -714,7 +714,7 @@ class MockTruthcoinRPC extends TruthcoinRPC {
     required String title,
     required String description,
     required String dimensions,
-    required int feeSats,
+    int? feeRate,
     double? beta,
     int? initialLiquidity,
     double? tradingFee,
@@ -747,7 +747,6 @@ class MockTruthcoinRPC extends TruthcoinRPC {
     required int outcomeIndex,
     required double sharesAmount,
     bool? dryRun,
-    int? feeSats,
     int? maxCost,
   }) {
     return Future.value({'txid': 'market_buy_1234'});
@@ -760,7 +759,6 @@ class MockTruthcoinRPC extends TruthcoinRPC {
     required int sharesAmount,
     required String sellerAddress,
     bool? dryRun,
-    int? feeSats,
     int? minProceeds,
   }) {
     return Future.value({'txid': 'market_sell_1234'});
@@ -800,7 +798,7 @@ class MockTruthcoinRPC extends TruthcoinRPC {
 
   @override
   Future<String> slotClaim({
-    required int feeSats,
+    int? feeRate,
     required int periodIndex,
     required int slotIndex,
     required String question,
@@ -816,7 +814,7 @@ class MockTruthcoinRPC extends TruthcoinRPC {
   Future<String> slotClaimCategory({
     required List<Map<String, dynamic>> slots,
     required bool isStandard,
-    required int feeSats,
+    int? feeRate,
   }) {
     return Future.value('slot_claim_category_1234');
   }
@@ -840,7 +838,7 @@ class MockTruthcoinRPC extends TruthcoinRPC {
   @override
   Future<String> voteSubmit({
     required List<Map<String, dynamic>> votes,
-    required int feeSats,
+    int? feeRate,
   }) {
     return Future.value('vote_submit_1234');
   }
@@ -864,7 +862,7 @@ class MockTruthcoinRPC extends TruthcoinRPC {
   Future<String> votecoinTransfer({
     required String dest,
     required double amount,
-    required int feeSats,
+    int? feeRate,
     String? memo,
   }) {
     return Future.value('votecoin_transfer_1234');
@@ -879,7 +877,7 @@ class MockTruthcoinRPC extends TruthcoinRPC {
   Future<String> transferVotecoin({
     required String dest,
     required double amount,
-    required int feeSats,
+    int? feeRate,
     String? memo,
   }) {
     return Future.value('transfer_votecoin_1234');

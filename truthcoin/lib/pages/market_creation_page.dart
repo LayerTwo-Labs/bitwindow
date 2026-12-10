@@ -979,7 +979,6 @@ class MarketCreationViewModel extends BaseViewModel {
       title: titleController.text.trim(),
       description: descriptionController.text.trim(),
       dimensions: dimensionInputs,
-      feeSats: _networkFeeSats,
       beta: liquidityMethod == LiquidityMethod.beta ? double.tryParse(betaController.text) : null,
       initialLiquidity: liquidityMethod == LiquidityMethod.initialLiquidity
           ? int.tryParse(liquidityController.text)
