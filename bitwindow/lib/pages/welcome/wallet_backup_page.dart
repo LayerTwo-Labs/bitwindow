@@ -528,8 +528,8 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
           children: [
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 32,
+                padding: EdgeInsets.symmetric(
+                  horizontal: SailStyleValues.phoneLayout(context) ? 16 : 32,
                   vertical: 40,
                 ),
                 child: Center(
@@ -703,7 +703,7 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
                 ],
               ),
               const SizedBox(height: 16),
-              SailMnemonicGrid(words: _words),
+              SailMnemonicGrid(words: _words, columns: _gridColumns(context)),
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -776,6 +776,48 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
     );
   }
 
+  /// A phone has room for two word boxes per row.
+  int _gridColumns(BuildContext context) => SailStyleValues.phoneLayout(context) ? 2 : 3;
+
+  Widget _importHeader(BuildContext context) {
+    final title = SailText.primary16('Mnemonic Words (BIP39)', bold: true);
+    const hint = 'Paste the whole phrase into the first box, or fill them one by one.';
+    final count = SailDropdownButton<int>(
+      value: _wordCount,
+      onChanged: (v) async {
+        if (v != null) {
+          await _setWordCount(v);
+        }
+      },
+      items: [
+        for (final count in bip39WordCounts) SailDropdownItem<int>(value: count, label: 'Use $count Words'),
+      ],
+    );
+    if (SailStyleValues.phoneLayout(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          title,
+          SailText.secondary13(hint),
+          const SizedBox(height: 12),
+          count,
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [title, SailText.secondary13(hint)],
+          ),
+        ),
+        SizedBox(width: 210, child: count),
+      ],
+    );
+  }
+
   Widget _importBody(BuildContext context) {
     final theme = SailTheme.of(context);
     final complete = _importedCount == _imported.length;
@@ -791,42 +833,9 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SailText.primary16(
-                          'Mnemonic Words (BIP39)',
-                          bold: true,
-                        ),
-                        SailText.secondary13(
-                          'Paste the whole phrase into the first box, or fill them one by one.',
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    width: 210,
-                    child: SailDropdownButton<int>(
-                      value: _wordCount,
-                      onChanged: (v) async {
-                        if (v != null) {
-                          await _setWordCount(v);
-                        }
-                      },
-                      items: [
-                        for (final count in bip39WordCounts)
-                          SailDropdownItem<int>(value: count, label: 'Use $count Words'),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+              _importHeader(context),
               const SizedBox(height: 16),
-              SailMnemonicGrid(controllers: _imported, onChanged: _spread),
+              SailMnemonicGrid(controllers: _imported, onChanged: _spread, columns: _gridColumns(context)),
               const SizedBox(height: 16),
               _passphraseLink(context),
               if (_wantPassphrase) ...[
@@ -913,6 +922,7 @@ class _WalletBackupPageState extends State<WalletBackupPage> {
               SailMnemonicGrid(
                 controllers: _reentered,
                 onChanged: _spreadReentered,
+                columns: _gridColumns(context),
               ),
               const SizedBox(height: 12),
               switch (_firstWrongWord) {
