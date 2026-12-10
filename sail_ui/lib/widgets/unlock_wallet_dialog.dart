@@ -38,15 +38,20 @@ class UnlockWalletDialog extends StatefulWidget {
 
 class _UnlockWalletDialogState extends State<UnlockWalletDialog> {
   final _passwordController = TextEditingController();
+  final _passwordFocus = FocusNode();
   bool _unlocking = false;
 
   @override
   void dispose() {
     _passwordController.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
   Future<void> _unlock() async {
+    if (_unlocking) {
+      return;
+    }
     setState(() => _unlocking = true);
     try {
       final unlocked = await GetIt.I.get<WalletReaderProvider>().unlockWallet(_passwordController.text);
@@ -58,12 +63,14 @@ class _UnlockWalletDialogState extends State<UnlockWalletDialog> {
         return;
       }
       setState(() => _unlocking = false);
+      _passwordFocus.requestFocus();
       showSailToast(context, widget.wrongPasswordText);
     } catch (e) {
       if (!mounted) {
         return;
       }
       setState(() => _unlocking = false);
+      _passwordFocus.requestFocus();
       showSailToast(
         context,
         'Error unlocking wallet: ${extractConnectException(e)}',
@@ -91,9 +98,13 @@ class _UnlockWalletDialogState extends State<UnlockWalletDialog> {
             SailText.secondary13(widget.message),
             SailTextField(
               controller: _passwordController,
+              focusNode: _passwordFocus,
               hintText: 'Password',
               obscureText: true,
+              readOnly: _unlocking,
+              autofocus: true,
               maxLines: 1,
+              onSubmitted: (_) => _unlock(),
             ),
           ],
         ),
