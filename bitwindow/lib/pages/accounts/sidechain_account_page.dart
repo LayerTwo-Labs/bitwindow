@@ -449,8 +449,9 @@ class _SidechainReceivePanelState extends State<SidechainReceivePanel> {
               const SizedBox(height: 8),
               SailText.primary12(
                 fromBitcoin
-                    ? 'Send coins to this address from any Bitcoin wallet. '
-                          'They show in ${account.name} after the next ${account.name} block.'
+                    ? 'Only BitWindow or another drivechain wallet can pay this address. '
+                          'A normal Bitcoin wallet cannot. '
+                          'The coins show in ${account.name} after the next ${account.name} block.'
                     : 'Send ${account.name} coins to this address. They show after the next ${account.name} block.',
                 color: theme.colors.textSecondary,
                 overflow: TextOverflow.visible,
