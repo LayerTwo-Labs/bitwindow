@@ -15,6 +15,7 @@ WalletTransaction l1Tx(
   String address = '',
   int? depositSlot,
   bool immature = false,
+  bool coinbase = false,
 }) {
   final tx = WalletTransaction(
     txid: txid,
@@ -24,6 +25,7 @@ WalletTransaction l1Tx(
     confirmations: confirmations,
     address: address,
     immature: immature,
+    coinbase: coinbase || immature,
     maturityConfirmations: immature ? 100 : 0,
     confirmationTime: Confirmation(
       height: 100,

@@ -339,7 +339,7 @@ ActivityItem _bitcoinItem(WalletTransaction tx) {
   final immature = tx.immature;
   return ActivityItem(
     id: '$bitcoinAccountKey:${tx.txid}',
-    kind: immature ? ActivityKind.miningReward : (net > 0 ? ActivityKind.received : ActivityKind.sent),
+    kind: tx.coinbase ? ActivityKind.miningReward : (net > 0 ? ActivityKind.received : ActivityKind.sent),
     txid: tx.txid,
     account: bitcoinAccountKey,
     accountName: bitcoinAccountName,

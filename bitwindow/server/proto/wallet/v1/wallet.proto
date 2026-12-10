@@ -240,6 +240,8 @@ message WalletTransaction {
   // The node holds no copy of this unconfirmed transaction in its mempool. It
   // does not count in the balance, and cannot confirm until a node takes it again.
   bool not_in_mempool = 17;
+  // True for a coinbase transaction, mature or not.
+  bool coinbase = 18;
 }
 
 // TransactionPayment is one output of a wallet transaction.

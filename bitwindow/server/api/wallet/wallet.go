@@ -395,6 +395,9 @@ func (s *Server) listTransactions(ctx context.Context, walletID string, includeC
 			immature: lo.ContainsBy(tx.Details, func(d *corepb.GetTransactionResponse_Details) bool {
 				return d.Category == corepb.GetTransactionResponse_CATEGORY_IMMATURE
 			}),
+			coinbase: lo.ContainsBy(tx.Details, func(d *corepb.GetTransactionResponse_Details) bool {
+				return isCoinbaseCategory(d.Category)
+			}),
 		}
 		if row.immature {
 			row.maturityConfirmations = coreMaturityConfirmations
@@ -456,6 +459,7 @@ func (s *Server) orchestratorTransactions(ctx context.Context, walletID string, 
 			vout:       uint32(t.Vout),
 			send:       t.Category == "send" || t.AmountSats < 0,
 			immature:   t.Category == "immature",
+			coinbase:   t.Category == "immature" || t.Category == "generate" || t.Category == "orphan",
 			abandoned:  t.Abandoned,
 
 			notInMempool: t.NotInMempool,
@@ -489,10 +493,17 @@ type txRow struct {
 	confirmation  *pb.Confirmation
 	confirmations uint32
 	immature      bool
+	coinbase      bool
 	abandoned     bool
 	notInMempool  bool
 
 	maturityConfirmations uint32
+}
+
+func isCoinbaseCategory(c corepb.GetTransactionResponse_Category) bool {
+	return c == corepb.GetTransactionResponse_CATEGORY_IMMATURE ||
+		c == corepb.GetTransactionResponse_CATEGORY_GENERATE ||
+		c == corepb.GetTransactionResponse_CATEGORY_ORPHAN
 }
 
 // coreMaturityConfirmations is the count at which Core's wallet can spend a coinbase output.
@@ -524,6 +535,7 @@ func mergeTxRows(rows []txRow) []*pb.WalletTransaction {
 		// Core repeats the fee on each send row; Electrum puts it on one row.
 		tx.FeeSats = max(tx.FeeSats, r.feeSats)
 		tx.Immature = tx.Immature || r.immature
+		tx.Coinbase = tx.Coinbase || r.coinbase
 		tx.Abandoned = tx.Abandoned || r.abandoned
 		tx.NotInMempool = tx.NotInMempool || r.notInMempool
 		tx.MaturityConfirmations = max(tx.MaturityConfirmations, r.maturityConfirmations)

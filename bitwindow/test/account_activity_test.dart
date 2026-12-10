@@ -177,12 +177,13 @@ void main() {
       expect(move.signedAmount(), 5000000);
     });
 
-    test('plain rows keep their direction and an immature coinbase is a mining reward', () {
+    test('plain rows keep their direction and a coinbase is a mining reward, also when mature', () {
       final items = mergeActivity(
         bitcoin: [
           l1Tx('in', received: 4000000, confirmations: 2211),
           l1Tx('out', sent: 1501000, fee: 1000, confirmations: 0),
           l1Tx('cb', received: 6250000, confirmations: 37, immature: true),
+          l1Tx('mature', received: 6250000, confirmations: 150, coinbase: true),
         ],
         sidechains: [
           SidechainHistory(key: 'thunder', name: 'Thunder', slot: 9, transactions: [sideTx('r', 3000000)]),
@@ -197,6 +198,9 @@ void main() {
       expect(reward.title(), 'Mining reward');
       expect(reward.status, 'Maturing 37/100');
       expect(reward.statusDetail, '63 blocks left');
+      final mature = items.firstWhere((i) => i.txid == 'mature');
+      expect(mature.kind, ActivityKind.miningReward);
+      expect(mature.status, 'Confirmed');
       final side = items.firstWhere((i) => i.txid == 'r');
       expect(side.title(), 'Received');
       expect(side.statusDetail, '6 blocks');

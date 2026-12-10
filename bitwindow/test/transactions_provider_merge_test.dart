@@ -193,6 +193,19 @@ void main() {
     expect({for (final tx in rows) tx.txid: tx.notInMempool}, {_payment: true, _deposit: false});
   });
 
+  test('a coinbase row stays a coinbase after it matures', () {
+    final maturing = 'a' * 64;
+    final mature = 'b' * 64;
+    final rows = walletTransactionsFromEntries([
+      _entry(maturing, 0, 5000, confirmations: 10)..category = 'immature',
+      _entry(mature, 0, 5000, confirmations: 150)..category = 'generate',
+      _entry(_deposit, 0, 5000),
+    ], {});
+
+    expect({for (final tx in rows) tx.txid: tx.coinbase}, {maturing: true, mature: true, _deposit: false});
+    expect({for (final tx in rows) tx.txid: tx.immature}, {maturing: true, mature: false, _deposit: false});
+  });
+
   test('each txid keeps its own row', () {
     final rows = walletTransactionsFromEntries([
       _entry(_deposit, 0, 5000),

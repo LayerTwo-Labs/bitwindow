@@ -127,6 +127,7 @@ WalletTransaction _walletTransaction(List<wmpb.TransactionEntry> entries, String
     note: note,
     warningMessage: entries.firstWhereOrNull((e) => e.warningMessage.isNotEmpty)?.warningMessage ?? '',
     immature: entries.any((e) => e.category == 'immature'),
+    coinbase: entries.any((e) => const {'immature', 'generate', 'orphan'}.contains(e.category)),
     maturityConfirmations: entries.map((e) => e.maturityConfirmations).max,
     abandoned: entries.any((e) => e.abandoned),
     notInMempool: entries.any((e) => e.notInMempool),
