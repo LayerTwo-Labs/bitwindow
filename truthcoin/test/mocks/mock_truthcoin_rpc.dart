@@ -49,6 +49,8 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   String? lastMarketCreateDimensions;
   int? lastMarketCreateInitialLiquidity;
   int? lastMarketCreateMaxListingFeeSats;
+  int? lastMarketCreateFeeRate;
+  int? lastVoteSubmitFeeRate;
   String? marketCreateError;
 
   List<Map<String, dynamic>> openPeriodsResponse = [];
@@ -60,7 +62,7 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   /// Arguments of the last transfer_votecoin call.
   String? lastVotecoinDest;
   double? lastVotecoinAmount;
-  int? lastVotecoinFeeSats;
+  int? lastVotecoinFeeRate;
 
   /// market_get answers per market id, in place of [marketGetResponse].
   Map<String, Map<String, dynamic>> marketGetById = {};
@@ -237,7 +239,7 @@ class TestTruthcoinRPC extends TruthcoinRPC {
     required String title,
     required String description,
     required String dimensions,
-    required int feeSats,
+    int? feeRate,
     double? beta,
     int? initialLiquidity,
     double? tradingFee,
@@ -249,6 +251,7 @@ class TestTruthcoinRPC extends TruthcoinRPC {
     lastMarketCreateDimensions = dimensions;
     lastMarketCreateInitialLiquidity = initialLiquidity;
     lastMarketCreateMaxListingFeeSats = maxListingFeeSats;
+    lastMarketCreateFeeRate = feeRate;
     if (marketCreateError != null) throw Exception(marketCreateError);
     return marketCreateResponse;
   }
@@ -292,7 +295,6 @@ class TestTruthcoinRPC extends TruthcoinRPC {
     required int outcomeIndex,
     required double sharesAmount,
     bool? dryRun,
-    int? feeSats,
     int? maxCost,
   }) async {
     if (shouldThrowOnMarketBuy) {
@@ -311,7 +313,6 @@ class TestTruthcoinRPC extends TruthcoinRPC {
     required int sharesAmount,
     required String sellerAddress,
     bool? dryRun,
-    int? feeSats,
     int? minProceeds,
   }) async {
     if (shouldThrowOnMarketSell) {
@@ -360,7 +361,7 @@ class TestTruthcoinRPC extends TruthcoinRPC {
 
   @override
   Future<String> slotClaim({
-    required int feeSats,
+    int? feeRate,
     required int periodIndex,
     required int slotIndex,
     required String question,
@@ -376,7 +377,7 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   Future<String> slotClaimCategory({
     required List<Map<String, dynamic>> slots,
     required bool isStandard,
-    required int feeSats,
+    int? feeRate,
   }) async {
     return 'slot_claim_category_txid';
   }
@@ -395,7 +396,8 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   Future<List<Map<String, dynamic>>> voteVoters() async => voteVotersResponse;
 
   @override
-  Future<String> voteSubmit({required List<Map<String, dynamic>> votes, required int feeSats}) async {
+  Future<String> voteSubmit({required List<Map<String, dynamic>> votes, int? feeRate}) async {
+    lastVoteSubmitFeeRate = feeRate;
     return voteSubmitResponse;
   }
 
@@ -418,7 +420,7 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   Future<String> votecoinTransfer({
     required String dest,
     required double amount,
-    required int feeSats,
+    int? feeRate,
     String? memo,
   }) async {
     return 'votecoin_transfer_txid';
@@ -436,12 +438,12 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   Future<String> transferVotecoin({
     required String dest,
     required double amount,
-    required int feeSats,
+    int? feeRate,
     String? memo,
   }) async {
     lastVotecoinDest = dest;
     lastVotecoinAmount = amount;
-    lastVotecoinFeeSats = feeSats;
+    lastVotecoinFeeRate = feeRate;
     return 'transfer_votecoin_txid';
   }
 

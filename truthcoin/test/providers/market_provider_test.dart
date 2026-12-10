@@ -290,10 +290,10 @@ void main() {
           title: 'Test Market',
           description: 'Test description',
           dimensions: '2',
-          feeSats: 1000,
         );
 
         expect(txid, 'new_market_txid');
+        expect(mockRpc.lastMarketCreateFeeRate, isNull);
       });
 
       test('sends the listing fee the user saw as the cap', () async {
@@ -301,7 +301,6 @@ void main() {
           title: 'Test Market',
           description: 'Test description',
           dimensions: '2',
-          feeSats: 1000,
           maxListingFeeSats: 27,
         );
 

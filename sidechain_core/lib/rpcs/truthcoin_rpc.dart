@@ -18,6 +18,15 @@ import 'package:sidechain_core/rpcs/rpc_sidechain.dart';
 import 'package:sidechain_core/rpcs/thunder_utxo.dart';
 import 'package:sidechain_core/models/core_transaction.dart';
 
+/// Votecoin units the node counts in the whole supply.
+const votecoinUnitsPerSupply = 1000000;
+
+/// Votecoin units as a fraction of the supply.
+double votecoinFromUnits(int units) => units / votecoinUnitsPerSupply;
+
+/// A fraction of the Votecoin supply as units.
+int votecoinToUnits(double fraction) => (fraction * votecoinUnitsPerSupply).round();
+
 /// API to the truthcoin server.
 abstract class TruthcoinRPC extends SidechainRPC {
   TruthcoinRPC({required super.binaryType});
@@ -86,7 +95,7 @@ abstract class TruthcoinRPC extends SidechainRPC {
     required String title,
     required String description,
     required String dimensions,
-    required int feeSats,
+    int? feeRate,
     double? beta,
     int? initialLiquidity,
     double? tradingFee,
@@ -112,7 +121,6 @@ abstract class TruthcoinRPC extends SidechainRPC {
     required int outcomeIndex,
     required double sharesAmount,
     bool? dryRun,
-    int? feeSats,
     int? maxCost,
   });
 
@@ -123,7 +131,6 @@ abstract class TruthcoinRPC extends SidechainRPC {
     required int sharesAmount,
     required String sellerAddress,
     bool? dryRun,
-    int? feeSats,
     int? minProceeds,
   });
 
@@ -151,7 +158,7 @@ abstract class TruthcoinRPC extends SidechainRPC {
 
   /// Claim a decision slot
   Future<String> slotClaim({
-    required int feeSats,
+    int? feeRate,
     required int periodIndex,
     required int slotIndex,
     required String question,
@@ -165,7 +172,7 @@ abstract class TruthcoinRPC extends SidechainRPC {
   Future<String> slotClaimCategory({
     required List<Map<String, dynamic>> slots,
     required bool isStandard,
-    required int feeSats,
+    int? feeRate,
   });
 
   // Voting
@@ -181,7 +188,7 @@ abstract class TruthcoinRPC extends SidechainRPC {
   /// Submit votes (batch)
   Future<String> voteSubmit({
     required List<Map<String, dynamic>> votes,
-    required int feeSats,
+    int? feeRate,
   });
 
   /// List votes with optional filters
@@ -195,22 +202,22 @@ abstract class TruthcoinRPC extends SidechainRPC {
   Future<Map<String, dynamic>?> votePeriod({int? periodId});
 
   // Votecoin
-  /// Transfer votecoins
+  /// Transfer votecoins, amount as a fraction of the supply
   Future<String> votecoinTransfer({
     required String dest,
     required double amount,
-    required int feeSats,
+    int? feeRate,
     String? memo,
   });
 
   /// Votecoin of an address, as a fraction of the supply
   Future<double> votecoinBalance(String address);
 
-  /// Transfer votecoin (alternative method)
+  /// Transfer votecoin (alternative method), amount as a fraction of the supply
   Future<String> transferVotecoin({
     required String dest,
     required double amount,
-    required int feeSats,
+    int? feeRate,
     String? memo,
   });
 
@@ -350,7 +357,6 @@ class TruthcoinLive extends TruthcoinRPC {
       pb.WithdrawRequest(
         address: address,
         amountSats: Int64(amountSats),
-        sideFeeSats: Int64(sidechainFeeSats),
         mainFeeSats: Int64(mainchainFeeSats),
       ),
     );
@@ -366,7 +372,6 @@ class TruthcoinLive extends TruthcoinRPC {
       pb.TransferRequest(
         address: address,
         amountSats: Int64(btcToSatoshi(amount).toInt()),
-        feeSats: Int64(btcToSatoshi(0.00001).toInt()),
       ),
     );
     return resp.txid;
@@ -559,7 +564,7 @@ class TruthcoinLive extends TruthcoinRPC {
     required String title,
     required String description,
     required String dimensions,
-    required int feeSats,
+    int? feeRate,
     double? beta,
     int? initialLiquidity,
     double? tradingFee,
@@ -573,7 +578,7 @@ class TruthcoinLive extends TruthcoinRPC {
         title: title,
         description: description,
         dimensions: dimensions,
-        feeSats: Int64(feeSats),
+        feeRate: feeRate != null ? Int64(feeRate) : null,
         beta: beta,
         initialLiquidity: initialLiquidity != null ? Int64(initialLiquidity) : null,
         tradingFee: tradingFee,
@@ -624,7 +629,6 @@ class TruthcoinLive extends TruthcoinRPC {
     required int outcomeIndex,
     required double sharesAmount,
     bool? dryRun,
-    int? feeSats,
     int? maxCost,
   }) async {
     final resp = await _client.marketBuy(
@@ -633,7 +637,6 @@ class TruthcoinLive extends TruthcoinRPC {
         outcomeIndex: outcomeIndex,
         sharesAmount: sharesAmount,
         dryRun: dryRun,
-        feeSats: feeSats != null ? Int64(feeSats) : null,
         maxCost: maxCost != null ? Int64(maxCost) : null,
       ),
     );
@@ -647,7 +650,6 @@ class TruthcoinLive extends TruthcoinRPC {
     required int sharesAmount,
     required String sellerAddress,
     bool? dryRun,
-    int? feeSats,
     int? minProceeds,
   }) async {
     final resp = await _client.marketSell(
@@ -657,7 +659,6 @@ class TruthcoinLive extends TruthcoinRPC {
         sharesAmount: Int64(sharesAmount),
         sellerAddress: sellerAddress,
         dryRun: dryRun,
-        feeSats: feeSats != null ? Int64(feeSats) : null,
         minProceeds: minProceeds != null ? Int64(minProceeds) : null,
       ),
     );
@@ -724,7 +725,7 @@ class TruthcoinLive extends TruthcoinRPC {
 
   @override
   Future<String> slotClaim({
-    required int feeSats,
+    int? feeRate,
     required int periodIndex,
     required int slotIndex,
     required String question,
@@ -735,7 +736,7 @@ class TruthcoinLive extends TruthcoinRPC {
   }) async {
     final resp = await _client.slotClaim(
       pb.SlotClaimRequest(
-        feeSats: Int64(feeSats),
+        feeRate: feeRate != null ? Int64(feeRate) : null,
         periodIndex: periodIndex,
         slotIndex: slotIndex,
         question: question,
@@ -752,13 +753,13 @@ class TruthcoinLive extends TruthcoinRPC {
   Future<String> slotClaimCategory({
     required List<Map<String, dynamic>> slots,
     required bool isStandard,
-    required int feeSats,
+    int? feeRate,
   }) async {
     final resp = await _client.slotClaimCategory(
       pb.SlotClaimCategoryRequest(
         slotsJson: jsonEncode(slots),
         isStandard: isStandard,
-        feeSats: Int64(feeSats),
+        feeRate: feeRate != null ? Int64(feeRate) : null,
       ),
     );
     return resp.txid;
@@ -792,12 +793,12 @@ class TruthcoinLive extends TruthcoinRPC {
   @override
   Future<String> voteSubmit({
     required List<Map<String, dynamic>> votes,
-    required int feeSats,
+    int? feeRate,
   }) async {
     final resp = await _client.voteSubmit(
       pb.VoteSubmitRequest(
         votesJson: jsonEncode(votes),
-        feeSats: Int64(feeSats),
+        feeRate: feeRate != null ? Int64(feeRate) : null,
       ),
     );
     return resp.txid;
@@ -836,15 +837,14 @@ class TruthcoinLive extends TruthcoinRPC {
   Future<String> votecoinTransfer({
     required String dest,
     required double amount,
-    required int feeSats,
+    int? feeRate,
     String? memo,
   }) async {
     final resp = await _client.votecoinTransfer(
       pb.VotecoinTransferRequest(
         dest: dest,
-        amount: Int64(amount.truncate()),
-        votecoinAmount: amount,
-        feeSats: Int64(feeSats),
+        votecoinUnits: Int64(votecoinToUnits(amount)),
+        feeRate: feeRate != null ? Int64(feeRate) : null,
         memo: memo,
       ),
     );
@@ -854,22 +854,21 @@ class TruthcoinLive extends TruthcoinRPC {
   @override
   Future<double> votecoinBalance(String address) async {
     final resp = await _client.votecoinBalance(pb.VotecoinBalanceRequest(address: address));
-    return resp.votecoinBalance;
+    return votecoinFromUnits(resp.votecoinUnits.toInt());
   }
 
   @override
   Future<String> transferVotecoin({
     required String dest,
     required double amount,
-    required int feeSats,
+    int? feeRate,
     String? memo,
   }) async {
     final resp = await _client.transferVotecoin(
       pb.TransferVotecoinRequest(
         dest: dest,
-        amount: Int64(amount.truncate()),
-        votecoinAmount: amount,
-        feeSats: Int64(feeSats),
+        votecoinUnits: Int64(votecoinToUnits(amount)),
+        feeRate: feeRate != null ? Int64(feeRate) : null,
         memo: memo,
       ),
     );

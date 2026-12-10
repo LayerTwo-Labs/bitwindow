@@ -4,17 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:truthcoin/models/voting.dart';
 import 'package:truthcoin/providers/voting_provider.dart';
 
-// Responses of the truthcoin 0.20.0 betanet seed node, decoded as the client
-// decodes them.
+// Responses of the truthcoin 0.20.0 betanet seed node, with the votecoin
+// balance in the 1.0.0 unit form, decoded as the client decodes them.
 Map<String, dynamic> _decode(String raw) => jsonDecode(raw) as Map<String, dynamic>;
 
 const _voteVoter =
-    '{"address":"3dWL5oSH54rxzXbU5RVi7bBkeuWd","votecoin_balance":1.0,"total_votes":0,"periods_active":0,'
+    '{"address":"3dWL5oSH54rxzXbU5RVi7bBkeuWd","votecoin_balance":1000000,"total_votes":0,"periods_active":0,'
     '"is_active":false,"current_period_participation":{"period_id":7,"votes_cast":0,"decisions_available":2,'
     '"participation_rate":0.0}}';
 
 const _voteVoters =
-    '[{"address":"3dWL5oSH54rxzXbU5RVi7bBkeuWd","votecoin_balance":1.0,"total_votes":0,"is_active":false}]';
+    '[{"address":"3dWL5oSH54rxzXbU5RVi7bBkeuWd","votecoin_balance":1000000,"total_votes":0,"is_active":false}]';
 
 const _votePeriod =
     '{"period_id":7,"status":"Active","start_height":0,"end_height":0,"start_time":1792163238,'
@@ -61,7 +61,7 @@ const _decisionStatus =
     '{"is_testing_mode":false,"blocks_per_period":0,"current_period":7,"current_period_name":"Q3 Y2010"}';
 
 void main() {
-  test('vote_voter reads Votecoin as a fraction', () {
+  test('vote_voter reads Votecoin units as a fraction', () {
     final voter = VoterInfoFull.fromJson(_decode(_voteVoter));
 
     expect(voter.address, '3dWL5oSH54rxzXbU5RVi7bBkeuWd');

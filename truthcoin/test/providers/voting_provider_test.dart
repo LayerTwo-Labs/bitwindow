@@ -116,9 +116,9 @@ void main() {
     });
 
     group('getVoters', () {
-      test('parses the vote_voters answer of a v0.20.0 node', () async {
+      test('parses the vote_voters answer of a v1.0.0 node', () async {
         mockRpc.voteVotersResponse = (jsonDecode(
-          '[{"address":"3dWL5oSH54rxzXbU5RVi7bBkeuWd","votecoin_balance":1.0,"total_votes":0,"is_active":false}]',
+          '[{"address":"3dWL5oSH54rxzXbU5RVi7bBkeuWd","votecoin_balance":1000000,"total_votes":0,"is_active":false}]',
         ) as List).cast<Map<String, dynamic>>();
 
         final voters = await votingProvider.getVoters();
@@ -233,15 +233,16 @@ void main() {
         votingProvider.addPendingVote('decision_002', 0.50);
         mockRpc.voteSubmitResponse = 'vote_submit_txid';
 
-        final txid = await votingProvider.submitVotes(1000);
+        final txid = await votingProvider.submitVotes();
 
         expect(txid, 'vote_submit_txid');
+        expect(mockRpc.lastVoteSubmitFeeRate, isNull);
         // Pending votes should be cleared after successful submission
         expect(votingProvider.pendingVotes, isEmpty);
       });
 
       test('returns null when no pending votes', () async {
-        final txid = await votingProvider.submitVotes(1000);
+        final txid = await votingProvider.submitVotes();
 
         expect(txid, isNull);
       });
@@ -254,7 +255,7 @@ void main() {
         // if submission fails
         mockRpc.voteSubmitResponse = 'txid';
 
-        await votingProvider.submitVotes(1000);
+        await votingProvider.submitVotes();
 
         // After successful submission, votes are cleared
         expect(votingProvider.pendingVotes, isEmpty);

@@ -573,7 +573,6 @@ class PortfolioViewModel extends BaseViewModel {
       txid = await _rpc.transferVotecoin(
         dest: votecoinDestController.text.trim(),
         amount: votecoinAmount,
-        feeSats: votecoinFeeSats,
       );
     } catch (e) {
       sendError = 'Failed to send Votecoin: $e';

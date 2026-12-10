@@ -1,4 +1,5 @@
 import 'package:sidechain_core/bitcoin.dart';
+import 'package:sidechain_core/rpcs/truthcoin_rpc.dart';
 import 'package:truthcoin/models/market.dart';
 
 /// Slot system status and configuration
@@ -146,7 +147,7 @@ class VoterInfoFull {
   factory VoterInfoFull.fromJson(Map<String, dynamic> json) {
     return VoterInfoFull(
       address: json['address']?.toString() ?? '',
-      votecoinBalance: ((json['votecoin_balance'] ?? 0) as num).toDouble(),
+      votecoinBalance: votecoinFromUnits((json['votecoin_balance'] ?? 0) as int),
       totalVotes: (json['total_votes'] ?? 0) as int,
       periodsActive: (json['periods_active'] ?? 0) as int,
       isActive: json['is_active'] as bool? ?? false,

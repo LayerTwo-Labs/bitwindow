@@ -237,7 +237,6 @@ class MarketProvider extends ChangeNotifier {
     required int outcomeIndex,
     required int shares,
     int? maxCost,
-    int feeSats = 1000,
   }) async {
     try {
       final response = await _rpc.marketBuy(
@@ -245,7 +244,6 @@ class MarketProvider extends ChangeNotifier {
         outcomeIndex: outcomeIndex,
         sharesAmount: shares.toDouble(),
         dryRun: false,
-        feeSats: feeSats,
         maxCost: maxCost,
       );
       final txid = response['txid']?.toString();
@@ -294,7 +292,6 @@ class MarketProvider extends ChangeNotifier {
     required int shares,
     required String sellerAddress,
     int? minProceeds,
-    int feeSats = 1000,
   }) async {
     try {
       final response = await _rpc.marketSell(
@@ -303,7 +300,6 @@ class MarketProvider extends ChangeNotifier {
         sharesAmount: shares,
         sellerAddress: sellerAddress,
         dryRun: false,
-        feeSats: feeSats,
         minProceeds: minProceeds,
       );
       final txid = response['txid']?.toString();
@@ -351,7 +347,6 @@ class MarketProvider extends ChangeNotifier {
     required String title,
     required String description,
     required String dimensions,
-    required int feeSats,
     double? beta,
     int? initialLiquidity,
     double? tradingFee,
@@ -362,7 +357,6 @@ class MarketProvider extends ChangeNotifier {
         title: title,
         description: description,
         dimensions: dimensions,
-        feeSats: feeSats,
         beta: beta,
         initialLiquidity: initialLiquidity,
         tradingFee: tradingFee,

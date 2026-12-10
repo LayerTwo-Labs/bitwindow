@@ -145,7 +145,7 @@ class VotingProvider extends ChangeNotifier {
   }
 
   /// Submit pending votes
-  Future<String?> submitVotes(int feeSats) async {
+  Future<String?> submitVotes() async {
     if (pendingVotes.isEmpty) {
       error = 'No votes to submit';
       notifyListeners();
@@ -162,7 +162,7 @@ class VotingProvider extends ChangeNotifier {
           )
           .toList();
 
-      final txid = await _rpc.voteSubmit(votes: votesList, feeSats: feeSats);
+      final txid = await _rpc.voteSubmit(votes: votesList);
       _log.i('Submitted ${pendingVotes.length} votes: $txid');
       clearPendingVotes();
       // Reload votes
@@ -185,11 +185,9 @@ class VotingProvider extends ChangeNotifier {
     bool isScaled = false,
     int? min,
     int? max,
-    required int feeSats,
   }) async {
     try {
       final txid = await _rpc.slotClaim(
-        feeSats: feeSats,
         periodIndex: periodIndex,
         slotIndex: slotIndex,
         question: question,
@@ -291,7 +289,7 @@ class VoterInfo {
   factory VoterInfo.fromJson(Map<String, dynamic> json) {
     return VoterInfo(
       address: json['address']?.toString() ?? '',
-      votecoinBalance: ((json['votecoin_balance'] ?? 0) as num).toDouble(),
+      votecoinBalance: votecoinFromUnits((json['votecoin_balance'] ?? 0) as int),
       totalVotes: (json['total_votes'] ?? 0) as int,
       isActive: json['is_active'] as bool? ?? false,
     );
