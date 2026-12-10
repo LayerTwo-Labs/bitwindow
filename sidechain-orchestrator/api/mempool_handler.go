@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -11,6 +12,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/chaindata"
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/mempool/v1"
 	rpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/mempool/v1/mempoolv1connect"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/watch"
 )
 
@@ -33,7 +35,7 @@ func NewMempoolHandler(m *chaindata.Mempool) *MempoolHandler {
 func (h *MempoolHandler) ListTransactions(ctx context.Context, req *pb.ListTransactionsRequest) (*pb.ListTransactionsResponse, error) {
 	txs, total, err := h.mempool.Newest(ctx, int(req.GetCount()))
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
+		return nil, mempoolError(err)
 	}
 	out := &pb.ListTransactionsResponse{Transactions: make([]*pb.Transaction, len(txs)), Total: uint64(total)}
 	for i, tx := range txs {
@@ -58,7 +60,7 @@ func (h *MempoolHandler) WatchStats(ctx context.Context, req *pb.GetStatsRequest
 func (h *MempoolHandler) GetStats(ctx context.Context, req *pb.GetStatsRequest) (*pb.GetStatsResponse, error) {
 	stats, err := h.mempool.Stats(ctx, req.GetBucketEdges())
 	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
+		return nil, mempoolError(err)
 	}
 	out := &pb.GetStatsResponse{
 		TxCount:       stats.TxCount,
@@ -71,6 +73,15 @@ func (h *MempoolHandler) GetStats(ctx context.Context, req *pb.GetStatsRequest) 
 		out.Buckets[i] = &pb.FeeBucket{MinFeeRate: b.MinFeeRate, TxCount: b.TxCount, Vsize: b.Vsize, FeeSats: b.FeeSats}
 	}
 	return out, nil
+}
+
+// mempoolError gives a Core that does not answer its user text, with no RPC method name.
+func mempoolError(err error) error {
+	var unreachable *wallet.CoreUnreachableError
+	if errors.As(err, &unreachable) {
+		return connect.NewError(connect.CodeUnavailable, unreachable.Error()).WithCause(err)
+	}
+	return connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 }
 
 func (h *MempoolHandler) WatchTransactions(ctx context.Context, _ *pb.WatchTransactionsRequest, stream rpc.MempoolServiceWatchTransactionsServerStream) error {

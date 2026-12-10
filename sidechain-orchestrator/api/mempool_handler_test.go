@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/chaindata"
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/mempool/v1"
 	rpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/mempool/v1/mempoolv1connect"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 )
 
 func TestMempoolHandlerAnswersInSats(t *testing.T) {
@@ -104,4 +106,22 @@ func TestMempoolHandlerWatchStatsSendsEachChange(t *testing.T) {
 	require.False(t, next.Heartbeat, "an equal read sends nothing, so the next frame is the change")
 	require.Equal(t, uint64(2), next.GetStats().GetTxCount())
 	require.Equal(t, uint64(2), next.GetStats().GetBuckets()[0].GetTxCount())
+}
+
+func TestMempoolHandlerCoreDownKeepsUserText(t *testing.T) {
+	core := func(_ context.Context, method string, _ ...any) (json.RawMessage, error) {
+		return nil, &wallet.CoreUnreachableError{Method: method, Cause: syscall.ECONNREFUSED}
+	}
+	h := NewMempoolHandler(chaindata.New(chaindata.Config{Call: core, Log: zerolog.Nop()}).Mempool())
+	want := (&wallet.CoreUnreachableError{}).Error()
+
+	_, err := h.GetStats(t.Context(), &pb.GetStatsRequest{BucketEdges: []float64{0, 1}})
+	require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
+	var ce *connect.Error
+	require.ErrorAs(t, err, &ce)
+	require.Equal(t, want, ce.Message())
+
+	_, err = h.ListTransactions(t.Context(), &pb.ListTransactionsRequest{Count: 1})
+	require.ErrorAs(t, err, &ce)
+	require.Equal(t, want, ce.Message())
 }
