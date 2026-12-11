@@ -1,5 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
+import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 /// Records the sidechain windows that the app opens.
@@ -8,6 +9,9 @@ class FakeSidechainWindows implements SidechainWindows {
   final opened = <(String, String?, String?)>[];
   int shownSidechains = 0;
   int closed = 0;
+
+  @override
+  ChainRail? rail;
 
   List<String> get chains => [for (final (chain, _, _) in opened) chain];
 

@@ -60,6 +60,7 @@ import 'package:bitwindow/services/bitwindowd_start.dart';
 import 'package:bitwindow/services/daemon_warm_up.dart';
 import 'package:bitwindow/widgets/address_list.dart';
 import 'package:bitwindow/widgets/backend_swap.dart';
+import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/datadir_network_notice.dart';
 import 'package:bitwindow/widgets/ecash_upgrade_banner.dart';
 import 'package:bitwindow/widgets/coinnews_window.dart';
@@ -312,12 +313,14 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
     isMainWindow: ownsWindows,
   );
   GetIt.I.registerLazySingleton<WindowProvider>(() => windowProvider);
+  GetIt.I.registerLazySingleton<ChainRail>(ChainRail.new);
   GetIt.I.registerLazySingleton<SidechainWindows>(
     () => SidechainWindows(
       windows: windowProvider,
       showMain: isSubWindow ? null : _showSidechainsTab,
       launch: chainAppsSupported && ownsWindows ? const AppLauncher().launch : null,
       ownChain: chain,
+      rail: isSubWindow ? null : GetIt.I.get<ChainRail>(),
     ),
   );
   if (!hasDesktopWindow) {

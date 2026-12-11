@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
+import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sail_ui/pages/router.gr.dart';
@@ -69,6 +70,47 @@ void main() {
     windows = _Windows();
     mainShown = 0;
     main = SidechainWindows(windows: windows, showMain: () async => mainShown++);
+  });
+
+  test('while the main window shows the rail, a chain opens in the main window and no window opens', () async {
+    final rail = ChainRail()..inUse = true;
+    main = SidechainWindows(windows: windows, showMain: () async => mainShown++, rail: rail);
+
+    await main.open(Thunder());
+
+    expect(rail.chain, Thunder().registryKey);
+    expect(windows.opened, isEmpty);
+  });
+
+  test('a sub-window that opens a chain also selects it in the rail', () async {
+    final rail = ChainRail()..inUse = true;
+    main = SidechainWindows(windows: windows, showMain: () async => mainShown++, rail: rail)..serve();
+
+    await windows.handlers[openSidechainWindowMethod]!(jsonEncode({'chain': BitNames().registryKey}));
+
+    expect(rail.chain, BitNames().registryKey);
+    expect(windows.opened, isEmpty);
+  });
+
+  test('All Sidechains in the main window leaves the chain in the rail and shows L1', () async {
+    final rail = ChainRail()..inUse = true;
+    await rail.show({'chain': Thunder().registryKey});
+    main = SidechainWindows(windows: windows, showMain: () async => mainShown++, rail: rail);
+
+    await main.showSidechains();
+
+    expect(rail.chain, isNull);
+    expect(mainShown, 1);
+  });
+
+  test('while the rail does not show, a chain opens in its own window', () async {
+    final rail = ChainRail();
+    main = SidechainWindows(windows: windows, showMain: () async => mainShown++, rail: rail);
+
+    await main.open(Thunder());
+
+    expect(rail.chain, isNull);
+    expect(windows.opened, hasLength(1));
   });
 
   test('a chain with no window opens one window named after it', () async {

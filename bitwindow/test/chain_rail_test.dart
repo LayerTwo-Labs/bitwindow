@@ -1,0 +1,254 @@
+import 'dart:io';
+
+import 'package:bitwindow/widgets/chain_rail.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
+
+class _Binaries extends ChangeNotifier implements BinaryProvider {
+  final Set<BinaryType> up = {};
+  final Map<BinaryType, String> failed = {};
+
+  @override
+  List<Binary> binaries = [];
+
+  @override
+  bool isConnected(Binary binary) => up.contains(binary.type);
+
+  @override
+  bool isInitializing(Binary binary) => false;
+
+  @override
+  String? startupError(Binary binary) => failed[binary.type];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Binary _installed(Binary base) => base.copyWith(
+  metadata: base.metadata.copyWith(
+    remoteTimestamp: null,
+    downloadedTimestamp: DateTime(2026),
+    binaryPath: File('/tmp/${base.name}'),
+    updateable: true,
+  ),
+);
+
+SailThemeData _theme(SailThemeStyle style) =>
+    SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, style);
+
+void main() {
+  late _Binaries binaries;
+  late ChainRail rail;
+
+  setUp(() async {
+    await GetIt.I.reset();
+    binaries = _Binaries()..binaries = [_installed(Thunder()), _installed(BitNames())];
+    binaries.up.add(BinaryType.BINARY_TYPE_THUNDER);
+    binaries.failed[BinaryType.BINARY_TYPE_BITNAMES] = 'port in use';
+    GetIt.I.registerSingleton<BinaryProvider>(binaries);
+    rail = ChainRail();
+  });
+
+  tearDown(() => GetIt.I.reset());
+
+  Future<void> pumpRail(WidgetTester tester, {bool sidechains = true}) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SailTheme(
+          data: _theme(SailThemeStyle.bitwindowV2),
+          child: Scaffold(
+            body: ChainRailLayout(
+              rail: rail,
+              wallet: const Text('wallet picker'),
+              network: const Text('network picker'),
+              sidechains: sidechains,
+              child: const Center(child: Text('page')),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  double railWidth(WidgetTester tester) => tester.getSize(find.byKey(const ValueKey('chain_rail'))).width;
+
+  Future<TestGesture> hover(WidgetTester tester, [TestGesture? reuse]) async {
+    final mouse = reuse ?? await tester.createGesture(kind: PointerDeviceKind.mouse);
+    if (reuse == null) {
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: const Offset(1100, 450));
+    } else {
+      await mouse.moveTo(const Offset(1100, 450));
+    }
+    await tester.pumpAndSettle();
+    await mouse.moveTo(const Offset(30, 450));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    return mouse;
+  }
+
+  testWidgets('the rail is closed to icons, and the pickers show as icons', (tester) async {
+    await pumpRail(tester);
+
+    expect(railWidth(tester), chainRailClosedWidth);
+    expect(find.text('wallet picker'), findsNothing);
+    expect(find.text('network picker'), findsNothing);
+    expect(find.text('page'), findsOneWidget);
+  });
+
+  testWidgets('the rail opens over the page on hover, and closes when the pointer leaves', (tester) async {
+    await pumpRail(tester);
+    final pageLeft = tester.getTopLeft(find.text('page')).dx;
+
+    final mouse = await hover(tester);
+    expect(railWidth(tester), chainRailOpenWidth);
+    expect(find.text('wallet picker'), findsOneWidget);
+    expect(find.text('network picker'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('page')).dx, pageLeft);
+
+    await mouse.moveTo(const Offset(1100, 450));
+    await tester.pumpAndSettle();
+    expect(railWidth(tester), chainRailClosedWidth);
+  });
+
+  testWidgets('the rail stays open while one of its menus is open', (tester) async {
+    await pumpRail(tester);
+    final mouse = await hover(tester);
+    final openMenus = HoverHold.maybeOf(tester.element(find.byKey(const ValueKey('chain_rail_l1'))))!;
+
+    openMenus.value += 1;
+    await mouse.moveTo(const Offset(1100, 450));
+    await tester.pumpAndSettle();
+    expect(railWidth(tester), chainRailOpenWidth);
+
+    openMenus.value -= 1;
+    await tester.pumpAndSettle();
+    expect(railWidth(tester), chainRailClosedWidth);
+  });
+
+  testWidgets('installed chains are under Your Sidechains, the others under Available Sidechains', (tester) async {
+    await pumpRail(tester);
+
+    final yours = tester.getTopLeft(find.text('Your Sidechains')).dy;
+    final available = tester.getTopLeft(find.text('Available Sidechains')).dy;
+    double rowTop(String key) => tester.getTopLeft(find.byKey(ValueKey('chain_rail_$key'))).dy;
+
+    for (final key in [Thunder().registryKey, BitNames().registryKey]) {
+      expect(rowTop(key), inInclusiveRange(yours, available));
+    }
+    for (final key in [BitAssets().registryKey, Truthcoin().registryKey, ZSide().registryKey]) {
+      expect(rowTop(key), greaterThan(available));
+    }
+    expect(rowTop('l1'), lessThan(yours));
+  });
+
+  testWidgets('a status dot shows a running chain, a chain with a problem, and none on an available chain', (
+    tester,
+  ) async {
+    await pumpRail(tester);
+
+    List<SailStatusTone> tones(String key) => [
+      for (final dot in tester.widgetList<SailStatusDot>(
+        find.descendant(of: find.byKey(ValueKey('chain_rail_$key')), matching: find.byType(SailStatusDot)),
+      ))
+        dot.tone,
+    ];
+
+    expect(tones(Thunder().registryKey).toSet(), {SailStatusTone.success});
+    expect(tones(BitNames().registryKey).toSet(), {SailStatusTone.error});
+    expect(tones(BitAssets().registryKey), isEmpty);
+  });
+
+  testWidgets('a tap on a chain selects it, and a tap on L1 goes back', (tester) async {
+    await pumpRail(tester);
+    final mouse = await hover(tester);
+
+    await tester.tap(find.text('Thunder'));
+    await tester.pumpAndSettle();
+    expect(rail.chain, Thunder().registryKey);
+
+    await hover(tester, mouse);
+    await tester.tap(find.text('L1'));
+    await tester.pumpAndSettle();
+    expect(rail.chain, isNull);
+  });
+
+  testWidgets('a network with no sidechains shows L1 alone', (tester) async {
+    await pumpRail(tester, sidechains: false);
+
+    expect(find.text('Your Sidechains'), findsNothing);
+    expect(find.text('Available Sidechains'), findsNothing);
+    expect(find.byKey(const ValueKey('chain_rail_l1')), findsOneWidget);
+  });
+
+  test('a rail that goes out of use drops its chain, so L1 shows when it comes back', () async {
+    rail.inUse = true;
+    await rail.show({'chain': 'thunder'});
+
+    rail.inUse = false;
+    expect(rail.chain, isNull);
+
+    rail.inUse = true;
+    expect(rail.chain, isNull);
+  });
+
+  test('the rail tells its listeners only when the chain changes', () async {
+    var changes = 0;
+    rail.addListener(() => changes++);
+
+    await rail.show({'chain': 'thunder'});
+    await rail.show({'chain': 'thunder'});
+    rail.showL1();
+    rail.showL1();
+
+    expect(changes, 2);
+    expect(rail.chain, isNull);
+  });
+
+  for (final (style, shown) in [(SailThemeStyle.bitwindowV2, true), (SailThemeStyle.classic, false)]) {
+    testWidgets('the ${style.name} look ${shown ? 'shows' : 'does not show'} the rail on a desktop', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      late bool result;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SailTheme(
+            data: _theme(style),
+            child: Builder(
+              builder: (context) {
+                result = chainRailShown(context);
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+      expect(result, shown);
+    });
+  }
+
+  testWidgets('a phone does not show the rail', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
+    late bool result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SailTheme(
+          data: _theme(SailThemeStyle.bitwindowV2),
+          child: Builder(
+            builder: (context) {
+              result = chainRailShown(context);
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    expect(result, isFalse);
+  });
+}

@@ -42,6 +42,7 @@ enum SailSVGAsset {
   iconTabMeltCast,
 
   layerTwoLabsLogo,
+  ecashLogo,
   meltCastDiagram,
   dividerDot,
 
@@ -299,6 +300,8 @@ extension AsAssetPath on SailSVGAsset {
 
       case SailSVGAsset.layerTwoLabsLogo:
         return 'assets/svgs/layertwolabs.svg';
+      case SailSVGAsset.ecashLogo:
+        return 'assets/svgs/ecash-logo.svg';
       case SailSVGAsset.meltCastDiagram:
         return 'assets/pngs/meltcastdiagram.png';
       case SailSVGAsset.dividerDot:

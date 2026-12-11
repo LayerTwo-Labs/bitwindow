@@ -10,6 +10,8 @@ import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/pages/settings/settings_network.dart';
 import 'package:bitwindow/pages/settings_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
+import 'package:bitwindow/pages/sidechain_host_page.dart';
+import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/accounts_status_balance.dart';
 import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/utils/navigation_registry.dart';
@@ -112,6 +114,15 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
     return i < 0 ? 0 : i;
   }
 
+  final ChainRail _rail = GetIt.I.get<ChainRail>();
+  int? _shownTab;
+
+  /// Shows the L1 tab [id], also while the rail shows a sidechain.
+  void _showTab(int id) {
+    _rail.showL1();
+    _routerKey.currentState?.controller?.setActiveIndex(_tabIndex(id));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -164,7 +175,11 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
     }
 
     final tabs = _routerKey.currentState?.controller;
-    if (tabs != null && mounted && !_homepageProvider.editing && (ModalRoute.isCurrentOf(context) ?? true)) {
+    if (tabs != null &&
+        mounted &&
+        _rail.request == null &&
+        !_homepageProvider.editing &&
+        (ModalRoute.isCurrentOf(context) ?? true)) {
       return handleTabKey(event, tabs);
     }
     return false;
@@ -291,8 +306,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
           label: 'Sidechains',
           category: 'Use Bitcoin',
           onSelected: () {
-            final tabsRouter = _routerKey.currentState?.controller;
-            tabsRouter?.setActiveIndex(_tabIndex(TabIndices.sidechains));
+            _showTab(TabIndices.sidechains);
           },
         ),
 
@@ -335,8 +349,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
         label: 'Options',
         category: 'This Node',
         onSelected: () {
-          final tabsRouter = _routerKey.currentState?.controller;
-          tabsRouter?.setActiveIndex(_tabIndex(TabIndices.settings));
+          _showTab(TabIndices.settings);
         },
       ),
       CommandItem(
@@ -392,7 +405,6 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
   }
 
   void _navigateToFileContext(String filePath, String matchedLine) {
-    final tabsRouter = _routerKey.currentState?.controller;
     final fileName = filePath.split('/').last;
     final target = navigationRegistry[fileName];
 
@@ -400,7 +412,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
       return;
     }
 
-    tabsRouter?.setActiveIndex(_tabIndex(target.tabIndex));
+    _showTab(target.tabIndex);
 
     if (target.sectionIndex != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -467,7 +479,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                     PlatformMenuItem(
                       label: 'Edit Home Page',
                       onSelected: () {
-                        _routerKey.currentState?.controller?.setActiveIndex(_tabIndex(TabIndices.overview));
+                        _showTab(TabIndices.overview);
                         _homepageProvider.startEdit();
                       },
                     ),
@@ -706,8 +718,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                       PlatformMenuItem(
                         label: 'Sidechains',
                         onSelected: () {
-                          final tabsRouter = _routerKey.currentState?.controller;
-                          tabsRouter?.setActiveIndex(_tabIndex(TabIndices.sidechains));
+                          _showTab(TabIndices.sidechains);
                         },
                       ),
                   ],
@@ -831,8 +842,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                     PlatformMenuItem(
                       label: 'Options',
                       onSelected: () {
-                        final tabsRouter = _routerKey.currentState?.controller;
-                        tabsRouter?.setActiveIndex(_tabIndex(TabIndices.settings));
+                        _showTab(TabIndices.settings);
                       },
                     ),
                     PlatformMenuItem(label: 'Command-line options', onSelected: null),
@@ -900,7 +910,17 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                 final theme = SailTheme.of(context);
 
                 final phone = SailStyleValues.phoneLayout(context);
-                final controlsInQuote = !phone && _homepageProvider.widgets.any((w) => w.widgetId == quoteBarWidgetId);
+                final railMode = chainRailShown(context);
+                final tabsRouter = AutoTabsRouter.of(context);
+                _rail.inUse = railMode;
+                if (_shownTab != tabsRouter.activeIndex) {
+                  if (_shownTab != null) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) => _rail.showL1());
+                  }
+                  _shownTab = tabsRouter.activeIndex;
+                }
+                final controlsInQuote =
+                    !phone && !railMode && _homepageProvider.widgets.any((w) => w.widgetId == quoteBarWidgetId);
                 final walletControl = _isWalletSwitching
                     ? Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -920,6 +940,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                           if (GetIt.I.isRegistered<AccountsProvider>()) GetIt.I<AccountsProvider>(),
                         ]),
                         builder: (context, _) => WalletDropdown(
+                          maxWidth: railMode ? double.infinity : 200,
                           summaries: walletMenuSummaries(),
                           moreActions: [
                             WalletMenuAction(
@@ -1012,6 +1033,38 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                     );
                   },
                 );
+                final l1Page = ForkCountdownHeader(
+                  child: Column(
+                    children: [
+                      const NotificationBanner(),
+                      Expanded(
+                        child: NavControls(
+                          wallet: walletControl,
+                          network: networkControl,
+                          inQuoteBar: controlsInQuote,
+                          child: child,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+                if (railMode) {
+                  return SailSelectionArea(
+                    child: SailScaffold(
+                      backgroundColor: theme.colors.background,
+                      body: ChainRailLayout(
+                        rail: _rail,
+                        wallet: walletControl,
+                        network: networkControl,
+                        sidechains: _confProvider.drivechainFeaturesAvailable,
+                        child: ListenableBuilder(
+                          listenable: _rail,
+                          builder: (context, _) => _railContent(context, tabsRouter, l1Page),
+                        ),
+                      ),
+                    ),
+                  );
+                }
                 return SailSelectionArea(
                   child: SailScaffold(
                     backgroundColor: theme.colors.background,
@@ -1030,23 +1083,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                     ),
                     body: Column(
                       children: [
-                        Expanded(
-                          child: ForkCountdownHeader(
-                            child: Column(
-                              children: [
-                                const NotificationBanner(),
-                                Expanded(
-                                  child: NavControls(
-                                    wallet: walletControl,
-                                    network: networkControl,
-                                    inQuoteBar: controlsInQuote,
-                                    child: child,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                        Expanded(child: l1Page),
                         if (!_homepageProvider.editing) const StatusBar(),
                       ],
                     ),
@@ -1057,6 +1094,56 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
           ),
         ),
         const NotificationToastOverlay(),
+      ],
+    );
+  }
+
+  /// [look] at font scale 1, for an app inside this one, whose text the outer scale already scales.
+  static SailAppLook _unscaled(SailAppLook look) =>
+      SailAppLook(theme: look.theme, font: look.font, fontScale: 1, style: look.style);
+
+  /// The page right of the rail: L1 with its tabs, or the view of the selected sidechain.
+  Widget _railContent(BuildContext context, TabsRouter controller, Widget l1Page) {
+    const navEnd = SailRow(
+      spacing: SailStyleValues.padding08,
+      children: [
+        TelegramButton(label: 'Telegram'),
+        NotificationBell(label: 'Notifications'),
+      ],
+    );
+    final request = _rail.request;
+    if (request != null) {
+      return ChainNavEnd(
+        end: navEnd,
+        child: SidechainWindowApp(
+          key: ValueKey('rail_chain_${request['chain']}'),
+          arguments: request,
+          log: GetIt.I.get<Logger>(),
+          look: _unscaled(SailApp.of(context).look),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TopNav(
+          height: SailTheme.of(context).chrome.density.topNavHeight,
+          locked: _homepageProvider.editing,
+          showBell: false,
+          routes: [
+            for (final (i, t) in _navTabs.indexed)
+              if (t.id != TabIndices.sidechains)
+                TopNavRoute(
+                  label: t.nav.label,
+                  icon: t.nav.icon,
+                  optionalKey: i,
+                  onTap: () => controller.setActiveIndex(i),
+                ),
+          ],
+          endWidget: navEnd,
+        ),
+        Expanded(child: l1Page),
+        if (!_homepageProvider.editing) const StatusBar(),
       ],
     );
   }

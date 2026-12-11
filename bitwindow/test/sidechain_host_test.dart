@@ -10,6 +10,7 @@ import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
+import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -375,6 +376,39 @@ void main() {
       unawaited(GetIt.I.get<ChainNavigator>().push(SidechainConfEditorRoute()));
       await tester.pumpAndSettle();
       expect(find.text('conf editor'), findsOneWidget);
+    });
+
+    testWidgets('a chain in the rail of the main window opens tabs and pages in its view, and pops them', (
+      tester,
+    ) async {
+      windows.rail = ChainRail()..inUse = true;
+      await windows.rail!.show({'chain': 'thunder'});
+      GetIt.I.get<HostedChains>().dispose();
+      GetIt.I.unregister<HostedChains>();
+      GetIt.I.registerSingleton<HostedChains>(
+        HostedChains(
+          binaries: GetIt.I.get<BinaryProvider>(),
+          modules: const [],
+          applicationDir: appDir,
+          log: GetIt.I.get<Logger>(),
+          navigatorFor: (module) => ChainWindowNavigator(module.chain),
+          chainEvents: false,
+        ),
+      );
+      await pumpWindow(tester);
+
+      await GetIt.I.get<ChainNavigator>().openTab(const ConsoleTabRoute());
+      await tester.pumpAndSettle();
+      expect(find.text('page ${ConsoleTabRoute.name}'), findsOneWidget);
+
+      unawaited(GetIt.I.get<ChainNavigator>().push(SidechainConfEditorRoute()));
+      await tester.pumpAndSettle();
+      expect(find.text('conf editor'), findsOneWidget);
+
+      await GetIt.I.get<ChainNavigator>().pop();
+      await tester.pumpAndSettle();
+      expect(find.text('conf editor'), findsNothing);
+      expect(windows.opened, isEmpty);
     });
 
     testWidgets('a closed window drops the view scope, and a running chain keeps its session', (tester) async {

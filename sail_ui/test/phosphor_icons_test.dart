@@ -39,6 +39,7 @@ const _art = {
   SailSVGAsset.iconTabBmm,
   SailSVGAsset.iconTabMeltCast,
   SailSVGAsset.layerTwoLabsLogo,
+  SailSVGAsset.ecashLogo,
   SailSVGAsset.meltCastDiagram,
   SailSVGAsset.dividerDot,
 };

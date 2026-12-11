@@ -44,6 +44,9 @@ class WalletDropdown extends StatelessWidget {
   /// The actions after "Create new wallet" while a wallet exists.
   final List<WalletMenuAction> moreActions;
 
+  /// The widest the trigger grows. Infinity fills the parent.
+  final double maxWidth;
+
   const WalletDropdown({
     super.key,
     required this.currentWallet,
@@ -55,6 +58,7 @@ class WalletDropdown extends StatelessWidget {
     this.noWalletActions,
     this.summaries,
     this.moreActions = const [],
+    this.maxWidth = 200,
   });
 
   @override
@@ -69,7 +73,7 @@ class WalletDropdown extends StatelessWidget {
     }
 
     return SizedBox(
-      width: 200,
+      width: maxWidth,
       child: SailDropdownButton<String>(
         key: ValueKey(
           'wallet_dropdown_${currentWallet?.id}_${currentWallet?.gradient.backgroundSvg}',
@@ -140,7 +144,7 @@ extension on WalletDropdown {
   ) {
     final theme = SailTheme.of(context);
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 200),
+      constraints: BoxConstraints(maxWidth: maxWidth),
       child: SailDropdownButton<String>(
         key: ValueKey('wallet_dropdown_${currentWallet?.id}_${currentWallet?.gradient.backgroundSvg}'),
         value: currentWallet?.id,
