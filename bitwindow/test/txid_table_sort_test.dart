@@ -18,10 +18,32 @@ void main() {
 
   Future<void> pumpTable(WidgetTester tester) async {
     await tester.pumpSailPage(
-      SizedBox(height: 300, child: TXIDTransactionTable(transactions: _txids)),
+      SizedBox(
+        height: 300,
+        child: TXIDTransactionTable(transactions: _txids, count: _txids.length),
+      ),
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a block with a count but no IDs says the index gives no IDs', (tester) async {
+    await tester.pumpSailPage(
+      const SizedBox(height: 300, child: TXIDTransactionTable(transactions: [], count: 3)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('The hosted index lists 3 transactions in this block, but not their IDs'), findsOneWidget);
+    expect(find.text('No transactions in block'), findsNothing);
+  });
+
+  testWidgets('a block with no transactions says so', (tester) async {
+    await tester.pumpSailPage(
+      const SizedBox(height: 300, child: TXIDTransactionTable(transactions: [], count: 0)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No transactions in block'), findsOneWidget);
+  });
 
   testWidgets('shows the txids in block order at first', (tester) async {
     await pumpTable(tester);

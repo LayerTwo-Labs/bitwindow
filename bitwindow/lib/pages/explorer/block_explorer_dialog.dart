@@ -222,6 +222,7 @@ class BlockExplorerDialog extends StatelessWidget {
                   height: 300,
                   child: TXIDTransactionTable(
                     transactions: block.txids,
+                    count: block.txCount,
                     onTransactionSelected: (txid) =>
                         showLoadTransactionDialog(context, txid: txid, blockHash: block.hash),
                   ),
@@ -418,13 +419,22 @@ class BlockTransaction {
   });
 }
 
+/// The text of a block transaction table with no rows.
+String txidTableEmptyText(int count) => count > 0
+    ? 'The hosted index lists $count ${count == 1 ? 'transaction' : 'transactions'} in this block, but not their IDs'
+    : 'No transactions in block';
+
 class TXIDTransactionTable extends StatefulWidget {
   final List<String> transactions;
+
+  /// The transaction count of the block. A hosted index gives the count without the IDs.
+  final int count;
   final void Function(String txid)? onTransactionSelected;
 
   const TXIDTransactionTable({
     super.key,
     required this.transactions,
+    required this.count,
     this.onTransactionSelected,
   });
 
@@ -484,7 +494,7 @@ class _TXIDTransactionTableState extends State<TXIDTransactionTable> {
           SailTableCell(value: widget.transactions[sortedIndexes[index]]),
         ],
         rowCount: widget.transactions.length,
-        emptyPlaceholder: 'No transactions in block',
+        emptyPlaceholder: txidTableEmptyText(widget.count),
         sortColumnIndex: sortColumn == null ? null : columns.indexOf(sortColumn!),
         sortAscending: sortAscending,
         onSort: (columnIndex, ascending) => setState(() {
@@ -1205,6 +1215,7 @@ class _BlockDetailsPanel extends StatelessWidget {
             height: 300,
             child: TXIDTransactionTable(
               transactions: block.txids,
+              count: block.txCount,
               onTransactionSelected: (txid) => showLoadTransactionDialog(context, txid: txid, blockHash: block.hash),
             ),
           ),

@@ -493,6 +493,7 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
                       child: SelectionContainer.disabled(
                         child: TXIDTransactionTable(
                           transactions: hopTxids,
+                          count: hopTxids.length,
                           onTransactionSelected: (txid) => _showTransactionDetails(context, txid),
                         ),
                       ),
