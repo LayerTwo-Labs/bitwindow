@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"testing"
 )
 
 const (
@@ -20,6 +21,18 @@ const (
 	// sidechain, under 65536.
 	MaxPortOffset = 7500
 )
+
+// testEnvMark marks a process whose install a test set.
+const testEnvMark = "BITWINDOW_TEST_INSTANCE"
+
+// A test binary never takes the install of the shell that runs it; its children keep what the test set.
+func init() {
+	if testing.Testing() && os.Getenv(testEnvMark) == "" {
+		_ = os.Unsetenv(HomeEnv)
+		_ = os.Unsetenv(PortOffsetEnv)
+		_ = os.Setenv(testEnvMark, "1")
+	}
+}
 
 // Home returns BITWINDOW_HOME, or "" when it is not set.
 func Home() string {
