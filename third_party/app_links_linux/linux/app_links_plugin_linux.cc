@@ -93,7 +93,8 @@ static gboolean command_line_hook(GSignalInvocationHint* hint,
   gint argc = 0;
   g_auto(GStrv) argv =
       g_application_command_line_get_arguments(command_line, &argc);
-  if (argc > 1 && argv[1][0] != '\0') {
+  // A flag is no link.
+  if (argc > 1 && argv[1][0] != '\0' && argv[1][0] != '-') {
     handle_link(self, argv[1]);
   }
 

@@ -69,6 +69,25 @@ void main() {
     expect(await made.pidFileManager.readPidFile(binary), isNull);
   });
 
+  test('the death of an adopted process keeps the pid file of a newer process', () async {
+    final made = manager();
+    final binary = BitWindow();
+    await made.pidFileManager.writePidFile(binary, _deadPid);
+
+    final died = Completer<void>();
+    made.addListener(() {
+      if (!made.isRunning(binary) && !died.isCompleted) {
+        died.complete();
+      }
+    });
+
+    made.adopt(binary, _deadPid);
+    await made.pidFileManager.writePidFile(binary, pid);
+    await died.future.timeout(const Duration(seconds: 10));
+
+    expect(await made.pidFileManager.readPidFile(binary), pid);
+  });
+
   test('a live adopted process stays registered', () async {
     final made = manager();
     // The poll reads the process name, so the daemon here is a real process.

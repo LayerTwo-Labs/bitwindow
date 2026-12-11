@@ -6,6 +6,7 @@ import 'package:bitwindow/main.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -130,7 +131,10 @@ void main() {
     final polls = <Duration>[];
 
     await runZoned(
-      () => init(jsonEncode({'application_dir': dir.path, 'log_file': '${dir.path}/bitwindow.log'})),
+      () => init(
+        jsonEncode({'application_dir': dir.path, 'log_file': '${dir.path}/bitwindow.log'}),
+        kind: EngineKind.subWindow,
+      ),
       zoneSpecification: ZoneSpecification(
         createPeriodicTimer: (self, parent, zone, period, f) {
           polls.add(period);
