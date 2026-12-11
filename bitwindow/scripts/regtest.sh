@@ -10,7 +10,8 @@ Usage: scripts/regtest.sh <command> [args]
   start              Start `just run` on regtest in its own process group.
   stop               Stop the app and every daemon it started.
   status             Show the process group, the ports and the block height.
-  reset              Stop, then delete the wallet and the regtest chain. Keeps the binaries.
+  reset              Stop, then delete the wallet and the regtest chain (and, in an isolated
+                     BITWINDOW_HOME, the sidechains' data). Keeps the binaries.
   save <name>        Stop, then save the full regtest state as <name>.
   restore <name>     Stop, then replace the regtest state with <name>.
   snapshots          List the saved states.
@@ -58,6 +59,16 @@ external_state=(
     "$enforcer_dir/validator/regtest"
     "$enforcer_dir/wallet/regtest"
 )
+
+# An isolated home holds only this instance, so its sidechain datadirs (not split by network) go too.
+if [[ "$home" != "$HOME" ]]; then
+    case "$(uname -s)" in
+        Darwin*) sidechain_dirs=(Thunder "Big Block Covenant") ;;
+        *)       sidechain_dirs=(thunder ../../.bbc) ;;
+    esac
+    sidechain_dirs+=(plain_bitnames plain_bitassets truthcoin_dc photon coinshift thunder-orchard sidepot)
+    for dir in "${sidechain_dirs[@]}"; do external_state+=("$app_support/$dir"); done
+fi
 
 app_ports=($((30301 + offset)) $((30400 + offset)))
 drivechaind_port=$((30400 + offset))
