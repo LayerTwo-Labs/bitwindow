@@ -21,6 +21,11 @@ const depositWatchTickInterval = 60 * time.Second
 // wrong stamp.
 const depositMissingPasses = 2
 
+// depositCreditedSweepPasses is how often, in passes, the engine re-reads the
+// credited deposits. A wiped or reorged chain can strand one, but each read
+// costs the chain source a request, so it is not every pass.
+const depositCreditedSweepPasses = 10
+
 // DepositStore is the part of the wallet service this engine reads and stamps.
 type DepositStore interface {
 	SidechainDeposits(ctx context.Context, slot uint32, walletID string) ([]wallet.SidechainDeposit, error)
@@ -35,9 +40,9 @@ type ChainForWallet interface {
 	Backend() wallet.Backend
 }
 
-// DepositWatchEngine stamps a deposit the network stopped holding. A deposit
-// that loses the race for the treasury output never confirms and never gets
-// credited, so without this it counts as pending for ever.
+// DepositWatchEngine stamps a deposit the network stopped holding: one that
+// lost the race for the treasury output, or a credited one whose chain was
+// wiped or reorged away. Without this it shows as unconfirmed for ever.
 type DepositWatchEngine struct {
 	log    zerolog.Logger
 	store  DepositStore
@@ -48,6 +53,11 @@ type DepositWatchEngine struct {
 	// missing counts the consecutive passes that found each deposit gone. A
 	// restart clears it, which only costs one more pass.
 	missing map[string]int
+	// unsure holds the credited deposits whose last read proved nothing, so the
+	// next pass reads them again rather than waiting for the next sweep.
+	unsure map[string]bool
+	// passes counts the passes since the last sweep of the credited deposits.
+	passes int
 }
 
 func NewDepositWatchEngine(
@@ -60,6 +70,7 @@ func NewDepositWatchEngine(
 		slots:   slots,
 		wake:    make(chan struct{}, 1),
 		missing: map[string]int{},
+		unsure:  map[string]bool{},
 	}
 }
 
@@ -84,11 +95,14 @@ func (e *DepositWatchEngine) Run(ctx context.Context) error {
 			return ctx.Err()
 		case <-ticker.C:
 		case <-e.wake:
+			e.passes = 0
 		}
 	}
 }
 
 func (e *DepositWatchEngine) tick(ctx context.Context) {
+	sweep := e.passes%depositCreditedSweepPasses == 0
+	e.passes++
 	for _, slot := range e.slots() {
 		deposits, err := e.store.SidechainDeposits(ctx, slot, "")
 		if err != nil {
@@ -96,17 +110,24 @@ func (e *DepositWatchEngine) tick(ctx context.Context) {
 			continue
 		}
 		for _, d := range deposits {
-			if !d.CreditedAt.IsZero() {
+			// A credited deposit waits for a sweep, unless a pass already found it
+			// gone or could not read it.
+			if !d.CreditedAt.IsZero() && !sweep && e.missing[d.Txid] == 0 && !e.unsure[d.Txid] {
 				continue
 			}
-			e.judge(ctx, d)
+			if e.judge(ctx, d) {
+				delete(e.unsure, d.Txid)
+			} else if !d.CreditedAt.IsZero() {
+				e.unsure[d.Txid] = true
+			}
 		}
 	}
 }
 
-// judge stamps or clears one deposit. A source that cannot answer leaves the
-// deposit alone: a wrong stamp tells the user to send money twice.
-func (e *DepositWatchEngine) judge(ctx context.Context, d wallet.SidechainDeposit) {
+// judge stamps or clears one deposit, and reports whether a source answered. A
+// source that cannot answer leaves the deposit alone: a wrong stamp tells the
+// user to send money twice.
+func (e *DepositWatchEngine) judge(ctx context.Context, d wallet.SidechainDeposit) bool {
 	// Ask the wallet that made the deposit first. It knows its own transaction
 	// whatever the node indexes, and Core reports a conflicted one directly.
 	// A generic chain read cannot do that without a synced txindex.
@@ -117,21 +138,21 @@ func (e *DepositWatchEngine) judge(ctx context.Context, d wallet.SidechainDeposi
 		// Nothing to read from, so fall through too.
 	case tx.Confirmations < 0:
 		e.stamp(ctx, d, "the wallet reports the deposit as conflicted")
-		return
+		return true
 	default:
 		// The deposit is confirmed, or unconfirmed and still the wallet's own. A
 		// mempool that evicts an unconfirmed wallet transaction does not kill
 		// it: the wallet rebroadcasts it and a miner can still take it. The
 		// conflict above is the only wallet answer that ends a deposit.
 		e.revive(ctx, d)
-		return
+		return true
 	}
 
 	chain := e.chains.ChainForWallet(d.WalletID)
 	_, txErr := chain.GetRawTransaction(ctx, d.Txid)
 	if txErr == nil {
 		e.revive(ctx, d)
-		return
+		return true
 	}
 
 	// Only an answer of "no such transaction" proves the deposit is gone. A
@@ -139,13 +160,14 @@ func (e *DepositWatchEngine) judge(ctx context.Context, d wallet.SidechainDeposi
 	// asks the user to send the money a second time.
 	if !errors.Is(txErr, wallet.ErrTxNotFound) {
 		delete(e.missing, d.Txid)
-		return
+		return false
 	}
 	e.missing[d.Txid]++
 	if e.missing[d.Txid] < depositMissingPasses {
-		return
+		return true
 	}
 	e.stamp(ctx, d, "the network dropped the deposit, so it can never confirm")
+	return true
 }
 
 // revive clears a stamp the deposit outlived, and the count behind it.
@@ -163,6 +185,8 @@ func (e *DepositWatchEngine) revive(ctx context.Context, d wallet.SidechainDepos
 
 // stamp records a deposit the network no longer carries.
 func (e *DepositWatchEngine) stamp(ctx context.Context, d wallet.SidechainDeposit, why string) {
+	// The count has done its job; a stamped credited deposit goes back to the sweep.
+	delete(e.missing, d.Txid)
 	if !d.DroppedAt.IsZero() {
 		return
 	}

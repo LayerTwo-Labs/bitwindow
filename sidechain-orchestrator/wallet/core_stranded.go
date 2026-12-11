@@ -122,7 +122,11 @@ func (p *CoreBackend) ReleaseStranded(ctx context.Context, retiredLockTimes []ui
 // chainSynced reports whether Core holds every block of the best header, so a
 // transaction with no confirmation is not in a block Core still has to read.
 func (p *CoreBackend) chainSynced(ctx context.Context) (bool, error) {
-	raw, err := p.rpc.GetBlockchainInfo(ctx)
+	return p.rpc.chainSynced(ctx)
+}
+
+func (c *CoreRPCClient) chainSynced(ctx context.Context) (bool, error) {
+	raw, err := c.GetBlockchainInfo(ctx)
 	if err != nil {
 		return false, err
 	}
