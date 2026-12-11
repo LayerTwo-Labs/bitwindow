@@ -1113,8 +1113,24 @@ class CoinNewsTable extends StatelessWidget {
   }
 }
 
-/// Opens [news] in the Coin News window.
+/// Opens [news] in a Coin News dialog in the modern look, and in the Coin News window in the classic look.
 void showCoinNewsArticle(BuildContext context, CoinNews news) {
+  if (SailTheme.of(context).style == SailThemeStyle.bitwindowV2) {
+    unawaited(
+      showSailDialog<void>(
+        context: context,
+        builder: (context) => SailDialog(
+          key: const Key('coin_news_dialog'),
+          title: 'Coin News',
+          withCloseButton: true,
+          maxWidth: 960,
+          maxHeight: 760,
+          child: SizedBox(height: 640, child: CoinNewsWindow(story: storyKey(news))),
+        ),
+      ),
+    );
+    return;
+  }
   unawaited(GetIt.I.get<WindowProvider>().open(SubWindowTypes.coinNews, arguments: {'story': storyKey(news)}));
 }
 

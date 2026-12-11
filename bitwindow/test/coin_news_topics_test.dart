@@ -1,3 +1,4 @@
+import 'package:bitwindow/widgets/coinnews_window.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/widgets/chain_activity.dart';
@@ -132,6 +133,18 @@ void main() {
         textDirection: TextDirection.ltr,
       )..layout();
       expect(tester.getSize(find.text(headline)).width, greaterThanOrEqualTo(painter.width));
+    });
+
+    testWidgets('modern opens a story in a dialog on the page', (tester) async {
+      await pumpNews(tester, SailThemeStyle.bitwindowV2);
+
+      await tester.tap(find.text('Story from the US'));
+      await tester.pumpAndSettle();
+
+      final dialog = find.byKey(const Key('coin_news_dialog'));
+      expect(dialog, findsOneWidget);
+      expect(find.descendant(of: dialog, matching: find.byType(CoinNewsStoryPage)), findsOneWidget);
+      expect(find.descendant(of: dialog, matching: find.text('Story from the US')), findsWidgets);
     });
 
     testWidgets('modern hides a topic that the user deselects', (tester) async {
