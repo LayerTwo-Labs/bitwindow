@@ -60,7 +60,10 @@ class TruthcoinModule extends SidechainModule {
       getIt.registerSingleton<PriceHistoryProvider>(priceHistory, dispose: (provider) => provider.dispose());
     }
     if (!getIt.isRegistered<VotingProvider>()) {
-      getIt.registerLazySingleton<VotingProvider>(() => VotingProvider(), dispose: (provider) => provider.dispose());
+      // Created at startup, so a sealed ballot is revealed on any tab.
+      final voting = VotingProvider.inDirectory(applicationDir);
+      await voting.start();
+      getIt.registerSingleton<VotingProvider>(voting, dispose: (provider) => provider.dispose());
     }
   }
 
@@ -121,6 +124,7 @@ class TruthcoinModule extends SidechainModule {
     ShellTab(label: 'Markets', route: MarketsTabRoute()),
     ShellTab(label: 'Portfolio', route: PortfolioRoute()),
     ShellTab(label: 'Voting', route: VotingDashboardRoute()),
+    ShellTab(label: 'Channels', route: ChannelsRoute()),
   ];
 
   @override
@@ -135,5 +139,6 @@ class TruthcoinModule extends SidechainModule {
     ),
     AutoRoute(page: PortfolioRoute.page),
     AutoRoute(page: VotingDashboardRoute.page),
+    AutoRoute(page: ChannelsRoute.page),
   ];
 }

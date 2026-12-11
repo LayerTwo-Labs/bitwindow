@@ -4,6 +4,7 @@ import 'package:sail_ui/shell/shell.dart';
 import 'package:truthcoin/pages/market_creation_page.dart';
 import 'package:truthcoin/pages/market_detail_page.dart';
 import 'package:truthcoin/pages/market_explorer_page.dart';
+import 'package:truthcoin/pages/tabs/channels_page.dart';
 import 'package:truthcoin/pages/tabs/markets_tab_page.dart';
 import 'package:truthcoin/pages/tabs/portfolio_page.dart';
 import 'package:truthcoin/pages/voting_dashboard_page.dart';

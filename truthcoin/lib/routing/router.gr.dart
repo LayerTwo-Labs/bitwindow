@@ -11,6 +11,22 @@
 part of 'router.dart';
 
 /// generated route for
+/// [ChannelsPage]
+class ChannelsRoute extends PageRouteInfo<void> {
+  const ChannelsRoute({List<PageRouteInfo>? children})
+    : super(ChannelsRoute.name, initialChildren: children);
+
+  static const String name = 'ChannelsRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const ChannelsPage();
+    },
+  );
+}
+
+/// generated route for
 /// [MarketCreationPage]
 class MarketCreationRoute extends PageRouteInfo<void> {
   const MarketCreationRoute({List<PageRouteInfo>? children})
