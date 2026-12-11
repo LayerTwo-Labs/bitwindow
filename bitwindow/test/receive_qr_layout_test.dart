@@ -7,6 +7,7 @@ import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/widgets/burn_ecx_card.dart';
 import 'package:bitwindow/widgets/claim_ecx_card.dart';
+import 'package:bitwindow/widgets/regtest_wallet_warning.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -94,7 +95,7 @@ class _FakeWalletReader extends ChangeNotifier implements WalletReaderProvider {
   String? activeWalletId = 'wallet-1';
 
   @override
-  WalletData? get activeWallet => null;
+  WalletData? activeWallet;
 
   @override
   bool get isWalletLocked => false;
@@ -146,6 +147,7 @@ Future<void> _pumpReceiveTab(
   WidgetTester tester, {
   List<wmpb.AddressType> addressTypes = const [wmpb.AddressType.ADDRESS_TYPE_SEGWIT],
   _FakeConf? conf,
+  WalletData? activeWallet,
   String address = _address,
   String derivationPath = _derivationPath,
 }) async {
@@ -157,7 +159,7 @@ Future<void> _pumpReceiveTab(
   GetIt.I.registerSingleton<AddressBookProvider>(_FakeAddressBook());
   GetIt.I.registerSingleton<HDWalletProvider>(_FakeHDWallet());
   GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions(addressTypes, address, derivationPath));
-  GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
+  GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader()..activeWallet = activeWallet);
   GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
   GetIt.I.registerSingleton<BitcoinConfProvider>(conf ?? _FakeConf());
 
@@ -291,6 +293,33 @@ void main() {
 
     expect(_addressEditable().maxLines, isNull);
     expect(tester.getTopLeft(_qr()).dx, greaterThanOrEqualTo(tester.getTopRight(_addressField()).dx));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the phone layout warns about the regtest wallet on mainnet', (tester) async {
+    SailStyleValues.phoneLayoutOverride = true;
+    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
+    await _pumpReceiveTab(
+      tester,
+      conf: _FakeConf()..changeNetwork(BitcoinNetwork.BITCOIN_NETWORK_MAINNET, 'mainnet'),
+      activeWallet: WalletData(
+        version: 1,
+        master: MasterWallet(mnemonic: '', seedHex: '', masterKey: '', chainCode: ''),
+        l1: L1Wallet(mnemonic: ''),
+        sidechains: const [],
+        id: 'wallet-1',
+        name: regtestWalletName,
+        gradient: WalletGradient.fromWalletId('wallet-1'),
+        createdAt: DateTime(2026),
+        walletType: BinaryType.BINARY_TYPE_ENFORCER,
+      ),
+    );
+    await tester.usePhoneSize();
+    await tester.pump();
+
+    final warning = find.descendant(of: find.byType(RegtestWalletWarning), matching: find.byType(SailInfoBox));
+    expect(warning, findsOneWidget);
+    expect(tester.getBottomLeft(warning).dy, lessThanOrEqualTo(tester.getTopLeft(_addressCard()).dy));
     expect(tester.takeException(), isNull);
   });
 
