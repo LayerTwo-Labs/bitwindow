@@ -45,8 +45,7 @@ func (s *Service) ImportWalletBackup(walletJSON, encryptionJSON []byte, password
 		return BackupImport{}, errors.New("the backup holds no wallet")
 	}
 
-	before := s.wallets
-	beforeActive, beforeStarter := s.activeWalletID, s.starterWalletID
+	before := s.stateLocked()
 	wallets := append([]WalletData(nil), s.wallets...)
 	result := BackupImport{SameKeys: map[string]string{}}
 	for _, w := range backup.Wallets {
@@ -81,8 +80,7 @@ func (s *Service) ImportWalletBackup(walletJSON, encryptionJSON []byte, password
 	if err == nil {
 		err = s.saveWalletFile()
 	}
-	if err != nil {
-		s.wallets, s.activeWalletID, s.starterWalletID = before, beforeActive, beforeStarter
+	if err := s.revertOnErrLocked(before, err); err != nil {
 		return BackupImport{}, fmt.Errorf("add the wallets of the backup: %w", err)
 	}
 	s.log.Info().Int("added", len(result.Added)).Int("same_keys", len(result.SameKeys)).Int("in_backup", len(backup.Wallets)).Msg("added the wallets of a backup")
