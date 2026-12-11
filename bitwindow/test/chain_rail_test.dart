@@ -34,6 +34,9 @@ class _Binaries extends ChangeNotifier implements BinaryProvider {
   @override
   String? startupError(Binary binary) => failed[binary.type];
 
+  @override
+  String? orchestratorName(Binary binary) => binary.name.toLowerCase();
+
   final List<String> calls = [];
 
   @override
@@ -57,6 +60,14 @@ Binary _installed(Binary base) => base.copyWith(
 
 SailThemeData _theme(SailThemeStyle style) =>
     SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, style);
+
+class _Backend extends ChangeNotifier implements BackendStateProvider {
+  @override
+  Map<String, BinaryStatusMsg> binaries = {};
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   late _Binaries binaries;
@@ -269,6 +280,19 @@ void main() {
 
   Finder busy(Sidechain chain) => find.byKey(ValueKey('chain_rail_busy_${chain.registryKey}'));
   Finder run(Sidechain chain) => find.byKey(ValueKey('chain_rail_run_${chain.registryKey}'));
+
+  testWidgets('a chain with no build for the network has no run button', (tester) async {
+    binaries.failed.clear();
+    final backend = _Backend()
+      ..binaries['bitnames'] = BinaryStatusMsg(name: 'bitnames', unavailable: 'BitNames has no build for eCash yet.');
+    GetIt.I.registerSingleton<BackendStateProvider>(backend);
+    await pumpRail(tester);
+    await hover(tester);
+
+    expect(run(BitNames()), findsNothing);
+    expect(run(Thunder()), findsOneWidget);
+    expect(tones(tester, BitNames().registryKey).toSet(), {SailStatusTone.neutral});
+  });
 
   testWidgets('a chain that starts shows a spinner and a warning dot', (tester) async {
     binaries.failed.clear();

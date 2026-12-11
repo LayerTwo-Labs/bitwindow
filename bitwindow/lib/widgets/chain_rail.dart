@@ -225,7 +225,7 @@ class _RailBody extends StatelessWidget {
         muted: muted,
         tone: status?.tone,
         toneMessage: status == null ? null : chainStatusText(status),
-        action: status == null
+        action: status == null || !sidechainStartable(binary)
             ? null
             : ChainRunButton(
                 module: module,
