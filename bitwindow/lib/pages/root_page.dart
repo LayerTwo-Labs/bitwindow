@@ -7,6 +7,7 @@ import 'package:sail_ui/shell/shell.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
+import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/pages/settings/settings_network.dart';
 import 'package:bitwindow/pages/settings_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
@@ -393,7 +394,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
           CommandItem(
             label: shellTabLabels(module)[n],
             category: module.appName,
-            onSelected: () => HostChainNavigator(module.chain).openTab(tab),
+            onSelected: () => ChainWindowNavigator(module.chain).openTab(tab),
           ),
 
       // Help

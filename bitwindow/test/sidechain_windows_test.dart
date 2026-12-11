@@ -1,0 +1,147 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:bitwindow/sidechains/sidechain_window.dart';
+import 'package:desktop_multi_window/desktop_multi_window.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sail_ui/pages/router.gr.dart';
+import 'package:sail_ui/sail_ui.dart';
+
+class _Controller extends Fake implements WindowController {
+  int shows = 0;
+  final invoked = <(String, dynamic)>[];
+
+  @override
+  Future<void> show() async => shows++;
+
+  @override
+  Future<T?> invokeMethod<T>(String method, [dynamic arguments]) async {
+    invoked.add((method, arguments));
+    return null;
+  }
+}
+
+/// Records the windows that open, and the calls to the main window.
+class _Windows extends Fake implements WindowProvider {
+  final live = <WindowInfo>[];
+  final opened = <(SailWindow, Map<String, dynamic>)>[];
+  final toMain = <(String, dynamic)>[];
+  final handlers = <String, Future<dynamic> Function(dynamic)>{};
+
+  WindowInfo add(String chain) {
+    final info = WindowInfo(
+      id: '${live.length + 1}',
+      windowType: SailWindow(identifier: sidechainWindowId, name: chain),
+      controller: _Controller(),
+      createdAt: DateTime(2026),
+      arguments: {'chain': chain},
+    );
+    live.add(info);
+    return info;
+  }
+
+  @override
+  Future<List<WindowInfo>> openWindows() async => live;
+
+  @override
+  Future<WindowInfo?> open(SailWindow windowType, {Map<String, dynamic> arguments = const {}}) async {
+    opened.add((windowType, arguments));
+    return null;
+  }
+
+  @override
+  Future<dynamic> sendMessageToMain(String method, dynamic arguments) async => toMain.add((method, arguments));
+
+  @override
+  void onMethod(String method, Future<dynamic> Function(dynamic arguments) handler) => handlers[method] = handler;
+}
+
+void main() {
+  late _Windows windows;
+  late int mainShown;
+  late SidechainWindows main;
+
+  setUp(() {
+    windows = _Windows();
+    mainShown = 0;
+    main = SidechainWindows(windows: windows, showMain: () async => mainShown++);
+  });
+
+  test('a chain with no window opens one window named after it', () async {
+    await main.open(Thunder());
+
+    expect(windows.opened, hasLength(1));
+    final (window, arguments) = windows.opened.single;
+    expect(window.identifier, sidechainWindowId);
+    expect(window.name, 'Thunder');
+    expect(arguments, {'chain': 'thunder'});
+  });
+
+  test('a chain with a window shows that window and opens no other', () async {
+    final thunder = windows.add('thunder');
+    await main.open(Thunder());
+
+    expect(windows.opened, isEmpty);
+    expect((thunder.controller as _Controller).shows, 1);
+    expect((thunder.controller as _Controller).invoked, isEmpty, reason: 'no tab asked for');
+  });
+
+  test('a tab for an open window goes to that window', () async {
+    final thunder = windows.add('thunder');
+    await main.open(Thunder(), tab: const ConsoleTabRoute());
+
+    final (method, arguments) = (thunder.controller as _Controller).invoked.single;
+    expect(method, showSidechainRouteMethod);
+    final request = jsonDecode(arguments as String) as Map<String, dynamic>;
+    expect(request['chain'], 'thunder');
+    expect((request['tab'] as Map<String, dynamic>)['name'], ConsoleTabRoute.name);
+  });
+
+  test('the window of one chain does not stand in for another', () async {
+    windows.add('thunder');
+    await main.open(CoinShift());
+
+    expect(windows.opened.single.$2, {'chain': 'coinshift'});
+  });
+
+  test('a sub-window asks the main window, which opens the window', () async {
+    final sub = SidechainWindows(windows: _Windows());
+    final subWindows = sub.windows as _Windows;
+    await sub.open(Thunder(), tab: const ConsoleTabRoute());
+    await sub.showSidechains();
+
+    expect(subWindows.opened, isEmpty);
+    expect([for (final (method, _) in subWindows.toMain) method], [openSidechainWindowMethod, showSidechainsMethod]);
+
+    main.serve();
+    await windows.handlers[openSidechainWindowMethod]!(subWindows.toMain.first.$2);
+    expect(windows.opened.single.$1.name, 'Thunder');
+    expect((windows.opened.single.$2['tab'] as Map<String, dynamic>)['name'], ConsoleTabRoute.name);
+
+    await windows.handlers[showSidechainsMethod]!(null);
+    expect(mainShown, 1);
+  });
+
+  test('a binary with no chain view has no window', () async {
+    await expectLater(main.open(BitcoinCore()), throwsStateError);
+    expect(windows.opened, isEmpty);
+  });
+
+  test('the open windows leave out the ones the OS closed', () async {
+    final provider = await WindowProvider.newInstance(File('/tmp/none.log'), Directory.systemTemp);
+    provider.desktopWindows = true;
+    provider.liveWindowIds = () async => {'2'};
+    for (final id in ['1', '2']) {
+      provider.windows.add(
+        WindowInfo(
+          id: id,
+          windowType: SailWindow(identifier: sidechainWindowId, name: id),
+          controller: _Controller(),
+          createdAt: DateTime(2026),
+        ),
+      );
+    }
+
+    expect([for (final w in await provider.openWindows()) w.id], ['2']);
+  });
+}

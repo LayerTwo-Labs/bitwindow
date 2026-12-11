@@ -8,11 +8,10 @@ import 'package:bitwindow/log_window.dart';
 import 'package:bitwindow/utils/deposit_fee.dart';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/sidechain_activation_management_page.dart';
-import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/routing/router.dart';
-import 'package:bitwindow/sidechains/hosted_modules.dart';
+import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/widgets/fast_withdrawal_tab.dart';
 import 'package:bitwindow/widgets/network_unavailable_body.dart';
 import 'package:bitwindow/widgets/starters_tab.dart';
@@ -425,21 +424,6 @@ class SidechainsList extends ViewModelWidget<SidechainsViewModel> {
                 SizedBox(width: 200, child: search),
                 const SizedBox(width: SailStyleValues.padding12),
                 addRemove,
-                const SizedBox(width: SailStyleValues.padding12),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SailText.secondary12('Open sidechains'),
-                    const SizedBox(height: SailStyleValues.padding04),
-                    SailSegments(
-                      key: const ValueKey('open_sidechains_toggle'),
-                      labels: const ['In BitWindow', 'In a separate window'],
-                      activeIndex: viewModel.openInWindow ? 1 : 0,
-                      onSelect: (index) => unawaited(viewModel.setOpenInWindow(context, index == 1)),
-                    ),
-                  ],
-                ),
               ],
             ),
       child: phone && !smallVersion
@@ -1431,54 +1415,17 @@ SyncInfo? _sidechainSyncInfo(Binary b) {
   return type == null ? null : GetIt.I.get<SyncProvider>().sidechains[type];
 }
 
-/// True when [sidechain] opens inside BitWindow, not in a window of its own.
-bool sidechainOpensHere(Sidechain sidechain) =>
-    !GetIt.I.get<SettingsProvider>().bitwindowSettings.openSidechainsInWindow && hostedModuleFor(sidechain) != null;
-
-/// Starts [sidechain] the way the settings ask: its node with the view inside BitWindow, or its app window.
-Future<void> startSidechainNode(
-  Sidechain sidechain, {
-  Future<void> Function(Sidechain chain) openHere = openSidechainHere,
-}) async {
-  final binaries = GetIt.I.get<BinaryProvider>();
-  if (!sidechainOpensHere(sidechain)) {
-    await binaries.start(sidechain);
-    return;
-  }
-  await binaries.start(sidechain, background: true);
-  await openHere(sidechain);
+/// Starts the node of [sidechain] and opens its window.
+Future<void> startSidechainNode(Sidechain sidechain) async {
+  await GetIt.I.get<BinaryProvider>().start(sidechain, background: true);
+  await openSidechain(sidechain);
 }
 
-/// Opens [sidechain] the way the settings ask: inside BitWindow, or in its own window.
-Future<void> openSidechain(
-  Sidechain sidechain, {
-  Future<void> Function(Sidechain chain) openHere = openSidechainHere,
-}) async {
-  if (sidechainOpensHere(sidechain)) {
-    await openHere(sidechain);
-    return;
-  }
-  final binaries = GetIt.I.get<BinaryProvider>();
-  final downloading =
-      GetIt.I.isRegistered<DownloadProvider>() && GetIt.I.get<DownloadProvider>().statusFor(sidechain.type) != null;
-  if (!sidechain.isDownloaded || binaries.isStopping(sidechain) || binaries.isInitializing(sidechain) || downloading) {
-    return;
-  }
-  if (binaries.isSidechainUp(sidechain)) {
-    if (binaries.hasWindow(sidechain)) {
-      await binaries.start(sidechain);
-    }
-    return;
-  }
-  await startSidechainNode(sidechain, openHere: openHere);
-}
+/// Opens [sidechain] in its own window, or shows the window when it is open.
+Future<void> openSidechain(Sidechain sidechain) => GetIt.I.get<SidechainWindows>().open(sidechain);
 
 class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
   final ClientSettings _settings = GetIt.I.get<ClientSettings>();
-  final SettingsProvider _settingsProvider = GetIt.I.get<SettingsProvider>();
-
-  /// Opens a sidechain inside BitWindow.
-  final Future<void> Function(Sidechain chain) openHere;
 
   /// Opens the withdrawal admin at a slot.
   final Future<void> Function(int slot) openWithdrawals;
@@ -1497,10 +1444,9 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
 
   bool _isDownloadingFor(Binary b) => _downloadProgressFor(b) != null;
 
-  SidechainsViewModel({this.openHere = openSidechainHere, this.openWithdrawals = openWithdrawalAdmin}) {
+  SidechainsViewModel({this.openWithdrawals = openWithdrawalAdmin}) {
     initChangeTracker();
     searchController.addListener(notifyListeners);
-    _settingsProvider.addListener(notifyListeners);
     unawaited(_loadPinnedSlots());
 
     _sidechainProvider.addListener(_onChange);
@@ -1821,7 +1767,7 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     if (_binaryProvider.isConnected(sidechain)) {
       return [
         SailMenuItem(
-          onSelected: () => unawaited(openHere(sidechain)),
+          onSelected: () => unawaited(openSidechain(sidechain)),
           child: SailText.primary12('Open ${sidechain.name}'),
         ),
         SailMenuItem(
@@ -1851,7 +1797,7 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     if (_binaryProvider.isConnected(sidechain)) {
       return _binaryProvider.isStopping(sidechain)
           ? (label: 'Open', run: null)
-          : (label: 'Open', run: () => openHere(sidechain));
+          : (label: 'Open', run: () => openSidechain(sidechain));
     }
     if (_binaryProvider.isStopping(sidechain) ||
         _binaryProvider.isSidechainUp(sidechain) ||
@@ -1861,29 +1807,16 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     return (label: 'Start', run: () => startSidechain(sidechain));
   }
 
-  /// Starts the sidechain the way the settings ask: its node with the view inside BitWindow, or its app window.
-  Future<void> startSidechain(Sidechain sidechain) => startSidechainNode(sidechain, openHere: openHere);
+  /// Starts the node of the sidechain and opens its window.
+  Future<void> startSidechain(Sidechain sidechain) => startSidechainNode(sidechain);
 
-  /// True opens a sidechain in a window of its own, not inside BitWindow.
-  bool get openInWindow => _settingsProvider.bitwindowSettings.openSidechainsInWindow;
-
-  Future<void> setOpenInWindow(BuildContext context, bool value) async {
-    try {
-      await _settingsProvider.updateOpenSidechainsInWindow(value);
-    } catch (error) {
-      if (context.mounted) {
-        showSailToast(context, 'Could not save the setting: $error', variant: SailToastVariant.destructive);
-      }
-    }
-  }
-
-  /// Opens the chain in [slot] the way the toggle asks: inside BitWindow, or in its own window.
+  /// Opens the chain in [slot] in its own window.
   Future<void> openSlot(int slot) async {
     final sidechain = sidechainForSlot(slot);
     if (sidechain == null) {
       return;
     }
-    await openSidechain(sidechain, openHere: openHere);
+    await openSidechain(sidechain);
   }
 
   Future<void> update(BuildContext context, Sidechain sidechain) async {
@@ -2030,7 +1963,6 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
   @override
   void dispose() {
     searchController.dispose();
-    _settingsProvider.removeListener(notifyListeners);
     _sidechainProvider.removeListener(_onChange);
     _walletReader.removeListener(_onChange);
     _nodeMode?.removeListener(_onChange);
