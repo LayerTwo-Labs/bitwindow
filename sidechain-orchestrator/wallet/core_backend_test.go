@@ -3,6 +3,7 @@ package wallet
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -1022,7 +1023,7 @@ func TestCoreBackendCreateCpfp(t *testing.T) {
 
 	fake.handle("listunspent", func(bitcoindCall) (any, string) {
 		return []map[string]any{
-			{"txid": parentTxid, "vout": 0, "address": parentAddr, "amount": 0.002, "spendable": true, "safe": true, "confirmations": 0},
+			{"txid": parentTxid, "vout": 0, "address": parentAddr, "amount": 0.002, "spendable": true, "safe": true, "confirmations": 0, "desc": "wpkh(03a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)"},
 		}, ""
 	})
 	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
@@ -1072,6 +1073,48 @@ func TestCoreBackendCreateCpfp(t *testing.T) {
 	packageRate := float64(parentFee+childFee) / float64(parentVsize+childVsize)
 	assert.GreaterOrEqual(t, packageRate, float64(targetRate))
 	assert.Positive(t, outputSats)
+}
+
+// A 2-of-3 P2WSH coin carries two signatures and the script, so its input is
+// larger than a single key input. The child fee covers that size.
+func TestCoreBackendPreviewCpfpSizesAMultisigInput(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+
+	const (
+		parentTxid  = "66666666666666666666666666666666666666666666666666666666666666a1"
+		parentVsize = int64(165)
+		parentFee   = int64(165)
+		targetRate  = int64(20)
+	)
+	keys := make([]string, 3)
+	for i := range keys {
+		keys[i] = hex.EncodeToString(fixedKey(byte(0x51 + i)).PubKey().SerializeCompressed())
+	}
+	desc := "wsh(sortedmulti(2," + strings.Join(keys, ",") + "))"
+	scriptHash := sha256.Sum256([]byte(desc))
+	parentAddr, err := btcutil.NewAddressWitnessScriptHash(scriptHash[:], &chaincfg.RegressionNetParams)
+	require.NoError(t, err)
+
+	fake.handle("listunspent", func(bitcoindCall) (any, string) {
+		return []map[string]any{{
+			"txid": parentTxid, "vout": 0, "address": parentAddr.EncodeAddress(), "amount": 0.2,
+			"spendable": true, "safe": false, "confirmations": 0, "desc": desc,
+		}}, ""
+	})
+	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
+		return map[string]any{"vsize": parentVsize, "fees": map[string]any{"base": float64(parentFee) / 1e8}}, ""
+	})
+
+	preview, err := backend.PreviewCpfp(context.Background(), coreID, CpfpRequest{ParentTxID: parentTxid, AnyVout: true, TargetRate: targetRate})
+	require.NoError(t, err)
+	require.Empty(t, preview.Reason)
+
+	// 105 vB for the input: 41 bytes of outpoint, scriptSig and sequence, and a
+	// witness of two signatures and the 2-of-3 script.
+	assert.Equal(t, int64(11+105+outputVsizeForKind(ScriptNativeSegwit)), preview.ChildVsize)
+	assert.Equal(t, packageChildFee(targetRate, parentVsize, parentFee, preview.ChildVsize, 1), preview.ChildFeeSats)
+	assert.GreaterOrEqual(t, preview.PackageRate, float64(targetRate))
 }
 
 // TestCoreBackendCreateCpfpAddsACoinForADustChild lifts a 5000-sat payment
@@ -1163,7 +1206,7 @@ func TestCoreBackendCreateCpfpPaysForUnconfirmedAncestors(t *testing.T) {
 
 	fake.handle("listunspent", func(bitcoindCall) (any, string) {
 		return []map[string]any{
-			{"txid": parentTxid, "vout": 1, "address": parentAddr, "amount": 0.2, "spendable": true, "safe": false, "confirmations": 0},
+			{"txid": parentTxid, "vout": 1, "address": parentAddr, "amount": 0.2, "spendable": true, "safe": false, "confirmations": 0, "desc": "wpkh(03a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)"},
 		}, ""
 	})
 	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
@@ -1226,7 +1269,7 @@ func TestCoreBackendCreateCpfpBip47Parent(t *testing.T) {
 
 	fake.handle("listunspent", func(bitcoindCall) (any, string) {
 		return []map[string]any{
-			{"txid": parentTxid, "vout": 0, "address": parentAddr, "amount": 0.002, "spendable": true, "safe": true, "confirmations": 0},
+			{"txid": parentTxid, "vout": 0, "address": parentAddr, "amount": 0.002, "spendable": true, "safe": true, "confirmations": 0, "desc": "pkh(03a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)"},
 		}, ""
 	})
 	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
@@ -1302,7 +1345,7 @@ func TestCoreBackendCreateCpfpTaproot(t *testing.T) {
 
 	fake.handle("listunspent", func(bitcoindCall) (any, string) {
 		return []map[string]any{
-			{"txid": parentTxid, "vout": 0, "address": parentAddr, "amount": 0.002, "spendable": true, "safe": true, "confirmations": 0},
+			{"txid": parentTxid, "vout": 0, "address": parentAddr, "amount": 0.002, "spendable": true, "safe": true, "confirmations": 0, "desc": "tr(a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)"},
 		}, ""
 	})
 	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
@@ -1356,11 +1399,12 @@ func TestCoreBackendCpfpBase58Kinds(t *testing.T) {
 		kind        ScriptKind
 		addressType string
 		childAddr   func(*testing.T) string
+		desc        string
 	}{
 		{"legacy", "m/44'/1'/0'", ScriptLegacy, "legacy",
-			func(t *testing.T) string { return p2pkhAddr(t, fixedKey(0x44), net) }},
+			func(t *testing.T) string { return p2pkhAddr(t, fixedKey(0x44), net) }, "pkh(03a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)"},
 		{"nested-segwit", "m/49'/1'/0'", ScriptNestedSegwit, "p2sh-segwit",
-			func(t *testing.T) string { return p2shSegwitAddr(t, fixedKey(0x49), net) }},
+			func(t *testing.T) string { return p2shSegwitAddr(t, fixedKey(0x49), net) }, "sh(wpkh(03a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd))"},
 	}
 
 	for _, tc := range cases {
@@ -1388,7 +1432,7 @@ func TestCoreBackendCpfpBase58Kinds(t *testing.T) {
 				targetRate  = int64(20)
 			)
 			fake.handle("listunspent", func(bitcoindCall) (any, string) {
-				return []map[string]any{{"txid": parentTxid, "vout": 0, "address": childAddr, "amount": 0.002, "spendable": true, "safe": true, "confirmations": 0}}, ""
+				return []map[string]any{{"txid": parentTxid, "vout": 0, "address": childAddr, "amount": 0.002, "spendable": true, "safe": true, "confirmations": 0, "desc": tc.desc}}, ""
 			})
 			fake.handle("getmempoolentry", func(bitcoindCall) (any, string) {
 				return map[string]any{"vsize": parentVsize, "fees": map[string]any{"base": float64(parentFee) / 1e8}}, ""

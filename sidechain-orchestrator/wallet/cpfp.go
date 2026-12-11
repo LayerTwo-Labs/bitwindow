@@ -266,6 +266,8 @@ type cpfpOutput struct {
 	ValueSats int64
 	Address   string
 	Confirmed bool
+	// Descriptor sizes the input that spends the output.
+	Descriptor string
 }
 
 func (s *Service) checkCpfpParent(ctx context.Context, walletID string, req CpfpRequest) error {
