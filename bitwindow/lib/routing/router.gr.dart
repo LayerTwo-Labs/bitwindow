@@ -389,6 +389,22 @@ class RemoveEncryptionRoute extends PageRouteInfo<void> {
 }
 
 /// generated route for
+/// [RegtestScriptsPage]
+class RegtestScriptsRoute extends PageRouteInfo<void> {
+  const RegtestScriptsRoute({List<PageRouteInfo>? children})
+    : super(RegtestScriptsRoute.name, initialChildren: children);
+
+  static const String name = 'RegtestScriptsRoute';
+
+  static PageInfo page = PageInfo(
+    name,
+    builder: (data) {
+      return const RegtestScriptsPage();
+    },
+  );
+}
+
+/// generated route for
 /// [RootPage]
 class RootRoute extends PageRouteInfo<void> {
   const RootRoute({List<PageRouteInfo>? children})

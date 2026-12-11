@@ -137,6 +137,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
 
   List<({int id, PageRouteInfo route, TopNavRoute nav})> get _navTabs => bitwindowNavTabs(
     drivechain: _confProvider.drivechainFeaturesAvailable,
+    regtest: _confProvider.network == BitcoinNetwork.BITCOIN_NETWORK_REGTEST,
     onSidechains: _openSidechainsTab,
   );
 
@@ -1153,6 +1154,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
 // index-aligned and navigation resolves by logical id, never a fixed literal.
 List<({int id, PageRouteInfo route, TopNavRoute nav})> bitwindowNavTabs({
   required bool drivechain,
+  bool regtest = false,
   VoidCallback? onSidechains,
 }) => [
   (
@@ -1186,6 +1188,12 @@ List<({int id, PageRouteInfo route, TopNavRoute nav})> bitwindowNavTabs({
     route: const ConsoleRoute(),
     nav: const TopNavRoute(label: 'Console', icon: SailSVGAsset.iconTerminal),
   ),
+  if (regtest)
+    (
+      id: TabIndices.regtestScripts,
+      route: const RegtestScriptsRoute(),
+      nav: const TopNavRoute(label: 'Regtest Scripts', icon: SailSVGAsset.flaskConical),
+    ),
   (
     id: TabIndices.settings,
     route: SettingsRoute(),

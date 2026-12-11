@@ -15,6 +15,7 @@ class TabIndices {
   static const int tools = 4;
   static const int console = 5;
   static const int settings = 6;
+  static const int regtestScripts = 7;
 }
 
 // Wallet subtab indices (matches InlineTabBar order in wallet_page.dart)

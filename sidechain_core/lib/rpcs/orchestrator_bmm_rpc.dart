@@ -81,6 +81,23 @@ class OrchestratorBmmRPC {
     );
   }
 
+  /// Hands a won bid's block to the sidechain; [connected] stays false until a mainchain block includes the bid.
+  Future<bmmpb.ConnectBidResponse> connectBid({
+    required BinaryType sidechain,
+    required String criticalHash,
+    required String blockJson,
+    String? mainBlockHash,
+  }) {
+    return _unaryClient.connectBid(
+      bmmpb.ConnectBidRequest(
+        sidechain: sidechain,
+        criticalHash: criticalHash,
+        blockJson: blockJson,
+        mainBlockHash: mainBlockHash ?? '',
+      ),
+    );
+  }
+
   /// Replace a stranded bid with a payment back to its own wallet, so the coins
   /// under it come back. A bid that can still win is refused.
   Future<bmmpb.CancelBidResponse> cancelBid({

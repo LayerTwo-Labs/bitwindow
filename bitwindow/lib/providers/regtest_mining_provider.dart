@@ -36,7 +36,11 @@ class RegtestMiningProvider extends ChangeNotifier implements NetworkScoped {
   bool autoMine = false;
   int intervalSeconds = 60;
 
+  /// True while a regtest script owns mining; every other mining waits.
+  bool held = false;
+
   Timer? _timer;
+  Future<void>? _inFlight;
   bool _watching = false;
   bool _bootstrapEnabled = true;
   bool _bootstrapped = false;
@@ -79,13 +83,13 @@ class RegtestMiningProvider extends ChangeNotifier implements NetworkScoped {
 
   /// Below coinbase maturity, mines the missing blocks to the user in one call.
   Future<void> _bootstrap() async {
-    if (!_bootstrapEnabled || _bootstrapped || _bootstrapping || mining || !ready || _known().isEmpty) {
+    if (!_bootstrapEnabled || _bootstrapped || _bootstrapping || mining || held || !ready || _known().isEmpty) {
       return;
     }
     _bootstrapping = true;
     try {
       final height = await _chainHeight();
-      if (!ready || mining) {
+      if (!ready || mining || held) {
         return;
       }
       _bootstrapped = true;
@@ -102,10 +106,14 @@ class RegtestMiningProvider extends ChangeNotifier implements NetworkScoped {
   /// Mines one block. A call while a block is in flight is dropped.
   Future<void> mineOne() => _mineBlocks(1);
 
-  Future<void> _mineBlocks(int blocks) async {
-    if (mining) {
-      return;
+  Future<void> _mineBlocks(int blocks) {
+    if (mining || held) {
+      return Future.value();
     }
+    return _inFlight = _mineNow(blocks);
+  }
+
+  Future<void> _mineNow(int blocks) async {
     mining = true;
     error = null;
     notifyListeners();
@@ -119,6 +127,35 @@ class RegtestMiningProvider extends ChangeNotifier implements NetworkScoped {
       mining = false;
       notifyListeners();
     }
+  }
+
+  /// Takes mining for a script: auto-mine goes off and a block in flight finishes first.
+  Future<void> hold() async {
+    held = true;
+    setAutoMine(false);
+    await _inFlight;
+    mining = true;
+    error = null;
+    notifyListeners();
+  }
+
+  void release() {
+    if (!held) {
+      return;
+    }
+    held = false;
+    mining = false;
+    notifyListeners();
+  }
+
+  /// Mines [blocks] for the script that holds mining. Throws on failure.
+  Future<void> mineHeld(int blocks) async {
+    if (!held) {
+      throw StateError('mining is not held');
+    }
+    await _mine(await _address(), blocks);
+    blocksFound += blocks;
+    notifyListeners();
   }
 
   void setAutoMine(bool on) {
@@ -155,6 +192,10 @@ class RegtestMiningProvider extends ChangeNotifier implements NetworkScoped {
     _timer?.cancel();
     _timer = null;
     autoMine = false;
+    if (held) {
+      held = false;
+      mining = false;
+    }
     error = null;
     blocksFound = 0;
     _bootstrapped = false;

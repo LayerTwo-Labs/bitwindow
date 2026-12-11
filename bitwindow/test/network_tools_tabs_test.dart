@@ -82,6 +82,14 @@ void main() {
     );
   });
 
+  test('regtest adds Regtest Scripts before Settings', () {
+    List<String?> labels({required bool regtest}) => [
+      for (final t in bitwindowNavTabs(drivechain: true, regtest: regtest)) t.nav.label,
+    ];
+    expect(labels(regtest: false), isNot(contains('Regtest Scripts')));
+    expect(labels(regtest: true).sublist(labels(regtest: true).length - 2), ['Regtest Scripts', 'Settings']);
+  });
+
   group('Network tab', () {
     Future<void> pumpNetwork(WidgetTester tester, BitcoinNetwork network) async {
       await GetIt.I.reset();

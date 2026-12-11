@@ -13,6 +13,7 @@ import 'package:bitwindow/pages/remove_encryption_page.dart';
 import 'package:bitwindow/pages/root_page.dart';
 import 'package:bitwindow/pages/success_page.dart';
 import 'package:bitwindow/pages/settings_page.dart';
+import 'package:bitwindow/pages/regtest_scripts_page.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/pages/sidechain_activation_management_page.dart';
 import 'package:bitwindow/pages/sidechain_proposal_page.dart';
@@ -95,6 +96,10 @@ class AppRouter extends RootStackRouter {
         AutoRoute(
           path: 'chat',
           page: ChatRoute.page,
+        ),
+        AutoRoute(
+          path: 'regtest-scripts',
+          page: RegtestScriptsRoute.page,
         ),
         AutoRoute(
           path: 'settings',
