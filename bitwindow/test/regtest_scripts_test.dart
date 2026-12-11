@@ -18,6 +18,13 @@ class _Chain implements RegtestScriptsBackend {
   int activateAfter = 7;
   int nodeDownAnswers = 0;
   int notReadyBids = 0;
+
+  /// The BMM engine connects each won block before the script's ConnectBid, which then finds it held.
+  bool engineConnects = false;
+  int connects = 0;
+
+  /// Templates after the withdrawal carry an empty utreexo root.
+  bool emptyRootAfterWithdraw = false;
   Object? mineError;
   int mineErrorAt = -1;
   Completer<void>? mineGate;
@@ -101,14 +108,19 @@ class _Chain implements RegtestScriptsBackend {
     expect(_bidOpen, isFalse, reason: 'bid again before the last bid was mined');
     _bidOpen = true;
     _minedSinceBid = false;
-    return (criticalHash: 'c', blockJson: '{}');
+    if (emptyRootAfterWithdraw && _withdrawnAtBmm != null) {
+      return (criticalHash: 'c', blockJson: '{"header":{"roots":["empty","50d1"]},"body":{}}');
+    }
+    return (criticalHash: 'c', blockJson: '{"header":{"roots":["5de6"]},"body":{}}');
   }
 
   @override
-  Future<bool> connectBid(RegtestChain chain, RegtestBid bid) async {
+  Future<BidConnect> connectBid(RegtestChain chain, RegtestBid bid) async {
+    connects++;
     if (!_minedSinceBid) {
-      return false;
+      return (connected: false, held: false);
     }
+    _minedSinceBid = false;
     _height++;
     _bmms++;
     if (_depositMinedAt != null && _pendingDeposit > 0) {
@@ -122,7 +134,7 @@ class _Chain implements RegtestScriptsBackend {
     if (_withdrawnAtBmm != null && _bmms - _withdrawnAtBmm! >= 2) {
       _pendingBundle = true;
     }
-    return true;
+    return (connected: !engineConnects, held: engineConnects);
   }
 
   @override
@@ -256,6 +268,35 @@ void main() {
     // The final BMM records the payout on the sidechain.
     expect(calls.last, 'mine 1');
     expect(calls[calls.length - 2], 'bid');
+  });
+
+  test('a block the BMM engine connected first counts as connected', () async {
+    final chain = _Chain()..engineConnects = true;
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.activateThunder);
+
+    expect(scripts.status[RegtestScript.activateThunder], ScriptStatus.done, reason: _log(scripts).join('\n'));
+    expect(_log(scripts), isNot(contains('Thunder did not connect its BMM block; bidding again')));
+    // One ConnectBid per bid: a held block is not polled again.
+    expect(chain.connects, chain.calls.where((c) => c == 'bid').length);
+  });
+
+  test('a template with an empty utreexo root fails at once instead of waiting to connect', () async {
+    final chain = _Chain()..emptyRootAfterWithdraw = true;
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.activateThunder);
+
+    expect(scripts.status[RegtestScript.activateThunder], ScriptStatus.failed);
+    expect(_log(scripts).last, contains('empty utreexo root'));
+    expect(chain.calls.last, 'bid');
+  });
+
+  test('hasEmptyRoot reads the header roots only', () {
+    expect(RegtestScriptsProvider.hasEmptyRoot('{"header":{"roots":["empty","50d1"]},"body":{}}'), isTrue);
+    expect(RegtestScriptsProvider.hasEmptyRoot('{"header":{"roots":["50d1"]},"body":{"memo":"empty"}}'), isFalse);
+    expect(RegtestScriptsProvider.hasEmptyRoot('{"header":{"roots":[]}}'), isFalse);
   });
 
   test('Activate CoinShift runs the Thunder steps in slot 15', () async {

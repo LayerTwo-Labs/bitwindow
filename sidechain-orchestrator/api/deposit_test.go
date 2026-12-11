@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"testing"
@@ -54,7 +56,40 @@ func depositHarness(t *testing.T, slots ...uint32) (*WalletHandler, *bip47TestCh
 	h := NewWalletHandler(svc)
 	h.SetEngine(wallet.NewWalletEngine(svc, wallet.NewBackendRouter(svc, nil, eb), wallet.StaticParams(net), log))
 	h.SetOrchestrator(orch)
+	h.SetCoreCaller(coreAgent("/Satoshi:30.0.0/"))
 	return h, chain, w.ID
+}
+
+// coreAgent answers getnetworkinfo with the given user agent.
+func coreAgent(subversion string) CoreRawCaller {
+	return func(_ context.Context, method, _, _ string) (json.RawMessage, error) {
+		if method != "getnetworkinfo" {
+			return nil, fmt.Errorf("unexpected core call %s", method)
+		}
+		return json.Marshal(map[string]string{"subversion": subversion})
+	}
+}
+
+// An eCash node takes OP_NOP8 for OP_DRIVECHAIN on every network, regtest and signet included.
+func TestCreateDepositUsesTheECashOpcodeOnAnECashNode(t *testing.T) {
+	h, chain, walletID := depositHarness(t, 9)
+	h.SetCoreCaller(coreAgent("/eCash Satoshi:1.3.0(Bitcoin Core 32.1.0; BitWindow-0.2)/"))
+
+	_, err := h.CreateDeposit(context.Background(), &wpb.CreateDepositRequest{
+		WalletId:    walletID,
+		Slot:        9,
+		Destination: "sidechainaddress",
+		AmountSats:  100_000,
+		FeeSats:     1_000,
+	})
+	require.NoError(t, err)
+	require.Len(t, chain.broadcast, 1)
+
+	raw, err := hex.DecodeString(chain.broadcast[0])
+	require.NoError(t, err)
+	var tx wire.MsgTx
+	require.NoError(t, tx.Deserialize(bytes.NewReader(raw)))
+	assert.Equal(t, []byte{0xb7, 0x01, 9, 0x51}, tx.TxOut[0].PkScript)
 }
 
 func TestCreateDepositBroadcastsARequest(t *testing.T) {

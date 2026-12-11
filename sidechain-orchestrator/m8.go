@@ -1,6 +1,10 @@
 package orchestrator
 
-import "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
+import (
+	"strings"
+
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
+)
 
 const (
 	opNop5       = 0xb4
@@ -17,6 +21,18 @@ func OpDrivechain(network config.Network) byte {
 		return opNop8
 	}
 	return opNop5
+}
+
+// OpDrivechainForNode reads the fork off the node's user agent as the enforcer
+// does, so an eCash build on regtest gets OP_NOP8. An unknown agent falls back to network.
+func OpDrivechainForNode(network config.Network, subversion string) byte {
+	switch {
+	case strings.HasPrefix(subversion, "/eCash"):
+		return opNop8
+	case strings.HasPrefix(subversion, "/Satoshi:"):
+		return opNop5
+	}
+	return OpDrivechain(network)
 }
 
 // M8TreasuryScript builds the BIP300 sidechain treasury scriptPubKey:
