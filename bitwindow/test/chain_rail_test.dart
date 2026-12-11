@@ -9,7 +9,9 @@ import 'package:sail_ui/sail_ui.dart';
 
 class _Binaries extends ChangeNotifier implements BinaryProvider {
   final Set<BinaryType> up = {};
+  final Set<BinaryType> starting = {};
   final Map<BinaryType, String> failed = {};
+  final Map<BinaryType, String> crashed = {};
 
   @override
   List<Binary> binaries = [];
@@ -18,7 +20,16 @@ class _Binaries extends ChangeNotifier implements BinaryProvider {
   bool isConnected(Binary binary) => up.contains(binary.type);
 
   @override
-  bool isInitializing(Binary binary) => false;
+  bool isInitializing(Binary binary) => starting.contains(binary.type);
+
+  @override
+  bool isStopping(Binary binary) => false;
+
+  @override
+  bool isSidechainUp(Binary binary) => isConnected(binary);
+
+  @override
+  String? connectionError(Binary binary) => crashed[binary.type];
 
   @override
   String? startupError(Binary binary) => failed[binary.type];
@@ -247,6 +258,65 @@ void main() {
 
     expect(binaries.calls, ['stop ${Thunder().name}', 'start ${BitNames().name} true']);
     expect(rail.chain, isNull);
+  });
+
+  List<SailStatusTone> tones(WidgetTester tester, String key) => [
+    for (final dot in tester.widgetList<SailStatusDot>(
+      find.descendant(of: find.byKey(ValueKey('chain_rail_$key')), matching: find.byType(SailStatusDot)),
+    ))
+      dot.tone,
+  ];
+
+  Finder busy(Sidechain chain) => find.byKey(ValueKey('chain_rail_busy_${chain.registryKey}'));
+  Finder run(Sidechain chain) => find.byKey(ValueKey('chain_rail_run_${chain.registryKey}'));
+
+  testWidgets('a chain that starts shows a spinner and a warning dot', (tester) async {
+    binaries.failed.clear();
+    binaries.starting.add(BinaryType.BINARY_TYPE_BITNAMES);
+    await pumpRail(tester);
+    await tester.pump();
+
+    expect(busy(BitNames()), findsOneWidget);
+    expect(tones(tester, BitNames().registryKey).toSet(), {SailStatusTone.warning});
+    expect(busy(Thunder()), findsNothing);
+  });
+
+  testWidgets('a chain that crashed shows an error dot with the error in its tooltip', (tester) async {
+    const error = "error: invalid value 'mainnet' for '--network'";
+    binaries.failed.clear();
+    binaries.crashed[BinaryType.BINARY_TYPE_BITNAMES] = error;
+    await pumpRail(tester);
+    await hover(tester);
+
+    expect(tones(tester, BitNames().registryKey).toSet(), {SailStatusTone.error});
+    expect(find.byWidgetPredicate((w) => w is SailTooltip && w.message == 'Not running · $error'), findsOneWidget);
+  });
+
+  testWidgets('a tap on play shows a spinner until the orchestrator reports a change', (tester) async {
+    await pumpRail(tester);
+    await hover(tester);
+
+    await tester.tap(run(BitNames()));
+    await tester.pump();
+    expect(busy(BitNames()), findsOneWidget);
+
+    binaries.failed.clear();
+    binaries.up.add(BinaryType.BINARY_TYPE_BITNAMES);
+    binaries.notifyListeners();
+    await tester.pump();
+    expect(busy(BitNames()), findsNothing);
+  });
+
+  testWidgets('the spinner of a click stops when the orchestrator reports no change in time', (tester) async {
+    await pumpRail(tester);
+    await hover(tester);
+
+    await tester.tap(run(BitNames()));
+    await tester.pump();
+    expect(busy(BitNames()), findsOneWidget);
+
+    await tester.pump(chainRunPendingLimit);
+    expect(busy(BitNames()), findsNothing);
   });
 
   testWidgets('a tap on a chain selects it, and a tap on L1 goes back', (tester) async {

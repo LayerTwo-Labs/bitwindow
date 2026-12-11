@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:bitwindow/pages/sidechain_host_page.dart';
+import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/sail_ui.dart' hide SidechainStatus;
 import 'package:sail_ui/shell/shell.dart';
 
 /// The chain that the main window shows: L1, or a sidechain from the chain rail.
@@ -161,7 +161,13 @@ class _ChainRailLayoutState extends State<ChainRailLayout> {
                 ),
                 child: ClipRect(
                   child: ListenableBuilder(
-                    listenable: Listenable.merge([widget.rail, GetIt.I.get<BinaryProvider>()]),
+                    listenable: Listenable.merge([
+                      widget.rail,
+                      GetIt.I.get<BinaryProvider>(),
+                      if (GetIt.I.isRegistered<BackendStateProvider>()) GetIt.I.get<BackendStateProvider>(),
+                      if (GetIt.I.isRegistered<DownloadProvider>()) GetIt.I.get<DownloadProvider>(),
+                      if (GetIt.I.isRegistered<SyncProvider>()) GetIt.I.get<SyncProvider>(),
+                    ]),
                     builder: (context, _) => _RailBody(
                       open: open,
                       selected: widget.rail.chain,
@@ -200,25 +206,35 @@ class _RailBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final binaries = GetIt.I.get<BinaryProvider>().binaries;
-    bool installed(SidechainModule module) =>
-        (binaries.firstWhereOrNull((b) => b.type == module.chain.type) ?? module.chain).isDownloaded;
+    final provider = GetIt.I.get<BinaryProvider>();
+    Sidechain binaryOf(SidechainModule module) =>
+        (provider.binaries.firstWhereOrNull((b) => b.type == module.chain.type) as Sidechain?) ?? module.chain;
+    bool installed(SidechainModule module) => binaryOf(module).isDownloaded;
     final yours = hostedModules.where(installed).toList();
     final available = hostedModules.whereNot(installed).toList();
 
-    Widget chainRow(SidechainModule module, {required bool muted}) => ChainRailRow(
-      key: ValueKey('chain_rail_${module.chain.registryKey}'),
-      icon: SailSVG.icon(chainRailIcon(module.chain.type), width: 18, height: 18),
-      label: module.appName,
-      open: open,
-      selected: selected == module.chain.registryKey,
-      muted: muted,
-      tone: muted ? null : chainRailTone(chainEntry(module).state),
-      action: muted
-          ? null
-          : ChainRunButton(module: module, running: chainEntry(module).state == ChainEntryState.running),
-      onTap: () => onSelect(module.chain.registryKey),
-    );
+    Widget chainRow(SidechainModule module, {required bool muted}) {
+      final binary = binaryOf(module);
+      final status = muted ? null : sidechainNodeStatus(binary);
+      return ChainRailRow(
+        key: ValueKey('chain_rail_${module.chain.registryKey}'),
+        icon: SailSVG.icon(chainRailIcon(module.chain.type), width: 18, height: 18),
+        label: module.appName,
+        open: open,
+        selected: selected == module.chain.registryKey,
+        muted: muted,
+        tone: status?.tone,
+        toneMessage: status == null ? null : chainStatusText(status),
+        action: status == null
+            ? null
+            : ChainRunButton(
+                module: module,
+                status: status,
+                running: provider.isSidechainUp(binary) && !provider.isStopping(binary),
+              ),
+        onTap: () => onSelect(module.chain.registryKey),
+      );
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -304,55 +320,91 @@ SailSVGAsset chainRailIcon(BinaryType type) => switch (type) {
 /// Starts a stopped chain in the background, or stops a running chain.
 class ChainRunButton extends StatefulWidget {
   final SidechainModule module;
+  final SidechainStatus status;
   final bool running;
 
-  const ChainRunButton({super.key, required this.module, required this.running});
+  const ChainRunButton({super.key, required this.module, required this.status, required this.running});
 
   @override
   State<ChainRunButton> createState() => _ChainRunButtonState();
 }
 
+/// The time a click shows the spinner when the orchestrator reports no change.
+const Duration chainRunPendingLimit = Duration(seconds: 30);
+
 class _ChainRunButtonState extends State<ChainRunButton> {
-  bool _busy = false;
+  /// The status at the click, until the orchestrator reports a different one.
+  String? _pendingFrom;
+  Timer? _pendingTimer;
+
+  bool get _busy => _pendingFrom != null || chainStatusBusy(widget.status);
+
+  @override
+  void didUpdateWidget(ChainRunButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_pendingFrom != null && chainStatusText(widget.status) != _pendingFrom) {
+      _clearPending();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pendingTimer?.cancel();
+    super.dispose();
+  }
+
+  void _clearPending() {
+    _pendingTimer?.cancel();
+    _pendingTimer = null;
+    _pendingFrom = null;
+  }
 
   Future<void> _press() async {
     final binaries = GetIt.I.get<BinaryProvider>();
     final binary = binaries.binaries.firstWhereOrNull((b) => b.type == widget.module.chain.type) ?? widget.module.chain;
-    setState(() => _busy = true);
+    setState(() {
+      _pendingFrom = chainStatusText(widget.status);
+      _pendingTimer = Timer(chainRunPendingLimit, () {
+        if (mounted) {
+          setState(_clearPending);
+        }
+      });
+    });
     try {
       if (widget.running) {
         await binaries.stop(binary);
       } else {
         await binaries.start(binary, background: true);
       }
-    } finally {
+    } catch (_) {
       if (mounted) {
-        setState(() => _busy = false);
+        setState(_clearPending);
       }
+      rethrow;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    final busy = _busy;
     return SailTooltip(
-      message: widget.running ? 'Stop' : 'Start',
+      message: busy ? widget.status.label : (widget.running ? 'Stop' : 'Start'),
       child: InkWell(
         key: ValueKey('chain_rail_run_${widget.module.chain.registryKey}'),
-        onTap: _busy ? null : _press,
-        mouseCursor: _busy ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        onTap: busy ? null : _press,
+        mouseCursor: busy ? SystemMouseCursors.basic : SystemMouseCursors.click,
         borderRadius: theme.chrome.radiusSmall,
         child: SizedBox.square(
           dimension: 22,
           child: Center(
-            child: Opacity(
-              opacity: _busy ? 0.4 : 1,
-              child: SailSVG.icon(
-                widget.running ? SailSVGAsset.stop : SailSVGAsset.play,
-                width: 12,
-                height: 12,
-              ),
-            ),
+            child: busy
+                ? SizedBox.square(
+                    key: ValueKey('chain_rail_busy_${widget.module.chain.registryKey}'),
+                    dimension: 12,
+                    child: CircularProgressIndicator(strokeWidth: 1.5, color: theme.colors.text),
+                  )
+                : SailSVG.icon(widget.running ? SailSVGAsset.stop : SailSVGAsset.play, width: 12, height: 12),
           ),
         ),
       ),
@@ -360,12 +412,13 @@ class _ChainRunButtonState extends State<ChainRunButton> {
   }
 }
 
-/// The colour of the status dot of a chain in the rail.
-SailStatusTone chainRailTone(ChainEntryState state) => switch (state) {
-  ChainEntryState.running => SailStatusTone.success,
-  ChainEntryState.problem => SailStatusTone.error,
-  ChainEntryState.stopped => SailStatusTone.neutral,
-};
+/// True while a chain downloads, starts or stops.
+bool chainStatusBusy(SidechainStatus status) =>
+    const {'Downloading', 'Updating', 'Starting', 'Stopping'}.contains(status.label);
+
+/// The status of a chain as one line, with its detail after the label.
+String chainStatusText(SidechainStatus status) =>
+    status.detail == null ? status.label : '${status.label} · ${status.detail}';
 
 /// One chain in the rail: the icon, and the name and status dot while the rail is open.
 class ChainRailRow extends StatelessWidget {
@@ -380,6 +433,9 @@ class ChainRailRow extends StatelessWidget {
   /// Null shows no status dot.
   final SailStatusTone? tone;
 
+  /// The tooltip of the status dot.
+  final String? toneMessage;
+
   /// A small button left of the status dot, shown while the rail is open.
   final Widget? action;
   final VoidCallback onTap;
@@ -392,6 +448,7 @@ class ChainRailRow extends StatelessWidget {
     required this.selected,
     this.muted = false,
     this.tone,
+    this.toneMessage,
     this.action,
     required this.onTap,
   });
@@ -455,7 +512,10 @@ class ChainRailRow extends StatelessWidget {
                     child: AnimatedOpacity(
                       opacity: open ? 1 : 0,
                       duration: _slide,
-                      child: SailStatusDot(tone: tone),
+                      child: SailTooltip(
+                        message: toneMessage ?? '',
+                        child: SailStatusDot(tone: tone),
+                      ),
                     ),
                   ),
                   Positioned(

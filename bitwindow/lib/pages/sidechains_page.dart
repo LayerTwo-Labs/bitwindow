@@ -840,7 +840,7 @@ SidechainStatus sidechainNodeStatus(Sidechain sidechain) {
   if (binaries.isInitializing(sidechain)) {
     return const SidechainStatus('Starting', tone: SailStatusTone.warning);
   }
-  final error = binaries.connectionError(sidechain) ?? sidechainConnection(sidechain)?.startupError;
+  final error = binaries.connectionError(sidechain) ?? binaries.startupError(sidechain);
   if (error != null) {
     return SidechainStatus('Not running', detail: error, tone: SailStatusTone.error);
   }
@@ -862,7 +862,10 @@ SyncInfo? _sidechainSyncInfo(Binary b) {
     Sidepot() => SidechainType.SIDECHAIN_TYPE_SIDEPOT,
     _ => null,
   };
-  return type == null ? null : GetIt.I.get<SyncProvider>().sidechains[type];
+  if (type == null || !GetIt.I.isRegistered<SyncProvider>()) {
+    return null;
+  }
+  return GetIt.I.get<SyncProvider>().sidechains[type];
 }
 
 /// Starts the node of [sidechain] and opens its window.
