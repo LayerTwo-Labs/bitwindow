@@ -10,7 +10,7 @@ const _tabs = [
   TopNavRoute(label: 'Settings', icon: SailSVGAsset.settings, drawerFooter: true),
 ];
 
-Future<void> _pumpNav(WidgetTester tester, {double width = 1400}) async {
+Future<void> _pumpNav(WidgetTester tester, {double width = 1400, List<TopNavRoute> tabs = _tabs}) async {
   tester.view.physicalSize = Size(width, 600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -20,14 +20,14 @@ Future<void> _pumpNav(WidgetTester tester, {double width = 1400}) async {
         name: 'HomeRoute',
         initial: true,
         builder: (context, data) => AutoTabsRouter(
-          routes: [for (final tab in _tabs) NamedRoute('${tab.label}Route')],
+          routes: [for (final tab in tabs) NamedRoute('${tab.label}Route')],
           builder: (context, child) => Scaffold(
-            appBar: TopNav(routes: _tabs, showBell: false, height: classicChrome.density.topNavHeight),
+            appBar: TopNav(routes: tabs, showBell: false, height: classicChrome.density.topNavHeight),
             body: child,
           ),
         ),
         children: [
-          for (final tab in _tabs) NamedRouteDef(name: '${tab.label}Route', builder: (_, _) => const SizedBox()),
+          for (final tab in tabs) NamedRouteDef(name: '${tab.label}Route', builder: (_, _) => const SizedBox()),
         ],
       ),
     ],
@@ -81,5 +81,31 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(tester.getTopRight(find.text('Settings')).dx, lessThanOrEqualTo(260));
+  });
+
+  testWidgets('a disabled tab dims and ignores taps, and a separator draws before its tab', (tester) async {
+    await _pumpNav(
+      tester,
+      tabs: const [
+        TopNavRoute(label: 'Overview', icon: SailSVGAsset.house),
+        TopNavRoute(label: 'Network', icon: SailSVGAsset.iconGlobe, enabled: false, separatorBefore: true),
+      ],
+    );
+
+    final network = find.widgetWithText(QtTab, 'Network');
+    expect(tester.widget<QtTab>(network).onTap, isNull);
+    expect(
+      tester.widget<Opacity>(find.ancestor(of: find.text('Network'), matching: find.byType(Opacity)).first).opacity,
+      0.4,
+    );
+    expect(find.byType(VerticalDivider), findsOneWidget);
+    expect(
+      tester.getCenter(find.byType(VerticalDivider)).dx,
+      inExclusiveRange(tester.getRect(find.widgetWithText(QtTab, 'Overview')).right, tester.getRect(network).left),
+    );
+
+    await tester.tap(find.text('Network'));
+    await tester.pumpAndSettle();
+    expect((_box(tester, 'Overview').border! as Border).top.color, classicChrome.navIndicator);
   });
 }

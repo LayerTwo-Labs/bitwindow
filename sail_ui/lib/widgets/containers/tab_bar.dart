@@ -215,6 +215,9 @@ class SailFolderTabs extends StatelessWidget {
   final int activeIndex;
   final ValueChanged<int> onSelect;
   final Widget? endWidget;
+
+  /// True puts [endWidget] right after the tabs, false at the right edge.
+  final bool endAfterTabs;
   final Widget child;
 
   const SailFolderTabs({
@@ -223,6 +226,7 @@ class SailFolderTabs extends StatelessWidget {
     required this.activeIndex,
     required this.onSelect,
     this.endWidget,
+    this.endAfterTabs = false,
     required this.child,
   });
 
@@ -240,6 +244,7 @@ class SailFolderTabs extends StatelessWidget {
       folder: edges,
     ),
     endWidget: endWidget,
+    endAfterTabs: endAfterTabs,
     child: child,
   );
 }
@@ -259,6 +264,7 @@ class _FolderFrame extends StatelessWidget {
   final Widget Function(int index, ({bool left, bool right}) edges) tab;
   final Widget? leading;
   final Widget? endWidget;
+  final bool endAfterTabs;
   final Widget child;
 
   const _FolderFrame({
@@ -267,6 +273,7 @@ class _FolderFrame extends StatelessWidget {
     required this.tab,
     this.leading,
     this.endWidget,
+    this.endAfterTabs = false,
     required this.child,
   });
 
@@ -308,9 +315,11 @@ class _FolderFrame extends StatelessWidget {
                       ),
                       const SizedBox(width: SailStyleValues.padding12),
                     ],
-                    Expanded(
+                    Flexible(
+                      fit: endAfterTabs ? FlexFit.loose : FlexFit.tight,
                       child: Align(
                         alignment: Alignment.bottomLeft,
+                        widthFactor: endAfterTabs ? 1 : null,
                         child: _FolderStrip(
                           cornerPadding: cornerPadding,
                           tabs: [
@@ -322,7 +331,9 @@ class _FolderFrame extends StatelessWidget {
                     ),
                     if (endWidget != null)
                       Padding(
-                        padding: cornerPadding.copyWith(left: SailStyleValues.padding08),
+                        padding: cornerPadding.copyWith(
+                          left: endAfterTabs ? SailStyleValues.padding32 : SailStyleValues.padding08,
+                        ),
                         child: endWidget,
                       ),
                   ],

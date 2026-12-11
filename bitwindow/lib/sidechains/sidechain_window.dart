@@ -8,12 +8,14 @@ import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:collection/collection.dart';
+import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/pages/router.gr.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/shell/shell.dart';
+import 'package:window_manager/window_manager.dart';
 
 /// The window type of a sidechain window.
 const sidechainWindowId = 'sidechain';
@@ -119,6 +121,14 @@ class SidechainWindows {
       return launch(showSidechainsArgs);
     }
     await windows.sendMessageToMain(showSidechainsMethod, null);
+  }
+
+  /// Closes the window of this engine, as its close button does.
+  Future<void> closeWindow() async {
+    if (ownChain != null) {
+      return windowManager.close();
+    }
+    await (await WindowController.fromCurrentEngine()).close();
   }
 
   /// Takes the command line of a later launch of this app.

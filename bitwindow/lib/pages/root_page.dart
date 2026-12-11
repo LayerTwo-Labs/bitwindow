@@ -5,7 +5,6 @@ import 'package:auto_route/auto_route.dart';
 import 'package:collection/collection.dart';
 import 'package:sail_ui/shell/shell.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
-import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/pages/settings/settings_network.dart';
@@ -26,6 +25,7 @@ import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/pages/wallet/bitcoin_uri_dialog.dart';
 import 'package:bitwindow/providers/ecash_migration_provider.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
+import 'package:bitwindow/widgets/last_block_age.dart';
 import 'package:bitwindow/widgets/new_block_button.dart';
 import 'package:bitwindow/widgets/peer_count.dart';
 import 'package:bitwindow/widgets/import_descriptor_dialog.dart';
@@ -42,13 +42,10 @@ import 'package:bitwindow/pages/mining/mining_page.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/utils/bitcoin_uri.dart';
-import 'package:bitwindow/utils/second_clock.dart';
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/pages/router.gr.dart';
 import 'package:sail_ui/pages/router.gr.dart' as sail_routes;
@@ -76,37 +73,6 @@ AutoTabsRouter rootTabsRouter({Key? key, required List<PageRouteInfo> routes, re
     routes: routes,
     builder: builder,
   );
-}
-
-/// Switches the top tab on Ctrl+Left/Right (wrapping) and Alt+1..9. A focused text field keeps Ctrl+arrows.
-bool handleTabKey(KeyEvent event, TabsRouter tabs) {
-  final kb = HardwareKeyboard.instance;
-  final key = event.logicalKey;
-  if (event is KeyUpEvent || kb.isShiftPressed || kb.isMetaPressed || tabs.pageCount == 0) {
-    return false;
-  }
-  final inTextField = FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() != null;
-  if (kb.isControlPressed &&
-      !kb.isAltPressed &&
-      (key == LogicalKeyboardKey.arrowRight || key == LogicalKeyboardKey.arrowLeft)) {
-    if (inTextField) return false;
-    tabs.setActiveIndex((tabs.activeIndex + (key == LogicalKeyboardKey.arrowRight ? 1 : -1)) % tabs.pageCount);
-    return true;
-  }
-  final n = key.keyId - LogicalKeyboardKey.digit1.keyId;
-  // macOS types characters with Option+digit.
-  final altDigitTypes = inTextField && defaultTargetPlatform == TargetPlatform.macOS;
-  if (event is KeyDownEvent &&
-      kb.isAltPressed &&
-      !kb.isControlPressed &&
-      !altDigitTypes &&
-      n >= 0 &&
-      n < 9 &&
-      n < tabs.pageCount) {
-    tabs.setActiveIndex(n);
-    return true;
-  }
-  return false;
 }
 
 @RoutePage()
@@ -1274,7 +1240,6 @@ class _StatusBarState extends State<StatusBar> {
         mainchainInfo: true,
         balanceEndWidgets: const [GetCoinsButton()],
         endWidgets: [
-          if (GetIt.I.isRegistered<HostedChains>()) const HostedLeadingBundle(),
           // Electrum wallets run no local bitcoind, so block height and peer
           // counts don't apply — only show them when a Bitcoin Core backend runs.
           if (NodeModeProvider.runsLocalBackends) ...[
@@ -1316,94 +1281,6 @@ class _StatusBarState extends State<StatusBar> {
     confProvider.removeListener(_onChange);
     super.dispose();
   }
-}
-
-/// "Last block: N ago" with the block tooltip. It ticks each second on its own,
-/// so the status bar around it does not rebuild.
-class LastBlockAge extends StatefulWidget {
-  final Timestamp? lastBlockAt;
-  final String? blockInfo;
-  final bool compact;
-
-  const LastBlockAge({super.key, required this.lastBlockAt, required this.blockInfo, required this.compact});
-
-  @override
-  State<LastBlockAge> createState() => _LastBlockAgeState();
-}
-
-class _LastBlockAgeState extends State<LastBlockAge> {
-  bool _ticking = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _syncTimer();
-  }
-
-  @override
-  void didUpdateWidget(LastBlockAge oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _syncTimer();
-  }
-
-  // An unknown block time shows no clock, so nothing ticks.
-  void _syncTimer() {
-    final ticking = widget.lastBlockAt != null;
-    if (ticking == _ticking) {
-      return;
-    }
-    _ticking = ticking;
-    if (ticking) {
-      SecondClock.shared.addListener(_tick);
-    } else {
-      SecondClock.shared.removeListener(_tick);
-    }
-  }
-
-  void _tick() => setState(() {});
-
-  String _timeSinceLastBlock() {
-    final lastBlockAt = widget.lastBlockAt;
-    if (lastBlockAt == null) {
-      return 'Unknown';
-    }
-
-    return '${compactDuration(DateTime.now().difference(lastBlockAt.toDateTime()))} ago';
-  }
-
-  @override
-  void dispose() {
-    if (_ticking) {
-      SecondClock.shared.removeListener(_tick);
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final age = _timeSinceLastBlock();
-    final lastBlock = 'Last block: $age';
-    if (!widget.compact) {
-      return SailTooltip(message: widget.blockInfo ?? '', child: SailText.secondary12(lastBlock));
-    }
-    return SailTooltip(
-      message: [lastBlock, ?widget.blockInfo].join('\n'),
-      child: SailRow(
-        spacing: SailStyleValues.padding04,
-        children: [
-          SailSVG.icon(SailSVGAsset.clock, width: 12, color: context.sailTheme.colors.textSecondary),
-          SailText.secondary12(age),
-        ],
-      ),
-    );
-  }
-}
-
-String formatTimeDifference(int value, String unit) {
-  if (value < 0) {
-    value = 0;
-  }
-  return '$value $unit${value == 1 ? '' : 's'}';
 }
 
 extension on Block {

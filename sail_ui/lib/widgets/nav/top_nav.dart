@@ -90,19 +90,27 @@ class _TopNavState extends State<TopNav> {
                                 mainAxisSize: MainAxisSize.min,
                                 spacing: topNavTabGap,
                                 children: [
-                                  for (final entry in widget.routes.asMap().entries)
+                                  for (final entry in widget.routes.asMap().entries) ...[
+                                    if (entry.value.separatorBefore)
+                                      SizedBox(
+                                        height: theme.chrome.density.topNavFontSize + 10,
+                                        child: VerticalDivider(width: 1, thickness: 1, color: theme.colors.divider),
+                                      ),
                                     QtTab(
                                       label: entry.value.label,
                                       icon: entry.value.icon,
                                       active: entry.value.activeAt(entry.key, tabsRouter.activeIndex),
-                                      onTap: () {
-                                        if (entry.value.onTap != null) {
-                                          entry.value.onTap!();
-                                        } else {
-                                          tabsRouter.setActiveIndex(entry.key);
-                                        }
-                                      },
+                                      onTap: !entry.value.enabled
+                                          ? null
+                                          : () {
+                                              if (entry.value.onTap != null) {
+                                                entry.value.onTap!();
+                                              } else {
+                                                tabsRouter.setActiveIndex(entry.key);
+                                              }
+                                            },
                                     ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -328,6 +336,12 @@ class TopNavRoute {
   /// More tab indexes that show this route as active.
   final List<int> alsoActiveFor;
 
+  /// False dims the tab and ignores its taps.
+  final bool enabled;
+
+  /// Draws a divider before the tab.
+  final bool separatorBefore;
+
   const TopNavRoute({
     this.label,
     this.onTap,
@@ -336,6 +350,8 @@ class TopNavRoute {
     this.drawerLabel,
     this.drawerFooter = false,
     this.alsoActiveFor = const [],
+    this.enabled = true,
+    this.separatorBefore = false,
   }) : assert(label != null || icon != null, 'Set a label, an icon or both');
 
   bool get inDrawerFooter => drawerFooter || label == null;
@@ -349,7 +365,9 @@ class QtTab extends StatefulWidget {
   final String? label;
   final SailSVGAsset? icon;
   final bool active;
-  final VoidCallback onTap;
+
+  /// Null dims the tab and ignores taps.
+  final VoidCallback? onTap;
 
   const QtTab({
     super.key,
@@ -369,12 +387,13 @@ class _QtTabState extends State<QtTab> {
   @override
   Widget build(BuildContext context) {
     final theme = context.sailTheme;
-    final color = widget.active || isHovered ? theme.colors.activeNavText : theme.colors.inactiveNavText;
+    final enabled = widget.onTap != null;
+    final color = widget.active || (isHovered && enabled) ? theme.colors.activeNavText : theme.colors.inactiveNavText;
     final fontSize = theme.chrome.density.topNavFontSize;
 
-    return SelectionContainer.disabled(
+    final tab = SelectionContainer.disabled(
       child: MouseRegion(
-        cursor: SystemMouseCursors.click,
+        cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
         onEnter: (_) => setState(() => isHovered = true),
         onExit: (_) => setState(() => isHovered = false),
         child: GestureDetector(
@@ -411,5 +430,6 @@ class _QtTabState extends State<QtTab> {
         ),
       ),
     );
+    return enabled ? tab : Opacity(opacity: 0.4, child: tab);
   }
 }

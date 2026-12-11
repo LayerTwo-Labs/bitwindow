@@ -159,4 +159,16 @@ void main() {
     expect(find.text('Could not download Thunder: Bad state: the orchestrator is down'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('the card names the tabs as the big tab row does', (tester) async {
+    await pumpCard(tester, 'BitAssets');
+
+    expect(
+      find.text(
+        'Download BitAssets to use Home, Explorer, Console, Settings, BitAssets, Messaging, Dutch Auction, AMM, '
+        'Asset Explorer and Auctions.',
+      ),
+      findsOneWidget,
+    );
+  });
 }

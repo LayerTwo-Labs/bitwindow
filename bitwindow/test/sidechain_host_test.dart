@@ -10,6 +10,7 @@ import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -20,6 +21,7 @@ import 'package:sail_ui/shell/shell.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:thunder/thunder_module.dart';
 import 'package:truthcoin/routing/router.dart' show MarketDetailRoute, MarketsTabRoute;
+import 'package:zside/zside_module.dart';
 
 import 'fake_sidechain_windows.dart';
 import 'test_utils.dart';
@@ -159,6 +161,29 @@ void main() {
   });
 
   group('tab rows', () {
+    test(
+      'the big tabs are Parent Chain, the fixed sidechain tabs, then the chain tabs, each fixed tab with an icon',
+      () {
+        final thunderTabs = hostedTabs(ThunderModule());
+        expect([for (final t in thunderTabs) t.label], ['Parent Chain', 'Home', 'Explorer', 'Console', 'Settings']);
+        expect(thunderTabs.every((t) => t.icon != null), isTrue);
+        final thunderIndex = ShellTabIndex.of(ThunderModule());
+        expect(thunderTabs.first.group, thunderIndex.parentChainTabs);
+
+        final bitAssets = [for (final t in hostedTabs(BitAssetsModule())) t.label];
+        expect(bitAssets.sublist(5), ['BitAssets', 'Messaging', 'Dutch Auction', 'AMM', 'Asset Explorer', 'Auctions']);
+        for (final module in hostedModules) {
+          final labels = [for (final t in hostedTabs(module)) t.label, ...ParentChainSubTabs.labels];
+          expect(labels.toSet(), hasLength(labels.length), reason: '${module.chain.name}: no two tabs share a label');
+        }
+        expect([for (final t in hostedTabs(ZSideModule())) t.label].sublist(5), [
+          'Shield/Deshield',
+          'Melt/Cast',
+          'zSide Transfer',
+        ]);
+      },
+    );
+
     tearDown(() => GetIt.I.reset());
 
     final thunder = ThunderModule();
@@ -200,7 +225,7 @@ void main() {
               index: index,
               activeIndex: index.withdrawalExplorer,
               onSelect: (tab) => selected = tab,
-              trailing: SailText.secondary13('Total in the Thunder slot: 2.13038800 BTC'),
+              trailing: SailText.secondary13('Total sidechain wealth: 2.13038800 BTC'),
             ),
           ],
         ),
@@ -211,7 +236,7 @@ void main() {
         'Withdrawal Explorer',
         'BMM',
       ]);
-      expect(find.text('Total in the Thunder slot: 2.13038800 BTC'), findsOneWidget);
+      expect(find.text('Total sidechain wealth: 2.13038800 BTC'), findsOneWidget);
 
       await tester.tap(find.text('BMM'));
       expect(selected, index.bmm);
@@ -362,48 +387,183 @@ void main() {
       expect(GetIt.I.hasScope('sidechain-thunder'), isTrue);
     });
 
-    testWidgets('a running chain shows the rail with a green dot, the tab row and a chain menu', (tester) async {
+    testWidgets('a running chain shows the menu bar, the big tabs and the status bar, and no rail', (tester) async {
       await pumpWindow(tester);
 
-      expect(find.byType(ChainRail), findsOneWidget);
-      expect(find.byKey(const ValueKey('chain_rail_list')), findsOneWidget);
-      expect(find.byKey(const ValueKey('chain_entry_thunder')), findsOneWidget);
-      expect(find.byKey(const ValueKey('chain_dot_thunder')), findsOneWidget);
-      expect(find.byKey(const ValueKey('chain_entry_bitassets')), findsNothing, reason: 'a stopped chain stays off');
-      expect(find.text('Running'), findsNothing, reason: 'the head holds only the tabs');
+      expect(find.byType(SailMenuBar), findsOneWidget);
+      for (final menu in ['File', 'View', 'Tools', 'Settings', 'Help']) {
+        expect(find.text(menu), findsWidgets, reason: menu);
+      }
+      expect(find.byType(QtTab), findsNWidgets(5));
+      expect(find.byType(SailRowMenuButton), findsNothing, reason: 'the menu bar holds the chain menu');
+      expect(find.byKey(const ValueKey('chain_rail_list')), findsNothing);
+      expect(find.byKey(const ValueKey('chain_entry_thunder')), findsNothing);
+      expect(find.byKey(const ValueKey('chain_status_bar')), findsOneWidget);
+      expect(find.textContaining('Node '), findsNothing, reason: 'the node runs');
+      expect(find.textContaining('Bundle: '), findsNothing, reason: 'nothing read yet, so nothing to show');
       expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget);
       expect(find.byType(ChainStoppedCard), findsNothing);
-
-      await tester.tap(find.byType(SailRowMenuButton));
-      await tester.pumpAndSettle();
-      for (final label in ['Stop', 'Edit homepage', 'View logs', 'Debug window', 'Node settings']) {
-        expect(find.text(label), findsOneWidget, reason: label);
-      }
-      expect(find.text('Open in separate window'), findsNothing, reason: 'the chain has its window');
-      await tester.tapAt(const Offset(1400, 1000));
-      await tester.pumpAndSettle();
     });
 
-    testWidgets('a tap on another chain of the rail opens its window', (tester) async {
+    testWidgets('Ctrl+Right and Alt+N switch the big tabs in their on-screen order', (tester) async {
+      await pumpWindow(tester);
+
+      Future<void> chord(LogicalKeyboardKey mod, LogicalKeyboardKey key) async {
+        await tester.sendKeyDownEvent(mod);
+        await tester.sendKeyEvent(key);
+        await tester.sendKeyUpEvent(mod);
+        await tester.pumpAndSettle();
+      }
+
+      await chord(LogicalKeyboardKey.altLeft, LogicalKeyboardKey.digit1);
+      expect(find.text('page ${ParentChainRoute.name}'), findsOneWidget);
+      await tester.tap(find.text('BMM'));
+      await tester.pumpAndSettle();
+      await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.arrowRight);
+      expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget, reason: 'Home follows Parent Chain');
+      await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.arrowRight);
+      expect(find.text('page ${ExplorerRoute.name}'), findsOneWidget);
+      await chord(LogicalKeyboardKey.altLeft, LogicalKeyboardKey.digit4);
+      expect(find.text('page ${ConsoleTabRoute.name}'), findsOneWidget);
+      await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.arrowLeft);
+      await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.arrowLeft);
+      await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.arrowLeft);
+      expect(find.text('page ${ParentChainRoute.name}'), findsOneWidget, reason: 'Parent Chain lands on Transfer');
+    });
+
+    Future<void> key(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> altLetter(WidgetTester tester, LogicalKeyboardKey letter) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(letter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the keyboard drives the menu bar: Alt selects File, Down opens it, Esc twice leaves', (tester) async {
+      await pumpWindow(tester);
+
+      await key(tester, LogicalKeyboardKey.altLeft);
+      expect(find.text('Stop Thunder'), findsNothing, reason: 'Alt selects File without opening it');
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      expect(find.text('Stop Thunder'), findsOneWidget);
+      expect(find.text('Exit'), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.escape);
+      await key(tester, LogicalKeyboardKey.escape);
+      expect(find.text('Stop Thunder'), findsNothing);
+    });
+
+    testWidgets('Alt+V then W opens Withdrawal Explorer, Alt+V then C opens Console', (tester) async {
+      await pumpWindow(tester);
+
+      await altLetter(tester, LogicalKeyboardKey.keyV);
+      await key(tester, LogicalKeyboardKey.keyW);
+      expect(find.text('page ${WithdrawalExplorerRoute.name}'), findsOneWidget);
+      expect(tester.widget<QtTab>(find.widgetWithText(QtTab, 'Parent Chain')).active, isTrue);
+
+      await altLetter(tester, LogicalKeyboardKey.keyV);
+      await key(tester, LogicalKeyboardKey.keyC);
+      expect(find.text('page ${ConsoleTabRoute.name}'), findsOneWidget);
+    });
+
+    testWidgets('Ctrl+Q exits the window', (tester) async {
+      await pumpWindow(tester);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(windows.closed, 1);
+    });
+
+    testWidgets('an open dialog mutes the menu bar and the tab keys', (tester) async {
+      await pumpWindow(tester);
+
+      await altLetter(tester, LogicalKeyboardKey.keyH);
+      await key(tester, LogicalKeyboardKey.keyA);
+      expect(find.text('About Thunder'), findsOneWidget, reason: 'Help > About opens the dialog');
+
+      await altLetter(tester, LogicalKeyboardKey.keyV);
+      expect(find.text('Withdrawal Explorer'), findsNothing, reason: 'the View menu stays shut');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit4);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget, reason: 'the tab stays');
+    });
+
+    testWidgets('the menus follow the chain: a stop turns Stop into Download', (tester) async {
+      await pumpWindow(tester);
+      await altLetter(tester, LogicalKeyboardKey.keyF);
+      expect(find.text('Stop Thunder'), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.escape);
+      await key(tester, LogicalKeyboardKey.escape);
+
+      run(false);
+      await tester.pumpAndSettle();
+      await altLetter(tester, LogicalKeyboardKey.keyF);
+      expect(find.text('Stop Thunder'), findsNothing);
+      expect(find.text('Download Thunder'), findsWidgets);
+    });
+
+    testWidgets('while the home page is edited, the View menu does not leave it', (tester) async {
+      await pumpWindow(tester);
+      GetIt.I.get<SidechainHomepageProvider>().startEdit();
+      await tester.pumpAndSettle();
+
+      await altLetter(tester, LogicalKeyboardKey.keyV);
+      await key(tester, LogicalKeyboardKey.keyC);
+      expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget);
+      expect(GetIt.I.get<SidechainHomepageProvider>().editing, isTrue);
+    });
+
+    testWidgets('the File menu shows the Sidechains tab of the main window, and opens another running chain', (
+      tester,
+    ) async {
       GetIt.I.get<BitAssetsRPC>().connected = true;
       await pumpWindow(tester);
 
-      await tester.tap(find.byKey(const ValueKey('chain_entry_bitassets')));
+      await tester.tap(find.text('File'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All Sidechains'));
+      await tester.pumpAndSettle();
+      expect(windows.shownSidechains, 1);
+
+      await tester.tap(find.text('File'));
+      await tester.pumpAndSettle();
+      expect(find.text('Thunder'), findsNothing, reason: 'the chain of the window is not in the list');
+      await tester.tap(find.text('BitAssets'));
       await tester.pumpAndSettle();
       expect(windows.chains, ['BitAssets']);
       expect(GetIt.I.get<SidechainModule>(), isA<ThunderModule>(), reason: 'the window keeps its chain');
-
-      await tester.tap(find.byKey(const ValueKey('chain_entry_thunder')));
-      await tester.pumpAndSettle();
-      expect(windows.chains, ['BitAssets'], reason: 'the chain of the window opens nothing');
     });
 
-    testWidgets('the list icon on the rail shows the Sidechains tab of the main window', (tester) async {
+    testWidgets('a stopped chain offers Download in the File menu, and only Parent Chain in View and the tab keys', (
+      tester,
+    ) async {
+      run(false);
       await pumpWindow(tester);
 
-      await tester.tap(find.byKey(const ValueKey('chain_rail_list')));
+      await tester.tap(find.text('File'));
       await tester.pumpAndSettle();
-      expect(windows.shownSidechains, 1);
+      expect(find.text('Download Thunder'), findsNWidgets(2), reason: 'the menu item and the stopped card');
+      await key(tester, LogicalKeyboardKey.escape);
+      await key(tester, LogicalKeyboardKey.escape);
+
+      await altLetter(tester, LogicalKeyboardKey.keyV);
+      await key(tester, LogicalKeyboardKey.keyH);
+      expect(find.byType(ChainStoppedCard), findsOneWidget, reason: 'Home is disabled');
+      await key(tester, LogicalKeyboardKey.keyT);
+      expect(find.text('page ${ParentChainRoute.name}'), findsOneWidget);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('page ${ParentChainRoute.name}'), findsOneWidget, reason: 'the keys skip the dimmed tabs');
     });
 
     testWidgets('Parent Chain opens Transfer, and its row opens Withdrawal Explorer and BMM', (tester) async {
@@ -448,8 +608,6 @@ void main() {
 
       expect(find.byType(ChainStoppedCard), findsOneWidget);
       expect(find.text('page ${SidechainHomepageRoute.name}'), findsNothing);
-      expect(find.byKey(const ValueKey('chain_entry_thunder')), findsOneWidget, reason: 'the open chain stays');
-      expect(find.byKey(const ValueKey('chain_dot_thunder')), findsNothing, reason: 'no dot on a stopped chain');
 
       await tester.tap(find.text('Parent Chain'));
       await tester.pumpAndSettle();
@@ -494,7 +652,7 @@ void main() {
       expect(find.text('Thunder is starting'), findsOneWidget);
       expect(find.byKey(const ValueKey('chain_stopped_start')), findsNothing);
       expect(find.widgetWithText(SailButton, 'View logs'), findsOneWidget);
-      expect(tester.widget<ChainTab>(find.widgetWithText(ChainTab, 'Home')).onTap, isNull);
+      expect(tester.widget<QtTab>(find.widgetWithText(QtTab, 'Home')).onTap, isNull);
 
       (GetIt.I.get<ThunderRPC>() as MockThunderRPC).setInitializing(false);
       run(true);
@@ -503,7 +661,7 @@ void main() {
 
       expect(find.text('Thunder is starting'), findsNothing);
       expect(find.byKey(const ValueKey('chain_stopped_start')), findsNothing);
-      expect(tester.widget<ChainTab>(find.widgetWithText(ChainTab, 'Home')).onTap, isNotNull);
+      expect(tester.widget<QtTab>(find.widgetWithText(QtTab, 'Home')).onTap, isNotNull);
     });
 
     testWidgets('a stopped chain with an update offers Update first, as the primary button', (tester) async {
@@ -526,7 +684,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.byType(ChainRail), findsNothing, reason: 'no rail on a phone');
+      expect(find.byType(SailMenuBar), findsNothing, reason: 'no menu bar on a phone');
       expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget);
       expect(find.text('Open in separate window'), findsNothing);
       final title = tester.getRect(find.text('Thunder').first);

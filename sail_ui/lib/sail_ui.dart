@@ -177,6 +177,7 @@ export 'widgets/modals/shutdown_modal.dart';
 export 'widgets/nav/bottom_nav.dart';
 export 'widgets/nav/persistent_status_bar.dart';
 export 'widgets/nav/side_nav.dart';
+export 'widgets/nav/tab_keys.dart';
 export 'widgets/nav/top_nav.dart';
 export 'widgets/optional_builder.dart';
 export 'widgets/logs_menu.dart';

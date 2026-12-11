@@ -695,6 +695,7 @@ class ParentChainSection extends StatelessWidget {
           activeIndex: tabs.indexOf(activeIndex),
           onSelect: (n) => onSelect(tabs[n]),
           endWidget: trailing,
+          endAfterTabs: true,
           child: views ? WithdrawalViewTabs(child: child) : child,
         ),
       );

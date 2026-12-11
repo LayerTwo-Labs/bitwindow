@@ -688,8 +688,9 @@ class _HashLink extends StatelessWidget {
 class _DotCell extends StatelessWidget {
   final String label;
   final SailStatusTone tone;
+  final Color? color;
 
-  const _DotCell({required this.label, required this.tone});
+  const _DotCell({required this.label, required this.tone, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -697,7 +698,7 @@ class _DotCell extends StatelessWidget {
       children: [
         SailStatusDot(tone: tone),
         const SizedBox(width: 6),
-        Flexible(child: SailText.primary13(label, maxLines: 1)),
+        Flexible(child: SailText.primary13(label, maxLines: 1, color: color)),
       ],
     );
   }
@@ -852,35 +853,27 @@ class _HistoricBids extends StatelessWidget {
       getRowId: (index) => rows[index].prevMainHash,
       emptyPlaceholder: 'No bids yet',
       headerBackgroundColor: phone ? colors.backgroundSecondary : null,
+      // The columns of the Qt wallet's attempts table.
       headerBuilder: (context) => [
-        SailTableHeaderCell(name: 'State'),
-        SailTableHeaderCell(name: 'Bid (sats)', alignment: phone ? Alignment.centerLeft : Alignment.centerRight),
-        SailTableHeaderCell(name: 'Block fees (sats)', alignment: phone ? Alignment.centerLeft : Alignment.centerRight),
-        SailTableHeaderCell(name: 'Profit (sats)', alignment: phone ? Alignment.centerLeft : Alignment.centerRight),
         SailTableHeaderCell(name: 'Mainchain txid'),
         SailTableHeaderCell(name: 'Mainchain block'),
+        SailTableHeaderCell(name: 'Block fees (sats)', alignment: phone ? Alignment.centerLeft : Alignment.centerRight),
+        SailTableHeaderCell(name: 'Bid (sats)', alignment: phone ? Alignment.centerLeft : Alignment.centerRight),
+        SailTableHeaderCell(name: 'Profit (sats)', alignment: phone ? Alignment.centerLeft : Alignment.centerRight),
+        SailTableHeaderCell(name: 'State'),
       ],
       rowBuilder: (context, row, selected) {
         final bid = rows[row];
         final numbers = phone ? Alignment.centerLeft : Alignment.centerRight;
+        // A bid no miner took greys out.
+        final grey = !phone && bid.state == bidStateNotIncluded ? colors.textTertiary : null;
         return [
-          SailTableCell(
-            value: bid.state,
-            textColor: phone ? historicBidStateColor(bid.state, colors) : null,
-            child: phone ? null : _DotCell(label: bid.state, tone: historicBidStateTone(bid.state)),
-          ),
-          SailTableCell(value: groupDigits(bid.bidSats), alignment: numbers),
-          SailTableCell(value: groupDigits(bid.blockFeesSats), alignment: numbers),
-          SailTableCell(
-            value: profitLabel(bid.profitSats),
-            textColor: profitColor(bid.profitSats, colors),
-            alignment: numbers,
-          ),
           SailTableCell(
             value: phone ? bid.txid : shortenHash(bid.txid),
             copyValue: bid.txid,
+            textColor: grey,
             child: bid.txid.isEmpty
-                ? (phone ? null : SailText.primary13('—'))
+                ? (phone ? null : SailText.primary13('—', color: grey))
                 : !phone
                 ? null
                 : _HashLink(
@@ -891,14 +884,27 @@ class _HistoricBids extends StatelessWidget {
           SailTableCell(
             value: phone ? bid.mainchainBlock : shortenHash(bid.mainchainBlock),
             copyValue: bid.mainchainBlock,
+            textColor: grey,
             child: bid.mainchainBlock.isEmpty
-                ? SailText.primary13('—', color: phone ? colors.textSecondary : null)
+                ? SailText.primary13('—', color: phone ? colors.textSecondary : grey)
                 : !phone
                 ? null
                 : _HashLink(
                     label: shortenHash(bid.mainchainBlock),
                     url: viewModel.blockUrl(bid.mainchainBlock),
                   ),
+          ),
+          SailTableCell(value: groupDigits(bid.blockFeesSats), alignment: numbers, textColor: grey),
+          SailTableCell(value: groupDigits(bid.bidSats), alignment: numbers, textColor: grey),
+          SailTableCell(
+            value: profitLabel(bid.profitSats),
+            textColor: grey ?? profitColor(bid.profitSats, colors),
+            alignment: numbers,
+          ),
+          SailTableCell(
+            value: bid.state,
+            textColor: phone ? historicBidStateColor(bid.state, colors) : grey,
+            child: phone ? null : _DotCell(label: bid.state, tone: historicBidStateTone(bid.state), color: grey),
           ),
         ];
       },
