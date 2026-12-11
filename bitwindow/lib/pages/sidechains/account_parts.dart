@@ -1,4 +1,3 @@
-import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
 
@@ -79,41 +78,3 @@ SailTableCell chainTitleCell({
   leadingWidth: icon == null ? 0 : chainIconWidth,
   child: ChainTitle(icon: icon, name: name, detail: detail),
 );
-
-/// The "All sidechains" dropdown of a card toolbar: null shows every sidechain.
-class ChainFilterButton extends StatelessWidget {
-  final String? value;
-  final List<AccountInfo> chains;
-  final ValueChanged<String?> onChanged;
-
-  const ChainFilterButton({super.key, required this.value, required this.chains, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
-    SailDropdownItem<String?> item(String? key, SailSVGAsset icon, String label) => SailDropdownItem<String?>(
-      value: key,
-      label: label,
-      triggerChild: SailText.primary13(label, bold: true),
-      child: Row(
-        children: [
-          ChainIconBox(icon: icon),
-          const SizedBox(width: 10),
-          Expanded(child: SailText.primary13(label, bold: true)),
-          if (key == value) SailSVG.fromAsset(SailSVGAsset.check, width: 14, height: 14, color: theme.colors.text),
-        ],
-      ),
-    );
-    return SailDropdownButton<String?>(
-      key: const Key('chain_filter'),
-      value: value,
-      variant: ButtonVariant.secondary,
-      itemHeight: 44,
-      items: [
-        item(null, SailSVGAsset.layers, 'All sidechains'),
-        for (final chain in chains) item(chain.key, chain.icon, chain.name),
-      ],
-      onChanged: onChanged,
-    );
-  }
-}

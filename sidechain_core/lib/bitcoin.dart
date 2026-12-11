@@ -92,6 +92,26 @@ String formatDepositAddress(String address, int sidechainNum) {
   return strDepositAddress;
 }
 
+/// Splits `s<slot>_<address>_<checksum>` (or `s<slot>_<address>`); a bare address has no slot. Null when malformed.
+({int? slot, String address})? parseDepositAddress(String depositAddress) {
+  final parts = depositAddress.split('_');
+  if (parts.length == 1) {
+    return depositAddress.isEmpty ? null : (slot: null, address: depositAddress);
+  }
+  if (parts.length > 3 || !parts[0].startsWith('s')) {
+    return null;
+  }
+  final slot = int.tryParse(parts[0].substring(1));
+  final address = parts[1];
+  if (slot == null || slot < 0 || slot > 255 || '$slot' != parts[0].substring(1) || address.isEmpty) {
+    return null;
+  }
+  if (parts.length == 3 && formatDepositAddress(address, slot) != depositAddress) {
+    return null;
+  }
+  return (slot: slot, address: address);
+}
+
 double cleanAmount(double amount) {
   // clean the amount of any excess decimals! Cap it at 8, and let
   // the front-end be kinda stupid

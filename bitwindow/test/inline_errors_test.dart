@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:bitwindow/pages/message_signer.dart';
-import 'package:bitwindow/pages/sidechains_page.dart';
+import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
 import 'package:bitwindow/pages/wallet/cash_check_page.dart';
 import 'package:bitwindow/providers/check_provider.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
@@ -121,7 +121,7 @@ void main() {
   group('deposit', () {
     testWidgets('a failed deposit shows its error under the button, not in a toast', (tester) async {
       await pump(tester, const DepositModal(slot: 9, sidechainName: 'Thunder'));
-      await tester.enterText(find.byType(SailTextField).first, 's9_pastedaddress_abc123');
+      await tester.enterText(find.byType(SailTextField).first, formatDepositAddress('pastedaddress', 9));
       await tester.enterText(find.widgetWithText(NumericField, 'Deposit Amount').first, '1.5');
       await tester.pump();
 
@@ -133,7 +133,7 @@ void main() {
 
     testWidgets('an edit clears the deposit error', (tester) async {
       await pump(tester, const DepositModal(slot: 9, sidechainName: 'Thunder'));
-      await tester.enterText(find.byType(SailTextField).first, 's9_pastedaddress_abc123');
+      await tester.enterText(find.byType(SailTextField).first, formatDepositAddress('pastedaddress', 9));
       await tester.enterText(find.widgetWithText(NumericField, 'Deposit Amount').first, '1.5');
       await tester.pump();
       await tapButton(tester, 'Deposit');

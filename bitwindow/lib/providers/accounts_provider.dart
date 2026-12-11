@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:bitwindow/models/account_activity.dart';
-import 'package:bitwindow/models/account_bundles.dart';
-import 'package:bitwindow/models/account_utxos.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
@@ -11,10 +9,6 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
-import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
-
-/// The state of the node behind an account.
-enum AccountNode { synced, syncing, running, starting, stopped }
 
 /// One chain of the active wallet: Bitcoin, or one sidechain.
 class AccountInfo {
@@ -23,14 +17,7 @@ class AccountInfo {
 
   /// Null for Bitcoin.
   final int? slot;
-  final SailSVGAsset icon;
   final int balanceSats;
-  final int pendingSats;
-
-  /// The withdrawals of this account that the mainchain did not pay out yet.
-  final int inBundleSats;
-  final AccountNode node;
-  final int? height;
 
   /// True once the balance was read.
   final bool loaded;
@@ -42,12 +29,7 @@ class AccountInfo {
     required this.key,
     required this.name,
     this.slot,
-    required this.icon,
     this.balanceSats = 0,
-    this.pendingSats = 0,
-    this.inBundleSats = 0,
-    required this.node,
-    this.height,
     this.loaded = true,
     this.balanceError,
   });
@@ -56,26 +38,6 @@ class AccountInfo {
   bool get balanceKnown => loaded && balanceError == null;
 
   bool get isBitcoin => slot == null;
-
-  /// "Parent chain", or "Sidechain · slot 9".
-  String get kindLabel => slot == null ? 'Parent chain' : 'Sidechain · slot $slot';
-
-  String get nodeLabel => switch (node) {
-    AccountNode.synced => 'Synced',
-    AccountNode.syncing => 'Syncing',
-    AccountNode.running => 'Running',
-    AccountNode.starting => 'Starting',
-    AccountNode.stopped => 'Stopped',
-  };
-
-  SailStatusTone get nodeTone => switch (node) {
-    AccountNode.synced || AccountNode.running => SailStatusTone.success,
-    AccountNode.syncing || AccountNode.starting => SailStatusTone.warning,
-    AccountNode.stopped => SailStatusTone.neutral,
-  };
-
-  /// "Running · block 12 044", or the state alone when the height is unknown.
-  String get nodeText => height == null ? nodeLabel : '$nodeLabel · block ${formatWithThousandSpacers(height!)}';
 }
 
 /// The icon of the account with [key].
@@ -157,15 +119,6 @@ class AccountsProvider extends ChangeNotifier {
   List<AccountInfo> accounts;
   List<ActivityItem> activity;
 
-  /// The coins of every account, newest first.
-  List<AccountUtxo> utxos;
-
-  /// The withdrawal bundles of each running sidechain.
-  List<ChainBundles> bundles;
-
-  /// The sidechains that are downloaded but do not run.
-  List<AccountInfo> stoppedAccounts;
-
   /// The total of each wallet, by wallet id.
   Map<String, WalletTotal> walletTotals;
 
@@ -180,23 +133,14 @@ class AccountsProvider extends ChangeNotifier {
   AccountsProvider.fixed({
     required this.accounts,
     this.activity = const [],
-    this.utxos = const [],
-    this.bundles = const [],
-    this.stoppedAccounts = const [],
     this.walletTotals = const {},
     this.readError,
     this.activityLoaded = true,
-    Map<String, BMMProvider> bmm = const {},
-  }) : _fixedBmm = bmm,
-       _live = false;
+  }) : _live = false;
 
   AccountsProvider()
     : accounts = const [],
       activity = const [],
-      utxos = const [],
-      bundles = const [],
-      stoppedAccounts = const [],
-      _fixedBmm = const {},
       walletTotals = const {},
       activityLoaded = false,
       _live = true {
@@ -211,14 +155,7 @@ class AccountsProvider extends ChangeNotifier {
     unawaited(_loadOtherWallets());
   }
 
-  final Map<String, BMMProvider> _fixedBmm;
-
-  /// The auto-bidder of the sidechain account [key], or null while its node does not run.
-  BMMProvider? bmm(String key) => _live ? session(key)?.bmm : _fixedBmm[key];
-
   int get totalSats => accounts.fold(0, (sum, a) => sum + a.balanceSats);
-  int get pendingSats => accounts.fold(0, (sum, a) => sum + a.pendingSats);
-  int get inBundleSats => accounts.fold(0, (sum, a) => sum + a.inBundleSats);
 
   /// True when every balance comes from a read that worked.
   bool get balancesKnown => accounts.isNotEmpty && accounts.every((a) => a.balanceKnown);
@@ -229,30 +166,6 @@ class AccountsProvider extends ChangeNotifier {
   int get sidechainCount => accounts.where((a) => !a.isBitcoin).length;
 
   AccountInfo? account(String key) => accounts.firstWhereOrNull((a) => a.key == key);
-
-  /// The newest activity of [accountKey], or of all accounts when null.
-  DateTime? lastActivity([String? accountKey]) {
-    DateTime? newest;
-    for (final item in activity) {
-      final time = item.time;
-      if (time == null || (accountKey != null && !item.touches(accountKey))) {
-        continue;
-      }
-      if (newest == null || time.isAfter(newest)) {
-        newest = time;
-      }
-    }
-    return newest;
-  }
-
-  /// The session of the sidechain account [key], or null while its node does not run.
-  SidechainSession? session(String key) {
-    final module = hostedModuleByKey(key);
-    if (module == null) {
-      return null;
-    }
-    return _hosted?.session(module);
-  }
 
   late final ClientSettings _settings;
   final FundingWalletBalances _otherWallets = FundingWalletBalances();
@@ -345,47 +258,23 @@ class AccountsProvider extends ChangeNotifier {
   void _rebuild() {
     final wallet = _walletReader.activeWallet;
     final watchOnly = wallet?.isWatchOnly ?? false;
-    final bitcoinInfo = _sync.mainchainSyncInfo ?? _sync.chainSourceSyncInfo;
     final histories = <SidechainHistory>[];
     final next = <AccountInfo>[
       AccountInfo(
         key: bitcoinAccountKey,
         name: bitcoinAccountName,
-        icon: accountIcon(null),
         balanceSats: btcToSatoshi(_balance.balance),
-        pendingSats: btcToSatoshi(_balance.pendingBalance),
-        node: bitcoinInfo == null
-            ? AccountNode.stopped
-            : bitcoinInfo.isSynced
-            ? AccountNode.synced
-            : AccountNode.syncing,
-        height: bitcoinInfo == null || bitcoinInfo.progressCurrent <= 0 ? null : bitcoinInfo.progressCurrent.toInt(),
         loaded: _balance.initialized,
         balanceError: _balance.error,
       ),
     ];
-    final stopped = <AccountInfo>[];
     final errors = <String>[?_transactions.error];
-    final coins = <SidechainCoins>[];
-    final chainBundles = <ChainBundles>[];
     for (final module in hostedModules) {
       final chain = module.chain;
       final binary = _binaries.binaries.firstWhere((b) => b.type == chain.type, orElse: () => chain);
       final up = _binaries.isConnected(binary);
       final starting = !up && _binaries.isInitializing(binary);
       if (watchOnly || (!up && !starting)) {
-        if (binary.isDownloaded && !watchOnly) {
-          stopped.add(
-            AccountInfo(
-              key: chain.registryKey,
-              name: module.appName,
-              slot: chain.slot,
-              icon: accountIcon(chain),
-              node: AccountNode.stopped,
-              loaded: false,
-            ),
-          );
-        }
         continue;
       }
       final session = _hosted?.session(module);
@@ -394,18 +283,12 @@ class AccountsProvider extends ChangeNotifier {
       if (reader?.error case final error?) {
         errors.add('${module.appName} withdrawals: $error');
       }
-      final height = _sync.sidechainSyncInfo(chain)?.progressCurrent.toInt();
       next.add(
         AccountInfo(
           key: chain.registryKey,
           name: module.appName,
           slot: chain.slot,
-          icon: accountIcon(chain),
           balanceSats: session == null ? 0 : btcToSatoshi(session.balance.balance),
-          pendingSats: session == null ? 0 : btcToSatoshi(session.balance.pendingBalance),
-          inBundleSats: withdrawals.where((w) => !w.paidOut).fold(0, (sum, w) => sum + w.valueSats),
-          node: up ? AccountNode.running : AccountNode.starting,
-          height: height == null || height <= 0 ? null : height,
           loaded: session?.balance.initialized ?? false,
           balanceError: session?.balance.error,
         ),
@@ -419,35 +302,6 @@ class AccountsProvider extends ChangeNotifier {
             transactions: session.transactions.sidechainTransactions,
             withdrawals: withdrawals,
             live: up && session.transactions.initialized && session.transactions.rpc.listsTransactions,
-          ),
-        );
-        coins.add(
-          SidechainCoins(
-            key: chain.registryKey,
-            utxos: session.transactions.utxos,
-            transactions: session.transactions.sidechainTransactions,
-          ),
-        );
-        final history = session.withdrawals;
-        if (history.error case final error?) {
-          errors.add('${module.appName} bundles: $error');
-        }
-        chainBundles.add(
-          ChainBundles(
-            key: chain.registryKey,
-            name: module.appName,
-            slot: chain.slot,
-            icon: accountIcon(chain),
-            bundles: history.bundles,
-            votes: {
-              for (final b in history.bundles) b.m6id: ?history.votesOf(b.m6id),
-            },
-            voteThreshold: history.voteThreshold,
-            leading: history.leading?.m6id,
-            next: reader?.next,
-            contents: reader?.contents ?? const {},
-            contentErrors: reader?.contentErrors ?? const {},
-            mine: withdrawals,
           ),
         );
       }
@@ -467,9 +321,6 @@ class AccountsProvider extends ChangeNotifier {
     }
 
     accounts = next;
-    stoppedAccounts = stopped;
-    utxos = mergeUtxos(bitcoin: _transactions.utxos, sidechains: coins);
-    bundles = chainBundles;
     activity = mergeActivity(
       bitcoin: _transactions.walletTransactions,
       sidechains: histories,
@@ -567,14 +418,6 @@ class AccountsProvider extends ChangeNotifier {
     return out;
   }
 
-  /// Reads the withdrawals of every running sidechain again.
-  Future<void> refresh() async {
-    if (!_live) {
-      return;
-    }
-    await Future.wait([for (final reader in _readers.values) reader.read()]);
-  }
-
   @override
   void dispose() {
     _disposed = true;
@@ -609,15 +452,6 @@ class _WithdrawalReader {
   Set<String> _proposed = const {};
   String? _proposedM6id;
   String? error;
-
-  /// The bundle the node assembles, or null before the first read.
-  pb.WithdrawalBundle? next;
-
-  /// The withdrawals of each bundle the mainchain saw, by M6ID.
-  final Map<String, pb.WithdrawalBundle> contents = {};
-
-  /// Why the node could not tell the withdrawals of a bundle, by M6ID.
-  final Map<String, String> contentErrors = {};
 
   _WithdrawalReader(this.session, this.onChange) {
     session.withdrawals.addListener(onChange);
@@ -661,20 +495,7 @@ class _WithdrawalReader {
       _mine = mine;
       _proposed = proposed;
       _proposedM6id = assembling.bundle.present ? assembling.bundle.m6id : null;
-      next = assembling.bundle;
       error = null;
-      for (final bundle in session.withdrawals.bundles) {
-        final m6id = bundle.m6id;
-        if (contents.containsKey(m6id) || _disposed) {
-          continue;
-        }
-        try {
-          contents[m6id] = (await explorer.getWithdrawals(rpc.chain.registryKey, m6id: m6id)).bundle;
-          contentErrors.remove(m6id);
-        } catch (e) {
-          contentErrors[m6id] = e.toString();
-        }
-      }
     } catch (e) {
       error = e.toString();
     } finally {
