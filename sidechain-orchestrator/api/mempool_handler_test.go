@@ -50,7 +50,7 @@ func TestMempoolHandlerAnswersInSats(t *testing.T) {
 	require.Equal(t, uint64(2), stats.TxCount)
 	require.Equal(t, uint64(300), stats.Vsize)
 	require.Equal(t, uint64(4300), stats.FeeSats)
-	require.InDelta(t, 20, stats.MedianFeeRate, 1e-9)
+	require.InDelta(t, 11.5, stats.MedianFeeRate, 1e-9)
 	require.Equal(t, uint64(1), stats.Buckets[0].TxCount)
 	require.Equal(t, uint64(0), stats.Buckets[1].TxCount)
 	require.Equal(t, uint64(1), stats.Buckets[2].TxCount)

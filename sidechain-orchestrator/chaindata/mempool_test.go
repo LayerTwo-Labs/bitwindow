@@ -225,6 +225,28 @@ func TestMempoolStatsBucketsAndMedian(t *testing.T) {
 	require.Equal(t, []string{"0:1:100:50", "1:0:0:0", "2:2:300:900", "5:0:0:0", "100:1:100:15000"}, got)
 }
 
+func TestMempoolStatsMedianOfAnEvenCount(t *testing.T) {
+	core := newFakeMempoolCore()
+	core.add(1, mpEntry(100, 100, 1))
+	core.add(2, mpEntry(300, 100, 1))
+	core.add(3, mpEntry(2000, 100, 1))
+	core.add(4, mpEntry(5000, 100, 1))
+	m := startMempool(t, core)
+
+	stats, err := m.Stats(t.Context(), []float64{0})
+	require.NoError(t, err)
+	require.InDelta(t, 11.5, stats.MedianFeeRate, 1e-9)
+
+	m.push(core.add(5, mpEntry(900, 100, 1)))
+	require.Eventually(t, func() bool {
+		stats, err := m.Stats(t.Context(), []float64{0})
+		return err == nil && stats.TxCount == 5
+	}, time.Second, time.Millisecond)
+	stats, err = m.Stats(t.Context(), []float64{0})
+	require.NoError(t, err)
+	require.InDelta(t, 9, stats.MedianFeeRate, 1e-9)
+}
+
 func TestMempoolBatchesTheEntryReads(t *testing.T) {
 	core := newFakeMempoolCore()
 	m := startMempool(t, core)
