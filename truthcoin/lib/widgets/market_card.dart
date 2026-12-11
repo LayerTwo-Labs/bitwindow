@@ -1,8 +1,9 @@
 import 'package:flutter/widgets.dart';
-import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/market.dart';
 import 'package:truthcoin/models/voting.dart';
+import 'package:truthcoin/providers/price_history_provider.dart';
+import 'package:truthcoin/widgets/price_chart.dart';
 
 /// Chance of an outcome, written in percent. One share pays one satoshi, so
 /// the LMSR price of a share is also its chance.
@@ -19,12 +20,32 @@ String marketInitials(String title) {
   return letters.isEmpty ? '?' : letters;
 }
 
+/// A compact volume: 1.2 BTC, 340k sats.
+String formatVolume(int sats) {
+  if (sats >= 100000000) return '${(sats / 100000000).toStringAsFixed(sats >= 1000000000 ? 1 : 2)} BTC';
+  if (sats >= 1000000) return '${(sats / 1000000).toStringAsFixed(1)}M sats';
+  if (sats >= 1000) return '${(sats / 1000).toStringAsFixed(sats >= 100000 ? 0 : 1)}k sats';
+  return '$sats sats';
+}
+
+/// The move of a chance over the last day, in points: +3 pts.
+String formatChange(double points) => '${points >= 0 ? '+' : '−'}${points.abs().round()} pts';
+
 /// A market in the grid, with the outcome prices the node reports.
 class MarketCard extends StatelessWidget {
+  /// Every card has this height, so a grid row lines up.
+  static const double height = 236;
+
   final MarketSummary market;
 
   /// Full market data. The card shows prices as soon as it arrives.
   final MarketData? detail;
+
+  /// Price series of the leading outcome, for the small chart.
+  final List<PricePoint> history;
+
+  /// Move of the leading outcome over the last day, in points.
+  final double? dayChange;
 
   final VoidCallback onTap;
   final void Function(int outcomeIndex) onTradeOutcome;
@@ -35,6 +56,8 @@ class MarketCard extends StatelessWidget {
     required this.detail,
     required this.onTap,
     required this.onTradeOutcome,
+    this.history = const [],
+    this.dayChange,
   });
 
   List<MarketOutcome> get _outcomes {
@@ -44,6 +67,12 @@ class MarketCard extends StatelessWidget {
   }
 
   bool get _isBinary => market.outcomeCount == 2;
+
+  /// The only decision of the market, when it asks for a number.
+  MarketDimension? get _scale {
+    final dimensions = detail?.dimensions ?? const <MarketDimension>[];
+    return dimensions.length == 1 && dimensions.first.kind == MarketDimensionKind.scaled ? dimensions.first : null;
+  }
 
   MarketOutcome? get _yesOutcome {
     final outcomes = _outcomes;
@@ -64,204 +93,364 @@ class MarketCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final formatter = GetIt.I.get<FormatterProvider>();
 
     // The tap target sits inside the card: the selection area of SailCard
     // wins a tap over a detector around it.
-    return SailCard(
-      padding: false,
-      child: SailTappable(
-        onTap: () async => onTap(),
-        borderRadius: SailStyleValues.borderRadius,
-        child: Padding(
-          padding: const EdgeInsets.all(SailStyleValues.padding20),
-          child: SailColumn(
-            spacing: SailStyleValues.padding16,
-            children: [
-              _header(theme),
-              if (!market.isTrading)
-                _closedPrices(theme)
-              else if (_isBinary)
-                _binaryButtons(theme)
-              else
-                _outcomeList(theme),
-              _footer(formatter),
-            ],
+    return SizedBox(
+      height: height,
+      child: SailCard(
+        padding: false,
+        child: SailTappable(
+          onTap: () async => onTap(),
+          borderRadius: theme.chrome.radiusLarge,
+          child: Padding(
+            padding: const EdgeInsets.all(SailStyleValues.padding16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _CardHeader(
+                  market: market,
+                  yes: _isBinary && market.isTrading ? _yesOutcome : null,
+                  scale: _scale,
+                ),
+                const SizedBox(height: SailStyleValues.padding12),
+                Expanded(
+                  child: !market.isTrading
+                      ? _ClosedPrices(outcomes: _outcomes)
+                      : _isBinary
+                      ? _BinaryBody(
+                          yes: _yesOutcome,
+                          no: _noOutcome,
+                          history: history,
+                          dayChange: dayChange,
+                          scaled: _scale != null,
+                          onTradeOutcome: onTradeOutcome,
+                        )
+                      : _OutcomeList(outcomes: _outcomes, onTap: onTap),
+                ),
+                const SizedBox(height: SailStyleValues.padding12),
+                _CardFooter(market: market, tags: detail?.tags ?? const []),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _header(SailThemeData theme) {
-    final yes = _yesOutcome;
+/// The colored tile with the market initials.
+class MarketAvatar extends StatelessWidget {
+  final String title;
+  final double size;
 
-    return SailRow(
-      spacing: SailStyleValues.padding12,
+  const MarketAvatar({super.key, required this.title, this.size = 36});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final palette = theme.colors.chartPalette;
+    final color = palette[title.codeUnits.fold(0, (sum, unit) => sum + unit) % palette.length];
+
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: theme.chrome.radius),
+      child: SailText.primary12(marketInitials(title), color: color),
+    );
+  }
+}
+
+class _CardHeader extends StatelessWidget {
+  final MarketSummary market;
+  final MarketOutcome? yes;
+  final MarketDimension? scale;
+
+  const _CardHeader({required this.market, required this.yes, this.scale});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final expected = yes == null ? null : scale?.scaleValue(yes!.currentPrice);
+
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.max,
       children: [
+        MarketAvatar(title: market.title),
+        const SizedBox(width: SailStyleValues.padding12),
         Expanded(
-          child: SailColumn(
-            spacing: SailStyleValues.padding04,
-            children: [
-              SailText.primary15(market.title, bold: true, maxLines: 2, overflow: TextOverflow.ellipsis),
-              SailText.secondary12(_metaLine()),
-            ],
-          ),
+          child: SailText.primary14(market.title, bold: true, maxLines: 2, overflow: TextOverflow.ellipsis),
         ),
-        if (_isBinary && yes != null)
-          SailColumn(
-            spacing: 0,
+        if (expected != null) ...[
+          const SizedBox(width: SailStyleValues.padding12),
+          Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              SailText.primary22(
-                formatChance(yes.currentPrice),
+              SailText.primary20(formatScaleValue(expected), bold: true),
+              SailText.secondary12('expected'),
+            ],
+          ),
+        ] else if (yes != null) ...[
+          const SizedBox(width: SailStyleValues.padding12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              SailText.primary20(
+                formatChance(yes!.currentPrice),
                 bold: true,
-                color: yes.currentPrice >= 0.5 ? theme.colors.success : theme.colors.text,
+                color: yes!.currentPrice >= 0.5 ? theme.colors.success : theme.colors.text,
               ),
-              SailText.secondary12(yes.label),
+              SailText.secondary12('chance'),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _BinaryBody extends StatelessWidget {
+  final MarketOutcome? yes;
+  final MarketOutcome? no;
+  final List<PricePoint> history;
+  final double? dayChange;
+
+  /// A scaled market buys Higher or Lower, and its price is no chance.
+  final bool scaled;
+  final void Function(int outcomeIndex) onTradeOutcome;
+
+  const _BinaryBody({
+    required this.yes,
+    required this.no,
+    required this.history,
+    required this.dayChange,
+    required this.onTradeOutcome,
+    this.scaled = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final yes = this.yes;
+    final no = this.no;
+    final change = dayChange;
+    final rising = (change ?? 0) >= 0;
+    final trend = rising ? theme.colors.success : theme.colors.error;
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: change != null && change.abs() >= 1
+                    ? SailText.secondary12('${formatChange(change)} today', color: trend)
+                    : SailText.secondary12(history.length < 2 ? '' : 'No move today'),
+              ),
+              const SizedBox(width: SailStyleValues.padding16),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Sparkline(points: history, color: trend, width: null, height: null),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: SailStyleValues.padding08),
+        if (yes == null || no == null)
+          const Row(
+            spacing: SailStyleValues.padding08,
+            children: [
+              Expanded(child: _PricePlaceholder()),
+              Expanded(child: _PricePlaceholder()),
+            ],
+          )
+        else
+          Row(
+            spacing: SailStyleValues.padding08,
+            children: [
+              Expanded(
+                child: OutcomeTradeButton(
+                  label: scaled ? 'Buy Higher' : 'Buy ${yes.label}',
+                  price: scaled ? null : formatChance(yes.currentPrice),
+                  tone: OutcomeTone.yes,
+                  onTap: () => onTradeOutcome(yes.index),
+                ),
+              ),
+              Expanded(
+                child: OutcomeTradeButton(
+                  label: scaled ? 'Buy Lower' : 'Buy ${no.label}',
+                  price: scaled ? null : formatChance(no.currentPrice),
+                  tone: OutcomeTone.no,
+                  onTap: () => onTradeOutcome(no.index),
+                ),
+              ),
             ],
           ),
       ],
     );
   }
+}
 
-  String _metaLine() {
-    final parts = <String>['${market.outcomeCount} outcomes'];
-    if (detail != null) {
-      parts.add('β ${detail!.beta.toStringAsFixed(1)}');
-      parts.add('fee ${detail!.tradingFeePercent}');
-    }
-    return parts.join(' · ');
-  }
+/// An outcome with its chance, on a bar as wide as the chance.
+class _PriceRow extends StatelessWidget {
+  final MarketOutcome outcome;
 
-  Widget _binaryButtons(SailThemeData theme) {
-    final yes = _yesOutcome;
-    final no = _noOutcome;
-    if (yes == null || no == null) {
-      return SailRow(
-        spacing: SailStyleValues.padding08,
-        mainAxisSize: MainAxisSize.max,
+  const _PriceRow({required this.outcome});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+
+    return ClipRRect(
+      borderRadius: theme.chrome.radiusSmall,
+      child: Stack(
         children: [
-          Expanded(child: _pricePlaceholder(theme)),
-          Expanded(child: _pricePlaceholder(theme)),
+          Positioned.fill(
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: outcome.currentPrice.clamp(0.0, 1.0),
+              child: ColoredBox(color: theme.colors.formField),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding08, vertical: 4),
+            child: Row(
+              children: [
+                Expanded(child: SailText.primary13(outcome.label)),
+                SailText.primary13(formatChance(outcome.currentPrice)),
+              ],
+            ),
+          ),
         ],
-      );
+      ),
+    );
+  }
+}
+
+/// A closed market shows its last prices, and takes no trade.
+class _ClosedPrices extends StatelessWidget {
+  final List<MarketOutcome> outcomes;
+
+  const _ClosedPrices({required this.outcomes});
+
+  @override
+  Widget build(BuildContext context) {
+    if (outcomes.isEmpty) {
+      return const Align(alignment: Alignment.bottomCenter, child: _PricePlaceholder());
     }
 
-    return SailRow(
-      spacing: SailStyleValues.padding08,
-      mainAxisSize: MainAxisSize.max,
-      children: [
-        Expanded(
-          child: OutcomeTradeButton(
-            label: 'Buy ${yes.label}',
-            price: formatChance(yes.currentPrice),
-            tone: OutcomeTone.yes,
-            onTap: () => onTradeOutcome(yes.index),
-          ),
-        ),
-        Expanded(
-          child: OutcomeTradeButton(
-            label: 'Buy ${no.label}',
-            price: formatChance(no.currentPrice),
-            tone: OutcomeTone.no,
-            onTap: () => onTradeOutcome(no.index),
-          ),
-        ),
-      ],
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: SailStyleValues.padding04,
+      children: [for (final outcome in outcomes.take(3)) _PriceRow(outcome: outcome)],
     );
   }
+}
 
-  Widget _priceRow(MarketOutcome outcome) {
-    return SailRow(
-      spacing: SailStyleValues.padding10,
-      mainAxisSize: MainAxisSize.max,
-      children: [
-        Expanded(child: SailText.primary13(outcome.label)),
-        SailText.primary13(formatChance(outcome.currentPrice)),
-      ],
-    );
-  }
+class _PricePlaceholder extends StatelessWidget {
+  const _PricePlaceholder();
 
-  /// A closed market shows its last prices, and takes no trade.
-  Widget _closedPrices(SailThemeData theme) {
-    final outcomes = _outcomes;
-    if (outcomes.isEmpty) return _pricePlaceholder(theme);
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
 
-    return SailColumn(
-      spacing: SailStyleValues.padding08,
-      children: [for (final outcome in outcomes.take(3)) _priceRow(outcome)],
-    );
-  }
-
-  Widget _pricePlaceholder(SailThemeData theme) {
     return Container(
       height: 34,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: theme.colors.backgroundSecondary,
-        borderRadius: SailStyleValues.borderRadius,
-      ),
+      decoration: BoxDecoration(color: theme.colors.formField, borderRadius: theme.chrome.radius),
       child: SailText.secondary12('price loads'),
     );
   }
+}
 
-  Widget _outcomeList(SailThemeData theme) {
-    final outcomes = _outcomes;
+class _OutcomeList extends StatelessWidget {
+  final List<MarketOutcome> outcomes;
+  final VoidCallback onTap;
+
+  const _OutcomeList({required this.outcomes, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
     if (outcomes.isEmpty) {
-      return SailColumn(
+      return const Column(
+        mainAxisAlignment: MainAxisAlignment.end,
         spacing: SailStyleValues.padding08,
-        children: [
-          _pricePlaceholder(theme),
-          _pricePlaceholder(theme),
-        ],
+        children: [_PricePlaceholder(), _PricePlaceholder()],
       );
     }
 
     final byPrice = [...outcomes]..sort((a, b) => b.currentPrice.compareTo(a.currentPrice));
 
-    return SailColumn(
-      spacing: SailStyleValues.padding08,
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final outcome in byPrice.take(3)) _priceRow(outcome),
-        if (byPrice.length > 3)
-          SailTappable(
-            onTap: () async => onTap(),
-            child: SailText.secondary12(moreOutcomesText(byPrice.length - 3)),
-          ),
-        const SizedBox(height: SailStyleValues.padding04),
-        SizedBox(
-          width: double.infinity,
-          child: SailButton(
-            plainLabel: true,
-            label: 'Trade',
-            variant: ButtonVariant.secondary,
-            onPressed: () async => onTap(),
-          ),
+        for (final outcome in byPrice.take(3)) ...[
+          _PriceRow(outcome: outcome),
+          const SizedBox(height: 2),
+        ],
+        const Spacer(),
+        Row(
+          children: [
+            Expanded(
+              child: byPrice.length > 3
+                  ? SailTappable(
+                      onTap: () async => onTap(),
+                      child: SailText.secondary12(moreOutcomesText(byPrice.length - 3)),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            SailButton(
+              plainLabel: true,
+              small: true,
+              label: 'Trade',
+              variant: ButtonVariant.secondary,
+              onPressed: () async => onTap(),
+            ),
+          ],
         ),
       ],
     );
   }
+}
 
-  Widget _footer(FormatterProvider formatter) {
-    return SailRow(
-      spacing: SailStyleValues.padding08,
-      mainAxisSize: MainAxisSize.max,
+class _CardFooter extends StatelessWidget {
+  final MarketSummary market;
+  final List<String> tags;
+
+  const _CardFooter({required this.market, required this.tags});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
       children: [
         Expanded(
-          child: SailText.secondary12('${formatter.formatSats(market.volumeSats)} volume'),
+          child: SailText.secondary12(
+            [
+              '${formatVolume(market.volumeSats)} vol',
+              if (market.outcomeCount > 2) '${market.outcomeCount} outcomes',
+              if (tags.isNotEmpty) tags.first,
+            ].join(' · '),
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
-        SailBadge(
-          market.marketState.displayName,
+        SailStatusDot(
           tone: switch (market.marketState) {
-            MarketState.trading => SailBadgeTone.success,
-            MarketState.ossified => SailBadgeTone.neutral,
-            MarketState.cancelled || MarketState.invalid => SailBadgeTone.destructive,
+            MarketState.trading => SailStatusTone.success,
+            MarketState.ossified => SailStatusTone.neutral,
+            MarketState.cancelled || MarketState.invalid => SailStatusTone.error,
           },
         ),
-        SailText.secondary12('block ${market.createdAtHeight}'),
+        const SizedBox(width: 6),
+        SailText.secondary12(market.marketState.displayName),
       ],
     );
   }
@@ -291,19 +480,22 @@ class OutcomeTradeButton extends StatelessWidget {
 
     return SailTappable(
       onTap: () async => onTap(),
-      borderRadius: SailStyleValues.borderRadius,
+      borderRadius: theme.chrome.radius,
       child: Container(
-        height: 34,
+        height: 36,
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding12),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.10),
-          borderRadius: SailStyleValues.borderRadius,
+          color: color.withValues(alpha: 0.12),
+          borderRadius: theme.chrome.radius,
         ),
-        child: SailRow(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           spacing: SailStyleValues.padding04,
           children: [
-            SailText.primary13(label, color: color),
+            Flexible(
+              child: SailText.primary13(label, color: color, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
             if (price != null) SailText.primary13(price!, color: color),
           ],
         ),

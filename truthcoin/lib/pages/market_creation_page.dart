@@ -7,6 +7,7 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/market_creation.dart';
 import 'package:truthcoin/models/voting.dart';
+import 'package:truthcoin/pages/market_detail_page.dart' show confirmTrade;
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/providers/voting_provider.dart';
 import 'package:truthcoin/widgets/market_card.dart';
@@ -468,7 +469,7 @@ class _LiquidityCard extends StatelessWidget {
             child: Segments<LiquidityMethod>(
               items: const [
                 (LiquidityMethod.initialLiquidity, 'Initial liquidity'),
-                (LiquidityMethod.beta, 'Liquidity β'),
+                (LiquidityMethod.beta, 'Advanced (β)'),
               ],
               value: model.liquidityMethod,
               onChanged: model.setLiquidityMethod,
@@ -500,19 +501,20 @@ class _LiquidityCard extends StatelessWidget {
                 textFieldType: TextFieldType.bitcoin,
                 onChanged: (_) => model.onFormChanged(),
               ),
-              SailButton(
-                plainLabel: true,
-                label: 'Calculate cost',
-                variant: ButtonVariant.secondary,
-                disabled: !model.hasDimensions,
-                onPressed: () async => model.calculateLiquidityPreview(),
-              ),
+              if (model.liquidityMethod == LiquidityMethod.beta)
+                SailButton(
+                  plainLabel: true,
+                  label: 'Calculate cost',
+                  variant: ButtonVariant.secondary,
+                  disabled: !model.hasDimensions,
+                  onPressed: () async => model.calculateLiquidityPreview(),
+                ),
             ],
           ),
           SailText.secondary12(
             model.liquidityMethod == LiquidityMethod.initialLiquidity
-                ? 'More liquidity moves the price less per trade.'
-                : 'β = liquidity / ln(number of outcomes).',
+                ? 'You fund the market with this amount. More liquidity moves the price less per trade.'
+                : 'β sets how fast the price moves. A higher β is steadier and costs more.',
           ),
           Wrap(
             spacing: SailStyleValues.padding12,
@@ -538,7 +540,7 @@ class _LiquidityCard extends StatelessWidget {
 const List<String> _nextSteps = [
   'The market opens as soon as the block confirms.',
   'A trade moves the price of every outcome.',
-  'Voters answer the decision slot in its period.',
+  'Votecoin holders answer the decision in its voting period.',
   'The market pays out after the tally.',
 ];
 
@@ -633,12 +635,12 @@ class _PreviewCard extends StatelessWidget {
                 SailDetailLine(
                   wrap: true,
                   label: 'Liquidity subsidy',
-                  value: model.subsidySats == null ? '—' : formatter.formatSats(model.subsidySats!),
+                  value: model.subsidySats == null ? 'calculate first' : formatter.formatSats(model.subsidySats!),
                 ),
-                if (preview != null) ...[
+                if (preview != null && model.liquidityMethod == LiquidityMethod.beta) ...[
                   SailDetailLine(
                     wrap: true,
-                    label: 'Minimum treasury',
+                    label: 'Locked in the market',
                     value: formatter.formatSats(preview.minTreasurySats),
                   ),
                   SailDetailLine(
@@ -685,7 +687,7 @@ class _PreviewCard extends StatelessWidget {
                 SailText.secondary12(
                   model.totalCostSats == null
                       ? 'press calculate cost to read the subsidy'
-                      : 'subsidy plus the network fee',
+                      : 'your funding plus the miner fee',
                 ),
               ],
             ),
@@ -695,7 +697,20 @@ class _PreviewCard extends StatelessWidget {
               label: 'Create market',
               loading: model.isCreating,
               disabled: !model.canCreate,
-              onPressed: () async => model.createMarket(context),
+              onPressed: () async {
+                final confirmed = await confirmTrade(
+                  context,
+                  title: 'Create market',
+                  action: 'Create',
+                  rows: [
+                    ('Question', model.titleController.text.trim()),
+                    ('Outcomes', '${model.outcomeCount}'),
+                    ('Trading fee', '${model.tradingFeePercent}%'),
+                    if (model.totalCostSats case final total?) ('You pay', formatter.formatSats(total)),
+                  ],
+                );
+                if (confirmed && context.mounted) await model.createMarket(context);
+              },
             ),
             const SailDetailHeading('What happens next'),
             SailDetailGroup(

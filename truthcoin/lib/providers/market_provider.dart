@@ -407,6 +407,14 @@ class MarketProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Cards or the list on the market page
+  MarketView view = MarketView.cards;
+
+  void setView(MarketView next) {
+    view = next;
+    notifyListeners();
+  }
+
   /// Set sort
   void setSort(MarketSort sort, {bool? ascending}) {
     if (sortBy == sort && ascending == null) {
@@ -431,3 +439,5 @@ enum MarketSort {
   created,
   title,
 }
+
+enum MarketView { cards, list }

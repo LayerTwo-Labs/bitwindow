@@ -321,8 +321,7 @@ class _UTXOTableState extends State<UTXOTable> {
               child: ListenableBuilder(
                 listenable: formatter,
                 builder: (context, child) => SailTable(
-                  shrinkWrap: true,
-                  getRowId: (index) => widget.entries[index].outpoint.split(':').first,
+                  getRowId: (index) => widget.entries[index].outpoint,
                   headerBuilder: (context) => [
                     SailTableHeaderCell(name: 'Type', onSort: () => onSort('type')),
                     SailTableHeaderCell(name: 'Output', onSort: () => onSort('output')),

@@ -125,7 +125,6 @@ void main() {
 
         for (final label in [
           'Add New Decision',
-          'Calculate cost',
           'Create market',
         ]) {
           final text = tester.widgetList<Text>(find.text(label)).last;

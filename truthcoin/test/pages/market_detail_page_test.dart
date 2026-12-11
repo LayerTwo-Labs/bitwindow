@@ -78,7 +78,7 @@ void main() {
 
       // Yes and No outcomes from test data
       expect(find.text('Yes'), findsWidgets);
-      expect(find.text('No'), findsWidgets);
+      expect(find.textContaining('No '), findsWidgets);
     });
 
     testWidgets('shows trading panel', (WidgetTester tester) async {
