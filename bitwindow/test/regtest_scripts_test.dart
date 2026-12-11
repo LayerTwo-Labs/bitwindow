@@ -17,6 +17,7 @@ class _Chain implements RegtestScriptsBackend {
   final Set<int> active = {};
   int activateAfter = 7;
   int nodeDownAnswers = 0;
+  String? nodeExit;
   int notReadyBids = 0;
 
   /// The BMM engine connects each won block before the script's ConnectBid, which then finds it held.
@@ -88,6 +89,9 @@ class _Chain implements RegtestScriptsBackend {
 
   @override
   Future<void> stopAutoBmm(RegtestChain chain) async => throw ConnectException(Code.notFound, 'not running');
+
+  @override
+  String? nodeExitError(RegtestChain chain) => nodeExit;
 
   @override
   Future<int> sidechainHeight(RegtestChain chain) async {
@@ -291,6 +295,19 @@ void main() {
     expect(scripts.status[RegtestScript.activateThunder], ScriptStatus.failed);
     expect(_log(scripts).last, contains('empty utreexo root'));
     expect(chain.calls.last, 'bid');
+  });
+
+  test('a node that keeps exiting fails the script with its error instead of waiting', () async {
+    final chain = _Chain()
+      ..nodeDownAnswers = 1000
+      ..nodeExit = 'thunder exited with code 1: missing sidechain tip';
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.activateThunder);
+
+    expect(scripts.status[RegtestScript.activateThunder], ScriptStatus.failed);
+    expect(_log(scripts).last, contains('missing sidechain tip'));
+    expect(chain.nodeDownAnswers, 1000 - RegtestScriptsProvider.nodeExitPolls);
   });
 
   test('hasEmptyRoot reads the header roots only', () {
