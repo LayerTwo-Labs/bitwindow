@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
@@ -7,6 +8,8 @@ import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/log_window.dart';
+import 'package:bitwindow/sidechains/chain_menu_bar.dart';
+import 'package:bitwindow/sidechains/chain_status_bar.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:collection/collection.dart';
@@ -32,43 +35,6 @@ class HostChainNavigator implements ChainNavigator {
 
   @override
   Future<void> pop() => router().maybePop();
-}
-
-/// The leading bundle of the chain on screen, for the BitWindow bottom bar.
-class HostedLeadingBundle extends StatelessWidget {
-  const HostedLeadingBundle({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final hosted = GetIt.I.get<HostedChains>();
-    return ListenableBuilder(
-      listenable: hosted,
-      builder: (context, _) {
-        final session = hosted.viewed;
-        if (session == null) {
-          return const SizedBox.shrink();
-        }
-        return ListenableBuilder(
-          listenable: session.withdrawals,
-          builder: (context, _) {
-            if (session.withdrawals.leading == null) {
-              return const SizedBox.shrink();
-            }
-            return Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                LeadingBundleStatus(
-                  history: session.withdrawals,
-                  onOpen: () => unawaited(session.navigator.openTab(const WithdrawalExplorerRoute())),
-                ),
-                const DividerDot(),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
 }
 
 /// The view of one sidechain, in its own window.
@@ -138,7 +104,7 @@ class _SidechainScopeHostState extends State<SidechainScopeHost> {
   }
 }
 
-/// The open chain: the chain rail at the left, the tab row, and the page of the active tab.
+/// The open chain: the menu bar, the big tabs, the page of the active tab and the status bar.
 class HostedChainView extends StatelessWidget {
   final SidechainModule module;
 
@@ -160,57 +126,24 @@ class HostedChainView extends StatelessWidget {
           builder: (context, model, _) {
             final onParentChain = index.parentChainTabs.contains(tabsRouter.activeIndex);
             final page = !model.running && !onParentChain ? ChainStoppedCard(model: model) : child;
-            final view = Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (phone)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      SailStyleValues.padding12,
-                      SailStyleValues.padding12,
-                      SailStyleValues.padding12,
-                      0,
-                    ),
-                    child: HostedChainHeader(model: model, showDeposit: !onParentChain),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    SailStyleValues.padding12,
-                    SailStyleValues.padding12,
-                    SailStyleValues.padding12,
-                    0,
-                  ),
-                  child: ChainTabs(
-                    module: module,
-                    activeIndex: tabsRouter.activeIndex,
-                    onSelect: tabsRouter.setActiveIndex,
-                    chainTabsEnabled: model.running,
-                    trailing: phone ? const [] : [SailRowMenuButton(items: () => chainMenuItems(context, model))],
-                  ),
-                ),
-                Expanded(
-                  child: ParentChainSection(
-                    index: index,
-                    activeIndex: tabsRouter.activeIndex,
-                    onSelect: tabsRouter.setActiveIndex,
-                    trailing: model.slotBalance == null
-                        ? null
-                        : SailText.secondary13('Total in the ${module.chain.name} slot: ${model.slotBalance}'),
-                    child: page,
-                  ),
-                ),
-              ],
+            final section = ParentChainSection(
+              index: index,
+              activeIndex: tabsRouter.activeIndex,
+              onSelect: tabsRouter.setActiveIndex,
+              trailing: model.slotBalance == null
+                  ? null
+                  : SailText.secondary13('Total sidechain wealth: ${model.slotBalance}'),
+              child: page,
             );
             if (phone) {
-              return view;
+              return _PhoneChainView(
+                model: model,
+                tabsRouter: tabsRouter,
+                onParentChain: onParentChain,
+                child: section,
+              );
             }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ChainRail(open: module),
-                Expanded(child: view),
-              ],
-            );
+            return _DesktopChainView(model: model, tabsRouter: tabsRouter, child: section);
           },
         );
       },
@@ -218,11 +151,160 @@ class HostedChainView extends StatelessWidget {
   }
 }
 
-/// The sidechain tabs, in the order of the tab row: the fixed tabs, then the tabs of the chain.
-List<int> sidechainTabs(ShellTabIndex index) => [
-  ...fixedChainTabs(index),
-  for (var n = 0; n < index.chainTabCount; n++) index.chainTab(n),
-];
+/// The phone view: the head, the tab row, then the page.
+class _PhoneChainView extends StatelessWidget {
+  final HostedChainViewModel model;
+  final TabsRouter tabsRouter;
+  final bool onParentChain;
+  final Widget child;
+
+  const _PhoneChainView({
+    required this.model,
+    required this.tabsRouter,
+    required this.onParentChain,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const padding = EdgeInsets.fromLTRB(
+      SailStyleValues.padding12,
+      SailStyleValues.padding12,
+      SailStyleValues.padding12,
+      0,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: padding,
+          child: HostedChainHeader(model: model, showDeposit: !onParentChain),
+        ),
+        Padding(
+          padding: padding,
+          child: ChainTabs(
+            module: model.module,
+            activeIndex: tabsRouter.activeIndex,
+            onSelect: tabsRouter.setActiveIndex,
+            chainTabsEnabled: model.running,
+          ),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
+}
+
+/// The desktop view: the menu bar, the big tabs, the page and the status bar. The tabs answer Ctrl+Left/Right and
+/// Alt+1..9.
+class _DesktopChainView extends StatelessWidget {
+  final HostedChainViewModel model;
+  final TabsRouter tabsRouter;
+  final Widget child;
+
+  const _DesktopChainView({required this.model, required this.tabsRouter, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final homepage = GetIt.I.get<SidechainHomepageProvider>();
+    final index = ShellTabIndex.of(model.module);
+    final tabs = hostedTabs(model.module);
+    final enabled = [for (final tab in tabs) tab.parentChain || model.running];
+    return ListenableBuilder(
+      listenable: homepage,
+      builder: (context, _) {
+        final nav = TopNav(
+          height: SailTheme.of(context).chrome.density.topNavHeight,
+          showBell: false,
+          locked: homepage.editing,
+          routes: [
+            for (final (n, tab) in tabs.indexed)
+              TopNavRoute(
+                label: tab.label,
+                icon: tab.icon,
+                optionalKey: tab.group.first,
+                alsoActiveFor: tab.group,
+                enabled: enabled[n],
+                separatorBefore: n == 1 || (tab.chainTab && !tabs[n - 1].chainTab),
+                onTap: () {
+                  final active = tabsRouter.activeIndex;
+                  tabsRouter.setActiveIndex(tab.group.contains(active) ? active : tab.group.first);
+                },
+              ),
+          ],
+          endWidget: Platform.isMacOS
+              ? SailRowMenuButton(items: () => chainMenuItems(context, model, windowItems: true))
+              : null,
+        );
+        final view = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(height: nav.preferredSize.height, child: nav),
+            Expanded(child: child),
+            ChainStatusBar(
+              chain: () => model.chain,
+              onOpenBundles: () {
+                withdrawalExplorerView.value = 0;
+                tabsRouter.setActiveIndex(index.withdrawalExplorer);
+              },
+            ),
+          ],
+        );
+        return TopTabKeys(
+          tabs: tabsRouter,
+          groups: [for (final tab in tabs) tab.group],
+          enabled: enabled,
+          active: !homepage.editing,
+          // The macOS menu bar is the one of the whole app, so the chain menu stays a button.
+          child: Platform.isMacOS ? view : ChainMenuBar(model: model, tabs: tabsRouter, child: view),
+        );
+      },
+    );
+  }
+}
+
+/// One big tab of a chain window: the router indexes it shows, landing on the first.
+class HostedTab {
+  final String label;
+  final SailSVGAsset? icon;
+  final List<int> group;
+
+  /// True for a tab of the chain module.
+  final bool chainTab;
+
+  const HostedTab({required this.label, this.icon, required this.group, this.chainTab = false});
+
+  /// True for Parent Chain, which works while the chain does not run.
+  bool get parentChain => group.length > 1;
+}
+
+/// The big tabs of a chain window in on-screen order: Parent Chain, the fixed sidechain tabs, then the chain tabs.
+/// A chain tab that shares a label with another tab takes its command label, or the chain name in front.
+List<HostedTab> hostedTabs(SidechainModule module) {
+  final index = ShellTabIndex.of(module);
+  final labels = hostedTabLabels(module);
+  final icons = {
+    index.homepage: SailSVGAsset.house,
+    index.explorer: SailSVGAsset.search,
+    index.console: SailSVGAsset.iconTerminal,
+    index.settings: SailSVGAsset.settings,
+  };
+  final taken = {
+    labels[index.parentChain],
+    ...ParentChainSubTabs.labels,
+    for (final tab in fixedChainTabs(index)) labels[tab],
+  };
+  return [
+    HostedTab(label: labels[index.parentChain], icon: SailSVGAsset.arrowRightLeft, group: index.parentChainTabs),
+    for (final tab in fixedChainTabs(index)) HostedTab(label: labels[tab], icon: icons[tab], group: [tab]),
+    for (final (n, tab) in module.tabs.indexed)
+      HostedTab(
+        label: taken.contains(tab.label) ? tab.commandLabel ?? '${module.chain.name} ${tab.label}' : tab.label,
+        group: [index.chainTab(n)],
+        chainTab: true,
+      ),
+  ];
+}
 
 /// The labels of the tabs of a chain inside BitWindow, in the order of [shellTabRoutes].
 List<String> hostedTabLabels(SidechainModule module) {
@@ -359,8 +441,7 @@ class ChainStoppedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = model.chain.name;
-    final labels = hostedTabLabels(model.module);
-    final tabs = [for (final tab in sidechainTabs(ShellTabIndex.of(model.module))) labels[tab]];
+    final tabs = [for (final tab in hostedTabs(model.module).skip(1)) tab.label];
     final tabList = '${tabs.sublist(0, tabs.length - 1).join(', ')} and ${tabs.last}';
     final downloaded = model.chain.isDownloaded;
     final update = downloaded && model.chain.updateAvailable;
@@ -440,137 +521,16 @@ class ChainStoppedCard extends StatelessWidget {
   };
 }
 
-/// The rail at the left of the open chain: the list icon, then one tile per running chain.
-class ChainRail extends StatelessWidget {
-  final SidechainModule open;
-
-  const ChainRail({super.key, required this.open});
-
-  static const double width = 56;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
-    return ViewModelBuilder<ChainRailViewModel>.reactive(
-      viewModelBuilder: () => ChainRailViewModel(),
-      builder: (context, model, _) {
-        return Container(
-          width: width,
-          decoration: BoxDecoration(
-            border: Border(right: BorderSide(color: theme.colors.divider)),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding12),
-          child: Column(
-            children: [
-              Tooltip(
-                message: 'All sidechains',
-                child: SailTappable(
-                  key: const ValueKey('chain_rail_list'),
-                  borderRadius: theme.chrome.radius,
-                  onTap: () => GetIt.I.get<SidechainWindows>().showSidechains(),
-                  child: SizedBox(
-                    width: 36,
-                    height: 36,
-                    child: Center(
-                      child: SailSVG.fromAsset(SailSVGAsset.menu, width: 18, height: 18, color: theme.colors.text),
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: SailStyleValues.padding12,
-                  vertical: SailStyleValues.padding08,
-                ),
-                child: Divider(height: 1, color: theme.colors.divider),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      for (final entry in model.entries(open: open))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: SailStyleValues.padding08),
-                          child: ChainRailTile(entry: entry, selected: entry.module == open),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// One chain on the rail. A tap opens its window. The open chain has a border. The dot is green while the chain runs,
-/// red on a problem.
-class ChainRailTile extends StatelessWidget {
-  final ChainRailEntry entry;
-  final bool selected;
-
-  const ChainRailTile({super.key, required this.entry, required this.selected});
-
-  static const double size = 36;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
-    final chain = entry.module.chain;
-    final dot = switch (entry.state) {
-      ChainRailState.running => SailColorScheme.green,
-      ChainRailState.problem => SailColorScheme.red,
-      ChainRailState.stopped => null,
-    };
-    return Tooltip(
-      message: entry.problem == null ? chain.name : '${chain.name}: ${entry.problem}',
-      child: SailTappable(
-        key: ValueKey('chain_entry_${chain.registryKey}'),
-        borderRadius: theme.chrome.radius,
-        onTap: selected ? null : () => GetIt.I.get<SidechainWindows>().open(chain),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: theme.colors.secondaryButtonBackground,
-            borderRadius: theme.chrome.radius,
-            border: Border.all(color: selected ? theme.colors.text : Colors.transparent, width: 1.5),
-          ),
-          child: Stack(
-            children: [
-              Center(
-                child: SailSVG.fromAsset(
-                  SidechainIconTile.iconFor(chain),
-                  width: 18,
-                  height: 18,
-                  color: selected ? theme.colors.text : theme.colors.textSecondary,
-                ),
-              ),
-              if (dot != null)
-                Positioned(
-                  key: ValueKey('chain_dot_${chain.registryKey}'),
-                  top: 4,
-                  right: 4,
-                  child: Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The actions of the chain menu.
-/// False leaves out the Start and Stop items, for a head that shows them as buttons.
-List<SailMenuEntity> chainMenuItems(BuildContext context, HostedChainViewModel model, {bool nodeItems = true}) {
+/// The actions of the chain menu. [nodeItems] false leaves out Start and Stop, for a head that shows them as
+/// buttons; [windowItems] adds the Sidechains tab of the main window and the other chains.
+List<SailMenuEntity> chainMenuItems(
+  BuildContext context,
+  HostedChainViewModel model, {
+  bool nodeItems = true,
+  bool windowItems = false,
+}) {
   SailMenuItem item(String label, VoidCallback run) => SailMenuItem(onSelected: run, child: SailText.primary13(label));
+  final windows = GetIt.I.get<SidechainWindows>;
   return [
     if (nodeItems) ...[
       if (model.running || model.starting)
@@ -587,6 +547,13 @@ List<SailMenuEntity> chainMenuItems(BuildContext context, HostedChainViewModel m
     item('View logs', model.viewLogs),
     item('Debug window', () => unawaited(model.openDebugWindow(context))),
     item('Node settings', () => unawaited(model.openNodeSettings(context))),
+    if (windowItems) ...[
+      const SailMenuItemDivider(),
+      item('All sidechains', () => unawaited(windows().showSidechains())),
+      for (final entry in chainEntries())
+        if (entry.module != model.module)
+          item(entry.module.chain.name, () => unawaited(windows().open(entry.module.chain))),
+    ],
   ];
 }
 
@@ -747,47 +714,49 @@ class HostedChainViewModel extends BaseViewModel {
   }
 }
 
-enum ChainRailState { running, problem, stopped }
+enum ChainEntryState { running, problem, stopped }
 
-/// One chain on the rail.
-class ChainRailEntry {
+/// One hosted chain in the File menu of a chain window.
+class ChainEntry {
   final SidechainModule module;
-  final ChainRailState state;
+  final ChainEntryState state;
 
   /// Why the last start of the chain failed, or null.
   final String? problem;
 
-  const ChainRailEntry({required this.module, required this.state, this.problem});
+  const ChainEntry({required this.module, required this.state, this.problem});
 }
 
-/// The chains on the rail.
-class ChainRailViewModel extends BaseViewModel {
+/// The hosted chains that run or have a problem, and [open] in all cases.
+List<ChainEntry> chainEntries({SidechainModule? open}) {
+  final binaries = GetIt.I.get<BinaryProvider>();
+  ChainEntry entry(SidechainModule module) {
+    final binary = binaries.binaries.firstWhereOrNull((b) => b.type == module.chain.type) ?? module.chain;
+    if (binaries.isConnected(binary)) {
+      return ChainEntry(module: module, state: ChainEntryState.running);
+    }
+    final problem = binaries.startupError(binary);
+    if (problem != null && !binaries.isInitializing(binary)) {
+      return ChainEntry(module: module, state: ChainEntryState.problem, problem: problem);
+    }
+    return ChainEntry(module: module, state: ChainEntryState.stopped);
+  }
+
+  return [
+    for (final module in hostedModules)
+      if (entry(module) case final e when module == open || e.state != ChainEntryState.stopped) e,
+  ];
+}
+
+/// The hosted chains that run or failed to start, for a widget that redraws when they change.
+class ChainEntriesViewModel extends BaseViewModel {
   final BinaryProvider _binaries = GetIt.I.get<BinaryProvider>();
 
-  ChainRailViewModel() {
+  ChainEntriesViewModel() {
     _binaries.addListener(notifyListeners);
   }
 
-  Binary _binary(SidechainModule module) =>
-      _binaries.binaries.firstWhereOrNull((b) => b.type == module.chain.type) ?? module.chain;
-
-  ChainRailEntry _entry(SidechainModule module) {
-    final binary = _binary(module);
-    if (_binaries.isConnected(binary)) {
-      return ChainRailEntry(module: module, state: ChainRailState.running);
-    }
-    final problem = _binaries.startupError(binary);
-    if (problem != null && !_binaries.isInitializing(binary)) {
-      return ChainRailEntry(module: module, state: ChainRailState.problem, problem: problem);
-    }
-    return ChainRailEntry(module: module, state: ChainRailState.stopped);
-  }
-
-  /// The hosted chains that run or have a problem, and [open] in all cases.
-  List<ChainRailEntry> entries({SidechainModule? open}) => [
-    for (final module in hostedModules)
-      if (_entry(module) case final entry when module == open || entry.state != ChainRailState.stopped) entry,
-  ];
+  List<ChainEntry> entries({SidechainModule? open}) => chainEntries(open: open);
 
   @override
   void dispose() {

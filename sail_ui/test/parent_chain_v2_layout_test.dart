@@ -219,7 +219,7 @@ void main() {
     await GetIt.I.reset();
   });
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {SailThemeStyle style = SailThemeStyle.bitwindowV2}) async {
     await tester.binding.setSurfaceSize(const Size(1416, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -229,7 +229,7 @@ void main() {
             SailColorScheme.orange,
             true,
             SailFontValues.inter,
-            SailThemeStyle.bitwindowV2,
+            style,
           ),
           child: child!,
         ),
@@ -256,6 +256,24 @@ void main() {
     expect(deposit.dy, withdraw.dy);
     expect(withdraw.dx, greaterThan(700));
     expect(find.text('Scan QR code or copy address below:'), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('Classic nests Withdraw from Sidechain and Deposit to Sidechain as folder tabs', (tester) async {
+    transferView.value = 0;
+    addTearDown(() => transferView.value = 0);
+    await pump(tester, style: SailThemeStyle.classic);
+
+    expect(find.byType(SailFolderTabs), findsOneWidget);
+    expect(find.text('Withdraw to Parent Chain'), findsOneWidget);
+    expect(find.text('Deposit from Parent Chain'), findsNothing);
+    expect(find.text('Your withdrawals'), findsOneWidget);
+
+    await tester.tap(find.text('Deposit to Sidechain'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Deposit from Parent Chain'), findsOneWidget);
+    expect(find.text('Withdraw to Parent Chain'), findsNothing);
+    expect(transferView.value, 1);
     await unmount(tester);
   });
 

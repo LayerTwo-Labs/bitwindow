@@ -280,4 +280,29 @@ void main() {
     expect(active, 1);
     expect(_tab(tester, 'BMM').bottom, _pane(tester, 'page 1').top + 1);
   });
+
+  for (final after in [false, true]) {
+    testWidgets('SailFolderTabs puts the end widget ${after ? 'right after the tabs' : 'at the right edge'}', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SailThemeStyle.classic,
+        SailFolderTabs(
+          labels: const ['Transfer', 'BMM'],
+          activeIndex: 0,
+          onSelect: (_) {},
+          endWidget: const Text('Total'),
+          endAfterTabs: after,
+          child: const Text('page'),
+        ),
+      );
+      final total = tester.getRect(find.text('Total'));
+      if (after) {
+        expect(total.left - _tab(tester, 'BMM').right, inInclusiveRange(24, 48));
+      } else {
+        expect(total.right, greaterThan(700));
+      }
+    });
+  }
 }
