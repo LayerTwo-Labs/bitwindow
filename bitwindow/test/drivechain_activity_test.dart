@@ -55,6 +55,10 @@ void main() {
       expect(find.text(title), findsOneWidget);
     }
     expect(find.byKey(const Key('drivechain_event_icon')), findsNWidgets(_events.length));
+
+    final tableLeft = tester.getTopLeft(find.byType(DrivechainEventTable)).dx;
+    final iconLeft = tester.getTopLeft(find.byKey(const Key('drivechain_event_icon')).first).dx;
+    expect(iconLeft - tableLeft, lessThanOrEqualTo(SailStyleValues.padding12));
   });
 
   testWidgets('a tab shows only its kind of event', (tester) async {

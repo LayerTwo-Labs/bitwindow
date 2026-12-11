@@ -252,7 +252,8 @@ class DrivechainEventTable extends StatelessWidget {
           return [
             SailTableCell(
               value: e.sidechainName,
-              width: 40,
+              width: 16 + SailStyleValues.padding12,
+              padding: const EdgeInsets.only(left: SailStyleValues.padding12),
               child: KeyedSubtree(
                 key: const Key('drivechain_event_icon'),
                 child: SailSVG.icon(drivechainEventIcon(e), width: 16, height: 16),

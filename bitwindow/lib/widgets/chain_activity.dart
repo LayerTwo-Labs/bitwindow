@@ -146,13 +146,14 @@ class ChainActivityTable extends StatelessWidget {
             TransactionActivity(:final transaction) => (
               SailSVGAsset.arrowRightLeft,
               transaction.confirmedInBlock == 0 ? 'Mempool tx' : 'Transaction',
-              'Fee ${formatter.formatSats(transaction.feeSats.toInt())}',
+              feeText(transaction),
             ),
           };
           return [
             SailTableCell(
               value: what,
-              width: 40,
+              width: 14 + SailStyleValues.padding12,
+              padding: const EdgeInsets.only(left: SailStyleValues.padding12),
               child: SailSVG.fromAsset(icon, color: colors.textSecondary, width: 14, height: 14),
             ),
             SailTableCell(value: compactTime(entry.time), hugContent: true),
@@ -177,4 +178,14 @@ class ChainActivityTable extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The fee of [transaction] as a rate, or in sats when its size is unknown.
+String feeText(RecentTransaction transaction) {
+  final sats = transaction.feeSats.toInt();
+  if (transaction.virtualSize == 0) {
+    return '$sats ${sats == 1 ? 'sat' : 'sats'}';
+  }
+  final rate = sats / transaction.virtualSize;
+  return '${rate.toStringAsFixed(rate < 10 ? 1 : 0)} sat/vB';
 }
