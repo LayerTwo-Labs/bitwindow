@@ -117,25 +117,19 @@ type bootHost struct {
 
 func (h bootHost) BackendOnly() bool { return h.backendOnly }
 
-// The seeds the betanet nodes hold do not answer, so a bare node with no seed
-// peer of ours syncs no block.
-func TestBareBetanetNodeDialsTheSeedHost(t *testing.T) {
-	original := config.ECashNetworkID()
-	t.Cleanup(func() { config.SetECashNetworkID(original) })
-	config.SetECashNetworkID("betanet")
-
+func TestSignetNodeDialsTheSeedHost(t *testing.T) {
 	for name, want := range map[string][]string{
-		"thunder":   {"--headless", "--add-peer=seed.beta.ecash.eu.com:4009"},
-		"bitnames":  {"--headless", "--add-peer=seed.beta.ecash.eu.com:4002"},
-		"bitassets": {"--headless", "--add-peer=seed.beta.ecash.eu.com:4004"},
-		"coinshift": {"--headless", "--add-peer=seed.beta.ecash.eu.com:4015"},
-		"truthcoin": {"--headless", "--add-peer=seed.beta.ecash.eu.com:4013"},
-		"zside":     {"--headless", "--add-peer=seed.beta.ecash.eu.com:4098"},
+		"thunder":   {"--headless", "--add-peer=signet.ecash.eu.com:4009"},
+		"bitnames":  {"--headless", "--add-peer=signet.ecash.eu.com:4002"},
+		"bitassets": {"--headless", "--add-peer=signet.ecash.eu.com:4004"},
+		"coinshift": {"--headless", "--add-peer=signet.ecash.eu.com:4015"},
+		"truthcoin": {"--headless", "--add-peer=signet.ecash.eu.com:4013"},
+		"zside":     {"--headless", "--add-peer=signet.ecash.eu.com:4098"},
 		// Photon takes no --add-peer, and an unknown flag stops its node.
 		"photon": {"--headless"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			node, err := New(name, "127.0.0.1", 1, false, config.NetworkECash, "")
+			node, err := New(name, "127.0.0.1", 1, false, config.NetworkSignet, "")
 			require.NoError(t, err)
 
 			args, err := node.Args(context.Background(), bootHost{backendOnly: true})
@@ -149,7 +143,7 @@ func TestBareBetanetNodeDialsTheSeedHost(t *testing.T) {
 	}
 }
 
-func TestNodeOffBetanetKeepsItsOwnSeeds(t *testing.T) {
+func TestNodeOffSignetKeepsItsOwnSeeds(t *testing.T) {
 	original := config.ECashNetworkID()
 	t.Cleanup(func() { config.SetECashNetworkID(original) })
 
@@ -157,7 +151,7 @@ func TestNodeOffBetanetKeepsItsOwnSeeds(t *testing.T) {
 		generation string
 		network    config.Network
 	}{
-		{generation: "betanet", network: config.NetworkSignet},
+		{generation: "betanet", network: config.NetworkECash},
 		{generation: "betanet", network: config.NetworkRegtest},
 		{generation: "ecash", network: config.NetworkECash},
 	} {
