@@ -68,6 +68,9 @@ int _height(ChainActivity row) => switch (row) {
   TransactionActivity(:final transaction) => transaction.confirmedInBlock == 0 ? 1 << 32 : transaction.confirmedInBlock,
 };
 
+/// The gap between the head of a modern Overview card and its list.
+const double modernCardHeadGap = SailStyleValues.padding04;
+
 /// The Latest Chain Activity card: the latest blocks and transactions in one table.
 class ChainActivityCard extends StatelessWidget {
   const ChainActivityCard({super.key});
@@ -88,7 +91,7 @@ class ChainActivityCard extends StatelessWidget {
         );
         return SailCard(
           child: SailColumn(
-            spacing: SailStyleValues.padding12,
+            spacing: modernCardHeadGap,
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: phone ? MainAxisSize.min : MainAxisSize.max,
             children: [
