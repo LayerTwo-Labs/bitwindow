@@ -1833,10 +1833,10 @@ func (p *ElectrumBackend) PreviewBumpFee(ctx context.Context, walletID string, r
 	if err != nil {
 		return nil, err
 	}
-	return p.previewBumpFee(ctx, scan, tx, req)
+	return p.previewBumpFee(ctx, p.svc.GetWalletByID(walletID), scan, tx, req)
 }
 
-func (p *ElectrumBackend) previewBumpFee(ctx context.Context, scan *electrumScan, tx EsploraTx, req BumpFeeRequest) (*BumpFeePreview, error) {
+func (p *ElectrumBackend) previewBumpFee(ctx context.Context, w *WalletData, scan *electrumScan, tx EsploraTx, req BumpFeeRequest) (*BumpFeePreview, error) {
 	net := p.params()
 	if tx.Status.Confirmed {
 		return nil, connect.Errorf(connect.CodeFailedPrecondition, "transaction %s is confirmed", tx.TxID)
@@ -1849,9 +1849,7 @@ func (p *ElectrumBackend) previewBumpFee(ctx context.Context, scan *electrumScan
 	outputs := make([]BumpFeeOutput, 0, len(tx.Vout))
 	for i, vout := range tx.Vout {
 		out := BumpFeeOutput{Vout: i, AmountSats: vout.Value, Address: vout.ScriptPubKeyAddress}
-		// A watch-only wallet knows the address but holds no key for it. It can
-		// neither replace the transaction nor spend the output with a child.
-		if sa, owned := scan.byAddr[vout.ScriptPubKeyAddress]; owned && !scan.watchOnly {
+		if sa, owned := scan.byAddr[vout.ScriptPubKeyAddress]; owned {
 			out.IsMine = true
 			out.IsChange = sa.change
 		}
@@ -1877,10 +1875,11 @@ func (p *ElectrumBackend) previewBumpFee(ctx context.Context, scan *electrumScan
 		OldFeeRate:    float64(tx.Fee) / float64(vsize),
 		SuggestedRate: suggested,
 		Outputs:       outputs,
+		ChildReason:   w.cannotSign(signChild),
 	}
 
-	if scan.watchOnly {
-		preview.Reason = signReplacement.noKey
+	if reason := w.cannotSign(signReplacement); reason != "" {
+		preview.Reason = reason
 		return preview, nil
 	}
 	spenders, err := p.unconfirmedSpenders(ctx, tx)
@@ -1966,7 +1965,7 @@ func (p *ElectrumBackend) BumpFee(ctx context.Context, walletID string, req Bump
 	if err != nil {
 		return nil, err
 	}
-	preview, err := p.previewBumpFee(ctx, scan, tx, req)
+	preview, err := p.previewBumpFee(ctx, p.svc.GetWalletByID(walletID), scan, tx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -2103,15 +2102,12 @@ func (p *ElectrumBackend) previewCancel(ctx context.Context, walletID string, sc
 	if tx.Weight <= 0 {
 		return nil, fmt.Errorf("transaction %s reports no weight", txid)
 	}
-	if scan.watchOnly {
-		return &CancelPreview{Reason: signCancel.noKey}, nil
-	}
 	w := p.svc.GetWalletByID(walletID)
 	if w == nil {
 		return nil, fmt.Errorf("wallet %s not found", walletID)
 	}
-	if w.Multisig != nil && !w.holdsQuorum() {
-		return &CancelPreview{Reason: signCancel.fewKeys}, nil
+	if reason := w.cannotSign(signCancel); reason != "" {
+		return &CancelPreview{Reason: reason}, nil
 	}
 
 	var own []RequiredInput
@@ -2232,8 +2228,8 @@ func (p *ElectrumBackend) previewCpfp(ctx context.Context, walletID string, scan
 	}
 	estimate, estimateErr := p.FeeRateForTarget(ctx, electrumBumpFeeTarget)
 	planCpfp(preview, req.ParentTxID, chain, estimate, estimateErr == nil, extra)
-	if scan.watchOnly {
-		preview.Reason = signChild.noKey
+	if reason := w.cannotSign(signChild); reason != "" {
+		preview.Reason = reason
 	}
 	utxo := electrumUTXO{txid: req.ParentTxID, vout: out.Vout, address: out.Address, amountSats: out.ValueSats}
 	return preview, utxo, nil

@@ -1487,6 +1487,9 @@ message PreviewBumpFeeResponse {
   // The node dropped the transaction from its mempool. No child can spend it
   // until the node takes it again.
   bool not_in_mempool = 14;
+  // Why the wallet cannot sign a child that spends its outputs. Empty when it
+  // can.
+  string child_reason = 15;
 }
 
 // CancelPlan is the transaction that pays the wallet's own inputs of an

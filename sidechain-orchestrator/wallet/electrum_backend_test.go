@@ -4006,9 +4006,9 @@ func TestElectrumPreviewBumpFeeRefusesAWatchOnlyWallet(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, preview.Plan)
 	assert.Contains(t, preview.Reason, "holds no key")
-	for _, out := range preview.Outputs {
-		assert.False(t, out.IsMine, "a watched output offers no child transaction either")
-	}
+	assert.Equal(t, signChild.noKey, preview.ChildReason)
+	assert.True(t, lo.SomeBy(preview.Outputs, func(o BumpFeeOutput) bool { return o.IsMine }),
+		"the wallet still owns the watched output")
 
 	_, err = p.BumpFee(ctx, woWallet.ID, BumpFeeRequest{TxID: txid, NewFeeRate: 10})
 	require.Error(t, err)
@@ -4997,4 +4997,85 @@ func TestElectrumMultisigFinalizesSurplusSignatures(t *testing.T) {
 			validateFinalizedInput0(t, rawHex, recv.scriptPubKey, amount)
 		})
 	}
+}
+
+// A 2-of-3 wallet that holds one key signs neither a replacement nor a child.
+// Its outputs stay its own, and each preview says which signatures are missing.
+func TestElectrumMultisigWithTooFewKeysSignsNoBump(t *testing.T) {
+	svc := newTestService(t)
+	ctx := context.Background()
+	net := &chaincfg.SigNetParams
+
+	cosigners := []MultisigCosigner{
+		multisigTestCosigner(t, net, 0, true),
+		multisigTestCosigner(t, net, 1, false),
+		multisigTestCosigner(t, net, 2, false),
+	}
+	w, err := svc.CreateMultisig(WalletTypeElectrum, "MS one key", nil, 2, 3, "wsh", cosigners)
+	require.NoError(t, err)
+	require.False(t, w.IsWatchOnly())
+
+	fake := newFakeEsplora()
+	p := NewElectrumBackend(svc, fake, StaticParams(net), zerolog.New(zerolog.NewTestWriter(t)))
+	d, err := p.walletDescriptor(w)
+	require.NoError(t, err)
+	recv, err := p.deriveAddr(d, false, 0)
+	require.NoError(t, err)
+
+	dest := "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx"
+	incoming := storeRawTx(t, fake, EsploraTx{
+		Weight: 600,
+		Fee:    150,
+		Status: EsploraStatus{Confirmed: false},
+		Vin: []EsploraVin{{
+			TxID:    "1111111111111111111111111111111111111111111111111111111111111111",
+			Vout:    0,
+			Prevout: &EsploraVout{ScriptPubKeyAddress: dest, Value: 300_000},
+		}},
+		Vout: []EsploraVout{{ScriptPubKeyAddress: recv.address, Value: 200_000}, {ScriptPubKeyAddress: dest, Value: 99_850}},
+	}).TxID
+	outgoing := storeRawTx(t, fake, EsploraTx{
+		Weight: 800,
+		Fee:    200,
+		Status: EsploraStatus{Confirmed: false},
+		Vin: []EsploraVin{{
+			TxID:    "3333333333333333333333333333333333333333333333333333333333333333",
+			Vout:    0,
+			Prevout: &EsploraVout{ScriptPubKeyAddress: recv.address, Value: 500_000},
+		}},
+		Vout: []EsploraVout{{ScriptPubKeyAddress: dest, Value: 100_000}, {ScriptPubKeyAddress: recv.address, Value: 399_800}},
+	}).TxID
+	parent := "4444444444444444444444444444444444444444444444444444444444444444"
+	fake.txByID[parent] = EsploraTx{TxID: parent, Weight: 600, Fee: 150, Status: EsploraStatus{Confirmed: false}}
+	fake.stats[recv.address] = EsploraAddressStats{
+		Address:      recv.address,
+		MempoolStats: EsploraTxoStats{FundedTxoCount: 3, FundedTxoSum: 799_800, TxCount: 3},
+	}
+	fake.utxos[recv.address] = []EsploraUTXO{
+		{TxID: incoming, Vout: 0, Value: 200_000},
+		{TxID: outgoing, Vout: 1, Value: 399_800},
+		{TxID: parent, Vout: 0, Value: 200_000},
+	}
+
+	for _, txid := range []string{incoming, outgoing} {
+		preview, err := p.PreviewBumpFee(ctx, w.ID, BumpFeeRequest{TxID: txid, NewFeeRate: 10})
+		require.NoError(t, err)
+		assert.False(t, preview.CanReplace)
+		assert.Nil(t, preview.Plan)
+		assert.Equal(t, signReplacement.fewKeys, preview.Reason)
+		assert.Equal(t, signChild.fewKeys, preview.ChildReason)
+		owned := lo.Filter(preview.Outputs, func(o BumpFeeOutput, _ int) bool { return o.IsMine })
+		require.Len(t, owned, 1)
+		assert.Equal(t, recv.address, owned[0].Address)
+
+		_, err = p.BumpFee(ctx, w.ID, BumpFeeRequest{TxID: txid, NewFeeRate: 10})
+		require.ErrorContains(t, err, signReplacement.fewKeys)
+	}
+
+	cpfp, err := p.PreviewCpfp(ctx, w.ID, CpfpRequest{ParentTxID: parent, AnyVout: true, TargetRate: 20})
+	require.NoError(t, err)
+	assert.Equal(t, signChild.fewKeys, cpfp.Reason)
+	_, err = p.CreateCpfp(ctx, w.ID, CpfpRequest{ParentTxID: parent, ParentVout: 0, TargetRate: 20})
+	require.ErrorContains(t, err, signChild.fewKeys)
+	assert.Empty(t, fake.broadcast)
 }

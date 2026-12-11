@@ -4132,9 +4132,9 @@ func TestCoreBackendWatchOnlySignsNothing(t *testing.T) {
 	assert.False(t, preview.CanReplace)
 	assert.Nil(t, preview.Plan)
 	assert.Equal(t, signReplacement.noKey, preview.Reason)
-	for _, out := range preview.Outputs {
-		assert.False(t, out.IsMine, "no child can spend an output the wallet holds no key for")
-	}
+	assert.Equal(t, signChild.noKey, preview.ChildReason)
+	assert.True(t, lo.SomeBy(preview.Outputs, func(o BumpFeeOutput) bool { return o.IsMine }),
+		"the wallet still owns its change output")
 	_, err = backend.BumpFee(context.Background(), watch.ID, BumpFeeRequest{TxID: coreBumpTxid, NewFeeRate: 10})
 	require.ErrorContains(t, err, signReplacement.noKey)
 
