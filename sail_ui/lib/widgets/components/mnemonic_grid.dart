@@ -120,9 +120,19 @@ class _SailMnemonicGridState extends State<SailMnemonicGrid> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        SizedBox(
-          width: 22,
-          child: SailText.secondary13('${index + 1}.', textAlign: TextAlign.right),
+        // The hidden last number sets the width, so every font fits each number on one line.
+        Stack(
+          alignment: Alignment.centerRight,
+          children: [
+            Visibility(
+              visible: false,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: SailText.secondary13('$_count.'),
+            ),
+            SailText.secondary13('${index + 1}.', textAlign: TextAlign.right),
+          ],
         ),
         const SizedBox(width: 8),
         if (widget.controllers != null)
