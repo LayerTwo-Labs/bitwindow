@@ -228,6 +228,27 @@ void main() {
     expect(GetIt.I.isRegistered<WithdrawalHistoryProvider>(), isFalse, reason: 'only a view holds the shared types');
   });
 
+  test('a node that connects with no word from the binaries opens its session on a node state change', () async {
+    final nodeState = ValueNotifier(0);
+    final watched = HostedChains(
+      binaries: binaries,
+      modules: [thunder],
+      applicationDir: appDir,
+      log: log,
+      navigatorFor: (module) => HostChainNavigator(module.chain, () => bitwindowRouter),
+      nodeState: nodeState,
+    );
+    addTearDown(watched.closeAll);
+    binaries._up.add(thunder.chain.type);
+    await watched.settled();
+    expect(watched.session(thunder), isNull);
+
+    nodeState.value++;
+    await watched.settled();
+
+    expect(watched.session(thunder), isNotNull);
+  });
+
   test('the session closes and disposes its providers when the node stops', () async {
     binaries.setUp(truthcoin.chain, true);
     await idle();

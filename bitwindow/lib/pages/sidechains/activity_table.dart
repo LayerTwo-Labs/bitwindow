@@ -1,10 +1,8 @@
 import 'dart:async';
 
 import 'package:bitwindow/models/account_activity.dart';
-import 'package:bitwindow/pages/accounts/account_parts.dart';
-import 'package:bitwindow/pages/accounts/accounts_page.dart';
-import 'package:bitwindow/pages/accounts/withdrawal_explorer_tab.dart';
-import 'package:bitwindow/routing/router.dart';
+import 'package:bitwindow/pages/sidechains/account_parts.dart';
+import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/providers/accounts_provider.dart';
@@ -18,15 +16,11 @@ const _cellPadding = accountCellPadding;
 /// The row height of an activity table.
 const double activityRowHeight = 55;
 
-/// The merged activity under group headings, with a "…" menu on each row.
+/// The deposits and withdrawals under group headings, with a "…" menu on each row.
 class ActivityTable extends StatelessWidget {
   final List<ActivityItem> items;
-
-  /// The account the table shows, with an Address column. Null shows all accounts, each row with its chain icon.
-  final String? accountKey;
   final String? selectedId;
   final ValueChanged<ActivityItem>? onTap;
-  final bool shrinkWrap;
   final String? emptyText;
 
   /// The clock the Today heading reads.
@@ -35,27 +29,21 @@ class ActivityTable extends StatelessWidget {
   const ActivityTable({
     super.key,
     required this.items,
-    this.accountKey,
     this.selectedId,
     this.onTap,
-    this.shrinkWrap = false,
     this.emptyText,
     this.now,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
     final clock = now ?? DateTime.now();
     final lines = groupActivity(items, clock);
-    final mixed = accountKey == null;
-    final columns = mixed ? 4 : 5;
     ActivityItem? itemOf(String id) => lines.where((l) => l.item?.id == id).firstOrNull?.item;
     return SailTable(
       getRowId: (i) => lines[i].id,
       rowCount: lines.length,
       cellHeight: activityRowHeight,
-      shrinkWrap: shrinkWrap,
       selectedRowId: selectedId,
       selectableRows: false,
       resizableColumns: false,
@@ -68,16 +56,11 @@ class ActivityTable extends StatelessWidget {
           onTap?.call(item);
         }
       },
-      headerBuilder: (context) => [
+      headerBuilder: (context) => const [
+        SailTableHeaderCell(name: 'Activity', padding: chainHeaderPadding, sortable: false),
+        SailTableHeaderCell(name: 'Status', padding: _cellPadding, sortable: false),
+        SailTableHeaderCell(name: 'Date', padding: _cellPadding, sortable: false),
         SailTableHeaderCell(
-          name: 'Activity',
-          padding: mixed ? chainHeaderPadding : _cellPadding,
-          sortable: false,
-        ),
-        const SailTableHeaderCell(name: 'Status', padding: _cellPadding, sortable: false),
-        if (!mixed) const SailTableHeaderCell(name: 'Address', padding: _cellPadding, sortable: false),
-        const SailTableHeaderCell(name: 'Date', padding: _cellPadding, sortable: false),
-        const SailTableHeaderCell(
           name: 'Amount',
           padding: _cellPadding,
           alignment: Alignment.centerRight,
@@ -87,15 +70,13 @@ class ActivityTable extends StatelessWidget {
       rowBuilder: (context, row, selected) {
         final item = lines[row].item;
         if (item == null) {
-          return [for (var i = 0; i < columns; i++) const SailTableCell(value: '')];
+          return [for (var i = 0; i < 4; i++) const SailTableCell(value: '')];
         }
-        final amount = item.signedAmount(accountKey);
-        final incoming = amount > 0 && !item.unsigned(accountKey);
         final time = item.time;
         return [
           chainTitleCell(
-            icon: mixed ? accountIconByKey(item.account) : null,
-            name: item.title(accountKey),
+            icon: accountIconByKey(item.account),
+            name: item.title,
             detail: walletShortId(item.txid),
             copyValue: item.txid,
           ),
@@ -105,17 +86,15 @@ class ActivityTable extends StatelessWidget {
             detail: item.statusDetail,
             padding: _cellPadding,
           ),
-          if (!mixed) SailTableCell(value: shortAddress(item.addressLabel(accountKey!)), padding: _cellPadding),
           SailTableCell(
             value: time == null ? '—' : activityRowDate(time, clock),
             secondaryValue: time == null ? null : walletRowTime(time),
             padding: _cellPadding,
           ),
           SailTableCell(
-            value: activityAmountText(item, accountKey),
+            value: activityAmountText(item),
             secondaryValue: walletUnitText(),
             alignment: Alignment.centerRight,
-            textColor: incoming ? theme.colors.success : null,
             padding: _cellPadding,
           ),
         ];
@@ -142,14 +121,10 @@ SailTableCell statusTableCell({
   child: WalletStatusCell(tone: tone, status: status, detail: detail),
 );
 
-/// "+0.0300,0000" for money in, "-0.2500,0000" for money out, and no sign for a move in the view of all accounts.
-String activityAmountText(ActivityItem item, String? accountKey) {
-  final amount = item.signedAmount(accountKey);
-  final text = walletAmountText(amount.abs());
-  if (item.unsigned(accountKey)) {
-    return text;
-  }
-  return amount > 0 ? '+$text' : '-$text';
+/// "-0.2500,0000" for coins that leave the wallet, else the amount with no sign.
+String activityAmountText(ActivityItem item) {
+  final text = walletAmountText(item.amountSats);
+  return item.leavesWallet ? '-$text' : text;
 }
 
 /// A value cut in the middle, such as "ecash:qp3w…k8v2".
@@ -257,37 +232,33 @@ List<MoveStep> moveSteps(ActivityItem item) {
   ];
 }
 
-/// The receipt of one activity row: amount, status, progress of a move, and the details.
+/// The receipt of one activity row: amount, status, progress and the details.
 class ActivityReceiptPanel extends StatelessWidget {
   final ActivityItem item;
-
-  /// The account the receipt shows the amount for, or null for all accounts.
-  final String? accountKey;
   final Future<void> Function() onClose;
 
-  const ActivityReceiptPanel({super.key, required this.item, this.accountKey, required this.onClose});
+  const ActivityReceiptPanel({super.key, required this.item, required this.onClose});
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final formatter = GetIt.I<FormatterProvider>();
     final accounts = GetIt.I<AccountsProvider>();
-    final amount = item.signedAmount(accountKey);
-    final sign = item.unsigned(accountKey) ? '' : (amount > 0 ? '+' : '-');
+    final sign = item.leavesWallet ? '-' : '';
     final fromSlot = accounts.account(item.account)?.slot;
     final w = item.withdrawal;
     String fee(int sats) => formatter.formatSats(sats);
 
     return SailSidePanel(
-      title: item.title(accountKey),
+      title: item.title,
       menuItems: () => activityMenuItems(context, item),
       onClose: onClose,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           WalletAmountBlock(
-            amount: '$sign${formatter.formatSats(amount.abs())}',
-            sats: '${formatWithThousandSpacers(amount.abs())} sats',
+            amount: '$sign${formatter.formatSats(item.amountSats)}',
+            sats: '${formatWithThousandSpacers(item.amountSats)} sats',
           ),
           const SizedBox(height: 12),
           Align(
@@ -297,43 +268,32 @@ class ActivityReceiptPanel extends StatelessWidget {
               tone: item.tone,
             ),
           ),
-          if (item.isMove) ...[
-            const SizedBox(height: 16),
-            const SailDetailHeading('Progress'),
-            const SizedBox(height: 8),
-            SailDetailGroup(
-              spacing: 14,
-              children: [for (final step in moveSteps(item)) MoveStepLine(step: step)],
-            ),
-          ],
+          const SizedBox(height: 16),
+          const SailDetailHeading('Progress'),
+          const SizedBox(height: 8),
+          SailDetailGroup(
+            spacing: 14,
+            children: [for (final step in moveSteps(item)) MoveStepLine(step: step)],
+          ),
           const SizedBox(height: 16),
           SailDetailGroup(
             title: 'Details',
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             children: [
-              if (item.isMove) ...[
-                SailDetailLine(
-                  label: 'From',
-                  value: fromSlot == null ? item.accountName : '${item.accountName} · slot $fromSlot',
-                ),
-                SailDetailLine(
-                  label: 'To',
-                  value: item.kind == ActivityKind.withdrawal
-                      ? shortAddress(item.address ?? '')
-                      : chainPlaceName(item.toAccount, item.toAccountName),
-                ),
-              ] else ...[
-                SailDetailLine(label: 'Chain', value: item.accountName),
-                if (item.address != null) SailDetailLine(label: 'Address', value: shortAddress(item.address!)),
-              ],
+              SailDetailLine(
+                label: 'From',
+                value: fromSlot == null ? item.accountName : '${item.accountName} · slot $fromSlot',
+              ),
+              SailDetailLine(
+                label: 'To',
+                value: item.kind == ActivityKind.withdrawal
+                    ? shortAddress(item.address ?? '')
+                    : chainPlaceName(item.toAccount, item.toAccountName),
+              ),
               if (item.time != null) SailDetailLine(label: 'Date', value: walletDetailDate(item.time!)),
               if (item.feeSats > 0)
                 SailDetailLine(
-                  label: switch (item.kind) {
-                    ActivityKind.withdrawal => 'Sidechain fee',
-                    ActivityKind.deposit => 'Deposit fee',
-                    _ => 'Fee',
-                  },
+                  label: item.kind == ActivityKind.withdrawal ? 'Sidechain fee' : 'Deposit fee',
                   value: fee(item.feeSats),
                 ),
               if (item.mainchainFeeSats > 0) SailDetailLine(label: 'Mainchain fee', value: fee(item.mainchainFeeSats)),
@@ -347,37 +307,27 @@ class ActivityReceiptPanel extends StatelessWidget {
                   }
                 },
               ),
-              if (w?.bundleId case final bundle?)
+              if ((w?.bundleId, item.slot) case (final bundle?, final slot?))
                 SailDetailLine(
                   label: 'Bundle',
                   value: walletShortId(bundle),
-                  onTap: () => openBundle(bundle),
+                  onTap: () => showSidechainWithdrawals(slot, bundle),
                 ),
               if (item.note.isNotEmpty) SailDetailLine(label: 'Note', value: item.note, wrap: true),
             ],
           ),
-          if (item.isMove) ...[
-            const SizedBox(height: 12),
-            SailText.primary12(
-              item.kind == ActivityKind.withdrawal
-                  ? 'You cannot cancel a withdrawal. A click on the bundle opens it in the withdrawal explorer.'
-                  : 'You cannot cancel a deposit.',
-              color: theme.colors.textSecondary,
-              overflow: TextOverflow.visible,
-            ),
-          ],
+          const SizedBox(height: 12),
+          SailText.primary12(
+            item.kind == ActivityKind.withdrawal
+                ? 'You cannot cancel a withdrawal. A click on the bundle opens it in See Withdrawals.'
+                : 'You cannot cancel a deposit.',
+            color: theme.colors.textSecondary,
+            overflow: TextOverflow.visible,
+          ),
         ],
       ),
     );
   }
-}
-
-/// Opens the bundle with hash [bundle] in the withdrawal explorer of the Accounts tab.
-Future<void> openBundle(String bundle) async {
-  revealedBundle.value = bundle;
-  selectedAccount.value = null;
-  AccountsHome.open(AccountsHome.withdrawalExplorer);
-  await GetIt.I.get<AppRouter>().navigate(SidechainsRoute(children: [const AccountsRoute()]));
 }
 
 /// One step of a progress list: a state icon, a bold title and a grey detail.

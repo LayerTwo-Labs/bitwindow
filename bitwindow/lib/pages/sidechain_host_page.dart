@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
-import 'package:bitwindow/pages/accounts/accounts_tab_page.dart';
+import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/routing/router.dart';
@@ -15,15 +15,6 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/pages/router.gr.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/shell/shell.dart';
-
-/// Shows the Sidechains tab. A click on the tab while it shows goes back to the Accounts home.
-Future<void> openSidechainsTab(TabsRouter tabs, int index) async {
-  if (tabs.activeIndex != index) {
-    tabs.setActiveIndex(index);
-    return;
-  }
-  await openAccountsHome();
-}
 
 /// The navigator of a chain inside its window, on the router of the window.
 class HostChainNavigator implements ChainNavigator {

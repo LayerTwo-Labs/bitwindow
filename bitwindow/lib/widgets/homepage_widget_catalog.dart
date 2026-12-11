@@ -1,5 +1,6 @@
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/overview_page.dart';
+import 'package:bitwindow/pages/sidechains/slot_list.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/pages/wallet/denability_page.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
@@ -155,7 +156,10 @@ class HomepageWidgetCatalog {
       builder: (_) => ViewModelBuilder<SidechainsViewModel>.reactive(
         viewModelBuilder: () => SidechainsViewModel(),
         builder: (context, model, child) {
-          return SizedBox(height: 300, child: SidechainsList(smallVersion: true));
+          return const SizedBox(
+            height: 300,
+            child: SidechainSlotList(showInactive: false, addRemove: false, selectable: false),
+          );
         },
       ),
     ),

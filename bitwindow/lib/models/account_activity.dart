@@ -16,18 +16,7 @@ const String bitcoinAccountName = 'Bitcoin';
 String chainPlaceName(String? key, String? name) => key == bitcoinAccountKey ? 'Bitcoin wallet' : name ?? '';
 
 /// What one activity row did.
-enum ActivityKind { received, sent, miningReward, deposit, withdrawal }
-
-extension ActivityKindLabel on ActivityKind {
-  /// The name of the kind in the type filter.
-  String get filterLabel => switch (this) {
-    ActivityKind.received => 'Received',
-    ActivityKind.sent => 'Sent',
-    ActivityKind.miningReward => 'Mining rewards',
-    ActivityKind.deposit => 'Deposits',
-    ActivityKind.withdrawal => 'Withdrawals',
-  };
-}
+enum ActivityKind { deposit, withdrawal }
 
 /// A withdrawal of a sidechain wallet, and what the mainchain knows about its bundle.
 class WithdrawalFacts {
@@ -117,21 +106,21 @@ class SidechainHistory {
   });
 }
 
-/// One row of the merged activity of all accounts.
+/// One deposit or withdrawal of the wallet.
 class ActivityItem {
   final String id;
   final ActivityKind kind;
   final String txid;
 
-  /// The account the row belongs to. For a move, the account the coins leave.
+  /// The account the coins leave.
   final String account;
   final String accountName;
 
-  /// For a move, the account the coins go to.
+  /// The account the coins go to.
   final String? toAccount;
   final String? toAccountName;
 
-  /// What the row did to [account]. A move holds the amount it moves, with no sign.
+  /// The amount the row moves, with no sign.
   final int amountSats;
 
   /// Null when the chain records no time.
@@ -158,8 +147,8 @@ class ActivityItem {
   /// The confirmations of the credit on the sidechain, for a credited deposit.
   final int? creditConfirmations;
 
-  /// The Bitcoin transaction of the row, when it has one.
-  final WalletTransaction? bitcoinTransaction;
+  /// The sidechain slot of a deposit or a withdrawal.
+  final int? slot;
 
   const ActivityItem({
     required this.id,
@@ -182,58 +171,28 @@ class ActivityItem {
     this.withdrawal,
     this.confirmations = 0,
     this.creditConfirmations,
-    this.bitcoinTransaction,
+    this.slot,
   });
-
-  bool get isMove => kind == ActivityKind.deposit || kind == ActivityKind.withdrawal;
 
   /// A withdrawal to an address that is not in this wallet.
   bool get leavesWallet => kind == ActivityKind.withdrawal && toAccount == null;
 
-  /// True when the amount has no sign in the view of [accountKey]: a move inside the wallet, seen by all accounts.
-  bool unsigned(String? accountKey) => accountKey == null && isMove && !leavesWallet;
+  /// The amount the wallet lost, negative, when the coins leave it; else the amount moved inside it.
+  int get signedAmount => leavesWallet ? -amountSats : amountSats;
 
-  bool touches(String accountKey) => account == accountKey || toAccount == accountKey;
-
-  /// The amount as [accountKey] sees it: what it gained, or lost when negative. Null [accountKey] gives the
-  /// view of all accounts, where a move has no sign.
-  int signedAmount([String? accountKey]) {
-    if (leavesWallet) {
-      return -amountSats;
-    }
-    if (!isMove || accountKey == null) {
-      return amountSats;
-    }
-    return accountKey == account ? -amountSats : amountSats;
-  }
-
-  /// The title of the row in the view of [accountKey], or of all accounts when null.
-  String title([String? accountKey]) {
+  String get title {
     if (note.isNotEmpty) {
       return note;
     }
     return switch (kind) {
-      ActivityKind.received => 'Received',
-      ActivityKind.sent => 'Sent',
-      ActivityKind.miningReward => 'Mining reward',
-      ActivityKind.deposit when accountKey != null && accountKey == toAccount => 'Deposit from $accountName',
       ActivityKind.deposit => 'Deposit to $toAccountName',
       ActivityKind.withdrawal when leavesWallet => 'Withdrawal',
-      ActivityKind.withdrawal when accountKey != null && accountKey == toAccount => 'Withdrawal from $accountName',
       ActivityKind.withdrawal => 'Withdrawal to $toAccountName',
     };
   }
 
-  /// The account cell: one name, or "from → to" for a move.
-  String get accountLabel => isMove && !leavesWallet ? '$accountName → $toAccountName' : accountName;
-
-  /// The address cell in the view of [accountKey].
-  String addressLabel(String accountKey) {
-    if (kind == ActivityKind.deposit) {
-      return accountKey == account ? chainPlaceName(toAccount, toAccountName) : chainPlaceName(account, accountName);
-    }
-    return address ?? '';
-  }
+  /// The account cell: one name, or "from → to" when the coins stay in the wallet.
+  String get accountLabel => leavesWallet ? accountName : '$accountName → $toAccountName';
 }
 
 /// [tx] counts as unknown time when the chain recorded none.
@@ -242,8 +201,8 @@ DateTime? _sidechainTime(CoreTransaction tx) =>
 
 String blocksText(int blocks) => '${formatWithThousandSpacers(blocks)} block${blocks == 1 ? '' : 's'}';
 
-/// Merges the history of the Bitcoin account and of each sidechain account into one list, newest first. A
-/// deposit and its credit, and a withdrawal and its payout, become one move row. A withdrawal to an address
+/// The deposits and withdrawals in the history of the Bitcoin account and of each sidechain account, newest
+/// first. A deposit and its credit, and a withdrawal and its payout, become one row. A withdrawal to an address
 /// outside [ownAddresses] leaves the wallet. Null [ownAddresses] counts every address as own.
 List<ActivityItem> mergeActivity({
   required List<WalletTransaction> bitcoin,
@@ -277,15 +236,9 @@ List<ActivityItem> mergeActivity({
     );
     if (payout != null) {
       usedPayouts.add(payout);
-      continue;
     }
-    out.add(_bitcoinItem(tx));
   }
 
-  final depositTxids = {
-    for (final tx in bitcoin)
-      if (tx.hasDepositRequest()) '${tx.depositRequest.slot}:${tx.txid}',
-  };
   final paidToWallet = {
     for (final bundle in usedPayouts)
       for (final w in bundle) w.outpoint,
@@ -293,26 +246,9 @@ List<ActivityItem> mergeActivity({
   bool own(WithdrawalFacts w) =>
       ownAddresses == null || ownAddresses.contains(w.mainAddress) || paidToWallet.contains(w.outpoint);
   for (final chain in sidechains) {
-    final byTxid = groupBy(chain.withdrawals, (WithdrawalFacts w) => w.txid);
-    final seenWithdrawals = <String>{};
-    for (final tx in chain.transactions) {
-      if (depositTxids.contains('${chain.slot}:${tx.txid}')) {
-        continue;
-      }
-      final withdrawals = byTxid[tx.txid];
-      if (withdrawals != null) {
-        for (final w in withdrawals) {
-          seenWithdrawals.add(w.outpoint);
-          out.add(_withdrawal(chain, w, tx, own: own(w)));
-        }
-        continue;
-      }
-      out.add(_sidechainItem(chain, tx));
-    }
     for (final w in chain.withdrawals) {
-      if (!seenWithdrawals.contains(w.outpoint)) {
-        out.add(_withdrawal(chain, w, null, own: own(w)));
-      }
+      final tx = chain.transactions.firstWhereOrNull((t) => t.txid == w.txid);
+      out.add(_withdrawal(chain, w, tx, own: own(w)));
     }
   }
 
@@ -337,31 +273,8 @@ DateTime? _bitcoinTime(WalletTransaction tx) {
   return tx.confirmationTime.timestamp.toDateTime().toLocal();
 }
 
-ActivityItem _bitcoinItem(WalletTransaction tx) {
-  final net = walletNetSats(tx);
-  final immature = tx.immature;
-  return ActivityItem(
-    id: '$bitcoinAccountKey:${tx.txid}',
-    kind: tx.coinbase ? ActivityKind.miningReward : (net > 0 ? ActivityKind.received : ActivityKind.sent),
-    txid: tx.txid,
-    account: bitcoinAccountKey,
-    accountName: bitcoinAccountName,
-    amountSats: net,
-    time: _bitcoinTime(tx),
-    pending: tx.confirmations == 0 && !tx.abandoned,
-    status: immature ? 'Maturing ${tx.confirmations}/${tx.maturityConfirmations}' : transactionStatus(tx),
-    statusDetail: transactionStatusDetail(tx),
-    tone: transactionTone(tx),
-    note: tx.note,
-    address: tx.address.isEmpty ? null : tx.address,
-    feeSats: net < 0 ? tx.feeSats.toInt() : 0,
-    confirmations: tx.confirmations,
-    bitcoinTransaction: tx,
-  );
-}
-
 ActivityItem _deposit(WalletTransaction tx, SidechainHistory? chain, int slot) {
-  final name = chain?.name ?? 'slot $slot';
+  final name = chain?.name ?? Sidechain.fromSlot(slot)?.name ?? 'slot $slot';
   final credit = chain?.transactions.firstWhereOrNull((t) => t.txid == tx.txid);
   final fee = tx.feeSats.toInt();
   final amount = credit != null && credit.amount > 0 ? credit.amount.toInt() : -walletNetSats(tx) - fee;
@@ -409,7 +322,7 @@ ActivityItem _deposit(WalletTransaction tx, SidechainHistory? chain, int slot) {
     feeSats: fee,
     confirmations: tx.confirmations,
     creditConfirmations: credit?.confirmations,
-    bitcoinTransaction: tx,
+    slot: slot,
   );
 }
 
@@ -469,27 +382,7 @@ ActivityItem _withdrawal(SidechainHistory chain, WithdrawalFacts w, CoreTransact
     mainchainFeeSats: w.mainFeeSats,
     withdrawal: w,
     confirmations: tx?.confirmations ?? 0,
-  );
-}
-
-ActivityItem _sidechainItem(SidechainHistory chain, CoreTransaction tx) {
-  final sats = tx.amount.toInt();
-  final pending = tx.confirmations == 0;
-  return ActivityItem(
-    id: '${chain.key}:${tx.txid}:${tx.vout}',
-    kind: sats > 0 ? ActivityKind.received : ActivityKind.sent,
-    txid: tx.txid,
-    account: chain.key,
-    accountName: chain.name,
-    amountSats: sats,
-    time: _sidechainTime(tx),
-    pending: pending,
-    status: pending ? 'Unconfirmed' : 'Confirmed',
-    statusDetail: blocksText(tx.confirmations),
-    tone: pending ? SailStatusTone.warning : SailStatusTone.success,
-    address: tx.address.isEmpty ? null : tx.address,
-    feeSats: sats < 0 ? btcToSatoshi(tx.fee) : 0,
-    confirmations: tx.confirmations,
+    slot: chain.slot,
   );
 }
 
@@ -561,23 +454,23 @@ bool activityMatches(ActivityItem item, String query) {
     item.txid,
     item.address ?? '',
     item.note,
-    item.title(),
+    item.title,
     item.accountLabel,
   ].any((field) => field.toLowerCase().contains(q));
 }
 
-/// The activity as CSV, one row per item, with amounts as [accountKey] sees them, or all accounts when null.
-List<List<String>> activityCsvRows(List<ActivityItem> items, {String? accountKey}) => [
+/// The activity as CSV, one row per item.
+List<List<String>> activityCsvRows(List<ActivityItem> items) => [
   ['Date', 'Activity', 'Chain', 'Status', 'TXID', 'Address', 'Amount (sats)', 'Fee (sats)', 'Note'],
   for (final item in items)
     [
       item.time == null ? '' : DateFormat('yyyy-MM-dd HH:mm:ss').format(item.time!),
-      item.title(accountKey),
+      item.title,
       item.accountLabel,
       item.statusDetail.isEmpty ? item.status : '${item.status} (${item.statusDetail})',
       item.txid,
       item.address ?? '',
-      item.signedAmount(accountKey).toString(),
+      item.signedAmount.toString(),
       item.feeSats.toString(),
       item.note,
     ],

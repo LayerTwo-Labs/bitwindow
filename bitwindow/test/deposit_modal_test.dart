@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:bitwindow/pages/sidechains_page.dart';
+import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:flutter/services.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +15,41 @@ import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' show ListSidechainD
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sidechain_core/mocks/mocks.dart';
 
+import 'mocks/api_mock.dart';
 import 'test_utils.dart';
+
+class _RecordingWalletAPI extends MockWalletAPI {
+  final deposits = <(String, int, String, double, double)>[];
+
+  @override
+  Future<String> createSidechainDeposit(
+    String walletId,
+    int slot,
+    String destination,
+    double amount,
+    double fee,
+  ) async {
+    deposits.add((walletId, slot, destination, amount, fee));
+    return 'f00dtxid';
+  }
+}
+
+class _RecordingAPI extends MockAPI {
+  final _RecordingWalletAPI _wallet = _RecordingWalletAPI();
+
+  @override
+  _RecordingWalletAPI get wallet => _wallet;
+
+  _RecordingAPI() : super(binaryType: BinaryType.BINARY_TYPE_BITWINDOWD);
+}
+
+class _Transactions extends ChangeNotifier implements TransactionProvider {
+  @override
+  Future<void> fetch() async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _SlowThunderRPC extends MockThunderRPC {
   final Completer<String> address = Completer<String>();
@@ -66,6 +102,9 @@ WalletData _wallet(String id, {String name = 'Enforcer', bool watchOnly = false}
 class _Sidechains extends ChangeNotifier implements SidechainProvider {
   @override
   List<SidechainOverview?> sidechains = List.filled(256, null);
+
+  @override
+  Future<void> fetch() async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -145,7 +184,10 @@ void main() {
     expect(title, findsOneWidget);
     expect(tester.getRect(title).top, greaterThan(tester.getRect(_depositButton()).bottom));
     expect(find.text('abcdef0123..'), findsOneWidget);
-    expect(find.text('BitWindow cannot know when, or if, the sidechain credits a deposit.'), findsOneWidget);
+    expect(
+      find.text('We have no way of knowing when, or if, your deposit will show up on the sidechain.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a stopped sidechain leaves the address field open for a paste', (tester) async {
@@ -332,5 +374,161 @@ void main() {
     final formatter = GetIt.I<FormatterProvider>();
     expect(find.text(formatter.formatSats(20000000)), findsOneWidget);
     expect(find.text(formatter.formatSats(50000000)), findsNothing);
+  });
+
+  group('the deposit form', () {
+    late _RecordingAPI api;
+
+    setUp(() {
+      api = _RecordingAPI();
+      GetIt.I.registerSingleton<BitwindowRPC>(api);
+      GetIt.I.registerSingleton<TransactionProvider>(_Transactions());
+    });
+
+    Future<void> pumpForm(WidgetTester tester) async {
+      addTearDown(() => tester.pumpWidget(const SizedBox()));
+      await tester.binding.setSurfaceSize(const Size(1200, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpSailPage(
+        const SingleChildScrollView(child: DepositForm(slot: 9, name: 'Thunder')),
+      );
+      await tester.pump();
+    }
+
+    Finder address() => find.byType(SailTextField).first;
+    String addressText(WidgetTester tester) => tester.widget<SailTextField>(address()).controller.text;
+
+    Future<void> deposit(WidgetTester tester, {required String to, required String amount}) async {
+      await tester.enterText(address(), to);
+      await tester.enterText(find.widgetWithText(NumericField, 'Deposit Amount').first, amount);
+      await tester.enterText(find.widgetWithText(NumericField, 'Fee').first, '0.0001');
+      await tester.pump();
+      await tester.tap(_depositButton());
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('the hint shows the deposit address form of the slot', (tester) async {
+      await pumpForm(tester);
+
+      expect(find.text('s9_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx_xxxxxx'), findsOneWidget);
+      expect(find.text('An address you own on the sidechain you are depositing to:'), findsOneWidget);
+    });
+
+    testWidgets('Paste fills the address from the clipboard and Clear empties it', (tester) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.getData') {
+          return {'text': ' s9_pasted_abcdef '};
+        }
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await pumpForm(tester);
+
+      await tester.tap(find.widgetWithText(SailButton, 'Paste'));
+      await tester.pump();
+      expect(addressText(tester), 's9_pasted_abcdef');
+
+      await tester.tap(find.widgetWithText(SailButton, 'Clear'));
+      await tester.pump();
+      expect(addressText(tester), isEmpty);
+    });
+
+    testWidgets('an address of another slot is refused before the deposit call', (tester) async {
+      await pumpForm(tester);
+      await deposit(tester, to: formatDepositAddress('bc1qother', 2), amount: '0.5');
+
+      expect(find.text('This address is for sidechain 2, not Thunder (slot 9)'), findsOneWidget);
+      expect(api.wallet.deposits, isEmpty);
+    });
+
+    testWidgets('a mistyped checksum is refused', (tester) async {
+      await pumpForm(tester);
+      await deposit(tester, to: 's9_bc1qmine_000000', amount: '0.5');
+
+      expect(find.text('Invalid sidechain deposit address'), findsOneWidget);
+      expect(api.wallet.deposits, isEmpty);
+    });
+
+    testWidgets('a dust amount is refused', (tester) async {
+      await pumpForm(tester);
+      await deposit(tester, to: formatDepositAddress('bc1qmine', 9), amount: '0.00001');
+
+      expect(find.text('Deposit must be more than 0.00001 BTC, and not dust after that sidechain fee'), findsOneWidget);
+      expect(api.wallet.deposits, isEmpty);
+    });
+
+    testWidgets('a deposit pays the slot, clears the amount and keeps the address', (tester) async {
+      await pumpForm(tester);
+      final to = formatDepositAddress('bc1qmine', 9);
+      await deposit(tester, to: to, amount: '0.5');
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+
+      expect(api.wallet.deposits, [('enforcer-1', 9, to, 0.5, 0.0001)]);
+      expect(find.byType(SailInlineError), findsNothing);
+      expect(
+        tester.widget<NumericField>(find.widgetWithText(NumericField, 'Deposit Amount').first).controller!.text,
+        '',
+      );
+      expect(addressText(tester), to);
+    });
+
+    testWidgets('the recent deposits say when the sidechain can see them', (tester) async {
+      sidechains.sidechains[9] = SidechainOverview(
+        ListSidechainsResponse_Sidechain(title: 'Thunder', slot: 9),
+        [
+          ListSidechainDepositsResponse_SidechainDeposit(txid: 'aaaa000000', amount: Int64(1000), confirmations: 1),
+          ListSidechainDepositsResponse_SidechainDeposit(txid: 'bbbb000000', amount: Int64(1000), confirmations: 2),
+          ListSidechainDepositsResponse_SidechainDeposit(txid: 'cccc000000', amount: Int64(1000), dropped: true),
+        ],
+        [],
+      );
+      await pumpForm(tester);
+
+      for (final header in ['Txid', 'Amount', 'Fee', 'Conf', 'Visible on sidechain?']) {
+        expect(
+          find.descendant(of: find.byKey(const ValueKey('recent_deposits')), matching: find.text(header)),
+          findsOneWidget,
+          reason: header,
+        );
+      }
+      expect(find.text('Not yet. Waiting for confirmations.'), findsOneWidget);
+      expect(find.text('Ready for sidechain processing'), findsOneWidget);
+      expect(find.text('Dropped — deposit again'), findsOneWidget);
+    });
+
+    testWidgets('the ? next to the footer explains when a deposit shows up', (tester) async {
+      await pumpForm(tester);
+      await tester.tap(find.byKey(const ValueKey('deposit_help')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('When does a deposit show up?'), findsOneWidget);
+    });
+  });
+
+  group('depositFieldsError', () {
+    final address = formatDepositAddress('bc1qmine', 9);
+    String? check({String? to, String amount = '0.5', String fee = '0.0001'}) =>
+        depositFieldsError(address: to ?? address, amount: amount, fee: fee, slot: 9, name: 'Thunder');
+
+    test('passes good fields', () => expect(check(), isNull));
+
+    test('asks for an address', () => expect(check(to: ''), 'Enter a deposit address'));
+
+    test('refuses a character outside the address set', () {
+      expect(check(to: 's9_bc1q-mine'), 'Invalid deposit address, use only letters, digits and _ (80 characters max)');
+    });
+
+    test('refuses a remainder that is dust after the sidechain fee', () {
+      const dust = 'Deposit must be more than 0.00001 BTC, and not dust after that sidechain fee';
+      expect(check(amount: '0.0000101'), dust);
+      expect(check(amount: '0.00001545'), dust);
+      expect(check(amount: '0.00001546'), isNull);
+    });
+
+    test('asks for a fee above zero', () {
+      expect(check(fee: '0'), 'Fee must be greater than 0');
+      expect(check(fee: ''), 'Fee must be greater than 0');
+    });
   });
 }

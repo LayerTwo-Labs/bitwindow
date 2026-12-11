@@ -10,7 +10,7 @@ import 'package:bitwindow/sidechains/thunder_in_app.dart';
 import 'package:sidechain_core/providers/binaries/app_run_host.dart';
 import 'package:bitwindow/sidechains/truthcoin_links.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
-import 'package:bitwindow/pages/accounts/accounts_tab_page.dart';
+import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/env.dart';
 import 'package:bitwindow/log_window.dart';
@@ -712,6 +712,7 @@ Future<void> runMainWindow(
       applicationDir: applicationDir,
       log: log,
       navigatorFor: (module) => ChainWindowNavigator(module.chain),
+      nodeState: GetIt.I.get<BackendStateProvider>(),
     ),
   );
   GetIt.I.get<SidechainWindows>().serve();
@@ -789,7 +790,7 @@ Future<void> _showSidechainsTab() async {
     await windowManager.show();
     await windowManager.focus();
   }
-  await openAccountsHome();
+  await showSidechainsTab();
 }
 
 /// The page of a sub-window for [arguments]. A logs page copies the process
