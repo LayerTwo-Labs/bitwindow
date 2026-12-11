@@ -3,6 +3,7 @@ package engines
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -124,16 +125,156 @@ func TestDepositWatchLeavesADepositAloneOnARateLimit(t *testing.T) {
 	require.Empty(t, store.dropped)
 }
 
-// The sidechain already took the coin, so the deposit is finished.
-func TestDepositWatchSkipsACreditedDeposit(t *testing.T) {
+// A credited deposit whose chain was wiped or reorged away never confirms
+// again, so it must not read as pending for ever.
+func TestDepositWatchStampsACreditedDepositTheChainLost(t *testing.T) {
 	credited := openDeposit()
 	credited.CreditedAt = time.Now()
 	store := &watchStore{deposits: []wallet.SidechainDeposit{credited}}
 	engine := watchEngine(store, watchChain{txErr: wallet.ErrTxNotFound})
+
+	engine.tick(context.Background())
+	require.Empty(t, store.dropped, "one answer is not proof")
+
+	engine.tick(context.Background())
+	require.Equal(t, []string{"dep1"}, store.dropped)
+}
+
+// A credited deposit the wallet still holds confirmed is finished, not dropped.
+func TestDepositWatchLeavesALiveCreditedDepositAlone(t *testing.T) {
+	credited := openDeposit()
+	credited.CreditedAt = time.Now()
+	store := &watchStore{deposits: []wallet.SidechainDeposit{credited}}
+	engine := walletWatchEngine(store, &wallet.WalletTx{Confirmations: 3})
 	engine.tick(context.Background())
 	engine.tick(context.Background())
 
 	require.Empty(t, store.dropped)
+	require.Empty(t, store.cleared)
+}
+
+// A rate limit proves nothing about a credited deposit either.
+func TestDepositWatchLeavesACreditedDepositAloneOnARateLimit(t *testing.T) {
+	credited := openDeposit()
+	credited.CreditedAt = time.Now()
+	store := &watchStore{deposits: []wallet.SidechainDeposit{credited}}
+	engine := watchEngine(store, watchChain{txErr: errors.New("esplora GET /tx: 429 Too Many Requests")})
+	for i := 0; i < depositCreditedSweepPasses+1; i++ {
+		engine.tick(context.Background())
+	}
+
+	require.Empty(t, store.dropped)
+}
+
+// A credited deposit is read on the first pass and then once a sweep, not
+// every minute: each read costs the chain source a request.
+func TestDepositWatchReadsCreditedDepositsOnlyOnASweep(t *testing.T) {
+	credited := openDeposit()
+	credited.CreditedAt = time.Now()
+	store := &watchStore{deposits: []wallet.SidechainDeposit{credited}}
+	chain := &readCountingChain{}
+	engine := watchEngine(store, chain)
+
+	for i := 0; i < depositCreditedSweepPasses; i++ {
+		engine.tick(context.Background())
+	}
+	require.Equal(t, int32(1), chain.reads.Load())
+
+	engine.tick(context.Background())
+	require.Equal(t, int32(2), chain.reads.Load())
+}
+
+// A sweep that cannot read a credited deposit, say while Core starts and has
+// no cookie yet, reads it again on the next pass rather than ten passes later.
+func TestDepositWatchRereadsACreditedDepositTheSweepCouldNotRead(t *testing.T) {
+	credited := openDeposit()
+	credited.CreditedAt = time.Now()
+	store := &watchStore{deposits: []wallet.SidechainDeposit{credited}}
+	chain := &readCountingChain{err: errors.New("no core credentials")}
+	engine := watchEngine(store, chain)
+
+	engine.tick(context.Background())
+	chain.err = wallet.ErrTxNotFound
+	engine.tick(context.Background())
+	engine.tick(context.Background())
+
+	require.Equal(t, []string{"dep1"}, store.dropped)
+	require.Equal(t, int32(3), chain.reads.Load())
+}
+
+// A network reset sweeps the credited deposits at once: it is the moment a
+// wiped chain strands them.
+func TestDepositWatchSweepsCreditedDepositsAfterANetworkReset(t *testing.T) {
+	credited := openDeposit()
+	credited.CreditedAt = time.Now()
+	store := &watchStore{deposits: []wallet.SidechainDeposit{credited}}
+	chain := &readCountingChain{}
+	engine := watchEngine(store, chain)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = engine.Run(ctx)
+	}()
+	require.Eventually(t, func() bool { return chain.reads.Load() == 1 }, time.Second, time.Millisecond)
+
+	engine.ResetForNetwork("regtest")
+	require.Eventually(t, func() bool { return chain.reads.Load() == 2 }, time.Second, time.Millisecond)
+	cancel()
+	<-done
+}
+
+// A stamped credited deposit goes back to the sweep rather than costing the
+// chain source a read every minute.
+func TestDepositWatchReadsAStampedCreditedDepositOnlyOnASweep(t *testing.T) {
+	credited := openDeposit()
+	credited.CreditedAt = time.Now()
+	store := &watchStore{deposits: []wallet.SidechainDeposit{credited}}
+	chain := &readCountingChain{err: wallet.ErrTxNotFound}
+	engine := watchEngine(store, chain)
+
+	for i := 0; i < depositCreditedSweepPasses; i++ {
+		engine.tick(context.Background())
+	}
+	require.Equal(t, []string{"dep1"}, store.dropped)
+	require.Equal(t, int32(2), chain.reads.Load(), "the sweep, then the pass that confirms it")
+
+	engine.tick(context.Background())
+	require.Equal(t, int32(3), chain.reads.Load())
+}
+
+// A credited deposit stamped by mistake loses the stamp on the next sweep once
+// the chain holds it again.
+func TestDepositWatchLiftsTheStampOfACreditedDepositThatReturns(t *testing.T) {
+	back := openDeposit()
+	back.CreditedAt = time.Now()
+	back.DroppedAt = time.Now()
+	store := &watchStore{deposits: []wallet.SidechainDeposit{back}}
+	watchEngine(store, watchChain{}).tick(context.Background())
+
+	require.Equal(t, []string{"dep1"}, store.cleared)
+	require.Empty(t, store.dropped)
+}
+
+// readCountingChain answers every read with err, holding the transaction when
+// err is nil, and counts the reads.
+type readCountingChain struct {
+	reads atomic.Int32
+	err   error
+}
+
+func (c *readCountingChain) GetRawTransaction(context.Context, string) (*wallet.RawTransaction, error) {
+	c.reads.Add(1)
+	if c.err != nil {
+		return nil, c.err
+	}
+	return &wallet.RawTransaction{}, nil
+}
+func (c *readCountingChain) Broadcast(context.Context, string) (string, error) { return "", nil }
+func (c *readCountingChain) TipHeight(context.Context) (int, error)            { return 0, nil }
+func (c *readCountingChain) SpenderOf(context.Context, string, int) (string, bool, error) {
+	return "", false, wallet.ErrSpenderUnknown
 }
 
 // A deposit that turns up again must lose the stamp, or a brief wrong answer

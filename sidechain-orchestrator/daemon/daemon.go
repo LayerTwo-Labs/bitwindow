@@ -489,15 +489,14 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	}
 
 	// Deposit watch engine: a deposit that loses the race for the treasury
-	// output leaves the mempool and never confirms. Nothing else notices, so
-	// it would count as pending for ever.
+	// output, or whose chain was wiped, never confirms. Nothing else notices,
+	// so it would count as pending for ever.
 	depositWatch := engines.NewDepositWatchEngine(log, walletSvc, walletEngine, func() []uint32 {
 		// The deposits themselves name the slots. A slot the enforcer holds
-		// takes a deposit even with no binary configured here, and a slot with
-		// no open deposit costs nothing to skip.
+		// takes a deposit even with no binary configured here.
 		slots, err := walletSvc.SidechainDepositSlots(ctx)
 		if err != nil {
-			log.Warn().Err(err).Msg("could not list the slots with open deposits")
+			log.Warn().Err(err).Msg("could not list the slots with deposits")
 			return nil
 		}
 		return slots

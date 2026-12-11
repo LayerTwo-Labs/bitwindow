@@ -137,11 +137,12 @@ func TestClearSidechainDepositDropRestoresTheTotal(t *testing.T) {
 	require.Equal(t, int64(500), total)
 }
 
-// The sidechain already took the coin, so a late drop must not erase it.
-func TestMarkSidechainDepositDroppedSkipsACreditedDeposit(t *testing.T) {
+// A wiped or reorged chain takes a credited deposit away too, so it takes the
+// drop stamp, leaves the totals, and keeps its credit stamp.
+func TestMarkSidechainDepositDroppedStampsACreditedDeposit(t *testing.T) {
 	ctx := context.Background()
 	svc := NewService(t.TempDir(), zerolog.Nop())
-	svc.SetNetwork("signet")
+	svc.SetNetwork("regtest")
 	require.NoError(t, svc.Init())
 	defer svc.Close()
 
@@ -152,7 +153,16 @@ func TestMarkSidechainDepositDroppedSkipsACreditedDeposit(t *testing.T) {
 	deposits, err := svc.SidechainDeposits(ctx, 2, "")
 	require.NoError(t, err)
 	require.Len(t, deposits, 1)
-	require.True(t, deposits[0].DroppedAt.IsZero(), "a credited deposit must never read as dropped")
+	require.False(t, deposits[0].DroppedAt.IsZero())
+	require.False(t, deposits[0].CreditedAt.IsZero(), "the credit stamp never clears")
+	total, _, err := svc.SidechainDepositTotals(ctx, time.Time{}, "")
+	require.NoError(t, err)
+	require.Zero(t, total)
+
+	require.NoError(t, svc.ClearSidechainDepositDrop(ctx, "done"))
+	deposits, err = svc.SidechainDeposits(ctx, 2, "")
+	require.NoError(t, err)
+	require.True(t, deposits[0].DroppedAt.IsZero())
 }
 
 // A fee bump gives the deposit a new txid. Without the move, the watch reads
@@ -216,8 +226,8 @@ func TestMarkSidechainDepositCreditedClearsTheDropStamp(t *testing.T) {
 }
 
 // The watch reads the slots from the deposits, so a slot with no local binary
-// still gets watched. A credited slot needs no watch.
-func TestSidechainDepositSlotsListsTheOpenOnes(t *testing.T) {
+// still gets watched. A credited slot stays watched: a wiped chain strands it.
+func TestSidechainDepositSlotsListsEverySlot(t *testing.T) {
 	ctx := context.Background()
 	svc := NewService(t.TempDir(), zerolog.Nop())
 	svc.SetNetwork("signet")
@@ -231,5 +241,5 @@ func TestSidechainDepositSlotsListsTheOpenOnes(t *testing.T) {
 
 	slots, err := svc.SidechainDepositSlots(ctx)
 	require.NoError(t, err)
-	require.Equal(t, []uint32{7}, slots)
+	require.ElementsMatch(t, []uint32{7, 42}, slots)
 }

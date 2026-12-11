@@ -14,9 +14,13 @@ import (
 )
 
 // txIndexChain serves getrawtransaction with one RPC code, and reports whether
-// the node keeps a synced txindex. The shared fake always answers code -1, and
-// the gate under test reads -5.
+// the node keeps a synced txindex and holds every block of the best header. The
+// shared fake always answers code -1, and the gate under test reads -5.
 func txIndexChain(t *testing.T, synced bool, rawTxCode int, rawTxMessage string) coreChain {
+	return txIndexChainAt(t, synced, true, rawTxCode, rawTxMessage)
+}
+
+func txIndexChainAt(t *testing.T, synced, blocksSynced bool, rawTxCode int, rawTxMessage string) coreChain {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -30,6 +34,14 @@ func txIndexChain(t *testing.T, synced bool, rawTxCode int, rawTxMessage string)
 				body["txindex"] = map[string]any{"synced": true}
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"result": body})
+		case "getblockchaininfo":
+			blocks := 900
+			if !blocksSynced {
+				blocks = 400
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"result": map[string]any{
+				"blocks": blocks, "headers": 900, "initialblockdownload": !blocksSynced,
+			}})
 		default:
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"error": map[string]any{"code": rawTxCode, "message": rawTxMessage},
@@ -62,6 +74,18 @@ func TestCoreWithoutATxIndexProvesNothing(t *testing.T) {
 	_, err := chain.GetRawTransaction(context.Background(), "confirmed-elsewhere")
 
 	require.Error(t, err)
+	require.NotErrorIs(t, err, ErrTxNotFound)
+}
+
+// A synced txindex covers only the blocks the node holds. During a block
+// download -5 also hits a deposit in a block still to come, and reading it as
+// proof stamps a credited deposit as dropped.
+func TestCoreStillDownloadingBlocksProvesNothing(t *testing.T) {
+	chain := txIndexChainAt(t, true, false, coreTxNotFound, "No such mempool or blockchain transaction")
+
+	_, err := chain.GetRawTransaction(context.Background(), "in-a-later-block")
+
+	require.ErrorIs(t, err, ErrTxUnreadable)
 	require.NotErrorIs(t, err, ErrTxNotFound)
 }
 

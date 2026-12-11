@@ -2591,19 +2591,29 @@ func (c coreChain) GetRawTransaction(ctx context.Context, txid string) (*RawTran
 	tx, err := c.rpc.GetRawTransaction(ctx, txid)
 	if err != nil {
 		var rpcErr *rpcError
-		// Only a node with a synced txindex can say a transaction is absent.
-		// Without one, -5 also means "I cannot look that up", and reading it
-		// as proof would stamp a confirmed deposit as dropped.
+		// Only a node with a synced txindex and every block of the best header
+		// can say a transaction is absent. Otherwise -5 also means "I cannot
+		// look that up yet", and reading it as proof would stamp a confirmed
+		// deposit as dropped.
 		if errors.As(err, &rpcErr) && rpcErr.Code == coreTxNotFound {
 			indexed, indexErr := c.rpc.TxIndexReady(ctx)
-			switch {
-			case indexErr == nil && indexed:
-				return nil, fmt.Errorf("%w: %s", ErrTxNotFound, txid)
-			case indexErr == nil:
+			if indexErr != nil {
+				return nil, err
+			}
+			if !indexed {
 				// No index, so -5 says this node cannot look the transaction
 				// up. That describes the node, not the transaction.
 				return nil, fmt.Errorf("%w: %s", ErrTxUnreadable, txid)
 			}
+			synced, syncErr := c.rpc.chainSynced(ctx)
+			switch {
+			case syncErr != nil:
+				return nil, err
+			case !synced:
+				// A node still downloading blocks has not seen the transaction yet.
+				return nil, fmt.Errorf("%w: %s", ErrTxUnreadable, txid)
+			}
+			return nil, fmt.Errorf("%w: %s", ErrTxNotFound, txid)
 		}
 		return nil, err
 	}
