@@ -15,6 +15,10 @@ void main() {
       expect(migrationBannerIsDone(_complete(), BitcoinNetwork.BITCOIN_NETWORK_ECASH, 'alphanet'), isFalse);
     });
 
+    test('the user moved on to a third network, so the offer ends', () {
+      expect(migrationBannerIsDone(_complete(), BitcoinNetwork.BITCOIN_NETWORK_ECASH, 'ecash'), isTrue);
+    });
+
     test('an unfinished migration keeps its banner', () {
       expect(
         migrationBannerIsDone(_complete(complete: false), BitcoinNetwork.BITCOIN_NETWORK_ECASH, 'betanet'),

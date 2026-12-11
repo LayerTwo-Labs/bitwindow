@@ -87,14 +87,13 @@ const _newNetworkBannerIdPrefix = 'network-available-';
 const _migrationBannerIdPrefix = 'ecash-migration-';
 const _statusErrorBannerIdPrefix = '${_migrationBannerIdPrefix}status-error';
 
-/// The completion banner offers the target network. The offer ends once the app
-/// runs that network — a pick alone is not enough, because another network can
-/// be open at the same time.
+/// The completion banner offers the target network while the app still runs
+/// the source. Once the app runs any other eCash network, the offer ends.
 bool migrationBannerIsDone(ECashMigrationStatus migration, BitcoinNetwork network, String activeNetworkId) =>
     migration.complete &&
-    migration.toId.isNotEmpty &&
     network == BitcoinNetwork.BITCOIN_NETWORK_ECASH &&
-    activeNetworkId == migration.toId;
+    activeNetworkId.isNotEmpty &&
+    activeNetworkId != migration.fromId;
 
 bool _migrationTargetIsOpen(ECashMigrationStatus migration) {
   if (!GetIt.I.isRegistered<BitcoinConfProvider>()) {
