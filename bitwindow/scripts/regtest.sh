@@ -58,6 +58,7 @@ external_state=(
     "$enforcer_dir/bitcoin/regtest"
     "$enforcer_dir/validator/regtest"
     "$enforcer_dir/wallet/regtest"
+    "$enforcer_dir/ecash/regtest"
 )
 
 # An isolated home holds only this instance, so its sidechain datadirs (not split by network) go too.
