@@ -646,21 +646,26 @@ class SailTabItem extends StatelessWidget {
     final theme = SailTheme.of(context);
     final labelColor = isSelected ? theme.colors.text : theme.colors.textSecondary;
     if (folder != null) {
-      return _FolderTab(item: this, content: _content(context, labelColor, bold: false));
+      return SelectionContainer.disabled(
+        child: _FolderTab(item: this, content: _content(context, labelColor, bold: false)),
+      );
     }
-    return InkWell(
-      onTap: onTap,
-      borderRadius: theme.chrome.radiusSmall,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          vertical: 6,
-          horizontal: SailStyleValues.padding12,
+    return SelectionContainer.disabled(
+      child: InkWell(
+        onTap: onTap,
+        mouseCursor: SystemMouseCursors.click,
+        borderRadius: theme.chrome.radiusSmall,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            vertical: 6,
+            horizontal: SailStyleValues.padding12,
+          ),
+          decoration: BoxDecoration(
+            color: isSelected ? theme.colors.backgroundSecondary : Colors.transparent,
+            borderRadius: theme.chrome.radiusSmall,
+          ),
+          child: _content(context, labelColor, bold: true),
         ),
-        decoration: BoxDecoration(
-          color: isSelected ? theme.colors.backgroundSecondary : Colors.transparent,
-          borderRadius: theme.chrome.radiusSmall,
-        ),
-        child: _content(context, labelColor, bold: true),
       ),
     );
   }

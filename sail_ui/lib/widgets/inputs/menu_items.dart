@@ -115,6 +115,7 @@ class _SailMenuItemState extends State<SailMenuItem> {
     var textColor = enabled ? context.sailTheme.colors.text : context.sailTheme.colors.textTertiary;
 
     return MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
       onEnter: (_) {
         setState(() {
           if (!_selected && enabled) {
@@ -142,13 +143,15 @@ class _SailMenuItemState extends State<SailMenuItem> {
             borderRadius: context.isWindows ? null : const BorderRadius.all(Radius.circular(4.0)),
             color: _hover || _selected ? highlightColor : null,
           ),
-          child: DefaultTextStyle(
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: textColor),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [Expanded(child: widget.child)],
+          child: SelectionContainer.disabled(
+            child: DefaultTextStyle(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: textColor),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [Expanded(child: widget.child)],
+              ),
             ),
           ),
         ),
