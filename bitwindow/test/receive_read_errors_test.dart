@@ -1,3 +1,4 @@
+import 'package:bitwindow/widgets/regtest_wallet_warning.dart';
 import 'package:bitwindow/pages/wallet/wallet_receive.dart';
 import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
@@ -130,9 +131,9 @@ class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
 const _code =
     'PM8TJTLJbPRGxSbc8EJi42Wrr6QbNSaSSVJ5Y3E4pbCYiTHUskHg13935Ubb7q8tx9GVbh2UuRnBc3WSyJHhUrw8KhprKnn9eDznYGieTzFcwQRya4GA';
 
-WalletData _wallet({String code = '', String name = 'wallet'}) => WalletData(
+WalletData _wallet({String code = '', String name = 'wallet', String mnemonic = ''}) => WalletData(
   version: 1,
-  master: MasterWallet(mnemonic: '', seedHex: '', masterKey: '', chainCode: ''),
+  master: MasterWallet(mnemonic: mnemonic, seedHex: '', masterKey: '', chainCode: ''),
   l1: L1Wallet(mnemonic: ''),
   sidechains: const [],
   id: 'wallet-1',
@@ -415,16 +416,17 @@ void main() {
   group('the public regtest wallet', () {
     const warning =
         "Do not send real money to 'Regtest Wallet' as its keys are known! Generate your own wallet instead!";
-    for (final (network, name, shown) in [
-      (BitcoinNetwork.BITCOIN_NETWORK_MAINNET, 'Regtest Wallet', true),
-      (BitcoinNetwork.BITCOIN_NETWORK_ECASH, 'Regtest Wallet', true),
-      (BitcoinNetwork.BITCOIN_NETWORK_REGTEST, 'Regtest Wallet', false),
-      (BitcoinNetwork.BITCOIN_NETWORK_MAINNET, 'wallet', false),
+    for (final (network, mnemonic, shown) in [
+      (BitcoinNetwork.BITCOIN_NETWORK_MAINNET, regtestWalletMnemonic, true),
+      (BitcoinNetwork.BITCOIN_NETWORK_ECASH, regtestWalletMnemonic, true),
+      (BitcoinNetwork.BITCOIN_NETWORK_REGTEST, regtestWalletMnemonic, false),
+      (BitcoinNetwork.BITCOIN_NETWORK_MAINNET, 'abandon abandon abandon', false),
     ]) {
-      testWidgets('${shown ? 'warns' : 'stays quiet'} for $name on ${network.name}', (tester) async {
+      final seed = mnemonic == regtestWalletMnemonic ? 'the public seed' : 'another seed';
+      testWidgets('${shown ? 'warns' : 'stays quiet'} for $seed on ${network.name}', (tester) async {
         await _pumpReceiveTab(
           tester,
-          reader: _FakeWalletReader()..activeWallet = _wallet(name: name),
+          reader: _FakeWalletReader()..activeWallet = _wallet(name: regtestWalletName, mnemonic: mnemonic),
           network: network,
         );
         expect(find.text(warning), shown ? findsOneWidget : findsNothing);
