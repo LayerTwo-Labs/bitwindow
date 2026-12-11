@@ -308,6 +308,14 @@ class _SidechainWindowAppState extends State<SidechainWindowApp> {
   }
 
   @override
+  void didUpdateWidget(SidechainWindowApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!const DeepCollectionEquality().equals(oldWidget.arguments, widget.arguments)) {
+      unawaited(_router.replaceAll(sidechainWindowRoutes(widget.arguments)));
+    }
+  }
+
+  @override
   void dispose() {
     if (_windowRouter == _router) {
       _windowRouter = null;

@@ -60,7 +60,6 @@ bool chainRailShown(BuildContext context) =>
 
 const double chainRailClosedWidth = 60;
 const double chainRailOpenWidth = 240;
-const Duration _openDelay = Duration(milliseconds: 150);
 const Duration _slide = Duration(milliseconds: 220);
 
 /// The rail at the left of the main window, closed to icons. It opens over [child] while the pointer is on it.
@@ -88,7 +87,6 @@ class ChainRailLayout extends StatefulWidget {
 
 class _ChainRailLayoutState extends State<ChainRailLayout> {
   final ValueNotifier<int> _openMenus = ValueNotifier(0);
-  Timer? _openTimer;
   bool _hover = false;
 
   bool get _open => _hover || _openMenus.value > 0;
@@ -105,19 +103,11 @@ class _ChainRailLayoutState extends State<ChainRailLayout> {
     }
   }
 
-  void _enter() {
-    _openTimer?.cancel();
-    _openTimer = Timer(_openDelay, () => setState(() => _hover = true));
-  }
+  void _enter() => setState(() => _hover = true);
 
-  void _exit() {
-    _openTimer?.cancel();
-    setState(() => _hover = false);
-  }
+  void _exit() => setState(() => _hover = false);
 
   void _select(String? chain) {
-    _openTimer?.cancel();
-    setState(() => _hover = false);
     if (chain == null) {
       widget.rail.showL1();
     } else {
@@ -127,7 +117,6 @@ class _ChainRailLayoutState extends State<ChainRailLayout> {
 
   @override
   void dispose() {
-    _openTimer?.cancel();
     _openMenus.removeListener(_redraw);
     _openMenus.dispose();
     super.dispose();
@@ -232,11 +221,30 @@ class _RailBody extends StatelessWidget {
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 160;
         return Padding(
-          padding: const EdgeInsets.all(SailStyleValues.padding12),
+          padding: const EdgeInsets.fromLTRB(
+            SailStyleValues.padding12,
+            0,
+            SailStyleValues.padding12,
+            SailStyleValues.padding12,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              wide ? _RailField(wallet) : const _RailIcon(SailSVGAsset.wallet),
+              SizedBox(
+                key: const ValueKey('chain_rail_head'),
+                height: SailTheme.of(context).chrome.density.topNavHeight,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: wide ? _RailField(wallet) : _RailIcon(SailSVGAsset.wallet, height: qtTabHeight(context)),
+                    ),
+                    const SizedBox(height: 1),
+                  ],
+                ),
+              ),
               const _RailDivider(),
               ChainRailRow(
                 key: const ValueKey('chain_rail_l1'),
@@ -413,8 +421,9 @@ class _RailField extends StatelessWidget {
 
 class _RailIcon extends StatelessWidget {
   final SailSVGAsset asset;
+  final double height;
 
-  const _RailIcon(this.asset);
+  const _RailIcon(this.asset, {this.height = 32});
 
   @override
   Widget build(BuildContext context) {
@@ -423,9 +432,10 @@ class _RailIcon extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Container(
         width: 36,
-        height: 32,
+        height: height,
         alignment: Alignment.center,
         decoration: BoxDecoration(
+          color: theme.colors.backgroundSecondary,
           border: Border.all(color: theme.colors.border),
           borderRadius: theme.chrome.radius,
         ),

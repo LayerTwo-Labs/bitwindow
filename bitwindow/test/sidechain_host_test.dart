@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitassets/bitassets_module.dart';
+import 'package:bitnames/bitnames_module.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/routing/router.dart';
@@ -351,6 +352,19 @@ void main() {
       await tester.tap(find.text('Console'));
       await tester.pumpAndSettle();
       expect(find.text('page ${ConsoleTabRoute.name}'), findsOneWidget);
+    });
+
+    testWidgets('a new chain in the arguments changes the route and keeps the window', (tester) async {
+      await pumpWindow(tester);
+      final state = tester.state(find.byType(SidechainWindowApp));
+
+      await tester.pumpWidget(
+        SidechainWindowApp(arguments: const {'chain': 'bitnames'}, log: GetIt.I.get<Logger>(), router: router),
+      );
+      await settle(tester);
+
+      expect(tester.state(find.byType(SidechainWindowApp)), same(state));
+      expect(GetIt.I.get<SidechainModule>(), isA<BitnamesModule>());
     });
 
     testWidgets('a chain window opens at the tab that its arguments name', (tester) async {

@@ -1016,10 +1016,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                       );
                 final networkControl = SailDropdownButton<String>(
                   value: _confProvider.currentNetworkOptionId,
-                  items: [
-                    for (final option in _confProvider.networkOptions)
-                      SailDropdownItem<String>(value: option.id, label: option.displayName),
-                  ],
+                  items: networkDropdownItems(_confProvider, _confProvider.networkOptions),
                   onChanged: (String? id) async {
                     final option = id == null ? null : _confProvider.optionById(id);
                     if (option == null || _confProvider.hasPrivateBitcoinConf) {
@@ -1128,7 +1125,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
           ),
         ),
         child: SidechainWindowApp(
-          key: ValueKey('rail_chain_${request['chain']}'),
+          key: const ValueKey('rail_chain'),
           arguments: request,
           log: GetIt.I.get<Logger>(),
           look: _unscaled(SailApp.of(context).look),
@@ -1138,21 +1135,24 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TopNav(
+        SizedBox(
           height: SailTheme.of(context).chrome.density.topNavHeight,
-          locked: _homepageProvider.editing,
-          showBell: false,
-          routes: [
-            for (final (i, t) in _navTabs.indexed)
-              if (t.id != TabIndices.sidechains)
-                TopNavRoute(
-                  label: t.nav.label,
-                  icon: t.nav.icon,
-                  optionalKey: i,
-                  onTap: () => controller.setActiveIndex(i),
-                ),
-          ],
-          endWidget: navEnd(),
+          child: TopNav(
+            height: SailTheme.of(context).chrome.density.topNavHeight,
+            locked: _homepageProvider.editing,
+            showBell: false,
+            routes: [
+              for (final (i, t) in _navTabs.indexed)
+                if (t.id != TabIndices.sidechains)
+                  TopNavRoute(
+                    label: t.nav.label,
+                    icon: t.nav.icon,
+                    optionalKey: i,
+                    onTap: () => controller.setActiveIndex(i),
+                  ),
+            ],
+            endWidget: navEnd(),
+          ),
         ),
         Expanded(child: l1Page),
         if (!_homepageProvider.editing) const StatusBar(),
