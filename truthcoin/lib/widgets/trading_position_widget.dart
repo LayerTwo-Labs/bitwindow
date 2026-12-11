@@ -146,8 +146,13 @@ class TradingPositionWidget extends StatelessWidget {
                       },
                       rowCount: holdings.positions.length,
                       emptyPlaceholder: 'No positions',
-                      onDoubleTap: (marketId) {
-                        openMarketsRoute(MarketDetailRoute(marketId: marketId));
+                      onDoubleTap: (rowId) {
+                        final position = holdings.positions.firstWhere(
+                          (p) => '${p.marketId}_${p.outcomeIndex}' == rowId,
+                        );
+                        openMarketsRoute(
+                          MarketDetailRoute(marketId: position.marketId, initialOutcomeIndex: position.outcomeIndex),
+                        );
                       },
                     ),
                   ),

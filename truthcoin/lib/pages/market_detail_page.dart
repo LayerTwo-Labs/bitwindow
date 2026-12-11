@@ -18,7 +18,6 @@ import 'package:truthcoin/widgets/v2_parts.dart';
 const double _panelWidth = 348;
 
 /// Miner fee of one trade, as the node counts it.
-const int _tradeMinerFeeSats = 1000;
 
 /// Below this width the trade panel sits under the market, not beside it.
 const double _twoColumnWidth = 900;
@@ -91,8 +90,8 @@ class MarketDetailPage extends StatelessWidget {
           _BackRow(model: model),
           _MarketHeaderCard(market: market),
           if (model.hasQuestions) _PickOutcomeCard(model: model),
-          _OutcomePricesCard(model: model, market: market),
           _PriceCard(model: model, market: market),
+          if (market.outcomes.length != 2 || model.hasQuestions) _OutcomePricesCard(model: model, market: market),
           _MarketTabs(model: model, market: market),
         ];
         final panel = [
@@ -186,44 +185,35 @@ class _MarketHeaderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final formatter = GetIt.I.get<FormatterProvider>();
-
     return SailCard(
-      child: ListenableBuilder(
-        listenable: formatter,
-        builder: (context, _) => SailRow(
-          spacing: SailStyleValues.padding12,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.max,
-          children: [
-            Expanded(
-              child: SailColumn(
-                spacing: SailStyleValues.padding08,
-                children: [
-                  SailText.primary24(market.title, bold: true),
-                  Wrap(
-                    spacing: SailStyleValues.padding10,
-                    runSpacing: SailStyleValues.padding04,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      SailStatusPill(
-                        label: market.marketState.displayName,
-                        tone: market.isTrading ? SailStatusTone.success : SailStatusTone.neutral,
-                      ),
-                      SailText.secondary12('${formatter.formatSats(market.totalVolumeSats)} volume'),
-                      SailText.secondary12('·'),
-                      SailText.secondary12('created at block ${market.createdAtHeight}'),
-                      if (market.expiresAt != null) ...[
-                        SailText.secondary12('·'),
-                        SailText.secondary12('ends at block ${market.expiresAt}'),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MarketAvatar(title: market.title, size: 48),
+          const SizedBox(width: SailStyleValues.padding16),
+          Expanded(
+            child: SailColumn(
+              spacing: SailStyleValues.padding08,
+              children: [
+                SailText.primary20(market.title, bold: true),
+                Wrap(
+                  spacing: SailStyleValues.padding10,
+                  runSpacing: SailStyleValues.padding04,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SailStatusPill(
+                      label: market.marketState.displayName,
+                      tone: market.isTrading ? SailStatusTone.success : SailStatusTone.neutral,
+                    ),
+                    SailText.secondary12('${formatVolume(market.totalVolumeSats)} volume'),
+                    SailText.secondary12('${market.outcomes.length} outcomes'),
+                    for (final tag in market.tags) SailBadge(tag),
+                  ],
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -245,7 +235,7 @@ class _OutcomePricesCard extends StatelessWidget {
 
     return SailCard(
       title: 'Outcome prices',
-      subtitle: 'The LMSR price of a share is also the chance of the outcome.',
+      subtitle: 'A share pays 1 sat if its outcome wins, so its price is the chance.',
       child: ListenableBuilder(
         listenable: formatter,
         builder: (context, _) => _SideScroll(
@@ -278,7 +268,7 @@ class _OutcomePricesCard extends StatelessWidget {
                     ),
                     SizedBox(
                       width: 110,
-                      child: SailText.secondary12(formatter.formatSats(outcome.volumeSats)),
+                      child: SailText.secondary12('${formatVolume(outcome.volumeSats)} vol'),
                     ),
                     _OutcomeAction(model: model, outcome: outcome),
                   ],
@@ -405,7 +395,7 @@ class _QuestionPricesCard extends StatelessWidget {
 
     return SailCard(
       title: 'Outcome prices',
-      subtitle: 'The LMSR price of a share is also the chance of the outcome.',
+      subtitle: 'A share pays 1 sat if its outcome wins, so its price is the chance.',
       child: ListenableBuilder(
         listenable: formatter,
         builder: (context, _) => SailColumn(
@@ -531,65 +521,19 @@ class _RulesCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final formatter = GetIt.I.get<FormatterProvider>();
-
     return SailCard(
-      title: 'Resolution',
-      child: ListenableBuilder(
-        listenable: formatter,
-        builder: (context, _) => SailColumn(
-          spacing: SailStyleValues.padding12,
-          children: [
-            SailText.primary13(market.description),
-            Wrap(
-              spacing: SailStyleValues.padding25,
-              runSpacing: SailStyleValues.padding12,
-              children: [
-                _Fact(label: 'Decision slots', value: market.decisionSlots.join(', ')),
-                _Fact(label: 'Liquidity β', value: market.beta.toStringAsFixed(1)),
-                _Fact(label: 'Trading fee', value: market.tradingFeePercent),
-                _Fact(label: 'Treasury', value: formatter.formatBTC(market.treasury)),
-                _Fact(label: 'Creator', value: market.marketMaker),
-              ],
-            ),
-            if (market.tags.isNotEmpty)
-              Wrap(
-                spacing: SailStyleValues.padding08,
-                runSpacing: SailStyleValues.padding04,
-                children: [for (final tag in market.tags) SailBadge(tag)],
-              ),
-            if (market.resolution != null)
-              SailAlert(
-                variant: SailAlertVariant.info,
-                title: 'Resolved',
-                description: market.resolution!.summary,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Fact extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _Fact({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 150,
+      title: 'Rules',
+      subtitle: 'The Truthcoin oracle vote settles the market.',
       child: SailColumn(
-        spacing: SailStyleValues.padding04,
+        spacing: SailStyleValues.padding12,
         children: [
-          SailText.secondary12(label),
-          SailText.primary14(
-            value.isEmpty ? '—' : value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
+          SailText.primary13(market.description.isEmpty ? 'The creator gave no rules.' : market.description),
+          if (market.resolution != null)
+            SailAlert(
+              variant: SailAlertVariant.info,
+              title: 'Resolved',
+              description: market.resolution!.summary,
+            ),
         ],
       ),
     );
@@ -732,22 +676,33 @@ class _TradePanel extends StatelessWidget {
         textFieldType: TextFieldType.number,
         onChanged: (_) => model.updatePreview(),
       ),
+      Segments<int>(
+        expand: true,
+        value: null,
+        items: const [(100, '+100'), (1000, '+1,000'), (10000, '+10,000')],
+        onChanged: model.addShares,
+      ),
       if (model.previewError != null) SailInlineError(model.previewError!),
       if (model.buyCostsTooMuch)
         SailAlert(
           variant: SailAlertVariant.warning,
           description: 'The total cost is above the wallet balance.',
         ),
-      if (preview != null)
+      if (preview != null) ...[
         _SummaryBox(
           rows: [
-            ('Shares', '${preview.shares}'),
-            ('Cost', formatter.formatSats(preview.costSats)),
+            ('Average price', formatChance(preview.shares == 0 ? 0 : preview.costSats / preview.shares)),
             ('Trading fee', formatter.formatSats(preview.feeSats)),
             ('Total cost', formatter.formatSats(preview.totalCostSats)),
-            ('Price after trade', formatChance(preview.postTradePrice)),
+            ('Chance after trade', formatChance(preview.postTradePrice)),
           ],
         ),
+        _Payout(
+          label: outcome == null ? 'Payout if you are right' : 'Payout if ${outcome.label} wins',
+          payoutSats: preview.shares,
+          profitSats: preview.shares - preview.totalCostSats,
+        ),
+      ],
       SizedBox(
         width: double.infinity,
         child: SailButton(
@@ -755,10 +710,25 @@ class _TradePanel extends StatelessWidget {
           label: outcome == null ? 'Buy' : 'Buy ${outcome.label}',
           loading: model.isExecuting,
           disabled: preview == null || model.buyCostsTooMuch,
-          onPressed: () async => model.executeBuy(context),
+          onPressed: () async {
+            if (preview == null || outcome == null) return;
+            final confirmed = await confirmTrade(
+              context,
+              title: 'Buy ${outcome.label}',
+              action: 'Buy',
+              rows: [
+                ('Market', model.market?.title ?? ''),
+                ('Shares', '${preview.shares}'),
+                ('Total cost', formatter.formatSats(preview.totalCostSats)),
+                ('Most you pay', formatter.formatSats(model.buyLimitSats ?? preview.totalCostSats)),
+                ('Payout if ${outcome.label} wins', formatter.formatSats(preview.shares)),
+              ],
+            );
+            if (confirmed && context.mounted) await model.executeBuy(context);
+          },
         ),
       ),
-      SailText.secondary12('The LMSR market maker moves the price with the trade size.'),
+      SailText.secondary12('The price moves with the size of the trade. A buy fails past 2% above the quote.'),
     ];
   }
 
@@ -767,10 +737,10 @@ class _TradePanel extends StatelessWidget {
     final outcome = model.selectedOutcome;
 
     return [
-      SailText.secondary12('Seller address'),
       if (model.walletAddresses.isEmpty)
         SailText.primary13('The wallet reports no address.')
-      else
+      else if (model.walletAddresses.length > 1) ...[
+        SailText.secondary12('Sell from'),
         SailDropdownButton<String>(
           value: model.sellerAddress,
           items: [
@@ -781,6 +751,7 @@ class _TradePanel extends StatelessWidget {
             if (address != null) model.setSellerAddress(address);
           },
         ),
+      ],
       SailRow(
         spacing: SailStyleValues.padding08,
         mainAxisSize: MainAxisSize.max,
@@ -812,13 +783,17 @@ class _TradePanel extends StatelessWidget {
         ],
       ),
       if (model.sellError != null) SailInlineError(model.sellError!),
+      if (model.sellShares > model.sellerShares)
+        SailAlert(
+          variant: SailAlertVariant.warning,
+          description: 'You hold fewer shares than the sell asks for.',
+        ),
       if (preview != null)
         _SummaryBox(
           rows: [
-            ('Gross proceeds', formatter.formatSats(preview.proceedsSats)),
             ('Trading fee', formatter.formatSats(preview.tradingFeeSats)),
-            ('Net proceeds', formatter.formatSats(preview.netProceedsSats)),
-            ('Price after trade', formatChance(preview.newPrice)),
+            ('You receive', formatter.formatSats(preview.netProceedsSats)),
+            ('Chance after trade', formatChance(preview.newPrice)),
           ],
         ),
       SizedBox(
@@ -826,19 +801,115 @@ class _TradePanel extends StatelessWidget {
         child: SailButton(
           plainLabel: true,
           label: outcome == null ? 'Sell' : 'Sell ${outcome.label}',
-          variant: ButtonVariant.destructive,
           loading: model.isExecuting,
           disabled: preview == null || model.sellShares > model.sellerShares,
-          onPressed: () async => model.executeSell(context),
+          onPressed: () async {
+            if (preview == null || outcome == null) return;
+            final confirmed = await confirmTrade(
+              context,
+              title: 'Sell ${outcome.label}',
+              action: 'Sell',
+              rows: [
+                ('Market', model.market?.title ?? ''),
+                ('Shares', '${model.sellShares}'),
+                ('You receive', formatter.formatSats(preview.netProceedsSats)),
+                ('Least you receive', formatter.formatSats(model.sellFloorSats ?? preview.netProceedsSats)),
+              ],
+            );
+            if (confirmed && context.mounted) await model.executeSell(context);
+          },
         ),
       ),
-      if (model.sellShares > model.sellerShares)
-        SailAlert(
-          variant: SailAlertVariant.warning,
-          description: 'The address holds fewer shares than the sell asks for.',
-        ),
     ];
   }
+}
+
+/// What a buy pays when its outcome wins, and the profit over its cost.
+class _Payout extends StatelessWidget {
+  final String label;
+  final int payoutSats;
+  final int profitSats;
+
+  const _Payout({required this.label, required this.payoutSats, required this.profitSats});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final formatter = GetIt.I.get<FormatterProvider>();
+
+    return DecoratedBox(
+      decoration: BoxDecoration(color: theme.colors.success.withValues(alpha: 0.10), borderRadius: theme.chrome.radius),
+      child: Padding(
+        padding: const EdgeInsets.all(SailStyleValues.padding12),
+        child: Row(
+          children: [
+            Expanded(child: SailText.secondary13(label)),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                SailText.primary16(formatter.formatSats(payoutSats), bold: true, color: theme.colors.success),
+                if (profitSats > 0) SailText.secondary12('+${formatter.formatSats(profitSats)} profit'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A label and its value, where either may wrap.
+class _ConfirmRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _ConfirmRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: SailText.secondary13(label)),
+        const SizedBox(width: SailStyleValues.padding12),
+        Flexible(child: SailText.primary13(value, textAlign: TextAlign.end)),
+      ],
+    );
+  }
+}
+
+/// Asks before a trade leaves the wallet. Answers true on confirm.
+Future<bool> confirmTrade(
+  BuildContext context, {
+  required String title,
+  required String action,
+  required List<(String, String)> rows,
+}) async {
+  final confirmed = await showThemedDialog<bool>(
+    context: context,
+    builder: (dialogContext) => SailDialog(
+      title: title,
+      subtitle: 'Check the trade before it goes to the chain.',
+      maxWidth: 440,
+      actions: [
+        SailButton(
+          plainLabel: true,
+          label: 'Back',
+          variant: ButtonVariant.secondary,
+          onPressed: () async => Navigator.of(dialogContext).pop(false),
+        ),
+        SailButton(
+          plainLabel: true,
+          label: 'Confirm ${action.toLowerCase()}',
+          onPressed: () async => Navigator.of(dialogContext).pop(true),
+        ),
+      ],
+      child: SailDetailGroup(
+        children: [for (final (label, value) in rows) _ConfirmRow(label: label, value: value)],
+      ),
+    ),
+  );
+  return confirmed ?? false;
 }
 
 class _AddLiquidityForm extends StatelessWidget {
@@ -872,7 +943,6 @@ class _AddLiquidityForm extends StatelessWidget {
             fill: SailDetailFill.canvas,
             children: [
               SailDetailLine(wrap: true, label: 'Liquidity now', value: formatter.formatBTC(market.liquidity)),
-              SailDetailLine(wrap: true, label: 'Network fee', value: formatter.formatSats(_tradeMinerFeeSats)),
             ],
           ),
           SailButton(
@@ -906,7 +976,9 @@ class _OutcomeSelector extends StatelessWidget {
       return Segments<int>(
         expand: true,
         items: [
-          for (final outcome in outcomes) (outcome.index, '${outcome.label} ${formatChance(outcome.currentPrice)}'),
+          // Yes leads, as it does on a market card.
+          for (final outcome in [...outcomes]..sort((a, b) => a.label.toLowerCase() == 'yes' ? -1 : 0))
+            (outcome.index, '${outcome.label} ${formatChance(outcome.currentPrice)}'),
         ],
         value: model.selectedOutcome?.index,
         onChanged: (index) => model.selectOutcome(outcomes.firstWhere((o) => o.index == index)),
@@ -1008,17 +1080,17 @@ class _MarketFactsCard extends StatelessWidget {
     final formatter = GetIt.I.get<FormatterProvider>();
 
     return SailCard(
-      title: 'Market',
+      title: 'About this market',
       child: ListenableBuilder(
         listenable: formatter,
         builder: (context, _) => SailDetailGroup(
           fill: SailDetailFill.canvas,
           children: [
-            SailDetailLine(wrap: true, label: 'State', value: market.marketState.displayName),
-            SailDetailLine(wrap: true, label: 'Outcomes', value: '${market.outcomes.length}'),
-            SailDetailLine(wrap: true, label: 'Liquidity', value: formatter.formatBTC(market.liquidity)),
             SailDetailLine(wrap: true, label: 'Volume', value: formatter.formatSats(market.totalVolumeSats)),
-            SailDetailLine(wrap: true, label: 'Created at block', value: '${market.createdAtHeight}'),
+            SailDetailLine(wrap: true, label: 'Liquidity', value: formatter.formatBTC(market.liquidity)),
+            SailDetailLine(wrap: true, label: 'Trading fee', value: market.tradingFeePercent),
+            if (market.marketMaker.isNotEmpty)
+              SailDetailLine(wrap: true, label: 'Creator', value: shortAddress(market.marketMaker)),
             SailDetailLine(wrap: true, label: 'Market id', value: market.shortId),
           ],
         ),
@@ -1039,7 +1111,10 @@ class _PriceCard extends StatefulWidget {
 }
 
 class _PriceCardState extends State<_PriceCard> {
-  PriceRange _range = PriceRange.day;
+  PriceRange _range = PriceRange.week;
+
+  /// The point under the pointer. The headline reads it while it is set.
+  PricePoint? _hovered;
 
   @override
   Widget build(BuildContext context) {
@@ -1061,6 +1136,10 @@ class _PriceCardState extends State<_PriceCard> {
           );
     final other = outcomes.length == 2 ? outcomes.firstWhere((outcome) => outcome != lead) : null;
     final seriesKey = '${widget.market.marketId}:${lead.index}';
+    final dimensions = widget.market.dimensions;
+    final scale = dimensions.length == 1 && dimensions.first.kind == MarketDimensionKind.scaled
+        ? dimensions.first
+        : null;
 
     return SailCard(
       child: ListenableBuilder(
@@ -1071,25 +1150,33 @@ class _PriceCardState extends State<_PriceCard> {
           final tip = widget.model.tipHeight;
           final blocksAgo = lastTrade == null || tip == null ? null : max(0, tip - lastTrade);
           final age = blocksAgo == null
-              ? 'created at block ${widget.market.createdAtHeight}'
+              ? 'no trade yet'
               : 'last trade $blocksAgo block${blocksAgo == 1 ? '' : 's'} ago';
+
+          final shown = _hovered?.price ?? lead.currentPrice;
+          final rising = (change ?? 0) >= 0;
+          final trend = rising ? theme.colors.success : theme.colors.error;
 
           final priceBlock = SailColumn(
             spacing: SailStyleValues.padding04,
             children: [
+              SailText.secondary13(lead.label),
               SailRow(
                 spacing: SailStyleValues.padding08,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  SailText.primary22(
-                    '${lead.label} ${formatChance(lead.currentPrice)}',
+                  SailText.primary24(
+                    scale == null
+                        ? '${formatChance(shown)} chance'
+                        : lead.coordinates.firstOrNull == 1
+                        ? 'Expected ${formatScaleValue(scale.scaleValue(shown) ?? 0)}'
+                        : 'Price ${formatChance(shown)}',
                     bold: true,
-                    color: lead.currentPrice >= 0.5 ? theme.colors.success : theme.colors.text,
                   ),
-                  if (change != null && change.abs() >= 1)
-                    SailText.primary13(
-                      '${change > 0 ? '+' : ''}${change.round()} pts today',
-                      color: change > 0 ? theme.colors.success : theme.colors.error,
+                  if (_hovered == null && change != null && change.abs() >= 1)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: SailText.primary13('${formatChange(change)} today', color: trend),
                     ),
                 ],
               ),
@@ -1110,7 +1197,8 @@ class _PriceCardState extends State<_PriceCard> {
 
           final chart = PriceChart(
             points: history.seriesFor(seriesKey, range: _range),
-            color: lead.currentPrice >= 0.5 ? theme.colors.success : theme.colors.error,
+            color: trend,
+            onHover: (point) => setState(() => _hovered = point),
           );
 
           return LayoutBuilder(
@@ -1162,7 +1250,7 @@ class _MarketTabsState extends State<_MarketTabs> {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Segments<_MarketTab>(
-            items: const [(_MarketTab.rules, 'Rules'), (_MarketTab.holders, 'Holders')],
+            items: const [(_MarketTab.rules, 'Rules'), (_MarketTab.holders, 'Your position')],
             value: _tab,
             onChanged: (tab) => setState(() => _tab = tab),
           ),
@@ -1197,7 +1285,9 @@ class MarketDetailViewModel extends BaseViewModel {
   /// The market of this page only. Two detail pages can sit in one stack, so
   /// the page never reads the shared selection of the provider.
   MarketData? market;
-  bool get isLoading => _marketProvider.isLoading;
+
+  /// True during the first read of the market. A trade never sets it, so the page keeps its place.
+  bool isLoading = true;
   String? marketError;
 
   MarketOutcome? selectedOutcome;
@@ -1239,8 +1329,7 @@ class MarketDetailViewModel extends BaseViewModel {
   bool get buyCostsTooMuch {
     final total = preview?.totalCostSats;
     if (total == null) return false;
-    // The wallet pays the market cost and the miner fee of the trade.
-    return satoshiToBTC(total + _tradeMinerFeeSats) > walletBalance;
+    return satoshiToBTC(total) > walletBalance;
   }
 
   /// amplify_beta spends an input of the creator address, so only its wallet adds liquidity.
@@ -1394,8 +1483,12 @@ class MarketDetailViewModel extends BaseViewModel {
     sellSharesController.clear();
     notifyListeners();
 
+    isLoading = true;
+    notifyListeners();
     await loadWalletAddresses();
     await loadMarket();
+    isLoading = false;
+    notifyListeners();
     await loadPriceHistory();
   }
 
@@ -1511,6 +1604,24 @@ class MarketDetailViewModel extends BaseViewModel {
     notifyListeners();
   }
 
+  /// Adds [more] shares to the buy field.
+  void addShares(int more) {
+    sharesController.text = '${shares + more}';
+    unawaited(updatePreview());
+  }
+
+  /// The most a buy pays: the quote and a 2 percent slippage step.
+  int? get buyLimitSats {
+    final total = preview?.totalCostSats;
+    return total == null ? null : total + (total ~/ 50).clamp(1, 1 << 30);
+  }
+
+  /// The least a sell takes: the quote less a 2 percent slippage step.
+  int? get sellFloorSats {
+    final net = sellPreview?.netProceedsSats;
+    return net == null ? null : (net - (net ~/ 50).clamp(1, 1 << 30)).clamp(0, net);
+  }
+
   void setTradeMode(TradeMode mode) {
     tradeMode = mode;
     notifyListeners();
@@ -1605,7 +1716,7 @@ class MarketDetailViewModel extends BaseViewModel {
     // The node rejects a buy without a cost limit. max_cost caps the market
     // charge, so it holds the previewed cost and a 2 percent slippage step.
     // The node pays its own miner fee, which max_cost never covers.
-    final limit = preview!.totalCostSats + (preview!.totalCostSats ~/ 50).clamp(1, 1 << 30);
+    final limit = buyLimitSats;
     final txid = await _marketProvider.buyShares(
       marketId: marketId,
       outcomeIndex: selectedOutcome!.index,
@@ -1640,13 +1751,13 @@ class MarketDetailViewModel extends BaseViewModel {
     isExecuting = true;
     notifyListeners();
 
-    final net = sellPreview!.netProceedsSats;
+    final floor = sellFloorSats;
     final txid = await _marketProvider.sellShares(
       marketId: marketId,
       outcomeIndex: selectedOutcome!.index,
       shares: sellShares,
       sellerAddress: address,
-      minProceeds: (net - (net ~/ 50).clamp(1, 1 << 30)).clamp(0, net),
+      minProceeds: floor,
     );
 
     isExecuting = false;
@@ -1682,3 +1793,7 @@ class MarketDetailViewModel extends BaseViewModel {
     super.dispose();
   }
 }
+
+/// The first 8 and last 4 characters of an address.
+String shortAddress(String address) =>
+    address.length <= 14 ? address : '${address.substring(0, 8)}…${address.substring(address.length - 4)}';

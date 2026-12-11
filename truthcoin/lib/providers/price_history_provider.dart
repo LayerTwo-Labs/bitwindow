@@ -101,7 +101,8 @@ class PriceHistoryProvider extends ChangeNotifier {
   /// A chain price holds until the next trade, so the series steps at each
   /// point and runs on to now.
   static List<PricePoint> _chainSteps(List<PricePoint> points, PriceRange range) {
-    final now = DateTime.now();
+    // A fast chain stamps blocks ahead of the clock, so the series never ends before its last point.
+    final now = points.last.at.isAfter(DateTime.now()) ? points.last.at : DateTime.now();
     final steps = <PricePoint>[];
     for (final point in points) {
       if (steps.isNotEmpty) steps.add(PricePoint(point.at, steps.last.price));

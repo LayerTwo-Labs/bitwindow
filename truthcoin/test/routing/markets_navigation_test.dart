@@ -87,7 +87,7 @@ void main() {
     GetIt.I.registerLazySingleton<Logger>(() => Logger(level: Level.off));
     GetIt.I.registerLazySingleton<AppRouter>(() => router);
     GetIt.I.registerLazySingleton<ChainNavigator>(() => ShellChainNavigator(router));
-    GetIt.I.registerLazySingleton<MarketProvider>(() => MarketProvider());
+    GetIt.I.registerLazySingleton<MarketProvider>(() => MarketProvider()..view = MarketView.list);
     GetIt.I.registerLazySingleton<PriceHistoryProvider>(() => PriceHistoryProvider());
     final balanceProvider = SidechainBalanceProvider(sidechain: mockRpc);
     GetIt.I.registerLazySingleton<SidechainBalanceProvider>(() => balanceProvider);

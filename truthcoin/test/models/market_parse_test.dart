@@ -135,9 +135,9 @@ void main() {
 
       expect([for (final d in market.dimensions) d.kind], [MarketDimensionKind.category, MarketDimensionKind.scaled]);
       expect(market.dimensions.first.options, ['Alice', 'Bob', 'Carol']);
-      expect(market.dimensions.last.options, ['Lower basis (0)', 'Upper basis (150000)']);
+      expect(market.dimensions.last.options, ['Lower (0)', 'Higher (150000)']);
       expect(market.outcomes.single.coordinates, [1, 1]);
-      expect(market.outcomes.single.label, 'Bob · Upper basis (150000)');
+      expect(market.outcomes.single.label, 'Bob · Higher (150000)');
     });
 
     test('a settled market reads as resolved', () {

@@ -47,7 +47,65 @@ void main() {
     await GetIt.I.reset();
   });
 
+  group('MarketExplorerPage cards', () {
+    setUp(() => GetIt.I.get<MarketProvider>().view = MarketView.cards);
+
+    testWidgets('draws one card per market, live markets first', (tester) async {
+      await tester.pumpSailPage(const MarketExplorerPage());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MarketCard), findsNWidgets(3));
+      expect(find.text('Prediction markets'), findsOneWidget);
+      final live = tester.getTopLeft(find.text('US Presidential Election 2028 Winner'));
+      final cancelled = tester.getTopLeft(find.text('Cancelled Market Example'));
+      expect(live.dy <= cancelled.dy, isTrue);
+    });
+
+    testWidgets('the filter bar counts each state and lists each topic', (tester) async {
+      await tester.pumpSailPage(const MarketExplorerPage());
+      await tester.pumpAndSettle();
+
+      for (final label in ['All 3', 'Live 2', 'Cancelled 1', 'bitcoin', 'crypto', 'price']) {
+        expect(find.text(label), findsWidgets, reason: label);
+      }
+      expect(find.textContaining('Invalid'), findsNothing, reason: 'a state with no market has no segment');
+
+      await tester.tap(find.text('Cancelled 1'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MarketCard), findsOneWidget);
+
+      await tester.tap(find.text('All 3'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MarketCard), findsNWidgets(3));
+    });
+
+    testWidgets('a search with no match offers to clear the filters', (tester) async {
+      await tester.pumpSailPage(const MarketExplorerPage());
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(EditableText), 'no such market');
+      await tester.pumpAndSettle();
+      expect(find.text('No market matches the filter'), findsOneWidget);
+
+      await tester.tap(find.text('Clear filters'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MarketCard), findsNWidgets(3));
+    });
+
+    testWidgets('List swaps the cards for the table', (tester) async {
+      await tester.pumpSailPage(const MarketExplorerPage());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('List'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MarketCard), findsNothing);
+      expect(find.text('Yes 65%'), findsWidgets);
+    });
+  });
+
   group('MarketExplorerPage', () {
+    setUp(() => GetIt.I.get<MarketProvider>().view = MarketView.list);
+
     testWidgets('draws one table row per market', (tester) async {
       await tester.pumpSailPage(const MarketExplorerPage());
       await tester.pumpAndSettle();
@@ -58,18 +116,6 @@ void main() {
       expect(find.text('Will BTC reach \$100k by end of 2026?'), findsOneWidget);
       expect(find.text('Cancelled Market Example'), findsOneWidget);
       expect(find.text('Yes 65%'), findsWidgets);
-    });
-
-    testWidgets('one filter dropdown lists All, each tag and each state', (tester) async {
-      await tester.pumpSailPage(const MarketExplorerPage());
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('All'));
-      await tester.pumpAndSettle();
-
-      for (final label in ['bitcoin', 'crypto', 'price', 'Live', 'Cancelled', 'Invalid', 'Resolved']) {
-        expect(find.text(label), findsWidgets, reason: label);
-      }
     });
 
     testWidgets('a row click opens the market panel with one Buy button', (tester) async {

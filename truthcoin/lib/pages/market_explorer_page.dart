@@ -8,15 +8,22 @@ import 'package:truthcoin/routing/open_market.dart';
 import 'package:truthcoin/models/market.dart';
 import 'package:truthcoin/models/voting.dart';
 import 'package:truthcoin/providers/market_provider.dart';
+import 'package:truthcoin/providers/price_history_provider.dart';
 import 'package:truthcoin/routing/router.dart';
 import 'package:truthcoin/widgets/market_card.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
 
-const double _cardGap = 24;
-const int _maxCardsPerRow = 3;
+const double _cardGap = 12;
+const int _maxCardsPerRow = 4;
 
 /// A card holds its content at this width.
-const double _minCardWidth = 330;
+const double _minCardWidth = 300;
+
+/// The page reads the chain price series of this many markets.
+const int _maxCardCharts = 24;
+
+/// Below this width the page stacks its head and drops the list view.
+const double _narrowWidth = 760;
 
 @RoutePage()
 class MarketExplorerPage extends StatelessWidget {
@@ -27,35 +34,118 @@ class MarketExplorerPage extends StatelessWidget {
     return ViewModelBuilder<MarketExplorerViewModel>.reactive(
       viewModelBuilder: () => MarketExplorerViewModel(),
       onViewModelReady: (model) => model.init(),
-      builder: (context, model, child) {
-        if (SailStyleValues.phoneLayout(context)) {
-          return QtPage(
-            child: SailColumn(
-              spacing: SailStyleValues.padding16,
+      builder: (context, model, child) => LayoutBuilder(
+        builder: (context, constraints) => _ExplorerBody(model: model, width: constraints.maxWidth),
+      ),
+    );
+  }
+}
+
+class _ExplorerBody extends StatelessWidget {
+  final MarketExplorerViewModel model;
+  final double width;
+
+  const _ExplorerBody({required this.model, required this.width});
+
+  @override
+  Widget build(BuildContext context) {
+    if (SailStyleValues.phoneLayout(context) || width < _narrowWidth) {
+      return QtPage(
+        child: SailColumn(
+          spacing: SailStyleValues.padding16,
+          children: [
+            _HeaderSection(model: model),
+            _FilterDropdown(model: model),
+            Expanded(child: _MarketGrid(model: model)),
+          ],
+        ),
+      );
+    }
+
+    final selected = model.view == MarketView.list ? model.selectedMarket : null;
+    return QtPage(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ExplorerHead(model: model),
+          const SizedBox(height: SailStyleValues.padding12),
+          _FilterBar(model: model),
+          const SizedBox(height: SailStyleValues.padding12),
+          Expanded(
+            child: model.view == MarketView.cards
+                ? _MarketGrid(model: model)
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: SailCard(bottomPadding: false, child: _MarketTable(model: model)),
+                      ),
+                      if (selected != null) ...[
+                        const SizedBox(width: SailStyleValues.padding12),
+                        MarketSidePanel(
+                          market: selected,
+                          detail: model.marketDetails[selected.marketId],
+                          onClose: () => model.selectMarket(null),
+                          onOpen: () => model.openMarket(selected.marketId),
+                          onTradeOutcome: (index) => model.openMarket(selected.marketId, outcomeIndex: index),
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The head of the page: title, totals, search and Create market.
+class _ExplorerHead extends StatelessWidget {
+  final MarketExplorerViewModel model;
+
+  const _ExplorerHead({required this.model});
+
+  @override
+  Widget build(BuildContext context) {
+    final formatter = GetIt.I.get<FormatterProvider>();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 900;
+        return ListenableBuilder(
+          listenable: formatter,
+          builder: (context, _) => SailStrip(
+            lead: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                _HeaderSection(model: model),
-                _FilterDropdown(model: model),
-                Expanded(child: _MarketGrid(model: model)),
-              ],
-            ),
-          );
-        }
-        final selected = model.selectedMarket;
-        return QtPage(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: _MarketsCard(model: model)),
-              if (selected != null) ...[
-                const SizedBox(width: SailStyleValues.padding12),
-                MarketSidePanel(
-                  market: selected,
-                  detail: model.marketDetails[selected.marketId],
-                  onClose: () => model.selectMarket(null),
-                  onOpen: () => model.openMarket(selected.marketId),
-                  onTradeOutcome: (index) => model.openMarket(selected.marketId, outcomeIndex: index),
+                SailText.primary16('Prediction markets', bold: true),
+                SailText.secondary12(
+                  [
+                    if (model.isLoadingPrices) 'Prices load' else 'Trade on what happens next',
+                    ?model.priceError,
+                  ].join(' · '),
                 ),
               ],
+            ),
+            stats: [
+              if (wide) ...[
+                SailStat(label: 'Markets', value: '${model.totalMarkets}'),
+                SailStat(label: 'Live', value: '${model.activeMarkets}'),
+                SailStat(label: 'Traded', value: formatVolume(model.totalVolumeSats)),
+              ],
+            ],
+            actions: [
+              SizedBox(
+                width: wide ? 240 : 150,
+                child: _SearchField(model: model),
+              ),
+              SailButton(
+                plainLabel: true,
+                label: 'Create market',
+                icon: SailSVGAsset.plus,
+                onPressed: () async => model.openCreateMarket(),
+              ),
             ],
           ),
         );
@@ -64,66 +154,86 @@ class MarketExplorerPage extends StatelessWidget {
   }
 }
 
-/// The table card of all markets: search, sort, filter, Create market and a "…" with Refresh.
-class _MarketsCard extends StatelessWidget {
+/// State segments, topic chips, sort and the cards or list switch.
+class _FilterBar extends StatelessWidget {
   final MarketExplorerViewModel model;
 
-  const _MarketsCard({required this.model});
+  const _FilterBar({required this.model});
 
   @override
   Widget build(BuildContext context) {
-    final formatter = GetIt.I.get<FormatterProvider>();
-
-    final toolbar = [
-      SizedBox(width: 220, child: _SearchField(model: model)),
-      SizedBox(width: 130, child: _SortDropdown(model: model)),
-      SizedBox(width: 130, child: _FilterDropdown(model: model)),
-      SailButton(
-        plainLabel: true,
-        label: 'Create market',
-        icon: SailSVGAsset.plus,
-        onPressed: () async => model.openCreateMarket(),
-      ),
-      SailRowMenuButton(
-        items: () => [menuItem('Refresh', () => unawaited(model.loadMarkets(refresh: true)))],
-      ),
-    ];
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // The toolbar sits in the head only where the title keeps room beside it.
-        final wide = constraints.maxWidth >= 1000;
-        return ListenableBuilder(
-          listenable: formatter,
-          builder: (context, _) => SailCard(
-            bottomPadding: false,
-            title: 'Prediction markets',
-            subtitle: [
-              '${model.totalMarkets} markets · ${model.activeMarkets} live · '
-                  '${formatter.formatBTC(model.totalVolumeBTC)} traded',
-              if (model.isLoadingPrices) 'prices load',
-              ?model.priceError,
-            ].join(' · '),
-            widgetHeaderEnd: wide ? SailRow(spacing: SailStyleValues.padding08, children: toolbar) : null,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Row(
+      children: [
+        Segments<MarketState?>(
+          value: model.stateFilter,
+          onChanged: model.onStateFilterChanged,
+          items: [
+            (null, 'All ${model.totalMarkets}'),
+            for (final state in MarketState.values)
+              if (model.countOf(state) > 0) (state, '${state.displayName} ${model.countOf(state)}'),
+          ],
+        ),
+        const SizedBox(width: SailStyleValues.padding12),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: SailStyleValues.padding08,
               children: [
-                if (!wide) ...[
-                  const SizedBox(height: SailStyleValues.padding08),
-                  Wrap(
-                    spacing: SailStyleValues.padding08,
-                    runSpacing: SailStyleValues.padding08,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: toolbar,
+                for (final tag in model.availableTags)
+                  TopicChip(
+                    label: tag,
+                    selected: model.tagFilter == tag,
+                    onTap: () => model.onTagFilterChanged(model.tagFilter == tag ? null : tag),
                   ),
-                ],
-                const SizedBox(height: SailStyleValues.padding08),
-                Expanded(child: _MarketTable(model: model)),
               ],
             ),
           ),
-        );
-      },
+        ),
+        const SizedBox(width: SailStyleValues.padding12),
+        SizedBox(width: 150, child: _SortDropdown(model: model)),
+        const SizedBox(width: SailStyleValues.padding08),
+        Segments<MarketView>(
+          value: model.view,
+          onChanged: model.setView,
+          items: const [(MarketView.cards, 'Cards'), (MarketView.list, 'List')],
+        ),
+        const SizedBox(width: SailStyleValues.padding08),
+        SailIconBoxButton(
+          icon: SailSVGAsset.refreshCw,
+          tooltip: 'Refresh',
+          size: 34,
+          onPressed: () async => model.loadMarkets(refresh: true),
+        ),
+      ],
+    );
+  }
+}
+
+/// A topic of the filter bar. The picked topic is filled.
+class TopicChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const TopicChip({super.key, required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+
+    return SailTappable(
+      onTap: () async => onTap(),
+      borderRadius: theme.chrome.radius,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? theme.colors.text : theme.colors.backgroundSecondary,
+          borderRadius: theme.chrome.radius,
+          border: Border.all(color: selected ? theme.colors.text : theme.colors.border),
+        ),
+        child: SailText.primary13(label, color: selected ? theme.colors.background : theme.colors.textSecondary),
+      ),
     );
   }
 }
@@ -158,9 +268,9 @@ class _SortDropdown extends StatelessWidget {
     return SailDropdownButton<MarketSort>(
       value: model.sortBy,
       items: const [
-        SailDropdownItem<MarketSort>(value: MarketSort.volume, label: 'By volume'),
-        SailDropdownItem<MarketSort>(value: MarketSort.created, label: 'By date'),
-        SailDropdownItem<MarketSort>(value: MarketSort.title, label: 'By title'),
+        SailDropdownItem<MarketSort>(value: MarketSort.volume, label: 'Top volume'),
+        SailDropdownItem<MarketSort>(value: MarketSort.created, label: 'Newest'),
+        SailDropdownItem<MarketSort>(value: MarketSort.title, label: 'A to Z'),
       ],
       onChanged: (sort) {
         if (sort != null) model.onSortChanged(sort);
@@ -243,12 +353,7 @@ MarketOutcome? yesOutcome(List<MarketOutcome> outcomes) {
 }
 
 String marketMetaLine(MarketSummary market, MarketData? detail) {
-  final parts = <String>['${market.outcomeCount} outcomes'];
-  if (detail != null) {
-    parts.add('β ${detail.beta.toStringAsFixed(1)}');
-    parts.add('fee ${detail.tradingFeePercent}');
-  }
-  return parts.join(' · ');
+  return ['${market.outcomeCount} outcomes', ...?detail?.tags.take(2)].join(' · ');
 }
 
 /// The "…" items of a market: Buy each side of a live two-outcome market, and Trade.
@@ -287,44 +392,23 @@ class _MarketTable extends StatelessWidget {
     }
 
     if (model.marketError != null) {
-      return Center(
-        child: SailColumn(
-          spacing: SailStyleValues.padding12,
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            SailText.primary13(model.marketError!),
-            SailButton(
-              plainLabel: true,
-              label: 'Try again',
-              variant: ButtonVariant.secondary,
-              onPressed: () async => model.loadMarkets(refresh: true),
-            ),
-          ],
-        ),
+      return _ListMessage(
+        message: model.marketError!,
+        action: 'Try again',
+        onAction: () => unawaited(model.loadMarkets(refresh: true)),
       );
     }
 
     if (model.markets.isEmpty) {
-      return Center(
-        child: SailColumn(
-          spacing: SailStyleValues.padding12,
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            SailText.secondary13('No market matches the filter'),
-            SailButton(
-              plainLabel: true,
-              label: 'Create the first market',
-              variant: ButtonVariant.secondary,
-              onPressed: () async => model.openCreateMarket(),
-            ),
-          ],
-        ),
-      );
+      return model.hasFilter
+          ? _ListMessage(message: 'No market matches the filter', action: 'Clear filters', onAction: model.clearFilters)
+          : _ListMessage(
+              message: 'No market yet',
+              action: 'Create the first market',
+              onAction: () => unawaited(model.openCreateMarket()),
+            );
     }
 
-    final formatter = GetIt.I.get<FormatterProvider>();
     final markets = model.markets;
     return SailTable(
       getRowId: (index) => markets[index].marketId,
@@ -354,13 +438,12 @@ class _MarketTable extends StatelessWidget {
         return [
           SailTableCell(value: market.title, secondaryValue: marketMetaLine(market, detail)),
           SailTableCell(value: first, secondaryValue: second.isEmpty ? null : second),
-          SailTableCell(value: '${formatter.formatSats(market.volumeSats)} volume', alignment: Alignment.centerRight),
+          SailTableCell(value: formatVolume(market.volumeSats), alignment: Alignment.centerRight),
           SailTableCell(
             value: market.marketState.displayName,
             child: StatusDotCell(
               label: market.marketState.displayName,
               tone: marketTone(market.marketState),
-              secondary: 'block ${market.createdAtHeight}',
             ),
           ),
         ];
@@ -416,7 +499,7 @@ class MarketSidePanel extends StatelessWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: SailStatusPill(
-              label: '${market.marketState.displayName} · block ${market.createdAtHeight}',
+              label: market.marketState.displayName,
               tone: marketTone(market.marketState),
             ),
           ),
@@ -439,12 +522,8 @@ class MarketSidePanel extends StatelessWidget {
             fill: SailDetailFill.canvas,
             children: [
               SailDetailLine(wrap: true, label: 'Outcomes', value: '${market.outcomeCount}'),
-              if (detail != null) ...[
-                SailDetailLine(wrap: true, label: 'Liquidity β', value: detail!.beta.toStringAsFixed(1)),
-                SailDetailLine(wrap: true, label: 'Trading fee', value: detail!.tradingFeePercent),
-              ],
+              if (detail != null) SailDetailLine(wrap: true, label: 'Trading fee', value: detail!.tradingFeePercent),
               SailDetailLine(wrap: true, label: 'Volume', value: formatter.formatSats(market.volumeSats)),
-              SailDetailLine(wrap: true, label: 'Created at block', value: '${market.createdAtHeight}'),
             ],
           ),
         ],
@@ -500,6 +579,42 @@ class _HeaderSection extends StatelessWidget {
   }
 }
 
+/// What the list shows in place of markets: a message and one way forward.
+class _ListMessage extends StatelessWidget {
+  final String message;
+  final String action;
+  final VoidCallback onAction;
+
+  const _ListMessage({required this.message, required this.action, required this.onAction});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SailColumn(
+        spacing: SailStyleValues.padding16,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SailText.secondary15(message),
+          SailButton(
+            plainLabel: true,
+            label: action,
+            variant: ButtonVariant.secondary,
+            onPressed: () async => onAction(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+final _placeholderMarket = MarketSummary.fromJson({
+  'market_id': '',
+  'title': 'A market title that takes up about two lines of a card',
+  'outcome_count': 2,
+  'state': 'trading',
+});
+
 class _MarketGrid extends StatelessWidget {
   final MarketExplorerViewModel model;
 
@@ -507,79 +622,56 @@ class _MarketGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (model.isLoading && model.markets.isEmpty) {
-      return Center(
-        child: SailSkeletonizer(
-          enabled: true,
-          description: 'Markets load',
-          child: SailText.primary15('Markets load'),
-        ),
+    final loading = model.isLoading && model.markets.isEmpty;
+
+    if (!loading && model.marketError != null) {
+      return _ListMessage(
+        message: model.marketError!,
+        action: 'Try again',
+        onAction: () => unawaited(model.loadMarkets(refresh: true)),
       );
     }
 
-    if (model.marketError != null) {
-      return Center(
-        child: SailColumn(
-          spacing: SailStyleValues.padding16,
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            SailText.primary15(model.marketError!),
-            SailButton(
-              plainLabel: true,
-              label: 'Try again',
-              small: true,
-              onPressed: () async => model.loadMarkets(refresh: true),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (model.markets.isEmpty) {
-      return Center(
-        child: SailColumn(
-          spacing: SailStyleValues.padding16,
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            SailText.secondary15('No market matches the filter'),
-            SailButton(
-              plainLabel: true,
-              label: 'Create the first market',
-              small: true,
-              onPressed: () async => model.openCreateMarket(),
-            ),
-          ],
-        ),
-      );
+    if (!loading && model.markets.isEmpty) {
+      return model.hasFilter
+          ? _ListMessage(message: 'No market matches the filter', action: 'Clear filters', onAction: model.clearFilters)
+          : _ListMessage(
+              message: 'No market yet',
+              action: 'Create the first market',
+              onAction: () => unawaited(model.openCreateMarket()),
+            );
     }
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final fit = ((constraints.maxWidth + _cardGap) / (_minCardWidth + _cardGap)).floor();
         final columns = fit.clamp(1, _maxCardsPerRow);
-        final cardWidth = (constraints.maxWidth - _cardGap * (columns - 1)) / columns;
 
-        return SingleChildScrollView(
-          child: Wrap(
-            spacing: _cardGap,
-            runSpacing: _cardGap,
-            children: [
-              for (final market in model.markets)
-                SizedBox(
-                  width: cardWidth,
-                  child: MarketCard(
-                    market: market,
-                    detail: model.marketDetails[market.marketId],
-                    onTap: () => model.openMarket(market.marketId),
-                    onTradeOutcome: (outcomeIndex) => model.openMarket(
-                      market.marketId,
-                      outcomeIndex: outcomeIndex,
-                    ),
-                  ),
-                ),
-            ],
+        return SailSkeletonizer(
+          enabled: loading,
+          description: 'Markets load',
+          child: GridView.builder(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: columns,
+              mainAxisExtent: MarketCard.height,
+              crossAxisSpacing: _cardGap,
+              mainAxisSpacing: _cardGap,
+            ),
+            itemCount: loading ? columns * 2 : model.markets.length,
+            itemBuilder: (context, index) {
+              if (loading) {
+                return MarketCard(market: _placeholderMarket, detail: null, onTap: () {}, onTradeOutcome: (_) {});
+              }
+              final market = model.markets[index];
+              return MarketCard(
+                market: market,
+                detail: model.marketDetails[market.marketId],
+                history: model.historyOf(market),
+                dayChange: model.dayChangeOf(market),
+                onTap: () => model.openMarket(market.marketId),
+                onTradeOutcome: (outcomeIndex) => model.openMarket(market.marketId, outcomeIndex: outcomeIndex),
+              );
+            },
           ),
         );
       },
@@ -591,7 +683,12 @@ class MarketExplorerViewModel extends BaseViewModel {
   final MarketProvider _marketProvider = GetIt.I.get<MarketProvider>();
   final TextEditingController searchController = TextEditingController();
 
-  List<MarketSummary> get markets => _marketProvider.filteredMarkets;
+  /// Live markets come first, each group in the picked order.
+  List<MarketSummary> get markets {
+    final all = _marketProvider.filteredMarkets;
+    return [...all.where((m) => m.isTrading), ...all.where((m) => !m.isTrading)];
+  }
+
   Map<String, MarketData> get marketDetails => _marketProvider.marketDetails;
   bool get isLoading => _marketProvider.isLoading;
   bool get isLoadingPrices => _marketProvider.isLoadingPrices;
@@ -607,6 +704,35 @@ class MarketExplorerViewModel extends BaseViewModel {
       : stateFilter != null
       ? MarketFilter.state(stateFilter!)
       : MarketFilter.all;
+
+  MarketView get view => _marketProvider.view;
+  void setView(MarketView view) => _marketProvider.setView(view);
+
+  bool get hasFilter => stateFilter != null || tagFilter != null || _marketProvider.searchQuery.isNotEmpty;
+
+  int countOf(MarketState state) => _marketProvider.markets.where((m) => m.marketState == state).length;
+
+  PriceHistoryProvider? get _history =>
+      GetIt.I.isRegistered<PriceHistoryProvider>() ? GetIt.I.get<PriceHistoryProvider>() : null;
+
+  /// The outcome a card leads with: Yes, or else the likeliest.
+  String? _leadKey(MarketSummary market) {
+    final outcomes = sortedOutcomes(marketDetails[market.marketId]);
+    if (outcomes.isEmpty) return null;
+    final lead =
+        yesOutcome(outcomes) ?? ([...outcomes]..sort((a, b) => b.currentPrice.compareTo(a.currentPrice))).first;
+    return '${market.marketId}:${lead.index}';
+  }
+
+  List<PricePoint> historyOf(MarketSummary market) {
+    final key = _leadKey(market);
+    return key == null ? const [] : _history?.seriesFor(key, range: PriceRange.week) ?? const [];
+  }
+
+  double? dayChangeOf(MarketSummary market) {
+    final key = _leadKey(market);
+    return key == null ? null : _history?.dayChangePoints(key);
+  }
 
   String? _selectedId;
 
@@ -625,10 +751,12 @@ class MarketExplorerViewModel extends BaseViewModel {
 
   int get totalMarkets => _marketProvider.markets.length;
   int get activeMarkets => _marketProvider.markets.where((m) => m.isTrading).length;
+  int get totalVolumeSats => _marketProvider.markets.fold(0, (sum, m) => sum + m.volumeSats);
   double get totalVolumeBTC => _marketProvider.markets.fold(0.0, (sum, m) => sum + satoshiToBTC(m.volumeSats));
 
   void init() {
     _marketProvider.addListener(_onProviderChange);
+    _history?.addListener(_onProviderChange);
     // The load notifies the market page too, and that page still listens
     // while the back button builds this page.
     WidgetsBinding.instance.addPostFrameCallback((_) => loadMarkets());
@@ -641,6 +769,21 @@ class MarketExplorerViewModel extends BaseViewModel {
   Future<void> loadMarkets({bool refresh = false}) async {
     await _marketProvider.loadMarkets();
     await _marketProvider.loadMarketPrices(refresh: refresh);
+    await _loadHistories();
+  }
+
+  /// The chain price series of the first markets on the page, for the card charts.
+  Future<void> _loadHistories() async {
+    final history = _history;
+    if (history == null) return;
+    final rpc = GetIt.I.get<TruthcoinRPC>();
+    for (final market in markets.where((m) => m.isTrading).take(_maxCardCharts)) {
+      try {
+        await history.loadFromNode(rpc, market.marketId);
+      } catch (_) {
+        return;
+      }
+    }
   }
 
   void onSearchChanged(String query) {
@@ -656,12 +799,14 @@ class MarketExplorerViewModel extends BaseViewModel {
   }
 
   void clearFilters() {
+    searchController.clear();
+    _marketProvider.setSearchQuery('');
     _marketProvider.setStateFilter(null);
     _marketProvider.setTagFilter(null);
   }
 
   void onSortChanged(MarketSort sort) {
-    _marketProvider.setSort(sort);
+    _marketProvider.setSort(sort, ascending: sort == MarketSort.title);
   }
 
   Future<void> openMarket(String marketId, {int? outcomeIndex}) async {
@@ -679,6 +824,7 @@ class MarketExplorerViewModel extends BaseViewModel {
   @override
   void dispose() {
     _marketProvider.removeListener(_onProviderChange);
+    _history?.removeListener(_onProviderChange);
     searchController.dispose();
     super.dispose();
   }
