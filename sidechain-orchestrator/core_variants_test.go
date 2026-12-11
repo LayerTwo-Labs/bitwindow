@@ -120,6 +120,25 @@ func TestParseConfigJSON_BitcoincoreVariants(t *testing.T) {
 	assert.False(t, core.Variants["core"].AvailableOn("ecash"))
 }
 
+// The enforcer refuses a Core older than major 30.
+func TestParseConfigJSON_PatchedCoreIsV30OnEveryPlatform(t *testing.T) {
+	configs, err := parseConfigJSON(embeddedConfig)
+	require.NoError(t, err)
+
+	for _, c := range configs {
+		if !c.IsMainchainCore() {
+			continue
+		}
+		patched := c.Variants["patched"]
+		require.Len(t, patched.Files, 4)
+		for platform, file := range patched.Files {
+			assert.Contains(t, file, "-v30.2-", "patched Core on %s", platform)
+		}
+		return
+	}
+	t.Fatal("embedded config has no mainchain Core")
+}
+
 func TestSettingsStore_RoundTrip(t *testing.T) {
 	dir := t.TempDir()
 
