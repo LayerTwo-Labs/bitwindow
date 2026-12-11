@@ -16,7 +16,7 @@ void main() {
     await tester.pumpAndSettle();
 
     for (var i = 1; i <= 12; i++) {
-      expect(find.text('$i.'), findsOneWidget);
+      expect(find.text('$i.').hitTestable(), findsOneWidget);
     }
     expect(find.text('word0'), findsOneWidget);
     expect(find.text('word11'), findsOneWidget);
@@ -49,12 +49,12 @@ void main() {
   testWidgets('handles 24 words and a ragged final row', (tester) async {
     await tester.pumpWidget(host(SailMnemonicGrid(words: List.generate(24, (i) => 'w$i'))));
     await tester.pumpAndSettle();
-    expect(find.text('24.'), findsOneWidget);
+    expect(find.text('24.').hitTestable(), findsOneWidget);
 
     await tester.pumpWidget(host(SailMnemonicGrid(words: List.generate(11, (i) => 'r$i'))));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('11.'), findsOneWidget);
+    expect(find.text('11.').hitTestable(), findsOneWidget);
   });
 
   testWidgets('controllers turn the cells into inputs', (tester) async {
@@ -132,6 +132,23 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(completed, isTrue, reason: 'the last word reports completion');
+  });
+
+  testWidgets('two-digit numbers stay on one line', (tester) async {
+    await tester.pumpWidget(host(SailMnemonicGrid(words: List.generate(24, (i) => 'w$i'))));
+    await tester.pumpAndSettle();
+
+    final oneLine = tester.getSize(find.text('1.').hitTestable()).height;
+    for (final n in ['10.', '17.', '24.']) {
+      expect(tester.getSize(find.text(n).hitTestable()).height, oneLine, reason: '$n wraps');
+    }
+    final right = tester.getTopRight(find.text('1.').hitTestable()).dx - tester.getTopLeft(find.text('w0')).dx;
+    final rightTen = tester.getTopRight(find.text('10.').hitTestable()).dx - tester.getTopLeft(find.text('w9')).dx;
+    expect(rightTen, right, reason: 'numbers end at the same distance before their word');
+
+    final semantics = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('24.'), findsOneWidget, reason: 'the width label is not read out');
+    semantics.dispose();
   });
 
   testWidgets('renders nothing when empty', (tester) async {
