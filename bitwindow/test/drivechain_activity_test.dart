@@ -120,6 +120,12 @@ void main() {
     final formatter = GetIt.I.get<FormatterProvider>();
     expect(drivechainEventDetail(_events[2], formatter), 'Bundle 2f9c…a41e · 1 412 / 13 150 acks');
     expect(drivechainEventDetail(_events[3], formatter), endsWith('· 6 payouts'));
-    expect(drivechainEventDetail(_events[3], formatter), startsWith('−'));
+  });
+
+  test('a deposit and a paid bundle show the amount with no sign', () {
+    final formatter = GetIt.I.get<FormatterProvider>();
+    final deposit = formatter.formatSats(50_000_000);
+    expect(drivechainEventDetail(_events[0], formatter), deposit);
+    expect(drivechainEventDetail(_events[3], formatter), startsWith(formatter.formatSats(210_000_000)));
   });
 }
