@@ -59,6 +59,24 @@ class _ScriptRow extends StatelessWidget {
     return SailRow(
       spacing: SailStyleValues.padding12,
       children: [
+        // Fixed width so the titles line up whichever button shows.
+        SizedBox(
+          width: 96,
+          child: running
+              ? SailButton(
+                  label: 'Cancel',
+                  variant: ButtonVariant.secondary,
+                  disabled: scripts.cancelling,
+                  skipLoading: true,
+                  onPressed: () async => scripts.cancel(),
+                )
+              : SailButton(
+                  label: 'Run',
+                  disabled: scripts.busy,
+                  skipLoading: true,
+                  onPressed: () async => unawaited(scripts.run(script)),
+                ),
+        ),
         Expanded(
           child: SailColumn(
             spacing: SailStyleValues.padding04,
@@ -85,21 +103,6 @@ class _ScriptRow extends StatelessWidget {
             ScriptStatus.idle => const SizedBox.shrink(),
           },
         ),
-        if (running)
-          SailButton(
-            label: 'Cancel',
-            variant: ButtonVariant.secondary,
-            disabled: scripts.cancelling,
-            skipLoading: true,
-            onPressed: () async => scripts.cancel(),
-          )
-        else
-          SailButton(
-            label: 'Run',
-            disabled: scripts.busy,
-            skipLoading: true,
-            onPressed: () async => unawaited(scripts.run(script)),
-          ),
       ],
     );
   }

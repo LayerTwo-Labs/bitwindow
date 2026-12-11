@@ -14,6 +14,7 @@ typedef MineBlocks = Future<void> Function(String address, int blocks);
 class RegtestMiningProvider extends ChangeNotifier implements NetworkScoped {
   /// Blocks a coinbase needs on top of it before the wallet can spend it.
   static const coinbaseMaturity = 101;
+  static const bootstrapChunk = 20;
 
   RegtestMiningProvider({
     MineBlocks? mine,
@@ -93,8 +94,13 @@ class RegtestMiningProvider extends ChangeNotifier implements NetworkScoped {
         return;
       }
       _bootstrapped = true;
-      if (height < coinbaseMaturity) {
-        await _mineBlocks(coinbaseMaturity - height);
+      // Small calls stay inside the daemon's response timeout; a failed one lets a later trigger retry.
+      for (var left = coinbaseMaturity - height; left > 0; left -= bootstrapChunk) {
+        await _mineBlocks(min(bootstrapChunk, left));
+        if (error != null) {
+          _bootstrapped = false;
+          return;
+        }
       }
     } catch (e) {
       GetIt.I.get<Logger>().w('regtest bootstrap: could not read the chain height: $e');
