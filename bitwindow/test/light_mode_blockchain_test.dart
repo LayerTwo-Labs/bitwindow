@@ -11,7 +11,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sidechain_core/gen/bitcoin/bitcoind/v1alpha/bitcoin.connect.client.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sidechain_core/mocks/mocks.dart';
-import 'package:sidechain_core/sidechain_core.dart';
+import 'package:sail_ui/sail_ui.dart';
 
 import 'mocks/api_mock.dart';
 import 'test_utils.dart';
@@ -206,6 +206,27 @@ void main() {
     expect(find.text('Block 974512'), findsOneWidget);
     expect(find.text('Mempool tx'), findsOneWidget);
     expect(find.text('3 txs'), findsOneWidget);
+    expect(find.text('1.6 sat/vB'), findsOneWidget);
+
+    final rowLeft = tester.getTopLeft(find.byType(ChainActivityTable)).dx;
+    final iconLeft = tester
+        .getTopLeft(
+          find
+              .descendant(
+                of: find.byType(ChainActivityTable),
+                matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'SvgPicture'),
+              )
+              .first,
+        )
+        .dx;
+    expect(iconLeft - rowLeft, lessThanOrEqualTo(SailStyleValues.padding12));
+  });
+
+  test('the fee shows as a rate, or in sats when the size is unknown', () {
+    expect(feeText(RecentTransaction(feeSats: Int64(226), virtualSize: 141)), '1.6 sat/vB');
+    expect(feeText(RecentTransaction(feeSats: Int64(2820), virtualSize: 141)), '20 sat/vB');
+    expect(feeText(RecentTransaction(feeSats: Int64(500))), '500 sats');
+    expect(feeText(RecentTransaction(feeSats: Int64(1))), '1 sat');
   });
 
   test('a failed hosted read names the cause and keeps the rows', () async {
