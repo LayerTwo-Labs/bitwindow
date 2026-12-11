@@ -123,7 +123,7 @@ void main() {
       modules: [thunder, truthcoin, bitnames],
       applicationDir: appDir,
       log: log,
-      navigatorFor: (module) => HostChainNavigator(module.chain),
+      navigatorFor: (module) => HostChainNavigator(module.chain, () => bitwindowRouter),
     );
   });
 

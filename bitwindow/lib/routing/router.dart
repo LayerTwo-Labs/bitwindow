@@ -26,7 +26,6 @@ import 'package:bitwindow/pages/wallet/create_timestamp_page.dart';
 import 'package:bitwindow/pages/wallet/timestamp_detail_page.dart';
 import 'package:bitwindow/pages/wallet/verify_timestamp_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
-import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/pages/welcome/create_another_wallet_page.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -82,7 +81,6 @@ class AppRouter extends RootStackRouter {
             AutoRoute(path: '', page: AccountsRoute.page, initial: true),
             AutoRoute(path: 'activity', page: ActivityRoute.page),
             AutoRoute(path: 'slots', page: SidechainSlotsRoute.page),
-            AutoRoute(path: ':chain', page: SidechainHostRoute.page, children: hostedTabRoutes()),
           ],
         ),
         AutoRoute(
@@ -210,6 +208,5 @@ class AppRouter extends RootStackRouter {
       path: '/coming-soon',
       page: ComingSoonRoute.page,
     ),
-    ...hostedPageRoutes(),
   ];
 }

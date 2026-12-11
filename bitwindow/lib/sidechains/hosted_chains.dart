@@ -47,6 +47,7 @@ class SidechainSession {
     required ChainNavigator navigator,
     required Directory applicationDir,
     required Logger log,
+    required bool chainEvents,
   }) async {
     final conf = await SidechainConfProvider.backed(sidechainConfProvider(module));
     final scope = sidechainSessionScope(module);
@@ -72,7 +73,7 @@ class SidechainSession {
       final withdrawals = WithdrawalHistoryProvider(slot: () => module.chain.slot);
       unawaited(withdrawals.fetch());
       return SidechainSession._(
-        _watch(module, navigator, transactions, balance, withdrawals),
+        _watch(module, navigator, transactions, balance, withdrawals, chainEvents: chainEvents),
         module: module,
         rpc: rpc,
         navigator: navigator,
@@ -101,15 +102,16 @@ class SidechainSession {
     return SidechainBalanceProvider(sidechain: rpc);
   }
 
-  /// Starts the chain notifications, and the refetch on each new block.
+  /// Starts the chain notifications when [chainEvents], and the refetch on each new block.
   static VoidCallback _watch(
     SidechainModule module,
     ChainNavigator navigator,
     SidechainTransactionsProvider transactions,
     SidechainBalanceProvider balance,
-    WithdrawalHistoryProvider withdrawals,
-  ) {
-    final stopEvents = GetIt.I.isRegistered<NotificationProvider>()
+    WithdrawalHistoryProvider withdrawals, {
+    required bool chainEvents,
+  }) {
+    final stopEvents = chainEvents && GetIt.I.isRegistered<NotificationProvider>()
         ? startChainEvents(
             module: module,
             navigator: navigator,
@@ -188,6 +190,9 @@ class HostedChains extends ChangeNotifier {
   final Logger log;
   final ChainNavigator Function(SidechainModule module) navigatorFor;
 
+  /// False posts no chain notifications, for a window that another window posts them for.
+  final bool chainEvents;
+
   final _ops = SerialQueue();
   final Map<String, SidechainSession> _sessions = {};
   final Map<String, int> _views = {};
@@ -201,6 +206,7 @@ class HostedChains extends ChangeNotifier {
     required this.applicationDir,
     required this.log,
     required this.navigatorFor,
+    this.chainEvents = true,
   }) {
     binaries.addListener(_reconcile);
     _reconcile();
@@ -322,6 +328,7 @@ class HostedChains extends ChangeNotifier {
       navigator: navigatorFor(module),
       applicationDir: applicationDir,
       log: log,
+      chainEvents: chainEvents,
     );
     _sessions[key] = session;
     session.balance.addListener(notifyListeners);
