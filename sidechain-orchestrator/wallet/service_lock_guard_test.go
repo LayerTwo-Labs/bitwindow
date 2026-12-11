@@ -25,7 +25,7 @@ func generateAndEncrypt(t *testing.T, password string) (*Service, string, []byte
 // Generating a wallet while locked must not overwrite the locked wallets.
 func TestGenerateWallet_WhileLocked_DoesNotOverwrite(t *testing.T) {
 	svc, originalID, before := generateAndEncrypt(t, "correct horse")
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 	require.Equal(t, StateLocked, svc.State())
 
 	_, err := svc.GenerateWallet("Clobber", "", "", testSlots)
@@ -45,7 +45,7 @@ func TestGenerateWallet_WhileLocked_DoesNotOverwrite(t *testing.T) {
 // The locked save must not fall back to writing the wallet file in plaintext.
 func TestGenerateWallet_WhileLocked_DoesNotWritePlaintext(t *testing.T) {
 	svc, _, _ := generateAndEncrypt(t, "correct horse")
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 
 	_, err := svc.GenerateWallet("Clobber", "", "", testSlots)
 	require.Error(t, err)
@@ -60,7 +60,7 @@ func TestGenerateWallet_WhileLocked_DoesNotWritePlaintext(t *testing.T) {
 // following generate cannot overwrite the wallets.
 func TestChangePassword_WhileLocked_LeavesServiceLocked(t *testing.T) {
 	svc, originalID, before := generateAndEncrypt(t, "old pass")
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 
 	require.NoError(t, svc.ChangePassword("old pass", "new pass"), "changing password on disk still works while locked")
 	require.Equal(t, StateLocked, svc.State(), "must stay locked after changing password")
@@ -90,7 +90,7 @@ func TestChangePassword_WhileUnlocked_KeepsSessionUsable(t *testing.T) {
 	require.NoError(t, err, "generating while unlocked must still work")
 	require.Len(t, svc.ListWallets(), 2)
 
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 	require.NoError(t, svc.UnlockWallet("new pass"), "new password must work")
 	require.Len(t, svc.ListWallets(), 2)
 }
@@ -99,7 +99,7 @@ func TestChangePassword_WhileUnlocked_KeepsSessionUsable(t *testing.T) {
 // read as unlocked and later be saved over the real encrypted wallet.
 func TestGenerateWallet_WhileLocked_LeavesNoTransientWallet(t *testing.T) {
 	svc, originalID, before := generateAndEncrypt(t, "correct horse")
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 
 	_, err := svc.GenerateWallet("Clobber", "", "", testSlots)
 	require.Error(t, err)
@@ -133,7 +133,7 @@ func TestChangePassword_UnlockedWithNoWallets_AdoptsNewKey(t *testing.T) {
 	_, err := svc.GenerateWallet("Replacement", "", "", testSlots)
 	require.NoError(t, err, "generating a replacement wallet must work")
 
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 	require.NoError(t, svc.UnlockWallet("new pass"), "wallet must be decryptable with the new password")
 	require.Len(t, svc.ListWallets(), 1)
 	require.Equal(t, "Replacement", svc.ListWallets()[0].Name)

@@ -57,6 +57,28 @@ func TestFailedSaveKeepsTheSavedWalletState(t *testing.T) {
 	require.Empty(t, svc.GetWalletByID(first.ID).Bip47NotificationImported)
 }
 
+func TestLockWalletNeedsEncryption(t *testing.T) {
+	svc := newTestService(t)
+	w, err := svc.GenerateWallet("Plain", "", "", nil)
+	require.NoError(t, err)
+
+	require.ErrorIs(t, svc.LockWallet(), ErrNotEncrypted)
+	require.Equal(t, StateUnlocked, svc.State(), "no password can load the wallets of an unencrypted file again")
+	require.Equal(t, w.ID, svc.ActiveWalletID())
+	require.Len(t, svc.GetAllWallets(), 1)
+}
+
+func TestLockedWalletRefusesSwitchAndRename(t *testing.T) {
+	svc := newTestService(t)
+	w, err := svc.GenerateWallet("Enc", "", "", nil)
+	require.NoError(t, err)
+	require.NoError(t, svc.EncryptWallet("pw"))
+	require.NoError(t, svc.LockWallet())
+
+	require.ErrorIs(t, svc.SwitchWallet(w.ID), ErrLocked)
+	require.ErrorIs(t, svc.UpdateWalletMetadata(w.ID, "New", nil), ErrLocked)
+}
+
 func TestCloneWalletsCopiesNestedData(t *testing.T) {
 	orig := []WalletData{{
 		Sidechains:                []SidechainWallet{{Slot: 9, Mnemonic: "a"}},

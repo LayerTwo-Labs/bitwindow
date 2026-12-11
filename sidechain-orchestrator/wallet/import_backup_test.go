@@ -114,7 +114,7 @@ func TestImportWalletBackupOpensABackupWithItsPassword(t *testing.T) {
 	assert.Equal(t, []string{backupID}, result.Added)
 
 	// The install keeps its own password.
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 	require.ErrorIs(t, svc.UnlockWallet("backup horse"), ErrIncorrectPassword)
 	require.NoError(t, svc.UnlockWallet("install horse"))
 	assert.Equal(t, []string{"first", "old"}, walletNames(svc))
@@ -127,7 +127,7 @@ func TestImportWalletBackupRefusesWhileLocked(t *testing.T) {
 	_, err := svc.GenerateWallet("first", "", "", testSlots)
 	require.NoError(t, err)
 	require.NoError(t, svc.EncryptWallet("install horse"))
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 
 	_, err = svc.ImportWalletBackup(backup, nil, "")
 

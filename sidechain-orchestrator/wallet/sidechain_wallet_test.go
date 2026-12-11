@@ -57,7 +57,7 @@ func TestSidechainStarterComesFromTheActiveWallet(t *testing.T) {
 // so the unlock must tell the subscribers.
 func TestUnlockTellsTheSubscribers(t *testing.T) {
 	svc, _, _ := generateAndEncrypt(t, "correct horse")
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

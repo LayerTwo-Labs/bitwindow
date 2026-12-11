@@ -179,7 +179,9 @@ func (h *WalletHandler) UnlockWallet(ctx context.Context, req *pb.UnlockWalletRe
 }
 
 func (h *WalletHandler) LockWallet(ctx context.Context, req *pb.LockWalletRequest) (*pb.LockWalletResponse, error) {
-	h.svc.LockWallet()
+	if err := h.svc.LockWallet(); err != nil {
+		return nil, rpcError(err)
+	}
 	return &pb.LockWalletResponse{}, nil
 }
 
@@ -292,7 +294,7 @@ func (h *WalletHandler) SwitchWallet(ctx context.Context, req *pb.SwitchWalletRe
 	}
 
 	if err := h.svc.SwitchWallet(req.WalletId); err != nil {
-		return nil, connect.NewError(connect.CodeNotFound, err.Error()).WithCause(err)
+		return nil, rpcError(err)
 	}
 	h.ensureL1ForWallet(req.WalletId)
 	return &pb.SwitchWalletResponse{}, nil
@@ -826,7 +828,7 @@ func rpcError(err error) error {
 	switch {
 	case errors.Is(err, wallet.ErrIncorrectPassword):
 		return connect.NewError(connect.CodeUnauthenticated, err.Error()).WithCause(err)
-	case errors.Is(err, wallet.ErrNotEncrypted), errors.Is(err, wallet.ErrBackupPasswordRequired):
+	case errors.Is(err, wallet.ErrNotEncrypted), errors.Is(err, wallet.ErrLocked), errors.Is(err, wallet.ErrBackupPasswordRequired):
 		return connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 	case errors.Is(err, wallet.ErrPSBTMismatch), errors.Is(err, wallet.ErrPSBTNotSigned):
 		return connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)

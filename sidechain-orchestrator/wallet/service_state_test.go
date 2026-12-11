@@ -28,7 +28,7 @@ func TestServiceState(t *testing.T) {
 	require.NoError(t, svc.EncryptWallet("pass"))
 	require.Equal(t, StateUnlocked, svc.State())
 
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 	require.Equal(t, StateLocked, svc.State())
 
 	require.ErrorIs(t, svc.UnlockWallet("wrong"), ErrIncorrectPassword)
@@ -61,7 +61,7 @@ func TestLockNotifiesOneTime(t *testing.T) {
 	// The file watcher reports the encrypt write a little later.
 	for !quiet() {
 	}
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 
 	select {
 	case <-changed:

@@ -88,7 +88,7 @@ func TestProtectPlaintextLeftovers(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, svc.EncryptWallet("pass"))
 		path := plaintextLeftover(t, svc, seed)
-		svc.LockWallet()
+		require.NoError(t, svc.LockWallet())
 
 		require.NoError(t, svc.UnlockWallet("pass"))
 
@@ -103,7 +103,7 @@ func TestProtectPlaintextLeftovers(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, svc.EncryptWallet("pass"))
 		path := plaintextLeftover(t, svc, seed)
-		svc.LockWallet()
+		require.NoError(t, svc.LockWallet())
 
 		require.ErrorContains(t, svc.UnlockWallet("wrong"), "incorrect password")
 
@@ -170,7 +170,7 @@ func TestProtectPlaintextLeftovers(t *testing.T) {
 		require.NoError(t, svc.EncryptWallet("pass"))
 		path := plaintextLeftover(t, svc, seed)
 		require.NoError(t, os.Mkdir(path+leftoverMetadataSuffix+".tmp", 0o700))
-		svc.LockWallet()
+		require.NoError(t, svc.LockWallet())
 
 		require.ErrorContains(t, svc.UnlockWallet("pass"), "unlock stopped: encrypt the plaintext wallet copy: ")
 		require.Equal(t, StateLocked, svc.State())

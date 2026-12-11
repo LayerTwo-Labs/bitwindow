@@ -429,7 +429,7 @@ func TestLockStartsNoSidechainReload(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, reloaded, "an unlocked wallet reloads")
 
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 	reloaded, err = o.reloadAfterWalletChange(t.Context())
 	require.NoError(t, err)
 	require.False(t, reloaded, "a lock reloads nothing")

@@ -57,7 +57,7 @@ func TestSidechainStartUsesTheSeedAfterUnlock(t *testing.T) {
 			seed, err := o.WalletSvc.GetOrDeriveSidechainStarterFor(walletID, cfg.Slot, cfg.DisplayName)
 			require.NoError(t, err)
 			require.NoError(t, o.WalletSvc.EncryptWallet("password"))
-			o.WalletSvc.LockWallet()
+			require.NoError(t, o.WalletSvc.LockWallet())
 			dir, _, ok := o.sidechainWalletDir(cfg)
 			require.True(t, ok)
 
@@ -107,7 +107,7 @@ func TestSidechainStartUsesTheSeedAfterUnlock(t *testing.T) {
 func TestSidechainStartCancelsTheUnlockWait(t *testing.T) {
 	o, cfg, opts, argsPath := sidechainStartFixture(t)
 	require.NoError(t, o.WalletSvc.EncryptWallet("password"))
-	o.WalletSvc.LockWallet()
+	require.NoError(t, o.WalletSvc.LockWallet())
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	progress, err := o.StartWithL1(ctx, cfg.Name, opts)
@@ -177,7 +177,7 @@ func TestSidechainWindowOpensWithALockedWallet(t *testing.T) {
 		t.Run(string(mode), func(t *testing.T) {
 			o, cfg, opts, argsPath := sidechainStartFixture(t)
 			require.NoError(t, o.WalletSvc.EncryptWallet("password"))
-			o.WalletSvc.LockWallet()
+			require.NoError(t, o.WalletSvc.LockWallet())
 			opts.ForceBackend = false
 			opts.Immediate = mode == NodeModeFull
 			if mode == NodeModeLight {
