@@ -806,20 +806,15 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
           const SizedBox(height: 16),
           _labeledRow('Descriptor', _descriptorField(context), alignTop: true),
           if (_descriptorError != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 110, top: 6),
-              child: SailText.secondary12(
+            _labelIndent(
+              SailText.secondary12(
                 _descriptorError!,
                 color: SailTheme.of(context).colors.error,
               ),
             ),
           const SizedBox(height: 12),
           _labeledRow('Address Type', SizedBox(width: 280, child: _scriptDropdown(context))),
-          if (_addressTypeNote != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 110, top: 6),
-              child: SailText.secondary12(_addressTypeNote!),
-            ),
+          if (_addressTypeNote != null) _labelIndent(SailText.secondary12(_addressTypeNote!)),
           const SizedBox(height: 12),
           _labeledRow('Provider', SizedBox(width: 280, child: _providerDropdown(context))),
         ],
@@ -905,13 +900,24 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
     return k.derivationPath == _standardPath ? null : k.derivationPath;
   }
 
+  Widget _labelIndent(Widget child) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _FieldLabel(),
+        Expanded(child: child),
+      ],
+    ),
+  );
+
   Widget _labeledRow(String label, Widget field, {bool alignTop = false}) {
     return Row(
       crossAxisAlignment: alignTop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
         Padding(
           padding: EdgeInsets.only(top: alignTop ? 8 : 0),
-          child: SizedBox(width: 110, child: SailText.secondary13(label)),
+          child: _FieldLabel(label),
         ),
         Expanded(child: field),
       ],
@@ -1229,7 +1235,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(width: 110, child: SailText.secondary13('xpub')),
+            const _FieldLabel('xpub'),
             Expanded(
               child: k.source == CosignerSource.xpub
                   ? SailEditableText(
@@ -1253,7 +1259,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
           const SizedBox(height: 8),
           Row(
             children: [
-              const SizedBox(width: 110),
+              const _FieldLabel(),
               SailText.secondary12('Origin: [${k.fingerprint}/${k.originPath}]'),
             ],
           ),
@@ -1374,7 +1380,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
       children: [
         Row(
           children: [
-            SizedBox(width: 110, child: SailText.secondary13('Derivation Path')),
+            const _FieldLabel('Derivation Path'),
             Expanded(child: field),
             const SizedBox(width: 8),
             standardPaths,
@@ -1382,7 +1388,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
             help,
           ],
         ),
-        if (error != null) Padding(padding: const EdgeInsets.only(left: 110, top: 6), child: error),
+        if (error != null) _labelIndent(error),
       ],
     );
   }
@@ -2012,6 +2018,34 @@ class _RenameKeyBodyState extends State<_RenameKeyBody> {
           onPressed: () async => _submit(),
         ),
       ],
+    );
+  }
+}
+
+/// The label column of the setup form. The hidden widest label sets its width, so each label fits on one line in every font.
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel([this.label = '']);
+
+  static const _widest = 'Derivation Path';
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 12),
+      child: Stack(
+        children: [
+          Visibility(
+            visible: false,
+            maintainState: true,
+            maintainAnimation: true,
+            maintainSize: true,
+            child: SailText.secondary13(_widest),
+          ),
+          SailText.secondary13(label),
+        ],
+      ),
     );
   }
 }
