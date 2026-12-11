@@ -795,6 +795,19 @@ RPCConnection? sidechainConnection(Sidechain sidechain) {
   return rpc;
 }
 
+/// Why the build of [sidechain] on disk cannot run on the network the node runs, or null when it can.
+String? sidechainUnavailable(Sidechain sidechain) {
+  if (!GetIt.I.isRegistered<BackendStateProvider>()) {
+    return null;
+  }
+  final name = GetIt.I.get<BinaryProvider>().orchestratorName(sidechain);
+  final reason = GetIt.I.get<BackendStateProvider>().binaries[name]?.unavailable ?? '';
+  return reason.isEmpty ? null : reason;
+}
+
+/// True when the build of [sidechain] can run on the network the node runs.
+bool sidechainStartable(Sidechain sidechain) => sidechainUnavailable(sidechain) == null;
+
 /// The state of the node of [sidechain]: download, sync, run or stop.
 SidechainStatus sidechainNodeStatus(Sidechain sidechain) {
   final binaries = GetIt.I.get<BinaryProvider>();
@@ -839,6 +852,9 @@ SidechainStatus sidechainNodeStatus(Sidechain sidechain) {
   }
   if (binaries.isInitializing(sidechain)) {
     return const SidechainStatus('Starting', tone: SailStatusTone.warning);
+  }
+  if (sidechainUnavailable(sidechain) case final reason?) {
+    return SidechainStatus('Not available', detail: reason);
   }
   final error = binaries.connectionError(sidechain) ?? binaries.startupError(sidechain);
   if (error != null) {
@@ -1129,6 +1145,10 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
       );
     }
 
+    if (!sidechainStartable(sidechain)) {
+      return null;
+    }
+
     return SailButton(
       key: ValueKey('start_slot_${sidechain.slot}_${sidechain.name}'),
       label: 'Start',
@@ -1249,6 +1269,9 @@ class SidechainsViewModel extends BaseViewModel with ChangeTrackingMixin {
     }
     if (!sidechain.isDownloaded) {
       return [item('Download $name', () => downloadSidechain(context, _binaryProvider, sidechain))];
+    }
+    if (!sidechainStartable(sidechain)) {
+      return [open];
     }
     return [open, item('Start $name', () => startSidechain(sidechain))];
   }
