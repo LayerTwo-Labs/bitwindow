@@ -90,8 +90,6 @@ func TestDrivechainActivity(t *testing.T) {
 			bundleVotes:            map[uint32][]*validatorpb.GetWithdrawalBundleProposalsResponse_ResponseItem{},
 			withdrawalThreshold:    13150,
 			withdrawalMaxAge:       26300,
-			usedSlotThreshold:      13150,
-			unusedSlotThreshold:    2016,
 			activityWindowStartsAt: 0,
 		}
 	}
@@ -177,13 +175,13 @@ func TestDrivechainActivity(t *testing.T) {
 			}},
 		},
 		{
-			name: "a proposal for a free slot uses the unused slot threshold, for a used slot the used one",
+			name: "a proposal shows its votes against its activation threshold",
 			input: func() activityInput {
 				in := base()
 				in.activityWindowStartsAt = 500
 				in.proposals = []*pb.SidechainProposal{
-					{Slot: 14, Title: "Photon", VoteCount: 1802, ProposalHeight: 600, ProposalAge: 400},
-					{Slot: 9, Title: "Thunder 2", VoteCount: 3, ProposalHeight: 990, ProposalAge: 10},
+					{Slot: 14, Title: "Photon", VoteCount: 1802, ProposalHeight: 600, ProposalAge: 400, ActivationThreshold: 2016},
+					{Slot: 9, Title: "Thunder 2", VoteCount: 3, ProposalHeight: 990, ProposalAge: 10, ActivationThreshold: 13150},
 				}
 				return in
 			},

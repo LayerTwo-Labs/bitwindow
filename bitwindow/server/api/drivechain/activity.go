@@ -12,7 +12,6 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/btcsuite/btcd/wire"
-	"github.com/samber/lo"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	pb "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/drivechain/v1"
@@ -53,8 +52,6 @@ type activityInput struct {
 
 	withdrawalThreshold    uint32
 	withdrawalMaxAge       uint32
-	usedSlotThreshold      uint32
-	unusedSlotThreshold    uint32
 	activityWindowStartsAt uint32
 }
 
@@ -109,12 +106,7 @@ func drivechainActivity(in activityInput) ([]*pb.DrivechainEvent, error) {
 		}
 	}
 
-	used := lo.SliceToMap(in.sidechains, func(sc activitySidechain) (uint32, bool) { return sc.slot, true })
 	for _, p := range in.proposals {
-		threshold := in.unusedSlotThreshold
-		if used[p.Slot] {
-			threshold = in.usedSlotThreshold
-		}
 		events = append(events, &pb.DrivechainEvent{
 			Kind:          pb.DrivechainEventKind_DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL,
 			Slot:          p.Slot,
@@ -122,7 +114,7 @@ func drivechainActivity(in activityInput) ([]*pb.DrivechainEvent, error) {
 			BlockHeight:   p.ProposalHeight,
 			Title:         p.Title,
 			Acks:          p.VoteCount,
-			AckThreshold:  threshold,
+			AckThreshold:  p.ActivationThreshold,
 			Age:           p.ProposalAge,
 		})
 	}
@@ -313,8 +305,6 @@ func (s *Server) ListDrivechainActivity(
 		proposals:              proposals.GetProposals(),
 		withdrawalThreshold:    constants.GetWithdrawalBundleInclusionThreshold(),
 		withdrawalMaxAge:       constants.GetWithdrawalBundleMaxAge(),
-		usedSlotThreshold:      constants.GetUsedSidechainSlotActivationThreshold(),
-		unusedSlotThreshold:    constants.GetUnusedSidechainSlotActivationThreshold(),
 		activityWindowStartsAt: windowStart,
 	}
 	for _, sc := range sidechains.GetSidechains() {

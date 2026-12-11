@@ -14,7 +14,7 @@ import (
 	validatorrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1/mainchainv1connect"
 )
 
-// fakeValidator stubs the two RPCs ListSidechainProposals reads. The embedded
+// fakeValidator stubs the RPCs that ListSidechainProposals reads. The embedded
 // interface covers the rest, which this test never calls.
 type fakeValidator struct {
 	validatorrpc.ValidatorServiceClient
@@ -34,6 +34,14 @@ func (f *fakeValidator) GetChainTip(context.Context, *v1.GetChainTipRequest) (*v
 func (f *fakeValidator) GetSidechainProposals(context.Context, *v1.GetSidechainProposalsRequest) (*v1.GetSidechainProposalsResponse, error) {
 	f.proposalCalls++
 	return &v1.GetSidechainProposalsResponse{}, nil
+}
+
+func (f *fakeValidator) GetChainInfo(context.Context, *v1.GetChainInfoRequest) (*v1.GetChainInfoResponse, error) {
+	return &v1.GetChainInfoResponse{}, nil
+}
+
+func (f *fakeValidator) GetSidechains(context.Context, *v1.GetSidechainsRequest) (*v1.GetSidechainsResponse, error) {
+	return &v1.GetSidechainsResponse{}, nil
 }
 
 func TestListSidechainProposalsReadsTheEnforcer(t *testing.T) {

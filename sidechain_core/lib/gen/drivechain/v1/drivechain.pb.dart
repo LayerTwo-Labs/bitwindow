@@ -357,6 +357,7 @@ class SidechainProposal extends $pb.GeneratedMessage {
     $core.int? proposalAge,
     $core.String? title,
     $core.String? description,
+    $core.int? activationThreshold,
   }) {
     final result = SidechainProposal._();
     if (slot != null) result.slot = slot;
@@ -367,6 +368,7 @@ class SidechainProposal extends $pb.GeneratedMessage {
     if (proposalAge != null) result.proposalAge = proposalAge;
     if (title != null) result.title = title;
     if (description != null) result.description = description;
+    if (activationThreshold != null) result.activationThreshold = activationThreshold;
     return result;
   }
 
@@ -390,6 +392,7 @@ class SidechainProposal extends $pb.GeneratedMessage {
     ..aI(6, _omitFieldNames ? '' : 'proposalAge', fieldType: $pb.PbFieldType.OU3)
     ..aOS(7, _omitFieldNames ? '' : 'title')
     ..aOS(8, _omitFieldNames ? '' : 'description')
+    ..aI(9, _omitFieldNames ? '' : 'activationThreshold', fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -483,6 +486,16 @@ class SidechainProposal extends $pb.GeneratedMessage {
   $core.bool hasDescription() => $_has(7);
   @$pb.TagNumber(8)
   void clearDescription() => $_clearField(8);
+
+  /// The ACKs that the proposal needs to activate.
+  @$pb.TagNumber(9)
+  $core.int get activationThreshold => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set activationThreshold($core.int value) => $_setUnsignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasActivationThreshold() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearActivationThreshold() => $_clearField(9);
 }
 
 class ListSidechainProposalsResponse extends $pb.GeneratedMessage {
