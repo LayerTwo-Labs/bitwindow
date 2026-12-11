@@ -37,7 +37,7 @@ void main() {
     final saved = jsonEncode({
       'widgets': [
         {'widgetId': 'balance_card', 'settings': {}},
-        {'widgetId': 'quote_bar', 'settings': {}},
+        {'widgetId': 'send_card', 'settings': {}},
       ],
       'lastModified': '2026-01-01T00:00:00.000',
     });
@@ -45,30 +45,48 @@ void main() {
 
     final provider = SidechainHomepageProvider(BitAssetsModule());
     await provider.loaded;
-    expect(provider.configuration.widgets.map((w) => w.widgetId), ['balance_card', 'quote_bar']);
+    expect(provider.configuration.widgets.map((w) => w.widgetId), ['balance_card', 'send_card']);
 
     provider.startEdit();
-    provider.moveTo('quote_bar', 'balance_card');
+    provider.moveTo('send_card', 'balance_card');
     await provider.finishEdit();
 
     final stored = jsonDecode(await settingsFile.readAsString()) as Map<String, dynamic>;
     final layout = HomepageConfiguration.fromJson(stored[_key] as String);
-    expect(layout.widgets.map((w) => w.widgetId), ['quote_bar', 'balance_card']);
+    expect(layout.widgets.map((w) => w.widgetId), ['send_card', 'balance_card']);
 
     final reread = SidechainHomepageProvider(BitAssetsModule());
     await reread.loaded;
-    expect(reread.configuration.widgets.map((w) => w.widgetId), ['quote_bar', 'balance_card']);
+    expect(reread.configuration.widgets.map((w) => w.widgetId), ['send_card', 'balance_card']);
   });
 
   test('the homepage provider shows the old default layout when no layout is saved', () async {
     final provider = SidechainHomepageProvider(BitAssetsModule());
     await provider.loaded;
     expect(provider.configuration.widgets.map((w) => w.widgetId), [
-      'quote_bar',
       'balance_card',
       'receive_card',
       'send_card',
       'bitassets_table',
     ]);
+  });
+
+  test('a saved quote bar is not in the catalog and shows nowhere', () async {
+    final saved = jsonEncode({
+      'widgets': [
+        {'widgetId': 'quote_bar', 'settings': {}},
+        {'widgetId': 'balance_card', 'settings': {}},
+      ],
+      'lastModified': '2026-01-01T00:00:00.000',
+    });
+    await settingsFile.writeAsString(jsonEncode({_key: saved}));
+
+    final provider = SidechainHomepageProvider(BitAssetsModule());
+    await provider.loaded;
+    expect(provider.catalog, isNot(contains('quote_bar')));
+    final shown = [
+      for (final row in homepageRows(provider.widgets, provider.catalog)) ...[for (final e in row) e.info.id],
+    ];
+    expect(shown, ['balance_card']);
   });
 }

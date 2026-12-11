@@ -142,6 +142,27 @@ void main() {
     expect(swap.top, greaterThan(balance.top));
   });
 
+  testWidgets('a saved widget that left the catalog shows nowhere, in the page, edit mode and a short page', (
+    tester,
+  ) async {
+    final provider = await _pump(tester, ['quote_bar', 'balance', 'history']);
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('HomepageFilled')), findsOneWidget);
+    expect(find.byKey(const ValueKey('HomepageWidget-quote_bar')), findsNothing);
+    expect(tester.getTopLeft(find.text('balance')).dy, tester.getTopLeft(find.text('history')).dy);
+
+    provider.startEdit();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('HomepageRemove-quote_bar')), findsNothing);
+    expect(find.byKey(const Key('HomepageRemove-balance')), findsOneWidget);
+
+    await _pump(tester, ['quote_bar', 'balance', 'history'], size: const Size(1400, 400));
+    expect(tester.takeException(), isNull);
+    expect(find.text('balance'), findsOneWidget);
+    expect(find.byKey(const ValueKey('HomepageWidget-quote_bar')), findsNothing);
+  });
+
   testWidgets('cards at the right on a short page keep the order in the scrolled rows', (tester) async {
     await _pump(tester, ['balance', 'receive', 'history'], size: const Size(1400, 400), halvesRight: true);
 

@@ -144,7 +144,6 @@ mainchain-grpc-port=${ports['mainchain-grpc-port']}
 
   @override
   List<String> get defaultHomepageWidgets => [
-    'quote_bar',
     'balance_card',
     'receive_card',
     'send_card',

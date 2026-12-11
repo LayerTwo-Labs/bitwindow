@@ -148,6 +148,9 @@ class SailChrome {
   /// The colour that marks the active top nav tab.
   final Color? navIndicator;
 
+  /// The faint outline of an inactive top nav tab. null is the border colour.
+  final Color? navTabOutline;
+
   final SailDensity density;
 
   /// The fill of a selected table row. null is the form field colour.
@@ -169,6 +172,7 @@ class SailChrome {
     this.borderedButtons = false,
     this.folderTabs = false,
     this.navIndicator,
+    this.navTabOutline,
     this.density = const SailDensity(),
     this.tableSelection,
     this.sansFamily = SailFonts.inter,

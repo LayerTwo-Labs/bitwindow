@@ -65,7 +65,6 @@ class ThunderModule extends SidechainModule {
 
   @override
   List<String> get defaultHomepageWidgets => [
-    'quote_bar',
     'balance_card',
     'receive_card',
     'send_card',

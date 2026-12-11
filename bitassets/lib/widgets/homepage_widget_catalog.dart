@@ -5,12 +5,6 @@ import 'package:sail_ui/sail_ui.dart';
 
 class BitAssetsWidgetCatalog {
   static final Map<String, HomepageWidgetInfo> _widgets = {
-    'quote_bar': HomepageWidgetInfo(
-      id: 'quote_bar',
-      name: 'Quotes',
-      sizes: [WidgetSize.bar],
-      builder: (_) => const QuoteBar(),
-    ),
     'balance_card': HomepageWidgetInfo(
       id: 'balance_card',
       name: 'Balance Card',

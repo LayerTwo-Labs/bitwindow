@@ -10,12 +10,6 @@ import 'package:truthcoin/routing/router.dart';
 
 class TruthcoinWidgetCatalog {
   static final Map<String, HomepageWidgetInfo> _widgets = {
-    'quote_bar': HomepageWidgetInfo(
-      id: 'quote_bar',
-      name: 'Quotes',
-      sizes: [WidgetSize.bar],
-      builder: (_) => const QuoteBar(),
-    ),
     'balance_card': HomepageWidgetInfo(
       id: 'balance_card',
       name: 'Balance Card',

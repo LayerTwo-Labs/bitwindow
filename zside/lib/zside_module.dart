@@ -101,7 +101,6 @@ class ZSideModule extends SidechainModule {
 
   @override
   List<String> get defaultHomepageWidgets => [
-    'quote_bar',
     'balance_card',
     'transparent_receive_card',
     'shielded_receive_card',

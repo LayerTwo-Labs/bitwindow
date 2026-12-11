@@ -37,7 +37,7 @@ void main() {
     final saved = jsonEncode({
       'widgets': [
         {'widgetId': 'balance_card', 'settings': {}},
-        {'widgetId': 'quote_bar', 'settings': {}},
+        {'widgetId': 'send_card', 'settings': {}},
       ],
       'lastModified': '2026-01-01T00:00:00.000',
     });
@@ -45,26 +45,25 @@ void main() {
 
     final provider = SidechainHomepageProvider(CoinShiftModule());
     await provider.loaded;
-    expect(provider.configuration.widgets.map((w) => w.widgetId), ['balance_card', 'quote_bar']);
+    expect(provider.configuration.widgets.map((w) => w.widgetId), ['balance_card', 'send_card']);
 
     provider.startEdit();
-    provider.moveTo('quote_bar', 'balance_card');
+    provider.moveTo('send_card', 'balance_card');
     await provider.finishEdit();
 
     final stored = jsonDecode(await settingsFile.readAsString()) as Map<String, dynamic>;
     final layout = HomepageConfiguration.fromJson(stored[_key] as String);
-    expect(layout.widgets.map((w) => w.widgetId), ['quote_bar', 'balance_card']);
+    expect(layout.widgets.map((w) => w.widgetId), ['send_card', 'balance_card']);
 
     final reread = SidechainHomepageProvider(CoinShiftModule());
     await reread.loaded;
-    expect(reread.configuration.widgets.map((w) => w.widgetId), ['quote_bar', 'balance_card']);
+    expect(reread.configuration.widgets.map((w) => w.widgetId), ['send_card', 'balance_card']);
   });
 
   test('the homepage provider shows the old default layout when no layout is saved', () async {
     final provider = SidechainHomepageProvider(CoinShiftModule());
     await provider.loaded;
     expect(provider.configuration.widgets.map((w) => w.widgetId), [
-      'quote_bar',
       'balance_card',
       'receive_card',
       'send_card',
