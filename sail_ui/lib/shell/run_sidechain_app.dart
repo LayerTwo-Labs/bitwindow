@@ -140,9 +140,12 @@ Future<void> _runMultiWindow(
 
   switch (arguments['window_type']) {
     case SidechainSubWindows.debugId:
-      child = SidechainDebugWindow(
-        rpc: rpc,
-        sidechainName: module.fullName,
+      final debug = SidechainDebugWindow(rpc: rpc, sidechainName: module.fullName);
+      // Folder tabs carry no card, so they get a window margin of their own.
+      child = Builder(
+        builder: (context) => context.sailTheme.chrome.folderTabs
+            ? Padding(padding: const EdgeInsets.all(SailStyleValues.padding12), child: debug)
+            : debug,
       );
       break;
     case SidechainSubWindows.logsId:

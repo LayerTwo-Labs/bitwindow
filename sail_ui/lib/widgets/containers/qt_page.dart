@@ -8,6 +8,10 @@ class QtPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A folder tab pane already fills and pads its content.
+    if (SailFolderTabs.inPane(context)) {
+      return SelectionArea(child: child);
+    }
     return SelectionArea(
       child: Container(
         color: context.sailTheme.colors.background,

@@ -86,6 +86,7 @@ final SailChrome win95Chrome = SailChrome(
   panel: _win95Panel,
   titleBar: _win95TitleBar,
   tooltipBackground: Color(0xffffffe3),
+  folderTabs: true,
 );
 
 BoxDecoration _win95Panel(SailColor colors) => BoxDecoration(

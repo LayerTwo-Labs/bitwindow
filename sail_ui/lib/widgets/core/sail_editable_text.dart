@@ -215,7 +215,7 @@ class _SailEditableTextState extends State<SailEditableText> {
             child: IntrinsicWidth(child: input),
           );
 
-    Widget idle = IgnorePointer(child: field);
+    Widget idle = ExcludeFocus(child: IgnorePointer(child: field));
     if (widget.editOnDoubleTap) {
       idle = GestureDetector(
         behavior: HitTestBehavior.translucent,

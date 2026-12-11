@@ -142,6 +142,9 @@ class SailChrome {
   /// A 1px border on filled buttons.
   final bool borderedButtons;
 
+  /// Tab strips draw folder tabs joined to a framed pane.
+  final bool folderTabs;
+
   /// The colour that marks the active top nav tab.
   final Color? navIndicator;
 
@@ -164,6 +167,7 @@ class SailChrome {
     this.terminalStyle = false,
     this.flatControls = false,
     this.borderedButtons = false,
+    this.folderTabs = false,
     this.navIndicator,
     this.density = const SailDensity(),
     this.tableSelection,

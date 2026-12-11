@@ -95,6 +95,7 @@ const SailChrome classicChrome = SailChrome(
   tooltipBackground: Color(0xffFFFFDC),
   flatControls: true,
   borderedButtons: true,
+  folderTabs: true,
   navIndicator: _highlight,
   tableSelection: _highlightLight,
   density: SailDensity.compact,
