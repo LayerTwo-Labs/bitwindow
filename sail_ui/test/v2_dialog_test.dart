@@ -194,23 +194,9 @@ void main() {
     expect(tester.getRect(find.byType(SailButton)).width, closeTo(card.width - 32, 1));
   });
 
-  testWidgets('a sail info dialog keeps Cancel and the round icon close', (tester) async {
-    await tester.pumpWidget(
-      _app(
-        _theme(SailThemeStyle.sail),
-        (context) => infoDialog(context: context, title: 'Heads up', subtitle: 'Text', onConfirm: () async {}),
-      ),
-    );
-    await _open(tester);
-
-    expect(find.text('Cancel'), findsWidgets);
-    expect(find.byType(SailIconBoxButton), findsNothing);
-  });
-
-  testWidgets('the app dialog theme makes a plain AlertDialog square in BitWindow v2 only', (tester) async {
-    for (final (style, square) in [(SailThemeStyle.bitwindowV2, true), (SailThemeStyle.sail, false)]) {
+  testWidgets('the app dialog theme gives a plain AlertDialog the card radius of each style', (tester) async {
+    for (final style in SailThemeStyle.values) {
       final theme = _theme(style);
-      expect(sailDialogTheme(theme) != null, square);
       await tester.pumpWidget(
         SailTheme(
           data: theme,
@@ -237,21 +223,15 @@ void main() {
         find.descendant(of: find.byType(AlertDialog), matching: find.byType(Material)).first,
       );
       final radius = (material.shape! as RoundedRectangleBorder).borderRadius;
-      expect(radius == const BorderRadius.all(Radius.circular(8)), square);
+      expect(radius, theme.chrome.radiusLarge);
 
       Navigator.of(tester.element(find.text('Manual bid'))).pop();
       await tester.pumpAndSettle();
     }
   });
 
-  for (final style in [
-    SailThemeStyle.bitwindowV2,
-    SailThemeStyle.values.firstWhere((s) => s != SailThemeStyle.bitwindowV2),
-  ]) {
-    final v2 = style == SailThemeStyle.bitwindowV2;
-    testWidgets('an edit card ends in a ${v2 ? 'full-width' : 'right-aligned'} save button in the $style theme', (
-      tester,
-    ) async {
+  for (final style in SailThemeStyle.values) {
+    testWidgets('an edit card ends in a full-width save button in the $style theme', (tester) async {
       final theme = _theme(style);
       await tester.pumpWidget(
         _app(
@@ -277,12 +257,7 @@ void main() {
 
       final card = tester.getRect(find.byType(SailCard));
       final button = tester.getRect(find.widgetWithText(SailButton, 'Save changes').first);
-      if (v2) {
-        expect(button.width, closeTo(card.width - 32, 1));
-      } else {
-        expect(button.width, lessThan(card.width / 2));
-        expect(button.right, closeTo(card.right - 16, 1));
-      }
+      expect(button.width, closeTo(card.width - 2 * theme.chrome.density.cardPadding, 2));
     });
   }
 }

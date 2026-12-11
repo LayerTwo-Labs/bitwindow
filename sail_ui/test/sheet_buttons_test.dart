@@ -28,7 +28,7 @@ Future<void> _pump(WidgetTester tester, Widget Function(BuildContext) home) asyn
   await tester.pumpWidget(
     MaterialApp(
       builder: (context, child) => SailTheme(
-        data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter),
+        data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.bitwindowV2),
         child: child ?? const SizedBox(),
       ),
       home: Scaffold(body: Builder(builder: home)),
@@ -128,11 +128,11 @@ void main() {
       expect(_variant(tester, 'Cancel'), ButtonVariant.outline);
     });
 
-    testWidgets('an alert keeps a ghost Cancel and a secondary action at the right', (tester) async {
+    testWidgets('an alert has a close button and one primary action', (tester) async {
       await _openDialog(tester, (context) => _alert(context));
 
-      expect(_variant(tester, 'Cancel'), ButtonVariant.ghost);
-      expect(_variant(tester, 'Delete wallet'), ButtonVariant.secondary);
+      expect(_button('Cancel'), findsNothing);
+      expect(_variant(tester, 'Delete wallet'), ButtonVariant.primary);
       expect(tester.getRect(find.byType(SailCard)).bottom, lessThan(_screen.height - 20));
     });
   });

@@ -120,7 +120,6 @@ class MyAssetsTab extends StatelessWidget {
             ];
           },
           rowCount: model.myEntries.length,
-          drawGrid: true,
         ),
       ),
     );
@@ -381,7 +380,6 @@ class AllAssetsTab extends StatelessWidget {
             ];
           },
           rowCount: model.entries.length,
-          drawGrid: true,
         ),
       ),
     );

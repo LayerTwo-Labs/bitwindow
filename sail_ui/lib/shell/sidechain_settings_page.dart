@@ -77,7 +77,7 @@ class SidechainSettingsPageState extends State<SidechainSettingsPage> {
     ];
     final subtitle = 'Manage your ${module.appName} settings';
 
-    if (SailTheme.of(context).isBitwindowV2 && !SailStyleValues.phoneLayout(context)) {
+    if (!SailStyleValues.phoneLayout(context)) {
       return ChainSettingsCard(
         subtitle: subtitle,
         sections: sections,

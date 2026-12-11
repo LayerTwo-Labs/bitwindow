@@ -446,7 +446,6 @@ class _MultisigGroupsTableState extends State<MultisigGroupsTable> {
             const SailTableCell(value: '0.00000000', alignment: Alignment.centerRight),
           ],
           rowCount: 3,
-          drawGrid: true,
           sortColumnIndex: _groupColumns.indexOf(sortColumn),
           sortAscending: sortAscending,
           onSort: (columnIndex, ascending) {
@@ -518,7 +517,6 @@ class _MultisigGroupsTableState extends State<MultisigGroupsTable> {
       },
       rowCount: _sortedGroups.length,
       emptyPlaceholder: 'No multisig groups yet',
-      drawGrid: true,
       sortColumnIndex: _groupColumns.indexOf(sortColumn),
       sortAscending: sortAscending,
       onSort: (columnIndex, ascending) {
@@ -784,7 +782,6 @@ class _MultisigTransactionsTableState extends State<MultisigTransactionsTable> {
               ),
           ],
           rowCount: 3,
-          drawGrid: true,
           sortColumnIndex: _transactionColumns.indexOf(sortColumn),
           sortAscending: sortAscending,
           onSort: (columnIndex, ascending) {
@@ -850,7 +847,6 @@ class _MultisigTransactionsTableState extends State<MultisigTransactionsTable> {
       },
       rowCount: _sortedTransactionRows.length,
       emptyPlaceholder: 'No transactions yet',
-      drawGrid: true,
       sortColumnIndex: _transactionColumns.indexOf(sortColumn),
       sortAscending: sortAscending,
       onSort: (columnIndex, ascending) {

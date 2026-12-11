@@ -35,7 +35,7 @@ class SailButton extends StatefulWidget {
   final Color? textColor;
   final bool skipLoading;
 
-  /// Shows the label as written, in regular weight, also under a terminal theme.
+  /// Shows the label in regular weight.
   final bool plainLabel;
 
   const SailButton({
@@ -98,13 +98,10 @@ class _SailButtonState extends State<SailButton> {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final colors = theme.colors;
-    final terminalStyle = theme.chrome.terminalStyle;
-
     final style = _getVariantStyle(
       widget.variant,
       colors,
       widget.textColor,
-      terminalStyle,
       theme.chrome.borderedButtons,
     );
     final dense = theme.chrome.density.buttonPadding;
@@ -121,7 +118,6 @@ class _SailButtonState extends State<SailButton> {
       label: widget.label,
       small: widget.small,
       insideTable: widget.insideTable,
-      terminalStyle: terminalStyle,
       plainLabel: widget.plainLabel,
     );
 
@@ -170,7 +166,6 @@ class _ButtonContent extends StatelessWidget {
   final String? label;
   final bool small;
   final bool insideTable;
-  final bool terminalStyle;
   final bool plainLabel;
 
   const _ButtonContent({
@@ -186,32 +181,10 @@ class _ButtonContent extends StatelessWidget {
     this.label,
     required this.small,
     required this.insideTable,
-    required this.terminalStyle,
     required this.plainLabel,
   });
 
-  TextDecoration? _labelDecoration(BuildContext context) =>
-      variant == ButtonVariant.link || (variant == ButtonVariant.ghost && !SailTheme.of(context).chrome.flatControls)
-      ? TextDecoration.underline
-      : null;
-
-  Widget _terminalLabel(BuildContext context) {
-    final theme = SailTheme.of(context);
-    final text = isLoading ? loadingLabel ?? 'Please wait' : label!;
-    final base = small || insideTable ? SailStyleValues.ten : SailStyleValues.twelve;
-    return Text(
-      plainLabel ? text : text.toUpperCase(),
-      overflow: TextOverflow.ellipsis,
-      style: base.copyWith(
-        color: foregroundColor,
-        fontWeight: plainLabel ? FontWeight.w400 : SailStyleValues.boldWeight,
-        fontFamily: theme.chrome.fontFamily,
-        letterSpacing: plainLabel ? null : 1.2,
-        decoration: _labelDecoration(context),
-        decorationColor: foregroundColor,
-      ),
-    );
-  }
+  TextDecoration? get _labelDecoration => variant == ButtonVariant.link ? TextDecoration.underline : null;
 
   @override
   Widget build(BuildContext context) {
@@ -246,20 +219,18 @@ class _ButtonContent extends StatelessWidget {
           if (endIcon != null && label != null) const SizedBox(width: 8),
         ],
         if (label != null)
-          terminalStyle
-              ? _terminalLabel(context)
-              : small || insideTable
+          small || insideTable
               ? SailText.primary10(
                   isLoading ? loadingLabel ?? 'Please wait' : label!,
                   color: foregroundColor,
                   bold: !plainLabel,
-                  decoration: _labelDecoration(context),
+                  decoration: _labelDecoration,
                 )
               : SailText.primary12(
                   isLoading ? loadingLabel ?? 'Please wait' : label!,
                   color: foregroundColor,
                   bold: !plainLabel,
-                  decoration: _labelDecoration(context),
+                  decoration: _labelDecoration,
                 ),
         if (trailingIcon != null) ...[
           if (label != null || icon != null || endIcon != null) const SizedBox(width: 6),
@@ -292,12 +263,8 @@ _ButtonVariantStyle _getVariantStyle(
   ButtonVariant variant,
   SailColor colors,
   Color? textColor,
-  bool terminalStyle,
   bool bordered,
 ) {
-  if (terminalStyle) {
-    return _getTerminalVariantStyle(variant, colors, textColor);
-  }
   final border = bordered ? colors.outlineButtonBorder : null;
   switch (variant) {
     case ButtonVariant.primary:
@@ -345,50 +312,6 @@ _ButtonVariantStyle _getVariantStyle(
         backgroundColor: Colors.transparent,
         foregroundColor: textColor ?? colors.ghostButtonText,
         hoverColor: colors.ghostButtonHover,
-      );
-  }
-}
-
-_ButtonVariantStyle _getTerminalVariantStyle(
-  ButtonVariant variant,
-  SailColor colors,
-  Color? textColor,
-) {
-  switch (variant) {
-    case ButtonVariant.primary:
-      return _ButtonVariantStyle(
-        backgroundColor: Colors.transparent,
-        foregroundColor: textColor ?? colors.primary,
-        borderColor: colors.primary,
-        hoverColor: colors.primary.withValues(alpha: 0.08),
-      );
-    case ButtonVariant.destructive:
-      return _ButtonVariantStyle(
-        backgroundColor: Colors.transparent,
-        foregroundColor: textColor ?? colors.error,
-        borderColor: colors.error,
-        hoverColor: colors.error.withValues(alpha: 0.08),
-      );
-    case ButtonVariant.link:
-      return _ButtonVariantStyle(
-        backgroundColor: Colors.transparent,
-        foregroundColor: textColor ?? colors.linkButtonText,
-        hoverColor: colors.linkButtonText,
-      );
-    case ButtonVariant.icon:
-      return _ButtonVariantStyle(
-        backgroundColor: Colors.transparent,
-        foregroundColor: textColor ?? colors.outlineButtonText,
-        hoverColor: colors.outlineButtonHover,
-      );
-    case ButtonVariant.secondary:
-    case ButtonVariant.outline:
-    case ButtonVariant.ghost:
-      return _ButtonVariantStyle(
-        backgroundColor: Colors.transparent,
-        foregroundColor: textColor ?? colors.outlineButtonText,
-        borderColor: colors.outlineButtonBorder,
-        hoverColor: colors.outlineButtonHover,
       );
   }
 }
@@ -528,170 +451,35 @@ class _SailScaleButton extends StatefulWidget {
   State<_SailScaleButton> createState() => __SailScaleButtonState();
 }
 
-class __SailScaleButtonState extends State<_SailScaleButton> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+class __SailScaleButtonState extends State<_SailScaleButton> {
   bool _isHovered = false;
-  bool _isPressed = false; // Track the pressed state
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 50),
-      vsync: this,
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _handleTapDown(TapDownDetails details) {
-    if (!widget.disabled && !widget.loading) {
-      setState(() => _isPressed = true);
-      _controller.forward();
-    }
-  }
-
-  void _handleTapUp(TapUpDetails details) {
-    if (!widget.disabled && !widget.loading) {
-      setState(() => _isPressed = false);
-      // Only reverse if forward animation is complete
-      if (!_controller.isAnimating) {
-        _controller.reverse();
-      } else {
-        _controller.addStatusListener(_handleAnimationComplete);
-      }
-    }
-  }
-
-  void _handleTapCancel() {
-    if (!widget.disabled && !widget.loading) {
-      setState(() => _isPressed = false);
-      // Only reverse if forward animation is complete
-      if (!_controller.isAnimating) {
-        _controller.reverse();
-      } else {
-        _controller.addStatusListener(_handleAnimationComplete);
-      }
-    }
-  }
-
-  void _handleAnimationComplete(AnimationStatus status) {
-    if (status == AnimationStatus.completed && !_isPressed) {
-      _controller.reverse();
-    }
-    _controller.removeStatusListener(_handleAnimationComplete);
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    // Calculate the current color based on state
-    Color currentColor = widget.color;
-    if (_isHovered && widget.hoverColor != null) {
-      currentColor = widget.hoverColor!;
-    }
+    final isLink = widget.variant == ButtonVariant.link;
+    final currentColor = _isHovered && widget.hoverColor != null ? widget.hoverColor! : widget.color;
 
     return Opacity(
       opacity: widget.disabled ? 0.5 : 1.0,
       child: SelectionContainer.disabled(
         child: MouseRegion(
           cursor: (widget.disabled || widget.loading) ? SystemMouseCursors.forbidden : SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _isHovered = widget.disabled ? _isHovered : true),
+          onExit: (_) => setState(() => _isHovered = widget.disabled ? _isHovered : false),
           child: GestureDetector(
-            onTapDown: _handleTapDown,
-            onTapUp: _handleTapUp,
-            onTapCancel: _handleTapCancel,
             onTap: widget.disabled ? null : widget.onPressed,
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                return MouseRegion(
-                  onEnter: (_) => setState(
-                    () => widget.disabled ? _isHovered = _isHovered : _isHovered = true,
-                  ),
-                  onExit: (_) => setState(
-                    () => widget.disabled ? _isHovered = _isHovered : _isHovered = false,
-                  ),
-                  child: theme.chrome.bevel != null && widget.variant != ButtonVariant.link
-                      ? DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: currentColor,
-                            border: _isPressed ? theme.chrome.bevel!.sunken : theme.chrome.bevel!.raised,
-                          ),
-                          child: widget.child,
-                        )
-                      : theme.chrome.terminalStyle && widget.variant != ButtonVariant.link
-                      ? DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: currentColor,
-                            borderRadius: theme.chrome.radiusSmall,
-                            border: widget.borderColor != null
-                                ? Border.all(color: widget.borderColor!, width: 1)
-                                : null,
-                          ),
-                          child: widget.child,
-                        )
-                      : theme.chrome.flatControls
-                      ? DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: widget.variant != ButtonVariant.link ? currentColor : Colors.transparent,
-                            borderRadius: widget.variant != ButtonVariant.link ? theme.chrome.radius : null,
-                            border: widget.borderColor != null
-                                ? Border.all(color: widget.borderColor!, width: 1)
-                                : null,
-                          ),
-                          child: widget.child,
-                        )
-                      : Stack(
-                          children: [
-                            // Bottom shadow layer
-                            Container(
-                              decoration: BoxDecoration(
-                                color: widget.variant != ButtonVariant.link
-                                    ? currentColor.darken(0.2)
-                                    : Colors.transparent,
-                                borderRadius: widget.variant != ButtonVariant.link ? theme.chrome.radius : null,
-                              ),
-                              margin: widget.variant != ButtonVariant.link
-                                  ? const EdgeInsets.only(top: 3)
-                                  : EdgeInsets.zero,
-                              child: Opacity(opacity: 0, child: widget.child),
-                            ),
-                            // Top button layer
-                            Container(
-                              transform: Matrix4.translationValues(
-                                0,
-                                widget.variant != ButtonVariant.link ? _controller.value * 1.5 : 0.0,
-                                0,
-                              ),
-                              decoration: BoxDecoration(
-                                color: widget.variant != ButtonVariant.link ? currentColor : Colors.transparent,
-                                borderRadius: widget.variant != ButtonVariant.link ? theme.chrome.radius : null,
-                                border: widget.borderColor != null
-                                    ? Border.all(color: widget.borderColor!, width: 1)
-                                    : null,
-                              ),
-                              child: widget.child,
-                            ),
-                          ],
-                        ),
-                );
-              },
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: isLink ? Colors.transparent : currentColor,
+                borderRadius: isLink ? null : theme.chrome.radius,
+                border: widget.borderColor != null ? Border.all(color: widget.borderColor!, width: 1) : null,
+              ),
+              child: widget.child,
             ),
           ),
         ),
       ),
     );
-  }
-}
-
-extension ColorExtension on Color {
-  Color darken([double amount = 0.1]) {
-    assert(amount >= 0 && amount <= 1);
-    final hsl = HSLColor.fromColor(this);
-    return hsl.withLightness((hsl.lightness - amount).clamp(0.0, 1.0)).toColor();
   }
 }

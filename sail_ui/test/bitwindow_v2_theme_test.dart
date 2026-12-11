@@ -35,6 +35,18 @@ void main() {
         expect(sailBundleForId(style.id).style, style);
       }
     });
+
+    test('the registry holds only Classic and Modern', () {
+      expect(SailThemeStyle.values, unorderedEquals([SailThemeStyle.classic, SailThemeStyle.bitwindowV2]));
+      expect(sailThemeBundles.keys, unorderedEquals(SailThemeStyle.values));
+      expect(sailThemeBundles.values.map((b) => b.displayName), unorderedEquals(['Classic', 'Modern']));
+    });
+
+    test('a removed style id loads as Classic', () {
+      for (final id in ['sail', 'win95', 'ecash']) {
+        expect(sailBundleForId(id).style, SailThemeStyle.classic, reason: id);
+      }
+    });
   });
 
   group('palette', () {
@@ -104,13 +116,11 @@ void main() {
   });
 
   group('chrome', () {
-    test('radii are 4, 6 and 8 with no terminal style', () {
+    test('radii are 4, 6 and 8', () {
       final chrome = _v2().chrome;
       expect(chrome.radiusSmall, const BorderRadius.all(Radius.circular(4)));
       expect(chrome.radius, const BorderRadius.all(Radius.circular(6)));
       expect(chrome.radiusLarge, const BorderRadius.all(Radius.circular(8)));
-      expect(chrome.terminalStyle, isFalse);
-      expect(chrome.beveled, isFalse);
     });
 
     test('the panel is a square card with a 1 px border', () {
@@ -121,18 +131,6 @@ void main() {
       expect(panel.color, data.colors.backgroundSecondary);
     });
 
-    test('only the Modern and Classic styles take the v2 layouts', () {
-      for (final style in SailThemeStyle.values) {
-        final data = SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.inter, style);
-        expect(data.isBitwindowV2, style == SailThemeStyle.bitwindowV2 || style == SailThemeStyle.classic);
-      }
-    });
-
-    test('the other styles keep their radii', () {
-      expect(sailBundleFor(SailThemeStyle.sail).chrome.radiusLarge, SailStyleValues.borderRadiusLarge);
-      expect(sailBundleFor(SailThemeStyle.ecash).chrome.radius, const BorderRadius.all(Radius.circular(4)));
-    });
-
     test('text uses Special Gothic and mono text keeps mono', () {
       final chrome = _v2().chrome;
       expect(chrome.textFamily(), SailFonts.specialGothic);
@@ -140,16 +138,10 @@ void main() {
       expect(chrome.sansName, 'Special Gothic');
     });
 
-    test('the other styles keep their families', () {
-      final sail = sailBundleFor(SailThemeStyle.sail).chrome;
-      expect(sail.textFamily(), SailFonts.inter);
-      expect(sail.sansName, 'Inter');
-      expect(sail.tableFontFeatures, isNull);
-      expect(sail.textFamily(monospace: true), SailFonts.mono);
-
-      final ecash = sailBundleFor(SailThemeStyle.ecash).chrome;
-      expect(ecash.textFamily(), SailFonts.mono);
-      expect(ecash.textFamily(monospace: true), SailFonts.mono);
+    test('Classic sets all text in mono', () {
+      final chrome = sailBundleFor(SailThemeStyle.classic).chrome;
+      expect(chrome.textFamily(), SailFonts.mono);
+      expect(chrome.textFamily(monospace: true), SailFonts.mono);
     });
   });
 
@@ -174,18 +166,11 @@ void main() {
       expect(track.border, isNull);
       expect(track.color, _v2().colors.border);
     });
-
-    testWidgets('a sail switch keeps its 36x20 bordered track', (tester) async {
-      final sail = SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.inter);
-      await tester.pumpWidget(_themed(sail, SailSwitch(value: false, onChanged: (_) {})));
-
-      expect(tester.getSize(find.byType(Container).first), const Size(36, 20));
-      expect(_track(tester).border, isNotNull);
-    });
   });
 
   group('flat controls', () {
-    SailThemeData sail() => SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.inter);
+    SailThemeData classic() =>
+        SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.classic);
 
     BoxDecoration? outlineBorder(WidgetTester tester) => tester
         .widgetList<DecoratedBox>(find.byType(DecoratedBox))
@@ -200,14 +185,8 @@ void main() {
       expect(find.descendant(of: find.byType(SailButton), matching: find.byType(Stack)), findsNothing);
     });
 
-    testWidgets('a sail button keeps its lower layer', (tester) async {
-      await tester.pumpWidget(_themed(sail(), SailButton(label: 'Send', onPressed: () async {})));
-
-      expect(find.descendant(of: find.byType(SailButton), matching: find.byType(Stack)), findsWidgets);
-    });
-
-    testWidgets('an outline button draws its border in each non-terminal style', (tester) async {
-      for (final data in [_v2(), sail()]) {
+    testWidgets('an outline button draws its border in each style', (tester) async {
+      for (final data in [_v2(), classic()]) {
         await tester.pumpWidget(
           _themed(data, SailButton(label: 'Edit', variant: ButtonVariant.outline, onPressed: () async {})),
         );
@@ -258,8 +237,11 @@ void main() {
       expect(buttonRadii, contains(const BorderRadius.all(Radius.circular(6))));
     });
 
-    testWidgets('a BitWindow v2 card fills with the raised surface, a sail card with the page colour', (tester) async {
-      for (final (data, fill) in [(_v2(), _v2().colors.backgroundSecondary), (sail(), sail().colors.background)]) {
+    testWidgets('a card fills with the raised surface in each style', (tester) async {
+      for (final (data, fill) in [
+        (_v2(), _v2().colors.backgroundSecondary),
+        (classic(), classic().colors.backgroundSecondary),
+      ]) {
         await tester.pumpWidget(
           MaterialApp(
             home: _themed(data, const SailCard(title: 'Send', child: SizedBox(height: 10))),

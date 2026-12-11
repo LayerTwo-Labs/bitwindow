@@ -865,5 +865,4 @@ class _MenuButtonState extends State<_MenuButton> {
   }
 }
 
-bool _square(BuildContext context) =>
-    context.sailTheme.chrome.beveled || context.sailTheme.chrome.radius == BorderRadius.zero;
+bool _square(BuildContext context) => context.sailTheme.chrome.radius == BorderRadius.zero;

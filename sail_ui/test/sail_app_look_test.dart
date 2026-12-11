@@ -4,6 +4,28 @@ import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 
+class _Store implements KeyValueStore {
+  final Map<String, String> _db = {};
+
+  @override
+  Future<String?> getString(String key) async => _db[key];
+
+  @override
+  Future<void> setString(String key, String value) async {
+    _db[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    _db.remove(key);
+  }
+
+  @override
+  Future<void> update(String key, String Function(String? current) change) async {
+    await setString(key, change(await getString(key)));
+  }
+}
+
 void main() {
   tearDown(() => GetIt.I.reset());
 
@@ -18,7 +40,7 @@ void main() {
           theme: SailThemeValues.light,
           font: SailFontValues.ibmMono,
           fontScale: 1.25,
-          style: SailThemeStyle.sail,
+          style: SailThemeStyle.bitwindowV2,
         ),
         builder: (context) {
           first ??= SailTheme.of(context);
@@ -29,6 +51,26 @@ void main() {
 
     expect(first!.type, SailThemeValues.light);
     expect(first!.font, SailFontValues.ibmMono);
-    expect(first!.style, SailThemeStyle.sail);
+    expect(first!.style, SailThemeStyle.bitwindowV2);
   });
+
+  Future<SailThemeStyle> loadSaved(String id) async {
+    final log = Logger(level: Level.off);
+    final store = _Store();
+    GetIt.I.registerSingleton<ClientSettings>(ClientSettings(store: store, log: log));
+    final bitwindow = BitwindowClientSettings(store: store, log: log);
+    GetIt.I.registerSingleton<BitwindowClientSettings>(bitwindow);
+    await bitwindow.setValue(BitwindowSettingValue(newValue: BitwindowSettings(themeStyle: id)));
+    return (await SailAppLook.load(theme: SailThemeValues.light)).style;
+  }
+
+  test('a saved Modern style loads as Modern', () async {
+    expect(await loadSaved('bitwindowV2'), SailThemeStyle.bitwindowV2);
+  });
+
+  for (final id in ['sail', 'win95', 'ecash']) {
+    test('a saved "$id" style loads as Classic', () async {
+      expect(await loadSaved(id), SailThemeStyle.classic);
+    });
+  }
 }

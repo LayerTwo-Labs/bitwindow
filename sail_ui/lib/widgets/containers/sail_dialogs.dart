@@ -303,13 +303,10 @@ class SailDialogActionButton extends StatelessWidget {
   }
 }
 
-/// The square card shape in BitWindow v2; null keeps the Material default.
-ShapeBorder? _dialogShape(SailThemeData theme) =>
-    theme.isBitwindowV2 ? RoundedRectangleBorder(borderRadius: theme.chrome.radiusLarge) : null;
+ShapeBorder _dialogShape(SailThemeData theme) => RoundedRectangleBorder(borderRadius: theme.chrome.radiusLarge);
 
-/// The app-wide Material dialog theme: square dialogs in BitWindow v2.
-DialogThemeData? sailDialogTheme(SailThemeData theme) =>
-    theme.isBitwindowV2 ? DialogThemeData(shape: _dialogShape(theme)) : null;
+/// The app-wide Material dialog theme: the card shape of the theme.
+DialogThemeData sailDialogTheme(SailThemeData theme) => DialogThemeData(shape: _dialogShape(theme));
 
 Future<T?> widgetDialog<T>({
   required String title,
@@ -451,33 +448,12 @@ class DialogButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (SailTheme.of(context).isBitwindowV2) {
-      // The × in the head closes the dialog.
-      return onPressed == null
-          ? const SizedBox.shrink()
-          : SailDialogActionButton(
-              action: SailDialogAction(label: 'Confirm', onPressed: onPressed!),
-            );
-    }
-    return SailRow(
-      spacing: SailStyleValues.padding08,
-      children: [
-        Expanded(child: Container()),
-        SailButton(
-          label: onPressed != null ? 'Cancel' : 'Close',
-          variant: ButtonVariant.ghost,
-          onPressed: () async {
-            Navigator.of(context).pop();
-          },
-        ),
-        if (onPressed != null)
-          SailButton(
-            label: 'Confirm',
-            variant: ButtonVariant.primary,
-            onPressed: onPressed!,
-          ),
-      ],
-    );
+    // The × in the head closes the dialog.
+    return onPressed == null
+        ? const SizedBox.shrink()
+        : SailDialogActionButton(
+            action: SailDialogAction(label: 'Confirm', onPressed: onPressed!),
+          );
   }
 }
 

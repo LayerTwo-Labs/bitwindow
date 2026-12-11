@@ -94,7 +94,7 @@ void main() {
     await tester.pump();
   }
 
-  for (final style in [SailThemeStyle.sail, SailThemeStyle.bitwindowV2]) {
+  for (final style in SailThemeStyle.values) {
     testWidgets('a phone shows each Withdrawal Explorer segment in the screen (${style.name})', (tester) async {
       await pumpAt(tester, 390, style);
       await _capture(tester, 'phone-390-${style.name}');
@@ -133,7 +133,12 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) => SailTheme(
-          data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter),
+          data: SailThemeData.lightTheme(
+            SailColorScheme.orange,
+            true,
+            SailFontValues.inter,
+            SailThemeStyle.bitwindowV2,
+          ),
           child: child!,
         ),
         home: Scaffold(

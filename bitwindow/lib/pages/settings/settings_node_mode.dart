@@ -65,7 +65,7 @@ class _SettingsNodeModeState extends State<SettingsNodeMode> {
         final conf = GetIt.I.get<BitcoinConfProvider>();
         await conf.loadConfig();
         if (fullModeNeedsDataDir(conf)) {
-          final selected = mounted && SailTheme.of(context).isBitwindowV2
+          final selected = mounted
               ? await showDataDirDialog(context, conf.network)
               : await router.push<bool>(DataDirSetupRoute(network: conf.network));
           await conf.loadConfig();

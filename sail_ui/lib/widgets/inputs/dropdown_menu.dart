@@ -68,7 +68,6 @@ class _SailDropdownButtonState<T> extends State<SailDropdownButton<T>> {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final terminal = theme.chrome.terminalStyle;
 
     var items = widget.items
         .where(
@@ -94,9 +93,7 @@ class _SailDropdownButtonState<T> extends State<SailDropdownButton<T>> {
         )
         .toList();
 
-    final hintColor = widget.neutralHint
-        ? theme.colors.textSecondary
-        : (terminal ? theme.colors.textHint : Colors.white);
+    final hintColor = widget.neutralHint ? theme.colors.textSecondary : Colors.white;
     final primaryFill = widget.value == null && !widget.neutralHint;
     Widget currentDisplay;
     if (widget.value != null) {
@@ -138,11 +135,11 @@ class _SailDropdownButtonState<T> extends State<SailDropdownButton<T>> {
           child: DecoratedBox(
             decoration: BoxDecoration(
               border: Border.all(
-                color: terminal ? theme.colors.outlineButtonBorder : context.sailTheme.colors.border,
+                color: theme.colors.border,
                 width: 1,
               ),
-              borderRadius: terminal ? theme.chrome.radiusSmall : theme.chrome.radius,
-              color: terminal ? theme.colors.background : (primaryFill ? theme.colors.primary : Colors.transparent),
+              borderRadius: theme.chrome.radius,
+              color: primaryFill ? theme.colors.primary : Colors.transparent,
             ),
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: 6, horizontal: 12),
@@ -156,9 +153,7 @@ class _SailDropdownButtonState<T> extends State<SailDropdownButton<T>> {
                   Flexible(child: currentDisplay),
                   SailSVG.fromAsset(
                     _open ? SailSVGAsset.chevronUp : SailSVGAsset.chevronDown,
-                    color: terminal
-                        ? (_open ? theme.colors.primary : theme.colors.text)
-                        : (primaryFill ? Colors.white : theme.colors.text),
+                    color: primaryFill ? Colors.white : theme.colors.text,
                     width: 13,
                   ),
                 ],

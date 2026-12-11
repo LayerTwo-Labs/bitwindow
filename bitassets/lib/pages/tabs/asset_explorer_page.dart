@@ -196,7 +196,6 @@ class _AssetsCard extends StatelessWidget {
                 ];
               },
               rowCount: assets.length,
-              drawGrid: true,
             ),
     );
   }

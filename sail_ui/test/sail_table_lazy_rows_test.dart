@@ -12,8 +12,8 @@ Widget _app(Widget page, {bool dark = false}) {
   return MaterialApp(
     home: SailTheme(
       data: dark
-          ? SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.inter)
-          : SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter),
+          ? SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.bitwindowV2)
+          : SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.bitwindowV2),
       child: Scaffold(
         body: RepaintBoundary(
           key: _pageKey,
@@ -30,7 +30,6 @@ Widget _card(int rows, {bool shrinkWrap = false}) {
     bottomPadding: false,
     child: SailTable(
       shrinkWrap: shrinkWrap,
-      drawGrid: true,
       getRowId: (i) => 'r$i',
       rowBackgroundColor: (i) => i % 4 == 0 ? const Color(0x2200AA00) : null,
       headerBuilder: (context) => const [

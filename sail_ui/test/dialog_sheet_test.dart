@@ -19,7 +19,7 @@ Future<void> _open(
   await tester.pumpWidget(
     MaterialApp(
       builder: (context, child) => SailTheme(
-        data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter),
+        data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.bitwindowV2),
         child: child ?? const SizedBox(),
       ),
       home: Builder(

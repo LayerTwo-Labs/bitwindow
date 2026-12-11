@@ -923,7 +923,6 @@ class _ReceiveAddressesTableState extends State<ReceiveAddressesTable> {
                   },
                   rowCount: entries.length,
                   emptyPlaceholder: _emptyText,
-                  drawGrid: true,
                   sortColumnIndex: _columns.indexOf(sortColumn),
                   sortAscending: sortAscending,
                   onSort: (columnIndex, ascending) => onSort(_columns[columnIndex]),

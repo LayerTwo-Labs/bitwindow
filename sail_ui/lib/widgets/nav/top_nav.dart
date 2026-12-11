@@ -236,7 +236,7 @@ class TopNavDrawer extends StatelessWidget {
       backgroundColor: theme.colors.backgroundSecondary,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.horizontal(
-          right: theme.isBitwindowV2 ? theme.chrome.radiusLarge.topRight : const Radius.circular(20),
+          right: theme.chrome.radiusLarge.topRight,
         ),
         side: BorderSide(color: theme.colors.border),
       ),

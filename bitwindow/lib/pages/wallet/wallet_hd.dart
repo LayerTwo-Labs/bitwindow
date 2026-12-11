@@ -611,7 +611,6 @@ class AddressTable extends StatelessWidget {
     return SailTable(
       phoneColumns: [0, 1, if (showWalletUse) 3, if (!hidePrivateKeys) privateKeyColumn],
       getRowId: (index) => entries.isEmpty ? 'empty$index' : entries[index].path,
-      drawGrid: true,
       shrinkWrap: shrinkWrap,
       headerBuilder: (context) => [
         const SailTableHeaderCell(name: 'Path'),

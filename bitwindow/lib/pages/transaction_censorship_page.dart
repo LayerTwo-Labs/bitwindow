@@ -312,7 +312,6 @@ class _Table extends StatelessWidget {
         },
         rowCount: rows.length,
         emptyPlaceholder: emptyPlaceholder(provider),
-        drawGrid: true,
         sortColumnIndex: _columns.indexOf(provider.sortBy),
         sortAscending: !provider.sortDescending,
         onSort: (columnIndex, _) => model.onSort(columnIndex),

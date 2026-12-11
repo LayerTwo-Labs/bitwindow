@@ -337,9 +337,7 @@ const _minFilledHeight = 480.0;
 /// [gap] for a SailRow or SailColumn, which scale their spacing.
 double _unscaled(BuildContext context, double gap) => gap / SailTheme.of(context).chrome.density.spacingScale;
 
-double _gap(BuildContext context) =>
-    SailTheme.of(context).chrome.density.homepageGap ??
-    (SailTheme.of(context).isBitwindowV2 ? SailStyleValues.padding12 : SailStyleValues.padding16);
+double _gap(BuildContext context) => SailTheme.of(context).chrome.density.homepageGap ?? SailStyleValues.padding12;
 
 class HomepageWidgetEntry {
   final HomepageWidgetInfo info;

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sail_ui/pages/unlock_wallet_page.dart' show BootTitle;
 import 'package:sail_ui/sail_ui.dart' hide BootTitle;
 
-Widget _title({SailThemeStyle style = SailThemeStyle.sail}) {
+Widget _title(SailThemeStyle style) {
   return SailTheme(
     data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, style),
     child: const Directionality(
@@ -27,24 +27,14 @@ double _fontSize(WidgetTester tester) => tester.widget<Text>(find.text('Decrypt 
 void main() {
   tearDown(() => SailStyleValues.phoneLayoutOverride = null);
 
-  testWidgets('on a phone the decrypt title is 24 px', (tester) async {
-    SailStyleValues.phoneLayoutOverride = true;
-    await tester.pumpWidget(_title());
+  for (final style in SailThemeStyle.values) {
+    for (final phone in [true, false]) {
+      testWidgets('the decrypt title is 24 px on a ${phone ? 'phone' : 'desktop'} in ${style.name}', (tester) async {
+        SailStyleValues.phoneLayoutOverride = phone;
+        await tester.pumpWidget(_title(style));
 
-    expect(_fontSize(tester), 24);
-  });
-
-  testWidgets('on the desktop the decrypt title stays 40 px', (tester) async {
-    SailStyleValues.phoneLayoutOverride = false;
-    await tester.pumpWidget(_title());
-
-    expect(_fontSize(tester), 40);
-  });
-
-  testWidgets('in v2 the desktop decrypt title is 24 px, as on the other onboarding pages', (tester) async {
-    SailStyleValues.phoneLayoutOverride = false;
-    await tester.pumpWidget(_title(style: SailThemeStyle.bitwindowV2));
-
-    expect(_fontSize(tester), 24);
-  });
+        expect(_fontSize(tester), 24);
+      });
+    }
+  }
 }

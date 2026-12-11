@@ -158,7 +158,6 @@ void main() {
       tester.widget<Text>(find.text('Confirmed')).style!.fontFamily,
       reason: 'the amount uses the normal font',
     );
-    expect(tester.widget<SailTable>(find.byType(SailTable)).drawGrid, isFalse);
     expect(tester.widget<SailTable>(find.byType(SailTable)).resizableColumns, isFalse, reason: 'no header dividers');
     expect(tester.takeException(), isNull);
   });

@@ -10,7 +10,7 @@ Future<void> _hover(WidgetTester tester, Alignment alignment) async {
     Directionality(
       textDirection: TextDirection.ltr,
       child: SailTheme(
-        data: SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.ibmMono, SailThemeStyle.ecash),
+        data: SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.ibmMono, SailThemeStyle.classic),
         child: Overlay(
           initialEntries: [
             OverlayEntry(

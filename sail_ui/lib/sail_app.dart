@@ -193,7 +193,7 @@ class SailAppState extends State<SailApp> with WidgetsBindingObserver {
     SailThemeValues themeType,
     bool dense,
     SailFontValues font, [
-    SailThemeStyle style = SailThemeStyle.sail,
+    SailThemeStyle style = SailThemeStyle.classic,
     Color? accentColor,
   ]) {
     final color = accentColor ?? widget.accentColor;

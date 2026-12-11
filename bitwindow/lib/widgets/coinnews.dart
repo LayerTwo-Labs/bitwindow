@@ -1072,7 +1072,6 @@ class CoinNewsTable extends StatelessWidget {
               },
               rowCount: entries.length,
               emptyPlaceholder: emptyText,
-              drawGrid: true,
               onSort: (columnIndex, ascending) => onSort(columns[columnIndex]),
               onRowTap: (rowId) {
                 if (onArticleSelected == null) {

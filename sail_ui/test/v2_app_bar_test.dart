@@ -33,9 +33,4 @@ void main() {
       expect(await _backIconTint(tester, theme), tint(theme.colors.text));
     });
   }
-
-  testWidgets('other themes keep the icon color', (tester) async {
-    final theme = _theme(SailThemeStyle.values.firstWhere((s) => s != SailThemeStyle.bitwindowV2));
-    expect(await _backIconTint(tester, theme), tint(theme.colors.icon));
-  });
 }

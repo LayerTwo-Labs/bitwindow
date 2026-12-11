@@ -55,8 +55,7 @@ class SailTextFormField extends StatelessWidget {
             horizontal: theme.dense ? SailStyleValues.padding10 : SailStyleValues.padding16,
           );
     final textSize = size == TextFieldSize.regular ? 15.0 : 12.0;
-    final v2 = theme.isBitwindowV2;
-    final radius = v2 ? theme.chrome.radius : const BorderRadius.all(Radius.circular(6));
+    final radius = theme.chrome.radius;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,9 +112,9 @@ class SailTextFormField extends StatelessWidget {
             prefix: prefixWidget,
             prefixIcon: prefixIcon,
             prefixIconConstraints: prefixIconConstraints,
-            fillColor: v2 ? theme.colors.formField : theme.colors.backgroundSecondary,
+            fillColor: theme.colors.formField,
             filled: true,
-            constraints: v2 && size != TextFieldSize.small ? const BoxConstraints(minHeight: sailV2FieldHeight) : null,
+            constraints: size != TextFieldSize.small ? const BoxConstraints(minHeight: sailV2FieldHeight) : null,
             contentPadding: padding,
             isDense: theme.dense,
             hintText: hintText,

@@ -117,11 +117,10 @@ class _SailSliderState extends State<SailSlider> {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final terminal = theme.chrome.terminalStyle;
     final enabled = widget._isEnabled;
-    final thumbRadius = terminal ? 6.0 : 10.0;
-    final trackHeight = terminal ? 4.0 : 8.0;
-    final tickRadius = terminal ? 1.5 : 2.0;
+    const thumbRadius = 10.0;
+    const trackHeight = 8.0;
+    const tickRadius = 2.0;
 
     final span = widget.max - widget.min;
     final tStart = widget.isRange ? (widget.rangeStart.clamp(widget.min, widget.max) - widget.min) / span : 0.0;
@@ -162,7 +161,7 @@ class _SailSliderState extends State<SailSlider> {
                         height: trackHeight,
                         decoration: BoxDecoration(
                           color: widget.trackColor ?? theme.colors.backgroundSecondary,
-                          borderRadius: terminal ? BorderRadius.circular(2) : BorderRadius.circular(trackHeight),
+                          borderRadius: BorderRadius.circular(trackHeight),
                         ),
                       ),
                     ),
@@ -173,7 +172,7 @@ class _SailSliderState extends State<SailSlider> {
                         height: trackHeight,
                         decoration: BoxDecoration(
                           color: theme.colors.primary,
-                          borderRadius: terminal ? BorderRadius.circular(2) : BorderRadius.circular(trackHeight),
+                          borderRadius: BorderRadius.circular(trackHeight),
                         ),
                       ),
                     ),
@@ -188,13 +187,12 @@ class _SailSliderState extends State<SailSlider> {
                               color: (i / widget.divisions!) >= tStart && (i / widget.divisions!) <= tEnd
                                   ? theme.colors.background
                                   : theme.colors.primary,
-                              borderRadius: terminal ? BorderRadius.circular(1) : null,
-                              shape: terminal ? BoxShape.rectangle : BoxShape.circle,
+                              shape: BoxShape.circle,
                             ),
                           ),
                         ),
-                    if (widget.isRange) _thumb(context, thumbRadius, tStart, trackWidth, terminal),
-                    _thumb(context, thumbRadius, tEnd, trackWidth, terminal),
+                    if (widget.isRange) _thumb(context, thumbRadius, tStart, trackWidth),
+                    _thumb(context, thumbRadius, tEnd, trackWidth),
                   ],
                 ),
               ),
@@ -218,36 +216,26 @@ class _SailSliderState extends State<SailSlider> {
     );
   }
 
-  Widget _thumb(BuildContext context, double radius, double t, double trackWidth, bool terminal) {
+  Widget _thumb(BuildContext context, double radius, double t, double trackWidth) {
     final theme = SailTheme.of(context);
     return Positioned(
       left: t * trackWidth,
-      child: terminal
-          ? Container(
-              width: radius * 2,
-              height: radius * 2,
-              decoration: BoxDecoration(
-                color: theme.colors.primary,
-                borderRadius: BorderRadius.circular(2),
-                border: Border.all(color: theme.colors.outlineButtonBorder, width: 1),
-              ),
-            )
-          : Container(
-              width: radius * 2,
-              height: radius * 2,
-              decoration: BoxDecoration(
-                color: theme.colors.background,
-                shape: BoxShape.circle,
-                border: Border.all(color: theme.colors.primary, width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: theme.colors.shadow,
-                    blurRadius: 2,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
-              ),
+      child: Container(
+        width: radius * 2,
+        height: radius * 2,
+        decoration: BoxDecoration(
+          color: theme.colors.background,
+          shape: BoxShape.circle,
+          border: Border.all(color: theme.colors.primary, width: 2),
+          boxShadow: [
+            BoxShadow(
+              color: theme.colors.shadow,
+              blurRadius: 2,
+              offset: const Offset(0, 1),
             ),
+          ],
+        ),
+      ),
     );
   }
 }

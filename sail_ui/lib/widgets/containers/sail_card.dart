@@ -43,9 +43,6 @@ class SailCard extends StatelessWidget {
   final bool inSeparateWindow;
   final SailWindow? newWindow;
 
-  /// eCash terminal theme only: draws the amber left-accent (`.sc-card` active).
-  final bool selected;
-
   const SailCard({
     super.key,
     this.title,
@@ -67,7 +64,6 @@ class SailCard extends StatelessWidget {
     this.onClose,
     this.inSeparateWindow = false,
     this.newWindow,
-    this.selected = false,
   });
 
   Future<void> _close(BuildContext context) async {
@@ -81,7 +77,7 @@ class SailCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final sheet = SailSheetScope.of(context);
-    var radius = borderRadius ?? (theme.chrome.terminalStyle ? theme.chrome.radius : theme.chrome.radiusLarge);
+    var radius = borderRadius ?? theme.chrome.radiusLarge;
     if (sheet) {
       radius = BorderRadius.vertical(top: radius.topLeft);
     }
@@ -106,71 +102,17 @@ class SailCard extends StatelessWidget {
         child: ClipRRect(
           borderRadius: radius,
           child: DecoratedBox(
-            decoration: theme.chrome.beveled
-                ? theme.chrome.panel(theme.colors)
-                : theme.chrome.terminalStyle
-                ? BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: theme.colors.border, width: 1.0),
-                      right: BorderSide(color: theme.colors.border, width: 1.0),
-                      bottom: BorderSide(
-                        color: theme.colors.border,
-                        width: 1.0,
-                      ),
-                      left: BorderSide(
-                        color: selected ? theme.colors.primary : theme.colors.border,
-                        width: selected ? 2.0 : 1.0,
-                      ),
-                    ),
-                    borderRadius: radius,
-                    color: color ?? theme.colors.backgroundSecondary,
-                  )
-                : BoxDecoration(
-                    border: Border.all(color: theme.colors.border, width: 1.0),
-                    borderRadius: radius,
-                    color: color ?? theme.chrome.panel(theme.colors).color,
-                  ),
+            decoration: BoxDecoration(
+              border: Border.all(color: theme.colors.border, width: 1.0),
+              borderRadius: radius,
+              color: color ?? theme.chrome.panel(theme.colors).color,
+            ),
             child: SizedBox(
               width: width,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // win95-style window header: full-width gradient bar
-                  if (theme.chrome.beveled && title != null)
-                    Container(
-                      height: 33,
-                      padding: const EdgeInsets.only(left: 8),
-                      decoration: theme.chrome.titleBar(theme.colors),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: SailText.primary15(
-                              title!,
-                              bold: true,
-                              color: const Color(0xFFFFFFFF),
-                            ),
-                          ),
-                          ?widgetHeaderEnd,
-                          if (newWindow != null)
-                            SailButton(
-                              variant: ButtonVariant.icon,
-                              icon: SailSVGAsset.iconNewWindow,
-                              onPressed: () async {
-                                final windowProvider = GetIt.I.get<WindowProvider>();
-                                await windowProvider.open(newWindow!);
-                              },
-                            ),
-                          if (withCloseButton)
-                            SailButton(
-                              variant: ButtonVariant.icon,
-                              icon: SailSVGAsset.iconClose,
-                              onPressed: () => _close(context),
-                            ),
-                          const SizedBox(width: 4),
-                        ],
-                      ),
-                    ),
                   // The outer min-height Column hands non-flex children
                   // unbounded max height, so the content section must be a
                   // flex child for the card's own bounds to reach the inner
@@ -191,15 +133,7 @@ class SailCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (theme.chrome.beveled && title != null && headerValue != null)
-                            SailText.primary22(headerValue!, bold: true),
-                          if (theme.chrome.beveled && title != null && (subtitle != null || error != null))
-                            SailText.primary12(
-                              error ?? subtitle!,
-                              color: error != null ? theme.colors.error : theme.colors.inactiveNavText,
-                              overflow: TextOverflow.visible,
-                            ),
-                          if (title != null && !theme.chrome.beveled)
+                          if (title != null)
                             SizedBox(
                               width: double.infinity,
                               child: SailRow(
@@ -240,7 +174,7 @@ class SailCard extends StatelessWidget {
                                 ],
                               ),
                             )
-                          else if ((withCloseButton || newWindow != null) && !(theme.chrome.beveled && title != null))
+                          else if (withCloseButton || newWindow != null)
                             Align(
                               alignment: Alignment.centerRight,
                               child: SailRow(
@@ -286,12 +220,9 @@ class _SailCardCloseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (SailTheme.of(context).isBitwindowV2) {
-      return SailIconBoxButton(icon: SailSVGAsset.x, tooltip: 'Close', onPressed: onPressed);
-    }
-    return SailButton(
-      variant: ButtonVariant.icon,
-      icon: SailSVGAsset.iconClose,
+    return SailIconBoxButton(
+      icon: SailSVGAsset.x,
+      tooltip: 'Close',
       onPressed: onPressed,
     );
   }
@@ -439,59 +370,25 @@ class SailAlertCard extends StatelessWidget {
       );
     }
 
-    if (SailTheme.of(context).isBitwindowV2) {
-      return Center(
-        child: SizedBox(
-          width: 512,
-          child: SailCard(
-            title: title,
-            subtitle: subtitle,
-            withCloseButton: true,
-            onClose: () => _cancel(context),
-            child: Padding(
-              padding: const EdgeInsets.only(top: SailStyleValues.padding08),
-              child: SailDialogActionButton(
-                action: SailDialogAction(
-                  label: confirmText,
-                  onPressed: onConfirm,
-                  variant: confirmButtonVariant ?? ButtonVariant.primary,
-                  loadingLabel: loadingLabel,
-                  disabled: confirmDisabled,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
     return Center(
       child: SizedBox(
         width: 512,
         child: SailCard(
           title: title,
           subtitle: subtitle,
-          child: SailRow(
-            spacing: SailStyleValues.padding08,
-            mainAxisAlignment: MainAxisAlignment.end,
-            mainAxisSize: MainAxisSize.max,
-            children: [
-              SailButton(
-                label: cancelText,
-                variant: ButtonVariant.ghost,
-                onPressed: () async => _cancel(context),
-              ),
-              SailButton(
+          withCloseButton: true,
+          onClose: () => _cancel(context),
+          child: Padding(
+            padding: const EdgeInsets.only(top: SailStyleValues.padding08),
+            child: SailDialogActionButton(
+              action: SailDialogAction(
                 label: confirmText,
-                variant: confirmButtonVariant ?? ButtonVariant.secondary,
+                onPressed: onConfirm,
+                variant: confirmButtonVariant ?? ButtonVariant.primary,
                 loadingLabel: loadingLabel,
-                loading: loadingLabel != null,
                 disabled: confirmDisabled,
-                onPressed: () async {
-                  await onConfirm();
-                },
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -724,11 +621,7 @@ class _SailCardEditValuesState extends State<SailCardEditValues> {
             SailInlineError(_error!),
           ],
           const SailSpacing(SailStyleValues.padding16),
-          // v2 dialogs end in one full-width main button.
-          if (SailTheme.of(context).isBitwindowV2)
-            SizedBox(width: double.infinity, child: save)
-          else
-            Align(alignment: Alignment.centerRight, child: save),
+          SizedBox(width: double.infinity, child: save),
         ],
       ),
     );

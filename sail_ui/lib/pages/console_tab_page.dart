@@ -17,15 +17,6 @@ class _ConsoleTabPageState extends State<ConsoleTabPage> {
     final console = CLIConsoleView(
       sidechain: GetIt.I.isRegistered<SidechainRPC>() ? GetIt.I.get<SidechainRPC>().binaryType : null,
     );
-    if (SailTheme.of(context).isBitwindowV2) {
-      return QtPage(
-        child: SailCard(padding: false, child: console),
-      );
-    }
-    return QtPage(
-      child: SailColumn(
-        children: [Expanded(child: console)],
-      ),
-    );
+    return QtPage(child: SailCard(padding: false, child: console));
   }
 }

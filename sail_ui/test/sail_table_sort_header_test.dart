@@ -28,7 +28,6 @@ Widget _narrowTable(int sortColumn) {
             ],
             rowCount: 1,
             sortColumnIndex: sortColumn,
-            drawGrid: false,
           ),
         ),
       ),

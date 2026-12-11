@@ -38,19 +38,17 @@ class SailNotification extends StatelessWidget {
             decoration: BoxDecoration(
               color: theme.colors.backgroundSecondary,
               border: Border.all(
-                color: theme.chrome.terminalStyle ? theme.colors.border : theme.colors.divider,
+                color: theme.colors.divider,
                 width: 1,
               ),
-              borderRadius: theme.chrome.terminalStyle ? theme.chrome.radiusSmall : context.sailTheme.chrome.radius,
-              boxShadow: theme.chrome.terminalStyle
-                  ? null
-                  : [
-                      BoxShadow(
-                        color: theme.colors.shadow,
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
+              borderRadius: theme.chrome.radius,
+              boxShadow: [
+                BoxShadow(
+                  color: theme.colors.shadow,
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

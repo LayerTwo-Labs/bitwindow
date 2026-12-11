@@ -7,7 +7,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
-import 'package:sail_ui/pages/router.gr.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/orchestrator/v1/orchestrator.pb.dart' as orch_pb;
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
@@ -169,7 +168,7 @@ void main() {
 
   tearDown(() async => GetIt.I.reset());
 
-  Future<void> selectFullMode(WidgetTester tester, {SailThemeStyle style = SailThemeStyle.sail}) async {
+  Future<void> selectFullMode(WidgetTester tester, {SailThemeStyle style = SailThemeStyle.classic}) async {
     await tester.pumpSailPage(
       SailTheme(
         data: SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, style),
@@ -181,45 +180,6 @@ void main() {
     await tester.tap(find.byWidgetPredicate((widget) => widget is SailButton && widget.label == 'Switch'));
     await tester.pumpAndSettle();
   }
-
-  for (final network in [BitcoinNetwork.BITCOIN_NETWORK_MAINNET, BitcoinNetwork.BITCOIN_NETWORK_ECASH]) {
-    testWidgets('selects a data directory before full mode on ${network.name}', (tester) async {
-      conf.network = network;
-
-      await selectFullMode(tester);
-
-      expect(router.routes, hasLength(1));
-      expect(router.routes.single, isA<DataDirSetupRoute>());
-      expect((router.routes.single.args as DataDirSetupRouteArgs).network, network);
-      expect(events, ['load', 'choose', 'load', 'select', 'load', 'start']);
-      expect(orchestrator.wallet.selections, [wmpb.NodeMode.NODE_MODE_FULL]);
-      expect(nodeMode.isFull, isTrue);
-      expect(orchestrator.starts, ['enforcer']);
-    });
-  }
-
-  testWidgets('keeps light mode when the directory choice is cancelled', (tester) async {
-    router.result = null;
-
-    await selectFullMode(tester);
-
-    expect(router.routes, hasLength(1));
-    expect(events, ['load', 'choose', 'load']);
-    expect(orchestrator.wallet.selections, isEmpty);
-    expect(nodeMode.isLight, isTrue);
-    expect(orchestrator.starts, isEmpty);
-  });
-
-  testWidgets('keeps light mode when the directory does not save', (tester) async {
-    router.saveDirectory = false;
-
-    await selectFullMode(tester);
-
-    expect(router.routes, hasLength(1));
-    expect(orchestrator.wallet.selections, isEmpty);
-    expect(nodeMode.isLight, isTrue);
-    expect(orchestrator.starts, isEmpty);
-  });
 
   testWidgets('uses the saved data directory after the config reload', (tester) async {
     conf.directorySaved = true;

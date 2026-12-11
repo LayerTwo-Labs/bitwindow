@@ -93,7 +93,7 @@ class _FakeOrchestrator implements OrchestratorRPC {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Widget _host(Widget child, {SailThemeStyle style = SailThemeStyle.sail}) => SailTheme(
+Widget _host(Widget child, {SailThemeStyle style = SailThemeStyle.classic}) => SailTheme(
   data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, style),
   child: MaterialApp(
     home: Scaffold(body: Center(child: child)),
@@ -120,7 +120,7 @@ void main() {
 
   tearDown(() async => GetIt.I.reset());
 
-  Future<void> pump(WidgetTester tester, Widget child, {SailThemeStyle style = SailThemeStyle.sail}) async {
+  Future<void> pump(WidgetTester tester, Widget child, {SailThemeStyle style = SailThemeStyle.classic}) async {
     await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_host(child, style: style));
@@ -168,7 +168,7 @@ void main() {
     expect(next.disabled, isTrue);
     expect(orchestrator.wallet.selections, isEmpty);
 
-    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.icon == SailSVGAsset.chevronLeft));
+    await tester.tap(find.byType(SailIconBoxButton));
     await tester.pump();
     expect(find.text('Node mode'), findsOneWidget);
   });

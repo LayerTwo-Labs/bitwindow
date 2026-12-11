@@ -8,8 +8,8 @@ import 'package:sidechain_core/mocks/mocks.dart';
 void main() {
   setUp(() async => GetIt.I.reset());
 
-  for (final (style, card) in [(SailThemeStyle.bitwindowV2, true), (SailThemeStyle.sail, false)]) {
-    testWidgets('the console tab ${card ? 'sits in one card' : 'has no card'} in the $style style', (tester) async {
+  for (final style in SailThemeStyle.values) {
+    testWidgets('the console tab sits in one card in the $style style', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: SailTheme(
@@ -23,7 +23,7 @@ void main() {
       expect(find.byType(CLIConsoleView), findsOneWidget);
       expect(
         find.ancestor(of: find.byType(CLIConsoleView), matching: find.byType(SailCard)),
-        card ? findsOneWidget : findsNothing,
+        findsOneWidget,
       );
     });
   }

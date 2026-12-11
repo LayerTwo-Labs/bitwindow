@@ -31,67 +31,6 @@ class SailThemeBundle {
   }
 }
 
-/// The default theme — reproduces today's look exactly (rounded, flat).
-final SailThemeBundle _sailBundle = SailThemeBundle(
-  style: SailThemeStyle.sail,
-  displayName: 'Sail',
-  light: SailColor.lightTheme,
-  dark: SailColor.darkTheme,
-  supportsDarkMode: true,
-  chrome: SailChrome(
-    radius: SailStyleValues.borderRadius,
-    radiusSmall: SailStyleValues.borderRadiusSmall,
-    radiusLarge: SailStyleValues.borderRadiusLarge,
-    bevel: null,
-    fontFamily: null,
-    buttonsRaised: false,
-    fieldsSunken: false,
-    panel: _sailPanel,
-    titleBar: _sailTitleBar,
-  ),
-);
-
-BoxDecoration _sailPanel(SailColor colors) => BoxDecoration(
-  color: colors.background,
-  borderRadius: SailStyleValues.borderRadiusLarge,
-  border: Border.all(color: colors.border, width: 1.0),
-);
-
-BoxDecoration _sailTitleBar(SailColor colors) => BoxDecoration(
-  color: colors.backgroundSecondary,
-);
-
-final SailThemeBundle _win95Bundle = SailThemeBundle(
-  style: SailThemeStyle.win95,
-  displayName: 'Windows 95',
-  light: win95Theme,
-  dark: win95Theme,
-  supportsDarkMode: false,
-  chrome: win95Chrome,
-);
-
-/// eCash — Sail's rounded/flat chrome, but fully monospace to match ecash.com.
-final SailThemeBundle _ecashBundle = SailThemeBundle(
-  style: SailThemeStyle.ecash,
-  displayName: 'eCash',
-  light: ecashLightTheme,
-  dark: ecashDarkTheme,
-  supportsDarkMode: true,
-  chrome: SailChrome(
-    radius: const BorderRadius.all(Radius.circular(4)),
-    radiusSmall: const BorderRadius.all(Radius.circular(3)),
-    radiusLarge: const BorderRadius.all(Radius.circular(8)),
-    bevel: null,
-    fontFamily: SailFonts.mono,
-    buttonsRaised: false,
-    fieldsSunken: false,
-    panel: ecashPanel,
-    titleBar: ecashTitleBar,
-    tooltipBackground: ecashTooltipBackground,
-    terminalStyle: true,
-  ),
-);
-
 final SailThemeBundle _bitwindowV2Bundle = SailThemeBundle(
   style: SailThemeStyle.bitwindowV2,
   displayName: 'Modern',
@@ -113,9 +52,6 @@ const SailThemeBundle _classicBundle = SailThemeBundle(
 
 /// All registered theme bundles, keyed by style.
 final Map<SailThemeStyle, SailThemeBundle> sailThemeBundles = {
-  SailThemeStyle.sail: _sailBundle,
-  SailThemeStyle.win95: _win95Bundle,
-  SailThemeStyle.ecash: _ecashBundle,
   SailThemeStyle.bitwindowV2: _bitwindowV2Bundle,
   SailThemeStyle.classic: _classicBundle,
 };

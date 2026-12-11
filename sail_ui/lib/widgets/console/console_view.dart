@@ -403,7 +403,6 @@ class _ConsoleViewState extends State<ConsoleView> {
   @override
   Widget build(BuildContext context) {
     final theme = context.sailTheme;
-    final v2 = theme.isBitwindowV2;
 
     return Column(
       children: [
@@ -424,9 +423,9 @@ class _ConsoleViewState extends State<ConsoleView> {
         Container(
           decoration: BoxDecoration(
             color: theme.colors.backgroundSecondary,
-            border: v2 ? Border(top: BorderSide(color: theme.colors.divider)) : null,
+            border: Border(top: BorderSide(color: theme.colors.divider)),
           ),
-          padding: EdgeInsets.all(v2 ? 12 : 8),
+          padding: EdgeInsets.all(12),
           child: SailColumn(
             mainAxisSize: MainAxisSize.min,
             spacing: SailStyleValues.padding04,
@@ -466,7 +465,7 @@ class _ConsoleViewState extends State<ConsoleView> {
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: context.sailTheme.chrome.radius,
-                      borderSide: v2 ? BorderSide.none : BorderSide(color: theme.colors.border),
+                      borderSide: BorderSide.none,
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: context.sailTheme.chrome.radius,
@@ -476,7 +475,7 @@ class _ConsoleViewState extends State<ConsoleView> {
                       borderRadius: context.sailTheme.chrome.radius,
                       borderSide: BorderSide(color: theme.colors.border),
                     ),
-                    fillColor: v2 ? theme.colors.formField : theme.colors.background,
+                    fillColor: theme.colors.formField,
                     filled: true,
                   ),
                   onSubmitted: _handleSubmitted,

@@ -247,11 +247,8 @@ class _SailPopoverState extends State<SailPopover> {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: theme.colors.popoverBackground,
-                    borderRadius: theme.chrome.beveled
-                        ? BorderRadius.zero
-                        : widget.borderRadius ??
-                              (theme.chrome.terminalStyle ? theme.chrome.radius : BorderRadius.circular(6)),
-                    border: theme.chrome.beveled ? theme.chrome.bevel!.raised : Border.all(color: theme.colors.border),
+                    borderRadius: widget.borderRadius ?? BorderRadius.circular(6),
+                    border: Border.all(color: theme.colors.border),
                     boxShadow: [
                       BoxShadow(
                         color: theme.colors.shadow,

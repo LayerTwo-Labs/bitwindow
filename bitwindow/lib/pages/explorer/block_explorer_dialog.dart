@@ -474,7 +474,6 @@ class _TXIDTransactionTableState extends State<TXIDTransactionTable> {
       ),
       child: SailTable(
         backgroundColor: context.sailTheme.colors.background,
-        altBackgroundColor: context.sailTheme.colors.backgroundSecondary,
         getRowId: (index) => widget.transactions[sortedIndexes[index]],
         onDoubleTap: widget.onTransactionSelected != null ? (rowId) => widget.onTransactionSelected!(rowId) : null,
         headerBuilder: (context) => [
@@ -600,14 +599,13 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final v2 = SailTheme.of(context).isBitwindowV2;
     return SailModal(
       constraints: const BoxConstraints(maxWidth: 900, maxHeight: 700),
       child: SailCard(
         title: 'Transaction Details',
         subtitle: widget.txid,
         error: error,
-        withCloseButton: v2,
+        withCloseButton: true,
         child: _isLoading
             ? const Center(
                 child: Padding(
@@ -649,9 +647,7 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
                           child: ListenableBuilder(
                             listenable: _transactions,
                             builder: (context, _) {
-                              return v2
-                                  ? TxOverviewGroups(transaction: _transaction!, walletTx: _walletTx)
-                                  : _OverviewTab(transaction: _transaction!, walletTx: _walletTx);
+                              return TxOverviewGroups(transaction: _transaction!, walletTx: _walletTx);
                             },
                           ),
                         ),
@@ -666,17 +662,15 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
                         TabItem(
                           label: 'Diagram',
                           child: SingleChildScrollView(
-                            padding: v2 ? EdgeInsets.zero : const EdgeInsets.all(SailStyleValues.padding16),
-                            child: v2
-                                ? Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [
-                                      TransactionDiagram(details: _details!, hasFee: _transaction!.hasFee),
-                                      const SailSpacing(SailStyleValues.padding16),
-                                      TransactionFlowDiagram(transaction: _transaction!),
-                                    ],
-                                  )
-                                : TransactionDiagram(details: _details!, hasFee: _transaction!.hasFee),
+                            padding: EdgeInsets.zero,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                TransactionDiagram(details: _details!, hasFee: _transaction!.hasFee),
+                                const SailSpacing(SailStyleValues.padding16),
+                                TransactionFlowDiagram(transaction: _transaction!),
+                              ],
+                            ),
                           ),
                         ),
                         TabItem(
@@ -689,75 +683,6 @@ class _TransactionDetailsDialogState extends State<TransactionDetailsDialog> {
                   ),
                 ],
               ),
-      ),
-    );
-  }
-}
-
-class _OverviewTab extends StatelessWidget {
-  final DecodedTransaction transaction;
-
-  /// The history row of this transaction in the active wallet, or null.
-  final WalletTransaction? walletTx;
-
-  const _OverviewTab({required this.transaction, required this.walletTx});
-
-  GetTransactionDetailsResponse get details => transaction.details;
-
-  @override
-  Widget build(BuildContext context) {
-    final formatter = GetIt.I<FormatterProvider>();
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(SailStyleValues.padding16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (walletTx case final tx?) ...[
-            SailText.primary13('In this wallet'),
-            const SailSpacing(SailStyleValues.padding08),
-            for (final (label, value) in walletTransactionRows(tx, formatter)) DetailRow(label: label, value: value),
-            const SailSpacing(SailStyleValues.padding16),
-          ],
-          // Transaction Flow Diagram
-          TransactionFlowDiagram(transaction: transaction),
-
-          const SailSpacing(SailStyleValues.padding16),
-
-          // Header Info
-          SailText.primary13('Transaction Info'),
-          const SailSpacing(SailStyleValues.padding08),
-          DetailRow(label: 'TXID', value: details.txid),
-          DetailRow(label: 'Block Hash', value: details.blockhash.isEmpty ? 'Unconfirmed' : details.blockhash),
-          DetailRow(label: 'Confirmations', value: '${details.confirmations}'),
-          DetailRow(label: 'Version', value: '${details.version}'),
-          DetailRow(label: 'Lock Time', value: '${details.locktime}'),
-
-          const SailSpacing(SailStyleValues.padding16),
-
-          // Size Info
-          SailText.primary13('Size'),
-          const SailSpacing(SailStyleValues.padding08),
-          DetailRow(label: 'Size', value: '${details.sizeBytes} bytes'),
-          DetailRow(label: 'Virtual Size', value: '${details.vsizeVbytes} vbytes'),
-          DetailRow(label: 'Weight', value: '${details.weightWu} WU'),
-
-          const SailSpacing(SailStyleValues.padding16),
-
-          // Fee Info
-          SailText.primary13('Fee'),
-          const SailSpacing(SailStyleValues.padding08),
-          DetailRow(label: 'Fee', value: feeText(transaction)),
-          DetailRow(label: 'Fee Rate', value: feeRateText(transaction)),
-
-          const SailSpacing(SailStyleValues.padding16),
-
-          // Totals
-          SailText.primary13('Totals'),
-          const SailSpacing(SailStyleValues.padding08),
-          DetailRow(label: 'Total Input', value: totalInputText(transaction)),
-          DetailRow(label: 'Total Output', value: formatter.formatSats(details.totalOutputSats.toInt())),
-        ],
       ),
     );
   }

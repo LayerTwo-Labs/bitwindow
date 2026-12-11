@@ -110,7 +110,6 @@ class _UtxoSelectorPanel extends StatelessWidget {
                         ];
                       },
                       rowCount: model.walletUtxos.length,
-                      drawGrid: true,
                       rowHasMenu: (_) => false,
                       rowBackgroundColor: (index) => model.selectedUtxos.contains(model.walletUtxos[index].outpoint)
                           ? theme.colors.formField

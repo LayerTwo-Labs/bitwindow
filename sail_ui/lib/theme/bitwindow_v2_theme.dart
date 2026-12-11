@@ -45,8 +45,6 @@ BoxDecoration bitwindowV2Panel(SailColor colors) => BoxDecoration(
   border: Border.all(color: colors.border, width: 1.0),
 );
 
-BoxDecoration bitwindowV2TitleBar(SailColor colors) => BoxDecoration(color: colors.backgroundSecondary);
-
 SailColor bitwindowV2LightTheme(Color accent) => SailColor(
   background: _lCanvas,
   backgroundSecondary: _lSurface,
@@ -152,14 +150,9 @@ const SailChrome bitwindowV2Chrome = SailChrome(
   radius: BorderRadius.all(Radius.circular(6)),
   radiusSmall: BorderRadius.all(Radius.circular(4)),
   radiusLarge: BorderRadius.all(Radius.circular(8)),
-  bevel: null,
   fontFamily: null,
   sansFamily: SailFonts.specialGothic,
   sansName: 'Special Gothic',
   tableFontFeatures: [FontFeature.tabularFigures()],
-  buttonsRaised: false,
-  fieldsSunken: false,
   panel: bitwindowV2Panel,
-  titleBar: bitwindowV2TitleBar,
-  flatControls: true,
 );

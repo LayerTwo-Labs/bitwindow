@@ -1311,11 +1311,7 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
     final theme = SailTheme.of(context);
     return Dialog(
       backgroundColor: theme.colors.background,
-      shape: SailSheetScope.of(context)
-          ? null
-          : RoundedRectangleBorder(
-              borderRadius: theme.isBitwindowV2 ? theme.chrome.radiusLarge : BorderRadius.circular(12),
-            ),
+      shape: SailSheetScope.of(context) ? null : RoundedRectangleBorder(borderRadius: theme.chrome.radiusLarge),
       child: Container(
         constraints: const BoxConstraints(maxWidth: 400),
         padding: const EdgeInsets.all(24),

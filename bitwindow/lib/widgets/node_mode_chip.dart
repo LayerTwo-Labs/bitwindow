@@ -341,7 +341,6 @@ class _NodeModePopoverState extends State<NodeModePopover> {
 
   Widget _dataDirPage(BuildContext context) {
     final theme = SailTheme.of(context);
-    final v2 = theme.isBitwindowV2;
     final chosen = _dataDir.selectedPath;
     return SailColumn(
       spacing: SailStyleValues.padding12,
@@ -350,22 +349,11 @@ class _NodeModePopoverState extends State<NodeModePopover> {
       children: [
         Row(
           children: [
-            if (v2)
-              SailIconBoxButton(
-                icon: SailSVGAsset.chevronLeft,
-                tooltip: 'Back',
-                onPressed: _switching ? null : () async => setState(() => _onDataDirPage = false),
-              )
-            else
-              SailButton(
-                variant: ButtonVariant.icon,
-                icon: SailSVGAsset.chevronLeft,
-                iconHeight: 14,
-                iconWidth: 14,
-                small: true,
-                disabled: _switching,
-                onPressed: () async => setState(() => _onDataDirPage = false),
-              ),
+            SailIconBoxButton(
+              icon: SailSVGAsset.chevronLeft,
+              tooltip: 'Back',
+              onPressed: _switching ? null : () async => setState(() => _onDataDirPage = false),
+            ),
             const SizedBox(width: 8),
             Expanded(child: SailText.primary15('Configure Data Directory', bold: true)),
           ],
@@ -374,39 +362,17 @@ class _NodeModePopoverState extends State<NodeModePopover> {
           '${_conf.network.toDisplayName()} requires a data directory to store blockchain data.\n'
           'This will require significant disk space (700GB+ for mainnet).',
         ),
-        if (v2)
-          DataDirField(
-            path: chosen,
-            browse: SailButton(
-              label: 'Browse',
-              variant: ButtonVariant.ghost,
-              small: true,
-              loading: _dataDir.selecting,
-              disabled: _switching,
-              onPressed: _dataDir.browse,
-            ),
-          )
-        else
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              border: Border.all(color: theme.colors.border),
-              borderRadius: context.sailTheme.chrome.radiusSmall,
-            ),
-            child: Row(
-              children: [
-                Expanded(child: SailText.secondary13(chosen ?? 'No directory selected')),
-                const SizedBox(width: 16),
-                SailButton(
-                  label: 'Browse',
-                  variant: chosen == null ? ButtonVariant.primary : ButtonVariant.secondary,
-                  loading: _dataDir.selecting,
-                  disabled: _switching,
-                  onPressed: _dataDir.browse,
-                ),
-              ],
-            ),
+        DataDirField(
+          path: chosen,
+          browse: SailButton(
+            label: 'Browse',
+            variant: ButtonVariant.ghost,
+            small: true,
+            loading: _dataDir.selecting,
+            disabled: _switching,
+            onPressed: _dataDir.browse,
           ),
+        ),
         if (_dataDir.error != null) SailText.secondary12(_dataDir.error!, color: theme.colors.error),
         if (_error != null) SailText.secondary12(_error!, color: theme.colors.error),
         _NodeModePrimary(
@@ -422,7 +388,7 @@ class _NodeModePopoverState extends State<NodeModePopover> {
   }
 }
 
-/// The one button of a page: full width in v2, at the right otherwise.
+/// The one button of a page, full width.
 class _NodeModePrimary extends StatelessWidget {
   final SailButton button;
 
@@ -430,10 +396,7 @@ class _NodeModePrimary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (SailTheme.of(context).isBitwindowV2) {
-      return SizedBox(width: double.infinity, child: button);
-    }
-    return Row(mainAxisAlignment: MainAxisAlignment.end, children: [button]);
+    return SizedBox(width: double.infinity, child: button);
   }
 }
 
@@ -454,51 +417,28 @@ class NodeModeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    if (theme.isBitwindowV2) {
-      return GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(13),
-          decoration: BoxDecoration(
-            color: theme.colors.formField,
-            border: Border.all(color: selected ? theme.colors.primary : theme.colors.border),
-            borderRadius: theme.chrome.radius,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  _RadioDot(selected: selected),
-                  const SizedBox(width: 8),
-                  Flexible(child: SailText.primary15(label, bold: true)),
-                ],
-              ),
-              const SizedBox(height: 4),
-              SailText.secondary13(description),
-            ],
-          ),
-        ),
-      );
-    }
-
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(SailStyleValues.padding16),
+        padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
-          color: theme.colors.backgroundSecondary,
-          border: Border.all(color: selected ? theme.colors.primary : theme.colors.divider),
-          borderRadius: context.sailTheme.chrome.radius,
+          color: theme.colors.formField,
+          border: Border.all(color: selected ? theme.colors.primary : theme.colors.border),
+          borderRadius: theme.chrome.radius,
         ),
-        child: SailColumn(
-          spacing: SailStyleValues.padding04,
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            SailText.primary15(label),
+            Row(
+              children: [
+                _RadioDot(selected: selected),
+                const SizedBox(width: 8),
+                Flexible(child: SailText.primary15(label, bold: true)),
+              ],
+            ),
+            const SizedBox(height: 4),
             SailText.secondary13(description),
           ],
         ),

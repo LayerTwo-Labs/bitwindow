@@ -8,7 +8,6 @@ class InlineTabBar extends StatefulWidget {
   final int? selectedIndex;
   final void Function(int)? onTabChanged;
   final Widget? endWidget;
-  final bool secondary;
 
   /// Sits at the left of the tab strip and moves the strip to the right, as in a card head.
   final Widget? leading;
@@ -20,7 +19,6 @@ class InlineTabBar extends StatefulWidget {
     this.selectedIndex,
     this.onTabChanged,
     this.endWidget,
-    this.secondary = false,
     this.leading,
   });
 
@@ -122,7 +120,6 @@ class InlineTabBarState extends State<InlineTabBar> {
           isSelected: isSelected,
           icon: tab.icon,
           onIconTap: tab.onIconTap,
-          secondary: widget.secondary,
           folder: folder,
           onTap: () => controller.isOpen ? controller.close() : controller.open(),
           withDropdown: true,
@@ -135,7 +132,6 @@ class InlineTabBarState extends State<InlineTabBar> {
       isSelected: isSelected,
       icon: tab.icon,
       onIconTap: tab.onIconTap,
-      secondary: widget.secondary,
       onLabelChanged: tab.onLabelChanged,
       leading: tab.leading,
       folder: folder,
@@ -152,7 +148,6 @@ class InlineTabBarState extends State<InlineTabBar> {
     if (theme.chrome.folderTabs) {
       return _folder(context, theme);
     }
-    final v2 = theme.isBitwindowV2;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -170,13 +165,9 @@ class InlineTabBarState extends State<InlineTabBar> {
             ],
             Flexible(
               child: Container(
-                padding: v2 ? const EdgeInsets.all(3) : const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
+                padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
-                  color: v2
-                      ? theme.colors.formField
-                      : widget.secondary
-                      ? context.sailTheme.colors.background
-                      : context.sailTheme.colors.backgroundSecondary,
+                  color: theme.colors.formField,
                   borderRadius: theme.chrome.radius,
                 ),
                 child: SingleChildScrollView(
@@ -191,9 +182,7 @@ class InlineTabBarState extends State<InlineTabBar> {
             if (widget.endWidget != null) widget.endWidget!,
           ],
         ),
-        SizedBox(
-          height: v2 ? SailStyleValues.padding12 : SailStyleValues.padding16,
-        ),
+        const SizedBox(height: SailStyleValues.padding12),
         Expanded(child: _selectedChild()),
       ],
     );
@@ -298,7 +287,7 @@ class _FolderFrame extends StatelessWidget {
                 right: 0,
                 bottom: _folderOverlap,
                 height: edge.width,
-                child: ColoredBox(color: edge.light),
+                child: ColoredBox(color: edge.line),
               ),
               LayoutBuilder(
                 builder: (context, constraints) => Row(
@@ -348,9 +337,9 @@ class _FolderFrame extends StatelessWidget {
             decoration: BoxDecoration(
               color: edge.pane,
               border: Border(
-                left: BorderSide(color: edge.light, width: edge.width),
-                right: BorderSide(color: edge.dark, width: edge.width),
-                bottom: BorderSide(color: edge.dark, width: edge.width),
+                left: BorderSide(color: edge.line, width: edge.width),
+                right: BorderSide(color: edge.line, width: edge.width),
+                bottom: BorderSide(color: edge.line, width: edge.width),
               ),
             ),
             child: _FolderPane(child: child),
@@ -453,8 +442,7 @@ class _ScrollArrow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final edge = _FolderEdge.of(theme);
-    final light = BorderSide(color: edge.light, width: edge.width);
-    final dark = BorderSide(color: edge.dark, width: edge.width);
+    final side = BorderSide(color: edge.line, width: edge.width);
     return MouseRegion(
       cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
       child: GestureDetector(
@@ -464,7 +452,7 @@ class _ScrollArrow extends StatelessWidget {
           height: 18,
           decoration: BoxDecoration(
             color: edge.tab,
-            border: Border(top: light, left: light, right: dark, bottom: dark),
+            border: Border.fromBorderSide(side),
           ),
           alignment: Alignment.center,
           child: SailSVG.fromAsset(
@@ -520,16 +508,14 @@ const double _folderOverlap = 1;
 
 /// Colours and line width of a folder tab and its pane.
 class _FolderEdge {
-  final Color light;
-  final Color dark;
+  final Color line;
   final double width;
   final Color pane;
   final Color tab;
   final Color hover;
 
   const _FolderEdge({
-    required this.light,
-    required this.dark,
+    required this.line,
     required this.width,
     required this.pane,
     required this.tab,
@@ -538,20 +524,8 @@ class _FolderEdge {
 
   factory _FolderEdge.of(SailThemeData theme) {
     final colors = theme.colors;
-    final bevel = theme.chrome.bevel;
-    if (bevel != null) {
-      return _FolderEdge(
-        light: bevel.light,
-        dark: bevel.dark,
-        width: bevel.width,
-        pane: colors.background,
-        tab: colors.background,
-        hover: colors.background,
-      );
-    }
     return _FolderEdge(
-      light: colors.border,
-      dark: colors.border,
+      line: colors.border,
       width: 1,
       pane: colors.backgroundSecondary,
       tab: Color.lerp(colors.background, colors.border, 0.2)!,
@@ -568,7 +542,6 @@ class SailTabItem extends StatelessWidget {
   final VoidCallback? onIconTap;
   final bool isSelected;
   final bool withDropdown;
-  final bool secondary;
   final ValueChanged<String>? onLabelChanged;
   final Widget? leading;
   final Widget? trailing;
@@ -584,7 +557,6 @@ class SailTabItem extends StatelessWidget {
     this.icon,
     this.onIconTap,
     this.withDropdown = false,
-    this.secondary = false,
     this.onLabelChanged,
     this.leading,
     this.trailing,
@@ -593,7 +565,6 @@ class SailTabItem extends StatelessWidget {
 
   Widget _content(BuildContext context, Color labelColor, {required bool bold}) {
     final theme = SailTheme.of(context);
-    final v2 = theme.isBitwindowV2;
     final inFolder = folder != null;
     final textScaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 2);
     // Set in full, so the rename field and the plain label lay out the same.
@@ -636,7 +607,7 @@ class SailTabItem extends StatelessWidget {
             strutStyle: StrutStyle.fromTextStyle(folderStyle, forceStrutHeight: true),
             style: folderStyle,
           )
-        else if (v2)
+        else
           Text(
             label,
             maxLines: 1,
@@ -647,9 +618,7 @@ class SailTabItem extends StatelessWidget {
               fontWeight: bold && isSelected ? FontWeight.w600 : null,
               fontFamily: theme.chrome.textFamily(),
             ),
-          )
-        else
-          SailText.primary13(label, color: labelColor, bold: false),
+          ),
         if (trailing != null) ...[
           const SizedBox(width: SailStyleValues.padding08),
           trailing!,
@@ -675,46 +644,23 @@ class SailTabItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final v2 = theme.isBitwindowV2;
-    final labelColor = v2 || folder != null
-        ? (isSelected ? theme.colors.text : theme.colors.textSecondary)
-        : isSelected
-        ? context.sailTheme.colors.activeNavText
-        : context.sailTheme.colors.inactiveSubNavText;
+    final labelColor = isSelected ? theme.colors.text : theme.colors.textSecondary;
     if (folder != null) {
       return _FolderTab(item: this, content: _content(context, labelColor, bold: false));
     }
     return InkWell(
       onTap: onTap,
-      borderRadius: v2 ? theme.chrome.radiusSmall : null,
+      borderRadius: theme.chrome.radiusSmall,
       child: Container(
-        padding: EdgeInsets.symmetric(
-          vertical: v2 ? 6 : SailStyleValues.padding04,
+        padding: const EdgeInsets.symmetric(
+          vertical: 6,
           horizontal: SailStyleValues.padding12,
         ),
-        decoration: v2
-            ? BoxDecoration(
-                color: isSelected ? theme.colors.backgroundSecondary : Colors.transparent,
-                borderRadius: theme.chrome.radiusSmall,
-              )
-            : theme.chrome.terminalStyle
-            ? BoxDecoration(
-                color: Colors.transparent,
-                borderRadius: theme.chrome.radiusSmall,
-                border: Border(
-                  bottom: BorderSide(
-                    color: isSelected ? context.sailTheme.colors.activeNavText : Colors.transparent,
-                    width: 2.0,
-                  ),
-                ),
-              )
-            : BoxDecoration(
-                color: isSelected
-                    ? (secondary ? context.sailTheme.colors.backgroundSecondary : context.sailTheme.colors.background)
-                    : Colors.transparent,
-                borderRadius: theme.chrome.radius,
-              ),
-        child: _content(context, labelColor, bold: v2),
+        decoration: BoxDecoration(
+          color: isSelected ? theme.colors.backgroundSecondary : Colors.transparent,
+          borderRadius: theme.chrome.radiusSmall,
+        ),
+        child: _content(context, labelColor, bold: true),
       ),
     );
   }
@@ -743,7 +689,6 @@ class _FolderTabState extends State<_FolderTab> {
     final edge = _FolderEdge.of(theme);
     final selected = widget.item.isSelected;
     final edges = widget.item.folder!;
-    final bevelled = theme.chrome.beveled;
     final w = edge.width;
     final sink = w + _folderOverlap;
 
@@ -768,12 +713,10 @@ class _FolderTabState extends State<_FolderTab> {
                   : _hovered
                   ? edge.hover
                   : edge.tab,
-              light: edge.light,
-              dark: edge.dark,
+              line: edge.line,
               width: w,
-              left: edges.left || bevelled,
-              right: edges.right || bevelled,
-              foot: selected && bevelled ? sink : 0,
+              left: edges.left,
+              right: edges.right,
             ),
             child: Padding(
               // The selected label sits 1px higher than the others.
@@ -798,50 +741,38 @@ class _FolderTabState extends State<_FolderTab> {
 /// Fills a folder tab and draws its top and side edges.
 class _FolderTabPainter extends CustomPainter {
   final Color fill;
-  final Color light;
-  final Color dark;
+  final Color line;
   final double width;
   final bool left;
   final bool right;
 
-  /// Height at the bottom where the right edge gives way to the pane's top line.
-  final double foot;
-
   const _FolderTabPainter({
     required this.fill,
-    required this.light,
-    required this.dark,
+    required this.line,
     required this.width,
     required this.left,
     required this.right,
-    this.foot = 0,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = fill);
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, width), Paint()..color = light);
+    final paint = Paint()..color = line;
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, width), paint);
     if (left) {
-      canvas.drawRect(Rect.fromLTWH(0, 0, width, size.height), Paint()..color = light);
+      canvas.drawRect(Rect.fromLTWH(0, 0, width, size.height), paint);
     }
     if (right) {
-      final x = size.width - width;
-      canvas.drawRect(Rect.fromLTWH(x, 0, width, size.height - foot), Paint()..color = dark);
-      if (foot > 0) {
-        canvas.drawRect(Rect.fromLTWH(x, size.height - foot, width, width), Paint()..color = light);
-      }
+      canvas.drawRect(
+        Rect.fromLTWH(size.width - width, 0, width, size.height),
+        paint,
+      );
     }
   }
 
   @override
   bool shouldRepaint(_FolderTabPainter old) =>
-      fill != old.fill ||
-      light != old.light ||
-      dark != old.dark ||
-      width != old.width ||
-      left != old.left ||
-      right != old.right ||
-      foot != old.foot;
+      fill != old.fill || line != old.line || width != old.width || left != old.left || right != old.right;
 }
 
 /// A dotted keyboard focus rectangle.

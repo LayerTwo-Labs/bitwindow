@@ -337,13 +337,11 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
     final showDataDir =
         _confProvider.network == BitcoinNetwork.BITCOIN_NETWORK_MAINNET ||
         _confProvider.network == BitcoinNetwork.BITCOIN_NETWORK_ECASH ||
         _confProvider.detectedDataDir != null;
     final canEditDataDir = !_confProvider.hasPrivateBitcoinConf;
-    final v2 = theme.isBitwindowV2;
 
     return SailSettingsBody(
       children: [
@@ -393,68 +391,33 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
                 description: canEditDataDir
                     ? 'Where Bitcoin Core writes chain data (2.5TB+ on mainnet)'
                     : 'Your own bitcoin.conf file controls the data directory',
-                trailing: canEditDataDir && !v2
-                    ? SailRow(
-                        spacing: SailStyleValues.padding08,
-                        children: [
-                          SailButton(
-                            label: 'Browse',
-                            small: true,
-                            variant: ButtonVariant.secondary,
-                            loading: _isSelectingDataDir,
-                            onPressed: () async => await _selectDataDirectory(),
-                          ),
-                          if (_confProvider.detectedDataDir != null)
-                            SailButton(
-                              label: 'Clear',
-                              small: true,
-                              variant: ButtonVariant.ghost,
-                              onPressed: () async => await _clearDataDir(),
-                            ),
-                        ],
-                      )
-                    : null,
                 child: _withError(
-                  v2
-                      ? Row(
-                          children: [
-                            Expanded(child: DataDirField(path: _confProvider.detectedDataDir ?? 'Default directory')),
-                            if (canEditDataDir) ...[
-                              const SizedBox(width: 8),
-                              SailButton(
-                                label: 'Browse',
-                                variant: ButtonVariant.secondary,
-                                loading: _isSelectingDataDir,
-                                onPressed: () async => await _selectDataDirectory(),
-                              ),
-                              if (_confProvider.detectedDataDir != null) ...[
-                                const SizedBox(width: 8),
-                                SailRowMenuButton(
-                                  size: 36,
-                                  items: () => [
-                                    SailMenuItem(
-                                      onSelected: () => unawaited(_clearDataDir()),
-                                      child: SailText.primary13('Clear'),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ],
-                        )
-                      : Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: SailStyleValues.padding08,
-                            vertical: SailStyleValues.padding04,
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: theme.colors.border),
-                            borderRadius: theme.chrome.radiusSmall,
-                            color: theme.colors.backgroundSecondary,
-                          ),
-                          child: SailText.secondary12(_confProvider.detectedDataDir ?? 'Default directory'),
+                  Row(
+                    children: [
+                      Expanded(child: DataDirField(path: _confProvider.detectedDataDir ?? 'Default directory')),
+                      if (canEditDataDir) ...[
+                        const SizedBox(width: 8),
+                        SailButton(
+                          label: 'Browse',
+                          variant: ButtonVariant.secondary,
+                          loading: _isSelectingDataDir,
+                          onPressed: () async => await _selectDataDirectory(),
                         ),
+                        if (_confProvider.detectedDataDir != null) ...[
+                          const SizedBox(width: 8),
+                          SailRowMenuButton(
+                            size: 36,
+                            items: () => [
+                              SailMenuItem(
+                                onSelected: () => unawaited(_clearDataDir()),
+                                child: SailText.primary13('Clear'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ],
+                  ),
                   _dataDirError,
                 ),
               ),

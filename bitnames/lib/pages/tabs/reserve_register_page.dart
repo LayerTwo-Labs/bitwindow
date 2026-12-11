@@ -205,7 +205,6 @@ class _BitnamesTable extends StatelessWidget {
           ];
         },
         rowCount: entries.length,
-        drawGrid: true,
       ),
     );
   }

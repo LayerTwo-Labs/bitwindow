@@ -26,7 +26,6 @@ Widget _table({bool fill = false, bool shrink = false, double width = 360, Strin
                 const SailTableCell(value: '-0.2500,0000', width: 95),
               ],
               rowCount: 1,
-              drawGrid: false,
             ),
           ),
         ),

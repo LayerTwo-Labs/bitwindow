@@ -15,7 +15,7 @@ class SailAppBar {
       elevation: 0,
       backgroundColor: colors.background,
       // The v2 icon grey is too faint for the back button, the only control in the bar.
-      foregroundColor: theme.isBitwindowV2 ? colors.text : colors.icon,
+      foregroundColor: colors.text,
       centerTitle: false,
       title: title,
       leading:

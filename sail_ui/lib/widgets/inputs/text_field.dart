@@ -86,26 +86,15 @@ class SailTextField extends StatelessWidget {
     final theme = SailTheme.of(context);
     final textSize = size == TextFieldSize.regular ? 13.0 : 10.0;
 
-    final terminal = theme.chrome.terminalStyle;
-    final borderRadius = terminal ? theme.chrome.radiusSmall : theme.chrome.radius;
+    final borderRadius = theme.chrome.radius;
     final error = errorText != null;
-    final restingBorderColor = error
-        ? theme.colors.error
-        : terminal
-        ? theme.colors.outlineButtonBorder
-        : theme.colors.border;
-    final focusedBorderColor = error
-        ? theme.colors.error
-        : terminal
-        ? theme.colors.primary
-        : theme.colors.text;
-    final hintColor = terminal ? theme.colors.textHint : theme.colors.inactiveNavText;
-    final fillColor = theme.chrome.fieldsSunken || theme.isBitwindowV2
-        ? theme.colors.formField
-        : theme.colors.background;
+    final restingBorderColor = error ? theme.colors.error : theme.colors.border;
+    final focusedBorderColor = error ? theme.colors.error : theme.colors.text;
+    final hintColor = theme.colors.inactiveNavText;
+    final fillColor = theme.colors.formField;
     // The box draws the border, the fill and the suffix, so the TextField draws none of them.
     final boxed = bottomWidget != null || alignSuffixTop;
-    final heightFloor = theme.isBitwindowV2 && size == TextFieldSize.regular;
+    final heightFloor = size == TextFieldSize.regular;
     // With a height floor the floor sets the height, so the text centers in it.
     final padding = EdgeInsets.symmetric(vertical: heightFloor && !boxed ? 8 : 11.5, horizontal: 12);
 
