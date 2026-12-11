@@ -1,7 +1,6 @@
 import 'package:truthcoin/widgets/market_stat_tile.dart';
 import 'package:flutter/widgets.dart';
-import 'package:sail_ui/sail_ui.dart'
-    show SailButton, SailRowMenuButton, SailStatList, SailStatRow, SailStyleValues, SailTextField, SailTheme;
+import 'package:sail_ui/sail_ui.dart' show SailButton, SailRowMenuButton, SailStatList, SailStatRow, SailStyleValues;
 import 'package:truthcoin/widgets/v2_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -51,7 +50,7 @@ void main() {
     mockRpc = TestTruthcoinRPC();
     mockRpc.marketListResponse = TestData.sampleMarketList;
     mockRpc.marketPositionsResponse = TestData.sampleMarketPositions;
-    mockRpc.votecoinBalanceResponse = 0.25;
+    mockRpc.votecoinBalanceResponse = 250000;
     mockRpc.walletAddresses = ['tb1qfirst', 'tb1qsecond'];
     mockRpc.marketPositionsByAddress = {
       'tb1qfirst': positionsFor('tb1qfirst', 'market_001', 'Yes', 4820, 2600.0),
@@ -91,9 +90,7 @@ void main() {
       final refresh = tester.getCenter(find.text('Refresh'));
       final markets = tester.getCenter(find.text('Markets'));
       expect(markets.dy, closeTo(refresh.dy, 1));
-      final pnl = tester.widget<SailStatRow>(find.widgetWithText(SailStatRow, 'Profit and loss'));
-      final theme = SailTheme.of(tester.element(find.text('Portfolio')));
-      expect(pnl.valueColor, anyOf(theme.colors.success, theme.colors.error));
+      expect(find.widgetWithText(SailStatRow, 'Pays at most'), findsOneWidget);
     });
     testWidgets('the head card "…" holds Refresh and Markets; rows have no buttons', (tester) async {
       await tester.pumpSailPage(const PortfolioPage());
@@ -114,11 +111,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Portfolio value'), findsOneWidget);
-      expect(find.text('Profit and loss'), findsOneWidget);
+      expect(find.text('Pays at most'), findsOneWidget);
       expect(find.text('Open positions'), findsWidgets);
-      expect(find.text('Votecoin'), findsOneWidget);
-      // Two addresses each report a quarter of the Votecoin.
-      expect(find.text('0.5'), findsOneWidget);
+      expect(find.text('Your markets'), findsWidgets);
+      // Votecoin lives on the voting page.
+      expect(find.text('Send Votecoin'), findsNothing);
+      expect(find.text('Profit and loss'), findsNothing);
     });
 
     testWidgets('lists the positions of every wallet address', (tester) async {
@@ -174,27 +172,6 @@ void main() {
       expect(find.text('You hold no share yet'), findsWidgets);
     });
 
-    test('a Votecoin failure stops the load and clears the totals', () async {
-      mockRpc.marketPositionsByAddress = {
-        'tb1qfirst': positionsFor('tb1qfirst', 'market_001', 'Yes', 4820, 2600.0),
-        'tb1qsecond': positionsFor('tb1qsecond', 'market_002', 'Republican', 1200, 900.0),
-      };
-
-      final model = PortfolioViewModel();
-      await model.load();
-      expect(model.totalValueSats, 6020);
-
-      mockRpc.shouldThrowOnVotecoinBalance = true;
-      await model.load();
-
-      expect(model.loadError, contains('Votecoin'));
-      expect(model.totalValueSats, 0);
-      expect(model.votecoinBalance, 0);
-
-      mockRpc.shouldThrowOnVotecoinBalance = false;
-      model.dispose();
-    });
-
     test('an address read failure clears the old snapshot', () async {
       mockRpc.marketPositionsByAddress = {
         'tb1qfirst': positionsFor('tb1qfirst', 'market_001', 'Yes', 4820, 2600.0),
@@ -212,7 +189,6 @@ void main() {
       expect(model.addresses, isEmpty);
       expect(model.positions, isEmpty);
       expect(model.totalValueSats, 0);
-      expect(model.votecoinBalance, 0);
 
       mockRpc.shouldThrowOnWalletAddresses = false;
       model.dispose();
@@ -234,39 +210,6 @@ void main() {
       model.dispose();
     });
 
-    testWidgets('Send Votecoin shows the fee rate, not a fee field', (tester) async {
-      await tester.pumpSailPage(const PortfolioPage());
-      await tester.pumpAndSettle();
-
-      expect(find.text('Network fee'), findsOneWidget);
-      expect(find.text('1 sat/byte'), findsOneWidget);
-      expect(find.byType(SailTextField), findsNWidgets(2));
-    });
-
-    testWidgets('Send Votecoin sends a decimal amount and no fee', (tester) async {
-      await tester.pumpSailPage(const PortfolioPage());
-      await tester.pumpAndSettle();
-      expect(find.text('Send Votecoin'), findsWidgets);
-
-      final model = PortfolioViewModel();
-      model.votecoinDestController.text = ' tb1qdest ';
-      model.votecoinAmountController.text = '0.005';
-      expect(model.canSendVotecoin, true);
-
-      await model.sendVotecoin(tester.element(find.byType(PortfolioPage)));
-      await tester.pumpAndSettle();
-
-      expect(mockRpc.lastVotecoinDest, 'tb1qdest');
-      expect(mockRpc.lastVotecoinAmount, 0.005);
-      expect(mockRpc.lastVotecoinFeeRate, isNull);
-      expect(model.sendError, isNull);
-      expect(model.votecoinAmountController.text, isEmpty);
-
-      model.dispose();
-      // The success toast closes on a timer.
-      await tester.pump(const Duration(seconds: 10));
-    });
-
     test('the totals add up every address', () async {
       mockRpc.marketPositionsByAddress = {
         'tb1qfirst': positionsFor('tb1qfirst', 'market_001', 'Yes', 4820, 2600.0),
@@ -279,10 +222,9 @@ void main() {
       expect(model.addresses, ['tb1qfirst', 'tb1qsecond']);
       expect(model.positions.length, 2);
       expect(model.totalValueSats, 6020);
-      expect(model.totalCostBasisSats, 3500);
-      expect(model.totalProfitSats, 2520);
+      // One share pays one sat, and the two positions sit in different markets.
+      expect(model.maxPayoutSats, 6020);
       expect(model.activeMarkets, 2);
-      expect(model.votecoinBalance, 0.5);
 
       model.dispose();
     });

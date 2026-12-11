@@ -9,14 +9,16 @@ import 'package:truthcoin/routing/open_market.dart';
 import 'package:truthcoin/models/address_position.dart';
 import 'package:truthcoin/models/voting.dart';
 import 'package:truthcoin/providers/market_provider.dart';
-import 'package:truthcoin/providers/voting_provider.dart';
 import 'package:truthcoin/truthcoin_module.dart';
 import 'package:truthcoin/routing/router.dart';
+import 'package:intl/intl.dart' show NumberFormat;
+import 'package:truthcoin/widgets/import_key_dialog.dart';
 import 'package:truthcoin/widgets/market_card.dart';
 import 'package:truthcoin/widgets/market_stat_tile.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
 
-const double _sideWidth = 380;
+/// From this width the two tables sit side by side.
+const double _sideBySideWidth = 1300;
 
 @RoutePage()
 class PortfolioPage extends StatelessWidget {
@@ -40,7 +42,6 @@ class PortfolioPage extends StatelessWidget {
                       if (phone) ...[_PhoneHeader(model: model), _StatTiles(model: model)] else _Header(model: model),
                       SizedBox(height: 360, child: _PositionsCard(model: model)),
                       SizedBox(height: 300, child: _YourMarketsCard(model: model)),
-                      _SendVotecoinCard(model: model),
                     ],
                   ),
                 );
@@ -51,24 +52,13 @@ class PortfolioPage extends StatelessWidget {
                   _Header(model: model),
                   const SizedBox(height: SailStyleValues.padding12),
                   Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Flex(
+                      direction: constraints.maxWidth >= _sideBySideWidth ? Axis.horizontal : Axis.vertical,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: SailStyleValues.padding12,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(child: _PositionsCard(model: model)),
-                              const SizedBox(height: SailStyleValues.padding12),
-                              Expanded(child: _YourMarketsCard(model: model)),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: SailStyleValues.padding12),
-                        SizedBox(
-                          width: _sideWidth,
-                          child: _SendVotecoinCard(model: model),
-                        ),
+                        Expanded(flex: 3, child: _PositionsCard(model: model)),
+                        Expanded(flex: 2, child: _YourMarketsCard(model: model)),
                       ],
                     ),
                   ),
@@ -90,7 +80,6 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
     final formatter = GetIt.I.get<FormatterProvider>();
 
     return ListenableBuilder(
@@ -107,21 +96,25 @@ class _Header extends StatelessWidget {
             caption: 'value of every open share',
           ),
           HeadStat(
-            label: 'Profit and loss',
-            value: '${model.totalProfitSats >= 0 ? '+' : ''}${model.profitPercent.toStringAsFixed(1)}%',
-            caption: 'cost ${formatter.formatSats(model.totalCostBasisSats)}',
-            valueColor: model.hasProfit ? theme.colors.success : theme.colors.error,
-          ),
-          HeadStat(
             label: 'Open positions',
             value: '${model.positions.length}',
             caption: 'across ${model.activeMarkets} markets',
           ),
-          HeadStat(label: 'Votecoin', value: '${model.votecoinBalance}', caption: 'weight of your oracle vote'),
+          HeadStat(
+            label: 'Pays at most',
+            value: formatter.formatSats(model.maxPayoutSats),
+            caption: 'if your best outcome wins in each market',
+          ),
+          HeadStat(
+            label: 'Your markets',
+            value: '${model.yourMarkets.length}',
+            caption: 'markets that you created',
+          ),
         ],
         menuItems: () => [
           menuItem('Refresh', () => unawaited(model.load())),
           menuItem('Markets', () => model.openMarkets(context)),
+          menuItem('Import private key', () => unawaited(model.importKey(context))),
         ],
       ),
     );
@@ -181,7 +174,6 @@ class _StatTiles extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
     final formatter = GetIt.I.get<FormatterProvider>();
 
     return ListenableBuilder(
@@ -194,17 +186,20 @@ class _StatTiles extends StatelessWidget {
             caption: 'value of every open share',
           ),
           MarketStatTile(
-            label: 'Profit and loss',
-            value: '${model.totalProfitSats >= 0 ? '+' : ''}${model.profitPercent.toStringAsFixed(1)}%',
-            caption: 'cost ${formatter.formatSats(model.totalCostBasisSats)}',
-            valueColor: model.hasProfit ? theme.colors.success : theme.colors.error,
-          ),
-          MarketStatTile(
             label: 'Open positions',
             value: '${model.positions.length}',
             caption: 'across ${model.activeMarkets} markets',
           ),
-          MarketStatTile(label: 'Votecoin', value: '${model.votecoinBalance}', caption: 'weight of your oracle vote'),
+          MarketStatTile(
+            label: 'Pays at most',
+            value: formatter.formatSats(model.maxPayoutSats),
+            caption: 'if your best outcome wins in each market',
+          ),
+          MarketStatTile(
+            label: 'Your markets',
+            value: '${model.yourMarkets.length}',
+            caption: 'markets that you created',
+          ),
         ],
       ),
     );
@@ -218,7 +213,6 @@ class _PositionsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
     final formatter = GetIt.I.get<FormatterProvider>();
 
     if (model.isLoading && model.positions.isEmpty) {
@@ -276,13 +270,18 @@ class _PositionsCard extends StatelessWidget {
           headerBuilder: (context) => const [
             SailTableHeaderCell(name: 'Market'),
             SailTableHeaderCell(name: 'Outcome'),
-            SailTableHeaderCell(name: 'Address'),
             SailTableHeaderCell(name: 'Shares'),
-            SailTableHeaderCell(name: 'Average price'),
             SailTableHeaderCell(name: 'Price'),
             SailTableHeaderCell(name: 'Value'),
-            SailTableHeaderCell(name: 'Profit'),
+            SailTableHeaderCell(name: 'Pays if it wins'),
+            SailTableHeaderCell(name: 'Address'),
           ],
+          onDoubleTap: (rowId) {
+            final holder = model.positions.firstWhere(
+              (h) => '${h.address}-${h.position.marketId}-${h.position.outcomeIndex}' == rowId,
+            );
+            unawaited(model.openMarket(holder.position.marketId, holder.position.outcomeIndex));
+          },
           contextMenuItems: (rowId) {
             final holder = model.positions.firstWhere(
               (h) => '${h.address}-${h.position.marketId}-${h.position.outcomeIndex}' == rowId,
@@ -299,17 +298,12 @@ class _PositionsCard extends StatelessWidget {
             final position = holder.position;
             return [
               SailTableCell(value: model.marketTitle(position.marketId)),
-              SailTableCell(value: position.outcomeName),
-              SailTableCell(value: model.shortAddress(holder.address), monospace: true),
-              SailTableCell(value: '${position.shares}', monospace: true),
-              SailTableCell(value: formatChance(position.avgPurchasePrice), monospace: true),
+              SailTableCell(value: model.outcomeLabel(position)),
+              SailTableCell(value: formatShares(position.shares), monospace: true),
               SailTableCell(value: formatChance(position.currentPrice), monospace: true),
               SailTableCell(value: formatter.formatSats(position.currentValueSats), monospace: true),
-              SailTableCell(
-                value: position.pnlDisplay,
-                monospace: true,
-                textColor: position.isProfit ? theme.colors.success : theme.colors.error,
-              ),
+              SailTableCell(value: formatter.formatSats(position.shares), monospace: true),
+              SailTableCell(value: model.shortAddress(holder.address), monospace: true),
             ];
           },
           rowCount: model.positions.length,
@@ -346,6 +340,7 @@ class _YourMarketsCard extends StatelessWidget {
               SailTableHeaderCell(name: 'Volume'),
               SailTableHeaderCell(name: 'Liquidity'),
             ],
+            onDoubleTap: (id) => unawaited(model.openMarket(id, null)),
             contextMenuItems: (id) => [menuItem('Open', () => unawaited(model.openMarket(id, null)))],
             rowBuilder: (context, row, selected) {
               final market = markets[row];
@@ -371,73 +366,26 @@ class _YourMarketsCard extends StatelessWidget {
   }
 }
 
-class _SendVotecoinCard extends StatelessWidget {
-  final PortfolioViewModel model;
-
-  const _SendVotecoinCard({required this.model});
-
-  @override
-  Widget build(BuildContext context) {
-    return SailCard(
-      title: 'Send Votecoin',
-      subtitle: 'Votecoin is your vote weight. You hold ${model.votecoinBalance} Votecoin.',
-      child: SailColumn(
-        spacing: SailStyleValues.padding12,
-        children: [
-          SailTextField(
-            controller: model.votecoinDestController,
-            label: 'To address',
-            hintText: 'Truthcoin address',
-            onChanged: (_) => model.onSendFormChanged(),
-          ),
-          SailTextField(
-            controller: model.votecoinAmountController,
-            label: 'Amount (Votecoin)',
-            hintText: '0.005',
-            textFieldType: TextFieldType.bitcoin,
-            onChanged: (_) => model.onSendFormChanged(),
-          ),
-          SailDetailGroup(
-            fill: SailDetailFill.canvas,
-            children: [SailDetailLine(wrap: true, label: 'Network fee', value: model.networkFeeRate)],
-          ),
-          if (model.sendError != null) SailInlineError(model.sendError!),
-          SizedBox(
-            width: double.infinity,
-            child: SailButton(
-              plainLabel: true,
-              label: 'Send Votecoin',
-              loading: model.isSendingVotecoin,
-              disabled: !model.canSendVotecoin,
-              onPressed: () async => model.sendVotecoin(context),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+/// A share count with thousands separators: 19,446.
+String formatShares(int shares) => NumberFormat.decimalPattern('en_US').format(shares);
 
 class PortfolioViewModel extends BaseViewModel {
   final MarketProvider _marketProvider = GetIt.I.get<MarketProvider>();
-  final VotingProvider _votingProvider = GetIt.I.get<VotingProvider>();
   final TruthcoinRPC _rpc = GetIt.I.get<TruthcoinRPC>();
 
   List<String> addresses = [];
   List<AddressPosition> positions = [];
-  double votecoinBalance = 0;
   int totalValueSats = 0;
-  int totalCostBasisSats = 0;
-  int totalProfitSats = 0;
   int activeMarkets = 0;
   bool isLoading = false;
   String? loadError;
   String? marketsError;
 
-  final TextEditingController votecoinDestController = TextEditingController();
-  final TextEditingController votecoinAmountController = TextEditingController();
-  bool isSendingVotecoin = false;
-  String? sendError;
+  /// Opens the import form, and reads the wallet again after an import.
+  Future<void> importKey(BuildContext context) async {
+    final address = await showImportKeyDialog(context);
+    if (address != null) await load();
+  }
 
   /// Markets whose creator is one of the wallet addresses.
   List<MarketData> get yourMarkets => [
@@ -445,14 +393,6 @@ class PortfolioViewModel extends BaseViewModel {
       if (_marketProvider.marketDetails[summary.marketId] case final market?)
         if (addresses.contains(market.marketMaker)) market,
   ];
-
-  double get votecoinAmount => double.tryParse(votecoinAmountController.text) ?? 0;
-  String get networkFeeRate => '${_rpc.feeRateSatPerByte} sat/byte';
-
-  bool get canSendVotecoin => votecoinDestController.text.trim().isNotEmpty && votecoinAmount > 0;
-
-  double get profitPercent => totalCostBasisSats > 0 ? totalProfitSats / totalCostBasisSats * 100 : 0;
-  bool get hasProfit => totalProfitSats > 0;
 
   /// The first address stands for the wallet in the page header.
   String? get headlineAddress => addresses.isEmpty ? null : addresses.first;
@@ -464,6 +404,23 @@ class PortfolioViewModel extends BaseViewModel {
 
   void _onProviderChange() {
     notifyListeners();
+  }
+
+  /// The most the positions can pay: the largest stake of each market, as one share pays one sat.
+  int get maxPayoutSats {
+    final best = <String, Map<int, int>>{};
+    for (final holder in positions) {
+      final outcomes = best.putIfAbsent(holder.position.marketId, () => {});
+      outcomes[holder.position.outcomeIndex] = (outcomes[holder.position.outcomeIndex] ?? 0) + holder.position.shares;
+    }
+    return best.values.fold(0, (sum, outcomes) => sum + outcomes.values.reduce((a, b) => a > b ? a : b));
+  }
+
+  /// The answer the shares stand for, as the market page names it.
+  String outcomeLabel(SharePosition position) {
+    final outcomes = _marketProvider.marketDetails[position.marketId]?.outcomes ?? const <MarketOutcome>[];
+    final match = outcomes.where((outcome) => outcome.index == position.outcomeIndex);
+    return match.isEmpty ? position.outcomeName : match.first.label;
   }
 
   String marketTitle(String marketId) {
@@ -479,24 +436,16 @@ class PortfolioViewModel extends BaseViewModel {
 
   /// Reads every wallet address, because a position sits on one address only.
   Future<void> load() async {
+    // A refresh keeps what the page shows until the new read lands.
     isLoading = true;
     loadError = null;
     marketsError = null;
-    addresses = [];
-    positions = [];
-    totalValueSats = 0;
-    totalCostBasisSats = 0;
-    totalProfitSats = 0;
-    activeMarkets = 0;
-    votecoinBalance = 0;
     notifyListeners();
 
     try {
       addresses = await _rpc.getWalletAddresses();
     } catch (e) {
-      loadError = 'Failed to read the wallet addresses: $e';
-      isLoading = false;
-      notifyListeners();
+      _fail('Failed to read the wallet addresses: $e');
       return;
     }
 
@@ -508,9 +457,6 @@ class PortfolioViewModel extends BaseViewModel {
     final collected = <AddressPosition>[];
     final marketIds = <String>{};
     var value = 0;
-    var costBasis = 0;
-    var profit = 0;
-    var votecoin = 0.0;
 
     for (final address in addresses) {
       try {
@@ -521,71 +467,29 @@ class PortfolioViewModel extends BaseViewModel {
           marketIds.add(position.marketId);
         }
         value += holdings.totalValueSats;
-        costBasis += holdings.totalCostBasisSats;
-        profit += holdings.totalUnrealizedPnlSats;
       } catch (e) {
-        loadError = 'Failed to load the positions of $address: $e';
-        isLoading = false;
-        notifyListeners();
-        return;
-      }
-
-      try {
-        votecoin += await _votingProvider.getVotecoinBalance(address);
-      } catch (e) {
-        loadError = 'Failed to read the Votecoin of $address: $e';
-        isLoading = false;
-        notifyListeners();
+        _fail('Failed to load the positions of $address: $e');
         return;
       }
     }
 
-    positions = collected;
+    positions = collected..sort((a, b) => b.position.currentValueSats.compareTo(a.position.currentValueSats));
     activeMarkets = marketIds.length;
     totalValueSats = value;
-    totalCostBasisSats = costBasis;
-    totalProfitSats = profit;
-    votecoinBalance = votecoin;
 
     isLoading = false;
     notifyListeners();
   }
 
-  void onSendFormChanged() {
+  /// Ends a load on [message]. Old figures beside an error would mislead, so they go.
+  void _fail(String message) {
+    loadError = message;
+    addresses = [];
+    positions = [];
+    totalValueSats = 0;
+    activeMarkets = 0;
+    isLoading = false;
     notifyListeners();
-  }
-
-  Future<void> sendVotecoin(BuildContext context) async {
-    if (!canSendVotecoin) return;
-
-    isSendingVotecoin = true;
-    sendError = null;
-    notifyListeners();
-
-    final String txid;
-    try {
-      txid = await _rpc.transferVotecoin(
-        dest: votecoinDestController.text.trim(),
-        amount: votecoinAmount,
-      );
-    } catch (e) {
-      sendError = 'Failed to send Votecoin: $e';
-      isSendingVotecoin = false;
-      notifyListeners();
-      return;
-    }
-
-    isSendingVotecoin = false;
-    votecoinDestController.clear();
-    votecoinAmountController.clear();
-    if (context.mounted) {
-      showSailToast(
-        context,
-        'Votecoin sent: ${txid.length > 16 ? txid.substring(0, 16) : txid}',
-        variant: SailToastVariant.success,
-      );
-    }
-    await load();
   }
 
   void openMarkets(BuildContext context) {
@@ -601,8 +505,6 @@ class PortfolioViewModel extends BaseViewModel {
   @override
   void dispose() {
     _marketProvider.removeListener(_onProviderChange);
-    votecoinDestController.dispose();
-    votecoinAmountController.dispose();
     super.dispose();
   }
 }
