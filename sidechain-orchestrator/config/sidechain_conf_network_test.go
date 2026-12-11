@@ -374,14 +374,15 @@ func TestGetCliArgsGivesTruthcoinTheNetwork(t *testing.T) {
 	}
 }
 
-// Truthcoin gets 20-block voting periods on regtest only.
-func TestGetCliArgsGivesTruthcoinShortPeriodsOnRegtest(t *testing.T) {
-	const flag = "--decision-config-testing=20"
+// Truthcoin gets 20-block voting periods and the miner's votecoin on regtest only.
+func TestGetCliArgsGivesTruthcoinTestFlagsOnRegtest(t *testing.T) {
 	for network, want := range map[Network]bool{NetworkRegtest: true, NetworkSignet: false} {
 		m := sidechainConfFor(t, "truthcoin", network, map[string]string{"net-addr": "0.0.0.0:34013"})
 		args := m.GetCliArgs()
-		if got := slices.Contains(args, flag); got != want {
-			t.Errorf("%s: args = %v, holds %s = %v, want %v", network, args, flag, got, want)
+		for _, flag := range []string{"--decision-config-testing=20", "--genesis-reputation-to-miner"} {
+			if got := slices.Contains(args, flag); got != want {
+				t.Errorf("%s: args = %v, holds %s = %v, want %v", network, args, flag, got, want)
+			}
 		}
 		if want && !slices.Contains(args, "--network=regtest") {
 			t.Errorf("args = %v, want --network=regtest", args)
