@@ -74,6 +74,9 @@ abstract class RegtestScriptsBackend {
   Future<void> startNode(RegtestChain chain);
   Future<void> stopAutoBmm(RegtestChain chain);
   Future<int> sidechainHeight(RegtestChain chain);
+
+  /// Why the node process exited, or null while it runs or starts.
+  String? nodeExitError(RegtestChain chain);
   Future<RegtestBid> createBid(RegtestChain chain, int bidSats);
   Future<BidConnect> connectBid(RegtestChain chain, RegtestBid bid);
   Future<String> walletId();
@@ -109,6 +112,9 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
   static const payoutMaxBlocks = 13;
   static const retries = 60;
   static const nodeRetries = 300;
+
+  /// Polls in a row that see the node exited before the script gives up; a restart clears it sooner.
+  static const nodeExitPolls = 3;
 
   RegtestScriptsProvider({
     RegtestScriptsBackend? backend,
@@ -315,12 +321,20 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
 
   Future<void> _waitForNode(RegtestChain chain) async {
     var said = false;
+    var exits = 0;
     for (var i = 0; i < nodeRetries; i++) {
       _check();
       try {
         await _api.sidechainHeight(chain);
         return;
       } catch (_) {
+        final exit = _api.nodeExitError(chain);
+        if (exit != null && ++exits >= nodeExitPolls) {
+          throw Exception('the ${chain.title} node exited: $exit');
+        }
+        if (exit == null) {
+          exits = 0;
+        }
         if (!said) {
           said = true;
           _log('Waiting for the ${chain.title} node to download and start');
@@ -515,6 +529,15 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
 
   @override
   Future<int> sidechainHeight(RegtestChain chain) => _rpc(chain).getBlockCount();
+
+  @override
+  String? nodeExitError(RegtestChain chain) {
+    final status = GetIt.I.get<BackendStateProvider>().binaries[chain.name];
+    if (status == null || status.running || status.initializing || !status.connectionError.contains('exited')) {
+      return null;
+    }
+    return status.connectionError;
+  }
 
   @override
   Future<RegtestBid> createBid(RegtestChain chain, int bidSats) async {
