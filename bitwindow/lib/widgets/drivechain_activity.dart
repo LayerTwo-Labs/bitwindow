@@ -182,32 +182,35 @@ class DrivechainActivityView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final error = this.error;
-    return SailCard(
-      key: const Key('drivechain_activity'),
-      child: SailColumn(
-        spacing: SailStyleValues.padding04,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            height: DrivechainActivityCard.tableHeight,
-            child: InlineTabBar(
-              leading: SailText.primary15('Drivechain Activity', bold: true),
-              tabs: [
-                for (final tab in DrivechainActivityTab.values)
-                  SingleTabItem(
-                    label: tab.label,
-                    child: SailSkeletonizer(
-                      description: 'Waiting for the enforcer to read the drivechain events..',
-                      enabled: loading,
-                      child: DrivechainEventTable(tab: tab, events: drivechainEventsOf(events, tab)),
-                    ),
-                  ),
-              ],
+    final tabs = InlineTabBar(
+      leading: SailText.primary15('Drivechain Activity', bold: true),
+      tabs: [
+        for (final tab in DrivechainActivityTab.values)
+          SingleTabItem(
+            label: tab.label,
+            child: SailSkeletonizer(
+              description: 'Waiting for the enforcer to read the drivechain events..',
+              enabled: loading,
+              child: DrivechainEventTable(tab: tab, events: drivechainEventsOf(events, tab)),
             ),
           ),
-          if (error != null) SailText.secondary12(error),
-        ],
+      ],
+    );
+    return SailCard(
+      key: const Key('drivechain_activity'),
+      child: LayoutBuilder(
+        builder: (context, constraints) => SailColumn(
+          spacing: SailStyleValues.padding04,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: constraints.hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            if (constraints.hasBoundedHeight)
+              Expanded(child: tabs)
+            else
+              SizedBox(height: DrivechainActivityCard.tableHeight, child: tabs),
+            if (error != null) SailText.secondary12(error),
+          ],
+        ),
       ),
     );
   }

@@ -342,7 +342,10 @@ class FeeCoinNewsFull extends StatelessWidget {
           viewModelBuilder: () => FeeCoinNewsTopicsViewModel(),
           builder: (context, model, child) => const FeeCoinNewsTopicsView(),
         ),
-        const DrivechainActivityCard(),
+        if (SailStyleValues.phoneLayout(context))
+          const ChainActivityCard()
+        else
+          const SizedBox(height: _topicsCardHeight, child: ChainActivityCard()),
       ],
     );
     return LayoutBuilder(
@@ -358,7 +361,7 @@ List<String> coinNewsCovers(BuildContext context, WidgetSize size) =>
     : const [];
 
 /// The modern full Coin News widget: the stories of the selected topics, with a topic in each row,
-/// next to Latest Chain Activity.
+/// next to Drivechain Activity.
 class FeeCoinNewsTopicsView extends ViewModelWidget<FeeCoinNewsTopicsViewModel> {
   const FeeCoinNewsTopicsView({super.key});
 
@@ -405,7 +408,7 @@ class FeeCoinNewsTopicsView extends ViewModelWidget<FeeCoinNewsTopicsViewModel> 
       loading: viewModel.loading,
       topicLabel: viewModel.topicLabel,
     );
-    const activity = ChainActivityCard();
+    const activity = DrivechainActivityCard();
     if (phone) {
       return SailColumn(
         spacing: SailStyleValues.padding16,
@@ -429,7 +432,7 @@ class FeeCoinNewsTopicsView extends ViewModelWidget<FeeCoinNewsTopicsViewModel> 
   }
 }
 
-/// The height of the modern cards when the page does not give one: they take the place of the latest tables.
+/// The height of the modern cards when the page does not give one.
 const double _topicsCardHeight = 440;
 
 class FeeCoinNewsTopicsViewModel extends BaseViewModel {

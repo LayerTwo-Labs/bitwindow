@@ -70,6 +70,24 @@ void main() {
     expect((firstTab.center.dy - title.center.dy).abs(), lessThan(4));
   });
 
+  testWidgets('in a fixed height, a read error fits below the table', (tester) async {
+    await loadBundledFonts();
+    await tester.pumpSailPage(
+      SizedBox(
+        width: 700,
+        height: 440,
+        child: DrivechainActivityView(events: _events, error: 'Could not read the drivechain events'),
+      ),
+      style: SailThemeStyle.bitwindowV2,
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final card = tester.getRect(find.byKey(const Key('drivechain_activity')));
+    final error = tester.getRect(find.text('Could not read the drivechain events'));
+    expect(error.bottom, lessThanOrEqualTo(card.bottom));
+  });
+
   testWidgets('a tab shows only its kind of event', (tester) async {
     await pumpCard(tester);
 
