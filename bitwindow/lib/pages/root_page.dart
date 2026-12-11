@@ -1104,17 +1104,29 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
 
   /// The page right of the rail: L1 with its tabs, or the view of the selected sidechain.
   Widget _railContent(BuildContext context, TabsRouter controller, Widget l1Page) {
-    const navEnd = SailRow(
+    Widget navEnd({Widget? newWindow}) => SailRow(
       spacing: SailStyleValues.padding08,
       children: [
-        TelegramButton(label: 'Telegram'),
-        NotificationBell(label: 'Notifications'),
+        const TelegramButton(label: 'Telegram'),
+        ?newWindow,
+        const NotificationBell(),
       ],
     );
     final request = _rail.request;
     if (request != null) {
       return ChainNavEnd(
-        end: navEnd,
+        end: navEnd(
+          newWindow: SailTooltip(
+            message: 'Open in a new window',
+            child: SailButton(
+              key: const Key('chain_rail_new_window'),
+              variant: ButtonVariant.icon,
+              icon: SailSVGAsset.externalLink,
+              skipLoading: true,
+              onPressed: () => GetIt.I.get<SidechainWindows>().openRailChainInWindow(),
+            ),
+          ),
+        ),
         child: SidechainWindowApp(
           key: ValueKey('rail_chain_${request['chain']}'),
           arguments: request,
@@ -1140,7 +1152,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                   onTap: () => controller.setActiveIndex(i),
                 ),
           ],
-          endWidget: navEnd,
+          endWidget: navEnd(),
         ),
         Expanded(child: l1Page),
         if (!_homepageProvider.editing) const StatusBar(),

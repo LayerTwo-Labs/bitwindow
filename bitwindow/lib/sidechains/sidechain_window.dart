@@ -102,6 +102,25 @@ class SidechainWindows {
     if (rail != null && rail.inUse) {
       return rail.show(request);
     }
+    await _openWindow(module, request);
+  }
+
+  /// Moves the sidechain of the rail to its own window, and shows L1 in the main window.
+  Future<void> openRailChainInWindow() async {
+    final rail = this.rail;
+    final chain = rail?.chain;
+    if (rail == null || chain == null) {
+      return;
+    }
+    final module = hostedModuleByKey(chain);
+    if (module == null) {
+      throw StateError('BitWindow has no window for $chain');
+    }
+    rail.showL1();
+    await _openWindow(module, {'chain': chain});
+  }
+
+  Future<void> _openWindow(SidechainModule module, Map<String, dynamic> request) async {
     final launch = this.launch;
     if (launch != null) {
       return launch(chainAppArgs(request, windows.appDir));
