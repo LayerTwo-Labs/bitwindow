@@ -77,7 +77,7 @@ void main() {
     expect(tester.getRect(cards.last).left, greaterThan(tester.getRect(cards.first).right));
     for (final card in [cards.first, cards.last]) {
       expect(find.descendant(of: card, matching: find.byType(SailDropdownButton<String>)), findsOneWidget);
-      expect(find.descendant(of: card, matching: find.byType(SailTable)), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.byType(ListView)), findsOneWidget);
     }
     final primaries = tester
         .widgetList<SailButton>(find.byType(SailButton))
