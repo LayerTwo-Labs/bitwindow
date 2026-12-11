@@ -62,9 +62,31 @@ class WithdrawalViewSegments extends StatelessWidget {
     return ValueListenableBuilder<int>(
       valueListenable: withdrawalExplorerView,
       builder: (context, view, _) => SailSegments(
-        labels: const ['Bundle Explorer', 'Next Bundle'],
+        labels: labels,
         activeIndex: view,
         onSelect: (index) => withdrawalExplorerView.value = index,
+      ),
+    );
+  }
+
+  static const labels = ['Bundle Explorer', 'Next Bundle'];
+}
+
+/// The Bundle Explorer and Next Bundle views as folder tabs around [child].
+class WithdrawalViewTabs extends StatelessWidget {
+  final Widget child;
+
+  const WithdrawalViewTabs({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: withdrawalExplorerView,
+      builder: (context, view, _) => SailFolderTabs(
+        labels: WithdrawalViewSegments.labels,
+        activeIndex: view,
+        onSelect: (index) => withdrawalExplorerView.value = index,
+        child: child,
       ),
     );
   }

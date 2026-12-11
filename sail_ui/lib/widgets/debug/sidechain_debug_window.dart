@@ -20,50 +20,30 @@ class SidechainDebugWindow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (context.sailTheme.isBitwindowV2) {
-      return _DebugSegments(
-        tabs: [
-          ('Information', SidechainInfoTab(rpc: rpc, sidechainName: sidechainName)),
-          ('Processes', const SidechainProcessesTab()),
-          ('Console', SidechainConsoleTab(sidechainName: sidechainName)),
-          ('Peers', SidechainPeersTab(rpc: rpc)),
-          ('RPC Methods', SidechainRPCMethodsTab(rpc: rpc)),
-        ],
-      );
+    final theme = context.sailTheme;
+    final tabs = [
+      ('Information', SailSVGAsset.iconInfo, SidechainInfoTab(rpc: rpc, sidechainName: sidechainName)),
+      ('Processes', SailSVGAsset.iconTools, const SidechainProcessesTab()),
+      ('Console', SailSVGAsset.iconTerminal, SidechainConsoleTab(sidechainName: sidechainName)),
+      ('Peers', SailSVGAsset.iconPeers, SidechainPeersTab(rpc: rpc)),
+      ('RPC Methods', SailSVGAsset.iconNetwork, SidechainRPCMethodsTab(rpc: rpc)),
+    ];
+    final folder = theme.chrome.folderTabs;
+    if (theme.isBitwindowV2 && !folder) {
+      return _DebugSegments(tabs: [for (final (label, _, child) in tabs) (label, child)]);
+    }
+    final bar = InlineTabBar(
+      tabs: [
+        for (final (label, icon, child) in tabs) TabItem(label: label, icon: folder ? null : icon, child: child),
+      ],
+    );
+    if (folder) {
+      return bar;
     }
     return SailCard(
-      color: context.sailTheme.colors.background,
+      color: theme.colors.background,
       inSeparateWindow: true,
-      child: InlineTabBar(
-        tabs: [
-          TabItem(
-            label: 'Information',
-            icon: SailSVGAsset.iconInfo,
-            child: SidechainInfoTab(rpc: rpc, sidechainName: sidechainName),
-          ),
-          TabItem(
-            label: 'Processes',
-            icon: SailSVGAsset.iconTools,
-            child: SidechainProcessesTab(),
-          ),
-          TabItem(
-            label: 'Console',
-            icon: SailSVGAsset.iconTerminal,
-            child: SidechainConsoleTab(sidechainName: sidechainName),
-          ),
-          TabItem(
-            label: 'Peers',
-            icon: SailSVGAsset.iconPeers,
-            child: SidechainPeersTab(rpc: rpc),
-          ),
-          TabItem(
-            label: 'RPC Methods',
-            icon: SailSVGAsset.iconNetwork,
-            child: SidechainRPCMethodsTab(rpc: rpc),
-          ),
-        ],
-        initialIndex: 0,
-      ),
+      child: bar,
     );
   }
 }

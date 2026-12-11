@@ -685,6 +685,20 @@ class ParentChainSection extends StatelessWidget {
     if (!index.parentChainTabs.contains(activeIndex)) {
       return child;
     }
+    if (SailTheme.of(context).chrome.folderTabs && !SailStyleValues.phoneLayout(context)) {
+      final tabs = index.parentChainTabs;
+      final views = activeIndex == index.withdrawalExplorer;
+      return Padding(
+        padding: const EdgeInsets.all(SailStyleValues.padding12),
+        child: SailFolderTabs(
+          labels: ParentChainSubTabs.labels,
+          activeIndex: tabs.indexOf(activeIndex),
+          onSelect: (n) => onSelect(tabs[n]),
+          endWidget: trailing,
+          child: views ? WithdrawalViewTabs(child: child) : child,
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

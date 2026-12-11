@@ -80,6 +80,17 @@ void main() {
     expect(find.byType(SailIconBoxButton), findsOneWidget);
   });
 
+  testWidgets('Classic shows folder tabs with no card around them', (tester) async {
+    await pumpWindow(tester, SailThemeStyle.classic);
+
+    expect(find.byType(InlineTabBar), findsOneWidget);
+    expect(find.byType(SailSegments), findsNothing);
+    expect(find.byType(SailCard), findsNothing);
+    await tester.tap(find.text('Processes'));
+    await tester.pump();
+    expect(find.text('Binaries'), findsOneWidget);
+  });
+
   testWidgets('the older styles keep the tab bar in a card', (tester) async {
     await pumpWindow(tester, SailThemeStyle.sail);
 
