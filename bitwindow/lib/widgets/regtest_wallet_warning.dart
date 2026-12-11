@@ -5,6 +5,9 @@ import 'package:sail_ui/sail_ui.dart';
 /// The name drivechaind gives the wallet it makes from the public regtest seed.
 const regtestWalletName = 'Regtest Wallet';
 
+/// The public regtest seed from `RegtestMnemonic` in the orchestrator wallet package.
+const regtestWalletMnemonic = 'garment guard super zebra manage organ grab excuse hockey hero force vessel';
+
 /// Warns against real coins when the active wallet is the public regtest one on a real network.
 class RegtestWalletWarning extends StatelessWidget {
   const RegtestWalletWarning({super.key});
@@ -19,7 +22,9 @@ class RegtestWalletWarning extends StatelessWidget {
         final realNetwork =
             conf.network == BitcoinNetwork.BITCOIN_NETWORK_MAINNET ||
             conf.network == BitcoinNetwork.BITCOIN_NETWORK_ECASH;
-        if (!realNetwork || wallets.activeWallet?.name != regtestWalletName) return const SizedBox.shrink();
+        if (!realNetwork || wallets.activeWallet?.master.mnemonic != regtestWalletMnemonic) {
+          return const SizedBox.shrink();
+        }
         return const Padding(
           padding: EdgeInsets.only(bottom: 8),
           child: SailInfoBox(
