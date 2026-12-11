@@ -18,15 +18,6 @@ import 'package:sidechain_core/rpcs/rpc_sidechain.dart';
 import 'package:sidechain_core/rpcs/thunder_utxo.dart';
 import 'package:sidechain_core/models/core_transaction.dart';
 
-/// Votecoin units the node counts in the whole supply.
-const votecoinUnitsPerSupply = 1000000;
-
-/// Votecoin units as a fraction of the supply.
-double votecoinFromUnits(int units) => units / votecoinUnitsPerSupply;
-
-/// A fraction of the Votecoin supply as units.
-int votecoinToUnits(double fraction) => (fraction * votecoinUnitsPerSupply).round();
-
 /// API to the truthcoin server.
 abstract class TruthcoinRPC extends SidechainRPC {
   TruthcoinRPC({required super.binaryType});
@@ -198,6 +189,7 @@ abstract class TruthcoinRPC extends SidechainRPC {
   Future<String> voteSubmit({
     required List<Map<String, dynamic>> votes,
     int? feeRate,
+    String? voter,
   });
 
   /// List votes with optional filters
@@ -211,23 +203,106 @@ abstract class TruthcoinRPC extends SidechainRPC {
   Future<Map<String, dynamic>?> votePeriod({int? periodId});
 
   // Votecoin
-  /// Transfer votecoins, amount as a fraction of the supply
+  /// Transfer votecoins, amount in whole units
   Future<String> votecoinTransfer({
     required String dest,
-    required double amount,
+    required int amount,
     int? feeRate,
     String? memo,
   });
 
-  /// Votecoin of an address, as a fraction of the supply
-  Future<double> votecoinBalance(String address);
+  /// Votecoin of an address, in whole units
+  Future<int> votecoinBalance(String address);
 
-  /// Transfer votecoin (alternative method), amount as a fraction of the supply
+  /// Transfer votecoin (alternative method), amount in whole units
   Future<String> transferVotecoin({
     required String dest,
-    required double amount,
+    required int amount,
     int? feeRate,
     String? memo,
+    String? sender,
+  });
+
+  // Keys
+  /// Import a 32-byte hex private key. Returns its address.
+  Future<String> importPrivateKey(String privateKeyHex);
+
+  /// Wallet addresses that hold Votecoin
+  Future<List<Map<String, dynamic>>> voterAddresses();
+
+  /// Reveal the sealed ballot of a period
+  Future<String> voteReveal({required int votingPeriod, int? feeRate, String? voter});
+
+  /// Send shares of one outcome to another address
+  Future<String> marketSendShares({
+    required String marketId,
+    required int outcomeIndex,
+    required int shares,
+    required String sender,
+    required String dest,
+    int? feeRate,
+  });
+
+  // Channels
+  /// Channels of this wallet, and the openings it has yet to send
+  Future<Map<String, dynamic>> channelListMine();
+
+  /// Build the opening of a channel. The txid is null when the other party must sign first.
+  Future<Map<String, dynamic>> channelOpen({
+    required String marketId,
+    required List<String> parties,
+    required List<Map<String, dynamic>> opening,
+    required int window,
+    int? feeRate,
+  });
+
+  /// Sign another wallet's channel opening as the party that puts shares in
+  Future<dynamic> channelSignActor({
+    required Map<String, dynamic> transaction,
+    required String party,
+    required Map<String, dynamic> balance,
+  });
+
+  /// Send an opening with the other party's signature
+  Future<String> channelSendOpen({required String channelId, required dynamic actorProof});
+
+  /// Drop an opening that was never sent
+  Future<void> channelForget(String channelId);
+
+  /// Every channel record of this wallet, as a backup
+  Future<List<dynamic>> channelExport();
+
+  /// Take channel records from a backup. Returns the number taken.
+  Future<int> channelImport(List<dynamic> records);
+
+  /// Build the unsigned update and lock-in states of a trade
+  Future<Map<String, dynamic>> channelPropose({
+    required String channelId,
+    required String party,
+    required Map<String, dynamic> trade,
+  });
+
+  /// Sign a channel state
+  Future<Map<String, dynamic>> channelSign({required Map<String, dynamic> state, required String signer});
+
+  /// Keep a state the other party signed. True when it proves the other party broke the rules.
+  Future<bool> channelStore(Map<String, dynamic> signedState);
+
+  /// Post a state of a channel, or pay the channel out
+  Future<String> channelClose({
+    required String channelId,
+    required String closer,
+    Map<String, dynamic>? state,
+    bool accept = false,
+    int? feeRate,
+  });
+
+  /// Take the channel from a party that broke its rules
+  Future<String> channelPunish({
+    required String channelId,
+    Map<String, dynamic>? first,
+    required Map<String, dynamic> second,
+    int? feeRate,
   });
 
   // Crypto utilities
@@ -800,7 +875,11 @@ class TruthcoinLive extends TruthcoinRPC {
   Future<String> voteSubmit({
     required List<Map<String, dynamic>> votes,
     int? feeRate,
+    String? voter,
   }) async {
+    if (voter != null) {
+      return await callRAW('vote_submit', [votes, feeRate, voter]) as String;
+    }
     final resp = await _client.voteSubmit(
       pb.VoteSubmitRequest(
         votesJson: jsonEncode(votes),
@@ -842,14 +921,14 @@ class TruthcoinLive extends TruthcoinRPC {
   @override
   Future<String> votecoinTransfer({
     required String dest,
-    required double amount,
+    required int amount,
     int? feeRate,
     String? memo,
   }) async {
     final resp = await _client.votecoinTransfer(
       pb.VotecoinTransferRequest(
         dest: dest,
-        votecoinUnits: Int64(votecoinToUnits(amount)),
+        votecoinUnits: Int64(amount),
         feeRate: feeRate != null ? Int64(feeRate) : null,
         memo: memo,
       ),
@@ -858,22 +937,26 @@ class TruthcoinLive extends TruthcoinRPC {
   }
 
   @override
-  Future<double> votecoinBalance(String address) async {
+  Future<int> votecoinBalance(String address) async {
     final resp = await _client.votecoinBalance(pb.VotecoinBalanceRequest(address: address));
-    return votecoinFromUnits(resp.votecoinUnits.toInt());
+    return resp.votecoinUnits.toInt();
   }
 
   @override
   Future<String> transferVotecoin({
     required String dest,
-    required double amount,
+    required int amount,
     int? feeRate,
     String? memo,
+    String? sender,
   }) async {
+    if (sender != null) {
+      return await callRAW('transfer_votecoin', [dest, amount, feeRate, sender]) as String;
+    }
     final resp = await _client.transferVotecoin(
       pb.TransferVotecoinRequest(
         dest: dest,
-        votecoinUnits: Int64(votecoinToUnits(amount)),
+        votecoinUnits: Int64(amount),
         feeRate: feeRate != null ? Int64(feeRate) : null,
         memo: memo,
       ),
@@ -955,11 +1038,155 @@ class TruthcoinLive extends TruthcoinRPC {
     );
     return resp.valid;
   }
+
+  @override
+  Future<String> importPrivateKey(String privateKeyHex) async {
+    return await callRAW('import_private_key', [privateKeyHex.trim()]) as String;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> voterAddresses() async {
+    final result = await callRAW('voter_addresses');
+    return (result as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+  }
+
+  @override
+  Future<String> voteReveal({required int votingPeriod, int? feeRate, String? voter}) async {
+    return await callRAW('vote_reveal', [votingPeriod, feeRate, voter]) as String;
+  }
+
+  @override
+  Future<String> marketSendShares({
+    required String marketId,
+    required int outcomeIndex,
+    required int shares,
+    required String sender,
+    required String dest,
+    int? feeRate,
+  }) async {
+    final result = await callRAW('market_send_shares', [
+      {
+        'market_id': marketId,
+        'outcome_index': outcomeIndex,
+        'shares': shares,
+        'sender': sender,
+        'dest': dest,
+        'fee_rate': feeRate,
+      },
+    ]);
+    return result as String;
+  }
+
+  @override
+  Future<Map<String, dynamic>> channelListMine() async {
+    return await callRAW('channel_list_mine') as Map<String, dynamic>;
+  }
+
+  @override
+  Future<Map<String, dynamic>> channelOpen({
+    required String marketId,
+    required List<String> parties,
+    required List<Map<String, dynamic>> opening,
+    required int window,
+    int? feeRate,
+  }) async {
+    final result = await callRAW('channel_open', [
+      {'market_id': marketId, 'parties': parties, 'opening': opening, 'window': window, 'fee_rate': feeRate},
+    ]);
+    return result as Map<String, dynamic>;
+  }
+
+  @override
+  Future<dynamic> channelSignActor({
+    required Map<String, dynamic> transaction,
+    required String party,
+    required Map<String, dynamic> balance,
+  }) {
+    return callRAW('channel_sign_actor', [transaction, party, balance]);
+  }
+
+  @override
+  Future<String> channelSendOpen({required String channelId, required dynamic actorProof}) async {
+    return await callRAW('channel_send_open', [channelId, actorProof]) as String;
+  }
+
+  @override
+  Future<void> channelForget(String channelId) async {
+    await callRAW('channel_forget', [channelId]);
+  }
+
+  @override
+  Future<List<dynamic>> channelExport() async {
+    return await callRAW('channel_export') as List<dynamic>? ?? [];
+  }
+
+  @override
+  Future<int> channelImport(List<dynamic> records) async {
+    return (await callRAW('channel_import', [records]) as num).toInt();
+  }
+
+  @override
+  Future<Map<String, dynamic>> channelPropose({
+    required String channelId,
+    required String party,
+    required Map<String, dynamic> trade,
+  }) async {
+    return await callRAW('channel_propose', [channelId, party, trade]) as Map<String, dynamic>;
+  }
+
+  @override
+  Future<Map<String, dynamic>> channelSign({required Map<String, dynamic> state, required String signer}) async {
+    return await callRAW('channel_sign', [state, signer]) as Map<String, dynamic>;
+  }
+
+  @override
+  Future<bool> channelStore(Map<String, dynamic> signedState) async {
+    return await callRAW('channel_store', [signedState]) as bool;
+  }
+
+  @override
+  Future<String> channelClose({
+    required String channelId,
+    required String closer,
+    Map<String, dynamic>? state,
+    bool accept = false,
+    int? feeRate,
+  }) async {
+    final result = await callRAW('channel_close', [
+      {'channel_id': channelId, 'closer': closer, 'state': state, 'accept': accept, 'fee_rate': feeRate},
+    ]);
+    return result as String;
+  }
+
+  @override
+  Future<String> channelPunish({
+    required String channelId,
+    Map<String, dynamic>? first,
+    required Map<String, dynamic> second,
+    int? feeRate,
+  }) async {
+    final result = await callRAW('channel_punish', [
+      {'channel_id': channelId, 'first': first, 'second': second, 'fee_rate': feeRate},
+    ]);
+    return result as String;
+  }
 }
 
 final truthcoinRPCMethods = [
   'balance',
   'calculate_initial_liquidity',
+  'channel_close',
+  'channel_export',
+  'channel_forget',
+  'channel_import',
+  'channel_list_mine',
+  'channel_open',
+  'channel_propose',
+  'channel_punish',
+  'channel_send_open',
+  'channel_sign',
+  'channel_sign_actor',
+  'channel_store',
   'connect_peer',
   'create_deposit',
   'create_transfer',
@@ -984,6 +1211,7 @@ final truthcoinRPCMethods = [
   'get_wallet_addresses',
   'get_wallet_utxos',
   'getblockcount',
+  'import_private_key',
   'latest_failed_withdrawal_bundle_height',
   'list_peers',
   'list_utxos',
@@ -993,6 +1221,7 @@ final truthcoinRPCMethods = [
   'market_list',
   'market_positions',
   'market_sell',
+  'market_send_shares',
   'mine',
   'my_unconfirmed_utxos',
   'openapi_schema',
@@ -1008,8 +1237,10 @@ final truthcoinRPCMethods = [
   'verify_signature',
   'vote_list',
   'vote_period',
+  'vote_reveal',
   'vote_submit',
   'vote_voter',
   'vote_voters',
   'votecoin_balance',
+  'voter_addresses',
 ];

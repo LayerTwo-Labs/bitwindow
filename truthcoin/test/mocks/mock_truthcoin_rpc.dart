@@ -51,6 +51,28 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   int? lastMarketCreateMaxListingFeeSats;
   int? lastMarketCreateFeeRate;
   int? lastVoteSubmitFeeRate;
+  String? lastVoteSubmitVoter;
+  List<Map<String, dynamic>>? lastVotes;
+  bool shouldThrowOnReveal = false;
+  int? lastRevealPeriod;
+  String? lastRevealVoter;
+  String? lastVotecoinSender;
+  String? lastImportedKey;
+  String importedAddress = 'tb1qimportedaddress';
+  bool shouldThrowOnImportKey = false;
+  bool shouldThrowOnChannel = false;
+  List<Map<String, dynamic>> voterAddressesResponse = [];
+  Map<String, dynamic> channelListMineResponse = {'channels': [], 'pending_opens': []};
+  Map<String, dynamic> channelOpenResponse = {'channel_id': 'aabbccdd', 'transaction': {}, 'txid': 'channel_open_txid'};
+  Map<String, dynamic> channelProposeResponse = {'update': {}, 'lock_in': {}};
+  List<dynamic> channelExportResponse = [];
+  bool channelStoreResponse = false;
+  Map<String, dynamic>? lastChannelOpen;
+  Map<String, dynamic>? lastChannelTrade;
+  Map<String, dynamic>? lastChannelStored;
+  List<Map<String, dynamic>> channelStored = [];
+  Map<String, dynamic>? lastChannelClose;
+  String? lastChannelForgotten;
   String? marketCreateError;
 
   List<Map<String, dynamic>> openPeriodsResponse = [];
@@ -61,8 +83,8 @@ class TestTruthcoinRPC extends TruthcoinRPC {
 
   /// Arguments of the last transfer_votecoin call.
   String? lastVotecoinDest;
-  double? lastVotecoinAmount;
   int? lastVotecoinFeeRate;
+  int? lastVotecoinAmount;
 
   /// market_get answers per market id, in place of [marketGetResponse].
   Map<String, Map<String, dynamic>> marketGetById = {};
@@ -87,7 +109,7 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   String voteSubmitResponse = 'test_submit_txid';
 
   List<String> walletAddresses = ['tb1qtest1234567890'];
-  double votecoinBalanceResponse = 0.25;
+  int votecoinBalanceResponse = 250000;
 
   // Error simulation
   bool shouldThrowOnMarketList = false;
@@ -275,6 +297,7 @@ class TestTruthcoinRPC extends TruthcoinRPC {
 
   /// Null stands for a node without the market_price_history method.
   List<Map<String, dynamic>>? marketPriceHistoryResponse;
+  Map<String, List<Map<String, dynamic>>> marketPriceHistoryById = {};
 
   /// Answers each call in place of [marketPriceHistoryResponse] when set.
   Future<List<Map<String, dynamic>>?> Function()? marketPriceHistoryAnswer;
@@ -283,7 +306,7 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   Future<List<Map<String, dynamic>>?> marketPriceHistory(String marketId) async {
     final answer = marketPriceHistoryAnswer;
     if (answer != null) return answer();
-    return marketPriceHistoryResponse;
+    return marketPriceHistoryById[marketId] ?? marketPriceHistoryResponse;
   }
 
   @override
@@ -393,10 +416,125 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   Future<List<Map<String, dynamic>>> voteVoters() async => voteVotersResponse;
 
   @override
-  Future<String> voteSubmit({required List<Map<String, dynamic>> votes, int? feeRate}) async {
+  Future<String> voteSubmit({required List<Map<String, dynamic>> votes, int? feeRate, String? voter}) async {
     lastVoteSubmitFeeRate = feeRate;
+    lastVoteSubmitVoter = voter;
+    lastVotes = votes;
     return voteSubmitResponse;
   }
+
+  @override
+  Future<String> voteReveal({required int votingPeriod, int? feeRate, String? voter}) async {
+    lastRevealPeriod = votingPeriod;
+    lastRevealVoter = voter;
+    if (shouldThrowOnReveal) throw Exception('No sealed ballot for period $votingPeriod');
+    return 'vote_reveal_txid';
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> voterAddresses() async => voterAddressesResponse;
+
+  @override
+  Future<String> importPrivateKey(String privateKeyHex) async {
+    lastImportedKey = privateKeyHex;
+    if (shouldThrowOnImportKey) throw Exception(errorMessage);
+    return importedAddress;
+  }
+
+  @override
+  Future<String> marketSendShares({
+    required String marketId,
+    required int outcomeIndex,
+    required int shares,
+    required String sender,
+    required String dest,
+    int? feeRate,
+  }) async => 'send_shares_txid';
+
+  @override
+  Future<Map<String, dynamic>> channelListMine() async {
+    if (shouldThrowOnChannel) throw Exception(errorMessage);
+    return channelListMineResponse;
+  }
+
+  @override
+  Future<Map<String, dynamic>> channelOpen({
+    required String marketId,
+    required List<String> parties,
+    required List<Map<String, dynamic>> opening,
+    required int window,
+    int? feeRate,
+  }) async {
+    lastChannelOpen = {'market_id': marketId, 'parties': parties, 'opening': opening, 'window': window};
+    if (shouldThrowOnChannel) throw Exception(errorMessage);
+    return channelOpenResponse;
+  }
+
+  @override
+  Future<dynamic> channelSignActor({
+    required Map<String, dynamic> transaction,
+    required String party,
+    required Map<String, dynamic> balance,
+  }) async => {'signature': 'actor_proof'};
+
+  @override
+  Future<String> channelSendOpen({required String channelId, required dynamic actorProof}) async => 'channel_open_txid';
+
+  @override
+  Future<void> channelForget(String channelId) async {
+    lastChannelForgotten = channelId;
+  }
+
+  @override
+  Future<List<dynamic>> channelExport() async => channelExportResponse;
+
+  @override
+  Future<int> channelImport(List<dynamic> records) async => records.length;
+
+  @override
+  Future<Map<String, dynamic>> channelPropose({
+    required String channelId,
+    required String party,
+    required Map<String, dynamic> trade,
+  }) async {
+    lastChannelTrade = trade;
+    if (shouldThrowOnChannel) throw Exception(errorMessage);
+    return channelProposeResponse;
+  }
+
+  @override
+  Future<Map<String, dynamic>> channelSign({required Map<String, dynamic> state, required String signer}) async => {
+    'state': state,
+    'authorization': {'signature': 'sig_$signer'},
+  };
+
+  @override
+  Future<bool> channelStore(Map<String, dynamic> signedState) async {
+    lastChannelStored = signedState;
+    channelStored.add(signedState);
+    return channelStoreResponse;
+  }
+
+  @override
+  Future<String> channelClose({
+    required String channelId,
+    required String closer,
+    Map<String, dynamic>? state,
+    bool accept = false,
+    int? feeRate,
+  }) async {
+    lastChannelClose = {'channel_id': channelId, 'closer': closer, 'state': state, 'accept': accept};
+    if (shouldThrowOnChannel) throw Exception(errorMessage);
+    return 'channel_close_txid';
+  }
+
+  @override
+  Future<String> channelPunish({
+    required String channelId,
+    Map<String, dynamic>? first,
+    required Map<String, dynamic> second,
+    int? feeRate,
+  }) async => 'channel_punish_txid';
 
   @override
   Future<List<Map<String, dynamic>>> voteList({String? voter, String? decisionId, int? periodId}) async {
@@ -416,7 +554,7 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   @override
   Future<String> votecoinTransfer({
     required String dest,
-    required double amount,
+    required int amount,
     int? feeRate,
     String? memo,
   }) async {
@@ -424,7 +562,7 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   }
 
   @override
-  Future<double> votecoinBalance(String address) async {
+  Future<int> votecoinBalance(String address) async {
     if (shouldThrowOnVotecoinBalance) {
       throw Exception(errorMessage);
     }
@@ -434,10 +572,12 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   @override
   Future<String> transferVotecoin({
     required String dest,
-    required double amount,
+    required int amount,
     int? feeRate,
     String? memo,
+    String? sender,
   }) async {
+    lastVotecoinSender = sender;
     lastVotecoinDest = dest;
     lastVotecoinAmount = amount;
     lastVotecoinFeeRate = feeRate;
