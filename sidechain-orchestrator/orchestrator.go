@@ -78,6 +78,9 @@ type BinaryStatus struct {
 	RemoteTimestamp time.Time // Last-Modified of the published download
 	LocalTimestamp  time.Time // mtime of the binary on disk
 	SHA256          string    // SHA256 of the binary on disk, empty when not downloaded
+	// Unavailable says why the build on disk cannot run on the network the
+	// node runs. Empty when it can, or when the build does not list its networks.
+	Unavailable string
 	// LoadedWalletID names the wallet whose sidechain wallet the binary holds.
 	LoadedWalletID string
 	// HasExternalWallet says a wallet.mdb that no wallet here made is parked.
@@ -177,6 +180,7 @@ type Orchestrator struct {
 	releases *ReleaseChecker
 
 	binaryHashes fileHashCache
+	cliNetworks  cliNetworkCache
 
 	BitcoinConf    *config.BitcoinConfManager
 	EnforcerConf   *config.EnforcerConfManager
@@ -725,6 +729,9 @@ func (o *Orchestrator) Start(ctx context.Context, name string, args []string, en
 	if err := o.appendSidechainArgs(ctx, config, &opts); err != nil {
 		return 0, err
 	}
+	if err := o.checkSidechainBuild(ctx, config, opts.TargetArgs, true); err != nil {
+		return 0, err
+	}
 	pid, err := o.process.StartWithOptions(ctx, config, opts.TargetArgs, env, ProcessStartOptions{ForceBackend: true})
 	if err != nil {
 		return 0, err
@@ -866,6 +873,17 @@ func (o *Orchestrator) status(name string, opts DownloadOptions, dialPort bool) 
 			status.Error = err.Error()
 		}
 		status.SHA256 = sum
+	}
+
+	if config.ChainLayer == 2 && !inApp {
+		backendPath, _ := o.process.resolvePaths(config, true)
+		if _, err := os.Stat(backendPath); err == nil {
+			reason, err := o.sidechainUnavailable(context.Background(), config, backendPath, o.wantedSidechainNetwork())
+			if err != nil {
+				status.Error = err.Error()
+			}
+			status.Unavailable = reason
+		}
 	}
 
 	if o.releases != nil && !inApp {
@@ -2282,6 +2300,10 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 		failBoot(targetMon, ch, "configure "+config.Name, err)
 		return
 	}
+	if err := o.checkSidechainBuild(ctx, config, opts.TargetArgs, opts.ForceBackend); err != nil {
+		failBoot(targetMon, ch, "start "+config.Name, err)
+		return
+	}
 	o.bootStep(config.Name, "args ready")
 
 	ch <- StartupProgress{Stage: "starting-" + config.Name, Message: fmt.Sprintf("starting %s...", config.DisplayName)}
@@ -2486,7 +2508,10 @@ func (o *Orchestrator) awaitBinaryOnDisk(
 	}
 	if prefetched != nil {
 		ch <- StartupProgress{Stage: "downloading-" + config.Name, Message: fmt.Sprintf("waiting for %s download...", config.DisplayName)}
-		return <-prefetched
+		if err := <-prefetched; err != nil {
+			return err
+		}
+		return o.updateStaleSidechain(ctx, config, opts, ch)
 	}
 
 	ch <- StartupProgress{Stage: "downloading-" + config.Name, Message: fmt.Sprintf("downloading %s...", config.DisplayName)}
@@ -2494,7 +2519,41 @@ func (o *Orchestrator) awaitBinaryOnDisk(
 	if err != nil {
 		return err
 	}
-	return forwardDownload(downloadCh, ch, "downloading-"+config.Name)
+	if err := forwardDownload(downloadCh, ch, "downloading-"+config.Name); err != nil {
+		return err
+	}
+	return o.updateStaleSidechain(ctx, config, opts, ch)
+}
+
+// updateBeforeStart reports whether a start must first install a newer build:
+// an old sidechain build refuses the flags the launch path gives it.
+func updateBeforeStart(cfg BinaryConfig, running bool, check ReleaseCheck, checked bool) bool {
+	return cfg.ChainLayer == 2 && !running && checked && check.UpdateAvailable()
+}
+
+// updateStaleSidechain installs the newest published build of a stopped
+// sidechain before it starts.
+func (o *Orchestrator) updateStaleSidechain(ctx context.Context, config BinaryConfig, opts StartOpts, ch chan<- StartupProgress) error {
+	if o.releases == nil {
+		return nil
+	}
+	network := o.CurrentNetwork()
+	dlOpts := DownloadOptions{ForceBackend: opts.ForceBackend}
+	check, checked := o.releases.CheckDownloads(config, network, dlOpts)
+	if !updateBeforeStart(config, o.process.IsRunning(config.Name), check, checked) {
+		return nil
+	}
+	o.log.Info().Str("binary", config.Name).Time("published", check.Remote).Time("installed", check.Local).
+		Msg("updating the sidechain before it starts")
+	ch <- StartupProgress{Stage: "downloading-" + config.Name, Message: fmt.Sprintf("updating %s...", config.DisplayName)}
+	downloadCh, err := o.download.DownloadWithOptions(ctx, config, network, true, dlOpts)
+	if err != nil {
+		return fmt.Errorf("update %s: %w", config.Name, err)
+	}
+	if err := forwardDownload(downloadCh, ch, "downloading-"+config.Name); err != nil {
+		return fmt.Errorf("update %s: %w", config.Name, err)
+	}
+	return nil
 }
 
 // waitForConnectedOrExit blocks until the monitor reports connected, the

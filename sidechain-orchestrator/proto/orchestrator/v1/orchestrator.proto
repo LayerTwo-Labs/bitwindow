@@ -334,6 +334,9 @@ message BinaryStatusMsg {
   bool has_external_wallet = 30;
   // SHA256 of the binary on disk, lowercase hex. Empty when not downloaded.
   string sha256 = 31;
+  // Why the build on disk cannot run on the network the node runs. Empty when
+  // it can, or when the build does not list its networks.
+  string unavailable = 32;
 }
 
 message StartupLogEntryMsg {
