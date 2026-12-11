@@ -77,7 +77,7 @@ void main() {
 
         expect(voter.address, 'tb1qtest1234567890');
         expect(voter.isActive, true);
-        expect(voter.votecoinBalance, 0.25);
+        expect(voter.votecoinBalance, 250000);
         expect(voter.totalVotes, 156);
         expect(voter.periodsActive, 3);
       });
@@ -90,7 +90,7 @@ void main() {
           ) as Map<String, dynamic>,
         );
 
-        expect(voter.votecoinBalance, 1.0);
+        expect(voter.votecoinBalance, 1000000);
         expect(voter.isRegistered, true);
         expect(voter.currentPeriodParticipation, isNull);
       });
@@ -98,7 +98,7 @@ void main() {
       test('calculates display values correctly', () {
         final voter = VoterInfoFull.fromJson(TestData.sampleVoterInfo);
 
-        expect(voter.reputationDisplay, '0.25');
+        expect(voter.reputationDisplay, '25.00%');
         expect(voter.isRegistered, true);
       });
 

@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
-import 'package:sail_ui/sail_ui.dart' show SailBadge, SailDetailLine, SailRowMenuButton, SailStatList, SailStyleValues;
+import 'package:sail_ui/sail_ui.dart'
+    show SailBadge, SailButton, SailCheckbox, SailDetailLine, SailStatList, SailStyleValues;
 import 'package:truthcoin/widgets/v2_parts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -41,6 +44,13 @@ void main() {
     await balanceProvider.fetch();
   });
 
+  setUp(() {
+    GetIt.I<VotingProvider>()
+      ..autoReveal = true
+      ..sealedBallots.clear()
+      ..revealedBallots.clear();
+  });
+
   tearDownAll(() async {
     await GetIt.I.reset();
   });
@@ -60,33 +70,28 @@ void main() {
       final refresh = tester.getCenter(find.text('Refresh').first);
       expect(refresh.dy, closeTo(badge.dy, 6));
     });
-    testWidgets('a decision row answers with segments, and its "…" clears the answer', (WidgetTester tester) async {
+    testWidgets('a decision row answers with segments, and a second tap clears the answer', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpSailPage(const VotingDashboardPage());
       await tester.pumpAndSettle();
 
       String answersReady() => tester
           .widget<SailDetailLine>(
-            find.byWidgetPredicate((widget) => widget is SailDetailLine && widget.label == 'Answers ready'),
+            find.byWidgetPredicate((widget) => widget is SailDetailLine && widget.label == 'Answered'),
           )
           .value!;
 
       expect(find.byType(PageHeadCard), findsOneWidget);
-      expect(answersReady(), '0');
+      expect(answersReady(), '0 of 2');
 
       await tester.tap(find.text('Yes').first);
       await tester.pumpAndSettle();
-      expect(answersReady(), '1');
+      expect(answersReady(), '1 of 2');
 
-      final row = tester.getCenter(find.text('Yes').first).dy;
-      final menu = find
-          .byType(SailRowMenuButton)
-          .evaluate()
-          .firstWhere((element) => (tester.getCenter(find.byWidget(element.widget)).dy - row).abs() < 24);
-      await tester.tap(find.byWidget(menu.widget));
+      await tester.tap(find.text('Yes').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Clear'));
-      await tester.pumpAndSettle();
-      expect(answersReady(), '0');
+      expect(answersReady(), '0 of 2');
     });
 
     testWidgets('renders voting dashboard page', (WidgetTester tester) async {
@@ -153,11 +158,36 @@ void main() {
       await tester.pumpSailPage(const VotingDashboardPage());
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('category slot'), findsOneWidget);
       for (final option in ['Alice', 'Bob', 'Carol']) {
         expect(find.text(option), findsOneWidget);
       }
       expect(find.text('Yes'), findsNothing);
+
+      mockRpc.votePeriodResponse = TestData.sampleVotingPeriod;
+    });
+
+    testWidgets('a category with many options answers from a dropdown', (WidgetTester tester) async {
+      mockRpc.votePeriodResponse = {
+        ...TestData.sampleVotingPeriod,
+        'decisions': [
+          {
+            'decision_id_hex': '002a0004',
+            'header': 'Which chain ships first?',
+            'is_standard': true,
+            'decision_type': {
+              'Category': {
+                'options': ['Thunder', 'BitNames', 'Truthcoin', 'zSide'],
+              },
+            },
+          },
+        ],
+      };
+
+      await tester.pumpSailPage(const VotingDashboardPage());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pick an answer'), findsOneWidget);
+      expect(find.text('zSide'), findsNothing);
 
       mockRpc.votePeriodResponse = TestData.sampleVotingPeriod;
     });
@@ -217,10 +247,16 @@ void main() {
 
       expect(find.text('Voter address'), findsOneWidget);
       expect(find.text('Xc3D7ZjN…vYe1'), findsOneWidget);
-      expect(find.text('Your decisions'), findsOneWidget);
+      // The period facts live in the ballot card now.
+      expect(find.text('Voter record'), findsNothing);
+
+      await tester.tap(find.text('Your decisions'));
+      await tester.pumpAndSettle();
       expect(find.text('Lula wins the 2026 Brazilian presidential election (binary)'), findsOneWidget);
       expect(find.text('Will BTC reach \$100k by Q2 2026? (binary)'), findsNothing);
-      expect(find.text('Your votes'), findsOneWidget);
+
+      await tester.tap(find.text('Your votes'));
+      await tester.pumpAndSettle();
       expect(find.text('Will eCash use a different DAA than Bitcoin by Jan 1, 2027?'), findsOneWidget);
       expect(find.text('Yes'), findsWidgets);
       expect(find.text('No'), findsWidgets);
@@ -236,6 +272,8 @@ void main() {
       mockRpc.shouldThrowOnSlotList = true;
 
       await tester.pumpSailPage(const VotingDashboardPage());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Your decisions'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Failed to load slots'), findsWidgets);
@@ -301,17 +339,182 @@ void main() {
           ],
         },
       };
-      GetIt.I<VotingProvider>().addPendingVote('870000', 1.0);
+      GetIt.I<VotingProvider>().addPendingVote('002a0001', 1.0);
+      await tester.pumpAndSettle();
+      // One answer is no full ballot: the rest goes in as Inconclusive.
+      await tester.tap(find.text('Rest inconclusive'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Submit ballot').first);
+      // The pressed button spins while the dialog is open, so the frames never settle.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Confirm submit'));
       await tester.pumpAndSettle();
 
+      expect(mockRpc.lastVotes, [
+        {'decision_id': '002a0001', 'vote_value': 1.0},
+        {'decision_id': '002a0002', 'vote_value': null},
+      ]);
+
+      await tester.tap(find.text('Your votes'));
+      await tester.pumpAndSettle();
       expect(find.text('Will eCash use a different DAA than Bitcoin by Jan 1, 2027?'), findsOneWidget);
       await tester.pump(const Duration(seconds: 10));
 
       mockRpc.voteListResponse = [];
       mockRpc.votePeriodById = {};
+    });
+
+    testWidgets('a closed last period offers the reveal, and the reveal names the period', (WidgetTester tester) async {
+      mockRpc.votePeriodById = {
+        41: {...TestData.sampleVotingPeriod, 'period_id': 41, 'status': 'Closed'},
+      };
+
+      // Auto reveal off leaves the reveal to the button.
+      final provider = GetIt.I<VotingProvider>()
+        ..autoReveal = false
+        ..sealedBallots.add((41, mockRpc.voterAddressResponse));
+
+      await tester.pumpSailPage(const VotingDashboardPage());
+      await tester.pumpAndSettle();
+      expect(find.text('Reveal your ballot'), findsOneWidget);
+      expect(tester.widget<SailCheckbox>(find.byType(SailCheckbox)).value, false);
+      expect(mockRpc.lastRevealPeriod, isNot(41));
+
+      await tester.tap(find.text('Reveal ballot'));
+      await tester.pumpAndSettle();
+      expect(mockRpc.lastRevealPeriod, 41);
+      expect(mockRpc.lastRevealVoter, mockRpc.voterAddressResponse);
+      expect(find.text('Ballot revealed'), findsWidgets);
+      expect(provider.sealedBallots, isEmpty);
+      await tester.pump(const Duration(seconds: 10));
+
+      mockRpc.votePeriodById = {};
+    });
+
+    testWidgets('without a sealed ballot the reveal button is off', (WidgetTester tester) async {
+      mockRpc.votePeriodById = {
+        41: {...TestData.sampleVotingPeriod, 'period_id': 41, 'status': 'Closed'},
+      };
+      mockRpc.lastRevealPeriod = null;
+
+      await tester.pumpSailPage(const VotingDashboardPage());
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<SailButton>(find.widgetWithText(SailButton, 'Reveal ballot')).disabled, true);
+      expect(find.textContaining('nothing to reveal'), findsOneWidget);
+      expect(mockRpc.lastRevealPeriod, isNull);
+
+      mockRpc.votePeriodById = {};
+    });
+
+    test('the auto reveal choice and the sealed ballots survive a restart', () async {
+      final dir = Directory.systemTemp.createTempSync('voting_state');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      final first = VotingProvider.inDirectory(dir);
+      await first.start();
+      expect(first.autoReveal, true);
+      first.sealedBallots.add((50, 'tb1qvoter'));
+      first.setAutoReveal(false);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      first.dispose();
+
+      final second = VotingProvider.inDirectory(dir);
+      await second.start();
+      expect(second.autoReveal, false);
+      expect(second.sealedBallots, {(50, 'tb1qvoter')});
+      second.dispose();
+    });
+
+    testWidgets('a reveal without a sealed ballot says so', (WidgetTester tester) async {
+      mockRpc.votePeriodById = {
+        41: {...TestData.sampleVotingPeriod, 'period_id': 41, 'status': 'Closed'},
+      };
+      mockRpc.shouldThrowOnReveal = true;
+      GetIt.I<VotingProvider>()
+        ..autoReveal = false
+        ..sealedBallots.add((41, mockRpc.voterAddressResponse));
+
+      await tester.pumpSailPage(const VotingDashboardPage());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reveal ballot'));
+      await tester.pumpAndSettle();
+      expect(find.text('This wallet sealed no ballot in period 41.'), findsOneWidget);
+
+      mockRpc.shouldThrowOnReveal = false;
+      mockRpc.votePeriodById = {};
+    });
+
+    testWidgets('an open last period shows no reveal', (WidgetTester tester) async {
+      await tester.pumpSailPage(const VotingDashboardPage());
+      await tester.pumpAndSettle();
+      expect(find.text('Reveal your ballot'), findsNothing);
+    });
+
+    test('a test node counts the period in blocks', () async {
+      mockRpc.slotStatusResponse = {...TestData.sampleSlotStatus, 'is_testing_mode': true, 'blocks_per_period': 20};
+      mockRpc.votePeriodById = {
+        42: {...TestData.sampleVotingPeriod, 'end_time': 106},
+      };
+      final model = VotingDashboardViewModel();
+      await model.loadData();
+
+      // The mock tip is 100.
+      expect(model.closesIn, 'closes in 6 blocks');
+      expect(model.opensIn, 'opens in 6 blocks');
+      expect(model.revealWindow, 'The reveal window lasts 1 block.');
+
+      mockRpc.slotStatusResponse = TestData.sampleSlotStatus;
+      mockRpc.votePeriodById = {};
+      model.dispose();
+    });
+
+    test('the app reveals a ballot it sealed once the period closes', () async {
+      final provider = GetIt.I<VotingProvider>();
+      final model = VotingDashboardViewModel();
+      await model.loadData();
+      model.fillInconclusive();
+      await provider.submitVotes(owner: model.voterAddress);
+      expect(model.sealed, true);
+      expect(model.canSubmit, false);
+
+      // The node moves on: period 42 has closed and 43 is current.
+      mockRpc.lastRevealPeriod = null;
+      mockRpc.slotStatusResponse = {...TestData.sampleSlotStatus, 'current_period': 43};
+      mockRpc.votePeriodById = {
+        42: {...TestData.sampleVotingPeriod, 'status': 'Closed'},
+        43: {...TestData.sampleVotingPeriod, 'period_id': 43, 'decisions': []},
+      };
+      await model.loadData();
+      expect(mockRpc.lastRevealPeriod, 42);
+      expect(model.revealed, true);
+
+      mockRpc.slotStatusResponse = TestData.sampleSlotStatus;
+      mockRpc.votePeriodById = {};
+      provider.sealedBallots.clear();
+      model.dispose();
+    });
+
+    test('two Votecoin addresses: the ballot and the reveal name the picked voter', () async {
+      mockRpc.voterAddressesResponse = [
+        {'address': 'tb1qsmall', 'votecoin_balance': 10},
+        {'address': 'tb1qlarge', 'votecoin_balance': 900},
+      ];
+      final provider = GetIt.I<VotingProvider>();
+      final model = VotingDashboardViewModel();
+      await model.loadData();
+
+      expect(model.voterAddress, 'tb1qlarge');
+      await model.setVoter('tb1qsmall');
+      model.fillInconclusive();
+      expect(model.canSubmit, true);
+      await provider.submitVotes(voter: model.voterAddress);
+      expect(mockRpc.lastVoteSubmitVoter, 'tb1qsmall');
+
+      mockRpc.voterAddressesResponse = [];
+      model.dispose();
     });
 
     testWidgets('handles empty period gracefully', (WidgetTester tester) async {

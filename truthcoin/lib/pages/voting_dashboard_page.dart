@@ -6,22 +6,28 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/voting.dart';
+import 'package:truthcoin/pages/market_detail_page.dart' show confirmTrade;
 import 'package:truthcoin/providers/voting_provider.dart';
 import 'package:truthcoin/widgets/market_stat_tile.dart';
+import 'package:truthcoin/widgets/send_votecoin_card.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
 
-const double _panelWidth = 348;
+const double _panelWidth = 360;
 
 /// Below this width the side panel sits under the decisions.
 const double _twoColumnWidth = 900;
 
-/// From this width the period facts get their own column.
-const double _threeColumnWidth = 1300;
-
-/// Below this width the vote buttons sit under the question.
+/// Below this width the answer sits under the question.
 const double _wideRowWidth = 600;
 
-const double _tableHeight = 200;
+/// Height of a table on a page that scrolls as a whole.
+const double _tableHeight = 320;
+
+/// A category with more options than this answers from a dropdown.
+const int _maxOptionSegments = 3;
+
+/// What the main column shows.
+enum VotingTab { vote, votes, decisions }
 
 @RoutePage()
 class VotingDashboardPage extends StatelessWidget {
@@ -52,57 +58,62 @@ class VotingDashboardPage extends StatelessWidget {
             children: [
               if (phone) ...[_Header(model: model), _StatTiles(model: model)] else _HeadCard(model: model),
               if (model.votingError != null) SailInlineError(model.votingError!),
+              if (model.tabError case final error?) SailInlineError(error),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final tables = [
-                      _YourDecisionsCard(model: model),
-                      _YourVotesCard(model: model),
+                    final tabs = Align(
+                      alignment: Alignment.centerLeft,
+                      child: Segments<VotingTab>(
+                        items: [
+                          (VotingTab.vote, model.decisionCount > 0 ? 'Vote · ${model.decisionCount}' : 'Vote'),
+                          (VotingTab.votes, 'Your votes'),
+                          (VotingTab.decisions, 'Your decisions'),
+                        ],
+                        value: model.tab,
+                        onChanged: model.setTab,
+                      ),
+                    );
+                    Widget content({required bool fill}) => switch (model.tab) {
+                      VotingTab.vote => _DecisionsCard(model: model, fill: fill),
+                      VotingTab.votes => _YourVotesCard(model: model, fill: fill),
+                      VotingTab.decisions => _YourDecisionsCard(model: model, fill: fill),
+                    };
+                    final side = [
+                      if (model.revealPeriod != null) _RevealCard(model: model),
+                      _BallotCard(model: model),
+                      SendVotecoinCard(holders: model.voters, onSent: model.loadData),
                     ];
 
                     if (constraints.maxWidth < _twoColumnWidth) {
                       return SingleChildScrollView(
                         child: SailColumn(
                           spacing: SailStyleValues.padding12,
-                          children: [
-                            _DecisionsCard(model: model),
-                            _BallotCard(model: model),
-                            _VoterAddressCard(model: model),
-                            ...tables,
-                            _PeriodCard(model: model),
-                            _VoterCard(model: model),
-                          ],
+                          children: [tabs, content(fill: false), ...side],
                         ),
                       );
                     }
 
-                    Widget column(List<Widget> children) => SingleChildScrollView(
-                      child: SailColumn(spacing: SailStyleValues.padding12, children: children),
-                    );
-                    final main = column([_DecisionsCard(model: model), ...tables]);
-                    final ballot = [_BallotCard(model: model), _VoterAddressCard(model: model)];
-                    final facts = [_PeriodCard(model: model), _VoterCard(model: model)];
-
-                    if (constraints.maxWidth < _threeColumnWidth) {
-                      return SailRow(
-                        spacing: SailStyleValues.padding12,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.max,
-                        children: [
-                          Expanded(child: main),
-                          SizedBox(width: _panelWidth, child: column([...ballot, ...facts])),
-                        ],
-                      );
-                    }
-
-                    return SailRow(
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: SailStyleValues.padding12,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.max,
                       children: [
-                        Expanded(child: main),
-                        SizedBox(width: 300, child: column(facts)),
-                        SizedBox(width: _panelWidth, child: column(ballot)),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: SailStyleValues.padding12,
+                            children: [
+                              tabs,
+                              Expanded(child: content(fill: true)),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: _panelWidth,
+                          child: SingleChildScrollView(
+                            child: SailColumn(spacing: SailStyleValues.padding12, children: side),
+                          ),
+                        ),
                       ],
                     );
                   },
@@ -126,49 +137,45 @@ class _HeadCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final voter = model.currentVoter;
     final period = model.currentPeriod;
-    final status = model.slotStatus;
-    final participation = voter?.currentPeriodParticipation;
 
     return PageHeadCard(
       title: 'Oracle voting',
-      subtitle: 'You answer every decision slot that your Votecoin covers.',
+      subtitle: 'Votecoin holders answer the decisions of each period. Answers that match the consensus earn Votecoin.',
       extra: [
-        if (period != null || status != null)
+        if (period != null)
           Wrap(
             spacing: SailStyleValues.padding08,
             runSpacing: SailStyleValues.padding04,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (period != null)
-                SailStatusPill(
-                  label: 'Period ${period.periodId} · ${period.status}',
-                  tone: period.isActive ? SailStatusTone.success : SailStatusTone.neutral,
-                ),
-              if (status != null) SailText.secondary12('${status.blocksPerPeriod} blocks per period'),
+              SailStatusPill(
+                label: 'Period ${period.periodId} · ${period.status}',
+                tone: period.isActive ? SailStatusTone.success : SailStatusTone.neutral,
+              ),
+              if (model.closesIn case final closes?)
+                SailText.secondary12(model.slotStatus?.isTestingMode == true ? '$closes · test node' : closes),
             ],
           ),
       ],
       stats: [
         HeadStat(
           label: 'Your Votecoin',
-          value: voter == null ? '—' : '${voter.votecoinBalance}',
+          value: voter == null ? '0' : formatVotecoin(voter.votecoinBalance),
           caption: voter?.isRegistered == true ? 'registered voter' : 'not a registered voter',
         ),
         HeadStat(
           label: 'Reputation',
-          value: voter?.reputationDisplay ?? '—',
-          caption: voter == null ? 'no voter data' : 'accuracy —',
+          value: voter?.reputationDisplay ?? '0%',
+          caption: 'your share of all vote weight',
         ),
         HeadStat(
-          label: 'Ballot',
-          value: participation == null
-              ? '${model.pendingVotesCount}'
-              : '${participation.votesCast} of ${participation.decisionsAvailable}',
-          caption: '${model.pendingVotesCount} answers wait for a send',
+          label: 'Answers counted',
+          value: '${voter?.totalVotes ?? 0}',
+          caption: 'in ${voter?.periodsActive ?? 0} period${voter?.periodsActive == 1 ? '' : 's'}',
         ),
         HeadStat(
           label: 'Period turnout',
-          value: period?.stats.participationPercent ?? '—',
+          value: period?.stats.participationPercent ?? '0%',
           caption: period == null
               ? 'no period data'
               : '${period.stats.activeVoters} of ${period.stats.totalVoters} voters',
@@ -187,16 +194,16 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final period = model.currentPeriod;
-    final status = model.slotStatus;
 
-    const subtitle = 'You answer every decision slot that your Votecoin covers.';
+    const subtitle =
+        'Votecoin holders answer the decisions of each period. Answers that match the consensus earn Votecoin.';
     final badge = period == null
         ? null
         : SailBadge(
             'Period ${period.periodId} · ${period.status}',
             tone: period.isActive ? SailBadgeTone.success : SailBadgeTone.neutral,
           );
-    final blocks = status == null ? null : SailText.secondary13('${status.blocksPerPeriod} blocks per period');
+    final blocks = model.closesIn == null ? null : SailText.secondary13(model.closesIn!);
     final refresh = SailButton(
       plainLabel: true,
       label: 'Refresh',
@@ -256,30 +263,27 @@ class _StatTiles extends StatelessWidget {
   Widget build(BuildContext context) {
     final voter = model.currentVoter;
     final period = model.currentPeriod;
-    final participation = voter?.currentPeriodParticipation;
 
     return MarketStatTileRow(
       tiles: [
         MarketStatTile(
           label: 'Your Votecoin',
-          value: voter == null ? '—' : '${voter.votecoinBalance}',
+          value: voter == null ? '0' : formatVotecoin(voter.votecoinBalance),
           caption: voter?.isRegistered == true ? 'registered voter' : 'not a registered voter',
         ),
         MarketStatTile(
           label: 'Reputation',
-          value: voter?.reputationDisplay ?? '—',
-          caption: voter == null ? 'no voter data' : 'accuracy —',
+          value: voter?.reputationDisplay ?? '0%',
+          caption: 'your share of all vote weight',
         ),
         MarketStatTile(
-          label: 'Ballot',
-          value: participation == null
-              ? '${model.pendingVotesCount}'
-              : '${participation.votesCast} of ${participation.decisionsAvailable}',
-          caption: '${model.pendingVotesCount} answers wait for a send',
+          label: 'Answers counted',
+          value: '${voter?.totalVotes ?? 0}',
+          caption: 'in ${voter?.periodsActive ?? 0} period${voter?.periodsActive == 1 ? '' : 's'}',
         ),
         MarketStatTile(
           label: 'Period turnout',
-          value: period?.stats.participationPercent ?? '—',
+          value: period?.stats.participationPercent ?? '0%',
           caption: period == null
               ? 'no period data'
               : '${period.stats.activeVoters} of ${period.stats.totalVoters} voters',
@@ -292,112 +296,210 @@ class _StatTiles extends StatelessWidget {
 class _DecisionsCard extends StatelessWidget {
   final VotingDashboardViewModel model;
 
-  const _DecisionsCard({required this.model});
+  /// True when the card has a fixed height and scrolls its rows.
+  final bool fill;
+
+  const _DecisionsCard({required this.model, required this.fill});
 
   @override
   Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
     final period = model.currentPeriod;
     final decisions = period?.decisions ?? [];
+    final next = model.nextPeriod;
+    final upcoming = decisions.isEmpty ? next?.decisions ?? const <DecisionSummary>[] : const <DecisionSummary>[];
+
+    Widget row(DecisionSummary decision) => _DecisionRow(
+      decision: decision,
+      answered: model.hasAnswer(decision.slotIdHex),
+      value: model.getPendingVote(decision.slotIdHex),
+      onAnswer: (value) => model.setAnswer(decision.slotIdHex, value),
+      onClear: () => model.clearAnswer(decision.slotIdHex),
+    );
+    final divider = Container(height: 1, color: theme.colors.divider);
 
     return SailCard(
       title: period == null ? 'Decisions' : 'Decisions in period ${period.periodId}',
-      subtitle: decisions.isEmpty ? 'The period holds no decision.' : null,
-      child: SingleChildScrollView(
-        child: SailColumn(
-          spacing: SailStyleValues.padding12,
-          children: [
-            for (final decision in decisions)
-              _DecisionRow(
-                decision: decision,
-                value: model.getPendingVote(decision.slotIdHex),
-                onChanged: (value) => model.setVote(decision.slotIdHex, value),
-              ),
+      subtitle: decisions.isNotEmpty
+          ? 'Answer what really happened. Pick Inconclusive when a question has no clear answer.'
+          : upcoming.isEmpty
+          ? 'Nothing to answer in this period.'
+          : 'Nothing to answer in this period. Voting on the ${upcoming.length} '
+                'decision${upcoming.length == 1 ? '' : 's'} of period ${next!.periodId} '
+                '${model.opensIn ?? 'opens when this period ends'}.',
+      widgetHeaderEnd: decisions.isEmpty
+          ? null
+          : SailText.secondary13('${model.pendingVotesCount} of ${decisions.length} answered'),
+      child: decisions.isEmpty
+          ? SailDetailGroup(
+              fill: SailDetailFill.canvas,
+              children: [
+                for (final decision in upcoming)
+                  SailDetailLine(
+                    wrap: true,
+                    label: decision.question,
+                    value: decision.isScaled
+                        ? 'number'
+                        : decision.isCategory
+                        ? 'choice'
+                        : 'yes or no',
+                  ),
+              ],
+            )
+          : fill
+          ? ListView.separated(
+              itemCount: decisions.length,
+              itemBuilder: (context, index) => row(decisions[index]),
+              separatorBuilder: (context, index) => divider,
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (index, decision) in decisions.indexed) ...[if (index > 0) divider, row(decision)],
+              ],
+            ),
+    );
+  }
+}
+
+/// A question with its answer control beside it.
+class _DecisionRow extends StatelessWidget {
+  final DecisionSummary decision;
+
+  /// False while the decision has no answer. A null [value] with an answer is Inconclusive.
+  final bool answered;
+  final double? value;
+  final ValueChanged<double?> onAnswer;
+  final VoidCallback onClear;
+
+  const _DecisionRow({
+    required this.decision,
+    required this.answered,
+    required this.value,
+    required this.onAnswer,
+    required this.onClear,
+  });
+
+  bool get _inconclusiveNow => answered && value == null;
+
+  @override
+  Widget build(BuildContext context) {
+    final question = SailText.primary14(decision.question);
+
+    // A second tap on the picked answer takes it away.
+    void pick(double? answer) => answered && answer == value ? onClear() : onAnswer(answer);
+
+    final options = decision.categoryOptions;
+    final Widget vote;
+    if (decision.isScaled) {
+      vote = Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: SailStyleValues.padding08,
+        children: [
+          SizedBox(
+            width: 140,
+            child: _ScaledVoteInput(value: value, inconclusive: _inconclusiveNow, onChanged: _onNumber),
+          ),
+          Flexible(
+            child: Segments<bool>(
+              items: const [(true, 'Inconclusive')],
+              value: _inconclusiveNow ? true : null,
+              onChanged: (_) => pick(null),
+            ),
+          ),
+        ],
+      );
+    } else if (decision.isCategory && options.length > _maxOptionSegments) {
+      vote = SizedBox(
+        width: 240,
+        child: SailDropdownButton<double>(
+          value: answered ? value ?? _inconclusive : null,
+          hint: 'Pick an answer',
+          items: [
+            for (final (index, label) in options.indexed)
+              SailDropdownItem<double>(value: index.toDouble(), label: label),
+            const SailDropdownItem<double>(value: _inconclusive, label: 'Inconclusive'),
           ],
+          onChanged: (answer) {
+            if (answer != null) onAnswer(answer == _inconclusive ? null : answer);
+          },
         ),
+      );
+    } else {
+      vote = _AnswerSegments(
+        answers: decision.isCategory
+            ? [for (final (index, label) in options.indexed) (index.toDouble(), label)]
+            : const [(1.0, 'Yes'), (0.0, 'No')],
+        answered: answered,
+        value: value,
+        onChanged: pick,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding10),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < _wideRowWidth) {
+            return SailColumn(spacing: SailStyleValues.padding08, children: [question, vote]);
+          }
+
+          return Row(
+            spacing: SailStyleValues.padding16,
+            children: [
+              Expanded(child: question),
+              vote,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// A cleared number field takes the answer away.
+  void _onNumber(double? number) => number == null ? onClear() : onAnswer(number);
+}
+
+/// Shown while the last period waits for its ballots to be opened.
+class _RevealCard extends StatelessWidget {
+  final VotingDashboardViewModel model;
+
+  const _RevealCard({required this.model});
+
+  @override
+  Widget build(BuildContext context) {
+    final period = model.revealPeriod!;
+    final revealed = model.revealed;
+    final canReveal = model.canReveal;
+
+    return SailCard(
+      title: revealed ? 'Ballot revealed' : 'Reveal your ballot',
+      subtitle: revealed
+          ? 'Your answers for period ${period.periodId} now count.'
+          : canReveal
+          ? 'Period ${period.periodId} has closed. A sealed ballot counts only after you reveal it.'
+          : 'Period ${period.periodId} has closed. This wallet sealed no ballot in it, so there is nothing to reveal.',
+      child: SailColumn(
+        spacing: SailStyleValues.padding12,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (model.revealError != null) SailInlineError(model.revealError!),
+          if (!revealed)
+            SailButton(
+              plainLabel: true,
+              label: 'Reveal ballot',
+              loading: model.isRevealing,
+              disabled: !canReveal,
+              onPressed: () async => model.reveal(context),
+            ),
+          if (!revealed && canReveal) SailText.secondary12('${model.revealWindow} An unrevealed ballot is lost.'),
+        ],
       ),
     );
   }
 }
 
-class _DecisionRow extends StatelessWidget {
-  final DecisionSummary decision;
-  final double? value;
-  final ValueChanged<double?> onChanged;
-
-  const _DecisionRow({
-    required this.decision,
-    required this.value,
-    required this.onChanged,
-  });
-
-  String get _kindLabel {
-    if (decision.isScaled) return 'scaled slot';
-    if (decision.isCategory) return 'category slot';
-    return 'binary slot';
-  }
-
-  String get _shortSlot => decision.slotIdHex.length > 8 ? decision.slotIdHex.substring(0, 8) : decision.slotIdHex;
-
-  @override
-  Widget build(BuildContext context) {
-    final question = SailRow(
-      spacing: SailStyleValues.padding12,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.max,
-      children: [
-        SizedBox(width: 72, child: SailText.primary13(_shortSlot, monospace: true)),
-        Expanded(
-          child: SailColumn(
-            spacing: SailStyleValues.padding04,
-            children: [
-              SailText.primary14(decision.question),
-              SailText.secondary12('$_kindLabel  ·  ${decision.isStandard ? 'standard' : 'custom'}'),
-            ],
-          ),
-        ),
-      ],
-    );
-
-    final vote = decision.isScaled
-        ? _ScaledVoteInput(value: value, onChanged: onChanged)
-        : decision.isCategory
-        ? _CategoryVoteInput(options: decision.categoryOptions, value: value, onChanged: onChanged)
-        : _BinaryVoteInput(value: value, onChanged: onChanged);
-
-    final menu = SailRowMenuButton(items: () => [menuItem('Clear', () => onChanged(null))]);
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < _wideRowWidth) {
-          return SailColumn(
-            spacing: SailStyleValues.padding08,
-            children: [
-              question,
-              Row(
-                children: [
-                  Expanded(child: vote),
-                  menu,
-                ],
-              ),
-            ],
-          );
-        }
-
-        return SailRow(
-          spacing: SailStyleValues.padding12,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.max,
-          children: [
-            Expanded(child: question),
-            SizedBox(width: 300, child: vote),
-            menu,
-          ],
-        );
-      },
-    );
-  }
-}
-
+/// The side card that sends the ballot: who votes, how far the answers are, and the buttons.
 class _BallotCard extends StatelessWidget {
   final VotingDashboardViewModel model;
 
@@ -405,62 +507,124 @@ class _BallotCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
     final voter = model.currentVoter;
+    final period = model.currentPeriod;
+    final address = model.voterAddress;
+    final total = model.decisionCount;
+    final left = total - model.pendingVotesCount;
 
     return SailCard(
       title: 'Your ballot',
-      child: SailColumn(
-        spacing: SailStyleValues.padding12,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SailDetailGroup(
-            fill: SailDetailFill.canvas,
-            children: [
-              SailDetailLine(wrap: true, label: 'Answers ready', value: '${model.pendingVotesCount}'),
-              SailDetailLine(
-                wrap: true,
-                label: 'Vote weight',
-                value: voter == null ? '—' : '${voter.votecoinBalance} Votecoin',
-              ),
-              SailDetailLine(wrap: true, label: 'Reputation', value: voter?.reputationDisplay ?? '—'),
-              if (model.userAddress != null) SailDetailLine(wrap: true, label: 'Address', value: model.shortAddress),
-            ],
-          ),
-          SailButton(
-            plainLabel: true,
-            label: 'Submit ballot',
-            loading: model.isSubmitting,
-            disabled: model.pendingVotesCount == 0,
-            onPressed: () async => model.submitVotes(context),
-          ),
-          SailText.secondary12('One transaction carries every answer of this period.'),
-        ],
-      ),
-    );
-  }
-}
-
-class _VoterAddressCard extends StatelessWidget {
-  final VotingDashboardViewModel model;
-
-  const _VoterAddressCard({required this.model});
-
-  @override
-  Widget build(BuildContext context) {
-    final address = model.voterAddress;
-
-    return SailCard(
-      title: 'Voter',
       error: model.voterAddressError,
       widgetHeaderEnd: address == null
           ? null
           : SailRowMenuButton(
-              items: () => [menuItem('Copy', () => unawaited(Clipboard.setData(ClipboardData(text: address))))],
+              items: () => [
+                menuItem('Copy voter address', () => unawaited(Clipboard.setData(ClipboardData(text: address)))),
+              ],
             ),
-      child: SailDetailGroup(
-        fill: SailDetailFill.canvas,
+      child: SailColumn(
+        spacing: SailStyleValues.padding12,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SailDetailLine(wrap: true, label: 'Voter address', value: address == null ? '—' : model.short(address)),
+          if (model.voters.length > 1) ...[
+            SailText.secondary12('Vote as'),
+            SailDropdownButton<String>(
+              value: model.voterAddress,
+              items: [
+                for (final (address, votecoin) in model.voters)
+                  SailDropdownItem<String>(
+                    value: address,
+                    label: '${model.short(address)} · ${formatVotecoin(votecoin)}',
+                  ),
+              ],
+              onChanged: (address) {
+                if (address != null) unawaited(model.setVoter(address));
+              },
+            ),
+          ],
+          if (total > 0)
+            Container(
+              height: 4,
+              alignment: Alignment.centerLeft,
+              decoration: BoxDecoration(color: theme.colors.formField, borderRadius: theme.chrome.radiusSmall),
+              child: FractionallySizedBox(
+                widthFactor: model.sealed ? 1 : (model.pendingVotesCount / total).clamp(0.0, 1.0),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: theme.colors.success, borderRadius: theme.chrome.radiusSmall),
+                ),
+              ),
+            ),
+          SailDetailGroup(
+            fill: SailDetailFill.canvas,
+            children: [
+              if (period != null)
+                SailDetailLine(
+                  wrap: true,
+                  label: 'Period ${period.periodId}',
+                  value: model.closesIn ?? period.status.toLowerCase(),
+                ),
+              SailDetailLine(wrap: true, label: 'Answered', value: '${model.pendingVotesCount} of $total'),
+              SailDetailLine(
+                wrap: true,
+                label: 'Vote weight',
+                value: '${formatVotecoin(voter?.votecoinBalance ?? 0)} Votecoin',
+              ),
+              if (model.voters.length <= 1)
+                SailDetailLine(
+                  wrap: true,
+                  label: 'Voter address',
+                  value: address == null ? 'none yet' : model.short(address),
+                ),
+            ],
+          ),
+          if (voter != null && !voter.isRegistered)
+            const SailAlert(
+              variant: SailAlertVariant.warning,
+              description: 'This address holds no Votecoin, so its ballot has no weight.',
+            ),
+          if (model.sealed)
+            SailAlert(
+              variant: SailAlertVariant.success,
+              title: 'Ballot sealed',
+              description: model.autoReveal
+                  ? 'This period has your ballot. The app reveals it when the period ends, as long as it runs then.'
+                  : 'This period has your ballot. Come back when the period ends to reveal it, or it does not count.',
+            ),
+          if (!model.sealed && left > 0 && model.pendingVotesCount > 0)
+            SailButton(
+              plainLabel: true,
+              label: 'Rest inconclusive',
+              variant: ButtonVariant.secondary,
+              onPressed: () async => model.fillInconclusive(),
+            ),
+          if (!model.sealed)
+            SailButton(
+              plainLabel: true,
+              label: 'Submit ballot',
+              loading: model.isSubmitting,
+              disabled: !model.canSubmit,
+              onPressed: () async {
+                final confirmed = await confirmTrade(
+                  context,
+                  title: 'Submit ballot',
+                  action: 'Submit',
+                  rows: model.ballotSummary,
+                );
+                if (confirmed && context.mounted) await model.submitVotes(context);
+              },
+            ),
+          SailCheckbox(label: 'Auto reveal', value: model.autoReveal, onChanged: model.setAutoReveal),
+          SailText.secondary12('Reveals your sealed ballot as soon as its period closes, while the app runs.'),
+          if (!model.sealed)
+            SailText.secondary12(
+              total == 0
+                  ? 'Nothing to answer in this period.'
+                  : left > 0
+                  ? 'A ballot answers every decision of the period. $left to go.'
+                  : 'The ballot stays sealed until the period ends. It counts once it is revealed.',
+            ),
         ],
       ),
     );
@@ -470,33 +634,32 @@ class _VoterAddressCard extends StatelessWidget {
 class _YourDecisionsCard extends StatelessWidget {
   final VotingDashboardViewModel model;
 
-  const _YourDecisionsCard({required this.model});
+  /// True when the card has a fixed height and scrolls its rows.
+  final bool fill;
+
+  const _YourDecisionsCard({required this.model, required this.fill});
 
   @override
   Widget build(BuildContext context) {
     final decisions = model.yourDecisions;
 
     return SailCard(
-      title: 'Your decisions',
-      subtitle: 'Decisions that you claimed. Voters resolve them at the end of the period.',
-      error: model.decisionsError,
+      subtitle: 'Decisions that you claimed. Voters answer each one in the period after its own.',
       bottomPadding: false,
       child: SizedBox(
-        height: _tableHeight,
+        height: fill ? null : _tableHeight,
         child: SailTable(
           getRowId: (index) => decisions[index].slotIdHex,
           headerBuilder: (context) => const [
-            SailTableHeaderCell(name: 'Decision'),
             SailTableHeaderCell(name: 'Question'),
-            SailTableHeaderCell(name: 'Period'),
+            SailTableHeaderCell(name: 'Voted in'),
             SailTableHeaderCell(name: 'State'),
           ],
           rowBuilder: (context, row, selected) {
             final slot = decisions[row];
             return [
-              SailTableCell(value: slot.slotIdHex, monospace: true),
               SailTableCell(value: model.slotLabel(slot)),
-              SailTableCell(value: 'Period ${slot.periodIndex}'),
+              SailTableCell(value: 'Period ${slot.periodIndex + 1}'),
               SailTableCell(
                 value: slot.state.displayName,
                 child: StatusDotCell(
@@ -517,23 +680,23 @@ class _YourDecisionsCard extends StatelessWidget {
 class _YourVotesCard extends StatelessWidget {
   final VotingDashboardViewModel model;
 
-  const _YourVotesCard({required this.model});
+  /// True when the card has a fixed height and scrolls its rows.
+  final bool fill;
+
+  const _YourVotesCard({required this.model, required this.fill});
 
   @override
   Widget build(BuildContext context) {
     final votes = model.yourVotes;
 
     return SailCard(
-      title: 'Your votes',
-      subtitle: 'Ballots that you sent, with the consensus after resolution.',
-      error: model.votesError,
+      subtitle: 'Answers that you revealed, with the consensus after resolution.',
       bottomPadding: false,
       child: SizedBox(
-        height: _tableHeight,
+        height: fill ? null : _tableHeight,
         child: SailTable(
           getRowId: (index) => '${votes[index].decisionId}-${votes[index].periodId}',
           headerBuilder: (context) => const [
-            SailTableHeaderCell(name: 'Decision'),
             SailTableHeaderCell(name: 'Question'),
             SailTableHeaderCell(name: 'Your vote'),
             SailTableHeaderCell(name: 'Consensus'),
@@ -542,7 +705,6 @@ class _YourVotesCard extends StatelessWidget {
           rowBuilder: (context, row, selected) {
             final vote = votes[row];
             return [
-              SailTableCell(value: vote.decisionId, monospace: true),
               SailTableCell(value: vote.question),
               SailTableCell(value: vote.yourVote),
               SailTableCell(value: vote.consensus),
@@ -557,150 +719,39 @@ class _YourVotesCard extends StatelessWidget {
   }
 }
 
-class _PeriodCard extends StatelessWidget {
-  final VotingDashboardViewModel model;
+/// The value that stands for Inconclusive in the answer segments.
+const double _inconclusive = -1;
 
-  const _PeriodCard({required this.model});
-
-  @override
-  Widget build(BuildContext context) {
-    final period = model.currentPeriod;
-    final status = model.slotStatus;
-    if (period == null) {
-      return SailCard(
-        title: 'Period',
-        child: SailText.secondary13('The node reports no voting period.'),
-      );
-    }
-
-    return SailCard(
-      title: 'Period ${period.periodId}',
-      child: SailColumn(
-        spacing: SailStyleValues.padding12,
-        children: [
-          SailDetailGroup(
-            fill: SailDetailFill.canvas,
-            children: [
-              SailDetailLine(wrap: true, label: 'State', value: period.status),
-              SailDetailLine(wrap: true, label: 'Start block', value: '${period.startHeight}'),
-              SailDetailLine(wrap: true, label: 'End block', value: '${period.endHeight}'),
-              SailDetailLine(wrap: true, label: 'Decisions', value: '${period.decisions.length}'),
-              SailDetailLine(wrap: true, label: 'Votes cast', value: '${period.stats.totalVotes}'),
-              if (status != null) SailDetailLine(wrap: true, label: 'Period name', value: status.currentPeriodName),
-            ],
-          ),
-          if (status?.isTestingMode == true)
-            SailAlert(
-              variant: SailAlertVariant.warning,
-              title: 'Test mode',
-              description: 'The node runs short periods for a test.',
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _VoterCard extends StatelessWidget {
-  final VotingDashboardViewModel model;
-
-  const _VoterCard({required this.model});
-
-  @override
-  Widget build(BuildContext context) {
-    final voter = model.currentVoter;
-    if (voter == null) {
-      return SailCard(
-        title: 'Voter',
-        child: SailText.secondary13('This wallet holds no voter record.'),
-      );
-    }
-
-    return SailCard(
-      title: 'Voter record',
-      child: SailDetailGroup(
-        fill: SailDetailFill.canvas,
-        children: [
-          SailDetailLine(wrap: true, label: 'Registered', value: voter.isRegistered ? 'yes' : 'no'),
-          SailDetailLine(wrap: true, label: 'Active', value: voter.isActive ? 'yes' : 'no'),
-          SailDetailLine(wrap: true, label: 'Total votes', value: '${voter.totalVotes}'),
-          SailDetailLine(wrap: true, label: 'Periods active', value: '${voter.periodsActive}'),
-          const SailDetailLine(wrap: true, label: 'Accuracy', value: '—'),
-          const SailDetailLine(wrap: true, label: 'Registered at block', value: '—'),
-        ],
-      ),
-    );
-  }
-}
-
-/// The value that stands for Abstain in the answer segments.
-const double _abstain = -1;
-
-/// Answer segments: a tap on the picked answer, or on Abstain, clears it.
+/// One segment per answer, and Inconclusive last.
 class _AnswerSegments extends StatelessWidget {
   final List<(double, String)> answers;
+  final bool answered;
   final double? value;
   final ValueChanged<double?> onChanged;
 
-  const _AnswerSegments({required this.answers, required this.value, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Segments<double>(
-        items: [...answers, (_abstain, 'Abstain')],
-        value: value,
-        onChanged: (answer) => onChanged(answer == _abstain || answer == value ? null : answer),
-      ),
-    );
-  }
-}
-
-class _BinaryVoteInput extends StatelessWidget {
-  final double? value;
-  final ValueChanged<double?> onChanged;
-
-  const _BinaryVoteInput({
+  const _AnswerSegments({
+    required this.answers,
+    required this.answered,
     required this.value,
     required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    return _AnswerSegments(answers: const [(1.0, 'Yes'), (0.0, 'No')], value: value, onChanged: onChanged);
-  }
-}
-
-class _CategoryVoteInput extends StatelessWidget {
-  final List<String> options;
-  final double? value;
-  final ValueChanged<double?> onChanged;
-
-  const _CategoryVoteInput({
-    required this.options,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return _AnswerSegments(
-      answers: [for (final (index, label) in options.indexed) (index.toDouble(), label)],
-      value: value,
-      onChanged: onChanged,
+    return Segments<double>(
+      items: [...answers, (_inconclusive, 'Inconclusive')],
+      value: answered ? value ?? _inconclusive : null,
+      onChanged: (answer) => onChanged(answer == _inconclusive ? null : answer),
     );
   }
 }
 
 class _ScaledVoteInput extends StatefulWidget {
   final double? value;
+  final bool inconclusive;
   final ValueChanged<double?> onChanged;
 
-  const _ScaledVoteInput({
-    required this.value,
-    required this.onChanged,
-  });
+  const _ScaledVoteInput({required this.value, required this.inconclusive, required this.onChanged});
 
   @override
   State<_ScaledVoteInput> createState() => _ScaledVoteInputState();
@@ -727,7 +778,7 @@ class _ScaledVoteInputState extends State<_ScaledVoteInput> {
   Widget build(BuildContext context) {
     return SailTextField(
       controller: controller,
-      hintText: 'Value',
+      hintText: widget.inconclusive ? 'Inconclusive' : 'Number',
       textFieldType: TextFieldType.bitcoin,
       onChanged: (text) => widget.onChanged(double.tryParse(text)),
     );
@@ -750,8 +801,96 @@ class VotingDashboardViewModel extends BaseViewModel {
   bool get isLoading => _votingProvider.isLoading;
   String? get votingError => _votingProvider.error;
 
+  VotingTab tab = VotingTab.vote;
+
+  /// What failed to load for the open tab.
+  String? get tabError => switch (tab) {
+    VotingTab.vote => null,
+    VotingTab.votes => votesError,
+    VotingTab.decisions => decisionsError,
+  };
+
+  void setTab(VotingTab next) {
+    tab = next;
+    notifyListeners();
+  }
+
   int get pendingVotesCount => _votingProvider.pendingVotes.length;
+  int get decisionCount => currentPeriod?.decisions.length ?? 0;
   bool isSubmitting = false;
+
+  /// True once this wallet sealed its ballot of the current period.
+  bool get sealed => _votingProvider.sealedBallots.contains((currentPeriod?.periodId, voterAddress));
+
+  /// A ballot answers every decision of its period, and a period takes one ballot.
+  bool get canSubmit => !sealed && decisionCount > 0 && pendingVotesCount >= decisionCount;
+
+  /// How long a closed period takes reveals, on a test node.
+  String get revealWindow {
+    final blocks = slotStatus?.blocksPerPeriod;
+    if (slotStatus?.isTestingMode != true || blocks == null) return 'The reveal window is short.';
+    final window = blocks ~/ 13 < 1 ? 1 : blocks ~/ 13;
+    return 'The reveal window lasts $window block${window == 1 ? '' : 's'}.';
+  }
+
+  /// Wallet addresses that hold Votecoin, with their balance.
+  List<(String, int)> voters = [];
+
+  /// The period before the current one, while its ballots can be revealed.
+  VotingPeriodFull? revealPeriod;
+  String? revealError;
+
+  (int, String?)? get _revealBallot => revealPeriod == null ? null : (revealPeriod!.periodId, voterAddress);
+
+  /// True when this wallet sealed a ballot in [revealPeriod] that still waits.
+  bool get canReveal => _votingProvider.sealedBallots.contains(_revealBallot);
+  bool get revealed => _votingProvider.revealedBallots.contains(_revealBallot);
+  bool get isRevealing => revealPeriod != null && _votingProvider.isRevealing(revealPeriod!.periodId, voterAddress);
+
+  bool get autoReveal => _votingProvider.autoReveal;
+  void setAutoReveal(bool value) => _votingProvider.setAutoReveal(value);
+
+  Timer? _tipPoll;
+
+  /// Sidechain tip height. A new block reads the page again.
+  int? tipHeight;
+
+  /// The period after the current one. Its decisions are the next to answer.
+  VotingPeriodFull? nextPeriod;
+
+  /// When voting on [nextPeriod] opens: "opens in 6 blocks".
+  String? get opensIn => closesIn?.replaceFirst('closes', 'opens');
+
+  /// How long the current period stays open: "closes in 2d 4h". A test node counts periods in blocks.
+  String? get closesIn {
+    final period = currentPeriod;
+    if (period == null || period.endTime <= 0) return null;
+    if (slotStatus?.isTestingMode == true) {
+      final tip = tipHeight;
+      if (tip == null) return null;
+      final blocks = period.endTime - tip;
+      if (blocks <= 0) return 'voting has closed';
+      return 'closes in $blocks block${blocks == 1 ? '' : 's'}';
+    }
+    final left = DateTime.fromMillisecondsSinceEpoch(period.endTime * 1000).difference(DateTime.now());
+    if (left.isNegative) return 'voting has closed';
+    if (left.inDays > 0) return 'closes in ${left.inDays}d ${left.inHours % 24}h';
+    if (left.inHours > 0) return 'closes in ${left.inHours}h ${left.inMinutes % 60}m';
+    return 'closes in ${left.inMinutes + 1}m';
+  }
+
+  /// One line per decision for the confirm step.
+  List<(String, String)> get ballotSummary => [
+    for (final decision in currentPeriod?.decisions ?? <DecisionSummary>[])
+      if (hasAnswer(decision.slotIdHex))
+        (
+          decision.question,
+          switch (getPendingVote(decision.slotIdHex)) {
+            null => 'Inconclusive',
+            final value => _voteLabel(decision, value),
+          },
+        ),
+  ];
 
   String? userAddress;
   List<String> walletAddresses = [];
@@ -796,14 +935,38 @@ class VotingDashboardViewModel extends BaseViewModel {
 
   void init() {
     _votingProvider.addListener(_onProviderChange);
+    _tipPoll = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(_onTick()));
     loadData();
   }
+
+  Future<void> _onTick() async {
+    if (_reading) return;
+    try {
+      if (await _rpc.getBlockCount() != tipHeight) await loadData();
+    } catch (_) {}
+  }
+
+  bool _reading = false;
 
   void _onProviderChange() {
     notifyListeners();
   }
 
   Future<void> loadData() async {
+    if (_reading) return;
+    _reading = true;
+    try {
+      await _read();
+    } finally {
+      _reading = false;
+    }
+  }
+
+  Future<void> _read() async {
+    try {
+      tipHeight = await _rpc.getBlockCount();
+    } catch (_) {}
+
     try {
       final addresses = await _rpc.getWalletAddresses();
       walletAddresses = addresses;
@@ -816,17 +979,91 @@ class VotingDashboardViewModel extends BaseViewModel {
     }
 
     try {
-      voterAddress = await _rpc.getVoterAddress();
-      voterAddressError = null;
+      final holders = await _rpc.voterAddresses();
+      voters = [
+        for (final holder in holders) (holder['address'] as String, ((holder['votecoin_balance'] ?? 0) as num).toInt()),
+      ]..sort((a, b) => b.$2.compareTo(a.$2));
     } catch (e) {
-      voterAddress = null;
-      voterAddressError = 'Failed to read the voter address: $e';
+      voters = [];
+    }
+
+    // A picked voter stays. Else the largest holder votes, else the node default.
+    if (!voters.any((v) => v.$1 == voterAddress)) {
+      try {
+        voterAddress = voters.firstOrNull?.$1 ?? await _rpc.getVoterAddress();
+        voterAddressError = null;
+      } catch (e) {
+        voterAddress = null;
+        voterAddressError = 'Failed to read the voter address: ${extractConnectException(e)}';
+      }
     }
 
     await _votingProvider.loadSlots();
     decisionsError = _votingProvider.error;
     await _votingProvider.loadDashboardData(voterAddress ?? userAddress);
+    await _loadRevealPeriod();
     await loadYourVotes();
+  }
+
+  /// Reads the last period. Closed and not yet resolved means its reveal window is open.
+  Future<void> _loadRevealPeriod() async {
+    final current = slotStatus?.currentPeriod;
+    VotingPeriodFull? last;
+    if (current != null && current > 0) {
+      try {
+        final response = await _rpc.votePeriod(periodId: current - 1);
+        if (response != null) last = VotingPeriodFull.fromJson(response);
+      } catch (_) {}
+    }
+    VotingPeriodFull? next;
+    if (current != null) {
+      try {
+        final response = await _rpc.votePeriod(periodId: current + 1);
+        if (response != null) next = VotingPeriodFull.fromJson(response);
+      } catch (_) {}
+    }
+    nextPeriod = next;
+    final open = last != null && last.status.toLowerCase() == 'closed' && last.decisions.isNotEmpty;
+    if (revealPeriod?.periodId != last?.periodId) revealError = null;
+    revealPeriod = open ? last : null;
+    notifyListeners();
+    final hadRevealed = _votingProvider.revealedBallots.length;
+    await _votingProvider.revealDue();
+    if (_votingProvider.revealedBallots.length != hadRevealed) await loadYourVotes();
+  }
+
+  /// Votes as [address] from now on.
+  Future<void> setVoter(String address) async {
+    voterAddress = address;
+    revealError = null;
+    notifyListeners();
+    await _votingProvider.loadVoterInfo(address);
+    await loadYourVotes();
+  }
+
+  /// Opens the sealed ballot of the last period, so that it counts.
+  Future<void> reveal(BuildContext context) async {
+    final period = revealPeriod;
+    if (period == null || !canReveal) return;
+
+    revealError = await _votingProvider.revealBallot(period.periodId, voterAddress);
+    notifyListeners();
+    if (!revealed) return;
+    if (context.mounted) showSailToast(context, 'Ballot revealed', variant: SailToastVariant.success);
+    await loadYourVotes();
+  }
+
+  bool hasAnswer(String decisionId) => _votingProvider.hasVotedOn(decisionId);
+
+  void setAnswer(String decisionId, double? value) => _votingProvider.addPendingVote(decisionId, value);
+
+  void clearAnswer(String decisionId) => _votingProvider.removePendingVote(decisionId);
+
+  /// Answers Inconclusive on every decision that has no answer yet.
+  void fillInconclusive() {
+    for (final decision in currentPeriod?.decisions ?? <DecisionSummary>[]) {
+      if (!hasAnswer(decision.slotIdHex)) _votingProvider.addPendingVote(decision.slotIdHex, null);
+    }
   }
 
   /// The votes of the voter address, with the consensus of each period.
@@ -849,7 +1086,7 @@ class VotingDashboardViewModel extends BaseViewModel {
       votesError = null;
     } catch (e) {
       yourVotes = [];
-      votesError = 'Failed to load your votes: $e';
+      votesError = 'Failed to load your votes: ${extractConnectException(e)}';
     }
     notifyListeners();
   }
@@ -858,21 +1095,13 @@ class VotingDashboardViewModel extends BaseViewModel {
     return _votingProvider.getPendingVote(decisionId);
   }
 
-  void setVote(String decisionId, double? value) {
-    if (value == null) {
-      _votingProvider.removePendingVote(decisionId);
-    } else {
-      _votingProvider.addPendingVote(decisionId, value);
-    }
-  }
-
   Future<void> submitVotes(BuildContext context) async {
-    if (pendingVotesCount == 0) return;
+    if (!canSubmit) return;
 
     isSubmitting = true;
     notifyListeners();
 
-    final txid = await _votingProvider.submitVotes();
+    final txid = await _votingProvider.submitVotes(voter: voters.length > 1 ? voterAddress : null, owner: voterAddress);
     if (txid != null) await loadYourVotes();
 
     isSubmitting = false;
@@ -883,7 +1112,9 @@ class VotingDashboardViewModel extends BaseViewModel {
     if (txid != null) {
       showSailToast(
         context,
-        'Ballot sent: ${txid.length > 16 ? txid.substring(0, 16) : txid}',
+        _votingProvider.autoReveal
+            ? 'Ballot sealed. The app reveals it when the period ends.'
+            : 'Ballot sealed. Reveal it when the period ends.',
         variant: SailToastVariant.success,
       );
     } else {
@@ -898,6 +1129,7 @@ class VotingDashboardViewModel extends BaseViewModel {
   @override
   void dispose() {
     _votingProvider.removeListener(_onProviderChange);
+    _tipPoll?.cancel();
     super.dispose();
   }
 }
@@ -927,7 +1159,7 @@ class YourVote {
       decisionId: vote.decisionId,
       question: decision?.question ?? '',
       yourVote: _voteLabel(decision, vote.voteValue),
-      consensus: outcome == null ? '—' : _voteLabel(decision, outcome),
+      consensus: outcome == null ? 'not resolved yet' : _voteLabel(decision, outcome),
       periodId: vote.periodId,
     );
   }

@@ -61,11 +61,11 @@ const _decisionStatus =
     '{"is_testing_mode":false,"blocks_per_period":0,"current_period":7,"current_period_name":"Q3 Y2010"}';
 
 void main() {
-  test('vote_voter reads Votecoin units as a fraction', () {
+  test('vote_voter reads Votecoin in whole units', () {
     final voter = VoterInfoFull.fromJson(_decode(_voteVoter));
 
     expect(voter.address, '3dWL5oSH54rxzXbU5RVi7bBkeuWd');
-    expect(voter.votecoinBalance, 1.0);
+    expect(voter.votecoinBalance, 1000000);
     expect(voter.currentPeriodParticipation?.decisionsAvailable, 2);
   });
 
