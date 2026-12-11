@@ -12,6 +12,7 @@ import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/routing/router.dart';
+import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/utils/navigation_registry.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,7 @@ import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
 
 import 'account_fixtures.dart';
+import 'fake_sidechain_windows.dart';
 import 'test_utils.dart';
 
 class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
@@ -94,10 +96,6 @@ class _AccountsRouter extends AppRouter {
           path: 'slots',
           page: PageInfo(SidechainSlotsRoute.name, builder: (_) => const Text('slot table')),
         ),
-        AutoRoute(
-          path: ':chain',
-          page: PageInfo(SidechainHostRoute.name, builder: (_) => const Text('hosted chain')),
-        ),
       ],
     ),
     AutoRoute(
@@ -149,7 +147,7 @@ void main() {
       ]);
     });
 
-    test('the Wallet tab keeps its route, and Sidechains holds Accounts, Activity, the slot list and the chains', () {
+    test('the Wallet tab keeps its route, and Sidechains holds Accounts, Activity and the slot list', () {
       final root = AppRouter().routes.firstWhere((r) => r.name == RootRoute.name);
       final wallet = root.children!.firstWhere((r) => r.name == WalletRoute.name);
       expect(wallet.path, 'wallet');
@@ -162,7 +160,6 @@ void main() {
           AccountsRoute.name,
           ActivityRoute.name,
           SidechainSlotsRoute.name,
-          SidechainHostRoute.name,
         ],
       );
       expect(accounts.children!.first.initial, isTrue);
@@ -173,6 +170,7 @@ void main() {
     late AppRouter router;
     late Directory appDir;
     late _Binaries binaries;
+    late FakeSidechainWindows windows;
 
     setUp(() async {
       await GetIt.I.reset();
@@ -206,6 +204,8 @@ void main() {
       GetIt.I.registerSingleton<ThunderRPC>(MockThunderRPC());
       binaries = _Binaries(appDir, [Thunder(), BitNames(), _downloadedBitAssets()]);
       GetIt.I.registerSingleton<BinaryProvider>(binaries);
+      windows = FakeSidechainWindows();
+      GetIt.I.registerSingleton<SidechainWindows>(windows);
       GetIt.I.registerSingleton<AccountsProvider>(
         AccountsProvider.fixed(
           accounts: fixtureAccounts,
@@ -340,8 +340,8 @@ void main() {
 
       await tester.tap(find.byKey(const Key('start_slot_4')));
       await tester.pumpAndSettle();
-      expect(binaries.started, [('BitAssets', true)], reason: 'the node starts with its view inside BitWindow');
-      expect(top(), SidechainHostRoute.name);
+      expect(binaries.started, [('BitAssets', true)], reason: 'the node starts with no app of its own');
+      expect(windows.chains, ['BitAssets']);
     });
 
     testWidgets('the row menu of an other slot holds no account actions', (tester) async {
@@ -371,13 +371,13 @@ void main() {
       expect(find.text('wallet tab'), findsOneWidget);
     });
 
-    testWidgets('Open in the row menu opens the chain inside BitWindow', (tester) async {
+    testWidgets('Open in the row menu opens the window of the chain, and the tab stays', (tester) async {
       await pumpTab(tester);
       await openThunderMenu(tester);
       await tester.tap(find.text('Open Thunder'));
       await tester.pumpAndSettle();
-      expect(top(), SidechainHostRoute.name);
-      expect(find.text('hosted chain'), findsOneWidget);
+      expect(windows.chains, ['Thunder']);
+      expect(top(), AccountsRoute.name);
     });
 
     testWidgets('the row menu of a sidechain holds the row actions of the old slot list', (tester) async {

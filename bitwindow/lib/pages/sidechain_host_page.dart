@@ -8,17 +8,13 @@ import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/log_window.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
+import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/pages/router.gr.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/shell/shell.dart';
-
-/// Opens the view of [chain] inside BitWindow.
-Future<void> openSidechainHere(Sidechain chain) {
-  return GetIt.I.get<AppRouter>().navigate(SidechainsRoute(children: [SidechainHostRoute(chain: chain.registryKey)]));
-}
 
 /// Shows the Sidechains tab. A click on the tab while it shows goes back to the Accounts home.
 Future<void> openSidechainsTab(TabsRouter tabs, int index) async {
@@ -29,28 +25,22 @@ Future<void> openSidechainsTab(TabsRouter tabs, int index) async {
   await openAccountsHome();
 }
 
-/// The navigator of a chain that BitWindow hosts, on the router of BitWindow.
+/// The navigator of a chain inside its window, on the router of the window.
 class HostChainNavigator implements ChainNavigator {
   final Sidechain chain;
+  final StackRouter Function() router;
 
-  const HostChainNavigator(this.chain);
-
-  AppRouter get _router => GetIt.I.get<AppRouter>();
-
-  @override
-  Future<void> openTab(PageRouteInfo tab) => _router.navigate(
-    SidechainsRoute(
-      children: [
-        SidechainHostRoute(chain: chain.registryKey, children: [tab]),
-      ],
-    ),
-  );
+  const HostChainNavigator(this.chain, this.router);
 
   @override
-  Future<void> push(PageRouteInfo route) => _router.push(route);
+  Future<void> openTab(PageRouteInfo tab) =>
+      router().navigate(SidechainHostRoute(chain: chain.registryKey, children: [tab]));
 
   @override
-  Future<void> pop() => _router.maybePop();
+  Future<void> push(PageRouteInfo route) => router().push(route);
+
+  @override
+  Future<void> pop() => router().maybePop();
 }
 
 /// The leading bundle of the chain on screen, for the BitWindow bottom bar.
@@ -90,7 +80,7 @@ class HostedLeadingBundle extends StatelessWidget {
   }
 }
 
-/// One sidechain inside BitWindow.
+/// The view of one sidechain, in its own window.
 @RoutePage()
 class SidechainHostPage extends StatelessWidget {
   final String chain;
@@ -107,22 +97,9 @@ class SidechainHostPage extends StatelessWidget {
       key: ValueKey(module.chain.registryKey),
       child: SidechainScopeHost(
         module: module,
-        child: _ShownWithSidechainsTab(child: HostedChainView(module: module)),
+        child: HostedChainView(module: module),
       ),
     );
-  }
-}
-
-/// Stops the tickers and refreshes of the chain view while another BitWindow tab shows.
-class _ShownWithSidechainsTab extends StatelessWidget {
-  final Widget child;
-
-  const _ShownWithSidechainsTab({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final tabs = TabsRouterScope.of(context, watch: true)?.controller;
-    return TickerMode(enabled: tabs == null || tabs.current.name == SidechainsRoute.name, child: child);
   }
 }
 
@@ -499,7 +476,7 @@ class ChainRail extends StatelessWidget {
                 child: SailTappable(
                   key: const ValueKey('chain_rail_list'),
                   borderRadius: theme.chrome.radius,
-                  onTap: openAccountsHome,
+                  onTap: () => GetIt.I.get<SidechainWindows>().showSidechains(),
                   child: SizedBox(
                     width: 36,
                     height: 36,
@@ -537,7 +514,8 @@ class ChainRail extends StatelessWidget {
   }
 }
 
-/// One chain on the rail. The open chain has a border. The dot is green while the chain runs, red on a problem.
+/// One chain on the rail. A tap opens its window. The open chain has a border. The dot is green while the chain runs,
+/// red on a problem.
 class ChainRailTile extends StatelessWidget {
   final ChainRailEntry entry;
   final bool selected;
@@ -560,7 +538,7 @@ class ChainRailTile extends StatelessWidget {
       child: SailTappable(
         key: ValueKey('chain_entry_${chain.registryKey}'),
         borderRadius: theme.chrome.radius,
-        onTap: selected ? null : () async => openSidechainHere(chain),
+        onTap: selected ? null : () => GetIt.I.get<SidechainWindows>().open(chain),
         child: Container(
           width: size,
           height: size,
@@ -599,12 +577,11 @@ class ChainRailTile extends StatelessWidget {
 }
 
 /// The actions of the chain menu.
-/// False leaves out the window, Start and Stop items, for a head that shows them as buttons.
+/// False leaves out the Start and Stop items, for a head that shows them as buttons.
 List<SailMenuEntity> chainMenuItems(BuildContext context, HostedChainViewModel model, {bool nodeItems = true}) {
   SailMenuItem item(String label, VoidCallback run) => SailMenuItem(onSelected: run, child: SailText.primary13(label));
   return [
     if (nodeItems) ...[
-      if (model.hasWindow) item('Open in separate window', () => unawaited(model.openWindow())),
       if (model.running || model.starting)
         item('Stop', () => unawaited(model.stop()))
       else
@@ -663,8 +640,6 @@ class HostedChainHeader extends StatelessWidget {
                 variant: ButtonVariant.outline,
                 onPressed: () => showDepositModal(context, model.chain.slot, model.chain.name),
               ),
-            if (model.hasWindow)
-              SailButton(label: 'Open in separate window', variant: ButtonVariant.outline, onPressed: model.openWindow),
             if (model.running || model.starting)
               SailButton(label: 'Stop', variant: ButtonVariant.outline, onPressed: model.stop)
             else
@@ -720,7 +695,6 @@ class HostedChainViewModel extends BaseViewModel {
 
   /// True while the chain neither runs nor starts.
   bool get idle => !running && !starting;
-  bool get hasWindow => _binaries.hasWindow(chain);
 
   String get stateLabel => running
       ? 'Running'
@@ -744,15 +718,12 @@ class HostedChainViewModel extends BaseViewModel {
 
   Future<void> start() => _binaries.start(chain, background: true);
   Future<void> stop() => _binaries.stop(chain);
-  Future<void> openWindow() => _binaries.start(chain);
   Future<void> download(BuildContext context) => downloadSidechain(context, _binaries, chain);
   Future<void> update() => _binaries.update(chain);
 
-  AppRouter get _router => GetIt.I.get<AppRouter>();
-
   void editHomepage() => GetIt.I.get<SidechainHomepageProvider>().startEdit();
 
-  void editConf() => unawaited(_router.push(SidechainConfEditorRoute()));
+  void editConf() => unawaited(GetIt.I.get<ChainNavigator>().push(SidechainConfEditorRoute()));
 
   void viewLogs() => unawaited(openLogWindow('${module.appName} Logs', chain.logPath(), chain.type));
 

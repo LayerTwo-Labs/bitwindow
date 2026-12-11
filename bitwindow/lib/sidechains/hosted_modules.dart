@@ -10,7 +10,7 @@ import 'package:thunder/thunder_module.dart';
 import 'package:truthcoin/truthcoin_module.dart';
 import 'package:zside/zside_module.dart';
 
-/// The sidechains that BitWindow opens inside its own window.
+/// The sidechains that BitWindow shows, each in a window of its own.
 final List<SidechainModule> hostedModules = [
   ThunderModule(),
   BitnamesModule(),
@@ -43,5 +43,5 @@ SidechainModule? hostedModuleByKey(String registryKey) {
 /// The tab routes of every hosted chain, under the host route.
 List<AutoRoute> hostedTabRoutes() => shellTabRouteConfig([for (final module in hostedModules) ...module.tabRoutes]);
 
-/// The pages of every hosted chain that open on top of BitWindow.
+/// The pages of every hosted chain that open on top of its view.
 List<AutoRoute> hostedPageRoutes() => [for (final module in hostedModules) ...module.pageRoutes];

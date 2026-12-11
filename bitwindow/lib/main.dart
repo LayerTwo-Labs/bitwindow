@@ -10,7 +10,8 @@ import 'package:bitwindow/sidechains/thunder_in_app.dart';
 import 'package:sidechain_core/providers/binaries/app_run_host.dart';
 import 'package:bitwindow/sidechains/truthcoin_links.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
-import 'package:bitwindow/pages/sidechain_host_page.dart';
+import 'package:bitwindow/pages/accounts/accounts_tab_page.dart';
+import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/env.dart';
 import 'package:bitwindow/log_window.dart';
 import 'package:bitwindow/sub_window_host.dart';
@@ -165,6 +166,10 @@ Future<void> runPooledSubWindow(
     controller: windowController,
     timers: timers,
     buildPage: (arguments) {
+      if (arguments['window_type'] == sidechainWindowId) {
+        prepareSidechainWindow();
+        return (app: SidechainWindowApp(arguments: arguments, log: log), work: null);
+      }
       final page = subWindowPage(arguments, logFile, logCursors);
       return (
         app: buildSailWindowApp(log, page.title, page.child, _subWindowAccent),
@@ -177,6 +182,10 @@ Future<void> runPooledSubWindow(
   await refetchBuiltOnOpen();
   await host.start();
   await windowController.setWindowMethodHandler((call) async {
+    if (call.method == showSidechainRouteMethod) {
+      await showSidechainRoute(call.arguments as String);
+      return null;
+    }
     if (call.method != openSpareMethod) {
       throw MissingPluginException('sub-window has no method ${call.method}');
     }
@@ -290,6 +299,9 @@ Future<(Directory, File, Logger)> init(String arguments) async {
     isMainWindow: !isSubWindow,
   );
   GetIt.I.registerLazySingleton<WindowProvider>(() => windowProvider);
+  GetIt.I.registerLazySingleton<SidechainWindows>(
+    () => SidechainWindows(windows: windowProvider, showMain: isSubWindow ? null : _showSidechainsTab),
+  );
   if (!hasDesktopWindow) {
     final windowLogFile = logFile;
     windowProvider.openInApp = (window, arguments) async {
@@ -342,7 +354,7 @@ Future<(Directory, File, Logger)> init(String arguments) async {
         datadirNetworkAction: openDatadirNetworkSwitch,
         sidechainTabAction: sidechainTabHandler(
           moduleFor: hostedModuleByKey,
-          navigatorFor: (module) => HostChainNavigator(module.chain),
+          navigatorFor: (module) => ChainWindowNavigator(module.chain),
         ),
       },
       ownDialogs: const {datadirNetworkAction},
@@ -699,16 +711,16 @@ Future<void> runMainWindow(
       modules: hostedModules,
       applicationDir: applicationDir,
       log: log,
-      navigatorFor: (module) => HostChainNavigator(module.chain),
+      navigatorFor: (module) => ChainWindowNavigator(module.chain),
     ),
   );
+  GetIt.I.get<SidechainWindows>().serve();
 
   GetIt.I.registerLazySingleton<AccountsProvider>(AccountsProvider.new);
 
-  final claimsTruthcoinLinks = !GetIt.I.get<SettingsProvider>().bitwindowSettings.openSidechainsInWindow;
   if (truthcoinLinksServe(Platform.operatingSystem)) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      startTruthcoinLinks(log, claimScheme: claimsTruthcoinLinks);
+      startTruthcoinLinks(log);
     });
   }
 
@@ -743,6 +755,17 @@ void runMultiWindow(
   await windowController.show();
 
   await refetchBuiltOnOpen();
+  if (arguments['window_type'] == sidechainWindowId) {
+    prepareSidechainWindow();
+    await windowController.setWindowMethodHandler((call) async {
+      if (call.method == showSidechainRouteMethod) {
+        return showSidechainRoute(call.arguments as String);
+      }
+      throw MissingPluginException('sidechain window has no method ${call.method}');
+    });
+    return runApp(SidechainWindowApp(arguments: arguments, log: log));
+  }
+
   final page = subWindowPage(arguments, logFile, {});
 
   unawaited(
@@ -759,6 +782,15 @@ void runMultiWindow(
 }
 
 const _subWindowAccent = Color.fromARGB(255, 255, 153, 0);
+
+/// Brings the main window to the front at the Sidechains tab.
+Future<void> _showSidechainsTab() async {
+  if (hasDesktopWindow) {
+    await windowManager.show();
+    await windowManager.focus();
+  }
+  await openAccountsHome();
+}
 
 /// The page of a sub-window for [arguments]. A logs page copies the process
 /// output from [logCursors] on.

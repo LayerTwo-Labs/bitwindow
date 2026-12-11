@@ -48,6 +48,31 @@ class WindowProvider extends ChangeNotifier {
   /// Shows a window as a page in the app. [open] calls it where there are no desktop windows.
   Future<void> Function(SailWindow windowType, Map<String, dynamic> arguments)? openInApp;
 
+  /// Handlers of the main window for methods that sub-windows call.
+  final Map<String, Future<dynamic> Function(dynamic arguments)> _handlers = {};
+
+  /// Runs [handler] when a sub-window calls [method] on the main window.
+  void onMethod(String method, Future<dynamic> Function(dynamic arguments) handler) => _handlers[method] = handler;
+
+  /// The ids of the windows the OS still shows.
+  @visibleForTesting
+  Future<Set<String>> Function() liveWindowIds = () async => {
+    for (final window in await WindowController.getAll()) window.windowId,
+  };
+
+  /// The open sub-windows, less the ones the OS closed.
+  Future<List<WindowInfo>> openWindows() async {
+    if (desktopWindows) {
+      final live = await liveWindowIds();
+      final before = windows.length;
+      windows.removeWhere((w) => !live.contains(w.id));
+      if (windows.length != before) {
+        notifyListeners();
+      }
+    }
+    return windows;
+  }
+
   // Async factory
   static Future<WindowProvider> newInstance(
     File logFile,
@@ -186,6 +211,7 @@ class WindowProvider extends ChangeNotifier {
         windowType: windowType,
         controller: windowController,
         createdAt: DateTime.now(),
+        arguments: arguments,
       );
 
       windows.add(windowInfo);
@@ -308,6 +334,10 @@ class WindowProvider extends ChangeNotifier {
 
   /// Handle incoming method calls from other windows
   Future<dynamic> _handleMethodCall(MethodCall call) async {
+    final handler = _handlers[call.method];
+    if (handler != null) {
+      return handler(call.arguments);
+    }
     if (call.method == processLogsMethod) {
       final arguments = call.arguments as Map<Object?, Object?>;
       final since = (arguments['since'] as Map<Object?, Object?>).cast<int, int>();
@@ -492,11 +522,15 @@ class WindowInfo {
   final WindowController controller;
   final DateTime createdAt;
 
+  /// The arguments the window opened with, less the frame and paths.
+  final Map<String, dynamic> arguments;
+
   WindowInfo({
     required this.id,
     required this.windowType,
     required this.controller,
     required this.createdAt,
+    this.arguments = const {},
   });
 
   @override

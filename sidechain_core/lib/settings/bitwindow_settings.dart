@@ -13,23 +13,20 @@ const String defaultThemeStyleId = 'classic';
 class BitwindowSettings {
   final bool paranoidMode;
   final String themeStyle;
-  final bool openSidechainsInWindow;
 
   BitwindowSettings({
     this.paranoidMode = false,
     this.themeStyle = defaultThemeStyleId,
-    this.openSidechainsInWindow = false,
   });
 
   Map<String, dynamic> toMap() {
-    return {'paranoidMode': paranoidMode, 'themeStyle': themeStyle, 'openSidechainsInWindow': openSidechainsInWindow};
+    return {'paranoidMode': paranoidMode, 'themeStyle': themeStyle};
   }
 
   factory BitwindowSettings.fromMap(Map<String, dynamic> map) {
     return BitwindowSettings(
       paranoidMode: map['paranoidMode'] ?? false,
       themeStyle: map['themeStyle'] ?? defaultThemeStyleId,
-      openSidechainsInWindow: map['openSidechainsInWindow'] ?? false,
     );
   }
 
@@ -44,11 +41,10 @@ class BitwindowSettings {
     }
   }
 
-  BitwindowSettings copyWith({bool? paranoidMode, String? themeStyle, bool? openSidechainsInWindow}) {
+  BitwindowSettings copyWith({bool? paranoidMode, String? themeStyle}) {
     return BitwindowSettings(
       paranoidMode: paranoidMode ?? this.paranoidMode,
       themeStyle: themeStyle ?? this.themeStyle,
-      openSidechainsInWindow: openSidechainsInWindow ?? this.openSidechainsInWindow,
     );
   }
 }

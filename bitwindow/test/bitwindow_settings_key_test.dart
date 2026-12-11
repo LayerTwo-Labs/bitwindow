@@ -17,25 +17,18 @@ void main() {
   setUp(_register);
   tearDown(() => GetIt.I.reset());
 
-  test('the sidechain window setting is off by default', () async {
-    expect(BitwindowSettings().openSidechainsInWindow, isFalse);
-    expect(BitwindowSettings.fromJson('{"paranoidMode":true}').openSidechainsInWindow, isFalse);
-
-    final settingsProvider = await SettingsProvider.create();
-    expect(settingsProvider.bitwindowSettings.openSidechainsInWindow, isFalse);
-  });
-
-  test('the sidechain window setting round-trips and keeps the other settings', () async {
+  test('the global settings round-trip', () async {
     final settingsProvider = await SettingsProvider.create();
     await settingsProvider.updateParanoidMode(true);
-    await settingsProvider.updateOpenSidechainsInWindow(true);
 
     final global = await GetIt.I.get<BitwindowClientSettings>().getValue(BitwindowSettingValue());
-    expect(global.value.openSidechainsInWindow, isTrue);
     expect(global.value.paranoidMode, isTrue);
-    expect(BitwindowSettings.fromJson(global.value.toJson()).openSidechainsInWindow, isTrue);
+    expect((await SettingsProvider.create()).bitwindowSettings.paranoidMode, isTrue);
+  });
 
-    final reloaded = await SettingsProvider.create();
-    expect(reloaded.bitwindowSettings.openSidechainsInWindow, isTrue);
+  test('a stored key that BitWindow no longer reads leaves the others', () {
+    final settings = BitwindowSettings.fromJson('{"paranoidMode":true,"openSidechainsInWindow":true}');
+    expect(settings.paranoidMode, isTrue);
+    expect(settings.toMap().keys, ['paranoidMode', 'themeStyle']);
   });
 }

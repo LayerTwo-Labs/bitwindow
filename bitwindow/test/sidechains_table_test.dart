@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bitwindow/pages/sidechains_page.dart';
+import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/pages/wallet/wallet_overview.dart' show phoneHistoryAmount;
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
@@ -19,6 +20,7 @@ import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:sidechain_core/providers/binaries/app_run_host.dart';
 
 import 'mocks/store_mock.dart';
+import 'fake_sidechain_windows.dart';
 import 'test_utils.dart';
 
 class _Conf extends ChangeNotifier implements BitcoinConfProvider {
@@ -202,7 +204,7 @@ void main() {
   late _Downloads downloads;
   late BalanceProvider balances;
   late SyncProvider sync;
-  late List<Sidechain> openedHere;
+  late FakeSidechainWindows windows;
   late List<int> openedWithdrawals;
 
   setUpAll(() async {
@@ -219,7 +221,8 @@ void main() {
   setUp(() async {
     await GetIt.I.reset();
     GetIt.I.registerSingleton<Logger>(Logger(level: Level.off));
-    openedHere = [];
+    windows = FakeSidechainWindows();
+    GetIt.I.registerSingleton<SidechainWindows>(windows);
     openedWithdrawals = [];
     sync = SyncProvider(startTimer: false);
     thunderRPC = _ThunderRPC();
@@ -269,7 +272,6 @@ void main() {
     await tester.pumpSailPage(
       ViewModelBuilder<SidechainsViewModel>.reactive(
         viewModelBuilder: () => SidechainsViewModel(
-          openHere: (chain) async => openedHere.add(chain),
           openWithdrawals: (slot) async => openedWithdrawals.add(slot),
         ),
         builder: (context, model, child) => RepaintBoundary(
@@ -520,7 +522,7 @@ void main() {
       expect(rowButtons(tester, 'Thunder').where((button) => button.label == 'Start'), hasLength(1));
       await tapAction(tester, 'update');
       expect(binaries.updated.single.type, BinaryType.BINARY_TYPE_THUNDER);
-      expect(openedHere, isEmpty, reason: 'the click on the link does not open the chain');
+      expect(windows.opened, isEmpty, reason: 'the click on the link does not open the chain');
     });
 
     testWidgets('an update in progress shows Updating and its percent, and no button', (tester) async {
@@ -667,7 +669,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(orchestrator.starts, [('thunder', true)]);
-      expect(openedHere.map((chain) => chain.name), ['Thunder']);
+      expect(windows.chains, ['Thunder']);
     });
 
     testWidgets('a Start button on the row starts the node and opens the chain', (tester) async {
@@ -681,7 +683,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(orchestrator.starts, [('thunder', true)]);
-      expect(openedHere.map((chain) => chain.name), ['Thunder']);
+      expect(windows.chains, ['Thunder']);
     });
 
     testWidgets('an Open button on the row of a running node opens the chain', (tester) async {
@@ -696,7 +698,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(orchestrator.starts, isEmpty);
-      expect(openedHere.map((chain) => chain.name), ['Thunder']);
+      expect(windows.chains, ['Thunder']);
     });
 
     testWidgets('a chain that the app runs hides the no-build line', (tester) async {
@@ -729,32 +731,31 @@ void main() {
     });
   });
 
-  group('in a separate window', () {
+  group('chain windows', () {
     late _Orchestrator orchestrator;
 
     setUp(() async {
       orchestrator = _Orchestrator();
       GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
       await registerSettings();
-      await GetIt.I.get<SettingsProvider>().updateOpenSidechainsInWindow(true);
     });
 
-    testWidgets('Start opens the window', (tester) async {
+    testWidgets('Start runs the node in the background and opens the window of the chain', (tester) async {
       setUpChain(_thunder());
       await pumpTable(tester);
       await tapAction(tester, 'start');
 
-      expect(orchestrator.starts, [('thunder', false)]);
-      expect(openedHere, isEmpty);
+      expect(orchestrator.starts, [('thunder', true)]);
+      expect(windows.chains, ['Thunder']);
     });
 
-    testWidgets('a click on a stopped chain starts it with its window', (tester) async {
+    testWidgets('a click on a stopped chain opens its window and starts nothing', (tester) async {
       setUpChain(_thunder());
       await pumpTable(tester);
       await tapRow(tester, 'Thunder');
 
-      expect(orchestrator.starts, [('thunder', false)]);
-      expect(openedHere, isEmpty);
+      expect(windows.chains, ['Thunder']);
+      expect(orchestrator.starts, isEmpty);
     });
 
     testWidgets('a click on a running chain opens its window', (tester) async {
@@ -763,88 +764,16 @@ void main() {
       await pumpTable(tester);
       await tapRow(tester, 'Thunder');
 
-      expect(orchestrator.starts, [('thunder', false)]);
-      expect(openedHere, isEmpty);
-    });
-  });
-
-  group('inside BitWindow', () {
-    late _Orchestrator orchestrator;
-
-    setUp(() async {
-      orchestrator = _Orchestrator();
-      GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
-      await registerSettings();
-    });
-
-    test('the window setting is off by default', () {
-      expect(GetIt.I.get<SettingsProvider>().bitwindowSettings.openSidechainsInWindow, isFalse);
-    });
-
-    testWidgets('Start runs the node in the background and opens the chain here', (tester) async {
-      setUpChain(_thunder());
-      await pumpTable(tester);
-      await tapAction(tester, 'start');
-
-      expect(orchestrator.starts, [('thunder', true)]);
-      expect(openedHere.map((chain) => chain.name), ['Thunder']);
-    });
-
-    testWidgets('a click on a stopped chain opens it here and starts nothing', (tester) async {
-      setUpChain(_thunder());
-      await pumpTable(tester);
-      await tapRow(tester, 'Thunder');
-
-      expect(openedHere.map((chain) => chain.name), ['Thunder']);
+      expect(windows.chains, ['Thunder']);
       expect(orchestrator.starts, isEmpty);
     });
 
-    testWidgets('a click on a running chain opens it here', (tester) async {
-      setUpChain(_thunder());
-      thunderRPC.setConnected(true);
-      await pumpTable(tester);
-      await tapRow(tester, 'Thunder');
-
-      expect(openedHere.map((chain) => chain.name), ['Thunder']);
-      expect(orchestrator.starts, isEmpty);
-    });
-  });
-
-  group('the open toggle', () {
-    setUp(() async {
-      GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator());
-      await registerSettings();
-    });
-
-    testWidgets('sits under its label at the right of Add or remove', (tester) async {
+    testWidgets('the card head offers no place to open a chain but its own window', (tester) async {
       setUpChain(_thunder());
       await pumpTable(tester);
 
-      final toggle = find.byKey(const ValueKey('open_sidechains_toggle'));
-      final segments = tester.widget<SailSegments>(toggle);
-      expect(segments.labels, ['In BitWindow', 'In a separate window']);
-      expect(segments.activeIndex, 0);
-      expect(tester.getRect(find.text('Open sidechains')).bottom, lessThanOrEqualTo(tester.getRect(toggle).top));
-      expect(tester.getRect(toggle).left, greaterThan(tester.getRect(_button('Add or remove')).right));
-    });
-
-    testWidgets('a tap on In a separate window writes the setting', (tester) async {
-      setUpChain(_thunder());
-      await pumpTable(tester);
-      await tester.tap(find.text('In a separate window'));
-      await tester.pumpAndSettle();
-
-      expect(GetIt.I.get<SettingsProvider>().bitwindowSettings.openSidechainsInWindow, isTrue);
-      expect(tester.widget<SailSegments>(find.byKey(const ValueKey('open_sidechains_toggle'))).activeIndex, 1);
-    });
-
-    testWidgets('a phone shows no toggle', (tester) async {
-      SailStyleValues.phoneLayoutOverride = true;
-      addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
-      setUpChain(_thunder());
-      await pumpTable(tester, size: const Size(390, 844));
-
-      expect(find.byType(SailSegments), findsNothing);
+      expect(find.byKey(const ValueKey('open_sidechains_toggle')), findsNothing);
+      expect(find.text('In BitWindow'), findsNothing);
     });
   });
 
