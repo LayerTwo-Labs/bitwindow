@@ -27,6 +27,9 @@ class HomepageWidgetInfo {
 
   final Widget Function(WidgetSize size) builder;
 
+  /// The ids of the widgets that this widget shows inside it at [size]. The homepage leaves them out.
+  final List<String> Function(BuildContext context, WidgetSize size)? covers;
+
   const HomepageWidgetInfo({
     required this.id,
     required this.name,
@@ -35,6 +38,7 @@ class HomepageWidgetInfo {
     this.group,
     this.subtitle,
     this.fullOnPhones = false,
+    this.covers,
   }) : assert(sizes.length > 0);
 
   WidgetSize sizeOf(HomepageWidgetConfig config) {

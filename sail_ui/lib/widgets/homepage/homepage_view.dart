@@ -128,7 +128,12 @@ class _HomepageViewState extends State<HomepageView> {
     }
     final provider = widget.provider;
     final entries = [
-      for (final row in homepageRows(provider.widgets, provider.catalog)) ...row,
+      for (final row in homepageRows(
+        provider.widgets,
+        provider.catalog,
+        hidden: homepageCovered(context, provider.widgets, provider.catalog),
+      ))
+        ...row,
     ];
     final bars = [
       for (final e in entries)
@@ -215,6 +220,7 @@ class _HomepageViewState extends State<HomepageView> {
       provider.widgets,
       provider.catalog,
       oneColumn: phone,
+      hidden: homepageCovered(context, provider.widgets, provider.catalog),
     );
     Widget cell(HomepageWidgetEntry entry) => _cell(entry, editing);
     Widget row(List<HomepageWidgetEntry> cells) => cells.length == 1
@@ -346,14 +352,29 @@ class HomepageWidgetEntry {
   const HomepageWidgetEntry(this.info, this.size);
 }
 
+/// The ids of the widgets that another widget of [widgets] shows inside it, as [HomepageWidgetInfo.covers] gives them.
+Set<String> homepageCovered(
+  BuildContext context,
+  List<HomepageWidgetConfig> widgets,
+  Map<String, HomepageWidgetInfo> catalog,
+) => {
+  for (final config in widgets)
+    if (catalog[config.widgetId] case final info?) ...?info.covers?.call(context, info.sizeOf(config)),
+};
+
 /// Two half-width widgets share a row. A bar or a full-width widget takes a row alone.
 /// With [oneColumn], every widget takes a row alone, and a full-width widget builds at half width
-/// unless it is [HomepageWidgetInfo.fullOnPhones].
+/// unless it is [HomepageWidgetInfo.fullOnPhones]. The widgets of [hidden] take no row.
 List<List<HomepageWidgetEntry>> homepageRows(
-  List<HomepageWidgetConfig> widgets,
+  List<HomepageWidgetConfig> allWidgets,
   Map<String, HomepageWidgetInfo> catalog, {
   bool oneColumn = false,
+  Set<String> hidden = const {},
 }) {
+  final widgets = [
+    for (final config in allWidgets)
+      if (!hidden.contains(config.widgetId)) config,
+  ];
   if (oneColumn) {
     return [
       for (final config in widgets)

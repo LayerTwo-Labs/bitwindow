@@ -1,0 +1,169 @@
+import 'package:bitwindow/providers/blockchain_provider.dart';
+import 'package:bitwindow/providers/news_provider.dart';
+import 'package:bitwindow/widgets/chain_activity.dart';
+import 'package:bitwindow/widgets/fee_coinnews.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+import 'package:sail_ui/sail_ui.dart';
+
+import 'mocks/api_mock.dart';
+import 'test_utils.dart';
+
+class _FixedChain extends BlockchainProvider {
+  @override
+  Future<void> fetch() async {}
+}
+
+final _now = DateTime.now();
+
+Timestamp _ago(int minutes) => Timestamp.fromDateTime(_now.subtract(Duration(minutes: minutes)));
+
+Block _block(int height, int minutesAgo) => Block(
+  height: height,
+  hash: 'b$height'.padRight(64, '0'),
+  blockTime: _ago(minutesAgo),
+  txids: ['t1', 't2'],
+);
+
+RecentTransaction _tx(String id, int minutesAgo, {int block = 0}) => RecentTransaction(
+  txid: id.padRight(64, '0'),
+  time: _ago(minutesAgo),
+  feeSats: Int64(250),
+  confirmedInBlock: block,
+);
+
+final _topics = [
+  Topic(id: Int64(1), topic: 'a1a1a1a1', name: 'US Weekly', confirmed: true),
+  Topic(id: Int64(2), topic: 'a2a2a2a2', name: 'Japan Weekly', confirmed: true),
+];
+
+CoinNews _story(String topic, String headline) =>
+    CoinNews(topic: topic, headline: headline, feeSats: Int64(1000), createTime: _ago(1));
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('chain activity', () {
+    test('puts mempool transactions first, then each block above the transactions it confirms', () {
+      final rows = chainActivity(
+        [_block(11, 5), _block(10, 20)],
+        [_tx('aa', 30), _tx('bb', 10, block: 10), _tx('cc', 6, block: 11)],
+      );
+
+      expect(rows.map((r) => r.id.substring(0, 4)), ['tx:a', 'bloc', 'tx:c', 'bloc', 'tx:b']);
+      expect((rows[1] as BlockActivity).block.height, 11);
+    });
+
+    test('a parent block with a later header time stays under its child', () {
+      final rows = chainActivity([_block(21, 9), _block(20, 1)], const []);
+
+      expect([for (final r in rows) (r as BlockActivity).block.height], [21, 20]);
+    });
+  });
+
+  group('saved topics', () {
+    test('no saved list selects each topic', () {
+      expect(decodeFeeTopics(''), isNull);
+    });
+
+    test('a saved list reads back', () {
+      expect(decodeFeeTopics('["a1a1a1a1"]'), ['a1a1a1a1']);
+    });
+
+    test('an empty saved list selects no topic', () {
+      expect(decodeFeeTopics('[]'), isEmpty);
+    });
+  });
+
+  group('full Coin News', () {
+    setUp(() async {
+      await GetIt.I.reset();
+      GetIt.I.registerSingleton<BitwindowRPC>(MockAPI(binaryType: BinaryType.BINARY_TYPE_BITWINDOWD));
+      GetIt.I.registerLazySingleton<BlockchainProvider>(
+        () => _FixedChain()
+          ..blocks = [_block(100, 4)]
+          ..recentTransactions = [_tx('dd', 2)],
+      );
+      await registerTestDependencies();
+    });
+
+    tearDown(() => GetIt.I.reset());
+
+    Future<void> pumpNews(WidgetTester tester, SailThemeStyle style) async {
+      await loadBundledFonts();
+      final provider = GetIt.I.get<NewsProvider>();
+      await tester.runAsync(provider.fetch);
+      provider.topics = _topics;
+      provider.news = [_story('a1a1a1a1', 'Story from the US'), _story('a2a2a2a2', 'Story from Japan')];
+      provider.initialized = true;
+      await tester.pumpSailPage(
+        const SizedBox(width: 1400, height: 700, child: FeeCoinNewsFull()),
+        style: style,
+      );
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('modern shows each topic in one table, with a topic in each row, next to the chain activity', (
+      tester,
+    ) async {
+      await pumpNews(tester, SailThemeStyle.bitwindowV2);
+
+      expect(find.text('Story from the US'), findsOneWidget);
+      expect(find.text('Story from Japan'), findsOneWidget);
+      expect(find.widgetWithText(SailBadge, 'US Weekly'), findsOneWidget);
+      expect(find.widgetWithText(SailBadge, 'Japan Weekly'), findsOneWidget);
+      expect(find.byKey(const Key('coin_news_topics')), findsOneWidget);
+      expect(find.text('Latest Chain Activity'), findsOneWidget);
+      expect(find.text('Block 100'), findsOneWidget);
+      expect(find.text('Mempool tx'), findsOneWidget);
+    });
+
+    testWidgets('modern hides a topic that the user deselects', (tester) async {
+      await pumpNews(tester, SailThemeStyle.bitwindowV2);
+      final model = getParentViewModel<FeeCoinNewsTopicsViewModel>(
+        tester.element(find.byType(FeeCoinNewsTopicsView)),
+        listen: false,
+      );
+
+      await tester.runAsync(() => model.toggleTopic('a2a2a2a2'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Story from the US'), findsOneWidget);
+      expect(find.text('Story from Japan'), findsNothing);
+      expect(model.broadcastTopic, 'a1a1a1a1');
+    });
+
+    for (final (style, covered) in [
+      (SailThemeStyle.bitwindowV2, ['latest_transactions', 'latest_blocks']),
+      (SailThemeStyle.classic, <String>[]),
+    ]) {
+      testWidgets('the full Coin News in ${style.name} leaves out $covered', (tester) async {
+        late BuildContext context;
+        await tester.pumpSailPage(
+          Builder(
+            builder: (c) {
+              context = c;
+              return const SizedBox();
+            },
+          ),
+          style: style,
+        );
+
+        expect(coinNewsCovers(context, WidgetSize.full), covered);
+        expect(coinNewsCovers(context, WidgetSize.half), isEmpty);
+      });
+    }
+
+    testWidgets('classic keeps the two topic cards and no chain activity', (tester) async {
+      await pumpNews(tester, SailThemeStyle.classic);
+
+      expect(find.byType(FeeCoinNewsLargeView), findsOneWidget);
+      expect(find.byType(FeeCoinNewsTopicsView), findsNothing);
+      expect(find.text('Latest Chain Activity'), findsNothing);
+    });
+  });
+}

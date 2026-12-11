@@ -40,6 +40,18 @@ void main() {
     ]);
   });
 
+  test('a hidden widget takes no row, and its pair partner takes its place', () {
+    expect(layout(homepageRows(widgets, catalog, hidden: {'txs'})), [
+      ['quotes:bar'],
+      ['news:full'],
+      ['blocks:half'],
+    ]);
+    expect(layout(homepageRows(widgets, catalog, oneColumn: true, hidden: {'txs', 'blocks'})), [
+      ['quotes:bar'],
+      ['news:half'],
+    ]);
+  });
+
   test('one column skips a widget that is not in the catalog', () {
     expect(homepageRows(const [HomepageWidgetConfig(widgetId: 'gone')], catalog, oneColumn: true), isEmpty);
   });
