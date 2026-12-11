@@ -295,6 +295,36 @@ func TestResetRegtestWipesTheChainAndStartsCoreAndTheEnforcer(t *testing.T) {
 	requireAllExist(t, in.kept)
 }
 
+// A deposit of the wiped chain can never confirm, so the reset forgets it and
+// keeps every other network's.
+func TestResetRegtestForgetsTheWipedChainsDeposits(t *testing.T) {
+	stubRegtestRestart(t)
+	in := newRegtestInstall(t, "regtest", true)
+	svc := wallet.NewService(t.TempDir(), zerolog.Nop())
+	svc.SetNetwork("signet")
+	require.NoError(t, svc.Init())
+	t.Cleanup(svc.Close)
+	in.o.WalletSvc = svc
+
+	ctx := context.Background()
+	d := wallet.SidechainDeposit{Txid: "aaa", WalletID: "w1", Slot: 9, Destination: "addr", AmountSats: 1}
+	require.NoError(t, svc.RecordSidechainDeposit(ctx, d))
+	require.NoError(t, svc.RebindNetwork("regtest"))
+	require.NoError(t, svc.RecordSidechainDeposit(ctx, d))
+
+	for _, evt := range drainRegtestReset(t, in.o) {
+		require.Empty(t, evt.Error, evt.Message)
+	}
+	got, err := svc.SidechainDeposits(ctx, 9, "")
+	require.NoError(t, err)
+	require.Empty(t, got)
+
+	require.NoError(t, svc.RebindNetwork("signet"))
+	got, err = svc.SidechainDeposits(ctx, 9, "")
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+}
+
 func TestResetRegtestKeepsSidechainDataInASharedHome(t *testing.T) {
 	stubRegtestRestart(t)
 	in := newRegtestInstall(t, "regtest", false)

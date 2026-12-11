@@ -122,8 +122,8 @@ func (s *Service) MarkSidechainDepositCredited(ctx context.Context, txid string)
 	return nil
 }
 
-// MarkSidechainDepositDropped stamps a deposit the network no longer holds.
-// A credited deposit is never dropped: the sidechain already took the coin.
+// MarkSidechainDepositDropped stamps a deposit the network no longer holds. A
+// credited one is dropped too: a wiped or reorged chain takes the deposit away.
 func (s *Service) MarkSidechainDepositDropped(ctx context.Context, txid string) error {
 	db := s.db()
 	if db == nil {
@@ -131,7 +131,7 @@ func (s *Service) MarkSidechainDepositDropped(ctx context.Context, txid string) 
 	}
 	_, err := db.ExecContext(ctx, `
 		UPDATE sidechain_deposits SET dropped_at = ?
-		WHERE network = ? AND txid = ? AND dropped_at = 0 AND credited_at = 0`,
+		WHERE network = ? AND txid = ? AND dropped_at = 0`,
 		time.Now().Unix(), s.Network(), txid)
 	if err != nil {
 		return fmt.Errorf("drop sidechain deposit: %w", err)
@@ -196,9 +196,9 @@ func (s *Service) RepointSidechainDeposit(ctx context.Context, oldTxid, newTxid 
 	return nil
 }
 
-// SidechainDepositSlots lists the slots this install deposited to. The deposit
-// watch reads it rather than the local binary list: a slot the enforcer holds
-// takes a deposit even with no binary configured here.
+// SidechainDepositSlots lists the slots this install deposited to, credited or
+// not. The deposit watch reads it rather than the local binary list: a slot the
+// enforcer holds takes a deposit even with no binary configured here.
 func (s *Service) SidechainDepositSlots(ctx context.Context) ([]uint32, error) {
 	db := s.db()
 	if db == nil {
@@ -206,7 +206,7 @@ func (s *Service) SidechainDepositSlots(ctx context.Context) ([]uint32, error) {
 	}
 	rows, err := db.QueryContext(ctx, `
 		SELECT DISTINCT slot FROM sidechain_deposits
-		WHERE network = ? AND credited_at = 0`, s.Network())
+		WHERE network = ?`, s.Network())
 	if err != nil {
 		return nil, fmt.Errorf("query sidechain deposit slots: %w", err)
 	}
