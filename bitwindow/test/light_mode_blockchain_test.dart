@@ -1,5 +1,7 @@
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/peers_provider.dart';
+import 'package:bitwindow/widgets/chain_activity.dart';
+import 'package:flutter/widgets.dart';
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,7 @@ import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:sidechain_core/sidechain_core.dart';
 
 import 'mocks/api_mock.dart';
+import 'test_utils.dart';
 
 class _CapturingOutput extends LogOutput {
   final List<String> lines = [];
@@ -96,6 +99,19 @@ class _FakeOrchestrator implements OrchestratorRPC {
   @override
   BitcoinServiceClient get bitcoind => BitcoinServiceClient(_OfflineTransport());
 
+  ListHostedChainActivityResponse hosted = ListHostedChainActivityResponse();
+  Object? hostedError;
+  int hostedCalls = 0;
+
+  @override
+  Future<ListHostedChainActivityResponse> listHostedChainActivity() async {
+    hostedCalls++;
+    if (hostedError case final err?) {
+      throw err;
+    }
+    return hosted;
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -103,6 +119,7 @@ class _FakeOrchestrator implements OrchestratorRPC {
 void main() {
   late _CountingAPI rpc;
   late _CapturingOutput output;
+  late _FakeOrchestrator orchestrator;
 
   Future<BlockchainProvider> boot(wmpb.NodeMode mode) async {
     await GetIt.I.reset();
@@ -110,13 +127,14 @@ void main() {
     GetIt.I.registerSingleton<Logger>(Logger(output: output, level: Level.all, printer: SimplePrinter()));
     rpc = _CountingAPI()..connected = true;
     GetIt.I.registerSingleton<BitwindowRPC>(rpc);
-    GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
+    orchestrator = _FakeOrchestrator();
+    GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
     GetIt.I.registerSingleton<BitcoindConnection>(MockBitcoindConnection());
     GetIt.I.registerSingleton<EnforcerRPC>(MockEnforcerRPC());
     GetIt.I.registerSingleton<SyncProvider>(SyncProvider(startTimer: false));
     GetIt.I.registerSingleton<NodeModeProvider>(NodeModeProvider()..mode = mode);
     GetIt.I.registerSingleton<PeersProvider>(PeersProvider());
-    return BlockchainProvider();
+    return BlockchainProvider(hostedInterval: Duration.zero);
   }
 
   tearDown(() async {
@@ -139,7 +157,7 @@ void main() {
     expect(notifies, 1);
   });
 
-  test('blocks do not poll in light mode', () async {
+  test('blocks do not poll bitwindowd in light mode', () async {
     final provider = await boot(wmpb.NodeMode.NODE_MODE_LIGHT);
     provider.blocksError = 'could not list blocks';
 
@@ -147,6 +165,89 @@ void main() {
 
     expect(rpc.api.blockCalls, 0);
     expect(provider.blocksError, isNull);
+  });
+
+  test('light mode fills blocks and mempool transactions from the hosted index', () async {
+    final provider = await boot(wmpb.NodeMode.NODE_MODE_LIGHT);
+    await pumpEventQueue();
+    orchestrator.hosted = ListHostedChainActivityResponse(
+      blocks: [
+        HostedBlock(height: 974512, hash: 'b2', prevHash: 'b1', blockTime: Int64(1765464720), txCount: 3),
+        HostedBlock(height: 974511, hash: 'b1', prevHash: 'b0', blockTime: Int64(1765464100)),
+      ],
+      transactions: [HostedTransaction(txid: 't1', feeSats: Int64(226), vsize: 141)],
+    );
+    var recentChanges = 0;
+    provider.recentChanged.addListener(() => recentChanges++);
+
+    await provider.fetch();
+
+    expect(provider.blocks.map((b) => (b.height, b.hash, b.confirmations)), [(974512, 'b2', 1), (974511, 'b1', 2)]);
+    expect(provider.blocks.last.nextBlockHash, 'b2');
+    expect(provider.blocks.first.txCount, 3);
+    expect(provider.blocks.first.blockTime.seconds, Int64(1765464720));
+    expect(provider.recentTransactions.map((t) => (t.txid, t.feeSats, t.virtualSize)), [('t1', Int64(226), 141)]);
+    expect(provider.hasMoreBlocks, isFalse);
+    expect(recentChanges, 1);
+  });
+
+  testWidgets('light mode shows the hosted rows in Latest Chain Activity', (tester) async {
+    final provider = await tester.runAsync(() => boot(wmpb.NodeMode.NODE_MODE_LIGHT));
+    orchestrator.hosted = ListHostedChainActivityResponse(
+      blocks: [HostedBlock(height: 974512, hash: 'b2', blockTime: Int64(1765464720), txCount: 3)],
+      transactions: [HostedTransaction(txid: 'mempooltx', feeSats: Int64(226), vsize: 141)],
+    );
+    GetIt.I.registerSingleton<BlockchainProvider>(provider!);
+    await tester.runAsync(provider.fetch);
+
+    await tester.pumpSailPage(const SizedBox(width: 1200, height: 600, child: ChainActivityCard()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Block 974512'), findsOneWidget);
+    expect(find.text('Mempool tx'), findsOneWidget);
+    expect(find.text('3 txs'), findsOneWidget);
+  });
+
+  test('a failed hosted read names the cause and keeps the rows', () async {
+    final provider = await boot(wmpb.NodeMode.NODE_MODE_LIGHT);
+    await pumpEventQueue();
+    orchestrator.hosted = ListHostedChainActivityResponse(blocks: [HostedBlock(height: 5, hash: 'b5')]);
+    await provider.fetch();
+
+    orchestrator.hostedError = connect.ConnectException(connect.Code.internal, 'index down');
+    await provider.fetch();
+
+    expect(provider.blocksError, contains('Index down'));
+    expect(provider.recentError, contains('Index down'));
+    expect(provider.blocks.map((b) => b.height), [5]);
+
+    orchestrator.hostedError = null;
+    await provider.fetch();
+    expect(provider.blocksError, isNull);
+  });
+
+  test('the hosted index is read at most once in the interval', () async {
+    await GetIt.I.reset();
+    await boot(wmpb.NodeMode.NODE_MODE_LIGHT);
+    final provider = BlockchainProvider(hostedInterval: const Duration(minutes: 1));
+    await pumpEventQueue();
+    final calls = orchestrator.hostedCalls;
+
+    await provider.fetch();
+    await provider.fetch();
+
+    expect(orchestrator.hostedCalls, calls);
+  });
+
+  test('a mempool transaction keeps the time it first showed', () {
+    final first = DateTime.utc(2026, 12, 11, 14, 52);
+    final later = first.add(const Duration(minutes: 5));
+    final hosted = [HostedTransaction(txid: 't1'), HostedTransaction(txid: 't2')];
+
+    final before = hostedTransactions([hosted.first], const [], first);
+    final after = hostedTransactions(hosted, before, later);
+
+    expect(after.map((t) => (t.txid, t.time.toDateTime())), [('t1', first), ('t2', later)]);
   });
 
   test('a skipped poll drops the old blocks', () async {

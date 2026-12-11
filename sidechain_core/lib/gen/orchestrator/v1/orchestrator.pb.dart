@@ -3898,6 +3898,368 @@ class GetMainchainBlockchainInfoResponse extends $pb.GeneratedMessage {
   void clearPruned() => $_clearField(12);
 }
 
+class ListHostedChainActivityRequest extends $pb.GeneratedMessage {
+  factory ListHostedChainActivityRequest() => ListHostedChainActivityRequest._();
+
+  ListHostedChainActivityRequest._();
+
+  factory ListHostedChainActivityRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHostedChainActivityRequest()..mergeFromBuffer(data, registry);
+  factory ListHostedChainActivityRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHostedChainActivityRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListHostedChainActivityRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: ListHostedChainActivityRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHostedChainActivityRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHostedChainActivityRequest copyWith(void Function(ListHostedChainActivityRequest) updates) =>
+      super.copyWith((message) => updates(message as ListHostedChainActivityRequest)) as ListHostedChainActivityRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListHostedChainActivityRequest() / ListHostedChainActivityRequest.new instead')
+  static ListHostedChainActivityRequest create() => ListHostedChainActivityRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListHostedChainActivityRequest._();
+  @$core.override
+  ListHostedChainActivityRequest createEmptyInstance() => ListHostedChainActivityRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListHostedChainActivityRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListHostedChainActivityRequest>(ListHostedChainActivityRequest.$_createMessage);
+  static ListHostedChainActivityRequest? _defaultInstance;
+}
+
+/// HostedBlock is one mainchain block header from the hosted index.
+class HostedBlock extends $pb.GeneratedMessage {
+  factory HostedBlock({
+    $core.int? height,
+    $core.String? hash,
+    $core.String? prevHash,
+    $core.String? merkleRoot,
+    $fixnum.Int64? blockTime,
+    $core.int? txCount,
+    $fixnum.Int64? sizeBytes,
+    $fixnum.Int64? weight,
+    $core.int? version,
+    $core.int? nonce,
+    $core.int? bits,
+    $core.double? difficulty,
+  }) {
+    final result = HostedBlock._();
+    if (height != null) result.height = height;
+    if (hash != null) result.hash = hash;
+    if (prevHash != null) result.prevHash = prevHash;
+    if (merkleRoot != null) result.merkleRoot = merkleRoot;
+    if (blockTime != null) result.blockTime = blockTime;
+    if (txCount != null) result.txCount = txCount;
+    if (sizeBytes != null) result.sizeBytes = sizeBytes;
+    if (weight != null) result.weight = weight;
+    if (version != null) result.version = version;
+    if (nonce != null) result.nonce = nonce;
+    if (bits != null) result.bits = bits;
+    if (difficulty != null) result.difficulty = difficulty;
+    return result;
+  }
+
+  HostedBlock._();
+
+  factory HostedBlock.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HostedBlock()..mergeFromBuffer(data, registry);
+  factory HostedBlock.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HostedBlock()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'HostedBlock',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: HostedBlock.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'height', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(2, _omitFieldNames ? '' : 'hash')
+    ..aOS(3, _omitFieldNames ? '' : 'prevHash')
+    ..aOS(4, _omitFieldNames ? '' : 'merkleRoot')
+    ..aInt64(5, _omitFieldNames ? '' : 'blockTime')
+    ..aI(6, _omitFieldNames ? '' : 'txCount', fieldType: $pb.PbFieldType.OU3)
+    ..aInt64(7, _omitFieldNames ? '' : 'sizeBytes')
+    ..aInt64(8, _omitFieldNames ? '' : 'weight')
+    ..aI(9, _omitFieldNames ? '' : 'version')
+    ..aI(10, _omitFieldNames ? '' : 'nonce', fieldType: $pb.PbFieldType.OU3)
+    ..aI(11, _omitFieldNames ? '' : 'bits', fieldType: $pb.PbFieldType.OU3)
+    ..aD(12, _omitFieldNames ? '' : 'difficulty')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HostedBlock clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HostedBlock copyWith(void Function(HostedBlock) updates) =>
+      super.copyWith((message) => updates(message as HostedBlock)) as HostedBlock;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use HostedBlock() / HostedBlock.new instead')
+  static HostedBlock create() => HostedBlock._();
+  static $pb.GeneratedMessage $_createMessage() => HostedBlock._();
+  @$core.override
+  HostedBlock createEmptyInstance() => HostedBlock._();
+  @$core.pragma('dart2js:noInline')
+  static HostedBlock getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<HostedBlock>(HostedBlock.$_createMessage);
+  static HostedBlock? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get height => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set height($core.int value) => $_setUnsignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasHeight() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearHeight() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get hash => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set hash($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasHash() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearHash() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get prevHash => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set prevHash($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPrevHash() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPrevHash() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get merkleRoot => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set merkleRoot($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMerkleRoot() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMerkleRoot() => $_clearField(4);
+
+  /// block_time is in Unix seconds.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get blockTime => $_getI64(4);
+  @$pb.TagNumber(5)
+  set blockTime($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasBlockTime() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearBlockTime() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get txCount => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set txCount($core.int value) => $_setUnsignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasTxCount() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearTxCount() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get sizeBytes => $_getI64(6);
+  @$pb.TagNumber(7)
+  set sizeBytes($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasSizeBytes() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearSizeBytes() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get weight => $_getI64(7);
+  @$pb.TagNumber(8)
+  set weight($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasWeight() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearWeight() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.int get version => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set version($core.int value) => $_setSignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasVersion() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearVersion() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.int get nonce => $_getIZ(9);
+  @$pb.TagNumber(10)
+  set nonce($core.int value) => $_setUnsignedInt32(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasNonce() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearNonce() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.int get bits => $_getIZ(10);
+  @$pb.TagNumber(11)
+  set bits($core.int value) => $_setUnsignedInt32(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasBits() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearBits() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.double get difficulty => $_getN(11);
+  @$pb.TagNumber(12)
+  set difficulty($core.double value) => $_setDouble(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasDifficulty() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearDifficulty() => $_clearField(12);
+}
+
+/// HostedTransaction is one mempool transaction from the hosted index.
+class HostedTransaction extends $pb.GeneratedMessage {
+  factory HostedTransaction({
+    $core.String? txid,
+    $fixnum.Int64? feeSats,
+    $core.int? vsize,
+  }) {
+    final result = HostedTransaction._();
+    if (txid != null) result.txid = txid;
+    if (feeSats != null) result.feeSats = feeSats;
+    if (vsize != null) result.vsize = vsize;
+    return result;
+  }
+
+  HostedTransaction._();
+
+  factory HostedTransaction.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HostedTransaction()..mergeFromBuffer(data, registry);
+  factory HostedTransaction.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HostedTransaction()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'HostedTransaction',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: HostedTransaction.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'txid')
+    ..aInt64(2, _omitFieldNames ? '' : 'feeSats')
+    ..aI(3, _omitFieldNames ? '' : 'vsize', fieldType: $pb.PbFieldType.OU3)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HostedTransaction clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HostedTransaction copyWith(void Function(HostedTransaction) updates) =>
+      super.copyWith((message) => updates(message as HostedTransaction)) as HostedTransaction;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use HostedTransaction() / HostedTransaction.new instead')
+  static HostedTransaction create() => HostedTransaction._();
+  static $pb.GeneratedMessage $_createMessage() => HostedTransaction._();
+  @$core.override
+  HostedTransaction createEmptyInstance() => HostedTransaction._();
+  @$core.pragma('dart2js:noInline')
+  static HostedTransaction getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<HostedTransaction>(HostedTransaction.$_createMessage);
+  static HostedTransaction? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get txid => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set txid($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTxid() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTxid() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get feeSats => $_getI64(1);
+  @$pb.TagNumber(2)
+  set feeSats($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFeeSats() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFeeSats() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get vsize => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set vsize($core.int value) => $_setUnsignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasVsize() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearVsize() => $_clearField(3);
+}
+
+class ListHostedChainActivityResponse extends $pb.GeneratedMessage {
+  factory ListHostedChainActivityResponse({
+    $core.Iterable<HostedBlock>? blocks,
+    $core.Iterable<HostedTransaction>? transactions,
+  }) {
+    final result = ListHostedChainActivityResponse._();
+    if (blocks != null) result.blocks.addAll(blocks);
+    if (transactions != null) result.transactions.addAll(transactions);
+    return result;
+  }
+
+  ListHostedChainActivityResponse._();
+
+  factory ListHostedChainActivityResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHostedChainActivityResponse()..mergeFromBuffer(data, registry);
+  factory ListHostedChainActivityResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHostedChainActivityResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListHostedChainActivityResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: ListHostedChainActivityResponse.$_createMessage)
+    ..pPM<HostedBlock>(1, _omitFieldNames ? '' : 'blocks', subBuilder: HostedBlock.$_createMessage)
+    ..pPM<HostedTransaction>(2, _omitFieldNames ? '' : 'transactions', subBuilder: HostedTransaction.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHostedChainActivityResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHostedChainActivityResponse copyWith(void Function(ListHostedChainActivityResponse) updates) =>
+      super.copyWith((message) => updates(message as ListHostedChainActivityResponse))
+          as ListHostedChainActivityResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListHostedChainActivityResponse() / ListHostedChainActivityResponse.new instead')
+  static ListHostedChainActivityResponse create() => ListHostedChainActivityResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListHostedChainActivityResponse._();
+  @$core.override
+  ListHostedChainActivityResponse createEmptyInstance() => ListHostedChainActivityResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListHostedChainActivityResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListHostedChainActivityResponse>(
+          ListHostedChainActivityResponse.$_createMessage);
+  static ListHostedChainActivityResponse? _defaultInstance;
+
+  /// blocks are newest first.
+  @$pb.TagNumber(1)
+  $pb.PbList<HostedBlock> get blocks => $_getList(0);
+
+  /// transactions are newest first.
+  @$pb.TagNumber(2)
+  $pb.PbList<HostedTransaction> get transactions => $_getList(1);
+}
+
 class GetEnforcerBlockchainInfoRequest extends $pb.GeneratedMessage {
   factory GetEnforcerBlockchainInfoRequest() => GetEnforcerBlockchainInfoRequest._();
 
@@ -8249,6 +8611,14 @@ class OrchestratorServiceApi {
           $pb.ClientContext? ctx, GetMainchainBlockchainInfoRequest request) =>
       _client.invoke<GetMainchainBlockchainInfoResponse>(
           ctx, 'OrchestratorService', 'GetMainchainBlockchainInfo', request, GetMainchainBlockchainInfoResponse());
+
+  /// ListHostedChainActivity reads the newest mainchain blocks and mempool
+  /// transactions from the hosted index of the current network. A light node
+  /// runs no Bitcoin Core, so this index is its only view of the chain.
+  $async.Future<ListHostedChainActivityResponse> listHostedChainActivity(
+          $pb.ClientContext? ctx, ListHostedChainActivityRequest request) =>
+      _client.invoke<ListHostedChainActivityResponse>(
+          ctx, 'OrchestratorService', 'ListHostedChainActivity', request, ListHostedChainActivityResponse());
 
   /// Get blockchain info from the enforcer (proxied via orchestrator).
   $async.Future<GetEnforcerBlockchainInfoResponse> getEnforcerBlockchainInfo(

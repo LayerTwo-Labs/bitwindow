@@ -208,6 +208,11 @@ class OrchestratorRPC {
     return _unaryClient.getMainchainBlockchainInfo(GetMainchainBlockchainInfoRequest());
   }
 
+  /// Reads the newest mainchain blocks and mempool transactions from the hosted index of the network.
+  Future<ListHostedChainActivityResponse> listHostedChainActivity() {
+    return _unaryClient.listHostedChainActivity(ListHostedChainActivityRequest());
+  }
+
   /// Canonical eCash fork state from the orchestrator's ForkEngine — the single
   /// source of truth. Carries the heights, the claim-before-countdown gate, and
   /// the per-wallet claimable UTXOs. The frontend renders this verbatim and does
