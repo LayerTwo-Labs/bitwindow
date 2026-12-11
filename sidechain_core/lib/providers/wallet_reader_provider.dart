@@ -440,11 +440,12 @@ class WalletReaderProvider extends ChangeNotifier implements NetworkScoped {
   Future<void> lockWallet() async {
     try {
       await _client.lockWallet();
-      wallets = [];
-      notifyListeners();
     } catch (e) {
       _logger.e('WalletReaderProvider: lock failed: $e');
+      rethrow;
     }
+    wallets = [];
+    notifyListeners();
   }
 
   Future<void> encryptWallet(String password) async {
