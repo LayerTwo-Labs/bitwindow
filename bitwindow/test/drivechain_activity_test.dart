@@ -61,6 +61,15 @@ void main() {
     expect(iconLeft - tableLeft, lessThanOrEqualTo(SailStyleValues.padding12));
   });
 
+  testWidgets('the tabs sit at the right of the title, on the same line', (tester) async {
+    await pumpCard(tester);
+
+    final title = tester.getRect(find.text('Drivechain Activity'));
+    final firstTab = tester.getRect(find.text(DrivechainActivityTab.values.first.label));
+    expect(firstTab.left, greaterThan(title.right));
+    expect((firstTab.center.dy - title.center.dy).abs(), lessThan(4));
+  });
+
   testWidgets('a tab shows only its kind of event', (tester) async {
     await pumpCard(tester);
 
