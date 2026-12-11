@@ -48,6 +48,8 @@ type tx struct {
 
 	hex   string
 	order int
+	// entered is the Unix time the mempool took the transaction, zero once it confirms.
+	entered int64
 }
 
 type block struct {
@@ -239,9 +241,15 @@ func (st *chainState) add(t *tx) {
 // withMempool copies the confirmed state and adds the mempool to the copy.
 func (x *index) withMempool(ctx context.Context) (*chainState, error) {
 	base := x.confirmed
-	var txids []string
-	if err := x.core.call(ctx, "", "getrawmempool", nil, &txids); err != nil {
+	var entries map[string]struct {
+		Time int64 `json:"time"`
+	}
+	if err := x.core.call(ctx, "", "getrawmempool", []any{true}, &entries); err != nil {
 		return nil, err
+	}
+	txids := make([]string, 0, len(entries))
+	for txid := range entries {
+		txids = append(txids, txid)
 	}
 	st := &chainState{
 		blocks: base.blocks, byHash: base.byHash, tipHash: base.tipHash, nextSeen: base.nextSeen,
@@ -273,6 +281,7 @@ func (x *index) withMempool(ctx context.Context) (*chainState, error) {
 		if err != nil {
 			return nil, fmt.Errorf("mempool tx %s: %w", txid, err)
 		}
+		t.entered = entries[txid].Time
 		pending = append(pending, t)
 	}
 	sort.Slice(pending, func(i, j int) bool { return pending[i].TxID < pending[j].TxID })

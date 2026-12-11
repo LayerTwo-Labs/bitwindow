@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -211,11 +212,15 @@ type recentTx struct {
 // recentMempoolLimit is the row count esplora gives for /mempool/recent.
 const recentMempoolLimit = 10
 
-// recentMempool gives the last mempool transactions, last first.
+// recentMempool gives the newest mempool transactions, newest first.
 func recentMempool(st *chainState) []recentTx {
+	txs := make([]*tx, 0, len(st.mempool))
+	for _, txid := range st.mempool {
+		txs = append(txs, st.txs[txid])
+	}
+	sort.SliceStable(txs, func(i, j int) bool { return txs[i].entered > txs[j].entered })
 	out := []recentTx{}
-	for i := len(st.mempool) - 1; i >= 0 && len(out) < recentMempoolLimit; i-- {
-		t := st.txs[st.mempool[i]]
+	for _, t := range txs[:min(len(txs), recentMempoolLimit)] {
 		var value int64
 		for _, o := range t.Vout {
 			value += o.Value
