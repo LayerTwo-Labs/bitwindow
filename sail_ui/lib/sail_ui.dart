@@ -154,6 +154,7 @@ export 'widgets/feedback/sail_inline_error.dart';
 export 'widgets/feedback/sail_tooltip.dart';
 export 'widgets/inputs/checkbox.dart';
 export 'widgets/inputs/dropdown_menu.dart';
+export 'widgets/inputs/network_dropdown_items.dart';
 export 'widgets/inputs/large_embedded_input.dart';
 export 'widgets/inputs/menu.dart';
 export 'widgets/inputs/menu_items.dart';

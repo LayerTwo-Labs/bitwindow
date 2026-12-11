@@ -405,10 +405,7 @@ class _SidechainHomePageState extends State<SidechainHomePage> with WidgetsBindi
                           children: [
                             SailDropdownButton<String>(
                               value: _confProvider.currentDrivechainOptionId,
-                              items: [
-                                for (final option in _confProvider.drivechainNetworkOptions)
-                                  SailDropdownItem<String>(value: option.id, label: option.displayName),
-                              ],
+                              items: networkDropdownItems(_confProvider, _confProvider.drivechainNetworkOptions),
                               onChanged: (String? id) async {
                                 if (id == null || _confProvider.hasPrivateBitcoinConf) {
                                   return;
