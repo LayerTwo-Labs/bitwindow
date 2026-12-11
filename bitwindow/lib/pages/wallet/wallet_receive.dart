@@ -37,178 +37,180 @@ class ReceiveTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
-
     return ViewModelBuilder.reactive(
       viewModelBuilder: () => ReceivePageViewModel(),
       onViewModelReady: (model) => model.init(),
       builder: (context, model, child) {
-        if (!SailStyleValues.phoneLayout(context)) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const RegtestWalletWarning(),
-              Expanded(child: ReceiveDesktop(model: model)),
-            ],
-          );
-        }
-        return SingleChildScrollView(
-          child: SailColumn(
-            spacing: 16,
-            children: [
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final conf = GetIt.I.get<BitcoinConfProvider>();
-                  final actionCards = ListenableBuilder(
-                    listenable: conf,
-                    builder: (context, child) => SailColumn(
-                      spacing: SailStyleValues.padding16,
-                      children: [
-                        const ClaimEcxCard(),
-                        if (conf.network == BitcoinNetwork.BITCOIN_NETWORK_ECASH &&
-                            burnEcxNetworks.containsKey(
-                              conf.ecashNetworkId.isNotEmpty ? conf.ecashNetworkId : conf.currentNetworkOptionId,
-                            ))
-                          const BurnEcxCard(),
-                      ],
-                    ),
-                  );
-                  final addressRow = SailRow(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    spacing: SailStyleValues.padding08,
-                    children: [
-                      Expanded(
-                        child: SailCard(
-                          title: 'Receive ${activeTicker.name} on L1',
-                          error: model.addressError,
-                          child: SailColumn(
-                            spacing: SailStyleValues.padding16,
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // A wallet that derives one kind has nothing to choose.
-                              if (model.addressTypes.length > 1)
-                                SailDropdownButton<wmpb.AddressType>(
-                                  value: model.addressType,
-                                  onChanged: (type) {
-                                    if (type != null) {
-                                      model.setAddressType(type);
-                                    }
-                                  },
-                                  items: model.addressTypes
-                                      .map(
-                                        (type) => SailDropdownItem<wmpb.AddressType>(
-                                          value: type,
-                                          label: addressTypeLabel(type),
-                                        ),
-                                      )
-                                      .toList(),
-                                ),
-                              SailRow(
-                                spacing: SailStyleValues.padding08,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: SailColumn(
-                                      spacing: SailStyleValues.padding08,
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        SailTextField(
-                                          loading: LoadingDetails(
-                                            enabled: model.address.isEmpty && model.addressError == null,
-                                            description: 'Waiting for enforcer to start and wallet to sync..',
-                                          ),
-                                          controller: TextEditingController(text: model.address),
-                                          hintText: 'A Drivechain address',
-                                          readOnly: true,
-                                          minLines: SailStyleValues.phoneLayout(context) ? 1 : null,
-                                          maxLines: SailStyleValues.phoneLayout(context) ? null : 1,
-                                          suffixWidget: CopyButton(text: model.address),
-                                        ),
-                                        if (model.addressDerivationPath.isNotEmpty)
-                                          SailText.secondary12(model.addressDerivationPath, monospace: true),
-                                        if (model.address.isNotEmpty) PaymentRequestFields(model: model),
-                                      ],
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: 128,
-                                    child: SailCard(
-                                      padding: true,
-                                      child: QrImageView(
-                                        key: ValueKey(model.paymentRequest),
-                                        padding: EdgeInsets.zero,
-                                        eyeStyle: QrEyeStyle(
-                                          color: theme.colors.text,
-                                          eyeShape: QrEyeShape.square,
-                                        ),
-                                        dataModuleStyle: QrDataModuleStyle(color: theme.colors.text),
-                                        data: model.paymentRequest,
-                                        version: QrVersions.auto,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (model.address.isEmpty)
-                                SailButton(label: 'Generate new address', onPressed: model.generateNewAddress)
-                              else
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: SailButton(
-                                    label: 'New address',
-                                    variant: ButtonVariant.secondary,
-                                    onPressed: model.newAddress,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-
-                  if (constraints.maxWidth < _claimBesideAddress) {
-                    return SailColumn(spacing: SailStyleValues.padding16, children: [addressRow, actionCards]);
-                  }
-
-                  return SailRow(
-                    spacing: SailStyleValues.padding08,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: addressRow),
-                      SizedBox(width: _claimCardWidth, child: actionCards),
-                    ],
-                  );
-                },
-              ),
-
-              if (!model.hideBip47)
-                SailCard(
-                  title: 'Your BIP47 payment code',
-                  child: SailColumn(
-                    spacing: SailStyleValues.padding16,
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SailRow(
-                        spacing: SailStyleValues.padding08,
-                        children: [
-                          Expanded(child: PaymentCodeField(code: model.bip47PaymentCode)),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-              ReceiveAddressesTable(model: model),
-            ],
-          ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const RegtestWalletWarning(),
+            Expanded(
+              child: SailStyleValues.phoneLayout(context) ? _phone(context, model) : ReceiveDesktop(model: model),
+            ),
+          ],
         );
       },
+    );
+  }
+
+  Widget _phone(BuildContext context, ReceivePageViewModel model) {
+    final theme = SailTheme.of(context);
+    return SingleChildScrollView(
+      child: SailColumn(
+        spacing: 16,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final conf = GetIt.I.get<BitcoinConfProvider>();
+              final actionCards = ListenableBuilder(
+                listenable: conf,
+                builder: (context, child) => SailColumn(
+                  spacing: SailStyleValues.padding16,
+                  children: [
+                    const ClaimEcxCard(),
+                    if (conf.network == BitcoinNetwork.BITCOIN_NETWORK_ECASH &&
+                        burnEcxNetworks.containsKey(
+                          conf.ecashNetworkId.isNotEmpty ? conf.ecashNetworkId : conf.currentNetworkOptionId,
+                        ))
+                      const BurnEcxCard(),
+                  ],
+                ),
+              );
+              final addressRow = SailRow(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                spacing: SailStyleValues.padding08,
+                children: [
+                  Expanded(
+                    child: SailCard(
+                      title: 'Receive ${activeTicker.name} on L1',
+                      error: model.addressError,
+                      child: SailColumn(
+                        spacing: SailStyleValues.padding16,
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // A wallet that derives one kind has nothing to choose.
+                          if (model.addressTypes.length > 1)
+                            SailDropdownButton<wmpb.AddressType>(
+                              value: model.addressType,
+                              onChanged: (type) {
+                                if (type != null) {
+                                  model.setAddressType(type);
+                                }
+                              },
+                              items: model.addressTypes
+                                  .map(
+                                    (type) => SailDropdownItem<wmpb.AddressType>(
+                                      value: type,
+                                      label: addressTypeLabel(type),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          SailRow(
+                            spacing: SailStyleValues.padding08,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: SailColumn(
+                                  spacing: SailStyleValues.padding08,
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SailTextField(
+                                      loading: LoadingDetails(
+                                        enabled: model.address.isEmpty && model.addressError == null,
+                                        description: 'Waiting for enforcer to start and wallet to sync..',
+                                      ),
+                                      controller: TextEditingController(text: model.address),
+                                      hintText: 'A Drivechain address',
+                                      readOnly: true,
+                                      minLines: SailStyleValues.phoneLayout(context) ? 1 : null,
+                                      maxLines: SailStyleValues.phoneLayout(context) ? null : 1,
+                                      suffixWidget: CopyButton(text: model.address),
+                                    ),
+                                    if (model.addressDerivationPath.isNotEmpty)
+                                      SailText.secondary12(model.addressDerivationPath, monospace: true),
+                                    if (model.address.isNotEmpty) PaymentRequestFields(model: model),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(
+                                width: 128,
+                                child: SailCard(
+                                  padding: true,
+                                  child: QrImageView(
+                                    key: ValueKey(model.paymentRequest),
+                                    padding: EdgeInsets.zero,
+                                    eyeStyle: QrEyeStyle(
+                                      color: theme.colors.text,
+                                      eyeShape: QrEyeShape.square,
+                                    ),
+                                    dataModuleStyle: QrDataModuleStyle(color: theme.colors.text),
+                                    data: model.paymentRequest,
+                                    version: QrVersions.auto,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (model.address.isEmpty)
+                            SailButton(label: 'Generate new address', onPressed: model.generateNewAddress)
+                          else
+                            SizedBox(
+                              width: double.infinity,
+                              child: SailButton(
+                                label: 'New address',
+                                variant: ButtonVariant.secondary,
+                                onPressed: model.newAddress,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+
+              if (constraints.maxWidth < _claimBesideAddress) {
+                return SailColumn(spacing: SailStyleValues.padding16, children: [addressRow, actionCards]);
+              }
+
+              return SailRow(
+                spacing: SailStyleValues.padding08,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: addressRow),
+                  SizedBox(width: _claimCardWidth, child: actionCards),
+                ],
+              );
+            },
+          ),
+
+          if (!model.hideBip47)
+            SailCard(
+              title: 'Your BIP47 payment code',
+              child: SailColumn(
+                spacing: SailStyleValues.padding16,
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SailRow(
+                    spacing: SailStyleValues.padding08,
+                    children: [
+                      Expanded(child: PaymentCodeField(code: model.bip47PaymentCode)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+          ReceiveAddressesTable(model: model),
+        ],
+      ),
     );
   }
 }
