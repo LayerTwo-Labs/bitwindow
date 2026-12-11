@@ -35,7 +35,7 @@ func TestLightModeReadsTheRemoteValidator(t *testing.T) {
 	client := service.New("validator", func(context.Context) (enforcerrpc.ValidatorServiceClient, error) {
 		return validator, nil
 	})
-	server := New(client, nil, walletEngine, 10)
+	server := New(client, nil, walletEngine, 10, nil)
 
 	_, err = server.ListSidechains(t.Context(), &pb.ListSidechainsRequest{})
 	require.ErrorContains(t, err, "remote validator is unavailable")

@@ -116,7 +116,7 @@ message DrivechainEvent {
   int64 block_time = 6;
   // The deposit amount, or the total payout of a paid bundle. 0 when unknown.
   int64 amount_satoshi = 7;
-  // The deposit transaction, or the M6 transaction of a paid bundle.
+  // The deposit transaction, the M6 transaction of a paid bundle, or the M8 of a BMM block.
   string txid = 8;
   // The sidechain address of a deposit.
   string address = 9;
@@ -130,10 +130,14 @@ message DrivechainEvent {
   string title = 16;
   // Blocks since the proposal.
   uint32 age = 17;
+  // The fee the M8 of a BMM block paid the miner. Unset when unknown, 0 when the block holds no M8 for the sidechain.
+  optional int64 bmm_fee_sats = 18;
 }
 
 message ListDrivechainActivityResponse {
   // Newest first.
   repeated DrivechainEvent events = 1;
   uint32 tip_height = 2;
+  // Why the server could not read the BMM fees, or empty. The events are still complete.
+  string bmm_fee_error = 3;
 }

@@ -40,6 +40,9 @@ service BMMService {
   // ListBids reads the competing bids for the slot out of the mainchain
   // mempool, highest bid first.
   rpc ListBids(ListBidsRequest) returns (ListBidsResponse);
+  // ListBlockBids reads the M8 bids a mainchain block holds, from the local
+  // Bitcoin Core in full mode and from the hosted index in light mode.
+  rpc ListBlockBids(ListBlockBidsRequest) returns (ListBlockBidsResponse);
 
   // PrepareBMM gives every bidding sidechain a coin of its own to bid from,
   // and splits one large coin when the wallet holds too few. One wallet funds
@@ -235,6 +238,24 @@ message ListBidsRequest {
 message ListBidsResponse {
   // Highest bid first.
   repeated Bid bids = 1;
+}
+
+message ListBlockBidsRequest {
+  string block_hash = 1;
+}
+
+message ListBlockBidsResponse {
+  repeated BlockBid bids = 1;
+}
+
+// BlockBid is one M8 that a mainchain block holds.
+message BlockBid {
+  uint32 slot = 1;
+  // Sidechain block hash the bid commits to.
+  string critical_hash = 2;
+  string txid = 3;
+  // Fee the M8 paid the miner.
+  int64 bid_sats = 4;
 }
 
 message PrepareBMMRequest {

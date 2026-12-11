@@ -1074,6 +1074,7 @@ class DrivechainEvent extends $pb.GeneratedMessage {
     $core.String? bmmCommitment,
     $core.String? title,
     $core.int? age,
+    $fixnum.Int64? bmmFeeSats,
   }) {
     final result = DrivechainEvent._();
     if (kind != null) result.kind = kind;
@@ -1093,6 +1094,7 @@ class DrivechainEvent extends $pb.GeneratedMessage {
     if (bmmCommitment != null) result.bmmCommitment = bmmCommitment;
     if (title != null) result.title = title;
     if (age != null) result.age = age;
+    if (bmmFeeSats != null) result.bmmFeeSats = bmmFeeSats;
     return result;
   }
 
@@ -1124,6 +1126,7 @@ class DrivechainEvent extends $pb.GeneratedMessage {
     ..aOS(15, _omitFieldNames ? '' : 'bmmCommitment')
     ..aOS(16, _omitFieldNames ? '' : 'title')
     ..aI(17, _omitFieldNames ? '' : 'age', fieldType: $pb.PbFieldType.OU3)
+    ..aInt64(18, _omitFieldNames ? '' : 'bmmFeeSats')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1211,7 +1214,7 @@ class DrivechainEvent extends $pb.GeneratedMessage {
   @$pb.TagNumber(7)
   void clearAmountSatoshi() => $_clearField(7);
 
-  /// The deposit transaction, or the M6 transaction of a paid bundle.
+  /// The deposit transaction, the M6 transaction of a paid bundle, or the M8 of a BMM block.
   @$pb.TagNumber(8)
   $core.String get txid => $_getSZ(7);
   @$pb.TagNumber(8)
@@ -1304,16 +1307,28 @@ class DrivechainEvent extends $pb.GeneratedMessage {
   $core.bool hasAge() => $_has(16);
   @$pb.TagNumber(17)
   void clearAge() => $_clearField(17);
+
+  /// The fee the M8 of a BMM block paid the miner. Unset when unknown, 0 when the block holds no M8 for the sidechain.
+  @$pb.TagNumber(18)
+  $fixnum.Int64 get bmmFeeSats => $_getI64(17);
+  @$pb.TagNumber(18)
+  set bmmFeeSats($fixnum.Int64 value) => $_setInt64(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasBmmFeeSats() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearBmmFeeSats() => $_clearField(18);
 }
 
 class ListDrivechainActivityResponse extends $pb.GeneratedMessage {
   factory ListDrivechainActivityResponse({
     $core.Iterable<DrivechainEvent>? events,
     $core.int? tipHeight,
+    $core.String? bmmFeeError,
   }) {
     final result = ListDrivechainActivityResponse._();
     if (events != null) result.events.addAll(events);
     if (tipHeight != null) result.tipHeight = tipHeight;
+    if (bmmFeeError != null) result.bmmFeeError = bmmFeeError;
     return result;
   }
 
@@ -1331,6 +1346,7 @@ class ListDrivechainActivityResponse extends $pb.GeneratedMessage {
       createEmptyInstance: ListDrivechainActivityResponse.$_createMessage)
     ..pPM<DrivechainEvent>(1, _omitFieldNames ? '' : 'events', subBuilder: DrivechainEvent.$_createMessage)
     ..aI(2, _omitFieldNames ? '' : 'tipHeight', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(3, _omitFieldNames ? '' : 'bmmFeeError')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1365,6 +1381,16 @@ class ListDrivechainActivityResponse extends $pb.GeneratedMessage {
   $core.bool hasTipHeight() => $_has(1);
   @$pb.TagNumber(2)
   void clearTipHeight() => $_clearField(2);
+
+  /// Why the server could not read the BMM fees, or empty. The events are still complete.
+  @$pb.TagNumber(3)
+  $core.String get bmmFeeError => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set bmmFeeError($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasBmmFeeError() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearBmmFeeError() => $_clearField(3);
 }
 
 class DrivechainServiceApi {

@@ -30,6 +30,7 @@ abstract class BMMServiceBase extends $pb.GeneratedService {
   $async.Future<$1.ConnectBidResponse> connectBid($pb.ServerContext ctx, $1.ConnectBidRequest request);
   $async.Future<$1.CancelBidResponse> cancelBid($pb.ServerContext ctx, $1.CancelBidRequest request);
   $async.Future<$1.ListBidsResponse> listBids($pb.ServerContext ctx, $1.ListBidsRequest request);
+  $async.Future<$1.ListBlockBidsResponse> listBlockBids($pb.ServerContext ctx, $1.ListBlockBidsRequest request);
   $async.Future<$1.PrepareBMMResponse> prepareBMM($pb.ServerContext ctx, $1.PrepareBMMRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
@@ -52,6 +53,8 @@ abstract class BMMServiceBase extends $pb.GeneratedService {
         return $1.CancelBidRequest();
       case 'ListBids':
         return $1.ListBidsRequest();
+      case 'ListBlockBids':
+        return $1.ListBlockBidsRequest();
       case 'PrepareBMM':
         return $1.PrepareBMMRequest();
       default:
@@ -80,6 +83,8 @@ abstract class BMMServiceBase extends $pb.GeneratedService {
         return cancelBid(ctx, request as $1.CancelBidRequest);
       case 'ListBids':
         return listBids(ctx, request as $1.ListBidsRequest);
+      case 'ListBlockBids':
+        return listBlockBids(ctx, request as $1.ListBlockBidsRequest);
       case 'PrepareBMM':
         return prepareBMM(ctx, request as $1.PrepareBMMRequest);
       default:

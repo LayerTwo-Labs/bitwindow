@@ -2,7 +2,10 @@ package drivechain
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/btcsuite/btcd/wire"
@@ -11,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	pb "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/drivechain/v1"
+	bmmpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/bmm/v1"
 	commonpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/common/v1"
 	validatorpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1"
 )
@@ -242,4 +246,106 @@ func TestDepositAddress(t *testing.T) {
 	assert.Equal(t, "s9_addr", depositAddress(hex.EncodeToString([]byte("s9_addr"))))
 	assert.Equal(t, "00ff", depositAddress("00ff"))
 	assert.Equal(t, "zz", depositAddress("zz"))
+}
+
+func bmmEvent(slot uint32, blockHash, commitment string) *pb.DrivechainEvent {
+	return &pb.DrivechainEvent{
+		Kind:          pb.DrivechainEventKind_DRIVECHAIN_EVENT_KIND_BMM_BLOCK,
+		Slot:          slot,
+		BlockHash:     blockHash,
+		BmmCommitment: commitment,
+	}
+}
+
+func TestBmmBlocksToRead(t *testing.T) {
+	t.Parallel()
+
+	events := []*pb.DrivechainEvent{
+		bmmEvent(9, "b3", "h9"),
+		bmmEvent(2, "b3", "h2"),
+		{Kind: pb.DrivechainEventKind_DRIVECHAIN_EVENT_KIND_DEPOSIT, BlockHash: "b2"},
+		bmmEvent(9, "b1", "h9"),
+		bmmEvent(9, "b0", "h9"),
+	}
+	assert.Equal(t, []string{"b3", "b0"}, bmmBlocksToRead(events, map[string][]*bmmpb.BlockBid{"b1": nil}),
+		"each block once, newest first, less the blocks already read")
+
+	var many []*pb.DrivechainEvent
+	for i := range bmmFeeBlocks + 5 {
+		many = append(many, bmmEvent(9, fmt.Sprintf("b%d", i), "h9"))
+	}
+	assert.Len(t, bmmBlocksToRead(many, nil), bmmFeeReadsPerCall)
+
+	read := map[string][]*bmmpb.BlockBid{}
+	for i := range bmmFeeBlocks - 1 {
+		read[fmt.Sprintf("b%d", i)] = nil
+	}
+	assert.Equal(t, []string{fmt.Sprintf("b%d", bmmFeeBlocks-1)}, bmmBlocksToRead(many, read),
+		"a block older than the newest bmmFeeBlocks is not read")
+}
+
+func TestWithBmmFees(t *testing.T) {
+	t.Parallel()
+
+	paid := bmmEvent(9, "b1", "h9")
+	noBid := bmmEvent(2, "b1", "h2")
+	otherHash := bmmEvent(4, "b1", "h4")
+	unread := bmmEvent(9, "b0", "h9")
+	deposit := &pb.DrivechainEvent{Kind: pb.DrivechainEventKind_DRIVECHAIN_EVENT_KIND_DEPOSIT, BlockHash: "b1", Txid: "d"}
+
+	withBmmFees([]*pb.DrivechainEvent{paid, noBid, otherHash, unread, deposit}, map[string][]*bmmpb.BlockBid{
+		"b1": {
+			{Slot: 9, CriticalHash: "h9", Txid: "m8", BidSats: 2012},
+			{Slot: 4, CriticalHash: "other", Txid: "m8-other", BidSats: 99},
+		},
+	})
+
+	assert.Equal(t, "m8", paid.Txid)
+	assert.Equal(t, int64(2012), paid.GetBmmFeeSats())
+	require.NotNil(t, noBid.BmmFeeSats, "a block read with no M8 for the slot paid nothing")
+	assert.Equal(t, int64(0), noBid.GetBmmFeeSats())
+	assert.Empty(t, noBid.Txid)
+	assert.Equal(t, int64(0), otherHash.GetBmmFeeSats(), "an M8 for another sidechain block is not the bid")
+	assert.Nil(t, unread.BmmFeeSats, "the fee of a block not read is unknown")
+	assert.Nil(t, deposit.BmmFeeSats)
+	assert.Equal(t, "d", deposit.Txid)
+}
+
+type fakeBlockBids map[string][]*bmmpb.BlockBid
+
+func (f fakeBlockBids) ListBlockBids(_ context.Context, req *bmmpb.ListBlockBidsRequest) (*bmmpb.ListBlockBidsResponse, error) {
+	bids, ok := f[req.GetBlockHash()]
+	if !ok {
+		return nil, errors.New("hosted index is down")
+	}
+	return &bmmpb.ListBlockBidsResponse{Bids: bids}, nil
+}
+
+func TestReadBlockBids(t *testing.T) {
+	t.Parallel()
+
+	reader := fakeBlockBids{"b1": {{Slot: 9, BidSats: 2012}}, "b2": nil}
+	read, err := readBlockBids(t.Context(), reader, []string{"b1", "b2"})
+	require.NoError(t, err)
+	require.Len(t, read, 2)
+	assert.Equal(t, int64(2012), read["b1"][0].GetBidSats())
+	assert.Contains(t, read, "b2")
+
+	read, err = readBlockBids(t.Context(), reader, []string{"b1", "b3"})
+	require.ErrorContains(t, err, "hosted index is down")
+	assert.Equal(t, int64(2012), read["b1"][0].GetBidSats(), "a failed block keeps the bids of the others")
+	assert.NotContains(t, read, "b3")
+}
+
+func TestActivityResponseKeepsTheFeedWhenAFeeReadFails(t *testing.T) {
+	base := &pb.ListDrivechainActivityResponse{Events: []*pb.DrivechainEvent{
+		{Kind: pb.DrivechainEventKind_DRIVECHAIN_EVENT_KIND_BMM_BLOCK, BlockHash: "b1"},
+	}}
+
+	got := activityResponse(base, nil, errors.New("index down"))
+
+	require.Len(t, got.Events, 1)
+	require.Nil(t, got.Events[0].BmmFeeSats)
+	require.Equal(t, "index down", got.BmmFeeError)
+	require.Empty(t, base.BmmFeeError)
 }

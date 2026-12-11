@@ -42,6 +42,8 @@ const (
 	BMMServiceCancelBidProcedure = "/bmm.v1.BMMService/CancelBid"
 	// BMMServiceListBidsProcedure is the procedure name of the BMMService's ListBids RPC.
 	BMMServiceListBidsProcedure = "/bmm.v1.BMMService/ListBids"
+	// BMMServiceListBlockBidsProcedure is the procedure name of the BMMService's ListBlockBids RPC.
+	BMMServiceListBlockBidsProcedure = "/bmm.v1.BMMService/ListBlockBids"
 	// BMMServicePrepareBMMProcedure is the procedure name of the BMMService's PrepareBMM RPC.
 	BMMServicePrepareBMMProcedure = "/bmm.v1.BMMService/PrepareBMM"
 )
@@ -110,6 +112,13 @@ var (
 			Procedure:  BMMServiceListBidsProcedure,
 		}
 	})
+	bMMServiceListBlockBidsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_bmm_v1_bmm_proto.Services().ByName("BMMService").Methods().ByName("ListBlockBids"),
+			Procedure:  BMMServiceListBlockBidsProcedure,
+		}
+	})
 	bMMServicePrepareBMMSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -146,6 +155,9 @@ type BMMServiceClient interface {
 	// ListBids reads the competing bids for the slot out of the mainchain
 	// mempool, highest bid first.
 	ListBids(context.Context, *v1.ListBidsRequest) (*v1.ListBidsResponse, error)
+	// ListBlockBids reads the M8 bids a mainchain block holds, from the local
+	// Bitcoin Core in full mode and from the hosted index in light mode.
+	ListBlockBids(context.Context, *v1.ListBlockBidsRequest) (*v1.ListBlockBidsResponse, error)
 	// PrepareBMM gives every bidding sidechain a coin of its own to bid from,
 	// and splits one large coin when the wallet holds too few. One wallet funds
 	// them all, and a bid over another slot's bid change dies when that slot
@@ -206,6 +218,9 @@ type BMMServiceHandler interface {
 	// ListBids reads the competing bids for the slot out of the mainchain
 	// mempool, highest bid first.
 	ListBids(context.Context, *v1.ListBidsRequest) (*v1.ListBidsResponse, error)
+	// ListBlockBids reads the M8 bids a mainchain block holds, from the local
+	// Bitcoin Core in full mode and from the hosted index in light mode.
+	ListBlockBids(context.Context, *v1.ListBlockBidsRequest) (*v1.ListBlockBidsResponse, error)
 	// PrepareBMM gives every bidding sidechain a coin of its own to bid from,
 	// and splits one large coin when the wallet holds too few. One wallet funds
 	// them all, and a bid over another slot's bid change dies when that slot
@@ -226,6 +241,7 @@ func RegisterBMMServiceHandler(server *connect.Server, svc BMMServiceHandler) {
 		connect.Method{Spec: bMMServiceConnectBidSpec(), Handler: adapter.connectBid},
 		connect.Method{Spec: bMMServiceCancelBidSpec(), Handler: adapter.cancelBid},
 		connect.Method{Spec: bMMServiceListBidsSpec(), Handler: adapter.listBids},
+		connect.Method{Spec: bMMServiceListBlockBidsSpec(), Handler: adapter.listBlockBids},
 		connect.Method{Spec: bMMServicePrepareBMMSpec(), Handler: adapter.prepareBMM},
 	)
 }
@@ -282,6 +298,10 @@ func (UnimplementedBMMServiceHandler) CancelBid(context.Context, *v1.CancelBidRe
 
 func (UnimplementedBMMServiceHandler) ListBids(context.Context, *v1.ListBidsRequest) (*v1.ListBidsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "bmm.v1.BMMService.ListBids is not implemented")
+}
+
+func (UnimplementedBMMServiceHandler) ListBlockBids(context.Context, *v1.ListBlockBidsRequest) (*v1.ListBlockBidsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "bmm.v1.BMMService.ListBlockBids is not implemented")
 }
 
 func (UnimplementedBMMServiceHandler) PrepareBMM(context.Context, *v1.PrepareBMMRequest) (*v1.PrepareBMMResponse, error) {
@@ -359,6 +379,14 @@ func (c *bMMServiceClient) CancelBid(ctx context.Context, req *v1.CancelBidReque
 func (c *bMMServiceClient) ListBids(ctx context.Context, req *v1.ListBidsRequest) (*v1.ListBidsResponse, error) {
 	var res v1.ListBidsResponse
 	if err := c.client.CallUnary(ctx, bMMServiceListBidsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *bMMServiceClient) ListBlockBids(ctx context.Context, req *v1.ListBlockBidsRequest) (*v1.ListBlockBidsResponse, error) {
+	var res v1.ListBlockBidsResponse
+	if err := c.client.CallUnary(ctx, bMMServiceListBlockBidsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -472,6 +500,18 @@ func (h bMMServiceHandler) listBids(ctx context.Context, _ connect.Spec, stream 
 		return err
 	}
 	res, err := h.svc.ListBids(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h bMMServiceHandler) listBlockBids(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListBlockBidsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListBlockBids(ctx, &req)
 	if err != nil {
 		return err
 	}

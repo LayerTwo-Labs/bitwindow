@@ -1682,6 +1682,199 @@ class ListBidsResponse extends $pb.GeneratedMessage {
   $pb.PbList<Bid> get bids => $_getList(0);
 }
 
+class ListBlockBidsRequest extends $pb.GeneratedMessage {
+  factory ListBlockBidsRequest({
+    $core.String? blockHash,
+  }) {
+    final result = ListBlockBidsRequest._();
+    if (blockHash != null) result.blockHash = blockHash;
+    return result;
+  }
+
+  ListBlockBidsRequest._();
+
+  factory ListBlockBidsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBlockBidsRequest()..mergeFromBuffer(data, registry);
+  factory ListBlockBidsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBlockBidsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListBlockBidsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'bmm.v1'),
+      createEmptyInstance: ListBlockBidsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'blockHash')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBlockBidsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBlockBidsRequest copyWith(void Function(ListBlockBidsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListBlockBidsRequest)) as ListBlockBidsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListBlockBidsRequest() / ListBlockBidsRequest.new instead')
+  static ListBlockBidsRequest create() => ListBlockBidsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListBlockBidsRequest._();
+  @$core.override
+  ListBlockBidsRequest createEmptyInstance() => ListBlockBidsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListBlockBidsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListBlockBidsRequest>(ListBlockBidsRequest.$_createMessage);
+  static ListBlockBidsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get blockHash => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set blockHash($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasBlockHash() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearBlockHash() => $_clearField(1);
+}
+
+class ListBlockBidsResponse extends $pb.GeneratedMessage {
+  factory ListBlockBidsResponse({
+    $core.Iterable<BlockBid>? bids,
+  }) {
+    final result = ListBlockBidsResponse._();
+    if (bids != null) result.bids.addAll(bids);
+    return result;
+  }
+
+  ListBlockBidsResponse._();
+
+  factory ListBlockBidsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBlockBidsResponse()..mergeFromBuffer(data, registry);
+  factory ListBlockBidsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListBlockBidsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListBlockBidsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'bmm.v1'),
+      createEmptyInstance: ListBlockBidsResponse.$_createMessage)
+    ..pPM<BlockBid>(1, _omitFieldNames ? '' : 'bids', subBuilder: BlockBid.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBlockBidsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListBlockBidsResponse copyWith(void Function(ListBlockBidsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListBlockBidsResponse)) as ListBlockBidsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListBlockBidsResponse() / ListBlockBidsResponse.new instead')
+  static ListBlockBidsResponse create() => ListBlockBidsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListBlockBidsResponse._();
+  @$core.override
+  ListBlockBidsResponse createEmptyInstance() => ListBlockBidsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListBlockBidsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListBlockBidsResponse>(ListBlockBidsResponse.$_createMessage);
+  static ListBlockBidsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<BlockBid> get bids => $_getList(0);
+}
+
+/// BlockBid is one M8 that a mainchain block holds.
+class BlockBid extends $pb.GeneratedMessage {
+  factory BlockBid({
+    $core.int? slot,
+    $core.String? criticalHash,
+    $core.String? txid,
+    $fixnum.Int64? bidSats,
+  }) {
+    final result = BlockBid._();
+    if (slot != null) result.slot = slot;
+    if (criticalHash != null) result.criticalHash = criticalHash;
+    if (txid != null) result.txid = txid;
+    if (bidSats != null) result.bidSats = bidSats;
+    return result;
+  }
+
+  BlockBid._();
+
+  factory BlockBid.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BlockBid()..mergeFromBuffer(data, registry);
+  factory BlockBid.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BlockBid()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'BlockBid',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'bmm.v1'), createEmptyInstance: BlockBid.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'slot', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(2, _omitFieldNames ? '' : 'criticalHash')
+    ..aOS(3, _omitFieldNames ? '' : 'txid')
+    ..aInt64(4, _omitFieldNames ? '' : 'bidSats')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BlockBid clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BlockBid copyWith(void Function(BlockBid) updates) =>
+      super.copyWith((message) => updates(message as BlockBid)) as BlockBid;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use BlockBid() / BlockBid.new instead')
+  static BlockBid create() => BlockBid._();
+  static $pb.GeneratedMessage $_createMessage() => BlockBid._();
+  @$core.override
+  BlockBid createEmptyInstance() => BlockBid._();
+  @$core.pragma('dart2js:noInline')
+  static BlockBid getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<BlockBid>(BlockBid.$_createMessage);
+  static BlockBid? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get slot => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set slot($core.int value) => $_setUnsignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSlot() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSlot() => $_clearField(1);
+
+  /// Sidechain block hash the bid commits to.
+  @$pb.TagNumber(2)
+  $core.String get criticalHash => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set criticalHash($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCriticalHash() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCriticalHash() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get txid => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set txid($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTxid() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTxid() => $_clearField(3);
+
+  /// Fee the M8 paid the miner.
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get bidSats => $_getI64(3);
+  @$pb.TagNumber(4)
+  set bidSats($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasBidSats() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearBidSats() => $_clearField(4);
+}
+
 class PrepareBMMRequest extends $pb.GeneratedMessage {
   factory PrepareBMMRequest({
     $core.Iterable<PrepareBMMTarget>? targets,
@@ -1993,6 +2186,11 @@ class BMMServiceApi {
   /// mempool, highest bid first.
   $async.Future<ListBidsResponse> listBids($pb.ClientContext? ctx, ListBidsRequest request) =>
       _client.invoke<ListBidsResponse>(ctx, 'BMMService', 'ListBids', request, ListBidsResponse());
+
+  /// ListBlockBids reads the M8 bids a mainchain block holds, from the local
+  /// Bitcoin Core in full mode and from the hosted index in light mode.
+  $async.Future<ListBlockBidsResponse> listBlockBids($pb.ClientContext? ctx, ListBlockBidsRequest request) =>
+      _client.invoke<ListBlockBidsResponse>(ctx, 'BMMService', 'ListBlockBids', request, ListBlockBidsResponse());
 
   /// PrepareBMM gives every bidding sidechain a coin of its own to bid from,
   /// and splits one large coin when the wallet holds too few. One wallet funds

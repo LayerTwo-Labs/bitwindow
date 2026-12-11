@@ -4,6 +4,7 @@
 //
 
 import "package:connectrpc/connect.dart" as connect;
+
 import "bmm.pb.dart" as bmmv1bmm;
 
 /// BMMService drives blind merged mining for a sidechain, paid for by any
@@ -93,6 +94,15 @@ abstract final class BMMService {
     connect.StreamType.unary,
     bmmv1bmm.ListBidsRequest.new,
     bmmv1bmm.ListBidsResponse.new,
+  );
+
+  /// ListBlockBids reads the M8 bids a mainchain block holds, from the local
+  /// Bitcoin Core in full mode and from the hosted index in light mode.
+  static const listBlockBids = connect.Spec(
+    '/$name/ListBlockBids',
+    connect.StreamType.unary,
+    bmmv1bmm.ListBlockBidsRequest.new,
+    bmmv1bmm.ListBlockBidsResponse.new,
   );
 
   /// PrepareBMM gives every bidding sidechain a coin of its own to bid from,

@@ -3958,14 +3958,46 @@ func (o *Orchestrator) GetMainchainBlockchainInfo(ctx context.Context) (*Maincha
 // HostedChainActivity reads the newest mainchain blocks and mempool
 // transactions from the hosted esplora of the current network.
 func (o *Orchestrator) HostedChainActivity(ctx context.Context) (chainactivity.Activity, error) {
-	network := config.NetworkFromString(o.CurrentNetwork())
-	base := config.EsploraURLForNetwork(network)
-	if base == "" {
-		return chainactivity.Activity{}, fmt.Errorf("%s has no hosted index", network)
+	base, err := o.hostedEsplora()
+	if err != nil {
+		return chainactivity.Activity{}, err
 	}
 	rpcCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	return chainactivity.Fetch(rpcCtx, o.explorerHTTP(), base)
+}
+
+// HostedRawBlock reads one serialized mainchain block from the hosted esplora
+// of the current network.
+func (o *Orchestrator) HostedRawBlock(ctx context.Context, hash string) ([]byte, error) {
+	base, err := o.hostedEsplora()
+	if err != nil {
+		return nil, err
+	}
+	rpcCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	return chainactivity.RawBlock(rpcCtx, o.explorerHTTP(), base, hash)
+}
+
+// HostedTxFee reads the fee in sats of one mainchain transaction from the
+// hosted esplora of the current network.
+func (o *Orchestrator) HostedTxFee(ctx context.Context, txid string) (int64, error) {
+	base, err := o.hostedEsplora()
+	if err != nil {
+		return 0, err
+	}
+	rpcCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	return chainactivity.TxFee(rpcCtx, o.explorerHTTP(), base, txid)
+}
+
+func (o *Orchestrator) hostedEsplora() (string, error) {
+	network := config.NetworkFromString(o.CurrentNetwork())
+	base := config.EsploraURLForNetwork(network)
+	if base == "" {
+		return "", fmt.Errorf("%s has no hosted index", network)
+	}
+	return base, nil
 }
 
 // ChainSyncResult is one chain's tip snapshot. Error is set on failure; the

@@ -1,10 +1,12 @@
 package orchestrator
 
 import (
+	"bytes"
 	"encoding/hex"
 	"strings"
 	"testing"
 
+	"github.com/btcsuite/btcd/wire"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -115,4 +117,39 @@ func TestParseM8BmmRequestScriptIgnoresOtherScripts(t *testing.T) {
 			assert.Nil(t, ParseM8BmmRequestScript(tt.script))
 		})
 	}
+}
+
+func testTx(outs ...*wire.TxOut) *wire.MsgTx {
+	tx := wire.NewMsgTx(2)
+	tx.AddTxIn(&wire.TxIn{PreviousOutPoint: wire.OutPoint{Index: uint32(len(outs))}})
+	for _, out := range outs {
+		tx.AddTxOut(out)
+	}
+	return tx
+}
+
+func TestParseBlockBids(t *testing.T) {
+	m8, err := M8BmmRequestScript(9, testCriticalHash, testPrevMainHash)
+	require.NoError(t, err)
+	payment := []byte{0x00, 0x14, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}
+
+	bid := testTx(wire.NewTxOut(0, m8), wire.NewTxOut(90_000, payment))
+	block := wire.MsgBlock{Transactions: []*wire.MsgTx{
+		testTx(wire.NewTxOut(312_500_000, payment)),
+		bid,
+		testTx(wire.NewTxOut(1, m8)),
+		testTx(wire.NewTxOut(5_000, payment), wire.NewTxOut(0, m8)),
+	}}
+	var raw bytes.Buffer
+	require.NoError(t, block.Serialize(&raw))
+
+	bids, err := ParseBlockBids(raw.Bytes())
+	require.NoError(t, err)
+	require.Equal(t, []BlockBid{{
+		Txid:    bid.TxHash().String(),
+		Request: BmmRequest{Slot: 9, CriticalHash: testCriticalHash, PrevMainHash: testPrevMainHash},
+	}}, bids, "only an M8 that pays zero at output zero is a bid")
+
+	_, err = ParseBlockBids([]byte{0x01})
+	require.Error(t, err)
 }

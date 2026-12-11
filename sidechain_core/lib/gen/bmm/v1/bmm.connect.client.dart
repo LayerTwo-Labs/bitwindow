@@ -4,6 +4,7 @@
 //
 
 import "package:connectrpc/connect.dart" as connect;
+
 import "bmm.pb.dart" as bmmv1bmm;
 import "bmm.connect.spec.dart" as specs;
 
@@ -13,7 +14,7 @@ import "bmm.connect.spec.dart" as specs;
 /// A bid names the mainchain tip it was built on, so it is only valid in the
 /// very next block. A round is one such tip: every bid competing for it, and
 /// what became of them.
-extension type BMMServiceClient (connect.Transport _transport) {
+extension type BMMServiceClient(connect.Transport _transport) {
   /// Start bids on every new mainchain tip and connects the blocks miners take,
   /// until Stop. Bids are funded by the wallet the request names, and are
   /// opened at Core's next block fee and raised toward max_bid_sats when a
@@ -175,6 +176,25 @@ extension type BMMServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.BMMService.listBids,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// ListBlockBids reads the M8 bids a mainchain block holds, from the local
+  /// Bitcoin Core in full mode and from the hosted index in light mode.
+  Future<bmmv1bmm.ListBlockBidsResponse> listBlockBids(
+    bmmv1bmm.ListBlockBidsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.BMMService.listBlockBids,
       input,
       signal: signal,
       headers: headers,

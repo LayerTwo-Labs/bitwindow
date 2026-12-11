@@ -63,6 +63,10 @@ String drivechainAcks(DrivechainEvent e) =>
 String? drivechainAmount(DrivechainEvent e, FormatterProvider formatter) =>
     e.amountSatoshi == 0 ? null : formatter.formatSats(e.amountSatoshi.toInt());
 
+/// The fee the M8 of a BMM block paid the miner, or null when it is unknown.
+String? drivechainBmmFee(DrivechainEvent e, FormatterProvider formatter) =>
+    e.hasBmmFeeSats() ? formatter.formatSats(e.bmmFeeSats.toInt()) : null;
+
 /// The one-line detail of [e] in the Overview.
 String drivechainEventDetail(DrivechainEvent e, FormatterProvider formatter) {
   final bundle = 'Bundle ${walletShortId(e.m6id)}';
@@ -75,7 +79,10 @@ String drivechainEventDetail(DrivechainEvent e, FormatterProvider formatter) {
       '${e.payoutCount} ${e.payoutCount == 1 ? 'payout' : 'payouts'}',
     ].join(' · '),
     DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED => bundle,
-    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK => 'h* ${walletShortId(e.bmmCommitment)}',
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK => [
+      'h* ${walletShortId(e.bmmCommitment)}',
+      if (drivechainBmmFee(e, formatter) case final fee?) 'fee $fee',
+    ].join(' · '),
     DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL =>
       '${e.title} · slot ${e.slot} · ${drivechainAcks(e)}',
     DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED => '${e.title} · slot ${e.slot}',
@@ -138,7 +145,7 @@ class DrivechainActivityViewModel extends BaseViewModel {
     try {
       final response = await _rpc.drivechain.listDrivechainActivity();
       events = response.events;
-      readError = null;
+      readError = response.bmmFeeError.isEmpty ? null : 'Could not read the BMM fees: ${response.bmmFeeError}';
     } catch (e) {
       readError = e.toString();
     }
@@ -280,7 +287,7 @@ class DrivechainEventTable extends StatelessWidget {
       'Blocks left',
       'Block',
     ],
-    DrivechainActivityTab.bmm => const ['Time', 'Sidechain', 'h*', 'Block'],
+    DrivechainActivityTab.bmm => const ['Time', 'Sidechain', 'h*', 'Fee', 'Block'],
     DrivechainActivityTab.proposals => const ['Time', 'Slot', 'Title', 'Acks', 'Age', 'Block'],
   };
 
@@ -307,7 +314,13 @@ class DrivechainEventTable extends StatelessWidget {
         pending ? formatWithThousandSpacers(e.blocksLeft) : '—',
         block,
       ],
-      DrivechainActivityTab.bmm => [_time(e), e.sidechainName, walletShortId(e.bmmCommitment), block],
+      DrivechainActivityTab.bmm => [
+        _time(e),
+        e.sidechainName,
+        walletShortId(e.bmmCommitment),
+        drivechainBmmFee(e, formatter) ?? '—',
+        block,
+      ],
       DrivechainActivityTab.proposals => [
         _time(e),
         '${e.slot}',
@@ -388,6 +401,7 @@ class DrivechainEventPanel extends StatelessWidget {
                 SailDetailLine(label: 'Age', value: '${formatWithThousandSpacers(e.age)} blocks'),
               if (e.address.isNotEmpty) copyLine('Address', e.address),
               if (e.bmmCommitment.isNotEmpty) copyLine('h*', e.bmmCommitment),
+              if (drivechainBmmFee(e, formatter) case final fee?) SailDetailLine(label: 'Fee', value: fee),
               if (e.txid.isNotEmpty) copyLine('TXID', e.txid),
               SailDetailLine(
                 label: 'Block',

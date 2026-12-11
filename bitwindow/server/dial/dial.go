@@ -16,6 +16,7 @@ import (
 	"github.com/rs/zerolog"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
+	bmmrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/bmm/v1/bmmv1connect"
 	commonv1 "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/common/v1"
 	cryptov1 "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/crypto/v1"
 	cryptorpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/crypto/v1/cryptov1connect"
@@ -64,6 +65,17 @@ func Orchestrator(addr, cookieDir string) orchrpc.OrchestratorServiceClient {
 // local-auth cookie in cookieDir.
 func Mempool(addr, cookieDir string) mempoolrpc.MempoolServiceClient {
 	return mempoolrpc.NewMempoolServiceClient(
+		connectv2.NewClient(
+			connecthttp.NewTransport(http.DefaultClient, addr, connecthttp.WithGRPC(), connecthttp.WithReadMaxBytes(0)),
+			localauth.ClientInterceptor(cookieDir),
+		),
+	)
+}
+
+// BMM returns a BMMService client for drivechaind at addr, with the local-auth
+// cookie in cookieDir.
+func BMM(addr, cookieDir string) bmmrpc.BMMServiceClient {
+	return bmmrpc.NewBMMServiceClient(
 		connectv2.NewClient(
 			connecthttp.NewTransport(http.DefaultClient, addr, connecthttp.WithGRPC(), connecthttp.WithReadMaxBytes(0)),
 			localauth.ClientInterceptor(cookieDir),

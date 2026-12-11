@@ -5,28 +5,48 @@ import (
 	"cmp"
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 	"unicode"
 
 	"connectrpc.com/connect/v2"
 	"github.com/btcsuite/btcd/wire"
+	"github.com/samber/lo"
+	"github.com/sourcegraph/conc/pool"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	pb "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/drivechain/v1"
+	bmmpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/bmm/v1"
 	commonpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/common/v1"
 	validatorpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1"
+	validatorrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1/mainchainv1connect"
 )
 
 // activityWindow is the number of mainchain blocks the activity feed reads.
 const activityWindow uint32 = 1000
 
-// activityCache holds the feed for one chain tip.
+const (
+	// bmmFeeBlocks is how many of the newest BMM blocks get the fee of their M8.
+	bmmFeeBlocks = 50
+	// bmmFeeReadsPerCall caps the blocks one call reads. A light node downloads each block.
+	bmmFeeReadsPerCall = 10
+)
+
+// blockBidsReader reads the M8 bids of a mainchain block.
+type blockBidsReader interface {
+	ListBlockBids(context.Context, *bmmpb.ListBlockBidsRequest) (*bmmpb.ListBlockBidsResponse, error)
+}
+
+// activityCache holds the feed for one chain tip, and the M8 bids of each block it read.
 type activityCache struct {
 	mu       sync.Mutex
 	tipHash  string
 	response *pb.ListDrivechainActivityResponse
+	bids     map[string][]*bmmpb.BlockBid
 }
 
 // activitySidechain is one active sidechain.
@@ -207,6 +227,69 @@ func pegDataEvents(
 	return events, nil
 }
 
+// bmmBlocksToRead names the blocks of the newest bmmFeeBlocks BMM blocks that bids does not hold, newest first.
+func bmmBlocksToRead(events []*pb.DrivechainEvent, bids map[string][]*bmmpb.BlockBid) []string {
+	seen := map[string]bool{}
+	var hashes []string
+	for _, e := range events {
+		if e.Kind != pb.DrivechainEventKind_DRIVECHAIN_EVENT_KIND_BMM_BLOCK || e.BlockHash == "" || seen[e.BlockHash] {
+			continue
+		}
+		seen[e.BlockHash] = true
+		if len(seen) > bmmFeeBlocks || len(hashes) == bmmFeeReadsPerCall {
+			break
+		}
+		if _, ok := bids[e.BlockHash]; !ok {
+			hashes = append(hashes, e.BlockHash)
+		}
+	}
+	return hashes
+}
+
+// withBmmFees sets the M8 and its fee on each BMM event whose block bids holds.
+func withBmmFees(events []*pb.DrivechainEvent, bids map[string][]*bmmpb.BlockBid) {
+	for _, e := range events {
+		blockBids, ok := bids[e.BlockHash]
+		if e.Kind != pb.DrivechainEventKind_DRIVECHAIN_EVENT_KIND_BMM_BLOCK || !ok {
+			continue
+		}
+		bid, _ := lo.Find(blockBids, func(b *bmmpb.BlockBid) bool {
+			return b.GetSlot() == e.Slot && b.GetCriticalHash() == e.BmmCommitment
+		})
+		e.Txid = bid.GetTxid()
+		e.BmmFeeSats = proto.Int64(bid.GetBidSats())
+	}
+}
+
+// readBlockBids reads the M8 bids of each block of hashes.
+func readBlockBids(ctx context.Context, reader blockBidsReader, hashes []string) (map[string][]*bmmpb.BlockBid, error) {
+	type blockBids struct {
+		hash string
+		bids []*bmmpb.BlockBid
+		err  error
+	}
+	p := pool.NewWithResults[blockBids]().WithMaxGoroutines(4)
+	for _, hash := range hashes {
+		p.Go(func() blockBids {
+			resp, err := reader.ListBlockBids(ctx, &bmmpb.ListBlockBidsRequest{BlockHash: hash})
+			if err != nil {
+				return blockBids{hash: hash, err: fmt.Errorf("list the bids of block %s: %w", hash, err)}
+			}
+			return blockBids{hash: hash, bids: resp.GetBids()}
+		})
+	}
+	read := make(map[string][]*bmmpb.BlockBid, len(hashes))
+	var errs []error
+	for _, b := range p.Wait() {
+		if b.err != nil {
+			errs = append(errs, b.err)
+			continue
+		}
+		read[b.hash] = b.bids
+	}
+	return read, errors.Join(errs...)
+}
+
 type bundlePayout struct {
 	txid      string
 	count     uint32
@@ -261,9 +344,43 @@ func (s *Server) ListDrivechainActivity(
 
 	s.activity.mu.Lock()
 	defer s.activity.mu.Unlock()
-	if s.activity.tipHash == tipHash && s.activity.response != nil {
-		return s.activity.response, nil
+	if s.activity.tipHash != tipHash || s.activity.response == nil {
+		response, err := s.readDrivechainActivity(ctx, enforcer, tip)
+		if err != nil {
+			return nil, err
+		}
+		s.activity.tipHash = tipHash
+		s.activity.response = response
+		hashes := lo.Map(response.Events, func(e *pb.DrivechainEvent, _ int) string { return e.BlockHash })
+		s.activity.bids = lo.PickByKeys(s.activity.bids, hashes)
 	}
+
+	read, feeErr := readBlockBids(ctx, s.blockBids, bmmBlocksToRead(s.activity.response.Events, s.activity.bids))
+	maps.Copy(s.activity.bids, read)
+	return activityResponse(s.activity.response, s.activity.bids, feeErr), nil
+}
+
+// activityResponse gives a copy of base with the BMM fees of bids, and the fee read error, if any.
+func activityResponse(
+	base *pb.ListDrivechainActivityResponse,
+	bids map[string][]*bmmpb.BlockBid,
+	feeErr error,
+) *pb.ListDrivechainActivityResponse {
+	response := proto.CloneOf(base)
+	withBmmFees(response.Events, bids)
+	if feeErr != nil {
+		response.BmmFeeError = feeErr.Error()
+	}
+	return response
+}
+
+// readDrivechainActivity reads the feed of the chain that ends at tip.
+func (s *Server) readDrivechainActivity(
+	ctx context.Context,
+	enforcer validatorrpc.ValidatorServiceClient,
+	tip *validatorpb.BlockHeaderInfo,
+) (*pb.ListDrivechainActivityResponse, error) {
+	tipHash := tip.GetBlockHash().GetHex().GetValue()
 
 	chainInfo, err := enforcer.GetChainInfo(ctx, &validatorpb.GetChainInfoRequest{})
 	if err != nil {
@@ -344,8 +461,5 @@ func (s *Server) ListDrivechainActivity(
 	if err != nil {
 		return nil, err
 	}
-	response := &pb.ListDrivechainActivityResponse{Events: events, TipHeight: tip.GetHeight()}
-	s.activity.tipHash = tipHash
-	s.activity.response = response
-	return response, nil
+	return &pb.ListDrivechainActivityResponse{Events: events, TipHeight: tip.GetHeight()}, nil
 }

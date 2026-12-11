@@ -263,7 +263,7 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config, networkID
 		bitwindowdv1connect.RegisterBitwindowdServiceHandler(rpcServer, bwSvc)
 	}
 	{
-		drivechainSvc := api_drivechain.New(s.Enforcer, s.BlockProducer, rt.walletEngine, m4.WithdrawalMaxAge(conf.BitcoinCoreNetwork))
+		drivechainSvc := api_drivechain.New(s.Enforcer, s.BlockProducer, rt.walletEngine, m4.WithdrawalMaxAge(conf.BitcoinCoreNetwork), dial.BMM(s.svcs.OrchestratorAddr, s.svcs.BitwindowDir))
 		drivechainv1connect.RegisterDrivechainServiceHandler(rpcServer, drivechainSvc)
 	}
 	{
