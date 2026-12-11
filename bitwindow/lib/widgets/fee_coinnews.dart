@@ -697,6 +697,11 @@ class _FeeStoryRow extends StatelessWidget {
                 ),
               ),
               SailText.primary13(GetIt.I<FormatterProvider>().formatSats(entry.feeSats.toInt()), bold: true),
+              if (onTap case final open? when !SailStyleValues.phoneLayout(context))
+                SailRowMenuButton(
+                  filled: false,
+                  items: () => [SailMenuItem(onSelected: open, child: SailText.primary12('Show Details'))],
+                ),
             ],
           ),
         ),
