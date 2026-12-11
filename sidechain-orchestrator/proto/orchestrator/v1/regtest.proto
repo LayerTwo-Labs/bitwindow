@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package orchestrator.v1;
+
+service RegtestService {
+  // Delete the regtest chain and start again at block 0. Stops the sidechains,
+  // the enforcer and Bitcoin Core, deletes their regtest data, then starts Core
+  // and the enforcer. Fails on any network but regtest. Streams one message
+  // per step.
+  rpc ResetRegtest(ResetRegtestRequest) returns (stream ResetRegtestResponse);
+}
+
+message ResetRegtestRequest {}
+
+message ResetRegtestResponse {
+  // One step of the reset.
+  string message = 1;
+  // Why the step failed. Empty on success.
+  string error = 2;
+}

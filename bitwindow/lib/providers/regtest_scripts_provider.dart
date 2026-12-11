@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
 import 'package:connectrpc/connect.dart' show Code, ConnectException;
@@ -10,6 +11,10 @@ import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/cusf/mainchain/v1/block_producer.pb.dart';
 
 enum RegtestScript {
+  resetEnvironment(
+    'Reset Environment',
+    'Delete all regtest data and start again at block 0, then mine 101 blocks.',
+  ),
   mine5000('Mine 5000 Blocks', 'Generate 5000 blocks to your wallet.'),
   activateThunder(
     'Activate Thunder',
@@ -65,8 +70,19 @@ typedef RegtestBid = ({String criticalHash, String blockJson});
 typedef BidConnect = ({bool connected, bool held});
 typedef SidechainBalance = ({int totalSats, int availableSats});
 
+/// One step of a regtest reset; [error] is empty on success.
+typedef RegtestResetStep = ({String message, String error});
+
 /// Every RPC the scripts make.
 abstract class RegtestScriptsBackend {
+  /// Deletes the regtest chain and starts Core and the enforcer at block 0.
+  Stream<RegtestResetStep> resetRegtest();
+
+  /// Heights of Core and the enforcer.
+  Future<({int core, int enforcer})> chainHeights();
+
+  /// Drops the chain every other screen shows.
+  Future<void> clearChainState();
   Future<void> setPolicies();
   Future<bool> isActive(int slot);
   Future<bool> hasLiveProposal(int slot);
@@ -134,7 +150,7 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
   final List<RegtestLogLine> log = [];
   RegtestScript? running;
 
-  /// Share of Mine 5000 Blocks done, 0 to 1.
+  /// Share of the blocks the running script mines, 0 to 1.
   double progress = 0;
   bool _cancel = false;
   int _generation = 0;
@@ -157,6 +173,8 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
       await _miner.hold();
       held = true;
       switch (script) {
+        case RegtestScript.resetEnvironment:
+          await _resetEnvironment();
         case RegtestScript.mine5000:
           await _mine5000();
         case RegtestScript.activateThunder:
@@ -226,6 +244,66 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
         notifyListeners();
       }
     }
+  }
+
+  Future<void> _resetEnvironment() async {
+    final failed = <String>[];
+    await for (final step in _api.resetRegtest()) {
+      if (step.error.isEmpty) {
+        _log(step.message);
+      } else {
+        failed.add(step.message);
+        _log('${step.message}: ${step.error}', error: true);
+      }
+    }
+    // A reset that stops short of 101 blocks leaves them to the miner's bootstrap.
+    _miner.rearmBootstrap();
+    if (failed.isNotEmpty) {
+      throw Exception(failed.length == 1 ? failed.first : '${failed.first}, and ${failed.length - 1} more steps');
+    }
+    await _api.clearChainState();
+    await _waitForEmptyChain();
+
+    _check();
+    // A new address makes Core load the wallet on the new chain.
+    await _api.mainAddress(await _api.walletId());
+    _log('The wallet is ready on the new chain');
+    for (var mined = 0; mined < RegtestMiningProvider.coinbaseMaturity;) {
+      _check();
+      final blocks = min(RegtestMiningProvider.bootstrapChunk, RegtestMiningProvider.coinbaseMaturity - mined);
+      await _mine(blocks);
+      mined += blocks;
+      progress = mined / RegtestMiningProvider.coinbaseMaturity;
+      notifyListeners();
+    }
+    _log('Mined ${RegtestMiningProvider.coinbaseMaturity} blocks');
+    await _api.clearChainState();
+  }
+
+  Future<void> _waitForEmptyChain() async {
+    var said = false;
+    for (var i = 0; i < nodeRetries; i++) {
+      _check();
+      ({int core, int enforcer})? heights;
+      try {
+        heights = await _api.chainHeights();
+      } catch (_) {
+        // Still starting.
+      }
+      if (heights != null) {
+        if (heights.core > 0 || heights.enforcer > 0) {
+          throw Exception('the chain is at block ${max(heights.core, heights.enforcer)}, not 0, after the reset');
+        }
+        _log('Bitcoin Core and the enforcer are at block 0');
+        return;
+      }
+      if (!said) {
+        said = true;
+        _log('Waiting for Bitcoin Core and the enforcer');
+      }
+      await _sleep(const Duration(seconds: 2));
+    }
+    throw Exception('Bitcoin Core and the enforcer did not start');
   }
 
   Future<void> _activate(RegtestChain chain) async {
@@ -480,6 +558,22 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
   EnforcerRPC get _enforcer => GetIt.I.get<EnforcerRPC>();
   BitwindowRPC get _bitwindow => GetIt.I.get<BitwindowRPC>();
   OrchestratorRPC get _orchestrator => GetIt.I.get<OrchestratorRPC>();
+
+  @override
+  Stream<RegtestResetStep> resetRegtest() =>
+      _orchestrator.resetRegtest().map((r) => (message: r.message, error: r.error));
+
+  @override
+  Future<({int core, int enforcer})> chainHeights() async {
+    final core = await _orchestrator.getMainchainBlockchainInfo();
+    final tip = await _enforcer.validator.getChainTip(GetChainTipRequest());
+    return (core: core.blocks, enforcer: tip.blockHeaderInfo.height);
+  }
+
+  @override
+  Future<void> clearChainState() => NetworkScopedRegistry.clearAll(
+    except: [GetIt.I.get<RegtestScriptsProvider>(), GetIt.I.get<RegtestMiningProvider>()],
+  );
 
   SidechainRPC _rpc(RegtestChain chain) => switch (chain.binary) {
     BinaryType.BINARY_TYPE_THUNDER => GetIt.I.get<ThunderRPC>(),

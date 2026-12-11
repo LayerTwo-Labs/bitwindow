@@ -158,6 +158,34 @@ void main() {
     miner.dispose();
   });
 
+  test('a rearmed bootstrap waits for the hold, then mines the new chain to maturity', () async {
+    _register();
+    final mines = _Mines();
+    var height = 150;
+    final miner = RegtestMiningProvider(
+      mine: mines.call,
+      chainHeight: () async => height,
+      address: () async => 'bcrt1qme',
+      knownAddress: () => 'bcrt1qme',
+    )..start();
+    await pumpEventQueue();
+    expect(mines.calls, isEmpty);
+
+    await miner.hold();
+    height = 0;
+    miner.rearmBootstrap();
+    GetIt.I.get<EnforcerRPC>().notifyListeners();
+    await pumpEventQueue();
+    expect(mines.calls, isEmpty);
+
+    miner.release();
+    await pumpEventQueue();
+    expect(mines.calls, [
+      for (final n in [20, 20, 20, 20, 20, 1]) ('bcrt1qme', n),
+    ]);
+    miner.dispose();
+  });
+
   test('a sub-window follows the enforcer but never bootstraps', () async {
     final enforcer = _register(connected: false);
     final mines = _Mines();

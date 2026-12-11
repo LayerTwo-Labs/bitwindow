@@ -74,7 +74,12 @@ class _ScriptRow extends StatelessWidget {
                   label: 'Run',
                   disabled: scripts.busy,
                   skipLoading: true,
-                  onPressed: () async => unawaited(scripts.run(script)),
+                  onPressed: () async {
+                    if (script == RegtestScript.resetEnvironment && !await _confirmReset(context)) {
+                      return;
+                    }
+                    unawaited(scripts.run(script));
+                  },
                 ),
         ),
         Expanded(
@@ -84,7 +89,7 @@ class _ScriptRow extends StatelessWidget {
             children: [
               SailText.primary13(script.title, bold: true),
               SailText.secondary12(script.description),
-              if (running && script == RegtestScript.mine5000)
+              if (running && (script == RegtestScript.mine5000 || script == RegtestScript.resetEnvironment))
                 LinearProgressIndicator(
                   value: scripts.progress,
                   minHeight: 4,
@@ -106,6 +111,23 @@ class _ScriptRow extends StatelessWidget {
       ],
     );
   }
+}
+
+Future<bool> _confirmReset(BuildContext context) async {
+  final confirmed = await showThemedDialog<bool>(
+    context: context,
+    builder: (dialogContext) => SailAlertCard(
+      title: 'Reset the regtest environment?',
+      subtitle:
+          'This stops Bitcoin Core, the enforcer and every sidechain, deletes the regtest chain and starts again '
+          'at block 0. Wallet files move to wallet_backups.',
+      confirmText: 'Reset',
+      confirmButtonVariant: ButtonVariant.destructive,
+      onConfirm: () async => Navigator.of(dialogContext).pop(true),
+      onCancel: () async => Navigator.of(dialogContext).pop(false),
+    ),
+  );
+  return confirmed == true;
 }
 
 class _Log extends StatelessWidget {

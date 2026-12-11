@@ -152,7 +152,13 @@ class RegtestMiningProvider extends ChangeNotifier implements NetworkScoped {
     held = false;
     mining = false;
     notifyListeners();
+    if (_watching) {
+      unawaited(_bootstrap());
+    }
   }
+
+  /// Lets the bootstrap mine to maturity again, as on a chain a reset emptied.
+  void rearmBootstrap() => _bootstrapped = false;
 
   /// Mines [blocks] for the script that holds mining. Throws on failure.
   Future<void> mineHeld(int blocks) async {

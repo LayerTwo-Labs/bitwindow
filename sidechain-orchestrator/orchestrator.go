@@ -333,6 +333,8 @@ type Orchestrator struct {
 	// Drains that started but have not finished. A reset issued while one runs
 	// cannot tell its own generation from the drain's, so it refuses instead.
 	drainsActive atomic.Int64
+	// regtestResetting is set while ResetRegtest runs.
+	regtestResetting atomic.Bool
 
 	// userStopped holds the binaries the user stopped in this run. The boot
 	// auto-start leaves them down.
@@ -683,6 +685,9 @@ func (o *Orchestrator) Start(ctx context.Context, name string, args []string, en
 		return 0, err
 	}
 	if err := config.refuseExternal(); err != nil {
+		return 0, err
+	}
+	if err := o.refuseWhileRegtestReset(); err != nil {
 		return 0, err
 	}
 	// A layer-2 binary starts its frontend, which then asks for the backend slot
@@ -1050,6 +1055,9 @@ func (o *Orchestrator) StartWithL1(ctx context.Context, target string, opts Star
 		return nil, err
 	}
 	if err := o.refuseWhileParked(); err != nil {
+		return nil, err
+	}
+	if err := o.refuseWhileRegtestReset(); err != nil {
 		return nil, err
 	}
 	// The target prefetch below reads this, so it lands before the boot starts.
@@ -2937,6 +2945,9 @@ func (o *Orchestrator) SetCoreVariant(ctx context.Context, id string) error {
 // Sidechains are intentionally not auto-restarted — the user re-launches
 // them when they want to.
 func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error {
+	if err := o.refuseWhileRegtestReset(); err != nil {
+		return err
+	}
 	if !config.SupportsLightMode(n) {
 		if err := fullModeBuildErr(currentPlatform()); err != nil {
 			return fmt.Errorf("%s runs full mode only: %w", n, err)
@@ -3327,6 +3338,19 @@ func (o *Orchestrator) setNetwork(n string) {
 }
 
 func (o *Orchestrator) clearNetworkSwapCaches() {
+	o.clearChainCaches()
+
+	// An endpoint the user picked for the outgoing network serves a different
+	// chain, so the incoming network's default applies until they pick again.
+	if o.Settings != nil && o.Settings.ElectrumServerURL() != "" {
+		if err := o.PersistElectrumServerURL(""); err != nil {
+			o.log.Error().Err(err).Msg("clear electrum server override on network swap")
+		}
+	}
+}
+
+// clearChainCaches drops the sync state and RPC clients read from the old chain.
+func (o *Orchestrator) clearChainCaches() {
 	o.syncConnMu.Lock()
 	o.explorerHeightsCache = nil
 	o.bitcoindInfo = nil
@@ -3343,14 +3367,6 @@ func (o *Orchestrator) clearNetworkSwapCaches() {
 	o.enforcerHTTPClient = nil
 	o.explorerHTTPClient = nil
 	o.httpClientsMu.Unlock()
-
-	// An endpoint the user picked for the outgoing network serves a different
-	// chain, so the incoming network's default applies until they pick again.
-	if o.Settings != nil && o.Settings.ElectrumServerURL() != "" {
-		if err := o.PersistElectrumServerURL(""); err != nil {
-			o.log.Error().Err(err).Msg("clear electrum server override on network swap")
-		}
-	}
 }
 
 // RestartL1 stops the L1 stack (enforcer + bitcoind) and boots it again on
