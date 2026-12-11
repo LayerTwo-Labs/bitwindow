@@ -20,12 +20,12 @@ var provedChainFlags = map[string][]string{
 	"coinshift": {"add-peer", "datadir", "headless", "log-dir", "log-level-file", "log-level", "mainchain-grpc-ca-cert", "mainchain-grpc-url", "mnemonic-seed-phrase-path", "net-addr", "network", "network-magic", "private-rpc-addr", "rpc-addr", "server-name", "wallet-dir"},
 }
 
-// A seeded chain gets --add-peer on every betanet boot, so a chain whose node
+// A seeded chain gets --add-peer on every signet boot, so a chain whose node
 // lacks the flag never starts.
 func TestSeededChainsTakeAddPeer(t *testing.T) {
 	for _, chain := range seededSidechains {
 		if !slices.Contains(provedChainFlags[chain], "add-peer") {
-			t.Errorf("%s gets the betanet seed, but its node lists no --add-peer", chain)
+			t.Errorf("%s gets the signet seed, but its node lists no --add-peer", chain)
 		}
 	}
 }

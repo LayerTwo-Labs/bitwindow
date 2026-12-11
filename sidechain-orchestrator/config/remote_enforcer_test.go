@@ -19,7 +19,7 @@ func TestRemoteEnforcerURLForNetwork(t *testing.T) {
 	})
 
 	const betanetURL = "https://enforcer.beta.ecash.ninja"
-	const signetURL = "https://enforcer.signet.drivechain.info"
+	const signetURL = "https://enforcer.signet.ecash.eu.com"
 	const ecashURL = "https://seed.ecash.eu.com/enforcer"
 	liveURL := netcatalog.EmbeddedECash().Services.Enforcer.URL()
 	if got := RemoteEnforcerURLForNetwork(NetworkECash); got != liveURL {

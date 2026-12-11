@@ -95,9 +95,12 @@
           "cooldown_seconds": 3600
         },
         "coinnews": {
-          "url": "https://coinnews.signet.drivechain.info"
+          "url": "https://coinnews.signet.ecash.eu.com"
         },
         "enforcer": [
+          {
+            "url": "https://enforcer.signet.ecash.eu.com"
+          },
           {
             "url": "https://enforcer.signet.drivechain.info"
           }

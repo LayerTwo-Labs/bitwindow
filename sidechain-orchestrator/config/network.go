@@ -328,8 +328,11 @@ var indexedSidechains = []string{
 	"thunder", "bitnames", "bitassets", "photon", "coinshift", "truthcoin", "zside",
 }
 
-// seededSidechains names every chain the betanet seed host runs whose node
-// takes --add-peer. The seeds those nodes hold do not answer.
+// signetSeedHost runs a node of every seeded chain on its default port.
+const signetSeedHost = "signet.ecash.eu.com"
+
+// seededSidechains names every chain the signet seed host runs whose node
+// takes --add-peer.
 var seededSidechains = []string{
 	"thunder", "bitnames", "bitassets", "coinshift", "truthcoin", "zside",
 }
@@ -337,14 +340,14 @@ var seededSidechains = []string{
 // SidechainSeedPeerForNetwork returns the host:port of the seed node a
 // sidechain dials on a network, or an empty string when none runs.
 func SidechainSeedPeerForNetwork(chain string, n Network) string {
-	if !slices.Contains(seededSidechains, chain) || CusfNetworkName(n, ECashNetworkID()) != "betanet" {
+	if n != NetworkSignet || !slices.Contains(seededSidechains, chain) {
 		return ""
 	}
 	spec, ok := KnownSidechainSpecs[chain]
 	if !ok {
 		return ""
 	}
-	return fmt.Sprintf("seed.beta.ecash.eu.com:%d", spec.netPort(networkPortOffset(string(NetworkECash))))
+	return fmt.Sprintf("%s:%d", signetSeedHost, spec.netPort(0))
 }
 
 // SidechainEsploraURLForNetwork returns the address index hosted for one
