@@ -359,7 +359,6 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
 const _transactionColumns = ['time', 'fee', 'txid', 'size', 'height'];
 
 /// Sorts [rows] by [compare]. Equal rows keep the chain order of the server.
-@visibleForTesting
 List<T> sortedInChainOrder<T>(List<T> rows, int Function(T a, T b) compare) {
   final indexed = rows.indexed.toList()
     ..sort((a, b) {

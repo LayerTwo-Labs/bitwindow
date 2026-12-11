@@ -30,11 +30,9 @@ class HomepageWidgetCatalog {
       sizes: [WidgetSize.half, WidgetSize.full],
       group: 'News',
       fullOnPhones: true,
+      covers: coinNewsCovers,
       builder: (size) => size == WidgetSize.full
-          ? ViewModelBuilder<FeeCoinNewsLargeViewModel>.reactive(
-              viewModelBuilder: () => FeeCoinNewsLargeViewModel(),
-              builder: (context, newsModel, child) => const FeeCoinNewsLargeView(),
-            )
+          ? const FeeCoinNewsFull()
           : ViewModelBuilder<FeeCoinNewsViewModel>.reactive(
               viewModelBuilder: () => FeeCoinNewsViewModel(),
               builder: (context, newsModel, child) => const FeeCoinNewsView(),

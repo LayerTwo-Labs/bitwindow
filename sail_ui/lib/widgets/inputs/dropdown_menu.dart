@@ -306,6 +306,12 @@ class SailMultiSelectDropdown extends StatefulWidget {
   final ButtonVariant buttonVariant;
   final bool showDropdownArrow;
 
+  /// Shows a square button with this icon in place of [selectedCountText].
+  final SailSVGAsset? icon;
+
+  /// Menu items under the list of [items].
+  final List<SailMenuItem> footer;
+
   const SailMultiSelectDropdown({
     super.key,
     required this.items,
@@ -318,6 +324,8 @@ class SailMultiSelectDropdown extends StatefulWidget {
     this.openOnHover = false,
     this.showDropdownArrow = true,
     this.buttonVariant = ButtonVariant.outline,
+    this.icon,
+    this.footer = const [],
   });
 
   @override
@@ -390,24 +398,30 @@ class _SailMultiSelectDropdownState extends State<SailMultiSelectDropdown> {
             borderRadius: theme.chrome.radius,
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+            padding: widget.icon == null
+                ? const EdgeInsets.symmetric(vertical: 9, horizontal: 12)
+                : const EdgeInsets.all(SailStyleValues.padding10),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  widget.selectedCountText,
-                  style: SailStyleValues.thirteen.copyWith(
-                    color: theme.colors.text,
-                    fontSize: 13,
+                if (widget.icon case final icon?)
+                  SailSVG.fromAsset(icon, color: theme.colors.text, width: 16, height: 16)
+                else ...[
+                  Text(
+                    widget.selectedCountText,
+                    style: SailStyleValues.thirteen.copyWith(
+                      color: theme.colors.text,
+                      fontSize: 13,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                if (widget.showDropdownArrow)
-                  SailSVG.fromAsset(
-                    _controller.isOpen ? SailSVGAsset.chevronUp : SailSVGAsset.chevronDown,
-                    color: theme.colors.text,
-                    width: 9,
-                  ),
+                  const SizedBox(width: 8),
+                  if (widget.showDropdownArrow)
+                    SailSVG.fromAsset(
+                      _controller.isOpen ? SailSVGAsset.chevronUp : SailSVGAsset.chevronDown,
+                      color: theme.colors.text,
+                      width: 9,
+                    ),
+                ],
               ],
             ),
           ),
@@ -485,7 +499,7 @@ class _SailMultiSelectDropdownState extends State<SailMultiSelectDropdown> {
                   ],
                 ),
               );
-            }).toList(),
+            }).toList()..addAll(widget.footer),
           ),
         ),
       ],

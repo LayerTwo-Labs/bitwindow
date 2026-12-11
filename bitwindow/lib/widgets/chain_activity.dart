@@ -1,0 +1,177 @@
+import 'package:bitwindow/pages/overview_page.dart';
+import 'package:bitwindow/widgets/coinnews.dart';
+import 'package:flutter/widgets.dart';
+import 'package:get_it/get_it.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+import 'package:sail_ui/sail_ui.dart';
+
+/// One row of Latest Chain Activity: a block or a transaction.
+sealed class ChainActivity {
+  const ChainActivity();
+
+  Timestamp get time;
+  String get hash;
+
+  /// The table row id: the hash with a prefix, so a block and a transaction never share an id.
+  String get id;
+}
+
+class BlockActivity extends ChainActivity {
+  final Block block;
+
+  const BlockActivity(this.block);
+
+  @override
+  Timestamp get time => block.blockTime;
+
+  @override
+  String get hash => block.hash;
+
+  @override
+  String get id => 'block:${block.hash}';
+}
+
+class TransactionActivity extends ChainActivity {
+  final RecentTransaction transaction;
+
+  const TransactionActivity(this.transaction);
+
+  @override
+  Timestamp get time => transaction.time;
+
+  @override
+  String get hash => transaction.txid;
+
+  @override
+  String get id => 'tx:${transaction.txid}';
+}
+
+/// The blocks and transactions together in chain order: mempool transactions first, then each block
+/// from the tip down, above the transactions it confirms. Rows of one height keep the order of the server.
+List<ChainActivity> chainActivity(List<Block> blocks, List<RecentTransaction> transactions) {
+  final rows = <ChainActivity>[
+    for (final block in blocks) BlockActivity(block),
+    for (final tx in transactions) TransactionActivity(tx),
+  ];
+  return sortedInChainOrder(rows, (a, b) {
+    final height = _height(b).compareTo(_height(a));
+    if (height != 0) {
+      return height;
+    }
+    return (a is BlockActivity ? 0 : 1).compareTo(b is BlockActivity ? 0 : 1);
+  });
+}
+
+/// A mempool transaction is above each block.
+int _height(ChainActivity row) => switch (row) {
+  BlockActivity(:final block) => block.height,
+  TransactionActivity(:final transaction) => transaction.confirmedInBlock == 0 ? 1 << 32 : transaction.confirmedInBlock,
+};
+
+/// The Latest Chain Activity card: the latest blocks and transactions in one table.
+class ChainActivityCard extends StatelessWidget {
+  const ChainActivityCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ViewModelBuilder<TransactionsViewModel>.reactive(
+      viewModelBuilder: () => TransactionsViewModel(),
+      builder: (context, model, child) {
+        final phone = SailStyleValues.phoneLayout(context);
+        final error = model.blocksError ?? model.recentError;
+        final table = ListenableBuilder(
+          listenable: model.blockchainProvider.recentChanged,
+          builder: (context, _) => ChainActivityTable(
+            entries: chainActivity(model.recentBlocks, model.recentTransactions),
+            shrinkWrap: phone,
+          ),
+        );
+        return SailCard(
+          child: SailColumn(
+            spacing: SailStyleValues.padding12,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: phone ? MainAxisSize.min : MainAxisSize.max,
+            children: [
+              SizedBox(
+                height: 36,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SailText.primary15('Latest Chain Activity', bold: true),
+                ),
+              ),
+              if (error != null) NewsReadError(error),
+              if (phone) table else Expanded(child: table),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class ChainActivityTable extends StatelessWidget {
+  final List<ChainActivity> entries;
+  final bool shrinkWrap;
+
+  const ChainActivityTable({super.key, required this.entries, this.shrinkWrap = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final formatter = GetIt.I<FormatterProvider>();
+    final colors = SailTheme.of(context).colors;
+    return ListenableBuilder(
+      listenable: formatter,
+      builder: (context, _) => SailTable(
+        shrinkWrap: shrinkWrap,
+        getRowId: (index) => entries[index].id,
+        phoneColumns: const [0, 2, 4],
+        headerBuilder: (context) => const [
+          SailTableHeaderCell(name: ''),
+          SailTableHeaderCell(name: 'Time'),
+          SailTableHeaderCell(name: 'What'),
+          SailTableHeaderCell(name: 'Hash'),
+          SailTableHeaderCell(name: 'Detail'),
+        ],
+        rowBuilder: (context, row, selected) {
+          final entry = entries[row];
+          final (icon, what, detail) = switch (entry) {
+            BlockActivity(:final block) => (
+              SailSVGAsset.layers,
+              'Block ${block.height}',
+              '${block.txids.length} ${block.txids.length == 1 ? 'tx' : 'txs'}',
+            ),
+            TransactionActivity(:final transaction) => (
+              SailSVGAsset.arrowRightLeft,
+              transaction.confirmedInBlock == 0 ? 'Mempool tx' : 'Transaction',
+              'Fee ${formatter.formatSats(transaction.feeSats.toInt())}',
+            ),
+          };
+          return [
+            SailTableCell(
+              value: what,
+              width: 40,
+              child: SailSVG.fromAsset(icon, color: colors.textSecondary, width: 14, height: 14),
+            ),
+            SailTableCell(value: compactTime(entry.time), hugContent: true),
+            SailTableCell(value: what, hugContent: true),
+            SailTableCell(
+              value: shortHash(entry.hash),
+              copyValue: entry.hash,
+              fill: true,
+              child: SailText.primary13(shortHash(entry.hash), overflow: TextOverflow.ellipsis),
+            ),
+            SailTableCell(value: detail, hugContent: true),
+          ];
+        },
+        onDoubleTap: (id) {
+          if (id.startsWith('block:')) {
+            openBlockInExplorer(id.substring('block:'.length));
+          }
+        },
+        rowMenuButton: false,
+        rowCount: entries.length,
+        emptyPlaceholder: 'No blocks or transactions yet',
+      ),
+    );
+  }
+}
