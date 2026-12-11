@@ -449,6 +449,8 @@ class BinaryProvider extends ChangeNotifier {
     _expectedStops.remove(binary.name);
     if (_daemonRunning(binary)) {
       log.i('BinaryProvider: ${binary.name} already running');
+      _syncDaemonConnectionState(binary, running: true);
+      notifyListeners();
       // An adopted daemon drains its own stack and then exits. Watch it, or
       // nothing starts a new one and the app keeps a dead backend.
       _watchDaemonExit(binary);
