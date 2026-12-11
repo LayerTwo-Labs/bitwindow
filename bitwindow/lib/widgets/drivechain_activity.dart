@@ -59,18 +59,9 @@ String drivechainEventTitle(DrivechainEventKind kind) => switch (kind) {
 String drivechainAcks(DrivechainEvent e) =>
     '${formatWithThousandSpacers(e.acks)} / ${formatWithThousandSpacers(e.ackThreshold)} acks';
 
-/// The amount of [e] with its sign, or null when the event moves no known amount.
-String? drivechainAmount(DrivechainEvent e, FormatterProvider formatter) {
-  if (e.amountSatoshi == 0) {
-    return null;
-  }
-  final amount = formatter.formatSats(e.amountSatoshi.toInt());
-  return switch (e.kind) {
-    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT => '+$amount',
-    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID => '−$amount',
-    _ => amount,
-  };
-}
+/// The amount of [e], or null when the event moves no known amount.
+String? drivechainAmount(DrivechainEvent e, FormatterProvider formatter) =>
+    e.amountSatoshi == 0 ? null : formatter.formatSats(e.amountSatoshi.toInt());
 
 /// The one-line detail of [e] in the Overview.
 String drivechainEventDetail(DrivechainEvent e, FormatterProvider formatter) {
