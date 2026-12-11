@@ -1210,6 +1210,7 @@ func (s *Service) generateWalletOfType(name, customMnemonic, passphrase string, 
 
 var (
 	ErrNotEncrypted      = errors.New("wallet is not encrypted")
+	ErrLocked            = errors.New("wallet is locked, unlock it first")
 	ErrIncorrectPassword = errors.New("incorrect password")
 )
 
@@ -1269,14 +1270,20 @@ func (s *Service) UnlockWallet(password string) error {
 	return nil
 }
 
-func (s *Service) LockWallet() {
+// LockWallet drops the decrypted wallets. Only an encrypted wallet can lock,
+// because only a password loads the wallets again.
+func (s *Service) LockWallet() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if !s.isEncrypted() {
+		return ErrNotEncrypted
+	}
 	s.log.Info().Int("wallet_count", len(s.wallets)).Msg("locking wallet")
 	s.lockLocked()
 	s.log.Info().Msg("wallet locked, starter files cleaned up")
 	s.notifyChanged()
+	return nil
 }
 
 // lockLocked drops the decrypted wallets and the key. Must be called with mu held.
@@ -1569,9 +1576,12 @@ func (s *Service) SwitchWallet(walletID string) error {
 
 	s.log.Info().Str("wallet_id", walletID).Msg("switching wallet")
 
+	if s.locked() {
+		return ErrLocked
+	}
 	if !lo.ContainsBy(s.wallets, func(w WalletData) bool { return w.ID == walletID }) {
 		s.log.Warn().Str("wallet_id", walletID).Msg("switch failed: wallet not found")
-		return fmt.Errorf("wallet %s not found", walletID)
+		return connect.Errorf(connect.CodeNotFound, "wallet %s not found", walletID)
 	}
 
 	before := s.stateLocked()
@@ -1590,6 +1600,9 @@ func (s *Service) UpdateWalletMetadata(walletID, name string, gradientJSON json.
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return connect.Errorf(connect.CodeInvalidArgument, "a wallet needs a name")
+	}
+	if s.locked() {
+		return ErrLocked
 	}
 
 	for i, w := range s.wallets {

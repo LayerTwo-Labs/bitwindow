@@ -54,7 +54,7 @@ func TestWalletStatusAndUnlockCodes(t *testing.T) {
 	require.Equal(t, connect.CodeFailedPrecondition, unlock("any"))
 
 	require.NoError(t, svc.EncryptWallet("pass"))
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 	s = status()
 	require.Equal(t, pb.WalletState_WALLET_STATE_LOCKED, s.State)
 	require.True(t, s.HasWallet) //nolint:staticcheck // old apps read it
@@ -100,7 +100,7 @@ func TestWalletPasswordCodes(t *testing.T) {
 			require.ErrorIs(t, err, wallet.ErrNotEncrypted)
 
 			require.NoError(t, svc.EncryptWallet("pass"))
-			svc.LockWallet()
+			require.NoError(t, svc.LockWallet())
 
 			err = test.call(h, "wrong")
 			require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
@@ -121,7 +121,7 @@ func TestChangePasswordFileError(t *testing.T) {
 	_, err := svc.GenerateWallet("Password", "", "", nil)
 	require.NoError(t, err)
 	require.NoError(t, svc.EncryptWallet("oldpass"))
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 
 	metaPath := filepath.Join(dir, "wallet_encryption.json")
 	require.NoError(t, os.Chmod(metaPath, 0400))
@@ -165,7 +165,7 @@ func TestLockSendsALockedFrame(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, pb.WalletState_WALLET_STATE_UNLOCKED, response.State)
 
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 
 	var streamErr error
 	for {
@@ -185,4 +185,26 @@ func TestLockSendsALockedFrame(t *testing.T) {
 		streamErr = nil
 	}
 	t.Fatalf("no frame after the lock: %v", streamErr)
+}
+
+func TestLockAndSwitchCodes(t *testing.T) {
+	ctx := context.Background()
+	svc := wallet.NewService(t.TempDir(), zerolog.Nop())
+	require.NoError(t, svc.Init())
+	t.Cleanup(svc.Close)
+	h := NewWalletHandler(svc)
+
+	w, err := svc.GenerateWallet("Codes", "", "", nil)
+	require.NoError(t, err)
+
+	_, err = h.LockWallet(ctx, &pb.LockWalletRequest{})
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	_, err = h.SwitchWallet(ctx, &pb.SwitchWalletRequest{WalletId: "missing"})
+	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+
+	require.NoError(t, svc.EncryptWallet("pass"))
+	_, err = h.LockWallet(ctx, &pb.LockWalletRequest{})
+	require.NoError(t, err)
+	_, err = h.SwitchWallet(ctx, &pb.SwitchWalletRequest{WalletId: w.ID})
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 }

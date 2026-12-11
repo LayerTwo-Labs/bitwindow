@@ -19,7 +19,7 @@ func TestStartEnforcerWhenReadyWaitsForUnlock(t *testing.T) {
 
 	svc := newSeededWalletService(t)
 	require.NoError(t, svc.EncryptWallet("pw"))
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 	o.WalletSvc = svc
 
 	enforcerMon := o.getOrCreateMonitor("enforcer", &mockChecker{}, enforcerStartupPatterns)

@@ -163,7 +163,7 @@ func TestServiceEncryptDecryptCycle(t *testing.T) {
 	assert.Equal(t, DefaultIterations, meta.Iterations)
 
 	// Lock
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 	assert.Equal(t, StateLocked, svc.State())
 	assert.True(t, svc.IsEncrypted())
 
@@ -242,11 +242,11 @@ func TestServiceChangePassword(t *testing.T) {
 
 		require.NoError(t, svc.ChangePassword("oldpass", "newpass"))
 
-		svc.LockWallet()
+		require.NoError(t, svc.LockWallet())
 		require.NoError(t, svc.UnlockWallet("newpass"))
 		assert.Equal(t, StateUnlocked, svc.State())
 
-		svc.LockWallet()
+		require.NoError(t, svc.LockWallet())
 		err = svc.UnlockWallet("oldpass")
 		assert.Error(t, err)
 	})
@@ -257,7 +257,7 @@ func TestServiceChangePassword(t *testing.T) {
 		_, err := svc.GenerateWallet("PW Change", "", "", testSlots)
 		require.NoError(t, err)
 		require.NoError(t, svc.EncryptWallet("oldpass"))
-		svc.LockWallet()
+		require.NoError(t, svc.LockWallet())
 
 		metaPath := svc.metadataFilePath()
 		require.NoError(t, os.Chmod(metaPath, 0400))
@@ -270,7 +270,7 @@ func TestServiceChangePassword(t *testing.T) {
 		require.NoError(t, svc.UnlockWallet("oldpass"))
 		assert.Equal(t, "PW Change", svc.ActiveWalletName())
 
-		svc.LockWallet()
+		require.NoError(t, svc.LockWallet())
 		assert.Error(t, svc.UnlockWallet("newpass"))
 	})
 }
@@ -725,8 +725,8 @@ func TestServiceLockCleansStarterFiles(t *testing.T) {
 	require.NoError(t, err)
 	assert.FileExists(t, scPath)
 
-	// Lock should clean up starter files
-	svc.LockWallet()
+	require.NoError(t, svc.EncryptWallet("pw"))
+	require.NoError(t, svc.LockWallet())
 	assert.NoFileExists(t, l1Path)
 	assert.NoFileExists(t, scPath)
 }

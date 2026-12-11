@@ -20,7 +20,7 @@ func TestStartWithL1StartsCoreWhileTheSidechainWaitsForUnlock(t *testing.T) {
 
 	svc := newSeededWalletService(t)
 	require.NoError(t, svc.EncryptWallet("pw"))
-	svc.LockWallet()
+	require.NoError(t, svc.LockWallet())
 	o.WalletSvc = svc
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
