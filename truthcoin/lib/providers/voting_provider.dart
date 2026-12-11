@@ -1,13 +1,27 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
+import 'package:path/path.dart' as p;
 import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/voting.dart';
 
 /// Provider for voting/oracle system data
 class VotingProvider extends ChangeNotifier {
-  final TruthcoinRPC _rpc = GetIt.I.get<TruthcoinRPC>();
-  final Logger _log = GetIt.I.get<Logger>();
+  TruthcoinRPC get _rpc => GetIt.I.get<TruthcoinRPC>();
+  Logger get _log => GetIt.I.get<Logger>();
+
+  /// Keeps the auto reveal choice and the sealed ballots across restarts.
+  final File? file;
+
+  VotingProvider({this.file});
+
+  factory VotingProvider.inDirectory(Directory appDir) {
+    return VotingProvider(file: File(p.join(appDir.path, 'voting_state.json')));
+  }
 
   SlotStatus? slotStatus;
   List<SlotListItem> slots = [];
@@ -17,8 +31,138 @@ class VotingProvider extends ChangeNotifier {
   bool isLoading = false;
   String? error;
 
-  // Pending votes (not yet submitted)
-  Map<String, double> pendingVotes = {};
+  /// Answers not yet sent. A null value answers Inconclusive.
+  Map<String, double?> pendingVotes = {};
+
+  /// Each period and address with a sealed ballot that waits for its reveal.
+  final Set<(int, String?)> sealedBallots = {};
+
+  /// The ballots this app revealed.
+  final Set<(int, String?)> revealedBallots = {};
+
+  /// When set, the app reveals a sealed ballot as soon as its period closes.
+  bool autoReveal = true;
+
+  final Set<(int, String?)> _revealing = {};
+  Timer? _revealPoll;
+  bool _checkingReveals = false;
+
+  /// Reads the saved state and starts the watch for periods that close.
+  Future<void> start() async {
+    await _loadState();
+    _revealPoll ??= Timer.periodic(const Duration(seconds: 5), (_) => unawaited(revealDue()));
+  }
+
+  void setAutoReveal(bool value) {
+    autoReveal = value;
+    notifyListeners();
+    unawaited(_saveState());
+    if (value) unawaited(revealDue());
+  }
+
+  bool isRevealing(int period, String? owner) => _revealing.contains((period, owner));
+
+  /// Sends the reveal of one sealed ballot. Returns what went wrong, or null.
+  Future<String?> revealBallot(int period, String? owner) async {
+    final ballot = (period, owner);
+    if (_revealing.contains(ballot)) return null;
+    _revealing.add(ballot);
+    notifyListeners();
+
+    String? problem;
+    try {
+      await _rpc.voteReveal(votingPeriod: period, voter: owner);
+      sealedBallots.remove(ballot);
+      revealedBallots.add(ballot);
+      _log.i('Revealed the ballot of period $period');
+    } catch (e) {
+      final message = extractConnectException(e);
+      if (message.toLowerCase().contains('sealed ballot')) {
+        sealedBallots.remove(ballot);
+        problem = 'This wallet sealed no ballot in period $period.';
+      } else {
+        problem = 'The reveal failed: $message';
+      }
+      _log.e(problem);
+    }
+
+    _revealing.remove(ballot);
+    notifyListeners();
+    unawaited(_saveState());
+    return problem;
+  }
+
+  /// With auto reveal on, reveals every sealed ballot whose period has closed.
+  Future<void> revealDue() async {
+    if (!autoReveal || sealedBallots.isEmpty || _checkingReveals) return;
+    _checkingReveals = true;
+    try {
+      final current = SlotStatus.fromJson(await _rpc.slotStatus()).currentPeriod;
+      for (final (period, owner) in sealedBallots.toList()) {
+        if (period >= current) continue;
+        final status = (await _rpc.votePeriod(periodId: period))?['status']?.toString().toLowerCase();
+        if (status == 'closed') {
+          await revealBallot(period, owner);
+        } else if (status == 'resolved') {
+          // The reveal window has passed.
+          sealedBallots.remove((period, owner));
+          notifyListeners();
+          unawaited(_saveState());
+        }
+      }
+    } catch (_) {
+      // The node is not up yet. The next tick tries again.
+    } finally {
+      _checkingReveals = false;
+    }
+  }
+
+  void _markSealed(int period, String? owner) {
+    sealedBallots.add((period, owner));
+    unawaited(_saveState());
+  }
+
+  Future<void> _loadState() async {
+    final file = this.file;
+    if (file == null || !file.existsSync()) return;
+    try {
+      final raw = jsonDecode(await file.readAsString());
+      if (raw is! Map) return;
+      autoReveal = raw['auto_reveal'] != false;
+      sealedBallots
+        ..clear()
+        ..addAll([
+          for (final ballot in raw['sealed'] as List? ?? [])
+            if (ballot is Map && ballot['period'] is int) (ballot['period'] as int, ballot['owner'] as String?),
+        ]);
+      notifyListeners();
+    } catch (_) {
+      // An unreadable file means no saved ballot. A startup must never stop for it.
+    }
+  }
+
+  Future<void> _saveState() async {
+    final file = this.file;
+    if (file == null) return;
+    try {
+      await file.writeAsString(
+        jsonEncode({
+          'auto_reveal': autoReveal,
+          'sealed': [
+            for (final (period, owner) in sealedBallots) {'period': period, 'owner': owner},
+          ],
+        }),
+      );
+    } catch (e) {
+      _log.e('Failed to save the voting state: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _revealPoll?.cancel();
+    super.dispose();
+  }
 
   /// Load slot system status
   Future<void> loadSlotStatus() async {
@@ -63,7 +207,10 @@ class VotingProvider extends ChangeNotifier {
       // decision, so the app names the current period of decision_status.
       final response = await _rpc.votePeriod(periodId: slotStatus?.currentPeriod);
       if (response != null) {
-        currentPeriod = VotingPeriodFull.fromJson(response);
+        final period = VotingPeriodFull.fromJson(response);
+        // Answers belong to one period.
+        if (period.periodId != currentPeriod?.periodId) pendingVotes.clear();
+        currentPeriod = period;
         _log.d('Loaded period ${currentPeriod!.periodId}: ${currentPeriod!.status}');
       }
     } catch (e) {
@@ -127,7 +274,7 @@ class VotingProvider extends ChangeNotifier {
   }
 
   /// Add a pending vote
-  void addPendingVote(String decisionId, double value) {
+  void addPendingVote(String decisionId, double? value) {
     pendingVotes[decisionId] = value;
     notifyListeners();
   }
@@ -145,7 +292,8 @@ class VotingProvider extends ChangeNotifier {
   }
 
   /// Submit pending votes
-  Future<String?> submitVotes() async {
+  /// [owner] is the address that votes, also when the node picks it.
+  Future<String?> submitVotes({String? voter, String? owner}) async {
     if (pendingVotes.isEmpty) {
       error = 'No votes to submit';
       notifyListeners();
@@ -162,14 +310,21 @@ class VotingProvider extends ChangeNotifier {
           )
           .toList();
 
-      final txid = await _rpc.voteSubmit(votes: votesList);
+      final txid = await _rpc.voteSubmit(votes: votesList, voter: voter);
       _log.i('Submitted ${pendingVotes.length} votes: $txid');
+      if (currentPeriod case final period?) _markSealed(period.periodId, owner ?? voter);
       clearPendingVotes();
       // Reload votes
       await loadCurrentPeriod();
       return txid;
     } catch (e) {
-      error = 'Failed to submit votes: $e';
+      final message = extractConnectException(e);
+      if (message.toLowerCase().contains('already submitted')) {
+        if (currentPeriod case final period?) _markSealed(period.periodId, owner ?? voter);
+        error = 'This address already sealed a ballot in this period. A period takes one ballot per address.';
+      } else {
+        error = 'Failed to submit votes: $message';
+      }
       _log.e(error);
       notifyListeners();
       return null;
@@ -211,7 +366,7 @@ class VotingProvider extends ChangeNotifier {
   /// Get votecoin balance for an address
   /// Votecoin of one address. Throws when the node fails, so a caller never
   /// reads a failure as a zero balance.
-  Future<double> getVotecoinBalance(String address) async {
+  Future<int> getVotecoinBalance(String address) async {
     try {
       return await _rpc.votecoinBalance(address);
     } catch (e) {
@@ -275,7 +430,7 @@ class VotingProvider extends ChangeNotifier {
 /// Simple VoterInfo from voters list
 class VoterInfo {
   final String address;
-  final double votecoinBalance;
+  final int votecoinBalance;
   final int totalVotes;
   final bool isActive;
 
@@ -289,7 +444,7 @@ class VoterInfo {
   factory VoterInfo.fromJson(Map<String, dynamic> json) {
     return VoterInfo(
       address: json['address']?.toString() ?? '',
-      votecoinBalance: votecoinFromUnits((json['votecoin_balance'] ?? 0) as int),
+      votecoinBalance: ((json['votecoin_balance'] ?? 0) as num).toInt(),
       totalVotes: (json['total_votes'] ?? 0) as int,
       isActive: json['is_active'] as bool? ?? false,
     );

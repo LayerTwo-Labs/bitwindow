@@ -1,5 +1,4 @@
 import 'package:sidechain_core/bitcoin.dart';
-import 'package:sidechain_core/rpcs/truthcoin_rpc.dart';
 import 'package:truthcoin/models/market.dart';
 
 /// Slot system status and configuration
@@ -129,7 +128,7 @@ class DecisionInfo {
 /// Full voter information
 class VoterInfoFull {
   final String address;
-  final double votecoinBalance;
+  final int votecoinBalance;
   final int totalVotes;
   final int periodsActive;
   final bool isActive;
@@ -147,7 +146,7 @@ class VoterInfoFull {
   factory VoterInfoFull.fromJson(Map<String, dynamic> json) {
     return VoterInfoFull(
       address: json['address']?.toString() ?? '',
-      votecoinBalance: votecoinFromUnits((json['votecoin_balance'] ?? 0) as int),
+      votecoinBalance: ((json['votecoin_balance'] ?? 0) as num).toInt(),
       totalVotes: (json['total_votes'] ?? 0) as int,
       periodsActive: (json['periods_active'] ?? 0) as int,
       isActive: json['is_active'] as bool? ?? false,
@@ -159,7 +158,9 @@ class VoterInfoFull {
 
   /// The node keeps the reputation of a voter as its Votecoin balance.
   bool get isRegistered => votecoinBalance > 0;
-  String get reputationDisplay => votecoinBalance.toStringAsFixed(2);
+
+  /// Share of the 1,000,000 Votecoin supply.
+  String get reputationDisplay => '${(votecoinBalance / 10000).toStringAsFixed(2)}%';
 }
 
 /// Participation stats for current period
@@ -597,17 +598,27 @@ class MarketDimension {
   /// The answer labels, in coordinate order.
   final List<String> options;
 
+  /// The ends of a scaled decision.
+  final double? scaleMin;
+  final double? scaleMax;
+
   MarketDimension({
     required this.decisionId,
     required this.name,
     required this.kind,
     required this.options,
+    this.scaleMin,
+    this.scaleMax,
   });
 
   factory MarketDimension.fromJson(Map<String, dynamic> json) {
     final kind = json['kind'] is Map<String, dynamic> ? json['kind'] as Map<String, dynamic> : const {};
-    final lower = kind['lower_label']?.toString() ?? 'No';
-    final upper = kind['upper_label']?.toString() ?? 'Yes';
+    // The node names an unlabelled scale end "Lower basis" or "Upper basis".
+    final scaled = kind['type'] == 'scaled';
+    final lowerLabel = kind['lower_label']?.toString();
+    final upperLabel = kind['upper_label']?.toString();
+    final lower = scaled && (lowerLabel == null || lowerLabel == 'Lower basis') ? 'Lower' : lowerLabel ?? 'No';
+    final upper = scaled && (upperLabel == null || upperLabel == 'Upper basis') ? 'Higher' : upperLabel ?? 'Yes';
     final (type, options) = switch (kind['type']) {
       'category' => (
         MarketDimensionKind.category,
@@ -625,9 +636,21 @@ class MarketDimension {
       name: json['name']?.toString() ?? '',
       kind: type,
       options: options,
+      scaleMin: type == MarketDimensionKind.scaled ? (kind['min'] as num?)?.toDouble() : null,
+      scaleMax: type == MarketDimensionKind.scaled ? (kind['max'] as num?)?.toDouble() : null,
     );
   }
+
+  /// The value on the scale that the price of the upper share stands for.
+  double? scaleValue(double upperPrice) {
+    final min = scaleMin, max = scaleMax;
+    return min == null || max == null ? null : min + upperPrice * (max - min);
+  }
 }
+
+/// A scale value without needless decimals: 42, 3.5.
+String formatScaleValue(double value) =>
+    value == value.roundToDouble() ? value.toInt().toString() : value.toStringAsFixed(1);
 
 String _scaleBound(Object? value) {
   if (value is! num) return '?';

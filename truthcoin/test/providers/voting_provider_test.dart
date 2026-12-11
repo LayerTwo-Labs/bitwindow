@@ -102,7 +102,7 @@ void main() {
 
         expect(votingProvider.currentVoter, isNotNull);
         expect(votingProvider.currentVoter!.isActive, true);
-        expect(votingProvider.currentVoter!.votecoinBalance, 0.25);
+        expect(votingProvider.currentVoter!.votecoinBalance, 250000);
         expect(votingProvider.currentVoter!.totalVotes, 156);
       });
 
@@ -125,7 +125,7 @@ void main() {
 
         expect(voters, hasLength(1));
         expect(voters.single.address, '3dWL5oSH54rxzXbU5RVi7bBkeuWd');
-        expect(voters.single.votecoinBalance, 1.0);
+        expect(voters.single.votecoinBalance, 1000000);
         expect(voters.single.totalVotes, 0);
         expect(voters.single.isActive, false);
       });
