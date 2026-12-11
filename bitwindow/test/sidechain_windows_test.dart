@@ -103,6 +103,29 @@ void main() {
     expect(mainShown, 1);
   });
 
+  test('Open in a new window moves the chain of the rail to its own window and shows L1', () async {
+    final rail = ChainRail()..inUse = true;
+    main = SidechainWindows(windows: windows, showMain: () async => mainShown++, rail: rail);
+    await main.open(Thunder(), tab: const SidechainOverviewTabRoute());
+
+    await main.openRailChainInWindow();
+
+    expect(rail.chain, isNull);
+    expect(windows.opened, hasLength(1));
+    final (window, arguments) = windows.opened.single;
+    expect(window.identifier, sidechainWindowId);
+    expect(arguments, {'chain': 'thunder'});
+  });
+
+  test('Open in a new window with L1 in the rail opens no window', () async {
+    final rail = ChainRail()..inUse = true;
+    main = SidechainWindows(windows: windows, showMain: () async => mainShown++, rail: rail);
+
+    await main.openRailChainInWindow();
+
+    expect(windows.opened, isEmpty);
+  });
+
   test('while the rail does not show, a chain opens in its own window', () async {
     final rail = ChainRail();
     main = SidechainWindows(windows: windows, showMain: () async => mainShown++, rail: rail);
