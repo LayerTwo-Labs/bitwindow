@@ -941,10 +941,11 @@ func (s *Service) storeDescriptorWallet(name string, gradient json.RawMessage, x
 		return nil, err
 	}
 
+	before := s.stateLocked()
 	s.wallets = append(s.wallets, wallet)
 	s.activeWalletID = walletID
 	s.adoptStarterWallet()
-	if err := s.saveWalletFile(); err != nil {
+	if err := s.revertOnErrLocked(before, s.saveWalletFile()); err != nil {
 		return nil, fmt.Errorf("save descriptor wallet: %w", err)
 	}
 	s.log.Info().Str("id", walletID).Str("type", string(walletType)).Bool("signs", !wallet.IsWatchOnly()).Msg("descriptor wallet created")
@@ -1010,10 +1011,11 @@ func (s *Service) CreateMultisig(
 		return nil, err
 	}
 
+	before := s.stateLocked()
 	s.wallets = append(s.wallets, wallet)
 	s.activeWalletID = walletID
 	s.adoptStarterWallet()
-	if err := s.saveWalletFile(); err != nil {
+	if err := s.revertOnErrLocked(before, s.saveWalletFile()); err != nil {
 		return nil, fmt.Errorf("save multisig wallet: %w", err)
 	}
 	s.log.Info().Str("id", walletID).Str("type", string(walletType)).Int("m", m).Int("n", n).Msg("multisig wallet created")
@@ -1049,8 +1051,9 @@ func (s *Service) SetWalletHardwareDevice(walletID, deviceType, fingerprint stri
 		m["hardware_device_type"] = deviceType
 		m["hardware_fingerprint"] = fingerprint
 		blob, _ := json.Marshal(m)
+		before := s.stateLocked()
 		s.wallets[i].WatchOnly = json.RawMessage(blob)
-		return s.saveWalletFile()
+		return s.revertOnErrLocked(before, s.saveWalletFile())
 	}
 	return fmt.Errorf("wallet %s not found", walletID)
 }
@@ -1070,17 +1073,12 @@ func (s *Service) MarkBip47NotificationImported(walletID, network string) error 
 		if s.wallets[i].Bip47NotificationImported[network] {
 			return nil
 		}
+		before := s.stateLocked()
 		if s.wallets[i].Bip47NotificationImported == nil {
 			s.wallets[i].Bip47NotificationImported = map[string]bool{}
 		}
 		s.wallets[i].Bip47NotificationImported[network] = true
-		if err := s.saveWalletFile(); err != nil {
-			// A marker that reaches no disk still stops the next import, and
-			// the import after a restart then rescans from genesis again.
-			delete(s.wallets[i].Bip47NotificationImported, network)
-			return err
-		}
-		return nil
+		return s.revertOnErrLocked(before, s.saveWalletFile())
 	}
 	return fmt.Errorf("wallet %s not found", walletID)
 }
@@ -1095,6 +1093,7 @@ func (s *Service) UpdateWallet(wallet WalletData) error {
 		return fmt.Errorf("wallet is locked, unlock before updating a wallet")
 	}
 
+	before := s.stateLocked()
 	found := false
 	for i, w := range s.wallets {
 		if w.ID == wallet.ID {
@@ -1110,7 +1109,7 @@ func (s *Service) UpdateWallet(wallet WalletData) error {
 		s.log.Info().Str("id", wallet.ID).Str("name", wallet.Name).Msg("added new wallet")
 	}
 
-	return s.saveWalletFile()
+	return s.revertOnErrLocked(before, s.saveWalletFile())
 }
 
 // --- Generate ---
@@ -1183,12 +1182,12 @@ func (s *Service) generateWalletOfType(name, customMnemonic, passphrase string, 
 		return nil, err
 	}
 
-	// Add to list and set as active
+	before := s.stateLocked()
 	s.wallets = append(s.wallets, *wallet)
 	s.activeWalletID = wallet.ID
 	s.adoptStarterWallet()
 
-	if err := s.saveWalletFile(); err != nil {
+	if err := s.revertOnErrLocked(before, s.saveWalletFile()); err != nil {
 		s.log.Error().Err(err).Msg("failed to save wallet file after generation")
 		return nil, fmt.Errorf("save wallet: %w", err)
 	}
@@ -1575,9 +1574,13 @@ func (s *Service) SwitchWallet(walletID string) error {
 		return fmt.Errorf("wallet %s not found", walletID)
 	}
 
+	before := s.stateLocked()
 	s.activeWalletID = walletID
+	if err := s.revertOnErrLocked(before, s.saveWalletFile()); err != nil {
+		return err
+	}
 	s.log.Info().Str("wallet_id", walletID).Msg("switched active wallet")
-	return s.saveWalletFile()
+	return nil
 }
 
 func (s *Service) UpdateWalletMetadata(walletID, name string, gradientJSON json.RawMessage) error {
@@ -1596,11 +1599,12 @@ func (s *Service) UpdateWalletMetadata(walletID, name string, gradientJSON json.
 			if renamed && walletNameTaken(name, s.wallets, walletID) {
 				return connect.Errorf(connect.CodeAlreadyExists, "another wallet is named %s", name)
 			}
+			before := s.stateLocked()
 			s.wallets[i].Name = name
 			if len(gradientJSON) > 0 {
 				s.wallets[i].Gradient = gradientJSON
 			}
-			return s.saveWalletFile()
+			return s.revertOnErrLocked(before, s.saveWalletFile())
 		}
 	}
 	return connect.Errorf(connect.CodeNotFound, "wallet %s not found", walletID)
@@ -1637,6 +1641,7 @@ func (s *Service) DeleteWallet(walletID string) error {
 		return err
 	}
 
+	before := s.stateLocked()
 	newWallets := make([]WalletData, 0, len(s.wallets))
 	for _, w := range s.wallets {
 		if w.ID != walletID {
@@ -1656,9 +1661,12 @@ func (s *Service) DeleteWallet(walletID string) error {
 		}
 	}
 
+	if err := s.revertOnErrLocked(before, s.saveWalletFileAllowingDrop()); err != nil {
+		return err
+	}
 	s.deleteElectrumScan(walletID)
 	s.log.Info().Str("wallet_id", walletID).Int("remaining", len(s.wallets)).Msg("wallet deleted")
-	return s.saveWalletFileAllowingDrop()
+	return nil
 }
 
 // DeleteAllWallets stops the binaries, moves every wallet file to wallet_backups and clears the wallet state.
