@@ -73,13 +73,11 @@ class _NetworkSwitchPageState extends State<NetworkSwitchPage> {
     final currentNetwork = _confProvider.network.toDisplayName();
     final dropdown = SailDropdownButton<String>(
       value: _effectiveNetworkId,
-      items: [
-        for (final option in _confProvider.drivechainNetworkOptions)
-          SailDropdownItem<String>(
-            value: option.id,
-            label: option.id == 'signet' ? '${option.displayName} (Recommended)' : option.displayName,
-          ),
-      ],
+      items: networkDropdownItems(
+        _confProvider,
+        _confProvider.drivechainNetworkOptions,
+        label: (option) => option.id == 'signet' ? '${option.displayName} (Recommended)' : option.displayName,
+      ),
       onChanged: (String? id) async {
         if (id != null) {
           setState(() {

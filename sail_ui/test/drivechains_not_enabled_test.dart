@@ -12,6 +12,9 @@ class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   List<NetworkOption> get drivechainNetworkOptions => [NetworkOption(id: 'signet', displayName: 'Signet')];
 
   @override
+  BitcoinNetwork networkFromOption(NetworkOption option) => BitcoinNetwork.BITCOIN_NETWORK_SIGNET;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
