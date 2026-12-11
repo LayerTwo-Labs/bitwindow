@@ -87,6 +87,9 @@ const (
 	// OrchestratorServiceGetMainchainBlockchainInfoProcedure is the procedure name of the
 	// OrchestratorService's GetMainchainBlockchainInfo RPC.
 	OrchestratorServiceGetMainchainBlockchainInfoProcedure = "/orchestrator.v1.OrchestratorService/GetMainchainBlockchainInfo"
+	// OrchestratorServiceListHostedChainActivityProcedure is the procedure name of the
+	// OrchestratorService's ListHostedChainActivity RPC.
+	OrchestratorServiceListHostedChainActivityProcedure = "/orchestrator.v1.OrchestratorService/ListHostedChainActivity"
 	// OrchestratorServiceGetEnforcerBlockchainInfoProcedure is the procedure name of the
 	// OrchestratorService's GetEnforcerBlockchainInfo RPC.
 	OrchestratorServiceGetEnforcerBlockchainInfoProcedure = "/orchestrator.v1.OrchestratorService/GetEnforcerBlockchainInfo"
@@ -313,6 +316,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("GetMainchainBlockchainInfo"),
 			Procedure:  OrchestratorServiceGetMainchainBlockchainInfoProcedure,
+		}
+	})
+	orchestratorServiceListHostedChainActivitySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("ListHostedChainActivity"),
+			Procedure:  OrchestratorServiceListHostedChainActivityProcedure,
 		}
 	})
 	orchestratorServiceGetEnforcerBlockchainInfoSpec = sync.OnceValue(func() connect.Spec {
@@ -579,6 +589,10 @@ type OrchestratorServiceClient interface {
 	GetBTCPrice(context.Context, *v1.GetBTCPriceRequest) (*v1.GetBTCPriceResponse, error)
 	// Get blockchain info from Bitcoin Core (proxied via orchestrator).
 	GetMainchainBlockchainInfo(context.Context, *v1.GetMainchainBlockchainInfoRequest) (*v1.GetMainchainBlockchainInfoResponse, error)
+	// ListHostedChainActivity reads the newest mainchain blocks and mempool
+	// transactions from the hosted index of the current network. A light node
+	// runs no Bitcoin Core, so this index is its only view of the chain.
+	ListHostedChainActivity(context.Context, *v1.ListHostedChainActivityRequest) (*v1.ListHostedChainActivityResponse, error)
 	// Get blockchain info from the enforcer (proxied via orchestrator).
 	GetEnforcerBlockchainInfo(context.Context, *v1.GetEnforcerBlockchainInfoRequest) (*v1.GetEnforcerBlockchainInfoResponse, error)
 	// One-shot snapshot of mainchain + enforcer + bitwindow daemon sync state.
@@ -981,6 +995,10 @@ type OrchestratorServiceHandler interface {
 	GetBTCPrice(context.Context, *v1.GetBTCPriceRequest) (*v1.GetBTCPriceResponse, error)
 	// Get blockchain info from Bitcoin Core (proxied via orchestrator).
 	GetMainchainBlockchainInfo(context.Context, *v1.GetMainchainBlockchainInfoRequest) (*v1.GetMainchainBlockchainInfoResponse, error)
+	// ListHostedChainActivity reads the newest mainchain blocks and mempool
+	// transactions from the hosted index of the current network. A light node
+	// runs no Bitcoin Core, so this index is its only view of the chain.
+	ListHostedChainActivity(context.Context, *v1.ListHostedChainActivityRequest) (*v1.ListHostedChainActivityResponse, error)
 	// Get blockchain info from the enforcer (proxied via orchestrator).
 	GetEnforcerBlockchainInfo(context.Context, *v1.GetEnforcerBlockchainInfoRequest) (*v1.GetEnforcerBlockchainInfoResponse, error)
 	// One-shot snapshot of mainchain + enforcer + bitwindow daemon sync state.
@@ -1091,6 +1109,7 @@ func RegisterOrchestratorServiceHandler(server *connect.Server, svc Orchestrator
 		connect.Method{Spec: orchestratorServiceAdoptOwnerSpec(), Handler: adapter.adoptOwner},
 		connect.Method{Spec: orchestratorServiceGetBTCPriceSpec(), Handler: adapter.getBTCPrice},
 		connect.Method{Spec: orchestratorServiceGetMainchainBlockchainInfoSpec(), Handler: adapter.getMainchainBlockchainInfo},
+		connect.Method{Spec: orchestratorServiceListHostedChainActivitySpec(), Handler: adapter.listHostedChainActivity},
 		connect.Method{Spec: orchestratorServiceGetEnforcerBlockchainInfoSpec(), Handler: adapter.getEnforcerBlockchainInfo},
 		connect.Method{Spec: orchestratorServiceGetSyncStatusSpec(), Handler: adapter.getSyncStatus},
 		connect.Method{Spec: orchestratorServiceWatchSyncStatusSpec(), Handler: adapter.watchSyncStatus},
@@ -1383,6 +1402,10 @@ func (UnimplementedOrchestratorServiceHandler) GetMainchainBlockchainInfo(contex
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.GetMainchainBlockchainInfo is not implemented")
 }
 
+func (UnimplementedOrchestratorServiceHandler) ListHostedChainActivity(context.Context, *v1.ListHostedChainActivityRequest) (*v1.ListHostedChainActivityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.ListHostedChainActivity is not implemented")
+}
+
 func (UnimplementedOrchestratorServiceHandler) GetEnforcerBlockchainInfo(context.Context, *v1.GetEnforcerBlockchainInfoRequest) (*v1.GetEnforcerBlockchainInfoResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.GetEnforcerBlockchainInfo is not implemented")
 }
@@ -1654,6 +1677,14 @@ func (c *orchestratorServiceClient) GetBTCPrice(ctx context.Context, req *v1.Get
 func (c *orchestratorServiceClient) GetMainchainBlockchainInfo(ctx context.Context, req *v1.GetMainchainBlockchainInfoRequest) (*v1.GetMainchainBlockchainInfoResponse, error) {
 	var res v1.GetMainchainBlockchainInfoResponse
 	if err := c.client.CallUnary(ctx, orchestratorServiceGetMainchainBlockchainInfoSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orchestratorServiceClient) ListHostedChainActivity(ctx context.Context, req *v1.ListHostedChainActivityRequest) (*v1.ListHostedChainActivityResponse, error) {
+	var res v1.ListHostedChainActivityResponse
+	if err := c.client.CallUnary(ctx, orchestratorServiceListHostedChainActivitySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2095,6 +2126,18 @@ func (h orchestratorServiceHandler) getMainchainBlockchainInfo(ctx context.Conte
 		return err
 	}
 	res, err := h.svc.GetMainchainBlockchainInfo(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orchestratorServiceHandler) listHostedChainActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListHostedChainActivityRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListHostedChainActivity(ctx, &req)
 	if err != nil {
 		return err
 	}

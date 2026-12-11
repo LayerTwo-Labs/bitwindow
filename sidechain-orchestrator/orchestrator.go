@@ -20,6 +20,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/chainactivity"
+
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"golang.org/x/net/http2"
@@ -3892,6 +3894,19 @@ func (o *Orchestrator) syncConnectionFor(name string) Connection[*ChainSyncResul
 // api/orchestrator_handler.go:216 returns this rich type directly.
 func (o *Orchestrator) GetMainchainBlockchainInfo(ctx context.Context) (*MainchainBlockchainInfo, error) {
 	return o.bitcoindInfoCached().Fetch(ctx)
+}
+
+// HostedChainActivity reads the newest mainchain blocks and mempool
+// transactions from the hosted esplora of the current network.
+func (o *Orchestrator) HostedChainActivity(ctx context.Context) (chainactivity.Activity, error) {
+	network := config.NetworkFromString(o.CurrentNetwork())
+	base := config.EsploraURLForNetwork(network)
+	if base == "" {
+		return chainactivity.Activity{}, fmt.Errorf("%s has no hosted index", network)
+	}
+	rpcCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	return chainactivity.Fetch(rpcCtx, o.explorerHTTP(), base)
 }
 
 // ChainSyncResult is one chain's tip snapshot. Error is set on failure; the

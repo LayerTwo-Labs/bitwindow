@@ -102,6 +102,11 @@ service OrchestratorService {
   // Get blockchain info from Bitcoin Core (proxied via orchestrator).
   rpc GetMainchainBlockchainInfo(GetMainchainBlockchainInfoRequest) returns (GetMainchainBlockchainInfoResponse);
 
+  // ListHostedChainActivity reads the newest mainchain blocks and mempool
+  // transactions from the hosted index of the current network. A light node
+  // runs no Bitcoin Core, so this index is its only view of the chain.
+  rpc ListHostedChainActivity(ListHostedChainActivityRequest) returns (ListHostedChainActivityResponse);
+
   // Get blockchain info from the enforcer (proxied via orchestrator).
   rpc GetEnforcerBlockchainInfo(GetEnforcerBlockchainInfoRequest) returns (GetEnforcerBlockchainInfoResponse);
 
@@ -618,6 +623,39 @@ message GetMainchainBlockchainInfoResponse {
   string chain_work = 10;
   int64 size_on_disk = 11;
   bool pruned = 12;
+}
+
+message ListHostedChainActivityRequest {}
+
+// HostedBlock is one mainchain block header from the hosted index.
+message HostedBlock {
+  uint32 height = 1;
+  string hash = 2;
+  string prev_hash = 3;
+  string merkle_root = 4;
+  // block_time is in Unix seconds.
+  int64 block_time = 5;
+  uint32 tx_count = 6;
+  int64 size_bytes = 7;
+  int64 weight = 8;
+  int32 version = 9;
+  uint32 nonce = 10;
+  uint32 bits = 11;
+  double difficulty = 12;
+}
+
+// HostedTransaction is one mempool transaction from the hosted index.
+message HostedTransaction {
+  string txid = 1;
+  int64 fee_sats = 2;
+  uint32 vsize = 3;
+}
+
+message ListHostedChainActivityResponse {
+  // blocks are newest first.
+  repeated HostedBlock blocks = 1;
+  // transactions are newest first.
+  repeated HostedTransaction transactions = 2;
 }
 
 // GetEnforcerBlockchainInfo
