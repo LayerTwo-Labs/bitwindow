@@ -33,6 +33,16 @@ class _FakeWalletRPC extends OrchestratorWalletRPC {
   String activeWalletIdToReturn = '';
   bool hasWalletToReturn = true;
   Object? unlockError;
+  Object? lockError;
+
+  @override
+  Future<wmpb.LockWalletResponse> lockWallet() async {
+    final error = lockError;
+    if (error != null) {
+      throw error;
+    }
+    return wmpb.LockWalletResponse();
+  }
 
   @override
   Future<wmpb.UnlockWalletResponse> unlockWallet(String password) async {
@@ -289,6 +299,18 @@ void main() {
     addTearDown(() => GetIt.I.unregister<OrchestratorRPC>());
 
     await expectLater(WalletReaderProvider(Directory.systemTemp).unlockWallet('hunter2'), throwsA(same(failure)));
+  });
+
+  test('lockWallet throws a refused lock and keeps the wallets', () async {
+    final refusal = ConnectException(Code.failedPrecondition, 'wallet is not encrypted');
+    final fake = _FakeWalletRPC()..lockError = refusal;
+    GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestratorRPC(fake));
+    addTearDown(() => GetIt.I.unregister<OrchestratorRPC>());
+    final provider = WalletReaderProvider(Directory.systemTemp)
+      ..wallets = [_wallet(id: 'a', type: BinaryType.BINARY_TYPE_BITCOIND)];
+
+    await expectLater(provider.lockWallet(), throwsA(same(refusal)));
+    expect(provider.wallets, hasLength(1));
   });
 
   test('isWatchOnly is carried as its own flag, independent of walletType', () {
