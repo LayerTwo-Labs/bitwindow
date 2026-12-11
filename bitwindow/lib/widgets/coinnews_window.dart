@@ -19,21 +19,18 @@ import 'package:sail_ui/sail_ui.dart';
 /// The emoji that a reaction can carry.
 const reactionEmoji = ['👍', '👎', '💯', '😂', '🔥'];
 
-const _paper = Color(0xffffffff);
-const _ink = Color(0xff000000);
-const _linkBlue = Color(0xff0000ee);
-const _readGrey = Color(0xff808080);
-const _metaGrey = Color(0xff404040);
-
-TextStyle _text({double size = 14, bool bold = false, Color color = _ink, bool underline = false}) => TextStyle(
-  fontFamily: SailFonts.mono,
-  fontSize: size,
-  height: 1.45,
-  fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-  color: color,
-  decoration: underline ? TextDecoration.underline : null,
-  decorationColor: color,
-);
+TextStyle _text(BuildContext context, {double size = 13, bool bold = false, Color? color, bool underline = false}) {
+  final theme = SailTheme.of(context);
+  final ink = color ?? theme.colors.text;
+  return SailStyleValues.thirteen.copyWith(
+    fontFamily: theme.chrome.textFamily(),
+    fontSize: size,
+    fontWeight: bold ? SailStyleValues.boldWeight : null,
+    color: ink,
+    decoration: underline ? TextDecoration.underline : null,
+    decorationColor: ink,
+  );
+}
 
 String _time(DateTime time) => DateFormat('yyyy-MM-dd HH:mm').format(time.toLocal());
 
@@ -78,22 +75,6 @@ class LinkWarningOffSetting extends SettingValue<bool> {
 
   @override
   SettingValue<bool> withValue([bool? value]) => LinkWarningOffSetting(newValue: value);
-}
-
-/// Gives [child] the Windows 95 look, whatever the theme of the app.
-class Win95 extends StatelessWidget {
-  final Widget child;
-
-  const Win95({super.key, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = SailTheme.of(context);
-    return SailTheme(
-      data: SailThemeData.lightTheme(theme.colors.primary, theme.dense, theme.font, SailThemeStyle.win95),
-      child: child,
-    );
-  }
 }
 
 /// The key of [news] in the window arguments and the read list: its outpoint, which its block does not change.
@@ -184,33 +165,30 @@ class _CoinNewsWindowState extends State<CoinNewsWindow> {
     final story = open == null
         ? null
         : _news.news.firstWhereOrNull((n) => n.itemId == open || (n.txid.isNotEmpty && '${n.txid}:${n.vout}' == open));
-    return Win95(
-      child: Builder(
-        builder: (context) => ColoredBox(
-          color: SailTheme.of(context).colors.background,
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: open == null
-                ? _FeedPage(
-                    topics: _news.topics,
-                    topic: _currentTopic(),
-                    stories: _stories(),
-                    emptyText: _news.noStoriesText([?_currentTopic()?.topic]),
-                    read: _read,
-                    error: _news.readError,
-                    onTopic: _pickTopic,
-                    onStory: _openStory,
-                  )
-                : story == null
-                ? _MissingStory(onBack: () => setState(() => _open = null))
-                : CoinNewsStoryPage(
-                    key: ValueKey(open),
-                    story: story,
-                    topicName: _news.topicLabelOf(story.topic),
-                    onBack: () => setState(() => _open = null),
-                  ),
-          ),
-        ),
+    final theme = SailTheme.of(context);
+    return ColoredBox(
+      color: theme.colors.background,
+      child: Padding(
+        padding: EdgeInsets.all(theme.chrome.density.pagePadding),
+        child: open == null
+            ? _FeedPage(
+                topics: _news.topics,
+                topic: _currentTopic(),
+                stories: _stories(),
+                emptyText: _news.noStoriesText([?_currentTopic()?.topic]),
+                read: _read,
+                error: _news.readError,
+                onTopic: _pickTopic,
+                onStory: _openStory,
+              )
+            : story == null
+            ? _MissingStory(onBack: () => setState(() => _open = null))
+            : CoinNewsStoryPage(
+                key: ValueKey(open),
+                story: story,
+                topicName: _news.topicLabelOf(story.topic),
+                onBack: () => setState(() => _open = null),
+              ),
       ),
     );
   }
@@ -285,17 +263,14 @@ class _FeedPage extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      topic == null ? 'Coin News' : topicLabel(topic, topics),
-                      style: _text(size: 18, bold: true),
-                    ),
+                    child: SailText.primary15(topic == null ? 'Coin News' : topicLabel(topic, topics), bold: true),
                   ),
-                  Text('sorted by fee', style: _text(size: 12, color: _readGrey)),
+                  SailText.secondary12('sorted by fee'),
                 ],
               ),
-              const SizedBox(height: 1, child: ColoredBox(color: _ink)),
-              if (error != null) Text(error, style: _text(size: 12)),
-              if (stories.isEmpty && error == null) Text(emptyText, style: _text(size: 13)),
+              const SailSeparator(),
+              if (error != null) SailInlineError(error),
+              if (stories.isEmpty && error == null) SailText.secondary13(emptyText),
               for (final story in stories)
                 _FeedRow(story: story, read: read.contains(storyKey(story)), onTap: () => onStory(story)),
             ],
@@ -321,14 +296,15 @@ class _FeedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SailTheme.of(context).colors;
     final domain = webLink(story.url)?.host;
-    final color = read ? _readGrey : _linkBlue;
+    final color = read ? colors.textSecondary : colors.linkButtonText;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
           width: 150,
-          child: Text(formatSatoshis(story.feeSats.toInt()), style: _text(), textAlign: TextAlign.right),
+          child: SailText.primary13(formatSatoshis(story.feeSats.toInt()), monospace: true, textAlign: TextAlign.right),
         ),
         const SizedBox(width: 16),
         Expanded(
@@ -343,19 +319,19 @@ class _FeedRow extends StatelessWidget {
                         cursor: SystemMouseCursors.click,
                         child: GestureDetector(
                           onTap: () => unawaited(onTap()),
-                          child: Text(story.headline, style: _text(color: color, underline: true)),
+                          child: Text(story.headline, style: _text(context, color: color, underline: true)),
                         ),
                       ),
                     ),
                     if (domain != null)
                       TextSpan(
                         text: '  ($domain)',
-                        style: _text(color: _readGrey),
+                        style: _text(context, color: colors.textSecondary),
                       ),
                   ],
                 ),
               ),
-              Text(storyTime(story, _time), style: _text(size: 12, color: _metaGrey)),
+              SailText.secondary12(storyTime(story, _time)),
             ],
           ),
         ),
@@ -376,7 +352,7 @@ class _MissingStory extends StatelessWidget {
       children: [
         _Toolbar(children: [_BackButton(onBack: onBack)]),
         Expanded(
-          child: _Paper(children: [Text('This story is not in the news list.', style: _text())]),
+          child: _Paper(children: [SailText.primary13('This story is not in the news list.')]),
         ),
       ],
     );
@@ -522,9 +498,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
   Future<void> _react([String? emoji]) async {
     await showThemedDialog(
       context: context,
-      builder: (_) => Win95(
-        child: ReactionDialog(story: widget.story, emoji: emoji ?? reactionEmoji.first),
-      ),
+      builder: (_) => ReactionDialog(story: widget.story, emoji: emoji ?? reactionEmoji.first),
     );
   }
 
@@ -536,6 +510,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
     final refusal = _body.text.trim().isEmpty ? null : _refusal;
     final postError = _postError;
     final loadError = _loadError;
+    final colors = SailTheme.of(context).colors;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -544,10 +519,10 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
         Expanded(
           child: _Paper(
             children: [
-              SailSelectableText(story.headline, style: _text(size: 20, bold: true)),
+              SailSelectableText(story.headline, style: _text(context, size: 18, bold: true)),
               Text.rich(
                 TextSpan(
-                  style: _text(size: 12, color: _metaGrey),
+                  style: _text(context, size: 12, color: colors.textSecondary),
                   children: [
                     TextSpan(
                       text:
@@ -571,8 +546,8 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
               if (link != null)
                 _Link(text: link.toString(), onTap: () => openStoryLink(context, link))
               else if (story.url.isNotEmpty)
-                SailSelectableText(story.url, style: _text(color: _metaGrey)),
-              if (story.content.isNotEmpty) SailSelectableText(story.content, style: _text()),
+                SailSelectableText(story.url, style: _text(context, color: colors.textSecondary)),
+              if (story.content.isNotEmpty) SailSelectableText(story.content),
               if (canComment)
                 Wrap(
                   spacing: 6,
@@ -588,22 +563,22 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
                     SailButton(label: '+', variant: ButtonVariant.secondary, skipLoading: true, onPressed: _react),
                   ],
                 ),
-              const SizedBox(height: 1, child: ColoredBox(color: _ink)),
+              const SailSeparator(),
               Row(
                 children: [
-                  Expanded(child: Text('Comments (${_comments.length})', style: _text(bold: true))),
-                  Text('sorted by fee', style: _text(size: 12, color: _readGrey)),
+                  Expanded(child: SailText.primary13('Comments (${_comments.length})', bold: true)),
+                  SailText.secondary12('sorted by fee'),
                 ],
               ),
-              if (!canComment) Text('Comments open when the story is in a block.', style: _text(size: 13)),
-              if (loadError != null) Text(loadError, style: _text(size: 12)),
+              if (!canComment) SailText.secondary13('Comments open when the story is in a block.'),
+              if (loadError != null) SailInlineError(loadError),
               for (final comment in _comments) _CommentRow(comment: comment),
             ],
           ),
         ),
         if (canComment)
           Padding(
-            padding: const EdgeInsets.fromLTRB(2, 6, 2, 4),
+            padding: const EdgeInsets.only(top: SailStyleValues.padding08),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 6,
@@ -628,8 +603,8 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
                     ),
                   ],
                 ),
-                if (refusal != null) SailText.primary13(refusal, bold: true),
-                if (postError != null) SailText.primary13(postError, bold: true),
+                if (refusal != null) SailInlineError(refusal),
+                if (postError != null) SailInlineError(postError),
               ],
             ),
           ),
@@ -656,18 +631,19 @@ class _CommentRow extends StatelessWidget {
       children: [
         SizedBox(
           width: 150,
-          child: Text(formatSatoshis(comment.feeSats.toInt()), style: _text(), textAlign: TextAlign.right),
+          child: SailText.primary13(
+            formatSatoshis(comment.feeSats.toInt()),
+            monospace: true,
+            textAlign: TextAlign.right,
+          ),
         ),
         const SizedBox(width: 16),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                comment.pending ? 'Pending' : _time(comment.createTime.toDateTime()),
-                style: _text(size: 12, color: _metaGrey),
-              ),
-              SailSelectableText(comment.body, style: _text()),
+              SailText.secondary12(comment.pending ? 'Pending' : _time(comment.createTime.toDateTime())),
+              SailSelectableText(comment.body),
             ],
           ),
         ),
@@ -788,12 +764,12 @@ class _ReactionDialogState extends State<ReactionDialog> {
             ),
             Padding(
               padding: const EdgeInsets.only(left: 76),
-              child: Text(
+              child: SailText.primary13(
                 '$_emoji ${formatSatoshis(_total)} → ${formatSatoshis(_total + fee)}',
-                style: _text(bold: true),
+                bold: true,
               ),
             ),
-            if (error != null) SailText.primary13(error, bold: true),
+            if (error != null) SailInlineError(error),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               spacing: 6,
@@ -826,7 +802,7 @@ Future<void> openStoryLink(BuildContext context, Uri link) async {
   }
   final open = await showThemedDialog<bool>(
     context: context,
-    builder: (_) => Win95(child: LinkWarningDialog(link: link)),
+    builder: (_) => LinkWarningDialog(link: link),
   );
   if (open == true) {
     await openUrl(link);
@@ -857,6 +833,7 @@ class _LinkWarningDialogState extends State<LinkWarningDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
     return SailDialogFrame(
       child: SailCard(
         title: 'Open link?',
@@ -871,7 +848,7 @@ class _LinkWarningDialogState extends State<LinkWarningDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 14,
               children: [
-                SailSVG.fromAsset(SailSVGAsset.triangleAlert, width: 32, color: _ink),
+                SailSVG.fromAsset(SailSVGAsset.triangleAlert, width: 32, color: theme.colors.warning),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -884,7 +861,12 @@ class _LinkWarningDialogState extends State<LinkWarningDialog> {
                 ),
               ],
             ),
-            _Sunken(child: SailSelectableText(widget.link.toString(), style: _text(size: 13))),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(SailStyleValues.padding08),
+              decoration: BoxDecoration(color: theme.colors.formField, borderRadius: theme.chrome.radius),
+              child: SailSelectableText(widget.link.toString(), monospace: true),
+            ),
             SailCheckbox(
               value: _off,
               label: 'Do not warn me again',
@@ -918,8 +900,8 @@ class _Toolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 2, 2, 6),
-      child: Row(spacing: 6, children: children),
+      padding: const EdgeInsets.only(bottom: SailStyleValues.padding08),
+      child: Row(spacing: SailStyleValues.padding08, children: children),
     );
   }
 }
@@ -940,7 +922,7 @@ class _BackButton extends StatelessWidget {
   }
 }
 
-/// The white page of the window, in a sunken frame.
+/// The page of the window: a card that scrolls.
 class _Paper extends StatelessWidget {
   final List<Widget> children;
 
@@ -948,28 +930,18 @@ class _Paper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Sunken(
-      padding: EdgeInsets.zero,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: children),
+    return SailCard(
+      padding: false,
+      child: SizedBox.expand(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(SailTheme.of(context).chrome.density.cardPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: SailStyleValues.padding12,
+            children: children,
+          ),
+        ),
       ),
-    );
-  }
-}
-
-class _Sunken extends StatelessWidget {
-  final Widget child;
-  final EdgeInsets padding;
-
-  const _Sunken({required this.child, this.padding = const EdgeInsets.symmetric(horizontal: 6, vertical: 4)});
-
-  @override
-  Widget build(BuildContext context) {
-    final bevel = SailTheme.of(context).chrome.bevel;
-    return DecoratedBox(
-      decoration: BoxDecoration(color: _paper, border: bevel?.sunken),
-      child: Padding(padding: padding, child: child),
     );
   }
 }
@@ -981,29 +953,14 @@ class _StatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bevel = SailTheme.of(context).chrome.bevel;
     return Padding(
-      padding: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.only(top: SailStyleValues.padding08),
       child: Row(
-        spacing: 2,
-        children: [
-          for (final (i, cell) in cells.indexed)
-            _grow(
-              i == cells.length - 1,
-              DecoratedBox(
-                decoration: BoxDecoration(border: bevel?.sunken),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  child: SailText.primary12(cell),
-                ),
-              ),
-            ),
-        ],
+        spacing: SailStyleValues.padding16,
+        children: [for (final cell in cells) SailText.secondary12(cell)],
       ),
     );
   }
-
-  Widget _grow(bool last, Widget child) => last ? Expanded(child: child) : child;
 }
 
 class _Link extends StatelessWidget {
@@ -1011,7 +968,7 @@ class _Link extends StatelessWidget {
   final double size;
   final Future<void> Function() onTap;
 
-  const _Link({required this.text, required this.onTap, this.size = 14});
+  const _Link({required this.text, required this.onTap, this.size = 13});
 
   @override
   Widget build(BuildContext context) {
@@ -1021,7 +978,7 @@ class _Link extends StatelessWidget {
         onTap: () => unawaited(onTap()),
         child: Text(
           text,
-          style: _text(size: size, color: _linkBlue, underline: true),
+          style: _text(context, size: size, color: SailTheme.of(context).colors.linkButtonText, underline: true),
         ),
       ),
     );
