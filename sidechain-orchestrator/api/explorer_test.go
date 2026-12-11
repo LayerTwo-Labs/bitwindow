@@ -971,3 +971,19 @@ func TestOverviewMarksAPendingWithdrawal(t *testing.T) {
 		t.Errorf("a plain payment reads %s, want a transfer", got)
 	}
 }
+
+func TestParseBundleNamesThePendingBundleByItsM6id(t *testing.T) {
+	// A live Thunder bundle; the enforcer listed it as 9d961039… once it reached the mainchain.
+	raw := json.RawMessage(`{
+		"spend_utxos": [[{"Regular": {"txid": "631e0320705b43050ea2579aee43df649423539df8a88b46ff5136f41c9d82c0", "vout": 0}},
+			{"address": "Yeie8h3WfxWBKmRS6wAHpENcm6o", "content": {"Withdrawal": {"value": 1000000, "main_fee": 1000000, "main_address": "bcrt1qrh4frfsp7z7aaza89p3avd763js8gtr423ctrp"}}}]],
+		"tx": {"version": 2, "lock_time": 0, "input": [], "output": [
+			{"value": 0, "script_pubkey": "6a0800000000000f4240"},
+			{"value": 0, "script_pubkey": "6a2074c43a2d9203ba6fdfb95f223f96eb7510519acc1b3562aec2e024e9d8e6bbc0"},
+			{"value": 1000000, "script_pubkey": "00141dea91a601f0bdde8ba72863d637da8ca0742c75"}]}
+	}`)
+
+	if got, want := parseBundle(raw).GetM6Id(), "76833d3edd26b7e6f60dc1cb42d1fc455da71bb1559f55df8ad22e083910969d"; got != want {
+		t.Errorf("m6id = %q, want %q", got, want)
+	}
+}

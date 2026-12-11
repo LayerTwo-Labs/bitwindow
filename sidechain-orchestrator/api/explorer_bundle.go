@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect/v2"
+	"github.com/btcsuite/btcd/wire"
 
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/explorer/v1"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/rpc"
@@ -41,6 +42,35 @@ type contentWithdrawal struct {
 type nodeBundle struct {
 	HeightCreated uint32            `json:"height_created"`
 	SpendUtxos    []json.RawMessage `json:"spend_utxos"`
+	Tx            *blindedTx        `json:"tx"`
+}
+
+// blindedTx is the bundle's M6 with no inputs, as the node writes it.
+type blindedTx struct {
+	Version  int32             `json:"version"`
+	LockTime uint32            `json:"lock_time"`
+	Input    []json.RawMessage `json:"input"`
+	Output   []struct {
+		Value        int64  `json:"value"`
+		ScriptPubkey string `json:"script_pubkey"`
+	} `json:"output"`
+}
+
+// m6id is the txid of the blinded M6, in the node's hex order, or "" if the tx cannot be read.
+func (tx *blindedTx) m6id() string {
+	if tx == nil || len(tx.Input) != 0 || len(tx.Output) == 0 {
+		return ""
+	}
+	msg := wire.NewMsgTx(tx.Version)
+	msg.LockTime = tx.LockTime
+	for _, o := range tx.Output {
+		script, err := hex.DecodeString(o.ScriptPubkey)
+		if err != nil {
+			return ""
+		}
+		msg.AddTxOut(wire.NewTxOut(o.Value, script))
+	}
+	return msg.TxHash().String()
 }
 
 // spentOutput reads the output half of one spend_utxos pair.
@@ -87,6 +117,7 @@ func parseBundle(raw json.RawMessage) *pb.WithdrawalBundle {
 
 	out.Present = true
 	out.HeightCreated = bundle.HeightCreated
+	out.M6Id = bundle.Tx.m6id()
 	weight := uint32(baseWithdrawalBundleWeight)
 	for _, w := range out.Withdrawals {
 		weight += weightPerWithdrawalOutput
