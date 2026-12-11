@@ -68,8 +68,7 @@ void main() {
       'balance_card',
       'receive_card',
       'send_card',
-      'swap_card',
-      'active_swaps',
+      'coinshift_table',
       'utxo_table',
     ]);
   });
