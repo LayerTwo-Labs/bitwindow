@@ -3311,6 +3311,7 @@ class Block extends $pb.GeneratedMessage {
     $core.int? weight,
     $core.Iterable<$core.String>? txids,
     MiningPool? pool,
+    $core.int? txCount,
   }) {
     final result = Block._();
     if (blockTime != null) result.blockTime = blockTime;
@@ -3330,6 +3331,7 @@ class Block extends $pb.GeneratedMessage {
     if (weight != null) result.weight = weight;
     if (txids != null) result.txids.addAll(txids);
     if (pool != null) result.pool = pool;
+    if (txCount != null) result.txCount = txCount;
     return result;
   }
 
@@ -3361,6 +3363,7 @@ class Block extends $pb.GeneratedMessage {
     ..aI(15, _omitFieldNames ? '' : 'weight')
     ..pPS(16, _omitFieldNames ? '' : 'txids')
     ..aOM<MiningPool>(17, _omitFieldNames ? '' : 'pool', subBuilder: MiningPool.$_createMessage)
+    ..aI(18, _omitFieldNames ? '' : 'txCount', fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3532,6 +3535,16 @@ class Block extends $pb.GeneratedMessage {
   void clearPool() => $_clearField(17);
   @$pb.TagNumber(17)
   MiningPool ensurePool() => $_ensure(16);
+
+  /// The number of transactions in the block. A hosted index gives the count without the txids.
+  @$pb.TagNumber(18)
+  $core.int get txCount => $_getIZ(17);
+  @$pb.TagNumber(18)
+  set txCount($core.int value) => $_setUnsignedInt32(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasTxCount() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearTxCount() => $_clearField(18);
 }
 
 class ListBlocksResponse extends $pb.GeneratedMessage {

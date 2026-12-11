@@ -2802,7 +2802,9 @@ type Block struct {
 	Weight            int32                  `protobuf:"varint,15,opt,name=weight,proto3" json:"weight,omitempty"`
 	Txids             []string               `protobuf:"bytes,16,rep,name=txids,proto3" json:"txids,omitempty"`
 	// Unset when the block's coinbase was not recorded.
-	Pool          *MiningPool `protobuf:"bytes,17,opt,name=pool,proto3" json:"pool,omitempty"`
+	Pool *MiningPool `protobuf:"bytes,17,opt,name=pool,proto3" json:"pool,omitempty"`
+	// The number of transactions in the block. A hosted index gives the count without the txids.
+	TxCount       uint32 `protobuf:"varint,18,opt,name=tx_count,json=txCount,proto3" json:"tx_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2954,6 +2956,13 @@ func (x *Block) GetPool() *MiningPool {
 		return x.Pool
 	}
 	return nil
+}
+
+func (x *Block) GetTxCount() uint32 {
+	if x != nil {
+		return x.TxCount
+	}
+	return 0
 }
 
 type ListBlocksResponse struct {
@@ -3556,7 +3565,7 @@ const file_bitwindowd_v1_bitwindowd_proto_rawDesc = "" +
 	"\x13_confirmed_in_block\"S\n" +
 	"\x11ListBlocksRequest\x12!\n" +
 	"\fstart_height\x18\x01 \x01(\rR\vstartHeight\x12\x1b\n" +
-	"\tpage_size\x18\x02 \x01(\rR\bpageSize\"\xa8\x04\n" +
+	"\tpage_size\x18\x02 \x01(\rR\bpageSize\"\xc3\x04\n" +
 	"\x05Block\x129\n" +
 	"\n" +
 	"block_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tblockTime\x12\x16\n" +
@@ -3580,7 +3589,8 @@ const file_bitwindowd_v1_bitwindowd_proto_rawDesc = "" +
 	"\x04size\x18\x0e \x01(\x05R\x04size\x12\x16\n" +
 	"\x06weight\x18\x0f \x01(\x05R\x06weight\x12\x14\n" +
 	"\x05txids\x18\x10 \x03(\tR\x05txids\x12-\n" +
-	"\x04pool\x18\x11 \x01(\v2\x19.bitwindowd.v1.MiningPoolR\x04pool\"j\n" +
+	"\x04pool\x18\x11 \x01(\v2\x19.bitwindowd.v1.MiningPoolR\x04pool\x12\x19\n" +
+	"\btx_count\x18\x12 \x01(\rR\atxCount\"j\n" +
 	"\x12ListBlocksResponse\x129\n" +
 	"\rrecent_blocks\x18\x04 \x03(\v2\x14.bitwindowd.v1.BlockR\frecentBlocks\x12\x19\n" +
 	"\bhas_more\x18\x05 \x01(\bR\ahasMore\"\xe1\x04\n" +

@@ -409,7 +409,7 @@ class _LatestBlocksTableState extends State<LatestBlocksTable> {
     final result = switch (sortColumn) {
       'height' => a.height.compareTo(b.height),
       'hash' => a.hash.compareTo(b.hash),
-      'txs' => a.txids.length.compareTo(b.txids.length),
+      'txs' => a.txCount.compareTo(b.txCount),
       'pool' => a.pool.name.compareTo(b.pool.name),
       _ => a.blockTime.toDateTime().compareTo(b.blockTime.toDateTime()),
     };
@@ -435,7 +435,7 @@ class _LatestBlocksTableState extends State<LatestBlocksTable> {
           SailTableCell(value: compactTime(entry.blockTime)),
           SailTableCell(value: entry.height.toString()),
           SailTableCell(value: shortHash(entry.hash), copyValue: entry.hash),
-          SailTableCell(value: entry.txids.length.toString()),
+          SailTableCell(value: entry.txCount.toString()),
           SailTableCell(value: entry.hasPool() ? entry.pool.name : ''),
         ];
       },

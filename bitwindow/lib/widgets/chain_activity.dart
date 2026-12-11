@@ -138,7 +138,7 @@ class ChainActivityTable extends StatelessWidget {
             BlockActivity(:final block) => (
               SailSVGAsset.layers,
               'Block ${block.height}',
-              '${block.txids.length} ${block.txids.length == 1 ? 'tx' : 'txs'}',
+              '${block.txCount} ${block.txCount == 1 ? 'tx' : 'txs'}',
             ),
             TransactionActivity(:final transaction) => (
               SailSVGAsset.arrowRightLeft,

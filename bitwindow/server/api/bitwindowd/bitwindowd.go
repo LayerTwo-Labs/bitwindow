@@ -1012,6 +1012,7 @@ func (s *Server) ListBlocks(ctx context.Context, c *pb.ListBlocksRequest) (_ *pb
 				Size:              block.Msg.Size,
 				Weight:            block.Msg.Weight,
 				Txids:             block.Msg.Txids,
+				TxCount:           uint32(len(block.Msg.Txids)),
 			}, nil
 		})
 	}
