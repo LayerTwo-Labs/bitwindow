@@ -46,7 +46,11 @@ class BumpFeeChoices {
     // A second child cannot spend an output a child of this wallet already
     // took. No child can spend a transaction that is in no mempool.
     final ownsUnspentOutput = preview.outputs.any((o) => o.isMine && !o.spent);
-    final showAccelerate = !preview.notInMempool && ownsUnspentOutput && (!preview.canReplace || !hasChange);
+    final showAccelerate =
+        preview.childReason.isEmpty &&
+        !preview.notInMempool &&
+        ownsUnspentOutput &&
+        (!preview.canReplace || !hasChange);
 
     return BumpFeeChoices(
       showReplace: preview.canReplace,
@@ -75,6 +79,9 @@ class BumpFeeChoices {
     }
     if (!preview.canReplace && preview.notInMempool) {
       return '${preview.reason}. The node dropped it from its mempool, so CPFP cannot speed it up either. Send it again first.';
+    }
+    if (!preview.canReplace && ownsAnOutput && preview.childReason.isNotEmpty) {
+      return '${preview.reason}. CPFP cannot speed it up either, because ${preview.childReason}.';
     }
     if (!preview.canReplace && !ownsAnOutput) {
       return '${preview.reason}. This wallet owns no output of it, so CPFP cannot speed it up either.';

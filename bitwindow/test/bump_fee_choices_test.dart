@@ -22,6 +22,7 @@ wmpb.PreviewBumpFeeResponse _preview({
   wmpb.BumpFeePlan? plan,
   wmpb.CancelPlan? cancel,
   String cancelReason = '',
+  String childReason = '',
   List<wmpb.BumpFeeOutput>? outputs,
 }) {
   return wmpb.PreviewBumpFeeResponse(
@@ -33,6 +34,7 @@ wmpb.PreviewBumpFeeResponse _preview({
     plan: plan,
     cancel: cancel,
     cancelReason: cancelReason,
+    childReason: childReason,
     outputs:
         outputs ??
         [
@@ -302,6 +304,24 @@ void main() {
         pickOutput: false,
       );
       expect(choices.showCancel, isFalse);
+    });
+
+    test('a wallet that cannot sign a child hides Accelerate and says why', () {
+      final choices = BumpFeeChoices.of(
+        _preview(
+          canReplace: false,
+          reason: 'this wallet holds fewer keys than the signatures a replacement needs',
+          childReason: 'this wallet holds fewer keys than the signatures a child transaction needs',
+          outputs: [_output(vout: 0, address: 'tb1qreceive', isMine: true)],
+        ),
+        pickOutput: false,
+      );
+      expect(choices.showAccelerate, isFalse);
+      expect(
+        choices.reason,
+        'this wallet holds fewer keys than the signatures a replacement needs. CPFP cannot speed it up either, '
+        'because this wallet holds fewer keys than the signatures a child transaction needs.',
+      );
     });
 
     test('every reason the dialog prints matches a button it draws', () {
