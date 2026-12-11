@@ -21,13 +21,10 @@ void main() {
       expect(items, hasLength(1));
       final move = items.single;
       expect(move.kind, ActivityKind.deposit);
-      expect(move.title(), 'Deposit to Thunder');
-      expect(move.title('thunder'), 'Deposit from Bitcoin');
+      expect(move.title, 'Deposit to Thunder');
       expect(move.accountLabel, 'Bitcoin → Thunder');
       expect(move.amountSats, 6000000);
-      expect(move.signedAmount(), 6000000);
-      expect(move.signedAmount('thunder'), 6000000);
-      expect(move.signedAmount(bitcoinAccountKey), -6000000);
+      expect(move.signedAmount, 6000000);
       expect(move.status, 'Confirmed');
       expect(move.statusDetail, '1 380 blocks');
       expect(move.pending, isFalse);
@@ -63,7 +60,18 @@ void main() {
         sidechains: const [],
       );
       expect(items.single.pending, isFalse);
-      expect(items.single.toAccountName, 'slot 9');
+      expect(items.single.toAccountName, 'Thunder', reason: 'a stopped chain keeps its known name');
+      expect(items.single.toAccount, isNull);
+      expect(items.single.slot, 9);
+    });
+
+    test('a deposit to an unknown slot names the slot', () {
+      final items = mergeActivity(
+        bitcoin: [l1Tx('dep', sent: 6000000, fee: 1000, depositSlot: 200)],
+        sidechains: const [],
+      );
+      expect(items.single.toAccountName, 'slot 200');
+      expect(items.single.slot, 200);
     });
 
     test('a withdrawal in a bundle shows its votes, and its payout is not a second row', () {
@@ -99,13 +107,13 @@ void main() {
       );
       expect(items, hasLength(2));
       final inBundle = items.firstWhere((i) => i.withdrawal == waiting);
-      expect(inBundle.title(), 'Withdrawal to Bitcoin');
+      expect(inBundle.title, 'Withdrawal to Bitcoin');
       expect(inBundle.status, 'In bundle');
       expect(inBundle.statusDetail, '1 506 / 6 048 votes');
       expect(inBundle.pending, isTrue);
       expect(inBundle.feeSats, 1000);
       expect(inBundle.mainchainFeeSats, 10000);
-      expect(inBundle.signedAmount('thunder'), -20000000);
+      expect(inBundle.signedAmount, 20000000);
       final paidRow = items.firstWhere((i) => i.withdrawal == paid);
       expect(paidRow.status, 'Paid out');
       expect(paidRow.statusDetail, 'bundle 3a90…c11f');
@@ -142,6 +150,7 @@ void main() {
         ],
       );
       expect([for (final i in items) i.kind], [ActivityKind.withdrawal, ActivityKind.withdrawal]);
+      expect([for (final i in items) i.slot], [9, 9]);
     });
 
     test('a withdrawal to an address outside the wallet leaves the wallet', () {
@@ -167,51 +176,35 @@ void main() {
       );
       final out = items.firstWhere((i) => i.withdrawal == external);
       expect(out.leavesWallet, isTrue);
-      expect(out.title(), 'Withdrawal');
+      expect(out.title, 'Withdrawal');
       expect(out.accountLabel, 'Thunder');
-      expect(out.signedAmount(), -20000000);
-      expect(out.touches(bitcoinAccountKey), isFalse);
+      expect(out.signedAmount, -20000000);
       final move = items.firstWhere((i) => i.withdrawal == own);
       expect(move.leavesWallet, isFalse);
-      expect(move.touches(bitcoinAccountKey), isTrue);
-      expect(move.signedAmount(), 5000000);
+      expect(move.accountLabel, 'Thunder → Bitcoin');
+      expect(move.signedAmount, 5000000);
     });
 
-    test('plain rows keep their direction and a coinbase is a mining reward, also when mature', () {
+    test('lists only deposits and withdrawals', () {
       final items = mergeActivity(
         bitcoin: [
           l1Tx('in', received: 4000000, confirmations: 2211),
           l1Tx('out', sent: 1501000, fee: 1000, confirmations: 0),
           l1Tx('cb', received: 6250000, confirmations: 37, immature: true),
-          l1Tx('mature', received: 6250000, confirmations: 150, coinbase: true),
+          l1Tx('dep', sent: 6000000, fee: 1000, depositSlot: 9),
         ],
         sidechains: [
           SidechainHistory(key: 'thunder', name: 'Thunder', slot: 9, transactions: [sideTx('r', 3000000)]),
         ],
       );
-      expect(items.firstWhere((i) => i.txid == 'in').kind, ActivityKind.received);
-      final out = items.firstWhere((i) => i.txid == 'out');
-      expect(out.kind, ActivityKind.sent);
-      expect(out.pending, isTrue);
-      expect(out.status, 'Unconfirmed');
-      final reward = items.firstWhere((i) => i.txid == 'cb');
-      expect(reward.title(), 'Mining reward');
-      expect(reward.status, 'Maturing 37/100');
-      expect(reward.statusDetail, '63 blocks left');
-      final mature = items.firstWhere((i) => i.txid == 'mature');
-      expect(mature.kind, ActivityKind.miningReward);
-      expect(mature.status, 'Confirmed');
-      final side = items.firstWhere((i) => i.txid == 'r');
-      expect(side.title(), 'Received');
-      expect(side.statusDetail, '6 blocks');
-      expect(side.accountLabel, 'Thunder');
+      expect([for (final i in items) i.txid], ['dep']);
     });
   });
 
   group('groupActivity', () {
     ActivityItem item(String id, DateTime? time, {bool pending = false}) => ActivityItem(
       id: id,
-      kind: ActivityKind.received,
+      kind: ActivityKind.deposit,
       txid: id,
       account: bitcoinAccountKey,
       accountName: bitcoinAccountName,
@@ -255,7 +248,7 @@ void main() {
     });
   });
 
-  test('activityCsvRows signs a move as the account sees it', () {
+  test('activityCsvRows gives a move inside the wallet no sign', () {
     final items = mergeActivity(
       bitcoin: [l1Tx('dep', sent: 6000000, fee: 1000, depositSlot: 9, confirmations: 6)],
       sidechains: [
@@ -267,19 +260,18 @@ void main() {
         ),
       ],
     );
+    expect(activityCsvRows(items)[1][1], 'Deposit to Thunder');
     expect(activityCsvRows(items)[1][6], '6000000');
-    expect(activityCsvRows(items, accountKey: bitcoinAccountKey)[1][6], '-6000000');
-    expect(activityCsvRows(items, accountKey: 'thunder')[1][1], 'Deposit from Bitcoin');
   });
 
   test('activityMatches finds a row by txid, address and title', () {
     final items = mergeActivity(
-      bitcoin: [l1Tx('abcdef', received: 5, address: 'ecash:qp3w')],
+      bitcoin: [l1Tx('abcdef', sent: 5000, depositSlot: 9)],
       sidechains: const [],
     );
     expect(activityMatches(items.single, 'ABCD'), isTrue);
-    expect(activityMatches(items.single, 'qp3w'), isTrue);
-    expect(activityMatches(items.single, 'received'), isTrue);
+    expect(activityMatches(items.single, 's9_dest'), isTrue);
+    expect(activityMatches(items.single, 'deposit to'), isTrue);
     expect(activityMatches(items.single, 'zzz'), isFalse);
   });
 }

@@ -10,7 +10,6 @@ import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
-import 'package:flutter/material.dart' show MaterialApp;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -74,47 +73,6 @@ class _WindowRouter extends RootStackRouter {
   ];
 }
 
-/// BitWindow tabs: the sidechains tab, and one other tab.
-class _TabsRouter extends AppRouter {
-  @override
-  List<AutoRoute> get routes => [
-    AutoRoute(
-      path: '/',
-      initial: true,
-      page: PageInfo(
-        'TabsRoot',
-        builder: (_) => AutoTabsRouter(
-          routes: [
-            SidechainsRoute(children: [const SidechainSlotsRoute()]),
-            const PageRouteInfo('OtherTab'),
-          ],
-        ),
-      ),
-      children: [
-        AutoRoute(
-          path: 'sidechains',
-          page: SidechainsRoute.page,
-          children: [
-            AutoRoute(
-              path: '',
-              page: PageInfo(AccountsRoute.name, builder: (_) => const Text('accounts home')),
-              initial: true,
-            ),
-            AutoRoute(
-              path: 'slots',
-              page: PageInfo(SidechainSlotsRoute.name, builder: (_) => const Text('slot table')),
-            ),
-          ],
-        ),
-        AutoRoute(
-          path: 'other',
-          page: PageInfo('OtherTab', builder: (_) => const Text('other tab')),
-        ),
-      ],
-    ),
-  ];
-}
-
 AutoRoute _route(List<AutoRoute> routes, String name) => routes.firstWhere((route) => route.name == name);
 
 List<String> _textsInOrder(WidgetTester tester, List<String> labels) {
@@ -169,7 +127,7 @@ void main() {
     test('the main window holds no chain view', () {
       final root = _route(AppRouter().routes, RootRoute.name);
       final sidechains = _route(root.children!, SidechainsRoute.name);
-      expect([for (final r in sidechains.children!) r.name], isNot(contains(SidechainHostRoute.name)));
+      expect(sidechains.children, anyOf(isNull, isEmpty), reason: 'the Sidechains tab is one page');
       expect([for (final r in AppRouter().routes) r.name], isNot(contains(SidechainHostRoute.name)));
     });
 
@@ -617,38 +575,6 @@ void main() {
     test('a chain page from the main window opens on top in the window of the chain', () async {
       await ChainWindowNavigator(Truthcoin()).push(const PageRouteInfo('MarketCreationRoute'));
       expect(windows.opened, [('Truthcoin', null, 'MarketCreationRoute')]);
-    });
-
-    testWidgets('a click on the active Sidechains tab goes back to the Accounts home', (tester) async {
-      await registerTestDependencies();
-      final router = _TabsRouter();
-      GetIt.I.registerSingleton<AppRouter>(router);
-      addTearDown(() => tester.pumpWidget(const SizedBox()));
-      await tester.pumpWidget(
-        SailApp(
-          dense: false,
-          builder: (context) => MaterialApp.router(routerConfig: router.config()),
-          initMethod: (_) async => (),
-          accentColor: SailColorScheme.black,
-          log: GetIt.I.get<Logger>(),
-        ),
-      );
-      await tester.pumpAndSettle();
-      final tabs = AutoTabsRouter.of(tester.element(find.text('slot table')));
-
-      await openSidechainsTab(tabs, 1);
-      await tester.pumpAndSettle();
-      expect(find.text('other tab'), findsOneWidget);
-
-      await openSidechainsTab(tabs, 0);
-      await tester.pumpAndSettle();
-      expect(find.text('slot table'), findsOneWidget);
-
-      await openSidechainsTab(tabs, 0);
-      await tester.pumpAndSettle();
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await tester.pumpAndSettle();
-      expect(find.text('accounts home'), findsOneWidget);
     });
   });
 }

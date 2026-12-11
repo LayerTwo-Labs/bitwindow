@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:bitwindow/pages/sidechains/slot_list.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
@@ -118,8 +119,7 @@ void main() {
     expect(find.text('Your Bitcoin wallet still uses Electrum.'), findsOneWidget);
     expect(find.byType(DaemonConnectionCard), findsNothing);
     expect(find.byType(SailButton), findsNothing);
-    expect(find.byType(SidechainsList), findsNothing);
-    expect(find.byType(DepositWithdrawView), findsNothing);
+    expect(find.byType(SidechainSlotList), findsNothing);
     expect(nodeMode.isLight, isTrue);
   });
 

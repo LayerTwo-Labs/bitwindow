@@ -11,7 +11,7 @@ import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:bitwindow/pages/settings/settings_network.dart';
 import 'package:bitwindow/pages/settings_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
-import 'package:bitwindow/pages/accounts/accounts_page.dart';
+import 'package:bitwindow/widgets/accounts_status_balance.dart';
 import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/utils/navigation_registry.dart';
 import 'package:bitwindow/dialogs/change_password_dialog.dart';
@@ -139,16 +139,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
   List<({int id, PageRouteInfo route, TopNavRoute nav})> get _navTabs => bitwindowNavTabs(
     drivechain: _confProvider.drivechainFeaturesAvailable,
     regtest: _confProvider.network == BitcoinNetwork.BITCOIN_NETWORK_REGTEST,
-    onSidechains: _openSidechainsTab,
   );
-
-  void _openSidechainsTab() {
-    final tabsRouter = _routerKey.currentState?.controller;
-    if (tabsRouter == null) {
-      return;
-    }
-    unawaited(openSidechainsTab(tabsRouter, _tabIndex(TabIndices.sidechains)));
-  }
 
   int _tabIndex(int id) {
     final i = _navTabs.indexWhere((t) => t.id == id);
@@ -1156,7 +1147,6 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
 List<({int id, PageRouteInfo route, TopNavRoute nav})> bitwindowNavTabs({
   required bool drivechain,
   bool regtest = false,
-  VoidCallback? onSidechains,
 }) => [
   (
     id: TabIndices.overview,
@@ -1172,7 +1162,7 @@ List<({int id, PageRouteInfo route, TopNavRoute nav})> bitwindowNavTabs({
     (
       id: TabIndices.sidechains,
       route: SidechainsRoute(),
-      nav: TopNavRoute(label: 'Sidechains', icon: SailSVGAsset.arrowRightLeft, onTap: onSidechains),
+      nav: const TopNavRoute(label: 'Sidechains', icon: SailSVGAsset.arrowRightLeft),
     ),
   (
     id: TabIndices.network,

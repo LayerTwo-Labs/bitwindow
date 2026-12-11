@@ -193,6 +193,11 @@ class HostedChains extends ChangeNotifier {
   /// False posts no chain notifications, for a window that another window posts them for.
   final bool chainEvents;
 
+  /// Notifies when a node connects or drops, which [binaries] does not report.
+  final Listenable? nodeState;
+
+  late final Listenable _changes = Listenable.merge([binaries, ?nodeState]);
+
   final _ops = SerialQueue();
   final Map<String, SidechainSession> _sessions = {};
   final Map<String, int> _views = {};
@@ -207,8 +212,9 @@ class HostedChains extends ChangeNotifier {
     required this.log,
     required this.navigatorFor,
     this.chainEvents = true,
+    this.nodeState,
   }) {
-    binaries.addListener(_reconcile);
+    _changes.addListener(_reconcile);
     _reconcile();
   }
 
@@ -267,7 +273,7 @@ class HostedChains extends ChangeNotifier {
   /// Closes every session, at shutdown.
   Future<void> closeAll() {
     _closed = true;
-    binaries.removeListener(_reconcile);
+    _changes.removeListener(_reconcile);
     return _ops.add(() async {
       if (_viewed != null) {
         await GetIt.I.dropScope(_viewScope);
@@ -353,7 +359,7 @@ class HostedChains extends ChangeNotifier {
 
   @override
   void dispose() {
-    binaries.removeListener(_reconcile);
+    _changes.removeListener(_reconcile);
     super.dispose();
   }
 }

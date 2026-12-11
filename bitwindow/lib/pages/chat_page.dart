@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/models/chat_models.dart';
-import 'package:bitwindow/pages/sidechains_page.dart';
+import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
 import 'package:bitwindow/providers/chat_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';

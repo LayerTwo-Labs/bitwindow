@@ -42,6 +42,9 @@ class SidechainProvider extends ChangeNotifier implements NetworkScoped {
 
   String? error;
 
+  /// True once a fetch read the slots.
+  bool loaded = false;
+
   /// A failed first fetch holds its error until the next one lands, and the
   /// synced gate below stays shut for the whole mainchain sync.
   static const _retryGap = Duration(seconds: 5);
@@ -64,6 +67,7 @@ class SidechainProvider extends ChangeNotifier implements NetworkScoped {
     sidechainProposals = [];
     _lastWalletId = _walletReader.activeWalletId;
     error = null;
+    loaded = false;
     _lastRetryAt = null;
     notifyListeners();
   }
@@ -158,8 +162,9 @@ class SidechainProvider extends ChangeNotifier implements NetworkScoped {
       }
       // A chain with no sidechains answers with the list the provider starts
       // from, and the error of the tick before still has to go.
-      if (changed || error != null) {
+      if (changed || error != null || !loaded) {
         error = null;
+        loaded = true;
         notifyListeners();
       }
     } catch (e) {

@@ -1,11 +1,8 @@
 import 'package:bitwindow/models/account_activity.dart';
-import 'package:bitwindow/models/account_bundles.dart';
-import 'package:bitwindow/models/account_utxos.dart';
 import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
-import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
 WalletTransaction l1Tx(
@@ -75,30 +72,19 @@ const List<AccountInfo> fixtureAccounts = [
   AccountInfo(
     key: bitcoinAccountKey,
     name: bitcoinAccountName,
-    icon: SailSVGAsset.bitcoin,
     balanceSats: 127350000,
-    pendingSats: 4000000,
-    node: AccountNode.synced,
-    height: 903412,
   ),
   AccountInfo(
     key: 'thunder',
     name: 'Thunder',
     slot: 9,
-    icon: SailSVGAsset.zap,
     balanceSats: 60000000,
-    inBundleSats: 20000000,
-    node: AccountNode.synced,
-    height: 18220,
   ),
   AccountInfo(
     key: 'zside',
     name: 'zSide',
     slot: 6,
-    icon: SailSVGAsset.shield,
     balanceSats: 23000000,
-    node: AccountNode.syncing,
-    height: 4120,
   ),
 ];
 
@@ -183,108 +169,3 @@ List<ActivityItem> fixtureActivity() {
 }
 
 const String fixtureLeadingBundle = 'a3d0aaaa000000000000000000000000000000000000000000000000000077b1';
-
-/// The bundles of Thunder and zSide: one assembling, two in voting, one paid out and one failed.
-List<ChainBundles> fixtureBundles() => [
-  ChainBundles(
-    key: 'thunder',
-    name: 'Thunder',
-    slot: 9,
-    icon: SailSVGAsset.zap,
-    bundles: [
-      BundleRecord(
-        m6id: txidOrder('3a90${'0' * 56}c11f'),
-        height: 899300,
-        status: BundleStatus.paidOut,
-        time: DateTime(2026, 11, 21, 11, 5),
-      ),
-      BundleRecord(
-        m6id: txidOrder('e91c${'0' * 56}02fa'),
-        height: 901870,
-        status: BundleStatus.pending,
-        time: DateTime(2026, 11, 30, 9, 12),
-      ),
-      BundleRecord(
-        m6id: txidOrder(fixtureLeadingBundle),
-        height: 903300,
-        status: BundleStatus.pending,
-        time: DateTime(2026, 12, 9, 2, 10),
-      ),
-    ],
-    votes: {txidOrder(fixtureLeadingBundle): 1506, txidOrder('e91c${'0' * 56}02fa'): 212},
-    voteThreshold: 6048,
-    leading: txidOrder(fixtureLeadingBundle),
-    next: pb.WithdrawalBundle(
-      present: true,
-      totalValueSats: Int64(45000000),
-      withdrawals: [for (var i = 0; i < 4; i++) pb.Withdrawal(valueSats: Int64(11250000))],
-    ),
-    contents: {
-      txidOrder(fixtureLeadingBundle): pb.WithdrawalBundle(
-        present: true,
-        totalValueSats: Int64(65000000),
-        totalMainFeesSats: Int64(70000),
-        totalWeight: 4816,
-        withdrawals: [for (var i = 0; i < 7; i++) pb.Withdrawal()],
-      ),
-      txidOrder('3a90${'0' * 56}c11f'): pb.WithdrawalBundle(present: true, totalValueSats: Int64(120000000)),
-    },
-    mine: fixtureActivity().map((i) => i.withdrawal).nonNulls.toList(),
-  ),
-  ChainBundles(
-    key: 'zside',
-    name: 'zSide',
-    slot: 6,
-    icon: SailSVGAsset.shield,
-    bundles: [
-      BundleRecord(
-        m6id: txidOrder('77e2${'0' * 56}9b10'),
-        height: 898115,
-        status: BundleStatus.failed,
-        time: DateTime(2026, 11, 12, 8, 3),
-      ),
-    ],
-    voteThreshold: 6048,
-  ),
-];
-
-/// The coins of Bitcoin and Thunder.
-List<AccountUtxo> fixtureUtxos() => mergeUtxos(
-  bitcoin: [
-    UnspentOutput(
-      output: '9c1e${'0' * 56}44d2:0',
-      address: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh',
-      valueSats: Int64(100000000),
-      confirmations: 1204,
-      receivedAt: Timestamp.fromDateTime(DateTime(2026, 10, 2, 10, 15)),
-    ),
-    UnspentOutput(
-      output: 'b72a${'0' * 56}0f19:1',
-      address: 'bc1q9h6tq3wlzr3wl0r8d8yv8p0n7nq6s5yq4x2k0f',
-      valueSats: Int64(50000000),
-      isChange: true,
-      confirmations: 310,
-      receivedAt: Timestamp.fromDateTime(DateTime(2026, 10, 24, 8, 40)),
-    ),
-  ],
-  sidechains: [
-    SidechainCoins(
-      key: 'thunder',
-      utxos: [
-        SidechainUTXO(
-          outpoint: '5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f:1',
-          address: 'tq8fthunderaddress2m4k',
-          valueSats: 3000000,
-          type: OutpointType.regular,
-        ),
-        SidechainUTXO(
-          outpoint: '77d0${'0' * 56}a9e4:1',
-          address: 'tq3rthunderaddress8hzd',
-          valueSats: 30000000,
-          type: OutpointType.deposit,
-        ),
-      ],
-      transactions: [sideTx('5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f', 3000000)],
-    ),
-  ],
-);

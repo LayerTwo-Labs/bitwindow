@@ -291,7 +291,7 @@ class MockBbcRPC extends BbcRPC {
   Future<void> stopRPC() async {}
 
   @override
-  Future<String> getDepositAddress() async => 's1_bcrt1qmock_000000';
+  Future<String> getDepositAddress() async => formatDepositAddress('bcrt1qmock', 1);
 
   @override
   Future<String> getSideAddress() async => 'bcrt1qmock';
