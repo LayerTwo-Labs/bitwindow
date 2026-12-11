@@ -26,29 +26,66 @@ class ParentChainPage extends StatelessWidget {
   }
 }
 
+/// The view Transfer shows: 0 for Withdraw from Sidechain, 1 for Deposit to Sidechain.
+final transferView = ValueNotifier<int>(0);
+
+/// Transfer: the balance strip, then Withdraw from Sidechain and Deposit to Sidechain, as folder tabs in a folder theme.
 class TransferTab extends StatelessWidget {
   const TransferTab({super.key});
 
+  static const labels = ['Withdraw from Sidechain', 'Deposit to Sidechain'];
+
   @override
   Widget build(BuildContext context) {
-    return const SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ParentChainStrip(),
-          SizedBox(height: SailStyleValues.padding12),
-          SailRow(
-            spacing: SailStyleValues.padding12,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: DepositTab()),
-              Expanded(child: WithdrawTab()),
-            ],
+    if (!SailTheme.of(context).chrome.folderTabs || SailStyleValues.phoneLayout(context)) {
+      return const SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ParentChainStrip(),
+            SizedBox(height: SailStyleValues.padding12),
+            SailRow(
+              spacing: SailStyleValues.padding12,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: DepositTab()),
+                Expanded(child: WithdrawTab()),
+              ],
+            ),
+            SizedBox(height: SailStyleValues.padding12),
+            YourWithdrawals(),
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const ParentChainStrip(),
+        const SizedBox(height: SailStyleValues.padding12),
+        Expanded(
+          child: ValueListenableBuilder<int>(
+            valueListenable: transferView,
+            builder: (context, view, _) => SailFolderTabs(
+              labels: labels,
+              activeIndex: view,
+              onSelect: (index) => transferView.value = index,
+              child: SingleChildScrollView(
+                child: view == 0
+                    ? const Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          WithdrawTab(),
+                          SizedBox(height: SailStyleValues.padding12),
+                          YourWithdrawals(),
+                        ],
+                      )
+                    : const DepositTab(),
+              ),
+            ),
           ),
-          SizedBox(height: SailStyleValues.padding12),
-          YourWithdrawals(),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

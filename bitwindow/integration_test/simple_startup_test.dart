@@ -1,5 +1,6 @@
 import 'package:bitwindow/env.dart';
 import 'package:bitwindow/main.dart' as app;
+import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -13,7 +14,7 @@ void main() {
     final errorHandler = FlutterError.onError;
     final errorBuilder = ErrorWidget.builder;
     try {
-      final (dir, logFile, log) = await app.init('');
+      final (dir, logFile, log) = await app.init('', kind: EngineKind.main);
       final binaries = GetIt.I.get<BinaryProvider>();
       binaries.binaries.whereType<BitWindow>().single.extraBootArgs = [
         '--api.host=${Environment.bitwindowdHost.value}:${Environment.bitwindowdPort.value}',

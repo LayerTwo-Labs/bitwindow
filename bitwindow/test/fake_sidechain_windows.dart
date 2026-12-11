@@ -7,6 +7,7 @@ class FakeSidechainWindows implements SidechainWindows {
   /// One entry per open: the chain name, and the tab and page route names.
   final opened = <(String, String?, String?)>[];
   int shownSidechains = 0;
+  int closed = 0;
 
   List<String> get chains => [for (final (chain, _, _) in opened) chain];
 
@@ -16,6 +17,9 @@ class FakeSidechainWindows implements SidechainWindows {
 
   @override
   Future<void> showSidechains() async => shownSidechains++;
+
+  @override
+  Future<void> closeWindow() async => closed++;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
