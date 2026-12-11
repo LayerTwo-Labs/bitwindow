@@ -189,7 +189,10 @@ class ChainStatusBar extends StatelessWidget {
   /// Opens Withdrawal Explorer.
   final VoidCallback onOpenBundles;
 
-  const ChainStatusBar({super.key, required this.chain, required this.onOpenBundles});
+  /// Segments of the chain itself, shown first.
+  final List<Widget> leading;
+
+  const ChainStatusBar({super.key, required this.chain, required this.onOpenBundles, this.leading = const []});
 
   @override
   Widget build(BuildContext context) {
@@ -202,6 +205,7 @@ class ChainStatusBar extends StatelessWidget {
         final blocks = model.blocks;
         final peers = model.peers;
         final segments = [
+          ...leading,
           if (bundle != null)
             InkWell(
               onTap: () {

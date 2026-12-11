@@ -127,6 +127,7 @@ export 'ticker.dart';
 export 'classes/node_connection_settings.dart';
 export 'models/active_sidechain.dart';
 export 'models/bitcoin_config.dart';
+export 'models/btc_header.dart';
 export 'models/bundle_info.dart';
 export 'models/generic_app_config.dart';
 export 'models/enforcer_config.dart';

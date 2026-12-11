@@ -1,9 +1,23 @@
 import 'package:bitwindow/sidechains/chain_status_bar.dart';
+
+import 'dart:io';
+
 import 'package:bitwindow/widgets/last_block_age.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
+import 'package:sidechain_core/mocks/mocks.dart';
+
+import 'test_utils.dart';
+
+/// A Thunder node with two peers.
+class _TwoPeers extends MockThunderRPC {
+  @override
+  Future<dynamic> callRAW(String method, [dynamic params]) async => method == 'list_peers' ? [{}, {}] : null;
+}
 
 class _History extends ChangeNotifier implements WithdrawalHistoryProvider {
   @override
@@ -73,5 +87,62 @@ void main() {
     expect(niceTimeOffset(const Duration(days: 30)), '4 weeks');
     expect(niceTimeOffset(const Duration(days: 380)), '1 year and 2 weeks');
     expect(niceTimeOffset(const Duration(seconds: -4)), '0 seconds', reason: 'a clock skew reads as now');
+  });
+
+  group('leading segments', () {
+    late Directory appDir;
+    late _TwoPeers rpc;
+
+    setUp(() async {
+      await GetIt.I.reset();
+      appDir = await Directory.systemTemp.createTemp('status-bar');
+      rpc = _TwoPeers()..setConnected(true);
+      GetIt.I.registerSingleton<Logger>(Logger(level: Level.off));
+      GetIt.I.registerSingleton<SidechainRPC>(rpc);
+      GetIt.I.registerSingleton<ThunderRPC>(rpc);
+      // ignore: invalid_use_of_visible_for_testing_member
+      GetIt.I.registerSingleton<BinaryProvider>(BinaryProvider.test(appDir: appDir, binaries: [Thunder()]));
+    });
+
+    tearDown(() async {
+      await GetIt.I.reset();
+      await appDir.delete(recursive: true);
+    });
+
+    Future<List<Object>> pumpBar(WidgetTester tester, List<Widget> leading) async {
+      await tester.pumpSailPage(
+        ChainStatusBar(chain: () => Thunder(), onOpenBundles: () {}, leading: leading),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+      final bar = find.byKey(const ValueKey('chain_status_bar'));
+      final parts = [
+        for (final e
+            in find
+                .descendant(of: bar, matching: find.byWidgetPredicate((w) => w is Text || w is DividerDot))
+                .evaluate())
+          (e.widget is Text ? (e.widget as Text).data! : 'dot', tester.getTopLeft(find.byWidget(e.widget)).dx),
+      ]..sort((a, b) => a.$2.compareTo(b.$2));
+      await tester.pumpWidget(const SizedBox());
+      // A DividerDot draws its own text.
+      return [
+        for (final (label, _) in parts)
+          if (label != '|') label,
+      ];
+    }
+
+    testWidgets('a leading segment comes first, then a divider', (tester) async {
+      expect(await pumpBar(tester, [const Text('BTC: 12')]), ['BTC: 12', 'dot', '2 peers']);
+    });
+
+    testWidgets('no leading segment leaves the bar as it was', (tester) async {
+      expect(await pumpBar(tester, []), ['2 peers']);
+    });
+
+    testWidgets('a stopped node shows no segment', (tester) async {
+      rpc.setConnected(false);
+      final parts = await pumpBar(tester, [const Text('BTC: 12')]);
+      expect(parts, isNot(contains('BTC: 12')));
+      expect(parts, isNot(contains('2 peers')));
+    });
   });
 }

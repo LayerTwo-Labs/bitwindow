@@ -15,6 +15,7 @@ import 'package:sidechain_core/rpcs/orchestrator_rpc.dart';
 import 'package:sidechain_core/rpcs/rpc_sidechain.dart';
 import 'package:sidechain_core/rpcs/thunder_rpc.dart';
 import 'package:sidechain_core/rpcs/thunder_utxo.dart';
+import 'package:sidechain_core/models/btc_header.dart';
 import 'package:sidechain_core/models/core_transaction.dart';
 
 /// API to the CoinShift server, a fork of Thunder.
@@ -23,6 +24,18 @@ abstract class CoinShiftRPC extends ThunderRPC {
 
   @override
   bool get listsTransactions => false;
+
+  /// The tip of the BTC header chain.
+  Future<BtcHeaderInfo> getBtcHeaderTip();
+
+  /// Best-chain BTC headers from [startHeight], ascending.
+  Future<List<BtcHeaderInfo>> listBtcHeaders(int startHeight, int maxCount);
+
+  /// Relays the new headers of the BTC guest in one transaction.
+  Future<RelayBtcHeadersResult> relayBtcHeaders({int? maxHeaders, int? feeSats});
+
+  /// Submits raw 80-byte headers in one transaction and returns its txid.
+  Future<String> submitBtcHeaders(List<String> headersHex, {int? feeSats});
 }
 
 class CoinShiftLive extends CoinShiftRPC {
@@ -219,4 +232,24 @@ class CoinShiftLive extends CoinShiftRPC {
   Future<void> setSeedFromMnemonic(String mnemonic) async {
     await _client.setSeedFromMnemonic(pb.SetSeedFromMnemonicRequest(mnemonic: mnemonic));
   }
+
+  @override
+  Future<BtcHeaderInfo> getBtcHeaderTip() async =>
+      BtcHeaderInfo.fromJson(await callRAW('btc_header_tip', []) as Map<String, dynamic>);
+
+  @override
+  Future<List<BtcHeaderInfo>> listBtcHeaders(int startHeight, int maxCount) async {
+    final rows = await callRAW('btc_headers', [startHeight, maxCount]) as List<dynamic>? ?? [];
+    return [for (final row in rows) BtcHeaderInfo.fromJson(row as Map<String, dynamic>)];
+  }
+
+  @override
+  Future<RelayBtcHeadersResult> relayBtcHeaders({int? maxHeaders, int? feeSats}) async =>
+      RelayBtcHeadersResult.fromJson(
+        await callRAW('relay_btc_headers', [maxHeaders, feeSats]) as Map<String, dynamic>,
+      );
+
+  @override
+  Future<String> submitBtcHeaders(List<String> headersHex, {int? feeSats}) async =>
+      await callRAW('submit_btc_headers', [headersHex, feeSats]) as String;
 }

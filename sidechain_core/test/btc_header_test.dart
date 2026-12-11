@@ -1,0 +1,67 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sidechain_core/models/btc_header.dart';
+
+const _tip = {
+  'height': 10,
+  'hash': '7b6e41ce059cf4408c2ed6362129f4e3f55ef8411a87a282df436dc8a6d02c3d',
+  'prev_hash': '0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206',
+  'version': 1129531185,
+  'merkle_root': 'a5fb0b45',
+  'time': 1796969658,
+  'bits': '207fffff',
+  'nonce': 4,
+  'chainwork': '0000000000000000000000000000000000000000000000000000000000000016',
+  'median_time_past': 1796969658,
+  'arrived_l2_height': 3,
+  'in_best_chain': true,
+  'raw': '00',
+};
+
+void main() {
+  test('BtcHeaderInfo reads the node JSON', () {
+    final h = BtcHeaderInfo.fromJson(_tip);
+    expect(h.height, 10);
+    expect(h.version, 1129531185);
+    expect(h.inBestChain, isTrue);
+    expect(h.shortHash, '7b6e41ce…');
+    expect(h.chainworkDisplay, '0x16');
+    expect(h.bitsDisplay, '0x207fffff');
+    expect(h.arrivedDisplay, '3');
+  });
+
+  test('the anchor has no L2 block', () {
+    final h = BtcHeaderInfo.fromJson({..._tip, 'arrived_l2_height': null, 'chainwork': '0' * 63 + '2'});
+    expect(h.arrivedL2Height, -1);
+    expect(h.arrivedDisplay, '—');
+    expect(h.chainworkDisplay, '0x2');
+  });
+
+  test('RelayBtcHeadersResult reads nulls', () {
+    final r = RelayBtcHeadersResult.fromJson({
+      'txid': null,
+      'pending_txid': null,
+      'count': 0,
+      'first_height': null,
+      'last_height': null,
+      'source_tip_height': 16,
+      'source_tip_hash': 'ab',
+      'note': 'BTC block 17 is more than 2 h ahead of the ECX clock; mine an ECX block',
+    });
+    expect(r.txid, isNull);
+    expect(r.pendingTxid, isNull);
+    expect(r.count, 0);
+    expect(r.firstHeight, isNull);
+    expect(r.sourceTipHeight, 16);
+    expect(r.note, contains('ECX clock'));
+
+    final sent = RelayBtcHeadersResult.fromJson({
+      'txid': 'tx',
+      'count': 6,
+      'first_height': 11,
+      'last_height': 16,
+      'source_tip_height': 16,
+      'source_tip_hash': 'ab',
+    });
+    expect((sent.txid, sent.count, sent.firstHeight, sent.lastHeight), ('tx', 6, 11, 16));
+  });
+}

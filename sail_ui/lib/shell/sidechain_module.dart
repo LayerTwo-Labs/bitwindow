@@ -106,6 +106,10 @@ abstract class SidechainModule {
   /// explains that here.
   Widget? bmmNote(BuildContext context) => null;
 
+  /// A segment the chain status bar shows first while the node runs, null for none.
+  /// [openChainTab] opens chain tab n of [tabs].
+  Widget? statusBarSegment(BuildContext context, {required void Function(int chainTab) openChainTab}) => null;
+
   /// The source files, other than the homepage, whose code search hits open the homepage.
   List<String> get homepageSourceFiles => const [];
 

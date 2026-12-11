@@ -77,6 +77,26 @@ class _WindowRouter extends RootStackRouter {
 
 AutoRoute _route(List<AutoRoute> routes, String name) => routes.firstWhere((route) => route.name == name);
 
+/// A BTC header chain from 0 to [tip], whose tip hash starts 7b6e41ce.
+List<BtcHeaderInfo> _btcHeaders(int tip) => [
+  for (var h = 0; h <= tip; h++)
+    BtcHeaderInfo(
+      height: h,
+      hash: h == tip ? '7b6e41ce${'0' * 56}' : h.toRadixString(16).padLeft(64, 'a'),
+      prevHash: '',
+      version: 1129531185,
+      merkleRoot: '',
+      time: 1796969658 + h,
+      bits: '207fffff',
+      nonce: 0,
+      chainwork: (2 * (h + 1)).toRadixString(16).padLeft(64, '0'),
+      medianTimePast: 1796969658,
+      arrivedL2Height: h == 0 ? -1 : h,
+      inBestChain: true,
+      raw: '',
+    ),
+];
+
 List<String> _textsInOrder(WidgetTester tester, List<String> labels) {
   final found = [
     for (final label in labels.toSet())
@@ -296,9 +316,10 @@ void main() {
       GetIt.I.registerSingleton<SidechainProvider>(_Slots());
       GetIt.I.registerSingleton<ThunderRPC>(MockThunderRPC());
       GetIt.I.registerSingleton<BitAssetsRPC>(_BitAssetsRPC());
+      GetIt.I.registerSingleton<CoinShiftRPC>(MockCoinShiftRPC()..btcHeaders = _btcHeaders(12));
       // ignore: invalid_use_of_visible_for_testing_member
       GetIt.I.registerSingleton<BinaryProvider>(
-        BinaryProvider.test(appDir: appDir, binaries: [Thunder(), BitAssets()]),
+        BinaryProvider.test(appDir: appDir, binaries: [Thunder(), BitAssets(), CoinShift()]),
       );
       GetIt.I.registerSingleton<SyncProvider>(SyncProvider(startTimer: false));
       GetIt.I.registerSingleton<BalanceProvider>(
@@ -419,6 +440,37 @@ void main() {
       expect(find.textContaining('Bundle: '), findsNothing, reason: 'nothing read yet, so nothing to show');
       expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget);
       expect(find.byType(ChainStoppedCard), findsNothing);
+    });
+
+    testWidgets('CoinShift shows its BTC tip first in the status bar, and a tap opens BTC Headers', (tester) async {
+      (GetIt.I.get<CoinShiftRPC>() as MockCoinShiftRPC).setConnected(true);
+      await pumpWindow(tester, chain: 'coinshift');
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+
+      const tip = 'BTC: 12 (7b6e41ce…)';
+      expect(find.text(tip), findsOneWidget);
+      final bar = find.byKey(const ValueKey('chain_status_bar'));
+      final segments = [
+        for (final e in find.descendant(of: bar, matching: find.byType(Text)).evaluate())
+          ((e.widget as Text).data, tester.getTopLeft(find.byWidget(e.widget)).dx),
+      ]..sort((a, b) => a.$2.compareTo(b.$2));
+      expect(segments.first.$1, tip);
+
+      await tester.tap(find.text(tip));
+      await tester.pumpAndSettle();
+      expect(find.text('page BtcHeadersRoute'), findsOneWidget);
+    });
+
+    testWidgets('a stopped CoinShift node hides the BTC tip', (tester) async {
+      await pumpWindow(tester, chain: 'coinshift');
+      expect(find.textContaining('BTC: '), findsNothing);
+      expect(find.textContaining('Node '), findsOneWidget);
+    });
+
+    testWidgets('Thunder shows no BTC tip', (tester) async {
+      await pumpWindow(tester);
+      expect(find.textContaining('BTC: '), findsNothing);
     });
 
     testWidgets('Ctrl+Right and Alt+N switch the big tabs in their on-screen order', (tester) async {

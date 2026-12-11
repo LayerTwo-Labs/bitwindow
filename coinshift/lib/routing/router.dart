@@ -1,5 +1,6 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:coinshift/coinshift_module.dart';
+import 'package:coinshift/pages/tabs/btc_headers_page.dart';
 import 'package:sail_ui/shell/shell.dart';
 
 part 'router.gr.dart';

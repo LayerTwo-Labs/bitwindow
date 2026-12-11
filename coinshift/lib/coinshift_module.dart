@@ -1,7 +1,9 @@
 import 'package:auto_route/auto_route.dart';
 import 'package:coinshift/gen/version.dart';
 import 'package:coinshift/routing/router.dart';
+import 'package:coinshift/widgets/btc_tip_segment.dart';
 import 'package:coinshift/widgets/homepage_widget_catalog.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sail_ui/shell/shell.dart';
@@ -74,4 +76,14 @@ class CoinShiftModule extends SidechainModule {
 
   @override
   Map<String, HomepageWidgetInfo> get widgetCatalog => CoinShiftWidgetCatalog.getCatalogMap();
+
+  @override
+  List<ShellTab> get tabs => const [ShellTab(label: 'BTC Headers', route: BtcHeadersRoute())];
+
+  @override
+  List<AutoRoute> get tabRoutes => [AutoRoute(page: BtcHeadersRoute.page)];
+
+  @override
+  Widget? statusBarSegment(BuildContext context, {required void Function(int chainTab) openChainTab}) =>
+      BtcTipSegment(onTap: () => openChainTab(0));
 }

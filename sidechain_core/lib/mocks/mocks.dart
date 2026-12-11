@@ -1513,6 +1513,30 @@ class MockCoinShiftRPC extends MockThunderRPC implements CoinShiftRPC {
 
   @override
   bool get listsTransactions => false;
+
+  /// The headers the mock serves, ascending from height 0.
+  List<BtcHeaderInfo> btcHeaders = [];
+
+  @override
+  Future<BtcHeaderInfo> getBtcHeaderTip() async {
+    if (btcHeaders.isEmpty) {
+      throw Exception('no BTC headers');
+    }
+    return btcHeaders.last;
+  }
+
+  @override
+  Future<List<BtcHeaderInfo>> listBtcHeaders(int startHeight, int maxCount) async =>
+      btcHeaders.where((h) => h.height >= startHeight).take(maxCount).toList();
+
+  @override
+  Future<RelayBtcHeadersResult> relayBtcHeaders({int? maxHeaders, int? feeSats}) async {
+    final tip = btcHeaders.isEmpty ? null : btcHeaders.last;
+    return RelayBtcHeadersResult(count: 0, sourceTipHeight: tip?.height ?? 0, sourceTipHash: tip?.hash ?? '');
+  }
+
+  @override
+  Future<String> submitBtcHeaders(List<String> headersHex, {int? feeSats}) async => 'mock_txid_btc_headers';
 }
 
 class MockSyncProvider implements SyncProvider {
