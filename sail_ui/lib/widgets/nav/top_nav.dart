@@ -360,6 +360,26 @@ class TopNavRoute {
       activeIndex == (optionalKey ?? position) || alsoActiveFor.contains(activeIndex);
 }
 
+TextStyle _qtTabTextStyle(SailThemeData theme, Color color) => SailStyleValues.thirteen.copyWith(
+  fontSize: theme.chrome.density.topNavFontSize,
+  fontWeight: SailStyleValues.boldWeight,
+  color: color,
+  fontFamily: theme.chrome.textFamily(),
+);
+
+/// The height of a [QtTab] with a label, in the theme and text scale of [context].
+double qtTabHeight(BuildContext context) {
+  final theme = context.sailTheme;
+  final text = TextPainter(
+    text: TextSpan(text: 'Ag', style: _qtTabTextStyle(theme, theme.colors.text)),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  final height = max(text.height, theme.chrome.density.topNavFontSize + 2) + 2 * 4 + 2;
+  text.dispose();
+  return height;
+}
+
 /// A top nav tab: an icon and a label. The active tab sits in a rounded box.
 class QtTab extends StatefulWidget {
   final String? label;
@@ -417,12 +437,7 @@ class _QtTabState extends State<QtTab> {
                   Text(
                     widget.label!,
                     maxLines: 1,
-                    style: SailStyleValues.thirteen.copyWith(
-                      fontSize: fontSize,
-                      fontWeight: SailStyleValues.boldWeight,
-                      color: color,
-                      fontFamily: theme.chrome.textFamily(),
-                    ),
+                    style: _qtTabTextStyle(theme, color),
                   ),
               ],
             ),

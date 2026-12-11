@@ -177,6 +177,48 @@ void main() {
     expect(tones(BitAssets().registryKey), isEmpty);
   });
 
+  testWidgets('the rail opens on the first frame of a hover', (tester) async {
+    await pumpRail(tester);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(1100, 450));
+    await tester.pump();
+
+    await mouse.moveTo(const Offset(30, 450));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+
+    expect(railWidth(tester), greaterThan(chainRailClosedWidth));
+  });
+
+  testWidgets('the rail stays open after a tap while the pointer is on it', (tester) async {
+    await pumpRail(tester);
+    await hover(tester);
+
+    await tester.tap(find.text('Thunder'));
+    await tester.pumpAndSettle();
+
+    expect(railWidth(tester), chainRailOpenWidth);
+  });
+
+  testWidgets(
+    'the closed wallet box is as high as a top nav tab, with the surface fill, in a band as high as the nav',
+    (
+      tester,
+    ) async {
+      await pumpRail(tester);
+      final context = tester.element(find.byKey(const ValueKey('chain_rail_head')));
+      final theme = SailTheme.of(context);
+
+      expect(tester.getSize(find.byKey(const ValueKey('chain_rail_head'))).height, theme.chrome.density.topNavHeight);
+      final box = find
+          .descendant(of: find.byKey(const ValueKey('chain_rail_head')), matching: find.byType(Container))
+          .first;
+      expect(tester.getSize(box).height, qtTabHeight(context));
+      expect((tester.widget<Container>(box).decoration! as BoxDecoration).color, theme.colors.backgroundSecondary);
+    },
+  );
+
   testWidgets('a tap on a chain selects it, and a tap on L1 goes back', (tester) async {
     await pumpRail(tester);
     final mouse = await hover(tester);
