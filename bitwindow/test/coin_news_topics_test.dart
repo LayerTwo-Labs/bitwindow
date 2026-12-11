@@ -185,14 +185,15 @@ void main() {
       });
     }
 
-    testWidgets('modern shows no dashboard stats, and puts Drivechain Activity below the news', (tester) async {
+    testWidgets('modern puts Drivechain Activity next to the news and Latest Chain Activity below', (tester) async {
       await pumpNews(tester, SailThemeStyle.bitwindowV2);
 
-      final news = tester.getTopLeft(find.byType(FeeCoinNewsTopicsView)).dy;
-      final activity = tester.getTopLeft(find.byType(DrivechainActivityCard)).dy;
+      final news = tester.getRect(find.byKey(const Key('coin_news_topics')));
+      final drivechain = tester.getRect(find.byType(DrivechainActivityCard));
+      final chain = tester.getRect(find.byType(ChainActivityCard));
       expect(find.byType(FireplaceStats), findsNothing);
-      expect(news, lessThan(activity));
-      expect(find.text('Drivechain Activity'), findsOneWidget);
+      expect(drivechain.left, greaterThan(news.right));
+      expect(chain.top, greaterThan(drivechain.bottom));
     });
 
     testWidgets('classic keeps the two topic cards and no chain activity', (tester) async {
