@@ -2,12 +2,15 @@ import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/providers/peers_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/pages/sail_test_page.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
+import 'package:sidechain_core/providers/price_provider.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 import 'mocks/api_mock.dart';
@@ -135,6 +138,12 @@ Future<void> registerTestDependencies() async {
   if (!GetIt.I.isRegistered<BlockchainProvider>()) {
     GetIt.I.registerLazySingleton<BlockchainProvider>(
       () => BlockchainProvider(),
+    );
+  }
+
+  if (!GetIt.I.isRegistered<PriceProvider>()) {
+    GetIt.I.registerLazySingleton<PriceProvider>(
+      () => PriceProvider(client: MockClient((_) async => http.Response('', 404)), source: () => null),
     );
   }
 }
