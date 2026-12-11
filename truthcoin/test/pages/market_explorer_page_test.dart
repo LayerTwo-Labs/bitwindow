@@ -95,6 +95,8 @@ void main() {
           .byType(SailRowMenuButton)
           .evaluate()
           .firstWhere((element) => (tester.getCenter(find.byWidget(element.widget)).dy - row).abs() < 16);
+      await tester.ensureVisible(find.byWidget(menu.widget));
+      await tester.pumpAndSettle();
       await tester.tap(find.byWidget(menu.widget));
       await tester.pump(kDoubleTapTimeout);
       await tester.pumpAndSettle();

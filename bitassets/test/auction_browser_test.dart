@@ -133,6 +133,8 @@ void main() {
     await tester.pumpSailPage(const AuctionBrowserTabPage());
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byType(SailRowMenuButton).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(SailRowMenuButton).first);
     await tester.pumpAndSettle();
 
