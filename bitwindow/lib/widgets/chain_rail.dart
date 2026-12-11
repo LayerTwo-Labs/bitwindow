@@ -236,7 +236,7 @@ class _RailBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              wide ? wallet : const _RailIcon(SailSVGAsset.wallet),
+              wide ? _RailField(wallet) : const _RailIcon(SailSVGAsset.wallet),
               const _RailDivider(),
               ChainRailRow(
                 key: const ValueKey('chain_rail_l1'),
@@ -268,7 +268,7 @@ class _RailBody extends StatelessWidget {
               ),
               const _RailDivider(),
               _RailTitle('Network', open: open),
-              wide ? network : const _RailIcon(SailSVGAsset.iconNetwork),
+              wide ? _RailField(network) : const _RailIcon(SailSVGAsset.iconNetwork),
             ],
           ),
         );
@@ -390,6 +390,23 @@ class ChainRailRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A picker of the rail on the surface fill, so it stands out from the rail.
+class _RailField extends StatelessWidget {
+  final Widget child;
+
+  const _RailField(this.child);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    return DecoratedBox(
+      key: const Key('chain_rail_field'),
+      decoration: BoxDecoration(color: theme.colors.backgroundSecondary, borderRadius: theme.chrome.radius),
+      child: child,
     );
   }
 }

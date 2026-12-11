@@ -116,6 +116,19 @@ void main() {
     expect(railWidth(tester), chainRailClosedWidth);
   });
 
+  testWidgets('the open rail puts the wallet and network pickers on the surface fill', (tester) async {
+    await pumpRail(tester);
+    await hover(tester);
+    await tester.pumpAndSettle();
+
+    final fields = tester.widgetList<DecoratedBox>(find.byKey(const Key('chain_rail_field')));
+    final surface = SailTheme.of(tester.element(find.text('wallet picker'))).colors.backgroundSecondary;
+    expect(fields, hasLength(2));
+    for (final field in fields) {
+      expect((field.decoration as BoxDecoration).color, surface);
+    }
+  });
+
   testWidgets('the rail stays open while one of its menus is open', (tester) async {
     await pumpRail(tester);
     final mouse = await hover(tester);
