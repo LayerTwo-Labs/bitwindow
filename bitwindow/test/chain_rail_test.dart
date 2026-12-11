@@ -135,13 +135,13 @@ void main() {
     expect(railWidth(tester), chainRailClosedWidth);
   });
 
-  testWidgets('the open rail puts the wallet and network pickers on the surface fill', (tester) async {
+  testWidgets('the open rail puts the wallet and network pickers on the form-field fill', (tester) async {
     await pumpRail(tester);
     await hover(tester);
     await tester.pumpAndSettle();
 
     final fields = tester.widgetList<DecoratedBox>(find.byKey(const Key('chain_rail_field')));
-    final surface = SailTheme.of(tester.element(find.text('wallet picker'))).colors.backgroundSecondary;
+    final surface = SailTheme.of(tester.element(find.text('wallet picker'))).colors.formField;
     expect(fields, hasLength(2));
     for (final field in fields) {
       expect((field.decoration as BoxDecoration).color, surface);
@@ -221,7 +221,7 @@ void main() {
   });
 
   testWidgets(
-    'the closed wallet box is as high as a top nav tab, with the surface fill, in a band as high as the nav',
+    'the closed wallet box is as high as a top nav tab, with the form-field fill, in a band as high as the nav',
     (
       tester,
     ) async {
@@ -234,7 +234,7 @@ void main() {
           .descendant(of: find.byKey(const ValueKey('chain_rail_head')), matching: find.byType(Container))
           .first;
       expect(tester.getSize(box).height, qtTabHeight(context));
-      expect((tester.widget<Container>(box).decoration! as BoxDecoration).color, theme.colors.backgroundSecondary);
+      expect((tester.widget<Container>(box).decoration! as BoxDecoration).color, theme.colors.formField);
     },
   );
 

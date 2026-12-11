@@ -537,7 +537,7 @@ class ChainRailRow extends StatelessWidget {
   }
 }
 
-/// A picker of the rail on the surface fill, so it stands out from the rail.
+/// A picker of the rail on the form-field fill, so it stands out from the rail.
 class _RailField extends StatelessWidget {
   final Widget child;
 
@@ -548,7 +548,7 @@ class _RailField extends StatelessWidget {
     final theme = SailTheme.of(context);
     return DecoratedBox(
       key: const Key('chain_rail_field'),
-      decoration: BoxDecoration(color: theme.colors.backgroundSecondary, borderRadius: theme.chrome.radius),
+      decoration: BoxDecoration(color: theme.colors.formField, borderRadius: theme.chrome.radius),
       child: child,
     );
   }
@@ -570,7 +570,7 @@ class _RailIcon extends StatelessWidget {
         height: height,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: theme.colors.backgroundSecondary,
+          color: theme.colors.formField,
           border: Border.all(color: theme.colors.border),
           borderRadius: theme.chrome.radius,
         ),
