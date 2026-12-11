@@ -6,6 +6,7 @@ import 'package:bitwindow/widgets/ecash_migration_dialog.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -208,6 +209,7 @@ void main() {
           onPressed: () async {
             final result = await showThemedDialog<bool>(
               context: context,
+              barrierDismissible: false,
               builder: (context) => MediaQuery(
                 data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
                 child: RepaintBoundary(
@@ -588,6 +590,17 @@ void main() {
     expect(rpc.starts, isEmpty);
     expect(rpc.previews, isEmpty);
     await closeDialog(tester);
+  });
+
+  testWidgets('escape closes the dialog the same as the close button', (tester) async {
+    rpc.saved = _status(jobId: 'job-1', toId: 'betanet', phase: 'complete', complete: true);
+    await openDialog(tester);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _flush(tester);
+
+    expect(results, [false]);
+    expect(find.byType(ECashMigrationDialog), findsNothing);
   });
 
   testWidgets('a saved job for other networks does not complete this migration', (tester) async {
