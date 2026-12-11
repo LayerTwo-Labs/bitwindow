@@ -27,6 +27,17 @@ const (
 	// RegtestServiceResetRegtestProcedure is the procedure name of the RegtestService's ResetRegtest
 	// RPC.
 	RegtestServiceResetRegtestProcedure = "/orchestrator.v1.RegtestService/ResetRegtest"
+	// RegtestServiceGetBtcGuestProcedure is the procedure name of the RegtestService's GetBtcGuest RPC.
+	RegtestServiceGetBtcGuestProcedure = "/orchestrator.v1.RegtestService/GetBtcGuest"
+	// RegtestServiceStartBtcGuestProcedure is the procedure name of the RegtestService's StartBtcGuest
+	// RPC.
+	RegtestServiceStartBtcGuestProcedure = "/orchestrator.v1.RegtestService/StartBtcGuest"
+	// RegtestServiceMineBtcGuestProcedure is the procedure name of the RegtestService's MineBtcGuest
+	// RPC.
+	RegtestServiceMineBtcGuestProcedure = "/orchestrator.v1.RegtestService/MineBtcGuest"
+	// RegtestServiceReorgBtcGuestProcedure is the procedure name of the RegtestService's ReorgBtcGuest
+	// RPC.
+	RegtestServiceReorgBtcGuestProcedure = "/orchestrator.v1.RegtestService/ReorgBtcGuest"
 )
 
 var (
@@ -35,6 +46,34 @@ var (
 			StreamType: connect.StreamTypeServer,
 			Schema:     v1.File_orchestrator_v1_regtest_proto.Services().ByName("RegtestService").Methods().ByName("ResetRegtest"),
 			Procedure:  RegtestServiceResetRegtestProcedure,
+		}
+	})
+	regtestServiceGetBtcGuestSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_regtest_proto.Services().ByName("RegtestService").Methods().ByName("GetBtcGuest"),
+			Procedure:  RegtestServiceGetBtcGuestProcedure,
+		}
+	})
+	regtestServiceStartBtcGuestSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_regtest_proto.Services().ByName("RegtestService").Methods().ByName("StartBtcGuest"),
+			Procedure:  RegtestServiceStartBtcGuestProcedure,
+		}
+	})
+	regtestServiceMineBtcGuestSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_regtest_proto.Services().ByName("RegtestService").Methods().ByName("MineBtcGuest"),
+			Procedure:  RegtestServiceMineBtcGuestProcedure,
+		}
+	})
+	regtestServiceReorgBtcGuestSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_regtest_proto.Services().ByName("RegtestService").Methods().ByName("ReorgBtcGuest"),
+			Procedure:  RegtestServiceReorgBtcGuestProcedure,
 		}
 	})
 )
@@ -46,6 +85,15 @@ type RegtestServiceClient interface {
 	// and the enforcer. Fails on any network but regtest. Streams one message
 	// per step.
 	ResetRegtest(context.Context, *v1.ResetRegtestRequest) (RegtestServiceResetRegtestClientStream, error)
+	// The BTC guest: a stock Bitcoin Core regtest node CoinShift tracks by headers.
+	// GetBtcGuest always answers (configured=false when off). The others need a configured
+	// guest on regtest; otherwise FAILED_PRECONDITION.
+	GetBtcGuest(context.Context, *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error)
+	StartBtcGuest(context.Context, *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error)
+	// Mines `blocks` blocks on the guest.
+	MineBtcGuest(context.Context, *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error)
+	// Invalidates the last `depth` blocks and mines `blocks` (> depth), so the new branch has more work.
+	ReorgBtcGuest(context.Context, *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error)
 }
 
 // NewRegtestServiceClient constructs a client for the orchestrator.v1.RegtestService service.
@@ -82,6 +130,15 @@ type RegtestServiceHandler interface {
 	// and the enforcer. Fails on any network but regtest. Streams one message
 	// per step.
 	ResetRegtest(context.Context, *v1.ResetRegtestRequest, RegtestServiceResetRegtestServerStream) error
+	// The BTC guest: a stock Bitcoin Core regtest node CoinShift tracks by headers.
+	// GetBtcGuest always answers (configured=false when off). The others need a configured
+	// guest on regtest; otherwise FAILED_PRECONDITION.
+	GetBtcGuest(context.Context, *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error)
+	StartBtcGuest(context.Context, *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error)
+	// Mines `blocks` blocks on the guest.
+	MineBtcGuest(context.Context, *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error)
+	// Invalidates the last `depth` blocks and mines `blocks` (> depth), so the new branch has more work.
+	ReorgBtcGuest(context.Context, *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error)
 }
 
 // RegisterRegtestServiceHandler registers svc as the orchestrator.v1.RegtestService implementation
@@ -90,6 +147,10 @@ func RegisterRegtestServiceHandler(server *connect.Server, svc RegtestServiceHan
 	adapter := regtestServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: regtestServiceResetRegtestSpec(), Handler: adapter.resetRegtest},
+		connect.Method{Spec: regtestServiceGetBtcGuestSpec(), Handler: adapter.getBtcGuest},
+		connect.Method{Spec: regtestServiceStartBtcGuestSpec(), Handler: adapter.startBtcGuest},
+		connect.Method{Spec: regtestServiceMineBtcGuestSpec(), Handler: adapter.mineBtcGuest},
+		connect.Method{Spec: regtestServiceReorgBtcGuestSpec(), Handler: adapter.reorgBtcGuest},
 	)
 }
 
@@ -116,6 +177,22 @@ func (UnimplementedRegtestServiceHandler) ResetRegtest(context.Context, *v1.Rese
 	return connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.RegtestService.ResetRegtest is not implemented")
 }
 
+func (UnimplementedRegtestServiceHandler) GetBtcGuest(context.Context, *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.RegtestService.GetBtcGuest is not implemented")
+}
+
+func (UnimplementedRegtestServiceHandler) StartBtcGuest(context.Context, *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.RegtestService.StartBtcGuest is not implemented")
+}
+
+func (UnimplementedRegtestServiceHandler) MineBtcGuest(context.Context, *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.RegtestService.MineBtcGuest is not implemented")
+}
+
+func (UnimplementedRegtestServiceHandler) ReorgBtcGuest(context.Context, *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.RegtestService.ReorgBtcGuest is not implemented")
+}
+
 type regtestServiceClient struct {
 	client *connect.Client
 }
@@ -128,6 +205,38 @@ func (c *regtestServiceClient) ResetRegtest(ctx context.Context, req *v1.ResetRe
 	return RegtestServiceResetRegtestClientStream{stream: stream}, nil
 }
 
+func (c *regtestServiceClient) GetBtcGuest(ctx context.Context, req *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error) {
+	var res v1.BtcGuestStatus
+	if err := c.client.CallUnary(ctx, regtestServiceGetBtcGuestSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *regtestServiceClient) StartBtcGuest(ctx context.Context, req *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error) {
+	var res v1.BtcGuestStatus
+	if err := c.client.CallUnary(ctx, regtestServiceStartBtcGuestSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *regtestServiceClient) MineBtcGuest(ctx context.Context, req *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error) {
+	var res v1.BtcGuestStatus
+	if err := c.client.CallUnary(ctx, regtestServiceMineBtcGuestSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *regtestServiceClient) ReorgBtcGuest(ctx context.Context, req *v1.BtcGuestRequest) (*v1.BtcGuestStatus, error) {
+	var res v1.BtcGuestStatus
+	if err := c.client.CallUnary(ctx, regtestServiceReorgBtcGuestSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 type regtestServiceHandler struct{ svc RegtestServiceHandler }
 
 func (h regtestServiceHandler) resetRegtest(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -136,4 +245,52 @@ func (h regtestServiceHandler) resetRegtest(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	return h.svc.ResetRegtest(ctx, &req, RegtestServiceResetRegtestServerStream{stream: stream})
+}
+
+func (h regtestServiceHandler) getBtcGuest(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BtcGuestRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetBtcGuest(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h regtestServiceHandler) startBtcGuest(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BtcGuestRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StartBtcGuest(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h regtestServiceHandler) mineBtcGuest(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BtcGuestRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.MineBtcGuest(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h regtestServiceHandler) reorgBtcGuest(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.BtcGuestRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReorgBtcGuest(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

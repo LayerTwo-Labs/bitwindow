@@ -276,3 +276,10 @@ func TestStartTargetOnlyParksOnceForTwoStarts(t *testing.T) {
 		assert.NoDirExists(t, filepath.Join(datadir, db+".network-version-0.19.0.1"), "a fresh database must stay")
 	}
 }
+
+func TestRefusesOldDBParksCoinShift(t *testing.T) {
+	coinshift := fmt.Errorf("coinshift exited with code 1: Error: Incompatible DB version (0.19.2). Please clear the DB (`%s`) and re-sync",
+		"/home/u/.local/share/coinshift/data.mdb")
+	assert.True(t, refusesOldDB(BinaryConfig{Name: "coinshift"}, coinshift))
+	assert.False(t, refusesOldDB(BinaryConfig{Name: "thunder"}, coinshift))
+}

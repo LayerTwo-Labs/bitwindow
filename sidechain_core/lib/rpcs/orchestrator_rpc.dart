@@ -445,4 +445,15 @@ class OrchestratorRPC {
 
   /// Deletes the regtest chain and starts Core and the enforcer at block 0. Streams one event per step.
   Stream<ResetRegtestResponse> resetRegtest() => _regtest.resetRegtest(ResetRegtestRequest());
+
+  /// The BTC guest; configured is false when this install has none.
+  Future<BtcGuestStatus> getBtcGuest() => _regtest.getBtcGuest(BtcGuestRequest());
+
+  Future<BtcGuestStatus> startBtcGuest() => _regtest.startBtcGuest(BtcGuestRequest());
+
+  Future<BtcGuestStatus> mineBtcGuest(int blocks) => _regtest.mineBtcGuest(BtcGuestRequest(blocks: blocks));
+
+  /// Replaces the last [depth] guest blocks with [blocks] new ones.
+  Future<BtcGuestStatus> reorgBtcGuest(int depth, int blocks) =>
+      _regtest.reorgBtcGuest(BtcGuestRequest(depth: depth, blocks: blocks));
 }

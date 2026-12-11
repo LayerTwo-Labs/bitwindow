@@ -5,66 +5,6 @@
     "version": ""
   },
   "paths": {
-    "accept_swap": {
-      "post": {
-        "description": "Reserve an open swap for a claimer, before paying on L1.\n\nThis is what entitles an address to the escrow: the reservation is\nrecorded on-chain, so every node agrees who may claim. Reserve *first*,\nthen pay on L1 — a reservation taken after the L1 payment can be\nfront-run by anyone watching.\n\n`l2_claimer_address` defaults to an address of this wallet. The\nreservation lapses after the parent chain's acceptance window if the\nswap is not claimed.",
-        "operationId": "accept_swap",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "fee_sats": {
-                    "oneOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "type": "integer",
-                        "format": "u-int64",
-                        "minimum": 0
-                      }
-                    ]
-                  },
-                  "l2_claimer_address": {
-                    "oneOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "type": "string"
-                      }
-                    ]
-                  },
-                  "swap_id": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "format": "u-int8",
-                      "minimum": 0
-                    },
-                    "description": "32-byte swap identifier"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "balance": {
       "post": {
         "description": "Get balance in sats",
@@ -99,21 +39,16 @@
         }
       }
     },
-    "cancel_swap": {
+    "btc_header": {
       "post": {
-        "description": "Cancel a swap (unlock outputs and mark as cancelled).\nOnly allowed for Pending swaps (before L1 transaction is detected).",
-        "operationId": "cancel_swap",
+        "description": "Get the BTC header at `hash`, on any branch",
+        "operationId": "btc_header",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "type": "array",
-                "items": {
-                  "type": "integer",
-                  "format": "u-int8",
-                  "minimum": 0
-                },
-                "description": "32-byte swap identifier"
+                "type": "string",
+                "description": "A BTC (guest chain) block hash. Never an ECX hash."
               }
             }
           }
@@ -124,7 +59,90 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "default": null
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "description": "A BTC header in CoinShift's L2 state",
+                      "required": [
+                        "height",
+                        "hash",
+                        "prev_hash",
+                        "version",
+                        "merkle_root",
+                        "time",
+                        "bits",
+                        "nonce",
+                        "chainwork",
+                        "median_time_past",
+                        "in_best_chain",
+                        "raw"
+                      ],
+                      "properties": {
+                        "arrived_l2_height": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "format": "u-int32",
+                          "description": "L2 height of the block that added it; null for the anchor",
+                          "minimum": 0
+                        },
+                        "bits": {
+                          "type": "string",
+                          "description": "8 lowercase hex chars"
+                        },
+                        "chainwork": {
+                          "type": "string",
+                          "description": "64 lowercase hex chars, big-endian, as in Core"
+                        },
+                        "hash": {
+                          "$ref": "#/components/schemas/BtcBlockHash"
+                        },
+                        "height": {
+                          "type": "integer",
+                          "format": "u-int32",
+                          "minimum": 0
+                        },
+                        "in_best_chain": {
+                          "type": "boolean"
+                        },
+                        "median_time_past": {
+                          "type": "integer",
+                          "format": "u-int32",
+                          "description": "Median time past, including this header",
+                          "minimum": 0
+                        },
+                        "merkle_root": {
+                          "type": "string",
+                          "description": "Core display byte order"
+                        },
+                        "nonce": {
+                          "type": "integer",
+                          "format": "u-int32",
+                          "minimum": 0
+                        },
+                        "prev_hash": {
+                          "$ref": "#/components/schemas/BtcBlockHash"
+                        },
+                        "raw": {
+                          "type": "string",
+                          "description": "The 80-byte header as hex"
+                        },
+                        "time": {
+                          "type": "integer",
+                          "format": "u-int32",
+                          "minimum": 0
+                        },
+                        "version": {
+                          "type": "integer",
+                          "format": "int32"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -132,34 +150,119 @@
         }
       }
     },
-    "claim_swap": {
+    "btc_header_tip": {
       "post": {
-        "description": "Claim a swap (after L1 transaction has required confirmations)\nFor open swaps, l2_claimer_address is required (the claimer's L2 address)",
-        "operationId": "claim_swap",
+        "description": "Get the BTC header tip",
+        "operationId": "btc_header_tip",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "A BTC header in CoinShift's L2 state",
+                  "required": [
+                    "height",
+                    "hash",
+                    "prev_hash",
+                    "version",
+                    "merkle_root",
+                    "time",
+                    "bits",
+                    "nonce",
+                    "chainwork",
+                    "median_time_past",
+                    "in_best_chain",
+                    "raw"
+                  ],
+                  "properties": {
+                    "arrived_l2_height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "u-int32",
+                      "description": "L2 height of the block that added it; null for the anchor",
+                      "minimum": 0
+                    },
+                    "bits": {
+                      "type": "string",
+                      "description": "8 lowercase hex chars"
+                    },
+                    "chainwork": {
+                      "type": "string",
+                      "description": "64 lowercase hex chars, big-endian, as in Core"
+                    },
+                    "hash": {
+                      "$ref": "#/components/schemas/BtcBlockHash"
+                    },
+                    "height": {
+                      "type": "integer",
+                      "format": "u-int32",
+                      "minimum": 0
+                    },
+                    "in_best_chain": {
+                      "type": "boolean"
+                    },
+                    "median_time_past": {
+                      "type": "integer",
+                      "format": "u-int32",
+                      "description": "Median time past, including this header",
+                      "minimum": 0
+                    },
+                    "merkle_root": {
+                      "type": "string",
+                      "description": "Core display byte order"
+                    },
+                    "nonce": {
+                      "type": "integer",
+                      "format": "u-int32",
+                      "minimum": 0
+                    },
+                    "prev_hash": {
+                      "$ref": "#/components/schemas/BtcBlockHash"
+                    },
+                    "raw": {
+                      "type": "string",
+                      "description": "The 80-byte header as hex"
+                    },
+                    "time": {
+                      "type": "integer",
+                      "format": "u-int32",
+                      "minimum": 0
+                    },
+                    "version": {
+                      "type": "integer",
+                      "format": "int32"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "btc_headers": {
+      "post": {
+        "description": "Get best-chain BTC headers from `start_height`, ascending.\n`max_count` is clamped to 2016.",
+        "operationId": "btc_headers",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
-                  "l2_claimer_address": {
-                    "oneOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "type": "string"
-                      }
-                    ]
+                  "max_count": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "minimum": 0
                   },
-                  "swap_id": {
-                    "type": "array",
-                    "items": {
-                      "type": "integer",
-                      "format": "u-int8",
-                      "minimum": 0
-                    },
-                    "description": "32-byte swap identifier"
+                  "start_height": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "minimum": 0
                   }
                 }
               }
@@ -172,7 +275,86 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "string"
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "description": "A BTC header in CoinShift's L2 state",
+                    "required": [
+                      "height",
+                      "hash",
+                      "prev_hash",
+                      "version",
+                      "merkle_root",
+                      "time",
+                      "bits",
+                      "nonce",
+                      "chainwork",
+                      "median_time_past",
+                      "in_best_chain",
+                      "raw"
+                    ],
+                    "properties": {
+                      "arrived_l2_height": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "format": "u-int32",
+                        "description": "L2 height of the block that added it; null for the anchor",
+                        "minimum": 0
+                      },
+                      "bits": {
+                        "type": "string",
+                        "description": "8 lowercase hex chars"
+                      },
+                      "chainwork": {
+                        "type": "string",
+                        "description": "64 lowercase hex chars, big-endian, as in Core"
+                      },
+                      "hash": {
+                        "$ref": "#/components/schemas/BtcBlockHash"
+                      },
+                      "height": {
+                        "type": "integer",
+                        "format": "u-int32",
+                        "minimum": 0
+                      },
+                      "in_best_chain": {
+                        "type": "boolean"
+                      },
+                      "median_time_past": {
+                        "type": "integer",
+                        "format": "u-int32",
+                        "description": "Median time past, including this header",
+                        "minimum": 0
+                      },
+                      "merkle_root": {
+                        "type": "string",
+                        "description": "Core display byte order"
+                      },
+                      "nonce": {
+                        "type": "integer",
+                        "format": "u-int32",
+                        "minimum": 0
+                      },
+                      "prev_hash": {
+                        "$ref": "#/components/schemas/BtcBlockHash"
+                      },
+                      "raw": {
+                        "type": "string",
+                        "description": "The 80-byte header as hex"
+                      },
+                      "time": {
+                        "type": "integer",
+                        "format": "u-int32",
+                        "minimum": 0
+                      },
+                      "version": {
+                        "type": "integer",
+                        "format": "int32"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -182,7 +364,7 @@
     },
     "connect_block": {
       "post": {
-        "description": "Connect a block for which a BMM request was included in the specified\nmainchain block. Returns `true` if it was accepted as the new tip.",
+        "description": "Connect a block template for which a BMM request was included in the\nspecified mainchain block. Returns `true` if it was accepted as the new\ntip.",
         "operationId": "connect_block",
         "requestBody": {
           "content": {
@@ -296,66 +478,28 @@
         }
       }
     },
-    "create_swap": {
+    "create_transfer": {
       "post": {
-        "description": "Create a swap (L2 → L1)\nIf l2_recipient is None, creates an open swap (anyone can fill it)",
-        "operationId": "create_swap",
+        "description": "Create a tx that transfers funds to the specified address",
+        "operationId": "create_transfer",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
+                  "dest": {
+                    "type": "string"
+                  },
                   "fee_sats": {
                     "type": "integer",
                     "format": "u-int64",
                     "minimum": 0
                   },
-                  "l1_amount_sats": {
+                  "value_sats": {
                     "type": "integer",
                     "format": "u-int64",
                     "minimum": 0
-                  },
-                  "l1_recipient_address": {
-                    "type": "string"
-                  },
-                  "l2_amount_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
-                  },
-                  "l2_recipient": {
-                    "oneOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "type": "string"
-                      }
-                    ]
-                  },
-                  "parent_chain": {
-                    "type": "string",
-                    "description": "Parent chain type for swaps\nNote: This can be different from the sidechain's mainchain network.\nFor example, sidechain may be on Regtest, but swaps can target Signet, Mainnet, etc.",
-                    "enum": [
-                      "BTC",
-                      "BCH",
-                      "LTC",
-                      "Signet",
-                      "Regtest"
-                    ]
-                  },
-                  "required_confirmations": {
-                    "oneOf": [
-                      {
-                        "type": "null"
-                      },
-                      {
-                        "type": "integer",
-                        "format": "u-int32",
-                        "minimum": 0
-                      }
-                    ]
                   }
                 }
               }
@@ -368,21 +512,100 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "0": {
-                      "type": "array",
-                      "items": {
-                        "type": "integer",
-                        "format": "u-int8",
-                        "minimum": 0
-                      },
-                      "description": "32-byte swap identifier"
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "create_transfer_many": {
+      "post": {
+        "description": "Create a tx that transfers funds to each address in `dests`,\nwhich maps an address to a value in sats.",
+        "operationId": "create_transfer_many",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dests": {
+                    "type": "object",
+                    "description": "Destinations of a transfer. Each address takes a value in sats.",
+                    "additionalProperties": {
+                      "type": "integer",
+                      "format": "u-int64",
+                      "minimum": 0
                     },
-                    "1": {
+                    "propertyNames": {
                       "type": "string"
                     }
+                  },
+                  "fee_sats": {
+                    "type": "integer",
+                    "format": "u-int64",
+                    "minimum": 0
                   }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "create_withdrawal": {
+      "post": {
+        "description": "Creates a tx that initiates a withdrawal to the specified mainchain\naddress",
+        "operationId": "create_withdrawal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount_sats": {
+                    "type": "integer",
+                    "format": "u-int64",
+                    "minimum": 0
+                  },
+                  "fee_sats": {
+                    "type": "integer",
+                    "format": "u-int64",
+                    "minimum": 0
+                  },
+                  "mainchain_address": {
+                    "type": "string"
+                  },
+                  "mainchain_fee_sats": {
+                    "type": "integer",
+                    "format": "u-int64",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -464,7 +687,7 @@
     },
     "get_best_mainchain_block_hash": {
       "post": {
-        "description": "Get the best mainchain block hash known by Coinshift",
+        "description": "Get the best mainchain block hash known by CoinShift",
         "operationId": "get_best_mainchain_block_hash",
         "responses": {
           "200": {
@@ -489,7 +712,7 @@
     },
     "get_best_sidechain_block_hash": {
       "post": {
-        "description": "Get the best sidechain block hash known by Coinshift",
+        "description": "Get the best sidechain block hash known by CoinShift",
         "operationId": "get_best_sidechain_block_hash",
         "responses": {
           "200": {
@@ -520,7 +743,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "string"
+                "type": "object",
+                "properties": {
+                  "block_hash": {
+                    "type": "string"
+                  },
+                  "verbose": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  }
+                }
               }
             }
           }
@@ -536,19 +774,14 @@
                       "type": "null"
                     },
                     {
-                      "type": "object",
-                      "required": [
-                        "header",
-                        "body"
-                      ],
-                      "properties": {
-                        "body": {
-                          "$ref": "#/components/schemas/Body"
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/Block"
                         },
-                        "header": {
-                          "$ref": "#/components/schemas/Header"
+                        {
+                          "$ref": "#/components/schemas/BlockVerbose"
                         }
-                      }
+                      ]
                     }
                   ]
                 }
@@ -560,7 +793,7 @@
     },
     "get_block_hash": {
       "post": {
-        "description": "Get the block hash at the specified height in the current chain,\nif it exists",
+        "description": "Get the block hash at the specified height in the active chain,\nif it exists",
         "operationId": "get_block_hash",
         "requestBody": {
           "content": {
@@ -587,62 +820,6 @@
                       "type": "string"
                     }
                   ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "get_block_index": {
-      "post": {
-        "description": "Get the transaction ids, sizes and encodings of a block, with the\nmainchain deposits and withdrawal bundle spends it applied",
-        "operationId": "get_block_index",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "string"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Everything about a block that its body does not carry",
-                  "required": [
-                    "txs",
-                    "deposits",
-                    "bundle_spends"
-                  ],
-                  "properties": {
-                    "bundle_spends": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/BlockIndexSpend"
-                      },
-                      "description": "Outputs that a withdrawal bundle removed"
-                    },
-                    "deposits": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/BlockIndexDeposit"
-                      },
-                      "description": "Outputs that mainchain deposits created"
-                    },
-                    "txs": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/BlockIndexTx"
-                      },
-                      "description": "Transactions in body order"
-                    }
-                  }
                 }
               }
             }
@@ -734,21 +911,61 @@
         }
       }
     },
-    "get_swap_status": {
+    "get_stxos": {
       "post": {
-        "description": "Get swap status",
-        "operationId": "get_swap_status",
+        "description": "Get stxos for addresses",
+        "operationId": "get_stxos",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "type": "array",
                 "items": {
-                  "type": "integer",
-                  "format": "u-int8",
-                  "minimum": 0
+                  "type": "string"
                 },
-                "description": "32-byte swap identifier"
+                "uniqueItems": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "outpoint",
+                      "output"
+                    ],
+                    "properties": {
+                      "outpoint": {
+                        "$ref": "#/components/schemas/OutPoint"
+                      },
+                      "output": {
+                        "$ref": "#/components/schemas/SpentOutput"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "get_transaction": {
+      "post": {
+        "description": "Get transaction by txid",
+        "operationId": "get_transaction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string"
               }
             }
           }
@@ -765,129 +982,73 @@
                     },
                     {
                       "type": "object",
-                      "description": "Swap data structure",
                       "required": [
-                        "id",
-                        "direction",
-                        "parent_chain",
-                        "l1_txid",
-                        "required_confirmations",
-                        "state",
-                        "l2_amount",
-                        "l1_recipient_address",
-                        "l1_amount",
-                        "created_at_height"
+                        "tx"
                       ],
                       "properties": {
-                        "created_at_height": {
-                          "type": "integer",
-                          "format": "u-int32",
-                          "minimum": 0
-                        },
-                        "direction": {
-                          "$ref": "#/components/schemas/SwapDirection"
-                        },
-                        "expires_at_height": {
-                          "type": [
-                            "integer",
-                            "null"
-                          ],
-                          "format": "u-int32",
-                          "minimum": 0
-                        },
-                        "id": {
-                          "$ref": "#/components/schemas/SwapId"
-                        },
-                        "l1_amount": {
-                          "type": "integer",
-                          "format": "u-int64",
-                          "minimum": 0
-                        },
-                        "l1_claimer_address": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "description": "Address of the person who sent the L1 transaction (the claimer)\nSet when L1 transaction is detected"
-                        },
-                        "l1_recipient_address": {
-                          "type": "string"
-                        },
-                        "l1_txid": {
-                          "$ref": "#/components/schemas/SwapTxId"
-                        },
-                        "l1_txid_validated_at_block_hash": {
+                        "block_hash": {
                           "oneOf": [
                             {
                               "type": "null"
                             },
                             {
                               "$ref": "#/components/schemas/BlockHash",
-                              "description": "Sidechain block hash where L1 txid was validated via parent chain RPC"
+                              "description": "Block hash, if in the active chain"
                             }
                           ]
                         },
-                        "l1_txid_validated_at_height": {
-                          "type": [
-                            "integer",
-                            "null"
-                          ],
-                          "format": "u-int32",
-                          "description": "Sidechain block height where L1 txid was validated via parent chain RPC",
-                          "minimum": 0
-                        },
-                        "l2_amount": {
-                          "type": "integer",
-                          "format": "u-int64",
-                          "minimum": 0
-                        },
-                        "l2_claimer_address": {
-                          "oneOf": [
-                            {
-                              "type": "null"
-                            },
-                            {
-                              "$ref": "#/components/schemas/Address",
-                              "description": "L2 address that the filler (Bob) declared when providing L1 tx details.\nFor open swaps, the claim is only valid if it pays this address."
-                            }
-                          ]
-                        },
-                        "l2_creator_address": {
-                          "oneOf": [
-                            {
-                              "type": "null"
-                            },
-                            {
-                              "$ref": "#/components/schemas/Address",
-                              "description": "L2 address that created the swap (first input of SwapCreate). Used to restrict cancel/delete to creator."
-                            }
-                          ]
-                        },
-                        "l2_recipient": {
-                          "oneOf": [
-                            {
-                              "type": "null"
-                            },
-                            {
-                              "$ref": "#/components/schemas/Address",
-                              "description": "L2 recipient address. None means open swap (anyone can fill)"
-                            }
-                          ]
-                        },
-                        "parent_chain": {
-                          "$ref": "#/components/schemas/ParentChainType"
-                        },
-                        "required_confirmations": {
-                          "type": "integer",
-                          "format": "u-int32",
-                          "minimum": 0
-                        },
-                        "state": {
-                          "$ref": "#/components/schemas/SwapState"
+                        "tx": {
+                          "$ref": "#/components/schemas/Transaction"
                         }
                       }
                     }
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "get_utxos": {
+      "post": {
+        "description": "Get utxos for addresses",
+        "operationId": "get_utxos",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "uniqueItems": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "outpoint",
+                      "output"
+                    ],
+                    "properties": {
+                      "outpoint": {
+                        "$ref": "#/components/schemas/OutPoint"
+                      },
+                      "output": {
+                        "$ref": "#/components/schemas/Output"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -949,6 +1110,52 @@
         }
       }
     },
+    "get_withdrawal_bundle": {
+      "post": {
+        "description": "Get withdrawal bundle by M6id",
+        "operationId": "get_withdrawal_bundle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "info",
+                        "status"
+                      ],
+                      "properties": {
+                        "info": {
+                          "$ref": "#/components/schemas/WithdrawalBundleInfo"
+                        },
+                        "status": {
+                          "$ref": "#/components/schemas/WithdrawalBundleStatus"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "getblockcount": {
       "post": {
         "description": "Get the current block count",
@@ -971,7 +1178,7 @@
     },
     "invalidate_block": {
       "post": {
-        "description": "Invalidate a block, potentially re-orging to a valid ancestor of the\ncurrent tip.",
+        "description": "Invalidate a block, potentially re-orging to a valid ancestor of\nthe current tip.",
         "operationId": "invalidate_block",
         "requestBody": {
           "content": {
@@ -1023,53 +1230,6 @@
         }
       }
     },
-    "list_mempool": {
-      "post": {
-        "description": "List the transactions the mempool holds, in no particular order.",
-        "operationId": "list_mempool",
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "description": "One transaction the mempool holds",
-                    "required": [
-                      "txid",
-                      "size",
-                      "raw",
-                      "tx"
-                    ],
-                    "properties": {
-                      "raw": {
-                        "type": "string",
-                        "description": "Borsh encoding, as hex"
-                      },
-                      "size": {
-                        "type": "integer",
-                        "format": "u-int64",
-                        "description": "Canonical size in bytes",
-                        "minimum": 0
-                      },
-                      "tx": {
-                        "$ref": "#/components/schemas/Transaction"
-                      },
-                      "txid": {
-                        "$ref": "#/components/schemas/Txid",
-                        "description": "Blake3 over the canonical encoding"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "list_peers": {
       "post": {
         "description": "List peers",
@@ -1083,6 +1243,7 @@
                   "type": "array",
                   "items": {
                     "type": "object",
+                    "description": "RPC output representation for peer + state",
                     "required": [
                       "address",
                       "status"
@@ -1093,299 +1254,6 @@
                       },
                       "status": {
                         "$ref": "#/components/schemas/PeerConnectionStatus"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "list_swaps": {
-      "post": {
-        "description": "List all swaps",
-        "operationId": "list_swaps",
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "description": "Swap data structure",
-                    "required": [
-                      "id",
-                      "direction",
-                      "parent_chain",
-                      "l1_txid",
-                      "required_confirmations",
-                      "state",
-                      "l2_amount",
-                      "l1_recipient_address",
-                      "l1_amount",
-                      "created_at_height"
-                    ],
-                    "properties": {
-                      "created_at_height": {
-                        "type": "integer",
-                        "format": "u-int32",
-                        "minimum": 0
-                      },
-                      "direction": {
-                        "$ref": "#/components/schemas/SwapDirection"
-                      },
-                      "expires_at_height": {
-                        "type": [
-                          "integer",
-                          "null"
-                        ],
-                        "format": "u-int32",
-                        "minimum": 0
-                      },
-                      "id": {
-                        "$ref": "#/components/schemas/SwapId"
-                      },
-                      "l1_amount": {
-                        "type": "integer",
-                        "format": "u-int64",
-                        "minimum": 0
-                      },
-                      "l1_claimer_address": {
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "description": "Address of the person who sent the L1 transaction (the claimer)\nSet when L1 transaction is detected"
-                      },
-                      "l1_recipient_address": {
-                        "type": "string"
-                      },
-                      "l1_txid": {
-                        "$ref": "#/components/schemas/SwapTxId"
-                      },
-                      "l1_txid_validated_at_block_hash": {
-                        "oneOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "$ref": "#/components/schemas/BlockHash",
-                            "description": "Sidechain block hash where L1 txid was validated via parent chain RPC"
-                          }
-                        ]
-                      },
-                      "l1_txid_validated_at_height": {
-                        "type": [
-                          "integer",
-                          "null"
-                        ],
-                        "format": "u-int32",
-                        "description": "Sidechain block height where L1 txid was validated via parent chain RPC",
-                        "minimum": 0
-                      },
-                      "l2_amount": {
-                        "type": "integer",
-                        "format": "u-int64",
-                        "minimum": 0
-                      },
-                      "l2_claimer_address": {
-                        "oneOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "$ref": "#/components/schemas/Address",
-                            "description": "L2 address that the filler (Bob) declared when providing L1 tx details.\nFor open swaps, the claim is only valid if it pays this address."
-                          }
-                        ]
-                      },
-                      "l2_creator_address": {
-                        "oneOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "$ref": "#/components/schemas/Address",
-                            "description": "L2 address that created the swap (first input of SwapCreate). Used to restrict cancel/delete to creator."
-                          }
-                        ]
-                      },
-                      "l2_recipient": {
-                        "oneOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "$ref": "#/components/schemas/Address",
-                            "description": "L2 recipient address. None means open swap (anyone can fill)"
-                          }
-                        ]
-                      },
-                      "parent_chain": {
-                        "$ref": "#/components/schemas/ParentChainType"
-                      },
-                      "required_confirmations": {
-                        "type": "integer",
-                        "format": "u-int32",
-                        "minimum": 0
-                      },
-                      "state": {
-                        "$ref": "#/components/schemas/SwapState"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "list_swaps_by_recipient": {
-      "post": {
-        "description": "List swaps for a specific recipient",
-        "operationId": "list_swaps_by_recipient",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "string"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "description": "Swap data structure",
-                    "required": [
-                      "id",
-                      "direction",
-                      "parent_chain",
-                      "l1_txid",
-                      "required_confirmations",
-                      "state",
-                      "l2_amount",
-                      "l1_recipient_address",
-                      "l1_amount",
-                      "created_at_height"
-                    ],
-                    "properties": {
-                      "created_at_height": {
-                        "type": "integer",
-                        "format": "u-int32",
-                        "minimum": 0
-                      },
-                      "direction": {
-                        "$ref": "#/components/schemas/SwapDirection"
-                      },
-                      "expires_at_height": {
-                        "type": [
-                          "integer",
-                          "null"
-                        ],
-                        "format": "u-int32",
-                        "minimum": 0
-                      },
-                      "id": {
-                        "$ref": "#/components/schemas/SwapId"
-                      },
-                      "l1_amount": {
-                        "type": "integer",
-                        "format": "u-int64",
-                        "minimum": 0
-                      },
-                      "l1_claimer_address": {
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "description": "Address of the person who sent the L1 transaction (the claimer)\nSet when L1 transaction is detected"
-                      },
-                      "l1_recipient_address": {
-                        "type": "string"
-                      },
-                      "l1_txid": {
-                        "$ref": "#/components/schemas/SwapTxId"
-                      },
-                      "l1_txid_validated_at_block_hash": {
-                        "oneOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "$ref": "#/components/schemas/BlockHash",
-                            "description": "Sidechain block hash where L1 txid was validated via parent chain RPC"
-                          }
-                        ]
-                      },
-                      "l1_txid_validated_at_height": {
-                        "type": [
-                          "integer",
-                          "null"
-                        ],
-                        "format": "u-int32",
-                        "description": "Sidechain block height where L1 txid was validated via parent chain RPC",
-                        "minimum": 0
-                      },
-                      "l2_amount": {
-                        "type": "integer",
-                        "format": "u-int64",
-                        "minimum": 0
-                      },
-                      "l2_claimer_address": {
-                        "oneOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "$ref": "#/components/schemas/Address",
-                            "description": "L2 address that the filler (Bob) declared when providing L1 tx details.\nFor open swaps, the claim is only valid if it pays this address."
-                          }
-                        ]
-                      },
-                      "l2_creator_address": {
-                        "oneOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "$ref": "#/components/schemas/Address",
-                            "description": "L2 address that created the swap (first input of SwapCreate). Used to restrict cancel/delete to creator."
-                          }
-                        ]
-                      },
-                      "l2_recipient": {
-                        "oneOf": [
-                          {
-                            "type": "null"
-                          },
-                          {
-                            "$ref": "#/components/schemas/Address",
-                            "description": "L2 recipient address. None means open swap (anyone can fill)"
-                          }
-                        ]
-                      },
-                      "parent_chain": {
-                        "$ref": "#/components/schemas/ParentChainType"
-                      },
-                      "required_confirmations": {
-                        "type": "integer",
-                        "format": "u-int32",
-                        "minimum": 0
-                      },
-                      "state": {
-                        "$ref": "#/components/schemas/SwapState"
                       }
                     }
                   }
@@ -1420,52 +1288,6 @@
                       "output": {
                         "$ref": "#/components/schemas/Output"
                       }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "mainchain_sync_progress": {
-      "post": {
-        "description": "Get the progress of the startup sync with the mainchain",
-        "operationId": "mainchain_sync_progress",
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "description": "Progress of the startup sync with the mainchain",
-                  "required": [
-                    "phase",
-                    "done",
-                    "total",
-                    "tip_height"
-                  ],
-                  "properties": {
-                    "done": {
-                      "type": "integer",
-                      "format": "u-int32",
-                      "minimum": 0
-                    },
-                    "phase": {
-                      "$ref": "#/components/schemas/MainchainSyncPhase"
-                    },
-                    "tip_height": {
-                      "type": "integer",
-                      "format": "u-int32",
-                      "description": "Height of the mainchain tip that the sync moves to",
-                      "minimum": 0
-                    },
-                    "total": {
-                      "type": "integer",
-                      "format": "u-int32",
-                      "minimum": 0
                     }
                   }
                 }
@@ -1592,12 +1414,12 @@
                                       "Coinbase": {
                                         "type": "object",
                                         "required": [
-                                          "merkle_root",
+                                          "txid",
                                           "vout"
                                         ],
                                         "properties": {
-                                          "merkle_root": {
-                                            "$ref": "#/components/schemas/MerkleRoot"
+                                          "txid": {
+                                            "$ref": "#/components/schemas/CoinbaseTxid"
                                           },
                                           "vout": {
                                             "type": "integer",
@@ -1618,6 +1440,42 @@
                                         "$ref": "#/components/schemas/bitcoin.OutPoint"
                                       }
                                     }
+                                  },
+                                  {
+                                    "type": "object",
+                                    "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                                    "required": [
+                                      "UnsuccessfulWithdrawal"
+                                    ],
+                                    "properties": {
+                                      "UnsuccessfulWithdrawal": {
+                                        "type": "object",
+                                        "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                                        "required": [
+                                          "m6id",
+                                          "height",
+                                          "vout"
+                                        ],
+                                        "properties": {
+                                          "height": {
+                                            "type": "integer",
+                                            "format": "u-int32",
+                                            "description": "Sidechain block height at which the outputs were recreated",
+                                            "minimum": 0
+                                          },
+                                          "m6id": {
+                                            "$ref": "#/components/schemas/M6id",
+                                            "description": "M6ID of the unsuccessful withdrawal bundle"
+                                          },
+                                          "vout": {
+                                            "type": "integer",
+                                            "format": "u-int32",
+                                            "description": "Index of the spent output within the bundle's spend_utxos",
+                                            "minimum": 0
+                                          }
+                                        }
+                                      }
+                                    }
                                   }
                                 ]
                               },
@@ -1632,7 +1490,7 @@
                                     "$ref": "#/components/schemas/Address"
                                   },
                                   "content": {
-                                    "$ref": "OutputContent"
+                                    "$ref": "#/components/schemas/OutputContent"
                                   }
                                 }
                               }
@@ -1652,19 +1510,119 @@
         }
       }
     },
-    "reconstruct_swaps": {
+    "relay_btc_headers": {
       "post": {
-        "description": "Reconstruct all swaps from the blockchain\nThis is useful for recovering from database corruption or verifying swap integrity\nReturns the number of swaps reconstructed",
-        "operationId": "reconstruct_swaps",
+        "description": "Pull new BTC headers from the configured BTC node and submit them",
+        "operationId": "relay_btc_headers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fee_sats": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
+                      }
+                    ]
+                  },
+                  "max_headers": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "integer",
+                        "format": "u-int32",
+                        "minimum": 0
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "integer",
-                  "format": "u-int32",
-                  "minimum": 0
+                  "type": "object",
+                  "description": "What `relay_btc_headers` did",
+                  "required": [
+                    "count",
+                    "source_tip_height",
+                    "source_tip_hash"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "format": "u-int32",
+                      "description": "Headers in the new tx",
+                      "minimum": 0
+                    },
+                    "first_height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "u-int32",
+                      "minimum": 0
+                    },
+                    "last_height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "u-int32",
+                      "minimum": 0
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Why nothing was sent although the source is ahead"
+                    },
+                    "pending_txid": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Txid",
+                          "description": "This wallet's still-valid header tx already in the mempool"
+                        }
+                      ]
+                    },
+                    "source_tip_hash": {
+                      "$ref": "#/components/schemas/BtcBlockHash"
+                    },
+                    "source_tip_height": {
+                      "type": "integer",
+                      "format": "u-int32",
+                      "minimum": 0
+                    },
+                    "txid": {
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Txid",
+                          "description": "The new tx, null if nothing was sent"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -1746,6 +1704,202 @@
         }
       }
     },
+    "sign_transaction": {
+      "post": {
+        "description": "Sign a transaction, and optionally broadcast it.",
+        "operationId": "sign_transaction",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "broadcast": {
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  },
+                  "transaction": {
+                    "type": "object",
+                    "required": [
+                      "inputs",
+                      "proof",
+                      "outputs"
+                    ],
+                    "properties": {
+                      "data": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "$ref": "#/components/schemas/TxData",
+                            "description": "BTC headers and, later, swap actions. None for a plain transfer."
+                          }
+                        ]
+                      },
+                      "inputs": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": false,
+                          "prefixItems": [
+                            {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "required": [
+                                    "Regular"
+                                  ],
+                                  "properties": {
+                                    "Regular": {
+                                      "type": "object",
+                                      "required": [
+                                        "txid",
+                                        "vout"
+                                      ],
+                                      "properties": {
+                                        "txid": {
+                                          "$ref": "#/components/schemas/Txid"
+                                        },
+                                        "vout": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "minimum": 0
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "object",
+                                  "required": [
+                                    "Coinbase"
+                                  ],
+                                  "properties": {
+                                    "Coinbase": {
+                                      "type": "object",
+                                      "required": [
+                                        "txid",
+                                        "vout"
+                                      ],
+                                      "properties": {
+                                        "txid": {
+                                          "$ref": "#/components/schemas/CoinbaseTxid"
+                                        },
+                                        "vout": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "minimum": 0
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "object",
+                                  "required": [
+                                    "Deposit"
+                                  ],
+                                  "properties": {
+                                    "Deposit": {
+                                      "$ref": "#/components/schemas/bitcoin.OutPoint"
+                                    }
+                                  }
+                                },
+                                {
+                                  "type": "object",
+                                  "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                                  "required": [
+                                    "UnsuccessfulWithdrawal"
+                                  ],
+                                  "properties": {
+                                    "UnsuccessfulWithdrawal": {
+                                      "type": "object",
+                                      "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                                      "required": [
+                                        "m6id",
+                                        "height",
+                                        "vout"
+                                      ],
+                                      "properties": {
+                                        "height": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "description": "Sidechain block height at which the outputs were recreated",
+                                          "minimum": 0
+                                        },
+                                        "m6id": {
+                                          "$ref": "#/components/schemas/M6id",
+                                          "description": "M6ID of the unsuccessful withdrawal bundle"
+                                        },
+                                        "vout": {
+                                          "type": "integer",
+                                          "format": "u-int32",
+                                          "description": "Index of the spent output within the bundle's spend_utxos",
+                                          "minimum": 0
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "outputs": {
+                        "$ref": "#/components/schemas/Outputs"
+                      },
+                      "proof": {
+                        "$ref": "#/components/schemas/utreexo.Proof",
+                        "description": "Utreexo proof for inputs"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "transaction",
+                    "authorizations"
+                  ],
+                  "properties": {
+                    "authorizations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Authorization"
+                      },
+                      "description": "Authorizations are called witnesses in Bitcoin."
+                    },
+                    "transaction": {
+                      "$ref": "#/components/schemas/Transaction"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "stop": {
       "post": {
         "description": "Stop the node",
@@ -1753,130 +1907,34 @@
         "responses": {}
       }
     },
-    "transfer": {
+    "submit_btc_headers": {
       "post": {
-        "description": "Transfer funds to the specified address",
-        "operationId": "transfer",
+        "description": "Submit contiguous BTC headers (80-byte hex each) in a new tx",
+        "operationId": "submit_btc_headers",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
-                  "dest": {
-                    "type": "string"
-                  },
                   "fee_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
-                  },
-                  "value_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "transfer_many": {
-      "post": {
-        "description": "Transfer funds to each address in `dests`, which maps an address to a\nvalue in sats",
-        "operationId": "transfer_many",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "dests": {
-                    "type": "object",
-                    "description": "Destinations of a transfer. Each address takes a value in sats.\nA repeated address is an error.",
-                    "additionalProperties": {
-                      "type": "integer",
-                      "format": "u-int64",
-                      "minimum": 0
-                    },
-                    "propertyNames": {
-                      "type": "string"
-                    }
-                  },
-                  "fee_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "update_swap_l1_txid": {
-      "post": {
-        "description": "Update swap L1 transaction ID (called when L1 transaction is detected).\nFor open swaps, pass l2_claimer_address so the claim is only valid for that address.",
-        "operationId": "update_swap_l1_txid",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "confirmations": {
-                    "type": "integer",
-                    "format": "u-int32",
-                    "minimum": 0
-                  },
-                  "l1_txid_hex": {
-                    "type": "string"
-                  },
-                  "l2_claimer_address": {
                     "oneOf": [
                       {
                         "type": "null"
                       },
                       {
-                        "type": "string"
+                        "type": "integer",
+                        "format": "u-int64",
+                        "minimum": 0
                       }
                     ]
                   },
-                  "swap_id": {
+                  "headers": {
                     "type": "array",
                     "items": {
-                      "type": "integer",
-                      "format": "u-int8",
-                      "minimum": 0
-                    },
-                    "description": "32-byte swap identifier"
+                      "type": "string",
+                      "description": "An 80-byte BTC block header. Borsh is the 80 consensus bytes; serde is hex\nin human-readable formats and a fixed 80-byte tuple otherwise."
+                    }
                   }
                 }
               }
@@ -1889,7 +1947,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "default": null
+                  "type": "string"
                 }
               }
             }
@@ -1897,33 +1955,29 @@
         }
       }
     },
-    "withdraw": {
+    "submit_transaction": {
       "post": {
-        "description": "Initiate a withdrawal to the specified mainchain address",
-        "operationId": "withdraw",
+        "description": "Verify and broadcast a transaction",
+        "operationId": "submit_transaction",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": [
+                  "transaction",
+                  "authorizations"
+                ],
                 "properties": {
-                  "amount_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
+                  "authorizations": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Authorization"
+                    },
+                    "description": "Authorizations are called witnesses in Bitcoin."
                   },
-                  "fee_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
-                  },
-                  "mainchain_address": {
-                    "type": "string"
-                  },
-                  "mainchain_fee_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
+                  "transaction": {
+                    "$ref": "#/components/schemas/Transaction"
                   }
                 }
               }
@@ -1950,74 +2004,221 @@
       "Address": {
         "type": "string"
       },
-      "BlockIndexDeposit": {
+      "Authorization": {
         "type": "object",
-        "description": "One output a mainchain deposit created",
         "required": [
-          "outpoint",
-          "output"
+          "verifying_key",
+          "signature"
         ],
         "properties": {
-          "outpoint": {
-            "$ref": "#/components/schemas/OutPoint"
+          "signature": {
+            "type": "string"
           },
-          "output": {
-            "$ref": "#/components/schemas/Output"
+          "verifying_key": {
+            "type": "string"
           }
         }
       },
-      "BlockIndexSpend": {
+      "Block": {
         "type": "object",
-        "description": "One output a withdrawal bundle removed, with the bundle that took it",
         "required": [
-          "outpoint",
-          "m6id"
+          "header",
+          "body"
         ],
         "properties": {
-          "m6id": {
-            "$ref": "#/components/schemas/M6id"
+          "body": {
+            "$ref": "#/components/schemas/Body"
           },
-          "outpoint": {
-            "$ref": "#/components/schemas/OutPoint"
+          "header": {
+            "$ref": "#/components/schemas/Header"
           }
         }
       },
-      "BlockIndexTx": {
+      "BlockHash": {
+        "type": "string"
+      },
+      "BlockVerbose": {
         "type": "object",
-        "description": "One transaction of a block, with the fields its body omits",
         "required": [
-          "txid",
-          "size",
-          "raw"
+          "header",
+          "body"
         ],
         "properties": {
-          "raw": {
-            "type": "string",
-            "description": "Borsh encoding, as hex"
+          "body": {
+            "$ref": "#/components/schemas/BodyVerbose"
           },
-          "size": {
-            "type": "integer",
-            "format": "u-int64",
-            "description": "Canonical size in bytes",
-            "minimum": 0
-          },
-          "txid": {
-            "$ref": "#/components/schemas/Txid"
+          "header": {
+            "$ref": "#/components/schemas/Header"
           }
         }
+      },
+      "Body": {
+        "type": "object",
+        "required": [
+          "coinbase",
+          "transactions",
+          "authorizations"
+        ],
+        "properties": {
+          "authorizations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Authorization"
+            }
+          },
+          "coinbase": {
+            "$ref": "#/components/schemas/Coinbase"
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Transaction"
+            }
+          }
+        }
+      },
+      "BodyVerbose": {
+        "type": "object",
+        "required": [
+          "coinbase",
+          "transactions",
+          "authorizations"
+        ],
+        "properties": {
+          "authorizations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Authorization"
+            }
+          },
+          "coinbase": {
+            "$ref": "#/components/schemas/Coinbase"
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransactionVerbose"
+            }
+          }
+        }
+      },
+      "BtcBlockHash": {
+        "type": "string",
+        "description": "A BTC (guest chain) block hash. Never an ECX hash."
+      },
+      "BtcHeader": {
+        "type": "string",
+        "description": "An 80-byte BTC block header. Borsh is the 80 consensus bytes; serde is hex\nin human-readable formats and a fixed 80-byte tuple otherwise."
+      },
+      "Coinbase": {
+        "type": "object",
+        "required": [
+          "memo",
+          "outputs"
+        ],
+        "properties": {
+          "memo": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "u-int8",
+              "minimum": 0
+            }
+          },
+          "outputs": {
+            "$ref": "#/components/schemas/Outputs"
+          }
+        }
+      },
+      "CoinbaseTxid": {
+        "type": "string"
+      },
+      "Header": {
+        "type": "object",
+        "required": [
+          "merkle_root",
+          "prev_main_hash",
+          "roots"
+        ],
+        "properties": {
+          "merkle_root": {
+            "$ref": "#/components/schemas/MerkleRoot"
+          },
+          "prev_main_hash": {
+            "$ref": "#/components/schemas/bitcoin.BlockHash"
+          },
+          "prev_side_hash": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BlockHash"
+              }
+            ]
+          },
+          "roots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/utreexo.NodeHash"
+            },
+            "description": "Utreexo roots"
+          }
+        }
+      },
+      "InPoint": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Transaction input",
+            "required": [
+              "Regular"
+            ],
+            "properties": {
+              "Regular": {
+                "type": "object",
+                "description": "Transaction input",
+                "required": [
+                  "txid",
+                  "vin"
+                ],
+                "properties": {
+                  "txid": {
+                    "$ref": "#/components/schemas/Txid"
+                  },
+                  "vin": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "Withdrawal"
+            ],
+            "properties": {
+              "Withdrawal": {
+                "type": "object",
+                "required": [
+                  "m6id"
+                ],
+                "properties": {
+                  "m6id": {
+                    "$ref": "#/components/schemas/M6id"
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "description": "Reference to a tx input."
       },
       "M6id": {
         "type": "string"
-      },
-      "MainchainSyncPhase": {
-        "type": "string",
-        "description": "Step of the startup sync with the mainchain",
-        "enum": [
-          "idle",
-          "headers",
-          "writing",
-          "state"
-        ]
       },
       "MerkleRoot": {
         "type": "string"
@@ -2058,12 +2259,12 @@
               "Coinbase": {
                 "type": "object",
                 "required": [
-                  "merkle_root",
+                  "txid",
                   "vout"
                 ],
                 "properties": {
-                  "merkle_root": {
-                    "$ref": "#/components/schemas/MerkleRoot"
+                  "txid": {
+                    "$ref": "#/components/schemas/CoinbaseTxid"
                   },
                   "vout": {
                     "type": "integer",
@@ -2084,6 +2285,42 @@
                 "$ref": "#/components/schemas/bitcoin.OutPoint"
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+            "required": [
+              "UnsuccessfulWithdrawal"
+            ],
+            "properties": {
+              "UnsuccessfulWithdrawal": {
+                "type": "object",
+                "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                "required": [
+                  "m6id",
+                  "height",
+                  "vout"
+                ],
+                "properties": {
+                  "height": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "description": "Sidechain block height at which the outputs were recreated",
+                    "minimum": 0
+                  },
+                  "m6id": {
+                    "$ref": "#/components/schemas/M6id",
+                    "description": "M6ID of the unsuccessful withdrawal bundle"
+                  },
+                  "vout": {
+                    "type": "integer",
+                    "format": "u-int32",
+                    "description": "Index of the spent output within the bundle's spend_utxos",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
           }
         ]
       },
@@ -2098,7 +2335,7 @@
             "$ref": "#/components/schemas/Address"
           },
           "content": {
-            "$ref": "OutputContent"
+            "$ref": "#/components/schemas/OutputContent"
           }
         }
       },
@@ -2147,245 +2384,57 @@
                 }
               }
             }
-          },
-          {
-            "type": "object",
-            "required": [
-              "SwapPending"
-            ],
-            "properties": {
-              "SwapPending": {
-                "type": "object",
-                "required": [
-                  "value_sats",
-                  "swap_id"
-                ],
-                "properties": {
-                  "swap_id": {
-                    "type": "string"
-                  },
-                  "value_sats": {
-                    "type": "integer",
-                    "format": "u-int64",
-                    "minimum": 0
-                  }
-                }
-              }
-            }
           }
         ],
         "description": ""
       },
-      "ParentChainType": {
-        "type": "string",
-        "description": "Parent chain type for swaps\nNote: This can be different from the sidechain's mainchain network.\nFor example, sidechain may be on Regtest, but swaps can target Signet, Mainnet, etc.",
-        "enum": [
-          "BTC",
-          "BCH",
-          "LTC",
-          "Signet",
-          "Regtest"
-        ]
-      },
-      "Swap": {
-        "type": "object",
-        "description": "Swap data structure",
-        "required": [
-          "id",
-          "direction",
-          "parent_chain",
-          "l1_txid",
-          "required_confirmations",
-          "state",
-          "l2_amount",
-          "l1_recipient_address",
-          "l1_amount",
-          "created_at_height"
-        ],
-        "properties": {
-          "created_at_height": {
-            "type": "integer",
-            "format": "u-int32",
-            "minimum": 0
-          },
-          "direction": {
-            "$ref": "#/components/schemas/SwapDirection"
-          },
-          "expires_at_height": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "u-int32",
-            "minimum": 0
-          },
-          "id": {
-            "$ref": "#/components/schemas/SwapId"
-          },
-          "l1_amount": {
-            "type": "integer",
-            "format": "u-int64",
-            "minimum": 0
-          },
-          "l1_claimer_address": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Address of the person who sent the L1 transaction (the claimer)\nSet when L1 transaction is detected"
-          },
-          "l1_recipient_address": {
-            "type": "string"
-          },
-          "l1_txid": {
-            "$ref": "#/components/schemas/SwapTxId"
-          },
-          "l1_txid_validated_at_block_hash": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/BlockHash",
-                "description": "Sidechain block hash where L1 txid was validated via parent chain RPC"
-              }
-            ]
-          },
-          "l1_txid_validated_at_height": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "u-int32",
-            "description": "Sidechain block height where L1 txid was validated via parent chain RPC",
-            "minimum": 0
-          },
-          "l2_amount": {
-            "type": "integer",
-            "format": "u-int64",
-            "minimum": 0
-          },
-          "l2_claimer_address": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/Address",
-                "description": "L2 address that the filler (Bob) declared when providing L1 tx details.\nFor open swaps, the claim is only valid if it pays this address."
-              }
-            ]
-          },
-          "l2_creator_address": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/Address",
-                "description": "L2 address that created the swap (first input of SwapCreate). Used to restrict cancel/delete to creator."
-              }
-            ]
-          },
-          "l2_recipient": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/Address",
-                "description": "L2 recipient address. None means open swap (anyone can fill)"
-              }
-            ]
-          },
-          "parent_chain": {
-            "$ref": "#/components/schemas/ParentChainType"
-          },
-          "required_confirmations": {
-            "type": "integer",
-            "format": "u-int32",
-            "minimum": 0
-          },
-          "state": {
-            "$ref": "#/components/schemas/SwapState"
-          }
-        }
-      },
-      "SwapId": {
+      "Outputs": {
         "type": "array",
         "items": {
-          "type": "integer",
-          "format": "u-int8",
-          "minimum": 0
-        },
-        "description": "32-byte swap identifier"
+          "$ref": "#/components/schemas/Output"
+        }
       },
-      "SwapState": {
-        "oneOf": [
-          {
-            "type": "string",
-            "description": "Swap created, waiting for L1 transaction",
-            "enum": [
-              "Pending"
-            ]
-          },
-          {
-            "type": "object",
-            "description": "L1 transaction detected, waiting for confirmations\nTuple format: (current_confirmations, required_confirmations)",
-            "required": [
-              "WaitingConfirmations"
-            ],
-            "properties": {
-              "WaitingConfirmations": {
-                "type": "array",
-                "items": {
-                  "type": "integer",
-                  "format": "u-int32",
-                  "description": "L1 transaction detected, waiting for confirmations\nTuple format: (current_confirmations, required_confirmations)",
-                  "minimum": 0
-                },
-                "description": "L1 transaction detected, waiting for confirmations\nTuple format: (current_confirmations, required_confirmations)",
-                "maxItems": 2,
-                "minItems": 2
-              }
-            }
-          },
-          {
-            "type": "string",
-            "description": "Required confirmations reached, L2 coins can be claimed",
-            "enum": [
-              "ReadyToClaim"
-            ]
-          },
-          {
-            "type": "string",
-            "description": "L2 coins claimed, swap finished",
-            "enum": [
-              "Completed"
-            ]
-          },
-          {
-            "type": "string",
-            "description": "Swap expired or cancelled",
-            "enum": [
-              "Cancelled"
-            ]
-          }
+      "PeerConnectionStatus": {
+        "type": "string",
+        "enum": [
+          "Connecting",
+          "Connected"
+        ]
+      },
+      "SpentOutput": {
+        "type": "object",
+        "description": "Representation of a spent output",
+        "required": [
+          "output",
+          "inpoint"
         ],
-        "description": "Swap state\n\nNote: Using tuple variants instead of named fields for better bincode compatibility"
+        "properties": {
+          "inpoint": {
+            "$ref": "#/components/schemas/InPoint"
+          },
+          "output": {
+            "$ref": "#/components/schemas/Output"
+          }
+        }
       },
       "Transaction": {
         "type": "object",
         "required": [
           "inputs",
           "proof",
-          "outputs",
-          "data"
+          "outputs"
         ],
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/TxData",
-            "description": "Transaction data (swap operations, etc.)"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TxData",
+                "description": "BTC headers and, later, swap actions. None for a plain transfer."
+              }
+            ]
           },
           "inputs": {
             "type": "array",
@@ -2429,12 +2478,12 @@
                         "Coinbase": {
                           "type": "object",
                           "required": [
-                            "merkle_root",
+                            "txid",
                             "vout"
                           ],
                           "properties": {
-                            "merkle_root": {
-                              "$ref": "#/components/schemas/MerkleRoot"
+                            "txid": {
+                              "$ref": "#/components/schemas/CoinbaseTxid"
                             },
                             "vout": {
                               "type": "integer",
@@ -2455,6 +2504,42 @@
                           "$ref": "#/components/schemas/bitcoin.OutPoint"
                         }
                       }
+                    },
+                    {
+                      "type": "object",
+                      "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                      "required": [
+                        "UnsuccessfulWithdrawal"
+                      ],
+                      "properties": {
+                        "UnsuccessfulWithdrawal": {
+                          "type": "object",
+                          "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                          "required": [
+                            "m6id",
+                            "height",
+                            "vout"
+                          ],
+                          "properties": {
+                            "height": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "description": "Sidechain block height at which the outputs were recreated",
+                              "minimum": 0
+                            },
+                            "m6id": {
+                              "$ref": "#/components/schemas/M6id",
+                              "description": "M6ID of the unsuccessful withdrawal bundle"
+                            },
+                            "vout": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "description": "Index of the spent output within the bundle's spend_utxos",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      }
                     }
                   ]
                 },
@@ -2465,10 +2550,7 @@
             }
           },
           "outputs": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Output"
-            }
+            "$ref": "#/components/schemas/Outputs"
           },
           "proof": {
             "$ref": "#/components/schemas/utreexo.Proof",
@@ -2476,31 +2558,362 @@
           }
         }
       },
-      "TransferDests": {
-        "type": "object",
-        "description": "Destinations of a transfer. Each address takes a value in sats.\nA repeated address is an error.",
-        "additionalProperties": {
-          "type": "integer",
-          "format": "u-int64",
-          "minimum": 0
-        },
-        "propertyNames": {
-          "type": "string"
-        }
+      "TransactionVerbose": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Transaction"
+          },
+          {
+            "type": "object",
+            "required": [
+              "canonical_bytes"
+            ],
+            "properties": {
+              "canonical_bytes": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "u-int8",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        ]
       },
       "TxData": {
-        "type": "string"
+        "type": "object",
+        "description": "Extra data a transaction carries: BTC headers, and later swap actions",
+        "required": [
+          "btc_headers"
+        ],
+        "properties": {
+          "btc_headers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BtcHeader"
+            },
+            "description": "Contiguous BTC headers: `headers[i].prev_blockhash ==\nheaders[i-1].hash()`. Non-empty."
+          }
+        }
       },
       "Txid": {
         "type": "string"
       },
+      "WithdrawalBundle": {
+        "type": "object",
+        "required": [
+          "spend_utxos",
+          "tx"
+        ],
+        "properties": {
+          "spend_utxos": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": false,
+              "prefixItems": [
+                {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "Regular"
+                      ],
+                      "properties": {
+                        "Regular": {
+                          "type": "object",
+                          "required": [
+                            "txid",
+                            "vout"
+                          ],
+                          "properties": {
+                            "txid": {
+                              "$ref": "#/components/schemas/Txid"
+                            },
+                            "vout": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "Coinbase"
+                      ],
+                      "properties": {
+                        "Coinbase": {
+                          "type": "object",
+                          "required": [
+                            "txid",
+                            "vout"
+                          ],
+                          "properties": {
+                            "txid": {
+                              "$ref": "#/components/schemas/CoinbaseTxid"
+                            },
+                            "vout": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "Deposit"
+                      ],
+                      "properties": {
+                        "Deposit": {
+                          "$ref": "#/components/schemas/bitcoin.OutPoint"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                      "required": [
+                        "UnsuccessfulWithdrawal"
+                      ],
+                      "properties": {
+                        "UnsuccessfulWithdrawal": {
+                          "type": "object",
+                          "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                          "required": [
+                            "m6id",
+                            "height",
+                            "vout"
+                          ],
+                          "properties": {
+                            "height": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "description": "Sidechain block height at which the outputs were recreated",
+                              "minimum": 0
+                            },
+                            "m6id": {
+                              "$ref": "#/components/schemas/M6id",
+                              "description": "M6ID of the unsuccessful withdrawal bundle"
+                            },
+                            "vout": {
+                              "type": "integer",
+                              "format": "u-int32",
+                              "description": "Index of the spent output within the bundle's spend_utxos",
+                              "minimum": 0
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "address",
+                    "content"
+                  ],
+                  "properties": {
+                    "address": {
+                      "$ref": "#/components/schemas/Address"
+                    },
+                    "content": {
+                      "$ref": "#/components/schemas/OutputContent"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "tx": {
+            "$ref": "#/components/schemas/bitcoin.Transaction"
+          }
+        }
+      },
+      "WithdrawalBundleInfo": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Withdrawal bundle is known",
+            "required": [
+              "Known"
+            ],
+            "properties": {
+              "Known": {
+                "$ref": "#/components/schemas/WithdrawalBundle",
+                "description": "Withdrawal bundle is known"
+              }
+            }
+          },
+          {
+            "type": "string",
+            "description": "Withdrawal bundle is unknown but unconfirmed / failed",
+            "enum": [
+              "Unknown"
+            ]
+          },
+          {
+            "type": "object",
+            "description": "If an unknown withdrawal bundle is confirmed, ALL UTXOs are\nconsidered spent.",
+            "required": [
+              "UnknownConfirmed"
+            ],
+            "properties": {
+              "UnknownConfirmed": {
+                "type": "object",
+                "description": "If an unknown withdrawal bundle is confirmed, ALL UTXOs are\nconsidered spent.",
+                "required": [
+                  "spend_utxos"
+                ],
+                "properties": {
+                  "spend_utxos": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/Output"
+                    },
+                    "propertyNames": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "required": [
+                            "Regular"
+                          ],
+                          "properties": {
+                            "Regular": {
+                              "type": "object",
+                              "required": [
+                                "txid",
+                                "vout"
+                              ],
+                              "properties": {
+                                "txid": {
+                                  "$ref": "#/components/schemas/Txid"
+                                },
+                                "vout": {
+                                  "type": "integer",
+                                  "format": "u-int32",
+                                  "minimum": 0
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "Coinbase"
+                          ],
+                          "properties": {
+                            "Coinbase": {
+                              "type": "object",
+                              "required": [
+                                "txid",
+                                "vout"
+                              ],
+                              "properties": {
+                                "txid": {
+                                  "$ref": "#/components/schemas/CoinbaseTxid"
+                                },
+                                "vout": {
+                                  "type": "integer",
+                                  "format": "u-int32",
+                                  "minimum": 0
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "required": [
+                            "Deposit"
+                          ],
+                          "properties": {
+                            "Deposit": {
+                              "$ref": "#/components/schemas/bitcoin.OutPoint"
+                            }
+                          }
+                        },
+                        {
+                          "type": "object",
+                          "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                          "required": [
+                            "UnsuccessfulWithdrawal"
+                          ],
+                          "properties": {
+                            "UnsuccessfulWithdrawal": {
+                              "type": "object",
+                              "description": "Created by recreating the outputs of an unsuccessful withdrawal\nbundle (one that failed, or a stale pending bundle that was\ndropped without ever being submitted).",
+                              "required": [
+                                "m6id",
+                                "height",
+                                "vout"
+                              ],
+                              "properties": {
+                                "height": {
+                                  "type": "integer",
+                                  "format": "u-int32",
+                                  "description": "Sidechain block height at which the outputs were recreated",
+                                  "minimum": 0
+                                },
+                                "m6id": {
+                                  "$ref": "#/components/schemas/M6id",
+                                  "description": "M6ID of the unsuccessful withdrawal bundle"
+                                },
+                                "vout": {
+                                  "type": "integer",
+                                  "format": "u-int32",
+                                  "description": "Index of the spent output within the bundle's spend_utxos",
+                                  "minimum": 0
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "description": "Information we have regarding a withdrawal bundle"
+      },
+      "WithdrawalBundleStatus": {
+        "type": "string",
+        "enum": [
+          "Confirmed",
+          "Dropped",
+          "Failed",
+          "Pending",
+          "Submitted",
+          "SubmittedUnexpected"
+        ]
+      },
       "bitcoin.Address": {
+        "type": "string"
+      },
+      "bitcoin.BlockHash": {
         "type": "string"
       },
       "bitcoin.OutPoint": {
         "type": "object"
       },
-      "bitcoin.Txid": {
+      "bitcoin.Transaction": {
+        "type": "object"
+      },
+      "net.SocketAddr": {
+        "type": "string"
+      },
+      "utreexo.NodeHash": {
         "type": "string"
       },
       "utreexo.Proof": {

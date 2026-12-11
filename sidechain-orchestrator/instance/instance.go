@@ -3,6 +3,7 @@
 package instance
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -102,4 +103,27 @@ func Environ(home string) []string {
 		out = append(out, kv)
 	}
 	return append(out, "HOME="+home, "APPDATA="+filepath.Join(home, "AppData", "Roaming"), HomeEnv+"="+home)
+}
+
+// ResolvesInside reports whether dir exists and no symlink on its way from root leads out of it.
+func ResolvesInside(root, dir string) (bool, error) {
+	rel, err := filepath.Rel(root, dir)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return false, fmt.Errorf("%s is outside %s", dir, root)
+	}
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return false, fmt.Errorf("resolve %s: %w", root, err)
+	}
+	realDir, err := filepath.EvalSymlinks(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("resolve %s: %w", dir, err)
+	}
+	if realDir != filepath.Join(realRoot, rel) {
+		return false, fmt.Errorf("%s leads to %s through a symlink: remove it by hand", dir, realDir)
+	}
+	return true, nil
 }

@@ -111,6 +111,159 @@ func (x *ResetRegtestResponse) GetError() string {
 	return ""
 }
 
+type BtcGuestRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Blocks        int32                  `protobuf:"varint,1,opt,name=blocks,proto3" json:"blocks,omitempty"`
+	Depth         int32                  `protobuf:"varint,2,opt,name=depth,proto3" json:"depth,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BtcGuestRequest) Reset() {
+	*x = BtcGuestRequest{}
+	mi := &file_orchestrator_v1_regtest_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BtcGuestRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BtcGuestRequest) ProtoMessage() {}
+
+func (x *BtcGuestRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orchestrator_v1_regtest_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BtcGuestRequest.ProtoReflect.Descriptor instead.
+func (*BtcGuestRequest) Descriptor() ([]byte, []int) {
+	return file_orchestrator_v1_regtest_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *BtcGuestRequest) GetBlocks() int32 {
+	if x != nil {
+		return x.Blocks
+	}
+	return 0
+}
+
+func (x *BtcGuestRequest) GetDepth() int32 {
+	if x != nil {
+		return x.Depth
+	}
+	return 0
+}
+
+type BtcGuestStatus struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Configured bool                   `protobuf:"varint,1,opt,name=configured,proto3" json:"configured,omitempty"`
+	Running    bool                   `protobuf:"varint,2,opt,name=running,proto3" json:"running,omitempty"`
+	Height     int64                  `protobuf:"varint,3,opt,name=height,proto3" json:"height,omitempty"`
+	TipHash    string                 `protobuf:"bytes,4,opt,name=tip_hash,json=tipHash,proto3" json:"tip_hash,omitempty"`
+	RpcUrl     string                 `protobuf:"bytes,5,opt,name=rpc_url,json=rpcUrl,proto3" json:"rpc_url,omitempty"`
+	Datadir    string                 `protobuf:"bytes,6,opt,name=datadir,proto3" json:"datadir,omitempty"`
+	Error      string                 `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`
+	// The tip a reorg replaced.
+	OldTipHash    string `protobuf:"bytes,8,opt,name=old_tip_hash,json=oldTipHash,proto3" json:"old_tip_hash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BtcGuestStatus) Reset() {
+	*x = BtcGuestStatus{}
+	mi := &file_orchestrator_v1_regtest_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BtcGuestStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BtcGuestStatus) ProtoMessage() {}
+
+func (x *BtcGuestStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_orchestrator_v1_regtest_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BtcGuestStatus.ProtoReflect.Descriptor instead.
+func (*BtcGuestStatus) Descriptor() ([]byte, []int) {
+	return file_orchestrator_v1_regtest_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *BtcGuestStatus) GetConfigured() bool {
+	if x != nil {
+		return x.Configured
+	}
+	return false
+}
+
+func (x *BtcGuestStatus) GetRunning() bool {
+	if x != nil {
+		return x.Running
+	}
+	return false
+}
+
+func (x *BtcGuestStatus) GetHeight() int64 {
+	if x != nil {
+		return x.Height
+	}
+	return 0
+}
+
+func (x *BtcGuestStatus) GetTipHash() string {
+	if x != nil {
+		return x.TipHash
+	}
+	return ""
+}
+
+func (x *BtcGuestStatus) GetRpcUrl() string {
+	if x != nil {
+		return x.RpcUrl
+	}
+	return ""
+}
+
+func (x *BtcGuestStatus) GetDatadir() string {
+	if x != nil {
+		return x.Datadir
+	}
+	return ""
+}
+
+func (x *BtcGuestStatus) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *BtcGuestStatus) GetOldTipHash() string {
+	if x != nil {
+		return x.OldTipHash
+	}
+	return ""
+}
+
 var File_orchestrator_v1_regtest_proto protoreflect.FileDescriptor
 
 const file_orchestrator_v1_regtest_proto_rawDesc = "" +
@@ -119,9 +272,28 @@ const file_orchestrator_v1_regtest_proto_rawDesc = "" +
 	"\x13ResetRegtestRequest\"F\n" +
 	"\x14ResetRegtestResponse\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error2o\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\"?\n" +
+	"\x0fBtcGuestRequest\x12\x16\n" +
+	"\x06blocks\x18\x01 \x01(\x05R\x06blocks\x12\x14\n" +
+	"\x05depth\x18\x02 \x01(\x05R\x05depth\"\xe8\x01\n" +
+	"\x0eBtcGuestStatus\x12\x1e\n" +
+	"\n" +
+	"configured\x18\x01 \x01(\bR\n" +
+	"configured\x12\x18\n" +
+	"\arunning\x18\x02 \x01(\bR\arunning\x12\x16\n" +
+	"\x06height\x18\x03 \x01(\x03R\x06height\x12\x19\n" +
+	"\btip_hash\x18\x04 \x01(\tR\atipHash\x12\x17\n" +
+	"\arpc_url\x18\x05 \x01(\tR\x06rpcUrl\x12\x18\n" +
+	"\adatadir\x18\x06 \x01(\tR\adatadir\x12\x14\n" +
+	"\x05error\x18\a \x01(\tR\x05error\x12 \n" +
+	"\fold_tip_hash\x18\b \x01(\tR\n" +
+	"oldTipHash2\xbc\x03\n" +
 	"\x0eRegtestService\x12]\n" +
-	"\fResetRegtest\x12$.orchestrator.v1.ResetRegtestRequest\x1a%.orchestrator.v1.ResetRegtestResponse0\x01B\xdd\x01\n" +
+	"\fResetRegtest\x12$.orchestrator.v1.ResetRegtestRequest\x1a%.orchestrator.v1.ResetRegtestResponse0\x01\x12P\n" +
+	"\vGetBtcGuest\x12 .orchestrator.v1.BtcGuestRequest\x1a\x1f.orchestrator.v1.BtcGuestStatus\x12R\n" +
+	"\rStartBtcGuest\x12 .orchestrator.v1.BtcGuestRequest\x1a\x1f.orchestrator.v1.BtcGuestStatus\x12Q\n" +
+	"\fMineBtcGuest\x12 .orchestrator.v1.BtcGuestRequest\x1a\x1f.orchestrator.v1.BtcGuestStatus\x12R\n" +
+	"\rReorgBtcGuest\x12 .orchestrator.v1.BtcGuestRequest\x1a\x1f.orchestrator.v1.BtcGuestStatusB\xdd\x01\n" +
 	"\x13com.orchestrator.v1B\fRegtestProtoP\x01Z[github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1;orchestratorv1\xa2\x02\x03OXX\xaa\x02\x0fOrchestrator.V1\xca\x02\x0fOrchestrator\\V1\xe2\x02\x1bOrchestrator\\V1\\GPBMetadata\xea\x02\x10Orchestrator::V1b\x06proto3"
 
 var (
@@ -136,16 +308,26 @@ func file_orchestrator_v1_regtest_proto_rawDescGZIP() []byte {
 	return file_orchestrator_v1_regtest_proto_rawDescData
 }
 
-var file_orchestrator_v1_regtest_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_orchestrator_v1_regtest_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_orchestrator_v1_regtest_proto_goTypes = []any{
 	(*ResetRegtestRequest)(nil),  // 0: orchestrator.v1.ResetRegtestRequest
 	(*ResetRegtestResponse)(nil), // 1: orchestrator.v1.ResetRegtestResponse
+	(*BtcGuestRequest)(nil),      // 2: orchestrator.v1.BtcGuestRequest
+	(*BtcGuestStatus)(nil),       // 3: orchestrator.v1.BtcGuestStatus
 }
 var file_orchestrator_v1_regtest_proto_depIdxs = []int32{
 	0, // 0: orchestrator.v1.RegtestService.ResetRegtest:input_type -> orchestrator.v1.ResetRegtestRequest
-	1, // 1: orchestrator.v1.RegtestService.ResetRegtest:output_type -> orchestrator.v1.ResetRegtestResponse
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
+	2, // 1: orchestrator.v1.RegtestService.GetBtcGuest:input_type -> orchestrator.v1.BtcGuestRequest
+	2, // 2: orchestrator.v1.RegtestService.StartBtcGuest:input_type -> orchestrator.v1.BtcGuestRequest
+	2, // 3: orchestrator.v1.RegtestService.MineBtcGuest:input_type -> orchestrator.v1.BtcGuestRequest
+	2, // 4: orchestrator.v1.RegtestService.ReorgBtcGuest:input_type -> orchestrator.v1.BtcGuestRequest
+	1, // 5: orchestrator.v1.RegtestService.ResetRegtest:output_type -> orchestrator.v1.ResetRegtestResponse
+	3, // 6: orchestrator.v1.RegtestService.GetBtcGuest:output_type -> orchestrator.v1.BtcGuestStatus
+	3, // 7: orchestrator.v1.RegtestService.StartBtcGuest:output_type -> orchestrator.v1.BtcGuestStatus
+	3, // 8: orchestrator.v1.RegtestService.MineBtcGuest:output_type -> orchestrator.v1.BtcGuestStatus
+	3, // 9: orchestrator.v1.RegtestService.ReorgBtcGuest:output_type -> orchestrator.v1.BtcGuestStatus
+	5, // [5:10] is the sub-list for method output_type
+	0, // [0:5] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name
 	0, // [0:0] is the sub-list for extension extendee
 	0, // [0:0] is the sub-list for field type_name
@@ -162,7 +344,7 @@ func file_orchestrator_v1_regtest_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orchestrator_v1_regtest_proto_rawDesc), len(file_orchestrator_v1_regtest_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

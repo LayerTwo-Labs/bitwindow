@@ -22,11 +22,23 @@ export 'regtest.pb.dart';
 
 abstract class RegtestServiceBase extends $pb.GeneratedService {
   $async.Future<$0.ResetRegtestResponse> resetRegtest($pb.ServerContext ctx, $0.ResetRegtestRequest request);
+  $async.Future<$0.BtcGuestStatus> getBtcGuest($pb.ServerContext ctx, $0.BtcGuestRequest request);
+  $async.Future<$0.BtcGuestStatus> startBtcGuest($pb.ServerContext ctx, $0.BtcGuestRequest request);
+  $async.Future<$0.BtcGuestStatus> mineBtcGuest($pb.ServerContext ctx, $0.BtcGuestRequest request);
+  $async.Future<$0.BtcGuestStatus> reorgBtcGuest($pb.ServerContext ctx, $0.BtcGuestRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'ResetRegtest':
         return $0.ResetRegtestRequest();
+      case 'GetBtcGuest':
+        return $0.BtcGuestRequest();
+      case 'StartBtcGuest':
+        return $0.BtcGuestRequest();
+      case 'MineBtcGuest':
+        return $0.BtcGuestRequest();
+      case 'ReorgBtcGuest':
+        return $0.BtcGuestRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -37,6 +49,14 @@ abstract class RegtestServiceBase extends $pb.GeneratedService {
     switch (methodName) {
       case 'ResetRegtest':
         return resetRegtest(ctx, request as $0.ResetRegtestRequest);
+      case 'GetBtcGuest':
+        return getBtcGuest(ctx, request as $0.BtcGuestRequest);
+      case 'StartBtcGuest':
+        return startBtcGuest(ctx, request as $0.BtcGuestRequest);
+      case 'MineBtcGuest':
+        return mineBtcGuest(ctx, request as $0.BtcGuestRequest);
+      case 'ReorgBtcGuest':
+        return reorgBtcGuest(ctx, request as $0.BtcGuestRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

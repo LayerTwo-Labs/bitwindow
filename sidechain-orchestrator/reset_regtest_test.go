@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -346,4 +347,89 @@ func TestRegtestResetStopsSidechainsBeforeTheEnforcerAndCore(t *testing.T) {
 	})
 
 	require.Equal(t, []string{"thunder", "enforcer", "bitcoind"}, in.o.regtestResetStops())
+}
+
+// fakeGuest records what a reset does to the BTC guest.
+type fakeGuest struct {
+	dir   string
+	calls []string
+}
+
+func (g *fakeGuest) Start(context.Context) error { g.calls = append(g.calls, "start"); return nil }
+func (g *fakeGuest) Stop(context.Context) error  { g.calls = append(g.calls, "stop"); return nil }
+func (g *fakeGuest) Info(context.Context) (int64, string, error) {
+	g.calls = append(g.calls, "info")
+	return 0, "0f9188f1", nil
+}
+func (g *fakeGuest) Datadir() string { return g.dir }
+
+func useFakeGuest(t *testing.T, guest *fakeGuest) {
+	t.Helper()
+	prev := regtestBtcGuest
+	regtestBtcGuest = func(*Orchestrator) btcGuestCtl { return guest }
+	t.Cleanup(func() { regtestBtcGuest = prev })
+}
+
+func eventMessages(events []RegtestResetEvent) []string {
+	var out []string
+	for _, evt := range events {
+		out = append(out, evt.Message)
+	}
+	return out
+}
+
+func TestResetRegtestStopsWipesAndRestartsTheBtcGuest(t *testing.T) {
+	stubRegtestRestart(t)
+	in := newRegtestInstall(t, "regtest", true)
+	in.o.WalletSvc = wallet.NewService(t.TempDir(), zerolog.Nop())
+	guest := &fakeGuest{dir: filepath.Join(in.o.BitwindowDir, "btc-guest")}
+	seedFile(t, filepath.Join(guest.dir, "regtest", "blocks", "blk00000.dat"))
+	useFakeGuest(t, guest)
+
+	reset, err := in.o.gatherRegtestReset()
+	require.NoError(t, err)
+	require.Equal(t, guest.dir, reset.guestDir)
+
+	events := drainRegtestReset(t, in.o)
+	for _, evt := range events {
+		require.Empty(t, evt.Error, evt.Message)
+	}
+	require.Equal(t, []string{"stop", "start", "info"}, guest.calls)
+	require.Subset(t, eventMessages(events), []string{
+		"Stopped the BTC guest",
+		"Deleted " + guest.dir,
+		"Started the BTC guest at block 0",
+	})
+	msgs := eventMessages(events)
+	require.Less(t, slices.Index(msgs, "Stopped the BTC guest"), slices.Index(msgs, "Deleted "+guest.dir))
+	requireNoneExist(t, []string{guest.dir})
+	requireAllExist(t, in.kept)
+}
+
+func TestResetRegtestRefusesABtcGuestOutsideTheDatadir(t *testing.T) {
+	stubRegtestRestart(t)
+	in := newRegtestInstall(t, "regtest", true)
+	guest := &fakeGuest{dir: filepath.Join(t.TempDir(), "btc-guest")}
+	seedFile(t, filepath.Join(guest.dir, "regtest", "blocks", "blk00000.dat"))
+	useFakeGuest(t, guest)
+
+	_, err := in.o.ResetRegtest(context.Background())
+	require.Error(t, err)
+	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+	require.Empty(t, guest.calls)
+	requireAllExist(t, append([]string{guest.dir}, in.regtest...))
+}
+
+func TestResetRegtestRefusesASymlinkedBtcGuest(t *testing.T) {
+	stubRegtestRestart(t)
+	in := newRegtestInstall(t, "regtest", true)
+	target := filepath.Join(t.TempDir(), "elsewhere")
+	seedFile(t, filepath.Join(target, "regtest", "blocks", "blk00000.dat"))
+	guest := &fakeGuest{dir: filepath.Join(in.o.BitwindowDir, "btc-guest")}
+	require.NoError(t, os.Symlink(target, guest.dir))
+	useFakeGuest(t, guest)
+
+	_, err := in.o.ResetRegtest(context.Background())
+	require.Error(t, err)
+	requireAllExist(t, []string{filepath.Join(target, "regtest", "blocks", "blk00000.dat")})
 }

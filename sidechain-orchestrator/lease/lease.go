@@ -137,7 +137,7 @@ func (l *Lease) pollOwner() {
 		return
 	}
 
-	live := alive(pid)
+	live := Alive(pid)
 
 	l.mu.Lock()
 	defer l.mu.Unlock()

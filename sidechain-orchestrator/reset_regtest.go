@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect/v2"
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/instance"
 )
 
 // RegtestResetEvent is one step of ResetRegtest. Error is empty on success.
@@ -28,11 +29,13 @@ var regtestStateFiles = []string{
 }
 
 // regtestReset is what ResetRegtest deletes. stateDir holds drivechaind's own
-// regtest files; sidechains is true when the sidechain datadirs are in paths.
+// regtest files; sidechains is true when the sidechain datadirs are in paths;
+// guestDir is the datadir of the BTC guest, or empty.
 type regtestReset struct {
 	paths      []string
 	stateDir   string
 	sidechains bool
+	guestDir   string
 }
 
 // statePaths lists drivechaind's regtest state files that exist now.
@@ -66,29 +69,6 @@ func refuseSymlink(dir string) error {
 		return nil
 	}
 	return fmt.Errorf("%s is a symlink: reset it by hand", dir)
-}
-
-// resolvesInside reports whether dir exists and no symlink on its way from root leads out of it.
-func resolvesInside(root, dir string) (bool, error) {
-	rel, err := filepath.Rel(root, dir)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return false, fmt.Errorf("%s is outside %s", dir, root)
-	}
-	realRoot, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		return false, fmt.Errorf("resolve %s: %w", root, err)
-	}
-	realDir, err := filepath.EvalSymlinks(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("resolve %s: %w", dir, err)
-	}
-	if realDir != filepath.Join(realRoot, rel) {
-		return false, fmt.Errorf("%s leads to %s through a symlink: reset it by hand", dir, realDir)
-	}
-	return true, nil
 }
 
 // dirEntries lists the entries of dir, wallet backups left out. A missing dir
@@ -143,6 +123,16 @@ func (o *Orchestrator) gatherRegtestReset() (regtestReset, error) {
 	}
 	out.paths = append(out.paths, core...)
 
+	if guest := regtestBtcGuest(o); guest != nil {
+		inside, err := instance.ResolvesInside(o.BitwindowDir, guest.Datadir())
+		if err != nil {
+			return regtestReset{}, err
+		}
+		if inside {
+			out.guestDir = guest.Datadir()
+		}
+	}
+
 	// <root>/<fork>/regtest holds validator, wallet and logs; <root>/{validator,wallet}/regtest is the legacy layout.
 	enforcerRoot := config.EnforcerDirs.RootDir()
 	children, err := os.ReadDir(enforcerRoot)
@@ -189,7 +179,7 @@ func (o *Orchestrator) gatherRegtestReset() (regtestReset, error) {
 			continue
 		}
 		dir := dc.DatadirNetwork(regtest, "")
-		inside, err := resolvesInside(home, dir)
+		inside, err := instance.ResolvesInside(home, dir)
 		if err != nil {
 			return regtestReset{}, err
 		}
@@ -287,7 +277,8 @@ func (o *Orchestrator) ResetRegtest(ctx context.Context) (<-chan RegtestResetEve
 			events <- evt
 		}
 
-		if o.stopForRegtestReset(ctx, stops, say) {
+		guest := regtestBtcGuest(o)
+		if o.stopForRegtestReset(ctx, guest, stops, say) {
 			// Gathered after the stops: Core writes files as it shuts down.
 			if reset, err := o.gatherRegtestReset(); err != nil {
 				say("Could not list the regtest data", err)
@@ -304,14 +295,38 @@ func (o *Orchestrator) ResetRegtest(ctx context.Context) (<-chan RegtestResetEve
 			o.chainData.Restart()
 		}
 		o.clearChainCaches()
+		if guest != nil {
+			startGuestAfterReset(ctx, guest, say)
+		}
 	}()
 	return events, nil
 }
 
-// stopForRegtestReset stops each of stops and reports whether nothing holds the regtest data now.
-func (o *Orchestrator) stopForRegtestReset(ctx context.Context, stops []string, say func(string, error)) bool {
+// startGuestAfterReset starts the BTC guest on its new, empty chain.
+func startGuestAfterReset(ctx context.Context, guest btcGuestCtl, say func(string, error)) {
+	if err := guest.Start(ctx); err != nil {
+		say("Could not start the BTC guest", err)
+		return
+	}
+	height, _, err := guest.Info(ctx)
+	if err != nil {
+		say("Could not read the BTC guest", err)
+		return
+	}
+	say(fmt.Sprintf("Started the BTC guest at block %d", height), nil)
+}
+
+// stopForRegtestReset stops the BTC guest and each of stops, and reports whether nothing holds the regtest data now.
+func (o *Orchestrator) stopForRegtestReset(ctx context.Context, guest btcGuestCtl, stops []string, say func(string, error)) bool {
 	ctx, cancel := context.WithTimeout(ctx, gracefulKillTimeout*time.Duration(len(stops)+2))
 	defer cancel()
+	if guest != nil {
+		if err := guest.Stop(ctx); err != nil {
+			say("Could not stop the BTC guest, so nothing was deleted", err)
+			return false
+		}
+		say("Stopped the BTC guest", nil)
+	}
 	for _, name := range stops {
 		if err := o.stopResetProcess(ctx, name); err != nil {
 			say("Could not stop "+name+", so nothing was deleted", err)
@@ -350,6 +365,13 @@ func (o *Orchestrator) deleteRegtestState(reset regtestReset, say func(string, e
 			continue
 		}
 		say(verb+p, nil)
+	}
+	if reset.guestDir != "" {
+		if err := os.RemoveAll(reset.guestDir); err != nil {
+			say("Could not delete "+reset.guestDir, err)
+		} else {
+			say("Deleted "+reset.guestDir, nil)
+		}
 	}
 	if !reset.sidechains {
 		say(keptSidechainData, nil)

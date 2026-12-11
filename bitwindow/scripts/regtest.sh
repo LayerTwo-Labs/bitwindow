@@ -10,13 +10,15 @@ Usage: scripts/regtest.sh <command> [args]
   start              Start `just run` on regtest in its own process group.
   stop               Stop the app and every daemon it started.
   status             Show the process group, the ports and the block height.
-  reset              Stop, then delete the wallet and the regtest chain (and, in an isolated
-                     BITWINDOW_HOME, the sidechains' data). Keeps the binaries.
-  save <name>        Stop, then save the full regtest state as <name>.
+  reset              Stop, then delete the wallet, the regtest chain and the BTC guest (and, in an
+                     isolated BITWINDOW_HOME, the sidechains' data). Keeps the binaries.
+  save <name>        Stop, then save the full regtest state, the BTC guest included, as <name>.
   restore <name>     Stop, then replace the regtest state with <name>.
   snapshots          List the saved states.
   cli <args>         Run bitcoin-cli against the regtest node.
   mine [n] [addr]    Mine n blocks (default 1) to addr (default: the active wallet, else an anyone-can-spend output).
+  guest-cli <args>   Run bitcoin-cli against the BTC guest.
+  guest-mine [n]     Mine n blocks (default 1) on the BTC guest.
   env                Print the exports that point `flutter test` at this datadir on regtest.
   log                Follow the app log.
 
@@ -25,6 +27,9 @@ Environment:
   BITWINDOW_HOME          Home for all other data of this instance. Default: ~
   BITWINDOW_PORT_OFFSET   Number added to every port of this instance. Default: 0
   REGTEST_START_TIMEOUT   Seconds that start waits for the node. Default: 600
+  ORCHESTRATOR_BTC_GUEST_BIN
+                          A stock bitcoind that drivechaind runs as the BTC guest in <datadir>/btc-guest,
+                          with ORCHESTRATOR_COINSHIFT_BIN set too. Default: no guest
 EOF
 }
 
@@ -74,6 +79,28 @@ fi
 app_ports=($((30301 + offset)) $((30400 + offset)))
 drivechaind_port=$((30400 + offset))
 rpc_port=$((18443 + offset))
+
+guest_bin=${ORCHESTRATOR_BTC_GUEST_BIN:-}
+# drivechaind runs the guest only for a local CoinShift build, so both must be set
+guest_on=""
+[[ -n "$guest_bin" && -n "${ORCHESTRATOR_COINSHIFT_BIN:-}" ]] && guest_on=1
+guest_dir="$D/btc-guest"
+guest_rpc_port=$((18843 + offset))
+
+guest_cli() {
+    [[ -n "$guest_bin" ]] || die "no BTC guest; set ORCHESTRATOR_BTC_GUEST_BIN"
+    local bin=$guest_bin
+    # a bare name resolves through PATH, as drivechaind runs it
+    [[ "$bin" == */* ]] || bin=$(command -v "$bin") || die "no $guest_bin on PATH"
+    "$(dirname "$bin")/bitcoin-cli" -regtest -datadir="$guest_dir" -rpcport="$guest_rpc_port" "$@"
+}
+
+# The ports stop waits for: the app's, the node's and the guest's.
+stop_ports() {
+    echo "${app_ports[@]}" "$rpc_port"
+    [[ -n "$guest_on" ]] && echo "$guest_rpc_port"
+    return 0
+}
 
 check_datadir() {
     case "$D" in
@@ -143,6 +170,14 @@ cmd_start() {
         sleep 2
     done
     echo "regtest: ready at block $(bitcoin_cli getblockcount)"
+    if [[ -n "$guest_on" ]]; then
+        deadline=$((SECONDS + 60))
+        until guest_cli getblockcount >/dev/null 2>&1; do
+            ((SECONDS < deadline)) || { echo "regtest: the BTC guest did not answer within 60s" >&2; return 0; }
+            sleep 2
+        done
+        echo "regtest: BTC guest at block $(guest_cli getblockcount)"
+    fi
 }
 
 # Daemons of $D that detach from the process group: binaries under $D, and known daemons that name $D.
@@ -215,11 +250,11 @@ cmd_stop() {
     fi
     for _ in $(seq 30); do
         local busy=0
-        for port in "${app_ports[@]}" "$rpc_port"; do port_in_use "$port" && busy=1; done
+        for port in $(stop_ports); do port_in_use "$port" && busy=1; done
         ((busy == 0)) && break
         sleep 1
     done
-    for port in "${app_ports[@]}" "$rpc_port"; do
+    for port in $(stop_ports); do
         port_in_use "$port" && die "port $port is still in use after the stop"
     done
     rm -f "$pgid_file"
@@ -233,6 +268,10 @@ cmd_status() {
         if port_in_use "$port"; then echo "port $port: listen"; else echo "port $port: free"; fi
     done
     if height=$(bitcoin_cli getblockcount 2>/dev/null); then echo "block height: $height"; fi
+    if [[ -n "$guest_on" ]]; then
+        if port_in_use "$guest_rpc_port"; then echo "btc guest: port $guest_rpc_port listen"; else echo "btc guest: port $guest_rpc_port free"; fi
+        if height=$(guest_cli getblockcount 2>/dev/null); then echo "btc guest height: $height"; fi
+    fi
     echo "datadir: $D"
 }
 
@@ -328,6 +367,13 @@ cmd_mine() {
     echo "regtest: block height $(bitcoin_cli getblockcount)"
 }
 
+cmd_guest_mine() {
+    local n=${1:-1}
+    [[ "$n" =~ ^[0-9]+$ ]] || die "block count must be a number"
+    guest_cli -rpcwallet=guest generatetoaddress "$n" "$(guest_cli -rpcwallet=guest getnewaddress)" >/dev/null
+    echo "regtest: BTC guest height $(guest_cli getblockcount)"
+}
+
 command=${1:-}
 [[ $# -gt 0 ]] && shift
 case "$command" in
@@ -340,6 +386,8 @@ case "$command" in
     snapshots) cmd_snapshots ;;
     cli) bitcoin_cli "$@" ;;
     mine) cmd_mine "$@" ;;
+    guest-cli) guest_cli "$@" ;;
+    guest-mine) cmd_guest_mine "$@" ;;
     env)
         check_datadir
         printf 'export BITWINDOWD_DATADIR=%q BITWINDOWD_LOG_CONSOLE=1 ORCHESTRATOR_NETWORK=regtest\n' "$D"

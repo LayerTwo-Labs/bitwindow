@@ -138,6 +138,7 @@ func (o *Orchestrator) runShutdown(idleCh chan struct{}, keepL1 bool) {
 		for range progressCh {
 		}
 	}
+	o.stopBtcGuest(context.Background())
 
 	o.shutdownMu.Lock()
 	final := o.shutdownState

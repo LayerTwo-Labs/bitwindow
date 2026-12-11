@@ -24,6 +24,7 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 	"golang.org/x/net/http2"
 
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/btcguest"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/chaindata"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
@@ -200,6 +201,12 @@ type Orchestrator struct {
 	// rollback can put that bar back. Guarded by swapNetworkMu, which every
 	// eCash switch holds.
 	clearedMark string
+
+	// btcGuest is the BTC guest of btcGuestNetwork, nil when it has none. Guarded by btcGuestMu.
+	btcGuestMu      sync.Mutex
+	btcGuest        *btcguest.Guest
+	btcGuestNetwork string
+	btcGuestBuilt   bool
 
 	// walletEngine is reset on a network swap; nil in tests that don't wire it.
 	walletEngine *wallet.WalletEngine
@@ -1412,6 +1419,7 @@ var errSidechainNetworkUnknown = errors.New("this sidechain has no network of it
 // its own default network and syncs a different chain than the mainchain, and
 // no later step can detect that.
 func (o *Orchestrator) prepareSidechainArgs(cfg BinaryConfig, opts *StartOpts) error {
+	o.appendBtcGuestArgs(cfg, opts)
 	if cfg.ChainLayer == 2 && o.NodeMode() == NodeModeLight {
 		return o.prepareRemoteSidechainArgs(cfg, opts)
 	}
@@ -1671,6 +1679,7 @@ func (o *Orchestrator) startBitcoindOnly(ctx context.Context, opts StartOpts, ch
 			return
 		}
 		o.maybeApplySnapshot(ctx, ch)
+		o.startBtcGuest()
 	}()
 
 	coreCfg := o.Configs()["bitcoind"]
@@ -3026,6 +3035,7 @@ func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error 
 			return err
 		}
 	}
+	o.stopBtcGuest(ctx)
 
 	if err := o.parkOutgoingSwapState(); err != nil {
 		return err

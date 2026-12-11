@@ -8,6 +8,16 @@ service RegtestService {
   // and the enforcer. Fails on any network but regtest. Streams one message
   // per step.
   rpc ResetRegtest(ResetRegtestRequest) returns (stream ResetRegtestResponse);
+
+  // The BTC guest: a stock Bitcoin Core regtest node CoinShift tracks by headers.
+  // GetBtcGuest always answers (configured=false when off). The others need a configured
+  // guest on regtest; otherwise FAILED_PRECONDITION.
+  rpc GetBtcGuest(BtcGuestRequest) returns (BtcGuestStatus);
+  rpc StartBtcGuest(BtcGuestRequest) returns (BtcGuestStatus);
+  // Mines `blocks` blocks on the guest.
+  rpc MineBtcGuest(BtcGuestRequest) returns (BtcGuestStatus);
+  // Invalidates the last `depth` blocks and mines `blocks` (> depth), so the new branch has more work.
+  rpc ReorgBtcGuest(BtcGuestRequest) returns (BtcGuestStatus);
 }
 
 message ResetRegtestRequest {}
@@ -17,4 +27,21 @@ message ResetRegtestResponse {
   string message = 1;
   // Why the step failed. Empty on success.
   string error = 2;
+}
+
+message BtcGuestRequest {
+  int32 blocks = 1;
+  int32 depth = 2;
+}
+
+message BtcGuestStatus {
+  bool configured = 1;
+  bool running = 2;
+  int64 height = 3;
+  string tip_hash = 4;
+  string rpc_url = 5;
+  string datadir = 6;
+  string error = 7;
+  // The tip a reorg replaced.
+  string old_tip_hash = 8;
 }

@@ -16,7 +16,7 @@ import (
 var incompatibleDBRefusal = regexp.MustCompile("Incompatible DB version \\(([^)]+)\\)\\. Please clear the DB \\(`([^`]+)`\\) and re-sync")
 
 // parksIncompatibleDB names the daemons whose refused database the orchestrator parks.
-var parksIncompatibleDB = map[string]bool{"truthcoin": true}
+var parksIncompatibleDB = map[string]bool{"truthcoin": true, "coinshift": true}
 
 // parkIncompatibleDB moves aside the database that a refusal in exitErr names,
 // so the next start builds a new one. It reports false when exitErr holds no
