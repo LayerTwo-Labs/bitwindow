@@ -88,6 +88,9 @@ running_pgid() {
     [[ -n "$pgid" ]] && kill -0 -- "-$pgid" 2>/dev/null && echo "$pgid"
 }
 
+# The leader of the process group runs the app; daemons that serve chain apps can outlive it.
+app_runs() { [[ -f "$pgid_file" ]] && kill -0 "$(<"$pgid_file")" 2>/dev/null; }
+
 port_in_use() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 
 find_cli() { find "$D/assets/bin" -name bitcoin-cli -type f -perm -u+x 2>/dev/null | head -1; }
@@ -108,9 +111,13 @@ node_ready() {
 cmd_start() {
     check_datadir
     local pgid deadline
-    if pgid=$(running_pgid); then
+    if pgid=$(running_pgid) && app_runs; then
         echo "regtest: already runs (process group $pgid)"
     else
+        if running_pgid >/dev/null; then
+            echo "regtest: the app of the last start is gone; stopping what it left running"
+            cmd_stop
+        fi
         for port in "${app_ports[@]}" "$rpc_port"; do
             port_in_use "$port" && die "port $port is in use; another BitWindow or node runs"
         done
@@ -156,8 +163,34 @@ stray_pids() {
         }'
 }
 
+# BitWindow processes of $D outside the process group: chain apps, and an app that a chain app started.
+app_pids() {
+    [[ -d /proc ]] || return 0
+    local pgid p
+    pgid=$(running_pgid) || pgid=""
+    for p in $(pgrep -x bitwindow); do
+        [[ -n "$pgid" && "$(ps -o pgid= -p "$p" | tr -d ' ')" == "$pgid" ]] && continue
+        if tr '\0' '\n' <"/proc/$p/environ" 2>/dev/null | grep -qxF "BITWINDOWD_DATADIR=$D" ||
+            tr '\0' '\n' <"/proc/$p/cmdline" 2>/dev/null | grep -qF -- "--log=$D/"; then
+            echo "$p"
+        fi
+    done
+}
+
 cmd_stop() {
-    local pgid
+    local pgid pids
+    pids=$(app_pids)
+    if [[ -n "$pids" ]]; then
+        # shellcheck disable=SC2086
+        kill -TERM $pids 2>/dev/null || true
+        for _ in $(seq 30); do
+            [[ -z "$(app_pids)" ]] && break
+            sleep 1
+        done
+        pids=$(app_pids)
+        # shellcheck disable=SC2086
+        [[ -n "$pids" ]] && kill -KILL $pids 2>/dev/null || true
+    fi
     if pgid=$(running_pgid); then
         kill -INT -- "-$pgid" 2>/dev/null || true
         for signal in TERM KILL; do
@@ -168,7 +201,6 @@ cmd_stop() {
             kill -"$signal" -- "-$pgid" 2>/dev/null || true
         done
     fi
-    local pids
     pids=$(stray_pids)
     if [[ -n "$pids" ]]; then
         # shellcheck disable=SC2086
@@ -196,6 +228,7 @@ cmd_stop() {
 
 cmd_status() {
     if pgid=$(running_pgid); then echo "process group: $pgid"; else echo "process group: none"; fi
+    if app_runs; then echo "app: runs"; else echo "app: stopped"; fi
     for port in "${app_ports[@]}" "$rpc_port"; do
         if port_in_use "$port"; then echo "port $port: listen"; else echo "port $port: free"; fi
     done

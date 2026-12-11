@@ -108,11 +108,14 @@ class PidFileManager {
     return int.tryParse((await file.readAsString()).trim());
   }
 
-  /// Delete PID file for a binary
-  Future<void> deletePidFile(Binary binary) async {
+  /// Delete PID file for a binary. With [pid], only while the file still holds it.
+  Future<void> deletePidFile(Binary binary, {int? pid}) async {
     try {
       final file = _pidFile(binary);
 
+      if (pid != null && await file.exists() && int.tryParse((await file.readAsString()).trim()) != pid) {
+        return;
+      }
       if (await file.exists()) {
         await file.delete();
         log.d('Deleted PID file for ${binary.name}: ${file.path}');

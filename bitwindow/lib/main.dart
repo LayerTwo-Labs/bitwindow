@@ -12,6 +12,7 @@ import 'package:bitwindow/sidechains/truthcoin_links.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
+import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:bitwindow/env.dart';
 import 'package:bitwindow/log_window.dart';
 import 'package:bitwindow/sub_window_host.dart';
@@ -89,7 +90,10 @@ Color getNetworkAccentColor(BitcoinNetwork network) {
 }
 
 void main(List<String> args) async {
-  final subWindowTimers = Platform.isMacOS && args.firstOrNull == 'multi_window' ? HiddenWindowTimers() : null;
+  final kind = EngineKind.of(args);
+  final subWindow = kind == EngineKind.subWindow;
+  final launch = subWindow ? const LaunchArgs() : LaunchArgs.parse(args);
+  final subWindowTimers = Platform.isMacOS && subWindow ? HiddenWindowTimers() : null;
   // Some connectrpc/HTTP2 codepaths surface transient socket errors as
   // unhandled future errors during boot (the daemons aren't listening yet).
   // Catch them in a zone so they don't print giant red stack traces.
@@ -102,13 +106,12 @@ void main(List<String> args) async {
             await loadIosBitwindowHome();
           }
 
-          // The main window gets no entrypoint arguments, so it needs no window controller.
-          final windowController = hasDesktopWindow && args.isNotEmpty
-              ? await WindowController.fromCurrentEngine()
-              : null;
+          final windowController = subWindow ? await WindowController.fromCurrentEngine() : null;
 
           final (applicationDir, logFile, log) = await init(
             windowController?.arguments ?? '',
+            kind: kind,
+            chain: kind == EngineKind.chainApp ? launch.chain : null,
           );
           if (windowController != null && subWindowTimers != null) {
             return await runPooledSubWindow(
@@ -129,7 +132,11 @@ void main(List<String> args) async {
             );
           }
 
-          await runMainWindow(log, applicationDir, logFile);
+          if (kind == EngineKind.chainApp) {
+            return await runChainApp(launch, log);
+          }
+
+          await runMainWindow(log, applicationDir, logFile, launch: launch);
         } catch (e, stackTrace) {
           runErrorScreen(e, stackTrace);
         }
@@ -206,18 +213,20 @@ Future<void> runPooledSubWindow(
   await announceSpareWindow(windowController.windowId);
 }
 
-Future<(Directory, File, Logger)> init(String arguments) async {
+/// Readies the providers of this engine. A sub-window, from [arguments], and the app of [chain] attach to the daemons
+/// of the main window and own none.
+Future<(Directory, File, Logger)> init(String arguments, {required EngineKind kind, String? chain}) async {
   addFontLicense();
   await findSystemLocale();
   await initializeDateFormatting();
 
   Directory? applicationDir;
   File? logFile;
-  bool isSubWindow = false;
+  // Every engine but the main window attaches to the daemons and builds providers at their first read.
+  final isSubWindow = !kind.ownsDaemons;
 
   // If arguments are not empty, parse them for sub-window mode
   if (arguments.isNotEmpty) {
-    isSubWindow = true;
     final parsedArgs = jsonDecode(arguments) as Map<String, dynamic>;
 
     if (parsedArgs['application_dir'] != null) {
@@ -242,7 +251,10 @@ Future<(Directory, File, Logger)> init(String arguments) async {
   }
   // Point local-auth at the cookie beside wallet.json so every RPC carries it.
   LocalAuth.configure(applicationDir);
-  logFile ??= await getLogFile();
+  // Only the owner of the daemons cuts back the shared log.
+  logFile ??= isSubWindow
+      ? File([applicationDir.path, sharedLogFileName].join(Platform.pathSeparator))
+      : await getLogFile();
 
   final log = await logger(
     Environment.fileLog,
@@ -293,14 +305,20 @@ Future<(Directory, File, Logger)> init(String arguments) async {
 
   // Register the logger
   GetIt.I.registerLazySingleton<Logger>(() => log);
+  final ownsWindows = kind.ownsWindows;
   final windowProvider = await WindowProvider.newInstance(
     logFile,
     applicationDir,
-    isMainWindow: !isSubWindow,
+    isMainWindow: ownsWindows,
   );
   GetIt.I.registerLazySingleton<WindowProvider>(() => windowProvider);
   GetIt.I.registerLazySingleton<SidechainWindows>(
-    () => SidechainWindows(windows: windowProvider, showMain: isSubWindow ? null : _showSidechainsTab),
+    () => SidechainWindows(
+      windows: windowProvider,
+      showMain: isSubWindow ? null : _showSidechainsTab,
+      launch: chainAppsSupported && ownsWindows ? const AppLauncher().launch : null,
+      ownChain: chain,
+    ),
   );
   if (!hasDesktopWindow) {
     final windowLogFile = logFile;
@@ -365,6 +383,7 @@ Future<(Directory, File, Logger)> init(String arguments) async {
   final chainsConfigProvider = await ChainsConfigProvider.create(
     appDir: applicationDir,
     paranoidMode: settingsProvider.bitwindowSettings.paranoidMode,
+    migrate: !isSubWindow,
   );
   GetIt.I.registerSingleton<ChainsConfigProvider>(chainsConfigProvider);
 
@@ -581,6 +600,9 @@ Future<(Directory, File, Logger)> init(String arguments) async {
       onBeforeUpdate: isSubWindow
           ? null
           : () async {
+              if (chainAppsSupported) {
+                await const AppLauncher().quitChains([for (final m in hostedModules) m.chain.registryKey]);
+              }
               final binaryProvider = GetIt.I.get<BinaryProvider>();
               await binaryProvider.onShutdown();
             },
@@ -617,8 +639,9 @@ Future<void> refetchBuiltOnOpen() async {
 Future<void> runMainWindow(
   Logger log,
   Directory applicationDir,
-  File logFile,
-) async {
+  File logFile, {
+  LaunchArgs launch = const LaunchArgs(),
+}) async {
   // bitwindowd's output already reaches the console. drivechaind runs
   // detached and writes to the shared file, so a terminal launch shows nothing
   // of the daemon that starts every other one.
@@ -673,12 +696,17 @@ Future<void> runMainWindow(
   // The router mounts with the root page, one frame after the boot.
   unawaited(
     boot.then(
-      (_) => SchedulerBinding.instance.addPostFrameCallback(
-        (_) => UnlockPrompt(
+      (_) => SchedulerBinding.instance.addPostFrameCallback((_) {
+        UnlockPrompt(
           walletReader: GetIt.I.get<WalletReaderProvider>(),
           router: GetIt.I.get<AppRouter>(),
-        ).start(),
-      ),
+        ).start();
+        if (chainAppsSupported) {
+          final sidechainWindows = GetIt.I.get<SidechainWindows>();
+          unawaited(sidechainWindows.onLaunch(launch));
+          unawaited(const AppLauncher().onCommandLine(sidechainWindows.onLaunch));
+        }
+      }),
     ),
   );
 
@@ -721,11 +749,37 @@ Future<void> runMainWindow(
 
   if (truthcoinLinksServe(Platform.operatingSystem)) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      startTruthcoinLinks(log);
+      // On Windows the links plugin reads the link of the command line itself.
+      startTruthcoinLinks(log, initialLink: Platform.isLinux ? launch.link : null);
     });
   }
 
   return runApp(BitwindowApp(log: log, showRoot: showRoot, look: await look));
+}
+
+/// Runs the app of the chain [launch] names: its window, attached to the daemons of BitWindow.
+Future<void> runChainApp(LaunchArgs launch, Logger log) async {
+  final module = hostedModuleByKey(launch.chain!);
+  if (module == null) {
+    throw ArgumentError('BitWindow has no chain ${launch.chain}');
+  }
+  await refetchBuiltOnOpen();
+  prepareSidechainWindow();
+  final sidechainWindows = GetIt.I.get<SidechainWindows>()..serve();
+
+  await windowManager.ensureInitialized();
+  await windowManager.waitUntilReadyToShow(
+    WindowOptions(minimumSize: const Size(400, 400), size: const Size(1200, 800), title: module.appName),
+    () async {
+      await windowManager.show();
+      await windowManager.focus();
+    },
+  );
+  // The window router mounts with the first frame.
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => unawaited(const AppLauncher().onCommandLine(sidechainWindows.onLaunch)),
+  );
+  runApp(SidechainWindowApp(arguments: launch.request, log: log));
 }
 
 void runMultiWindow(

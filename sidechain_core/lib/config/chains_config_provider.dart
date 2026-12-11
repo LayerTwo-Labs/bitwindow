@@ -37,10 +37,11 @@ class ChainsConfigProvider extends ChangeNotifier {
   ChainsConfigProvider._({required this.configFile});
 
   /// Create the provider: seed config if missing, run migrations,
-  /// load the JSON, and start the file watcher.
+  /// load the JSON, and start the file watcher. Only the app that owns the file sets [migrate].
   static Future<ChainsConfigProvider> create({
     required Directory appDir,
     bool paranoidMode = false,
+    bool migrate = true,
   }) async {
     final configFile = File(path.join(appDir.path, _configFileName));
 
@@ -61,9 +62,9 @@ class ChainsConfigProvider extends ChangeNotifier {
     }
 
     // Run migrations before loading (skip in paranoid mode)
-    if (!paranoidMode) {
+    if (!paranoidMode && migrate) {
       await _runMigrations(configFile);
-    } else {
+    } else if (paranoidMode) {
       Logger(
         level: Level.info,
       ).i('Paranoid mode: skipping chains_config.json migrations');

@@ -16,9 +16,14 @@ const bitwindowSchemeHost = SchemeHost(
 /// True when the app links plugin serves [os]. It has no phone build.
 bool truthcoinLinksServe(String os) => const {'macos', 'windows', 'linux'}.contains(os);
 
-/// Opens truthcoin:// links in the Truthcoin window of BitWindow, and tells Windows and Linux that BitWindow opens
-/// the scheme.
-DeepLinkService startTruthcoinLinks(Logger log) {
+/// Opens truthcoin:// links, and [initialLink] from the command line, in the Truthcoin window of BitWindow, and tells
+/// Windows and Linux that BitWindow opens the scheme.
+DeepLinkService startTruthcoinLinks(Logger log, {String? initialLink}) {
   unawaited(registerTruthcoinScheme(log, host: bitwindowSchemeHost));
-  return DeepLinkService.live(log: log, navigator: ChainWindowNavigator(Truthcoin()))..start();
+  final service = DeepLinkService.live(log: log, navigator: ChainWindowNavigator(Truthcoin()))..start();
+  final uri = initialLink == null ? null : Uri.tryParse(initialLink);
+  if (uri != null) {
+    service.handle(uri);
+  }
+  return service;
 }

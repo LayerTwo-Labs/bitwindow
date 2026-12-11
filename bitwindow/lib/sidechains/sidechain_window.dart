@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/routing/router.dart';
+import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:collection/collection.dart';
@@ -51,14 +52,21 @@ PageRouteInfo decodeRoute(Map<String, dynamic> json) => PageRouteInfo(
   ],
 );
 
-/// Opens each sidechain in a window of its own, one window per chain. The main window owns the windows.
+/// Opens each sidechain in a window of its own, one window per chain. With [launch] each chain is an app of its own,
+/// in its own process; else the main window owns the windows.
 class SidechainWindows {
   final WindowProvider windows;
 
-  /// Shows the Sidechains tab of the main window. Null in a sub-window, which asks the main window.
+  /// Shows the Sidechains tab of the main window. Null in a sub-window or a chain app, which ask the main window.
   final Future<void> Function()? showMain;
 
-  SidechainWindows({required this.windows, this.showMain});
+  /// Starts a BitWindow process with the given command line. Null opens chains in sub-windows of this process.
+  final Future<void> Function(List<String> args)? launch;
+
+  /// The chain of this chain app, whose pages open in this window.
+  final String? ownChain;
+
+  SidechainWindows({required this.windows, this.showMain, this.launch, this.ownChain});
 
   bool get _main => showMain != null;
 
@@ -73,7 +81,10 @@ class SidechainWindows {
       if (tab != null) 'tab': encodeRoute(tab),
       if (page != null) 'page': encodeRoute(page),
     };
-    if (!_main) {
+    if (request['chain'] == ownChain) {
+      return showSidechainRoute(jsonEncode(request));
+    }
+    if (!_main && launch == null) {
       await windows.sendMessageToMain(openSidechainWindowMethod, jsonEncode(request));
       return;
     }
@@ -81,6 +92,10 @@ class SidechainWindows {
   }
 
   Future<void> _open(SidechainModule module, Map<String, dynamic> request) async {
+    final launch = this.launch;
+    if (launch != null) {
+      return launch(chainAppArgs(request, windows.appDir));
+    }
     final open = (await windows.openWindows()).firstWhereOrNull(
       (w) => w.windowType.identifier == sidechainWindowId && w.arguments['chain'] == request['chain'],
     );
@@ -99,7 +114,21 @@ class SidechainWindows {
     if (_main) {
       return showMain!();
     }
+    final launch = this.launch;
+    if (launch != null) {
+      return launch(showSidechainsArgs);
+    }
     await windows.sendMessageToMain(showSidechainsMethod, null);
+  }
+
+  /// Takes the command line of a later launch of this app.
+  Future<void> onLaunch(LaunchArgs args) async {
+    if (args.show == showSidechainsPage) {
+      return showSidechains();
+    }
+    if (args.chain != null && args.chain == ownChain && args.open != null) {
+      return showSidechainRoute(jsonEncode(args.request));
+    }
   }
 
   /// Answers the sidechain calls of sub-windows. Runs in the main window.

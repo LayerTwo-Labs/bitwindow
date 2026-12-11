@@ -6,13 +6,8 @@
 G_DECLARE_FINAL_TYPE(MyApplication, my_application, MY, APPLICATION,
                      GtkApplication)
 
-/**
- * my_application_new:
- *
- * Creates a new Flutter-based application.
- *
- * Returns: a new #MyApplication.
- */
-MyApplication* my_application_new();
+// Creates the app, or null when its app id is invalid. [chain] is the registry key of the chain the process
+// shows, or null for BitWindow.
+MyApplication* my_application_new(const gchar* chain);
 
 #endif  // FLUTTER_MY_APPLICATION_H_
