@@ -22,7 +22,16 @@ enum RegtestScript {
   ),
   activateCoinShift(
     'Activate CoinShift',
-    'Propose and activate CoinShift (slot 15), deposit 0.21 BTC, then withdraw 0.18 BTC back.',
+    'Propose and activate CoinShift (slot 15), deposit 0.21 BTC, withdraw 0.18 BTC back, '
+        'then start the BTC guest chain and relay its headers to CoinShift.',
+  ),
+  btcGuestMine(
+    'BTC Guest: Mine & Relay',
+    'Mine 6 blocks on the BTC guest chain, relay the new headers to CoinShift and BMM them in.',
+  ),
+  btcGuestReorg(
+    'BTC Guest: Reorg',
+    'Replace the last 2 BTC guest blocks with 3 new ones, relay the heavier branch to CoinShift and BMM it in.',
   );
 
   const RegtestScript(this.title, this.description);
@@ -73,6 +82,12 @@ typedef SidechainBalance = ({int totalSats, int availableSats});
 /// One step of a regtest reset; [error] is empty on success.
 typedef RegtestResetStep = ({String message, String error});
 
+/// The BTC guest chain; [configured] is false when this install runs none.
+typedef BtcGuest = ({bool configured, int height, String hash});
+
+/// The BTC header tip of CoinShift.
+typedef BtcTip = ({int height, String hash});
+
 /// Every RPC the scripts make.
 abstract class RegtestScriptsBackend {
   /// Deletes the regtest chain and starts Core and the enforcer at block 0.
@@ -106,6 +121,15 @@ abstract class RegtestScriptsBackend {
 
   /// Withdrawal bundles of [slot] on the mainchain: m6id to status.
   Future<Map<String, String>> bundles(int slot);
+
+  Future<BtcGuest> btcGuest();
+  Future<BtcGuest> startBtcGuest();
+  Future<BtcGuest> mineBtcGuest(int blocks);
+
+  /// Replaces the last [depth] guest blocks with [blocks] new ones; [oldTip] is the replaced tip.
+  Future<({BtcGuest guest, String oldTip})> reorgBtcGuest(int depth, int blocks);
+  Future<RelayBtcHeadersResult> relayBtcHeaders();
+  Future<BtcTip> btcHeaderTip();
 }
 
 class _Cancelled implements Exception {}
@@ -131,6 +155,12 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
 
   /// Polls in a row that see the node exited before the script gives up; a restart clears it sooner.
   static const nodeExitPolls = 3;
+
+  static const guestInitialBlocks = 10;
+  static const guestMineBlocks = 6;
+  static const guestReorgDepth = 2;
+  static const guestReorgBlocks = 3;
+  static const relayMaxBmms = 3;
 
   RegtestScriptsProvider({
     RegtestScriptsBackend? backend,
@@ -181,6 +211,10 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
           await _activate(RegtestChain.thunder);
         case RegtestScript.activateCoinShift:
           await _activate(RegtestChain.coinshift);
+        case RegtestScript.btcGuestMine:
+          await _btcGuestMine();
+        case RegtestScript.btcGuestReorg:
+          await _btcGuestReorg();
       }
       _finish(generation, script, ScriptStatus.done, '${script.title}: done');
     } on _Cancelled {
@@ -263,6 +297,10 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
     }
     await _api.clearChainState();
     await _waitForEmptyChain();
+    final guest = await _api.btcGuest();
+    if (guest.configured) {
+      _log('The BTC guest chain is at block ${guest.height}');
+    }
 
     _check();
     // A new address makes Core load the wallet on the new chain.
@@ -308,6 +346,8 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
 
   Future<void> _activate(RegtestChain chain) async {
     final title = chain.title;
+    final follow = chain == RegtestChain.coinshift && await _startGuest();
+    _check();
     try {
       await _api.stopAutoBmm(chain);
     } catch (_) {
@@ -361,6 +401,88 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
     await _payout(chain, known);
     _log('Withdrawal paid: ${_btc(withdrawSats)} BTC to $main');
     await _bmm(chain);
+
+    if (follow) {
+      _check();
+      await _followGuest(chain);
+    }
+  }
+
+  /// Starts the BTC guest and tops it up to [guestInitialBlocks]; false when this install runs none.
+  Future<bool> _startGuest() async {
+    if (!(await _api.btcGuest()).configured) {
+      _log('BTC guest not configured; skipping the BTC header chain');
+      return false;
+    }
+    _log('Starting the BTC guest chain');
+    var guest = await _api.startBtcGuest();
+    if (guest.height < guestInitialBlocks) {
+      guest = await _api.mineBtcGuest(guestInitialBlocks - guest.height);
+    }
+    _log('BTC guest is at block ${guest.height}');
+    return true;
+  }
+
+  /// Relays the guest headers and BMMs until CoinShift's BTC tip is the guest tip.
+  Future<BtcTip> _followGuest(RegtestChain chain) async {
+    final guest = await _api.btcGuest();
+    // A fresh ECX block, so the new headers are not ahead of the ECX clock.
+    await _mine(1);
+    for (var i = 0; i < relayMaxBmms; i++) {
+      _check();
+      final r = await _api.relayBtcHeaders();
+      if (r.txid != null) {
+        _log('Relayed ${r.count} BTC headers (${r.firstHeight}–${r.lastHeight}) in ${r.txid}');
+      } else if (r.pendingTxid != null) {
+        _log('BTC headers already pending in ${r.pendingTxid}');
+      } else if (r.note != null) {
+        _log(r.note!);
+      }
+      await _bmm(chain);
+      final tip = await _api.btcHeaderTip();
+      if (tip.hash == guest.hash) {
+        _log('${chain.title} follows BTC block ${tip.height} (${_short(tip.hash)})');
+        return tip;
+      }
+    }
+    throw Exception('${chain.title} did not reach BTC block ${guest.height}');
+  }
+
+  /// Fails unless CoinShift is active and this install runs a BTC guest.
+  Future<void> _requireGuestChain(RegtestChain chain) async {
+    if (!await _api.isActive(chain.slot)) {
+      throw Exception('Run ${RegtestScript.activateCoinShift.title} first');
+    }
+    if (!(await _api.btcGuest()).configured) {
+      throw Exception('BTC guest not configured');
+    }
+    // idempotent: brings back a guest whose start at boot failed
+    await _api.startBtcGuest();
+    // idempotent: brings back a node the user stopped
+    await _api.startNode(chain);
+    await _waitForNode(chain);
+  }
+
+  Future<void> _btcGuestMine() async {
+    const chain = RegtestChain.coinshift;
+    await _requireGuestChain(chain);
+    _check();
+    final guest = await _api.mineBtcGuest(guestMineBlocks);
+    _log('Mined $guestMineBlocks BTC guest blocks: the guest is at block ${guest.height}');
+    await _followGuest(chain);
+  }
+
+  Future<void> _btcGuestReorg() async {
+    const chain = RegtestChain.coinshift;
+    await _requireGuestChain(chain);
+    _check();
+    final reorg = await _api.reorgBtcGuest(guestReorgDepth, guestReorgBlocks);
+    _log('BTC guest replaced ${_short(reorg.oldTip)} with a heavier branch at ${reorg.guest.height}');
+    final tip = await _followGuest(chain);
+    if (tip.hash == reorg.oldTip) {
+      throw Exception('${chain.title} kept the replaced BTC tip');
+    }
+    _log('${chain.title} reorged to the heavier BTC branch');
   }
 
   Future<void> _activateSlot(RegtestChain chain) async {
@@ -539,6 +661,8 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
 
   static String _btc(int sats) => satoshiToBTC(sats).toString();
 
+  static String _short(String hash) => hash.length <= 8 ? hash : '${hash.substring(0, 8)}…';
+
   @override
   Future<void> onNetworkChanged() async {
     _generation++;
@@ -711,5 +835,31 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
   Future<Map<String, String>> bundles(int slot) async {
     final bundles = await _bitwindow.drivechain.listWithdrawals(sidechainId: slot);
     return {for (final b in bundles) b.m6id: b.status};
+  }
+
+  static BtcGuest _guest(BtcGuestStatus s) => (configured: s.configured, height: s.height.toInt(), hash: s.tipHash);
+
+  @override
+  Future<BtcGuest> btcGuest() async => _guest(await _orchestrator.getBtcGuest());
+
+  @override
+  Future<BtcGuest> startBtcGuest() async => _guest(await _orchestrator.startBtcGuest());
+
+  @override
+  Future<BtcGuest> mineBtcGuest(int blocks) async => _guest(await _orchestrator.mineBtcGuest(blocks));
+
+  @override
+  Future<({BtcGuest guest, String oldTip})> reorgBtcGuest(int depth, int blocks) async {
+    final status = await _orchestrator.reorgBtcGuest(depth, blocks);
+    return (guest: _guest(status), oldTip: status.oldTipHash);
+  }
+
+  @override
+  Future<RelayBtcHeadersResult> relayBtcHeaders() => GetIt.I.get<CoinShiftRPC>().relayBtcHeaders();
+
+  @override
+  Future<BtcTip> btcHeaderTip() async {
+    final tip = await GetIt.I.get<CoinShiftRPC>().getBtcHeaderTip();
+    return (height: tip.height, hash: tip.hash);
   }
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:bitwindow/pages/regtest_scripts_page.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
@@ -44,6 +45,87 @@ class _Chain implements RegtestScriptsBackend {
   int _bmms = 0;
   int? _m3At;
   bool _pendingBundle = false;
+
+  bool guestConfigured = true;
+  int guestHeight = 0;
+  String guestHash = 'g0';
+  int _guestBlocks = 0;
+
+  /// Relays that answer with a note and send nothing.
+  int notedRelays = 0;
+  BtcTip btcTip = (height: 0, hash: 'g0');
+  BtcTip? _relayed;
+
+  void _guestMine(int blocks) {
+    guestHeight += blocks;
+    _guestBlocks += blocks;
+    guestHash = 'g$guestHeight-$_guestBlocks';
+  }
+
+  BtcGuest get _guest => (configured: guestConfigured, height: guestHeight, hash: guestHash);
+
+  @override
+  Future<BtcGuest> btcGuest() async => _guest;
+
+  @override
+  Future<BtcGuest> startBtcGuest() async {
+    calls.add('guest start');
+    return _guest;
+  }
+
+  @override
+  Future<BtcGuest> mineBtcGuest(int blocks) async {
+    calls.add('guest mine $blocks');
+    _guestMine(blocks);
+    return _guest;
+  }
+
+  @override
+  Future<({BtcGuest guest, String oldTip})> reorgBtcGuest(int depth, int blocks) async {
+    calls.add('guest reorg $depth $blocks');
+    final old = guestHash;
+    guestHeight -= depth;
+    _guestMine(blocks);
+    return (guest: _guest, oldTip: old);
+  }
+
+  @override
+  Future<RelayBtcHeadersResult> relayBtcHeaders() async {
+    calls.add('relay');
+    if (notedRelays > 0) {
+      notedRelays--;
+      return RelayBtcHeadersResult(
+        count: 0,
+        sourceTipHeight: guestHeight,
+        sourceTipHash: guestHash,
+        note: 'BTC block ${btcTip.height + 1} is more than 2 h ahead of the ECX clock; mine an ECX block',
+      );
+    }
+    if (_relayed != null) {
+      return RelayBtcHeadersResult(
+        pendingTxid: 'htx',
+        count: 0,
+        sourceTipHeight: guestHeight,
+        sourceTipHash: guestHash,
+      );
+    }
+    if (btcTip.hash == guestHash) {
+      return RelayBtcHeadersResult(count: 0, sourceTipHeight: guestHeight, sourceTipHash: guestHash);
+    }
+    _relayed = (height: guestHeight, hash: guestHash);
+    final first = min(btcTip.height, guestHeight - 1) + 1;
+    return RelayBtcHeadersResult(
+      txid: 'htx',
+      count: guestHeight - first + 1,
+      firstHeight: first,
+      lastHeight: guestHeight,
+      sourceTipHeight: guestHeight,
+      sourceTipHash: guestHash,
+    );
+  }
+
+  @override
+  Future<BtcTip> btcHeaderTip() async => btcTip;
 
   Future<void> mine(String address, int blocks) async {
     calls.add('mine $blocks');
@@ -160,6 +242,10 @@ class _Chain implements RegtestScriptsBackend {
     _minedSinceBid = false;
     _height++;
     _bmms++;
+    if (_relayed != null) {
+      btcTip = _relayed!;
+      _relayed = null;
+    }
     if (_depositMinedAt != null && _pendingDeposit > 0) {
       _total += _pendingDeposit;
       _pendingDeposit = 0;
@@ -482,6 +568,151 @@ void main() {
     expect(chain.calls, contains('withdraw 15 bcrt1qmain 18000000'));
   });
 
+  test('Activate CoinShift starts the BTC guest, tops it up to 10 and relays until CoinShift follows it', () async {
+    final chain = _Chain()..notedRelays = 1;
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.activateCoinShift);
+
+    expect(scripts.status[RegtestScript.activateCoinShift], ScriptStatus.done, reason: _log(scripts).join('\n'));
+    final calls = chain.calls;
+    expect(
+      calls,
+      containsAllInOrder([
+        'guest start',
+        'guest mine 10',
+        'start coinshift',
+        'propose 15',
+        'withdraw 15 bcrt1qmain 18000000',
+        'mine 1',
+        'relay',
+        'bid',
+        'mine 1',
+        'relay',
+        'bid',
+        'mine 1',
+      ]),
+    );
+    final withdrawn = calls.indexOf('withdraw 15 bcrt1qmain 18000000');
+    expect(calls.skip(withdrawn).where((c) => c == 'relay'), hasLength(2), reason: 'a relay on each BMM');
+    expect(chain.btcTip, (height: 10, hash: chain.guestHash));
+    expect(
+      _log(scripts),
+      containsAllInOrder([
+        'Starting the BTC guest chain',
+        'BTC guest is at block 10',
+        'BTC block 1 is more than 2 h ahead of the ECX clock; mine an ECX block',
+        'Relayed 10 BTC headers (1–10) in htx',
+        'CoinShift follows BTC block 10 (${chain.guestHash})',
+      ]),
+    );
+  });
+
+  test('Activate CoinShift with no BTC guest skips the header chain and still succeeds', () async {
+    final chain = _Chain()..guestConfigured = false;
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.activateCoinShift);
+
+    expect(scripts.status[RegtestScript.activateCoinShift], ScriptStatus.done, reason: _log(scripts).join('\n'));
+    expect(chain.calls.where((c) => c.startsWith('guest') || c == 'relay'), isEmpty);
+    expect(_log(scripts), contains('BTC guest not configured; skipping the BTC header chain'));
+  });
+
+  _Chain followingChain() {
+    final chain = _Chain()
+      ..active.add(15)
+      .._guestMine(10);
+    chain.btcTip = (height: chain.guestHeight, hash: chain.guestHash);
+    return chain;
+  }
+
+  test('BTC Guest: Mine & Relay mines 6 guest blocks, relays them and BMMs them in', () async {
+    final chain = followingChain();
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.btcGuestMine);
+
+    expect(scripts.status[RegtestScript.btcGuestMine], ScriptStatus.done, reason: _log(scripts).join('\n'));
+    expect(chain.calls, ['guest start', 'start coinshift', 'guest mine 6', 'mine 1', 'relay', 'bid', 'mine 1']);
+    expect(chain.btcTip.height, 16);
+    expect(
+      _log(scripts),
+      containsAllInOrder([
+        'Mined 6 BTC guest blocks: the guest is at block 16',
+        'Relayed 6 BTC headers (11–16) in htx',
+        'CoinShift follows BTC block 16 (${chain.guestHash})',
+      ]),
+    );
+  });
+
+  test('BTC Guest: Reorg replaces 2 guest blocks with 3 and CoinShift follows the heavier branch', () async {
+    final chain = followingChain();
+    final old = chain.guestHash;
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.btcGuestReorg);
+
+    expect(scripts.status[RegtestScript.btcGuestReorg], ScriptStatus.done, reason: _log(scripts).join('\n'));
+    expect(
+      chain.calls,
+      containsAllInOrder(['guest start', 'start coinshift', 'guest reorg 2 3', 'mine 1', 'relay', 'bid']),
+    );
+    expect(chain.btcTip, (height: 11, hash: chain.guestHash));
+    expect(chain.btcTip.hash, isNot(old));
+    expect(
+      _log(scripts),
+      containsAllInOrder([
+        'BTC guest replaced $old with a heavier branch at 11',
+        'CoinShift follows BTC block 11 (${chain.guestHash})',
+        'CoinShift reorged to the heavier BTC branch',
+      ]),
+    );
+  });
+
+  test('a relay that never lands fails after 3 BMMs', () async {
+    final chain = followingChain()..notedRelays = 1000;
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.btcGuestMine);
+
+    expect(scripts.status[RegtestScript.btcGuestMine], ScriptStatus.failed);
+    expect(chain.calls.where((c) => c == 'relay'), hasLength(RegtestScriptsProvider.relayMaxBmms));
+    expect(chain.calls.where((c) => c == 'bid'), hasLength(RegtestScriptsProvider.relayMaxBmms));
+    expect(_log(scripts).last, contains('CoinShift did not reach BTC block 16'));
+  });
+
+  test('the BTC guest scripts need an active CoinShift and a BTC guest', () async {
+    for (final script in [RegtestScript.btcGuestMine, RegtestScript.btcGuestReorg]) {
+      final inactive = _Chain();
+      final (scripts, _) = _setup(inactive);
+      await scripts.run(script);
+      expect(scripts.status[script], ScriptStatus.failed);
+      expect(_log(scripts).last, contains('Run Activate CoinShift first'));
+      expect(inactive.calls, isEmpty);
+
+      final noGuest = followingChain()..guestConfigured = false;
+      final (again, _) = _setup(noGuest);
+      await again.run(script);
+      expect(again.status[script], ScriptStatus.failed);
+      expect(_log(again).last, contains('BTC guest not configured'));
+      expect(noGuest.calls, isEmpty);
+    }
+  });
+
+  test('Reset Environment reports the BTC guest at block 0', () async {
+    final chain = _Chain();
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.resetEnvironment);
+
+    expect(scripts.status[RegtestScript.resetEnvironment], ScriptStatus.done, reason: _log(scripts).join('\n'));
+    expect(
+      _log(scripts),
+      containsAllInOrder(['Bitcoin Core and the enforcer are at block 0', 'The BTC guest chain is at block 0']),
+    );
+  });
+
   test('an active slot is not proposed again', () async {
     final chain = _Chain()..active.add(9);
     final (scripts, _) = _setup(chain);
@@ -550,7 +781,10 @@ void main() {
     }
     SailButton button(String label) =>
         tester.widgetList<SailButton>(find.byType(SailButton)).firstWhere((b) => b.label == label);
-    expect(tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run'), hasLength(4));
+    expect(
+      tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run'),
+      hasLength(RegtestScript.values.length),
+    );
 
     await tester.tap(
       find.byWidgetPredicate((w) => w is SailButton && w.label == 'Run').at(RegtestScript.mine5000.index),
@@ -560,7 +794,7 @@ void main() {
     expect(button('Cancel').disabled, isFalse);
     expect(
       tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run' && b.disabled),
-      hasLength(3),
+      hasLength(RegtestScript.values.length - 1),
     );
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(find.textContaining('Mine 5000 Blocks: started'), findsOneWidget);
@@ -573,7 +807,7 @@ void main() {
     expect(find.textContaining('Mine 5000 Blocks: cancelled'), findsOneWidget);
     expect(
       tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run' && !b.disabled),
-      hasLength(4),
+      hasLength(RegtestScript.values.length),
     );
   });
 
