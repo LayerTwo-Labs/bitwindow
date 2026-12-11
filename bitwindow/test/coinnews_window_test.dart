@@ -144,20 +144,43 @@ void main() {
     provider.notifyListeners();
   }
 
-  Future<List<String>> pumpWindow(WidgetTester tester, List<CoinNews> news, {String? open}) async {
+  Future<List<String>> pumpWindow(
+    WidgetTester tester,
+    List<CoinNews> news, {
+    String? open,
+    SailThemeStyle? style,
+  }) async {
     final opened = <String>[];
     openUrlProcessRunner = (executable, arguments) async {
       opened.addAll(arguments);
       return ProcessResult(0, 0, '', '');
     };
     addTearDown(() => openUrlProcessRunner = Process.run);
-    await tester.pumpSailPage(SizedBox(width: 900, height: 660, child: CoinNewsWindow(story: open)));
+    await tester.pumpSailPage(
+      SizedBox(width: 900, height: 660, child: CoinNewsWindow(story: open)),
+      style: style,
+    );
     readNews(news);
     await tester.pumpAndSettle();
     return opened;
   }
 
   final commentButton = find.widgetWithText(SailButton, 'Comment');
+
+  SailColor colors(WidgetTester tester) => SailTheme.of(tester.element(find.byType(CoinNewsWindow))).colors;
+
+  for (final style in SailThemeStyle.values) {
+    testWidgets('the window and its story page take the ${style.name} theme of the app', (tester) async {
+      await pumpWindow(tester, [story(headline: 'Dear', fee: 12400, itemId: 'aa', txid: 'dd')], style: style);
+
+      expect(SailTheme.of(tester.element(find.text('Dear'))).style, style);
+      expect(find.byType(SailCard), findsOneWidget);
+
+      await tester.tap(find.text('Dear'));
+      await tester.pumpAndSettle();
+      expect(SailTheme.of(tester.element(find.text('Comments (0)'))).style, style);
+    });
+  }
 
   testWidgets('the feed lists the stories of the topic highest fee first, and a read story turns grey', (tester) async {
     await pumpWindow(tester, [
@@ -168,7 +191,7 @@ void main() {
     expect(find.text('2 stories'), findsOneWidget);
     expect(find.text('Last 7 days'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Dear')).dy, lessThan(tester.getTopLeft(find.text('Cheap')).dy));
-    expect(tester.widget<Text>(find.text('Dear')).style!.color, const Color(0xff0000ee));
+    expect(tester.widget<Text>(find.text('Dear')).style!.color, colors(tester).linkButtonText);
 
     await tester.tap(find.text('Dear'));
     await tester.pumpAndSettle();
@@ -176,8 +199,8 @@ void main() {
     await tester.tap(find.text('< Back'));
     await tester.pumpAndSettle();
 
-    expect(tester.widget<Text>(find.text('Dear')).style!.color, const Color(0xff808080));
-    expect(tester.widget<Text>(find.text('Cheap')).style!.color, const Color(0xff0000ee));
+    expect(tester.widget<Text>(find.text('Dear')).style!.color, colors(tester).textSecondary);
+    expect(tester.widget<Text>(find.text('Cheap')).style!.color, colors(tester).linkButtonText);
     expect((await GetIt.I.get<ClientSettings>().getValue(ReadStoriesSetting())).value, ['dd:0']);
   });
 
@@ -389,7 +412,7 @@ void main() {
 
     expect(
       tester.widget<Text>(find.text('Drivechain upgrade successfully completed')).style!.color,
-      const Color(0xff808080),
+      colors(tester).textSecondary,
     );
   });
 
