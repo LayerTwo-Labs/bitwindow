@@ -23,6 +23,14 @@ class _Binaries extends ChangeNotifier implements BinaryProvider {
   @override
   String? startupError(Binary binary) => failed[binary.type];
 
+  final List<String> calls = [];
+
+  @override
+  Future<void> start(Binary binary, {bool background = false}) async => calls.add('start ${binary.name} $background');
+
+  @override
+  Future<void> stop(Binary binary, {bool skipDownstream = false}) async => calls.add('stop ${binary.name}');
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -218,6 +226,28 @@ void main() {
       expect((tester.widget<Container>(box).decoration! as BoxDecoration).color, theme.colors.backgroundSecondary);
     },
   );
+
+  testWidgets('a running chain has a stop button, a stopped chain a play button, and neither selects the chain', (
+    tester,
+  ) async {
+    await pumpRail(tester);
+    await hover(tester);
+    final thunder = find.byKey(ValueKey('chain_rail_run_${Thunder().registryKey}'));
+    final bitnames = find.byKey(ValueKey('chain_rail_run_${BitNames().registryKey}'));
+
+    Finder tip(Finder button, String message) =>
+        find.ancestor(of: button, matching: find.byWidgetPredicate((w) => w is SailTooltip && w.message == message));
+    expect(tip(thunder, 'Stop'), findsOneWidget);
+    expect(tip(bitnames, 'Start'), findsOneWidget);
+    expect(find.byKey(ValueKey('chain_rail_run_${BitAssets().registryKey}')), findsNothing);
+
+    await tester.tap(thunder);
+    await tester.tap(bitnames);
+    await tester.pumpAndSettle();
+
+    expect(binaries.calls, ['stop ${Thunder().name}', 'start ${BitNames().name} true']);
+    expect(rail.chain, isNull);
+  });
 
   testWidgets('a tap on a chain selects it, and a tap on L1 goes back', (tester) async {
     await pumpRail(tester);
