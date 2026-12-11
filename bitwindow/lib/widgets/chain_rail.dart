@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:bitwindow/pages/sidechains_page.dart';
+import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:collection/collection.dart';
@@ -164,6 +166,8 @@ class _ChainRailLayoutState extends State<ChainRailLayout> {
                     listenable: Listenable.merge([
                       widget.rail,
                       GetIt.I.get<BinaryProvider>(),
+                      GetIt.I.get<BitcoinConfProvider>(),
+                      GetIt.I.get<SidechainProvider>(),
                       if (GetIt.I.isRegistered<BackendStateProvider>()) GetIt.I.get<BackendStateProvider>(),
                       if (GetIt.I.isRegistered<DownloadProvider>()) GetIt.I.get<DownloadProvider>(),
                       if (GetIt.I.isRegistered<SyncProvider>()) GetIt.I.get<SyncProvider>(),
@@ -210,8 +214,14 @@ class _RailBody extends StatelessWidget {
     Sidechain binaryOf(SidechainModule module) =>
         (provider.binaries.firstWhereOrNull((b) => b.type == module.chain.type) as Sidechain?) ?? module.chain;
     bool installed(SidechainModule module) => binaryOf(module).isDownloaded;
-    final yours = hostedModules.where(installed).toList();
-    final available = hostedModules.whereNot(installed).toList();
+    final activation = GetIt.I.get<SidechainProvider>();
+    final showAll =
+        GetIt.I.get<BitcoinConfProvider>().network == BitcoinNetwork.BITCOIN_NETWORK_REGTEST || !activation.loaded;
+    bool active(SidechainModule module) => showAll || activation.sidechains[module.chain.slot] != null;
+    final activeModules = hostedModules.where(active);
+    final yours = activeModules.where(installed).toList();
+    final available = activeModules.whereNot(installed).toList();
+    final comingSoon = hostedModules.whereNot(active).toList();
 
     Widget chainRow(SidechainModule module, {required bool muted}) {
       final binary = binaryOf(module);
@@ -289,6 +299,20 @@ class _RailBody extends StatelessWidget {
                         _RailTitle('Available Sidechains', open: open),
                         for (final module in available) chainRow(module, muted: true),
                       ],
+                      if (sidechains && comingSoon.isNotEmpty) ...[
+                        const _RailDivider(),
+                        _RailTitle('Coming Soon', open: open),
+                        for (final module in comingSoon)
+                          ChainRailRow(
+                            key: ValueKey('chain_rail_${module.chain.registryKey}'),
+                            icon: SailSVG.icon(chainRailIcon(module.chain.type), width: 18, height: 18),
+                            label: module.appName,
+                            detail: sidechainActivationText(module.chain.slot, activation.sidechainProposals),
+                            open: open,
+                            selected: false,
+                            muted: true,
+                          ),
+                      ],
                     ],
                   ),
                 ),
@@ -302,6 +326,16 @@ class _RailBody extends StatelessWidget {
       },
     );
   }
+}
+
+/// The activation state of a sidechain [slot] that is not active.
+String sidechainActivationText(int slot, List<SidechainProposal> proposals) {
+  final proposal = maxBy(proposals.where((p) => p.slot == slot), (p) => p.voteCount);
+  if (proposal == null) {
+    return 'Not proposed';
+  }
+  final left = max(proposal.activationThreshold - proposal.voteCount, 0);
+  return 'Activation: ${formatWithThousandSpacers(left)} ${left == 1 ? 'vote' : 'votes'} left';
 }
 
 /// The icon of [type] in the chain rail.
@@ -438,7 +472,12 @@ class ChainRailRow extends StatelessWidget {
 
   /// A small button left of the status dot, shown while the rail is open.
   final Widget? action;
-  final VoidCallback onTap;
+
+  /// A second line under the name.
+  final String? detail;
+
+  /// Null makes the row inert.
+  final VoidCallback? onTap;
 
   const ChainRailRow({
     super.key,
@@ -450,7 +489,8 @@ class ChainRailRow extends StatelessWidget {
     this.tone,
     this.toneMessage,
     this.action,
-    required this.onTap,
+    this.detail,
+    this.onTap,
   });
 
   @override
@@ -462,10 +502,10 @@ class ChainRailRow extends StatelessWidget {
       child: SelectionContainer.disabled(
         child: InkWell(
           onTap: onTap,
-          mouseCursor: SystemMouseCursors.click,
+          mouseCursor: onTap == null ? SystemMouseCursors.basic : SystemMouseCursors.click,
           borderRadius: theme.chrome.radiusSmall,
           child: Container(
-            height: 36,
+            height: detail == null ? 36 : 48,
             clipBehavior: Clip.hardEdge,
             decoration: BoxDecoration(
               color: selected ? theme.colors.backgroundSecondary : null,
@@ -476,7 +516,7 @@ class ChainRailRow extends StatelessWidget {
               children: [
                 Positioned(
                   left: 9,
-                  top: 9,
+                  top: detail == null ? 9 : 15,
                   child: Opacity(
                     opacity: muted ? 0.45 : 1,
                     child: SizedBox.square(dimension: 18, child: icon),
@@ -490,9 +530,14 @@ class ChainRailRow extends StatelessWidget {
                   child: AnimatedOpacity(
                     opacity: open ? 1 : 0,
                     duration: _slide,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: muted ? SailText.secondary13(label) : SailText.primary13(label, maxLines: 1),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        muted ? SailText.secondary13(label) : SailText.primary13(label, maxLines: 1),
+                        if (detail case final detail?)
+                          SailText.secondary12(detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ],
                     ),
                   ),
                 ),

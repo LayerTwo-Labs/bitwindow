@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -69,9 +70,35 @@ class _Backend extends ChangeNotifier implements BackendStateProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _Conf extends ChangeNotifier implements BitcoinConfProvider {
+  @override
+  BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_SIGNET;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Sidechains extends ChangeNotifier implements SidechainProvider {
+  @override
+  List<SidechainOverview?> sidechains = List.filled(256, null);
+
+  @override
+  List<SidechainProposal> sidechainProposals = [];
+
+  @override
+  bool loaded = false;
+
+  void activate(int slot) => sidechains[slot] = SidechainOverview(ListSidechainsResponse_Sidechain(slot: slot), [], []);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   late _Binaries binaries;
   late ChainRail rail;
+  late _Conf conf;
+  late _Sidechains activation;
 
   setUp(() async {
     await GetIt.I.reset();
@@ -79,6 +106,10 @@ void main() {
     binaries.up.add(BinaryType.BINARY_TYPE_THUNDER);
     binaries.failed[BinaryType.BINARY_TYPE_BITNAMES] = 'port in use';
     GetIt.I.registerSingleton<BinaryProvider>(binaries);
+    conf = _Conf();
+    GetIt.I.registerSingleton<BitcoinConfProvider>(conf);
+    activation = _Sidechains();
+    GetIt.I.registerSingleton<SidechainProvider>(activation);
     rail = ChainRail();
   });
 
@@ -362,7 +393,70 @@ void main() {
 
     expect(find.text('Your Sidechains'), findsNothing);
     expect(find.text('Available Sidechains'), findsNothing);
+    expect(find.text('Coming Soon'), findsNothing);
     expect(find.byKey(const ValueKey('chain_rail_l1')), findsOneWidget);
+  });
+
+  double rowTop(WidgetTester tester, Sidechain chain) =>
+      tester.getTopLeft(find.byKey(ValueKey('chain_rail_${chain.registryKey}'))).dy;
+
+  testWidgets('regtest shows every sidechain, active or not', (tester) async {
+    conf.network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
+    activation.loaded = true;
+    await pumpRail(tester);
+
+    expect(find.text('Coming Soon'), findsNothing);
+    final available = tester.getTopLeft(find.text('Available Sidechains')).dy;
+    expect(rowTop(tester, BitNames()), lessThan(available));
+    expect(rowTop(tester, BitAssets()), greaterThan(available));
+  });
+
+  testWidgets('signet lists an inactive chain under Coming Soon, below the other groups, with its votes', (
+    tester,
+  ) async {
+    activation
+      ..loaded = true
+      ..activate(Thunder().slot)
+      ..activate(BitAssets().slot)
+      ..sidechainProposals = [
+        SidechainProposal(slot: BitNames().slot, voteCount: 812, activationThreshold: 2016),
+        SidechainProposal(slot: BitNames().slot, voteCount: 3, activationThreshold: 2016),
+      ];
+    await pumpRail(tester);
+    await hover(tester);
+
+    final yours = tester.getTopLeft(find.text('Your Sidechains')).dy;
+    final available = tester.getTopLeft(find.text('Available Sidechains')).dy;
+    final comingSoon = tester.getTopLeft(find.text('Coming Soon')).dy;
+    expect(yours, lessThan(available));
+    expect(available, lessThan(comingSoon));
+    expect(rowTop(tester, Thunder()), inInclusiveRange(yours, available));
+    expect(rowTop(tester, BitAssets()), inInclusiveRange(available, comingSoon));
+    for (final chain in [BitNames(), Truthcoin(), ZSide()]) {
+      expect(rowTop(tester, chain), greaterThan(comingSoon));
+    }
+    expect(find.text('Activation: 1 204 votes left'), findsOneWidget);
+    expect(find.text('Not proposed'), findsWidgets);
+    expect(find.byKey(ValueKey('chain_rail_run_${BitNames().registryKey}')), findsNothing);
+
+    await tester.tap(find.text('BitNames'));
+    await tester.pumpAndSettle();
+    expect(rail.chain, isNull);
+  });
+
+  test('a proposal at its threshold has no votes left', () {
+    expect(
+      sidechainActivationText(4, [SidechainProposal(slot: 4, voteCount: 2100, activationThreshold: 2016)]),
+      'Activation: 0 votes left',
+    );
+    expect(
+      sidechainActivationText(4, [SidechainProposal(slot: 4, voteCount: 2015, activationThreshold: 2016)]),
+      'Activation: 1 vote left',
+    );
+    expect(
+      sidechainActivationText(4, [SidechainProposal(slot: 5, voteCount: 1, activationThreshold: 2016)]),
+      'Not proposed',
+    );
   });
 
   test('a rail that goes out of use drops its chain, so L1 shows when it comes back', () async {
