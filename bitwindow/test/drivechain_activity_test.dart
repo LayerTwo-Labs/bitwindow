@@ -114,6 +114,28 @@ void main() {
     expect(find.descendant(of: panel, matching: find.text('Thunder · slot 9')), findsOneWidget);
   });
 
+  testWidgets('a failed bundle with no known acks shows no ack count', (tester) async {
+    await loadBundledFonts();
+    final failed = _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED, height: 974505)
+      ..acks = 0
+      ..ackThreshold = 0;
+    await tester.pumpSailPage(
+      SizedBox(width: 1300, child: DrivechainActivityView(events: [failed])),
+      style: SailThemeStyle.bitwindowV2,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Withdrawals'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('acks'), findsNothing);
+
+    await tester.tap(find.text('Withdrawal failed'));
+    await tester.pumpAndSettle();
+    final panel = find.byKey(const Key('drivechain_event_panel'));
+    expect(find.descendant(of: panel, matching: find.text('Failed · block 974505')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('Acks')), findsNothing);
+  });
+
   test('each event goes to one tab', () {
     expect(drivechainEventsOf(_events, DrivechainActivityTab.overview), _events);
     expect(

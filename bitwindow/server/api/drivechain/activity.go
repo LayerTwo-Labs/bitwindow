@@ -174,12 +174,10 @@ func pegDataEvents(
 		case *validatorpb.WithdrawalBundleEvent_Event_Submitted_:
 			e := at(pb.DrivechainEventKind_DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED)
 			e.M6Id = m6id
-			e.AckThreshold = withdrawalThreshold
 			events = append(events, e)
 		case *validatorpb.WithdrawalBundleEvent_Event_Failed_:
 			e := at(pb.DrivechainEventKind_DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED)
 			e.M6Id = m6id
-			e.AckThreshold = withdrawalThreshold
 			events = append(events, e)
 		case *validatorpb.WithdrawalBundleEvent_Event_Succeeded_:
 			e := at(pb.DrivechainEventKind_DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID)
