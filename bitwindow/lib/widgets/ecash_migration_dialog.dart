@@ -448,7 +448,7 @@ class _ECashMigrationDialogState extends State<ECashMigrationDialog> {
       onAction = _start;
     }
 
-    return SailDialog(
+    final dialog = SailDialog(
       title: _openSource
           ? 'Open source network'
           : complete
@@ -556,6 +556,14 @@ class _ECashMigrationDialogState extends State<ECashMigrationDialog> {
           ),
         ],
       ),
+    );
+    return Actions(
+      actions: {
+        DismissIntent: CallbackAction<DismissIntent>(
+          onInvoke: (_) => _busy ? null : Navigator.of(context).pop(false),
+        ),
+      },
+      child: Focus(autofocus: true, child: dialog),
     );
   }
 }
