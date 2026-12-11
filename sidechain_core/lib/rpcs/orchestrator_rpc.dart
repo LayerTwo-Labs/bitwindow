@@ -8,6 +8,8 @@ import 'package:sidechain_core/gen/bitcoin/bitcoind/v1alpha/bitcoin.connect.clie
 import 'package:sidechain_core/gen/mempool/v1/mempool.connect.client.dart';
 import 'package:sidechain_core/gen/orchestrator/v1/orchestrator.connect.client.dart';
 import 'package:sidechain_core/gen/orchestrator/v1/orchestrator.pb.dart';
+import 'package:sidechain_core/gen/orchestrator/v1/regtest.connect.client.dart';
+import 'package:sidechain_core/gen/orchestrator/v1/regtest.pb.dart';
 import 'package:sidechain_core/rpcs/orchestrator_bmm_rpc.dart';
 import 'package:sidechain_core/rpcs/orchestrator_explorer_rpc.dart';
 import 'package:sidechain_core/rpcs/orchestrator_multisig_lounge_rpc.dart';
@@ -37,6 +39,7 @@ class OrchestratorEndpoint {
 class OrchestratorRPC {
   late final OrchestratorServiceClient _unaryClient;
   late final OrchestratorServiceClient _streamClient;
+  late final RegtestServiceClient _regtest;
   late final OrchestratorWalletRPC wallet;
   late final OrchestratorBmmRPC bmm;
   late final OrchestratorExplorerRPC explorer;
@@ -76,6 +79,7 @@ class OrchestratorRPC {
     );
     _unaryClient = OrchestratorServiceClient(unaryTransport);
     _streamClient = OrchestratorServiceClient(streamTransport);
+    _regtest = RegtestServiceClient(streamTransport);
     wallet = OrchestratorWalletRPC.fromTransports(unary: unaryTransport, stream: streamTransport);
     bmm = OrchestratorBmmRPC.fromTransports(unary: unaryTransport, stream: streamTransport);
     explorer = OrchestratorExplorerRPC.fromTransport(unaryTransport);
@@ -438,4 +442,7 @@ class OrchestratorRPC {
   Stream<DeleteFilesResponse> deleteFiles(List<SingleDeletion> items, {List<String> except = const []}) {
     return _streamClient.deleteFiles(DeleteFilesRequest(items: items, except: except));
   }
+
+  /// Deletes the regtest chain and starts Core and the enforcer at block 0. Streams one event per step.
+  Stream<ResetRegtestResponse> resetRegtest() => _regtest.resetRegtest(ResetRegtestRequest());
 }

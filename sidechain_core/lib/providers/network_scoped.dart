@@ -31,9 +31,9 @@ abstract final class NetworkScopedRegistry {
     _lazy.add(() => GetIt.I.get<T>() as NetworkScoped);
   }
 
-  /// Drops every enrolled provider's state. One failure must not stop the rest,
-  /// or the network swap leaves some providers on the old chain.
-  static Future<void> clearAll() async {
+  /// Drops every enrolled provider's state but [except]. One failure must not
+  /// stop the rest, or the network swap leaves some providers on the old chain.
+  static Future<void> clearAll({Iterable<Object> except = const []}) async {
     final resolved = <NetworkScoped>[..._enrolled];
     for (final supplier in List<NetworkScoped Function()>.of(_lazy)) {
       try {
@@ -46,6 +46,9 @@ abstract final class NetworkScopedRegistry {
     }
 
     for (final provider in resolved) {
+      if (except.any((e) => identical(e, provider))) {
+        continue;
+      }
       try {
         await provider.onNetworkChanged();
       } catch (e) {
