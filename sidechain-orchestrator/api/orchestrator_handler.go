@@ -16,6 +16,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/chainactivity"
+
 	"connectrpc.com/connect/v2"
 	"github.com/samber/lo"
 
@@ -447,6 +449,38 @@ func (h *Handler) GetBTCPrice(ctx context.Context, req *pb.GetBTCPriceRequest) (
 		Btcusd:          price,
 		LastUpdatedUnix: updatedAt.Unix(),
 	}, nil
+}
+
+func (h *Handler) ListHostedChainActivity(ctx context.Context, _ *pb.ListHostedChainActivityRequest) (*pb.ListHostedChainActivityResponse, error) {
+	activity, err := h.orch.HostedChainActivity(ctx)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
+	return hostedChainActivityResponse(activity), nil
+}
+
+func hostedChainActivityResponse(activity chainactivity.Activity) *pb.ListHostedChainActivityResponse {
+	return &pb.ListHostedChainActivityResponse{
+		Blocks: lo.Map(activity.Blocks, func(b chainactivity.Block, _ int) *pb.HostedBlock {
+			return &pb.HostedBlock{
+				Height:     b.Height,
+				Hash:       b.Hash,
+				PrevHash:   b.PrevHash,
+				MerkleRoot: b.MerkleRoot,
+				BlockTime:  b.Time.Unix(),
+				TxCount:    b.TxCount,
+				SizeBytes:  b.SizeBytes,
+				Weight:     b.Weight,
+				Version:    b.Version,
+				Nonce:      b.Nonce,
+				Bits:       b.Bits,
+				Difficulty: b.Difficulty,
+			}
+		}),
+		Transactions: lo.Map(activity.Transactions, func(tx chainactivity.Transaction, _ int) *pb.HostedTransaction {
+			return &pb.HostedTransaction{Txid: tx.Txid, FeeSats: tx.FeeSats, Vsize: tx.VSize}
+		}),
+	}
 }
 
 func (h *Handler) GetMainchainBlockchainInfo(ctx context.Context, req *pb.GetMainchainBlockchainInfoRequest) (*pb.GetMainchainBlockchainInfoResponse, error) {
