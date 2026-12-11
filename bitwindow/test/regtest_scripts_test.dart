@@ -1,0 +1,366 @@
+import 'dart:async';
+
+import 'package:bitwindow/pages/regtest_scripts_page.dart';
+import 'package:bitwindow/providers/regtest_mining_provider.dart';
+import 'package:bitwindow/providers/regtest_scripts_provider.dart';
+import 'package:connectrpc/connect.dart' show Code, ConnectException;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:logger/logger.dart';
+import 'package:sail_ui/sail_ui.dart';
+
+import 'test_utils.dart';
+
+/// A regtest chain with one enforcer and one sidechain node, simulated just enough for the scripts.
+class _Chain implements RegtestScriptsBackend {
+  final List<String> calls = [];
+  final Set<int> active = {};
+  int activateAfter = 7;
+  int nodeDownAnswers = 0;
+  int notReadyBids = 0;
+  Object? mineError;
+  int mineErrorAt = -1;
+  Completer<void>? mineGate;
+
+  int _mines = 0;
+  int? _proposedAt;
+  bool _minedSinceBid = false;
+  bool _bidOpen = false;
+  int _height = 0;
+  int _total = 0;
+  int _available = 0;
+  int _pendingDeposit = 0;
+  int? _depositMinedAt;
+  int? _withdrawnAtBmm;
+  int _bmms = 0;
+  int? _m3At;
+  bool _pendingBundle = false;
+
+  Future<void> mine(String address, int blocks) async {
+    calls.add('mine $blocks');
+    // A bid is only valid in the single block mined right after it.
+    expect(_bidOpen && blocks != 1, isFalse, reason: 'mined $blocks blocks on an open bid');
+    _bidOpen = false;
+    if (mineErrorAt == calls.where((c) => c.startsWith('mine')).length) {
+      throw mineError!;
+    }
+    await mineGate?.future;
+    _mines += blocks;
+    _minedSinceBid = true;
+    if (_proposedAt != null && _mines - _proposedAt! >= activateAfter) {
+      active.add(_slot);
+    }
+    if (_pendingDeposit > 0 && _depositMinedAt == null) {
+      _depositMinedAt = _mines;
+    }
+    if (_pendingBundle && _m3At == null) {
+      _m3At = _mines;
+    }
+  }
+
+  int _slot = 0;
+
+  @override
+  Future<void> setPolicies() async => calls.add('policies');
+
+  @override
+  Future<bool> isActive(int slot) async => active.contains(slot);
+
+  @override
+  Future<bool> hasLiveProposal(int slot) async => false;
+
+  @override
+  Future<void> propose(RegtestChain chain) async {
+    calls.add('propose ${chain.slot}');
+    _slot = chain.slot;
+    _proposedAt = _mines;
+  }
+
+  @override
+  Future<void> startNode(RegtestChain chain) async => calls.add('start ${chain.name}');
+
+  @override
+  Future<void> stopAutoBmm(RegtestChain chain) async => throw ConnectException(Code.notFound, 'not running');
+
+  @override
+  Future<int> sidechainHeight(RegtestChain chain) async {
+    if (nodeDownAnswers > 0) {
+      nodeDownAnswers--;
+      throw ConnectException(Code.unavailable, 'down');
+    }
+    return _height;
+  }
+
+  @override
+  Future<RegtestBid> createBid(RegtestChain chain, int bidSats) async {
+    if (notReadyBids > 0) {
+      notReadyBids--;
+      throw ConnectException(Code.failedPrecondition, 'not ready');
+    }
+    calls.add('bid');
+    expect(_bidOpen, isFalse, reason: 'bid again before the last bid was mined');
+    _bidOpen = true;
+    _minedSinceBid = false;
+    return (criticalHash: 'c', blockJson: '{}');
+  }
+
+  @override
+  Future<bool> connectBid(RegtestChain chain, RegtestBid bid) async {
+    if (!_minedSinceBid) {
+      return false;
+    }
+    _height++;
+    _bmms++;
+    if (_depositMinedAt != null && _pendingDeposit > 0) {
+      _total += _pendingDeposit;
+      _pendingDeposit = 0;
+    }
+    final matured = _depositMinedAt != null && _mines - _depositMinedAt! >= 50;
+    if (matured) {
+      _available = _total;
+    }
+    if (_withdrawnAtBmm != null && _bmms - _withdrawnAtBmm! >= 2) {
+      _pendingBundle = true;
+    }
+    return true;
+  }
+
+  @override
+  Future<String> walletId() async => 'w';
+
+  @override
+  Future<String> sideAddress(RegtestChain chain) async => 'side';
+
+  @override
+  Future<String> deposit(String walletId, RegtestChain chain, String address, int sats, int feeSats) async {
+    calls.add('deposit ${chain.slot} $address $sats $feeSats');
+    _pendingDeposit = sats;
+    return 'dtx';
+  }
+
+  @override
+  Future<int> depositConfirmations(String walletId, RegtestChain chain, String txid) async =>
+      _depositMinedAt == null ? 0 : 1;
+
+  @override
+  Future<SidechainBalance> balance(RegtestChain chain) async => (totalSats: _total, availableSats: _available);
+
+  @override
+  Future<String> mainAddress(String walletId) async => 'bcrt1qmain';
+
+  @override
+  Future<void> withdraw(RegtestChain chain, String address, int sats) async {
+    calls.add('withdraw ${chain.slot} $address $sats');
+    _withdrawnAtBmm = _bmms;
+  }
+
+  @override
+  Future<bool> hasPendingBundle(RegtestChain chain) async => _pendingBundle;
+
+  @override
+  Future<Map<String, String>> bundles(int slot) async {
+    if (_m3At == null) {
+      return {'old': 'succeeded'};
+    }
+    return {'old': 'succeeded', 'm6': _mines - _m3At! >= 6 ? 'succeeded' : 'pending'};
+  }
+}
+
+(RegtestScriptsProvider, RegtestMiningProvider) _setup(_Chain chain) {
+  final miner = RegtestMiningProvider(mine: chain.mine, address: () async => 'bcrt1qme');
+  final scripts = RegtestScriptsProvider(backend: chain, miner: miner, sleep: (_) async {});
+  return (scripts, miner);
+}
+
+List<String> _log(RegtestScriptsProvider scripts) => scripts.log.map((l) => l.text).toList();
+
+void main() {
+  setUp(() async {
+    await GetIt.I.reset();
+    GetIt.I.registerSingleton<Logger>(Logger(level: Level.off));
+  });
+
+  test('Mine 5000 Blocks mines 50 chunks of 100 with progress', () async {
+    final chain = _Chain();
+    final (scripts, miner) = _setup(chain);
+    final progress = <double>[];
+    scripts.addListener(() => progress.add(scripts.progress));
+
+    await scripts.run(RegtestScript.mine5000);
+
+    expect(chain.calls, List.filled(50, 'mine 100'));
+    expect(scripts.status[RegtestScript.mine5000], ScriptStatus.done);
+    expect(progress, containsAllInOrder([0.02, 0.5, 1.0]));
+    expect(miner.blocksFound, 5000);
+    expect(miner.held, isFalse);
+    expect(miner.mining, isFalse);
+  });
+
+  test('Mine 5000 Blocks stops at the first error', () async {
+    final chain = _Chain()
+      ..mineErrorAt = 3
+      ..mineError = Exception('resource exhausted');
+    final (scripts, miner) = _setup(chain);
+
+    await scripts.run(RegtestScript.mine5000);
+
+    expect(chain.calls, List.filled(3, 'mine 100'));
+    expect(scripts.status[RegtestScript.mine5000], ScriptStatus.failed);
+    expect(scripts.log.last.error, isTrue);
+    expect(scripts.log.last.text, contains('resource exhausted'));
+    expect(miner.held, isFalse);
+  });
+
+  test('Activate Thunder proposes, activates, deposits, matures and withdraws', () async {
+    final chain = _Chain()
+      ..nodeDownAnswers = 2
+      ..notReadyBids = 2;
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.activateThunder);
+
+    expect(scripts.status[RegtestScript.activateThunder], ScriptStatus.done, reason: _log(scripts).join('\n'));
+    final calls = chain.calls;
+    expect(
+      calls,
+      containsAllInOrder([
+        'start thunder',
+        'policies',
+        'propose 9',
+        'bid',
+        'deposit 9 side 21000000 1000000',
+        'mine 1',
+        'bid',
+        'mine 50',
+        'bid',
+        'withdraw 9 bcrt1qmain 18000000',
+        'bid',
+      ]),
+    );
+    final proposed = calls.indexOf('propose 9');
+    expect(calls.sublist(proposed + 1, proposed + 8), List.filled(7, 'mine 1'));
+    expect(calls[proposed + 8], 'bid');
+    expect(
+      _log(scripts),
+      containsAllInOrder([
+        'Proposing Thunder in slot 9',
+        'Mined 7 blocks: Thunder is active',
+        'Deposited 0.21 BTC to Thunder (dtx)',
+        'Mined 50 blocks so the deposit matures',
+        'Requested a withdrawal of 0.18 BTC to bcrt1qmain',
+        'Thunder built a withdrawal bundle',
+        'Bundle m6 is on the mainchain; voting on it',
+        'Withdrawal paid: 0.18 BTC to bcrt1qmain',
+      ]),
+    );
+    // The final BMM records the payout on the sidechain.
+    expect(calls.last, 'mine 1');
+    expect(calls[calls.length - 2], 'bid');
+  });
+
+  test('Activate CoinShift runs the Thunder steps in slot 15', () async {
+    final chain = _Chain();
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.activateCoinShift);
+
+    expect(scripts.status[RegtestScript.activateCoinShift], ScriptStatus.done, reason: _log(scripts).join('\n'));
+    expect(chain.calls, contains('propose 15'));
+    expect(chain.calls, contains('deposit 15 side 21000000 1000000'));
+    expect(chain.calls, contains('mine 50'));
+    expect(chain.calls, contains('withdraw 15 bcrt1qmain 18000000'));
+  });
+
+  test('an active slot is not proposed again', () async {
+    final chain = _Chain()..active.add(9);
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.activateThunder);
+
+    expect(scripts.status[RegtestScript.activateThunder], ScriptStatus.done, reason: _log(scripts).join('\n'));
+    expect(chain.calls.where((c) => c.startsWith('propose')), isEmpty);
+    expect(chain.calls.indexOf('bid'), chain.calls.indexOf('policies') + 1);
+    expect(_log(scripts), contains('Thunder is already active in slot 9'));
+  });
+
+  test('cancel stops between steps and the lock keeps other mining out meanwhile', () async {
+    final chain = _Chain()..mineGate = Completer();
+    final (scripts, miner) = _setup(chain);
+    miner.setAutoMine(true);
+
+    final run = scripts.run(RegtestScript.mine5000);
+    await pumpEventQueue();
+    expect(scripts.busy, isTrue);
+    expect(miner.held, isTrue);
+    expect(miner.autoMine, isFalse);
+
+    await miner.mineOne();
+    expect(chain.calls, ['mine 100']);
+
+    scripts.cancel();
+    expect(scripts.cancelling, isTrue);
+    chain.mineGate!.complete();
+    await run;
+
+    expect(chain.calls, ['mine 100']);
+    expect(scripts.status[RegtestScript.mine5000], ScriptStatus.idle);
+    expect(_log(scripts).last, 'Mine 5000 Blocks: cancelled');
+    expect(miner.held, isFalse);
+
+    await miner.mineOne();
+    expect(chain.calls, ['mine 100', 'mine 1']);
+  });
+
+  test('a script waits for a block already in flight before it mines', () async {
+    final chain = _Chain()..mineGate = Completer();
+    final (scripts, miner) = _setup(chain);
+
+    final manual = miner.mineOne();
+    final run = scripts.run(RegtestScript.mine5000);
+    await pumpEventQueue();
+    expect(chain.calls, ['mine 1']);
+
+    chain.mineGate!.complete();
+    await manual;
+    await run;
+    expect(chain.calls.first, 'mine 1');
+    expect(chain.calls.skip(1), List.filled(50, 'mine 100'));
+  });
+
+  testWidgets('the page runs a script, disables Run meanwhile and shows the log', (tester) async {
+    final chain = _Chain()..mineGate = Completer();
+    final (scripts, _) = _setup(chain);
+    GetIt.I.registerSingleton<RegtestScriptsProvider>(scripts);
+    await tester.pumpSailPage(const RegtestScriptsView());
+
+    for (final script in RegtestScript.values) {
+      expect(find.text(script.title), findsOneWidget);
+      expect(find.text(script.description), findsOneWidget);
+    }
+    SailButton button(String label) =>
+        tester.widgetList<SailButton>(find.byType(SailButton)).firstWhere((b) => b.label == label);
+    expect(tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run'), hasLength(3));
+
+    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Run').first);
+    await tester.pump();
+
+    expect(button('Cancel').disabled, isFalse);
+    expect(
+      tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run' && b.disabled),
+      hasLength(2),
+    );
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.textContaining('Mine 5000 Blocks: started'), findsOneWidget);
+
+    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Cancel'));
+    chain.mineGate!.complete();
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.textContaining('Mine 5000 Blocks: cancelled'), findsOneWidget);
+    expect(
+      tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run' && !b.disabled),
+      hasLength(3),
+    );
+  });
+}

@@ -4,6 +4,7 @@ import 'package:connectrpc/connect.dart';
 import 'package:connectrpc/protobuf.dart';
 import 'package:connectrpc/protocol/grpc.dart' as grpc;
 import 'package:get_it/get_it.dart';
+import 'package:sidechain_core/gen/cusf/mainchain/v1/block_producer.connect.client.dart';
 import 'package:sidechain_core/sidechain_core.dart';
 
 /// API to the enforcer server
@@ -12,6 +13,7 @@ abstract class EnforcerRPC extends RPCConnection {
 
   ValidatorServiceClient get validator;
   MiningServiceClient get mining;
+  BlockProducerServiceClient get blockProducer;
 
   Future<dynamic> callRAW(String url, [String body = '{}']);
   Future<Map<String, dynamic>> getBlockTemplate();
@@ -23,6 +25,8 @@ class EnforcerLive extends EnforcerRPC {
   late ValidatorServiceClient validator;
   @override
   late MiningServiceClient mining;
+  @override
+  late BlockProducerServiceClient blockProducer;
   late grpc.Transport _grpcTransport;
 
   final String _host;
@@ -51,6 +55,7 @@ class EnforcerLive extends EnforcerRPC {
 
     validator = ValidatorServiceClient(_grpcTransport);
     mining = MiningServiceClient(_grpcTransport);
+    blockProducer = BlockProducerServiceClient(_grpcTransport);
   }
 
   @override

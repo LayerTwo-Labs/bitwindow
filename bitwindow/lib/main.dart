@@ -47,6 +47,7 @@ import 'package:bitwindow/providers/mining_pools_provider.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/providers/notification_stream_provider.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
+import 'package:bitwindow/providers/regtest_scripts_provider.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
@@ -538,6 +539,9 @@ Future<(Directory, File, Logger)> init(String arguments) async {
   putScoped<MiningPoolsProvider>(() => MiningPoolsProvider());
   // Bootstrap mining runs in the main window only.
   putScoped<RegtestMiningProvider>(() => RegtestMiningProvider()..start(bootstrap: !isSubWindow));
+  if (!isSubWindow) {
+    putScoped<RegtestScriptsProvider>(() => RegtestScriptsProvider());
+  }
   put<BitDriveProvider>(() => BitDriveProvider());
   // Eager initialization so it can listen for wallet unlock events
   putScoped<CheckProvider>(() => CheckProvider());
