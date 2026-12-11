@@ -1820,6 +1820,8 @@ Widget inAppWindowPage(
       return const BitDriveTab();
     case SubWindowTypes.coinNewsId:
       return CoinNewsWindow(story: arguments['story'] as String?);
+    case sidechainWindowId:
+      return SidechainWindowApp(arguments: arguments, log: GetIt.I.get<Logger>());
   }
   return SailCard(
     title: 'Unknown window type: $windowType',
