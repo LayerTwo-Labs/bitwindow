@@ -122,7 +122,7 @@ class ProcessManager extends ChangeNotifier {
       _cancelAdoptedWatch(binary);
       log.w('adopted ${binary.name} (pid $pid) exited');
       runningProcesses.remove(binary.name);
-      await pidFileManager.deletePidFile(binary);
+      await pidFileManager.deletePidFile(binary, pid: pid);
       logProvider.addExitMarker(binary.type, binary.name, null);
       _notify();
     });

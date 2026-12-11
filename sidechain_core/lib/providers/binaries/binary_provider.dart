@@ -38,7 +38,7 @@ class BinaryProvider extends ChangeNotifier {
   /// orchestrator boots the rust backend, not another .app bundle.
   final bool isSidechainApp;
 
-  /// True only for windows/apps that are allowed to initiate backend shutdown.
+  /// True only for the app that owns the daemons: it starts, stops and shuts them down.
   final bool shutdownEnabled;
 
   /// Manages daemon processes spawned directly by Flutter. A test may build a
@@ -446,6 +446,10 @@ class BinaryProvider extends ChangeNotifier {
   /// Start a daemon binary by spawning it via ProcessManager.
   /// Watches for exit and auto-restarts unless we're shutting down.
   Future<void> _startDaemonBinary(Binary binary) async {
+    if (!shutdownEnabled) {
+      log.i('BinaryProvider: not starting ${binary.name}, which the app that owns the daemons runs');
+      return;
+    }
     _expectedStops.remove(binary.name);
     if (_daemonRunning(binary)) {
       log.i('BinaryProvider: ${binary.name} already running');
@@ -586,6 +590,10 @@ class BinaryProvider extends ChangeNotifier {
 
   /// Stop a daemon binary via ProcessManager.
   Future<void> _stopDaemonBinary(Binary binary) async {
+    if (!shutdownEnabled) {
+      log.i('BinaryProvider: not stopping ${binary.name}, which the app that owns the daemons runs');
+      return;
+    }
     final inProcess = _inProcess;
     if (inProcess != null) {
       await inProcess.stop(binary);

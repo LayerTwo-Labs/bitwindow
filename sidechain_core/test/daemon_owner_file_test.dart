@@ -56,6 +56,21 @@ void main() {
     expect(await provider.ownerAlive(bitwindow), isFalse);
   });
 
+  test('an app that does not own the daemons never starts or stops one', () async {
+    final attached = BinaryProvider.test(
+      appDir: dir,
+      binaries: [bitwindow],
+      processManager: ProcessManager(appDir: dir, pidFileManager: pids),
+      shutdownEnabled: false,
+    );
+
+    await attached.restart(bitwindow);
+    await attached.start(bitwindow);
+
+    expect(attached.isConnected(bitwindow), isFalse);
+    expect(await pids.readOwnerFile(bitwindow), isNull);
+  });
+
   test('an exited app is no owner', () async {
     final exited = await Process.start(Platform.isWindows ? 'cmd' : 'true', Platform.isWindows ? ['/c', 'exit'] : []);
     await exited.exitCode;

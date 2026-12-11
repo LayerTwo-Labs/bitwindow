@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,6 +28,9 @@ class _Windows extends Fake implements WindowProvider {
   final opened = <(SailWindow, Map<String, dynamic>)>[];
   final toMain = <(String, dynamic)>[];
   final handlers = <String, Future<dynamic> Function(dynamic)>{};
+
+  @override
+  Directory get appDir => Directory('/data');
 
   WindowInfo add(String chain) {
     final info = WindowInfo(
@@ -125,6 +129,72 @@ void main() {
   test('a binary with no chain view has no window', () async {
     await expectLater(main.open(BitcoinCore()), throwsStateError);
     expect(windows.opened, isEmpty);
+  });
+
+  group('chain apps', () {
+    late List<List<String>> launched;
+    late SidechainWindows bitwindow;
+
+    Future<void> launch(List<String> args) async => launched.add(args);
+
+    setUp(() {
+      launched = [];
+      bitwindow = SidechainWindows(windows: windows, showMain: () async => mainShown++, launch: launch);
+    });
+
+    test('BitWindow starts the app of a chain and opens no sub-window', () async {
+      windows.add('thunder');
+      await bitwindow.open(Thunder(), tab: const ConsoleTabRoute());
+
+      expect(windows.opened, isEmpty);
+      final args = LaunchArgs.parse(launched.single);
+      expect(args.chain, 'thunder');
+      expect((args.request['tab'] as Map<String, dynamic>)['name'], ConsoleTabRoute.name);
+      expect(launched.single, contains('--log=/data/chains/thunder.log'));
+    });
+
+    test('a chain app starts the app of another chain, and asks BitWindow for its Sidechains tab', () async {
+      final thunder = SidechainWindows(windows: windows, launch: launch, ownChain: 'thunder');
+      await thunder.open(CoinShift());
+      await thunder.showSidechains();
+
+      expect(LaunchArgs.parse(launched.first).chain, 'coinshift');
+      expect(launched.last, showSidechainsArgs);
+      expect(windows.toMain, isEmpty);
+      expect(windows.opened, isEmpty);
+    });
+
+    test('a chain app opens its own chain in its own window', () async {
+      final thunder = SidechainWindows(windows: windows, launch: launch, ownChain: 'thunder');
+      await thunder.open(Thunder(), tab: const ConsoleTabRoute());
+
+      expect(launched, isEmpty);
+    });
+
+    test('a later launch of BitWindow with --show=sidechains shows the Sidechains tab', () async {
+      await bitwindow.onLaunch(LaunchArgs.parse(showSidechainsArgs));
+      await bitwindow.onLaunch(LaunchArgs.parse(['truthcoin://market/1']));
+
+      expect(mainShown, 1);
+      expect(launched, isEmpty);
+    });
+
+    test('a sub-window of BitWindow asks it, and it starts the chain app', () async {
+      bitwindow.serve();
+      await windows.handlers[openSidechainWindowMethod]!(jsonEncode({'chain': 'thunder'}));
+
+      expect(windows.opened, isEmpty);
+      expect(LaunchArgs.parse(launched.single).chain, 'thunder');
+    });
+
+    test('a sub-window of a chain app asks it, and it starts the other chain app or BitWindow', () async {
+      SidechainWindows(windows: windows, launch: launch, ownChain: 'thunder').serve();
+      await windows.handlers[openSidechainWindowMethod]!(jsonEncode({'chain': 'coinshift'}));
+      await windows.handlers[showSidechainsMethod]!(null);
+
+      expect(LaunchArgs.parse(launched.first).chain, 'coinshift');
+      expect(launched.last, showSidechainsArgs);
+    });
   });
 
   test('the open windows leave out the ones the OS closed', () async {
