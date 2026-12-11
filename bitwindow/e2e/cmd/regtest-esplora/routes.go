@@ -192,9 +192,37 @@ func registerEsplora(mux *http.ServeMux, x *index) {
 	mux.HandleFunc("GET /mempool/txids", x.serve(func(w http.ResponseWriter, _ *http.Request, st *chainState) {
 		writeJSON(w, append([]string{}, st.mempool...))
 	}))
+	mux.HandleFunc("GET /mempool/recent", x.serve(func(w http.ResponseWriter, _ *http.Request, st *chainState) {
+		writeJSON(w, recentMempool(st))
+	}))
 	mux.HandleFunc("GET /fee-estimates", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, regtestFeeEstimates)
 	})
+}
+
+// recentTx is one row of the esplora /mempool/recent answer.
+type recentTx struct {
+	TxID  string `json:"txid"`
+	Fee   int64  `json:"fee"`
+	VSize int32  `json:"vsize"`
+	Value int64  `json:"value"`
+}
+
+// recentMempoolLimit is the row count esplora gives for /mempool/recent.
+const recentMempoolLimit = 10
+
+// recentMempool gives the last mempool transactions, last first.
+func recentMempool(st *chainState) []recentTx {
+	out := []recentTx{}
+	for i := len(st.mempool) - 1; i >= 0 && len(out) < recentMempoolLimit; i-- {
+		t := st.txs[st.mempool[i]]
+		var value int64
+		for _, o := range t.Vout {
+			value += o.Value
+		}
+		out = append(out, recentTx{TxID: t.TxID, Fee: t.Fee, VSize: (t.Weight + 3) / 4, Value: value})
+	}
+	return out
 }
 
 // regtestFeeEstimates is the fee table of this server. A regtest node has no

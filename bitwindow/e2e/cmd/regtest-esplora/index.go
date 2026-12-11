@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -61,7 +62,7 @@ type block struct {
 	PreviousBlockHash *string `json:"previousblockhash"`
 	MedianTime        int64   `json:"mediantime"`
 	Nonce             uint32  `json:"nonce"`
-	Bits              string  `json:"bits"`
+	Bits              uint32  `json:"bits"`
 	Difficulty        float64 `json:"difficulty"`
 
 	txids []string
@@ -181,10 +182,15 @@ func (x *index) syncBlocks(ctx context.Context) error {
 }
 
 func (st *chainState) addBlock(cb coreBlock) error {
+	// Core gives the bits in hex, and esplora gives them as a number.
+	bits, err := strconv.ParseUint(cb.Bits, 16, 32)
+	if err != nil {
+		return fmt.Errorf("bits %q: %w", cb.Bits, err)
+	}
 	b := &block{
 		ID: cb.Hash, Height: cb.Height, Version: cb.Version, Timestamp: cb.Time, TxCount: len(cb.Tx),
 		Size: cb.Size, Weight: cb.Weight, MerkleRoot: cb.MerkleRoot, MedianTime: cb.MedianTime,
-		Nonce: cb.Nonce, Bits: cb.Bits, Difficulty: cb.Difficulty,
+		Nonce: cb.Nonce, Bits: uint32(bits), Difficulty: cb.Difficulty,
 	}
 	if cb.PreviousBlockHash != "" {
 		prev := cb.PreviousBlockHash

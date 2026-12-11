@@ -42,7 +42,7 @@ func TestIndexTracksFundsAndSpends(t *testing.T) {
 		        {"value":48.49999859,"n":1,"scriptPubKey":{"hex":"0014a1","type":"witness_v0_keyhash","address":"`+alice+`"}}]}`)
 
 	st := emptyState()
-	if err := st.addBlock(coreBlock{Hash: "h0", Height: 0, Time: 100, Tx: []coreTx{coinbase}}); err != nil {
+	if err := st.addBlock(coreBlock{Hash: "h0", Bits: "207fffff", Height: 0, Time: 100, Tx: []coreTx{coinbase}}); err != nil {
 		t.Fatal(err)
 	}
 	unconfirmed, err := convertTx(pay)
@@ -81,7 +81,7 @@ func TestMempoolPrevoutsComeFromTheIndex(t *testing.T) {
 	coinbase := coreTxJSON(t, `{"txid":"aa","vin":[{"coinbase":"51"}],
 		"vout":[{"value":50,"n":0,"scriptPubKey":{"hex":"0014a1","type":"witness_v0_keyhash","address":"`+alice+`"}}]}`)
 	st := emptyState()
-	if err := st.addBlock(coreBlock{Hash: "h0", Height: 0, Tx: []coreTx{coinbase}}); err != nil {
+	if err := st.addBlock(coreBlock{Hash: "h0", Bits: "207fffff", Height: 0, Tx: []coreTx{coinbase}}); err != nil {
 		t.Fatal(err)
 	}
 	parent, err := convertTx(coreTxJSON(t, `{"txid":"bb","vin":[{"txid":"aa","vout":0}],
