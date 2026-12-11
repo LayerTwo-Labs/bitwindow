@@ -53,23 +53,6 @@ abstract class ThunderRPC extends SidechainRPC {
 
   /// Set seed from mnemonic
   Future<void> setSeedFromMnemonic(String mnemonic);
-}
-
-class ThunderLive extends ThunderRPC {
-  @override
-  final log = GetIt.I.get<Logger>();
-
-  late ThunderServiceClient _client;
-
-  ThunderLive() : super(binaryType: BinaryType.BINARY_TYPE_THUNDER) {
-    final transport = connect.Transport(
-      baseUrl: OrchestratorEndpoint.url,
-      codec: const ProtoCodec(),
-      httpClient: unaryHttpClient(),
-      interceptors: [LocalAuth.interceptor()],
-    );
-    _client = ThunderServiceClient(transport);
-  }
 
   @override
   Future<List<String>> binaryArgs() async => [];
@@ -80,17 +63,6 @@ class ThunderLive extends ThunderRPC {
     final confirmed = satoshiToBTC(resp.confirmedSats.toInt());
     final unconfirmed = satoshiToBTC(resp.pendingSats.toInt());
     return (confirmed, unconfirmed);
-  }
-
-  @override
-  Future<int> getBlockCount() async {
-    final resp = await _client.getBlockCount(pb.GetBlockCountRequest());
-    return resp.count.toInt();
-  }
-
-  @override
-  Future<void> stopRPC() async {
-    await _client.stop(pb.StopRequest());
   }
 
   @override
@@ -119,6 +91,37 @@ class ThunderLive extends ThunderRPC {
 
   @override
   List<String> getMethods() => thunderRPCMethods;
+
+  @override
+  Future<double> sideEstimateFee() async => 0.00001;
+}
+
+class ThunderLive extends ThunderRPC {
+  @override
+  final log = GetIt.I.get<Logger>();
+
+  late ThunderServiceClient _client;
+
+  ThunderLive() : super(binaryType: BinaryType.BINARY_TYPE_THUNDER) {
+    final transport = connect.Transport(
+      baseUrl: OrchestratorEndpoint.url,
+      codec: const ProtoCodec(),
+      httpClient: unaryHttpClient(),
+      interceptors: [LocalAuth.interceptor()],
+    );
+    _client = ThunderServiceClient(transport);
+  }
+
+  @override
+  Future<int> getBlockCount() async {
+    final resp = await _client.getBlockCount(pb.GetBlockCountRequest());
+    return resp.count.toInt();
+  }
+
+  @override
+  Future<void> stopRPC() async {
+    await _client.stop(pb.StopRequest());
+  }
 
   @override
   Future<dynamic> callRAW(String method, [dynamic params]) async {
@@ -206,9 +209,6 @@ class ThunderLive extends ThunderRPC {
     );
     return resp.txid;
   }
-
-  @override
-  Future<double> sideEstimateFee() async => 0.00001;
 
   @override
   Future<String> sideSend(String address, double amount, bool subtractFeeFromAmount) async {
