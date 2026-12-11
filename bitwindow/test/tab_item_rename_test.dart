@@ -85,6 +85,9 @@ void main() {
       );
       await gesture.up();
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit label'));
+      await tester.pumpAndSettle();
+      expect(editing(tester), isTrue);
 
       await tester.enterText(find.byType(TextField), 'Alice ledger');
       await tester.testTextInput.receiveAction(TextInputAction.done);
