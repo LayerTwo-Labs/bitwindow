@@ -36,6 +36,48 @@ class ConsoleEntry {
 
 enum EntryType { command, response, error }
 
+/// Splits console input into arguments. A quote groups words and keeps the
+/// other quote character, and an unquoted `{` starts a JSON body that runs to the end.
+@visibleForTesting
+List<String> parseConsoleArgs(String text) {
+  final args = <String>[];
+  final buffer = StringBuffer();
+  String? quote;
+
+  for (int i = 0; i < text.length; i++) {
+    final char = text[i];
+
+    if (char == '\\' && i + 1 < text.length && (text[i + 1] == '"' || text[i + 1] == "'")) {
+      buffer.write(text[i + 1]);
+      i++;
+    } else if (quote != null) {
+      if (char == quote) {
+        quote = null;
+      } else {
+        buffer.write(char);
+      }
+    } else if (char == '"' || char == "'") {
+      quote = char;
+    } else if (char == '{' && buffer.isEmpty) {
+      args.add(text.substring(i).trim());
+      return args;
+    } else if (char == ' ') {
+      if (buffer.isNotEmpty) {
+        args.add(buffer.toString());
+        buffer.clear();
+      }
+    } else {
+      buffer.write(char);
+    }
+  }
+
+  if (buffer.isNotEmpty) {
+    args.add(buffer.toString());
+  }
+
+  return args;
+}
+
 class ConsoleView extends StatefulWidget {
   final List<ConsoleService> services;
 
@@ -134,7 +176,7 @@ class _ConsoleViewState extends State<ConsoleView> {
     } else {
       command = text.substring(0, firstSpace);
       final remainingText = text.substring(firstSpace + 1);
-      args = _parseArgs(remainingText);
+      args = parseConsoleArgs(remainingText);
     }
 
     service = _determineService(command);
@@ -362,42 +404,6 @@ class _ConsoleViewState extends State<ConsoleView> {
         entries.add(responseEntry);
       }
     });
-  }
-
-  List<String> _parseArgs(String text) {
-    if (text.contains('{')) {
-      // its json! split on '} '
-      return text.split(' {').map((e) => e.trim()).toList();
-    }
-    final args = <String>[];
-    final buffer = StringBuffer();
-    bool inQuotes = false;
-
-    for (int i = 0; i < text.length; i++) {
-      final char = text[i];
-
-      // Check for escaped quote
-      if (char == '\\' && i + 1 < text.length && (text[i + 1] == '"' || text[i + 1] == "'")) {
-        // Skip the backslash and add the quote as a literal character
-        buffer.write(text[i + 1]);
-        i++; // Skip the next character since we've already processed it
-      } else if (char == '"' || char == "'") {
-        inQuotes = !inQuotes;
-      } else if (char == ' ' && !inQuotes) {
-        if (buffer.isNotEmpty) {
-          args.add(buffer.toString().trim());
-          buffer.clear();
-        }
-      } else {
-        buffer.write(char);
-      }
-    }
-
-    if (buffer.isNotEmpty) {
-      args.add(buffer.toString().trim());
-    }
-
-    return args;
   }
 
   @override
