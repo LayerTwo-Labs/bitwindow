@@ -199,16 +199,9 @@ class DrivechainActivityView extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            height: 36,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: SailText.primary15('Drivechain Activity', bold: true),
-            ),
-          ),
-          if (error != null) SailText.secondary12(error),
-          SizedBox(
             height: DrivechainActivityCard.tableHeight,
             child: InlineTabBar(
+              leading: SailText.primary15('Drivechain Activity', bold: true),
               tabs: [
                 for (final tab in DrivechainActivityTab.values)
                   SingleTabItem(
@@ -222,6 +215,7 @@ class DrivechainActivityView extends StatelessWidget {
               ],
             ),
           ),
+          if (error != null) SailText.secondary12(error),
         ],
       ),
     );
