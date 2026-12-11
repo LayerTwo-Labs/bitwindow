@@ -49,6 +49,8 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
   $async.Future<$0.GetBTCPriceResponse> getBTCPrice($pb.ServerContext ctx, $0.GetBTCPriceRequest request);
   $async.Future<$0.GetMainchainBlockchainInfoResponse> getMainchainBlockchainInfo(
       $pb.ServerContext ctx, $0.GetMainchainBlockchainInfoRequest request);
+  $async.Future<$0.ListHostedChainActivityResponse> listHostedChainActivity(
+      $pb.ServerContext ctx, $0.ListHostedChainActivityRequest request);
   $async.Future<$0.GetEnforcerBlockchainInfoResponse> getEnforcerBlockchainInfo(
       $pb.ServerContext ctx, $0.GetEnforcerBlockchainInfoRequest request);
   $async.Future<$0.GetSyncStatusResponse> getSyncStatus($pb.ServerContext ctx, $0.GetSyncStatusRequest request);
@@ -135,6 +137,8 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return $0.GetBTCPriceRequest();
       case 'GetMainchainBlockchainInfo':
         return $0.GetMainchainBlockchainInfoRequest();
+      case 'ListHostedChainActivity':
+        return $0.ListHostedChainActivityRequest();
       case 'GetEnforcerBlockchainInfo':
         return $0.GetEnforcerBlockchainInfoRequest();
       case 'GetSyncStatus':
@@ -237,6 +241,8 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return getBTCPrice(ctx, request as $0.GetBTCPriceRequest);
       case 'GetMainchainBlockchainInfo':
         return getMainchainBlockchainInfo(ctx, request as $0.GetMainchainBlockchainInfoRequest);
+      case 'ListHostedChainActivity':
+        return listHostedChainActivity(ctx, request as $0.ListHostedChainActivityRequest);
       case 'GetEnforcerBlockchainInfo':
         return getEnforcerBlockchainInfo(ctx, request as $0.GetEnforcerBlockchainInfoRequest);
       case 'GetSyncStatus':

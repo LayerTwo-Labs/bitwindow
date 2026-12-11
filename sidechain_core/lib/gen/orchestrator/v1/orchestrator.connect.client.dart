@@ -423,6 +423,26 @@ extension type OrchestratorServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// ListHostedChainActivity reads the newest mainchain blocks and mempool
+  /// transactions from the hosted index of the current network. A light node
+  /// runs no Bitcoin Core, so this index is its only view of the chain.
+  Future<orchestratorv1orchestrator.ListHostedChainActivityResponse> listHostedChainActivity(
+    orchestratorv1orchestrator.ListHostedChainActivityRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.OrchestratorService.listHostedChainActivity,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Get blockchain info from the enforcer (proxied via orchestrator).
   Future<orchestratorv1orchestrator.GetEnforcerBlockchainInfoResponse> getEnforcerBlockchainInfo(
     orchestratorv1orchestrator.GetEnforcerBlockchainInfoRequest input, {

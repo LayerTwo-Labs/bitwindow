@@ -215,6 +215,16 @@ abstract final class OrchestratorService {
     orchestratorv1orchestrator.GetMainchainBlockchainInfoResponse.new,
   );
 
+  /// ListHostedChainActivity reads the newest mainchain blocks and mempool
+  /// transactions from the hosted index of the current network. A light node
+  /// runs no Bitcoin Core, so this index is its only view of the chain.
+  static const listHostedChainActivity = connect.Spec(
+    '/$name/ListHostedChainActivity',
+    connect.StreamType.unary,
+    orchestratorv1orchestrator.ListHostedChainActivityRequest.new,
+    orchestratorv1orchestrator.ListHostedChainActivityResponse.new,
+  );
+
   /// Get blockchain info from the enforcer (proxied via orchestrator).
   static const getEnforcerBlockchainInfo = connect.Spec(
     '/$name/GetEnforcerBlockchainInfo',

@@ -65,7 +65,11 @@ class BlockchainProvider extends ChangeNotifier implements NetworkScoped {
 
   final bool _streamRecent;
 
-  BlockchainProvider({bool? streamRecent}) : _streamRecent = streamRecent ?? !Environment.isInTest {
+  /// The shortest time between two reads of the hosted index. It serves every light node.
+  final Duration hostedInterval;
+
+  BlockchainProvider({bool? streamRecent, this.hostedInterval = const Duration(seconds: 15)})
+    : _streamRecent = streamRecent ?? !Environment.isInTest {
     _startFetchTimer();
     mainchain.addListener(fetch);
     bitwindowd.addListener(fetch);
@@ -134,12 +138,17 @@ class BlockchainProvider extends ChangeNotifier implements NetworkScoped {
 
   // call this function from anywhere to refetch blockchain info
   Future<void> fetch() async {
-    // Light mode runs no local Bitcoin Core, and blocks, transactions and peers read it.
-    if (!NodeModeProvider.runsLocalBackends) {
-      _syncRecentWatch(false);
+    // Light mode runs no local Bitcoin Core, so the orchestrator reads the hosted index.
+    final hosted = !NodeModeProvider.runsLocalBackends;
+    if (hosted != _readsHosted) {
+      _readsHosted = hosted;
       if (blocks.isNotEmpty || recentTransactions.isNotEmpty || peerCount != 0 || _hasError) {
         clear();
       }
+    }
+    if (hosted) {
+      _syncRecentWatch(false);
+      await _fetchHosted();
       return;
     }
     if (!bitwindowd.connected || _isFetching) {
@@ -261,6 +270,52 @@ class BlockchainProvider extends ChangeNotifier implements NetworkScoped {
     }
   }
 
+  DateTime? _hostedReadAt;
+
+  /// True while the rows come from the hosted index and not from the local node.
+  bool _readsHosted = false;
+
+  Future<void> _fetchHosted() async {
+    final now = DateTime.now();
+    if (_isFetching || (_hostedReadAt != null && now.difference(_hostedReadAt!) < hostedInterval)) {
+      return;
+    }
+    _isFetching = true;
+    _hostedReadAt = now;
+    try {
+      final activity = await _orchestrator.listHostedChainActivity();
+      final newBlocks = hostedBlocks(activity.blocks);
+      final newTXs = hostedTransactions(activity.transactions, recentTransactions, now);
+      var hasChanges = peerCount != 0 || hasMoreBlocks || _hasError;
+      peerCount = 0;
+      hasMoreBlocks = false;
+      recentError = null;
+      blocksError = null;
+      hasChanges |= blocks.updateWith(
+        newBlocks,
+        afterUpdate: () => loadedBlockHeights = newBlocks.map((b) => b.height).toSet(),
+      );
+      final recentChanged = recentTransactions.updateWith(newTXs);
+      if (hasChanges) {
+        notifyListeners();
+      }
+      if (recentChanged) {
+        _recentChanged.notify();
+      }
+      _report('');
+    } catch (e) {
+      final error = _shown(e);
+      if (error != blocksError || error != recentError) {
+        blocksError = error;
+        recentError = error;
+        notifyListeners();
+      }
+      _report(e.toString());
+    } finally {
+      _isFetching = false;
+    }
+  }
+
   /// Prints text one time. An empty text clears the record, so the next
   /// failure prints again.
   void _report(String text) {
@@ -295,6 +350,7 @@ class BlockchainProvider extends ChangeNotifier implements NetworkScoped {
   /// network's data while the next fetch repopulates from new bitwindowd.
   void clear() {
     _blocksTip = null;
+    _hostedReadAt = null;
     _streamedRecent = null;
     peerCount = 0;
     blocks = [];
@@ -360,6 +416,52 @@ class BlockchainProvider extends ChangeNotifier implements NetworkScoped {
 
 class _Signal extends ChangeNotifier {
   void notify() => notifyListeners();
+}
+
+/// The blocks of the hosted index as the card reads them, newest first.
+@visibleForTesting
+List<Block> hostedBlocks(List<HostedBlock> hosted) {
+  final tip = hosted.isEmpty ? 0 : hosted.first.height;
+  return [
+    for (final (i, b) in hosted.indexed)
+      Block(
+        blockTime: Timestamp(seconds: b.blockTime),
+        height: b.height,
+        hash: b.hash,
+        confirmations: tip - b.height + 1,
+        version: b.version,
+        versionHex: b.version.toUnsigned(32).toRadixString(16).padLeft(8, '0'),
+        merkleRoot: b.merkleRoot,
+        nonce: b.nonce,
+        bits: b.bits.toRadixString(16).padLeft(8, '0'),
+        difficulty: b.difficulty,
+        previousBlockHash: b.prevHash,
+        nextBlockHash: i == 0 ? null : hosted[i - 1].hash,
+        size: b.sizeBytes.toInt(),
+        weight: b.weight.toInt(),
+        txCount: b.txCount,
+      ),
+  ];
+}
+
+/// The mempool transactions of the hosted index. The index gives no entry time, so a transaction keeps the time
+/// it first showed in [previous], and a new one gets [now].
+@visibleForTesting
+List<RecentTransaction> hostedTransactions(
+  List<HostedTransaction> hosted,
+  List<RecentTransaction> previous,
+  DateTime now,
+) {
+  final seen = {for (final tx in previous) tx.txid: tx.time};
+  return [
+    for (final tx in hosted)
+      RecentTransaction(
+        txid: tx.txid,
+        feeSats: tx.feeSats,
+        virtualSize: tx.vsize,
+        time: seen[tx.txid] ?? Timestamp.fromDateTime(now),
+      ),
+  ];
 }
 
 extension on List {
