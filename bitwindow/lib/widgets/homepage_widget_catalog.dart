@@ -4,6 +4,7 @@ import 'package:bitwindow/pages/sidechains/slot_list.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/pages/wallet/denability_page.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
+import 'package:bitwindow/widgets/drivechain_activity.dart';
 import 'package:bitwindow/widgets/fee_coinnews.dart';
 import 'package:bitwindow/widgets/fast_withdrawal_tab.dart';
 import 'package:bitwindow/widgets/mempool_widget.dart';
@@ -12,7 +13,6 @@ import 'package:bitwindow/widgets/network_stats_widget.dart';
 import 'package:bitwindow/widgets/peers_table_widget.dart';
 import 'package:bitwindow/widgets/traffic_graph_widget.dart';
 import 'package:flutter/widgets.dart';
-import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 class HomepageWidgetCatalog {
@@ -161,17 +161,12 @@ class HomepageWidgetCatalog {
         },
       ),
     ),
-    'recent_actions': HomepageWidgetInfo(
-      id: 'recent_actions',
-      name: 'Recent Actions',
-      sizes: [WidgetSize.half, WidgetSize.full],
-      group: 'Wallet and sidechains',
-      builder: (_) => ViewModelBuilder<RecentActionsViewModel>.reactive(
-        viewModelBuilder: () => RecentActionsViewModel(),
-        builder: (context, viewModel, child) {
-          return RecentActionsCard(title: 'Recent Actions', subtitle: viewModel.subtitle, actions: viewModel.actions);
-        },
-      ),
+    'drivechain_activity': HomepageWidgetInfo(
+      id: 'drivechain_activity',
+      name: 'Drivechain Activity',
+      sizes: [WidgetSize.full],
+      group: 'Chain',
+      builder: (_) => const DrivechainActivityCard(),
     ),
     'deniability': HomepageWidgetInfo(
       id: 'deniability',
@@ -192,110 +187,5 @@ class HomepageWidgetCatalog {
 
   static Map<String, HomepageWidgetInfo> getCatalogMap() {
     return Map.from(_widgets);
-  }
-}
-
-/// ViewModel for Recent Actions widget that fetches from the API in demo mode
-class RecentActionsViewModel extends BaseViewModel {
-  BitwindowRPC get _rpc => GetIt.I.get<BitwindowRPC>();
-
-  List<ActionEntry> actions = [];
-  String? subtitle;
-
-  RecentActionsViewModel() {
-    _fetchActions();
-  }
-
-  Future<void> _fetchActions() async {
-    try {
-      final response = await _rpc.drivechain.listRecentActions(limit: 10);
-
-      actions = response.actions.map((action) {
-        return ActionEntry(
-          avatar: SidechainActionAvatar(slot: action.sidechainSlot),
-          title: _getTitleForAction(action.actionType),
-          subtitle: action.sidechainName,
-          value: _getValueForAction(action),
-        );
-      }).toList();
-
-      subtitle = response.subtitle.isNotEmpty ? response.subtitle : null;
-      notifyListeners();
-    } catch (e) {
-      // If API fails (e.g., not in demo mode), show empty list
-      actions = [];
-      subtitle = null;
-      notifyListeners();
-    }
-  }
-
-  String _getTitleForAction(String actionType) {
-    return switch (actionType) {
-      'deposit' => 'Deposit',
-      'withdrawal' => 'Withdrawal Executed',
-      'withdrawal_ack' => 'Withdrawal Ack',
-      'sidechain_proposal' => 'New Sidechain Proposal',
-      'sidechain_ack' => 'Sidechain Ack',
-      _ => actionType,
-    };
-  }
-
-  String _getValueForAction(dynamic action) {
-    return switch (action.actionType) {
-      'deposit' => '+ ${_formatBTC(action.amountSatoshi)} ${activeTicker.symbol}',
-      'withdrawal' => '- ${_formatBTC(action.amountSatoshi)} ${activeTicker.symbol}',
-      'withdrawal_ack' => '${_formatNumber(action.ackCount)} / ${_formatNumber(action.ackTotal)} acks',
-      'sidechain_proposal' => '${action.ackCount}/${action.ackTotal} acks',
-      'sidechain_ack' => action.extraInfo,
-      _ => '',
-    };
-  }
-
-  String _formatBTC(int satoshi) {
-    final btc = satoshi / 100000000;
-    return btc.toStringAsFixed(btc < 1 ? 6 : 4);
-  }
-
-  String _formatNumber(int number) {
-    if (number < 1000) {
-      return number.toString();
-    }
-    return '${(number / 1000).toStringAsFixed(0)} ${number % 1000}'.trim();
-  }
-}
-
-/// The 40 px picture of the sidechain in [slot], decoded at its display size.
-class SidechainActionAvatar extends StatelessWidget {
-  const SidechainActionAvatar({super.key, required this.slot});
-
-  final int slot;
-
-  @override
-  Widget build(BuildContext context) {
-    final assetName = switch (slot) {
-      2 => 'bitnames',
-      4 => 'bitassets',
-      9 => 'thunder',
-      13 => 'truthcoin',
-      98 => 'zside',
-      99 => 'photon',
-      _ => 'thunder', // fallback
-    };
-    final pixels = (40 * MediaQuery.devicePixelRatioOf(context)).ceil();
-    return Image(
-      image: ResizeImage(
-        AssetImage('packages/sail_ui/assets/pngs/$assetName.png'),
-        width: pixels,
-        height: pixels,
-        policy: ResizeImagePolicy.fit,
-      ),
-      width: 40,
-      height: 40,
-      errorBuilder: (context, error, stackTrace) => Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: SailTheme.of(context).colors.backgroundSecondary),
-      ),
-    );
   }
 }

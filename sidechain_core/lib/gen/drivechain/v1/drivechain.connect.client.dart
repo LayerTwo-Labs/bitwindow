@@ -4,10 +4,11 @@
 //
 
 import "package:connectrpc/connect.dart" as connect;
+
 import "drivechain.pb.dart" as drivechainv1drivechain;
 import "drivechain.connect.spec.dart" as specs;
 
-extension type DrivechainServiceClient (connect.Transport _transport) {
+extension type DrivechainServiceClient(connect.Transport _transport) {
   Future<drivechainv1drivechain.ListSidechainsResponse> listSidechains(
     drivechainv1drivechain.ListSidechainsRequest input, {
     connect.Headers? headers,
@@ -76,15 +77,15 @@ extension type DrivechainServiceClient (connect.Transport _transport) {
     );
   }
 
-  Future<drivechainv1drivechain.ListRecentActionsResponse> listRecentActions(
-    drivechainv1drivechain.ListRecentActionsRequest input, {
+  Future<drivechainv1drivechain.ListDrivechainActivityResponse> listDrivechainActivity(
+    drivechainv1drivechain.ListDrivechainActivityRequest input, {
     connect.Headers? headers,
     connect.AbortSignal? signal,
     Function(connect.Headers)? onHeader,
     Function(connect.Headers)? onTrailer,
   }) {
     return connect.Client(_transport).unary(
-      specs.DrivechainService.listRecentActions,
+      specs.DrivechainService.listDrivechainActivity,
       input,
       signal: signal,
       headers: headers,

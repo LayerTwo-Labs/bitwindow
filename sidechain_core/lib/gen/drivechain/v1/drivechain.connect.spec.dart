@@ -4,6 +4,7 @@
 //
 
 import "package:connectrpc/connect.dart" as connect;
+
 import "drivechain.pb.dart" as drivechainv1drivechain;
 
 abstract final class DrivechainService {
@@ -38,10 +39,10 @@ abstract final class DrivechainService {
     drivechainv1drivechain.ListWithdrawalsResponse.new,
   );
 
-  static const listRecentActions = connect.Spec(
-    '/$name/ListRecentActions',
+  static const listDrivechainActivity = connect.Spec(
+    '/$name/ListDrivechainActivity',
     connect.StreamType.unary,
-    drivechainv1drivechain.ListRecentActionsRequest.new,
-    drivechainv1drivechain.ListRecentActionsResponse.new,
+    drivechainv1drivechain.ListDrivechainActivityRequest.new,
+    drivechainv1drivechain.ListDrivechainActivityResponse.new,
   );
 }

@@ -1256,7 +1256,7 @@ abstract class DrivechainAPI {
     int startBlockHeight = 0,
     int endBlockHeight = 0,
   });
-  Future<ListRecentActionsResponse> listRecentActions({int limit = 10});
+  Future<ListDrivechainActivityResponse> listDrivechainActivity();
 }
 
 class _DrivechainAPILive implements DrivechainAPI {
@@ -1335,13 +1335,11 @@ class _DrivechainAPILive implements DrivechainAPI {
   }
 
   @override
-  Future<ListRecentActionsResponse> listRecentActions({int limit = 10}) async {
+  Future<ListDrivechainActivityResponse> listDrivechainActivity() async {
     try {
-      final request = ListRecentActionsRequest(limit: limit);
-      final response = await _client.listRecentActions(request);
-      return response;
+      return await _client.listDrivechainActivity(ListDrivechainActivityRequest());
     } catch (e) {
-      final error = 'could not list recent actions: ${extractConnectException(e)}';
+      final error = 'could not list drivechain activity: ${extractConnectException(e)}';
       throw DrivechainException(error);
     }
   }

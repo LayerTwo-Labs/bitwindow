@@ -16,7 +16,11 @@ import 'dart:core' as $core;
 import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 
+import 'drivechain.pbenum.dart';
+
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
+
+export 'drivechain.pbenum.dart';
 
 class ListSidechainsRequest extends $pb.GeneratedMessage {
   factory ListSidechainsRequest() => ListSidechainsRequest._();
@@ -999,141 +1003,153 @@ class ListWithdrawalsResponse extends $pb.GeneratedMessage {
   $pb.PbList<WithdrawalBundle> get bundles => $_getList(0);
 }
 
-class ListRecentActionsRequest extends $pb.GeneratedMessage {
-  factory ListRecentActionsRequest({
-    $core.int? limit,
-  }) {
-    final result = ListRecentActionsRequest._();
-    if (limit != null) result.limit = limit;
-    return result;
-  }
+class ListDrivechainActivityRequest extends $pb.GeneratedMessage {
+  factory ListDrivechainActivityRequest() => ListDrivechainActivityRequest._();
 
-  ListRecentActionsRequest._();
+  ListDrivechainActivityRequest._();
 
-  factory ListRecentActionsRequest.fromBuffer($core.List<$core.int> data,
+  factory ListDrivechainActivityRequest.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListRecentActionsRequest()..mergeFromBuffer(data, registry);
-  factory ListRecentActionsRequest.fromJson($core.String json,
+      ListDrivechainActivityRequest()..mergeFromBuffer(data, registry);
+  factory ListDrivechainActivityRequest.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListRecentActionsRequest()..mergeFromJson(json, registry);
+      ListDrivechainActivityRequest()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListRecentActionsRequest',
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListDrivechainActivityRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'drivechain.v1'),
-      createEmptyInstance: ListRecentActionsRequest.$_createMessage)
-    ..aI(1, _omitFieldNames ? '' : 'limit', fieldType: $pb.PbFieldType.OU3)
+      createEmptyInstance: ListDrivechainActivityRequest.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ListRecentActionsRequest clone() => deepCopy();
+  ListDrivechainActivityRequest clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ListRecentActionsRequest copyWith(void Function(ListRecentActionsRequest) updates) =>
-      super.copyWith((message) => updates(message as ListRecentActionsRequest)) as ListRecentActionsRequest;
+  ListDrivechainActivityRequest copyWith(void Function(ListDrivechainActivityRequest) updates) =>
+      super.copyWith((message) => updates(message as ListDrivechainActivityRequest)) as ListDrivechainActivityRequest;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ListRecentActionsRequest() / ListRecentActionsRequest.new instead')
-  static ListRecentActionsRequest create() => ListRecentActionsRequest._();
-  static $pb.GeneratedMessage $_createMessage() => ListRecentActionsRequest._();
+  @$core.Deprecated('Use ListDrivechainActivityRequest() / ListDrivechainActivityRequest.new instead')
+  static ListDrivechainActivityRequest create() => ListDrivechainActivityRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListDrivechainActivityRequest._();
   @$core.override
-  ListRecentActionsRequest createEmptyInstance() => ListRecentActionsRequest._();
+  ListDrivechainActivityRequest createEmptyInstance() => ListDrivechainActivityRequest._();
   @$core.pragma('dart2js:noInline')
-  static ListRecentActionsRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ListRecentActionsRequest>(ListRecentActionsRequest.$_createMessage);
-  static ListRecentActionsRequest? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.int get limit => $_getIZ(0);
-  @$pb.TagNumber(1)
-  set limit($core.int value) => $_setUnsignedInt32(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasLimit() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearLimit() => $_clearField(1);
+  static ListDrivechainActivityRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListDrivechainActivityRequest>(ListDrivechainActivityRequest.$_createMessage);
+  static ListDrivechainActivityRequest? _defaultInstance;
 }
 
-class RecentAction extends $pb.GeneratedMessage {
-  factory RecentAction({
-    $core.String? actionType,
-    $core.int? sidechainSlot,
+/// One BIP300/301 event on the mainchain.
+class DrivechainEvent extends $pb.GeneratedMessage {
+  factory DrivechainEvent({
+    DrivechainEventKind? kind,
+    $core.int? slot,
     $core.String? sidechainName,
+    $core.int? blockHeight,
+    $core.String? blockHash,
+    $fixnum.Int64? blockTime,
     $fixnum.Int64? amountSatoshi,
-    $core.int? ackCount,
-    $core.int? ackTotal,
-    $core.String? extraInfo,
-    $fixnum.Int64? createdAt,
+    $core.String? txid,
+    $core.String? address,
+    $core.String? m6id,
+    $core.int? acks,
+    $core.int? ackThreshold,
+    $core.int? payoutCount,
+    $core.int? blocksLeft,
+    $core.String? bmmCommitment,
+    $core.String? title,
+    $core.int? age,
   }) {
-    final result = RecentAction._();
-    if (actionType != null) result.actionType = actionType;
-    if (sidechainSlot != null) result.sidechainSlot = sidechainSlot;
+    final result = DrivechainEvent._();
+    if (kind != null) result.kind = kind;
+    if (slot != null) result.slot = slot;
     if (sidechainName != null) result.sidechainName = sidechainName;
+    if (blockHeight != null) result.blockHeight = blockHeight;
+    if (blockHash != null) result.blockHash = blockHash;
+    if (blockTime != null) result.blockTime = blockTime;
     if (amountSatoshi != null) result.amountSatoshi = amountSatoshi;
-    if (ackCount != null) result.ackCount = ackCount;
-    if (ackTotal != null) result.ackTotal = ackTotal;
-    if (extraInfo != null) result.extraInfo = extraInfo;
-    if (createdAt != null) result.createdAt = createdAt;
+    if (txid != null) result.txid = txid;
+    if (address != null) result.address = address;
+    if (m6id != null) result.m6id = m6id;
+    if (acks != null) result.acks = acks;
+    if (ackThreshold != null) result.ackThreshold = ackThreshold;
+    if (payoutCount != null) result.payoutCount = payoutCount;
+    if (blocksLeft != null) result.blocksLeft = blocksLeft;
+    if (bmmCommitment != null) result.bmmCommitment = bmmCommitment;
+    if (title != null) result.title = title;
+    if (age != null) result.age = age;
     return result;
   }
 
-  RecentAction._();
+  DrivechainEvent._();
 
-  factory RecentAction.fromBuffer($core.List<$core.int> data,
+  factory DrivechainEvent.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RecentAction()..mergeFromBuffer(data, registry);
-  factory RecentAction.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      RecentAction()..mergeFromJson(json, registry);
+      DrivechainEvent()..mergeFromBuffer(data, registry);
+  factory DrivechainEvent.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DrivechainEvent()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'RecentAction',
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'DrivechainEvent',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'drivechain.v1'),
-      createEmptyInstance: RecentAction.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'actionType')
-    ..aI(2, _omitFieldNames ? '' : 'sidechainSlot', fieldType: $pb.PbFieldType.OU3)
+      createEmptyInstance: DrivechainEvent.$_createMessage)
+    ..aE<DrivechainEventKind>(1, _omitFieldNames ? '' : 'kind', enumValues: DrivechainEventKind.values)
+    ..aI(2, _omitFieldNames ? '' : 'slot', fieldType: $pb.PbFieldType.OU3)
     ..aOS(3, _omitFieldNames ? '' : 'sidechainName')
-    ..aInt64(4, _omitFieldNames ? '' : 'amountSatoshi')
-    ..aI(5, _omitFieldNames ? '' : 'ackCount', fieldType: $pb.PbFieldType.OU3)
-    ..aI(6, _omitFieldNames ? '' : 'ackTotal', fieldType: $pb.PbFieldType.OU3)
-    ..aOS(7, _omitFieldNames ? '' : 'extraInfo')
-    ..aInt64(8, _omitFieldNames ? '' : 'createdAt')
+    ..aI(4, _omitFieldNames ? '' : 'blockHeight', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(5, _omitFieldNames ? '' : 'blockHash')
+    ..aInt64(6, _omitFieldNames ? '' : 'blockTime')
+    ..aInt64(7, _omitFieldNames ? '' : 'amountSatoshi')
+    ..aOS(8, _omitFieldNames ? '' : 'txid')
+    ..aOS(9, _omitFieldNames ? '' : 'address')
+    ..aOS(10, _omitFieldNames ? '' : 'm6id')
+    ..aI(11, _omitFieldNames ? '' : 'acks', fieldType: $pb.PbFieldType.OU3)
+    ..aI(12, _omitFieldNames ? '' : 'ackThreshold', fieldType: $pb.PbFieldType.OU3)
+    ..aI(13, _omitFieldNames ? '' : 'payoutCount', fieldType: $pb.PbFieldType.OU3)
+    ..aI(14, _omitFieldNames ? '' : 'blocksLeft', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(15, _omitFieldNames ? '' : 'bmmCommitment')
+    ..aOS(16, _omitFieldNames ? '' : 'title')
+    ..aI(17, _omitFieldNames ? '' : 'age', fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  RecentAction clone() => deepCopy();
+  DrivechainEvent clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  RecentAction copyWith(void Function(RecentAction) updates) =>
-      super.copyWith((message) => updates(message as RecentAction)) as RecentAction;
+  DrivechainEvent copyWith(void Function(DrivechainEvent) updates) =>
+      super.copyWith((message) => updates(message as DrivechainEvent)) as DrivechainEvent;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use RecentAction() / RecentAction.new instead')
-  static RecentAction create() => RecentAction._();
-  static $pb.GeneratedMessage $_createMessage() => RecentAction._();
+  @$core.Deprecated('Use DrivechainEvent() / DrivechainEvent.new instead')
+  static DrivechainEvent create() => DrivechainEvent._();
+  static $pb.GeneratedMessage $_createMessage() => DrivechainEvent._();
   @$core.override
-  RecentAction createEmptyInstance() => RecentAction._();
+  DrivechainEvent createEmptyInstance() => DrivechainEvent._();
   @$core.pragma('dart2js:noInline')
-  static RecentAction getDefault() =>
-      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RecentAction>(RecentAction.$_createMessage);
-  static RecentAction? _defaultInstance;
+  static DrivechainEvent getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<DrivechainEvent>(DrivechainEvent.$_createMessage);
+  static DrivechainEvent? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $core.String get actionType => $_getSZ(0);
+  DrivechainEventKind get kind => $_getN(0);
   @$pb.TagNumber(1)
-  set actionType($core.String value) => $_setString(0, value);
+  set kind(DrivechainEventKind value) => $_setField(1, value);
   @$pb.TagNumber(1)
-  $core.bool hasActionType() => $_has(0);
+  $core.bool hasKind() => $_has(0);
   @$pb.TagNumber(1)
-  void clearActionType() => $_clearField(1);
+  void clearKind() => $_clearField(1);
 
   @$pb.TagNumber(2)
-  $core.int get sidechainSlot => $_getIZ(1);
+  $core.int get slot => $_getIZ(1);
   @$pb.TagNumber(2)
-  set sidechainSlot($core.int value) => $_setUnsignedInt32(1, value);
+  set slot($core.int value) => $_setUnsignedInt32(1, value);
   @$pb.TagNumber(2)
-  $core.bool hasSidechainSlot() => $_has(1);
+  $core.bool hasSlot() => $_has(1);
   @$pb.TagNumber(2)
-  void clearSidechainSlot() => $_clearField(2);
+  void clearSlot() => $_clearField(2);
 
   @$pb.TagNumber(3)
   $core.String get sidechainName => $_getSZ(2);
@@ -1145,109 +1161,197 @@ class RecentAction extends $pb.GeneratedMessage {
   void clearSidechainName() => $_clearField(3);
 
   @$pb.TagNumber(4)
-  $fixnum.Int64 get amountSatoshi => $_getI64(3);
+  $core.int get blockHeight => $_getIZ(3);
   @$pb.TagNumber(4)
-  set amountSatoshi($fixnum.Int64 value) => $_setInt64(3, value);
+  set blockHeight($core.int value) => $_setUnsignedInt32(3, value);
   @$pb.TagNumber(4)
-  $core.bool hasAmountSatoshi() => $_has(3);
+  $core.bool hasBlockHeight() => $_has(3);
   @$pb.TagNumber(4)
-  void clearAmountSatoshi() => $_clearField(4);
+  void clearBlockHeight() => $_clearField(4);
 
   @$pb.TagNumber(5)
-  $core.int get ackCount => $_getIZ(4);
+  $core.String get blockHash => $_getSZ(4);
   @$pb.TagNumber(5)
-  set ackCount($core.int value) => $_setUnsignedInt32(4, value);
+  set blockHash($core.String value) => $_setString(4, value);
   @$pb.TagNumber(5)
-  $core.bool hasAckCount() => $_has(4);
+  $core.bool hasBlockHash() => $_has(4);
   @$pb.TagNumber(5)
-  void clearAckCount() => $_clearField(5);
+  void clearBlockHash() => $_clearField(5);
 
+  /// Unix seconds of the block. 0 when the block is older than the read window.
   @$pb.TagNumber(6)
-  $core.int get ackTotal => $_getIZ(5);
+  $fixnum.Int64 get blockTime => $_getI64(5);
   @$pb.TagNumber(6)
-  set ackTotal($core.int value) => $_setUnsignedInt32(5, value);
+  set blockTime($fixnum.Int64 value) => $_setInt64(5, value);
   @$pb.TagNumber(6)
-  $core.bool hasAckTotal() => $_has(5);
+  $core.bool hasBlockTime() => $_has(5);
   @$pb.TagNumber(6)
-  void clearAckTotal() => $_clearField(6);
+  void clearBlockTime() => $_clearField(6);
 
+  /// The deposit amount, or the total payout of a paid bundle. 0 when unknown.
   @$pb.TagNumber(7)
-  $core.String get extraInfo => $_getSZ(6);
+  $fixnum.Int64 get amountSatoshi => $_getI64(6);
   @$pb.TagNumber(7)
-  set extraInfo($core.String value) => $_setString(6, value);
+  set amountSatoshi($fixnum.Int64 value) => $_setInt64(6, value);
   @$pb.TagNumber(7)
-  $core.bool hasExtraInfo() => $_has(6);
+  $core.bool hasAmountSatoshi() => $_has(6);
   @$pb.TagNumber(7)
-  void clearExtraInfo() => $_clearField(7);
+  void clearAmountSatoshi() => $_clearField(7);
 
+  /// The deposit transaction, or the M6 transaction of a paid bundle.
   @$pb.TagNumber(8)
-  $fixnum.Int64 get createdAt => $_getI64(7);
+  $core.String get txid => $_getSZ(7);
   @$pb.TagNumber(8)
-  set createdAt($fixnum.Int64 value) => $_setInt64(7, value);
+  set txid($core.String value) => $_setString(7, value);
   @$pb.TagNumber(8)
-  $core.bool hasCreatedAt() => $_has(7);
+  $core.bool hasTxid() => $_has(7);
   @$pb.TagNumber(8)
-  void clearCreatedAt() => $_clearField(8);
+  void clearTxid() => $_clearField(8);
+
+  /// The sidechain address of a deposit.
+  @$pb.TagNumber(9)
+  $core.String get address => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set address($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasAddress() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearAddress() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get m6id => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set m6id($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasM6id() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearM6id() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.int get acks => $_getIZ(10);
+  @$pb.TagNumber(11)
+  set acks($core.int value) => $_setUnsignedInt32(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasAcks() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearAcks() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.int get ackThreshold => $_getIZ(11);
+  @$pb.TagNumber(12)
+  set ackThreshold($core.int value) => $_setUnsignedInt32(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasAckThreshold() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearAckThreshold() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $core.int get payoutCount => $_getIZ(12);
+  @$pb.TagNumber(13)
+  set payoutCount($core.int value) => $_setUnsignedInt32(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasPayoutCount() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearPayoutCount() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $core.int get blocksLeft => $_getIZ(13);
+  @$pb.TagNumber(14)
+  set blocksLeft($core.int value) => $_setUnsignedInt32(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasBlocksLeft() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearBlocksLeft() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $core.String get bmmCommitment => $_getSZ(14);
+  @$pb.TagNumber(15)
+  set bmmCommitment($core.String value) => $_setString(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasBmmCommitment() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearBmmCommitment() => $_clearField(15);
+
+  /// The title of a proposed sidechain.
+  @$pb.TagNumber(16)
+  $core.String get title => $_getSZ(15);
+  @$pb.TagNumber(16)
+  set title($core.String value) => $_setString(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasTitle() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearTitle() => $_clearField(16);
+
+  /// Blocks since the proposal.
+  @$pb.TagNumber(17)
+  $core.int get age => $_getIZ(16);
+  @$pb.TagNumber(17)
+  set age($core.int value) => $_setUnsignedInt32(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasAge() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearAge() => $_clearField(17);
 }
 
-class ListRecentActionsResponse extends $pb.GeneratedMessage {
-  factory ListRecentActionsResponse({
-    $core.Iterable<RecentAction>? actions,
-    $core.String? subtitle,
+class ListDrivechainActivityResponse extends $pb.GeneratedMessage {
+  factory ListDrivechainActivityResponse({
+    $core.Iterable<DrivechainEvent>? events,
+    $core.int? tipHeight,
   }) {
-    final result = ListRecentActionsResponse._();
-    if (actions != null) result.actions.addAll(actions);
-    if (subtitle != null) result.subtitle = subtitle;
+    final result = ListDrivechainActivityResponse._();
+    if (events != null) result.events.addAll(events);
+    if (tipHeight != null) result.tipHeight = tipHeight;
     return result;
   }
 
-  ListRecentActionsResponse._();
+  ListDrivechainActivityResponse._();
 
-  factory ListRecentActionsResponse.fromBuffer($core.List<$core.int> data,
+  factory ListDrivechainActivityResponse.fromBuffer($core.List<$core.int> data,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListRecentActionsResponse()..mergeFromBuffer(data, registry);
-  factory ListRecentActionsResponse.fromJson($core.String json,
+      ListDrivechainActivityResponse()..mergeFromBuffer(data, registry);
+  factory ListDrivechainActivityResponse.fromJson($core.String json,
           [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      ListRecentActionsResponse()..mergeFromJson(json, registry);
+      ListDrivechainActivityResponse()..mergeFromJson(json, registry);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListRecentActionsResponse',
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListDrivechainActivityResponse',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'drivechain.v1'),
-      createEmptyInstance: ListRecentActionsResponse.$_createMessage)
-    ..pPM<RecentAction>(1, _omitFieldNames ? '' : 'actions', subBuilder: RecentAction.$_createMessage)
-    ..aOS(2, _omitFieldNames ? '' : 'subtitle')
+      createEmptyInstance: ListDrivechainActivityResponse.$_createMessage)
+    ..pPM<DrivechainEvent>(1, _omitFieldNames ? '' : 'events', subBuilder: DrivechainEvent.$_createMessage)
+    ..aI(2, _omitFieldNames ? '' : 'tipHeight', fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ListRecentActionsResponse clone() => deepCopy();
+  ListDrivechainActivityResponse clone() => deepCopy();
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  ListRecentActionsResponse copyWith(void Function(ListRecentActionsResponse) updates) =>
-      super.copyWith((message) => updates(message as ListRecentActionsResponse)) as ListRecentActionsResponse;
+  ListDrivechainActivityResponse copyWith(void Function(ListDrivechainActivityResponse) updates) =>
+      super.copyWith((message) => updates(message as ListDrivechainActivityResponse)) as ListDrivechainActivityResponse;
 
   @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use ListRecentActionsResponse() / ListRecentActionsResponse.new instead')
-  static ListRecentActionsResponse create() => ListRecentActionsResponse._();
-  static $pb.GeneratedMessage $_createMessage() => ListRecentActionsResponse._();
+  @$core.Deprecated('Use ListDrivechainActivityResponse() / ListDrivechainActivityResponse.new instead')
+  static ListDrivechainActivityResponse create() => ListDrivechainActivityResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListDrivechainActivityResponse._();
   @$core.override
-  ListRecentActionsResponse createEmptyInstance() => ListRecentActionsResponse._();
+  ListDrivechainActivityResponse createEmptyInstance() => ListDrivechainActivityResponse._();
   @$core.pragma('dart2js:noInline')
-  static ListRecentActionsResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<ListRecentActionsResponse>(ListRecentActionsResponse.$_createMessage);
-  static ListRecentActionsResponse? _defaultInstance;
+  static ListDrivechainActivityResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListDrivechainActivityResponse>(ListDrivechainActivityResponse.$_createMessage);
+  static ListDrivechainActivityResponse? _defaultInstance;
 
+  /// Newest first.
   @$pb.TagNumber(1)
-  $pb.PbList<RecentAction> get actions => $_getList(0);
+  $pb.PbList<DrivechainEvent> get events => $_getList(0);
 
   @$pb.TagNumber(2)
-  $core.String get subtitle => $_getSZ(1);
+  $core.int get tipHeight => $_getIZ(1);
   @$pb.TagNumber(2)
-  set subtitle($core.String value) => $_setString(1, value);
+  set tipHeight($core.int value) => $_setUnsignedInt32(1, value);
   @$pb.TagNumber(2)
-  $core.bool hasSubtitle() => $_has(1);
+  $core.bool hasTipHeight() => $_has(1);
   @$pb.TagNumber(2)
-  void clearSubtitle() => $_clearField(2);
+  void clearTipHeight() => $_clearField(2);
 }
 
 class DrivechainServiceApi {
@@ -1267,10 +1371,10 @@ class DrivechainServiceApi {
   $async.Future<ListWithdrawalsResponse> listWithdrawals($pb.ClientContext? ctx, ListWithdrawalsRequest request) =>
       _client.invoke<ListWithdrawalsResponse>(
           ctx, 'DrivechainService', 'ListWithdrawals', request, ListWithdrawalsResponse());
-  $async.Future<ListRecentActionsResponse> listRecentActions(
-          $pb.ClientContext? ctx, ListRecentActionsRequest request) =>
-      _client.invoke<ListRecentActionsResponse>(
-          ctx, 'DrivechainService', 'ListRecentActions', request, ListRecentActionsResponse());
+  $async.Future<ListDrivechainActivityResponse> listDrivechainActivity(
+          $pb.ClientContext? ctx, ListDrivechainActivityRequest request) =>
+      _client.invoke<ListDrivechainActivityResponse>(
+          ctx, 'DrivechainService', 'ListDrivechainActivity', request, ListDrivechainActivityResponse());
 }
 
 const $core.bool _omitFieldNames = $core.bool.fromEnvironment('protobuf.omit_field_names');

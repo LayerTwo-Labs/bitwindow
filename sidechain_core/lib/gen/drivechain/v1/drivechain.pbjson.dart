@@ -15,6 +15,33 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+@$core.Deprecated('Use drivechainEventKindDescriptor instead')
+const DrivechainEventKind$json = {
+  '1': 'DrivechainEventKind',
+  '2': [
+    {'1': 'DRIVECHAIN_EVENT_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'DRIVECHAIN_EVENT_KIND_DEPOSIT', '2': 1},
+    {'1': 'DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED', '2': 2},
+    {'1': 'DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE', '2': 3},
+    {'1': 'DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID', '2': 4},
+    {'1': 'DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED', '2': 5},
+    {'1': 'DRIVECHAIN_EVENT_KIND_BMM_BLOCK', '2': 6},
+    {'1': 'DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL', '2': 7},
+    {'1': 'DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED', '2': 8},
+  ],
+};
+
+/// Descriptor for `DrivechainEventKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List drivechainEventKindDescriptor =
+    $convert.base64Decode('ChNEcml2ZWNoYWluRXZlbnRLaW5kEiUKIURSSVZFQ0hBSU5fRVZFTlRfS0lORF9VTlNQRUNJRk'
+        'lFRBAAEiEKHURSSVZFQ0hBSU5fRVZFTlRfS0lORF9ERVBPU0lUEAESLQopRFJJVkVDSEFJTl9F'
+        'VkVOVF9LSU5EX1dJVEhEUkFXQUxfUFJPUE9TRUQQAhIpCiVEUklWRUNIQUlOX0VWRU5UX0tJTk'
+        'RfV0lUSERSQVdBTF9WT1RFEAMSKQolRFJJVkVDSEFJTl9FVkVOVF9LSU5EX1dJVEhEUkFXQUxf'
+        'UEFJRBAEEisKJ0RSSVZFQ0hBSU5fRVZFTlRfS0lORF9XSVRIRFJBV0FMX0ZBSUxFRBAFEiMKH0'
+        'RSSVZFQ0hBSU5fRVZFTlRfS0lORF9CTU1fQkxPQ0sQBhIsCihEUklWRUNIQUlOX0VWRU5UX0tJ'
+        'TkRfU0lERUNIQUlOX1BST1BPU0FMEAcSLQopRFJJVkVDSEFJTl9FVkVOVF9LSU5EX1NJREVDSE'
+        'FJTl9BQ1RJVkFURUQQCA==');
+
 @$core.Deprecated('Use listSidechainsRequestDescriptor instead')
 const ListSidechainsRequest$json = {
   '1': 'ListSidechainsRequest',
@@ -207,55 +234,66 @@ final $typed_data.Uint8List listWithdrawalsResponseDescriptor =
     $convert.base64Decode('ChdMaXN0V2l0aGRyYXdhbHNSZXNwb25zZRI5CgdidW5kbGVzGAEgAygLMh8uZHJpdmVjaGFpbi'
         '52MS5XaXRoZHJhd2FsQnVuZGxlUgdidW5kbGVz');
 
-@$core.Deprecated('Use listRecentActionsRequestDescriptor instead')
-const ListRecentActionsRequest$json = {
-  '1': 'ListRecentActionsRequest',
-  '2': [
-    {'1': 'limit', '3': 1, '4': 1, '5': 13, '10': 'limit'},
-  ],
+@$core.Deprecated('Use listDrivechainActivityRequestDescriptor instead')
+const ListDrivechainActivityRequest$json = {
+  '1': 'ListDrivechainActivityRequest',
 };
 
-/// Descriptor for `ListRecentActionsRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List listRecentActionsRequestDescriptor =
-    $convert.base64Decode('ChhMaXN0UmVjZW50QWN0aW9uc1JlcXVlc3QSFAoFbGltaXQYASABKA1SBWxpbWl0');
+/// Descriptor for `ListDrivechainActivityRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listDrivechainActivityRequestDescriptor =
+    $convert.base64Decode('Ch1MaXN0RHJpdmVjaGFpbkFjdGl2aXR5UmVxdWVzdA==');
 
-@$core.Deprecated('Use recentActionDescriptor instead')
-const RecentAction$json = {
-  '1': 'RecentAction',
+@$core.Deprecated('Use drivechainEventDescriptor instead')
+const DrivechainEvent$json = {
+  '1': 'DrivechainEvent',
   '2': [
-    {'1': 'action_type', '3': 1, '4': 1, '5': 9, '10': 'actionType'},
-    {'1': 'sidechain_slot', '3': 2, '4': 1, '5': 13, '10': 'sidechainSlot'},
+    {'1': 'kind', '3': 1, '4': 1, '5': 14, '6': '.drivechain.v1.DrivechainEventKind', '10': 'kind'},
+    {'1': 'slot', '3': 2, '4': 1, '5': 13, '10': 'slot'},
     {'1': 'sidechain_name', '3': 3, '4': 1, '5': 9, '10': 'sidechainName'},
-    {'1': 'amount_satoshi', '3': 4, '4': 1, '5': 3, '10': 'amountSatoshi'},
-    {'1': 'ack_count', '3': 5, '4': 1, '5': 13, '10': 'ackCount'},
-    {'1': 'ack_total', '3': 6, '4': 1, '5': 13, '10': 'ackTotal'},
-    {'1': 'extra_info', '3': 7, '4': 1, '5': 9, '10': 'extraInfo'},
-    {'1': 'created_at', '3': 8, '4': 1, '5': 3, '10': 'createdAt'},
+    {'1': 'block_height', '3': 4, '4': 1, '5': 13, '10': 'blockHeight'},
+    {'1': 'block_hash', '3': 5, '4': 1, '5': 9, '10': 'blockHash'},
+    {'1': 'block_time', '3': 6, '4': 1, '5': 3, '10': 'blockTime'},
+    {'1': 'amount_satoshi', '3': 7, '4': 1, '5': 3, '10': 'amountSatoshi'},
+    {'1': 'txid', '3': 8, '4': 1, '5': 9, '10': 'txid'},
+    {'1': 'address', '3': 9, '4': 1, '5': 9, '10': 'address'},
+    {'1': 'm6id', '3': 10, '4': 1, '5': 9, '10': 'm6id'},
+    {'1': 'acks', '3': 11, '4': 1, '5': 13, '10': 'acks'},
+    {'1': 'ack_threshold', '3': 12, '4': 1, '5': 13, '10': 'ackThreshold'},
+    {'1': 'payout_count', '3': 13, '4': 1, '5': 13, '10': 'payoutCount'},
+    {'1': 'blocks_left', '3': 14, '4': 1, '5': 13, '10': 'blocksLeft'},
+    {'1': 'bmm_commitment', '3': 15, '4': 1, '5': 9, '10': 'bmmCommitment'},
+    {'1': 'title', '3': 16, '4': 1, '5': 9, '10': 'title'},
+    {'1': 'age', '3': 17, '4': 1, '5': 13, '10': 'age'},
   ],
 };
 
-/// Descriptor for `RecentAction`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List recentActionDescriptor =
-    $convert.base64Decode('CgxSZWNlbnRBY3Rpb24SHwoLYWN0aW9uX3R5cGUYASABKAlSCmFjdGlvblR5cGUSJQoOc2lkZW'
-        'NoYWluX3Nsb3QYAiABKA1SDXNpZGVjaGFpblNsb3QSJQoOc2lkZWNoYWluX25hbWUYAyABKAlS'
-        'DXNpZGVjaGFpbk5hbWUSJQoOYW1vdW50X3NhdG9zaGkYBCABKANSDWFtb3VudFNhdG9zaGkSGw'
-        'oJYWNrX2NvdW50GAUgASgNUghhY2tDb3VudBIbCglhY2tfdG90YWwYBiABKA1SCGFja1RvdGFs'
-        'Eh0KCmV4dHJhX2luZm8YByABKAlSCWV4dHJhSW5mbxIdCgpjcmVhdGVkX2F0GAggASgDUgljcm'
-        'VhdGVkQXQ=');
+/// Descriptor for `DrivechainEvent`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List drivechainEventDescriptor =
+    $convert.base64Decode('Cg9Ecml2ZWNoYWluRXZlbnQSNgoEa2luZBgBIAEoDjIiLmRyaXZlY2hhaW4udjEuRHJpdmVjaG'
+        'FpbkV2ZW50S2luZFIEa2luZBISCgRzbG90GAIgASgNUgRzbG90EiUKDnNpZGVjaGFpbl9uYW1l'
+        'GAMgASgJUg1zaWRlY2hhaW5OYW1lEiEKDGJsb2NrX2hlaWdodBgEIAEoDVILYmxvY2tIZWlnaH'
+        'QSHQoKYmxvY2tfaGFzaBgFIAEoCVIJYmxvY2tIYXNoEh0KCmJsb2NrX3RpbWUYBiABKANSCWJs'
+        'b2NrVGltZRIlCg5hbW91bnRfc2F0b3NoaRgHIAEoA1INYW1vdW50U2F0b3NoaRISCgR0eGlkGA'
+        'ggASgJUgR0eGlkEhgKB2FkZHJlc3MYCSABKAlSB2FkZHJlc3MSEgoEbTZpZBgKIAEoCVIEbTZp'
+        'ZBISCgRhY2tzGAsgASgNUgRhY2tzEiMKDWFja190aHJlc2hvbGQYDCABKA1SDGFja1RocmVzaG'
+        '9sZBIhCgxwYXlvdXRfY291bnQYDSABKA1SC3BheW91dENvdW50Eh8KC2Jsb2Nrc19sZWZ0GA4g'
+        'ASgNUgpibG9ja3NMZWZ0EiUKDmJtbV9jb21taXRtZW50GA8gASgJUg1ibW1Db21taXRtZW50Eh'
+        'QKBXRpdGxlGBAgASgJUgV0aXRsZRIQCgNhZ2UYESABKA1SA2FnZQ==');
 
-@$core.Deprecated('Use listRecentActionsResponseDescriptor instead')
-const ListRecentActionsResponse$json = {
-  '1': 'ListRecentActionsResponse',
+@$core.Deprecated('Use listDrivechainActivityResponseDescriptor instead')
+const ListDrivechainActivityResponse$json = {
+  '1': 'ListDrivechainActivityResponse',
   '2': [
-    {'1': 'actions', '3': 1, '4': 3, '5': 11, '6': '.drivechain.v1.RecentAction', '10': 'actions'},
-    {'1': 'subtitle', '3': 2, '4': 1, '5': 9, '10': 'subtitle'},
+    {'1': 'events', '3': 1, '4': 3, '5': 11, '6': '.drivechain.v1.DrivechainEvent', '10': 'events'},
+    {'1': 'tip_height', '3': 2, '4': 1, '5': 13, '10': 'tipHeight'},
   ],
 };
 
-/// Descriptor for `ListRecentActionsResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List listRecentActionsResponseDescriptor =
-    $convert.base64Decode('ChlMaXN0UmVjZW50QWN0aW9uc1Jlc3BvbnNlEjUKB2FjdGlvbnMYASADKAsyGy5kcml2ZWNoYW'
-        'luLnYxLlJlY2VudEFjdGlvblIHYWN0aW9ucxIaCghzdWJ0aXRsZRgCIAEoCVIIc3VidGl0bGU=');
+/// Descriptor for `ListDrivechainActivityResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listDrivechainActivityResponseDescriptor =
+    $convert.base64Decode('Ch5MaXN0RHJpdmVjaGFpbkFjdGl2aXR5UmVzcG9uc2USNgoGZXZlbnRzGAEgAygLMh4uZHJpdm'
+        'VjaGFpbi52MS5Ecml2ZWNoYWluRXZlbnRSBmV2ZW50cxIdCgp0aXBfaGVpZ2h0GAIgASgNUgl0'
+        'aXBIZWlnaHQ=');
 
 const $core.Map<$core.String, $core.dynamic> DrivechainServiceBase$json = {
   '1': 'DrivechainService',
@@ -277,9 +315,9 @@ const $core.Map<$core.String, $core.dynamic> DrivechainServiceBase$json = {
       '3': '.drivechain.v1.ListWithdrawalsResponse'
     },
     {
-      '1': 'ListRecentActions',
-      '2': '.drivechain.v1.ListRecentActionsRequest',
-      '3': '.drivechain.v1.ListRecentActionsResponse'
+      '1': 'ListDrivechainActivity',
+      '2': '.drivechain.v1.ListDrivechainActivityRequest',
+      '3': '.drivechain.v1.ListDrivechainActivityResponse'
     },
   ],
 };
@@ -297,9 +335,9 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> Drivechain
   '.drivechain.v1.ListWithdrawalsRequest': ListWithdrawalsRequest$json,
   '.drivechain.v1.ListWithdrawalsResponse': ListWithdrawalsResponse$json,
   '.drivechain.v1.WithdrawalBundle': WithdrawalBundle$json,
-  '.drivechain.v1.ListRecentActionsRequest': ListRecentActionsRequest$json,
-  '.drivechain.v1.ListRecentActionsResponse': ListRecentActionsResponse$json,
-  '.drivechain.v1.RecentAction': RecentAction$json,
+  '.drivechain.v1.ListDrivechainActivityRequest': ListDrivechainActivityRequest$json,
+  '.drivechain.v1.ListDrivechainActivityResponse': ListDrivechainActivityResponse$json,
+  '.drivechain.v1.DrivechainEvent': DrivechainEvent$json,
 };
 
 /// Descriptor for `DrivechainService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -311,6 +349,6 @@ final $typed_data.Uint8List drivechainServiceDescriptor =
         'YWxzUmVzcG9uc2USYwoQUHJvcG9zZVNpZGVjaGFpbhImLmRyaXZlY2hhaW4udjEuUHJvcG9zZV'
         'NpZGVjaGFpblJlcXVlc3QaJy5kcml2ZWNoYWluLnYxLlByb3Bvc2VTaWRlY2hhaW5SZXNwb25z'
         'ZRJgCg9MaXN0V2l0aGRyYXdhbHMSJS5kcml2ZWNoYWluLnYxLkxpc3RXaXRoZHJhd2Fsc1JlcX'
-        'Vlc3QaJi5kcml2ZWNoYWluLnYxLkxpc3RXaXRoZHJhd2Fsc1Jlc3BvbnNlEmYKEUxpc3RSZWNl'
-        'bnRBY3Rpb25zEicuZHJpdmVjaGFpbi52MS5MaXN0UmVjZW50QWN0aW9uc1JlcXVlc3QaKC5kcm'
-        'l2ZWNoYWluLnYxLkxpc3RSZWNlbnRBY3Rpb25zUmVzcG9uc2U=');
+        'Vlc3QaJi5kcml2ZWNoYWluLnYxLkxpc3RXaXRoZHJhd2Fsc1Jlc3BvbnNlEnUKFkxpc3REcml2'
+        'ZWNoYWluQWN0aXZpdHkSLC5kcml2ZWNoYWluLnYxLkxpc3REcml2ZWNoYWluQWN0aXZpdHlSZX'
+        'F1ZXN0Gi0uZHJpdmVjaGFpbi52MS5MaXN0RHJpdmVjaGFpbkFjdGl2aXR5UmVzcG9uc2U=');

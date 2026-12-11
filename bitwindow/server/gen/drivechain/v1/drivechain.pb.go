@@ -21,6 +21,73 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type DrivechainEventKind int32
+
+const (
+	DrivechainEventKind_DRIVECHAIN_EVENT_KIND_UNSPECIFIED         DrivechainEventKind = 0
+	DrivechainEventKind_DRIVECHAIN_EVENT_KIND_DEPOSIT             DrivechainEventKind = 1 // M5
+	DrivechainEventKind_DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED DrivechainEventKind = 2 // M3
+	DrivechainEventKind_DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE     DrivechainEventKind = 3 // M4: the current acks of a bundle that waits for votes
+	DrivechainEventKind_DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID     DrivechainEventKind = 4 // M6
+	DrivechainEventKind_DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED   DrivechainEventKind = 5
+	DrivechainEventKind_DRIVECHAIN_EVENT_KIND_BMM_BLOCK           DrivechainEventKind = 6 // M7: the h* that a mainchain block commits to
+	DrivechainEventKind_DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL  DrivechainEventKind = 7 // M1, with the current M2 acks
+	DrivechainEventKind_DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED DrivechainEventKind = 8
+)
+
+// Enum value maps for DrivechainEventKind.
+var (
+	DrivechainEventKind_name = map[int32]string{
+		0: "DRIVECHAIN_EVENT_KIND_UNSPECIFIED",
+		1: "DRIVECHAIN_EVENT_KIND_DEPOSIT",
+		2: "DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED",
+		3: "DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE",
+		4: "DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID",
+		5: "DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED",
+		6: "DRIVECHAIN_EVENT_KIND_BMM_BLOCK",
+		7: "DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL",
+		8: "DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED",
+	}
+	DrivechainEventKind_value = map[string]int32{
+		"DRIVECHAIN_EVENT_KIND_UNSPECIFIED":         0,
+		"DRIVECHAIN_EVENT_KIND_DEPOSIT":             1,
+		"DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED": 2,
+		"DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE":     3,
+		"DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID":     4,
+		"DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED":   5,
+		"DRIVECHAIN_EVENT_KIND_BMM_BLOCK":           6,
+		"DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL":  7,
+		"DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED": 8,
+	}
+)
+
+func (x DrivechainEventKind) Enum() *DrivechainEventKind {
+	p := new(DrivechainEventKind)
+	*p = x
+	return p
+}
+
+func (x DrivechainEventKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DrivechainEventKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_drivechain_v1_drivechain_proto_enumTypes[0].Descriptor()
+}
+
+func (DrivechainEventKind) Type() protoreflect.EnumType {
+	return &file_drivechain_v1_drivechain_proto_enumTypes[0]
+}
+
+func (x DrivechainEventKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DrivechainEventKind.Descriptor instead.
+func (DrivechainEventKind) EnumDescriptor() ([]byte, []int) {
+	return file_drivechain_v1_drivechain_proto_rawDescGZIP(), []int{0}
+}
+
 type ListSidechainsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -638,27 +705,26 @@ func (x *ListWithdrawalsResponse) GetBundles() []*WithdrawalBundle {
 	return nil
 }
 
-type ListRecentActionsRequest struct {
+type ListDrivechainActivityRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Limit         uint32                 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"` // Maximum number of actions to return (default 10)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ListRecentActionsRequest) Reset() {
-	*x = ListRecentActionsRequest{}
+func (x *ListDrivechainActivityRequest) Reset() {
+	*x = ListDrivechainActivityRequest{}
 	mi := &file_drivechain_v1_drivechain_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListRecentActionsRequest) String() string {
+func (x *ListDrivechainActivityRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListRecentActionsRequest) ProtoMessage() {}
+func (*ListDrivechainActivityRequest) ProtoMessage() {}
 
-func (x *ListRecentActionsRequest) ProtoReflect() protoreflect.Message {
+func (x *ListDrivechainActivityRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_drivechain_v1_drivechain_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -670,46 +736,55 @@ func (x *ListRecentActionsRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ListRecentActionsRequest.ProtoReflect.Descriptor instead.
-func (*ListRecentActionsRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListDrivechainActivityRequest.ProtoReflect.Descriptor instead.
+func (*ListDrivechainActivityRequest) Descriptor() ([]byte, []int) {
 	return file_drivechain_v1_drivechain_proto_rawDescGZIP(), []int{10}
 }
 
-func (x *ListRecentActionsRequest) GetLimit() uint32 {
-	if x != nil {
-		return x.Limit
-	}
-	return 0
-}
-
-type RecentAction struct {
+// One BIP300/301 event on the mainchain.
+type DrivechainEvent struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ActionType    string                 `protobuf:"bytes,1,opt,name=action_type,json=actionType,proto3" json:"action_type,omitempty"` // 'deposit', 'withdrawal', 'withdrawal_ack', 'sidechain_proposal', 'sidechain_ack'
-	SidechainSlot uint32                 `protobuf:"varint,2,opt,name=sidechain_slot,json=sidechainSlot,proto3" json:"sidechain_slot,omitempty"`
+	Kind          DrivechainEventKind    `protobuf:"varint,1,opt,name=kind,proto3,enum=drivechain.v1.DrivechainEventKind" json:"kind,omitempty"`
+	Slot          uint32                 `protobuf:"varint,2,opt,name=slot,proto3" json:"slot,omitempty"`
 	SidechainName string                 `protobuf:"bytes,3,opt,name=sidechain_name,json=sidechainName,proto3" json:"sidechain_name,omitempty"`
-	AmountSatoshi int64                  `protobuf:"varint,4,opt,name=amount_satoshi,json=amountSatoshi,proto3" json:"amount_satoshi,omitempty"` // For deposits/withdrawals
-	AckCount      uint32                 `protobuf:"varint,5,opt,name=ack_count,json=ackCount,proto3" json:"ack_count,omitempty"`                // For ack-type actions (current acks)
-	AckTotal      uint32                 `protobuf:"varint,6,opt,name=ack_total,json=ackTotal,proto3" json:"ack_total,omitempty"`                // For ack-type actions (total needed)
-	ExtraInfo     string                 `protobuf:"bytes,7,opt,name=extra_info,json=extraInfo,proto3" json:"extra_info,omitempty"`              // Additional info like "Ethereum at slot 9"
-	CreatedAt     int64                  `protobuf:"varint,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`             // Unix timestamp
+	BlockHeight   uint32                 `protobuf:"varint,4,opt,name=block_height,json=blockHeight,proto3" json:"block_height,omitempty"`
+	BlockHash     string                 `protobuf:"bytes,5,opt,name=block_hash,json=blockHash,proto3" json:"block_hash,omitempty"`
+	// Unix seconds of the block. 0 when the block is older than the read window.
+	BlockTime int64 `protobuf:"varint,6,opt,name=block_time,json=blockTime,proto3" json:"block_time,omitempty"`
+	// The deposit amount, or the total payout of a paid bundle. 0 when unknown.
+	AmountSatoshi int64 `protobuf:"varint,7,opt,name=amount_satoshi,json=amountSatoshi,proto3" json:"amount_satoshi,omitempty"`
+	// The deposit transaction, or the M6 transaction of a paid bundle.
+	Txid string `protobuf:"bytes,8,opt,name=txid,proto3" json:"txid,omitempty"`
+	// The sidechain address of a deposit.
+	Address       string `protobuf:"bytes,9,opt,name=address,proto3" json:"address,omitempty"`
+	M6Id          string `protobuf:"bytes,10,opt,name=m6id,proto3" json:"m6id,omitempty"`
+	Acks          uint32 `protobuf:"varint,11,opt,name=acks,proto3" json:"acks,omitempty"`
+	AckThreshold  uint32 `protobuf:"varint,12,opt,name=ack_threshold,json=ackThreshold,proto3" json:"ack_threshold,omitempty"`
+	PayoutCount   uint32 `protobuf:"varint,13,opt,name=payout_count,json=payoutCount,proto3" json:"payout_count,omitempty"`
+	BlocksLeft    uint32 `protobuf:"varint,14,opt,name=blocks_left,json=blocksLeft,proto3" json:"blocks_left,omitempty"`
+	BmmCommitment string `protobuf:"bytes,15,opt,name=bmm_commitment,json=bmmCommitment,proto3" json:"bmm_commitment,omitempty"`
+	// The title of a proposed sidechain.
+	Title string `protobuf:"bytes,16,opt,name=title,proto3" json:"title,omitempty"`
+	// Blocks since the proposal.
+	Age           uint32 `protobuf:"varint,17,opt,name=age,proto3" json:"age,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *RecentAction) Reset() {
-	*x = RecentAction{}
+func (x *DrivechainEvent) Reset() {
+	*x = DrivechainEvent{}
 	mi := &file_drivechain_v1_drivechain_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *RecentAction) String() string {
+func (x *DrivechainEvent) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*RecentAction) ProtoMessage() {}
+func (*DrivechainEvent) ProtoMessage() {}
 
-func (x *RecentAction) ProtoReflect() protoreflect.Message {
+func (x *DrivechainEvent) ProtoReflect() protoreflect.Message {
 	mi := &file_drivechain_v1_drivechain_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -721,89 +796,153 @@ func (x *RecentAction) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use RecentAction.ProtoReflect.Descriptor instead.
-func (*RecentAction) Descriptor() ([]byte, []int) {
+// Deprecated: Use DrivechainEvent.ProtoReflect.Descriptor instead.
+func (*DrivechainEvent) Descriptor() ([]byte, []int) {
 	return file_drivechain_v1_drivechain_proto_rawDescGZIP(), []int{11}
 }
 
-func (x *RecentAction) GetActionType() string {
+func (x *DrivechainEvent) GetKind() DrivechainEventKind {
 	if x != nil {
-		return x.ActionType
+		return x.Kind
 	}
-	return ""
+	return DrivechainEventKind_DRIVECHAIN_EVENT_KIND_UNSPECIFIED
 }
 
-func (x *RecentAction) GetSidechainSlot() uint32 {
+func (x *DrivechainEvent) GetSlot() uint32 {
 	if x != nil {
-		return x.SidechainSlot
+		return x.Slot
 	}
 	return 0
 }
 
-func (x *RecentAction) GetSidechainName() string {
+func (x *DrivechainEvent) GetSidechainName() string {
 	if x != nil {
 		return x.SidechainName
 	}
 	return ""
 }
 
-func (x *RecentAction) GetAmountSatoshi() int64 {
+func (x *DrivechainEvent) GetBlockHeight() uint32 {
+	if x != nil {
+		return x.BlockHeight
+	}
+	return 0
+}
+
+func (x *DrivechainEvent) GetBlockHash() string {
+	if x != nil {
+		return x.BlockHash
+	}
+	return ""
+}
+
+func (x *DrivechainEvent) GetBlockTime() int64 {
+	if x != nil {
+		return x.BlockTime
+	}
+	return 0
+}
+
+func (x *DrivechainEvent) GetAmountSatoshi() int64 {
 	if x != nil {
 		return x.AmountSatoshi
 	}
 	return 0
 }
 
-func (x *RecentAction) GetAckCount() uint32 {
+func (x *DrivechainEvent) GetTxid() string {
 	if x != nil {
-		return x.AckCount
-	}
-	return 0
-}
-
-func (x *RecentAction) GetAckTotal() uint32 {
-	if x != nil {
-		return x.AckTotal
-	}
-	return 0
-}
-
-func (x *RecentAction) GetExtraInfo() string {
-	if x != nil {
-		return x.ExtraInfo
+		return x.Txid
 	}
 	return ""
 }
 
-func (x *RecentAction) GetCreatedAt() int64 {
+func (x *DrivechainEvent) GetAddress() string {
 	if x != nil {
-		return x.CreatedAt
+		return x.Address
+	}
+	return ""
+}
+
+func (x *DrivechainEvent) GetM6Id() string {
+	if x != nil {
+		return x.M6Id
+	}
+	return ""
+}
+
+func (x *DrivechainEvent) GetAcks() uint32 {
+	if x != nil {
+		return x.Acks
 	}
 	return 0
 }
 
-type ListRecentActionsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Actions       []*RecentAction        `protobuf:"bytes,1,rep,name=actions,proto3" json:"actions,omitempty"`
-	Subtitle      string                 `protobuf:"bytes,2,opt,name=subtitle,proto3" json:"subtitle,omitempty"` // Summary text like "Users have made 49,382 transactions last month"
+func (x *DrivechainEvent) GetAckThreshold() uint32 {
+	if x != nil {
+		return x.AckThreshold
+	}
+	return 0
+}
+
+func (x *DrivechainEvent) GetPayoutCount() uint32 {
+	if x != nil {
+		return x.PayoutCount
+	}
+	return 0
+}
+
+func (x *DrivechainEvent) GetBlocksLeft() uint32 {
+	if x != nil {
+		return x.BlocksLeft
+	}
+	return 0
+}
+
+func (x *DrivechainEvent) GetBmmCommitment() string {
+	if x != nil {
+		return x.BmmCommitment
+	}
+	return ""
+}
+
+func (x *DrivechainEvent) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *DrivechainEvent) GetAge() uint32 {
+	if x != nil {
+		return x.Age
+	}
+	return 0
+}
+
+type ListDrivechainActivityResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Newest first.
+	Events        []*DrivechainEvent `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	TipHeight     uint32             `protobuf:"varint,2,opt,name=tip_height,json=tipHeight,proto3" json:"tip_height,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ListRecentActionsResponse) Reset() {
-	*x = ListRecentActionsResponse{}
+func (x *ListDrivechainActivityResponse) Reset() {
+	*x = ListDrivechainActivityResponse{}
 	mi := &file_drivechain_v1_drivechain_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListRecentActionsResponse) String() string {
+func (x *ListDrivechainActivityResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListRecentActionsResponse) ProtoMessage() {}
+func (*ListDrivechainActivityResponse) ProtoMessage() {}
 
-func (x *ListRecentActionsResponse) ProtoReflect() protoreflect.Message {
+func (x *ListDrivechainActivityResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_drivechain_v1_drivechain_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -815,23 +954,23 @@ func (x *ListRecentActionsResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ListRecentActionsResponse.ProtoReflect.Descriptor instead.
-func (*ListRecentActionsResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListDrivechainActivityResponse.ProtoReflect.Descriptor instead.
+func (*ListDrivechainActivityResponse) Descriptor() ([]byte, []int) {
 	return file_drivechain_v1_drivechain_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *ListRecentActionsResponse) GetActions() []*RecentAction {
+func (x *ListDrivechainActivityResponse) GetEvents() []*DrivechainEvent {
 	if x != nil {
-		return x.Actions
+		return x.Events
 	}
 	return nil
 }
 
-func (x *ListRecentActionsResponse) GetSubtitle() string {
+func (x *ListDrivechainActivityResponse) GetTipHeight() uint32 {
 	if x != nil {
-		return x.Subtitle
+		return x.TipHeight
 	}
-	return ""
+	return 0
 }
 
 type ListSidechainsResponse_Sidechain struct {
@@ -1040,30 +1179,50 @@ const file_drivechain_v1_drivechain_proto_rawDesc = "" +
 	"\vblocks_left\x18\t \x01(\rR\n" +
 	"blocksLeft\"T\n" +
 	"\x17ListWithdrawalsResponse\x129\n" +
-	"\abundles\x18\x01 \x03(\v2\x1f.drivechain.v1.WithdrawalBundleR\abundles\"0\n" +
-	"\x18ListRecentActionsRequest\x12\x14\n" +
-	"\x05limit\x18\x01 \x01(\rR\x05limit\"\x9c\x02\n" +
-	"\fRecentAction\x12\x1f\n" +
-	"\vaction_type\x18\x01 \x01(\tR\n" +
-	"actionType\x12%\n" +
-	"\x0esidechain_slot\x18\x02 \x01(\rR\rsidechainSlot\x12%\n" +
-	"\x0esidechain_name\x18\x03 \x01(\tR\rsidechainName\x12%\n" +
-	"\x0eamount_satoshi\x18\x04 \x01(\x03R\ramountSatoshi\x12\x1b\n" +
-	"\tack_count\x18\x05 \x01(\rR\backCount\x12\x1b\n" +
-	"\tack_total\x18\x06 \x01(\rR\backTotal\x12\x1d\n" +
+	"\abundles\x18\x01 \x03(\v2\x1f.drivechain.v1.WithdrawalBundleR\abundles\"\x1f\n" +
+	"\x1dListDrivechainActivityRequest\"\x9a\x04\n" +
+	"\x0fDrivechainEvent\x126\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\".drivechain.v1.DrivechainEventKindR\x04kind\x12\x12\n" +
+	"\x04slot\x18\x02 \x01(\rR\x04slot\x12%\n" +
+	"\x0esidechain_name\x18\x03 \x01(\tR\rsidechainName\x12!\n" +
+	"\fblock_height\x18\x04 \x01(\rR\vblockHeight\x12\x1d\n" +
 	"\n" +
-	"extra_info\x18\a \x01(\tR\textraInfo\x12\x1d\n" +
+	"block_hash\x18\x05 \x01(\tR\tblockHash\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\b \x01(\x03R\tcreatedAt\"n\n" +
-	"\x19ListRecentActionsResponse\x125\n" +
-	"\aactions\x18\x01 \x03(\v2\x1b.drivechain.v1.RecentActionR\aactions\x12\x1a\n" +
-	"\bsubtitle\x18\x02 \x01(\tR\bsubtitle2\x98\x04\n" +
+	"block_time\x18\x06 \x01(\x03R\tblockTime\x12%\n" +
+	"\x0eamount_satoshi\x18\a \x01(\x03R\ramountSatoshi\x12\x12\n" +
+	"\x04txid\x18\b \x01(\tR\x04txid\x12\x18\n" +
+	"\aaddress\x18\t \x01(\tR\aaddress\x12\x12\n" +
+	"\x04m6id\x18\n" +
+	" \x01(\tR\x04m6id\x12\x12\n" +
+	"\x04acks\x18\v \x01(\rR\x04acks\x12#\n" +
+	"\rack_threshold\x18\f \x01(\rR\fackThreshold\x12!\n" +
+	"\fpayout_count\x18\r \x01(\rR\vpayoutCount\x12\x1f\n" +
+	"\vblocks_left\x18\x0e \x01(\rR\n" +
+	"blocksLeft\x12%\n" +
+	"\x0ebmm_commitment\x18\x0f \x01(\tR\rbmmCommitment\x12\x14\n" +
+	"\x05title\x18\x10 \x01(\tR\x05title\x12\x10\n" +
+	"\x03age\x18\x11 \x01(\rR\x03age\"w\n" +
+	"\x1eListDrivechainActivityResponse\x126\n" +
+	"\x06events\x18\x01 \x03(\v2\x1e.drivechain.v1.DrivechainEventR\x06events\x12\x1d\n" +
+	"\n" +
+	"tip_height\x18\x02 \x01(\rR\ttipHeight*\x93\x03\n" +
+	"\x13DrivechainEventKind\x12%\n" +
+	"!DRIVECHAIN_EVENT_KIND_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dDRIVECHAIN_EVENT_KIND_DEPOSIT\x10\x01\x12-\n" +
+	")DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED\x10\x02\x12)\n" +
+	"%DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE\x10\x03\x12)\n" +
+	"%DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID\x10\x04\x12+\n" +
+	"'DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED\x10\x05\x12#\n" +
+	"\x1fDRIVECHAIN_EVENT_KIND_BMM_BLOCK\x10\x06\x12,\n" +
+	"(DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL\x10\a\x12-\n" +
+	")DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED\x10\b2\xa7\x04\n" +
 	"\x11DrivechainService\x12]\n" +
 	"\x0eListSidechains\x12$.drivechain.v1.ListSidechainsRequest\x1a%.drivechain.v1.ListSidechainsResponse\x12u\n" +
 	"\x16ListSidechainProposals\x12,.drivechain.v1.ListSidechainProposalsRequest\x1a-.drivechain.v1.ListSidechainProposalsResponse\x12c\n" +
 	"\x10ProposeSidechain\x12&.drivechain.v1.ProposeSidechainRequest\x1a'.drivechain.v1.ProposeSidechainResponse\x12`\n" +
-	"\x0fListWithdrawals\x12%.drivechain.v1.ListWithdrawalsRequest\x1a&.drivechain.v1.ListWithdrawalsResponse\x12f\n" +
-	"\x11ListRecentActions\x12'.drivechain.v1.ListRecentActionsRequest\x1a(.drivechain.v1.ListRecentActionsResponseB\xcc\x01\n" +
+	"\x0fListWithdrawals\x12%.drivechain.v1.ListWithdrawalsRequest\x1a&.drivechain.v1.ListWithdrawalsResponse\x12u\n" +
+	"\x16ListDrivechainActivity\x12,.drivechain.v1.ListDrivechainActivityRequest\x1a-.drivechain.v1.ListDrivechainActivityResponseB\xcc\x01\n" +
 	"\x11com.drivechain.v1B\x0fDrivechainProtoP\x01ZQgithub.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/drivechain/v1;drivechainv1\xa2\x02\x03DXX\xaa\x02\rDrivechain.V1\xca\x02\rDrivechain\\V1\xe2\x02\x19Drivechain\\V1\\GPBMetadata\xea\x02\x0eDrivechain::V1b\x06proto3"
 
 var (
@@ -1078,43 +1237,46 @@ func file_drivechain_v1_drivechain_proto_rawDescGZIP() []byte {
 	return file_drivechain_v1_drivechain_proto_rawDescData
 }
 
+var file_drivechain_v1_drivechain_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_drivechain_v1_drivechain_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_drivechain_v1_drivechain_proto_goTypes = []any{
-	(*ListSidechainsRequest)(nil),            // 0: drivechain.v1.ListSidechainsRequest
-	(*ListSidechainsResponse)(nil),           // 1: drivechain.v1.ListSidechainsResponse
-	(*ListSidechainProposalsRequest)(nil),    // 2: drivechain.v1.ListSidechainProposalsRequest
-	(*SidechainProposal)(nil),                // 3: drivechain.v1.SidechainProposal
-	(*ListSidechainProposalsResponse)(nil),   // 4: drivechain.v1.ListSidechainProposalsResponse
-	(*ProposeSidechainRequest)(nil),          // 5: drivechain.v1.ProposeSidechainRequest
-	(*ProposeSidechainResponse)(nil),         // 6: drivechain.v1.ProposeSidechainResponse
-	(*ListWithdrawalsRequest)(nil),           // 7: drivechain.v1.ListWithdrawalsRequest
-	(*WithdrawalBundle)(nil),                 // 8: drivechain.v1.WithdrawalBundle
-	(*ListWithdrawalsResponse)(nil),          // 9: drivechain.v1.ListWithdrawalsResponse
-	(*ListRecentActionsRequest)(nil),         // 10: drivechain.v1.ListRecentActionsRequest
-	(*RecentAction)(nil),                     // 11: drivechain.v1.RecentAction
-	(*ListRecentActionsResponse)(nil),        // 12: drivechain.v1.ListRecentActionsResponse
-	(*ListSidechainsResponse_Sidechain)(nil), // 13: drivechain.v1.ListSidechainsResponse.Sidechain
+	(DrivechainEventKind)(0),                 // 0: drivechain.v1.DrivechainEventKind
+	(*ListSidechainsRequest)(nil),            // 1: drivechain.v1.ListSidechainsRequest
+	(*ListSidechainsResponse)(nil),           // 2: drivechain.v1.ListSidechainsResponse
+	(*ListSidechainProposalsRequest)(nil),    // 3: drivechain.v1.ListSidechainProposalsRequest
+	(*SidechainProposal)(nil),                // 4: drivechain.v1.SidechainProposal
+	(*ListSidechainProposalsResponse)(nil),   // 5: drivechain.v1.ListSidechainProposalsResponse
+	(*ProposeSidechainRequest)(nil),          // 6: drivechain.v1.ProposeSidechainRequest
+	(*ProposeSidechainResponse)(nil),         // 7: drivechain.v1.ProposeSidechainResponse
+	(*ListWithdrawalsRequest)(nil),           // 8: drivechain.v1.ListWithdrawalsRequest
+	(*WithdrawalBundle)(nil),                 // 9: drivechain.v1.WithdrawalBundle
+	(*ListWithdrawalsResponse)(nil),          // 10: drivechain.v1.ListWithdrawalsResponse
+	(*ListDrivechainActivityRequest)(nil),    // 11: drivechain.v1.ListDrivechainActivityRequest
+	(*DrivechainEvent)(nil),                  // 12: drivechain.v1.DrivechainEvent
+	(*ListDrivechainActivityResponse)(nil),   // 13: drivechain.v1.ListDrivechainActivityResponse
+	(*ListSidechainsResponse_Sidechain)(nil), // 14: drivechain.v1.ListSidechainsResponse.Sidechain
 }
 var file_drivechain_v1_drivechain_proto_depIdxs = []int32{
-	13, // 0: drivechain.v1.ListSidechainsResponse.sidechains:type_name -> drivechain.v1.ListSidechainsResponse.Sidechain
-	3,  // 1: drivechain.v1.ListSidechainProposalsResponse.proposals:type_name -> drivechain.v1.SidechainProposal
-	8,  // 2: drivechain.v1.ListWithdrawalsResponse.bundles:type_name -> drivechain.v1.WithdrawalBundle
-	11, // 3: drivechain.v1.ListRecentActionsResponse.actions:type_name -> drivechain.v1.RecentAction
-	0,  // 4: drivechain.v1.DrivechainService.ListSidechains:input_type -> drivechain.v1.ListSidechainsRequest
-	2,  // 5: drivechain.v1.DrivechainService.ListSidechainProposals:input_type -> drivechain.v1.ListSidechainProposalsRequest
-	5,  // 6: drivechain.v1.DrivechainService.ProposeSidechain:input_type -> drivechain.v1.ProposeSidechainRequest
-	7,  // 7: drivechain.v1.DrivechainService.ListWithdrawals:input_type -> drivechain.v1.ListWithdrawalsRequest
-	10, // 8: drivechain.v1.DrivechainService.ListRecentActions:input_type -> drivechain.v1.ListRecentActionsRequest
-	1,  // 9: drivechain.v1.DrivechainService.ListSidechains:output_type -> drivechain.v1.ListSidechainsResponse
-	4,  // 10: drivechain.v1.DrivechainService.ListSidechainProposals:output_type -> drivechain.v1.ListSidechainProposalsResponse
-	6,  // 11: drivechain.v1.DrivechainService.ProposeSidechain:output_type -> drivechain.v1.ProposeSidechainResponse
-	9,  // 12: drivechain.v1.DrivechainService.ListWithdrawals:output_type -> drivechain.v1.ListWithdrawalsResponse
-	12, // 13: drivechain.v1.DrivechainService.ListRecentActions:output_type -> drivechain.v1.ListRecentActionsResponse
-	9,  // [9:14] is the sub-list for method output_type
-	4,  // [4:9] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	14, // 0: drivechain.v1.ListSidechainsResponse.sidechains:type_name -> drivechain.v1.ListSidechainsResponse.Sidechain
+	4,  // 1: drivechain.v1.ListSidechainProposalsResponse.proposals:type_name -> drivechain.v1.SidechainProposal
+	9,  // 2: drivechain.v1.ListWithdrawalsResponse.bundles:type_name -> drivechain.v1.WithdrawalBundle
+	0,  // 3: drivechain.v1.DrivechainEvent.kind:type_name -> drivechain.v1.DrivechainEventKind
+	12, // 4: drivechain.v1.ListDrivechainActivityResponse.events:type_name -> drivechain.v1.DrivechainEvent
+	1,  // 5: drivechain.v1.DrivechainService.ListSidechains:input_type -> drivechain.v1.ListSidechainsRequest
+	3,  // 6: drivechain.v1.DrivechainService.ListSidechainProposals:input_type -> drivechain.v1.ListSidechainProposalsRequest
+	6,  // 7: drivechain.v1.DrivechainService.ProposeSidechain:input_type -> drivechain.v1.ProposeSidechainRequest
+	8,  // 8: drivechain.v1.DrivechainService.ListWithdrawals:input_type -> drivechain.v1.ListWithdrawalsRequest
+	11, // 9: drivechain.v1.DrivechainService.ListDrivechainActivity:input_type -> drivechain.v1.ListDrivechainActivityRequest
+	2,  // 10: drivechain.v1.DrivechainService.ListSidechains:output_type -> drivechain.v1.ListSidechainsResponse
+	5,  // 11: drivechain.v1.DrivechainService.ListSidechainProposals:output_type -> drivechain.v1.ListSidechainProposalsResponse
+	7,  // 12: drivechain.v1.DrivechainService.ProposeSidechain:output_type -> drivechain.v1.ProposeSidechainResponse
+	10, // 13: drivechain.v1.DrivechainService.ListWithdrawals:output_type -> drivechain.v1.ListWithdrawalsResponse
+	13, // 14: drivechain.v1.DrivechainService.ListDrivechainActivity:output_type -> drivechain.v1.ListDrivechainActivityResponse
+	10, // [10:15] is the sub-list for method output_type
+	5,  // [5:10] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_drivechain_v1_drivechain_proto_init() }
@@ -1127,13 +1289,14 @@ func file_drivechain_v1_drivechain_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_drivechain_v1_drivechain_proto_rawDesc), len(file_drivechain_v1_drivechain_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_drivechain_v1_drivechain_proto_goTypes,
 		DependencyIndexes: file_drivechain_v1_drivechain_proto_depIdxs,
+		EnumInfos:         file_drivechain_v1_drivechain_proto_enumTypes,
 		MessageInfos:      file_drivechain_v1_drivechain_proto_msgTypes,
 	}.Build()
 	File_drivechain_v1_drivechain_proto = out.File

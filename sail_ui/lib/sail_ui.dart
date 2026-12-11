@@ -80,7 +80,6 @@ export 'widgets/components/progress_step_tile.dart';
 export 'widgets/components/sail_badge.dart';
 export 'widgets/components/stat_row.dart';
 export 'widgets/components/detail_row.dart';
-export 'widgets/components/recent_actions.dart';
 export 'widgets/components/block_value.dart';
 export 'widgets/components/font_size_slider.dart';
 export 'widgets/components/setting_row.dart';

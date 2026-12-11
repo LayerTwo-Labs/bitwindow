@@ -7,7 +7,7 @@ service DrivechainService {
   rpc ListSidechainProposals(ListSidechainProposalsRequest) returns (ListSidechainProposalsResponse);
   rpc ProposeSidechain(ProposeSidechainRequest) returns (ProposeSidechainResponse);
   rpc ListWithdrawals(ListWithdrawalsRequest) returns (ListWithdrawalsResponse);
-  rpc ListRecentActions(ListRecentActionsRequest) returns (ListRecentActionsResponse);
+  rpc ListDrivechainActivity(ListDrivechainActivityRequest) returns (ListDrivechainActivityResponse);
 }
 
 message ListSidechainsRequest {}
@@ -89,22 +89,49 @@ message ListWithdrawalsResponse {
   repeated WithdrawalBundle bundles = 1;
 }
 
-message ListRecentActionsRequest {
-  uint32 limit = 1; // Maximum number of actions to return (default 10)
+message ListDrivechainActivityRequest {}
+
+enum DrivechainEventKind {
+  DRIVECHAIN_EVENT_KIND_UNSPECIFIED = 0;
+  DRIVECHAIN_EVENT_KIND_DEPOSIT = 1; // M5
+  DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED = 2; // M3
+  DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE = 3; // M4: the current acks of a bundle that waits for votes
+  DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID = 4; // M6
+  DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED = 5;
+  DRIVECHAIN_EVENT_KIND_BMM_BLOCK = 6; // M7: the h* that a mainchain block commits to
+  DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL = 7; // M1, with the current M2 acks
+  DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED = 8;
 }
 
-message RecentAction {
-  string action_type = 1; // 'deposit', 'withdrawal', 'withdrawal_ack', 'sidechain_proposal', 'sidechain_ack'
-  uint32 sidechain_slot = 2;
+// One BIP300/301 event on the mainchain.
+message DrivechainEvent {
+  DrivechainEventKind kind = 1;
+  uint32 slot = 2;
   string sidechain_name = 3;
-  int64 amount_satoshi = 4; // For deposits/withdrawals
-  uint32 ack_count = 5; // For ack-type actions (current acks)
-  uint32 ack_total = 6; // For ack-type actions (total needed)
-  string extra_info = 7; // Additional info like "Ethereum at slot 9"
-  int64 created_at = 8; // Unix timestamp
+  uint32 block_height = 4;
+  string block_hash = 5;
+  // Unix seconds of the block. 0 when the block is older than the read window.
+  int64 block_time = 6;
+  // The deposit amount, or the total payout of a paid bundle. 0 when unknown.
+  int64 amount_satoshi = 7;
+  // The deposit transaction, or the M6 transaction of a paid bundle.
+  string txid = 8;
+  // The sidechain address of a deposit.
+  string address = 9;
+  string m6id = 10;
+  uint32 acks = 11;
+  uint32 ack_threshold = 12;
+  uint32 payout_count = 13;
+  uint32 blocks_left = 14;
+  string bmm_commitment = 15;
+  // The title of a proposed sidechain.
+  string title = 16;
+  // Blocks since the proposal.
+  uint32 age = 17;
 }
 
-message ListRecentActionsResponse {
-  repeated RecentAction actions = 1;
-  string subtitle = 2; // Summary text like "Users have made 49,382 transactions last month"
+message ListDrivechainActivityResponse {
+  // Newest first.
+  repeated DrivechainEvent events = 1;
+  uint32 tip_height = 2;
 }
