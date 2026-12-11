@@ -65,7 +65,7 @@ void main() {
     expect(find.textContaining('·'), findsNothing);
   });
 
-  final block = Block(height: 1022814, hash: blockHash, blockTime: time, txids: ['coinbase']);
+  final block = Block(height: 1022814, hash: blockHash, blockTime: time, txids: ['coinbase'], txCount: 1);
 
   testWidgets('latest blocks keep each value in its own column', (tester) async {
     await pump(tester, LatestBlocksTable(blocks: [block]));

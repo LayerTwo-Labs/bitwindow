@@ -426,6 +426,8 @@ message Block {
   repeated string txids = 16;
   // Unset when the block's coinbase was not recorded.
   MiningPool pool = 17;
+  // The number of transactions in the block. A hosted index gives the count without the txids.
+  uint32 tx_count = 18;
 }
 
 message ListBlocksResponse {

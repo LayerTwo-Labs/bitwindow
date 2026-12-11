@@ -816,6 +816,7 @@ const Block$json = {
     {'1': 'weight', '3': 15, '4': 1, '5': 5, '10': 'weight'},
     {'1': 'txids', '3': 16, '4': 3, '5': 9, '10': 'txids'},
     {'1': 'pool', '3': 17, '4': 1, '5': 11, '6': '.bitwindowd.v1.MiningPool', '10': 'pool'},
+    {'1': 'tx_count', '3': 18, '4': 1, '5': 13, '10': 'txCount'},
   ],
 };
 
@@ -830,7 +831,8 @@ final $typed_data.Uint8List blockDescriptor =
         'aGFzaBgLIAEoCVIRcHJldmlvdXNCbG9ja0hhc2gSJgoPbmV4dF9ibG9ja19oYXNoGAwgASgJUg'
         '1uZXh0QmxvY2tIYXNoEiMKDXN0cmlwcGVkX3NpemUYDSABKAVSDHN0cmlwcGVkU2l6ZRISCgRz'
         'aXplGA4gASgFUgRzaXplEhYKBndlaWdodBgPIAEoBVIGd2VpZ2h0EhQKBXR4aWRzGBAgAygJUg'
-        'V0eGlkcxItCgRwb29sGBEgASgLMhkuYml0d2luZG93ZC52MS5NaW5pbmdQb29sUgRwb29s');
+        'V0eGlkcxItCgRwb29sGBEgASgLMhkuYml0d2luZG93ZC52MS5NaW5pbmdQb29sUgRwb29sEhkK'
+        'CHR4X2NvdW50GBIgASgNUgd0eENvdW50');
 
 @$core.Deprecated('Use listBlocksResponseDescriptor instead')
 const ListBlocksResponse$json = {
