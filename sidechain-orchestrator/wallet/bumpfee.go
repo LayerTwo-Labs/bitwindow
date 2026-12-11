@@ -36,7 +36,8 @@ type BumpFeeOutput struct {
 	Address    string
 	// IsChange marks an output the wallet pays back to itself.
 	IsChange bool
-	// IsMine marks an output the wallet can spend.
+	// IsMine marks an output the wallet owns. ChildReason of the preview says
+	// whether the wallet can sign a child that spends it.
 	IsMine bool
 	// Spent marks an output of the wallet that a child already spends. It is
 	// set only on a transaction with a child.
@@ -92,6 +93,9 @@ type BumpFeePreview struct {
 	// NotInMempool marks a transaction the node dropped from its mempool. No
 	// child can spend it until the node takes it again.
 	NotInMempool bool
+	// ChildReason says why the wallet cannot sign a child that spends its
+	// outputs. Empty when it can.
+	ChildReason string
 }
 
 // childReason says why a transaction with a child has no replacement. A child

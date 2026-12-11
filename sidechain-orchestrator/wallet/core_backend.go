@@ -1952,8 +1952,7 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 		return nil, nil, fmt.Errorf("transaction %s reports no size", req.TxID)
 	}
 	oldFee := btcToSats(entry.Fees.Base)
-	// A wallet with no key for its outputs can spend none of them with a child.
-	noSign := p.svc.GetWalletByID(walletID).cannotSign(signReplacement)
+	w := p.svc.GetWalletByID(walletID)
 
 	outputs := make([]BumpFeeOutput, 0, len(tx.Vout))
 	for _, vout := range tx.Vout {
@@ -1970,8 +1969,8 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 			if err != nil {
 				return nil, nil, err
 			}
-			out.IsMine = info.IsMine && noSign == ""
-			out.IsChange = out.IsMine && info.IsChange
+			out.IsMine = info.IsMine
+			out.IsChange = info.IsMine && info.IsChange
 		} else {
 			out.VsizeBytes = int64(outputVsizeForKind(ScriptLegacy))
 		}
@@ -1994,8 +1993,9 @@ func (p *CoreBackend) previewBumpFee(ctx context.Context, walletID, name string,
 		Outputs:       outputs,
 		NotInMempool:  entry.NotInMempool,
 	}
-	if noSign != "" {
-		preview.Reason = noSign
+	preview.ChildReason = w.cannotSign(signChild)
+	if reason := w.cannotSign(signReplacement); reason != "" {
+		preview.Reason = reason
 		return preview, tx, nil
 	}
 
