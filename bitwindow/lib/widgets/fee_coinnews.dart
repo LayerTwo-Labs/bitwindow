@@ -338,7 +338,6 @@ class FeeCoinNewsFull extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const FireplaceStats(),
         ViewModelBuilder<FeeCoinNewsTopicsViewModel>.reactive(
           viewModelBuilder: () => FeeCoinNewsTopicsViewModel(),
           builder: (context, model, child) => const FeeCoinNewsTopicsView(),
@@ -431,7 +430,7 @@ class FeeCoinNewsTopicsView extends ViewModelWidget<FeeCoinNewsTopicsViewModel> 
 }
 
 /// The height of the modern cards when the page does not give one: they take the place of the latest tables.
-const double _topicsCardHeight = 560;
+const double _topicsCardHeight = 440;
 
 class FeeCoinNewsTopicsViewModel extends BaseViewModel {
   final NewsProvider _newsProvider = GetIt.I.get<NewsProvider>();
