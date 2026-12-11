@@ -20,7 +20,6 @@ Widget _table(
   String? selected,
   bool menu = true,
   bool Function(String rowId)? rowHasMenu,
-  bool drawGrid = false,
   double width = 700,
 }) => MaterialApp(
   home: SailTheme(
@@ -32,8 +31,6 @@ Widget _table(
         child: SailTable(
           getRowId: (index) => 'row$index',
           selectedRowId: selected,
-          drawGrid: drawGrid,
-          altBackgroundColor: const Color(0xff123456),
           cellHeight: 48,
           onRowTap: h.taps.add,
           onSort: (column, ascending) => h.sorts.add((column, ascending)),
@@ -89,7 +86,7 @@ void main() {
   }
 
   testWidgets('BitWindow v2 draws no vertical grid lines', (tester) async {
-    await tester.pumpWidget(_table(_theme(SailThemeStyle.bitwindowV2), _Harness(), drawGrid: true));
+    await tester.pumpWidget(_table(_theme(SailThemeStyle.bitwindowV2), _Harness()));
     await tester.pumpAndSettle();
 
     final rightBorders = tester
@@ -190,16 +187,6 @@ void main() {
     expect(find.byType(SailRowMenuButton), findsNothing);
   });
 
-  testWidgets('a sail table keeps the zebra, the round rows and no "…"', (tester) async {
-    await tester.pumpWidget(_table(_theme(SailThemeStyle.sail), _Harness()));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(SailRowMenuButton), findsNothing);
-    final odd = _rowDecoration(tester, 1);
-    expect(odd.color, const Color(0xff123456));
-    expect(odd.borderRadius, isNotNull);
-  });
-
   testWidgets('the row menu builds its items only on a tap', (tester) async {
     var builds = 0;
     await tester.pumpWidget(
@@ -234,9 +221,9 @@ void main() {
     expect(find.byType(SailMenu), findsNothing);
   });
 
-  for (final style in [SailThemeStyle.bitwindowV2, SailThemeStyle.sail]) {
+  for (final style in SailThemeStyle.values) {
     testWidgets(
-      'the digits of a ${style.name} table ${style == SailThemeStyle.sail ? 'keep the font default' : 'have one width'}',
+      'the digits of a ${style.name} table have one width',
       (
         tester,
       ) async {
@@ -264,10 +251,7 @@ void main() {
         final text = tester.renderObject<RenderParagraph>(
           find.descendant(of: find.text('1.1111,1111'), matching: find.byType(RichText)),
         );
-        expect(
-          text.text.style!.fontFeatures,
-          style == SailThemeStyle.sail ? isNull : const [FontFeature.tabularFigures()],
-        );
+        expect(text.text.style!.fontFeatures, const [FontFeature.tabularFigures()]);
       },
     );
   }

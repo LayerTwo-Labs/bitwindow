@@ -60,11 +60,4 @@ void main() {
     expect(group, theme.chrome.panel(theme.colors));
     expect(find.byType(SailSeparator), findsNothing);
   });
-
-  testWidgets('other themes keep the divider under the page head', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1200, 800));
-    await tester.pumpWidget(_app(_theme(SailThemeStyle.values.firstWhere((s) => s != SailThemeStyle.bitwindowV2))));
-
-    expect(find.byType(SailSeparator), findsOneWidget);
-  });
 }

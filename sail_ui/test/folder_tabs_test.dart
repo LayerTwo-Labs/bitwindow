@@ -59,43 +59,41 @@ InlineTabBar _bar({Widget? leading, Widget? endWidget}) => InlineTabBar(
 void main() {
   setUp(_renamed.clear);
 
-  for (final style in [SailThemeStyle.classic, SailThemeStyle.win95]) {
-    testWidgets('${style.name}: the selected tab stands taller and opens into the framed pane', (tester) async {
-      await _pump(tester, style, _bar());
-      final width = _theme(style).chrome.bevel?.width ?? 1;
+  testWidgets('Classic: the selected tab stands taller and opens into the framed pane', (tester) async {
+    await _pump(tester, SailThemeStyle.classic, _bar());
+    const width = 1;
 
-      await tester.tap(find.text('Activity'));
-      await tester.pumpAndSettle();
-      final pane = _pane(tester, 'Activity body');
-      final selected = _tab(tester, 'Activity');
-      final other = _tab(tester, 'Withdrawals');
+    await tester.tap(find.text('Activity'));
+    await tester.pumpAndSettle();
+    final pane = _pane(tester, 'Activity body');
+    final selected = _tab(tester, 'Activity');
+    final other = _tab(tester, 'Withdrawals');
 
-      expect(selected.bottom, pane.top + 1, reason: 'reaches past the pane line under it');
-      expect(other.bottom, pane.top - width, reason: 'sits on the pane line');
-      expect(other.top, selected.top + 2);
-      expect(pane.contains(tester.getCenter(find.text('Activity body'))), isTrue);
+    expect(selected.bottom, pane.top + 1, reason: 'reaches past the pane line under it');
+    expect(other.bottom, pane.top - width, reason: 'sits on the pane line');
+    expect(other.top, selected.top + 2);
+    expect(pane.contains(tester.getCenter(find.text('Activity body'))), isTrue);
 
-      final border =
-          (tester
-                          .widget<DecoratedBox>(
-                            find.ancestor(of: find.text('Activity body'), matching: find.byType(DecoratedBox)).first,
-                          )
-                          .decoration
-                      as BoxDecoration)
-                  .border!
-              as Border;
-      expect(border.top, BorderSide.none, reason: 'the tab row draws the top line');
-      for (final side in [border.left, border.right, border.bottom]) {
-        expect(side.width, width);
-      }
+    final border =
+        (tester
+                        .widget<DecoratedBox>(
+                          find.ancestor(of: find.text('Activity body'), matching: find.byType(DecoratedBox)).first,
+                        )
+                        .decoration
+                    as BoxDecoration)
+                .border!
+            as Border;
+    expect(border.top, BorderSide.none, reason: 'the tab row draws the top line');
+    for (final side in [border.left, border.right, border.bottom]) {
+      expect(side.width, width);
+    }
 
-      await tester.tap(find.text('Starters'));
-      await tester.pumpAndSettle();
-      expect(find.text('Starters body'), findsOneWidget);
-      expect(_tab(tester, 'Starters').bottom, pane.top + 1);
-      expect(_tab(tester, 'Activity').bottom, pane.top - width);
-    });
-  }
+    await tester.tap(find.text('Starters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Starters body'), findsOneWidget);
+    expect(_tab(tester, 'Starters').bottom, pane.top + 1);
+    expect(_tab(tester, 'Activity').bottom, pane.top - width);
+  });
 
   testWidgets('Classic: the label keeps its weight when selected, so tabs do not shift', (tester) async {
     await _pump(tester, SailThemeStyle.classic, _bar());

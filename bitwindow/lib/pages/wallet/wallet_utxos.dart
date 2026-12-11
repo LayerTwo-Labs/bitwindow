@@ -894,7 +894,6 @@ class _UTXOTableState extends State<UTXOTable> {
             },
             rowCount: sortedEntries.length,
             emptyPlaceholder: hideFrozen ? 'No unfrozen UTXOs' : 'No UTXOs in wallet',
-            drawGrid: true,
             sortColumnIndex: _columns.indexOf(sortColumn),
             sortAscending: sortAscending,
             onSort: (columnIndex, ascending) => onSort(_columns[columnIndex]),

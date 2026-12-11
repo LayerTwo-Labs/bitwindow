@@ -43,10 +43,9 @@ class SailSettingsScaffold extends StatelessWidget {
       );
     }
 
-    final v2 = theme.isBitwindowV2;
     return Container(
       color: theme.colors.background,
-      padding: EdgeInsets.all(v2 ? SailStyleValues.padding12 : SailStyleValues.padding16),
+      padding: EdgeInsets.all(SailStyleValues.padding12),
       child: SelectionArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -59,21 +58,17 @@ class SailSettingsScaffold extends StatelessWidget {
               ],
             ),
             const SailSpacing(SailStyleValues.padding12),
-            if (!v2) ...[
-              SailSeparator(thickness: 1, color: theme.colors.divider),
-              const SailSpacing(SailStyleValues.padding12),
-            ],
             Expanded(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SideNav(
-                    width: v2 ? 200 : 160,
+                    width: 200,
                     items: sections.map((s) => SideNavItem(label: s.label)).toList(),
                     selectedIndex: index,
                     onItemSelected: onSectionSelected,
                   ),
-                  SailSpacing(v2 ? SailStyleValues.padding12 : SailStyleValues.padding20),
+                  SailSpacing(SailStyleValues.padding12),
                   Expanded(child: sections[index].builder(context)),
                 ],
               ),
@@ -223,9 +218,9 @@ class SailSettingsBody extends StatelessWidget {
     return SingleChildScrollView(
       padding: EdgeInsets.only(bottom: bottomPadding),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: SailTheme.of(context).isBitwindowV2 ? 820 : 760),
+        constraints: BoxConstraints(maxWidth: 820),
         child: SailColumn(
-          spacing: SailTheme.of(context).isBitwindowV2 ? SailStyleValues.padding16 : SailStyleValues.padding20,
+          spacing: SailStyleValues.padding16,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: children,
         ),
@@ -271,14 +266,9 @@ class SailSettingsGroup extends StatelessWidget {
           const SailSpacing(SailStyleValues.padding08),
         ],
         ClipRRect(
-          borderRadius: theme.isBitwindowV2 ? theme.chrome.radiusLarge : theme.chrome.radius,
+          borderRadius: theme.chrome.radiusLarge,
           child: DecoratedBox(
-            decoration: theme.isBitwindowV2
-                ? theme.chrome.panel(theme.colors)
-                : BoxDecoration(
-                    border: Border.all(color: theme.colors.border),
-                    borderRadius: theme.chrome.radius,
-                  ),
+            decoration: theme.chrome.panel(theme.colors),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows),
           ),
         ),
@@ -335,11 +325,10 @@ class SailSettingsRow extends StatelessWidget {
       ],
     );
 
-    final v2 = theme.isBitwindowV2;
     final content = Padding(
       padding: EdgeInsets.symmetric(
-        horizontal: v2 ? SailStyleValues.padding16 : SailStyleValues.padding12,
-        vertical: v2 ? SailStyleValues.padding12 : SailStyleValues.padding10,
+        horizontal: SailStyleValues.padding16,
+        vertical: SailStyleValues.padding12,
       ),
       child: child == null
           ? head

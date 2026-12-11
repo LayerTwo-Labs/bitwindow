@@ -171,25 +171,14 @@ class _SailTooltipState extends State<SailTooltip> with SingleTickerProviderStat
       constraints: widget.maxWidth == null ? null : BoxConstraints(maxWidth: widget.maxWidth!),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: theme.chrome.beveled
-            ? BorderRadius.zero
-            : theme.chrome.terminalStyle
-            ? theme.chrome.radiusSmall
-            : BorderRadius.circular(6),
-        border: theme.chrome.beveled
-            ? Border.all(color: theme.colors.text, width: 1)
-            : override != null
-            ? Border.all(color: theme.colors.border)
-            : null,
-        boxShadow: theme.chrome.terminalStyle
-            ? null
-            : [BoxShadow(color: theme.colors.shadow, blurRadius: 6, offset: const Offset(0, 2))],
+        borderRadius: BorderRadius.circular(6),
+        border: override != null ? Border.all(color: theme.colors.border) : null,
+        boxShadow: [BoxShadow(color: theme.colors.shadow, blurRadius: 6, offset: const Offset(0, 2))],
       ),
       child: widget.title == null
           ? SailText.primary12(
               widget.message,
               color: foreground,
-              monospace: theme.chrome.terminalStyle,
               overflow: TextOverflow.visible,
             )
           : Column(
@@ -200,14 +189,12 @@ class _SailTooltipState extends State<SailTooltip> with SingleTickerProviderStat
                   widget.title!,
                   bold: true,
                   color: foreground,
-                  monospace: theme.chrome.terminalStyle,
                   overflow: TextOverflow.visible,
                 ),
                 const SizedBox(height: SailStyleValues.padding04),
                 SailText.primary13(
                   widget.message,
                   color: foreground,
-                  monospace: theme.chrome.terminalStyle,
                   overflow: TextOverflow.visible,
                 ),
               ],

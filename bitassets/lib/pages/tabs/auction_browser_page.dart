@@ -254,7 +254,6 @@ class _AuctionsTable extends StatelessWidget {
         return model.menuItems(context, auction);
       },
       rowCount: auctions.length,
-      drawGrid: true,
     );
   }
 }

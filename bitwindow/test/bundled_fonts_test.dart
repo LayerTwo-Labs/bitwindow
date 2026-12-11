@@ -34,7 +34,12 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: SailTheme(
-          data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter),
+          data: SailThemeData.lightTheme(
+            SailColorScheme.orange,
+            true,
+            SailFontValues.inter,
+            SailThemeStyle.bitwindowV2,
+          ),
           child: Column(
             children: [
               SailText.primary13('regular'),
@@ -45,7 +50,7 @@ void main() {
       ),
     );
 
-    expect(tester.widget<Text>(find.text('regular')).style!.fontFamily, SailFonts.inter);
+    expect(tester.widget<Text>(find.text('regular')).style!.fontFamily, SailFonts.specialGothic);
     expect(tester.widget<Text>(find.text('mono')).style!.fontFamily, SailFonts.mono);
   });
 }

@@ -68,15 +68,14 @@ class _SailSwitchState extends State<SailSwitch> with SingleTickerProviderStateM
     final theme = SailTheme.of(context);
     final enabled = widget._isEnabled;
 
-    final flat = theme.chrome.flatControls;
-    final width = widget.width ?? (flat ? 30.0 : 36.0);
-    final height = widget.height ?? (flat ? 18.0 : 20.0);
+    final width = widget.width ?? 30.0;
+    final height = widget.height ?? 18.0;
 
     final activeColor = theme.colors.primary;
-    final inactiveColor = flat ? theme.colors.border : theme.colors.backgroundSecondary;
-    final thumbColor = flat ? theme.colors.backgroundSecondary : theme.colors.background;
+    final inactiveColor = theme.colors.border;
+    final thumbColor = theme.colors.backgroundSecondary;
 
-    final padding = flat ? 1.0 : 2.0;
+    const padding = 1.0;
     final thumbSize = height - padding * 2;
 
     return MouseRegion(
@@ -90,15 +89,13 @@ class _SailSwitchState extends State<SailSwitch> with SingleTickerProviderStateM
             animation: _animation,
             builder: (context, _) {
               final t = _animation.value;
-              final terminal = theme.chrome.terminalStyle;
               final trackColor = Color.lerp(inactiveColor, activeColor, t)!;
               return Container(
                 width: width,
                 height: height,
                 decoration: BoxDecoration(
                   color: trackColor,
-                  borderRadius: BorderRadius.circular(terminal ? 3 : height),
-                  border: flat ? null : Border.all(color: theme.colors.border, width: 1),
+                  borderRadius: BorderRadius.circular(height),
                 ),
                 child: Padding(
                   padding: EdgeInsets.all(padding),
@@ -107,24 +104,10 @@ class _SailSwitchState extends State<SailSwitch> with SingleTickerProviderStateM
                     child: Container(
                       width: thumbSize,
                       height: thumbSize,
-                      decoration: terminal
-                          ? BoxDecoration(
-                              color: thumbColor,
-                              borderRadius: BorderRadius.circular(2),
-                            )
-                          : BoxDecoration(
-                              color: thumbColor,
-                              shape: BoxShape.circle,
-                              boxShadow: flat
-                                  ? null
-                                  : [
-                                      BoxShadow(
-                                        color: theme.colors.shadow,
-                                        blurRadius: 2,
-                                        offset: const Offset(0, 1),
-                                      ),
-                                    ],
-                            ),
+                      decoration: BoxDecoration(
+                        color: thumbColor,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                   ),
                 ),

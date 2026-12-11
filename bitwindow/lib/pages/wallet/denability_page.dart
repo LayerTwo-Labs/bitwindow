@@ -363,7 +363,6 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
                       },
                       rowCount: utxos.length,
                       emptyPlaceholder: GetIt.I<TransactionProvider>().coinsRead ? 'No UTXOs available' : null,
-                      drawGrid: true,
                       sortColumnIndex: _sortColumns.indexOf(sortColumn),
                       sortAscending: sortAscending,
                       onSort: (columnIndex, ascending) => setState(() {

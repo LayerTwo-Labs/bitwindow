@@ -22,26 +22,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('in v2 News Help has only the × and no OK', (tester) async {
-    await open(
-      tester,
-      SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, SailThemeStyle.bitwindowV2),
-    );
+  for (final style in SailThemeStyle.values) {
+    testWidgets('News Help has only the × and no OK in ${style.name}', (tester) async {
+      await open(tester, SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, style));
 
-    expect(find.text('News Help'), findsOneWidget);
-    expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'OK'), findsNothing);
-    expect(find.byType(SailIconBoxButton), findsOneWidget);
+      expect(find.text('News Help'), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is SailButton && w.label == 'OK'), findsNothing);
+      expect(find.byType(SailIconBoxButton), findsOneWidget);
 
-    await tester.tap(find.byType(SailIconBoxButton));
-    await tester.pumpAndSettle();
-    expect(find.text('News Help'), findsNothing);
-  });
-
-  testWidgets('other themes keep the OK button', (tester) async {
-    await open(tester, SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter));
-
-    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'OK'));
-    await tester.pumpAndSettle();
-    expect(find.text('News Help'), findsNothing);
-  });
+      await tester.tap(find.byType(SailIconBoxButton));
+      await tester.pumpAndSettle();
+      expect(find.text('News Help'), findsNothing);
+    });
+  }
 }

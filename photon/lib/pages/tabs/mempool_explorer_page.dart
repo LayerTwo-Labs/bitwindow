@@ -91,7 +91,6 @@ class MempoolExplorerPage extends StatelessWidget {
                               ];
                             },
                             rowCount: model.utxos.length,
-                            drawGrid: true,
                             phoneColumns: const [1, 2, 3],
                             emptyPlaceholder: model.isLoading ? 'Loading UTXOs...' : 'No UTXOs found',
                             contextMenuItems: (rowId) {

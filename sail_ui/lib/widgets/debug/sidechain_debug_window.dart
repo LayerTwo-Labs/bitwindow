@@ -22,33 +22,24 @@ class SidechainDebugWindow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = context.sailTheme;
     final tabs = [
-      ('Information', SailSVGAsset.iconInfo, SidechainInfoTab(rpc: rpc, sidechainName: sidechainName)),
-      ('Processes', SailSVGAsset.iconTools, const SidechainProcessesTab()),
-      ('Console', SailSVGAsset.iconTerminal, SidechainConsoleTab(sidechainName: sidechainName)),
-      ('Peers', SailSVGAsset.iconPeers, SidechainPeersTab(rpc: rpc)),
-      ('RPC Methods', SailSVGAsset.iconNetwork, SidechainRPCMethodsTab(rpc: rpc)),
+      ('Information', SidechainInfoTab(rpc: rpc, sidechainName: sidechainName)),
+      ('Processes', const SidechainProcessesTab()),
+      ('Console', SidechainConsoleTab(sidechainName: sidechainName)),
+      ('Peers', SidechainPeersTab(rpc: rpc)),
+      ('RPC Methods', SidechainRPCMethodsTab(rpc: rpc)),
     ];
-    final folder = theme.chrome.folderTabs;
-    if (theme.isBitwindowV2 && !folder) {
-      return _DebugSegments(tabs: [for (final (label, _, child) in tabs) (label, child)]);
+    if (!theme.chrome.folderTabs) {
+      return _DebugSegments(tabs: tabs);
     }
-    final bar = InlineTabBar(
+    return InlineTabBar(
       tabs: [
-        for (final (label, icon, child) in tabs) TabItem(label: label, icon: folder ? null : icon, child: child),
+        for (final (label, child) in tabs) TabItem(label: label, child: child),
       ],
-    );
-    if (folder) {
-      return bar;
-    }
-    return SailCard(
-      color: theme.colors.background,
-      inSeparateWindow: true,
-      child: bar,
     );
   }
 }
 
-/// The tabs of the v2 debug window as one segmented control over the selected tab.
+/// The tabs of the debug window as one segmented control over the selected tab.
 class _DebugSegments extends StatefulWidget {
   final List<(String, Widget)> tabs;
 
@@ -78,7 +69,7 @@ class _DebugSegmentsState extends State<_DebugSegments> {
   }
 }
 
-/// A debug tab: a card in the older styles, a flat head and body in v2.
+/// A debug tab: a flat head and body.
 class _DebugPanel extends StatelessWidget {
   final String title;
   final String subtitle;
@@ -89,9 +80,6 @@ class _DebugPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!context.sailTheme.isBitwindowV2) {
-      return SailCard(title: title, subtitle: subtitle, child: child);
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -116,7 +104,7 @@ class _DebugPanel extends StatelessWidget {
   }
 }
 
-/// A table on a grey box in v2.
+/// A table on a grey box.
 class _GreyTable extends StatelessWidget {
   final Widget table;
 
@@ -125,9 +113,6 @@ class _GreyTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.sailTheme;
-    if (!theme.isBitwindowV2) {
-      return table;
-    }
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: theme.colors.formField, borderRadius: theme.chrome.radius),
@@ -303,7 +288,7 @@ class _SidechainInfoTabState extends State<SidechainInfoTab> {
       SailButton(
         label: 'Refresh',
         onPressed: () async => _loadInfo(),
-        variant: context.sailTheme.isBitwindowV2 ? ButtonVariant.outline : ButtonVariant.secondary,
+        variant: ButtonVariant.outline,
       ),
     ];
     final sections = [
@@ -339,37 +324,18 @@ class _SidechainInfoTabState extends State<SidechainInfoTab> {
       ),
     ];
 
-    if (context.sailTheme.isBitwindowV2) {
-      return _DebugPanel(
-        title: 'Debug Information',
-        subtitle: 'General information about the ${widget.sidechainName} node',
-        actions: actions,
-        child: SingleChildScrollView(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final (index, section) in sections.indexed) ...[
-                if (index > 0) const SizedBox(width: SailStyleValues.padding12),
-                Expanded(child: section),
-              ],
-            ],
-          ),
-        ),
-      );
-    }
     return _DebugPanel(
       title: 'Debug Information',
       subtitle: 'General information about the ${widget.sidechainName} node',
+      actions: actions,
       child: SingleChildScrollView(
-        child: SailColumn(
-          spacing: SailStyleValues.padding25,
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [actions.first, const SizedBox(width: 16), actions.last],
-            ),
-            ...sections,
+            for (final (index, section) in sections.indexed) ...[
+              if (index > 0) const SizedBox(width: SailStyleValues.padding12),
+              Expanded(child: section),
+            ],
           ],
         ),
       ),
@@ -398,48 +364,33 @@ class SidechainInfoSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.sailTheme;
-    if (theme.isBitwindowV2) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SailText.primary13(title, bold: true),
-          const SizedBox(height: SailStyleValues.padding08),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding12, vertical: 6),
-            decoration: BoxDecoration(color: theme.colors.formField, borderRadius: theme.chrome.radius),
-            child: Column(
-              children: [
-                for (final e in details.entries)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        SailText.secondary13(e.key),
-                        const SizedBox(width: SailStyleValues.padding12),
-                        Expanded(child: SailText.primary13(e.value, textAlign: TextAlign.end)),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      );
-    }
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SailText.primary15(title),
-        const SizedBox(height: 8),
-        ...details.entries.map(
-          (e) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              children: [
-                SizedBox(width: 200, child: SailText.secondary13(e.key)),
-                Expanded(child: SailText.primary13(e.value, monospace: true)),
-              ],
-            ),
+        SailText.primary13(title, bold: true),
+        const SizedBox(height: SailStyleValues.padding08),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding12, vertical: 6),
+          decoration: BoxDecoration(color: theme.colors.formField, borderRadius: theme.chrome.radius),
+          child: Column(
+            children: [
+              for (final e in details.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    children: [
+                      SailText.secondary13(e.key),
+                      const SizedBox(width: SailStyleValues.padding12),
+                      Expanded(
+                        child: SailText.primary13(
+                          e.value,
+                          textAlign: TextAlign.end,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ),
       ],
@@ -466,7 +417,7 @@ class SidechainProcessesTab extends StatelessWidget {
           subtitle: 'Managed by orchestrator',
           child: _GreyTable(
             table: SailTable(
-              backgroundColor: theme.isBitwindowV2 ? theme.colors.formField : theme.colors.backgroundSecondary,
+              backgroundColor: theme.colors.formField,
               getRowId: (index) => allBinaries[index].name,
               headerBuilder: (context) => [
                 const SailTableHeaderCell(name: 'Name'),
@@ -496,7 +447,7 @@ class SidechainProcessesTab extends StatelessWidget {
                   SailTableCell(value: binary.port.toString()),
                   SailTableCell(
                     value: status,
-                    child: theme.isBitwindowV2 ? _DotLabel(label: status, tone: tone) : null,
+                    child: _DotLabel(label: status, tone: tone),
                   ),
                 ];
               },
@@ -661,124 +612,62 @@ class _SidechainPeersTabState extends State<SidechainPeersTab> {
       );
     }
 
-    if (theme.isBitwindowV2) {
-      return _DebugPanel(
-        title: 'Peer Information',
-        subtitle: 'Connected peers and their details',
-        actions: [
-          SailRow(
-            spacing: SailStyleValues.padding08,
-            children: [
-              SailText.secondary12('Auto-refresh'),
-              SailToggle(
-                value: _autoRefreshEnabled,
-                onChanged: (_) => _toggleAutoRefresh(),
-              ),
-            ],
-          ),
-          SailButton(
-            label: 'Connect Peer',
-            onPressed: () async => _showConnectPeerDialog(),
-          ),
-          SailButton(
-            label: 'Refresh',
-            onPressed: () async => _loadPeers(),
-            variant: ButtonVariant.outline,
-          ),
-        ],
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SailText.secondary13('${_peers.length} peer(s) connected'),
-            const SizedBox(height: SailStyleValues.padding08),
-            Expanded(
-              child: _GreyTable(
-                table: SailTable(
-                  backgroundColor: theme.colors.formField,
-                  getRowId: (index) => _peers[index].address,
-                  headerBuilder: (context) => [
-                    const SailTableHeaderCell(name: 'Address'),
-                    const SailTableHeaderCell(name: 'Status'),
-                  ],
-                  rowBuilder: (context, row, selected) {
-                    final peer = _peers[row];
-                    return [
-                      SailTableCell(value: peer.address),
-                      SailTableCell(
-                        value: peer.status,
-                        child: _DotLabel(
-                          label: peer.status,
-                          tone: peer.status.toLowerCase().contains('connected')
-                              ? SailStatusTone.success
-                              : SailStatusTone.neutral,
-                        ),
-                      ),
-                    ];
-                  },
-                  rowCount: _peers.length,
-                  emptyPlaceholder: 'No peers connected',
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
     return _DebugPanel(
       title: 'Peer Information',
       subtitle: 'Connected peers and their details',
+      actions: [
+        SailRow(
+          spacing: SailStyleValues.padding08,
+          children: [
+            SailText.secondary12('Auto-refresh'),
+            SailToggle(
+              value: _autoRefreshEnabled,
+              onChanged: (_) => _toggleAutoRefresh(),
+            ),
+          ],
+        ),
+        SailButton(
+          label: 'Connect Peer',
+          onPressed: () async => _showConnectPeerDialog(),
+        ),
+        SailButton(
+          label: 'Refresh',
+          onPressed: () async => _loadPeers(),
+          variant: ButtonVariant.outline,
+        ),
+      ],
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              SailText.secondary13('${_peers.length} peer(s) connected'),
-              SailRow(
-                spacing: SailStyleValues.padding08,
-                children: [
-                  SailRow(
-                    spacing: SailStyleValues.padding08,
-                    children: [
-                      SailText.secondary12('Auto-refresh'),
-                      SailToggle(
-                        value: _autoRefreshEnabled,
-                        onChanged: (_) => _toggleAutoRefresh(),
-                      ),
-                    ],
-                  ),
-                  SailButton(
-                    label: 'Connect Peer',
-                    onPressed: () async => _showConnectPeerDialog(),
-                    variant: ButtonVariant.secondary,
-                  ),
-                  SailButton(
-                    label: 'Refresh',
-                    onPressed: () async => _loadPeers(),
-                    variant: ButtonVariant.secondary,
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
+          SailText.secondary13('${_peers.length} peer(s) connected'),
+          const SizedBox(height: SailStyleValues.padding08),
           Expanded(
-            child: SailTable(
-              backgroundColor: theme.colors.backgroundSecondary,
-              getRowId: (index) => _peers[index].address,
-              headerBuilder: (context) => [
-                const SailTableHeaderCell(name: 'Address'),
-                const SailTableHeaderCell(name: 'Status'),
-              ],
-              rowBuilder: (context, row, selected) {
-                final peer = _peers[row];
-                return [
-                  SailTableCell(value: peer.address),
-                  SailTableCell(value: peer.status),
-                ];
-              },
-              rowCount: _peers.length,
-              emptyPlaceholder: 'No peers connected',
+            child: _GreyTable(
+              table: SailTable(
+                backgroundColor: theme.colors.formField,
+                getRowId: (index) => _peers[index].address,
+                headerBuilder: (context) => [
+                  const SailTableHeaderCell(name: 'Address'),
+                  const SailTableHeaderCell(name: 'Status'),
+                ],
+                rowBuilder: (context, row, selected) {
+                  final peer = _peers[row];
+                  return [
+                    SailTableCell(value: peer.address),
+                    SailTableCell(
+                      value: peer.status,
+                      child: _DotLabel(
+                        label: peer.status,
+                        tone: peer.status.toLowerCase().contains('connected')
+                            ? SailStatusTone.success
+                            : SailStatusTone.neutral,
+                      ),
+                    ),
+                  ];
+                },
+                rowCount: _peers.length,
+                emptyPlaceholder: 'No peers connected',
+              ),
             ),
           ),
         ],
@@ -854,84 +743,35 @@ class _ConnectPeerDialogState extends State<ConnectPeerDialog> {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
 
-    if (theme.isBitwindowV2) {
-      return Dialog(
-        backgroundColor: theme.colors.backgroundSecondary,
-        shape: RoundedRectangleBorder(borderRadius: theme.chrome.radiusLarge),
-        child: SizedBox(
-          width: 440,
-          child: SailCard(
-            title: 'Connect to Peer',
-            withCloseButton: true,
-            child: SailColumn(
-              spacing: SailStyleValues.padding12,
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SailText.secondary13('Enter the address of the peer you want to connect to.'),
-                SailTextField(
-                  controller: _addressController,
-                  hintText: 'e.g., 127.0.0.1:8080 or peer.example.com:8080',
-                  enabled: !_isConnecting,
-                  errorText: _error,
-                ),
-                SailDialogActionButton(
-                  action: SailDialogAction(
-                    label: 'Connect',
-                    loadingLabel: _isConnecting ? 'Connecting...' : null,
-                    onPressed: _connect,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
     return Dialog(
-      backgroundColor: theme.colors.background,
-      child: Container(
-        width: 400,
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SailText.primary15('Connect to Peer'),
-            const SizedBox(height: 8),
-            SailText.secondary13(
-              'Enter the address of the peer you want to connect to.',
-            ),
-            const SizedBox(height: 16),
-            SailTextField(
-              controller: _addressController,
-              hintText: 'e.g., 127.0.0.1:8080 or peer.example.com:8080',
-              enabled: !_isConnecting,
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              SailText.secondary12(_error!, color: theme.colors.error),
-            ],
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                SailButton(
-                  label: 'Cancel',
-                  onPressed: () async => Navigator.of(context).pop(),
-                  variant: ButtonVariant.secondary,
-                  disabled: _isConnecting,
-                ),
-                const SizedBox(width: 8),
-                SailButton(
-                  label: _isConnecting ? 'Connecting...' : 'Connect',
+      backgroundColor: theme.colors.backgroundSecondary,
+      shape: RoundedRectangleBorder(borderRadius: theme.chrome.radiusLarge),
+      child: SizedBox(
+        width: 440,
+        child: SailCard(
+          title: 'Connect to Peer',
+          withCloseButton: true,
+          child: SailColumn(
+            spacing: SailStyleValues.padding12,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SailText.secondary13('Enter the address of the peer you want to connect to.'),
+              SailTextField(
+                controller: _addressController,
+                hintText: 'e.g., 127.0.0.1:8080 or peer.example.com:8080',
+                enabled: !_isConnecting,
+                errorText: _error,
+              ),
+              SailDialogActionButton(
+                action: SailDialogAction(
+                  label: 'Connect',
+                  loadingLabel: _isConnecting ? 'Connecting...' : null,
                   onPressed: _connect,
-                  disabled: _isConnecting,
                 ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );

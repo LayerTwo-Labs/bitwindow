@@ -374,7 +374,6 @@ class FeeCoinNewsTable extends StatelessWidget {
           },
           rowCount: entries.length,
           emptyPlaceholder: emptyText,
-          drawGrid: true,
           onRowTap: (rowId) {
             if (onArticleSelected == null) {
               return;

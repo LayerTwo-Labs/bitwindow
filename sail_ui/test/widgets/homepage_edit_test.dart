@@ -45,7 +45,7 @@ class _MemoryHomepageProvider extends HomepageProvider {
 
 List<String> _ids(List<HomepageWidgetConfig> widgets) => [for (final w in widgets) w.widgetId];
 
-Future<_MemoryHomepageProvider> _pump(WidgetTester tester, {SailThemeStyle style = SailThemeStyle.sail}) async {
+Future<_MemoryHomepageProvider> _pump(WidgetTester tester, {SailThemeStyle style = SailThemeStyle.classic}) async {
   await tester.binding.setSurfaceSize(const Size(1600, 1200));
   addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -119,7 +119,7 @@ Rect _visibleRect(WidgetTester tester, Finder finder) {
 }
 
 void main() {
-  for (final (style, gap) in [(SailThemeStyle.sail, 16.0), (SailThemeStyle.bitwindowV2, 12.0)]) {
+  for (final (style, gap) in [(SailThemeStyle.classic, 4.0), (SailThemeStyle.bitwindowV2, 12.0)]) {
     testWidgets('widgets of the ${style.name} homepage are $gap apart', (tester) async {
       await _pump(tester, style: style);
 

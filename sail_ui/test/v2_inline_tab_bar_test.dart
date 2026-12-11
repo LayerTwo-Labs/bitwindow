@@ -121,14 +121,6 @@ void main() {
     );
   });
 
-  testWidgets('a sail tab row keeps its look', (tester) async {
-    final theme = _theme(SailThemeStyle.sail);
-    await tester.pumpWidget(_app(theme));
-
-    expect(_segment(tester, 'Overview')!.color, theme.colors.background);
-    expect(_segment(tester, 'Overview')!.borderRadius, theme.chrome.radius);
-  });
-
   testWidgets('a leading widget puts the strip at the right of the head', (
     tester,
   ) async {

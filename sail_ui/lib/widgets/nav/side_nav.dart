@@ -22,12 +22,7 @@ class SideNav extends StatelessWidget {
     return Container(
       width: width,
       padding: const EdgeInsets.all(SailStyleValues.padding08),
-      decoration: theme.isBitwindowV2
-          ? theme.chrome.panel(theme.colors)
-          : BoxDecoration(
-              color: theme.colors.background,
-              borderRadius: context.sailTheme.chrome.radius,
-            ),
+      decoration: theme.chrome.panel(theme.colors),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -71,8 +66,7 @@ class _SideNavItemState extends State<_SideNavItem> {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final v2 = theme.isBitwindowV2;
-    final highlight = v2 ? theme.colors.formField : theme.colors.backgroundSecondary;
+    final highlight = theme.colors.formField;
 
     return MouseRegion(
       onEnter: (_) => setState(() => isHovered = true),
@@ -82,14 +76,14 @@ class _SideNavItemState extends State<_SideNavItem> {
         child: Container(
           width: double.infinity,
           padding: EdgeInsets.symmetric(
-            horizontal: v2 ? SailStyleValues.padding10 : SailStyleValues.padding16,
-            vertical: v2 ? SailStyleValues.padding08 : SailStyleValues.padding10,
+            horizontal: SailStyleValues.padding10,
+            vertical: SailStyleValues.padding08,
           ),
           decoration: BoxDecoration(
             color: widget.isSelected || isHovered ? highlight : Colors.transparent,
             borderRadius: context.sailTheme.chrome.radius,
           ),
-          child: v2 && !widget.isSelected
+          child: !widget.isSelected
               ? SailText.primary13(widget.label, color: theme.colors.textSecondary)
               : SailText.primary13(widget.label, bold: true),
         ),

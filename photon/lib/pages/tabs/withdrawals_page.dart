@@ -93,7 +93,6 @@ class WithdrawalsPage extends StatelessWidget {
                               ];
                             },
                             rowCount: bundle.spendUtxos.length,
-                            drawGrid: true,
                             emptyPlaceholder: 'No UTXOs in bundle',
                             contextMenuItems: (rowId) => [
                               SailMenuItem(

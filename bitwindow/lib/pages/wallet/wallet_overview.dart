@@ -995,7 +995,6 @@ class _TransactionTableState extends State<TransactionTable> {
                       },
                       rowCount: entries.length,
                       emptyPlaceholder: model.historyRead ? historyEmptyText(filtered: model.filtered) : null,
-                      drawGrid: false,
                       resizableColumns: false,
                       sortColumnIndex: phoneTransactionColumns.indexOf(sortColumn),
                       sortAscending: sortAscending,

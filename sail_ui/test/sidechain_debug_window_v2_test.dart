@@ -90,11 +90,4 @@ void main() {
     await tester.pump();
     expect(find.text('Binaries'), findsOneWidget);
   });
-
-  testWidgets('the older styles keep the tab bar in a card', (tester) async {
-    await pumpWindow(tester, SailThemeStyle.sail);
-
-    expect(find.byType(InlineTabBar), findsOneWidget);
-    expect(find.byType(SailSegments), findsNothing);
-  });
 }

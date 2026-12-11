@@ -60,13 +60,4 @@ void main() {
 
     expect(tester.getSize(find.byType(InputDecorator)).height, greaterThan(sailV2FieldHeight));
   });
-
-  testWidgets('a sail text field keeps its page fill and has no height floor', (tester) async {
-    final theme = _theme(SailThemeStyle.sail);
-    await tester.pumpWidget(_app(theme, SailTextField(controller: TextEditingController(), hintText: 'Address')));
-
-    final decoration = _decoration(tester);
-    expect(decoration.fillColor, theme.colors.background);
-    expect(decoration.constraints, isNull);
-  });
 }

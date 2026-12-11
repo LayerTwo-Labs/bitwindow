@@ -146,7 +146,6 @@ class TradingPositionWidget extends StatelessWidget {
                       },
                       rowCount: holdings.positions.length,
                       emptyPlaceholder: 'No positions',
-                      drawGrid: true,
                       onDoubleTap: (marketId) {
                         openMarketsRoute(MarketDetailRoute(marketId: marketId));
                       },

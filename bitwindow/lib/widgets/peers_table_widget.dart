@@ -194,7 +194,6 @@ class PeersTable extends StatelessWidget {
             ];
           },
           rowCount: peers.length,
-          drawGrid: true,
           sortColumnIndex: columns.indexOf(sortColumn),
           sortAscending: sortAscending,
           onSort: (columnIndex, ascending) {

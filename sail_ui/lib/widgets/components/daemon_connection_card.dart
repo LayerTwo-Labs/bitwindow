@@ -726,7 +726,7 @@ class _SyncBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final radius = theme.chrome.beveled ? BorderRadius.zero : BorderRadius.circular(MainchainSyncStatus.barHeight / 2);
+    final radius = BorderRadius.circular(MainchainSyncStatus.barHeight / 2);
     return SizedBox(
       height: MainchainSyncStatus.barHeight,
       child: DecoratedBox(

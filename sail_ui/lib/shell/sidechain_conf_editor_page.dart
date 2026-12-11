@@ -28,7 +28,7 @@ class _SidechainConfEditorPageContent extends StatelessWidget {
     final theme = SailTheme.of(context);
     final appName = viewModel.module.appName;
 
-    if (theme.isBitwindowV2 && !SailStyleValues.phoneLayout(context)) {
+    if (!SailStyleValues.phoneLayout(context)) {
       return SailPage(body: ConfEditorV2Body(viewModel: viewModel));
     }
 
@@ -478,28 +478,7 @@ class _DropdownSetting extends StatelessWidget {
         }
       },
     );
-    if (SailTheme.of(context).isBitwindowV2) {
-      return _V2SettingRow(label: label, trailing: dropdown);
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SailText.secondary12(label),
-          const SailSpacing(SailStyleValues.padding04),
-          SailDropdownButton<String>(
-            value: currentValue,
-            items: options.map((opt) => SailDropdownItem<String>(value: opt, label: opt)).toList(),
-            onChanged: (value) {
-              if (value != null) {
-                onChanged(value);
-              }
-            },
-          ),
-        ],
-      ),
-    );
+    return _V2SettingRow(label: label, trailing: dropdown);
   }
 }
 
@@ -516,24 +495,9 @@ class _ToggleSetting extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (SailTheme.of(context).isBitwindowV2) {
-      return _V2SettingRow(
-        label: label,
-        trailing: SailSwitch(value: currentValue, onChanged: onChanged),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          SailText.secondary12(label),
-          SailSwitch(
-            value: currentValue,
-            onChanged: onChanged,
-          ),
-        ],
-      ),
+    return _V2SettingRow(
+      label: label,
+      trailing: SailSwitch(value: currentValue, onChanged: onChanged),
     );
   }
 }
@@ -691,20 +655,7 @@ class _DerivedSetting extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (SailTheme.of(context).isBitwindowV2) {
-      return _V2SettingRow(label: label, trailing: SailText.secondary13(value));
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SailText.secondary12(label),
-          const SailSpacing(SailStyleValues.padding04),
-          SailText.primary13(value),
-        ],
-      ),
-    );
+    return _V2SettingRow(label: label, trailing: SailText.secondary13(value));
   }
 }
 

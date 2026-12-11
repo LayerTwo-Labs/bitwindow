@@ -1071,64 +1071,33 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
             ),
           ],
           const SizedBox(height: 12),
-          if (theme.isBitwindowV2)
-            Row(
-              children: [
-                Flexible(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(color: theme.colors.formField, borderRadius: theme.chrome.radius),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [for (int i = 0; i < _total; i++) _tabChip(context, i)],
-                      ),
+          Row(
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(color: theme.colors.formField, borderRadius: theme.chrome.radius),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [for (int i = 0; i < _total; i++) _tabChip(context, i)],
                     ),
                   ),
                 ),
+              ),
+              const SizedBox(width: 8),
+              SailIconBoxButton(
+                icon: SailSVGAsset.plus,
+                tooltip: 'Add a key',
+                onPressed: _total >= _maxCosigners ? null : () async => _addKey(),
+              ),
+              if (!k.isFilled && _total > 1) ...[
                 const SizedBox(width: 8),
-                SailIconBoxButton(
-                  icon: SailSVGAsset.plus,
-                  tooltip: 'Add a key',
-                  onPressed: _total >= _maxCosigners ? null : () async => _addKey(),
-                ),
-                if (!k.isFilled && _total > 1) ...[
-                  const SizedBox(width: 8),
-                  SailRowMenuButton(items: () => _keyMenu(context, _selectedTab, k)),
-                ],
+                SailRowMenuButton(items: () => _keyMenu(context, _selectedTab, k)),
               ],
-            )
-          else
-            Row(
-              children: [
-                Flexible(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: theme.colors.backgroundSecondary,
-                        borderRadius: theme.chrome.radius,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (int i = 0; i < _total; i++) _tabChip(context, i),
-                          SailButton(
-                            label: '',
-                            icon: SailSVGAsset.plus,
-                            variant: ButtonVariant.ghost,
-                            small: true,
-                            onPressed: () async => _addKey(),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            ],
+          ),
           const SizedBox(height: 24),
           if (k.isFilled)
             _keyDetails(context, _selectedTab, k)
@@ -1217,89 +1186,43 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
     final k = _keystores[i];
     final theme = SailTheme.of(context);
     final selected = i == _selectedTab;
-    // Only the open tab offers deletion and renaming, and never the last key.
-    final v2 = theme.isBitwindowV2;
     return SailTabItem(
       label: k.owner,
       isSelected: selected,
       onTap: () => _selectTab(i),
-      onLabelChanged: k.isFilled && !v2 ? (v) => _update(() => k.owner = v) : null,
       leading: k.isFilled ? SailSVG.icon(SailSVGAsset.iconSuccess, width: 12, color: theme.colors.success) : null,
-      trailing: selected && _total > 1 && !v2
-          ? SailTappable(
-              onTap: () async => _removeKey(i),
-              child: Tooltip(
-                message: 'Remove this key',
-                child: SailSVG.icon(SailSVGAsset.trash, width: 14, color: theme.colors.error),
-              ),
-            )
-          : null,
     );
   }
 
   Widget _keyDetails(BuildContext context, int index, CosignerKeystore k) {
     final theme = SailTheme.of(context);
-    final v2 = theme.isBitwindowV2;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (v2)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Flexible(child: SailText.primary15('${k.owner} Details', bold: true)),
-                  const SizedBox(width: 10),
-                  SailStatusPill(label: _badgeLabel(k), tone: _badgeTone(k)),
-                  const Spacer(),
-                  if (k.held) ...[
-                    SailButton(
-                      label: 'View seed',
-                      variant: ButtonVariant.secondary,
-                      onPressed: () async => _viewSeed(context, k),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  SailRowMenuButton(items: () => _keyMenu(context, index, k)),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Flexible(child: SailText.primary15('${k.owner} Details', bold: true)),
+                const SizedBox(width: 10),
+                SailStatusPill(label: _badgeLabel(k), tone: _badgeTone(k)),
+                const Spacer(),
+                if (k.held) ...[
+                  SailButton(
+                    label: 'View seed',
+                    variant: ButtonVariant.secondary,
+                    onPressed: () async => _viewSeed(context, k),
+                  ),
+                  const SizedBox(width: 8),
                 ],
-              ),
-              const SizedBox(height: 12),
-              SailText.secondary13('This key is added to your set. Below are the details.'),
-            ],
-          )
-        else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        SailText.primary16('${k.owner} Details', bold: true),
-                        const SizedBox(width: 10),
-                        if (k.held) ...[
-                          SailSVG.icon(SailSVGAsset.iconSuccess, width: 14, color: theme.colors.success),
-                          const SizedBox(width: 6),
-                        ],
-                        SailText.secondary13(_badgeLabel(k), color: _badgeColor(theme, k)),
-                      ],
-                    ),
-                    SailText.secondary13('This key is added to your set. Below are the details.'),
-                  ],
-                ),
-              ),
-              if (k.held)
-                SailButton(
-                  label: 'View seed',
-                  variant: ButtonVariant.secondary,
-                  small: true,
-                  onPressed: () async => _viewSeed(context, k),
-                ),
-            ],
-          ),
+                SailRowMenuButton(items: () => _keyMenu(context, index, k)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SailText.secondary13('This key is added to your set. Below are the details.'),
+          ],
+        ),
         const SizedBox(height: 16),
         _derivationRow(context, index),
         const SizedBox(height: 12),
@@ -1472,16 +1395,6 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
       return 'Hardware (${k.hardwareDeviceType})';
     }
     return 'Watch-only';
-  }
-
-  Color _badgeColor(SailThemeData theme, CosignerKeystore k) {
-    if (k.held) {
-      return theme.colors.primary;
-    }
-    if (k.isHardware) {
-      return theme.colors.success;
-    }
-    return theme.colors.orange;
   }
 
   Widget _sourcePicker(BuildContext context, int index) {

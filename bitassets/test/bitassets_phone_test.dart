@@ -86,7 +86,7 @@ void main() {
     expect(tester.takeException(), isNull);
     final swap = find.widgetWithText(SailButton, 'Swap').first;
     expect(tester.widget<SailButton>(swap).variant, ButtonVariant.primary);
-    expect(tester.getSize(swap).height, greaterThan(24));
+    expect(tester.widget<SailButton>(swap).small, isFalse);
     expect(tester.getSize(swap).width, greaterThan(300));
   });
 

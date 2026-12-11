@@ -30,8 +30,6 @@ BoxDecoration classicPanel(SailColor colors) => BoxDecoration(
   border: Border.all(color: colors.border, width: 1.0),
 );
 
-BoxDecoration classicTitleBar(SailColor colors) => BoxDecoration(color: colors.background);
-
 /// One light palette: the classic look has no dark mode.
 SailColor classicTheme(Color accent) => SailColor(
   background: _window,
@@ -85,15 +83,10 @@ const SailChrome classicChrome = SailChrome(
   radius: BorderRadius.zero,
   radiusSmall: BorderRadius.zero,
   radiusLarge: BorderRadius.zero,
-  bevel: null,
   fontFamily: SailFonts.mono,
   tableFontFeatures: [FontFeature.tabularFigures()],
-  buttonsRaised: false,
-  fieldsSunken: false,
   panel: classicPanel,
-  titleBar: classicTitleBar,
   tooltipBackground: Color(0xffFFFFDC),
-  flatControls: true,
   borderedButtons: true,
   folderTabs: true,
   navIndicator: _highlight,

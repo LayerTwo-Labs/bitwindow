@@ -200,7 +200,7 @@ void main() {
     pb.ECashMigrationStatus? initialStatus,
     Size size = const Size(1200, 720),
     double textScale = 1,
-    bool ecash = true,
+    SailThemeStyle style = SailThemeStyle.classic,
   }) async {
     await tester.pumpSailPage(
       Builder(
@@ -213,14 +213,7 @@ void main() {
                 child: RepaintBoundary(
                   key: const ValueKey('ecash-migration-screen'),
                   child: SailTheme(
-                    data: ecash
-                        ? SailThemeData.lightTheme(
-                            SailColorScheme.black,
-                            false,
-                            SailFontValues.inter,
-                            SailThemeStyle.ecash,
-                          )
-                        : SailTheme.of(context),
+                    data: SailThemeData.lightTheme(SailColorScheme.orange, false, SailFontValues.inter, style),
                     child: ECashMigrationDialog(fromId: 'alphanet', toId: 'betanet', initialStatus: initialStatus),
                   ),
                 ),
@@ -711,19 +704,19 @@ void main() {
     expect(rpc.starts, isEmpty);
   });
 
-  testWidgets('the ECX theme shows retained data and migration progress', (tester) async {
+  testWidgets('the dialog shows retained data and migration progress in the theme of the app', (tester) async {
     rpc.saved = _status(jobId: 'job-1', phase: 'convert', active: true, recordsDone: 75);
 
-    await openDialog(tester, ecash: true);
+    await openDialog(tester, style: SailThemeStyle.bitwindowV2);
 
-    expect(SailTheme.of(tester.element(find.byType(ECashMigrationDialog))).chrome.terminalStyle, isTrue);
+    expect(SailTheme.of(tester.element(find.byType(ECashMigrationDialog))).style, SailThemeStyle.bitwindowV2);
     expect(find.text('75 of 100 records · 75%'), findsOneWidget);
     _expectFullText(
       tester,
       'Hold on for a little while. BitWindow is doing some magic so you don’t have to resync the entire chain.',
     );
     expect(tester.takeException(), isNull);
-    await _capture(tester, 'ecx-progress');
+    await _capture(tester, 'progress-modern');
     await closeDialog(tester);
   });
 
@@ -740,14 +733,14 @@ void main() {
       action: 'Open betanet',
     ),
   ]) {
-    for (final ecash in [false, true]) {
-      testWidgets('the narrow ${layout.name} layout keeps full text and actions with ECX theme $ecash', (tester) async {
+    for (final style in SailThemeStyle.values) {
+      testWidgets('the narrow ${layout.name} layout keeps full text and actions in ${style.name}', (tester) async {
         const dataDir = '/test/ECX data/chain files/a-long-directory-name-for-the-saved-alphanet-chain';
         rpc.preview.dataDir = dataDir;
         if (layout.saved case final saved?) {
           rpc.saved = saved..dataDir = dataDir;
         }
-        await openDialog(tester, size: const Size(400, 800), textScale: 2, ecash: ecash);
+        await openDialog(tester, size: const Size(400, 800), textScale: 2, style: style);
 
         expect(tester.takeException(), isNull);
         _expectFullText(tester, dataDir);
@@ -765,7 +758,7 @@ void main() {
         expect(bounds.right, lessThanOrEqualTo(400));
         expect(bounds.bottom, lessThanOrEqualTo(800));
         expect(tester.takeException(), isNull);
-        await _capture(tester, '${ecash ? 'ecx' : 'sail'}-narrow-${layout.name}-large-text');
+        await _capture(tester, '${style.name}-narrow-${layout.name}-large-text');
         await closeDialog(tester);
       });
     }

@@ -172,27 +172,20 @@ class NetworkStatsContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [for (final item in items) Expanded(child: item)],
     );
-    if (theme.isBitwindowV2) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final items in rows)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: theme.colors.divider)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding12),
-                child: row(items),
-              ),
-            ),
-        ],
-      );
-    }
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: SailStyleValues.padding16,
-      children: [for (final items in rows) row(items)],
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final items in rows)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: theme.colors.divider)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding12),
+              child: row(items),
+            ),
+          ),
+      ],
     );
   }
 

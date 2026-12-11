@@ -1,8 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/gestures.dart';
-import 'package:sail_ui/sail_ui.dart'
-    show SailColorScheme, SailFontValues, SailRowMenuButton, SailTheme, SailThemeData, SailThemeStyle;
+import 'package:sail_ui/sail_ui.dart' show SailRowMenuButton;
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
@@ -104,16 +103,10 @@ void main() {
       expect(find.text('Trade'), findsOneWidget);
     });
 
-    testWidgets('under the eCash theme a page button keeps its case and the regular weight', (tester) async {
-      await tester.pumpSailPage(
-        SailTheme(
-          data: SailThemeData.darkTheme(SailColorScheme.orange, false, SailFontValues.ibmMono, SailThemeStyle.ecash),
-          child: const MarketExplorerPage(),
-        ),
-      );
+    testWidgets('a page button has the regular weight', (tester) async {
+      await tester.pumpSailPage(const MarketExplorerPage());
       await tester.pumpAndSettle();
 
-      expect(find.text('CREATE MARKET'), findsNothing);
       final label = tester.widgetList<Text>(find.text('Create market')).first;
       expect(label.style?.fontWeight, FontWeight.w400);
     });

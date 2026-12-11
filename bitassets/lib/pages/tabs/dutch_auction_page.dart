@@ -141,7 +141,6 @@ class _AuctionsCard extends StatelessWidget {
             ];
           },
           rowCount: auctions.length,
-          drawGrid: true,
         ),
       ),
     );

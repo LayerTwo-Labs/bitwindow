@@ -34,9 +34,8 @@ class _SailCheckboxState extends State<SailCheckbox> {
     if (widget.value) {
       Color color;
 
-      final flat = context.sailTheme.chrome.flatControls;
       if (enabled) {
-        color = flat ? context.sailTheme.colors.primary : context.sailTheme.colors.text;
+        color = context.sailTheme.colors.primary;
         if (_pressed) {
           color = Color.lerp(color, Colors.black, 0.2)!;
         }
@@ -44,39 +43,19 @@ class _SailCheckboxState extends State<SailCheckbox> {
         color = context.sailTheme.colors.disabledBackground;
       }
 
-      final chrome = context.sailTheme.chrome;
       visual = Container(
         width: widget.size,
         height: widget.size,
-        decoration: chrome.beveled
-            ? BoxDecoration(
-                color: context.sailTheme.colors.formField,
-                border: chrome.bevel!.sunken,
-              )
-            : chrome.terminalStyle
-            ? BoxDecoration(
-                borderRadius: BorderRadius.circular(2),
-                color: enabled ? context.sailTheme.colors.primary : context.sailTheme.colors.disabledBackground,
-                border: Border.all(
-                  color: context.sailTheme.colors.outlineButtonBorder,
-                  width: 1,
-                ),
-              )
-            : BoxDecoration(
-                borderRadius: BorderRadius.all(Radius.circular(widget.cornerRadius)),
-                color: color,
-                boxShadow: enabled && !flat ? sailBoxShadow(context) : null,
-              ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.all(Radius.circular(widget.cornerRadius)),
+          color: color,
+        ),
         child: Center(
           child: SailSVG.fromAsset(
             SailSVGAsset.check,
             width: widget.size - 2,
             height: widget.size - 2,
-            color: chrome.beveled
-                ? context.sailTheme.colors.text
-                : flat
-                ? context.sailTheme.colors.primaryButtonText
-                : context.sailTheme.colors.background,
+            color: context.sailTheme.colors.primaryButtonText,
           ),
         ),
       );
@@ -86,33 +65,18 @@ class _SailCheckboxState extends State<SailCheckbox> {
         color = Color.lerp(color, Colors.black, 0.2)!;
       }
 
-      final chrome = context.sailTheme.chrome;
       visual = Container(
         width: widget.size,
         height: widget.size,
-        decoration: chrome.beveled
-            ? BoxDecoration(
-                color: context.sailTheme.colors.formField,
-                border: chrome.bevel!.sunken,
-              )
-            : chrome.terminalStyle
-            ? BoxDecoration(
-                borderRadius: BorderRadius.circular(2),
-                color: Colors.transparent,
-                border: Border.all(
-                  color: context.sailTheme.colors.outlineButtonBorder,
-                  width: 1,
-                ),
-              )
-            : BoxDecoration(
-                borderRadius: BorderRadius.all(Radius.circular(widget.cornerRadius)),
-                color: color,
-                border: Border.all(
-                  color: context.sailTheme.colors.border,
-                  width: 0.5,
-                ),
-                boxShadow: sailBoxShadow(context),
-              ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.all(Radius.circular(widget.cornerRadius)),
+          color: color,
+          border: Border.all(
+            color: context.sailTheme.colors.border,
+            width: 0.5,
+          ),
+          boxShadow: sailBoxShadow(context),
+        ),
       );
     }
 

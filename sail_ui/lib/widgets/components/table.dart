@@ -18,7 +18,6 @@ class SailTable extends StatefulWidget {
     required this.rowBuilder,
     required this.rowCount,
     this.backgroundColor,
-    this.altBackgroundColor,
     this.selectedRowId,
     this.selectableRows = true,
     this.onSelectedRow,
@@ -30,7 +29,6 @@ class SailTable extends StatefulWidget {
     this.cellHeight,
     this.minColumnWidths = const {},
     this.shrinkWrap = false,
-    this.drawGrid = false,
     this.resizableColumns = true,
     this.onColumnWidthsChanged,
     this.drawLastRowsBorder = true,
@@ -51,7 +49,6 @@ class SailTable extends StatefulWidget {
   final List<Widget> Function(BuildContext context, int row, bool selected) rowBuilder;
   final int rowCount;
   final Color? backgroundColor;
-  final Color? altBackgroundColor;
   final String? selectedRowId;
   final bool selectableRows;
   final ValueChanged<String?>? onSelectedRow;
@@ -73,7 +70,6 @@ class SailTable extends StatefulWidget {
   /// Minimum widths in logical pixels, by column index.
   final Map<int, double> minColumnWidths;
   final bool shrinkWrap;
-  final bool drawGrid;
   final bool resizableColumns;
   final bool drawLastRowsBorder;
   final void Function(List<double> widths)? onColumnWidthsChanged;
@@ -126,10 +122,7 @@ class _SailTableState extends State<SailTable> {
 
   /// BitWindow v2 ends each row with a "…" that opens the row's context menu.
   bool _menuColumn(BuildContext context) =>
-      widget.contextMenuItems != null &&
-      widget.rowMenuButton &&
-      SailTheme.of(context).isBitwindowV2 &&
-      !SailStyleValues.phoneLayout(context);
+      widget.contextMenuItems != null && widget.rowMenuButton && !SailStyleValues.phoneLayout(context);
 
   List<int>? _visibleColumns(BuildContext context) =>
       widget.phoneColumns != null && SailStyleValues.phoneLayout(context) ? widget.phoneColumns : null;
@@ -368,7 +361,6 @@ class _SailTableState extends State<SailTable> {
         final handleWidth = widget.resizableColumns ? (_numColumns! - 1) * 8.0 : 0.0;
         final menuColumn = _menuColumn(context);
         final tableWidth = _totalColumnWidths + handleWidth + (menuColumn ? _menuColumnWidth : 0);
-        final v2 = theme.isBitwindowV2;
 
         // Build header cells with resize handles
         final headerCells = <Widget>[];
@@ -491,7 +483,7 @@ class _SailTableState extends State<SailTable> {
                         ),
                       ),
                       padding: EdgeInsets.symmetric(
-                        vertical: theme.chrome.density.tableHeaderPadding ?? (v2 ? 6 : SailStyleValues.padding10),
+                        vertical: theme.chrome.density.tableHeaderPadding ?? (6),
                       ),
                       child: Row(
                         children: [
@@ -526,15 +518,13 @@ class _SailTableState extends State<SailTable> {
     final rowId = widget.getRowId(index);
     final isSelected = rowId == _selectedId;
     final isLastRow = index == widget.rowCount - 1;
-    final zebra = index % 2 == 1 && !SailTheme.of(context).isBitwindowV2 ? widget.altBackgroundColor : null;
-    final bgColor = widget.rowBackgroundColor?.call(index) ?? zebra;
+    final bgColor = widget.rowBackgroundColor?.call(index);
     return _TableRow(
       cells: _cells(context, index, isSelected),
       widths: _widths,
       height: _cellHeight,
       selected: isSelected,
       backgroundColor: bgColor,
-      grid: widget.drawGrid,
       handleSpacers: widget.resizableColumns,
       drawBorder: widget.drawLastRowsBorder || !isLastRow,
       onPressed: () => _handleRowSelection(rowId),
@@ -1087,13 +1077,7 @@ class _ResizeHandleState extends State<_ResizeHandle> {
         },
         child: Container(
           width: 8,
-          decoration: context.sailTheme.isBitwindowV2
-              ? null
-              : BoxDecoration(
-                  border: Border(
-                    left: BorderSide(color: context.sailTheme.colors.divider),
-                  ),
-                ),
+          decoration: null,
           child: const SizedBox(height: 20),
         ),
       ),
@@ -1108,7 +1092,6 @@ class _TableRow extends StatefulWidget {
     required this.selected,
     required this.widths,
     required this.height,
-    required this.grid,
     required this.handleSpacers,
     required this.drawBorder,
     this.backgroundColor,
@@ -1125,7 +1108,6 @@ class _TableRow extends StatefulWidget {
   final Color? backgroundColor;
   final List<double> widths;
   final double height;
-  final bool grid;
 
   /// True leaves the gap of each header resize handle between the cells.
   final bool handleSpacers;
@@ -1173,9 +1155,7 @@ class _TableRowState extends State<_TableRow> {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    var isWindows = context.isWindows;
     final phone = SailStyleValues.phoneLayout(context);
-    final v2 = theme.isBitwindowV2;
 
     var cellWidgets = <Widget>[];
     int i = 0;
@@ -1207,17 +1187,7 @@ class _TableRowState extends State<_TableRow> {
                       widget.rowId,
                     )
                   : null,
-              child: Container(
-                decoration: widget.grid && !v2
-                    ? BoxDecoration(
-                        border: Border(
-                          right: BorderSide(
-                            color: theme.colors.divider,
-                            width: 1.0,
-                          ),
-                        ),
-                      )
-                    : null,
+              child: SizedBox(
                 width: double.infinity,
                 height: double.infinity,
                 child: cell,
@@ -1254,43 +1224,17 @@ class _TableRowState extends State<_TableRow> {
       );
     }
 
-    Widget contents;
-
-    if (v2) {
-      contents = DecoratedBox(
-        decoration: BoxDecoration(
-          color: widget.selected
-              ? theme.chrome.tableSelection ?? theme.colors.formField
-              : isHovered
-              ? (theme.chrome.tableSelection ?? theme.colors.formField).withValues(alpha: 0.5)
-              : widget.backgroundColor,
-          border: widget.drawBorder ? Border(bottom: BorderSide(color: theme.colors.divider)) : null,
-        ),
-        child: Row(children: cellWidgets),
-      );
-    } else if (isWindows || widget.grid) {
-      contents = DecoratedBox(
-        decoration: BoxDecoration(
-          color: widget.selected || isHovered ? theme.colors.backgroundSecondary : widget.backgroundColor,
-          border: widget.drawBorder
-              ? Border(
-                  bottom: BorderSide(color: theme.colors.divider, width: 1.0),
-                )
-              : null,
-        ),
-        child: Row(children: cellWidgets),
-      );
-    } else {
-      contents = DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(
-            Radius.circular(SailStyleValues.padding04),
-          ),
-          color: widget.selected || isHovered ? theme.colors.backgroundSecondary : widget.backgroundColor,
-        ),
-        child: Row(children: cellWidgets),
-      );
-    }
+    final contents = DecoratedBox(
+      decoration: BoxDecoration(
+        color: widget.selected
+            ? theme.chrome.tableSelection ?? theme.colors.formField
+            : isHovered
+            ? (theme.chrome.tableSelection ?? theme.colors.formField).withValues(alpha: 0.5)
+            : widget.backgroundColor,
+        border: widget.drawBorder ? Border(bottom: BorderSide(color: theme.colors.divider)) : null,
+      ),
+      child: Row(children: cellWidgets),
+    );
 
     return MouseRegion(
       onEnter: (_) => setState(() => isHovered = true),
@@ -1471,14 +1415,11 @@ class SailTableHeaderCell extends StatelessWidget {
                 },
                 children: [
                   Flexible(
-                    child: theme.isBitwindowV2
-                        ? SailText.primary12(name, bold: true, color: theme.colors.textSecondary)
-                        : SailText.primary13(
-                            name,
-                            bold: true,
-                            overflow: TextOverflow.ellipsis,
-                            color: theme.colors.textSecondary,
-                          ),
+                    child: SailText.primary12(
+                      name,
+                      bold: true,
+                      color: theme.colors.textSecondary,
+                    ),
                   ),
                   if (isSorted) ...[
                     const SizedBox(width: _sortArrowGap),

@@ -53,48 +53,25 @@ class ProgressBar extends StatelessWidget {
                 // Background container
                 Container(
                   decoration: BoxDecoration(
-                    color: theme.chrome.terminalStyle
-                        ? theme.colors.backgroundSecondary
-                        : theme.chrome.flatControls
-                        ? theme.colors.border
-                        : theme.colors.backgroundSecondary.withValues(
-                            alpha: 0.5,
-                          ),
-                    borderRadius: theme.chrome.beveled
-                        ? BorderRadius.zero
-                        : theme.chrome.terminalStyle
-                        ? theme.chrome.radiusSmall
-                        : BorderRadius.circular(999),
-                    border: theme.chrome.beveled ? theme.chrome.bevel!.sunken : null,
+                    color: theme.colors.border,
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
                 // Progress indicator
                 ClipRRect(
-                  borderRadius: theme.chrome.beveled
-                      ? BorderRadius.zero
-                      : theme.chrome.terminalStyle
-                      ? theme.chrome.radiusSmall
-                      : BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(999),
                   child: FractionallySizedBox(
                     alignment: Alignment.centerLeft,
                     widthFactor: progress,
                     child: Container(
                       decoration: BoxDecoration(
-                        color:
-                            color ??
-                            (theme.chrome.beveled || theme.chrome.terminalStyle || theme.chrome.flatControls
-                                ? theme.colors.primary
-                                : theme.colors.text),
-                        borderRadius: theme.chrome.beveled
-                            ? BorderRadius.zero
-                            : theme.chrome.terminalStyle
-                            ? theme.chrome.radiusSmall
-                            : BorderRadius.horizontal(
-                                left: const Radius.circular(999),
-                                right: Radius.circular(
-                                  current / goal > 0.99 ? 999 : 0,
-                                ),
-                              ),
+                        color: color ?? theme.colors.primary,
+                        borderRadius: BorderRadius.horizontal(
+                          left: const Radius.circular(999),
+                          right: Radius.circular(
+                            current / goal > 0.99 ? 999 : 0,
+                          ),
+                        ),
                       ),
                     ),
                   ),

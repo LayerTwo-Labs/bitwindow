@@ -178,16 +178,7 @@ class FireplaceStat extends StatelessWidget {
     if (SailStyleValues.phoneLayout(context)) {
       return SailStatRow(title: title, subtitle: subtitle, value: value, loading: details);
     }
-    if (SailTheme.of(context).isBitwindowV2) {
-      return _StripStat(title: title, subtitle: subtitle, value: value, loading: details);
-    }
-    return SailCardStats(
-      title: title,
-      subtitle: subtitle,
-      value: value,
-      icon: icon,
-      loading: details,
-    );
+    return _StripStat(title: title, subtitle: subtitle, value: value, loading: details);
   }
 }
 
@@ -356,7 +347,6 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
       },
       rowCount: entries.length,
       emptyPlaceholder: 'No transactions yet',
-      drawGrid: true,
       sortColumnIndex: _transactionColumns.indexOf(sortColumn),
       sortAscending: sortAscending,
       onSort: (columnIndex, ascending) {
@@ -460,7 +450,6 @@ class _LatestBlocksTableState extends State<LatestBlocksTable> {
       ],
       rowCount: blocks.length,
       emptyPlaceholder: 'No blocks yet',
-      drawGrid: true,
       sortColumnIndex: _blockColumns.indexOf(sortColumn),
       sortAscending: sortAscending,
       onSort: (columnIndex, ascending) {
@@ -526,17 +515,7 @@ void showNewsHelp(BuildContext context) {
     context: context,
     builder: (context) => SailDialog(
       title: 'News Help',
-      // In v2 the × in the head closes it.
-      withCloseButton: SailTheme.of(context).isBitwindowV2,
-      actions: SailTheme.of(context).isBitwindowV2
-          ? null
-          : [
-              SailButton(
-                label: 'OK',
-                variant: ButtonVariant.ghost,
-                onPressed: () async => Navigator.of(context).pop(),
-              ),
-            ],
+      withCloseButton: true,
       child: SailText.secondary13(
         'With this page you can pay a fee to broadcast news on any topic. '
         'Clicking "Broadcast" will create a transaction with an OP_RETURN '
@@ -894,7 +873,6 @@ class ManageNewsSubscriptionsView extends StatelessWidget {
         return SizedBox(
           height: 400,
           child: InlineTabBar(
-            secondary: true,
             onTabChanged: viewModel.setTab,
             endWidget: viewModel.tab == 0
                 ? SailRowMenuButton(
@@ -980,7 +958,6 @@ class _YourTopicsTab extends StatelessWidget {
             ],
             rowCount: viewModel.topics.length,
             emptyPlaceholder: 'No topics subscribed',
-            drawGrid: true,
             onDoubleTap: (rowId) {
               final topic = viewModel.topics.firstWhere((t) => t.topic == rowId);
               if (topic.txid.isNotEmpty) {
@@ -1070,7 +1047,6 @@ class _SubscribeTab extends StatelessWidget {
                 ),
               ],
               rowCount: others.length,
-              drawGrid: true,
             ),
           ),
         ],
@@ -2148,79 +2124,55 @@ class FireplaceStatsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        int crossAxisCount = min(4, (constraints.maxWidth / 301).ceil());
-        double gridSpacing = SailStyleValues.padding16;
-        double totalSpacing = gridSpacing * (crossAxisCount - 1);
-        double cardWidth = (constraints.maxWidth - totalSpacing) / crossAxisCount;
-        double desiredCardHeight = 128; // Set your ideal card height here
+    List<Widget> cardList = [
+      _EachSecond(
+        builder: (context) => FireplaceStat(
+          title: priceTitle,
+          subtitle: priceStatus(),
+          value: price,
+          bitcoinAmount: true,
+          icon: SailSVGAsset.dollarSign,
+          loading: loading,
+        ),
+      ),
+      FireplaceStat(
+        title: 'New transactions',
+        value: _value((s) => s.transactionCount24h),
+        subtitle: _subtitle('Last 24 hours'),
+        icon: SailSVGAsset.iconTransactions,
+        loading: loading,
+      ),
+      FireplaceStat(
+        title: 'New coinnews',
+        value: _value((s) => s.coinnewsCount7d),
+        subtitle: _subtitle('Last 7 days'),
+        icon: SailSVGAsset.newspaper,
+        loading: loading,
+      ),
+      FireplaceStat(
+        title: 'Number of blocks',
+        value: _value((s) => s.blockCount24h),
+        subtitle: _subtitle('Last 24 hours'),
+        icon: SailSVGAsset.blocks,
+        loading: loading,
+      ),
+    ];
 
-        double childAspectRatio = cardWidth / desiredCardHeight;
+    if (SailStyleValues.phoneLayout(context)) {
+      return SailStatList(children: cardList);
+    }
 
-        List<Widget> cardList = [
-          _EachSecond(
-            builder: (context) => FireplaceStat(
-              title: priceTitle,
-              subtitle: priceStatus(),
-              value: price,
-              bitcoinAmount: true,
-              icon: SailSVGAsset.dollarSign,
-              loading: loading,
-            ),
-          ),
-          FireplaceStat(
-            title: 'New transactions',
-            value: _value((s) => s.transactionCount24h),
-            subtitle: _subtitle('Last 24 hours'),
-            icon: SailSVGAsset.iconTransactions,
-            loading: loading,
-          ),
-          FireplaceStat(
-            title: 'New coinnews',
-            value: _value((s) => s.coinnewsCount7d),
-            subtitle: _subtitle('Last 7 days'),
-            icon: SailSVGAsset.newspaper,
-            loading: loading,
-          ),
-          FireplaceStat(
-            title: 'Number of blocks',
-            value: _value((s) => s.blockCount24h),
-            subtitle: _subtitle('Last 24 hours'),
-            icon: SailSVGAsset.blocks,
-            loading: loading,
-          ),
-        ];
-
-        if (SailStyleValues.phoneLayout(context)) {
-          return SailStatList(children: cardList);
-        }
-
-        if (SailTheme.of(context).isBitwindowV2) {
-          final theme = SailTheme.of(context);
-          return DecoratedBox(
-            key: const Key('FireplaceStrip'),
-            decoration: theme.chrome.panel(theme.colors),
-            child: Padding(
-              padding: const EdgeInsets.all(SailStyleValues.padding16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [for (final card in cardList) Expanded(child: card)],
-              ),
-            ),
-          );
-        }
-
-        return GridView.count(
-          crossAxisCount: crossAxisCount,
-          crossAxisSpacing: gridSpacing,
-          mainAxisSpacing: gridSpacing,
-          shrinkWrap: true,
-          physics: NeverScrollableScrollPhysics(),
-          childAspectRatio: childAspectRatio,
-          children: cardList,
-        );
-      },
+    final theme = SailTheme.of(context);
+    return DecoratedBox(
+      key: const Key('FireplaceStrip'),
+      decoration: theme.chrome.panel(theme.colors),
+      child: Padding(
+        padding: const EdgeInsets.all(SailStyleValues.padding16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [for (final card in cardList) Expanded(child: card)],
+        ),
+      ),
     );
   }
 }
