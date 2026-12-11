@@ -75,6 +75,7 @@ type WalletHandler struct {
 	orch            *orchestrator.Orchestrator // nil until set; used for Core variant RPCs
 	chainData       *chaindata.Engine          // nil until SetOrchestrator
 	bip47State      *bip47state.Store          // nil until SetBip47StateStore is called
+	core            CoreRawCaller              // nil calls the local Core
 	ecxBurnWarnings sync.Map
 	// bidScripts holds the first output script per txid for the bid labels.
 	bidScripts sync.Map
@@ -98,6 +99,9 @@ func (h *WalletHandler) SetBip47StateStore(store *bip47state.Store) {
 func (h *WalletHandler) SetEngine(engine *wallet.WalletEngine) {
 	h.engine = engine
 }
+
+// SetCoreCaller replaces the local Core seam.
+func (h *WalletHandler) SetCoreCaller(c CoreRawCaller) { h.core = c }
 
 // SetOrchestrator wires the orchestrator so Core variant RPCs can drive
 // download/restart flows without each handler call rebuilding context.
