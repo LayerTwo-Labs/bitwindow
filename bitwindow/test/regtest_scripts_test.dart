@@ -4,6 +4,7 @@ import 'package:bitwindow/pages/regtest_scripts_page.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
 import 'package:bitwindow/providers/regtest_scripts_provider.dart';
 import 'package:connectrpc/connect.dart' show Code, ConnectException;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -67,6 +68,38 @@ class _Chain implements RegtestScriptsBackend {
   }
 
   int _slot = 0;
+
+  List<RegtestResetStep> resetSteps = [
+    (message: 'Stopped bitcoind', error: ''),
+    (message: 'Starting Bitcoin Core and the enforcer', error: ''),
+  ];
+  Object? resetError;
+  Completer<void>? resetGate;
+  int startingAnswers = 0;
+  int coreHeight = 0;
+
+  @override
+  Stream<RegtestResetStep> resetRegtest() async* {
+    calls.add('reset');
+    if (resetError != null) {
+      throw resetError!;
+    }
+    await resetGate?.future;
+    yield* Stream.fromIterable(resetSteps);
+  }
+
+  @override
+  Future<({int core, int enforcer})> chainHeights() async {
+    calls.add('heights');
+    if (startingAnswers > 0) {
+      startingAnswers--;
+      throw ConnectException(Code.unavailable, 'starting');
+    }
+    return (core: coreHeight, enforcer: 0);
+  }
+
+  @override
+  Future<void> clearChainState() async => calls.add('clear');
 
   @override
   Future<void> setPolicies() async => calls.add('policies');
@@ -162,7 +195,10 @@ class _Chain implements RegtestScriptsBackend {
   Future<SidechainBalance> balance(RegtestChain chain) async => (totalSats: _total, availableSats: _available);
 
   @override
-  Future<String> mainAddress(String walletId) async => 'bcrt1qmain';
+  Future<String> mainAddress(String walletId) async {
+    calls.add('address');
+    return 'bcrt1qmain';
+  }
 
   @override
   Future<void> withdraw(RegtestChain chain, String address, int sats) async {
@@ -182,6 +218,18 @@ class _Chain implements RegtestScriptsBackend {
   }
 }
 
+class _SpyMiner extends RegtestMiningProvider {
+  _SpyMiner(_Chain chain) : super(mine: chain.mine, address: () async => 'bcrt1qme');
+
+  int rearmed = 0;
+
+  @override
+  void rearmBootstrap() {
+    rearmed++;
+    super.rearmBootstrap();
+  }
+}
+
 (RegtestScriptsProvider, RegtestMiningProvider) _setup(_Chain chain) {
   final miner = RegtestMiningProvider(mine: chain.mine, address: () async => 'bcrt1qme');
   final scripts = RegtestScriptsProvider(backend: chain, miner: miner, sleep: (_) async {});
@@ -194,6 +242,111 @@ void main() {
   setUp(() async {
     await GetIt.I.reset();
     GetIt.I.registerSingleton<Logger>(Logger(level: Level.off));
+  });
+
+  test('Reset Environment comes first', () {
+    expect(RegtestScript.values.first, RegtestScript.resetEnvironment);
+    expect(RegtestScript.resetEnvironment.title, 'Reset Environment');
+  });
+
+  test('Reset Environment resets, waits for block 0, then mines 101 blocks to the wallet', () async {
+    final chain = _Chain()..startingAnswers = 2;
+    final (scripts, miner) = _setup(chain);
+    final progress = <double>[];
+    scripts.addListener(() => progress.add(scripts.progress));
+
+    await scripts.run(RegtestScript.resetEnvironment);
+
+    expect(scripts.status[RegtestScript.resetEnvironment], ScriptStatus.done, reason: _log(scripts).join('\n'));
+    expect(chain.calls, [
+      'reset',
+      'clear',
+      'heights',
+      'heights',
+      'heights',
+      'address',
+      ...List.filled(5, 'mine 20'),
+      'mine 1',
+      'clear',
+    ]);
+    expect(miner.blocksFound, 101);
+    expect(progress, containsAllInOrder([20 / 101, 1.0]));
+    expect(
+      _log(scripts),
+      containsAllInOrder([
+        'Reset Environment: started',
+        'Stopped bitcoind',
+        'Starting Bitcoin Core and the enforcer',
+        'Waiting for Bitcoin Core and the enforcer',
+        'Bitcoin Core and the enforcer are at block 0',
+        'The wallet is ready on the new chain',
+        'Mined 101 blocks',
+        'Reset Environment: done',
+      ]),
+    );
+    expect(miner.held, isFalse);
+  });
+
+  test('Reset Environment reports every failed step and mines nothing', () async {
+    final chain = _Chain()
+      ..resetSteps = [
+        (message: 'Stopped bitcoind', error: ''),
+        (message: 'Could not delete /r/blocks', error: 'permission denied'),
+        (message: 'Could not start enforcer', error: 'start failed, see its log'),
+      ];
+    final (scripts, miner) = _setup(chain);
+
+    await scripts.run(RegtestScript.resetEnvironment);
+
+    expect(scripts.status[RegtestScript.resetEnvironment], ScriptStatus.failed);
+    expect(chain.calls, ['reset']);
+    final errors = scripts.log.where((l) => l.error).map((l) => l.text).toList();
+    expect(errors, [
+      'Could not delete /r/blocks: permission denied',
+      'Could not start enforcer: start failed, see its log',
+      'Reset Environment failed: Could not delete /r/blocks, and 1 more steps',
+    ]);
+    expect(miner.held, isFalse);
+  });
+
+  test('Reset Environment fails when the backend refuses it', () async {
+    final chain = _Chain()
+      ..resetError = ConnectException(Code.failedPrecondition, 'a regtest reset runs only on regtest, not on signet');
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.resetEnvironment);
+
+    expect(scripts.status[RegtestScript.resetEnvironment], ScriptStatus.failed);
+    expect(chain.calls, ['reset']);
+    expect(_log(scripts).last, contains('runs only on regtest'));
+  });
+
+  test('a Reset Environment cancelled during the reset leaves the 101 blocks to the bootstrap', () async {
+    final chain = _Chain()..resetGate = Completer();
+    final miner = _SpyMiner(chain);
+    final scripts = RegtestScriptsProvider(backend: chain, miner: miner, sleep: (_) async {});
+
+    final run = scripts.run(RegtestScript.resetEnvironment);
+    await pumpEventQueue();
+    scripts.cancel();
+    chain.resetGate!.complete();
+    await run;
+
+    expect(scripts.status[RegtestScript.resetEnvironment], ScriptStatus.idle);
+    expect(chain.calls.where((c) => c.startsWith('mine')), isEmpty);
+    expect(miner.rearmed, 1);
+    expect(miner.held, isFalse);
+  });
+
+  test('Reset Environment mines nothing on a chain that is not at block 0', () async {
+    final chain = _Chain()..coreHeight = 5000;
+    final (scripts, _) = _setup(chain);
+
+    await scripts.run(RegtestScript.resetEnvironment);
+
+    expect(scripts.status[RegtestScript.resetEnvironment], ScriptStatus.failed);
+    expect(chain.calls.where((c) => c.startsWith('mine')), isEmpty);
+    expect(_log(scripts).last, contains('the chain is at block 5000, not 0'));
   });
 
   test('Mine 5000 Blocks mines 50 chunks of 100 with progress', () async {
@@ -397,15 +550,17 @@ void main() {
     }
     SailButton button(String label) =>
         tester.widgetList<SailButton>(find.byType(SailButton)).firstWhere((b) => b.label == label);
-    expect(tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run'), hasLength(3));
+    expect(tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run'), hasLength(4));
 
-    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Run').first);
+    await tester.tap(
+      find.byWidgetPredicate((w) => w is SailButton && w.label == 'Run').at(RegtestScript.mine5000.index),
+    );
     await tester.pump();
 
     expect(button('Cancel').disabled, isFalse);
     expect(
       tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run' && b.disabled),
-      hasLength(2),
+      hasLength(3),
     );
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(find.textContaining('Mine 5000 Blocks: started'), findsOneWidget);
@@ -418,7 +573,34 @@ void main() {
     expect(find.textContaining('Mine 5000 Blocks: cancelled'), findsOneWidget);
     expect(
       tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run' && !b.disabled),
-      hasLength(3),
+      hasLength(4),
     );
+  });
+
+  testWidgets('Reset Environment is the first row and runs only after the confirm', (tester) async {
+    final chain = _Chain();
+    final (scripts, _) = _setup(chain);
+    GetIt.I.registerSingleton<RegtestScriptsProvider>(scripts);
+    await tester.pumpSailPage(const RegtestScriptsView());
+
+    final titles = RegtestScript.values.map((s) => tester.getTopLeft(find.text(s.title)).dy).toList();
+    expect(titles.first, lessThan(titles.skip(1).reduce((a, b) => a < b ? a : b)));
+
+    final reset = find.byWidgetPredicate((w) => w is SailButton && w.label == 'Run').first;
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(find.text('Reset the regtest environment?'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Reset the regtest environment?'), findsNothing);
+    expect(chain.calls, isEmpty);
+    expect(scripts.log, isEmpty);
+
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Reset'));
+    await tester.pumpAndSettle();
+    expect(chain.calls.first, 'reset');
+    expect(scripts.status[RegtestScript.resetEnvironment], ScriptStatus.done, reason: _log(scripts).join('\n'));
   });
 }

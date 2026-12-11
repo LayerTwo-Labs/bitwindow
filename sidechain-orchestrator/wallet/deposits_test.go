@@ -134,3 +134,27 @@ func TestSidechainDepositTotalsFilterByWallet(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(60_000), all)
 }
+
+// A regtest reset forgets that chain's deposits and no other network's.
+func TestClearRegtestSidechainDepositsKeepsOtherNetworks(t *testing.T) {
+	ctx := context.Background()
+	svc := NewService(t.TempDir(), zerolog.Nop())
+	svc.SetNetwork("signet")
+	require.NoError(t, svc.Init())
+	defer svc.Close()
+
+	d := SidechainDeposit{Txid: "aaa", WalletID: "w1", Slot: 9, Destination: "addr", AmountSats: 1}
+	require.NoError(t, svc.RecordSidechainDeposit(ctx, d))
+	require.NoError(t, svc.RebindNetwork("regtest"))
+	require.NoError(t, svc.RecordSidechainDeposit(ctx, d))
+
+	require.NoError(t, svc.ClearRegtestSidechainDeposits(ctx))
+	got, err := svc.SidechainDeposits(ctx, 9, "")
+	require.NoError(t, err)
+	assert.Empty(t, got)
+
+	require.NoError(t, svc.RebindNetwork("signet"))
+	got, err = svc.SidechainDeposits(ctx, 9, "")
+	require.NoError(t, err)
+	assert.Len(t, got, 1)
+}

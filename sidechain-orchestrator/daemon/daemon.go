@@ -304,6 +304,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	mux.Handle(selfbuild.RunsPath, selfbuild.Handler())
 
 	rpc.RegisterOrchestratorServiceHandler(rpcServer, handler)
+	rpc.RegisterRegtestServiceHandler(rpcServer, handler)
 
 	// Wallet manager service
 	walletHandler := api.NewWalletHandler(walletSvc)

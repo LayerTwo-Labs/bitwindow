@@ -284,6 +284,9 @@ func (o *Orchestrator) DeleteFiles(ctx context.Context, paths []string, specs ..
 	shutdownCtx, cancel := context.WithTimeout(ctx, shutdownBudget)
 	defer cancel()
 
+	if err := o.refuseWhileRegtestReset(); err != nil {
+		return nil, err
+	}
 	// A drain already in flight took its process snapshot before this reset, so
 	// anything restarted afterwards would never be stopped, and the generation
 	// alone cannot tell that drain apart from a later one.
@@ -333,23 +336,11 @@ func (o *Orchestrator) DeleteFiles(ctx context.Context, paths []string, specs ..
 		masterTouched := false
 		for _, p := range paths {
 			evt := DeleteEvent{Path: p}
-			if isWalletBackupPath(p) {
-				// Existing wallet backups are the recovery source. Leave them in
-				// place even if a broad reset selection happens to gather them.
-			} else if isWalletPath(p, walletSet) {
-				// Wallets are moved aside, never removed — keys are irreplaceable.
-				if o.WalletSvc != nil {
-					if _, err := o.WalletSvc.BackupPath(p); err != nil {
-						evt.Error = err.Error()
-					}
-				}
-				if masterSet[p] {
-					masterTouched = true
-				}
-			} else {
-				if err := removeOrTruncate(p); err != nil {
-					evt.Error = err.Error()
-				}
+			if err := o.deleteResetPath(p, walletSet); err != nil {
+				evt.Error = err.Error()
+			}
+			if masterSet[p] && !isWalletBackupPath(p) {
+				masterTouched = true
 			}
 			events <- evt
 		}
@@ -366,6 +357,23 @@ func (o *Orchestrator) DeleteFiles(ctx context.Context, paths []string, specs ..
 	}()
 
 	return events, nil
+}
+
+// deleteResetPath moves a wallet path to wallet_backups/ and removes any other
+// path. Existing wallet backups are the recovery source, so they stay.
+func (o *Orchestrator) deleteResetPath(p string, walletSet map[string]bool) error {
+	switch {
+	case isWalletBackupPath(p):
+		return nil
+	case isWalletPath(p, walletSet):
+		if o.WalletSvc == nil {
+			return nil
+		}
+		_, err := o.WalletSvc.BackupPath(p)
+		return err
+	default:
+		return removeOrTruncate(p)
+	}
 }
 
 type resetRestart struct {
@@ -519,12 +527,15 @@ func (o *Orchestrator) stopResetPlan(ctx context.Context, plan resetPlan) error 
 }
 
 func (o *Orchestrator) stopResetBinary(ctx context.Context, binary ResetBinary) error {
-	name := binary.processName()
+	return o.stopResetProcess(ctx, binary.processName())
+}
+
+func (o *Orchestrator) stopResetProcess(ctx context.Context, name string) error {
 	if name == "" || !o.process.IsRunning(name) {
 		return nil
 	}
 
-	if o.isResetBinaryForeign(binary) {
+	if o.process.IsAdopted(name) && !o.mayStopAdopted(name) {
 		return fmt.Errorf("stop %s before the reset: this install did not start it", name)
 	}
 
@@ -745,7 +756,7 @@ func isWalletBackupPath(p string) bool {
 // allWalletPaths is the set of every binary's wallet locations for the current
 // network, used by DeleteFiles to decide move-to-backup vs. hard-delete.
 func (o *Orchestrator) allWalletPaths() map[string]bool {
-	network := config.Network(o.Network)
+	network := config.Network(o.CurrentNetwork())
 	bitcoinOverride := ""
 	if o.BitcoinConf != nil {
 		bitcoinOverride = o.BitcoinConf.DetectedDataDir

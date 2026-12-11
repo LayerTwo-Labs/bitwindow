@@ -42,6 +42,18 @@ func (s *Service) RecordSidechainDeposit(ctx context.Context, d SidechainDeposit
 	return nil
 }
 
+// ClearRegtestSidechainDeposits forgets the deposits of a regtest chain that was wiped.
+func (s *Service) ClearRegtestSidechainDeposits(ctx context.Context) error {
+	db := s.db()
+	if db == nil {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, `DELETE FROM sidechain_deposits WHERE network = 'regtest'`); err != nil {
+		return fmt.Errorf("clear regtest sidechain deposits: %w", err)
+	}
+	return nil
+}
+
 // SidechainDeposits lists the deposits made to a slot, newest first. An empty
 // walletID lists every wallet's.
 func (s *Service) SidechainDeposits(ctx context.Context, slot uint32, walletID string) ([]SidechainDeposit, error) {
