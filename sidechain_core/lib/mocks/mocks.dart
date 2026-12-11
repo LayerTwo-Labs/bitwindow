@@ -839,6 +839,7 @@ class MockTruthcoinRPC extends TruthcoinRPC {
   Future<String> voteSubmit({
     required List<Map<String, dynamic>> votes,
     int? feeRate,
+    String? voter,
   }) {
     return Future.value('vote_submit_1234');
   }
@@ -861,7 +862,7 @@ class MockTruthcoinRPC extends TruthcoinRPC {
   @override
   Future<String> votecoinTransfer({
     required String dest,
-    required double amount,
+    required int amount,
     int? feeRate,
     String? memo,
   }) {
@@ -869,19 +870,103 @@ class MockTruthcoinRPC extends TruthcoinRPC {
   }
 
   @override
-  Future<double> votecoinBalance(String address) {
+  Future<int> votecoinBalance(String address) {
     return Future.value(0);
   }
 
   @override
   Future<String> transferVotecoin({
     required String dest,
-    required double amount,
+    required int amount,
     int? feeRate,
     String? memo,
+    String? sender,
   }) {
     return Future.value('transfer_votecoin_1234');
   }
+
+  @override
+  Future<String> importPrivateKey(String privateKeyHex) => Future.value('imported_address_1234');
+
+  @override
+  Future<List<Map<String, dynamic>>> voterAddresses() => Future.value([]);
+
+  @override
+  Future<String> voteReveal({required int votingPeriod, int? feeRate, String? voter}) =>
+      Future.value('vote_reveal_1234');
+
+  @override
+  Future<String> marketSendShares({
+    required String marketId,
+    required int outcomeIndex,
+    required int shares,
+    required String sender,
+    required String dest,
+    int? feeRate,
+  }) => Future.value('send_shares_1234');
+
+  @override
+  Future<Map<String, dynamic>> channelListMine() => Future.value({'channels': [], 'pending_opens': []});
+
+  @override
+  Future<Map<String, dynamic>> channelOpen({
+    required String marketId,
+    required List<String> parties,
+    required List<Map<String, dynamic>> opening,
+    required int window,
+    int? feeRate,
+  }) => Future.value({'channel_id': 'channel_1234', 'transaction': {}, 'txid': 'channel_open_1234'});
+
+  @override
+  Future<dynamic> channelSignActor({
+    required Map<String, dynamic> transaction,
+    required String party,
+    required Map<String, dynamic> balance,
+  }) => Future.value({});
+
+  @override
+  Future<String> channelSendOpen({required String channelId, required dynamic actorProof}) =>
+      Future.value('channel_open_1234');
+
+  @override
+  Future<void> channelForget(String channelId) => Future.value();
+
+  @override
+  Future<List<dynamic>> channelExport() => Future.value([]);
+
+  @override
+  Future<int> channelImport(List<dynamic> records) => Future.value(records.length);
+
+  @override
+  Future<Map<String, dynamic>> channelPropose({
+    required String channelId,
+    required String party,
+    required Map<String, dynamic> trade,
+  }) => Future.value({'update': {}, 'lock_in': {}});
+
+  @override
+  Future<Map<String, dynamic>> channelSign({required Map<String, dynamic> state, required String signer}) =>
+      Future.value({'state': state, 'authorization': {}});
+
+  @override
+  Future<bool> channelStore(Map<String, dynamic> signedState) => Future.value(false);
+
+  @override
+  Future<String> channelClose({
+    required String channelId,
+    required String closer,
+    Map<String, dynamic>? state,
+    bool accept = false,
+    int? feeRate,
+  }) => Future.value('channel_close_1234');
+
+  @override
+  Future<String> channelPunish({
+    required String channelId,
+    Map<String, dynamic>? first,
+    required Map<String, dynamic> second,
+    int? feeRate,
+  }) => Future.value('channel_punish_1234');
 
   // Crypto utilities
   @override
