@@ -69,16 +69,18 @@ func (h *Handler) GetNewAddress(ctx context.Context, req *pb.GetNewAddressReques
 }
 
 func (h *Handler) Withdraw(ctx context.Context, req *pb.WithdrawRequest) (*pb.WithdrawResponse, error) {
-	txid, err := h.proxy.Withdraw(ctx, req.Address, req.AmountSats, req.SideFeeSats, req.MainFeeSats)
-	if err != nil {
+	var txid string
+	params := []any{req.Address, req.AmountSats, req.SideFeeSats, req.MainFeeSats}
+	if err := h.proxy.Client.Call(ctx, "create_withdrawal", params, &txid); err != nil {
 		return nil, err
 	}
 	return &pb.WithdrawResponse{Txid: txid}, nil
 }
 
 func (h *Handler) Transfer(ctx context.Context, req *pb.TransferRequest) (*pb.TransferResponse, error) {
-	txid, err := h.proxy.Transfer(ctx, req.Address, req.AmountSats, req.FeeSats)
-	if err != nil {
+	var txid string
+	params := []any{req.Address, req.AmountSats, req.FeeSats}
+	if err := h.proxy.Client.Call(ctx, "create_transfer", params, &txid); err != nil {
 		return nil, err
 	}
 	return &pb.TransferResponse{Txid: txid}, nil

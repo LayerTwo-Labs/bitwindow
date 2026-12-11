@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:logger/logger.dart';
+import 'package:sidechain_core/gen/cusf/mainchain/v1/block_producer.connect.client.dart';
 import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as explorer_pb;
 import 'package:sidechain_core/gen/notification/v1/notification.pb.dart';
 import 'package:sidechain_core/sidechain_core.dart';
@@ -111,6 +112,8 @@ class MockEnforcerRPC extends EnforcerRPC {
   ValidatorServiceClient get validator => throw UnimplementedError();
   @override
   MiningServiceClient get mining => throw UnimplementedError();
+  @override
+  BlockProducerServiceClient get blockProducer => throw UnimplementedError();
 
   @override
   Future<BlockchainInfo> getBlockchainInfo() {
