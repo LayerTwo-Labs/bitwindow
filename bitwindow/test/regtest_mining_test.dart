@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:bitwindow/pages/accounts/accounts_page.dart';
+import 'package:bitwindow/widgets/accounts_status_balance.dart';
 import 'package:bitwindow/pages/mining/regtest_mining_tab.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
 import 'package:fake_async/fake_async.dart';
@@ -26,10 +26,15 @@ class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
 class _Mines {
   final List<(String, int)> calls = [];
   Completer<void>? hold;
+  int failures = 0;
 
   Future<void> call(String address, int blocks) async {
     calls.add((address, blocks));
     await hold?.future;
+    if (failures > 0) {
+      failures--;
+      throw Exception('http2: timeout awaiting response headers');
+    }
   }
 }
 
@@ -115,7 +120,7 @@ void main() {
     });
   });
 
-  test('bootstrap mines up to coinbase maturity once, in one call', () async {
+  test('bootstrap mines up to coinbase maturity once, in chunks', () async {
     final enforcer = _register(connected: false);
     final mines = _Mines();
     final miner = _miner(mines, height: 3)..start();
@@ -128,7 +133,28 @@ void main() {
     enforcer.setConnected(true);
     await pumpEventQueue();
 
-    expect(mines.calls, [('bcrt1qme', RegtestMiningProvider.coinbaseMaturity - 3)]);
+    expect(mines.calls, [
+      for (final n in [20, 20, 20, 20, 18]) ('bcrt1qme', n),
+    ]);
+    miner.dispose();
+  });
+
+  test('a failed bootstrap chunk stops, and the next trigger tries again', () async {
+    final enforcer = _register(connected: false);
+    final mines = _Mines()..failures = 1;
+    final miner = _miner(mines, height: 90)..start();
+
+    enforcer.setConnected(true);
+    await pumpEventQueue();
+    expect(mines.calls, [('bcrt1qme', 11)]);
+    expect(miner.error, contains('timeout'));
+
+    enforcer.setConnected(false);
+    enforcer.setConnected(true);
+    await pumpEventQueue();
+
+    expect(mines.calls, [('bcrt1qme', 11), ('bcrt1qme', 11)]);
+    expect(miner.error, isNull);
     miner.dispose();
   });
 
