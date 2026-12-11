@@ -1241,6 +1241,7 @@ func statusToProto(s orchestrator.BinaryStatus) *pb.BinaryStatusMsg {
 		Error:                   s.Error,
 		Connected:               s.Connected,
 		StartupError:            s.StartupError,
+		Unavailable:             s.Unavailable,
 		ConnectionError:         s.ConnectionError,
 		Stopping:                s.Stopping,
 		Initializing:            s.Initializing,

@@ -640,6 +640,7 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
     $core.String? loadedWalletId,
     $core.bool? hasExternalWallet,
     $core.String? sha256,
+    $core.String? unavailable,
   }) {
     final result = BinaryStatusMsg._();
     if (name != null) result.name = name;
@@ -672,6 +673,7 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
     if (loadedWalletId != null) result.loadedWalletId = loadedWalletId;
     if (hasExternalWallet != null) result.hasExternalWallet = hasExternalWallet;
     if (sha256 != null) result.sha256 = sha256;
+    if (unavailable != null) result.unavailable = unavailable;
     return result;
   }
 
@@ -716,6 +718,7 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
     ..aOS(29, _omitFieldNames ? '' : 'loadedWalletId')
     ..aOB(30, _omitFieldNames ? '' : 'hasExternalWallet')
     ..aOS(31, _omitFieldNames ? '' : 'sha256')
+    ..aOS(32, _omitFieldNames ? '' : 'unavailable')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1016,6 +1019,17 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
   $core.bool hasSha256() => $_has(29);
   @$pb.TagNumber(31)
   void clearSha256() => $_clearField(31);
+
+  /// Why the build on disk cannot run on the network the node runs. Empty when
+  /// it can, or when the build does not list its networks.
+  @$pb.TagNumber(32)
+  $core.String get unavailable => $_getSZ(30);
+  @$pb.TagNumber(32)
+  set unavailable($core.String value) => $_setString(30, value);
+  @$pb.TagNumber(32)
+  $core.bool hasUnavailable() => $_has(30);
+  @$pb.TagNumber(32)
+  void clearUnavailable() => $_clearField(32);
 }
 
 class StartupLogEntryMsg extends $pb.GeneratedMessage {

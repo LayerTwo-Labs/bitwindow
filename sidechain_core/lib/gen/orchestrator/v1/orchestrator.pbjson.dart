@@ -316,6 +316,7 @@ const BinaryStatusMsg$json = {
     {'1': 'loaded_wallet_id', '3': 29, '4': 1, '5': 9, '10': 'loadedWalletId'},
     {'1': 'has_external_wallet', '3': 30, '4': 1, '5': 8, '10': 'hasExternalWallet'},
     {'1': 'sha256', '3': 31, '4': 1, '5': 9, '10': 'sha256'},
+    {'1': 'unavailable', '3': 32, '4': 1, '5': 9, '10': 'unavailable'},
   ],
   '9': [
     {'1': 28, '2': 29},
@@ -344,7 +345,8 @@ final $typed_data.Uint8List binaryStatusMsgDescriptor =
         'aXgYGiABKANSF2Rvd25sb2FkZWRUaW1lc3RhbXBVbml4Eh8KC3dpbmRvd19vcGVuGBsgASgIUg'
         'p3aW5kb3dPcGVuEigKEGxvYWRlZF93YWxsZXRfaWQYHSABKAlSDmxvYWRlZFdhbGxldElkEi4K'
         'E2hhc19leHRlcm5hbF93YWxsZXQYHiABKAhSEWhhc0V4dGVybmFsV2FsbGV0EhYKBnNoYTI1Nh'
-        'gfIAEoCVIGc2hhMjU2SgQIHBAdUhNzZXJ2ZXNfbGlnaHRfd2FsbGV0');
+        'gfIAEoCVIGc2hhMjU2EiAKC3VuYXZhaWxhYmxlGCAgASgJUgt1bmF2YWlsYWJsZUoECBwQHVIT'
+        'c2VydmVzX2xpZ2h0X3dhbGxldA==');
 
 @$core.Deprecated('Use startupLogEntryMsgDescriptor instead')
 const StartupLogEntryMsg$json = {
