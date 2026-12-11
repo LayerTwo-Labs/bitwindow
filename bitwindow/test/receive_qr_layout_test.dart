@@ -296,31 +296,67 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  WalletData publicSeedWallet({required String name}) => WalletData(
+    version: 1,
+    master: MasterWallet(mnemonic: regtestWalletMnemonic, seedHex: '', masterKey: '', chainCode: ''),
+    l1: L1Wallet(mnemonic: ''),
+    sidechains: const [],
+    id: 'wallet-1',
+    name: name,
+    gradient: WalletGradient.fromWalletId('wallet-1'),
+    createdAt: DateTime(2026),
+    walletType: BinaryType.BINARY_TYPE_ENFORCER,
+  );
+
+  Finder regtestWarning() => find.descendant(of: find.byType(RegtestWalletWarning), matching: find.byType(SailInfoBox));
+
   testWidgets('the phone layout warns about the regtest wallet on mainnet', (tester) async {
     SailStyleValues.phoneLayoutOverride = true;
     addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
     await _pumpReceiveTab(
       tester,
       conf: _FakeConf()..changeNetwork(BitcoinNetwork.BITCOIN_NETWORK_MAINNET, 'mainnet'),
-      activeWallet: WalletData(
-        version: 1,
-        master: MasterWallet(mnemonic: '', seedHex: '', masterKey: '', chainCode: ''),
-        l1: L1Wallet(mnemonic: ''),
-        sidechains: const [],
-        id: 'wallet-1',
-        name: regtestWalletName,
-        gradient: WalletGradient.fromWalletId('wallet-1'),
-        createdAt: DateTime(2026),
-        walletType: BinaryType.BINARY_TYPE_ENFORCER,
-      ),
+      activeWallet: publicSeedWallet(name: regtestWalletName),
     );
     await tester.usePhoneSize();
     await tester.pump();
 
-    final warning = find.descendant(of: find.byType(RegtestWalletWarning), matching: find.byType(SailInfoBox));
-    expect(warning, findsOneWidget);
-    expect(tester.getBottomLeft(warning).dy, lessThanOrEqualTo(tester.getTopLeft(_addressCard()).dy));
+    expect(regtestWarning(), findsOneWidget);
+    expect(tester.getBottomLeft(regtestWarning()).dy, lessThanOrEqualTo(tester.getTopLeft(_addressCard()).dy));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a renamed regtest wallet still warns on mainnet', (tester) async {
+    await _pumpReceiveTab(
+      tester,
+      conf: _FakeConf()..changeNetwork(BitcoinNetwork.BITCOIN_NETWORK_MAINNET, 'mainnet'),
+      activeWallet: publicSeedWallet(name: 'My Savings'),
+    );
+    await tester.pump();
+
+    expect(regtestWarning(), findsOneWidget);
+  });
+
+  testWidgets('a wallet named Regtest Wallet with its own seed does not warn', (tester) async {
+    final wallet = publicSeedWallet(name: regtestWalletName);
+    await _pumpReceiveTab(
+      tester,
+      conf: _FakeConf()..changeNetwork(BitcoinNetwork.BITCOIN_NETWORK_MAINNET, 'mainnet'),
+      activeWallet: WalletData(
+        version: wallet.version,
+        master: MasterWallet(mnemonic: 'abandon abandon abandon', seedHex: '', masterKey: '', chainCode: ''),
+        l1: wallet.l1,
+        sidechains: wallet.sidechains,
+        id: wallet.id,
+        name: wallet.name,
+        gradient: wallet.gradient,
+        createdAt: wallet.createdAt,
+        walletType: wallet.walletType,
+      ),
+    );
+    await tester.pump();
+
+    expect(regtestWarning(), findsNothing);
   });
 
   testWidgets('the phone card gives a new address', (tester) async {
