@@ -147,11 +147,13 @@ enum SailSVGAsset {
   settings,
   share,
   shield,
+  play,
   shuffle,
   snowflake,
   spade,
   split,
   square,
+  stop,
   star,
   tabSettings,
   telegram,
@@ -507,6 +509,8 @@ extension AsAssetPath on SailSVGAsset {
         return 'assets/icons/export.svg';
       case SailSVGAsset.shield:
         return 'assets/icons/shield.svg';
+      case SailSVGAsset.play:
+        return 'assets/icons/play.svg';
       case SailSVGAsset.shuffle:
         return 'assets/icons/shuffle.svg';
       case SailSVGAsset.snowflake:
@@ -517,6 +521,8 @@ extension AsAssetPath on SailSVGAsset {
         return 'assets/icons/arrows-split.svg';
       case SailSVGAsset.square:
         return 'assets/icons/square.svg';
+      case SailSVGAsset.stop:
+        return 'assets/icons/stop.svg';
       case SailSVGAsset.star:
         return 'assets/icons/star.svg';
       case SailSVGAsset.tabSettings:

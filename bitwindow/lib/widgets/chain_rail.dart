@@ -214,6 +214,9 @@ class _RailBody extends StatelessWidget {
       selected: selected == module.chain.registryKey,
       muted: muted,
       tone: muted ? null : chainRailTone(chainEntry(module).state),
+      action: muted
+          ? null
+          : ChainRunButton(module: module, running: chainEntry(module).state == ChainEntryState.running),
       onTap: () => onSelect(module.chain.registryKey),
     );
 
@@ -298,6 +301,65 @@ SailSVGAsset chainRailIcon(BinaryType type) => switch (type) {
   _ => SailSVGAsset.layers,
 };
 
+/// Starts a stopped chain in the background, or stops a running chain.
+class ChainRunButton extends StatefulWidget {
+  final SidechainModule module;
+  final bool running;
+
+  const ChainRunButton({super.key, required this.module, required this.running});
+
+  @override
+  State<ChainRunButton> createState() => _ChainRunButtonState();
+}
+
+class _ChainRunButtonState extends State<ChainRunButton> {
+  bool _busy = false;
+
+  Future<void> _press() async {
+    final binaries = GetIt.I.get<BinaryProvider>();
+    final binary = binaries.binaries.firstWhereOrNull((b) => b.type == widget.module.chain.type) ?? widget.module.chain;
+    setState(() => _busy = true);
+    try {
+      if (widget.running) {
+        await binaries.stop(binary);
+      } else {
+        await binaries.start(binary, background: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    return SailTooltip(
+      message: widget.running ? 'Stop' : 'Start',
+      child: InkWell(
+        key: ValueKey('chain_rail_run_${widget.module.chain.registryKey}'),
+        onTap: _busy ? null : _press,
+        mouseCursor: _busy ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        borderRadius: theme.chrome.radiusSmall,
+        child: SizedBox.square(
+          dimension: 22,
+          child: Center(
+            child: Opacity(
+              opacity: _busy ? 0.4 : 1,
+              child: SailSVG.icon(
+                widget.running ? SailSVGAsset.stop : SailSVGAsset.play,
+                width: 12,
+                height: 12,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The colour of the status dot of a chain in the rail.
 SailStatusTone chainRailTone(ChainEntryState state) => switch (state) {
   ChainEntryState.running => SailStatusTone.success,
@@ -317,6 +379,9 @@ class ChainRailRow extends StatelessWidget {
 
   /// Null shows no status dot.
   final SailStatusTone? tone;
+
+  /// A small button left of the status dot, shown while the rail is open.
+  final Widget? action;
   final VoidCallback onTap;
 
   const ChainRailRow({
@@ -327,6 +392,7 @@ class ChainRailRow extends StatelessWidget {
     required this.selected,
     this.muted = false,
     this.tone,
+    this.action,
     required this.onTap,
   });
 
@@ -363,7 +429,7 @@ class ChainRailRow extends StatelessWidget {
                   left: 37,
                   top: 0,
                   bottom: 0,
-                  width: 150,
+                  width: action == null ? 150 : 128,
                   child: AnimatedOpacity(
                     opacity: open ? 1 : 0,
                     duration: _slide,
@@ -373,6 +439,15 @@ class ChainRailRow extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (action case final action?)
+                  Positioned(
+                    right: 24,
+                    top: 7,
+                    child: IgnorePointer(
+                      ignoring: !open,
+                      child: AnimatedOpacity(opacity: open ? 1 : 0, duration: _slide, child: action),
+                    ),
+                  ),
                 if (tone != null) ...[
                   Positioned(
                     right: 10,
