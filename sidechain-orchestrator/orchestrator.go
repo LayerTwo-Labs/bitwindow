@@ -217,6 +217,8 @@ type Orchestrator struct {
 	clients    *lease.Lease
 	exit       func(code int)
 	log        zerolog.Logger
+	startedAt  time.Time
+	bitwindowd bitwindowdSighting
 
 	// Dart: RPCConnection instances — one per binary, for persistent health monitoring
 	monitors   map[string]*ConnectionMonitor
@@ -412,6 +414,7 @@ func New(dataDir, network, bitwindowDir string, configs []BinaryConfig, log zero
 		monitors:     make(map[string]*ConnectionMonitor),
 		log:          log.With().Str("component", "orchestrator").Logger(),
 		exit:         os.Exit,
+		startedAt:    time.Now(),
 	}
 
 	// Every managed binary lands in the one log file a user sends, beside the
@@ -870,6 +873,10 @@ func (o *Orchestrator) status(name string, opts DownloadOptions, dialPort bool) 
 		status.Running = true
 		status.Pid = proc.Pid
 		status.Uptime = time.Since(proc.Started)
+	} else if pid, started, ok := o.hostDaemon(config.Name); ok {
+		status.Running = true
+		status.Pid = pid
+		status.Uptime = time.Since(started)
 	}
 
 	if config.ChainLayer == 2 {
