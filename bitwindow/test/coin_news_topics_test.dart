@@ -1,4 +1,6 @@
+import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/widgets/coinnews_window.dart';
+import 'package:bitwindow/widgets/drivechain_activity.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/widgets/chain_activity.dart';
@@ -163,7 +165,7 @@ void main() {
     });
 
     for (final (style, covered) in [
-      (SailThemeStyle.bitwindowV2, ['latest_transactions', 'latest_blocks']),
+      (SailThemeStyle.bitwindowV2, ['latest_transactions', 'latest_blocks', 'fireplace_stats', 'drivechain_activity']),
       (SailThemeStyle.classic, <String>[]),
     ]) {
       testWidgets('the full Coin News in ${style.name} leaves out $covered', (tester) async {
@@ -183,12 +185,25 @@ void main() {
       });
     }
 
+    testWidgets('modern puts the dashboard stats above the news and Drivechain Activity below it', (tester) async {
+      await pumpNews(tester, SailThemeStyle.bitwindowV2);
+
+      final stats = tester.getTopLeft(find.byType(FireplaceStats)).dy;
+      final news = tester.getTopLeft(find.byType(FeeCoinNewsTopicsView)).dy;
+      final activity = tester.getTopLeft(find.byType(DrivechainActivityCard)).dy;
+      expect(stats, lessThan(news));
+      expect(news, lessThan(activity));
+      expect(find.text('Drivechain Activity'), findsOneWidget);
+    });
+
     testWidgets('classic keeps the two topic cards and no chain activity', (tester) async {
       await pumpNews(tester, SailThemeStyle.classic);
 
       expect(find.byType(FeeCoinNewsLargeView), findsOneWidget);
       expect(find.byType(FeeCoinNewsTopicsView), findsNothing);
       expect(find.text('Latest Chain Activity'), findsNothing);
+      expect(find.byType(FireplaceStats), findsNothing);
+      expect(find.byType(DrivechainActivityCard), findsNothing);
     });
   });
 }

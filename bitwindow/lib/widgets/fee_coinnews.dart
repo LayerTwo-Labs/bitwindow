@@ -6,6 +6,7 @@ import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/widgets/chain_activity.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
+import 'package:bitwindow/widgets/drivechain_activity.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -319,8 +320,8 @@ class FeeCoinNewsLargeViewModel extends BaseViewModel {
   }
 }
 
-/// The full Coin News widget: two topic cards in the classic look, and the stories of
-/// Your Topics next to Latest Chain Activity in the modern look.
+/// The full Coin News widget: two topic cards in the classic look. In the modern look: the dashboard stats,
+/// the stories of Your Topics next to Latest Chain Activity, and Drivechain Activity.
 class FeeCoinNewsFull extends StatelessWidget {
   const FeeCoinNewsFull({super.key});
 
@@ -332,9 +333,21 @@ class FeeCoinNewsFull extends StatelessWidget {
         builder: (context, model, child) => const FeeCoinNewsLargeView(),
       );
     }
-    return ViewModelBuilder<FeeCoinNewsTopicsViewModel>.reactive(
-      viewModelBuilder: () => FeeCoinNewsTopicsViewModel(),
-      builder: (context, model, child) => const FeeCoinNewsTopicsView(),
+    final column = SailColumn(
+      spacing: SailStyleValues.padding12,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const FireplaceStats(),
+        ViewModelBuilder<FeeCoinNewsTopicsViewModel>.reactive(
+          viewModelBuilder: () => FeeCoinNewsTopicsViewModel(),
+          builder: (context, model, child) => const FeeCoinNewsTopicsView(),
+        ),
+        const DrivechainActivityCard(),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.hasBoundedHeight ? SingleChildScrollView(child: column) : column,
     );
   }
 }
@@ -342,7 +355,7 @@ class FeeCoinNewsFull extends StatelessWidget {
 /// The homepage widgets that the full Coin News widget shows inside it in the modern look.
 List<String> coinNewsCovers(BuildContext context, WidgetSize size) =>
     size == WidgetSize.full && !SailTheme.of(context).chrome.folderTabs
-    ? const ['latest_transactions', 'latest_blocks']
+    ? const ['latest_transactions', 'latest_blocks', 'fireplace_stats', 'drivechain_activity']
     : const [];
 
 /// The modern full Coin News widget: the stories of the selected topics, with a topic in each row,
