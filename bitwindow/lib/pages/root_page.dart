@@ -27,6 +27,7 @@ import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/pages/wallet/bitcoin_uri_dialog.dart';
 import 'package:bitwindow/providers/ecash_migration_provider.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
+import 'package:bitwindow/widgets/bar_price.dart';
 import 'package:bitwindow/widgets/last_block_age.dart';
 import 'package:bitwindow/widgets/new_block_button.dart';
 import 'package:bitwindow/widgets/peer_count.dart';
@@ -1339,6 +1340,7 @@ class _StatusBarState extends State<StatusBar> {
         mainchainInfo: true,
         balanceEndWidgets: const [GetCoinsButton()],
         endWidgets: [
+          const BarPrice(),
           // Electrum wallets run no local bitcoind, so block height and peer
           // counts don't apply — only show them when a Bitcoin Core backend runs.
           if (NodeModeProvider.runsLocalBackends) ...[

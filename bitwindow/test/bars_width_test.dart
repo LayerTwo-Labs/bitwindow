@@ -125,6 +125,9 @@ class _Price extends ChangeNotifier implements PriceProvider {
   double toUsd(double amount) => amount * 100000;
 
   @override
+  double? get usdPrice => 100000;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
@@ -224,7 +227,13 @@ void main() {
 
   Finder sailTooltip(String message) => find.byWidgetPredicate((w) => w is SailTooltip && w.message == message);
 
-  Future<void> pumpBars(WidgetTester tester, double width, {List<TopNavRoute>? tabs, bool phone = false}) async {
+  Future<void> pumpBars(
+    WidgetTester tester,
+    double width, {
+    List<TopNavRoute>? tabs,
+    bool phone = false,
+    SailThemeStyle style = SailThemeStyle.classic,
+  }) async {
     final shown = tabs ?? _navs;
     SailStyleValues.phoneLayoutOverride = phone;
     addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
@@ -287,7 +296,7 @@ void main() {
     );
     await tester.pumpWidget(
       SailTheme(
-        data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter),
+        data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, style),
         child: MaterialApp.router(routerConfig: router.config()),
       ),
     );
@@ -367,6 +376,23 @@ void main() {
     expect(find.byTooltip('All binaries connected'), findsOneWidget);
     expect(find.byTooltip('Maturing balance'), findsOneWidget);
     expect(find.byTooltip('Confirmed balance (\$10 000 000)'), findsOneWidget);
+    expect(tester.getTopRight(find.byType(ResetButton)).dx, lessThanOrEqualTo(1024));
+  });
+
+  testWidgets('the Modern status bar fits the price in a 1024 px window with every balance', (tester) async {
+    final lastBlockAt = Timestamp.fromDateTime(DateTime.now().subtract(const Duration(minutes: 59)));
+    sync.mainchainSyncInfo = SyncInfo(progressCurrent: 102, progressGoal: 102, lastBlockAt: lastBlockAt);
+    sync.enforcerSyncInfo = SyncInfo(progressCurrent: 102, progressGoal: 102, lastBlockAt: lastBlockAt);
+    sync.bitwindowdSyncInfo = SyncInfo(progressCurrent: 102, progressGoal: 102, lastBlockAt: lastBlockAt);
+    final balance = GetIt.I.get<BalanceProvider>() as _Balance;
+    balance.balance = 100;
+    balance.maturingBalance = 4950;
+    balance.pendingBalance = 12.3456789;
+
+    await pumpBars(tester, 1024, style: SailThemeStyle.bitwindowV2);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(r'BTC $100 000'), findsOneWidget);
     expect(tester.getTopRight(find.byType(ResetButton)).dx, lessThanOrEqualTo(1024));
   });
 
