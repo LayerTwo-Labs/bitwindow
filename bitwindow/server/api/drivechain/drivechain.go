@@ -52,12 +52,14 @@ func New(
 	blockProducer *service.Service[validatorrpc.BlockProducerServiceClient],
 	walletEngine *engines.WalletEngine,
 	bundleMaxAge uint32,
+	blockBids blockBidsReader,
 ) *Server {
 	s := &Server{
 		enforcer:         enforcer,
 		blockProducer:    blockProducer,
 		walletEngine:     walletEngine,
 		bundleMaxAge:     bundleMaxAge,
+		blockBids:        blockBids,
 		withdrawalCaches: make(map[uint32]*withdrawalCache),
 	}
 	return s
@@ -69,6 +71,7 @@ type Server struct {
 	walletEngine  *engines.WalletEngine
 	// bundleMaxAge is the number of blocks a withdrawal bundle has for its votes.
 	bundleMaxAge uint32
+	blockBids    blockBidsReader
 
 	// Cache for withdrawal bundles per sidechain ID
 	withdrawalCacheMu sync.RWMutex

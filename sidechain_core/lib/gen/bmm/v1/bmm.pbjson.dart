@@ -345,6 +345,48 @@ const ListBidsResponse$json = {
 final $typed_data.Uint8List listBidsResponseDescriptor =
     $convert.base64Decode('ChBMaXN0Qmlkc1Jlc3BvbnNlEh8KBGJpZHMYASADKAsyCy5ibW0udjEuQmlkUgRiaWRz');
 
+@$core.Deprecated('Use listBlockBidsRequestDescriptor instead')
+const ListBlockBidsRequest$json = {
+  '1': 'ListBlockBidsRequest',
+  '2': [
+    {'1': 'block_hash', '3': 1, '4': 1, '5': 9, '10': 'blockHash'},
+  ],
+};
+
+/// Descriptor for `ListBlockBidsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listBlockBidsRequestDescriptor =
+    $convert.base64Decode('ChRMaXN0QmxvY2tCaWRzUmVxdWVzdBIdCgpibG9ja19oYXNoGAEgASgJUglibG9ja0hhc2g=');
+
+@$core.Deprecated('Use listBlockBidsResponseDescriptor instead')
+const ListBlockBidsResponse$json = {
+  '1': 'ListBlockBidsResponse',
+  '2': [
+    {'1': 'bids', '3': 1, '4': 3, '5': 11, '6': '.bmm.v1.BlockBid', '10': 'bids'},
+  ],
+};
+
+/// Descriptor for `ListBlockBidsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listBlockBidsResponseDescriptor =
+    $convert.base64Decode('ChVMaXN0QmxvY2tCaWRzUmVzcG9uc2USJAoEYmlkcxgBIAMoCzIQLmJtbS52MS5CbG9ja0JpZF'
+        'IEYmlkcw==');
+
+@$core.Deprecated('Use blockBidDescriptor instead')
+const BlockBid$json = {
+  '1': 'BlockBid',
+  '2': [
+    {'1': 'slot', '3': 1, '4': 1, '5': 13, '10': 'slot'},
+    {'1': 'critical_hash', '3': 2, '4': 1, '5': 9, '10': 'criticalHash'},
+    {'1': 'txid', '3': 3, '4': 1, '5': 9, '10': 'txid'},
+    {'1': 'bid_sats', '3': 4, '4': 1, '5': 3, '10': 'bidSats'},
+  ],
+};
+
+/// Descriptor for `BlockBid`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List blockBidDescriptor =
+    $convert.base64Decode('CghCbG9ja0JpZBISCgRzbG90GAEgASgNUgRzbG90EiMKDWNyaXRpY2FsX2hhc2gYAiABKAlSDG'
+        'NyaXRpY2FsSGFzaBISCgR0eGlkGAMgASgJUgR0eGlkEhkKCGJpZF9zYXRzGAQgASgDUgdiaWRT'
+        'YXRz');
+
 @$core.Deprecated('Use prepareBMMRequestDescriptor instead')
 const PrepareBMMRequest$json = {
   '1': 'PrepareBMMRequest',
@@ -414,6 +456,7 @@ const $core.Map<$core.String, $core.dynamic> BMMServiceBase$json = {
     {'1': 'ConnectBid', '2': '.bmm.v1.ConnectBidRequest', '3': '.bmm.v1.ConnectBidResponse'},
     {'1': 'CancelBid', '2': '.bmm.v1.CancelBidRequest', '3': '.bmm.v1.CancelBidResponse'},
     {'1': 'ListBids', '2': '.bmm.v1.ListBidsRequest', '3': '.bmm.v1.ListBidsResponse'},
+    {'1': 'ListBlockBids', '2': '.bmm.v1.ListBlockBidsRequest', '3': '.bmm.v1.ListBlockBidsResponse'},
     {'1': 'PrepareBMM', '2': '.bmm.v1.PrepareBMMRequest', '3': '.bmm.v1.PrepareBMMResponse'},
   ],
 };
@@ -440,6 +483,9 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> BMMService
   '.bmm.v1.CancelBidResponse': CancelBidResponse$json,
   '.bmm.v1.ListBidsRequest': ListBidsRequest$json,
   '.bmm.v1.ListBidsResponse': ListBidsResponse$json,
+  '.bmm.v1.ListBlockBidsRequest': ListBlockBidsRequest$json,
+  '.bmm.v1.ListBlockBidsResponse': ListBlockBidsResponse$json,
+  '.bmm.v1.BlockBid': BlockBid$json,
   '.bmm.v1.PrepareBMMRequest': PrepareBMMRequest$json,
   '.bmm.v1.PrepareBMMTarget': PrepareBMMTarget$json,
   '.bmm.v1.PrepareBMMResponse': PrepareBMMResponse$json,
@@ -458,5 +504,7 @@ final $typed_data.Uint8List bMMServiceDescriptor =
         'USQwoKQ29ubmVjdEJpZBIZLmJtbS52MS5Db25uZWN0QmlkUmVxdWVzdBoaLmJtbS52MS5Db25u'
         'ZWN0QmlkUmVzcG9uc2USQAoJQ2FuY2VsQmlkEhguYm1tLnYxLkNhbmNlbEJpZFJlcXVlc3QaGS'
         '5ibW0udjEuQ2FuY2VsQmlkUmVzcG9uc2USPQoITGlzdEJpZHMSFy5ibW0udjEuTGlzdEJpZHNS'
-        'ZXF1ZXN0GhguYm1tLnYxLkxpc3RCaWRzUmVzcG9uc2USQwoKUHJlcGFyZUJNTRIZLmJtbS52MS'
-        '5QcmVwYXJlQk1NUmVxdWVzdBoaLmJtbS52MS5QcmVwYXJlQk1NUmVzcG9uc2U=');
+        'ZXF1ZXN0GhguYm1tLnYxLkxpc3RCaWRzUmVzcG9uc2USTAoNTGlzdEJsb2NrQmlkcxIcLmJtbS'
+        '52MS5MaXN0QmxvY2tCaWRzUmVxdWVzdBodLmJtbS52MS5MaXN0QmxvY2tCaWRzUmVzcG9uc2US'
+        'QwoKUHJlcGFyZUJNTRIZLmJtbS52MS5QcmVwYXJlQk1NUmVxdWVzdBoaLmJtbS52MS5QcmVwYX'
+        'JlQk1NUmVzcG9uc2U=');

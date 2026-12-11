@@ -5,28 +5,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
+import 'mocks/api_mock.dart';
 import 'test_utils.dart';
 
-DrivechainEvent _event(DrivechainEventKind kind, {int slot = 9, int height = 974512, int amount = 0}) =>
-    DrivechainEvent(
-      kind: kind,
-      slot: slot,
-      sidechainName: slot == 9 ? 'Thunder' : 'BitNames',
-      blockHeight: height,
-      blockHash: 'hash$height',
-      blockTime: Int64(1_765_460_000),
-      amountSatoshi: Int64(amount),
-      m6id: kind.name.contains('WITHDRAWAL') ? '2f9c0000000000000000000000000000a41e' : '',
-      acks: 1412,
-      ackThreshold: 13150,
-      payoutCount: 6,
-      bmmCommitment: kind == DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK ? '4c1e00000000009a07' : '',
-      title: 'Photon',
-    );
+DrivechainEvent _event(
+  DrivechainEventKind kind, {
+  int slot = 9,
+  int height = 974512,
+  int amount = 0,
+  int? bmmFee,
+}) => DrivechainEvent(
+  kind: kind,
+  slot: slot,
+  sidechainName: slot == 9 ? 'Thunder' : 'BitNames',
+  blockHeight: height,
+  blockHash: 'hash$height',
+  blockTime: Int64(1_765_460_000),
+  amountSatoshi: Int64(amount),
+  m6id: kind.name.contains('WITHDRAWAL') ? '2f9c0000000000000000000000000000a41e' : '',
+  acks: 1412,
+  ackThreshold: 13150,
+  payoutCount: 6,
+  bmmCommitment: kind == DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK ? '4c1e00000000009a07' : '',
+  title: 'Photon',
+  bmmFeeSats: bmmFee == null ? null : Int64(bmmFee),
+);
 
 final _events = [
   _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT, amount: 50_000_000),
-  _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK, height: 974510),
+  _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK, height: 974510, bmmFee: 2012),
   _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE, slot: 2, height: 974509),
   _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID, height: 974507, amount: 210_000_000),
   _event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL, slot: 14, height: 974500),
@@ -145,5 +152,46 @@ void main() {
     final deposit = formatter.formatSats(50_000_000);
     expect(drivechainEventDetail(_events[0], formatter), deposit);
     expect(drivechainEventDetail(_events[3], formatter), startsWith(formatter.formatSats(210_000_000)));
+  });
+
+  test('the detail line of a BMM block gives its fee only when the fee is known', () {
+    final formatter = GetIt.I.get<FormatterProvider>();
+    expect(drivechainEventDetail(_events[1], formatter), 'h* 4c1e…9a07 · fee ${formatter.formatSats(2012)}');
+    expect(
+      drivechainEventDetail(_event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK), formatter),
+      'h* 4c1e…9a07',
+    );
+    expect(
+      drivechainBmmFee(_event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK, bmmFee: 0), formatter),
+      isNotNull,
+    );
+  });
+
+  testWidgets('the BMM tab and the side panel show the fee of a BMM block', (tester) async {
+    await pumpCard(tester);
+    final fee = GetIt.I.get<FormatterProvider>().formatSats(2012);
+
+    await tester.tap(find.text('BMM'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fee'), findsOneWidget);
+    expect(find.text(fee), findsOneWidget);
+
+    await tester.tap(find.text(fee));
+    await tester.pumpAndSettle();
+    final panel = find.byKey(const Key('drivechain_event_panel'));
+    expect(find.descendant(of: panel, matching: find.text('Fee')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text(fee)), findsOneWidget);
+  });
+
+  test('a failed fee read keeps the events and shows the cause', () async {
+    final drivechain = GetIt.I.get<BitwindowRPC>().drivechain as MockDrivechainAPI;
+    drivechain.activity = ListDrivechainActivityResponse(events: _events, bmmFeeError: 'index down');
+    final model = DrivechainActivityViewModel();
+    addTearDown(model.dispose);
+
+    await model.fetch();
+
+    expect(model.events, hasLength(_events.length));
+    expect(model.readError, 'Could not read the BMM fees: index down');
   });
 }

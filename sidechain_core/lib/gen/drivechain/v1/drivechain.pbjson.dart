@@ -266,6 +266,10 @@ const DrivechainEvent$json = {
     {'1': 'bmm_commitment', '3': 15, '4': 1, '5': 9, '10': 'bmmCommitment'},
     {'1': 'title', '3': 16, '4': 1, '5': 9, '10': 'title'},
     {'1': 'age', '3': 17, '4': 1, '5': 13, '10': 'age'},
+    {'1': 'bmm_fee_sats', '3': 18, '4': 1, '5': 3, '9': 0, '10': 'bmmFeeSats', '17': true},
+  ],
+  '8': [
+    {'1': '_bmm_fee_sats'},
   ],
 };
 
@@ -280,7 +284,8 @@ final $typed_data.Uint8List drivechainEventDescriptor =
         'ZBISCgRhY2tzGAsgASgNUgRhY2tzEiMKDWFja190aHJlc2hvbGQYDCABKA1SDGFja1RocmVzaG'
         '9sZBIhCgxwYXlvdXRfY291bnQYDSABKA1SC3BheW91dENvdW50Eh8KC2Jsb2Nrc19sZWZ0GA4g'
         'ASgNUgpibG9ja3NMZWZ0EiUKDmJtbV9jb21taXRtZW50GA8gASgJUg1ibW1Db21taXRtZW50Eh'
-        'QKBXRpdGxlGBAgASgJUgV0aXRsZRIQCgNhZ2UYESABKA1SA2FnZQ==');
+        'QKBXRpdGxlGBAgASgJUgV0aXRsZRIQCgNhZ2UYESABKA1SA2FnZRIlCgxibW1fZmVlX3NhdHMY'
+        'EiABKANIAFIKYm1tRmVlU2F0c4gBAUIPCg1fYm1tX2ZlZV9zYXRz');
 
 @$core.Deprecated('Use listDrivechainActivityResponseDescriptor instead')
 const ListDrivechainActivityResponse$json = {
@@ -288,6 +293,7 @@ const ListDrivechainActivityResponse$json = {
   '2': [
     {'1': 'events', '3': 1, '4': 3, '5': 11, '6': '.drivechain.v1.DrivechainEvent', '10': 'events'},
     {'1': 'tip_height', '3': 2, '4': 1, '5': 13, '10': 'tipHeight'},
+    {'1': 'bmm_fee_error', '3': 3, '4': 1, '5': 9, '10': 'bmmFeeError'},
   ],
 };
 
@@ -295,7 +301,7 @@ const ListDrivechainActivityResponse$json = {
 final $typed_data.Uint8List listDrivechainActivityResponseDescriptor =
     $convert.base64Decode('Ch5MaXN0RHJpdmVjaGFpbkFjdGl2aXR5UmVzcG9uc2USNgoGZXZlbnRzGAEgAygLMh4uZHJpdm'
         'VjaGFpbi52MS5Ecml2ZWNoYWluRXZlbnRSBmV2ZW50cxIdCgp0aXBfaGVpZ2h0GAIgASgNUgl0'
-        'aXBIZWlnaHQ=');
+        'aXBIZWlnaHQSIgoNYm1tX2ZlZV9lcnJvchgDIAEoCVILYm1tRmVlRXJyb3I=');
 
 const $core.Map<$core.String, $core.dynamic> DrivechainServiceBase$json = {
   '1': 'DrivechainService',

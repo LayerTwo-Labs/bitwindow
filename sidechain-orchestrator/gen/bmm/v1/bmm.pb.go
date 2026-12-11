@@ -1346,6 +1346,165 @@ func (x *ListBidsResponse) GetBids() []*Bid {
 	return nil
 }
 
+type ListBlockBidsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BlockHash     string                 `protobuf:"bytes,1,opt,name=block_hash,json=blockHash,proto3" json:"block_hash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBlockBidsRequest) Reset() {
+	*x = ListBlockBidsRequest{}
+	mi := &file_bmm_v1_bmm_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBlockBidsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBlockBidsRequest) ProtoMessage() {}
+
+func (x *ListBlockBidsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bmm_v1_bmm_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBlockBidsRequest.ProtoReflect.Descriptor instead.
+func (*ListBlockBidsRequest) Descriptor() ([]byte, []int) {
+	return file_bmm_v1_bmm_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListBlockBidsRequest) GetBlockHash() string {
+	if x != nil {
+		return x.BlockHash
+	}
+	return ""
+}
+
+type ListBlockBidsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Bids          []*BlockBid            `protobuf:"bytes,1,rep,name=bids,proto3" json:"bids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBlockBidsResponse) Reset() {
+	*x = ListBlockBidsResponse{}
+	mi := &file_bmm_v1_bmm_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBlockBidsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBlockBidsResponse) ProtoMessage() {}
+
+func (x *ListBlockBidsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bmm_v1_bmm_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBlockBidsResponse.ProtoReflect.Descriptor instead.
+func (*ListBlockBidsResponse) Descriptor() ([]byte, []int) {
+	return file_bmm_v1_bmm_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListBlockBidsResponse) GetBids() []*BlockBid {
+	if x != nil {
+		return x.Bids
+	}
+	return nil
+}
+
+// BlockBid is one M8 that a mainchain block holds.
+type BlockBid struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Slot  uint32                 `protobuf:"varint,1,opt,name=slot,proto3" json:"slot,omitempty"`
+	// Sidechain block hash the bid commits to.
+	CriticalHash string `protobuf:"bytes,2,opt,name=critical_hash,json=criticalHash,proto3" json:"critical_hash,omitempty"`
+	Txid         string `protobuf:"bytes,3,opt,name=txid,proto3" json:"txid,omitempty"`
+	// Fee the M8 paid the miner.
+	BidSats       int64 `protobuf:"varint,4,opt,name=bid_sats,json=bidSats,proto3" json:"bid_sats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BlockBid) Reset() {
+	*x = BlockBid{}
+	mi := &file_bmm_v1_bmm_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BlockBid) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BlockBid) ProtoMessage() {}
+
+func (x *BlockBid) ProtoReflect() protoreflect.Message {
+	mi := &file_bmm_v1_bmm_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BlockBid.ProtoReflect.Descriptor instead.
+func (*BlockBid) Descriptor() ([]byte, []int) {
+	return file_bmm_v1_bmm_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *BlockBid) GetSlot() uint32 {
+	if x != nil {
+		return x.Slot
+	}
+	return 0
+}
+
+func (x *BlockBid) GetCriticalHash() string {
+	if x != nil {
+		return x.CriticalHash
+	}
+	return ""
+}
+
+func (x *BlockBid) GetTxid() string {
+	if x != nil {
+		return x.Txid
+	}
+	return ""
+}
+
+func (x *BlockBid) GetBidSats() int64 {
+	if x != nil {
+		return x.BidSats
+	}
+	return 0
+}
+
 type PrepareBMMRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The sidechains that bid now. Each one needs a coin of its own.
@@ -1356,7 +1515,7 @@ type PrepareBMMRequest struct {
 
 func (x *PrepareBMMRequest) Reset() {
 	*x = PrepareBMMRequest{}
-	mi := &file_bmm_v1_bmm_proto_msgTypes[20]
+	mi := &file_bmm_v1_bmm_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1368,7 +1527,7 @@ func (x *PrepareBMMRequest) String() string {
 func (*PrepareBMMRequest) ProtoMessage() {}
 
 func (x *PrepareBMMRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bmm_v1_bmm_proto_msgTypes[20]
+	mi := &file_bmm_v1_bmm_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1381,7 +1540,7 @@ func (x *PrepareBMMRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareBMMRequest.ProtoReflect.Descriptor instead.
 func (*PrepareBMMRequest) Descriptor() ([]byte, []int) {
-	return file_bmm_v1_bmm_proto_rawDescGZIP(), []int{20}
+	return file_bmm_v1_bmm_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *PrepareBMMRequest) GetTargets() []*PrepareBMMTarget {
@@ -1404,7 +1563,7 @@ type PrepareBMMTarget struct {
 
 func (x *PrepareBMMTarget) Reset() {
 	*x = PrepareBMMTarget{}
-	mi := &file_bmm_v1_bmm_proto_msgTypes[21]
+	mi := &file_bmm_v1_bmm_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1416,7 +1575,7 @@ func (x *PrepareBMMTarget) String() string {
 func (*PrepareBMMTarget) ProtoMessage() {}
 
 func (x *PrepareBMMTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_bmm_v1_bmm_proto_msgTypes[21]
+	mi := &file_bmm_v1_bmm_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1429,7 +1588,7 @@ func (x *PrepareBMMTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareBMMTarget.ProtoReflect.Descriptor instead.
 func (*PrepareBMMTarget) Descriptor() ([]byte, []int) {
-	return file_bmm_v1_bmm_proto_rawDescGZIP(), []int{21}
+	return file_bmm_v1_bmm_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *PrepareBMMTarget) GetWalletId() string {
@@ -1456,7 +1615,7 @@ type PrepareBMMResponse struct {
 
 func (x *PrepareBMMResponse) Reset() {
 	*x = PrepareBMMResponse{}
-	mi := &file_bmm_v1_bmm_proto_msgTypes[22]
+	mi := &file_bmm_v1_bmm_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1468,7 +1627,7 @@ func (x *PrepareBMMResponse) String() string {
 func (*PrepareBMMResponse) ProtoMessage() {}
 
 func (x *PrepareBMMResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bmm_v1_bmm_proto_msgTypes[22]
+	mi := &file_bmm_v1_bmm_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1481,7 +1640,7 @@ func (x *PrepareBMMResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareBMMResponse.ProtoReflect.Descriptor instead.
 func (*PrepareBMMResponse) Descriptor() ([]byte, []int) {
-	return file_bmm_v1_bmm_proto_rawDescGZIP(), []int{22}
+	return file_bmm_v1_bmm_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *PrepareBMMResponse) GetWallets() []*PrepareBMMWallet {
@@ -1506,7 +1665,7 @@ type PrepareBMMWallet struct {
 
 func (x *PrepareBMMWallet) Reset() {
 	*x = PrepareBMMWallet{}
-	mi := &file_bmm_v1_bmm_proto_msgTypes[23]
+	mi := &file_bmm_v1_bmm_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1518,7 +1677,7 @@ func (x *PrepareBMMWallet) String() string {
 func (*PrepareBMMWallet) ProtoMessage() {}
 
 func (x *PrepareBMMWallet) ProtoReflect() protoreflect.Message {
-	mi := &file_bmm_v1_bmm_proto_msgTypes[23]
+	mi := &file_bmm_v1_bmm_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1531,7 +1690,7 @@ func (x *PrepareBMMWallet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareBMMWallet.ProtoReflect.Descriptor instead.
 func (*PrepareBMMWallet) Descriptor() ([]byte, []int) {
-	return file_bmm_v1_bmm_proto_rawDescGZIP(), []int{23}
+	return file_bmm_v1_bmm_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *PrepareBMMWallet) GetWalletId() string {
@@ -1664,7 +1823,17 @@ const file_bmm_v1_bmm_proto_rawDesc = "" +
 	"\tsidechain\x18\x01 \x01(\x0e2\x1b.orchestrator.v1.BinaryTypeR\tsidechain\x12$\n" +
 	"\x0eprev_main_hash\x18\x02 \x01(\tR\fprevMainHash\"3\n" +
 	"\x10ListBidsResponse\x12\x1f\n" +
-	"\x04bids\x18\x01 \x03(\v2\v.bmm.v1.BidR\x04bids\"G\n" +
+	"\x04bids\x18\x01 \x03(\v2\v.bmm.v1.BidR\x04bids\"5\n" +
+	"\x14ListBlockBidsRequest\x12\x1d\n" +
+	"\n" +
+	"block_hash\x18\x01 \x01(\tR\tblockHash\"=\n" +
+	"\x15ListBlockBidsResponse\x12$\n" +
+	"\x04bids\x18\x01 \x03(\v2\x10.bmm.v1.BlockBidR\x04bids\"r\n" +
+	"\bBlockBid\x12\x12\n" +
+	"\x04slot\x18\x01 \x01(\rR\x04slot\x12#\n" +
+	"\rcritical_hash\x18\x02 \x01(\tR\fcriticalHash\x12\x12\n" +
+	"\x04txid\x18\x03 \x01(\tR\x04txid\x12\x19\n" +
+	"\bbid_sats\x18\x04 \x01(\x03R\abidSats\"G\n" +
 	"\x11PrepareBMMRequest\x122\n" +
 	"\atargets\x18\x01 \x03(\v2\x18.bmm.v1.PrepareBMMTargetR\atargets\"Q\n" +
 	"\x10PrepareBMMTarget\x12\x1b\n" +
@@ -1678,7 +1847,7 @@ const file_bmm_v1_bmm_proto_rawDesc = "" +
 	"\fusable_coins\x18\x02 \x01(\x05R\vusableCoins\x12!\n" +
 	"\fwanted_coins\x18\x03 \x01(\x05R\vwantedCoins\x12\x1d\n" +
 	"\n" +
-	"split_txid\x18\x04 \x01(\tR\tsplitTxid2\x90\x05\n" +
+	"split_txid\x18\x04 \x01(\tR\tsplitTxid2\xde\x05\n" +
 	"\n" +
 	"BMMService\x124\n" +
 	"\x05Start\x12\x14.bmm.v1.StartRequest\x1a\x15.bmm.v1.StartResponse\x121\n" +
@@ -1690,7 +1859,8 @@ const file_bmm_v1_bmm_proto_rawDesc = "" +
 	"\n" +
 	"ConnectBid\x12\x19.bmm.v1.ConnectBidRequest\x1a\x1a.bmm.v1.ConnectBidResponse\x12@\n" +
 	"\tCancelBid\x12\x18.bmm.v1.CancelBidRequest\x1a\x19.bmm.v1.CancelBidResponse\x12=\n" +
-	"\bListBids\x12\x17.bmm.v1.ListBidsRequest\x1a\x18.bmm.v1.ListBidsResponse\x12C\n" +
+	"\bListBids\x12\x17.bmm.v1.ListBidsRequest\x1a\x18.bmm.v1.ListBidsResponse\x12L\n" +
+	"\rListBlockBids\x12\x1c.bmm.v1.ListBlockBidsRequest\x1a\x1d.bmm.v1.ListBlockBidsResponse\x12C\n" +
 	"\n" +
 	"PrepareBMM\x12\x19.bmm.v1.PrepareBMMRequest\x1a\x1a.bmm.v1.PrepareBMMResponseB\x9a\x01\n" +
 	"\n" +
@@ -1708,76 +1878,82 @@ func file_bmm_v1_bmm_proto_rawDescGZIP() []byte {
 	return file_bmm_v1_bmm_proto_rawDescData
 }
 
-var file_bmm_v1_bmm_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_bmm_v1_bmm_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_bmm_v1_bmm_proto_goTypes = []any{
-	(*StartRequest)(nil),         // 0: bmm.v1.StartRequest
-	(*StartResponse)(nil),        // 1: bmm.v1.StartResponse
-	(*StopRequest)(nil),          // 2: bmm.v1.StopRequest
-	(*StopResponse)(nil),         // 3: bmm.v1.StopResponse
-	(*ClearHistoryRequest)(nil),  // 4: bmm.v1.ClearHistoryRequest
-	(*ClearHistoryResponse)(nil), // 5: bmm.v1.ClearHistoryResponse
-	(*WatchRequest)(nil),         // 6: bmm.v1.WatchRequest
-	(*WatchResponse)(nil),        // 7: bmm.v1.WatchResponse
-	(*Round)(nil),                // 8: bmm.v1.Round
-	(*Bid)(nil),                  // 9: bmm.v1.Bid
-	(*GetRoundBidsRequest)(nil),  // 10: bmm.v1.GetRoundBidsRequest
-	(*GetRoundBidsResponse)(nil), // 11: bmm.v1.GetRoundBidsResponse
-	(*CreateBidRequest)(nil),     // 12: bmm.v1.CreateBidRequest
-	(*CancelBidRequest)(nil),     // 13: bmm.v1.CancelBidRequest
-	(*CancelBidResponse)(nil),    // 14: bmm.v1.CancelBidResponse
-	(*CreateBidResponse)(nil),    // 15: bmm.v1.CreateBidResponse
-	(*ConnectBidRequest)(nil),    // 16: bmm.v1.ConnectBidRequest
-	(*ConnectBidResponse)(nil),   // 17: bmm.v1.ConnectBidResponse
-	(*ListBidsRequest)(nil),      // 18: bmm.v1.ListBidsRequest
-	(*ListBidsResponse)(nil),     // 19: bmm.v1.ListBidsResponse
-	(*PrepareBMMRequest)(nil),    // 20: bmm.v1.PrepareBMMRequest
-	(*PrepareBMMTarget)(nil),     // 21: bmm.v1.PrepareBMMTarget
-	(*PrepareBMMResponse)(nil),   // 22: bmm.v1.PrepareBMMResponse
-	(*PrepareBMMWallet)(nil),     // 23: bmm.v1.PrepareBMMWallet
-	(v1.BinaryType)(0),           // 24: orchestrator.v1.BinaryType
+	(*StartRequest)(nil),          // 0: bmm.v1.StartRequest
+	(*StartResponse)(nil),         // 1: bmm.v1.StartResponse
+	(*StopRequest)(nil),           // 2: bmm.v1.StopRequest
+	(*StopResponse)(nil),          // 3: bmm.v1.StopResponse
+	(*ClearHistoryRequest)(nil),   // 4: bmm.v1.ClearHistoryRequest
+	(*ClearHistoryResponse)(nil),  // 5: bmm.v1.ClearHistoryResponse
+	(*WatchRequest)(nil),          // 6: bmm.v1.WatchRequest
+	(*WatchResponse)(nil),         // 7: bmm.v1.WatchResponse
+	(*Round)(nil),                 // 8: bmm.v1.Round
+	(*Bid)(nil),                   // 9: bmm.v1.Bid
+	(*GetRoundBidsRequest)(nil),   // 10: bmm.v1.GetRoundBidsRequest
+	(*GetRoundBidsResponse)(nil),  // 11: bmm.v1.GetRoundBidsResponse
+	(*CreateBidRequest)(nil),      // 12: bmm.v1.CreateBidRequest
+	(*CancelBidRequest)(nil),      // 13: bmm.v1.CancelBidRequest
+	(*CancelBidResponse)(nil),     // 14: bmm.v1.CancelBidResponse
+	(*CreateBidResponse)(nil),     // 15: bmm.v1.CreateBidResponse
+	(*ConnectBidRequest)(nil),     // 16: bmm.v1.ConnectBidRequest
+	(*ConnectBidResponse)(nil),    // 17: bmm.v1.ConnectBidResponse
+	(*ListBidsRequest)(nil),       // 18: bmm.v1.ListBidsRequest
+	(*ListBidsResponse)(nil),      // 19: bmm.v1.ListBidsResponse
+	(*ListBlockBidsRequest)(nil),  // 20: bmm.v1.ListBlockBidsRequest
+	(*ListBlockBidsResponse)(nil), // 21: bmm.v1.ListBlockBidsResponse
+	(*BlockBid)(nil),              // 22: bmm.v1.BlockBid
+	(*PrepareBMMRequest)(nil),     // 23: bmm.v1.PrepareBMMRequest
+	(*PrepareBMMTarget)(nil),      // 24: bmm.v1.PrepareBMMTarget
+	(*PrepareBMMResponse)(nil),    // 25: bmm.v1.PrepareBMMResponse
+	(*PrepareBMMWallet)(nil),      // 26: bmm.v1.PrepareBMMWallet
+	(v1.BinaryType)(0),            // 27: orchestrator.v1.BinaryType
 }
 var file_bmm_v1_bmm_proto_depIdxs = []int32{
-	24, // 0: bmm.v1.StartRequest.sidechain:type_name -> orchestrator.v1.BinaryType
-	24, // 1: bmm.v1.StopRequest.sidechain:type_name -> orchestrator.v1.BinaryType
-	24, // 2: bmm.v1.ClearHistoryRequest.sidechain:type_name -> orchestrator.v1.BinaryType
-	24, // 3: bmm.v1.WatchRequest.sidechain:type_name -> orchestrator.v1.BinaryType
+	27, // 0: bmm.v1.StartRequest.sidechain:type_name -> orchestrator.v1.BinaryType
+	27, // 1: bmm.v1.StopRequest.sidechain:type_name -> orchestrator.v1.BinaryType
+	27, // 2: bmm.v1.ClearHistoryRequest.sidechain:type_name -> orchestrator.v1.BinaryType
+	27, // 3: bmm.v1.WatchRequest.sidechain:type_name -> orchestrator.v1.BinaryType
 	8,  // 4: bmm.v1.WatchResponse.current:type_name -> bmm.v1.Round
 	8,  // 5: bmm.v1.WatchResponse.history:type_name -> bmm.v1.Round
 	9,  // 6: bmm.v1.Round.our_bids:type_name -> bmm.v1.Bid
 	9,  // 7: bmm.v1.Round.other_bids:type_name -> bmm.v1.Bid
-	24, // 8: bmm.v1.GetRoundBidsRequest.sidechain:type_name -> orchestrator.v1.BinaryType
+	27, // 8: bmm.v1.GetRoundBidsRequest.sidechain:type_name -> orchestrator.v1.BinaryType
 	8,  // 9: bmm.v1.GetRoundBidsResponse.round:type_name -> bmm.v1.Round
-	24, // 10: bmm.v1.CreateBidRequest.sidechain:type_name -> orchestrator.v1.BinaryType
-	24, // 11: bmm.v1.ConnectBidRequest.sidechain:type_name -> orchestrator.v1.BinaryType
-	24, // 12: bmm.v1.ListBidsRequest.sidechain:type_name -> orchestrator.v1.BinaryType
+	27, // 10: bmm.v1.CreateBidRequest.sidechain:type_name -> orchestrator.v1.BinaryType
+	27, // 11: bmm.v1.ConnectBidRequest.sidechain:type_name -> orchestrator.v1.BinaryType
+	27, // 12: bmm.v1.ListBidsRequest.sidechain:type_name -> orchestrator.v1.BinaryType
 	9,  // 13: bmm.v1.ListBidsResponse.bids:type_name -> bmm.v1.Bid
-	21, // 14: bmm.v1.PrepareBMMRequest.targets:type_name -> bmm.v1.PrepareBMMTarget
-	23, // 15: bmm.v1.PrepareBMMResponse.wallets:type_name -> bmm.v1.PrepareBMMWallet
-	0,  // 16: bmm.v1.BMMService.Start:input_type -> bmm.v1.StartRequest
-	2,  // 17: bmm.v1.BMMService.Stop:input_type -> bmm.v1.StopRequest
-	4,  // 18: bmm.v1.BMMService.ClearHistory:input_type -> bmm.v1.ClearHistoryRequest
-	6,  // 19: bmm.v1.BMMService.Watch:input_type -> bmm.v1.WatchRequest
-	10, // 20: bmm.v1.BMMService.GetRoundBids:input_type -> bmm.v1.GetRoundBidsRequest
-	12, // 21: bmm.v1.BMMService.CreateBid:input_type -> bmm.v1.CreateBidRequest
-	16, // 22: bmm.v1.BMMService.ConnectBid:input_type -> bmm.v1.ConnectBidRequest
-	13, // 23: bmm.v1.BMMService.CancelBid:input_type -> bmm.v1.CancelBidRequest
-	18, // 24: bmm.v1.BMMService.ListBids:input_type -> bmm.v1.ListBidsRequest
-	20, // 25: bmm.v1.BMMService.PrepareBMM:input_type -> bmm.v1.PrepareBMMRequest
-	1,  // 26: bmm.v1.BMMService.Start:output_type -> bmm.v1.StartResponse
-	3,  // 27: bmm.v1.BMMService.Stop:output_type -> bmm.v1.StopResponse
-	5,  // 28: bmm.v1.BMMService.ClearHistory:output_type -> bmm.v1.ClearHistoryResponse
-	7,  // 29: bmm.v1.BMMService.Watch:output_type -> bmm.v1.WatchResponse
-	11, // 30: bmm.v1.BMMService.GetRoundBids:output_type -> bmm.v1.GetRoundBidsResponse
-	15, // 31: bmm.v1.BMMService.CreateBid:output_type -> bmm.v1.CreateBidResponse
-	17, // 32: bmm.v1.BMMService.ConnectBid:output_type -> bmm.v1.ConnectBidResponse
-	14, // 33: bmm.v1.BMMService.CancelBid:output_type -> bmm.v1.CancelBidResponse
-	19, // 34: bmm.v1.BMMService.ListBids:output_type -> bmm.v1.ListBidsResponse
-	22, // 35: bmm.v1.BMMService.PrepareBMM:output_type -> bmm.v1.PrepareBMMResponse
-	26, // [26:36] is the sub-list for method output_type
-	16, // [16:26] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	22, // 14: bmm.v1.ListBlockBidsResponse.bids:type_name -> bmm.v1.BlockBid
+	24, // 15: bmm.v1.PrepareBMMRequest.targets:type_name -> bmm.v1.PrepareBMMTarget
+	26, // 16: bmm.v1.PrepareBMMResponse.wallets:type_name -> bmm.v1.PrepareBMMWallet
+	0,  // 17: bmm.v1.BMMService.Start:input_type -> bmm.v1.StartRequest
+	2,  // 18: bmm.v1.BMMService.Stop:input_type -> bmm.v1.StopRequest
+	4,  // 19: bmm.v1.BMMService.ClearHistory:input_type -> bmm.v1.ClearHistoryRequest
+	6,  // 20: bmm.v1.BMMService.Watch:input_type -> bmm.v1.WatchRequest
+	10, // 21: bmm.v1.BMMService.GetRoundBids:input_type -> bmm.v1.GetRoundBidsRequest
+	12, // 22: bmm.v1.BMMService.CreateBid:input_type -> bmm.v1.CreateBidRequest
+	16, // 23: bmm.v1.BMMService.ConnectBid:input_type -> bmm.v1.ConnectBidRequest
+	13, // 24: bmm.v1.BMMService.CancelBid:input_type -> bmm.v1.CancelBidRequest
+	18, // 25: bmm.v1.BMMService.ListBids:input_type -> bmm.v1.ListBidsRequest
+	20, // 26: bmm.v1.BMMService.ListBlockBids:input_type -> bmm.v1.ListBlockBidsRequest
+	23, // 27: bmm.v1.BMMService.PrepareBMM:input_type -> bmm.v1.PrepareBMMRequest
+	1,  // 28: bmm.v1.BMMService.Start:output_type -> bmm.v1.StartResponse
+	3,  // 29: bmm.v1.BMMService.Stop:output_type -> bmm.v1.StopResponse
+	5,  // 30: bmm.v1.BMMService.ClearHistory:output_type -> bmm.v1.ClearHistoryResponse
+	7,  // 31: bmm.v1.BMMService.Watch:output_type -> bmm.v1.WatchResponse
+	11, // 32: bmm.v1.BMMService.GetRoundBids:output_type -> bmm.v1.GetRoundBidsResponse
+	15, // 33: bmm.v1.BMMService.CreateBid:output_type -> bmm.v1.CreateBidResponse
+	17, // 34: bmm.v1.BMMService.ConnectBid:output_type -> bmm.v1.ConnectBidResponse
+	14, // 35: bmm.v1.BMMService.CancelBid:output_type -> bmm.v1.CancelBidResponse
+	19, // 36: bmm.v1.BMMService.ListBids:output_type -> bmm.v1.ListBidsResponse
+	21, // 37: bmm.v1.BMMService.ListBlockBids:output_type -> bmm.v1.ListBlockBidsResponse
+	25, // 38: bmm.v1.BMMService.PrepareBMM:output_type -> bmm.v1.PrepareBMMResponse
+	28, // [28:39] is the sub-list for method output_type
+	17, // [17:28] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_bmm_v1_bmm_proto_init() }
@@ -1791,7 +1967,7 @@ func file_bmm_v1_bmm_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bmm_v1_bmm_proto_rawDesc), len(file_bmm_v1_bmm_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

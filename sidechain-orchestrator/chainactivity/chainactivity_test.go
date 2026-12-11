@@ -100,3 +100,53 @@ func TestFetchReportsAFailedAnswer(t *testing.T) {
 	_, err := Fetch(context.Background(), srv.Client(), srv.URL)
 	require.ErrorContains(t, err, "502")
 }
+
+func TestParseTxFee(t *testing.T) {
+	tests := []struct {
+		name    string
+		body    string
+		want    int64
+		wantErr bool
+	}{
+		{name: "the fee is in sats", body: `{"txid":"t1","fee":2012,"weight":760}`, want: 2012},
+		{name: "a zero fee is a fee", body: `{"txid":"t1","fee":0}`, want: 0},
+		{name: "a transaction with no fee is an error", body: `{"txid":"t1"}`, wantErr: true},
+		{name: "a body that is not JSON is an error", body: `not json`, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseTxFee([]byte(tt.body))
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestRawBlockAndTxFee(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/block/00ab/raw":
+			_, _ = w.Write([]byte{0x01, 0x02})
+		case "/tx/t1":
+			_, _ = w.Write([]byte(`{"txid":"t1","fee":564}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	raw, err := RawBlock(context.Background(), srv.Client(), srv.URL+"/", "00ab")
+	require.NoError(t, err)
+	require.Equal(t, []byte{0x01, 0x02}, raw)
+
+	fee, err := TxFee(context.Background(), srv.Client(), srv.URL, "t1")
+	require.NoError(t, err)
+	require.Equal(t, int64(564), fee)
+
+	_, err = TxFee(context.Background(), srv.Client(), srv.URL, "t2")
+	require.ErrorContains(t, err, "404")
+}

@@ -1,5 +1,5 @@
-// Package chainactivity reads the newest mainchain blocks and mempool
-// transactions from a hosted esplora index.
+// Package chainactivity reads mainchain blocks and transactions from a hosted
+// esplora index.
 package chainactivity
 
 import (
@@ -110,7 +110,7 @@ func ParseMempoolRecent(body []byte) ([]Transaction, error) {
 // Fetch reads the newest blocks and mempool transactions from the esplora at baseURL.
 func Fetch(ctx context.Context, client *http.Client, baseURL string) (Activity, error) {
 	base := strings.TrimRight(baseURL, "/")
-	blocksBody, err := get(ctx, client, base+"/blocks")
+	blocksBody, err := get(ctx, client, base+"/blocks", maxBodyBytes)
 	if err != nil {
 		return Activity{}, err
 	}
@@ -118,7 +118,7 @@ func Fetch(ctx context.Context, client *http.Client, baseURL string) (Activity, 
 	if err != nil {
 		return Activity{}, err
 	}
-	mempoolBody, err := get(ctx, client, base+"/mempool/recent")
+	mempoolBody, err := get(ctx, client, base+"/mempool/recent", maxBodyBytes)
 	if err != nil {
 		return Activity{}, err
 	}
@@ -129,7 +129,41 @@ func Fetch(ctx context.Context, client *http.Client, baseURL string) (Activity, 
 	return Activity{Blocks: blocks, Transactions: txs}, nil
 }
 
-func get(ctx context.Context, client *http.Client, url string) ([]byte, error) {
+const (
+	maxBodyBytes = 1 << 20
+	// maxBlockBytes is the largest block a weight of 4 000 000 permits.
+	maxBlockBytes = 4_000_000
+)
+
+// RawBlock reads the serialized block hash from the esplora at baseURL.
+func RawBlock(ctx context.Context, client *http.Client, baseURL, hash string) ([]byte, error) {
+	return get(ctx, client, strings.TrimRight(baseURL, "/")+"/block/"+hash+"/raw", maxBlockBytes)
+}
+
+// TxFee reads the fee in sats of the transaction txid from the esplora at baseURL.
+func TxFee(ctx context.Context, client *http.Client, baseURL, txid string) (int64, error) {
+	body, err := get(ctx, client, strings.TrimRight(baseURL, "/")+"/tx/"+txid, maxBodyBytes)
+	if err != nil {
+		return 0, err
+	}
+	return ParseTxFee(body)
+}
+
+// ParseTxFee reads the fee of an esplora /tx answer.
+func ParseTxFee(body []byte) (int64, error) {
+	var tx struct {
+		Fee *int64 `json:"fee"`
+	}
+	if err := json.Unmarshal(body, &tx); err != nil {
+		return 0, fmt.Errorf("decode the transaction: %w", err)
+	}
+	if tx.Fee == nil {
+		return 0, fmt.Errorf("the transaction has no fee")
+	}
+	return *tx.Fee, nil
+}
+
+func get(ctx context.Context, client *http.Client, url string, limit int64) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
@@ -142,5 +176,5 @@ func get(ctx context.Context, client *http.Client, url string) ([]byte, error) {
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s answered %s", url, resp.Status)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	return io.ReadAll(io.LimitReader(resp.Body, limit))
 }

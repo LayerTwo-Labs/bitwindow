@@ -447,9 +447,11 @@ class MockDrivechainAPI implements DrivechainAPI {
     return [];
   }
 
+  ListDrivechainActivityResponse activity = ListDrivechainActivityResponse();
+
   @override
   Future<ListDrivechainActivityResponse> listDrivechainActivity() {
-    return Future.value(ListDrivechainActivityResponse());
+    return Future.value(activity);
   }
 }
 

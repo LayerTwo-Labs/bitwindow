@@ -762,7 +762,7 @@ type DrivechainEvent struct {
 	BlockTime int64 `protobuf:"varint,6,opt,name=block_time,json=blockTime,proto3" json:"block_time,omitempty"`
 	// The deposit amount, or the total payout of a paid bundle. 0 when unknown.
 	AmountSatoshi int64 `protobuf:"varint,7,opt,name=amount_satoshi,json=amountSatoshi,proto3" json:"amount_satoshi,omitempty"`
-	// The deposit transaction, or the M6 transaction of a paid bundle.
+	// The deposit transaction, the M6 transaction of a paid bundle, or the M8 of a BMM block.
 	Txid string `protobuf:"bytes,8,opt,name=txid,proto3" json:"txid,omitempty"`
 	// The sidechain address of a deposit.
 	Address       string `protobuf:"bytes,9,opt,name=address,proto3" json:"address,omitempty"`
@@ -775,7 +775,9 @@ type DrivechainEvent struct {
 	// The title of a proposed sidechain.
 	Title string `protobuf:"bytes,16,opt,name=title,proto3" json:"title,omitempty"`
 	// Blocks since the proposal.
-	Age           uint32 `protobuf:"varint,17,opt,name=age,proto3" json:"age,omitempty"`
+	Age uint32 `protobuf:"varint,17,opt,name=age,proto3" json:"age,omitempty"`
+	// The fee the M8 of a BMM block paid the miner. Unset when unknown, 0 when the block holds no M8 for the sidechain.
+	BmmFeeSats    *int64 `protobuf:"varint,18,opt,name=bmm_fee_sats,json=bmmFeeSats,proto3,oneof" json:"bmm_fee_sats,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -929,11 +931,20 @@ func (x *DrivechainEvent) GetAge() uint32 {
 	return 0
 }
 
+func (x *DrivechainEvent) GetBmmFeeSats() int64 {
+	if x != nil && x.BmmFeeSats != nil {
+		return *x.BmmFeeSats
+	}
+	return 0
+}
+
 type ListDrivechainActivityResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Newest first.
-	Events        []*DrivechainEvent `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
-	TipHeight     uint32             `protobuf:"varint,2,opt,name=tip_height,json=tipHeight,proto3" json:"tip_height,omitempty"`
+	Events    []*DrivechainEvent `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	TipHeight uint32             `protobuf:"varint,2,opt,name=tip_height,json=tipHeight,proto3" json:"tip_height,omitempty"`
+	// Why the server could not read the BMM fees, or empty. The events are still complete.
+	BmmFeeError   string `protobuf:"bytes,3,opt,name=bmm_fee_error,json=bmmFeeError,proto3" json:"bmm_fee_error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -980,6 +991,13 @@ func (x *ListDrivechainActivityResponse) GetTipHeight() uint32 {
 		return x.TipHeight
 	}
 	return 0
+}
+
+func (x *ListDrivechainActivityResponse) GetBmmFeeError() string {
+	if x != nil {
+		return x.BmmFeeError
+	}
+	return ""
 }
 
 type ListSidechainsResponse_Sidechain struct {
@@ -1190,7 +1208,7 @@ const file_drivechain_v1_drivechain_proto_rawDesc = "" +
 	"blocksLeft\"T\n" +
 	"\x17ListWithdrawalsResponse\x129\n" +
 	"\abundles\x18\x01 \x03(\v2\x1f.drivechain.v1.WithdrawalBundleR\abundles\"\x1f\n" +
-	"\x1dListDrivechainActivityRequest\"\x9a\x04\n" +
+	"\x1dListDrivechainActivityRequest\"\xd2\x04\n" +
 	"\x0fDrivechainEvent\x126\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\".drivechain.v1.DrivechainEventKindR\x04kind\x12\x12\n" +
 	"\x04slot\x18\x02 \x01(\rR\x04slot\x12%\n" +
@@ -1212,11 +1230,15 @@ const file_drivechain_v1_drivechain_proto_rawDesc = "" +
 	"blocksLeft\x12%\n" +
 	"\x0ebmm_commitment\x18\x0f \x01(\tR\rbmmCommitment\x12\x14\n" +
 	"\x05title\x18\x10 \x01(\tR\x05title\x12\x10\n" +
-	"\x03age\x18\x11 \x01(\rR\x03age\"w\n" +
+	"\x03age\x18\x11 \x01(\rR\x03age\x12%\n" +
+	"\fbmm_fee_sats\x18\x12 \x01(\x03H\x00R\n" +
+	"bmmFeeSats\x88\x01\x01B\x0f\n" +
+	"\r_bmm_fee_sats\"\x9b\x01\n" +
 	"\x1eListDrivechainActivityResponse\x126\n" +
 	"\x06events\x18\x01 \x03(\v2\x1e.drivechain.v1.DrivechainEventR\x06events\x12\x1d\n" +
 	"\n" +
-	"tip_height\x18\x02 \x01(\rR\ttipHeight*\x93\x03\n" +
+	"tip_height\x18\x02 \x01(\rR\ttipHeight\x12\"\n" +
+	"\rbmm_fee_error\x18\x03 \x01(\tR\vbmmFeeError*\x93\x03\n" +
 	"\x13DrivechainEventKind\x12%\n" +
 	"!DRIVECHAIN_EVENT_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dDRIVECHAIN_EVENT_KIND_DEPOSIT\x10\x01\x12-\n" +
@@ -1294,6 +1316,7 @@ func file_drivechain_v1_drivechain_proto_init() {
 	if File_drivechain_v1_drivechain_proto != nil {
 		return
 	}
+	file_drivechain_v1_drivechain_proto_msgTypes[11].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

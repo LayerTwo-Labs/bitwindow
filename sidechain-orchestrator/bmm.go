@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/hex"
 	"fmt"
+
+	"github.com/btcsuite/btcd/wire"
 )
 
 var m8Tag = []byte{0x00, 0xBF, 0x00}
@@ -66,6 +68,33 @@ func ParseM8BmmRequestScript(script []byte) *BmmRequest {
 		CriticalHash: hex.EncodeToString(script[6 : 6+blockHashLen]),
 		PrevMainHash: hex.EncodeToString(prevMain),
 	}
+}
+
+// BlockBid is one M8 in a mainchain block.
+type BlockBid struct {
+	Txid    string
+	Request BmmRequest
+}
+
+// ParseBlockBids reads the M8 requests of a raw mainchain block. A valid M8
+// pays zero at output zero.
+func ParseBlockBids(raw []byte) ([]BlockBid, error) {
+	var block wire.MsgBlock
+	if err := block.Deserialize(bytes.NewReader(raw)); err != nil {
+		return nil, fmt.Errorf("parse block: %w", err)
+	}
+	var bids []BlockBid
+	for _, tx := range block.Transactions {
+		if len(tx.TxOut) == 0 || tx.TxOut[0].Value != 0 {
+			continue
+		}
+		request := ParseM8BmmRequestScript(tx.TxOut[0].PkScript)
+		if request == nil {
+			continue
+		}
+		bids = append(bids, BlockBid{Txid: tx.TxHash().String(), Request: *request})
+	}
+	return bids, nil
 }
 
 func decodeBlockHash(s string) ([]byte, error) {
