@@ -36,9 +36,9 @@ const (
 	// DrivechainServiceListWithdrawalsProcedure is the procedure name of the DrivechainService's
 	// ListWithdrawals RPC.
 	DrivechainServiceListWithdrawalsProcedure = "/drivechain.v1.DrivechainService/ListWithdrawals"
-	// DrivechainServiceListRecentActionsProcedure is the procedure name of the DrivechainService's
-	// ListRecentActions RPC.
-	DrivechainServiceListRecentActionsProcedure = "/drivechain.v1.DrivechainService/ListRecentActions"
+	// DrivechainServiceListDrivechainActivityProcedure is the procedure name of the DrivechainService's
+	// ListDrivechainActivity RPC.
+	DrivechainServiceListDrivechainActivityProcedure = "/drivechain.v1.DrivechainService/ListDrivechainActivity"
 )
 
 var (
@@ -70,11 +70,11 @@ var (
 			Procedure:  DrivechainServiceListWithdrawalsProcedure,
 		}
 	})
-	drivechainServiceListRecentActionsSpec = sync.OnceValue(func() connect.Spec {
+	drivechainServiceListDrivechainActivitySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_drivechain_v1_drivechain_proto.Services().ByName("DrivechainService").Methods().ByName("ListRecentActions"),
-			Procedure:  DrivechainServiceListRecentActionsProcedure,
+			Schema:     v1.File_drivechain_v1_drivechain_proto.Services().ByName("DrivechainService").Methods().ByName("ListDrivechainActivity"),
+			Procedure:  DrivechainServiceListDrivechainActivityProcedure,
 		}
 	})
 )
@@ -85,7 +85,7 @@ type DrivechainServiceClient interface {
 	ListSidechainProposals(context.Context, *v1.ListSidechainProposalsRequest) (*v1.ListSidechainProposalsResponse, error)
 	ProposeSidechain(context.Context, *v1.ProposeSidechainRequest) (*v1.ProposeSidechainResponse, error)
 	ListWithdrawals(context.Context, *v1.ListWithdrawalsRequest) (*v1.ListWithdrawalsResponse, error)
-	ListRecentActions(context.Context, *v1.ListRecentActionsRequest) (*v1.ListRecentActionsResponse, error)
+	ListDrivechainActivity(context.Context, *v1.ListDrivechainActivityRequest) (*v1.ListDrivechainActivityResponse, error)
 }
 
 // NewDrivechainServiceClient constructs a client for the drivechain.v1.DrivechainService service.
@@ -100,7 +100,7 @@ type DrivechainServiceHandler interface {
 	ListSidechainProposals(context.Context, *v1.ListSidechainProposalsRequest) (*v1.ListSidechainProposalsResponse, error)
 	ProposeSidechain(context.Context, *v1.ProposeSidechainRequest) (*v1.ProposeSidechainResponse, error)
 	ListWithdrawals(context.Context, *v1.ListWithdrawalsRequest) (*v1.ListWithdrawalsResponse, error)
-	ListRecentActions(context.Context, *v1.ListRecentActionsRequest) (*v1.ListRecentActionsResponse, error)
+	ListDrivechainActivity(context.Context, *v1.ListDrivechainActivityRequest) (*v1.ListDrivechainActivityResponse, error)
 }
 
 // RegisterDrivechainServiceHandler registers svc as the drivechain.v1.DrivechainService
@@ -112,7 +112,7 @@ func RegisterDrivechainServiceHandler(server *connect.Server, svc DrivechainServ
 		connect.Method{Spec: drivechainServiceListSidechainProposalsSpec(), Handler: adapter.listSidechainProposals},
 		connect.Method{Spec: drivechainServiceProposeSidechainSpec(), Handler: adapter.proposeSidechain},
 		connect.Method{Spec: drivechainServiceListWithdrawalsSpec(), Handler: adapter.listWithdrawals},
-		connect.Method{Spec: drivechainServiceListRecentActionsSpec(), Handler: adapter.listRecentActions},
+		connect.Method{Spec: drivechainServiceListDrivechainActivitySpec(), Handler: adapter.listDrivechainActivity},
 	)
 }
 
@@ -135,8 +135,8 @@ func (UnimplementedDrivechainServiceHandler) ListWithdrawals(context.Context, *v
 	return nil, connect.NewError(connect.CodeUnimplemented, "drivechain.v1.DrivechainService.ListWithdrawals is not implemented")
 }
 
-func (UnimplementedDrivechainServiceHandler) ListRecentActions(context.Context, *v1.ListRecentActionsRequest) (*v1.ListRecentActionsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "drivechain.v1.DrivechainService.ListRecentActions is not implemented")
+func (UnimplementedDrivechainServiceHandler) ListDrivechainActivity(context.Context, *v1.ListDrivechainActivityRequest) (*v1.ListDrivechainActivityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "drivechain.v1.DrivechainService.ListDrivechainActivity is not implemented")
 }
 
 type drivechainServiceClient struct {
@@ -175,9 +175,9 @@ func (c *drivechainServiceClient) ListWithdrawals(ctx context.Context, req *v1.L
 	return &res, nil
 }
 
-func (c *drivechainServiceClient) ListRecentActions(ctx context.Context, req *v1.ListRecentActionsRequest) (*v1.ListRecentActionsResponse, error) {
-	var res v1.ListRecentActionsResponse
-	if err := c.client.CallUnary(ctx, drivechainServiceListRecentActionsSpec(), req, &res); err != nil {
+func (c *drivechainServiceClient) ListDrivechainActivity(ctx context.Context, req *v1.ListDrivechainActivityRequest) (*v1.ListDrivechainActivityResponse, error) {
+	var res v1.ListDrivechainActivityResponse
+	if err := c.client.CallUnary(ctx, drivechainServiceListDrivechainActivitySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -233,12 +233,12 @@ func (h drivechainServiceHandler) listWithdrawals(ctx context.Context, _ connect
 	return stream.Send(res)
 }
 
-func (h drivechainServiceHandler) listRecentActions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.ListRecentActionsRequest
+func (h drivechainServiceHandler) listDrivechainActivity(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListDrivechainActivityRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.ListRecentActions(ctx, &req)
+	res, err := h.svc.ListDrivechainActivity(ctx, &req)
 	if err != nil {
 		return err
 	}

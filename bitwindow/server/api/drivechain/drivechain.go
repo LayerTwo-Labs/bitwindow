@@ -81,6 +81,8 @@ type Server struct {
 	// Cache for sidechain proposals
 	proposalsCacheMu sync.RWMutex
 	proposalsCache   *proposalsCache
+
+	activity activityCache
 }
 
 // chainTip gives the enforcer client and its chain tip. Errors keep the code of the enforcer.
@@ -593,12 +595,4 @@ func (s *Server) updateBundleAges(bundles []*pb.WithdrawalBundle, currentHeight 
 		result[i] = bundleCopy
 	}
 	return result
-}
-
-// ListRecentActions implements drivechainv1connect.DrivechainServiceHandler.
-func (s *Server) ListRecentActions(
-	ctx context.Context,
-	_ *pb.ListRecentActionsRequest,
-) (*pb.ListRecentActionsResponse, error) {
-	return &pb.ListRecentActionsResponse{}, nil
 }

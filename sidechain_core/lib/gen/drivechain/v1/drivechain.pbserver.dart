@@ -27,8 +27,8 @@ abstract class DrivechainServiceBase extends $pb.GeneratedService {
   $async.Future<$0.ProposeSidechainResponse> proposeSidechain(
       $pb.ServerContext ctx, $0.ProposeSidechainRequest request);
   $async.Future<$0.ListWithdrawalsResponse> listWithdrawals($pb.ServerContext ctx, $0.ListWithdrawalsRequest request);
-  $async.Future<$0.ListRecentActionsResponse> listRecentActions(
-      $pb.ServerContext ctx, $0.ListRecentActionsRequest request);
+  $async.Future<$0.ListDrivechainActivityResponse> listDrivechainActivity(
+      $pb.ServerContext ctx, $0.ListDrivechainActivityRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -40,8 +40,8 @@ abstract class DrivechainServiceBase extends $pb.GeneratedService {
         return $0.ProposeSidechainRequest();
       case 'ListWithdrawals':
         return $0.ListWithdrawalsRequest();
-      case 'ListRecentActions':
-        return $0.ListRecentActionsRequest();
+      case 'ListDrivechainActivity':
+        return $0.ListDrivechainActivityRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -58,8 +58,8 @@ abstract class DrivechainServiceBase extends $pb.GeneratedService {
         return proposeSidechain(ctx, request as $0.ProposeSidechainRequest);
       case 'ListWithdrawals':
         return listWithdrawals(ctx, request as $0.ListWithdrawalsRequest);
-      case 'ListRecentActions':
-        return listRecentActions(ctx, request as $0.ListRecentActionsRequest);
+      case 'ListDrivechainActivity':
+        return listDrivechainActivity(ctx, request as $0.ListDrivechainActivityRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

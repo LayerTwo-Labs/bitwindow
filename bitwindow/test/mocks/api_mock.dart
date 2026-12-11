@@ -448,8 +448,8 @@ class MockDrivechainAPI implements DrivechainAPI {
   }
 
   @override
-  Future<ListRecentActionsResponse> listRecentActions({int limit = 10}) {
-    return Future.value(ListRecentActionsResponse());
+  Future<ListDrivechainActivityResponse> listDrivechainActivity() {
+    return Future.value(ListDrivechainActivityResponse());
   }
 }
 
