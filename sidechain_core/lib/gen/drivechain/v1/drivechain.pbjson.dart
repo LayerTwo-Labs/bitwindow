@@ -120,6 +120,7 @@ const SidechainProposal$json = {
     {'1': 'proposal_age', '3': 6, '4': 1, '5': 13, '10': 'proposalAge'},
     {'1': 'title', '3': 7, '4': 1, '5': 9, '10': 'title'},
     {'1': 'description', '3': 8, '4': 1, '5': 9, '10': 'description'},
+    {'1': 'activation_threshold', '3': 9, '4': 1, '5': 13, '10': 'activationThreshold'},
   ],
 };
 
@@ -129,7 +130,8 @@ final $typed_data.Uint8List sidechainProposalDescriptor =
         'RhdGESGwoJZGF0YV9oYXNoGAMgASgJUghkYXRhSGFzaBIdCgp2b3RlX2NvdW50GAQgASgNUgl2'
         'b3RlQ291bnQSJwoPcHJvcG9zYWxfaGVpZ2h0GAUgASgNUg5wcm9wb3NhbEhlaWdodBIhCgxwcm'
         '9wb3NhbF9hZ2UYBiABKA1SC3Byb3Bvc2FsQWdlEhQKBXRpdGxlGAcgASgJUgV0aXRsZRIgCgtk'
-        'ZXNjcmlwdGlvbhgIIAEoCVILZGVzY3JpcHRpb24=');
+        'ZXNjcmlwdGlvbhgIIAEoCVILZGVzY3JpcHRpb24SMQoUYWN0aXZhdGlvbl90aHJlc2hvbGQYCS'
+        'ABKA1SE2FjdGl2YXRpb25UaHJlc2hvbGQ=');
 
 @$core.Deprecated('Use listSidechainProposalsResponseDescriptor instead')
 const ListSidechainProposalsResponse$json = {

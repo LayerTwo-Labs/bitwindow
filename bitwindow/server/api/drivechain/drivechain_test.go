@@ -282,6 +282,23 @@ func TestService_ListSidechainProposals(t *testing.T) {
 				},
 			}, nil)
 
+		mockValidator.EXPECT().
+			GetChainInfo(gomock.Any(), gomock.Any()).
+			Return(&mainchainv1.GetChainInfoResponse{
+				Bip300Constants: &mainchainv1.GetChainInfoResponse_Bip300Constants{
+					UsedSidechainSlotActivationThreshold:   13150,
+					UnusedSidechainSlotActivationThreshold: 2016,
+				},
+			}, nil)
+
+		mockValidator.EXPECT().
+			GetSidechains(gomock.Any(), gomock.Any()).
+			Return(&mainchainv1.GetSidechainsResponse{
+				Sidechains: []*mainchainv1.GetSidechainsResponse_SidechainInfo{
+					{SidechainNumber: wrapperspb.UInt32(9)},
+				},
+			}, nil)
+
 		cli := rpc.NewDrivechainServiceClient(apitests.RPC(t, db, apitests.WithValidator(mockValidator)))
 
 		resp, err := cli.ListSidechainProposals(t.Context(), &pb.ListSidechainProposalsRequest{})
@@ -292,6 +309,7 @@ func TestService_ListSidechainProposals(t *testing.T) {
 		assert.Equal(t, []byte{0xde, 0xad, 0xbe, 0xef}, resp.Proposals[0].Data)
 		assert.Equal(t, "CoinShift", resp.Proposals[0].Title)
 		assert.Equal(t, "Swap coins", resp.Proposals[0].Description)
+		assert.Equal(t, uint32(2016), resp.Proposals[0].ActivationThreshold)
 	})
 
 	t.Run("handles empty proposals", func(t *testing.T) {
@@ -317,6 +335,23 @@ func TestService_ListSidechainProposals(t *testing.T) {
 			GetSidechainProposals(gomock.Any(), gomock.Any()).
 			Return(&mainchainv1.GetSidechainProposalsResponse{
 				SidechainProposals: []*mainchainv1.GetSidechainProposalsResponse_SidechainProposal{},
+			}, nil)
+
+		mockValidator.EXPECT().
+			GetChainInfo(gomock.Any(), gomock.Any()).
+			Return(&mainchainv1.GetChainInfoResponse{
+				Bip300Constants: &mainchainv1.GetChainInfoResponse_Bip300Constants{
+					UsedSidechainSlotActivationThreshold:   13150,
+					UnusedSidechainSlotActivationThreshold: 2016,
+				},
+			}, nil)
+
+		mockValidator.EXPECT().
+			GetSidechains(gomock.Any(), gomock.Any()).
+			Return(&mainchainv1.GetSidechainsResponse{
+				Sidechains: []*mainchainv1.GetSidechainsResponse_SidechainInfo{
+					{SidechainNumber: wrapperspb.UInt32(9)},
+				},
 			}, nil)
 
 		cli := rpc.NewDrivechainServiceClient(apitests.RPC(t, db, apitests.WithValidator(mockValidator)))

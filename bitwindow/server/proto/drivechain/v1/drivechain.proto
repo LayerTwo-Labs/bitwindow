@@ -44,6 +44,8 @@ message SidechainProposal {
   uint32 proposal_age = 6;
   string title = 7;
   string description = 8;
+  // The ACKs that the proposal needs to activate.
+  uint32 activation_threshold = 9;
 }
 
 message ListSidechainProposalsResponse {

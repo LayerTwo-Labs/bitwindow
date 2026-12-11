@@ -134,6 +134,19 @@ func (s *Server) ListSidechainProposals(ctx context.Context, c *pb.ListSidechain
 		return nil, err
 	}
 
+	chainInfo, err := enforcer.GetChainInfo(ctx, &validatorpb.GetChainInfoRequest{})
+	if err != nil {
+		return nil, fmt.Errorf("enforcer/validator: get chain info: %w", err)
+	}
+	constants := chainInfo.GetBip300Constants()
+	active, err := enforcer.GetSidechains(ctx, &validatorpb.GetSidechainsRequest{})
+	if err != nil {
+		return nil, fmt.Errorf("enforcer/validator: get sidechains: %w", err)
+	}
+	activeSlots := lo.SliceToMap(active.GetSidechains(), func(sc *validatorpb.GetSidechainsResponse_SidechainInfo) (uint32, bool) {
+		return sc.GetSidechainNumber().GetValue(), true
+	})
+
 	proposals := make([]*pb.SidechainProposal, 0, len(sidechainProposals.SidechainProposals))
 	for _, proposal := range sidechainProposals.SidechainProposals {
 		data, err := hex.DecodeString(proposal.Description.Hex.Value)
@@ -149,6 +162,9 @@ func (s *Server) ListSidechainProposals(ctx context.Context, c *pb.ListSidechain
 			ProposalAge:    proposal.ProposalAge.Value,
 			Title:          proposal.GetDeclaration().GetV0().GetTitle().GetValue(),
 			Description:    proposal.GetDeclaration().GetV0().GetDescription().GetValue(),
+			ActivationThreshold: slotActivationThreshold(
+				constants, activeSlots[proposal.SidechainNumber.Value],
+			),
 		})
 	}
 
@@ -167,6 +183,14 @@ func (s *Server) ListSidechainProposals(ctx context.Context, c *pb.ListSidechain
 	return &pb.ListSidechainProposalsResponse{
 		Proposals: proposals,
 	}, nil
+}
+
+// slotActivationThreshold is the ACK count that a proposal for a slot needs to activate.
+func slotActivationThreshold(constants *validatorpb.GetChainInfoResponse_Bip300Constants, slotActive bool) uint32 {
+	if slotActive {
+		return constants.GetUsedSidechainSlotActivationThreshold()
+	}
+	return constants.GetUnusedSidechainSlotActivationThreshold()
 }
 
 // ListSidechains implements drivechainv1connect.DrivechainServiceHandler.
