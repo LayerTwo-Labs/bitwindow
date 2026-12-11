@@ -150,6 +150,19 @@ void main() {
     expect(find.text('\u00b7'), findsWidgets);
   });
 
+  testWidgets('on the desktop each form label stays on one line in the monospace theme', (tester) async {
+    SailStyleValues.phoneLayoutOverride = false;
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    await loadBundledFonts();
+    await tester.pumpSailPage(MultisigConfigStep(onConfigured: (_) async {}));
+    await tester.pumpAndSettle();
+
+    final label = tester.getRect(find.text('Derivation Path').hitTestable());
+    final field = tester.getRect(find.widgetWithText(SailTextField, _defaultPath));
+    expect(label.height, lessThan(26), reason: 'the label wraps');
+    expect(field.left, greaterThan(label.right));
+  });
+
   testWidgets('a hardware wallet reads the account the user picks', (tester) async {
     addTearDown(() => tester.pumpWidget(const SizedBox()));
     await tester.pumpSailPage(MultisigConfigStep(onConfigured: (_) async {}));
