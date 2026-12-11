@@ -74,4 +74,17 @@ class ThunderModule extends SidechainModule {
 
   @override
   Map<String, HomepageWidgetInfo> get widgetCatalog => ThunderWidgetCatalog.getCatalogMap();
+
+  @override
+  List<ShellTab> get tabs => const [
+    ShellTab(
+      label: 'Throughput',
+      route: ThroughputRoute(),
+      icon: SailSVGAsset.activity,
+      sourceFiles: ['throughput_page.dart'],
+    ),
+  ];
+
+  @override
+  List<AutoRoute> get tabRoutes => [AutoRoute(page: ThroughputRoute.page)];
 }

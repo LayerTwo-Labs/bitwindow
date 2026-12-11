@@ -35,7 +35,16 @@ class ShellTab {
   /// The source files whose code search hits open this tab.
   final List<String> sourceFiles;
 
-  const ShellTab({required this.label, required this.route, this.commandLabel, this.sourceFiles = const []});
+  /// The icon in front of the label, null for none.
+  final SailSVGAsset? icon;
+
+  const ShellTab({
+    required this.label,
+    required this.route,
+    this.commandLabel,
+    this.sourceFiles = const [],
+    this.icon,
+  });
 }
 
 /// Describes one sidechain app that runs on the shared shell.

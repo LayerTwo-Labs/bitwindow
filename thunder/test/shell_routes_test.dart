@@ -20,6 +20,7 @@ SidechainHomeRoute initial=true guards=(NetworkGuard, WalletGuard, PasswordGuard
   BmmRoute initial=false guards=()
   WithdrawalExplorerRoute initial=false guards=()
   SidechainHomepageRoute initial=true guards=()
+  ThroughputRoute initial=false guards=()
   SidechainSettingsRoute initial=false guards=()
   ConsoleTabRoute initial=false guards=()
 LogRoute initial=false guards=()

@@ -603,7 +603,13 @@ List<TopNavRoute> shellTopNavRoutes(SidechainModule module, void Function(int in
     route(module.homeTabLabel, index.homepage),
     route('Explorer', index.explorer),
     route('Console', index.console),
-    for (final (n, tab) in module.tabs.indexed) route(tab.label, index.chainTab(n)),
+    for (final (n, tab) in module.tabs.indexed)
+      TopNavRoute(
+        label: tab.label,
+        icon: tab.icon,
+        optionalKey: index.chainTab(n),
+        onTap: () => select(index.chainTab(n)),
+      ),
     TopNavRoute(icon: SailSVGAsset.settings, optionalKey: index.settings, onTap: () => select(index.settings)),
   ];
 }
