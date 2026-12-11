@@ -306,9 +306,7 @@ class DrivechainEventTable extends StatelessWidget {
         _time(e),
         drivechainEventTitle(e.kind),
         walletShortId(e.m6id),
-        e.ackThreshold == 0 || e.kind == DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED
-            ? '—'
-            : drivechainAcks(e),
+        e.ackThreshold == 0 ? '—' : drivechainAcks(e),
         drivechainAmount(e, formatter) ?? '—',
         e.kind == DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID ? '${e.payoutCount}' : '—',
         pending ? formatWithThousandSpacers(e.blocksLeft) : '—',
@@ -391,8 +389,7 @@ class DrivechainEventPanel extends StatelessWidget {
                 ),
               SailDetailLine(label: 'Sidechain', value: '${e.sidechainName} · slot ${e.slot}'),
               if (e.m6id.isNotEmpty) copyLine('Bundle', e.m6id),
-              if (e.ackThreshold != 0 && e.kind != DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED)
-                SailDetailLine(label: 'Acks', value: drivechainAcks(e)),
+              if (e.ackThreshold != 0) SailDetailLine(label: 'Acks', value: drivechainAcks(e)),
               if (e.kind == DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID)
                 SailDetailLine(label: 'Payouts', value: '${e.payoutCount}'),
               if (e.kind == DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE)

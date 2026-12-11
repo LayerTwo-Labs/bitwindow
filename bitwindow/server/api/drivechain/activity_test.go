@@ -54,6 +54,12 @@ func bundleEvent(m6id string, event *validatorpb.WithdrawalBundleEvent_Event) *v
 	}}
 }
 
+func failed() *validatorpb.WithdrawalBundleEvent_Event {
+	return &validatorpb.WithdrawalBundleEvent_Event{Event: &validatorpb.WithdrawalBundleEvent_Event_Failed_{
+		Failed: &validatorpb.WithdrawalBundleEvent_Event_Failed{},
+	}}
+}
+
 func submitted() *validatorpb.WithdrawalBundleEvent_Event {
 	return &validatorpb.WithdrawalBundleEvent_Event{Event: &validatorpb.WithdrawalBundleEvent_Event_Submitted_{
 		Submitted: &validatorpb.WithdrawalBundleEvent_Event_Submitted{},
@@ -141,6 +147,21 @@ func TestDrivechainActivity(t *testing.T) {
 			}},
 		},
 		{
+			name: "a failed bundle gives no ack count, because the enforcer event holds none",
+			input: func() activityInput {
+				in := base()
+				in.activityWindowStartsAt = 500
+				in.pegData[9] = []*validatorpb.GetTwoWayPegDataResponse_ResponseItem{
+					pegBlock(990, "", bundleEvent("m6-failed", failed())),
+				}
+				return in
+			},
+			want: []*pb.DrivechainEvent{{
+				Kind: pb.DrivechainEventKind_DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED, Slot: 9, SidechainName: "Thunder",
+				BlockHeight: 990, BlockHash: "hash", BlockTime: 1_700_000_100, M6Id: "m6-failed",
+			}},
+		},
+		{
 			name: "a bundle that waits for votes gives a vote row at the tip, newest first",
 			input: func() activityInput {
 				in := base()
@@ -161,7 +182,7 @@ func TestDrivechainActivity(t *testing.T) {
 				},
 				{
 					Kind: pb.DrivechainEventKind_DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED, Slot: 9, SidechainName: "Thunder",
-					BlockHeight: 990, BlockHash: "hash", BlockTime: 1_700_000_100, M6Id: "m6", AckThreshold: 13150,
+					BlockHeight: 990, BlockHash: "hash", BlockTime: 1_700_000_100, M6Id: "m6",
 				},
 			},
 		},
