@@ -1822,6 +1822,11 @@ func (o *Orchestrator) startOrAdoptCore(ctx context.Context, args []string) erro
 		o.adoptCore(cfg, pid, nil)
 		return nil
 	}
+	if o.BitcoinConf != nil {
+		if err := o.BitcoinConf.ParkForeignSignetWallets(); err != nil {
+			return err
+		}
+	}
 	_, err := o.process.StartWithOptions(ctx, cfg, args, nil, ProcessStartOptions{ExitWatched: true})
 	if err == nil {
 		err = o.awaitStart(ctx, o.monitor("bitcoind"), o.process.LatestRun("bitcoind"))
