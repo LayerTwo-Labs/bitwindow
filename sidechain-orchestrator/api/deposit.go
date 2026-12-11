@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -59,7 +60,7 @@ func (h *WalletHandler) CreateDeposit(
 	if !known {
 		return nil, connect.Errorf(connect.CodeFailedPrecondition, "unknown network %q", h.svc.Network())
 	}
-	treasury := orchestrator.M8TreasuryScript(orchestrator.OpDrivechain(network), slot)
+	treasury := orchestrator.M8TreasuryScript(h.opDrivechain(ctx, network), slot)
 
 	h.svc.Log().Info().Uint8("slot", slot).Str("destination", destination).
 		Int64("amount_sats", req.AmountSats).Int64("fee_sats", req.FeeSats).
@@ -92,6 +93,30 @@ func (h *WalletHandler) CreateDeposit(
 	}
 
 	return &wpb.CreateDepositResponse{Txid: send.Txid}, nil
+}
+
+// opDrivechain is the treasury opcode of the local node's fork, or of network when the node does not answer.
+func (h *WalletHandler) opDrivechain(ctx context.Context, network config.Network) byte {
+	call := h.core
+	if call == nil {
+		if h.orch == nil || h.orch.BitcoinConf == nil {
+			return orchestrator.OpDrivechain(network)
+		}
+		call = NewHandler(h.orch).RawCoreCall
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	raw, err := call(ctx, "getnetworkinfo", "[]", "")
+	if err != nil {
+		return orchestrator.OpDrivechain(network)
+	}
+	var info struct {
+		Subversion string `json:"subversion"`
+	}
+	if err := json.Unmarshal(raw, &info); err != nil {
+		return orchestrator.OpDrivechain(network)
+	}
+	return orchestrator.OpDrivechainForNode(network, info.Subversion)
 }
 
 // depositDestination unwraps the s<slot>_<address>_<checksum> deposit form to

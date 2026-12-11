@@ -28,6 +28,16 @@ func TestOpDrivechainFollowsTheFork(t *testing.T) {
 	}
 }
 
+// The node's user agent decides the fork, as in the enforcer; an unknown one leaves it to the network.
+func TestOpDrivechainForNodeFollowsTheUserAgent(t *testing.T) {
+	ecash := "/eCash Satoshi:1.3.0(Bitcoin Core 32.1.0; BitWindow-0.2)/"
+	assert.Equal(t, byte(0xb7), OpDrivechainForNode(config.NetworkRegtest, ecash))
+	assert.Equal(t, byte(0xb7), OpDrivechainForNode(config.NetworkSignet, ecash))
+	assert.Equal(t, byte(0xb4), OpDrivechainForNode(config.NetworkRegtest, "/Satoshi:30.0.0/"))
+	assert.Equal(t, byte(0xb7), OpDrivechainForNode(config.NetworkECash, ""))
+	assert.Equal(t, byte(0xb4), OpDrivechainForNode(config.NetworkRegtest, ""))
+}
+
 // The slot is a bare pushed byte, so slots 1-16 must not collapse to OP_1..OP_16.
 // A minimal-push encoding there makes the treasury unreadable as a CTIP.
 func TestM8TreasuryScriptAllSlots(t *testing.T) {

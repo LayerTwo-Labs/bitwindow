@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
 import 'package:connectrpc/connect.dart' show Code, ConnectException;
@@ -59,6 +60,9 @@ class RegtestChain {
 }
 
 typedef RegtestBid = ({String criticalHash, String blockJson});
+
+/// ConnectBid's answer; [held]: the chain already holds the block, as when the BMM engine connected it first.
+typedef BidConnect = ({bool connected, bool held});
 typedef SidechainBalance = ({int totalSats, int availableSats});
 
 /// Every RPC the scripts make.
@@ -71,7 +75,7 @@ abstract class RegtestScriptsBackend {
   Future<void> stopAutoBmm(RegtestChain chain);
   Future<int> sidechainHeight(RegtestChain chain);
   Future<RegtestBid> createBid(RegtestChain chain, int bidSats);
-  Future<bool> connectBid(RegtestChain chain, RegtestBid bid);
+  Future<BidConnect> connectBid(RegtestChain chain, RegtestBid bid);
   Future<String> walletId();
   Future<String> sideAddress(RegtestChain chain);
   Future<String> deposit(String walletId, RegtestChain chain, String address, int sats, int feeSats);
@@ -96,6 +100,9 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
   static const depositFeeSats = 1000000;
   static const withdrawSats = 18000000;
   static const withdrawMainFeeSats = 1000000;
+
+  /// A side fee adds a coinbase output, so building the bundle leaves no empty utreexo root.
+  static const withdrawSideFeeSats = 1000000;
   static const maturityBlocks = 50;
   static const activationMaxBlocks = 12;
   static const bundleMaxBmms = 10;
@@ -254,7 +261,7 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
     _log('$title credited the deposit');
 
     _check();
-    const need = withdrawSats + withdrawMainFeeSats;
+    const need = withdrawSats + withdrawMainFeeSats + withdrawSideFeeSats;
     await _mine(maturityBlocks);
     _log('Mined $maturityBlocks blocks so the deposit matures');
     await _bmmUntil(chain, (b) => b.availableSats >= need, 'make ${_btc(need)} BTC spendable');
@@ -328,6 +335,11 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
   Future<void> _bmm(RegtestChain chain) async {
     for (var attempt = 1; ; attempt++) {
       final bid = await _bid(chain);
+      if (hasEmptyRoot(bid.blockJson)) {
+        throw Exception(
+          '${chain.title} built a block with an empty utreexo root, which its connect_block cannot parse',
+        );
+      }
       // The enforcer must see the bid in its mempool before the block.
       await _sleep(const Duration(seconds: 1));
       await _mine(1);
@@ -369,7 +381,9 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
   Future<bool> _connect(RegtestChain chain, RegtestBid bid) async {
     for (var i = 0; i < retries; i++) {
       try {
-        if (await _api.connectBid(chain, bid)) {
+        // drivechaind's BMM engine also connects a won hand bid, and then this call only finds it held.
+        final resp = await _api.connectBid(chain, bid);
+        if (resp.connected || resp.held) {
           return true;
         }
       } catch (e) {
@@ -417,6 +431,15 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
       }
     }
     throw Exception('the withdrawal was not paid after $payoutMaxBlocks blocks');
+  }
+
+  /// Thunder writes an empty utreexo root as "empty", which it cannot parse back.
+  @visibleForTesting
+  static bool hasEmptyRoot(String blockJson) {
+    final block = jsonDecode(blockJson);
+    final header = block is Map ? block['header'] : null;
+    final roots = header is Map ? header['roots'] : null;
+    return roots is List && roots.contains('empty');
   }
 
   static bool _transient(Object e) =>
@@ -500,13 +523,13 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
   }
 
   @override
-  Future<bool> connectBid(RegtestChain chain, RegtestBid bid) async {
+  Future<BidConnect> connectBid(RegtestChain chain, RegtestBid bid) async {
     final resp = await _orchestrator.bmm.connectBid(
       sidechain: chain.binary,
       criticalHash: bid.criticalHash,
       blockJson: bid.blockJson,
     );
-    return resp.connected;
+    return (connected: resp.connected, held: resp.held);
   }
 
   @override
@@ -554,11 +577,18 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
 
   @override
   Future<void> withdraw(RegtestChain chain, String address, int sats) async {
-    await _rpc(chain).withdraw(address, sats, 0, RegtestScriptsProvider.withdrawMainFeeSats);
+    await _rpc(chain).withdraw(
+      address,
+      sats,
+      RegtestScriptsProvider.withdrawSideFeeSats,
+      RegtestScriptsProvider.withdrawMainFeeSats,
+    );
   }
 
+  // Raw, as the typed bundle parser does not read Thunder's bundle JSON.
   @override
-  Future<bool> hasPendingBundle(RegtestChain chain) async => await _rpc(chain).getPendingWithdrawalBundle() != null;
+  Future<bool> hasPendingBundle(RegtestChain chain) async =>
+      await _rpc(chain).callRAW('pending_withdrawal_bundle') != null;
 
   @override
   Future<Map<String, String>> bundles(int slot) async {
