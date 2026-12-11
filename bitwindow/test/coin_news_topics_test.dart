@@ -92,12 +92,12 @@ void main() {
 
     tearDown(() => GetIt.I.reset());
 
-    Future<void> pumpNews(WidgetTester tester, SailThemeStyle style) async {
+    Future<void> pumpNews(WidgetTester tester, SailThemeStyle style, {List<CoinNews>? stories}) async {
       await loadBundledFonts();
       final provider = GetIt.I.get<NewsProvider>();
       await tester.runAsync(provider.fetch);
       provider.topics = _topics;
-      provider.news = [_story('a1a1a1a1', 'Story from the US'), _story('a2a2a2a2', 'Story from Japan')];
+      provider.news = stories ?? [_story('a1a1a1a1', 'Story from the US'), _story('a2a2a2a2', 'Story from Japan')];
       provider.initialized = true;
       await tester.pumpSailPage(
         const SizedBox(width: 1400, height: 700, child: FeeCoinNewsFull()),
@@ -107,19 +107,31 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('modern shows each topic in one table, with a topic in each row, next to the chain activity', (
+    testWidgets('modern shows each topic in one list, with a topic in each row, next to the chain activity', (
       tester,
     ) async {
       await pumpNews(tester, SailThemeStyle.bitwindowV2);
 
       expect(find.text('Story from the US'), findsOneWidget);
       expect(find.text('Story from Japan'), findsOneWidget);
-      expect(find.widgetWithText(SailBadge, 'US Weekly'), findsOneWidget);
-      expect(find.widgetWithText(SailBadge, 'Japan Weekly'), findsOneWidget);
-      expect(find.byKey(const Key('coin_news_topics')), findsOneWidget);
+      expect(find.textContaining('US Weekly'), findsOneWidget);
+      expect(find.textContaining('Japan Weekly'), findsOneWidget);
+      expect(find.widgetWithText(SailMultiSelectDropdown, '2 topics'), findsOneWidget);
       expect(find.text('Latest Chain Activity'), findsOneWidget);
       expect(find.text('Block 100'), findsOneWidget);
       expect(find.text('Mempool tx'), findsOneWidget);
+    });
+
+    testWidgets('modern shows a long headline across the card, not cut after a few letters', (tester) async {
+      const headline = 'Neoxa Exchange lists ECX with a USDC pair and deep liquidity';
+      await pumpNews(tester, SailThemeStyle.bitwindowV2, stories: [_story('a1a1a1a1', headline)]);
+
+      final text = tester.widget<Text>(find.text(headline));
+      final painter = TextPainter(
+        text: TextSpan(text: text.data, style: text.style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      expect(tester.getSize(find.text(headline)).width, greaterThanOrEqualTo(painter.width));
     });
 
     testWidgets('modern hides a topic that the user deselects', (tester) async {

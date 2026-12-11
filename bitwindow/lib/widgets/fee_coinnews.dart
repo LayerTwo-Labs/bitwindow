@@ -236,11 +236,12 @@ class _TopicCard extends StatelessWidget {
           loading: loading,
           shrinkWrap: phone,
           topicLabel: topicLabel,
+          stacked: true,
           onArticleSelected: (news) => showCoinNewsArticle(context, news),
         );
     return SailCard(
       child: SailColumn(
-        spacing: SailStyleValues.padding12,
+        spacing: modernCardHeadGap,
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: phone ? MainAxisSize.min : MainAxisSize.max,
         children: [
@@ -360,7 +361,6 @@ class FeeCoinNewsTopicsView extends ViewModelWidget<FeeCoinNewsTopicsViewModel> 
         if (viewModel.topics.isNotEmpty) ...[
           SailMultiSelectDropdown(
             key: const Key('coin_news_topics'),
-            icon: SailSVGAsset.menu,
             items: topicDropdownItems(viewModel.topics),
             selectedValues: viewModel.selectedTopics,
             onSelected: viewModel.toggleTopic,
@@ -501,6 +501,9 @@ class FeeCoinNewsTable extends StatelessWidget {
   /// Gives the topic label of a story. Null shows no topic column.
   final String Function(String topic)? topicLabel;
 
+  /// Shows each story as a full-width headline over its topic and time, as on a phone.
+  final bool stacked;
+
   const FeeCoinNewsTable({
     super.key,
     required this.entries,
@@ -509,13 +512,14 @@ class FeeCoinNewsTable extends StatelessWidget {
     this.shrinkWrap = true,
     this.onArticleSelected,
     this.topicLabel,
+    this.stacked = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final formatter = GetIt.I<FormatterProvider>();
 
-    if (SailStyleValues.phoneLayout(context)) {
+    if (stacked || SailStyleValues.phoneLayout(context)) {
       return SailSkeletonizer(
         description: 'Waiting for backend to boot and for it to load coin news..',
         enabled: loading,
