@@ -1,0 +1,454 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:bitwindow/pages/sidechain_host_page.dart';
+import 'package:bitwindow/sidechains/hosted_modules.dart';
+import 'package:bitwindow/sidechains/sidechain_window.dart';
+import 'package:collection/collection.dart';
+import 'package:flutter/material.dart';
+import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
+import 'package:sail_ui/shell/shell.dart';
+
+/// The chain that the main window shows: L1, or a sidechain from the chain rail.
+class ChainRail extends ChangeNotifier {
+  bool _inUse = false;
+
+  /// True while the main window shows the rail. Then a sidechain opens in the main window.
+  bool get inUse => _inUse;
+
+  /// Set during a build, so it changes the selection without a notice. Off drops the selected chain.
+  set inUse(bool value) {
+    _inUse = value;
+    if (!value) {
+      _request = null;
+    }
+  }
+
+  Map<String, dynamic>? _request;
+
+  /// What the main window shows of the selected sidechain: the chain, and an optional tab and page. Null for L1.
+  Map<String, dynamic>? get request => _request;
+
+  /// The registry key of the selected sidechain, or null for L1.
+  String? get chain => _request?['chain'] as String?;
+
+  /// Shows the chain of [request] in the main window, at its tab and page.
+  Future<void> show(Map<String, dynamic> request) async {
+    if (request['chain'] == chain) {
+      if (request.containsKey('tab') || request.containsKey('page')) {
+        await showSidechainRoute(jsonEncode(request));
+      }
+      return;
+    }
+    _request = request;
+    notifyListeners();
+  }
+
+  void showL1() {
+    if (_request == null) {
+      return;
+    }
+    _request = null;
+    notifyListeners();
+  }
+}
+
+/// True where the main window shows the chain rail: the modern look, on a desktop layout.
+bool chainRailShown(BuildContext context) =>
+    !SailStyleValues.phoneLayout(context) && !SailTheme.of(context).chrome.folderTabs;
+
+const double chainRailClosedWidth = 60;
+const double chainRailOpenWidth = 240;
+const Duration _openDelay = Duration(milliseconds: 150);
+const Duration _slide = Duration(milliseconds: 220);
+
+/// The rail at the left of the main window, closed to icons. It opens over [child] while the pointer is on it.
+class ChainRailLayout extends StatefulWidget {
+  final ChainRail rail;
+  final Widget wallet;
+  final Widget network;
+
+  /// False shows L1 alone, for a network with no sidechains.
+  final bool sidechains;
+  final Widget child;
+
+  const ChainRailLayout({
+    super.key,
+    required this.rail,
+    required this.wallet,
+    required this.network,
+    required this.sidechains,
+    required this.child,
+  });
+
+  @override
+  State<ChainRailLayout> createState() => _ChainRailLayoutState();
+}
+
+class _ChainRailLayoutState extends State<ChainRailLayout> {
+  final ValueNotifier<int> _openMenus = ValueNotifier(0);
+  Timer? _openTimer;
+  bool _hover = false;
+
+  bool get _open => _hover || _openMenus.value > 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _openMenus.addListener(_redraw);
+  }
+
+  void _redraw() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _enter() {
+    _openTimer?.cancel();
+    _openTimer = Timer(_openDelay, () => setState(() => _hover = true));
+  }
+
+  void _exit() {
+    _openTimer?.cancel();
+    setState(() => _hover = false);
+  }
+
+  void _select(String? chain) {
+    _openTimer?.cancel();
+    setState(() => _hover = false);
+    if (chain == null) {
+      widget.rail.showL1();
+    } else {
+      unawaited(widget.rail.show({'chain': chain}));
+    }
+  }
+
+  @override
+  void dispose() {
+    _openTimer?.cancel();
+    _openMenus.removeListener(_redraw);
+    _openMenus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final open = _open;
+    return Stack(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: chainRailClosedWidth),
+          child: widget.child,
+        ),
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          child: HoverHold(
+            openMenus: _openMenus,
+            child: MouseRegion(
+              onEnter: (_) => _enter(),
+              onExit: (_) => _exit(),
+              child: AnimatedContainer(
+                key: const ValueKey('chain_rail'),
+                duration: _slide,
+                curve: Curves.easeOutCubic,
+                width: open ? chainRailOpenWidth : chainRailClosedWidth,
+                decoration: BoxDecoration(
+                  color: theme.colors.background,
+                  border: Border(right: BorderSide(color: theme.colors.divider)),
+                  boxShadow: open
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.14),
+                            blurRadius: 20,
+                            offset: const Offset(6, 0),
+                          ),
+                        ]
+                      : const [],
+                ),
+                child: ClipRect(
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([widget.rail, GetIt.I.get<BinaryProvider>()]),
+                    builder: (context, _) => _RailBody(
+                      open: open,
+                      selected: widget.rail.chain,
+                      sidechains: widget.sidechains,
+                      wallet: widget.wallet,
+                      network: widget.network,
+                      onSelect: _select,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _RailBody extends StatelessWidget {
+  final bool open;
+  final String? selected;
+  final bool sidechains;
+  final Widget wallet;
+  final Widget network;
+  final void Function(String? chain) onSelect;
+
+  const _RailBody({
+    required this.open,
+    required this.selected,
+    required this.sidechains,
+    required this.wallet,
+    required this.network,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final binaries = GetIt.I.get<BinaryProvider>().binaries;
+    bool installed(SidechainModule module) =>
+        (binaries.firstWhereOrNull((b) => b.type == module.chain.type) ?? module.chain).isDownloaded;
+    final yours = hostedModules.where(installed).toList();
+    final available = hostedModules.whereNot(installed).toList();
+
+    Widget chainRow(SidechainModule module, {required bool muted}) => ChainRailRow(
+      key: ValueKey('chain_rail_${module.chain.registryKey}'),
+      icon: SailSVG.icon(chainRailIcon(module.chain.type), width: 18, height: 18),
+      label: module.appName,
+      open: open,
+      selected: selected == module.chain.registryKey,
+      muted: muted,
+      tone: muted ? null : chainRailTone(chainEntry(module).state),
+      onTap: () => onSelect(module.chain.registryKey),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 160;
+        return Padding(
+          padding: const EdgeInsets.all(SailStyleValues.padding12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              wide ? wallet : const _RailIcon(SailSVGAsset.wallet),
+              const _RailDivider(),
+              ChainRailRow(
+                key: const ValueKey('chain_rail_l1'),
+                icon: SailSVG.fromAsset(SailSVGAsset.ecashLogo, width: 18, height: 18),
+                label: 'L1',
+                open: open,
+                selected: selected == null,
+                tone: SailStatusTone.success,
+                onTap: () => onSelect(null),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (sidechains && yours.isNotEmpty) ...[
+                        const _RailDivider(),
+                        _RailTitle('Your Sidechains', open: open),
+                        for (final module in yours) chainRow(module, muted: false),
+                      ],
+                      if (sidechains && available.isNotEmpty) ...[
+                        const _RailDivider(),
+                        _RailTitle('Available Sidechains', open: open),
+                        for (final module in available) chainRow(module, muted: true),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const _RailDivider(),
+              _RailTitle('Network', open: open),
+              wide ? network : const _RailIcon(SailSVGAsset.iconNetwork),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The icon of [type] in the chain rail.
+SailSVGAsset chainRailIcon(BinaryType type) => switch (type) {
+  BinaryType.BINARY_TYPE_THUNDER => SailSVGAsset.zap,
+  BinaryType.BINARY_TYPE_BITNAMES => SailSVGAsset.atSign,
+  BinaryType.BINARY_TYPE_BITASSETS => SailSVGAsset.gem,
+  BinaryType.BINARY_TYPE_TRUTHCOIN => SailSVGAsset.scale,
+  BinaryType.BINARY_TYPE_ZSIDE => SailSVGAsset.shield,
+  BinaryType.BINARY_TYPE_PHOTON => SailSVGAsset.snowflake,
+  BinaryType.BINARY_TYPE_COINSHIFT => SailSVGAsset.shuffle,
+  BinaryType.BINARY_TYPE_SIDEPOT => SailSVGAsset.spade,
+  _ => SailSVGAsset.layers,
+};
+
+/// The colour of the status dot of a chain in the rail.
+SailStatusTone chainRailTone(ChainEntryState state) => switch (state) {
+  ChainEntryState.running => SailStatusTone.success,
+  ChainEntryState.problem => SailStatusTone.error,
+  ChainEntryState.stopped => SailStatusTone.neutral,
+};
+
+/// One chain in the rail: the icon, and the name and status dot while the rail is open.
+class ChainRailRow extends StatelessWidget {
+  final Widget icon;
+  final String label;
+  final bool open;
+  final bool selected;
+
+  /// True for a chain that is not installed: no dot, and grey.
+  final bool muted;
+
+  /// Null shows no status dot.
+  final SailStatusTone? tone;
+  final VoidCallback onTap;
+
+  const ChainRailRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.open,
+    required this.selected,
+    this.muted = false,
+    this.tone,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    final tone = this.tone;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: SelectionContainer.disabled(
+        child: InkWell(
+          onTap: onTap,
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: theme.chrome.radiusSmall,
+          child: Container(
+            height: 36,
+            clipBehavior: Clip.hardEdge,
+            decoration: BoxDecoration(
+              color: selected ? theme.colors.backgroundSecondary : null,
+              border: selected ? Border.all(color: theme.colors.border) : null,
+              borderRadius: theme.chrome.radiusSmall,
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 9,
+                  top: 9,
+                  child: Opacity(
+                    opacity: muted ? 0.45 : 1,
+                    child: SizedBox.square(dimension: 18, child: icon),
+                  ),
+                ),
+                Positioned(
+                  left: 37,
+                  top: 0,
+                  bottom: 0,
+                  width: 150,
+                  child: AnimatedOpacity(
+                    opacity: open ? 1 : 0,
+                    duration: _slide,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: muted ? SailText.secondary13(label) : SailText.primary13(label, maxLines: 1),
+                    ),
+                  ),
+                ),
+                if (tone != null) ...[
+                  Positioned(
+                    right: 10,
+                    top: 14,
+                    child: AnimatedOpacity(
+                      opacity: open ? 1 : 0,
+                      duration: _slide,
+                      child: SailStatusDot(tone: tone),
+                    ),
+                  ),
+                  Positioned(
+                    left: 25,
+                    top: 4,
+                    child: AnimatedOpacity(
+                      opacity: open ? 0 : 1,
+                      duration: _slide,
+                      child: SailStatusDot(tone: tone),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RailIcon extends StatelessWidget {
+  final SailSVGAsset asset;
+
+  const _RailIcon(this.asset);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = SailTheme.of(context);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        width: 36,
+        height: 32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          border: Border.all(color: theme.colors.border),
+          borderRadius: theme.chrome.radius,
+        ),
+        child: SailSVG.icon(asset, width: 16, height: 16),
+      ),
+    );
+  }
+}
+
+class _RailTitle extends StatelessWidget {
+  final String title;
+  final bool open;
+
+  const _RailTitle(this.title, {required this.open});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedOpacity(
+      opacity: open ? 1 : 0,
+      duration: _slide,
+      child: SizedBox(
+        height: 20,
+        child: OverflowBox(
+          alignment: Alignment.centerLeft,
+          maxWidth: double.infinity,
+          child: Padding(padding: const EdgeInsets.only(left: 9), child: SailText.secondary12(title)),
+        ),
+      ),
+    );
+  }
+}
+
+class _RailDivider extends StatelessWidget {
+  const _RailDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Divider(height: 1, thickness: 1, color: SailTheme.of(context).colors.divider),
+    );
+  }
+}

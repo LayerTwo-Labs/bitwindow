@@ -7,6 +7,7 @@ import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/chain_apps.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
+import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:collection/collection.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
@@ -68,7 +69,10 @@ class SidechainWindows {
   /// The chain of this chain app, whose pages open in this window.
   final String? ownChain;
 
-  SidechainWindows({required this.windows, this.showMain, this.launch, this.ownChain});
+  /// The chain rail of the main window. While it shows, a chain opens in the main window.
+  final ChainRail? rail;
+
+  SidechainWindows({required this.windows, this.showMain, this.launch, this.ownChain, this.rail});
 
   bool get _main => showMain != null;
 
@@ -94,6 +98,10 @@ class SidechainWindows {
   }
 
   Future<void> _open(SidechainModule module, Map<String, dynamic> request) async {
+    final rail = this.rail;
+    if (rail != null && rail.inUse) {
+      return rail.show(request);
+    }
     final launch = this.launch;
     if (launch != null) {
       return launch(chainAppArgs(request, windows.appDir));
@@ -114,6 +122,7 @@ class SidechainWindows {
   /// Shows the Sidechains tab of the main window.
   Future<void> showSidechains() async {
     if (_main) {
+      rail?.showL1();
       return showMain!();
     }
     final launch = this.launch;
@@ -162,14 +171,36 @@ class ChainWindowNavigator implements ChainNavigator {
 
   SidechainWindows get _windows => GetIt.I.get<SidechainWindows>();
 
-  @override
-  Future<void> openTab(PageRouteInfo tab) => _windows.open(chain, tab: tab);
+  String? get _key => hostedModuleFor(chain)?.chain.registryKey;
+
+  /// The router of the chain view in the main window, while the rail shows this chain.
+  StackRouter? get _inMain {
+    final rail = _windows.rail;
+    return rail != null && rail.inUse && rail.chain == _key ? _windowRouter : null;
+  }
 
   @override
-  Future<void> push(PageRouteInfo route) => _windows.open(chain, page: route);
+  Future<void> openTab(PageRouteInfo tab) {
+    final router = _inMain;
+    if (router != null) {
+      return router.navigate(SidechainHostRoute(chain: _key!, children: [tab]));
+    }
+    return _windows.open(chain, tab: tab);
+  }
 
   @override
-  Future<void> pop() async {}
+  Future<void> push(PageRouteInfo route) {
+    final router = _inMain;
+    if (router != null) {
+      return router.push(route);
+    }
+    return _windows.open(chain, page: route);
+  }
+
+  @override
+  Future<void> pop() async {
+    await _inMain?.maybePop();
+  }
 }
 
 /// The router of a sidechain window: the view of the chain, and the pages that open on top of it.
@@ -238,7 +269,10 @@ class SidechainWindowApp extends StatefulWidget {
   @visibleForTesting
   final RootStackRouter? router;
 
-  const SidechainWindowApp({super.key, required this.arguments, required this.log, this.router});
+  /// The look to start with. Null loads the saved look.
+  final SailAppLook? look;
+
+  const SidechainWindowApp({super.key, required this.arguments, required this.log, this.router, this.look});
 
   @override
   State<SidechainWindowApp> createState() => _SidechainWindowAppState();
@@ -267,6 +301,7 @@ class _SidechainWindowAppState extends State<SidechainWindowApp> {
     final module = hostedModuleByKey(widget.arguments['chain'] as String? ?? '');
     return SailApp(
       log: widget.log,
+      look: widget.look,
       dense: true,
       accentColor: module?.chain.color ?? SailColorScheme.orange,
       builder: (context) {

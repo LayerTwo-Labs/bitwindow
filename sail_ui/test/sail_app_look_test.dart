@@ -54,6 +54,74 @@ void main() {
     expect(first!.style, SailThemeStyle.bitwindowV2);
   });
 
+  testWidgets('a SailApp inside another SailApp draws with its own look', (tester) async {
+    const look = SailAppLook(
+      theme: SailThemeValues.dark,
+      font: SailFontValues.inter,
+      fontScale: 1,
+      style: SailThemeStyle.bitwindowV2,
+    );
+    SailThemeData? inner;
+    await tester.pumpWidget(
+      SailApp(
+        log: Logger(level: Level.off),
+        dense: true,
+        accentColor: SailColorScheme.orange,
+        look: look,
+        builder: (context) => SailApp(
+          log: Logger(level: Level.off),
+          dense: true,
+          accentColor: SailColorScheme.blue,
+          look: look,
+          builder: (context) {
+            inner = SailTheme.of(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(inner!.type, SailThemeValues.dark);
+  });
+
+  testWidgets('a look change inside an inner SailApp goes to the outer app, and the inner app follows', (tester) async {
+    late BuildContext innerContext;
+    late SailAppState outer;
+    SailThemeData? inner;
+    await tester.pumpWidget(
+      SailApp(
+        log: Logger(level: Level.off),
+        dense: true,
+        accentColor: SailColorScheme.orange,
+        look: const SailAppLook(
+          theme: SailThemeValues.light,
+          font: SailFontValues.inter,
+          fontScale: 1,
+          style: SailThemeStyle.bitwindowV2,
+        ),
+        builder: (context) => SailApp(
+          log: Logger(level: Level.off),
+          dense: true,
+          accentColor: SailColorScheme.blue,
+          look: (outer = SailApp.of(context)).look,
+          builder: (context) {
+            innerContext = context;
+            inner = SailTheme.of(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+
+    await SailApp.of(innerContext).loadStyle(SailThemeStyle.classic);
+    await tester.pump();
+
+    expect(SailApp.of(innerContext), same(outer));
+    expect(outer.look.style, SailThemeStyle.classic);
+    expect(inner!.style, SailThemeStyle.classic);
+  });
+
   Future<SailThemeStyle> loadSaved(String id) async {
     final log = Logger(level: Level.off);
     final store = _Store();

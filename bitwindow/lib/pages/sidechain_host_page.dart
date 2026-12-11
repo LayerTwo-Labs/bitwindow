@@ -232,9 +232,7 @@ class _DesktopChainView extends StatelessWidget {
                 },
               ),
           ],
-          endWidget: Platform.isMacOS
-              ? SailRowMenuButton(items: () => chainMenuItems(context, model, windowItems: true))
-              : null,
+          endWidget: _navEnd(context),
         );
         final view = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -261,6 +259,29 @@ class _DesktopChainView extends StatelessWidget {
       },
     );
   }
+
+  Widget? _navEnd(BuildContext context) {
+    final menu = Platform.isMacOS
+        ? SailRowMenuButton(items: () => chainMenuItems(context, model, windowItems: true))
+        : null;
+    final embedded = ChainNavEnd.maybeOf(context);
+    if (embedded == null) {
+      return menu;
+    }
+    return SailRow(spacing: SailStyleValues.padding08, children: [?menu, embedded]);
+  }
+}
+
+/// The widget at the end of the chain top nav, for a chain view inside the main window.
+class ChainNavEnd extends InheritedWidget {
+  final Widget end;
+
+  const ChainNavEnd({super.key, required this.end, required super.child});
+
+  static Widget? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ChainNavEnd>()?.end;
+
+  @override
+  bool updateShouldNotify(ChainNavEnd oldWidget) => end != oldWidget.end;
 }
 
 /// One big tab of a chain window: the router indexes it shows, landing on the first.
@@ -727,26 +748,25 @@ class ChainEntry {
   const ChainEntry({required this.module, required this.state, this.problem});
 }
 
-/// The hosted chains that run or have a problem, and [open] in all cases.
-List<ChainEntry> chainEntries({SidechainModule? open}) {
+/// The state of the node of [module].
+ChainEntry chainEntry(SidechainModule module) {
   final binaries = GetIt.I.get<BinaryProvider>();
-  ChainEntry entry(SidechainModule module) {
-    final binary = binaries.binaries.firstWhereOrNull((b) => b.type == module.chain.type) ?? module.chain;
-    if (binaries.isConnected(binary)) {
-      return ChainEntry(module: module, state: ChainEntryState.running);
-    }
-    final problem = binaries.startupError(binary);
-    if (problem != null && !binaries.isInitializing(binary)) {
-      return ChainEntry(module: module, state: ChainEntryState.problem, problem: problem);
-    }
-    return ChainEntry(module: module, state: ChainEntryState.stopped);
+  final binary = binaries.binaries.firstWhereOrNull((b) => b.type == module.chain.type) ?? module.chain;
+  if (binaries.isConnected(binary)) {
+    return ChainEntry(module: module, state: ChainEntryState.running);
   }
-
-  return [
-    for (final module in hostedModules)
-      if (entry(module) case final e when module == open || e.state != ChainEntryState.stopped) e,
-  ];
+  final problem = binaries.startupError(binary);
+  if (problem != null && !binaries.isInitializing(binary)) {
+    return ChainEntry(module: module, state: ChainEntryState.problem, problem: problem);
+  }
+  return ChainEntry(module: module, state: ChainEntryState.stopped);
 }
+
+/// The hosted chains that run or have a problem, and [open] in all cases.
+List<ChainEntry> chainEntries({SidechainModule? open}) => [
+  for (final module in hostedModules)
+    if (chainEntry(module) case final e when module == open || e.state != ChainEntryState.stopped) e,
+];
 
 /// The hosted chains that run or failed to start, for a widget that redraws when they change.
 class ChainEntriesViewModel extends BaseViewModel {

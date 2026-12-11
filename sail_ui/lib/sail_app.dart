@@ -7,8 +7,6 @@ import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 class SailApp extends StatefulWidget {
-  // This key is used to programmatically trigger a rebuild of the widget.
-  static GlobalKey<SailAppState> sailAppKey = GlobalKey();
   final Future<void> Function(BuildContext context)? initMethod;
   final Color accentColor;
   final bool dense;
@@ -19,20 +17,22 @@ class SailApp extends StatefulWidget {
   /// The saved look, read before the first frame. When null, the app reads it after the first frame.
   final SailAppLook? look;
 
-  SailApp({
+  const SailApp({
+    super.key,
     required this.builder,
     required this.accentColor,
     required this.log,
     required this.dense,
     this.initMethod,
     this.look,
-  }) : super(key: sailAppKey);
+  });
 
   @override
   State<SailApp> createState() => SailAppState();
 
+  /// The outermost app above [context], which owns the look of the window.
   static SailAppState of(BuildContext context) {
-    final SailAppState? result = context.findAncestorStateOfType<SailAppState>();
+    final SailAppState? result = context.findRootAncestorStateOfType<SailAppState>();
     if (result != null) {
       return result;
     }
@@ -52,6 +52,17 @@ class SailAppLook {
   final SailThemeStyle style;
 
   const SailAppLook({required this.theme, required this.font, required this.fontScale, required this.style});
+
+  @override
+  bool operator ==(Object other) =>
+      other is SailAppLook &&
+      other.theme == theme &&
+      other.font == font &&
+      other.fontScale == fontScale &&
+      other.style == style;
+
+  @override
+  int get hashCode => Object.hash(theme, font, fontScale, style);
 
   /// Reads the saved look. [theme] replaces the saved theme.
   static Future<SailAppLook> load({SailThemeValues? theme}) async {
@@ -115,6 +126,9 @@ class SailAppState extends State<SailApp> with WidgetsBindingObserver {
   SailThemeStyle _style = SailThemeStyle.classic;
   double _fontScale = 1.0;
 
+  /// The look this app shows now.
+  SailAppLook get look => SailAppLook(theme: theme.type, font: theme.font, fontScale: _fontScale, style: _style);
+
   @override
   void initState() {
     theme = SailThemeData.darkTheme(
@@ -137,6 +151,12 @@ class SailAppState extends State<SailApp> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(SailApp oldWidget) {
     super.didUpdateWidget(oldWidget);
+
+    final look = widget.look;
+    if (look != null && look != oldWidget.look) {
+      _applyLook(look);
+      return;
+    }
 
     // Rebuild theme if accent color changed
     if (oldWidget.accentColor != widget.accentColor) {

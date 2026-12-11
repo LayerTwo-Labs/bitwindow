@@ -49,11 +49,23 @@ class _SailDropdownButtonState<T> extends State<SailDropdownButton<T>> {
   bool _isInButton = false;
   bool _isInMenu = false;
   bool _open = false;
+  ValueNotifier<int>? _hold;
 
   @override
   void initState() {
     super.initState();
     _controller = MenuController();
+  }
+
+  void _releaseHold() {
+    _hold?.value -= 1;
+    _hold = null;
+  }
+
+  @override
+  void dispose() {
+    _releaseHold();
+    super.dispose();
   }
 
   void _checkShouldClose() {
@@ -167,11 +179,13 @@ class _SailDropdownButtonState<T> extends State<SailDropdownButton<T>> {
     final menuAnchor = MenuAnchor(
       controller: _controller,
       onOpen: () {
+        _hold = HoverHold.maybeOf(context)?..value += 1;
         if (mounted) {
           setState(() => _open = true);
         }
       },
       onClose: () {
+        _releaseHold();
         if (mounted) {
           setState(() => _open = false);
         }
