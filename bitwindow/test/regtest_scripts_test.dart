@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:bitwindow/pages/regtest_scripts_page.dart';
 import 'package:bitwindow/providers/regtest_mining_provider.dart';
 import 'package:bitwindow/providers/regtest_scripts_provider.dart';
+import 'package:bitwindow/providers/regtest_truthcoin_bot.dart';
 import 'package:connectrpc/connect.dart' show Code, ConnectException;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -216,6 +218,102 @@ class _Chain implements RegtestScriptsBackend {
     }
     return {'old': 'succeeded', 'm6': _mines - _m3At! >= 6 ? 'succeeded' : 'pending'};
   }
+
+  final node = _Truthcoin();
+
+  @override
+  Future<dynamic> truthcoin(String method, [List<dynamic>? params]) => node.call(method, params);
+}
+
+/// A Truthcoin node that prices every outcome as its markets were given.
+class _Truthcoin {
+  final List<String> calls = [];
+  final List<Map<String, dynamic>> markets = [];
+  final List<Map<String, dynamic>> trades = [];
+  final List<List<dynamic>> ballots = [];
+  Map<String, dynamic>? period;
+  void Function()? onTrade;
+
+  void addMarket(String decision, List<double> prices) => markets.add({
+    'market_id': 'm${markets.length}',
+    'title': 'Market ${markets.length}',
+    'state': 'trading',
+    'volume_sats': 1000,
+    'beta': 50000.0,
+    'dimensions': [
+      {'dimension_index': 0, 'decision_id': decision},
+    ],
+    'outcomes': [
+      for (final (i, price) in prices.indexed)
+        {
+          'outcome_index': i,
+          'price': price,
+          'coordinates': [i],
+        },
+    ],
+  });
+
+  Future<dynamic> call(String method, [List<dynamic>? params]) async {
+    calls.add(method);
+    switch (method) {
+      case 'balance':
+        return {'total_sats': 21000000, 'available_sats': 21000000};
+      case 'get_wallet_utxos':
+        return List.filled(10, {
+          'output': {
+            'content': {'Value': 2000000},
+          },
+        });
+      case 'get_wallet_addresses':
+        return ['addr'];
+      case 'market_positions':
+        return {'positions': []};
+      case 'decision_status':
+        return {'current_period': 1};
+      case 'list_open_periods_with_pricing':
+        return [
+          {
+            'period_index': 2,
+            'slots_available_by_tier': [5],
+          },
+        ];
+      case 'market_create':
+        addMarket('d${markets.length}', [0.5, 0.5]);
+        return {'market_id': markets.last['market_id']};
+      case 'market_list':
+        return markets;
+      case 'market_get':
+        return markets.firstWhere((m) => m['market_id'] == params!.first);
+      case 'market_trade':
+        final request = params!.first as Map<String, dynamic>;
+        if (request['dry_run'] == false) {
+          trades.add(request);
+          onTrade?.call();
+        }
+        return {
+          'net_cost_sats': 1000,
+          'new_prices': [0.5, 0.5],
+        };
+      case 'vote_period':
+        return period;
+      case 'vote_submit':
+        ballots.add(params!.first as List<dynamic>);
+        return 'tx';
+      case 'vote_reveal' || 'market_amplify_beta':
+        return 'tx';
+    }
+    throw StateError('unexpected $method');
+  }
+}
+
+/// Always rolls the middle, so no market is created and no vote is an upset.
+class _Middle implements Random {
+  @override
+  bool nextBool() => true;
+  @override
+  double nextDouble() => 0.5;
+  @override
+  int nextInt(int max) => 0;
 }
 
 class _SpyMiner extends RegtestMiningProvider {
@@ -482,6 +580,91 @@ void main() {
     expect(chain.calls, contains('withdraw 15 bcrt1qmain 18000000'));
   });
 
+  test('Truthcoin Activity activates slot 13, deposits, then acts in every block until cancelled', () async {
+    final chain = _Chain();
+    final (scripts, miner) = _setup(chain);
+    chain.node.onTrade = () {
+      if (chain.node.trades.length == 3) {
+        scripts.cancel();
+      }
+    };
+
+    await scripts.run(RegtestScript.truthcoinActivity);
+
+    expect(scripts.status[RegtestScript.truthcoinActivity], ScriptStatus.idle, reason: _log(scripts).join('\n'));
+    expect(chain.calls, containsAllInOrder(['start truthcoin', 'policies', 'propose 13']));
+    expect(chain.calls, contains('deposit 13 side 21000000 1000000'));
+    expect(chain.calls, contains('mine 50'));
+    expect(chain.calls.where((c) => c.startsWith('withdraw')), isEmpty);
+    expect(chain.node.calls, contains('market_create'));
+    expect(chain.node.trades, hasLength(3));
+    expect(_log(scripts), contains('Truthcoin activity runs until you press Cancel'));
+    expect(_log(scripts).last, 'Truthcoin Activity: cancelled');
+    expect(_log(scripts).where((l) => l.startsWith('Could not')), isEmpty);
+    expect(miner.held, isFalse);
+  });
+
+  test('Truthcoin Activity mines a block after each round', () async {
+    final chain = _Chain();
+    final (scripts, _) = _setup(chain);
+    chain.node.onTrade = scripts.cancel;
+
+    await scripts.run(RegtestScript.truthcoinActivity);
+
+    final start = chain.calls.lastIndexOf('mine 50');
+    final rounds = chain.node.calls.where((c) => c == 'vote_period').length;
+    expect(chain.calls.skip(start).where((c) => c == 'bid'), hasLength(greaterThanOrEqualTo(rounds)));
+  });
+
+  test('the Truthcoin bot votes for the state its market prices highest', () async {
+    final node = _Truthcoin()
+      ..addMarket('binary', [0.2, 0.8])
+      ..addMarket('category', [0.1, 0.2, 0.7])
+      ..addMarket('scaled', [0.25, 0.75])
+      ..period = {
+        'period_id': 4,
+        'decisions': [
+          {'decision_id_hex': 'binary', 'decision_type': 'Binary'},
+          {
+            'decision_id_hex': 'category',
+            'decision_type': {
+              'Category': {
+                'options': ['a', 'b', 'c'],
+              },
+            },
+          },
+          {
+            'decision_id_hex': 'scaled',
+            'decision_type': {
+              'Scaled': {'min': 0.0, 'max': 100.0, 'increment': 1.0},
+            },
+          },
+          {'decision_id_hex': 'unlisted', 'decision_type': 'Binary'},
+        ],
+      };
+    final said = <String>[];
+    final bot = TruthcoinBot(rpc: node.call, report: (text, {error = false}) => said.add(text), random: _Middle());
+
+    await bot.tick();
+    await bot.tick();
+
+    expect(node.ballots, hasLength(1));
+    expect(node.ballots.single.map((v) => v['vote_value']), [1.0, 2.0, 75.0, 1.0]);
+    expect(said, contains('Sealed a ballot on 4 decisions of period 4'));
+    expect(said, contains('Revealed the ballot of period 4'));
+  });
+
+  test('the Truthcoin bot sells nothing it does not hold and caps each buy', () async {
+    final node = _Truthcoin()..addMarket('d', [0.01, 0.99]);
+    final bot = TruthcoinBot(rpc: node.call, report: (text, {error = false}) {}, random: _Middle());
+
+    await bot.tick();
+
+    final deltas = node.trades.single['deltas'] as List<dynamic>;
+    expect(deltas.single, {'outcome_index': 0, 'shares': 24500});
+    expect(node.trades.single['trader_address'], isNull);
+  });
+
   test('an active slot is not proposed again', () async {
     final chain = _Chain()..active.add(9);
     final (scripts, _) = _setup(chain);
@@ -550,7 +733,10 @@ void main() {
     }
     SailButton button(String label) =>
         tester.widgetList<SailButton>(find.byType(SailButton)).firstWhere((b) => b.label == label);
-    expect(tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run'), hasLength(4));
+    expect(
+      tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run'),
+      hasLength(RegtestScript.values.length),
+    );
 
     await tester.tap(
       find.byWidgetPredicate((w) => w is SailButton && w.label == 'Run').at(RegtestScript.mine5000.index),
@@ -560,7 +746,7 @@ void main() {
     expect(button('Cancel').disabled, isFalse);
     expect(
       tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run' && b.disabled),
-      hasLength(3),
+      hasLength(RegtestScript.values.length - 1),
     );
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     expect(find.textContaining('Mine 5000 Blocks: started'), findsOneWidget);
@@ -573,7 +759,7 @@ void main() {
     expect(find.textContaining('Mine 5000 Blocks: cancelled'), findsOneWidget);
     expect(
       tester.widgetList<SailButton>(find.byType(SailButton)).where((b) => b.label == 'Run' && !b.disabled),
-      hasLength(4),
+      hasLength(RegtestScript.values.length),
     );
   });
 
