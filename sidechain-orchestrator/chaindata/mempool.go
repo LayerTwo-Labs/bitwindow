@@ -688,12 +688,23 @@ func (m *Mempool) Stats(ctx context.Context, edges []float64) (MempoolStats, err
 			b.Vsize += uint64(t.vsize)
 			b.FeeSats += uint64(max(t.fee, 0))
 		}
-		if len(rates) > 0 {
-			slices.Sort(rates)
-			out.MedianFeeRate = rates[len(rates)/2]
-		}
+		out.MedianFeeRate = median(rates)
 	})
 	return out, err
+}
+
+// median returns the middle of rates, or the mean of the two middle rates for
+// an even count. It sorts rates.
+func median(rates []float64) float64 {
+	n := len(rates)
+	if n == 0 {
+		return 0
+	}
+	slices.Sort(rates)
+	if n%2 == 1 {
+		return rates[n/2]
+	}
+	return (rates[n/2-1] + rates[n/2]) / 2
 }
 
 // Watch gives a feed of the mempool. Its first read waits for a snapshot.
