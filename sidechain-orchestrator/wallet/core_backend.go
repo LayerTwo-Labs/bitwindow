@@ -2438,6 +2438,7 @@ func (p *CoreBackend) previewCpfp(ctx context.Context, walletID, name string, re
 		if u.TxID == req.ParentTxID && u.Spendable {
 			outs = append(outs, cpfpOutput{
 				Vout: u.Vout, ValueSats: btcToSats(u.Amount), Address: u.Address, Confirmed: u.Confirmations > 0,
+				Descriptor: u.Descriptor,
 			})
 		}
 	}
@@ -2469,12 +2470,16 @@ func (p *CoreBackend) previewCpfp(ctx context.Context, walletID, name string, re
 		return nil, cpfpOutput{}, err
 	}
 
+	// The address alone does not tell a multisig spend from a single key one.
+	inWeight, err := InputWeightUnits(out.Descriptor)
+	if err != nil {
+		return nil, cpfpOutput{}, fmt.Errorf("size the input %s:%d of the child: %w", req.ParentTxID, out.Vout, err)
+	}
 	preview := &CpfpPreview{
 		ParentVout:      out.Vout,
 		ParentValueSats: out.ValueSats,
-		ChildVsize: int64(11 + inputVsize(addressKind(out.Address, p.net())) +
-			outputVsizeForKind(p.walletScriptKind(walletID))),
-		TargetRate: req.TargetRate,
+		ChildVsize:      int64(11 + (inWeight+3)/4 + outputVsizeForKind(p.walletScriptKind(walletID))),
+		TargetRate:      req.TargetRate,
 	}
 	extra, err := p.cpfpCoins(ctx, walletID, utxos, req.ParentTxID)
 	if err != nil {
