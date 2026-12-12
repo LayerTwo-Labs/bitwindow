@@ -65,14 +65,14 @@ List<PlatformMenuItem> chainMenus({
       label: 'View',
       menus: [
         PlatformMenu(
-          label: top.first.label,
+          label: top.firstWhere((t) => t.parentChain).label,
           menus: [
             for (final (n, label) in ParentChainSubTabs.labels.indexed)
               item(label, navigate(() => open(index.parentChainTabs[n]))),
           ],
         ),
         group([
-          for (final tab in top.skip(1).where((t) => !t.chainTab))
+          for (final tab in top.where((t) => !t.chainTab && !t.parentChain))
             item(tab.label, whenRunning(() => open(tab.group.first))),
         ]),
         if (index.chainTabCount > 0)

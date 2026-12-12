@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
+import 'package:bitwindow/pages/sidechains/parent_chain_header.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/routing/router.dart';
@@ -225,7 +226,7 @@ class _DesktopChainView extends StatelessWidget {
                 optionalKey: tab.group.first,
                 alsoActiveFor: tab.group,
                 enabled: enabled[n],
-                separatorBefore: n == 1 || (tab.chainTab && !tabs[n - 1].chainTab),
+                separatorBefore: n > 0 && (tab.parentChain || (tab.chainTab && !tabs[n - 1].chainTab)),
                 onTap: () {
                   final active = tabsRouter.activeIndex;
                   tabsRouter.setActiveIndex(tab.group.contains(active) ? active : tab.group.first);
@@ -234,10 +235,25 @@ class _DesktopChainView extends StatelessWidget {
           ],
           endWidget: _navEnd(context),
         );
+        final onParentChain = index.parentChainTabs.contains(tabsRouter.activeIndex);
+        final pad = SailTheme.of(context).chrome.density.pagePadding;
         final view = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(height: nav.preferredSize.height, child: nav),
+            if (model.running && !onParentChain)
+              Padding(
+                padding: EdgeInsets.fromLTRB(pad, pad, pad, 0),
+                child: ParentChainHeader(
+                  chain: model.chain,
+                  balance: model.balance,
+                  deposits: model.depositsWaiting,
+                  onWithdraw: () async {
+                    transferView.value = 0;
+                    tabsRouter.setActiveIndex(index.parentChain);
+                  },
+                ),
+              ),
             Expanded(child: child),
             ChainStatusBar(
               chain: () => model.chain,
@@ -299,7 +315,7 @@ class HostedTab {
   bool get parentChain => group.length > 1;
 }
 
-/// The big tabs of a chain window in on-screen order: Parent Chain, the fixed sidechain tabs, then the chain tabs.
+/// The big tabs of a chain window in on-screen order: the fixed sidechain tabs, the chain tabs, then Parent Chain.
 /// A chain tab that shares a label with another tab takes its command label, or the chain name in front.
 List<HostedTab> hostedTabs(SidechainModule module) {
   final index = ShellTabIndex.of(module);
@@ -316,7 +332,6 @@ List<HostedTab> hostedTabs(SidechainModule module) {
     for (final tab in fixedChainTabs(index)) labels[tab],
   };
   return [
-    HostedTab(label: labels[index.parentChain], icon: SailSVGAsset.arrowRightLeft, group: index.parentChainTabs),
     for (final tab in fixedChainTabs(index)) HostedTab(label: labels[tab], icon: icons[tab], group: [tab]),
     for (final (n, tab) in module.tabs.indexed)
       HostedTab(
@@ -324,6 +339,7 @@ List<HostedTab> hostedTabs(SidechainModule module) {
         group: [index.chainTab(n)],
         chainTab: true,
       ),
+    HostedTab(label: labels[index.parentChain], icon: SailSVGAsset.arrowRightLeft, group: index.parentChainTabs),
   ];
 }
 
@@ -337,7 +353,7 @@ List<String> hostedTabLabels(SidechainModule module) {
 /// Home, Explorer, Console and Settings.
 List<int> fixedChainTabs(ShellTabIndex index) => [index.homepage, index.explorer, index.console, index.settings];
 
-/// Parent Chain, the fixed sidechain tabs and the tabs of the chain, with a divider between the groups.
+/// The fixed sidechain tabs, the tabs of the chain and Parent Chain, with a divider between the groups.
 class ChainTabs extends StatelessWidget {
   final SidechainModule module;
   final int activeIndex;
@@ -389,6 +405,10 @@ class ChainTabs extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                for (final t in fixedChainTabs(index)) tab(t),
+                if (index.chainTabCount > 0) divider(),
+                for (var n = 0; n < index.chainTabCount; n++) tab(index.chainTab(n)),
+                divider(),
                 Padding(
                   padding: const EdgeInsets.only(right: SailStyleValues.padding20),
                   child: ChainTab(
@@ -399,10 +419,6 @@ class ChainTabs extends StatelessWidget {
                     onTap: () => onSelect(onParentChain ? activeIndex : index.parentChain),
                   ),
                 ),
-                divider(),
-                for (final t in fixedChainTabs(index)) tab(t),
-                if (index.chainTabCount > 0) divider(),
-                for (var n = 0; n < index.chainTabCount; n++) tab(index.chainTab(n)),
               ],
             ),
           ),
@@ -462,7 +478,7 @@ class ChainStoppedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = model.chain.name;
-    final tabs = [for (final tab in hostedTabs(model.module).skip(1)) tab.label];
+    final tabs = [for (final tab in hostedTabs(model.module).where((t) => !t.parentChain)) tab.label];
     final tabList = '${tabs.sublist(0, tabs.length - 1).join(', ')} and ${tabs.last}';
     final downloaded = model.chain.isDownloaded;
     final update = downloaded && model.chain.updateAvailable;
@@ -688,6 +704,12 @@ class HostedChainViewModel extends BaseViewModel {
       : SailStatusTone.neutral;
 
   String get balance => _formatter.formatBTC(_balance.balance);
+
+  /// The deposits of this wallet that the chain has yet to read, worded for the header.
+  String get depositsWaiting {
+    final overview = _slots.sidechains[chain.slot];
+    return overview == null ? unknownFigure : depositsOnTheWay(overview.deposits) ?? 'None';
+  }
 
   /// The coins in the slot of the chain, or null before the slot list loads.
   String? get slotBalance {

@@ -6,6 +6,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:bitassets/bitassets_module.dart';
 import 'package:bitnames/bitnames_module.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
+import 'package:bitwindow/pages/sidechains/parent_chain_header.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:bitwindow/sidechains/hosted_chains.dart';
@@ -164,24 +165,33 @@ void main() {
 
   group('tab rows', () {
     test(
-      'the big tabs are Parent Chain, the fixed sidechain tabs, then the chain tabs, each fixed tab with an icon',
+      'the big tabs are the fixed sidechain tabs, the chain tabs, then Parent Chain, each fixed tab with an icon',
       () {
         final thunderTabs = hostedTabs(ThunderModule());
-        expect([for (final t in thunderTabs) t.label], ['Parent Chain', 'Home', 'Explorer', 'Console', 'Settings']);
+        expect([for (final t in thunderTabs) t.label], ['Home', 'Explorer', 'Console', 'Settings', 'Parent Chain']);
         expect(thunderTabs.every((t) => t.icon != null), isTrue);
         final thunderIndex = ShellTabIndex.of(ThunderModule());
-        expect(thunderTabs.first.group, thunderIndex.parentChainTabs);
+        expect(thunderTabs.last.group, thunderIndex.parentChainTabs);
 
         final bitAssets = [for (final t in hostedTabs(BitAssetsModule())) t.label];
-        expect(bitAssets.sublist(5), ['BitAssets', 'Messaging', 'Dutch Auction', 'AMM', 'Asset Explorer', 'Auctions']);
+        expect(bitAssets.sublist(4), [
+          'BitAssets',
+          'Messaging',
+          'Dutch Auction',
+          'AMM',
+          'Asset Explorer',
+          'Auctions',
+          'Parent Chain',
+        ]);
         for (final module in hostedModules) {
           final labels = [for (final t in hostedTabs(module)) t.label, ...ParentChainSubTabs.labels];
           expect(labels.toSet(), hasLength(labels.length), reason: '${module.chain.name}: no two tabs share a label');
         }
-        expect([for (final t in hostedTabs(ZSideModule())) t.label].sublist(5), [
+        expect([for (final t in hostedTabs(ZSideModule())) t.label].sublist(4), [
           'Shield/Deshield',
           'Melt/Cast',
           'zSide Transfer',
+          'Parent Chain',
         ]);
       },
     );
@@ -191,7 +201,7 @@ void main() {
     final thunder = ThunderModule();
     final index = ShellTabIndex.of(thunder);
 
-    testWidgets('Parent Chain comes first, then the sidechain tabs, and no parent chain tab shows on its own', (
+    testWidgets('the sidechain tabs come first, then Parent Chain, and no parent chain tab shows on its own', (
       tester,
     ) async {
       var selected = -1;
@@ -200,11 +210,11 @@ void main() {
       );
 
       expect(_textsInOrder(tester, ['Parent Chain', 'Home', 'Explorer', 'Console', 'Settings']), [
-        'Parent Chain',
         'Home',
         'Explorer',
         'Console',
         'Settings',
+        'Parent Chain',
       ]);
       expect(find.text('BMM'), findsNothing);
       expect(find.text('Transfer'), findsNothing);
@@ -280,6 +290,7 @@ void main() {
       GetIt.I.registerSingleton<WindowProvider>(_Window(appDir));
       GetIt.I.registerSingleton<SidechainWindows>(windows);
       GetIt.I.registerSingleton<SidechainProvider>(_Slots());
+      GetIt.I.registerSingleton<OrchestratorRPC>(MockOrchestratorRPC());
       GetIt.I.registerSingleton<ThunderRPC>(MockThunderRPC());
       GetIt.I.registerSingleton<BitAssetsRPC>(_BitAssetsRPC());
       // ignore: invalid_use_of_visible_for_testing_member
@@ -321,12 +332,17 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> pumpWindow(WidgetTester tester, {String chain = 'thunder', PageRouteInfo? tab}) async {
+    Future<void> pumpWindow(
+      WidgetTester tester, {
+      String chain = 'thunder',
+      PageRouteInfo? tab,
+      Size size = const Size(1440, 1024),
+    }) async {
       addTearDown(() async {
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(minutes: 2));
       });
-      await tester.binding.setSurfaceSize(const Size(1440, 1024));
+      await tester.binding.setSurfaceSize(size);
       await tester.pumpWidget(
         SidechainWindowApp(
           arguments: {'chain': chain, if (tab != null) 'tab': encodeRoute(tab)},
@@ -448,7 +464,6 @@ void main() {
       expect(find.byKey(const ValueKey('chain_entry_thunder')), findsNothing);
       expect(find.byKey(const ValueKey('chain_status_bar')), findsOneWidget);
       expect(find.textContaining('Node '), findsNothing, reason: 'the node runs');
-      expect(find.textContaining('Bundle: '), findsNothing, reason: 'nothing read yet, so nothing to show');
       expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget);
       expect(find.byType(ChainStoppedCard), findsNothing);
     });
@@ -463,19 +478,24 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await chord(LogicalKeyboardKey.altLeft, LogicalKeyboardKey.digit1);
+      await chord(LogicalKeyboardKey.altLeft, LogicalKeyboardKey.digit5);
       expect(find.text('page ${ParentChainRoute.name}'), findsOneWidget);
       await tester.tap(find.text('BMM'));
       await tester.pumpAndSettle();
-      await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.arrowRight);
-      expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget, reason: 'Home follows Parent Chain');
+      await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.arrowLeft);
+      expect(
+        find.text('page ${SidechainSettingsRoute.name}'),
+        findsOneWidget,
+        reason: 'Settings comes before Parent Chain',
+      );
+      await chord(LogicalKeyboardKey.altLeft, LogicalKeyboardKey.digit1);
+      expect(find.text('page ${SidechainHomepageRoute.name}'), findsOneWidget);
       await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.arrowRight);
       expect(find.text('page ${ExplorerRoute.name}'), findsOneWidget);
-      await chord(LogicalKeyboardKey.altLeft, LogicalKeyboardKey.digit4);
+      await chord(LogicalKeyboardKey.altLeft, LogicalKeyboardKey.digit3);
       expect(find.text('page ${ConsoleTabRoute.name}'), findsOneWidget);
-      await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.arrowLeft);
-      await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.arrowLeft);
-      await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.arrowLeft);
+      await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.arrowRight);
+      await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.arrowRight);
       expect(find.text('page ${ParentChainRoute.name}'), findsOneWidget, reason: 'Parent Chain lands on Transfer');
     });
 
@@ -582,7 +602,15 @@ void main() {
 
       await tester.tap(find.text('File'));
       await tester.pumpAndSettle();
-      expect(find.text('Thunder'), findsNothing, reason: 'the chain of the window is not in the list');
+      final inHeader = find.descendant(
+        of: find.byKey(const ValueKey('parent_chain_header')),
+        matching: find.text('Thunder'),
+      );
+      expect(
+        find.text('Thunder').evaluate().length,
+        inHeader.evaluate().length,
+        reason: 'the chain of the window is not in the list',
+      );
       await tester.tap(find.text('BitAssets'));
       await tester.pumpAndSettle();
       expect(windows.chains, ['BitAssets']);
@@ -612,6 +640,60 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
       expect(find.text('page ${ParentChainRoute.name}'), findsOneWidget, reason: 'the keys skip the dimmed tabs');
+    });
+
+    testWidgets('a running chain shows the parent chain header on its own tabs, and not on Parent Chain', (
+      tester,
+    ) async {
+      await pumpWindow(tester);
+
+      final header = find.byKey(const ValueKey('parent_chain_header'));
+      expect(header, findsOneWidget);
+      expect(find.descendant(of: header, matching: find.text('Your Thunder balance')), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.text('Deposits on the way')), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.text('Your withdrawals')), findsOneWidget);
+
+      await tester.tap(find.text('Parent Chain'));
+      await tester.pumpAndSettle();
+      expect(header, findsNothing);
+    });
+
+    testWidgets('the header shows a dash for deposits before the slot list loads', (tester) async {
+      await pumpWindow(tester);
+
+      final header = find.byKey(const ValueKey('parent_chain_header'));
+      expect(find.descendant(of: header, matching: find.text(unknownFigure)), findsWidgets);
+    });
+
+    testWidgets('the header wraps in a narrow window and does not overflow', (tester) async {
+      await pumpWindow(tester, size: const Size(700, 1024));
+
+      expect(find.byKey(const ValueKey('parent_chain_header')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getTopLeft(find.text('Deposits on the way')).dy,
+        greaterThan(tester.getTopLeft(find.text('Your Thunder balance')).dy),
+        reason: 'the figures move under the balance',
+      );
+    });
+
+    testWidgets('Withdraw in the header opens Withdraw from Sidechain under Parent Chain', (tester) async {
+      transferView.value = 1;
+      addTearDown(() => transferView.value = 0);
+      await pumpWindow(tester);
+
+      await tester.tap(find.widgetWithText(SailButton, 'Withdraw'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('page ${ParentChainRoute.name}'), findsOneWidget);
+      expect(transferView.value, 0);
+    });
+
+    testWidgets('a stopped chain shows no parent chain header', (tester) async {
+      run(false);
+      await pumpWindow(tester);
+
+      expect(find.byKey(const ValueKey('parent_chain_header')), findsNothing);
     });
 
     testWidgets('Parent Chain opens Transfer, and its row opens Withdrawal Explorer and BMM', (tester) async {
