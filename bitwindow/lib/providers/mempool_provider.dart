@@ -114,15 +114,6 @@ class MempoolStats {
     Object.hashAll(feeBuckets),
     Object.hashAll(feeEstimates),
   );
-
-  static MempoolStats empty() => MempoolStats(
-    txCount: 0,
-    totalVsize: 0,
-    totalFees: 0,
-    medianFeeRate: 0,
-    feeBuckets: [],
-    feeEstimates: [],
-  );
 }
 
 class MempoolProvider extends ChangeNotifier {
@@ -130,14 +121,15 @@ class MempoolProvider extends ChangeNotifier {
   BitwindowRPC get api => GetIt.I.get<BitwindowRPC>();
   OrchestratorRPC get _orchestrator => GetIt.I.get<OrchestratorRPC>();
 
-  MempoolStats stats = MempoolStats.empty();
+  /// The last mempool read, or null before the first good read.
+  MempoolStats? stats;
 
-  String? _statsError;
-  String? _estimatesError;
-  String? _shownError;
+  /// The reason of the last failed mempool read, or null after a good read.
+  String? statsError;
 
-  /// The reason of the last failed read, or null after a good read.
-  String? get error => _statsError ?? _estimatesError;
+  /// The reason of the last failed fee estimate read, or null after a good read.
+  String? estimatesError;
+  (String?, String?) _shownErrors = (null, null);
   bool isFetching = false;
 
   Timer? _fetchTimer;
@@ -218,10 +210,11 @@ class MempoolProvider extends ChangeNotifier {
     try {
       try {
         _estimates = _distinctTargets(await Future.wait(_confTargets.map(_estimate)));
-        _estimatesError = null;
+        estimatesError = null;
       } catch (e) {
         log.e('Error fetching fee estimates: $e');
-        _estimatesError = errorText(e);
+        estimatesError = errorText(e);
+        _dropEstimates();
       }
       final streamed = _streams ? _streamed : null;
       final res = streamed ?? await _orchestrator.mempool.getStats(_statsRequest);
@@ -229,7 +222,7 @@ class MempoolProvider extends ChangeNotifier {
       _show(_streams ? _streamed! : res);
     } catch (e) {
       log.e('Error fetching mempool: $e');
-      _statsError = errorText(e);
+      statsError = errorText(e);
       _notifyError();
     } finally {
       isFetching = false;
@@ -257,19 +250,39 @@ class MempoolProvider extends ChangeNotifier {
       feeBuckets: feeBuckets,
       feeEstimates: _estimates,
     );
-    _statsError = null;
+    statsError = null;
     if (next != stats) {
       stats = next;
-      _shownError = error;
+      _shownErrors = (statsError, estimatesError);
       notifyListeners();
       return;
     }
     _notifyError();
   }
 
+  /// Old estimates would show as new next to the error.
+  void _dropEstimates() {
+    _estimates = [];
+    final shown = stats;
+    if (shown == null || shown.feeEstimates.isEmpty) {
+      return;
+    }
+    stats = MempoolStats(
+      txCount: shown.txCount,
+      totalVsize: shown.totalVsize,
+      totalFees: shown.totalFees,
+      medianFeeRate: shown.medianFeeRate,
+      feeBuckets: shown.feeBuckets,
+      feeEstimates: const [],
+    );
+    _shownErrors = (statsError, estimatesError);
+    notifyListeners();
+  }
+
   void _notifyError() {
-    if (error != _shownError) {
-      _shownError = error;
+    final errors = (statsError, estimatesError);
+    if (errors != _shownErrors) {
+      _shownErrors = errors;
       notifyListeners();
     }
   }

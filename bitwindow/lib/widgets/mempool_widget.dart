@@ -15,10 +15,12 @@ class MempoolWidget extends StatelessWidget {
       listenable: Listenable.merge([provider, GetIt.I.get<FormatterProvider>()]),
       builder: (context, child) {
         final stats = provider.stats;
+        // The mempool error above already covers a failed estimate read.
+        final estimatesError = provider.statsError == null ? provider.estimatesError : null;
 
         return SailCard(
           title: 'Mempool',
-          error: provider.error == null ? null : 'Could not read the mempool: ${provider.error}',
+          error: provider.statsError == null ? null : 'Could not read the mempool: ${provider.statsError}',
           child: LayoutBuilder(
             builder: (context, constraints) {
               // Use column layout for narrow widgets, row for wide
@@ -39,10 +41,10 @@ class MempoolWidget extends StatelessWidget {
                         children: [
                           Expanded(
                             flex: 2,
-                            child: FeeDistributionChart(buckets: stats.feeBuckets),
+                            child: FeeDistributionChart(buckets: stats?.feeBuckets),
                           ),
                           Expanded(
-                            child: FeeEstimatesPanel(estimates: stats.feeEstimates),
+                            child: FeeEstimatesPanel(estimates: stats?.feeEstimates, error: estimatesError),
                           ),
                         ],
                       ),
@@ -50,11 +52,11 @@ class MempoolWidget extends StatelessWidget {
                   else ...[
                     SizedBox(
                       height: 150,
-                      child: FeeDistributionChart(buckets: stats.feeBuckets),
+                      child: FeeDistributionChart(buckets: stats?.feeBuckets),
                     ),
                     SizedBox(
                       height: 150,
-                      child: FeeEstimatesPanel(estimates: stats.feeEstimates),
+                      child: FeeEstimatesPanel(estimates: stats?.feeEstimates, error: estimatesError),
                     ),
                   ],
                 ],
@@ -78,25 +80,32 @@ String formatVsize(int vbytes) {
   return '${(vbytes / 1000000).toStringAsFixed(2)} MvB';
 }
 
+/// The figure for a mempool value not read yet.
+const unreadFigure = '—';
+
 class MempoolStatsRow extends StatelessWidget {
-  final MempoolStats stats;
+  /// The mempool read, or null before the first good read.
+  final MempoolStats? stats;
 
   const MempoolStatsRow({super.key, required this.stats});
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final size = formatVsize(stats.totalVsize);
-    final fees = GetIt.I.get<FormatterProvider>().formatSats(stats.totalFees.toInt());
+    final stats = this.stats;
+    final count = stats?.txCount.toString() ?? unreadFigure;
+    final size = stats == null ? unreadFigure : formatVsize(stats.totalVsize);
+    final median = stats == null ? unreadFigure : '${stats.medianFeeRate.toStringAsFixed(1)} ${activeTicker.feeRate}';
+    final fees = stats == null ? unreadFigure : GetIt.I.get<FormatterProvider>().formatSats(stats.totalFees.toInt());
 
     if (SailStyleValues.phoneLayout(context)) {
       return SailColumn(
         spacing: SailStyleValues.padding08,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _StatLine(label: 'Transactions', value: stats.txCount.toString()),
+          _StatLine(label: 'Transactions', value: count),
           _StatLine(label: 'Size', value: size),
-          _StatLine(label: 'Median Fee', value: '${stats.medianFeeRate.toStringAsFixed(1)} ${activeTicker.feeRate}'),
+          _StatLine(label: 'Median Fee', value: median),
           _StatLine(label: 'Total Fees', value: fees),
         ],
       );
@@ -108,7 +117,7 @@ class MempoolStatsRow extends StatelessWidget {
       children: [
         _StatCard(
           label: 'Transactions',
-          value: stats.txCount.toString(),
+          value: count,
           icon: SailSVGAsset.iconTransactions,
           theme: theme,
         ),
@@ -120,7 +129,7 @@ class MempoolStatsRow extends StatelessWidget {
         ),
         _StatCard(
           label: 'Median Fee',
-          value: '${stats.medianFeeRate.toStringAsFixed(1)} ${activeTicker.feeRate}',
+          value: median,
           icon: SailSVGAsset.dollarSign,
           theme: theme,
         ),
@@ -195,23 +204,23 @@ class _StatCard extends StatelessWidget {
 }
 
 class FeeDistributionChart extends StatelessWidget {
-  final List<FeeBucket> buckets;
+  /// The buckets with transactions, or null before the first good read.
+  final List<FeeBucket>? buckets;
 
   const FeeDistributionChart({super.key, required this.buckets});
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    final buckets = this.buckets;
 
-    if (buckets.isEmpty) {
+    if (buckets == null || buckets.isEmpty) {
       return DecoratedBox(
         decoration: BoxDecoration(
           color: theme.colors.backgroundSecondary,
           borderRadius: context.sailTheme.chrome.radius,
         ),
-        child: Center(
-          child: SailText.secondary12('No mempool data'),
-        ),
+        child: buckets == null ? const SizedBox.expand() : Center(child: SailText.secondary12('No mempool data')),
       );
     }
 
@@ -294,13 +303,18 @@ class FeeDistributionChart extends StatelessWidget {
 }
 
 class FeeEstimatesPanel extends StatelessWidget {
-  final List<FeeEstimate> estimates;
+  /// The estimates, or null before the first good mempool read.
+  final List<FeeEstimate>? estimates;
 
-  const FeeEstimatesPanel({super.key, required this.estimates});
+  /// The reason of a failed estimate read.
+  final String? error;
+
+  const FeeEstimatesPanel({super.key, required this.estimates, this.error});
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
+    final estimates = this.estimates;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -314,17 +328,28 @@ class FeeEstimatesPanel extends StatelessWidget {
           SailText.secondary12('Fee Estimates'),
           const SizedBox(height: 8),
           Expanded(
-            child: estimates.isEmpty
-                ? Center(child: SailText.secondary12('No estimates available'))
-                : ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: estimates.length,
-                    separatorBuilder: (context, index) => const SizedBox(height: 4),
-                    itemBuilder: (context, index) {
-                      final estimate = estimates[index];
-                      return _FeeEstimateRow(estimate: estimate, theme: theme);
-                    },
-                  ),
+            child: switch ((error, estimates)) {
+              (final error?, _) => Center(
+                child: SailText.secondary12(
+                  'Could not read the fee estimates: $error',
+                  color: theme.colors.error,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              (null, null) => const SizedBox.shrink(),
+              (null, final estimates?) when estimates.isEmpty => Center(
+                child: SailText.secondary12('No estimates available'),
+              ),
+              (null, final estimates?) => ListView.separated(
+                shrinkWrap: true,
+                itemCount: estimates.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 4),
+                itemBuilder: (context, index) {
+                  final estimate = estimates[index];
+                  return _FeeEstimateRow(estimate: estimate, theme: theme);
+                },
+              ),
+            },
           ),
         ],
       ),

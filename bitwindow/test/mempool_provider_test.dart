@@ -141,7 +141,7 @@ void main() {
 
     await provider.fetch();
 
-    final stats = provider.stats;
+    final stats = provider.stats!;
     expect(stats.txCount, 4);
     expect(stats.totalVsize, 500);
     expect(stats.totalFees, 15950);
@@ -188,8 +188,8 @@ void main() {
       ),
     );
     expect(notified, 1);
-    expect(provider.stats.txCount, 2);
-    expect(provider.stats.feeEstimates, isNotEmpty);
+    expect(provider.stats!.txCount, 2);
+    expect(provider.stats!.feeEstimates, isNotEmpty);
 
     provider.applyFrame(mempoolpb.WatchStatsResponse(heartbeat: true));
     expect(notified, 1);
@@ -211,7 +211,7 @@ void main() {
       coreDown,
     );
     await provider.fetch();
-    expect(provider.error, coreDown);
+    expect(provider.statsError, coreDown);
     expect(notified, 1);
 
     await provider.fetch();
@@ -219,11 +219,11 @@ void main() {
 
     transport.statsError = null;
     await provider.fetch();
-    expect(provider.error, isNull);
+    expect(provider.statsError, isNull);
     expect(notified, 2);
   });
 
-  test('a failed fee estimate read shows its reason', () async {
+  test('a failed fee estimate read is not a failed mempool read', () async {
     transport.mempool = {'a': _tx(100, 300)};
     transport.estimateError = connect.ConnectException(
       connect.Code.unavailable,
@@ -233,7 +233,33 @@ void main() {
 
     await provider.fetch();
 
-    expect(provider.error, coreDown);
+    expect(provider.estimatesError, coreDown);
+    expect(provider.statsError, isNull);
+    expect(provider.stats!.txCount, 1);
+  });
+
+  test('a failed fee estimate read drops the old estimates', () async {
+    transport.mempool = {'a': _tx(100, 300)};
+    final provider = MempoolProvider();
+    await provider.fetch();
+    expect(provider.stats!.feeEstimates, isNotEmpty);
+
+    transport.estimateError = connect.ConnectException(connect.Code.unavailable, coreDown);
+    transport.statsError = connect.ConnectException(connect.Code.unavailable, coreDown);
+    await provider.fetch();
+
+    expect(provider.stats!.feeEstimates, isEmpty);
+    expect(provider.stats!.txCount, 1, reason: 'the mempool figures stay under the error');
+  });
+
+  test('the stats are null until the first good read', () async {
+    transport.statsError = connect.ConnectException(connect.Code.unavailable, coreDown);
+    final provider = MempoolProvider();
+
+    await provider.fetch();
+
+    expect(provider.stats, isNull);
+    expect(provider.statsError, coreDown);
   });
 
   test('a stats frame keeps a failed fee estimate read', () async {
@@ -251,12 +277,12 @@ void main() {
         stats: transport._stats([0, 1, 2, 5, 10, 20, 50, 100]),
       ),
     );
-    expect(provider.stats.txCount, 2);
-    expect(provider.error, coreDown);
+    expect(provider.stats!.txCount, 2);
+    expect(provider.estimatesError, coreDown);
 
     transport.estimateError = null;
     await provider.fetch();
-    expect(provider.error, isNull);
+    expect(provider.estimatesError, isNull);
   });
 
   testWidgets('the card shows a failed read', (tester) async {
@@ -273,6 +299,26 @@ void main() {
     await tester.pump();
 
     expect(find.text('Could not read the mempool: $coreDown'), findsOneWidget);
+    expect(find.text(unreadFigure), findsNWidgets(4), reason: 'a figure not read is no 0');
+    expect(find.text('0'), findsNothing);
+    expect(find.text('No mempool data'), findsNothing);
+    expect(find.text('No estimates available'), findsNothing);
+    expect(find.textContaining('Could not read the fee estimates'), findsNothing);
+  });
+
+  testWidgets('the card shows a failed fee estimate read in the estimates box only', (tester) async {
+    transport.mempool = {'a': _tx(100, 300)};
+    transport.estimateError = connect.ConnectException(connect.Code.unavailable, coreDown);
+    GetIt.I.registerSingleton<MempoolProvider>(MempoolProvider());
+
+    await tester.pumpSailPage(
+      const SingleChildScrollView(child: MempoolWidget()),
+    );
+    await tester.pump();
+
+    expect(find.text('Could not read the fee estimates: $coreDown'), findsOneWidget);
+    expect(find.textContaining('Could not read the mempool'), findsNothing);
+    expect(find.text('1'), findsOneWidget);
   });
 
   testWidgets('small fees and sizes show their exact values', (tester) async {
@@ -303,7 +349,7 @@ void main() {
     await provider.fetch();
 
     expect(
-      [for (final e in provider.stats.feeEstimates) '${e.blocks}:${e.feeRate.toStringAsFixed(3)}'],
+      [for (final e in provider.stats!.feeEstimates) '${e.blocks}:${e.feeRate.toStringAsFixed(3)}'],
       ['2:12.000', '3:8.000', '6:4.000', '12:2.000', '14:1.714'],
     );
   });
