@@ -154,7 +154,7 @@ class DrivechainEventIcon extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
-        borderRadius: SailStyleValues.borderRadiusSmall,
+        borderRadius: theme.chrome.radiusSmall,
       ),
       child: SailSVG.icon(
         drivechainEventIcon(event),
