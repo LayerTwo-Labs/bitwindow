@@ -12,7 +12,10 @@ func TestThunderEsploraURLForNetwork(t *testing.T) {
 	if got := ThunderEsploraURLForNetwork(NetworkECash); got != "https://seed.beta.ecash.eu.com/thunder" {
 		t.Errorf("betanet index = %q", got)
 	}
-	for _, n := range []Network{NetworkSignet, NetworkMainnet, NetworkRegtest} {
+	if got := ThunderEsploraURLForNetwork(NetworkSignet); got != "https://signet.ecash.eu.com/thunder" {
+		t.Errorf("signet index = %q", got)
+	}
+	for _, n := range []Network{NetworkMainnet, NetworkRegtest} {
 		if got := ThunderEsploraURLForNetwork(n); got != "" {
 			t.Errorf("%s index = %q, want none hosted yet", n, got)
 		}
@@ -38,7 +41,7 @@ func TestSidechainEsploraURLForNetwork(t *testing.T) {
 		if got := SidechainEsploraURLForNetwork(chain, NetworkECash); got != want {
 			t.Errorf("%s betanet index = %q, want %q", chain, got, want)
 		}
-		for _, n := range []Network{NetworkSignet, NetworkMainnet, NetworkRegtest} {
+		for _, n := range []Network{NetworkMainnet, NetworkRegtest} {
 			if got := SidechainEsploraURLForNetwork(chain, n); got != "" {
 				t.Errorf("%s %s index = %q, want none hosted yet", chain, n, got)
 			}
@@ -119,6 +122,25 @@ func TestSplitCheckEsploraURLsReadDrivechainFirst(t *testing.T) {
 	for i := range want {
 		if got[i] != want[i] {
 			t.Errorf("split server %d = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
+// The signet seed host runs an index only for some chains. A URL for any other
+// chain would answer 404, and the explorer would show an empty address.
+func TestSidechainEsploraURLOnSignet(t *testing.T) {
+	for chain, want := range map[string]string{
+		"truthcoin": "https://signet.ecash.eu.com/truthcoin",
+		"coinshift": "https://signet.ecash.eu.com/coinshift",
+		"thunder":   "https://signet.ecash.eu.com/thunder",
+		"bitnames":  "",
+		"bitassets": "",
+		"photon":    "",
+		"zside":     "",
+		"bbc":       "",
+	} {
+		if got := SidechainEsploraURLForNetwork(chain, NetworkSignet); got != want {
+			t.Errorf("%s signet index = %q, want %q", chain, got, want)
 		}
 	}
 }

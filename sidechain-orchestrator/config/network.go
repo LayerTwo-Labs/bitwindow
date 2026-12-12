@@ -328,6 +328,10 @@ var indexedSidechains = []string{
 	"thunder", "bitnames", "bitassets", "photon", "coinshift", "truthcoin", "zside",
 }
 
+// signetIndexedSidechains names the chains whose index the signet seed host
+// runs.
+var signetIndexedSidechains = []string{"coinshift", "thunder", "truthcoin"}
+
 // signetSeedHost runs a node of every seeded chain on its default port.
 const signetSeedHost = "signet.ecash.eu.com"
 
@@ -353,6 +357,12 @@ func SidechainSeedPeerForNetwork(chain string, n Network) string {
 // SidechainEsploraURLForNetwork returns the address index hosted for one
 // sidechain on a network, or an empty string when none is hosted.
 func SidechainEsploraURLForNetwork(chain string, n Network) string {
+	if n == NetworkSignet {
+		if !slices.Contains(signetIndexedSidechains, chain) {
+			return ""
+		}
+		return "https://" + signetSeedHost + "/" + chain
+	}
 	if !slices.Contains(indexedSidechains, chain) {
 		return ""
 	}

@@ -209,7 +209,10 @@ func TestFetchExplorerHeights_CachesWithinTTL(t *testing.T) {
 	o := newTestOrchestrator(t)
 	var hits int32
 	o.explorerHTTPClient = &http.Client{
-		Transport: roundTripperFunc(func(*http.Request) (*http.Response, error) {
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			if isSignetIndex(req) {
+				return statusResponse(http.StatusNotFound), nil
+			}
 			atomic.AddInt32(&hits, 1)
 			return jsonResponse(map[string]map[string]interface{}{
 				"thunder": {"height": "100"},
@@ -230,7 +233,10 @@ func TestFetchExplorerHeights_ServesStaleOnFailure(t *testing.T) {
 	o := newTestOrchestrator(t)
 	var hits int32
 	o.explorerHTTPClient = &http.Client{
-		Transport: roundTripperFunc(func(*http.Request) (*http.Response, error) {
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			if isSignetIndex(req) {
+				return statusResponse(http.StatusNotFound), nil
+			}
 			n := atomic.AddInt32(&hits, 1)
 			if n == 1 {
 				return jsonResponse(map[string]map[string]interface{}{
@@ -520,4 +526,10 @@ func TestGetSyncStatus_KeepsLastGoodBlocksAcrossTransientFailures(t *testing.T) 
 		"second poll must show the last-good 1500, not snap to zero")
 	assert.Equal(t, "", out2.Sidechains["thunder"].Error,
 		"transient RPC failure must not leak as a slot.Error — the cache hides it")
+}
+
+// isSignetIndex reports a request to the signet sidechain index, which these
+// tests do not count as an explorer call.
+func isSignetIndex(req *http.Request) bool {
+	return req.URL.Host == "signet.ecash.eu.com"
 }
