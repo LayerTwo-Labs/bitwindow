@@ -560,8 +560,6 @@ type MultisigHistoryTx struct {
 	IsDeposit     bool   `protobuf:"varint,3,opt,name=is_deposit,json=isDeposit,proto3" json:"is_deposit,omitempty"`
 	Destination   string `protobuf:"bytes,4,opt,name=destination,proto3" json:"destination,omitempty"`
 	Confirmations uint32 `protobuf:"varint,5,opt,name=confirmations,proto3" json:"confirmations,omitempty"`
-	// Signatures counted from the transaction's witness/scriptSig.
-	SignatureCount uint32 `protobuf:"varint,6,opt,name=signature_count,json=signatureCount,proto3" json:"signature_count,omitempty"`
 	// "broadcasted" (0-conf or <6), "confirmed" (>=6), or "conflicted" (replaced).
 	Status string `protobuf:"bytes,7,opt,name=status,proto3" json:"status,omitempty"`
 	// Block/receive time, seconds since epoch.
@@ -569,9 +567,11 @@ type MultisigHistoryTx struct {
 	FinalHex string                  `protobuf:"bytes,9,opt,name=final_hex,json=finalHex,proto3" json:"final_hex,omitempty"`
 	Inputs   []*MultisigHistoryInput `protobuf:"bytes,10,rep,name=inputs,proto3" json:"inputs,omitempty"`
 	// Fee in sats when the group paid it.
-	FeeSats       *int64 `protobuf:"varint,11,opt,name=fee_sats,json=feeSats,proto3,oneof" json:"fee_sats,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	FeeSats *int64 `protobuf:"varint,11,opt,name=fee_sats,json=feeSats,proto3,oneof" json:"fee_sats,omitempty"`
+	// Index in group.keys of each key whose signature is on every group input.
+	SignerKeyIndices []uint32 `protobuf:"varint,12,rep,packed,name=signer_key_indices,json=signerKeyIndices,proto3" json:"signer_key_indices,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *MultisigHistoryTx) Reset() {
@@ -639,13 +639,6 @@ func (x *MultisigHistoryTx) GetConfirmations() uint32 {
 	return 0
 }
 
-func (x *MultisigHistoryTx) GetSignatureCount() uint32 {
-	if x != nil {
-		return x.SignatureCount
-	}
-	return 0
-}
-
 func (x *MultisigHistoryTx) GetStatus() string {
 	if x != nil {
 		return x.Status
@@ -679,6 +672,13 @@ func (x *MultisigHistoryTx) GetFeeSats() int64 {
 		return *x.FeeSats
 	}
 	return 0
+}
+
+func (x *MultisigHistoryTx) GetSignerKeyIndices() []uint32 {
+	if x != nil {
+		return x.SignerKeyIndices
+	}
+	return nil
 }
 
 type RestoreHistoryResponse struct {
@@ -2017,7 +2017,7 @@ const file_multisiglounge_v1_multisiglounge_proto_rawDesc = "" +
 	"\twallet_id\x18\x02 \x01(\tR\bwalletId\">\n" +
 	"\x14MultisigHistoryInput\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x12\n" +
-	"\x04vout\x18\x02 \x01(\rR\x04vout\"\x8f\x03\n" +
+	"\x04vout\x18\x02 \x01(\rR\x04vout\"\x9a\x03\n" +
 	"\x11MultisigHistoryTx\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x1f\n" +
 	"\vamount_sats\x18\x02 \x01(\x03R\n" +
@@ -2025,15 +2025,15 @@ const file_multisiglounge_v1_multisiglounge_proto_rawDesc = "" +
 	"\n" +
 	"is_deposit\x18\x03 \x01(\bR\tisDeposit\x12 \n" +
 	"\vdestination\x18\x04 \x01(\tR\vdestination\x12$\n" +
-	"\rconfirmations\x18\x05 \x01(\rR\rconfirmations\x12'\n" +
-	"\x0fsignature_count\x18\x06 \x01(\rR\x0esignatureCount\x12\x16\n" +
+	"\rconfirmations\x18\x05 \x01(\rR\rconfirmations\x12\x16\n" +
 	"\x06status\x18\a \x01(\tR\x06status\x12\x12\n" +
 	"\x04time\x18\b \x01(\x03R\x04time\x12\x1b\n" +
 	"\tfinal_hex\x18\t \x01(\tR\bfinalHex\x12?\n" +
 	"\x06inputs\x18\n" +
 	" \x03(\v2'.multisiglounge.v1.MultisigHistoryInputR\x06inputs\x12\x1e\n" +
-	"\bfee_sats\x18\v \x01(\x03H\x00R\afeeSats\x88\x01\x01B\v\n" +
-	"\t_fee_sats\"b\n" +
+	"\bfee_sats\x18\v \x01(\x03H\x00R\afeeSats\x88\x01\x01\x12,\n" +
+	"\x12signer_key_indices\x18\f \x03(\rR\x10signerKeyIndicesB\v\n" +
+	"\t_fee_satsJ\x04\b\x06\x10\a\"b\n" +
 	"\x16RestoreHistoryResponse\x12H\n" +
 	"\ftransactions\x18\x01 \x03(\v2$.multisiglounge.v1.MultisigHistoryTxR\ftransactions\"^\n" +
 	"\x16DeriveWalletKeyRequest\x12\x1b\n" +

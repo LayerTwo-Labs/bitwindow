@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -14,7 +15,9 @@ import (
 
 	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/btcutil/hdkeychain"
+	"github.com/btcsuite/btcd/btcutil/psbt"
 	"github.com/btcsuite/btcd/chaincfg"
+	"github.com/btcsuite/btcd/wire"
 	"github.com/stretchr/testify/require"
 
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/multisiglounge/v1"
@@ -363,7 +366,7 @@ func TestRestoreHistoryE2E(t *testing.T) {
 		return res.PSBT
 	}
 	signedA := signOnce(2, funded.PSBT)
-	signedB := signOnce(3, funded.PSBT)
+	signedB := signOnce(4, funded.PSBT)
 
 	// Combine + broadcast via the handler.
 	cab, err := h.CombineAndBroadcast(ctx, &pb.CombineAndBroadcastRequest{
@@ -408,9 +411,8 @@ func TestRestoreHistoryE2E(t *testing.T) {
 	require.GreaterOrEqual(t, spend.Confirmations, uint32(6))
 	require.NotEmpty(t, spend.FinalHex, "reconstructed tx must carry the raw hex")
 	require.NotEmpty(t, spend.Inputs, "reconstructed tx must carry its inputs")
-	// 2-of-3 P2WSH spend: the witness carries two ~72-byte signatures. This is the
-	// load-bearing parity check on CountMultisigSignatures.
-	require.Equal(t, uint32(2), spend.SignatureCount, "two signatures counted from the witness")
+	require.Equal(t, []uint32{0, 2}, spend.SignerKeyIndices, "the keys of accounts 2 and 4 signed, not account 3")
+	require.Empty(t, deposit.SignerKeyIndices, "no group key signs a deposit")
 }
 
 // TestRestoreHistoryNetsRowsPerTxid pins the row aggregation without a node:
@@ -488,6 +490,23 @@ func TestRestoreHistoryNetsRowsPerTxid(t *testing.T) {
 	}
 }
 
+// foreignSpend is a signed tx with no group input, and its PSBT.
+func foreignSpend(t *testing.T) (txHex, psbtBase64 string) {
+	t.Helper()
+	tx := wire.NewMsgTx(2)
+	tx.AddTxIn(wire.NewTxIn(&wire.OutPoint{Index: 0}, nil, wire.TxWitness{{0x01}}))
+	tx.AddTxOut(wire.NewTxOut(30_000_000, []byte{0x51}))
+	var buf bytes.Buffer
+	require.NoError(t, tx.Serialize(&buf))
+	unsigned := tx.Copy()
+	unsigned.TxIn[0].Witness = nil
+	packet, err := psbt.NewFromUnsignedTx(unsigned)
+	require.NoError(t, err)
+	b64, err := packet.B64Encode()
+	require.NoError(t, err)
+	return hex.EncodeToString(buf.Bytes()), b64
+}
+
 func TestRestoreHistoryStatus(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -502,6 +521,7 @@ func TestRestoreHistoryStatus(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rows := fmt.Sprintf(`[{"txid":"aa","address":"payee","category":"send","amount":-0.3,"confirmations":%d,"time":100}]`, tt.confirmations)
+			spendHex, spendPsbt := foreignSpend(t)
 			h := NewMultisigLoungeHandler()
 			h.SetCoreCaller(func(_ context.Context, method, _, _ string) (json.RawMessage, error) {
 				switch method {
@@ -510,7 +530,11 @@ func TestRestoreHistoryStatus(t *testing.T) {
 				case "listtransactions":
 					return json.RawMessage(rows), nil
 				case "gettransaction":
-					return json.RawMessage(`{"fee":-0.0000019,"details":` + rows + `,"decoded":{"txid":"aa","vin":[{"txid":"bb","vout":0}]}}`), nil
+					return json.RawMessage(`{"fee":-0.0000019,"hex":"` + spendHex + `","details":` + rows + `,"decoded":{"txid":"aa","vin":[{"txid":"bb","vout":0}]}}`), nil
+				case "converttopsbt":
+					return json.Marshal(spendPsbt)
+				case "walletprocesspsbt":
+					return json.Marshal(map[string]string{"psbt": spendPsbt})
 				case "listdescriptors":
 					return json.RawMessage(`{"descriptors":[
 						{"desc":"wsh(x)","active":true,"internal":false,"range":[0,999],"next":0},

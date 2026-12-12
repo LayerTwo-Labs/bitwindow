@@ -124,8 +124,7 @@ message MultisigHistoryTx {
   bool is_deposit = 3;
   string destination = 4;
   uint32 confirmations = 5;
-  // Signatures counted from the transaction's witness/scriptSig.
-  uint32 signature_count = 6;
+  reserved 6;
   // "broadcasted" (0-conf or <6), "confirmed" (>=6), or "conflicted" (replaced).
   string status = 7;
   // Block/receive time, seconds since epoch.
@@ -134,6 +133,8 @@ message MultisigHistoryTx {
   repeated MultisigHistoryInput inputs = 10;
   // Fee in sats when the group paid it.
   optional int64 fee_sats = 11;
+  // Index in group.keys of each key whose signature is on every group input.
+  repeated uint32 signer_key_indices = 12;
 }
 
 message RestoreHistoryResponse {

@@ -844,6 +844,7 @@ func (h *MultisigLoungeHandler) RestoreHistory(
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("listtransactions: %w", err).Error())
 	}
 
+	loungeGroup := groupDataToLoungeGroup(group)
 	seen := map[string]bool{}
 	out := make([]*pb.MultisigHistoryTx, 0, len(txs))
 	for _, wtx := range txs {
@@ -873,22 +874,26 @@ func (h *MultisigLoungeHandler) RestoreHistory(
 		}
 
 		var feeSats *int64
+		signers := []uint32{}
 		if walletTx.Fee != nil {
 			fee := btcToSatsInt(-*walletTx.Fee)
 			feeSats = &fee
+			if signers, err = h.txSigners(ctx, name, walletTx.Hex, loungeGroup); err != nil {
+				return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("signers of %s: %w", wtx.Txid, err).Error()).WithCause(err)
+			}
 		}
 		out = append(out, &pb.MultisigHistoryTx{
-			Txid:           wtx.Txid,
-			FeeSats:        feeSats,
-			AmountSats:     btcToSatsInt(amount),
-			IsDeposit:      isDeposit,
-			Destination:    destination,
-			Confirmations:  uint32(maxInt32(wtx.Confirmations, 0)),
-			SignatureCount: uint32(wallet.CountMultisigSignatures(raw.Vin)),
-			Status:         restoreStatus(wtx.Confirmations),
-			Time:           wtx.Time,
-			FinalHex:       walletTx.Hex,
-			Inputs:         inputs,
+			Txid:             wtx.Txid,
+			FeeSats:          feeSats,
+			AmountSats:       btcToSatsInt(amount),
+			IsDeposit:        isDeposit,
+			Destination:      destination,
+			Confirmations:    uint32(maxInt32(wtx.Confirmations, 0)),
+			SignerKeyIndices: signers,
+			Status:           restoreStatus(wtx.Confirmations),
+			Time:             wtx.Time,
+			FinalHex:         walletTx.Hex,
+			Inputs:           inputs,
 		})
 	}
 
@@ -1084,6 +1089,33 @@ type walletTxData struct {
 	Details []walletTxRow         `json:"details"`
 	Hex     string                `json:"hex"`
 	Decoded wallet.RawTransaction `json:"decoded"`
+}
+
+// txSigners finds the group keys that signed a spend of the group. The watch
+// wallet describes each group input of the tx, so the signatures can be checked.
+func (h *MultisigLoungeHandler) txSigners(ctx context.Context, watchWallet, txHex string, group wallet.MultisigLoungeGroup) ([]uint32, error) {
+	var unsigned string
+	// converttopsbt(hexstring, permitsigdata=true)
+	if err := h.coreCall(ctx, "converttopsbt", []interface{}{txHex, true}, &unsigned); err != nil {
+		return nil, fmt.Errorf("converttopsbt: %w", err)
+	}
+	var described struct {
+		PSBT string `json:"psbt"`
+	}
+	// walletprocesspsbt(psbt, sign=false, sighashtype, bip32derivs=true, finalize=false)
+	if err := h.coreCallWallet(ctx, watchWallet, "walletprocesspsbt",
+		[]interface{}{unsigned, false, "DEFAULT", true, false}, &described); err != nil {
+		return nil, fmt.Errorf("walletprocesspsbt: %w", err)
+	}
+	indices, err := wallet.MultisigTxSigners(txHex, described.PSBT, group)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]uint32, len(indices))
+	for i, k := range indices {
+		out[i] = uint32(k)
+	}
+	return out, nil
 }
 
 // walletTx reads one transaction from the watch wallet. It needs no txindex,
