@@ -505,108 +505,92 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
   @override
   Widget build(BuildContext context) {
     final story = widget.story;
-    final link = webLink(story.url);
     final canComment = story.itemId.isNotEmpty;
-    final refusal = _body.text.trim().isEmpty ? null : _refusal;
-    final postError = _postError;
     final loadError = _loadError;
-    final colors = SailTheme.of(context).colors;
+    final modern = SailTheme.of(context).style == SailThemeStyle.bitwindowV2;
+
+    final storyChildren = [
+      SailSelectableText(story.headline, style: _text(context, size: modern ? 22 : 18, bold: true)),
+      _meta(context, size: modern ? 13 : 12),
+      ?_link(context, modern: modern),
+      if (story.content.isNotEmpty && story.content.trim() != story.url.trim())
+        SailSelectableText(story.content, style: modern ? _text(context, size: 15) : null),
+      if (canComment) _reactions(modern: modern),
+      const SailSeparator(),
+      Row(
+        children: [
+          Expanded(
+            child: modern
+                ? SailText.primary15('Comments (${_comments.length})', bold: true)
+                : SailText.primary13('Comments (${_comments.length})', bold: true),
+          ),
+          SailText.secondary12('sorted by fee'),
+        ],
+      ),
+      if (!canComment) SailText.secondary13('Comments open when the story is in a block.'),
+      if (loadError != null) SailInlineError(loadError),
+      if (modern)
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, comment) in _comments.indexed) _ModernCommentRow(comment: comment, divided: i > 0),
+          ],
+        )
+      else
+        for (final comment in _comments) _CommentRow(comment: comment),
+    ];
+
+    if (modern) {
+      final theme = SailTheme.of(context);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Toolbar(children: [_BackButton(onBack: widget.onBack)]),
+          Expanded(
+            child: SailCard(
+              padding: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: SailStyleValues.padding16,
+                        children: storyChildren,
+                      ),
+                    ),
+                  ),
+                  if (canComment)
+                    DecoratedBox(
+                      key: const Key('coin_news_composer'),
+                      decoration: BoxDecoration(
+                        color: theme.colors.backgroundSecondary,
+                        border: Border(top: BorderSide(color: theme.colors.border)),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: SailStyleValues.padding16),
+                        child: _composer(story, modern: true),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Toolbar(children: [_BackButton(onBack: widget.onBack)]),
-        Expanded(
-          child: _Paper(
-            children: [
-              SailSelectableText(story.headline, style: _text(context, size: 18, bold: true)),
-              Text.rich(
-                TextSpan(
-                  style: _text(context, size: 12, color: colors.textSecondary),
-                  children: [
-                    TextSpan(
-                      text:
-                          '${formatSatoshis(story.feeSats.toInt())} · '
-                          '${storyMeta(story, topicName: widget.topicName, date: storyTime(story, _time))}',
-                    ),
-                    if (story.txid.length > 8) ...[
-                      const TextSpan(text: ' · txid '),
-                      WidgetSpan(
-                        child: _Link(
-                          text: '${story.txid.substring(0, 4)}…${story.txid.substring(story.txid.length - 4)}',
-                          size: 12,
-                          onTap: () =>
-                              openUrl(Uri.parse(mempoolTxUrl(story.txid, GetIt.I.get<BitcoinConfProvider>().network))),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (link != null)
-                _Link(text: link.toString(), onTap: () => openStoryLink(context, link))
-              else if (story.url.isNotEmpty)
-                SailSelectableText(story.url, style: _text(context, color: colors.textSecondary)),
-              if (story.content.isNotEmpty) SailSelectableText(story.content),
-              if (canComment)
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final r in story.reactions)
-                      SailButton(
-                        label: '${r.emoji} ${formatSatoshis(r.feeSats.toInt())}',
-                        variant: ButtonVariant.secondary,
-                        skipLoading: true,
-                        onPressed: () => _react(r.emoji),
-                      ),
-                    SailButton(label: '+', variant: ButtonVariant.secondary, skipLoading: true, onPressed: _react),
-                  ],
-                ),
-              const SailSeparator(),
-              Row(
-                children: [
-                  Expanded(child: SailText.primary13('Comments (${_comments.length})', bold: true)),
-                  SailText.secondary12('sorted by fee'),
-                ],
-              ),
-              if (!canComment) SailText.secondary13('Comments open when the story is in a block.'),
-              if (loadError != null) SailInlineError(loadError),
-              for (final comment in _comments) _CommentRow(comment: comment),
-            ],
-          ),
-        ),
+        Expanded(child: _Paper(children: storyChildren)),
         if (canComment)
           Padding(
             padding: const EdgeInsets.only(top: SailStyleValues.padding08),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 6,
-              children: [
-                SailTextField(controller: _body, hintText: 'Comment', minLines: 3, maxLines: 3),
-                Row(
-                  spacing: 6,
-                  children: [
-                    SailText.primary13('Fee:'),
-                    SizedBox(
-                      width: 120,
-                      child: SailTextField(controller: _fee, hintText: '', textFieldType: TextFieldType.number),
-                    ),
-                    SailText.primary13(activeTicker.subunit),
-                    const Spacer(),
-                    SailText.primary13('$_length / ${story.maxCommentChars}', bold: _length > story.maxCommentChars),
-                    SailButton(
-                      label: 'Comment',
-                      loading: _posting,
-                      disabled: _body.text.trim().isEmpty || refusal != null,
-                      onPressed: _post,
-                    ),
-                  ],
-                ),
-                if (refusal != null) SailInlineError(refusal),
-                if (postError != null) SailInlineError(postError),
-              ],
-            ),
+            child: _composer(story, modern: false),
           ),
         _StatusBar(
           cells: [
@@ -615,6 +599,163 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
           ],
         ),
       ],
+    );
+  }
+
+  Widget _meta(BuildContext context, {required double size}) {
+    final story = widget.story;
+    return Text.rich(
+      TextSpan(
+        style: _text(context, size: size, color: SailTheme.of(context).colors.textSecondary),
+        children: [
+          TextSpan(
+            text:
+                '${formatSatoshis(story.feeSats.toInt())} · '
+                '${storyMeta(story, topicName: widget.topicName, date: storyTime(story, _time))}',
+          ),
+          if (story.txid.length > 8) ...[
+            const TextSpan(text: ' · txid '),
+            WidgetSpan(
+              child: _Link(
+                text: '${story.txid.substring(0, 4)}…${story.txid.substring(story.txid.length - 4)}',
+                size: size,
+                onTap: () => openUrl(Uri.parse(mempoolTxUrl(story.txid, GetIt.I.get<BitcoinConfProvider>().network))),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget? _link(BuildContext context, {required bool modern}) {
+    final story = widget.story;
+    final link = webLink(story.url);
+    final colors = SailTheme.of(context).colors;
+    if (link == null) {
+      if (story.url.isEmpty) {
+        return null;
+      }
+      return SailSelectableText(story.url, style: _text(context, color: colors.textSecondary));
+    }
+    final text = _Link(text: link.toString(), size: modern ? 14 : 13, onTap: () => openStoryLink(context, link));
+    if (!modern) {
+      return text;
+    }
+    return Row(
+      spacing: 6,
+      children: [
+        SailSVG.icon(SailSVGAsset.externalLink, width: 14, height: 14, color: colors.linkButtonText),
+        Flexible(child: text),
+      ],
+    );
+  }
+
+  Widget _reactions({required bool modern}) {
+    final variant = modern ? ButtonVariant.outline : ButtonVariant.secondary;
+    return Wrap(
+      spacing: modern ? 8 : 6,
+      runSpacing: modern ? 8 : 6,
+      children: [
+        for (final r in widget.story.reactions)
+          SailButton(
+            label: '${r.emoji} ${formatSatoshis(r.feeSats.toInt())}',
+            variant: variant,
+            skipLoading: true,
+            onPressed: () => _react(r.emoji),
+          ),
+        if (modern)
+          SailButton(
+            label: 'Add a reaction',
+            icon: SailSVGAsset.plus,
+            variant: variant,
+            skipLoading: true,
+            onPressed: _react,
+          )
+        else
+          SailButton(label: '+', variant: variant, skipLoading: true, onPressed: _react),
+      ],
+    );
+  }
+
+  Widget _composer(CoinNews story, {required bool modern}) {
+    final refusal = _body.text.trim().isEmpty ? null : _refusal;
+    final postError = _postError;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: modern ? 10 : 6,
+      children: [
+        SailTextField(controller: _body, hintText: 'Comment', minLines: 3, maxLines: 3),
+        Row(
+          spacing: modern ? 10 : 6,
+          children: [
+            if (modern) SailText.primary13('Fee', bold: true) else SailText.primary13('Fee:'),
+            SizedBox(
+              width: modern ? 160 : 120,
+              child: SailTextField(
+                controller: _fee,
+                hintText: '',
+                textFieldType: TextFieldType.number,
+                suffix: modern ? activeTicker.subunit : null,
+              ),
+            ),
+            if (!modern) SailText.primary13(activeTicker.subunit),
+            const Spacer(),
+            if (modern)
+              SailText.secondary12('$_length / ${story.maxCommentChars}', bold: _length > story.maxCommentChars)
+            else
+              SailText.primary13('$_length / ${story.maxCommentChars}', bold: _length > story.maxCommentChars),
+            SailButton(
+              label: 'Comment',
+              loading: _posting,
+              disabled: _body.text.trim().isEmpty || refusal != null,
+              onPressed: _post,
+            ),
+          ],
+        ),
+        if (refusal != null) SailInlineError(refusal),
+        if (postError != null) SailInlineError(postError),
+      ],
+    );
+  }
+}
+
+/// One comment in the modern look: the fee and date on one line, the text under it.
+class _ModernCommentRow extends StatelessWidget {
+  final Comment comment;
+  final bool divided;
+
+  const _ModernCommentRow({required this.comment, required this.divided});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = SailTheme.of(context).colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: divided ? Border(top: BorderSide(color: colors.divider)) : null,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            Text.rich(
+              TextSpan(
+                style: _text(context, size: 12, color: colors.textSecondary),
+                children: [
+                  TextSpan(
+                    text: formatSatoshis(comment.feeSats.toInt()),
+                    style: _text(context, size: 12, bold: true),
+                  ),
+                  TextSpan(text: ' · ${comment.pending ? 'Pending' : _time(comment.createTime.toDateTime())}'),
+                ],
+              ),
+            ),
+            SailSelectableText(comment.body, style: _text(context, size: 14)),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -913,6 +1054,15 @@ class _BackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (SailTheme.of(context).style == SailThemeStyle.bitwindowV2) {
+      return SailButton(
+        label: 'Back',
+        icon: SailSVGAsset.chevronLeft,
+        variant: ButtonVariant.ghost,
+        skipLoading: true,
+        onPressed: () async => onBack(),
+      );
+    }
     return SailButton(
       label: '< Back',
       variant: ButtonVariant.secondary,
