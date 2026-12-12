@@ -18,6 +18,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/rpc"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/sidechain"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 )
 
 var _ sidechain.Node = (*Client)(nil)
@@ -189,12 +190,13 @@ func BTCToSats(btc float64) int64 { return int64(math.Round(btc * 1e8)) }
 // GetBalance returns the wallet balance in satoshis. Peg-ins arrive in the
 // coinbase, so immature counts as pending rather than as missing.
 func (c *Client) GetBalance(ctx context.Context) (totalSats, availableSats int64, err error) {
-	balances, err := DecodeWallet[Balances](ctx, c, "getbalances", nil)
+	reply, err := DecodeWallet[wallet.CoreBalances](ctx, c, "getbalances", nil)
 	if err != nil {
 		return 0, 0, err
 	}
-	available := BTCToSats(balances.Mine.Trusted)
-	return available + BTCToSats(balances.Mine.UntrustedPending+balances.Mine.Immature), available, nil
+	balances := reply.Balances()
+	available := BTCToSats(balances.Trusted)
+	return available + BTCToSats(balances.UntrustedPending+balances.Immature), available, nil
 }
 
 // GetNewAddress returns a fresh address of the node default type.
@@ -276,15 +278,6 @@ func (c *Client) Args(context.Context, sidechain.Host) ([]string, error) {
 // ---------------------------------------------------------------------------
 // Replies
 // ---------------------------------------------------------------------------
-
-// Balances is Core's getbalances reply, amounts in BTC.
-type Balances struct {
-	Mine struct {
-		Trusted          float64 `json:"trusted"`
-		UntrustedPending float64 `json:"untrusted_pending"`
-		Immature         float64 `json:"immature"`
-	} `json:"mine"`
-}
 
 // Unspent is one wallet UTXO from listunspent, amount in BTC.
 type Unspent struct {

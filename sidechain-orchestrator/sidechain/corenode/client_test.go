@@ -76,6 +76,18 @@ func TestBalanceCountsImmatureAsPending(t *testing.T) {
 	assert.Equal(t, int64(5_175_000_000), total)
 }
 
+func TestBalanceDropsCoinsSpentOutsideTheMempool(t *testing.T) {
+	srv, _ := fakeNode(t, map[string]json.RawMessage{
+		"getbalances": json.RawMessage(`{"mine":{"trusted":3,"untrusted_pending":0.25,"immature":0,"nonmempool":-1}}`),
+	})
+	defer srv.Close()
+
+	total, available, err := clientFor(t, srv, cookieFile(t, "__cookie__:secret")).GetBalance(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, int64(200_000_000), available)
+	assert.Equal(t, int64(225_000_000), total)
+}
+
 func TestWalletCallsAreScopedToTheWallet(t *testing.T) {
 	srv, seen := fakeNode(t, map[string]json.RawMessage{
 		"getnewaddress": json.RawMessage(`"bcrt1qexample"`),

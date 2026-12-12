@@ -750,23 +750,13 @@ func (h *MultisigLoungeHandler) SyncGroup(
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 
-	// getbalances reports confirmed (trusted) and pending (untrusted_pending)
-	// in one call, watch-only included for a descriptor wallet.
-	var balances struct {
-		Mine struct {
-			Trusted          float64 `json:"trusted"`
-			UntrustedPending float64 `json:"untrusted_pending"`
-		} `json:"mine"`
-		Watchonly struct {
-			Trusted          float64 `json:"trusted"`
-			UntrustedPending float64 `json:"untrusted_pending"`
-		} `json:"watchonly"`
-	}
-	if err := h.coreCallWallet(ctx, name, "getbalances", nil, &balances); err != nil {
+	var reply wallet.CoreBalances
+	if err := h.coreCallWallet(ctx, name, "getbalances", nil, &reply); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("getbalances: %w", err).Error())
 	}
-	confirmed := balances.Mine.Trusted + balances.Watchonly.Trusted
-	pending := balances.Mine.UntrustedPending + balances.Watchonly.UntrustedPending
+	balances := reply.Balances()
+	confirmed := balances.Trusted
+	pending := balances.UntrustedPending
 
 	var utxos []struct {
 		Txid          string  `json:"txid"`

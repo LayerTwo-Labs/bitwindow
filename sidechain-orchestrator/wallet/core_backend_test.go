@@ -3853,6 +3853,54 @@ func TestCoreBalanceCountsWatchOnlyCoins(t *testing.T) {
 	assert.Equal(t, 3.125, immature)
 }
 
+// Core 32.1 keeps a coin in trusted while a send that left the mempool spends
+// it, and reports that coin as a negative nonmempool.
+func TestCoreBalanceDropsCoinsSpentOutsideTheMempool(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+	fake.handle("getbalances", func(bitcoindCall) (any, string) {
+		return map[string]any{
+			"mine": map[string]any{
+				"trusted":           5050.0,
+				"untrusted_pending": 0.0,
+				"immature":          0.0,
+				"nonmempool":        -50.0,
+			},
+			"watchonly": map[string]any{
+				"trusted":           2.0,
+				"untrusted_pending": 0.0,
+				"immature":          0.0,
+				"nonmempool":        -0.5,
+			},
+		}, ""
+	})
+
+	confirmed, unconfirmed, immature, err := backend.Balance(context.Background(), coreID)
+	require.NoError(t, err)
+	assert.Equal(t, 5001.5, confirmed)
+	assert.Equal(t, 0.0, unconfirmed)
+	assert.Equal(t, 0.0, immature)
+}
+
+// A send outside the mempool can spend an incoming coin that waits in it.
+func TestCoreBalanceDropsPendingCoinsSpentOutsideTheMempool(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+	fake.handle("getbalances", func(bitcoindCall) (any, string) {
+		return map[string]any{"mine": map[string]any{
+			"trusted":           0.25,
+			"untrusted_pending": 1.0,
+			"immature":          0.0,
+			"nonmempool":        -0.75,
+		}}, ""
+	})
+
+	confirmed, unconfirmed, _, err := backend.Balance(context.Background(), coreID)
+	require.NoError(t, err)
+	assert.Equal(t, 0.0, confirmed)
+	assert.Equal(t, 0.5, unconfirmed)
+}
+
 func TestCoreBackendEnsureAllReturnsEachFailure(t *testing.T) {
 	backend, fake, badID := newCoreBackendFixture(t)
 	fake.stubEnsureFlow()

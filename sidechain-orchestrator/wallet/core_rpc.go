@@ -316,6 +316,41 @@ type WalletBalances struct {
 	Immature         float64 `json:"immature"`
 }
 
+// CoreBalanceSet is one side of a getbalances reply, in BTC.
+type CoreBalanceSet struct {
+	Trusted          float64 `json:"trusted"`
+	UntrustedPending float64 `json:"untrusted_pending"`
+	Immature         float64 `json:"immature"`
+	// Nonmempool is zero or negative: the coins that a wallet transaction
+	// outside the mempool spends. Core 32.1 and later still count them in
+	// the other fields.
+	Nonmempool float64 `json:"nonmempool"`
+}
+
+// CoreBalances is the getbalances reply of Core.
+type CoreBalances struct {
+	Mine      CoreBalanceSet `json:"mine"`
+	WatchOnly CoreBalanceSet `json:"watchonly"`
+}
+
+// Balances returns the coins that the wallet can spend. A coin that a
+// transaction outside the mempool spends is in no balance.
+func (b CoreBalances) Balances() WalletBalances {
+	// A watch-only wallet reports its coins under watchonly, any other under mine.
+	trusted := b.Mine.Trusted + b.Mine.Nonmempool + b.WatchOnly.Trusted + b.WatchOnly.Nonmempool
+	pending := b.Mine.UntrustedPending + b.WatchOnly.UntrustedPending
+	// Such a spend can take a pending coin, and Core does not tell which.
+	if trusted < 0 {
+		pending += trusted
+		trusted = 0
+	}
+	return WalletBalances{
+		Trusted:          trusted,
+		UntrustedPending: pending,
+		Immature:         b.Mine.Immature + b.WatchOnly.Immature,
+	}
+}
+
 // GetBalances returns the wallet balance split into trusted, untrusted
 // pending and immature coins.
 func (c *CoreRPCClient) GetBalances(ctx context.Context, walletName string) (WalletBalances, error) {
@@ -323,19 +358,11 @@ func (c *CoreRPCClient) GetBalances(ctx context.Context, walletName string) (Wal
 	if err != nil {
 		return WalletBalances{}, err
 	}
-	var balances struct {
-		Mine      WalletBalances `json:"mine"`
-		WatchOnly WalletBalances `json:"watchonly"`
-	}
+	var balances CoreBalances
 	if err := json.Unmarshal(result, &balances); err != nil {
 		return WalletBalances{}, fmt.Errorf("decode getbalances: %w", err)
 	}
-	// A watch-only wallet reports its coins under watchonly, any other under mine.
-	return WalletBalances{
-		Trusted:          balances.Mine.Trusted + balances.WatchOnly.Trusted,
-		UntrustedPending: balances.Mine.UntrustedPending + balances.WatchOnly.UntrustedPending,
-		Immature:         balances.Mine.Immature + balances.WatchOnly.Immature,
-	}, nil
+	return balances.Balances(), nil
 }
 
 // GetNewAddress generates a new address.
