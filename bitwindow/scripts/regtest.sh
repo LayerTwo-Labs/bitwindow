@@ -93,7 +93,10 @@ app_runs() { [[ -f "$pgid_file" ]] && kill -0 "$(<"$pgid_file")" 2>/dev/null; }
 
 port_in_use() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 
-find_cli() { find "$D/assets/bin" -name bitcoin-cli -type f -perm -u+x 2>/dev/null | head -1; }
+# The app links some binaries in assets/bin to the app bundle, so follow links.
+find_bin() { find -L "$D/assets/bin" -name "$1" -type f -perm -u+x 2>/dev/null | head -1; }
+
+find_cli() { find_bin bitcoin-cli; }
 
 bitcoin_cli() {
     local cli
@@ -305,7 +308,7 @@ cmd_snapshots() {
 # A new receive address of the active wallet, or nothing when there is no wallet.
 wallet_address() {
     local cli out
-    cli=$(find "$D/assets/bin" -name drivechain-cli -type f -perm -u+x 2>/dev/null | head -1)
+    cli=$(find_bin drivechain-cli)
     [[ -n "$cli" ]] || die "no drivechain-cli in $D/assets/bin; run start first"
     if out=$("$cli" --rpcserver="localhost:$drivechaind_port" --bitwindow-dir="$D" --network=regtest wallet new-address 2>&1); then
         echo "$out" | tail -1

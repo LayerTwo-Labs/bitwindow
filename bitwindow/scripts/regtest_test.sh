@@ -114,6 +114,18 @@ kill -0 "$other" 2>/dev/null || fail "stop ended a daemon of another datadir"
 kill -0 "$shell" 2>/dev/null || fail "stop ended a shell that names the datadir"
 kill -0 "$named" 2>/dev/null && fail "stop left a drivechaind that names the datadir"
 
+# mine sends the blocks to the active wallet through a linked drivechain-cli.
+seed
+bundle="$TMP/bundle"
+mkdir -p "$bundle"
+printf '#!/bin/sh\necho bcrt1qwallet\n' >"$bundle/drivechain-cli"
+printf '#!/bin/sh\necho "$*" >>"%s/calls"\necho 102\n' "$TMP" >"$D/assets/bin/bitcoin-cli"
+chmod +x "$bundle/drivechain-cli" "$D/assets/bin/bitcoin-cli"
+ln -s "$bundle/drivechain-cli" "$D/assets/bin/drivechain-cli"
+rm -f "$TMP/calls"
+regtest mine 2 || fail "mine with a linked drivechain-cli exited non-zero"
+grep -q "generatetoaddress 2 bcrt1qwallet" "$TMP/calls" 2>/dev/null || fail "mine did not send the blocks to the wallet"
+
 # BITWINDOW_HOME moves the state outside the datadir, and reset leaves HOME alone.
 seed
 instance="$TMP/instance"
