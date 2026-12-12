@@ -173,3 +173,42 @@ func TestElectrumIssuedIndexLivesWithTheWallet(t *testing.T) {
 	svc.deleteElectrumScan(walletID)
 	require.Zero(t, issued("signet"))
 }
+
+func TestCoreMultisigReceiveAddressHasAPath(t *testing.T) {
+	backend, fake, _ := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+	ctx := context.Background()
+	w, err := backend.svc.CreateMultisig(WalletTypeBitcoinCore, "Vault", nil, 2, 2, "wsh", []MultisigCosigner{
+		watchTestCosigner(t, "legal winner thank year wave sausage worth useful legal winner thank yellow", 0, true),
+		watchTestCosigner(t, "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about", 0, false),
+	})
+	require.NoError(t, err)
+
+	const unused = "bcrt1qj24hq96stfqr8pqht7ddjh6mn048xp893xvc0uvllh5amn2euw3s952c6c"
+	fake.handle("getaddressinfo", func(c bitcoindCall) (any, string) {
+		return map[string]any{
+			"address":     mustString(t, c.Params[0]),
+			"ismine":      true,
+			"desc":        "wsh(sortedmulti(2,[73c5da0a/48h/1h/0h/2h/0/3]02aa,[b8688df1/48h/1h/0h/2h/0/3]03bb))#cccccccc",
+			"parent_desc": "wsh(sortedmulti(2,[73c5da0a/48h/1h/0h/2h]tpubA/0/*,[b8688df1/48h/1h/0h/2h]tpubB/0/*))#aaaaaaaa",
+		}, ""
+	})
+	fake.handle("listreceivedbyaddress", func(bitcoindCall) (any, string) {
+		return []map[string]any{{"address": unused, "amount": 0.0, "txids": []string{}}}, ""
+	})
+	fake.handle("listunspent", func(bitcoindCall) (any, string) { return []map[string]any{}, "" })
+	fake.handle("listsinceblock", func(bitcoindCall) (any, string) {
+		return map[string]any{"transactions": []map[string]any{}}, ""
+	})
+
+	const path = "m/48'/1'/0'/2'/0/3"
+	next, err := backend.NextReceiveAddress(ctx, w.ID, ScriptUnknown)
+	require.NoError(t, err)
+	require.Equal(t, unused, next.Address)
+	require.Equal(t, path, next.HDPath)
+
+	rows, err := backend.ListReceivedByAddress(ctx, w.ID)
+	require.NoError(t, err)
+	require.Len(t, rows, 1, "the issued address shows before it receives")
+	require.Equal(t, path, rows[0].HDPath)
+}

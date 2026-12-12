@@ -338,7 +338,7 @@ func (p *CoreBackend) ListUnspent(ctx context.Context, walletID string) ([]UTXO,
 		return nil, err
 	}
 	for i := range utxos {
-		info, err := p.cachedAddress(ctx, name, utxos[i].Address)
+		info, err := p.cachedAddress(ctx, walletID, name, utxos[i].Address)
 		if err != nil {
 			return nil, err
 		}
@@ -544,7 +544,7 @@ func (p *CoreBackend) ListReceivedByAddress(ctx context.Context, walletID string
 		return nil, err
 	}
 	out := coreReceiveList(received, utxos, history)
-	if err := p.fillAddressInfo(ctx, name, out); err != nil {
+	if err := p.fillAddressInfo(ctx, walletID, name, out); err != nil {
 		return nil, err
 	}
 	// A key that the wallet imported alone shows once it received, the same
@@ -562,11 +562,25 @@ func (p *CoreBackend) ListReceivedByAddress(ctx context.Context, walletID string
 	return out, nil
 }
 
+// multisigPath is the path of a multisig address, the same one the electrum
+// backend gives. Core gives a multisig address no hdkeypath.
+func (p *CoreBackend) multisigPath(walletID string, a coreAddress) (string, error) {
+	w := p.svc.GetWalletByID(walletID)
+	if w == nil || w.Multisig == nil {
+		return "", nil
+	}
+	d, err := DescriptorFor(w, w.scriptKind(), p.net())
+	if err != nil {
+		return "", err
+	}
+	return descriptorHDPath(d, p.net(), a.change, uint32(a.index)), nil
+}
+
 // fillAddressInfo sets the BIP32 path and the chain of each row.
 // listreceivedbyaddress reports neither.
-func (p *CoreBackend) fillAddressInfo(ctx context.Context, name string, rows []ReceivedByAddress) error {
+func (p *CoreBackend) fillAddressInfo(ctx context.Context, walletID, name string, rows []ReceivedByAddress) error {
 	for i := range rows {
-		info, err := p.cachedAddress(ctx, name, rows[i].Address)
+		info, err := p.cachedAddress(ctx, walletID, name, rows[i].Address)
 		if err != nil {
 			return err
 		}
@@ -587,7 +601,7 @@ type coreAddress struct {
 
 // cachedAddress returns the BIP32 path, the chain and the index of a wallet address. They
 // never change, so each address costs one getaddressinfo.
-func (p *CoreBackend) cachedAddress(ctx context.Context, name, address string) (coreAddress, error) {
+func (p *CoreBackend) cachedAddress(ctx context.Context, walletID, name, address string) (coreAddress, error) {
 	key := name + ":" + address
 	p.spentMu.Lock()
 	cached, ok := p.hdPaths[key]
@@ -601,6 +615,11 @@ func (p *CoreBackend) cachedAddress(ctx context.Context, name, address string) (
 	}
 	cached = coreAddress{path: info.SeedPath(), change: info.IsChange}
 	cached.index, cached.indexed = info.Index()
+	if cached.path == "" && cached.indexed {
+		if cached.path, err = p.multisigPath(walletID, cached); err != nil {
+			return coreAddress{}, fmt.Errorf("read path of %s: %w", address, err)
+		}
+	}
 	p.spentMu.Lock()
 	p.hdPaths[key] = cached
 	p.spentMu.Unlock()
@@ -858,7 +877,7 @@ func (p *CoreBackend) AddressHDPath(ctx context.Context, walletID, address strin
 	if err != nil {
 		return "", err
 	}
-	info, err := p.cachedAddress(ctx, name, address)
+	info, err := p.cachedAddress(ctx, walletID, name, address)
 	return info.path, err
 }
 
@@ -956,7 +975,7 @@ func (p *CoreBackend) issuedReceive(ctx context.Context, walletID string, kind S
 		if !p.addressMatchesKind(a.Address, kind) {
 			continue
 		}
-		info, err := p.cachedAddress(ctx, name, a.Address)
+		info, err := p.cachedAddress(ctx, walletID, name, a.Address)
 		if err != nil {
 			return coreIssued{}, err
 		}
