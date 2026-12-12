@@ -398,6 +398,63 @@ void main() {
     expect(opened, isEmpty);
   });
 
+  for (final style in SailThemeStyle.values) {
+    testWidgets('a story whose text is its link shows the link once in the ${style.name} theme', (tester) async {
+      const url = 'https://sidepot.example/live';
+      await pumpWindow(
+        tester,
+        [story(url: url, content: url)],
+        open: _itemId,
+        style: style,
+      );
+
+      expect(find.text(url), findsOneWidget);
+    });
+  }
+
+  testWidgets('the modern story keeps its comments and the comment form in one card, with no status bar', (
+    tester,
+  ) async {
+    rpc.fakeMisc.comments = [
+      Comment(itemId: 'c1', parentId: _itemId, body: 'Same here.', feeSats: Int64(12400)),
+      Comment(itemId: 'c2', parentId: _itemId, body: 'Withdrawals next.', feeSats: Int64(20000), pending: true),
+    ];
+    await pumpWindow(
+      tester,
+      [
+        story(
+          reactions: [Reaction(emoji: '👍', feeSats: Int64(3513))],
+        ),
+      ],
+      open: _itemId,
+      style: SailThemeStyle.bitwindowV2,
+    );
+
+    final card = find.byType(SailCard);
+    expect(find.descendant(of: card, matching: find.text('Withdrawals next.')), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.byKey(const Key('coin_news_composer'))), findsOneWidget);
+    expect(find.descendant(of: card, matching: commentButton), findsOneWidget);
+    expect(find.textContaining('or more'), findsNothing);
+    expect(find.textContaining('characters or less'), findsNothing);
+    expect(find.text('${formatSatoshis(20000)} · Pending', findRichText: true), findsOneWidget);
+    expect(find.widgetWithText(SailButton, 'Back'), findsOneWidget);
+    expect(find.text('< Back'), findsNothing);
+
+    await tester.tap(find.widgetWithText(SailButton, 'Add a reaction'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReactionDialog), findsOneWidget);
+  });
+
+  testWidgets('Back in the modern story goes to the feed', (tester) async {
+    await pumpWindow(tester, [story()], open: _itemId, style: SailThemeStyle.bitwindowV2);
+
+    await tester.tap(find.widgetWithText(SailButton, 'Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Broadcast…'), findsOneWidget);
+    expect(find.text('Comments (0)'), findsNothing);
+  });
+
   testWidgets('a story read while pending stays read after its block', (tester) async {
     final pending = story(itemId: '')..pending = true;
     await pumpWindow(tester, [pending]);
