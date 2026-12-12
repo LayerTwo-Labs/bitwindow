@@ -21,6 +21,80 @@ bool denialHasScheduledNextExecution(DenialInfo info) {
   return info.nextExecutionTime.toDateTime().millisecondsSinceEpoch != 0;
 }
 
+/// What the Deny All strip can say about the coins of the active wallet.
+sealed class DenyAllState {
+  const DenyAllState();
+
+  /// The state for a wallet whose coin read gave [utxoCount] UTXOs, [withoutDenial] of
+  /// them with no active deniability, or failed with [readError].
+  factory DenyAllState.of({
+    required bool coinsRead,
+    required String? readError,
+    required int utxoCount,
+    required int withoutDenial,
+  }) {
+    if (readError != null) {
+      return const DenyAllReadFailed();
+    }
+    if (!coinsRead) {
+      return const DenyAllReading();
+    }
+    if (utxoCount == 0) {
+      return const DenyAllNoUtxos();
+    }
+    if (withoutDenial == 0) {
+      return const DenyAllAllDenied();
+    }
+    return DenyAllReady(withoutDenial);
+  }
+
+  /// The strip text.
+  String get text;
+
+  /// True when Deny All can start.
+  bool get canDeny => false;
+}
+
+class DenyAllReading extends DenyAllState {
+  const DenyAllReading();
+
+  @override
+  String get text => 'Reading the UTXOs';
+}
+
+class DenyAllReadFailed extends DenyAllState {
+  const DenyAllReadFailed();
+
+  @override
+  String get text => 'Could not read the UTXOs';
+}
+
+class DenyAllNoUtxos extends DenyAllState {
+  const DenyAllNoUtxos();
+
+  @override
+  String get text => 'This wallet has no UTXOs to deny';
+}
+
+class DenyAllAllDenied extends DenyAllState {
+  const DenyAllAllDenied();
+
+  @override
+  String get text => 'All UTXOs already have active deniability';
+}
+
+class DenyAllReady extends DenyAllState {
+  final int count;
+
+  const DenyAllReady(this.count);
+
+  @override
+  String get text => 'Click here to start deniability on all $count UTXOs';
+
+  @override
+  bool get canDeny => true;
+}
+
 enum DenialStatus {
   none('-'),
   ongoing('Ongoing'),
@@ -120,7 +194,7 @@ class DeniabilityTab extends StatelessWidget {
                 if (!phone)
                   DenyAllButton(
                     onPressed: () => model.showDenyAllDialog(context),
-                    utxoCount: model.utxosWithoutDenial.length,
+                    state: model.denyAllState,
                   ),
                 Expanded(
                   child: SailPageWithPanel(
@@ -140,7 +214,7 @@ class DeniabilityTab extends StatelessWidget {
                       utxos: model.utxos,
                       model: model,
                       onDenyAll: phone ? () => model.showDenyAllDialog(context) : null,
-                      denyAllCount: model.utxosWithoutDenial.length,
+                      canDenyAll: model.denyAllState.canDeny,
                       onDeny: (output, valueSats) => model.showDenyDialog(context, output, valueSats),
                       onCancel: model.cancelDenial,
                       onPause: model.pauseDenial,
@@ -162,25 +236,20 @@ class DeniabilityTab extends StatelessWidget {
 /// The top strip with the one Deny All button.
 class DenyAllButton extends StatelessWidget {
   final VoidCallback onPressed;
-  final int utxoCount;
+  final DenyAllState state;
 
-  const DenyAllButton({super.key, required this.onPressed, required this.utxoCount});
+  const DenyAllButton({super.key, required this.onPressed, required this.state});
 
   @override
   Widget build(BuildContext context) {
     return SailStrip(
       stats: [
-        SailText.primary13(
-          utxoCount > 0
-              ? 'Click here to start deniability on all $utxoCount UTXOs'
-              : 'All UTXOs already have active deniability',
-          bold: true,
-        ),
+        SailText.primary13(state.text, bold: true),
       ],
       actions: [
         SailButton(
           label: 'Deny All',
-          disabled: utxoCount == 0,
+          disabled: !state.canDeny,
           onPressed: () async => onPressed(),
         ),
       ],
@@ -200,7 +269,7 @@ class DeniabilityTable extends StatefulWidget {
 
   /// Shows a small Deny All button in the card head. The phone layout uses it in place of [DenyAllButton].
   final VoidCallback? onDenyAll;
-  final int denyAllCount;
+  final bool canDenyAll;
 
   /// The output of the UTXO in the side panel.
   final String? selectedOutput;
@@ -219,7 +288,7 @@ class DeniabilityTable extends StatefulWidget {
     required this.onResume,
     required this.newWindowButton,
     this.onDenyAll,
-    this.denyAllCount = 0,
+    this.canDenyAll = false,
     this.selectedOutput,
     this.onSelect,
   });
@@ -271,7 +340,7 @@ class _DeniabilityTableState extends State<DeniabilityTable> {
           : SailButton(
               label: 'Deny All',
               small: true,
-              disabled: widget.denyAllCount == 0,
+              disabled: !widget.canDenyAll,
               onPressed: () async => widget.onDenyAll!(),
             ),
       child: Column(
@@ -745,6 +814,13 @@ class DeniabilityViewModel extends BaseViewModel {
     final info = u.denialInfo;
     return info.hasCancelTime() || (!denialHasScheduledNextExecution(info) && (info.isChange || !info.hasPausedAt()));
   }).toList();
+
+  DenyAllState get denyAllState => DenyAllState.of(
+    coinsRead: transactionProvider.coinsRead,
+    readError: transactionProvider.error,
+    utxoCount: utxos.length,
+    withoutDenial: utxosWithoutDenial.length,
+  );
 
   String? _selectedOutput;
 
