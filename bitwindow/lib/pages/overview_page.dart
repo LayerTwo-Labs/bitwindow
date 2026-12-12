@@ -269,9 +269,13 @@ class QtSeparator extends StatelessWidget {
 class LatestTransactionTable extends StatefulWidget {
   final List<RecentTransaction> entries;
 
+  /// True when the last read failed, so an empty table says nothing about the chain.
+  final bool readFailed;
+
   const LatestTransactionTable({
     super.key,
     required this.entries,
+    this.readFailed = false,
   });
 
   @override
@@ -346,7 +350,7 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
         ];
       },
       rowCount: entries.length,
-      emptyPlaceholder: 'No transactions yet',
+      emptyPlaceholder: widget.readFailed ? null : 'No transactions yet',
       sortColumnIndex: _transactionColumns.indexOf(sortColumn),
       sortAscending: sortAscending,
       onSort: (columnIndex, ascending) {
@@ -385,9 +389,13 @@ void openBlockInExplorer(String hash) =>
 class LatestBlocksTable extends StatefulWidget {
   final List<Block> blocks;
 
+  /// True when the last read failed, so an empty table says nothing about the chain.
+  final bool readFailed;
+
   const LatestBlocksTable({
     super.key,
     required this.blocks,
+    this.readFailed = false,
   });
 
   @override
@@ -448,7 +456,7 @@ class _LatestBlocksTableState extends State<LatestBlocksTable> {
         ),
       ],
       rowCount: blocks.length,
-      emptyPlaceholder: 'No blocks yet',
+      emptyPlaceholder: widget.readFailed ? null : 'No blocks yet',
       sortColumnIndex: _blockColumns.indexOf(sortColumn),
       sortAscending: sortAscending,
       onSort: (columnIndex, ascending) {

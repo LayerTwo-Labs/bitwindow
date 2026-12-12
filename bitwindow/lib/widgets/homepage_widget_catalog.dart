@@ -77,7 +77,10 @@ class HomepageWidgetCatalog {
               height: 300,
               child: ListenableBuilder(
                 listenable: model.blockchainProvider.recentChanged,
-                builder: (context, _) => LatestTransactionTable(entries: model.recentTransactions),
+                builder: (context, _) => LatestTransactionTable(
+                  entries: model.recentTransactions,
+                  readFailed: model.recentError != null,
+                ),
               ),
             ),
           );
@@ -96,7 +99,10 @@ class HomepageWidgetCatalog {
             title: 'Latest Blocks',
             error: model.blocksError,
             bottomPadding: false,
-            child: SizedBox(height: 300, child: LatestBlocksTable(blocks: model.recentBlocks)),
+            child: SizedBox(
+              height: 300,
+              child: LatestBlocksTable(blocks: model.recentBlocks, readFailed: model.blocksError != null),
+            ),
           );
         },
       ),
