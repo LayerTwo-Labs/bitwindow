@@ -158,15 +158,18 @@ const MultisigHistoryTx$json = {
     {'1': 'is_deposit', '3': 3, '4': 1, '5': 8, '10': 'isDeposit'},
     {'1': 'destination', '3': 4, '4': 1, '5': 9, '10': 'destination'},
     {'1': 'confirmations', '3': 5, '4': 1, '5': 13, '10': 'confirmations'},
-    {'1': 'signature_count', '3': 6, '4': 1, '5': 13, '10': 'signatureCount'},
     {'1': 'status', '3': 7, '4': 1, '5': 9, '10': 'status'},
     {'1': 'time', '3': 8, '4': 1, '5': 3, '10': 'time'},
     {'1': 'final_hex', '3': 9, '4': 1, '5': 9, '10': 'finalHex'},
     {'1': 'inputs', '3': 10, '4': 3, '5': 11, '6': '.multisiglounge.v1.MultisigHistoryInput', '10': 'inputs'},
     {'1': 'fee_sats', '3': 11, '4': 1, '5': 3, '9': 0, '10': 'feeSats', '17': true},
+    {'1': 'signer_key_indices', '3': 12, '4': 3, '5': 13, '10': 'signerKeyIndices'},
   ],
   '8': [
     {'1': '_fee_sats'},
+  ],
+  '9': [
+    {'1': 6, '2': 7},
   ],
 };
 
@@ -175,11 +178,11 @@ final $typed_data.Uint8List multisigHistoryTxDescriptor =
     $convert.base64Decode('ChFNdWx0aXNpZ0hpc3RvcnlUeBISCgR0eGlkGAEgASgJUgR0eGlkEh8KC2Ftb3VudF9zYXRzGA'
         'IgASgDUgphbW91bnRTYXRzEh0KCmlzX2RlcG9zaXQYAyABKAhSCWlzRGVwb3NpdBIgCgtkZXN0'
         'aW5hdGlvbhgEIAEoCVILZGVzdGluYXRpb24SJAoNY29uZmlybWF0aW9ucxgFIAEoDVINY29uZm'
-        'lybWF0aW9ucxInCg9zaWduYXR1cmVfY291bnQYBiABKA1SDnNpZ25hdHVyZUNvdW50EhYKBnN0'
-        'YXR1cxgHIAEoCVIGc3RhdHVzEhIKBHRpbWUYCCABKANSBHRpbWUSGwoJZmluYWxfaGV4GAkgAS'
-        'gJUghmaW5hbEhleBI/CgZpbnB1dHMYCiADKAsyJy5tdWx0aXNpZ2xvdW5nZS52MS5NdWx0aXNp'
-        'Z0hpc3RvcnlJbnB1dFIGaW5wdXRzEh4KCGZlZV9zYXRzGAsgASgDSABSB2ZlZVNhdHOIAQFCCw'
-        'oJX2ZlZV9zYXRz');
+        'lybWF0aW9ucxIWCgZzdGF0dXMYByABKAlSBnN0YXR1cxISCgR0aW1lGAggASgDUgR0aW1lEhsK'
+        'CWZpbmFsX2hleBgJIAEoCVIIZmluYWxIZXgSPwoGaW5wdXRzGAogAygLMicubXVsdGlzaWdsb3'
+        'VuZ2UudjEuTXVsdGlzaWdIaXN0b3J5SW5wdXRSBmlucHV0cxIeCghmZWVfc2F0cxgLIAEoA0gA'
+        'UgdmZWVTYXRziAEBEiwKEnNpZ25lcl9rZXlfaW5kaWNlcxgMIAMoDVIQc2lnbmVyS2V5SW5kaW'
+        'Nlc0ILCglfZmVlX3NhdHNKBAgGEAc=');
 
 @$core.Deprecated('Use restoreHistoryResponseDescriptor instead')
 const RestoreHistoryResponse$json = {

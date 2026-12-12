@@ -1081,6 +1081,7 @@ class MultisigStorage {
     required double fee,
   }) {
     final time = DateTime.fromMillisecondsSinceEpoch(tx.time.toInt() * 1000);
+    final signers = _signerXpubs(group, tx);
     return draft.copyWith(
       txid: tx.txid,
       status: _historyStatus(tx),
@@ -1090,18 +1091,20 @@ class MultisigStorage {
       broadcastTime: time,
       keyPSBTs: [
         for (final k in draft.keyPSBTs)
-          if (k.isSigned || tx.signatureCount < group.m)
-            k
-          else
-            KeyPSBTStatus(
-              keyId: k.keyId,
-              psbt: null,
-              isSigned: true,
-              signedAt: time,
-            ),
+          KeyPSBTStatus(
+            keyId: k.keyId,
+            psbt: k.isSigned ? k.psbt : null,
+            isSigned: signers.contains(k.keyId),
+            signedAt: signers.contains(k.keyId) ? (k.signedAt ?? time) : null,
+          ),
       ],
     );
   }
+
+  /// The xpubs of the group keys whose signature is on [tx].
+  static Set<String> _signerXpubs(MultisigGroup group, mlpb.MultisigHistoryTx tx) => {
+    for (final i in tx.signerKeyIndices) group.keys[i].xpub,
+  };
 
   static TxStatus _historyStatus(mlpb.MultisigHistoryTx tx) => switch (tx.status) {
     'confirmed' => TxStatus.confirmed,
@@ -1118,9 +1121,8 @@ class MultisigStorage {
     required double fee,
   }) {
     final amount = tx.amountSats.toInt() / 100000000.0;
-    final isSigned = tx.signatureCount >= group.m;
-    final signedAt = isSigned ? DateTime.fromMillisecondsSinceEpoch(tx.time.toInt() * 1000) : null;
     final time = DateTime.fromMillisecondsSinceEpoch(tx.time.toInt() * 1000);
+    final signers = _signerXpubs(group, tx);
 
     return MultisigTransaction(
       id: historyRowId(group.id, tx.txid),
@@ -1131,8 +1133,8 @@ class MultisigStorage {
             (key) => KeyPSBTStatus(
               keyId: key.xpub,
               psbt: null,
-              isSigned: isSigned,
-              signedAt: signedAt,
+              isSigned: signers.contains(key.xpub),
+              signedAt: signers.contains(key.xpub) ? time : null,
             ),
           )
           .toList(),

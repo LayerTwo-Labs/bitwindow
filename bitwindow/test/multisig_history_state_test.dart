@@ -175,6 +175,20 @@ void main() {
     expect(tx.requiredSignatures, 2);
     expect(tx.confirmations, 1);
   });
+  test('a new tx from the node marks only the keys that signed it', () async {
+    lounge.history = [
+      _history(_sentTxid, confirmations: 1, status: 'broadcasted')..signerKeyIndices.addAll([1, 2]),
+      _history(_depositTxid, confirmations: 1, status: 'broadcasted')..isDeposit = true,
+    ];
+
+    await MultisigStorage.restoreTransactionHistory(_group);
+
+    final sent = api.row(_sentTxid)!;
+    expect(sent.keyPsbts.where((k) => k.isSigned).map((k) => k.keyId), ['xpub-g1-b', 'xpub-g1-c']);
+    expect(sent.keyPsbts.firstWhere((k) => k.keyId == 'xpub-g1-a').hasSignedAt(), isFalse);
+    expect(api.row(_depositTxid)!.keyPsbts.where((k) => k.isSigned), isEmpty);
+  });
+
   test('restore saves the fee for a new withdrawal and repairs an old fee', () async {
     final history = _history(_sentTxid, confirmations: 7, status: 'confirmed')..feeSats = Int64(378);
     lounge.history = [history];
@@ -255,7 +269,7 @@ void main() {
         );
     mlpb.MultisigHistoryTx spend(String txid, {String status = 'broadcasted', int confirmations = 1}) =>
         _history(txid, confirmations: confirmations, status: status)
-          ..signatureCount = 2
+          ..signerKeyIndices.addAll([0, 2])
           ..destination = 'bcrt1qpayee'
           ..inputs.add(mlpb.MultisigHistoryInput(txid: coin, vout: 1));
 
@@ -270,7 +284,7 @@ void main() {
       expect(tx.txid, _sentTxid);
       expect(tx.status, multisigpb.TxStatus.TX_STATUS_BROADCASTED);
       expect(tx.confirmations, 1);
-      expect(tx.keyPsbts.where((k) => k.isSigned), hasLength(3));
+      expect(tx.keyPsbts.where((k) => k.isSigned).map((k) => k.keyId), ['xpub-g1-a', 'xpub-g1-c']);
       expect(tx.keyPsbts.where((k) => k.psbt.isNotEmpty), isEmpty, reason: 'unsigned bytes are no signed export');
     });
 

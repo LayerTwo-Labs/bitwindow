@@ -706,12 +706,12 @@ class MultisigHistoryTx extends $pb.GeneratedMessage {
     $core.bool? isDeposit,
     $core.String? destination,
     $core.int? confirmations,
-    $core.int? signatureCount,
     $core.String? status,
     $fixnum.Int64? time,
     $core.String? finalHex,
     $core.Iterable<MultisigHistoryInput>? inputs,
     $fixnum.Int64? feeSats,
+    $core.Iterable<$core.int>? signerKeyIndices,
   }) {
     final result = MultisigHistoryTx._();
     if (txid != null) result.txid = txid;
@@ -719,12 +719,12 @@ class MultisigHistoryTx extends $pb.GeneratedMessage {
     if (isDeposit != null) result.isDeposit = isDeposit;
     if (destination != null) result.destination = destination;
     if (confirmations != null) result.confirmations = confirmations;
-    if (signatureCount != null) result.signatureCount = signatureCount;
     if (status != null) result.status = status;
     if (time != null) result.time = time;
     if (finalHex != null) result.finalHex = finalHex;
     if (inputs != null) result.inputs.addAll(inputs);
     if (feeSats != null) result.feeSats = feeSats;
+    if (signerKeyIndices != null) result.signerKeyIndices.addAll(signerKeyIndices);
     return result;
   }
 
@@ -745,12 +745,12 @@ class MultisigHistoryTx extends $pb.GeneratedMessage {
     ..aOB(3, _omitFieldNames ? '' : 'isDeposit')
     ..aOS(4, _omitFieldNames ? '' : 'destination')
     ..aI(5, _omitFieldNames ? '' : 'confirmations', fieldType: $pb.PbFieldType.OU3)
-    ..aI(6, _omitFieldNames ? '' : 'signatureCount', fieldType: $pb.PbFieldType.OU3)
     ..aOS(7, _omitFieldNames ? '' : 'status')
     ..aInt64(8, _omitFieldNames ? '' : 'time')
     ..aOS(9, _omitFieldNames ? '' : 'finalHex')
     ..pPM<MultisigHistoryInput>(10, _omitFieldNames ? '' : 'inputs', subBuilder: MultisigHistoryInput.$_createMessage)
     ..aInt64(11, _omitFieldNames ? '' : 'feeSats')
+    ..p<$core.int>(12, _omitFieldNames ? '' : 'signerKeyIndices', $pb.PbFieldType.KU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -820,57 +820,51 @@ class MultisigHistoryTx extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   void clearConfirmations() => $_clearField(5);
 
-  /// Signatures counted from the transaction's witness/scriptSig.
-  @$pb.TagNumber(6)
-  $core.int get signatureCount => $_getIZ(5);
-  @$pb.TagNumber(6)
-  set signatureCount($core.int value) => $_setUnsignedInt32(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasSignatureCount() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearSignatureCount() => $_clearField(6);
-
   /// "broadcasted" (0-conf or <6), "confirmed" (>=6), or "conflicted" (replaced).
   @$pb.TagNumber(7)
-  $core.String get status => $_getSZ(6);
+  $core.String get status => $_getSZ(5);
   @$pb.TagNumber(7)
-  set status($core.String value) => $_setString(6, value);
+  set status($core.String value) => $_setString(5, value);
   @$pb.TagNumber(7)
-  $core.bool hasStatus() => $_has(6);
+  $core.bool hasStatus() => $_has(5);
   @$pb.TagNumber(7)
   void clearStatus() => $_clearField(7);
 
   /// Block/receive time, seconds since epoch.
   @$pb.TagNumber(8)
-  $fixnum.Int64 get time => $_getI64(7);
+  $fixnum.Int64 get time => $_getI64(6);
   @$pb.TagNumber(8)
-  set time($fixnum.Int64 value) => $_setInt64(7, value);
+  set time($fixnum.Int64 value) => $_setInt64(6, value);
   @$pb.TagNumber(8)
-  $core.bool hasTime() => $_has(7);
+  $core.bool hasTime() => $_has(6);
   @$pb.TagNumber(8)
   void clearTime() => $_clearField(8);
 
   @$pb.TagNumber(9)
-  $core.String get finalHex => $_getSZ(8);
+  $core.String get finalHex => $_getSZ(7);
   @$pb.TagNumber(9)
-  set finalHex($core.String value) => $_setString(8, value);
+  set finalHex($core.String value) => $_setString(7, value);
   @$pb.TagNumber(9)
-  $core.bool hasFinalHex() => $_has(8);
+  $core.bool hasFinalHex() => $_has(7);
   @$pb.TagNumber(9)
   void clearFinalHex() => $_clearField(9);
 
   @$pb.TagNumber(10)
-  $pb.PbList<MultisigHistoryInput> get inputs => $_getList(9);
+  $pb.PbList<MultisigHistoryInput> get inputs => $_getList(8);
 
   /// Fee in sats when the group paid it.
   @$pb.TagNumber(11)
-  $fixnum.Int64 get feeSats => $_getI64(10);
+  $fixnum.Int64 get feeSats => $_getI64(9);
   @$pb.TagNumber(11)
-  set feeSats($fixnum.Int64 value) => $_setInt64(10, value);
+  set feeSats($fixnum.Int64 value) => $_setInt64(9, value);
   @$pb.TagNumber(11)
-  $core.bool hasFeeSats() => $_has(10);
+  $core.bool hasFeeSats() => $_has(9);
   @$pb.TagNumber(11)
   void clearFeeSats() => $_clearField(11);
+
+  /// Index in group.keys of each key whose signature is on every group input.
+  @$pb.TagNumber(12)
+  $pb.PbList<$core.int> get signerKeyIndices => $_getList(10);
 }
 
 class RestoreHistoryResponse extends $pb.GeneratedMessage {
