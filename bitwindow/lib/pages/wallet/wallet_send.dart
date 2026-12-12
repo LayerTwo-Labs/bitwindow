@@ -2135,11 +2135,13 @@ class SendPageViewModel extends BaseViewModel {
   String? _estimatedWalletId;
 
   /// Estimates the fee target again for another wallet, since each wallet asks its own backend.
+  /// An error of the last wallet does not apply to the new one.
   void _onWalletChanged() {
     final walletId = _walletReader.activeWalletId;
     final target = _requestedTarget ?? selectedConfTarget;
     if (walletId != _estimatedWalletId) {
       _estimatedWalletId = walletId;
+      sendError = null;
       if (target != null) {
         unawaited(selectFeeTarget(target));
       }

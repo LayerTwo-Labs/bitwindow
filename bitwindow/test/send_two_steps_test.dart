@@ -688,6 +688,16 @@ void main() {
         expect(model.shownError, isNull);
       });
 
+      testWidgets('drops the error of a send in another wallet', (tester) async {
+        final reader = GetIt.I<WalletReaderProvider>() as _WalletReader;
+        model.setSendError('Could not create the transaction: wallet is locked');
+
+        reader.select('core-wallet');
+        await tester.pump();
+
+        expect(model.shownError, isNull);
+      });
+
       testWidgets('counts the BIP47 notification', (tester) async {
         orchestrator.wallet.fixedFeePreview = (fee) =>
             wmpb.PreviewSendResponse(feeSats: Int64(fee), notificationFeeSats: Int64(520), feeIsEstimate: true);
