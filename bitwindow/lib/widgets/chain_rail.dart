@@ -150,7 +150,9 @@ class _ChainRailLayoutState extends State<ChainRailLayout> {
                 width: open ? chainRailOpenWidth : chainRailClosedWidth,
                 decoration: BoxDecoration(
                   color: theme.colors.background,
-                  border: Border(right: BorderSide(color: theme.colors.divider)),
+                  border: Border(
+                    right: BorderSide(color: theme.colors.divider),
+                  ),
                   boxShadow: open
                       ? [
                           BoxShadow(
@@ -228,7 +230,12 @@ class _RailBody extends StatelessWidget {
       final status = muted ? null : sidechainNodeStatus(binary);
       return ChainRailRow(
         key: ValueKey('chain_rail_${module.chain.registryKey}'),
-        icon: SailSVG.icon(chainRailIcon(module.chain.type), width: 18, height: 18),
+        icon: SailSVG.icon(
+          chainRailIcon(module.chain.type),
+          width: 18,
+          height: 18,
+          color: chainColor(module.chain.type),
+        ),
         label: module.appName,
         open: open,
         selected: selected == module.chain.registryKey,
@@ -268,7 +275,12 @@ class _RailBody extends StatelessWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
-                      child: wide ? _RailField(wallet) : _RailIcon(SailSVGAsset.wallet, height: qtTabHeight(context)),
+                      child: wide
+                          ? _RailField(wallet)
+                          : _RailIcon(
+                              SailSVGAsset.wallet,
+                              height: qtTabHeight(context),
+                            ),
                     ),
                     const SizedBox(height: 1),
                   ],
@@ -277,7 +289,11 @@ class _RailBody extends StatelessWidget {
               const _RailDivider(),
               ChainRailRow(
                 key: const ValueKey('chain_rail_l1'),
-                icon: SailSVG.fromAsset(SailSVGAsset.ecashLogo, width: 18, height: 18),
+                icon: SailSVG.fromAsset(
+                  SailSVGAsset.ecashLogo,
+                  width: 18,
+                  height: 18,
+                ),
                 label: 'L1',
                 open: open,
                 selected: selected == null,
@@ -304,10 +320,20 @@ class _RailBody extends StatelessWidget {
                         _RailTitle('Coming Soon', open: open),
                         for (final module in comingSoon)
                           ChainRailRow(
-                            key: ValueKey('chain_rail_${module.chain.registryKey}'),
-                            icon: SailSVG.icon(chainRailIcon(module.chain.type), width: 18, height: 18),
+                            key: ValueKey(
+                              'chain_rail_${module.chain.registryKey}',
+                            ),
+                            icon: SailSVG.icon(
+                              chainRailIcon(module.chain.type),
+                              width: 18,
+                              height: 18,
+                              color: chainColor(module.chain.type),
+                            ),
                             label: module.appName,
-                            detail: sidechainActivationText(module.chain.slot, activation.sidechainProposals),
+                            detail: sidechainActivationText(
+                              module.chain.slot,
+                              activation.sidechainProposals,
+                            ),
                             open: open,
                             selected: false,
                             muted: true,
@@ -330,7 +356,10 @@ class _RailBody extends StatelessWidget {
 
 /// The activation state of a sidechain [slot] that is not active.
 String sidechainActivationText(int slot, List<SidechainProposal> proposals) {
-  final proposal = maxBy(proposals.where((p) => p.slot == slot), (p) => p.voteCount);
+  final proposal = maxBy(
+    proposals.where((p) => p.slot == slot),
+    (p) => p.voteCount,
+  );
   if (proposal == null) {
     return 'Not proposed';
   }
@@ -351,13 +380,31 @@ SailSVGAsset chainRailIcon(BinaryType type) => switch (type) {
   _ => SailSVGAsset.layers,
 };
 
+/// The colour of [type], or null for the theme icon colour.
+Color? chainColor(BinaryType type) => switch (type) {
+  BinaryType.BINARY_TYPE_THUNDER => const Color(0xFF5C25AB),
+  BinaryType.BINARY_TYPE_BITNAMES => const Color(0xFFBA9131),
+  BinaryType.BINARY_TYPE_BITASSETS => const Color(0xFFA52201),
+  BinaryType.BINARY_TYPE_TRUTHCOIN => const Color(0xFF6D7D8C),
+  BinaryType.BINARY_TYPE_ZSIDE => const Color(0xFF3DBCAF),
+  BinaryType.BINARY_TYPE_PHOTON => const Color(0xFF64C6F1),
+  BinaryType.BINARY_TYPE_COINSHIFT => const Color(0xFFE11D48),
+  BinaryType.BINARY_TYPE_SIDEPOT => const Color(0xFF16A34A),
+  _ => null,
+};
+
 /// Starts a stopped chain in the background, or stops a running chain.
 class ChainRunButton extends StatefulWidget {
   final SidechainModule module;
   final SidechainStatus status;
   final bool running;
 
-  const ChainRunButton({super.key, required this.module, required this.status, required this.running});
+  const ChainRunButton({
+    super.key,
+    required this.module,
+    required this.status,
+    required this.running,
+  });
 
   @override
   State<ChainRunButton> createState() => _ChainRunButtonState();
@@ -395,7 +442,11 @@ class _ChainRunButtonState extends State<ChainRunButton> {
 
   Future<void> _press() async {
     final binaries = GetIt.I.get<BinaryProvider>();
-    final binary = binaries.binaries.firstWhereOrNull((b) => b.type == widget.module.chain.type) ?? widget.module.chain;
+    final binary =
+        binaries.binaries.firstWhereOrNull(
+          (b) => b.type == widget.module.chain.type,
+        ) ??
+        widget.module.chain;
     setState(() {
       _pendingFrom = chainStatusText(widget.status);
       _pendingTimer = Timer(chainRunPendingLimit, () {
@@ -434,11 +485,20 @@ class _ChainRunButtonState extends State<ChainRunButton> {
           child: Center(
             child: busy
                 ? SizedBox.square(
-                    key: ValueKey('chain_rail_busy_${widget.module.chain.registryKey}'),
+                    key: ValueKey(
+                      'chain_rail_busy_${widget.module.chain.registryKey}',
+                    ),
                     dimension: 12,
-                    child: CircularProgressIndicator(strokeWidth: 1.5, color: theme.colors.text),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.5,
+                      color: theme.colors.text,
+                    ),
                   )
-                : SailSVG.icon(widget.running ? SailSVGAsset.stop : SailSVGAsset.play, width: 12, height: 12),
+                : SailSVG.icon(
+                    widget.running ? SailSVGAsset.stop : SailSVGAsset.play,
+                    width: 12,
+                    height: 12,
+                  ),
           ),
         ),
       ),
@@ -447,8 +507,12 @@ class _ChainRunButtonState extends State<ChainRunButton> {
 }
 
 /// True while a chain downloads, starts or stops.
-bool chainStatusBusy(SidechainStatus status) =>
-    const {'Downloading', 'Updating', 'Starting', 'Stopping'}.contains(status.label);
+bool chainStatusBusy(SidechainStatus status) => const {
+  'Downloading',
+  'Updating',
+  'Starting',
+  'Stopping',
+}.contains(status.label);
 
 /// The status of a chain as one line, with its detail after the label.
 String chainStatusText(SidechainStatus status) =>
@@ -536,7 +600,11 @@ class ChainRailRow extends StatelessWidget {
                       children: [
                         muted ? SailText.secondary13(label) : SailText.primary13(label, maxLines: 1),
                         if (detail case final detail?)
-                          SailText.secondary12(detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          SailText.secondary12(
+                            detail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                       ],
                     ),
                   ),
@@ -547,7 +615,11 @@ class ChainRailRow extends StatelessWidget {
                     top: 7,
                     child: IgnorePointer(
                       ignoring: !open,
-                      child: AnimatedOpacity(opacity: open ? 1 : 0, duration: _slide, child: action),
+                      child: AnimatedOpacity(
+                        opacity: open ? 1 : 0,
+                        duration: _slide,
+                        child: action,
+                      ),
                     ),
                   ),
                 if (tone != null) ...[
@@ -593,7 +665,10 @@ class _RailField extends StatelessWidget {
     final theme = SailTheme.of(context);
     return DecoratedBox(
       key: const Key('chain_rail_field'),
-      decoration: BoxDecoration(color: theme.colors.formField, borderRadius: theme.chrome.radius),
+      decoration: BoxDecoration(
+        color: theme.colors.formField,
+        borderRadius: theme.chrome.radius,
+      ),
       child: child,
     );
   }
@@ -641,7 +716,10 @@ class _RailTitle extends StatelessWidget {
         child: OverflowBox(
           alignment: Alignment.centerLeft,
           maxWidth: double.infinity,
-          child: Padding(padding: const EdgeInsets.only(left: 9), child: SailText.secondary12(title)),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 9),
+            child: SailText.secondary12(title),
+          ),
         ),
       ),
     );
@@ -655,7 +733,11 @@ class _RailDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Divider(height: 1, thickness: 1, color: SailTheme.of(context).colors.divider),
+      child: Divider(
+        height: 1,
+        thickness: 1,
+        color: SailTheme.of(context).colors.divider,
+      ),
     );
   }
 }

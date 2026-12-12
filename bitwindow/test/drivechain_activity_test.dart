@@ -1,3 +1,4 @@
+import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/drivechain_activity.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/widgets.dart';
@@ -161,6 +162,16 @@ void main() {
       drivechainEventIcon(_event(DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT, slot: 77)),
       SailSVGAsset.layers,
     );
+  });
+
+  testWidgets('an event icon sits on a tile tinted in the chain colour', (tester) async {
+    await pumpCard(tester);
+
+    final tile = tester.widget<Container>(
+      find.descendant(of: find.byKey(const Key('drivechain_event_icon')).first, matching: find.byType(Container)),
+    );
+    final thunder = chainColor(BinaryType.BINARY_TYPE_THUNDER)!;
+    expect((tile.decoration! as BoxDecoration).color, thunder.withValues(alpha: 0.12));
   });
 
   test('the detail line gives the acks of a vote and the payouts of a paid bundle', () {

@@ -221,6 +221,37 @@ void main() {
     expect(rowTop('l1'), lessThan(yours));
   });
 
+  test('each sidechain has its own colour', () {
+    final types = [
+      for (final chain in [Thunder(), BitNames(), BitAssets(), Truthcoin(), ZSide(), Photon(), CoinShift(), Sidepot()])
+        chain.type,
+    ];
+    final colours = types.map(chainColor).toList();
+    expect(colours, everyElement(isNotNull));
+    expect(colours.toSet(), hasLength(types.length));
+    expect(chainColor(BinaryType.BINARY_TYPE_UNSPECIFIED), isNull);
+  });
+
+  testWidgets('a chain icon in the rail has the chain colour', (tester) async {
+    await pumpRail(tester);
+
+    ColorFilter? iconFilter(Sidechain chain) {
+      final picture = tester.widget(
+        find
+            .descendant(
+              of: find.byKey(ValueKey('chain_rail_${chain.registryKey}')),
+              matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'SvgPicture'),
+            )
+            .first,
+      );
+      return (picture as dynamic).colorFilter as ColorFilter?;
+    }
+
+    for (final chain in [Thunder(), BitNames(), BitAssets()]) {
+      expect(iconFilter(chain), ColorFilter.mode(chainColor(chain.type)!, BlendMode.srcIn));
+    }
+  });
+
   testWidgets('a status dot shows a running chain, a chain with a problem, and none on an available chain', (
     tester,
   ) async {
