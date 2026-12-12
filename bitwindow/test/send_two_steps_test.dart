@@ -53,6 +53,9 @@ class _Transactions extends ChangeNotifier implements TransactionProvider {
   List<UnspentOutput> utxos = [];
 
   @override
+  bool coinsRead = true;
+
+  @override
   Future<void> fetch() async {}
 
   @override
@@ -871,7 +874,89 @@ void main() {
       await model.onUseAvailableBalance(0);
 
       expect(model.recipients.single.amountController.text, isEmpty);
-      expect(model.sendError, everyCoinHeldError);
+      expect(model.shownError, everyCoinHeldError);
+    });
+
+    test('MAX says why it fills nothing in a wallet with no coins', () async {
+      transactions.utxos = [];
+
+      await model.onUseAvailableBalance(0);
+
+      expect(model.recipients.single.amountController.text, isEmpty);
+      expect(model.shownError, noCoinsError);
+    });
+
+    test('MAX says why it fills nothing before the coins are read', () async {
+      transactions
+        ..utxos = []
+        ..coinsRead = false;
+
+      await model.onUseAvailableBalance(0);
+
+      expect(model.recipients.single.amountController.text, isEmpty);
+      expect(model.shownError, coinsNotReadError);
+    });
+
+    test('MAX says why it fills nothing when only unconfirmed coins of other wallets are free', () async {
+      transactions.utxos = [coin('cc:0', 100000000, safe: false)];
+
+      await model.onUseAvailableBalance(0);
+
+      expect(model.recipients.single.amountController.text, isEmpty);
+      expect(model.shownError, unconfirmedCoinsError);
+    });
+
+    test('MAX drops its reason once the coins change', () async {
+      transactions.utxos = [coin('cc:0', 100000000, safe: false)];
+      await model.onUseAvailableBalance(0);
+      expect(model.shownError, unconfirmedCoinsError);
+
+      transactions
+        ..utxos = [coin('cc:0', 100000000)]
+        ..notifyListeners();
+
+      expect(model.shownError, isNull);
+    });
+
+    test('MAX drops its reason once the recipient that took every coin goes', () async {
+      model.recipients.single.addressController.text = 'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69';
+      model.recipients.single.amountController.text = '0.00150000';
+      model.addRecipient();
+      model.recipients.last.addressController.text = 'bcrt1qes7qr6phulr0tgmhjkjmvqyz0hqnfrj5pdwyxd';
+      await model.onUseAvailableBalance(1);
+      expect(model.shownError, othersTakeAllError);
+
+      model.removeRecipient(0);
+
+      expect(model.shownError, isNull);
+    });
+
+    test('MAX drops its reason once the coins are read', () async {
+      transactions
+        ..utxos = []
+        ..coinsRead = false;
+      await model.onUseAvailableBalance(0);
+      expect(model.shownError, coinsNotReadError);
+
+      transactions
+        ..utxos = [coin('aa:0', 100000)]
+        ..coinsRead = true
+        ..notifyListeners();
+
+      expect(model.shownError, isNull);
+    });
+
+    test('MAX says why it fills nothing when the other recipients take every coin', () async {
+      model.recipients.single.addressController.text = 'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69';
+      model.recipients.single.amountController.text = '0.00150000';
+      model.addRecipient();
+      model.recipients.last.addressController.text = 'bcrt1qes7qr6phulr0tgmhjkjmvqyz0hqnfrj5pdwyxd';
+
+      await model.onUseAvailableBalance(1);
+
+      expect(model.recipients.last.amountController.text, isEmpty);
+      expect(model.recipients.last.subtractFee, isFalse);
+      expect(model.shownError, othersTakeAllError);
     });
 
     test('MAX counts a coin held by both records once', () async {

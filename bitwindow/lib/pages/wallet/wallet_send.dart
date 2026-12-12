@@ -262,6 +262,18 @@ int? knownSummarySats(int sats, {required bool hasSend, required bool feeFailed}
 /// Why MAX fills no amount: saved transactions and frozen coins hold every coin of the wallet.
 const everyCoinHeldError = 'Saved transactions and frozen coins hold every coin. No coin is free to send.';
 
+/// Why MAX fills no amount: the wallet has no coins.
+const noCoinsError = 'This wallet has no coins to send.';
+
+/// Why MAX fills no amount: the coin list of the wallet is not read yet.
+const coinsNotReadError = 'The coins of this wallet are not read yet. Try MAX again when they show.';
+
+/// Why MAX fills no amount: the only free coins are unconfirmed coins from other wallets.
+const unconfirmedCoinsError = 'No coin is free to send until the incoming coins get 1 confirmation.';
+
+/// Why MAX fills no amount: the other recipients take every free coin.
+const othersTakeAllError = 'The other recipients take all the free coins. No amount is left for this recipient.';
+
 /// The name of a fee target in blocks. Null is a fee the user typed.
 String feeTargetLabel(int? confTarget) => switch (confTarget) {
   null => 'Custom',
@@ -1199,7 +1211,26 @@ class SendPageViewModel extends BaseViewModel {
   String? feeTargetError;
 
   /// The error under the send buttons.
-  String? get shownError => sendError ?? _previewError ?? feeTargetError;
+  String? get shownError => sendError ?? _maxError ?? _previewError ?? feeTargetError;
+
+  /// Why MAX filled no amount, and the form and coins it saw then.
+  ({String form, String message})? _maxFailure;
+
+  /// Why MAX filled no amount. Null once the form or the coins change.
+  String? get _maxError => _maxFailure?.form == _maxFormKey() ? _maxFailure?.message : null;
+
+  String _maxFormKey() => [
+    recipients.map((r) => '${r.addressController.text}=${r.amountController.text}').join(','),
+    transactionsProvider.coinsRead,
+    (allUtxos.map((u) => '${u.output}:${u.safe}').toList()..sort()).join(','),
+    (heldOutpoints.toList()..sort()).join(','),
+    (selectedUtxos.map((u) => u.output).toList()..sort()).join(','),
+  ].join('|');
+
+  void _failMax(String message) {
+    _maxFailure = (form: _maxFormKey(), message: message);
+    notifyListeners();
+  }
 
   /// Why the preview of the form as it is failed. Null once the form, its wallet or its coins change.
   String? get _previewError => _failedKey != null && _currentFeePreviewKey() == _failedKey ? _failedError : null;
@@ -1374,13 +1405,19 @@ class SendPageViewModel extends BaseViewModel {
   }
 
   Future<void> onUseAvailableBalance(int index) async {
+    _maxFailure = null;
     try {
       final selectedSats = selectedUtxos.fold<int>(0, (sum, utxo) => sum + utxo.valueSats.toInt());
-      if (selectedSats == 0 && allUtxos.isNotEmpty && availableUtxos.isEmpty) {
-        setSendError(everyCoinHeldError);
+      final availableSats = selectedSats > 0 ? selectedSats : freeSats(allUtxos, heldOutpoints);
+      if (availableSats == 0) {
+        _failMax(switch (allUtxos) {
+          [] when !transactionsProvider.coinsRead => coinsNotReadError,
+          [] => noCoinsError,
+          _ when availableUtxos.isEmpty => everyCoinHeldError,
+          _ => unconfirmedCoinsError,
+        });
         return;
       }
-      final availableSats = selectedSats > 0 ? selectedSats : freeSats(allUtxos, heldOutpoints);
       var otherSats = 0;
       for (var i = 0; i < recipients.length; i++) {
         if (i != index) {
@@ -1407,6 +1444,10 @@ class SendPageViewModel extends BaseViewModel {
         otherRecipientsSats: otherSats,
         notificationKeepBackSats: keepBackSats,
       );
+      if (amount == 0) {
+        _failMax(othersTakeAllError);
+        return;
+      }
       _dropMaxPayer();
       for (final r in recipients) {
         r.subtractFee = r == recipient;
