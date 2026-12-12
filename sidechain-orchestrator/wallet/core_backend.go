@@ -911,6 +911,8 @@ func (p *CoreBackend) OwnedAddresses(ctx context.Context, walletID string, addre
 // the receive page poll without burning the keypool, while staying entirely
 // stateless across orchestrator restarts.
 func (p *CoreBackend) NextReceiveAddress(ctx context.Context, walletID string, kind ScriptKind) (DerivedAddress, error) {
+	p.issueMu.Lock()
+	defer p.issueMu.Unlock()
 	issued, err := p.issuedReceive(ctx, walletID, kind)
 	if err != nil {
 		return DerivedAddress{}, err

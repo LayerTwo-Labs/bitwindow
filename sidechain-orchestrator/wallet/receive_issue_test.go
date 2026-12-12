@@ -3,11 +3,14 @@ package wallet
 import (
 	"context"
 	"fmt"
+	"sync"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/btcsuite/btcd/chaincfg"
 	"github.com/rs/zerolog"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -172,6 +175,51 @@ func TestElectrumIssuedIndexLivesWithTheWallet(t *testing.T) {
 
 	svc.deleteElectrumScan(walletID)
 	require.Zero(t, issued("signet"))
+}
+
+func TestCoreNextReceiveAddressMintsOnceForConcurrentReads(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+	ctx := context.Background()
+	net := &chaincfg.RegressionNetParams
+	_, err := backend.Ensure(ctx, coreID)
+	require.NoError(t, err)
+	backend.bip47Imports.Wait()
+
+	var mu sync.Mutex
+	var issued []string
+	fake.handle("listreceivedbyaddress", func(bitcoindCall) (any, string) {
+		mu.Lock()
+		defer mu.Unlock()
+		rows := []map[string]any{}
+		for _, a := range issued {
+			rows = append(rows, map[string]any{"address": a, "amount": 0.0, "txids": []string{}})
+		}
+		return rows, ""
+	})
+	fake.handle("getnewaddress", func(bitcoindCall) (any, string) {
+		time.Sleep(50 * time.Millisecond)
+		mu.Lock()
+		defer mu.Unlock()
+		issued = append(issued, p2wpkhAddr(t, fixedKey(byte(len(issued)+1)), net))
+		return issued[len(issued)-1], ""
+	})
+
+	got := make([]string, 4)
+	var wg sync.WaitGroup
+	for i := range got {
+		wg.Go(func() {
+			addr, err := backend.NextReceiveAddress(ctx, coreID, ScriptNativeSegwit)
+			assert.NoError(t, err)
+			got[i] = addr.Address
+		})
+	}
+	wg.Wait()
+
+	require.Len(t, issued, 1, "reads at the same time skip no address")
+	for _, a := range got {
+		assert.Equal(t, issued[0], a)
+	}
 }
 
 func TestCoreMultisigReceiveAddressHasAPath(t *testing.T) {
