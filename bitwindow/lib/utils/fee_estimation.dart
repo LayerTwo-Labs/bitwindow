@@ -71,7 +71,7 @@ String feePreviewKey({
   String subtractFeeFrom = '',
   required Iterable<String> requiredOutpoints,
   required Iterable<String> frozenOutpoints,
-  required Iterable<String> walletOutpoints,
+  required Iterable<String> walletCoins,
   required CoinOrder coinOrder,
 }) {
   String sorted(Iterable<String> items) => (items.toList()..sort()).join(',');
@@ -85,7 +85,7 @@ String feePreviewKey({
     sorted(destinations.entries.map((e) => '${e.key}=${e.value}')),
     sorted(requiredOutpoints),
     sorted(frozenOutpoints),
-    sorted(walletOutpoints),
+    sorted(walletCoins),
   ].join('|');
 }
 

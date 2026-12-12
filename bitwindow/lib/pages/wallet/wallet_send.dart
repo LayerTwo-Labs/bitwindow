@@ -1105,6 +1105,7 @@ class SendPageViewModel extends BaseViewModel {
   Timer? _feePreviewErrorTimer;
   String? _pricedKey;
   String? _failedKey;
+  String? _failedError;
   List<UnspentOutput> _pricedInputs = const [];
   UnspentOutput? _pricedNotificationInput;
   wmpb.PreviewSendResponse? _priced;
@@ -1198,7 +1199,10 @@ class SendPageViewModel extends BaseViewModel {
   String? feeTargetError;
 
   /// The error under the send buttons.
-  String? get shownError => sendError ?? feeTargetError;
+  String? get shownError => sendError ?? _previewError ?? feeTargetError;
+
+  /// Why the preview of the form as it is failed. Null once the form, its wallet or its coins change.
+  String? get _previewError => _failedKey != null && _currentFeePreviewKey() == _failedKey ? _failedError : null;
 
   void setSendError(String? error) {
     sendError = error;
@@ -1965,7 +1969,7 @@ class SendPageViewModel extends BaseViewModel {
       subtractFeeFrom: _feePayerAddress,
       requiredOutpoints: selectedUtxos.map((u) => u.output),
       frozenOutpoints: heldOutpoints,
-      walletOutpoints: allUtxos.map((u) => u.output),
+      walletCoins: allUtxos.map((u) => '${u.output}:${u.safe}'),
       coinOrder: coinSelectionStrategy.coinOrder,
     );
   }
@@ -2024,6 +2028,7 @@ class SendPageViewModel extends BaseViewModel {
       }
       _feePreviewErrorTimer?.cancel();
       _failedKey = null;
+      _failedError = null;
       UnspentOutput coin(wmpb.UnspentOutput i) => UnspentOutput(output: '${i.txid}:${i.vout}', valueSats: i.amountSats);
       _pricedKey = key;
       _pricedInputs = preview.inputs.map(coin).toList();
@@ -2040,18 +2045,22 @@ class SendPageViewModel extends BaseViewModel {
       final message = 'Could not calculate the fee: ${errorReason(error)}';
       final wait = feePreviewErrorWait(_feePreviewKeyAt);
       if (errorNow || wait <= Duration.zero) {
-        _failedKey = key;
-        setSendError(message);
+        _failPreview(key, message);
         return;
       }
       _feePreviewErrorTimer?.cancel();
       _feePreviewErrorTimer = Timer(wait, () {
         if (!disposed && key == _feePreviewKey) {
-          _failedKey = key;
-          setSendError(message);
+          _failPreview(key, message);
         }
       });
     }
+  }
+
+  void _failPreview(String key, String message) {
+    _failedKey = key;
+    _failedError = message;
+    notifyListeners();
   }
 
   /// Prices the form now when no preview priced it. False when the fee target

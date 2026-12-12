@@ -652,7 +652,40 @@ void main() {
         await tester.pump(feePreviewErrorDelay * 2);
 
         expect(model.feeFailed, isTrue);
-        expect(model.sendError, contains('insufficient funds'));
+        expect(model.shownError, contains('insufficient funds'));
+      });
+
+      testWidgets('drops its failure when the coin it lacked confirms', (tester) async {
+        transactions.utxos = [coin('cc:0', 100000000, safe: false)];
+        orchestrator.wallet.fixedFeePreview = (fee) =>
+            transactions.utxos.single.safe ? wmpb.PreviewSendResponse(feeSats: Int64(fee)) : null;
+        fill('0.50000000');
+        await tester.pump(feePreviewErrorDelay * 2);
+        expect(model.shownError, contains('insufficient funds'));
+
+        transactions
+          ..utxos = [coin('cc:0', 100000000)]
+          ..notifyListeners();
+        await tester.pump();
+
+        expect(model.feeFailed, isFalse);
+        expect(model.shownError, isNull);
+        expect(model.totalSats, 50001000);
+      });
+
+      testWidgets('shows no failure of another wallet', (tester) async {
+        final reader = GetIt.I<WalletReaderProvider>() as _WalletReader;
+        orchestrator.wallet.fixedFeePreview = (fee) =>
+            reader.activeWalletId == 'qa-wallet' ? null : wmpb.PreviewSendResponse(feeSats: Int64(fee));
+        fill('0.00013000');
+        await tester.pump(feePreviewErrorDelay * 2);
+        expect(model.shownError, contains('insufficient funds'));
+
+        reader.select('core-wallet');
+        await tester.pump();
+
+        expect(model.feeFailed, isFalse);
+        expect(model.shownError, isNull);
       });
 
       testWidgets('counts the BIP47 notification', (tester) async {

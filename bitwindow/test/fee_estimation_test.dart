@@ -100,7 +100,7 @@ void main() {
       subtractFeeFromAmount: subtract,
       requiredOutpoints: outpoints,
       frozenOutpoints: frozen,
-      walletOutpoints: wallet,
+      walletCoins: wallet,
       coinOrder: order,
     );
 
