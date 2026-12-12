@@ -1246,6 +1246,10 @@ message TransactionEntry {
   // The node holds no copy of this unconfirmed transaction in its mempool. It
   // does not count in the balance, and cannot confirm until a node takes it again.
   bool not_in_mempool = 21;
+  // The wallet transactions that this one took the place of. A node can stop
+  // to list such a transaction, for example a payment to this wallet that its
+  // sender replaced.
+  repeated string replaced_txids = 22;
 }
 
 // BmmBid names the BMM request one wallet transaction carries.

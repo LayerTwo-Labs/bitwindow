@@ -70,3 +70,29 @@ func TestWalletTxRowsKeepTheReplacement(t *testing.T) {
 	require.Len(t, rows, 1)
 	assert.Equal(t, "new", rows[0].Replacement(func(string) bool { return true }))
 }
+
+func TestWalletTransactionReplaces(t *testing.T) {
+	const listed = `[
+		{"txid": "mined", "category": "receive", "confirmations": 1, "walletconflicts": ["old"]},
+		{"txid": "pending", "category": "receive", "confirmations": 0, "walletconflicts": ["old"]},
+		{"txid": "replaced", "category": "send", "confirmations": 0, "walletconflicts": ["new"], "mempoolconflicts": ["new"]},
+		{"txid": "conflicted", "category": "send", "confirmations": -1, "walletconflicts": ["new"]},
+		{"txid": "abandoned", "category": "send", "confirmations": 0, "abandoned": true, "walletconflicts": ["new"]}
+	]`
+	var txs []WalletTransaction
+	require.NoError(t, json.Unmarshal([]byte(listed), &txs))
+	dropped := WalletTransaction{TxID: "dropped", Confirmations: 0, WalletConflicts: []string{"new"}, NotInMempool: true}
+
+	got := map[string][]string{}
+	for _, tx := range append(txs, dropped) {
+		got[tx.TxID] = tx.Replaces()
+	}
+	assert.Equal(t, map[string][]string{
+		"mined":      {"old"},
+		"pending":    {"old"},
+		"replaced":   nil,
+		"conflicted": nil,
+		"abandoned":  nil,
+		"dropped":    nil,
+	}, got)
+}

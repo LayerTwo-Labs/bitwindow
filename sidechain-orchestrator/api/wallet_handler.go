@@ -1370,6 +1370,7 @@ func (h *WalletHandler) transactionEntries(ctx context.Context, walletID string,
 			WalletId:       walletID,
 
 			ReplacementTxid:       tx.Replacement(live),
+			ReplacedTxids:         tx.Replaces(),
 			MaturityConfirmations: uint32(tx.MaturityConfirmations),
 		}
 	})

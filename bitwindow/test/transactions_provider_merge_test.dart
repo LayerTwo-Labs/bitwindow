@@ -64,6 +64,15 @@ void main() {
     expect(rows.single.note, 'Rent');
   });
 
+  test('the note of a payment that its sender replaced stays after the replacement confirms', () {
+    final rows = walletTransactionsFromEntries(
+      [_entry('b' * 64, 0, 40000000)..replacedTxids.add('a' * 64)],
+      {'a' * 64: 'Rent from Alice'},
+    );
+
+    expect(rows.single.note, 'Rent from Alice');
+  });
+
   test('a replacement with a note of its own keeps it, also an empty one', () {
     final replaced = _entry('a' * 64, 0, -50000, confirmations: -1)..replacementTxid = 'b' * 64;
     final entries = [replaced, _entry('b' * 64, 0, -50000)];

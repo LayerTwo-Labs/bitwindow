@@ -102,6 +102,15 @@ func (t WalletTransaction) Replacement(live func(txid string) bool) string {
 	return ""
 }
 
+// Replaces lists the wallet transactions that this one took the place of. Only
+// a transaction in a block or in the mempool can take the place of another.
+func (t WalletTransaction) Replaces() []string {
+	if t.Confirmations < 0 || t.Abandoned || t.NotInMempool || t.Replaced() {
+		return nil
+	}
+	return t.WalletConflicts
+}
+
 // ReceivedByAddress aggregates what one wallet address has received,
 // including zero-amount entries for known-but-unused addresses (minconf 0,
 // so mempool receives count).

@@ -53,8 +53,10 @@ List<TransactionPayment> transactionPayments(List<wmpb.TransactionEntry> entries
 /// The transaction that took the place of each replaced txid in [entries].
 @visibleForTesting
 Map<String, String> replacementsFromEntries(List<wmpb.TransactionEntry> entries) => {
-  for (final entry in entries)
+  for (final entry in entries) ...{
+    for (final replaced in entry.replacedTxids) replaced: entry.txid,
     if (entry.replacementTxid.isNotEmpty) entry.txid: entry.replacementTxid,
+  },
 };
 
 /// [notes], with the note of each replaced txid on the txs that took its place

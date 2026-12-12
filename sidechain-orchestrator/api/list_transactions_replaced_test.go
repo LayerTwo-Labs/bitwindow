@@ -92,3 +92,20 @@ func TestListTransactionsSkipsADeadConflict(t *testing.T) {
 		assert.Empty(t, entry.ReplacementTxid, entry.Txid)
 	}
 }
+
+func TestListTransactionsNamesWhatAPaymentReplaced(t *testing.T) {
+	oldRaw, _, oldTx := warningTransaction(t, warningOutputs(t)[:1])
+	newRaw, _, newTx := warningTransaction(t, warningOutputs(t)[1:])
+	backend := &warningBackend{
+		hexByID: map[string]string{oldTx.TxID: oldRaw, newTx.TxID: newRaw},
+		transactions: []wallet.WalletTransaction{
+			{TxID: newTx.TxID, Category: "receive", Amount: 0.4, Confirmations: 1, WalletConflicts: []string{oldTx.TxID}},
+		},
+	}
+	h, walletID := newWarningHandler(t, backend)
+
+	resp, err := h.ListTransactions(t.Context(), &wpb.ListTransactionsRequest{WalletId: walletID})
+	require.NoError(t, err)
+	require.Len(t, resp.Transactions, 1)
+	assert.Equal(t, []string{oldTx.TxID}, resp.Transactions[0].ReplacedTxids)
+}

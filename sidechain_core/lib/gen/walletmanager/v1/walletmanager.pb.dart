@@ -9936,6 +9936,7 @@ class TransactionEntry extends $pb.GeneratedMessage {
     $core.int? maturityConfirmations,
     $core.String? replacementTxid,
     $core.bool? notInMempool,
+    $core.Iterable<$core.String>? replacedTxids,
   }) {
     final result = TransactionEntry._();
     if (txid != null) result.txid = txid;
@@ -9959,6 +9960,7 @@ class TransactionEntry extends $pb.GeneratedMessage {
     if (maturityConfirmations != null) result.maturityConfirmations = maturityConfirmations;
     if (replacementTxid != null) result.replacementTxid = replacementTxid;
     if (notInMempool != null) result.notInMempool = notInMempool;
+    if (replacedTxids != null) result.replacedTxids.addAll(replacedTxids);
     return result;
   }
 
@@ -9995,6 +9997,7 @@ class TransactionEntry extends $pb.GeneratedMessage {
     ..aI(19, _omitFieldNames ? '' : 'maturityConfirmations', fieldType: $pb.PbFieldType.OU3)
     ..aOS(20, _omitFieldNames ? '' : 'replacementTxid')
     ..aOB(21, _omitFieldNames ? '' : 'notInMempool')
+    ..pPS(22, _omitFieldNames ? '' : 'replacedTxids')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -10219,6 +10222,12 @@ class TransactionEntry extends $pb.GeneratedMessage {
   $core.bool hasNotInMempool() => $_has(20);
   @$pb.TagNumber(21)
   void clearNotInMempool() => $_clearField(21);
+
+  /// The wallet transactions that this one took the place of. A node can stop
+  /// to list such a transaction, for example a payment to this wallet that its
+  /// sender replaced.
+  @$pb.TagNumber(22)
+  $pb.PbList<$core.String> get replacedTxids => $_getList(21);
 }
 
 /// BmmBid names the BMM request one wallet transaction carries.

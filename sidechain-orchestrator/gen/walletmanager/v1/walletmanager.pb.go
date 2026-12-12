@@ -8387,7 +8387,11 @@ type TransactionEntry struct {
 	ReplacementTxid string `protobuf:"bytes,20,opt,name=replacement_txid,json=replacementTxid,proto3" json:"replacement_txid,omitempty"`
 	// The node holds no copy of this unconfirmed transaction in its mempool. It
 	// does not count in the balance, and cannot confirm until a node takes it again.
-	NotInMempool  bool `protobuf:"varint,21,opt,name=not_in_mempool,json=notInMempool,proto3" json:"not_in_mempool,omitempty"`
+	NotInMempool bool `protobuf:"varint,21,opt,name=not_in_mempool,json=notInMempool,proto3" json:"not_in_mempool,omitempty"`
+	// The wallet transactions that this one took the place of. A node can stop
+	// to list such a transaction, for example a payment to this wallet that its
+	// sender replaced.
+	ReplacedTxids []string `protobuf:"bytes,22,rep,name=replaced_txids,json=replacedTxids,proto3" json:"replaced_txids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8567,6 +8571,13 @@ func (x *TransactionEntry) GetNotInMempool() bool {
 		return x.NotInMempool
 	}
 	return false
+}
+
+func (x *TransactionEntry) GetReplacedTxids() []string {
+	if x != nil {
+		return x.ReplacedTxids
+	}
+	return nil
 }
 
 // BmmBid names the BMM request one wallet transaction carries.
@@ -13490,7 +13501,7 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1e.walletmanager.v1.MnemonicKindR\x04kind\"L\n" +
 	"\x17ListTransactionsRequest\x12\x1b\n" +
 	"\twallet_id\x18\x01 \x01(\tR\bwalletId\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x05R\x05count\"\xe7\x05\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"\x8e\x06\n" +
 	"\x10TransactionEntry\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x12\n" +
 	"\x04vout\x18\x02 \x01(\x05R\x04vout\x12\x18\n" +
@@ -13515,7 +13526,8 @@ const file_walletmanager_v1_walletmanager_proto_rawDesc = "" +
 	"\tabandoned\x18\x12 \x01(\bR\tabandoned\x125\n" +
 	"\x16maturity_confirmations\x18\x13 \x01(\rR\x15maturityConfirmations\x12)\n" +
 	"\x10replacement_txid\x18\x14 \x01(\tR\x0freplacementTxid\x12$\n" +
-	"\x0enot_in_mempool\x18\x15 \x01(\bR\fnotInMempool\"{\n" +
+	"\x0enot_in_mempool\x18\x15 \x01(\bR\fnotInMempool\x12%\n" +
+	"\x0ereplaced_txids\x18\x16 \x03(\tR\rreplacedTxids\"{\n" +
 	"\x06BmmBid\x12\x12\n" +
 	"\x04slot\x18\x01 \x01(\rR\x04slot\x12#\n" +
 	"\rcritical_hash\x18\x02 \x01(\tR\fcriticalHash\x12$\n" +

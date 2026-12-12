@@ -2351,6 +2351,7 @@ const TransactionEntry$json = {
     {'1': 'maturity_confirmations', '3': 19, '4': 1, '5': 13, '10': 'maturityConfirmations'},
     {'1': 'replacement_txid', '3': 20, '4': 1, '5': 9, '10': 'replacementTxid'},
     {'1': 'not_in_mempool', '3': 21, '4': 1, '5': 8, '10': 'notInMempool'},
+    {'1': 'replaced_txids', '3': 22, '4': 3, '5': 9, '10': 'replacedTxids'},
   ],
 };
 
@@ -2369,7 +2370,8 @@ final $typed_data.Uint8List transactionEntryDescriptor =
         'Z2h0GBEgASgNUgtibG9ja0hlaWdodBIcCglhYmFuZG9uZWQYEiABKAhSCWFiYW5kb25lZBI1Ch'
         'ZtYXR1cml0eV9jb25maXJtYXRpb25zGBMgASgNUhVtYXR1cml0eUNvbmZpcm1hdGlvbnMSKQoQ'
         'cmVwbGFjZW1lbnRfdHhpZBgUIAEoCVIPcmVwbGFjZW1lbnRUeGlkEiQKDm5vdF9pbl9tZW1wb2'
-        '9sGBUgASgIUgxub3RJbk1lbXBvb2w=');
+        '9sGBUgASgIUgxub3RJbk1lbXBvb2wSJQoOcmVwbGFjZWRfdHhpZHMYFiADKAlSDXJlcGxhY2Vk'
+        'VHhpZHM=');
 
 @$core.Deprecated('Use bmmBidDescriptor instead')
 const BmmBid$json = {
