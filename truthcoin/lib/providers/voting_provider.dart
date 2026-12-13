@@ -14,13 +14,16 @@ class VotingProvider extends ChangeNotifier {
   TruthcoinRPC get _rpc => GetIt.I.get<TruthcoinRPC>();
   Logger get _log => GetIt.I.get<Logger>();
 
-  /// Keeps the auto reveal choice and the sealed ballots across restarts.
+  /// Keeps the sealed ballots across restarts.
   final File? file;
 
-  VotingProvider({this.file});
+  /// Holds the auto reveal switch. Null leaves the switch on and unsaved.
+  final OrchestratorRPC? orchestrator;
 
-  factory VotingProvider.inDirectory(Directory appDir) {
-    return VotingProvider(file: File(p.join(appDir.path, 'voting_state.json')));
+  VotingProvider({this.file, this.orchestrator});
+
+  factory VotingProvider.inDirectory(Directory appDir, {OrchestratorRPC? orchestrator}) {
+    return VotingProvider(file: File(p.join(appDir.path, 'voting_state.json')), orchestrator: orchestrator);
   }
 
   SlotStatus? slotStatus;
@@ -40,24 +43,39 @@ class VotingProvider extends ChangeNotifier {
   /// The ballots this app revealed.
   final Set<(int, String?)> revealedBallots = {};
 
-  /// When set, the app reveals a sealed ballot as soon as its period closes.
+  /// When set, the backend reveals each sealed ballot once its period closes.
   bool autoReveal = true;
 
   final Set<(int, String?)> _revealing = {};
-  Timer? _revealPoll;
-  bool _checkingReveals = false;
 
-  /// Reads the saved state and starts the watch for periods that close.
+  /// Reads the saved ballots, then the auto reveal switch without a wait for it.
   Future<void> start() async {
     await _loadState();
-    _revealPoll ??= Timer.periodic(const Duration(seconds: 5), (_) => unawaited(revealDue()));
+    unawaited(readAutoReveal());
   }
 
-  void setAutoReveal(bool value) {
+  Future<void> readAutoReveal() async {
+    try {
+      autoReveal = await orchestrator?.getBallotAutoReveal() ?? autoReveal;
+      notifyListeners();
+    } catch (e) {
+      _log.e('Failed to read the auto reveal switch: $e');
+    }
+  }
+
+  /// Turns the reveal by the backend on or off. Returns what went wrong, or null.
+  Future<String?> setAutoReveal(bool value) async {
+    final before = autoReveal;
     autoReveal = value;
     notifyListeners();
-    unawaited(_saveState());
-    if (value) unawaited(revealDue());
+    try {
+      await orchestrator?.setBallotAutoReveal(value);
+      return null;
+    } catch (e) {
+      autoReveal = before;
+      notifyListeners();
+      return 'Auto reveal did not change: ${extractConnectException(e)}';
+    }
   }
 
   bool isRevealing(int period, String? owner) => _revealing.contains((period, owner));
@@ -77,13 +95,18 @@ class VotingProvider extends ChangeNotifier {
       _log.i('Revealed the ballot of period $period');
     } catch (e) {
       final message = extractConnectException(e);
-      if (message.toLowerCase().contains('sealed ballot')) {
+      if (message.toLowerCase().contains('already revealed')) {
+        sealedBallots.remove(ballot);
+        revealedBallots.add(ballot);
+      } else if (message.toLowerCase().contains('in mempool')) {
+        // The backend sent the reveal first. It counts with the next block.
+      } else if (message.toLowerCase().contains('sealed ballot')) {
         sealedBallots.remove(ballot);
         problem = 'This wallet sealed no ballot in period $period.';
       } else {
         problem = 'The reveal failed: $message';
       }
-      _log.e(problem);
+      if (problem != null) _log.e(problem);
     }
 
     _revealing.remove(ballot);
@@ -92,29 +115,28 @@ class VotingProvider extends ChangeNotifier {
     return problem;
   }
 
-  /// With auto reveal on, reveals every sealed ballot whose period has closed.
-  Future<void> revealDue() async {
-    if (!autoReveal || sealedBallots.isEmpty || _checkingReveals) return;
-    _checkingReveals = true;
+  /// Marks the sealed ballot of [period] revealed once the node holds its votes.
+  Future<void> readRevealed(int period, String? owner) async {
+    final ballot = (period, owner);
+    if (owner == null || !sealedBallots.contains(ballot)) return;
     try {
-      final current = SlotStatus.fromJson(await _rpc.slotStatus()).currentPeriod;
-      for (final (period, owner) in sealedBallots.toList()) {
-        if (period >= current) continue;
-        final status = (await _rpc.votePeriod(periodId: period))?['status']?.toString().toLowerCase();
-        if (status == 'closed') {
-          await revealBallot(period, owner);
-        } else if (status == 'resolved') {
-          // The reveal window has passed.
-          sealedBallots.remove((period, owner));
-          notifyListeners();
-          unawaited(_saveState());
-        }
-      }
+      if ((await _rpc.voteList(voter: owner, periodId: period)).isEmpty) return;
     } catch (_) {
-      // The node is not up yet. The next tick tries again.
-    } finally {
-      _checkingReveals = false;
+      return;
     }
+    sealedBallots.remove(ballot);
+    revealedBallots.add(ballot);
+    notifyListeners();
+    unawaited(_saveState());
+  }
+
+  /// Drops the sealed ballots of periods before [period]. Their reveal window has passed.
+  void forgetBefore(int period) {
+    final before = sealedBallots.length;
+    sealedBallots.removeWhere((ballot) => ballot.$1 < period);
+    if (sealedBallots.length == before) return;
+    notifyListeners();
+    unawaited(_saveState());
   }
 
   void _markSealed(int period, String? owner) {
@@ -128,7 +150,6 @@ class VotingProvider extends ChangeNotifier {
     try {
       final raw = jsonDecode(await file.readAsString());
       if (raw is! Map) return;
-      autoReveal = raw['auto_reveal'] != false;
       sealedBallots
         ..clear()
         ..addAll([
@@ -147,7 +168,6 @@ class VotingProvider extends ChangeNotifier {
     try {
       await file.writeAsString(
         jsonEncode({
-          'auto_reveal': autoReveal,
           'sealed': [
             for (final (period, owner) in sealedBallots) {'period': period, 'owner': owner},
           ],
@@ -156,12 +176,6 @@ class VotingProvider extends ChangeNotifier {
     } catch (e) {
       _log.e('Failed to save the voting state: $e');
     }
-  }
-
-  @override
-  void dispose() {
-    _revealPoll?.cancel();
-    super.dispose();
   }
 
   /// Load slot system status

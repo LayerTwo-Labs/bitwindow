@@ -60,8 +60,10 @@ class TruthcoinModule extends SidechainModule {
       getIt.registerSingleton<PriceHistoryProvider>(priceHistory, dispose: (provider) => provider.dispose());
     }
     if (!getIt.isRegistered<VotingProvider>()) {
-      // Created at startup, so a sealed ballot is revealed on any tab.
-      final voting = VotingProvider.inDirectory(applicationDir);
+      final voting = VotingProvider.inDirectory(
+        applicationDir,
+        orchestrator: getIt.isRegistered<OrchestratorRPC>() ? getIt<OrchestratorRPC>() : null,
+      );
       await voting.start();
       getIt.registerSingleton<VotingProvider>(voting, dispose: (provider) => provider.dispose());
     }

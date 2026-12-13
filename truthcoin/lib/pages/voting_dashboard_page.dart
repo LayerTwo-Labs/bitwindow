@@ -476,6 +476,8 @@ class _RevealCard extends StatelessWidget {
       title: revealed ? 'Ballot revealed' : 'Reveal your ballot',
       subtitle: revealed
           ? 'Your answers for period ${period.periodId} now count.'
+          : canReveal && model.autoReveal
+          ? 'Period ${period.periodId} has closed. Your ballot is revealed for you shortly, or reveal it now.'
           : canReveal
           ? 'Period ${period.periodId} has closed. A sealed ballot counts only after you reveal it.'
           : 'Period ${period.periodId} has closed. This wallet sealed no ballot in it, so there is nothing to reveal.',
@@ -589,7 +591,7 @@ class _BallotCard extends StatelessWidget {
               variant: SailAlertVariant.success,
               title: 'Ballot sealed',
               description: model.autoReveal
-                  ? 'This period has your ballot. The app reveals it when the period ends, as long as it runs then.'
+                  ? 'This period has your ballot. It is revealed for you when the period ends.'
                   : 'This period has your ballot. Come back when the period ends to reveal it, or it does not count.',
             ),
           if (!model.sealed && left > 0 && model.pendingVotesCount > 0)
@@ -615,8 +617,13 @@ class _BallotCard extends StatelessWidget {
                 if (confirmed && context.mounted) await model.submitVotes(context);
               },
             ),
-          SailCheckbox(label: 'Auto reveal', value: model.autoReveal, onChanged: model.setAutoReveal),
-          SailText.secondary12('Reveals your sealed ballot as soon as its period closes, while the app runs.'),
+          SailCheckbox(
+            label: 'Auto reveal',
+            value: model.autoReveal,
+            onChanged: (value) => unawaited(model.setAutoReveal(value)),
+          ),
+          if (model.autoRevealError != null) SailInlineError(model.autoRevealError!),
+          SailText.secondary12('Reveals each sealed ballot of this wallet once its period closes.'),
           if (!model.sealed)
             SailText.secondary12(
               total == 0
@@ -848,7 +855,12 @@ class VotingDashboardViewModel extends BaseViewModel {
   bool get isRevealing => revealPeriod != null && _votingProvider.isRevealing(revealPeriod!.periodId, voterAddress);
 
   bool get autoReveal => _votingProvider.autoReveal;
-  void setAutoReveal(bool value) => _votingProvider.setAutoReveal(value);
+  String? autoRevealError;
+
+  Future<void> setAutoReveal(bool value) async {
+    autoRevealError = await _votingProvider.setAutoReveal(value);
+    notifyListeners();
+  }
 
   Timer? _tipPoll;
 
@@ -1028,7 +1040,8 @@ class VotingDashboardViewModel extends BaseViewModel {
     revealPeriod = open ? last : null;
     notifyListeners();
     final hadRevealed = _votingProvider.revealedBallots.length;
-    await _votingProvider.revealDue();
+    if (current != null) _votingProvider.forgetBefore(current - 1);
+    if (last != null) await _votingProvider.readRevealed(last.periodId, voterAddress);
     if (_votingProvider.revealedBallots.length != hadRevealed) await loadYourVotes();
   }
 

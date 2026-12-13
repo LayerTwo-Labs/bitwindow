@@ -9,6 +9,7 @@ import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
 import 'package:sidechain_core/rpcs/bitcoind_connection.dart';
+import 'package:sidechain_core/rpcs/orchestrator_rpc.dart';
 import 'package:sidechain_core/rpcs/rpc_sidechain.dart';
 import 'package:sidechain_core/rpcs/truthcoin_rpc.dart';
 import 'package:sidechain_core/providers/balance_provider.dart';
@@ -409,23 +410,62 @@ void main() {
       mockRpc.votePeriodById = {};
     });
 
-    test('the auto reveal choice and the sealed ballots survive a restart', () async {
+    test('the sealed ballots survive a restart', () async {
       final dir = Directory.systemTemp.createTempSync('voting_state');
       addTearDown(() => dir.deleteSync(recursive: true));
 
       final first = VotingProvider.inDirectory(dir);
       await first.start();
-      expect(first.autoReveal, true);
-      first.sealedBallots.add((50, 'tb1qvoter'));
-      first.setAutoReveal(false);
+      first.sealedBallots.addAll({(49, 'tb1qvoter'), (50, 'tb1qvoter')});
+      first.forgetBefore(50);
       await Future<void>.delayed(const Duration(milliseconds: 50));
       first.dispose();
 
       final second = VotingProvider.inDirectory(dir);
       await second.start();
-      expect(second.autoReveal, false);
       expect(second.sealedBallots, {(50, 'tb1qvoter')});
       second.dispose();
+    });
+
+    test('auto reveal reads and sets the switch of the backend', () async {
+      final orchestrator = _Orchestrator()..autoReveal = false;
+      final provider = VotingProvider(orchestrator: orchestrator);
+      await provider.readAutoReveal();
+      expect(provider.autoReveal, false);
+
+      expect(await provider.setAutoReveal(true), isNull);
+      expect(orchestrator.autoReveal, true);
+
+      orchestrator.fail = true;
+      expect(await provider.setAutoReveal(false), contains('did not change'));
+      expect(provider.autoReveal, true);
+      provider.dispose();
+    });
+
+    test('a reveal the backend already sent is no error', () async {
+      final provider = VotingProvider()..sealedBallots.add((41, 'tb1qvoter'));
+      mockRpc.revealError = "can't add transaction, voter tb1qvoter already has a ballot for period 41 in mempool";
+      expect(await provider.revealBallot(41, 'tb1qvoter'), isNull);
+      expect(provider.sealedBallots, {(41, 'tb1qvoter')});
+
+      mockRpc.revealError = 'invalid transaction: Ballot is already revealed';
+      expect(await provider.revealBallot(41, 'tb1qvoter'), isNull);
+      expect(provider.revealedBallots, {(41, 'tb1qvoter')});
+      mockRpc.revealError = null;
+      provider.dispose();
+    });
+
+    test('a ballot the node already revealed reads as revealed', () async {
+      final provider = VotingProvider()..sealedBallots.add((41, 'tb1qvoter'));
+      mockRpc.voteListResponse = [
+        {'decision_id': 'aa'},
+      ];
+      await provider.readRevealed(41, 'tb1qvoter');
+      mockRpc.voteListResponse = [];
+
+      expect(provider.sealedBallots, isEmpty);
+      expect(provider.revealedBallots, {(41, 'tb1qvoter')});
+      provider.dispose();
     });
 
     testWidgets('a reveal without a sealed ballot says so', (WidgetTester tester) async {
@@ -471,7 +511,7 @@ void main() {
       model.dispose();
     });
 
-    test('the app reveals a ballot it sealed once the period closes', () async {
+    test('a closed period waits for the reveal of the backend and then reads as revealed', () async {
       final provider = GetIt.I<VotingProvider>();
       final model = VotingDashboardViewModel();
       await model.loadData();
@@ -488,9 +528,18 @@ void main() {
         43: {...TestData.sampleVotingPeriod, 'period_id': 43, 'decisions': []},
       };
       await model.loadData();
-      expect(mockRpc.lastRevealPeriod, 42);
+      expect(mockRpc.lastRevealPeriod, isNull);
+      expect(model.canReveal, true);
+
+      // The backend revealed, so the node holds the votes.
+      mockRpc.voteListResponse = [
+        {'decision_id': 'aa'},
+      ];
+      await model.loadData();
+      expect(mockRpc.lastRevealPeriod, isNull);
       expect(model.revealed, true);
 
+      mockRpc.voteListResponse = [];
       mockRpc.slotStatusResponse = TestData.sampleSlotStatus;
       mockRpc.votePeriodById = {};
       provider.sealedBallots.clear();
@@ -530,4 +579,21 @@ void main() {
       mockRpc.votePeriodResponse = TestData.sampleVotingPeriod;
     });
   });
+}
+
+class _Orchestrator implements OrchestratorRPC {
+  bool autoReveal = true;
+  bool fail = false;
+
+  @override
+  Future<bool> getBallotAutoReveal() async => autoReveal;
+
+  @override
+  Future<void> setBallotAutoReveal(bool enabled) async {
+    if (fail) throw Exception('backend is down');
+    autoReveal = enabled;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

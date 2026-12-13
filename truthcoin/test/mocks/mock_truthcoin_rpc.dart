@@ -54,6 +54,9 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   String? lastVoteSubmitVoter;
   List<Map<String, dynamic>>? lastVotes;
   bool shouldThrowOnReveal = false;
+
+  /// When set, vote_reveal fails with this message.
+  String? revealError;
   int? lastRevealPeriod;
   String? lastRevealVoter;
   String? lastVotecoinSender;
@@ -428,6 +431,7 @@ class TestTruthcoinRPC extends TruthcoinRPC {
     lastRevealPeriod = votingPeriod;
     lastRevealVoter = voter;
     if (shouldThrowOnReveal) throw Exception('No sealed ballot for period $votingPeriod');
+    if (revealError != null) throw Exception(revealError);
     return 'vote_reveal_txid';
   }
 
