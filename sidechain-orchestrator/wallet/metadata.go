@@ -21,11 +21,13 @@ import (
 const walletMetadataVersion = 1
 
 type BalanceSnapshot struct {
-	Binary        orchestratorpb.BinaryType `json:"binary"`
-	DisplayName   string                    `json:"displayName"`
-	ConfirmedSats uint64                    `json:"confirmedSats"`
-	PendingSats   uint64                    `json:"pendingSats"`
-	UpdatedAt     time.Time                 `json:"updatedAt"`
+	Binary orchestratorpb.BinaryType `json:"binary"`
+	// WalletID is empty in a snapshot that a metadata file of an older version holds.
+	WalletID      string    `json:"walletId,omitempty"`
+	DisplayName   string    `json:"displayName"`
+	ConfirmedSats uint64    `json:"confirmedSats"`
+	PendingSats   uint64    `json:"pendingSats"`
+	UpdatedAt     time.Time `json:"updatedAt"`
 }
 
 type WalletSummary struct {
@@ -92,7 +94,7 @@ func (s *Service) SyncBalance(binary orchestratorpb.BinaryType, walletID string,
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.activeWalletID != "" && walletID != "" && walletID != s.activeWalletID {
+	if walletID != "" && !containsWalletID(s.wallets, walletID) {
 		return nil
 	}
 
@@ -124,9 +126,23 @@ func (s *Service) SyncBalance(binary orchestratorpb.BinaryType, walletID string,
 	}
 
 	key := balanceKey(binary)
+	if walletID != "" {
+		if _, ok := meta.LatestKnownBalance[key]; ok {
+			delete(meta.LatestKnownBalance, key)
+			dirty = true
+		}
+		key += "/" + walletID
+	}
+	for k, b := range meta.LatestKnownBalance {
+		if len(s.wallets) > 0 && b.WalletID != "" && !containsWalletID(s.wallets, b.WalletID) {
+			delete(meta.LatestKnownBalance, k)
+			dirty = true
+		}
+	}
 	now := time.Now().UTC()
 	next := BalanceSnapshot{
 		Binary:        binary,
+		WalletID:      walletID,
 		DisplayName:   displayName,
 		ConfirmedSats: confirmedSats,
 		PendingSats:   pendingSats,
@@ -392,12 +408,7 @@ func (s *Service) readWalletBackupInfo(dir string) WalletBackupInfo {
 			info.HasMetadata = true
 			info.ActiveWalletID = meta.ActiveWalletID
 			info.Wallets = meta.Wallets
-			for _, b := range meta.LatestKnownBalance {
-				info.LatestKnownBalance = append(info.LatestKnownBalance, b)
-			}
-			sort.Slice(info.LatestKnownBalance, func(i, j int) bool {
-				return info.LatestKnownBalance[i].Binary < info.LatestKnownBalance[j].Binary
-			})
+			info.LatestKnownBalance = balanceTotals(meta)
 			if !meta.UpdatedAt.IsZero() && info.CreatedAt.IsZero() {
 				info.CreatedAt = meta.UpdatedAt
 			}
@@ -411,6 +422,39 @@ func (s *Service) readWalletBackupInfo(dir string) WalletBackupInfo {
 		}
 	}
 	return info
+}
+
+// balanceTotals sums the snapshots of each binary over the wallets of meta. A
+// total is as old as its oldest snapshot.
+func balanceTotals(meta WalletMetadataFile) []BalanceSnapshot {
+	inBackup := func(id string) bool {
+		return id == "" || len(meta.Wallets) == 0 || lo.ContainsBy(meta.Wallets, func(w WalletSummary) bool { return w.ID == id })
+	}
+	totals := map[orchestratorpb.BinaryType]*BalanceSnapshot{}
+	for _, b := range meta.LatestKnownBalance {
+		if !inBackup(b.WalletID) {
+			continue
+		}
+		total, ok := totals[b.Binary]
+		if !ok {
+			totals[b.Binary] = &BalanceSnapshot{Binary: b.Binary, DisplayName: b.DisplayName, ConfirmedSats: b.ConfirmedSats, PendingSats: b.PendingSats, UpdatedAt: b.UpdatedAt}
+			continue
+		}
+		total.ConfirmedSats += b.ConfirmedSats
+		total.PendingSats += b.PendingSats
+		if total.DisplayName == "" {
+			total.DisplayName = b.DisplayName
+		}
+		if b.UpdatedAt.Before(total.UpdatedAt) {
+			total.UpdatedAt = b.UpdatedAt
+		}
+	}
+	out := make([]BalanceSnapshot, 0, len(totals))
+	for _, t := range totals {
+		out = append(out, *t)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Binary < out[j].Binary })
+	return out
 }
 
 func walletSummaries(wallets []WalletData) []WalletSummary {

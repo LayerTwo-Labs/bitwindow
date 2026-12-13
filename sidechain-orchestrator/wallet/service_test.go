@@ -1165,8 +1165,9 @@ func TestServiceSyncBalanceWritesLatestKnownBalanceAndSkipsEqual(t *testing.T) {
 	assert.Equal(t, walletMetadataVersion, meta.Version)
 	assert.Equal(t, w.ID, meta.ActiveWalletID)
 	require.Len(t, meta.Wallets, 1)
-	snap, ok := meta.LatestKnownBalance["bitcoind"]
+	snap, ok := meta.LatestKnownBalance["bitcoind/"+w.ID]
 	require.True(t, ok)
+	assert.Equal(t, w.ID, snap.WalletID)
 	assert.Equal(t, orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, snap.Binary)
 	assert.Equal(t, uint64(123), snap.ConfirmedSats)
 	assert.Equal(t, uint64(4), snap.PendingSats)
@@ -1181,10 +1182,10 @@ func TestServiceSyncBalanceWritesLatestKnownBalanceAndSkipsEqual(t *testing.T) {
 	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, w.ID, 124, 4, "Bitcoin"))
 	meta, err = svc.loadWalletMetadataFile()
 	require.NoError(t, err)
-	assert.Equal(t, uint64(124), meta.LatestKnownBalance["bitcoind"].ConfirmedSats)
+	assert.Equal(t, uint64(124), meta.LatestKnownBalance["bitcoind/"+w.ID].ConfirmedSats)
 }
 
-func TestServiceSyncBalanceIgnoresNonActiveWallet(t *testing.T) {
+func TestServiceSyncBalanceKeepsEachWallet(t *testing.T) {
 	svc := newTestService(t)
 	a, err := svc.GenerateWallet("A", "", "", testSlots)
 	require.NoError(t, err)
@@ -1193,19 +1194,59 @@ func TestServiceSyncBalanceIgnoresNonActiveWallet(t *testing.T) {
 	require.NoError(t, svc.SwitchWallet(a.ID))
 
 	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, a.ID, 100, 1, "Bitcoin"))
-	before, err := os.ReadFile(svc.WalletMetadataFilePath())
-	require.NoError(t, err)
-
 	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, b.ID, 999, 9, "Bitcoin"))
+	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, "UNKNOWN", 5, 5, "Bitcoin"))
 
-	after, err := os.ReadFile(svc.WalletMetadataFilePath())
-	require.NoError(t, err)
-	assert.Equal(t, before, after)
 	meta, err := svc.loadWalletMetadataFile()
 	require.NoError(t, err)
 	assert.Equal(t, a.ID, meta.ActiveWalletID)
-	assert.Equal(t, uint64(100), meta.LatestKnownBalance["bitcoind"].ConfirmedSats)
-	assert.Equal(t, uint64(1), meta.LatestKnownBalance["bitcoind"].PendingSats)
+	require.Len(t, meta.LatestKnownBalance, 2)
+	assert.Equal(t, uint64(100), meta.LatestKnownBalance["bitcoind/"+a.ID].ConfirmedSats)
+	assert.Equal(t, uint64(999), meta.LatestKnownBalance["bitcoind/"+b.ID].ConfirmedSats)
+}
+
+func TestServiceSyncBalanceDropsSnapshotOfOldShape(t *testing.T) {
+	svc := newTestService(t)
+	w, err := svc.GenerateWallet("Old", "", "", testSlots)
+	require.NoError(t, err)
+	old := WalletMetadataFile{
+		Version: walletMetadataVersion,
+		LatestKnownBalance: map[string]BalanceSnapshot{
+			"bitcoind": {Binary: orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, ConfirmedSats: 7},
+		},
+	}
+	require.NoError(t, svc.writeWalletMetadataFile(old))
+
+	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, w.ID, 7, 0, "Bitcoin"))
+
+	meta, err := svc.loadWalletMetadataFile()
+	require.NoError(t, err)
+	require.Len(t, meta.LatestKnownBalance, 1)
+	assert.Equal(t, uint64(7), meta.LatestKnownBalance["bitcoind/"+w.ID].ConfirmedSats)
+}
+
+func TestServiceListWalletBackupsSumsTheWalletsOfABackup(t *testing.T) {
+	svc := newTestService(t)
+	a, err := svc.GenerateWallet("A", "", "", testSlots)
+	require.NoError(t, err)
+	b, err := svc.GenerateWallet("B", "", "", testSlots)
+	require.NoError(t, err)
+	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, a.ID, 9874999718, 0, "Bitcoin"))
+	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, b.ID, 125000000, 3, "Bitcoin"))
+	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_THUNDER, b.ID, 42, 0, "Thunder"))
+
+	require.NoError(t, svc.DeleteAllWallets(nil, nil))
+
+	backups, err := svc.ListWalletBackups()
+	require.NoError(t, err)
+	require.Len(t, backups, 1)
+	require.Len(t, backups[0].LatestKnownBalance, 2)
+	bitcoin := backups[0].LatestKnownBalance[0]
+	assert.Equal(t, orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, bitcoin.Binary)
+	assert.Equal(t, uint64(9999999718), bitcoin.ConfirmedSats)
+	assert.Equal(t, uint64(3), bitcoin.PendingSats)
+	assert.Equal(t, "Bitcoin", bitcoin.DisplayName)
+	assert.Equal(t, uint64(42), backups[0].LatestKnownBalance[1].ConfirmedSats)
 }
 
 func TestServiceListWalletBackupsReadsUnencryptedMetadataForEncryptedBackup(t *testing.T) {
