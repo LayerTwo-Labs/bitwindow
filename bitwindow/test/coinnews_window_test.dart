@@ -259,6 +259,86 @@ void main() {
     expect(find.text('Pending'), findsOneWidget);
   });
 
+  test('commentThread puts each reply under its parent, siblings by fee, and an orphan at the top', () {
+    Comment c(String id, String parent, int fee) => Comment(itemId: id, parentId: parent, feeSats: Int64(fee));
+    final thread = commentThread(_itemId, [
+      c('reply-low', 'top-low', 900),
+      c('top-low', _itemId, 1000),
+      c('top-high', _itemId, 3000),
+      c('reply-high', 'top-low', 5000),
+      c('deep', 'reply-low', 100),
+      c('orphan', 'gone', 2000),
+    ]);
+
+    expect(thread.map((e) => '${e.comment.itemId}:${e.depth}'), [
+      'top-high:0',
+      'orphan:0',
+      'top-low:0',
+      'reply-high:1',
+      'reply-low:1',
+      'deep:2',
+    ]);
+  });
+
+  for (final style in SailThemeStyle.values) {
+    testWidgets('a reply shows under its parent with its quote, and a link comment shows its link (${style.name})', (
+      tester,
+    ) async {
+      rpc.fakeMisc.comments = [
+        Comment(itemId: 'c3', parentId: 'c1', body: 'Withdrawals next.', replyQuote: 'Same', feeSats: Int64(20000)),
+        Comment(itemId: 'c1', parentId: _itemId, body: 'Same here.', feeSats: Int64(12400)),
+        Comment(itemId: 'c2', parentId: _itemId, url: 'https://example.org/source', feeSats: Int64(15000)),
+      ];
+      final opened = await pumpWindow(tester, [story()], open: _itemId, style: style);
+
+      expect(find.text('Comments (3)'), findsOneWidget);
+      final parent = tester.getTopLeft(find.text('Same here.'));
+      final reply = tester.getTopLeft(find.text('Withdrawals next.'));
+      expect(reply.dy, greaterThan(parent.dy));
+      expect(reply.dx, parent.dx + 24);
+      expect(find.text('> Same'), findsOneWidget);
+
+      final link = find.text('https://example.org/source');
+      expect(link, findsOneWidget);
+      expect(tester.getTopLeft(link).dy, lessThan(parent.dy));
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SailButton, 'Open link'));
+      await tester.pumpAndSettle();
+      expect(opened, contains('https://example.org/source'));
+    });
+  }
+
+  testWidgets('Reply sends the comment to the comment, Cancel goes back to the story, a pending comment has no Reply', (
+    tester,
+  ) async {
+    rpc.fakeMisc.comments = [
+      Comment(itemId: 'c1', parentId: _itemId, body: 'Same here.', feeSats: Int64(12400)),
+      Comment(itemId: 'c2', parentId: _itemId, body: 'Not in a block.', feeSats: Int64(13000), pending: true),
+    ];
+    await pumpWindow(tester, [story()], open: _itemId);
+
+    expect(find.text('Reply'), findsOneWidget);
+    await tester.tap(find.text('Reply'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Reply to the comment of'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Reply to the comment of'), findsNothing);
+
+    await tester.tap(find.text('Reply'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Agreed.');
+    await tester.pumpAndSettle();
+    await tester.tap(commentButton);
+    await tester.pumpAndSettle();
+
+    expect(rpc.fakeMisc.posted.single, (parent: 'c1', body: 'Agreed.', fee: 12400));
+    expect(find.textContaining('Reply to the comment of'), findsNothing);
+    expect(tester.getTopLeft(find.text('Agreed.')).dx, tester.getTopLeft(find.text('Same here.')).dx + 24);
+  });
+
   testWidgets('a fee below the story fee or a text longer than the story keeps the comment back', (tester) async {
     await pumpWindow(tester, [story(headline: 'Short', content: '', fee: 1000)], open: _itemId);
     final fee = find.byType(TextField).at(1);

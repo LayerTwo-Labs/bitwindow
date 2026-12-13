@@ -80,6 +80,26 @@ class LinkWarningOffSetting extends SettingValue<bool> {
 /// The key of [news] in the window arguments and the read list: its outpoint, which its block does not change.
 String storyKey(CoinNews news) => news.txid.isNotEmpty ? '${news.txid}:${news.vout}' : news.itemId;
 
+/// The comments of story [rootId] as a thread: each reply under its parent, siblings by fee, the highest first.
+/// A comment whose parent is not in [comments] starts its own thread.
+List<({Comment comment, int depth})> commentThread(String rootId, List<Comment> comments) {
+  final ids = comments.map((c) => c.itemId).toSet();
+  final replies = groupBy(comments, (Comment c) => ids.contains(c.parentId) ? c.parentId : rootId);
+  final out = <({Comment comment, int depth})>[];
+  void add(String parent, int depth) {
+    for (final comment in (replies[parent] ?? const <Comment>[]).sorted((a, b) => b.feeSats.compareTo(a.feeSats))) {
+      out.add((comment: comment, depth: depth));
+      add(comment.itemId, depth + 1);
+    }
+  }
+
+  add(rootId, 0);
+  return out;
+}
+
+/// The most levels that a reply moves in, so a deep thread keeps its text width.
+const _maxReplyIndent = 4;
+
 /// Coin News in its own window: the stories of one topic, highest fee first, and one story with its comments.
 class CoinNewsWindow extends StatefulWidget {
   /// The story to open first, by [storyKey].
@@ -379,7 +399,10 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
   final _body = TextEditingController();
   late final _fee = TextEditingController(text: '${widget.story.feeSats}');
 
-  List<Comment> _comments = const [];
+  List<({Comment comment, int depth})> _comments = const [];
+
+  /// The comment that the form replies to, or null for a comment on the story.
+  Comment? _replyTo;
   String? _loadError;
   String? _postError;
   bool _posting = false;
@@ -400,6 +423,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
   void didUpdateWidget(CoinNewsStoryPage old) {
     super.didUpdateWidget(old);
     if (old.story.itemId != widget.story.itemId) {
+      _replyTo = null;
       _reload();
     }
   }
@@ -431,7 +455,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
     var comments = _comments;
     try {
       final response = await _api.listComments(widget.story.itemId);
-      comments = response.comments.sorted((a, b) => b.feeSats.compareTo(a.feeSats));
+      comments = commentThread(widget.story.itemId, response.comments);
       error = response.indexerError.isEmpty ? null : errorText(response.indexerError);
     } catch (e) {
       error = errorText(e);
@@ -474,7 +498,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
     try {
       final body = _body.text.trim();
       await sendNews(
-        () => _api.commentNews(widget.story.itemId, body, feeSats: fee),
+        () => _api.commentNews(_replyTo?.itemId ?? widget.story.itemId, body, feeSats: fee),
         shown: () => mounted,
         done: 'Comment posted',
         detail: body,
@@ -483,6 +507,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
         return;
       }
       _body.clear();
+      setState(() => _replyTo = null);
       await _loadComments();
     } catch (e) {
       if (mounted) {
@@ -493,6 +518,17 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
         setState(() => _posting = false);
       }
     }
+  }
+
+  /// Sets the form to reply to [comment]. Null for a comment with no block: its reply has no parent to point at yet.
+  VoidCallback? _replyAction(Comment comment) {
+    if (comment.pending || comment.itemId.isEmpty) {
+      return null;
+    }
+    return () => setState(() {
+      _replyTo = comment;
+      _postError = null;
+    });
   }
 
   Future<void> _react([String? emoji]) async {
@@ -533,11 +569,18 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final (i, comment) in _comments.indexed) _ModernCommentRow(comment: comment, divided: i > 0),
+            for (final (i, entry) in _comments.indexed)
+              _ModernCommentRow(
+                comment: entry.comment,
+                depth: entry.depth,
+                divided: i > 0,
+                onReply: _replyAction(entry.comment),
+              ),
           ],
         )
       else
-        for (final comment in _comments) _CommentRow(comment: comment),
+        for (final entry in _comments)
+          _CommentRow(comment: entry.comment, depth: entry.depth, onReply: _replyAction(entry.comment)),
     ];
 
     if (modern) {
@@ -685,6 +728,14 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: modern ? 10 : 6,
       children: [
+        if (_replyTo case final parent?)
+          Row(
+            spacing: 8,
+            children: [
+              Flexible(child: SailText.primary13('Reply to the comment of ${formatSatoshis(parent.feeSats.toInt())}')),
+              _Link(text: 'Cancel', onTap: () async => setState(() => _replyTo = null)),
+            ],
+          ),
         SailTextField(controller: _body, hintText: 'Comment', minLines: 3, maxLines: 3),
         Row(
           spacing: modern ? 10 : 6,
@@ -723,9 +774,11 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
 /// One comment in the modern look: the fee and date on one line, the text under it.
 class _ModernCommentRow extends StatelessWidget {
   final Comment comment;
+  final int depth;
   final bool divided;
+  final VoidCallback? onReply;
 
-  const _ModernCommentRow({required this.comment, required this.divided});
+  const _ModernCommentRow({required this.comment, required this.depth, required this.divided, required this.onReply});
 
   @override
   Widget build(BuildContext context) {
@@ -735,24 +788,34 @@ class _ModernCommentRow extends StatelessWidget {
         border: divided ? Border(top: BorderSide(color: colors.divider)) : null,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: SailStyleValues.padding12),
+        padding: EdgeInsets.only(
+          left: _replyIndent(depth),
+          top: SailStyleValues.padding12,
+          bottom: SailStyleValues.padding12,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 4,
           children: [
-            Text.rich(
-              TextSpan(
-                style: _text(context, size: 12, color: colors.textSecondary),
-                children: [
+            Row(
+              spacing: 6,
+              children: [
+                Text.rich(
                   TextSpan(
-                    text: formatSatoshis(comment.feeSats.toInt()),
-                    style: _text(context, size: 12, bold: true),
+                    style: _text(context, size: 12, color: colors.textSecondary),
+                    children: [
+                      TextSpan(
+                        text: formatSatoshis(comment.feeSats.toInt()),
+                        style: _text(context, size: 12, bold: true),
+                      ),
+                      TextSpan(text: ' · ${comment.pending ? 'Pending' : _time(comment.createTime.toDateTime())}'),
+                    ],
                   ),
-                  TextSpan(text: ' · ${comment.pending ? 'Pending' : _time(comment.createTime.toDateTime())}'),
-                ],
-              ),
+                ),
+                ?_replyLink(context, onReply, size: 12),
+              ],
             ),
-            SailSelectableText(comment.body, style: _text(context, size: 14)),
+            ..._commentText(context, comment, size: 14, modern: true),
           ],
         ),
       ),
@@ -762,35 +825,76 @@ class _ModernCommentRow extends StatelessWidget {
 
 class _CommentRow extends StatelessWidget {
   final Comment comment;
+  final int depth;
+  final VoidCallback? onReply;
 
-  const _CommentRow({required this.comment});
+  const _CommentRow({required this.comment, required this.depth, required this.onReply});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 150,
-          child: SailText.primary13(
-            formatSatoshis(comment.feeSats.toInt()),
-            monospace: true,
-            textAlign: TextAlign.right,
+    return Padding(
+      padding: EdgeInsets.only(left: _replyIndent(depth)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 150,
+            child: SailText.primary13(
+              formatSatoshis(comment.feeSats.toInt()),
+              monospace: true,
+              textAlign: TextAlign.right,
+            ),
           ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SailText.secondary12(comment.pending ? 'Pending' : _time(comment.createTime.toDateTime())),
-              SailSelectableText(comment.body),
-            ],
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  spacing: 6,
+                  children: [
+                    SailText.secondary12(comment.pending ? 'Pending' : _time(comment.createTime.toDateTime())),
+                    ?_replyLink(context, onReply, size: 12),
+                  ],
+                ),
+                ..._commentText(context, comment, size: 13, modern: false),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
+}
+
+double _replyIndent(int depth) => 24.0 * depth.clamp(0, _maxReplyIndent);
+
+Widget? _replyLink(BuildContext context, VoidCallback? onReply, {required double size}) {
+  if (onReply == null) {
+    return null;
+  }
+  return _Link(text: 'Reply', size: size, onTap: () async => onReply());
+}
+
+/// The quote, the body and the link of [comment], each when it has one.
+List<Widget> _commentText(BuildContext context, Comment comment, {required double size, required bool modern}) {
+  final colors = SailTheme.of(context).colors;
+  final link = webLink(comment.url);
+  return [
+    if (comment.replyQuote.isNotEmpty)
+      SailSelectableText(
+        '> ${comment.replyQuote}',
+        style: _text(context, size: size, color: colors.textSecondary),
+      ),
+    if (comment.body.isNotEmpty) SailSelectableText(comment.body, style: modern ? _text(context, size: size) : null),
+    if (link != null)
+      _Link(text: link.toString(), size: size, onTap: () => openStoryLink(context, link))
+    else if (comment.url.isNotEmpty)
+      SailSelectableText(
+        comment.url,
+        style: _text(context, size: size, color: colors.textSecondary),
+      ),
+  ];
 }
 
 /// Adds the fee of a new reaction to the total of one emoji on [story].
