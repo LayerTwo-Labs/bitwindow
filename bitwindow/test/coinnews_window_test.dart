@@ -340,6 +340,46 @@ void main() {
     expect(tester.getTopLeft(find.text('Agreed.')).dx, tester.getTopLeft(find.text('Same here.')).dx + 24);
   });
 
+  testWidgets('a comment shows its reactions, and React sends a reaction to the comment', (tester) async {
+    rpc.fakeMisc.comments = [
+      Comment(
+        itemId: 'c1',
+        parentId: _itemId,
+        body: 'Same here.',
+        feeSats: Int64(12400),
+        reactions: [
+          Reaction(emoji: '🔥', feeSats: Int64(1500)),
+          Reaction(emoji: '👍', feeSats: Int64(900)),
+        ],
+      ),
+      Comment(itemId: 'c2', parentId: _itemId, body: 'Not in a block.', feeSats: Int64(13000), pending: true),
+    ];
+    await pumpWindow(tester, [story()], open: _itemId);
+
+    expect(find.widgetWithText(SailButton, '🔥 ${formatSatoshis(1500)}'), findsOneWidget);
+    expect(find.widgetWithText(SailButton, '👍 ${formatSatoshis(900)}'), findsOneWidget);
+    expect(find.text('React'), findsOneWidget);
+
+    final reads = rpc.fakeMisc.reads;
+    await tester.tap(find.widgetWithText(SailButton, '👍 ${formatSatoshis(900)}'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReactionDialog), findsOneWidget);
+    expect(find.text('👍 ${formatSatoshis(900)} → ${formatSatoshis(900 + 141)}'), findsOneWidget);
+    await tester.tap(find.widgetWithText(SailButton, 'Send'));
+    await tester.pumpAndSettle();
+
+    expect(rpc.fakeMisc.reacted.single, (parent: 'c1', emoji: '👍', fee: 141));
+    expect(find.byType(ReactionDialog), findsNothing);
+    expect(rpc.fakeMisc.reads, greaterThan(reads));
+
+    await tester.tap(find.text('React'));
+    await tester.pumpAndSettle();
+    expect(find.text('👍 ${formatSatoshis(900)} → ${formatSatoshis(900 + 141)}'), findsOneWidget);
+    await tester.tap(find.widgetWithText(SailButton, '😂'));
+    await tester.pumpAndSettle();
+    expect(find.text('😂 ${formatSatoshis(0)} → ${formatSatoshis(141)}'), findsOneWidget);
+  });
+
   testWidgets('the feed row shows the kind and the NSFW mark of a story', (tester) async {
     await pumpWindow(tester, [story(subtype: 2, nsfw: true)]);
 

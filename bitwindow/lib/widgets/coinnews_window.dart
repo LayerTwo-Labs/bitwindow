@@ -543,6 +543,22 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
     );
   }
 
+  /// Opens the reaction dialog for [comment]. Null for a comment with no block: a reaction has no item to point at yet.
+  ValueChanged<String?>? _reactToComment(Comment comment) {
+    if (comment.pending || comment.itemId.isEmpty) {
+      return null;
+    }
+    return (emoji) async {
+      final sent = await showThemedDialog<bool>(
+        context: context,
+        builder: (_) => ReactionDialog.comment(comment: comment, emoji: emoji ?? reactionEmoji.first),
+      );
+      if (sent == true && mounted) {
+        await _loadComments();
+      }
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final story = widget.story;
@@ -580,12 +596,18 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
                 depth: entry.depth,
                 divided: i > 0,
                 onReply: _replyAction(entry.comment),
+                onReact: _reactToComment(entry.comment),
               ),
           ],
         )
       else
         for (final entry in _comments)
-          _CommentRow(comment: entry.comment, depth: entry.depth, onReply: _replyAction(entry.comment)),
+          _CommentRow(
+            comment: entry.comment,
+            depth: entry.depth,
+            onReply: _replyAction(entry.comment),
+            onReact: _reactToComment(entry.comment),
+          ),
     ];
 
     if (modern) {
@@ -782,8 +804,15 @@ class _ModernCommentRow extends StatelessWidget {
   final int depth;
   final bool divided;
   final VoidCallback? onReply;
+  final ValueChanged<String?>? onReact;
 
-  const _ModernCommentRow({required this.comment, required this.depth, required this.divided, required this.onReply});
+  const _ModernCommentRow({
+    required this.comment,
+    required this.depth,
+    required this.divided,
+    required this.onReply,
+    required this.onReact,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -817,10 +846,11 @@ class _ModernCommentRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                ?_replyLink(context, onReply, size: 12),
+                ..._commentActions(onReply, onReact, size: 12),
               ],
             ),
             ..._commentText(context, comment, size: 14, modern: true),
+            ?_commentReactions(comment, onReact, modern: true),
           ],
         ),
       ),
@@ -832,8 +862,9 @@ class _CommentRow extends StatelessWidget {
   final Comment comment;
   final int depth;
   final VoidCallback? onReply;
+  final ValueChanged<String?>? onReact;
 
-  const _CommentRow({required this.comment, required this.depth, required this.onReply});
+  const _CommentRow({required this.comment, required this.depth, required this.onReply, required this.onReact});
 
   @override
   Widget build(BuildContext context) {
@@ -859,10 +890,11 @@ class _CommentRow extends StatelessWidget {
                   spacing: 6,
                   children: [
                     SailText.secondary12(comment.pending ? 'Pending' : _time(comment.createTime.toDateTime())),
-                    ?_replyLink(context, onReply, size: 12),
+                    ..._commentActions(onReply, onReact, size: 12),
                   ],
                 ),
                 ..._commentText(context, comment, size: 13, modern: false),
+                ?_commentReactions(comment, onReact, modern: false),
               ],
             ),
           ),
@@ -874,11 +906,35 @@ class _CommentRow extends StatelessWidget {
 
 double _replyIndent(int depth) => 24.0 * depth.clamp(0, _maxReplyIndent);
 
-Widget? _replyLink(BuildContext context, VoidCallback? onReply, {required double size}) {
-  if (onReply == null) {
+/// The Reply and React links of a comment, each when the comment takes it.
+List<Widget> _commentActions(VoidCallback? onReply, ValueChanged<String?>? onReact, {required double size}) => [
+  if (onReply != null) _Link(text: 'Reply', size: size, onTap: () async => onReply()),
+  if (onReact != null) _Link(text: 'React', size: size, onTap: () async => onReact(null)),
+];
+
+/// The total of each emoji on [comment]. A tap adds to that emoji.
+Widget? _commentReactions(Comment comment, ValueChanged<String?>? onReact, {required bool modern}) {
+  if (comment.reactions.isEmpty) {
     return null;
   }
-  return _Link(text: 'Reply', size: size, onTap: () async => onReply());
+  return Padding(
+    padding: const EdgeInsets.only(top: 4),
+    child: Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final r in comment.reactions)
+          SailButton(
+            label: '${r.emoji} ${formatSatoshis(r.feeSats.toInt())}',
+            variant: modern ? ButtonVariant.outline : ButtonVariant.secondary,
+            small: true,
+            skipLoading: true,
+            disabled: onReact == null,
+            onPressed: () async => onReact?.call(r.emoji),
+          ),
+      ],
+    ),
+  );
 }
 
 /// The quote, the body and the link of [comment], each when it has one.
@@ -902,12 +958,24 @@ List<Widget> _commentText(BuildContext context, Comment comment, {required doubl
   ];
 }
 
-/// Adds the fee of a new reaction to the total of one emoji on [story].
+/// Adds the fee of a new reaction to the total of one emoji on a story or a comment. It pops true after a send.
 class ReactionDialog extends StatefulWidget {
-  final CoinNews story;
+  final String itemId;
+  final List<Reaction> reactions;
+
+  /// What the reaction is on, as the notification names it.
+  final String subject;
   final String emoji;
 
-  const ReactionDialog({super.key, required this.story, required this.emoji});
+  ReactionDialog({super.key, required CoinNews story, required this.emoji})
+    : itemId = story.itemId,
+      reactions = story.reactions,
+      subject = '"${story.headline}"';
+
+  ReactionDialog.comment({super.key, required Comment comment, required this.emoji})
+    : itemId = comment.itemId,
+      reactions = comment.reactions,
+      subject = 'the comment of ${formatSatoshis(comment.feeSats.toInt())}';
 
   @override
   State<ReactionDialog> createState() => _ReactionDialogState();
@@ -947,7 +1015,7 @@ class _ReactionDialogState extends State<ReactionDialog> {
     }
   }
 
-  int get _total => widget.story.reactions.firstWhereOrNull((r) => r.emoji == _emoji)?.feeSats.toInt() ?? 0;
+  int get _total => widget.reactions.firstWhereOrNull((r) => r.emoji == _emoji)?.feeSats.toInt() ?? 0;
 
   Future<void> _send() async {
     final fee = int.tryParse(_fee.text.trim());
@@ -959,13 +1027,13 @@ class _ReactionDialogState extends State<ReactionDialog> {
     try {
       final emoji = _emoji;
       await sendNews(
-        () => _api.reactNews(widget.story.itemId, emoji, feeSats: fee),
+        () => _api.reactNews(widget.itemId, emoji, feeSats: fee),
         shown: () => mounted,
         done: 'Reaction sent',
-        detail: '$emoji ${formatSatoshis(fee)} on "${widget.story.headline}"',
+        detail: '$emoji ${formatSatoshis(fee)} on ${widget.subject}',
       );
       if (mounted) {
-        Navigator.of(context).pop();
+        Navigator.of(context).pop(true);
       }
     } catch (e) {
       if (mounted) {
