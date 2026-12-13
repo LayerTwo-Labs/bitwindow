@@ -1056,36 +1056,47 @@ class _ReactionDialogState extends State<ReactionDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
-            Row(
-              spacing: 4,
+            Table(
+              columnWidths: const {0: IntrinsicColumnWidth()},
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
               children: [
-                SizedBox(width: 72, child: SailText.primary13('Reaction:')),
-                for (final emoji in reactionEmoji)
-                  SailButton(
-                    label: emoji,
-                    variant: emoji == _emoji ? ButtonVariant.primary : ButtonVariant.secondary,
-                    skipLoading: true,
-                    onPressed: () async => setState(() => _emoji = emoji),
+                _dialogRow(
+                  SailText.primary13('Reaction:'),
+                  Row(
+                    spacing: 4,
+                    children: [
+                      for (final emoji in reactionEmoji)
+                        SailButton(
+                          label: emoji,
+                          variant: emoji == _emoji ? ButtonVariant.primary : ButtonVariant.secondary,
+                          skipLoading: true,
+                          onPressed: () async => setState(() => _emoji = emoji),
+                        ),
+                    ],
                   ),
-              ],
-            ),
-            Row(
-              spacing: 4,
-              children: [
-                SizedBox(width: 72, child: SailText.primary13('Fee:')),
-                SizedBox(
-                  width: 120,
-                  child: SailTextField(controller: _fee, hintText: '', textFieldType: TextFieldType.number),
                 ),
-                SailText.primary13(activeTicker.subunit),
+                _dialogRow(
+                  SailText.primary13('Fee:'),
+                  Row(
+                    spacing: 4,
+                    children: [
+                      SizedBox(
+                        width: 120,
+                        child: SailTextField(controller: _fee, hintText: '', textFieldType: TextFieldType.number),
+                      ),
+                      SailText.primary13(activeTicker.subunit),
+                    ],
+                  ),
+                ),
+                _dialogRow(
+                  const SizedBox.shrink(),
+                  SailText.primary13(
+                    '$_emoji ${formatSatoshis(_total)} → ${formatSatoshis(_total + fee)}',
+                    bold: true,
+                  ),
+                  bottom: 0,
+                ),
               ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: 76),
-              child: SailText.primary13(
-                '$_emoji ${formatSatoshis(_total)} → ${formatSatoshis(_total + fee)}',
-                bold: true,
-              ),
             ),
             if (error != null) SailInlineError(error),
             Row(
@@ -1107,6 +1118,19 @@ class _ReactionDialogState extends State<ReactionDialog> {
     );
   }
 }
+
+TableRow _dialogRow(Widget label, Widget value, {double bottom = 12}) => TableRow(
+  children: [
+    Padding(
+      padding: EdgeInsets.only(right: 8, bottom: bottom),
+      child: label,
+    ),
+    Padding(
+      padding: EdgeInsets.only(bottom: bottom),
+      child: value,
+    ),
+  ],
+);
 
 /// Opens [link] from a story. The first time, a warning shows the full address.
 Future<void> openStoryLink(BuildContext context, Uri link) async {

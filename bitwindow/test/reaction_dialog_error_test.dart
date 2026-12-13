@@ -1,6 +1,7 @@
 import 'package:bitwindow/widgets/coinnews_window.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -92,5 +93,23 @@ void main() {
 
     expect(find.text('The fee must be more than zero.'), findsOneWidget);
     expect(rpc.fakeMisc.reacted, isEmpty);
+  });
+
+  testWidgets('the labels of the dialog show in full', (tester) async {
+    await loadBundledFonts();
+    final story = CoinNews(headline: 'QA story', topic: 'a1a1a1a1', itemId: '0123456789abcdef01234567');
+    await tester.pumpSailPage(
+      Center(
+        child: ReactionDialog(story: story, emoji: '👍'),
+      ),
+    );
+    await tester.pump();
+
+    for (final label in ['Reaction:', 'Fee:']) {
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(label), matching: find.byType(RichText)),
+      );
+      expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+    }
   });
 }
