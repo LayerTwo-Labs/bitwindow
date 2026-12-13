@@ -369,7 +369,7 @@ class FeeCoinNewsFull extends StatelessWidget {
 /// The homepage widgets that the full Coin News widget shows inside it in the modern look.
 List<String> coinNewsCovers(BuildContext context, WidgetSize size) =>
     size == WidgetSize.full && !SailTheme.of(context).chrome.folderTabs
-    ? const ['latest_transactions', 'latest_blocks', 'fireplace_stats', 'drivechain_activity', 'soft_forks']
+    ? const ['latest_transactions', 'latest_blocks', 'drivechain_activity', 'soft_forks']
     : const [];
 
 /// The modern full Coin News widget: the stories of the selected topics, with a topic in each row,

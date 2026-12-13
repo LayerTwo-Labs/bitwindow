@@ -177,10 +177,7 @@ void main() {
     });
 
     for (final (style, covered) in [
-      (
-        SailThemeStyle.bitwindowV2,
-        ['latest_transactions', 'latest_blocks', 'fireplace_stats', 'drivechain_activity', 'soft_forks'],
-      ),
+      (SailThemeStyle.bitwindowV2, ['latest_transactions', 'latest_blocks', 'drivechain_activity', 'soft_forks']),
       (SailThemeStyle.classic, <String>[]),
     ]) {
       testWidgets('the full Coin News in ${style.name} leaves out $covered', (tester) async {
