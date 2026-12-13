@@ -121,7 +121,11 @@ func (e *WalletEngine) CreatePSBT(ctx context.Context, walletID string, req Send
 	if err != nil {
 		return "", err
 	}
-	return b.CreatePSBT(ctx, walletID, req)
+	psbt, err := b.CreatePSBT(ctx, walletID, req)
+	if err != nil {
+		return "", e.svc.ExplainShortfall(ctx, e.backend, walletID, req.RequiredInputs, err)
+	}
+	return psbt, nil
 }
 
 // SignPSBT adds the wallet's signatures to a base64 PSBT.

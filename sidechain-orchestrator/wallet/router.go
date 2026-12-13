@@ -267,7 +267,11 @@ func (r *BackendRouter) Send(ctx context.Context, walletID string, req SendReque
 	if err != nil {
 		return "", err
 	}
-	return p.Send(ctx, walletID, req)
+	txid, err := p.Send(ctx, walletID, req)
+	if err != nil {
+		return "", r.svc.ExplainShortfall(ctx, p, walletID, req.RequiredInputs, err)
+	}
+	return txid, nil
 }
 
 func (r *BackendRouter) PreviewSend(ctx context.Context, walletID string, req SendRequest) (*SendPreview, error) {
@@ -275,7 +279,11 @@ func (r *BackendRouter) PreviewSend(ctx context.Context, walletID string, req Se
 	if err != nil {
 		return nil, err
 	}
-	return p.PreviewSend(ctx, walletID, req)
+	preview, err := p.PreviewSend(ctx, walletID, req)
+	if err != nil {
+		return nil, r.svc.ExplainShortfall(ctx, p, walletID, req.RequiredInputs, err)
+	}
+	return preview, nil
 }
 
 func (r *BackendRouter) SignTransaction(ctx context.Context, walletID, rawHex string) (*SignRawTransactionResult, error) {
