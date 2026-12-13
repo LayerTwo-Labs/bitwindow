@@ -223,6 +223,9 @@ message CommentNewsRequest {
   reserved "fee_sat_per_vbyte";
   // Fee of the comment. It must be at least the fee of the root story (spec §7.1).
   uint64 fee_sats = 7;
+  // Hex-encoded 12-byte ItemID of the story at the top of the thread. Optional.
+  // Necessary when only the indexer holds the parent comment.
+  string root_id = 8;
 }
 
 message CommentNewsResponse {

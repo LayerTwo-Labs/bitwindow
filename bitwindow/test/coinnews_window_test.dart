@@ -25,7 +25,7 @@ class _MiscAPI extends MockMiscAPI {
   String indexerError = '';
   bool failList = false;
   bool failPost = false;
-  final posted = <({String parent, String body, int fee})>[];
+  final posted = <({String parent, String body, int fee, String? root})>[];
   final reacted = <({String parent, String emoji, int fee})>[];
   int reads = 0;
 
@@ -52,11 +52,12 @@ class _MiscAPI extends MockMiscAPI {
     String? url,
     String? lang,
     String? replyQuote,
+    String? rootId,
   }) async {
     if (failPost) {
       throw BitwindowException('could not comment on news: the node does not answer');
     }
-    posted.add((parent: parentId, body: body, fee: feeSats));
+    posted.add((parent: parentId, body: body, fee: feeSats, root: rootId));
     comments = [
       ...comments,
       Comment(itemId: 'mine', parentId: parentId, body: body, feeSats: Int64(feeSats), pending: true),
@@ -254,7 +255,7 @@ void main() {
     await tester.tap(commentButton);
     await tester.pumpAndSettle();
 
-    expect(rpc.fakeMisc.posted.single, (parent: _itemId, body: 'Show the hash.', fee: 12400));
+    expect(rpc.fakeMisc.posted.single, (parent: _itemId, body: 'Show the hash.', fee: 12400, root: null));
     expect(find.text('Show the hash.'), findsOneWidget);
     expect(find.text('Pending'), findsOneWidget);
   });
@@ -334,7 +335,7 @@ void main() {
     await tester.tap(commentButton);
     await tester.pumpAndSettle();
 
-    expect(rpc.fakeMisc.posted.single, (parent: 'c1', body: 'Agreed.', fee: 12400));
+    expect(rpc.fakeMisc.posted.single, (parent: 'c1', body: 'Agreed.', fee: 12400, root: _itemId));
     expect(find.textContaining('Reply to the comment of'), findsNothing);
     expect(tester.getTopLeft(find.text('Agreed.')).dx, tester.getTopLeft(find.text('Same here.')).dx + 24);
   });

@@ -498,7 +498,12 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
     try {
       final body = _body.text.trim();
       await sendNews(
-        () => _api.commentNews(_replyTo?.itemId ?? widget.story.itemId, body, feeSats: fee),
+        () => _api.commentNews(
+          _replyTo?.itemId ?? widget.story.itemId,
+          body,
+          feeSats: fee,
+          rootId: _replyTo == null ? null : widget.story.itemId,
+        ),
         shown: () => mounted,
         done: 'Comment posted',
         detail: body,

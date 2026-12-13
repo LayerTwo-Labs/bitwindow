@@ -1574,6 +1574,7 @@ class CommentNewsRequest extends $pb.GeneratedMessage {
     $core.String? lang,
     $core.String? replyQuote,
     $fixnum.Int64? feeSats,
+    $core.String? rootId,
   }) {
     final result = CommentNewsRequest._();
     if (parentId != null) result.parentId = parentId;
@@ -1582,6 +1583,7 @@ class CommentNewsRequest extends $pb.GeneratedMessage {
     if (lang != null) result.lang = lang;
     if (replyQuote != null) result.replyQuote = replyQuote;
     if (feeSats != null) result.feeSats = feeSats;
+    if (rootId != null) result.rootId = rootId;
     return result;
   }
 
@@ -1603,6 +1605,7 @@ class CommentNewsRequest extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'lang')
     ..aOS(5, _omitFieldNames ? '' : 'replyQuote')
     ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'feeSats', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
+    ..aOS(8, _omitFieldNames ? '' : 'rootId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1681,6 +1684,17 @@ class CommentNewsRequest extends $pb.GeneratedMessage {
   $core.bool hasFeeSats() => $_has(5);
   @$pb.TagNumber(7)
   void clearFeeSats() => $_clearField(7);
+
+  /// Hex-encoded 12-byte ItemID of the story at the top of the thread. Optional.
+  /// Necessary when only the indexer holds the parent comment.
+  @$pb.TagNumber(8)
+  $core.String get rootId => $_getSZ(6);
+  @$pb.TagNumber(8)
+  set rootId($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(8)
+  $core.bool hasRootId() => $_has(6);
+  @$pb.TagNumber(8)
+  void clearRootId() => $_clearField(8);
 }
 
 class CommentNewsResponse extends $pb.GeneratedMessage {

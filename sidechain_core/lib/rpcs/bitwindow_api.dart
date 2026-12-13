@@ -1396,6 +1396,7 @@ abstract class MiscAPI {
   });
 
   /// Comments on a story or a comment. The fee must be at least the fee of the root story.
+  /// [rootId] is the story at the top of the thread, for a reply to a comment.
   Future<CommentNewsResponse> commentNews(
     String parentId,
     String body, {
@@ -1403,6 +1404,7 @@ abstract class MiscAPI {
     String? url,
     String? lang,
     String? replyQuote,
+    String? rootId,
   });
 
   /// Adds feeSats to the total of the emoji on an item.
@@ -1519,6 +1521,7 @@ class _MiscAPILive implements MiscAPI {
     String? url,
     String? lang,
     String? replyQuote,
+    String? rootId,
   }) async {
     try {
       final request = CommentNewsRequest()
@@ -1533,6 +1536,9 @@ class _MiscAPILive implements MiscAPI {
       }
       if (replyQuote != null) {
         request.replyQuote = replyQuote;
+      }
+      if (rootId != null) {
+        request.rootId = rootId;
       }
 
       return await _client.commentNews(request);

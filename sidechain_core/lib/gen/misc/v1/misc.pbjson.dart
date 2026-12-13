@@ -367,6 +367,7 @@ const CommentNewsRequest$json = {
     {'1': 'lang', '3': 4, '4': 1, '5': 9, '10': 'lang'},
     {'1': 'reply_quote', '3': 5, '4': 1, '5': 9, '10': 'replyQuote'},
     {'1': 'fee_sats', '3': 7, '4': 1, '5': 4, '10': 'feeSats'},
+    {'1': 'root_id', '3': 8, '4': 1, '5': 9, '10': 'rootId'},
   ],
   '9': [
     {'1': 6, '2': 7},
@@ -379,7 +380,7 @@ final $typed_data.Uint8List commentNewsRequestDescriptor =
     $convert.base64Decode('ChJDb21tZW50TmV3c1JlcXVlc3QSGwoJcGFyZW50X2lkGAEgASgJUghwYXJlbnRJZBISCgRib2'
         'R5GAIgASgJUgRib2R5EhAKA3VybBgDIAEoCVIDdXJsEhIKBGxhbmcYBCABKAlSBGxhbmcSHwoL'
         'cmVwbHlfcXVvdGUYBSABKAlSCnJlcGx5UXVvdGUSGQoIZmVlX3NhdHMYByABKARSB2ZlZVNhdH'
-        'NKBAgGEAdSEWZlZV9zYXRfcGVyX3ZieXRl');
+        'MSFwoHcm9vdF9pZBgIIAEoCVIGcm9vdElkSgQIBhAHUhFmZWVfc2F0X3Blcl92Ynl0ZQ==');
 
 @$core.Deprecated('Use commentNewsResponseDescriptor instead')
 const CommentNewsResponse$json = {

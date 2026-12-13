@@ -719,7 +719,15 @@ func (s *Server) CommentNews(ctx context.Context, req *miscv1.CommentNewsRequest
 	if req.FeeSats == 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "fee_sats must be set")
 	}
-	story, err := s.rootStory(ctx, parent)
+	var root *codec.ItemID
+	if req.RootId != "" {
+		id, err := parseItemID(req.RootId, "root_id")
+		if err != nil {
+			return nil, err
+		}
+		root = &id
+	}
+	story, err := s.rootStory(ctx, parent, root)
 	if err != nil {
 		return nil, err
 	}
@@ -766,23 +774,42 @@ func (s *Server) CommentNews(ctx context.Context, req *miscv1.CommentNewsRequest
 }
 
 // rootStory finds the story at the top of the parent chain, in the local index
-// or else at the indexer.
-func (s *Server) rootStory(ctx context.Context, parent codec.ItemID) (codec.StoryRules, error) {
-	story, found, err := cnstore.RootStory(ctx, s.database, parent)
-	if err != nil {
-		return codec.StoryRules{}, err
+// or else at the indexer. The indexer reads no comment by its ID, so a parent
+// comment that only the indexer holds must be in the thread of root.
+func (s *Server) rootStory(ctx context.Context, parent codec.ItemID, root *codec.ItemID) (codec.StoryRules, error) {
+	story, found, err := s.storyRules(ctx, parent)
+	if err != nil || found {
+		return story, err
 	}
-	if found {
-		return story, nil
+	if root != nil && *root != parent {
+		thread, err := s.remoteCoinNews.ListThread(ctx, root.String())
+		if err != nil && !errors.Is(err, engines.ErrNoIndexer) {
+			return codec.StoryRules{}, fmt.Errorf("read the thread at the indexer: %w", err)
+		}
+		if lo.ContainsBy(thread, func(c engines.RemoteComment) bool { return c.ItemIDHex == parent.String() }) {
+			story, found, err = s.storyRules(ctx, *root)
+			if err != nil || found {
+				return story, err
+			}
+		}
 	}
-	item, found, err := s.remoteCoinNews.GetItem(ctx, parent.String())
+	return codec.StoryRules{}, connect.NewError(connect.CodeFailedPrecondition, "the story is not in a block yet")
+}
+
+// storyRules finds the root story of item in the local index, or reads item as a story at the indexer.
+func (s *Server) storyRules(ctx context.Context, item codec.ItemID) (codec.StoryRules, bool, error) {
+	story, found, err := cnstore.RootStory(ctx, s.database, item)
+	if err != nil || found {
+		return story, found, err
+	}
+	remote, found, err := s.remoteCoinNews.GetItem(ctx, item.String())
 	if err != nil && !errors.Is(err, engines.ErrNoIndexer) {
-		return codec.StoryRules{}, fmt.Errorf("read the story at the indexer: %w", err)
+		return codec.StoryRules{}, false, fmt.Errorf("read the story at the indexer: %w", err)
 	}
 	if !found {
-		return codec.StoryRules{}, connect.NewError(connect.CodeFailedPrecondition, "the story is not in a block yet")
+		return codec.StoryRules{}, false, nil
 	}
-	return codec.StoryRules{FeeSats: item.FeeSats, Headline: item.Headline, Body: item.Body}, nil
+	return codec.StoryRules{FeeSats: remote.FeeSats, Headline: remote.Headline, Body: remote.Body}, true, nil
 }
 
 // ReactNews implements miscv1connect.MiscServiceHandler.

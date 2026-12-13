@@ -499,6 +499,7 @@ class MockMiscAPI implements MiscAPI {
     String? url,
     String? lang,
     String? replyQuote,
+    String? rootId,
   }) async {
     return CommentNewsResponse();
   }

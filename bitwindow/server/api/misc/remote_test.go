@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/btcsuite/btcd/chaincfg"
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
@@ -429,4 +430,37 @@ func TestService_ListCoinNews_MempoolReactionOnIndexerStory(t *testing.T) {
 	require.Len(t, resp.CoinNews, 1)
 	require.Len(t, resp.CoinNews[0].Reactions, 1)
 	assert.EqualValues(t, 1300, resp.CoinNews[0].Reactions[0].FeeSats)
+}
+
+// indexerOnly holds a story and a thread that only the indexer has.
+type indexerOnly struct {
+	stubRemote
+	thread []engines.RemoteComment
+}
+
+func (r indexerOnly) ListThread(_ context.Context, root string) ([]engines.RemoteComment, error) {
+	if root != r.stubRemote[0].ItemIDHex {
+		return nil, nil
+	}
+	return r.thread, nil
+}
+
+func TestService_CommentNews_ReplyToIndexerComment(t *testing.T) {
+	t.Parallel()
+	const story, comment, stranger = "aaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbb", "cccccccccccccccccccccccc"
+	remote := indexerOnly{
+		stubRemote: stubRemote{{ItemIDHex: story, TopicHex: "a1a1a1a1", Headline: "Indexed", FeeSats: 5000, BlockTime: time.Now()}},
+		thread:     []engines.RemoteComment{{ItemIDHex: comment, ParentIDHex: story, Body: "First", FeeSats: 5000}},
+	}
+	srv := misc.New(database.Test(t), nil, nil, fullNodeWallet(t), remote)
+	reply := func(parent, root string) error {
+		_, err := srv.CommentNews(t.Context(), &miscv1.CommentNewsRequest{ParentId: parent, RootId: root, Body: "Agreed.", FeeSats: 10})
+		return err
+	}
+
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(reply(comment, "")))
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(reply(stranger, story)))
+	err := reply(comment, story)
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	assert.ErrorIs(t, err, coinnews.ErrCommentFeeTooLow)
 }

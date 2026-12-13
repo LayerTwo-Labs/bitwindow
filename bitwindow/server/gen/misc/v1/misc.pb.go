@@ -1328,7 +1328,10 @@ type CommentNewsRequest struct {
 	Lang       string `protobuf:"bytes,4,opt,name=lang,proto3" json:"lang,omitempty"`
 	ReplyQuote string `protobuf:"bytes,5,opt,name=reply_quote,json=replyQuote,proto3" json:"reply_quote,omitempty"`
 	// Fee of the comment. It must be at least the fee of the root story (spec §7.1).
-	FeeSats       uint64 `protobuf:"varint,7,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
+	FeeSats uint64 `protobuf:"varint,7,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
+	// Hex-encoded 12-byte ItemID of the story at the top of the thread. Optional.
+	// Necessary when only the indexer holds the parent comment.
+	RootId        string `protobuf:"bytes,8,opt,name=root_id,json=rootId,proto3" json:"root_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1403,6 +1406,13 @@ func (x *CommentNewsRequest) GetFeeSats() uint64 {
 		return x.FeeSats
 	}
 	return 0
+}
+
+func (x *CommentNewsRequest) GetRootId() string {
+	if x != nil {
+		return x.RootId
+	}
+	return ""
 }
 
 type CommentNewsResponse struct {
@@ -2250,7 +2260,7 @@ const file_misc_v1_misc_proto_rawDesc = "" +
 	"\bfee_sats\x18\x02 \x01(\x03R\afeeSats\"k\n" +
 	"\x14ListCoinNewsResponse\x12.\n" +
 	"\tcoin_news\x18\x01 \x03(\v2\x11.misc.v1.CoinNewsR\bcoinNews\x12#\n" +
-	"\rindexer_error\x18\x02 \x01(\tR\findexerError\"\xc0\x01\n" +
+	"\rindexer_error\x18\x02 \x01(\tR\findexerError\"\xd9\x01\n" +
 	"\x12CommentNewsRequest\x12\x1b\n" +
 	"\tparent_id\x18\x01 \x01(\tR\bparentId\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12\x10\n" +
@@ -2258,7 +2268,8 @@ const file_misc_v1_misc_proto_rawDesc = "" +
 	"\x04lang\x18\x04 \x01(\tR\x04lang\x12\x1f\n" +
 	"\vreply_quote\x18\x05 \x01(\tR\n" +
 	"replyQuote\x12\x19\n" +
-	"\bfee_sats\x18\a \x01(\x04R\afeeSatsJ\x04\b\x06\x10\aR\x11fee_sat_per_vbyte\")\n" +
+	"\bfee_sats\x18\a \x01(\x04R\afeeSats\x12\x17\n" +
+	"\aroot_id\x18\b \x01(\tR\x06rootIdJ\x04\b\x06\x10\aR\x11fee_sat_per_vbyte\")\n" +
 	"\x13CommentNewsResponse\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\"`\n" +
 	"\x10ReactNewsRequest\x12\x1b\n" +
