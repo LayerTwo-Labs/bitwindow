@@ -159,6 +159,19 @@ func TestInputsNamesEveryCoinOfThePSBT(t *testing.T) {
 	require.ErrorContains(t, err, "decode psbt")
 }
 
+// Bitcoin Core 32.1 gives PSBT version 2 by default.
+func TestInputsReadsAVersion2PSBT(t *testing.T) {
+	const v0 = "cHNidP8BAHsCAAAAAs42NkFZUd4rD3o40NuwknGKOCp9R6qPMvVaVHTKf2QmAAAAAAD9////Zam7hG35+OKDkZrF6FowqLH9sSX3xLadSetq5v88myIAAAAAAP3///8BgNHwCAAAAAAWABTvClBnvM3XAkul6QXunNM6+54ZZAAAAAAAAAAA"
+	const v2 = "cHNidP8BAgQCAAAAAQMEAAAAAAEEAQIBBQEBAfsEAgAAAAABDiDONjZBWVHeKw96ONDbsJJxijgqfUeqjzL1WlR0yn9kJgEPBAAAAAABEAT9////AAEOIGWpu4Rt+fjig5GaxehaMKix/bEl98S2nUnraub/PJsiAQ8EAAAAAAEQBP3///8AAQMIgNHwCAAAAAABBBYAFO8KUGe8zdcCS6XpBe6c0zr7nhlkAA=="
+
+	want, err := walletpsbt.Inputs(v0)
+	require.NoError(t, err)
+	require.Len(t, want, 2)
+	got, err := walletpsbt.Inputs(v2)
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+}
+
 // A broadcast draft spent its coins already, and a deleted wallet spends
 // nothing, so only a draft that waits in a live wallet holds a coin.
 func TestPendingInputsSkipsABroadcastDraft(t *testing.T) {

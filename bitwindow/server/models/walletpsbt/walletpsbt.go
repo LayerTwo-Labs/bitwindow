@@ -7,14 +7,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
-	"github.com/btcsuite/btcd/btcutil/psbt"
 	"github.com/btcsuite/btcd/wire"
 	"github.com/samber/lo"
 
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/database"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 )
 
 // Draft is a saved transaction. The PSBT blob holds the signatures; nothing
@@ -73,7 +72,7 @@ func (s *Store) PendingInputs(ctx context.Context, walletIDs []string) ([]string
 
 // Inputs names the coins a PSBT spends, as txid:vout.
 func Inputs(psbtBase64 string) ([]string, error) {
-	packet, err := psbt.NewFromRawBytes(strings.NewReader(psbtBase64), true)
+	packet, err := wallet.ParsePsbt(psbtBase64)
 	if err != nil {
 		return nil, fmt.Errorf("decode psbt: %w", err)
 	}
