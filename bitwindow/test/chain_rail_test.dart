@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
 class _Binaries extends ChangeNotifier implements BinaryProvider {
   final Set<BinaryType> up = {};
@@ -94,6 +95,20 @@ class _Sidechains extends ChangeNotifier implements SidechainProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _NodeMode extends ChangeNotifier implements NodeModeProvider {
+  @override
+  wmpb.NodeMode mode = wmpb.NodeMode.NODE_MODE_FULL;
+
+  @override
+  bool remoteEnforcerAvailable = false;
+
+  @override
+  bool get isFull => mode == wmpb.NodeMode.NODE_MODE_FULL;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   late _Binaries binaries;
   late ChainRail rail;
@@ -111,13 +126,14 @@ void main() {
     GetIt.I.registerSingleton<BitcoinConfProvider>(conf);
     activation = _Sidechains();
     GetIt.I.registerSingleton<SidechainProvider>(activation);
+    GetIt.I.registerSingleton<NodeModeProvider>(_NodeMode());
     rail = ChainRail();
     deposits = [];
   });
 
   tearDown(() => GetIt.I.reset());
 
-  Future<void> pumpRail(WidgetTester tester, {bool sidechains = true}) async {
+  Future<void> pumpRail(WidgetTester tester, {bool sidechains = true, VoidCallback? onSoftForks}) async {
     await tester.binding.setSurfaceSize(const Size(1200, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -131,6 +147,7 @@ void main() {
               network: const Text('network picker'),
               sidechains: sidechains,
               onDeposit: (_, chain) => deposits.add(chain.name),
+              onSoftForks: onSoftForks,
               child: const Center(child: Text('page')),
             ),
           ),
@@ -447,6 +464,39 @@ void main() {
     await hover(tester, mouse);
     await tester.tap(find.text('L1'));
     await tester.pumpAndSettle();
+    expect(rail.chain, isNull);
+  });
+
+  testWidgets('the rail shows no soft forks when nothing opens them', (tester) async {
+    await pumpRail(tester);
+    await hover(tester);
+
+    expect(find.text('Soft forks'), findsNothing);
+    expect(find.byKey(const ValueKey('chain_rail_soft_fork_BIP300301')), findsNothing);
+  });
+
+  testWidgets('the rail lists the soft forks above Network, and a tap on one opens them', (tester) async {
+    binaries.binaries = [...binaries.binaries, Enforcer()];
+    binaries.up.add(BinaryType.BINARY_TYPE_ENFORCER);
+    var opened = 0;
+    await pumpRail(tester, onSoftForks: () => opened++);
+    await hover(tester);
+
+    final bip300301 = find.byKey(const ValueKey('chain_rail_soft_fork_BIP300301'));
+    final bip360 = find.byKey(const ValueKey('chain_rail_soft_fork_BIP360+'));
+    expect(find.text('Soft forks'), findsOneWidget);
+    expect(bip300301, findsOneWidget);
+    expect(bip360, findsOneWidget);
+    expect(tester.getTopLeft(bip360).dy, lessThan(tester.getTopLeft(find.text('Network')).dy));
+
+    final dots = tester.widgetList<SailStatusDot>(find.descendant(of: bip300301, matching: find.byType(SailStatusDot)));
+    expect(dots.map((d) => d.tone).toSet(), {SailStatusTone.success});
+    expect(find.descendant(of: bip360, matching: find.byType(SailStatusDot)), findsNothing);
+    expect(find.descendant(of: bip360, matching: find.text('Coming soon')), findsOneWidget);
+
+    await tester.tap(find.text('BIP300301'));
+    await tester.pumpAndSettle();
+    expect(opened, 1);
     expect(rail.chain, isNull);
   });
 

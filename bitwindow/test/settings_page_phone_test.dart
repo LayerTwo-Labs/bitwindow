@@ -20,7 +20,7 @@ void main() {
   });
 
   testWidgets('on a phone a requested section opens at once', (tester) async {
-    await tester.pumpSailPage(SettingsPage(initialSection: 3));
+    await tester.pumpSailPage(SettingsPage(initialSection: SettingsPage.sectionIndex('Appearance')));
 
     expect(find.byType(SailStatList), findsNothing);
     expect(find.byKey(const Key('settings-back')), findsOneWidget);

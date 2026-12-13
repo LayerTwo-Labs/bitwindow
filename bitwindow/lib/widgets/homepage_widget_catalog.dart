@@ -11,6 +11,7 @@ import 'package:bitwindow/widgets/mempool_widget.dart';
 import 'package:bitwindow/widgets/nav_controls.dart';
 import 'package:bitwindow/widgets/network_stats_widget.dart';
 import 'package:bitwindow/widgets/peers_table_widget.dart';
+import 'package:bitwindow/widgets/soft_forks_widget.dart';
 import 'package:bitwindow/widgets/traffic_graph_widget.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -166,6 +167,13 @@ class HomepageWidgetCatalog {
           );
         },
       ),
+    ),
+    'soft_forks': HomepageWidgetInfo(
+      id: 'soft_forks',
+      name: 'Soft forks',
+      sizes: [WidgetSize.half, WidgetSize.full],
+      group: 'Chain',
+      builder: (_) => const SoftForksWidget(),
     ),
     'drivechain_activity': HomepageWidgetInfo(
       id: 'drivechain_activity',

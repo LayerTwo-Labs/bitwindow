@@ -4,6 +4,7 @@ import 'package:bitwindow/pages/settings/settings_advanced.dart';
 import 'package:bitwindow/pages/settings/settings_network.dart';
 import 'package:bitwindow/pages/settings/settings_node_mode.dart';
 import 'package:bitwindow/pages/settings/settings_reset.dart';
+import 'package:bitwindow/pages/settings/settings_soft_forks.dart';
 import 'package:bitwindow/pages/settings/settings_wallet.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart' hide SettingsReset;
@@ -25,9 +26,13 @@ class SettingsPage extends StatefulWidget {
     }
   }
 
+  /// The index of the section named [label].
+  static int sectionIndex(String label) => sections.indexWhere((s) => s.label == label);
+
   static final List<SailSettingsSection> sections = [
     SailSettingsSection(label: 'Node mode', builder: (_) => const SettingsNodeMode()),
     SailSettingsSection(label: 'Network', builder: (_) => const SettingsNetwork()),
+    SailSettingsSection(label: 'Soft forks', builder: (_) => const SettingsSoftForks()),
     SailSettingsSection(label: 'Wallet', builder: (_) => const SettingsWallet()),
     SailSettingsSection(label: 'Appearance', builder: (_) => const SettingsAppearance()),
     SailSettingsSection(label: 'Advanced', builder: (_) => const SettingsAdvanced()),

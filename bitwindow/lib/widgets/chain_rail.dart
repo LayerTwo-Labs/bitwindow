@@ -7,6 +7,7 @@ import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
 import 'package:bitwindow/sidechains/sidechain_window.dart';
+import 'package:bitwindow/soft_forks/soft_forks.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
@@ -78,6 +79,9 @@ class ChainRailLayout extends StatefulWidget {
   /// Opens the deposit form of a chain.
   final void Function(BuildContext context, Sidechain chain) onDeposit;
 
+  /// Opens the soft forks settings. Null hides the soft forks.
+  final VoidCallback? onSoftForks;
+
   const ChainRailLayout({
     super.key,
     required this.rail,
@@ -86,6 +90,7 @@ class ChainRailLayout extends StatefulWidget {
     required this.sidechains,
     required this.child,
     this.onDeposit = openDeposit,
+    this.onSoftForks,
   });
 
   static void openDeposit(BuildContext context, Sidechain chain) =>
@@ -181,6 +186,7 @@ class _ChainRailLayoutState extends State<ChainRailLayout> {
                       if (GetIt.I.isRegistered<BackendStateProvider>()) GetIt.I.get<BackendStateProvider>(),
                       if (GetIt.I.isRegistered<DownloadProvider>()) GetIt.I.get<DownloadProvider>(),
                       if (GetIt.I.isRegistered<SyncProvider>()) GetIt.I.get<SyncProvider>(),
+                      if (widget.onSoftForks != null) GetIt.I.get<NodeModeProvider>(),
                     ]),
                     builder: (context, _) => _RailBody(
                       open: open,
@@ -190,6 +196,7 @@ class _ChainRailLayoutState extends State<ChainRailLayout> {
                       network: widget.network,
                       onSelect: _select,
                       onDeposit: widget.onDeposit,
+                      onSoftForks: widget.onSoftForks,
                     ),
                   ),
                 ),
@@ -210,6 +217,7 @@ class _RailBody extends StatelessWidget {
   final Widget network;
   final void Function(String? chain) onSelect;
   final void Function(BuildContext context, Sidechain chain) onDeposit;
+  final VoidCallback? onSoftForks;
 
   const _RailBody({
     required this.open,
@@ -219,6 +227,7 @@ class _RailBody extends StatelessWidget {
     required this.network,
     required this.onSelect,
     required this.onDeposit,
+    required this.onSoftForks,
   });
 
   @override
@@ -356,6 +365,11 @@ class _RailBody extends StatelessWidget {
                   ),
                 ),
               ),
+              if (onSoftForks case final openSoftForks?) ...[
+                const _RailDivider(),
+                _RailTitle('Soft forks', open: open),
+                for (final fork in softForks) _softForkRow(fork, openSoftForks),
+              ],
               const _RailDivider(),
               _RailTitle('Network', open: open),
               wide ? _RailField(network) : const _RailIcon(SailSVGAsset.iconNetwork),
@@ -363,6 +377,24 @@ class _RailBody extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+extension on _RailBody {
+  Widget _softForkRow(SoftFork fork, VoidCallback onTap) {
+    final status = softForkStatus(fork);
+    return ChainRailRow(
+      key: ValueKey('chain_rail_soft_fork_${fork.name}'),
+      icon: SailSVG.icon(SailSVGAsset.badgeCheck, width: 18, height: 18),
+      label: fork.name,
+      detail: fork.comingSoon ? status.label : null,
+      open: open,
+      selected: false,
+      muted: fork.comingSoon,
+      tone: fork.comingSoon ? null : status.tone,
+      toneMessage: fork.comingSoon ? null : chainStatusText(status),
+      onTap: onTap,
     );
   }
 }

@@ -124,6 +124,11 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
     _routerKey.currentState?.controller?.setActiveIndex(_tabIndex(id));
   }
 
+  void _openSoftForks() {
+    SettingsPage.setSection(SettingsPage.sectionIndex('Soft forks'));
+    _showTab(TabIndices.settings);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -415,9 +420,9 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
 
     _showTab(target.tabIndex);
 
-    if (target.sectionIndex != null) {
+    if (target.sectionLabel case final label?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        SettingsPage.setSection(target.sectionIndex!);
+        SettingsPage.setSection(SettingsPage.sectionIndex(label));
       });
     }
 
@@ -1055,6 +1060,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                         wallet: walletControl,
                         network: networkControl,
                         sidechains: _confProvider.drivechainFeaturesAvailable,
+                        onSoftForks: _confProvider.drivechainFeaturesAvailable ? _openSoftForks : null,
                         child: ListenableBuilder(
                           listenable: _rail,
                           builder: (context, _) => _railContent(context, tabsRouter, l1Page),
@@ -1365,7 +1371,7 @@ class _StatusBarState extends State<StatusBar> {
           ResetButton(
             compact: compact,
             onTap: () async {
-              SettingsPage.setSection(5);
+              SettingsPage.setSection(SettingsPage.sectionIndex('Reset'));
               await AutoTabsRouter.of(context).navigate(SettingsRoute());
             },
           ),

@@ -8,6 +8,7 @@ class BitwindowHomepageConfiguration {
         HomepageWidgetConfig(widgetId: 'coin_news', size: WidgetSize.full),
         HomepageWidgetConfig(widgetId: 'latest_transactions'),
         HomepageWidgetConfig(widgetId: 'latest_blocks'),
+        HomepageWidgetConfig(widgetId: 'soft_forks'),
       ],
     );
   }

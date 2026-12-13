@@ -1,9 +1,9 @@
 class NavigationTarget {
   final int tabIndex;
-  final int? sectionIndex;
+  final String? sectionLabel;
   final int? subtabIndex;
 
-  const NavigationTarget({required this.tabIndex, this.sectionIndex, this.subtabIndex});
+  const NavigationTarget({required this.tabIndex, this.sectionLabel, this.subtabIndex});
 }
 
 // Tab indices for bitwindow
@@ -31,12 +31,14 @@ class WalletSubtabs {
 
 final Map<String, NavigationTarget> navigationRegistry = {
   // Settings sections
-  'settings_network.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionIndex: 0),
-  'settings_wallet.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionIndex: 1),
-  'settings_appearance.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionIndex: 2),
-  'settings_advanced.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionIndex: 3),
-  'settings_reset.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionIndex: 4),
-  'settings_about.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionIndex: 5),
+  'settings_node_mode.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionLabel: 'Node mode'),
+  'settings_network.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionLabel: 'Network'),
+  'settings_soft_forks.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionLabel: 'Soft forks'),
+  'settings_wallet.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionLabel: 'Wallet'),
+  'settings_appearance.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionLabel: 'Appearance'),
+  'settings_advanced.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionLabel: 'Advanced'),
+  'settings_reset.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionLabel: 'Reset'),
+  'settings_about.dart': NavigationTarget(tabIndex: TabIndices.settings, sectionLabel: 'About'),
 
   // Main tabs
   'overview_page.dart': NavigationTarget(tabIndex: TabIndices.overview),

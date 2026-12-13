@@ -715,7 +715,7 @@ class BottomNavViewModel extends BaseViewModel with ChangeTrackingMixin {
     }
 
     if (needsEnforcer && !(syncProvider.enforcerSyncInfo?.isSynced ?? false)) {
-      return (line: 'Syncing enforcer blocks', shownByLoader: enforcerLoaderShows);
+      return (line: 'Syncing BIP300301 blocks', shownByLoader: enforcerLoaderShows);
     }
 
     if (needsAdditionalSync && !(additionalSyncInfo?.isSynced ?? false)) {
