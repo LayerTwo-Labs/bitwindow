@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/utils/deposit_address.dart';
 import 'package:bitwindow/utils/deposit_fee.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
@@ -59,16 +60,10 @@ class DepositModal extends StatelessWidget {
   }
 }
 
-final _depositAddressPattern = RegExp(r'^[A-Za-z0-9_]{1,80}$');
-
-/// The sidechain deposit fee, in sats.
-const int _sidechainDepositFeeSats = 1000;
-
 /// The smallest output that is not dust, in sats.
 const int _dustSats = 546;
 
 /// The error of a deposit to [slot] of [name], or null when the fields are fine.
-@visibleForTesting
 String? depositFieldsError({
   required String address,
   required String amount,
@@ -79,7 +74,7 @@ String? depositFieldsError({
   if (address.isEmpty) {
     return 'Enter a deposit address';
   }
-  if (!_depositAddressPattern.hasMatch(address)) {
+  if (!depositAddressPattern.hasMatch(address)) {
     return 'Invalid deposit address, use only letters, digits and _ (80 characters max)';
   }
   final parsed = parseDepositAddress(address);
@@ -90,7 +85,7 @@ String? depositFieldsError({
     return 'This address is for sidechain $other, not $name (slot $slot)';
   }
   final amountBTC = double.tryParse(amount);
-  if (amountBTC == null || btcToSatoshi(amountBTC) - _sidechainDepositFeeSats < _dustSats) {
+  if (amountBTC == null || btcToSatoshi(amountBTC) - sidechainDepositFeeSats < _dustSats) {
     return 'Deposit must be more than 0.00001 BTC, and not dust after that sidechain fee';
   }
   final feeBTC = double.tryParse(fee);

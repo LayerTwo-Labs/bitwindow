@@ -7,6 +7,9 @@ const List<int> depositFeeTargets = [1, 3, 6, 24];
 
 String depositFeeTargetLabel(int confTarget) => confTarget == 1 ? 'Next block (1)' : '$confTarget blocks';
 
+/// The size of a deposit: a couple of inputs, the sidechain output and change.
+int get depositTxVBytes => estimateTxVBytes(numInputs: 2, numOutputs: 2);
+
 /// The rate a deposit falls back to when no backend can estimate one.
 const double minimumFeeRate = 1;
 
@@ -20,8 +23,7 @@ class DepositFeeEstimate {
 
   DepositFeeEstimate(this.controller, {this.confTarget = 1});
 
-  /// A deposit spends a couple of inputs and pays the sidechain plus change.
-  int get vBytes => estimateTxVBytes(numInputs: 2, numOutputs: 2);
+  int get vBytes => depositTxVBytes;
 
   int get feeSats => feeSatsForRate(satPerVByte: satPerVByte, txVBytes: vBytes);
 

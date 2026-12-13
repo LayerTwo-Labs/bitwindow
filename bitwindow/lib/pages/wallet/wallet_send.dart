@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:bitwindow/env.dart';
 import 'package:bitwindow/main.dart';
@@ -16,6 +17,11 @@ import 'package:bitwindow/utils/bitcoin_uri.dart';
 import 'package:bitwindow/signing/psbt_signer.dart';
 import 'package:bitwindow/signing/sign_and_broadcast.dart';
 import 'package:bitwindow/utils/base58.dart';
+import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
+import 'package:bitwindow/utils/deposit_address.dart';
+import 'package:bitwindow/utils/deposit_fee.dart';
+import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/draft_panel.dart';
 import 'package:bitwindow/widgets/replay_protection_dialog.dart';
 import 'package:bitwindow/widgets/send_panel_parts.dart';
@@ -141,6 +147,9 @@ class SendSummaryPanel extends StatelessWidget {
 
   /// A send to a BIP47 payment code broadcasts at once, with no saved transaction.
   final bool sendsNow;
+
+  /// A send to a sidechain deposit address deposits at once.
+  final bool deposits;
   final Future<void> Function() onCreate;
   final VoidCallback onCancel;
   final Future<void> Function() onClear;
@@ -165,6 +174,7 @@ class SendSummaryPanel extends StatelessWidget {
     this.error,
     required this.creating,
     required this.sendsNow,
+    this.deposits = false,
     required this.onCreate,
     required this.onCancel,
     required this.onClear,
@@ -182,11 +192,14 @@ class SendSummaryPanel extends StatelessWidget {
       sendMenuItem(context, 'Sign with $deviceType', creating ? null : () => unawaited(onDevice())),
     sendMenuItem(context, showGraph ? 'Hide graph' : 'Show graph', onToggleGraph),
     const SailMenuItemDivider(),
-    if (creating)
+    if (_cancelable)
       sendMenuItem(context, 'Cancel', onCancel)
     else
-      sendMenuItem(context, 'Clear All', () => unawaited(onClear())),
+      sendMenuItem(context, 'Clear All', creating ? null : () => unawaited(onClear())),
   ];
+
+  /// A deposit broadcasts in one call, so nothing can stop it once it starts.
+  bool get _cancelable => creating && !deposits;
 
   @override
   Widget build(BuildContext context) {
@@ -197,17 +210,22 @@ class SendSummaryPanel extends StatelessWidget {
         spacing: SailStyleValues.padding12,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SendAmountBlock(label: 'You send', amount: total, otherUnit: totalOtherUnit, onSwapUnit: onSwapUnit),
+          SendAmountBlock(
+            label: deposits ? 'You deposit' : 'You send',
+            amount: total,
+            otherUnit: totalOtherUnit,
+            onSwapUnit: onSwapUnit,
+          ),
           SailDetailGroup(fill: SailDetailFill.canvas, children: details),
           ?feeField,
           SailButton(
-            label: sendsNow ? 'Send' : 'Create Transaction',
-            loadingLabel: sendsNow ? 'Sending' : 'Creating…',
+            label: deposits ? 'Deposit' : (sendsNow ? 'Send' : 'Create Transaction'),
+            loadingLabel: deposits ? 'Depositing' : (sendsNow ? 'Sending' : 'Creating…'),
             loading: creating,
             disabled: creating,
             onPressed: onCreate,
           ),
-          if (creating)
+          if (_cancelable)
             SailButton(
               variant: ButtonVariant.outline,
               label: 'Cancel',
@@ -339,18 +357,23 @@ class PayToCard extends ViewModelWidget<SendPageViewModel> {
   Widget build(BuildContext context, SendPageViewModel viewModel) {
     final canRemove = viewModel.recipients.length > 1;
     final phone = SailStyleValues.phoneLayout(context);
+    final deposit = viewModel.deposit;
+    final depositError = viewModel.depositError;
 
     return SailCard(
-      title: 'Pay to',
-      widgetHeaderEnd: SailButton(
-        label: 'Add recipient',
-        variant: ButtonVariant.ghost,
-        onPressed: () async => viewModel.addRecipient(),
-      ),
+      title: deposit == null ? 'Pay to' : null,
+      widgetHeaderEnd: viewModel.deposits
+          ? null
+          : SailButton(
+              label: 'Add recipient',
+              variant: ButtonVariant.ghost,
+              onPressed: () async => viewModel.addRecipient(),
+            ),
       child: SailColumn(
         spacing: SailStyleValues.padding12,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (deposit != null) DepositTitle(deposit: deposit),
           if (!phone) RecipientColumnLabels(currentUnit: viewModel.currentUnit, canRemove: canRemove),
           for (int i = 0; i < viewModel.recipients.length; i++)
             _RecipientDivider(
@@ -365,6 +388,7 @@ class PayToCard extends ViewModelWidget<SendPageViewModel> {
                 currentUnit: viewModel.currentUnit,
                 onSaveToAddressBook: viewModel.saveToAddressBook,
                 onRemove: canRemove ? () => viewModel.removeRecipient(i) : null,
+                addressError: SendDeposit.matches(viewModel.recipients[i].address) ? depositError : null,
               ),
             ),
           // With more recipients, only MAX picks the recipient that pays the fee.
@@ -378,6 +402,33 @@ class PayToCard extends ViewModelWidget<SendPageViewModel> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// The title of a send to a deposit address, with the chain name in the chain colour.
+class DepositTitle extends StatelessWidget {
+  final SendDeposit deposit;
+
+  const DepositTitle({super.key, required this.deposit});
+
+  @override
+  Widget build(BuildContext context) {
+    final small = SailTheme.of(context).chrome.density.smallTitles;
+    final color = switch (deposit.sidechain) {
+      final chain? => chainColor(chain.type),
+      null => null,
+    };
+    Widget text(String label, {Color? color}) => small
+        ? SailText.primary13(label, bold: true, color: color)
+        : SailText.primary16(label, bold: true, color: color);
+    return SailRow(
+      key: const Key('deposit_title'),
+      spacing: SailStyleValues.padding04,
+      children: [
+        text('Deposit to'),
+        Flexible(child: text(deposit.chainName, color: color)),
+      ],
     );
   }
 }
@@ -437,6 +488,9 @@ class RecipientRow extends StatelessWidget {
   final Future<void> Function(BuildContext context, String address) onSaveToAddressBook;
   final VoidCallback? onRemove;
 
+  /// Shows under the address when its request has no error.
+  final String? addressError;
+
   const RecipientRow({
     super.key,
     required this.index,
@@ -447,6 +501,7 @@ class RecipientRow extends StatelessWidget {
     required this.currentUnit,
     required this.onSaveToAddressBook,
     this.onRemove,
+    this.addressError,
   });
 
   @override
@@ -468,7 +523,7 @@ class RecipientRow extends StatelessWidget {
       minLines: 1,
       maxLines: null,
       suffixWidget: phone ? null : book,
-      errorText: recipient.requestError,
+      errorText: recipient.requestError ?? addressError,
       bottomWidget: phone
           ? SailRow(
               children: [
@@ -663,6 +718,9 @@ class SummaryCard extends ViewModelWidget<SendPageViewModel> {
     final total = known(viewModel.totalSats);
     final notification = viewModel.notificationCostSats;
     final oneKey = !viewModel.isMultisig;
+    if (viewModel.deposits) {
+      return _depositSummary(context, viewModel, fmt, otherUnit);
+    }
 
     return SendSummaryPanel(
       total: summarySats(total, fmt),
@@ -736,6 +794,68 @@ class SummaryCard extends ViewModelWidget<SendPageViewModel> {
       onToggleGraph: viewModel.toggleTransactionGraph,
     );
   }
+}
+
+Widget _depositSummary(
+  BuildContext context,
+  SendPageViewModel viewModel,
+  String Function(int sats) fmt,
+  BitcoinUnit otherUnit,
+) {
+  final amounts = viewModel.depositAmounts;
+  final deposit = viewModel.deposit;
+  final chain = deposit?.chainName ?? 'Sidechain';
+  return SendSummaryPanel(
+    total: summarySats(amounts?.total, fmt),
+    totalOtherUnit: summarySats(amounts?.total, (sats) => formatBitcoinWithUnit(satoshiToBTC(sats), otherUnit)),
+    onSwapUnit: viewModel.swapUnit,
+    details: [
+      SailDetailLine(label: 'Sidechain', value: deposit == null ? '–' : '$chain · slot ${deposit.slot}'),
+      SailDetailLine(label: 'Amount', value: fmt(viewModel.amountSats), monospace: true),
+      SailDetailLine(
+        label: '$chain gets',
+        value: summarySats(amounts == null ? null : max(0, amounts.chainGets), fmt),
+        monospace: true,
+      ),
+      SailDetailLine.child(
+        label: 'Fee',
+        child: _FeeMenu(
+          onTarget: viewModel.selectFeeTarget,
+          onCustom: viewModel.selectCustomFee,
+          child: _SummaryChoice(feeChoiceLabel(viewModel.selectedConfTarget, viewModel.estimatedSatPerVByte)),
+        ),
+      ),
+      SailDetailLine(label: 'Fee amount', value: summarySats(viewModel.depositFeeSats, fmt), monospace: true),
+      SailDetailLine(
+        label: 'Balance after',
+        value: summarySats(amounts == null ? null : viewModel.balanceSats - amounts.total, fmt),
+        monospace: true,
+      ),
+    ],
+    feeField: viewModel.customFee
+        ? SailTextField(
+            key: const Key('send_custom_fee'),
+            label: 'Fee',
+            controller: viewModel.feeController,
+            hintText: 'Fee',
+            size: TextFieldSize.small,
+            textFieldType: viewModel.currentUnit == BitcoinUnit.btc ? TextFieldType.bitcoin : TextFieldType.number,
+            suffixWidget: SailText.secondary13(viewModel.currentUnit.symbol),
+          )
+        : null,
+    error: viewModel.depositShownError,
+    creating: viewModel.isBusy,
+    sendsNow: true,
+    deposits: true,
+    onCreate: viewModel.depositNow,
+    onCancel: viewModel.cancelCreate,
+    onClear: viewModel.clearAll,
+    onAirgap: null,
+    deviceType: null,
+    onDevice: () async {},
+    showGraph: viewModel.showTransactionGraph,
+    onToggleGraph: viewModel.toggleTransactionGraph,
+  );
 }
 
 /// A summary value that opens a menu: its label and a down chevron.
@@ -1044,6 +1164,51 @@ class SendPageViewModel extends BaseViewModel {
 
   bool get sendsNow => recipients.any((r) => isPaymentCode(r.addressController.text));
 
+  /// True when a recipient is a sidechain deposit address. Only the modern look deposits from Send.
+  bool get deposits => recipients.any((r) => SendDeposit.matches(r.address)) && _modernLook;
+
+  bool get _modernLook =>
+      sailBundleForId(settingsProvider.bitwindowSettings.themeStyle).style == SailThemeStyle.bitwindowV2;
+
+  /// The deposit of the form. Null for an L1 send or a bad deposit address.
+  SendDeposit? get deposit => _readDeposit().deposit;
+
+  /// Why the deposit address of the form takes no deposit, or null.
+  String? get depositError => _readDeposit().error;
+
+  ({SendDeposit? deposit, String? error}) _readDeposit() {
+    final address = recipients.map((r) => r.address).firstWhereOrNull(SendDeposit.matches);
+    if (address == null || !_modernLook) {
+      return (deposit: null, error: null);
+    }
+    if (recipients.length > 1) {
+      return (deposit: null, error: 'A deposit pays one sidechain. Remove the other recipients.');
+    }
+    try {
+      return (deposit: SendDeposit.parse(address), error: null);
+    } on FormatException catch (e) {
+      return (deposit: null, error: e.message);
+    }
+  }
+
+  /// The L1 fee of a deposit: the typed fee, or the rate of the fee target on the size of a deposit.
+  int? get depositFeeSats {
+    if (customFee) {
+      return feeSats > 0 ? feeSats : null;
+    }
+    final rate = _estimatedSatPerVByte;
+    return rate == null ? null : feeSatsForRate(satPerVByte: rate, txVBytes: depositTxVBytes);
+  }
+
+  /// The sats of the deposit. Null while the amount or the fee is unknown.
+  ({int deposited, int chainGets, int total})? get depositAmounts {
+    final fee = depositFeeSats;
+    if (fee == null || amountSats <= 0) {
+      return null;
+    }
+    return depositSats(amountSats: amountSats, feeSats: fee, subtractFee: _subtractFeeFromAmount);
+  }
+
   List<PsbtDraft> get drafts => draftProvider.drafts;
 
   /// 0 is Create Transaction; a draft sits at its list index + 1.
@@ -1212,6 +1377,9 @@ class SendPageViewModel extends BaseViewModel {
 
   /// The error under the send buttons.
   String? get shownError => sendError ?? _maxError ?? _previewError ?? feeTargetError;
+
+  /// The error under the deposit button. A deposit has no preview.
+  String? get depositShownError => sendError ?? _maxError ?? feeTargetError;
 
   /// Why MAX filled no amount, and the form and coins it saw then.
   ({String form, String message})? _maxFailure;
@@ -1408,7 +1576,7 @@ class SendPageViewModel extends BaseViewModel {
     _maxFailure = null;
     try {
       final selectedSats = selectedUtxos.fold<int>(0, (sum, utxo) => sum + utxo.valueSats.toInt());
-      final availableSats = selectedSats > 0 ? selectedSats : freeSats(allUtxos, heldOutpoints);
+      final availableSats = selectedSats > 0 && !deposits ? selectedSats : freeSats(allUtxos, heldOutpoints);
       if (availableSats == 0) {
         _failMax(switch (allUtxos) {
           [] when !transactionsProvider.coinsRead => coinsNotReadError,
@@ -1429,7 +1597,7 @@ class SendPageViewModel extends BaseViewModel {
       final recipientCount = recipients.length;
       final recipient = recipients[index];
       final selection = selectedUtxos.map((u) => u.output).toList();
-      final keepBackSats = await _notificationKeepBack(index, availableSats, otherSats);
+      final keepBackSats = deposits ? 0 : await _notificationKeepBack(index, availableSats, otherSats);
       final formChanged =
           disposed ||
           _walletReader.activeWalletId != walletId ||
@@ -1635,6 +1803,90 @@ class SendPageViewModel extends BaseViewModel {
       setBusy(false);
       notifyListeners();
       await _readWallet();
+    }
+  }
+
+  /// Sends the amount to the sidechain of the deposit address at once. A second press while it runs does nothing.
+  Future<void> depositNow() async {
+    if (isBusy) {
+      return;
+    }
+    setBusy(true);
+    try {
+      await _deposit();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  Future<void> _deposit() async {
+    setSendError(null);
+    if (_feeTargetEstimate case final estimate?) {
+      await estimate;
+    }
+    if (!customFee && _estimatedSatPerVByte == null) {
+      return;
+    }
+    if (depositError case final error?) {
+      setSendError(error);
+      return;
+    }
+    final target = deposit;
+    final walletId = activeWalletId;
+    final recipient = recipients.firstOrNull;
+    if (target == null || recipient == null) {
+      return;
+    }
+    if (walletId == null) {
+      setSendError('No active wallet');
+      return;
+    }
+    final fee = depositFeeSats;
+    if (fee == null) {
+      setSendError('No fee estimate yet. Pick a fee target again, or type a fee.');
+      return;
+    }
+    final amounts = depositSats(amountSats: amountSats, feeSats: fee, subtractFee: _subtractFeeFromAmount);
+    final error = depositFieldsError(
+      address: recipient.address,
+      amount: satoshiToBTC(amounts.deposited).toStringAsFixed(8),
+      fee: satoshiToBTC(fee).toStringAsFixed(8),
+      slot: target.slot,
+      name: target.chainName,
+    );
+    if (error != null) {
+      setSendError(error);
+      return;
+    }
+    if (amounts.total > balanceSats) {
+      setSendError('The amount and the fee are more than the available balance');
+      return;
+    }
+
+    try {
+      final txid = await bitwindowd.wallet.createSidechainDeposit(
+        walletId,
+        target.slot,
+        recipient.address,
+        satoshiToBTC(amounts.deposited),
+        satoshiToBTC(fee),
+      );
+      await clearAll();
+      log.d('Deposited to slot ${target.slot}: txid=$txid');
+      final network = GetIt.I.get<BitcoinConfProvider>().network;
+      GetIt.I.get<NotificationProvider>().add(
+        title: 'Deposit sent to ${target.chainName}',
+        content: txid,
+        dialogType: DialogType.info,
+        links: [NotificationLink(text: 'View transaction', url: mempoolTxUrl(txid, network))],
+      );
+    } catch (error) {
+      log.e('Error creating deposit: $error');
+      sendError = 'Could not create deposit: ${errorReason(error)}';
+    } finally {
+      notifyListeners();
+      await _readWallet();
+      await GetIt.I<SidechainProvider>().fetch();
     }
   }
 
@@ -1995,6 +2247,9 @@ class SendPageViewModel extends BaseViewModel {
   }
 
   String? _currentFeePreviewKey() {
+    if (deposits) {
+      return null;
+    }
     final walletId = _walletReader.activeWalletId;
     final fee = _previewFeeFields;
     final destinations = _destinationsWith();
