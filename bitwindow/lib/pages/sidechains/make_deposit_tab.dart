@@ -154,6 +154,17 @@ class _DepositFormState extends State<DepositForm> {
     return available - btcToSatoshi(fee);
   }
 
+  /// True when the amount and the fee need more than the funding wallet holds.
+  bool get overBalance {
+    final available = availableSats;
+    final amount = double.tryParse(amountController.text);
+    if (available == null || amount == null) {
+      return false;
+    }
+    final fee = double.tryParse(feeController.text) ?? 0;
+    return btcToSatoshi(amount) + btcToSatoshi(fee) > available;
+  }
+
   String get _maxAmountText {
     final sats = maxAmountSats;
     return sats == null ? '' : satoshiToBTC(sats).toStringAsFixed(8);
@@ -296,7 +307,8 @@ class _DepositFormState extends State<DepositForm> {
       addressController.text.isNotEmpty &&
       fromWalletId != null &&
       amountController.text.isNotEmpty &&
-      feeController.text.isNotEmpty;
+      feeController.text.isNotEmpty &&
+      !overBalance;
 
   Future<void> _deposit() async {
     final error = depositFieldsError(
@@ -472,6 +484,13 @@ class _DepositFormState extends State<DepositForm> {
               SailText.primary13(formatter.formatSats(available), bold: true),
             ],
           ),
+          if (overBalance) ...[
+            const SailSpacing(SailStyleValues.padding08),
+            const SailInlineError(
+              'The amount and the fee are more than the available balance',
+              key: ValueKey('deposit_over_balance'),
+            ),
+          ],
         ],
         const SailSpacing(SailStyleValues.padding08),
         DepositFeeFields(estimate: depositFee, onTargetChanged: _setFeeTarget, stacked: phone),

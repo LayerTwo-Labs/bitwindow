@@ -258,7 +258,7 @@ void main() {
     await pumpModal(tester);
 
     await tester.enterText(find.byType(SailTextField).first, 's9_pastedaddress_abc123');
-    await tester.enterText(find.widgetWithText(NumericField, 'Deposit Amount').first, '1.5');
+    await tester.enterText(find.widgetWithText(NumericField, 'Deposit Amount').first, '0.25');
     await tester.pump();
 
     expect(tester.widget<SailButton>(_depositButton()).disabled, isFalse);
@@ -302,6 +302,27 @@ void main() {
     await useMax(tester);
 
     expect(amountText(tester), '0.49990000');
+  });
+
+  testWidgets('an amount above the balance turns off the deposit button and says why', (tester) async {
+    await pumpModal(tester);
+    final over = find.byKey(const ValueKey('deposit_over_balance'));
+
+    await tester.enterText(find.byType(SailTextField).first, 's9_pastedaddress_abc123');
+    await tester.enterText(feeField(), '0.0001');
+    await tester.enterText(amountField(), '0.4999');
+    await tester.pump();
+    expect(over, findsNothing);
+    expect(tester.widget<SailButton>(_depositButton()).disabled, isFalse);
+
+    await tester.enterText(amountField(), '0.49991');
+    await tester.pump();
+    expect(over, findsOneWidget);
+    expect(tester.widget<SailButton>(_depositButton()).disabled, isTrue);
+
+    await useMax(tester);
+    expect(over, findsNothing);
+    expect(tester.widget<SailButton>(_depositButton()).disabled, isFalse);
   });
 
   testWidgets('MAX waits for a fee', (tester) async {
@@ -436,7 +457,7 @@ void main() {
 
     testWidgets('an address of another slot is refused before the deposit call', (tester) async {
       await pumpForm(tester);
-      await deposit(tester, to: formatDepositAddress('bc1qother', 2), amount: '0.5');
+      await deposit(tester, to: formatDepositAddress('bc1qother', 2), amount: '0.25');
 
       expect(find.text('This address is for sidechain 2, not Thunder (slot 9)'), findsOneWidget);
       expect(api.wallet.deposits, isEmpty);
@@ -444,7 +465,7 @@ void main() {
 
     testWidgets('a mistyped checksum is refused', (tester) async {
       await pumpForm(tester);
-      await deposit(tester, to: 's9_bc1qmine_000000', amount: '0.5');
+      await deposit(tester, to: 's9_bc1qmine_000000', amount: '0.25');
 
       expect(find.text('Invalid sidechain deposit address'), findsOneWidget);
       expect(api.wallet.deposits, isEmpty);
@@ -461,10 +482,10 @@ void main() {
     testWidgets('a deposit pays the slot, clears the amount and keeps the address', (tester) async {
       await pumpForm(tester);
       final to = formatDepositAddress('bc1qmine', 9);
-      await deposit(tester, to: to, amount: '0.5');
+      await deposit(tester, to: to, amount: '0.25');
       await tester.pumpAndSettle(const Duration(seconds: 5));
 
-      expect(api.wallet.deposits, [('enforcer-1', 9, to, 0.5, 0.0001)]);
+      expect(api.wallet.deposits, [('enforcer-1', 9, to, 0.25, 0.0001)]);
       expect(find.byType(SailInlineError), findsNothing);
       expect(
         tester.widget<NumericField>(find.widgetWithText(NumericField, 'Deposit Amount').first).controller!.text,
