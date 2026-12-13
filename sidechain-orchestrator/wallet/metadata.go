@@ -22,8 +22,9 @@ const walletMetadataVersion = 1
 
 type BalanceSnapshot struct {
 	Binary orchestratorpb.BinaryType `json:"binary"`
-	// WalletID is empty in a snapshot that a metadata file of an older version holds.
+	// WalletID and Network are empty in a snapshot of an older metadata file.
 	WalletID      string    `json:"walletId,omitempty"`
+	Network       string    `json:"network,omitempty"`
 	DisplayName   string    `json:"displayName"`
 	ConfirmedSats uint64    `json:"confirmedSats"`
 	PendingSats   uint64    `json:"pendingSats"`
@@ -90,6 +91,7 @@ func (s *Service) SyncBalance(binary orchestratorpb.BinaryType, walletID string,
 	if binary == orchestratorpb.BinaryType_BINARY_TYPE_UNSPECIFIED {
 		return fmt.Errorf("binary type is required")
 	}
+	network := s.Network()
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -125,12 +127,7 @@ func (s *Service) SyncBalance(binary orchestratorpb.BinaryType, walletID string,
 		displayName = binaryDisplayName(binary)
 	}
 
-	key := balanceKey(binary)
-	if _, ok := meta.LatestKnownBalance[key]; ok {
-		delete(meta.LatestKnownBalance, key)
-		dirty = true
-	}
-	key += "/" + walletID
+	key := balanceKey(binary) + "/" + network + "/" + walletID
 	if dropGoneWallets(&meta, s.wallets) {
 		dirty = true
 	}
@@ -138,6 +135,7 @@ func (s *Service) SyncBalance(binary orchestratorpb.BinaryType, walletID string,
 	next := BalanceSnapshot{
 		Binary:        binary,
 		WalletID:      walletID,
+		Network:       network,
 		DisplayName:   displayName,
 		ConfirmedSats: confirmedSats,
 		PendingSats:   pendingSats,
@@ -170,6 +168,7 @@ func (s *Service) ListWalletBackups() ([]WalletBackupInfo, error) {
 		return nil, fmt.Errorf("read wallet backups: %w", err)
 	}
 
+	network := s.Network()
 	var backups []WalletBackupInfo
 	for _, entry := range entries {
 		// Hidden entries are snapshots still being written; they become visible
@@ -178,7 +177,7 @@ func (s *Service) ListWalletBackups() ([]WalletBackupInfo, error) {
 			continue
 		}
 		dir := filepath.Join(root, entry.Name())
-		info := s.readWalletBackupInfo(dir)
+		info := readWalletBackupInfo(dir, network)
 		backups = append(backups, info)
 	}
 
@@ -378,7 +377,7 @@ func (s *Service) writeWalletMetadataFile(meta WalletMetadataFile) error {
 	return walletfile.AtomicWrite(s.WalletMetadataFilePath(), data)
 }
 
-func (s *Service) readWalletBackupInfo(dir string) WalletBackupInfo {
+func readWalletBackupInfo(dir, network string) WalletBackupInfo {
 	info := WalletBackupInfo{
 		Path:       dir,
 		SourceName: filepath.Base(dir),
@@ -403,7 +402,7 @@ func (s *Service) readWalletBackupInfo(dir string) WalletBackupInfo {
 			info.HasMetadata = true
 			info.ActiveWalletID = meta.ActiveWalletID
 			info.Wallets = meta.Wallets
-			info.LatestKnownBalance = balanceTotals(meta)
+			info.LatestKnownBalance = balanceTotals(meta, network)
 			if !meta.UpdatedAt.IsZero() && info.CreatedAt.IsZero() {
 				info.CreatedAt = meta.UpdatedAt
 			}
@@ -452,15 +451,19 @@ func (s *Service) dropGoneWalletMetadataLocked() error {
 	return s.writeWalletMetadataFile(meta)
 }
 
-// balanceTotals sums the snapshots of each binary over the wallets of meta. A
-// total is as old as its oldest snapshot.
-func balanceTotals(meta WalletMetadataFile) []BalanceSnapshot {
-	inBackup := func(id string) bool {
-		return id == "" || len(meta.Wallets) == 0 || lo.ContainsBy(meta.Wallets, func(w WalletSummary) bool { return w.ID == id })
+// balanceTotals sums the snapshots of each binary on network over the wallets
+// of meta. A total is as old as its oldest snapshot.
+func balanceTotals(meta WalletMetadataFile, network string) []BalanceSnapshot {
+	inBackup := func(b BalanceSnapshot) bool {
+		if b.WalletID == "" {
+			return true
+		}
+		return b.Network == network &&
+			(len(meta.Wallets) == 0 || lo.ContainsBy(meta.Wallets, func(w WalletSummary) bool { return w.ID == b.WalletID }))
 	}
 	totals := map[orchestratorpb.BinaryType]*BalanceSnapshot{}
 	for _, b := range meta.LatestKnownBalance {
-		if !inBackup(b.WalletID) {
+		if !inBackup(b) {
 			continue
 		}
 		total, ok := totals[b.Binary]
