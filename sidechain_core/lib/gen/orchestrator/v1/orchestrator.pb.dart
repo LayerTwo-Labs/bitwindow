@@ -2299,6 +2299,190 @@ class SetSidechainAutoStartResponse extends $pb.GeneratedMessage {
   static SetSidechainAutoStartResponse? _defaultInstance;
 }
 
+class GetBallotAutoRevealRequest extends $pb.GeneratedMessage {
+  factory GetBallotAutoRevealRequest() => GetBallotAutoRevealRequest._();
+
+  GetBallotAutoRevealRequest._();
+
+  factory GetBallotAutoRevealRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBallotAutoRevealRequest()..mergeFromBuffer(data, registry);
+  factory GetBallotAutoRevealRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBallotAutoRevealRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetBallotAutoRevealRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: GetBallotAutoRevealRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBallotAutoRevealRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBallotAutoRevealRequest copyWith(void Function(GetBallotAutoRevealRequest) updates) =>
+      super.copyWith((message) => updates(message as GetBallotAutoRevealRequest)) as GetBallotAutoRevealRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetBallotAutoRevealRequest() / GetBallotAutoRevealRequest.new instead')
+  static GetBallotAutoRevealRequest create() => GetBallotAutoRevealRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetBallotAutoRevealRequest._();
+  @$core.override
+  GetBallotAutoRevealRequest createEmptyInstance() => GetBallotAutoRevealRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetBallotAutoRevealRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetBallotAutoRevealRequest>(GetBallotAutoRevealRequest.$_createMessage);
+  static GetBallotAutoRevealRequest? _defaultInstance;
+}
+
+class GetBallotAutoRevealResponse extends $pb.GeneratedMessage {
+  factory GetBallotAutoRevealResponse({
+    $core.bool? enabled,
+  }) {
+    final result = GetBallotAutoRevealResponse._();
+    if (enabled != null) result.enabled = enabled;
+    return result;
+  }
+
+  GetBallotAutoRevealResponse._();
+
+  factory GetBallotAutoRevealResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBallotAutoRevealResponse()..mergeFromBuffer(data, registry);
+  factory GetBallotAutoRevealResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBallotAutoRevealResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetBallotAutoRevealResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: GetBallotAutoRevealResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBallotAutoRevealResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBallotAutoRevealResponse copyWith(void Function(GetBallotAutoRevealResponse) updates) =>
+      super.copyWith((message) => updates(message as GetBallotAutoRevealResponse)) as GetBallotAutoRevealResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetBallotAutoRevealResponse() / GetBallotAutoRevealResponse.new instead')
+  static GetBallotAutoRevealResponse create() => GetBallotAutoRevealResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetBallotAutoRevealResponse._();
+  @$core.override
+  GetBallotAutoRevealResponse createEmptyInstance() => GetBallotAutoRevealResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetBallotAutoRevealResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetBallotAutoRevealResponse>(GetBallotAutoRevealResponse.$_createMessage);
+  static GetBallotAutoRevealResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+}
+
+class SetBallotAutoRevealRequest extends $pb.GeneratedMessage {
+  factory SetBallotAutoRevealRequest({
+    $core.bool? enabled,
+  }) {
+    final result = SetBallotAutoRevealRequest._();
+    if (enabled != null) result.enabled = enabled;
+    return result;
+  }
+
+  SetBallotAutoRevealRequest._();
+
+  factory SetBallotAutoRevealRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetBallotAutoRevealRequest()..mergeFromBuffer(data, registry);
+  factory SetBallotAutoRevealRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetBallotAutoRevealRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetBallotAutoRevealRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: SetBallotAutoRevealRequest.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBallotAutoRevealRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBallotAutoRevealRequest copyWith(void Function(SetBallotAutoRevealRequest) updates) =>
+      super.copyWith((message) => updates(message as SetBallotAutoRevealRequest)) as SetBallotAutoRevealRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetBallotAutoRevealRequest() / SetBallotAutoRevealRequest.new instead')
+  static SetBallotAutoRevealRequest create() => SetBallotAutoRevealRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetBallotAutoRevealRequest._();
+  @$core.override
+  SetBallotAutoRevealRequest createEmptyInstance() => SetBallotAutoRevealRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetBallotAutoRevealRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetBallotAutoRevealRequest>(SetBallotAutoRevealRequest.$_createMessage);
+  static SetBallotAutoRevealRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+}
+
+class SetBallotAutoRevealResponse extends $pb.GeneratedMessage {
+  factory SetBallotAutoRevealResponse() => SetBallotAutoRevealResponse._();
+
+  SetBallotAutoRevealResponse._();
+
+  factory SetBallotAutoRevealResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetBallotAutoRevealResponse()..mergeFromBuffer(data, registry);
+  factory SetBallotAutoRevealResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetBallotAutoRevealResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetBallotAutoRevealResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: SetBallotAutoRevealResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBallotAutoRevealResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetBallotAutoRevealResponse copyWith(void Function(SetBallotAutoRevealResponse) updates) =>
+      super.copyWith((message) => updates(message as SetBallotAutoRevealResponse)) as SetBallotAutoRevealResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetBallotAutoRevealResponse() / SetBallotAutoRevealResponse.new instead')
+  static SetBallotAutoRevealResponse create() => SetBallotAutoRevealResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetBallotAutoRevealResponse._();
+  @$core.override
+  SetBallotAutoRevealResponse createEmptyInstance() => SetBallotAutoRevealResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetBallotAutoRevealResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetBallotAutoRevealResponse>(SetBallotAutoRevealResponse.$_createMessage);
+  static SetBallotAutoRevealResponse? _defaultInstance;
+}
+
 class StreamLogsRequest extends $pb.GeneratedMessage {
   factory StreamLogsRequest({
     $core.String? name,
@@ -8797,6 +8981,18 @@ class OrchestratorServiceApi {
           $pb.ClientContext? ctx, SetSidechainAutoStartRequest request) =>
       _client.invoke<SetSidechainAutoStartResponse>(
           ctx, 'OrchestratorService', 'SetSidechainAutoStart', request, SetSidechainAutoStartResponse());
+
+  /// Read whether each sealed truthcoin ballot of the wallet reveals by itself.
+  $async.Future<GetBallotAutoRevealResponse> getBallotAutoReveal(
+          $pb.ClientContext? ctx, GetBallotAutoRevealRequest request) =>
+      _client.invoke<GetBallotAutoRevealResponse>(
+          ctx, 'OrchestratorService', 'GetBallotAutoReveal', request, GetBallotAutoRevealResponse());
+
+  /// Turn the reveal of sealed truthcoin ballots on or off.
+  $async.Future<SetBallotAutoRevealResponse> setBallotAutoReveal(
+          $pb.ClientContext? ctx, SetBallotAutoRevealRequest request) =>
+      _client.invoke<SetBallotAutoRevealResponse>(
+          ctx, 'OrchestratorService', 'SetBallotAutoReveal', request, SetBallotAutoRevealResponse());
 }
 
 const $core.bool _omitFieldNames = $core.bool.fromEnvironment('protobuf.omit_field_names');

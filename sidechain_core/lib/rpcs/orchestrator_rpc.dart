@@ -436,6 +436,15 @@ class OrchestratorRPC {
     return _unaryClient.shutdown(ShutdownRequest(onlyIfLast: onlyIfLast));
   }
 
+  /// Whether sealed truthcoin ballots reveal by themselves.
+  Future<bool> getBallotAutoReveal() async {
+    return (await _unaryClient.getBallotAutoReveal(GetBallotAutoRevealRequest())).enabled;
+  }
+
+  Future<void> setBallotAutoReveal(bool enabled) async {
+    await _unaryClient.setBallotAutoReveal(SetBallotAutoRevealRequest(enabled: enabled));
+  }
+
   /// Makes [ownerPid] the process whose exit drains the backend.
   Future<void> adoptOwner(int ownerPid) async {
     await _unaryClient.adoptOwner(AdoptOwnerRequest(ownerPid: ownerPid));

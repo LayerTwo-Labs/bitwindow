@@ -462,4 +462,20 @@ abstract final class OrchestratorService {
     orchestratorv1orchestrator.SetSidechainAutoStartRequest.new,
     orchestratorv1orchestrator.SetSidechainAutoStartResponse.new,
   );
+
+  /// Read whether each sealed truthcoin ballot of the wallet reveals by itself.
+  static const getBallotAutoReveal = connect.Spec(
+    '/$name/GetBallotAutoReveal',
+    connect.StreamType.unary,
+    orchestratorv1orchestrator.GetBallotAutoRevealRequest.new,
+    orchestratorv1orchestrator.GetBallotAutoRevealResponse.new,
+  );
+
+  /// Turn the reveal of sealed truthcoin ballots on or off.
+  static const setBallotAutoReveal = connect.Spec(
+    '/$name/SetBallotAutoReveal',
+    connect.StreamType.unary,
+    orchestratorv1orchestrator.SetBallotAutoRevealRequest.new,
+    orchestratorv1orchestrator.SetBallotAutoRevealResponse.new,
+  );
 }

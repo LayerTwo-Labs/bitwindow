@@ -92,6 +92,10 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.GetSidechainAutoStartRequest request);
   $async.Future<$0.SetSidechainAutoStartResponse> setSidechainAutoStart(
       $pb.ServerContext ctx, $0.SetSidechainAutoStartRequest request);
+  $async.Future<$0.GetBallotAutoRevealResponse> getBallotAutoReveal(
+      $pb.ServerContext ctx, $0.GetBallotAutoRevealRequest request);
+  $async.Future<$0.SetBallotAutoRevealResponse> setBallotAutoReveal(
+      $pb.ServerContext ctx, $0.SetBallotAutoRevealRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -191,6 +195,10 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return $0.GetSidechainAutoStartRequest();
       case 'SetSidechainAutoStart':
         return $0.SetSidechainAutoStartRequest();
+      case 'GetBallotAutoReveal':
+        return $0.GetBallotAutoRevealRequest();
+      case 'SetBallotAutoReveal':
+        return $0.SetBallotAutoRevealRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -295,6 +303,10 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return getSidechainAutoStart(ctx, request as $0.GetSidechainAutoStartRequest);
       case 'SetSidechainAutoStart':
         return setSidechainAutoStart(ctx, request as $0.SetSidechainAutoStartRequest);
+      case 'GetBallotAutoReveal':
+        return getBallotAutoReveal(ctx, request as $0.GetBallotAutoRevealRequest);
+      case 'SetBallotAutoReveal':
+        return setBallotAutoReveal(ctx, request as $0.SetBallotAutoRevealRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

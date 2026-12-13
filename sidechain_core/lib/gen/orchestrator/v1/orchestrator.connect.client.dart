@@ -940,4 +940,40 @@ extension type OrchestratorServiceClient(connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Read whether each sealed truthcoin ballot of the wallet reveals by itself.
+  Future<orchestratorv1orchestrator.GetBallotAutoRevealResponse> getBallotAutoReveal(
+    orchestratorv1orchestrator.GetBallotAutoRevealRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.OrchestratorService.getBallotAutoReveal,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Turn the reveal of sealed truthcoin ballots on or off.
+  Future<orchestratorv1orchestrator.SetBallotAutoRevealResponse> setBallotAutoReveal(
+    orchestratorv1orchestrator.SetBallotAutoRevealRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.OrchestratorService.setBallotAutoReveal,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

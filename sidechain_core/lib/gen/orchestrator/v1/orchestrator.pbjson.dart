@@ -642,6 +642,49 @@ const SetSidechainAutoStartResponse$json = {
 final $typed_data.Uint8List setSidechainAutoStartResponseDescriptor =
     $convert.base64Decode('Ch1TZXRTaWRlY2hhaW5BdXRvU3RhcnRSZXNwb25zZQ==');
 
+@$core.Deprecated('Use getBallotAutoRevealRequestDescriptor instead')
+const GetBallotAutoRevealRequest$json = {
+  '1': 'GetBallotAutoRevealRequest',
+};
+
+/// Descriptor for `GetBallotAutoRevealRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBallotAutoRevealRequestDescriptor =
+    $convert.base64Decode('ChpHZXRCYWxsb3RBdXRvUmV2ZWFsUmVxdWVzdA==');
+
+@$core.Deprecated('Use getBallotAutoRevealResponseDescriptor instead')
+const GetBallotAutoRevealResponse$json = {
+  '1': 'GetBallotAutoRevealResponse',
+  '2': [
+    {'1': 'enabled', '3': 1, '4': 1, '5': 8, '10': 'enabled'},
+  ],
+};
+
+/// Descriptor for `GetBallotAutoRevealResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBallotAutoRevealResponseDescriptor =
+    $convert.base64Decode('ChtHZXRCYWxsb3RBdXRvUmV2ZWFsUmVzcG9uc2USGAoHZW5hYmxlZBgBIAEoCFIHZW5hYmxlZA'
+        '==');
+
+@$core.Deprecated('Use setBallotAutoRevealRequestDescriptor instead')
+const SetBallotAutoRevealRequest$json = {
+  '1': 'SetBallotAutoRevealRequest',
+  '2': [
+    {'1': 'enabled', '3': 1, '4': 1, '5': 8, '10': 'enabled'},
+  ],
+};
+
+/// Descriptor for `SetBallotAutoRevealRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setBallotAutoRevealRequestDescriptor =
+    $convert.base64Decode('ChpTZXRCYWxsb3RBdXRvUmV2ZWFsUmVxdWVzdBIYCgdlbmFibGVkGAEgASgIUgdlbmFibGVk');
+
+@$core.Deprecated('Use setBallotAutoRevealResponseDescriptor instead')
+const SetBallotAutoRevealResponse$json = {
+  '1': 'SetBallotAutoRevealResponse',
+};
+
+/// Descriptor for `SetBallotAutoRevealResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setBallotAutoRevealResponseDescriptor =
+    $convert.base64Decode('ChtTZXRCYWxsb3RBdXRvUmV2ZWFsUmVzcG9uc2U=');
+
 @$core.Deprecated('Use streamLogsRequestDescriptor instead')
 const StreamLogsRequest$json = {
   '1': 'StreamLogsRequest',
@@ -2082,6 +2125,16 @@ const $core.Map<$core.String, $core.dynamic> OrchestratorServiceBase$json = {
       '2': '.orchestrator.v1.SetSidechainAutoStartRequest',
       '3': '.orchestrator.v1.SetSidechainAutoStartResponse'
     },
+    {
+      '1': 'GetBallotAutoReveal',
+      '2': '.orchestrator.v1.GetBallotAutoRevealRequest',
+      '3': '.orchestrator.v1.GetBallotAutoRevealResponse'
+    },
+    {
+      '1': 'SetBallotAutoReveal',
+      '2': '.orchestrator.v1.SetBallotAutoRevealRequest',
+      '3': '.orchestrator.v1.SetBallotAutoRevealResponse'
+    },
   ],
 };
 
@@ -2200,6 +2253,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> Orchestrat
   '.orchestrator.v1.GetSidechainAutoStartResponse': GetSidechainAutoStartResponse$json,
   '.orchestrator.v1.SetSidechainAutoStartRequest': SetSidechainAutoStartRequest$json,
   '.orchestrator.v1.SetSidechainAutoStartResponse': SetSidechainAutoStartResponse$json,
+  '.orchestrator.v1.GetBallotAutoRevealRequest': GetBallotAutoRevealRequest$json,
+  '.orchestrator.v1.GetBallotAutoRevealResponse': GetBallotAutoRevealResponse$json,
+  '.orchestrator.v1.SetBallotAutoRevealRequest': SetBallotAutoRevealRequest$json,
+  '.orchestrator.v1.SetBallotAutoRevealResponse': SetBallotAutoRevealResponse$json,
 };
 
 /// Descriptor for `OrchestratorService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -2295,4 +2352,8 @@ final $typed_data.Uint8List orchestratorServiceDescriptor =
         'MS5HZXRTaWRlY2hhaW5BdXRvU3RhcnRSZXF1ZXN0Gi4ub3JjaGVzdHJhdG9yLnYxLkdldFNpZG'
         'VjaGFpbkF1dG9TdGFydFJlc3BvbnNlEnYKFVNldFNpZGVjaGFpbkF1dG9TdGFydBItLm9yY2hl'
         'c3RyYXRvci52MS5TZXRTaWRlY2hhaW5BdXRvU3RhcnRSZXF1ZXN0Gi4ub3JjaGVzdHJhdG9yLn'
-        'YxLlNldFNpZGVjaGFpbkF1dG9TdGFydFJlc3BvbnNl');
+        'YxLlNldFNpZGVjaGFpbkF1dG9TdGFydFJlc3BvbnNlEnAKE0dldEJhbGxvdEF1dG9SZXZlYWwS'
+        'Ky5vcmNoZXN0cmF0b3IudjEuR2V0QmFsbG90QXV0b1JldmVhbFJlcXVlc3QaLC5vcmNoZXN0cm'
+        'F0b3IudjEuR2V0QmFsbG90QXV0b1JldmVhbFJlc3BvbnNlEnAKE1NldEJhbGxvdEF1dG9SZXZl'
+        'YWwSKy5vcmNoZXN0cmF0b3IudjEuU2V0QmFsbG90QXV0b1JldmVhbFJlcXVlc3QaLC5vcmNoZX'
+        'N0cmF0b3IudjEuU2V0QmFsbG90QXV0b1JldmVhbFJlc3BvbnNl');
