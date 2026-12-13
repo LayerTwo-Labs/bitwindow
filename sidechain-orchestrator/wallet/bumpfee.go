@@ -209,7 +209,13 @@ func checkBumpFeeRate(tx bumpFeeTx, newFeeRate int64) error {
 	if newFeeRate > math.MaxInt64/tx.VsizeBytes {
 		return fmt.Errorf("fee rate %d sat/vB is too high for a transaction of %d vB", newFeeRate, tx.VsizeBytes)
 	}
-	return nil
+	fee := tx.VsizeBytes * newFeeRate
+	// Over the rate limit the own fee fails already, and the gap of a long
+	// chain can overflow.
+	if newFeeRate <= MaxFeeRateSatPerVB {
+		fee += ancestorFeeGap(tx, newFeeRate)
+	}
+	return checkFeeLimit(fee, tx.VsizeBytes)
 }
 
 // planBumpFee computes the replacement that pays newFeeRate, and takes the
@@ -252,5 +258,8 @@ func planBumpFee(tx bumpFeeTx, newFeeRate int64, target BumpFeeOutput) (BumpFeeP
 		}
 	}
 	plan.NewFeeRate = float64(plan.NewFeeSats) / float64(paidVsize)
+	if err := checkFeeLimit(plan.NewFeeSats, paidVsize); err != nil {
+		return BumpFeePlan{}, err
+	}
 	return plan, nil
 }

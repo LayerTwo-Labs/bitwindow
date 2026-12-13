@@ -198,6 +198,10 @@ func planCpfp(
 		preview.AmountBackSats = spent - fee
 		preview.AddedCoin = coin
 		preview.PackageRate = float64(paid.FeeSats+fee) / float64(paid.Vsize+vsize)
+		// The node checks the child alone against the broadcast limit.
+		if err := checkFeeLimit(fee, vsize); err != nil {
+			preview.Reason = err.Error()
+		}
 	}
 
 	minBack := max(extra.OutputDustSats, 1)

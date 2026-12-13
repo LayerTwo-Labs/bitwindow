@@ -180,3 +180,36 @@ func TestPlanBumpFeeSkipsAParentThatPaysTheRate(t *testing.T) {
 		t.Fatalf("new fee = %d, want 2820", plan.NewFeeSats)
 	}
 }
+
+// The node refuses a fee over its broadcast limit, so the plan refuses it first.
+func TestPlanBumpFeeRefusesAFeeOverTheBroadcastLimit(t *testing.T) {
+	change := BumpFeeOutput{Vout: 1, AmountSats: 5_000_000_000, IsChange: true, DustSats: 294}
+	cases := []struct {
+		name   string
+		tx     bumpFeeTx
+		rate   int64
+		target BumpFeeOutput
+		want   string
+	}{
+		{"rate", bumpFeeTx{OldFeeSats: 141, VsizeBytes: 141, InputCount: 1, OutputCount: 2}, 100_000, change,
+			"the fee of 14100000 sats is 100000 sat/vB. The wallet broadcasts a fee of at most 10000000 sats and 10000 sat/vB"},
+		{"fee", bumpFeeTx{OldFeeSats: 1_200, VsizeBytes: 1_200, InputCount: 8, OutputCount: 2}, 9_000, change,
+			"the fee of 10800000 sats is 9000 sat/vB. The wallet broadcasts a fee of at most 10000000 sats and 10000 sat/vB"},
+		{"rate that overflows the fee", bumpFeeTx{OldFeeSats: 141, VsizeBytes: 141, InputCount: 1, OutputCount: 2}, 1 << 62, change,
+			"fee rate 4611686018427387904 sat/vB is too high for a transaction of 141 vB"},
+		{"rate after a dust output goes away", bumpFeeTx{OldFeeSats: 141, VsizeBytes: 141, InputCount: 1, OutputCount: 2}, 9_000,
+			BumpFeeOutput{Vout: 1, AmountSats: 1_269_000, IsChange: true, DustSats: 294, VsizeBytes: 31},
+			"the fee of 1269141 sats is 11538 sat/vB. The wallet broadcasts a fee of at most 10000000 sats and 10000 sat/vB"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := planBumpFee(c.tx, c.rate, c.target)
+			if err == nil || err.Error() != c.want {
+				t.Fatalf("plan error = %v, want %q", err, c.want)
+			}
+		})
+	}
+	if _, err := planBumpFee(bumpFeeTx{OldFeeSats: 141, VsizeBytes: 141, InputCount: 1, OutputCount: 2}, 10_000, change); err != nil {
+		t.Fatalf("plan at the limit: %v", err)
+	}
+}

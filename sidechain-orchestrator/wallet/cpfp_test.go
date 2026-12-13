@@ -141,3 +141,23 @@ func TestPlanCpfpKeepsOneInputWhenTheParentPays(t *testing.T) {
 	assert.Nil(t, preview.AddedCoin)
 	assert.Equal(t, int64(110), preview.ChildVsize)
 }
+
+// The node checks the child alone, so a high target can put the child over the
+// broadcast limit while the package rate stays under it.
+func TestPlanCpfpRefusesAChildOverTheBroadcastLimit(t *testing.T) {
+	chain := map[string]unconfirmedTx{"parent": {FeeSats: 141, Vsize: 141}}
+	preview := &CpfpPreview{ParentValueSats: 20_000_000, ChildVsize: 110, TargetRate: 5_000}
+	planCpfp(preview, "parent", chain, 0, false, CpfpCoins{OutputDustSats: 294})
+
+	assert.Equal(t, "the fee of 1254859 sats is 11408 sat/vB. "+
+		"The wallet broadcasts a fee of at most 10000000 sats and 10000 sat/vB", preview.Reason)
+}
+
+func TestPlanCpfpKeepsAChildAtTheBroadcastLimit(t *testing.T) {
+	chain := map[string]unconfirmedTx{"parent": {FeeSats: 141, Vsize: 141}}
+	preview := &CpfpPreview{ParentValueSats: 20_000_000, ChildVsize: 110, TargetRate: 4_000}
+	planCpfp(preview, "parent", chain, 0, false, CpfpCoins{OutputDustSats: 294})
+
+	assert.Empty(t, preview.Reason)
+	assert.Equal(t, int64(1_003_859), preview.ChildFeeSats)
+}

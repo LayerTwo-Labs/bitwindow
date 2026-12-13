@@ -265,10 +265,19 @@ func checkRelayable(preview *SendPreview, req SendRequest, floorSatPerVB float64
 			"the fee of %d sats is %.2f sat/vB. Nodes relay a fee of %.2f sat/vB or more, %d sats for this send.",
 			preview.FeeSats, rate, floorSatPerVB, int64(math.Ceil(floorSatPerVB*float64(preview.VsizeVBytes))))
 	}
-	if preview.FeeSats > MaxFeeSats || rate > MaxFeeRateSatPerVB {
-		return connect.Errorf(connect.CodeInvalidArgument,
-			"the fee of %d sats is %.0f sat/vB. The wallet broadcasts a fee of at most %d sats and %d sat/vB.",
-			preview.FeeSats, rate, MaxFeeSats, MaxFeeRateSatPerVB)
+	if err := checkFeeLimit(preview.FeeSats, preview.VsizeVBytes); err != nil {
+		return connect.Errorf(connect.CodeInvalidArgument, "%v.", err)
+	}
+	return nil
+}
+
+// checkFeeLimit refuses a fee of feeSats for vsize vbytes over the fee the
+// wallet broadcasts.
+func checkFeeLimit(feeSats, vsize int64) error {
+	rate := float64(feeSats) / float64(vsize)
+	if feeSats > MaxFeeSats || rate > MaxFeeRateSatPerVB {
+		return fmt.Errorf("the fee of %d sats is %.0f sat/vB. The wallet broadcasts a fee of at most %d sats and %d sat/vB",
+			feeSats, rate, MaxFeeSats, MaxFeeRateSatPerVB)
 	}
 	return nil
 }
