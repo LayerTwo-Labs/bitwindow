@@ -99,6 +99,7 @@ void main() {
   late ChainRail rail;
   late _Conf conf;
   late _Sidechains activation;
+  late List<String> deposits;
 
   setUp(() async {
     await GetIt.I.reset();
@@ -111,6 +112,7 @@ void main() {
     activation = _Sidechains();
     GetIt.I.registerSingleton<SidechainProvider>(activation);
     rail = ChainRail();
+    deposits = [];
   });
 
   tearDown(() => GetIt.I.reset());
@@ -128,6 +130,7 @@ void main() {
               wallet: const Text('wallet picker'),
               network: const Text('network picker'),
               sidechains: sidechains,
+              onDeposit: (_, chain) => deposits.add(chain.name),
               child: const Center(child: Text('page')),
             ),
           ),
@@ -331,6 +334,34 @@ void main() {
 
     expect(binaries.calls, ['stop ${Thunder().name}', 'start ${BitNames().name} true']);
     expect(rail.chain, isNull);
+  });
+
+  testWidgets('each installed chain has a deposit button, running or not, and it does not select the chain', (
+    tester,
+  ) async {
+    await pumpRail(tester);
+    await hover(tester);
+    Finder deposit(Sidechain chain) => find.byKey(ValueKey('chain_rail_deposit_${chain.registryKey}'));
+    expect(find.byKey(ValueKey('chain_rail_deposit_${BitAssets().registryKey}')), findsNothing);
+    expect(
+      tester.getTopLeft(deposit(Thunder())).dx,
+      lessThan(tester.getTopLeft(find.byKey(ValueKey('chain_rail_run_${Thunder().registryKey}'))).dx),
+    );
+
+    await tester.tap(deposit(Thunder()));
+    await tester.tap(deposit(BitNames()));
+    await tester.pumpAndSettle();
+
+    expect(deposits, [Thunder().name, BitNames().name]);
+    expect(binaries.calls, isEmpty);
+    expect(rail.chain, isNull);
+  });
+
+  testWidgets('the closed rail hides the deposit button', (tester) async {
+    await pumpRail(tester);
+    await tester.tap(find.byKey(ValueKey('chain_rail_deposit_${Thunder().registryKey}')), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(deposits, isEmpty);
   });
 
   List<SailStatusTone> tones(WidgetTester tester, String key) => [

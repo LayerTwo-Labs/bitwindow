@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/providers/sidechain_provider.dart';
 import 'package:bitwindow/sidechains/hosted_modules.dart';
@@ -74,6 +75,9 @@ class ChainRailLayout extends StatefulWidget {
   final bool sidechains;
   final Widget child;
 
+  /// Opens the deposit form of a chain.
+  final void Function(BuildContext context, Sidechain chain) onDeposit;
+
   const ChainRailLayout({
     super.key,
     required this.rail,
@@ -81,7 +85,11 @@ class ChainRailLayout extends StatefulWidget {
     required this.network,
     required this.sidechains,
     required this.child,
+    this.onDeposit = openDeposit,
   });
+
+  static void openDeposit(BuildContext context, Sidechain chain) =>
+      unawaited(showDepositModal(context, chain.slot, chain.name));
 
   @override
   State<ChainRailLayout> createState() => _ChainRailLayoutState();
@@ -181,6 +189,7 @@ class _ChainRailLayoutState extends State<ChainRailLayout> {
                       wallet: widget.wallet,
                       network: widget.network,
                       onSelect: _select,
+                      onDeposit: widget.onDeposit,
                     ),
                   ),
                 ),
@@ -200,6 +209,7 @@ class _RailBody extends StatelessWidget {
   final Widget wallet;
   final Widget network;
   final void Function(String? chain) onSelect;
+  final void Function(BuildContext context, Sidechain chain) onDeposit;
 
   const _RailBody({
     required this.open,
@@ -208,6 +218,7 @@ class _RailBody extends StatelessWidget {
     required this.wallet,
     required this.network,
     required this.onSelect,
+    required this.onDeposit,
   });
 
   @override
@@ -242,13 +253,15 @@ class _RailBody extends StatelessWidget {
         muted: muted,
         tone: status?.tone,
         toneMessage: status == null ? null : chainStatusText(status),
-        action: status == null || !sidechainStartable(binary)
-            ? null
-            : ChainRunButton(
-                module: module,
-                status: status,
-                running: provider.isSidechainUp(binary) && !provider.isStopping(binary),
-              ),
+        actions: [
+          if (!muted) ChainDepositButton(chain: module.chain, onPressed: () => onDeposit(context, module.chain)),
+          if (status != null && sidechainStartable(binary))
+            ChainRunButton(
+              module: module,
+              status: status,
+              running: provider.isSidechainUp(binary) && !provider.isStopping(binary),
+            ),
+        ],
         onTap: () => onSelect(module.chain.registryKey),
       );
     }
@@ -393,6 +406,33 @@ Color? chainColor(BinaryType type) => switch (type) {
   _ => null,
 };
 
+const double _actionSize = 22;
+const double _actionStep = 32;
+
+/// Opens the deposit form of a chain.
+class ChainDepositButton extends StatelessWidget {
+  final Sidechain chain;
+  final VoidCallback onPressed;
+
+  const ChainDepositButton({super.key, required this.chain, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return SailTooltip(
+      message: 'Deposit',
+      child: InkWell(
+        key: ValueKey('chain_rail_deposit_${chain.registryKey}'),
+        onTap: onPressed,
+        borderRadius: SailTheme.of(context).chrome.radiusSmall,
+        child: SizedBox.square(
+          dimension: _actionSize,
+          child: Center(child: SailSVG.icon(SailSVGAsset.arrowDown, width: 12, height: 12)),
+        ),
+      ),
+    );
+  }
+}
+
 /// Starts a stopped chain in the background, or stops a running chain.
 class ChainRunButton extends StatefulWidget {
   final SidechainModule module;
@@ -481,7 +521,7 @@ class _ChainRunButtonState extends State<ChainRunButton> {
         mouseCursor: busy ? SystemMouseCursors.basic : SystemMouseCursors.click,
         borderRadius: theme.chrome.radiusSmall,
         child: SizedBox.square(
-          dimension: 22,
+          dimension: _actionSize,
           child: Center(
             child: busy
                 ? SizedBox.square(
@@ -534,8 +574,8 @@ class ChainRailRow extends StatelessWidget {
   /// The tooltip of the status dot.
   final String? toneMessage;
 
-  /// A small button left of the status dot, shown while the rail is open.
-  final Widget? action;
+  /// Small buttons left of the status dot, shown while the rail is open.
+  final List<Widget> actions;
 
   /// A second line under the name.
   final String? detail;
@@ -552,7 +592,7 @@ class ChainRailRow extends StatelessWidget {
     this.muted = false,
     this.tone,
     this.toneMessage,
-    this.action,
+    this.actions = const [],
     this.detail,
     this.onTap,
   });
@@ -590,7 +630,7 @@ class ChainRailRow extends StatelessWidget {
                   left: 37,
                   top: 0,
                   bottom: 0,
-                  width: action == null ? 150 : 128,
+                  width: 150 - _actionStep * actions.length,
                   child: AnimatedOpacity(
                     opacity: open ? 1 : 0,
                     duration: _slide,
@@ -609,7 +649,7 @@ class ChainRailRow extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (action case final action?)
+                if (actions.isNotEmpty)
                   Positioned(
                     right: 24,
                     top: 7,
@@ -618,7 +658,11 @@ class ChainRailRow extends StatelessWidget {
                       child: AnimatedOpacity(
                         opacity: open ? 1 : 0,
                         duration: _slide,
-                        child: action,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: _actionStep - _actionSize,
+                          children: actions,
+                        ),
                       ),
                     ),
                   ),
