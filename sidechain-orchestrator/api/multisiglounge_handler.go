@@ -951,6 +951,9 @@ func (h *MultisigLoungeHandler) CreateSpendPsbt(
 	if res.PSBT == "" {
 		return nil, connect.NewError(connect.CodeInternal, "walletcreatefundedpsbt returned an empty psbt")
 	}
+	if res.PSBT, err = wallet.PsbtV0(res.PSBT); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("walletcreatefundedpsbt: %w", err).Error())
+	}
 	outpoints, err := wallet.PsbtOutpoints(res.PSBT)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("read funded psbt: %w", err).Error())
@@ -1087,6 +1090,10 @@ func (h *MultisigLoungeHandler) txSigners(ctx context.Context, watchWallet, txHe
 	var unsigned string
 	// converttopsbt(hexstring, permitsigdata=true)
 	if err := h.coreCall(ctx, "converttopsbt", []interface{}{txHex, true}, &unsigned); err != nil {
+		return nil, fmt.Errorf("converttopsbt: %w", err)
+	}
+	unsigned, err := wallet.PsbtV0(unsigned)
+	if err != nil {
 		return nil, fmt.Errorf("converttopsbt: %w", err)
 	}
 	var described struct {

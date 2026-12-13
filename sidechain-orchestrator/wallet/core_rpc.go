@@ -615,6 +615,9 @@ func (c *CoreRPCClient) WalletCreateFundedPSBT(
 	if err := json.Unmarshal(result, &resp); err != nil {
 		return nil, fmt.Errorf("decode walletcreatefundedpsbt: %w", err)
 	}
+	if resp.PSBT, err = PsbtV0(resp.PSBT); err != nil {
+		return nil, fmt.Errorf("walletcreatefundedpsbt: %w", err)
+	}
 	return &resp, nil
 }
 

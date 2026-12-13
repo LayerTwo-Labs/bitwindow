@@ -499,3 +499,17 @@ func TestWalletEngineRefusesAPSBTForAnUnknownWallet(t *testing.T) {
 	_, err := engine.CreatePSBT(context.Background(), "absent", SendRequest{})
 	require.ErrorContains(t, err, "not found")
 }
+
+func TestCoreBackendCreatePSBTGivesVersion0(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+	fake.handle("walletcreatefundedpsbt", func(bitcoindCall) (any, string) {
+		return map[string]any{"psbt": coreFundedPsbtV2, "fee": 0.00000452, "changepos": 1}, ""
+	})
+
+	packet, err := backend.CreatePSBT(context.Background(), coreID, SendRequest{
+		DestinationsSats: map[string]int64{p2wpkhAddr(t, fixedKey(0xAA), &chaincfg.RegressionNetParams): 50_000},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, coreFundedPsbtV0, packet)
+}
