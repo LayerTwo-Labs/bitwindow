@@ -71,7 +71,7 @@ class _EncryptWalletDialogState extends State<EncryptWalletDialog> {
         return;
       }
       setState(() {
-        _errorMessage = 'Error encrypting wallet: $e';
+        _errorMessage = 'Error encrypting wallet: ${extractConnectException(e)}';
         _isEncrypting = false;
       });
       _passwordFocus.requestFocus();

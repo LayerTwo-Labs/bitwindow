@@ -1,10 +1,8 @@
 import 'package:connectrpc/connect.dart' show ConnectException;
-import 'package:sail_ui/sail_ui.dart';
 
 /// The reason of a failed call, with no exception class name and no RPC code.
 String errorReason(Object error) => switch (error) {
   ConnectException(:final message) when message.isNotEmpty => message,
-  BitwindowException(:final message) => message,
   _ => error.toString(),
 };
 

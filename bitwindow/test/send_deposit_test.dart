@@ -155,6 +155,7 @@ class _Orchestrator implements OrchestratorRPC {
 
 class _DepositWallet implements WalletAPI {
   final deposits = <({String walletId, int slot, String destination, double amount, double fee})>[];
+  Object? refusal;
 
   @override
   Future<String> createSidechainDeposit(
@@ -164,6 +165,9 @@ class _DepositWallet implements WalletAPI {
     double amount,
     double fee,
   ) async {
+    if (refusal case final error?) {
+      throw error;
+    }
     deposits.add((walletId: walletId, slot: slot, destination: destination, amount: amount, fee: fee));
     return 'txid-1';
   }
@@ -394,6 +398,16 @@ void main() {
       expect(model.deposits, isFalse);
       expect(model.deposit, isNull);
       expect(model.depositError, isNull);
+    });
+
+    test('a refused deposit shows the reason of the server, with no class name', () async {
+      bitwindow.wallet.refusal = WalletException('slot 9 holds no active sidechain');
+      model.recipients.single.addressController.text = _address;
+      model.recipients.single.amountController.text = '0.25';
+
+      await model.depositNow();
+
+      expect(model.depositShownError, 'Could not create deposit: slot 9 holds no active sidechain');
     });
 
     test('a deposit above the balance deposits nothing', () async {

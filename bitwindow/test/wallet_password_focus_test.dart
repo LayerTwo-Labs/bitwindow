@@ -106,7 +106,7 @@ void main() {
     await tester.enterText(fields.at(1), 'pw');
     await _submit(tester);
 
-    expect(find.textContaining('Error encrypting wallet'), findsOneWidget);
+    expect(find.text('Error encrypting wallet: incorrect password'), findsOneWidget);
     expect(_hasFocus(tester, fields.at(0)), isTrue);
   });
 

@@ -1939,11 +1939,8 @@ class _BitDriveAPILive implements BitDriveAPI {
   }
 }
 
-class BitDriveException implements Exception {
-  final String message;
-  BitDriveException(this.message);
-  @override
-  String toString() => 'BitDriveException: $message';
+class BitDriveException extends ApiException {
+  BitDriveException(super.message);
 }
 
 // ─── MultisigAPI ──────────────────────────────────────────────────
@@ -2072,11 +2069,8 @@ class _MultisigAPILive implements MultisigAPI {
   }
 }
 
-class MultisigException implements Exception {
-  final String message;
-  MultisigException(this.message);
-  @override
-  String toString() => 'MultisigException: $message';
+class MultisigException extends ApiException {
+  MultisigException(super.message);
 }
 
 // ─── WalletPsbtAPI ────────────────────────────────────────────────
@@ -2170,18 +2164,12 @@ class _ConsolidationAPILive implements ConsolidationAPI {
   }
 }
 
-class ConsolidationException implements Exception {
-  final String message;
-  ConsolidationException(this.message);
-  @override
-  String toString() => 'ConsolidationException: $message';
+class ConsolidationException extends ApiException {
+  ConsolidationException(super.message);
 }
 
-class WalletPsbtException implements Exception {
-  final String message;
-  WalletPsbtException(this.message);
-  @override
-  String toString() => 'WalletPsbtException: $message';
+class WalletPsbtException extends ApiException {
+  WalletPsbtException(super.message);
 }
 
 abstract class UtilsAPI {
@@ -2319,35 +2307,22 @@ class _UtilsAPILive implements UtilsAPI {
   }
 }
 
-class UtilsException implements Exception {
-  final String message;
-  UtilsException(this.message);
-  @override
-  String toString() => 'UtilsException: $message';
+class UtilsException extends ApiException {
+  UtilsException(super.message);
 }
 
-class WalletException implements Exception {
-  final String message;
-
+class WalletException extends ApiException {
   /// The RPC status code, when the server sent one.
   final Code? code;
-  WalletException(this.message, {this.code});
-  @override
-  String toString() => 'WalletException: $message';
+  WalletException(super.message, {this.code});
 }
 
-class BitwindowException implements Exception {
-  final String message;
-  BitwindowException(this.message);
-  @override
-  String toString() => 'BitwindowException: $message';
+class BitwindowException extends ApiException {
+  BitwindowException(super.message);
 }
 
-class DrivechainException implements Exception {
-  final String message;
-  DrivechainException(this.message);
-  @override
-  String toString() => 'DrivechainException: $message';
+class DrivechainException extends ApiException {
+  DrivechainException(super.message);
 }
 
 // Helper extension
