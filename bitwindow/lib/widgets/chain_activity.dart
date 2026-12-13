@@ -86,6 +86,7 @@ class ChainActivityCard extends StatelessWidget {
           listenable: model.blockchainProvider.recentChanged,
           builder: (context, _) => ChainActivityTable(
             entries: chainActivity(model.recentBlocks, model.recentTransactions),
+            readFailed: error != null,
             shrinkWrap: phone,
           ),
         );
@@ -116,7 +117,10 @@ class ChainActivityTable extends StatelessWidget {
   final List<ChainActivity> entries;
   final bool shrinkWrap;
 
-  const ChainActivityTable({super.key, required this.entries, this.shrinkWrap = false});
+  /// True when the last read failed, so an empty table says nothing about the chain.
+  final bool readFailed;
+
+  const ChainActivityTable({super.key, required this.entries, this.readFailed = false, this.shrinkWrap = false});
 
   /// The narrowest table that shows the Time column next to a full short hash.
   static const double timeColumnMinWidth = 520;
@@ -180,7 +184,7 @@ class ChainActivityTable extends StatelessWidget {
             },
             rowMenuButton: false,
             rowCount: entries.length,
-            emptyPlaceholder: 'No blocks or transactions yet',
+            emptyPlaceholder: readFailed ? null : 'No blocks or transactions yet',
           ),
         );
       },
