@@ -94,7 +94,7 @@ func (s *Service) SyncBalance(binary orchestratorpb.BinaryType, walletID string,
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if walletID != "" && !containsWalletID(s.wallets, walletID) {
+	if walletID == "" || !containsWalletID(s.wallets, walletID) {
 		return nil
 	}
 
@@ -126,18 +126,13 @@ func (s *Service) SyncBalance(binary orchestratorpb.BinaryType, walletID string,
 	}
 
 	key := balanceKey(binary)
-	if walletID != "" {
-		if _, ok := meta.LatestKnownBalance[key]; ok {
-			delete(meta.LatestKnownBalance, key)
-			dirty = true
-		}
-		key += "/" + walletID
+	if _, ok := meta.LatestKnownBalance[key]; ok {
+		delete(meta.LatestKnownBalance, key)
+		dirty = true
 	}
-	for k, b := range meta.LatestKnownBalance {
-		if len(s.wallets) > 0 && b.WalletID != "" && !containsWalletID(s.wallets, b.WalletID) {
-			delete(meta.LatestKnownBalance, k)
-			dirty = true
-		}
+	key += "/" + walletID
+	if dropGoneWallets(&meta, s.wallets) {
+		dirty = true
 	}
 	now := time.Now().UTC()
 	next := BalanceSnapshot{
@@ -422,6 +417,39 @@ func (s *Service) readWalletBackupInfo(dir string) WalletBackupInfo {
 		}
 	}
 	return info
+}
+
+// dropGoneWallets removes the summaries and snapshots of wallets that are not in
+// wallets, and each snapshot with no wallet. It reports whether it changed meta.
+func dropGoneWallets(meta *WalletMetadataFile, wallets []WalletData) bool {
+	changed := false
+	for k, b := range meta.LatestKnownBalance {
+		if !containsWalletID(wallets, b.WalletID) {
+			delete(meta.LatestKnownBalance, k)
+			changed = true
+		}
+	}
+	kept := lo.Filter(meta.Wallets, func(w WalletSummary, _ int) bool { return containsWalletID(wallets, w.ID) })
+	if len(kept) != len(meta.Wallets) {
+		meta.Wallets = kept
+		changed = true
+	}
+	return changed
+}
+
+// dropGoneWalletMetadataLocked removes the metadata of deleted wallets. Must be
+// called with mu held.
+func (s *Service) dropGoneWalletMetadataLocked() error {
+	meta, err := s.loadWalletMetadataFile()
+	if err != nil {
+		return err
+	}
+	if !dropGoneWallets(&meta, s.wallets) && meta.ActiveWalletID == s.activeWalletID {
+		return nil
+	}
+	meta.ActiveWalletID = s.activeWalletID
+	meta.UpdatedAt = time.Now().UTC()
+	return s.writeWalletMetadataFile(meta)
 }
 
 // balanceTotals sums the snapshots of each binary over the wallets of meta. A

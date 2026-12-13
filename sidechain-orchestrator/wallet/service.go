@@ -1678,6 +1678,9 @@ func (s *Service) DeleteWallet(walletID string) error {
 		return err
 	}
 	s.deleteElectrumScan(walletID)
+	if err := s.dropGoneWalletMetadataLocked(); err != nil {
+		return fmt.Errorf("wallet deleted, but metadata.json kept its balance: %w", err)
+	}
 	s.log.Info().Str("wallet_id", walletID).Int("remaining", len(s.wallets)).Msg("wallet deleted")
 	return nil
 }

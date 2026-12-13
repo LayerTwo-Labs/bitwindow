@@ -1196,6 +1196,7 @@ func TestServiceSyncBalanceKeepsEachWallet(t *testing.T) {
 	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, a.ID, 100, 1, "Bitcoin"))
 	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, b.ID, 999, 9, "Bitcoin"))
 	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, "UNKNOWN", 5, 5, "Bitcoin"))
+	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, "", 5, 5, "Bitcoin"))
 
 	meta, err := svc.loadWalletMetadataFile()
 	require.NoError(t, err)
@@ -1203,6 +1204,30 @@ func TestServiceSyncBalanceKeepsEachWallet(t *testing.T) {
 	require.Len(t, meta.LatestKnownBalance, 2)
 	assert.Equal(t, uint64(100), meta.LatestKnownBalance["bitcoind/"+a.ID].ConfirmedSats)
 	assert.Equal(t, uint64(999), meta.LatestKnownBalance["bitcoind/"+b.ID].ConfirmedSats)
+}
+
+func TestServiceDeleteWalletDropsItsBalance(t *testing.T) {
+	svc := newTestService(t)
+	a, err := svc.GenerateWallet("A", "", "", testSlots)
+	require.NoError(t, err)
+	b, err := svc.GenerateWallet("B", "", "", testSlots)
+	require.NoError(t, err)
+	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, a.ID, 100, 0, "Bitcoin"))
+	require.NoError(t, svc.SyncBalance(orchestratorpb.BinaryType_BINARY_TYPE_BITCOIND, b.ID, 999, 0, "Bitcoin"))
+
+	require.NoError(t, svc.SwitchWallet(b.ID))
+	require.NoError(t, svc.DeleteWallet(b.ID))
+	meta, err := svc.loadWalletMetadataFile()
+	require.NoError(t, err)
+	assert.Equal(t, a.ID, meta.ActiveWalletID)
+	require.NoError(t, svc.DeleteAllWallets(nil, nil))
+
+	backups, err := svc.ListWalletBackups()
+	require.NoError(t, err)
+	require.Len(t, backups, 1)
+	require.Len(t, backups[0].Wallets, 1)
+	require.Len(t, backups[0].LatestKnownBalance, 1)
+	assert.Equal(t, uint64(100), backups[0].LatestKnownBalance[0].ConfirmedSats)
 }
 
 func TestServiceSyncBalanceDropsSnapshotOfOldShape(t *testing.T) {
