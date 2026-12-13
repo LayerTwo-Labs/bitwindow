@@ -77,10 +77,11 @@ func (f *fakeTruthcoinNode) reveals() []string {
 	return params
 }
 
-// A decision of period index 6 reveals the ballots of voting period 7.
+// Voting period 7 has closed and still takes reveals.
 func sealedBallotNode() *fakeTruthcoinNode {
 	return &fakeTruthcoinNode{answers: map[string]string{
-		"decision_list":   `[{"decision_id_hex":"00060001","period_index":6,"decision_index":1,"state":"Revealing","decision":null},{"decision_id_hex":"00060002","period_index":6,"decision_index":2,"state":"Revealing","decision":null}]`,
+		"decision_status": `{"is_testing_mode":true,"blocks_per_period":20,"current_period":8}`,
+		"vote_period":     `{"period_id":7,"status":"Closed","decisions":[]}`,
 		"voter_addresses": `[{"address":"3dWL5oSH54rxzXbU5RVi7bBkeuWd","votecoin_balance":250000,"total_votes":0,"is_active":false}]`,
 		"list_mempool":    `[]`,
 		"vote_list":       `[]`,
@@ -97,12 +98,13 @@ func TestBallotRevealRevealsASealedBallot(t *testing.T) {
 	require.Equal(t, []string{`[7,null,"3dWL5oSH54rxzXbU5RVi7bBkeuWd"]`}, f.reveals())
 }
 
-func TestBallotRevealAsksForTheRevealingDecisions(t *testing.T) {
+func TestBallotRevealAsksForTheLastPeriod(t *testing.T) {
 	f := sealedBallotNode()
 
 	_, err := revealBallots(context.Background(), f.serve(t))
 	require.NoError(t, err)
-	require.Equal(t, revealCall{"decision_list", `[{"period":null,"status":"Revealing"}]`}, f.calls[0])
+	require.Equal(t, "decision_status", f.calls[0].method)
+	require.Equal(t, revealCall{"vote_period", `[7]`}, f.calls[1])
 }
 
 func TestBallotRevealSkipsARevealedBallot(t *testing.T) {
@@ -144,12 +146,12 @@ func TestBallotRevealReturnsARevealError(t *testing.T) {
 
 func TestBallotRevealDoesNothingOutsideARevealWindow(t *testing.T) {
 	f := sealedBallotNode()
-	f.answers["decision_list"] = `[]`
+	f.answers["vote_period"] = `{"period_id":7,"status":"Resolved","decisions":[]}`
 
 	txids, err := revealBallots(context.Background(), f.serve(t))
 	require.NoError(t, err)
 	require.Empty(t, txids)
-	require.Len(t, f.calls, 1)
+	require.Len(t, f.calls, 2)
 }
 
 type runningNode struct {

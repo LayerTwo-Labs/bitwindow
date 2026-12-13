@@ -134,29 +134,38 @@ func revealBallots(ctx context.Context, node sidechain.Node) ([]string, error) {
 	return txids, nil
 }
 
-// revealingPeriods lists the voting periods whose decisions reveal. A
-// decision of period index i takes the votes of voting period i+1.
+// revealingPeriods lists the voting periods that take reveals. Only the
+// period before the current one can: it reads Closed until its window ends.
 func revealingPeriods(ctx context.Context, node sidechain.Node) ([]uint32, error) {
-	raw, err := node.CallRaw(ctx, "decision_list", []any{map[string]any{"period": nil, "status": "Revealing"}})
+	raw, err := node.CallRaw(ctx, "decision_status", nil)
 	if err != nil {
-		return nil, fmt.Errorf("list the revealing decisions: %w", err)
+		return nil, fmt.Errorf("read the current period: %w", err)
 	}
-	var decisions []struct {
-		PeriodIndex uint32 `json:"period_index"`
+	var status struct {
+		CurrentPeriod uint32 `json:"current_period"`
 	}
-	if err := json.Unmarshal(raw, &decisions); err != nil {
-		return nil, fmt.Errorf("decode the revealing decisions: %w", err)
+	if err := json.Unmarshal(raw, &status); err != nil {
+		return nil, fmt.Errorf("decode the current period: %w", err)
 	}
-	seen := make(map[uint32]bool)
-	var periods []uint32
-	for _, d := range decisions {
-		period := d.PeriodIndex + 1
-		if !seen[period] {
-			seen[period] = true
-			periods = append(periods, period)
-		}
+	if status.CurrentPeriod == 0 {
+		return nil, nil
 	}
-	return periods, nil
+
+	last := status.CurrentPeriod - 1
+	raw, err = node.CallRaw(ctx, "vote_period", []any{last})
+	if err != nil {
+		return nil, fmt.Errorf("read voting period %d: %w", last, err)
+	}
+	var period *struct {
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(raw, &period); err != nil {
+		return nil, fmt.Errorf("decode voting period %d: %w", last, err)
+	}
+	if period == nil || !strings.EqualFold(period.Status, "Closed") {
+		return nil, nil
+	}
+	return []uint32{last}, nil
 }
 
 type ballotKey struct {
