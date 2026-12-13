@@ -359,6 +359,27 @@ func TestDepositWatchStampsAConflictedWalletTransaction(t *testing.T) {
 	require.Equal(t, []string{"dep1"}, store.dropped)
 }
 
+func TestDepositWatchStampsADepositAMempoolCancelReplaced(t *testing.T) {
+	store := &watchStore{deposits: []wallet.SidechainDeposit{openDeposit()}}
+	engine := walletWatchEngine(store, &wallet.WalletTx{Confirmations: 0, MempoolConflicts: []string{"cancel1"}})
+
+	engine.tick(context.Background())
+
+	require.Equal(t, []string{"dep1"}, store.dropped)
+}
+
+func TestDepositWatchRevivesADepositWhoseReplacementLeftTheMempool(t *testing.T) {
+	dropped := openDeposit()
+	dropped.DroppedAt = time.Unix(1, 0)
+	store := &watchStore{deposits: []wallet.SidechainDeposit{dropped}}
+	engine := walletWatchEngine(store, &wallet.WalletTx{Confirmations: 0, WalletConflicts: []string{"cancel1"}})
+
+	engine.tick(context.Background())
+
+	require.Empty(t, store.dropped)
+	require.Equal(t, []string{"dep1"}, store.cleared)
+}
+
 // A confirmed deposit is on its way, whatever else says otherwise.
 func TestDepositWatchLeavesAConfirmedWalletDepositAlone(t *testing.T) {
 	store := &watchStore{deposits: []wallet.SidechainDeposit{openDeposit()}}

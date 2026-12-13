@@ -139,6 +139,10 @@ func (e *DepositWatchEngine) judge(ctx context.Context, d wallet.SidechainDeposi
 	case tx.Confirmations < 0:
 		e.stamp(ctx, d, "the wallet reports the deposit as conflicted")
 		return true
+	case tx.Replaced():
+		// A cancel pays the coins back before a block holds it. A deposit that returns is revived.
+		e.stamp(ctx, d, "a mempool transaction replaced the deposit")
+		return true
 	default:
 		// The deposit is confirmed, or unconfirmed and still the wallet's own. A
 		// mempool that evicts an unconfirmed wallet transaction does not kill

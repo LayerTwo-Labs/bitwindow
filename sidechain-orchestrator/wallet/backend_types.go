@@ -159,6 +159,12 @@ type WalletTx struct {
 	ReplacedByTxID   string              `json:"replaced_by_txid"`
 }
 
+// Replaced reports that a mempool transaction spends an input of this
+// unconfirmed one, so this one cannot confirm.
+func (t WalletTx) Replaced() bool {
+	return t.Confirmations == 0 && len(t.MempoolConflicts) > 0
+}
+
 // Rows gives the transaction as the rows listtransactions gives for it.
 func (t WalletTx) Rows() []WalletTransaction {
 	rows := make([]WalletTransaction, 0, len(t.Details))
