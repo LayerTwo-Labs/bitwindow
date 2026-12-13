@@ -30,6 +30,22 @@ void main() {
     });
   });
 
+  group('typedFeeRate', () {
+    test('an empty field asks for the backend rate', () {
+      expect(typedFeeRate('  '), (rate: null, error: null));
+    });
+
+    test('a rate of 1 or more passes', () {
+      expect(typedFeeRate(' 12 '), (rate: 12, error: null));
+    });
+
+    test('a rate of 0 or a rate past the int range gets a field error', () {
+      for (final text in ['0', '00', '99999999999999999999']) {
+        expect(typedFeeRate(text), (rate: null, error: 'Type a fee rate of 1 ${activeTicker.feeRate} or more.'));
+      }
+    });
+  });
+
   group('estimateTxVBytes', () {
     test('base + inputs + outputs', () {
       expect(estimateTxVBytes(numInputs: 1, numOutputs: 2), 10 + 148 + 68);

@@ -336,4 +336,50 @@ void main() {
     );
     expect(accelerate.disabled, isFalse);
   });
+
+  testWidgets('a rate of 0 shows a field error, asks for no preview and broadcasts nothing', (tester) async {
+    final orchestrator = _FakeOrchestrator();
+    final wallet = orchestrator.wallet as _FakeWallet;
+    GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+    GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
+    GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
+
+    await tester.pumpSailPage(const BumpFeeDialog(txid: 'aa'));
+    wallet.replies.single.complete(_preview()..plan = wmpb.BumpFeePlan(feeFromVout: 0, newFeeRateSatVb: 5));
+    await tester.pump();
+    Finder replace() => find.byWidgetPredicate((w) => w is SailButton && w.label == 'Replace transaction');
+    expect(tester.widget<SailButton>(replace()).disabled, isFalse);
+
+    await tester.enterText(find.byType(TextField), '0');
+    await tester.pump();
+
+    expect(wallet.rates, [null]);
+    expect(find.text('Type a fee rate of 1 ${activeTicker.feeRate} or more.'), findsOneWidget);
+    expect(find.text('You pay more'), findsNothing);
+    expect(tester.widget<SailButton>(replace()).disabled, isTrue);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+
+    expect(wallet.rates, [null, null]);
+    expect(find.textContaining('Type a fee rate'), findsNothing);
+  });
+
+  testWidgets('a backend with no estimate leaves the field empty and shows its reason', (tester) async {
+    final orchestrator = _FakeOrchestrator();
+    final wallet = orchestrator.wallet as _FakeWallet;
+    GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+    GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
+    GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
+
+    await tester.pumpSailPage(const BumpFeeDialog(txid: 'aa'));
+    wallet.replies.single.complete(
+      wmpb.PreviewBumpFeeResponse(canReplace: true, reason: 'no fee estimate for 6 blocks: no data'),
+    );
+    await tester.pump();
+
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+    expect(find.text('no fee estimate for 6 blocks: no data'), findsOneWidget);
+    expect(find.textContaining('Type a fee rate'), findsNothing);
+  });
 }

@@ -57,16 +57,21 @@ class _CpfpDialogState extends State<CpfpDialog> {
     return extractConnectException(error);
   }
 
-  int? get _rate {
-    final rate = int.tryParse(_rateController.text.trim());
-    if (rate == null || rate <= 0) {
-      return null;
-    }
-    return rate;
-  }
+  int? get _rate => typedFeeRate(_rateController.text).rate;
+
+  String? get _rateError => typedFeeRate(_rateController.text).error;
 
   Future<void> _loadPreview({bool typed = false}) async {
     final requestId = ++_requestId;
+    if (_rateError != null) {
+      // The plan on screen answers no rate the field holds.
+      setState(() {
+        _loading = false;
+        _stale = true;
+        _error = null;
+      });
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -192,7 +197,13 @@ class _CpfpDialogState extends State<CpfpDialog> {
   @override
   Widget build(BuildContext context) {
     final preview = _preview;
-    final ready = preview != null && preview.reason.isEmpty && preview.targetFeeRate.toInt() == _rate;
+    final rate = _rate;
+    // An empty field asks for the backend's rate, so any target answers it.
+    final ready =
+        preview != null &&
+        preview.reason.isEmpty &&
+        _rateError == null &&
+        (rate == null || preview.targetFeeRate.toInt() == rate);
     final failed = preview == null && !_loading && _error != null;
 
     return PopScope(
@@ -274,6 +285,7 @@ class _CpfpDialogState extends State<CpfpDialog> {
               hintText: preview.suggestedFeeRate.toString(),
               enabled: !_sending,
               onChanged: _onRateChanged,
+              errorText: _rateError,
               suffixWidget: SailText.secondary13(activeTicker.feeRate),
             ),
           ),
@@ -289,7 +301,7 @@ class _CpfpDialogState extends State<CpfpDialog> {
           ),
         ],
       ),
-      if (preview.reason.isEmpty)
+      if (_rateError == null && preview.reason.isEmpty)
         SailDetailGroup(
           fill: SailDetailFill.canvas,
           children: [
@@ -306,7 +318,7 @@ class _CpfpDialogState extends State<CpfpDialog> {
             ),
           ],
         )
-      else
+      else if (_rateError == null)
         SailInlineError(_reason(preview.reason)),
     ];
   }

@@ -25,6 +25,20 @@ Future<({double? rate, String? error})> dialogFeeRate(
   }
 }
 
+/// The rate typed in a fee dialog field. An empty field gives no rate and no
+/// error: the dialog then asks the backend for its own rate, the hint.
+({int? rate, String? error}) typedFeeRate(String text) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) {
+    return (rate: null, error: null);
+  }
+  final rate = int.tryParse(trimmed);
+  if (rate == null || rate <= 0) {
+    return (rate: null, error: 'Type a fee rate of 1 ${activeTicker.feeRate} or more.');
+  }
+  return (rate: rate, error: null);
+}
+
 /// Estimate a transaction's virtual size in vbytes.
 int estimateTxVBytes({required int numInputs, required int numOutputs}) {
   return 10 + (numInputs * 148) + (numOutputs * 34);

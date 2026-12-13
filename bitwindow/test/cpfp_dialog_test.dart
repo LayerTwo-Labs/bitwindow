@@ -234,4 +234,32 @@ void main() {
     expect(orchestrator.wallet.created, isEmpty);
     await close(tester);
   });
+
+  testWidgets('a rate of 0 shows a field error, and an empty field accelerates at the suggested rate', (tester) async {
+    await open(tester);
+
+    await tester.enterText(find.byType(EditableText), '0');
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(orchestrator.wallet.previewRates, [null]);
+    expect(find.text('Type a fee rate of 1 ${activeTicker.feeRate} or more.'), findsOneWidget);
+    expect(find.text('Child fee'), findsNothing);
+    expect(tester.widget<SailButton>(_button('Accelerate')).disabled, isTrue);
+
+    await tester.enterText(find.byType(EditableText), '');
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(orchestrator.wallet.previewRates, [null, null]);
+    expect(find.textContaining('Type a fee rate'), findsNothing);
+    expect(tester.widget<SailButton>(_button('Accelerate')).disabled, isFalse);
+
+    await tester.tap(_button('Accelerate'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(orchestrator.wallet.created, [(_parent, 1, 2)]);
+    await close(tester);
+  });
 }

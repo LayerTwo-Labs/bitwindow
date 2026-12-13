@@ -64,18 +64,23 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
     return extractConnectException(error);
   }
 
-  int? get _rate {
-    final rate = int.tryParse(_rateController.text.trim());
-    if (rate == null || rate <= 0) {
-      return null;
-    }
-    return rate;
-  }
+  int? get _rate => typedFeeRate(_rateController.text).rate;
+
+  String? get _rateError => typedFeeRate(_rateController.text).error;
 
   /// A failure of a preview for a typed rate shows when the rate stayed the
   /// same for [feePreviewErrorDelay].
   Future<void> _loadPreview({bool typed = false}) async {
     final requestId = ++_requestId;
+    if (_rateError != null) {
+      // The plan on screen answers no rate the field holds.
+      setState(() {
+        _loading = false;
+        _stale = true;
+        _error = null;
+      });
+      return;
+    }
     setState(() {
       _loading = true;
       _error = null;
@@ -99,7 +104,8 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
         _preview = preview;
         _stale = false;
         _loading = false;
-        if (first && _rateController.text.isEmpty) {
+        // A backend with no estimate suggests 0, and its reason says why.
+        if (first && _rateController.text.isEmpty && preview.suggestedFeeRate > 0) {
           _rateController.text = preview.suggestedFeeRate.toString();
         }
       });
@@ -442,7 +448,7 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
 
   List<Widget> _newFee(wmpb.PreviewBumpFeeResponse preview) {
     final formatter = GetIt.I<FormatterProvider>();
-    final plan = preview.hasPlan() ? preview.plan : null;
+    final plan = preview.hasPlan() && _rateError == null ? preview.plan : null;
     final theme = SailTheme.of(context);
 
     return [
@@ -457,6 +463,7 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
               hintText: preview.suggestedFeeRate.toString(),
               enabled: !_replacing,
               onChanged: _onRateChanged,
+              errorText: _rateError,
               suffixWidget: SailText.secondary13(activeTicker.feeRate),
             ),
           ),
@@ -499,7 +506,8 @@ class _BumpFeeDialogState extends State<BumpFeeDialog> {
           color: theme.colors.orange,
           overflow: TextOverflow.visible,
         ),
-      if (preview.reason.isNotEmpty) SailInlineError(BumpFeeChoices.of(preview, pickOutput: _pickOutput).reason),
+      if (preview.reason.isNotEmpty && _rateError == null)
+        SailInlineError(BumpFeeChoices.of(preview, pickOutput: _pickOutput).reason),
       if (_pickOutput) ..._outputPicker(preview),
     ];
   }
