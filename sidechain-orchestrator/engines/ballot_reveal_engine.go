@@ -23,14 +23,17 @@ type SidechainNodes interface {
 // its period enters the reveal window. A sealed ballot that is not revealed
 // counts no vote, and the node does not reveal it by itself.
 type BallotRevealEngine struct {
-	log   zerolog.Logger
-	nodes SidechainNodes
+	log     zerolog.Logger
+	nodes   SidechainNodes
+	enabled func() bool
 }
 
-func NewBallotRevealEngine(log zerolog.Logger, nodes SidechainNodes) *BallotRevealEngine {
+// NewBallotRevealEngine reveals only while enabled answers true.
+func NewBallotRevealEngine(log zerolog.Logger, nodes SidechainNodes, enabled func() bool) *BallotRevealEngine {
 	return &BallotRevealEngine{
-		log:   log.With().Str("component", "ballot-reveal").Logger(),
-		nodes: nodes,
+		log:     log.With().Str("component", "ballot-reveal").Logger(),
+		nodes:   nodes,
+		enabled: enabled,
 	}
 }
 
@@ -51,6 +54,9 @@ func (e *BallotRevealEngine) Run(ctx context.Context) error {
 }
 
 func (e *BallotRevealEngine) tick(ctx context.Context) error {
+	if !e.enabled() {
+		return nil
+	}
 	node, ok, err := e.nodes.RunningSidechainNode("truthcoin")
 	if err != nil {
 		return fmt.Errorf("find the truthcoin node: %w", err)

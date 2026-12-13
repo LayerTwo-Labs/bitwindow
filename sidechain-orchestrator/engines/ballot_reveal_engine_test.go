@@ -168,7 +168,7 @@ func (r runningNode) RunningSidechainNode(name string) (sidechain.Node, bool, er
 func TestBallotRevealWaitsForTheMainchainSync(t *testing.T) {
 	f := sealedBallotNode()
 	f.answers["mainchain_sync_progress"] = `{"phase":"headers","done":1,"total":2,"tip_height":2}`
-	e := NewBallotRevealEngine(zerolog.Nop(), runningNode{f.serve(t)})
+	e := NewBallotRevealEngine(zerolog.Nop(), runningNode{f.serve(t)}, revealOn)
 
 	require.NoError(t, e.tick(context.Background()))
 	require.Empty(t, f.reveals())
@@ -177,14 +177,25 @@ func TestBallotRevealWaitsForTheMainchainSync(t *testing.T) {
 func TestBallotRevealTickReveals(t *testing.T) {
 	f := sealedBallotNode()
 	f.answers["mainchain_sync_progress"] = idleSync
-	e := NewBallotRevealEngine(zerolog.Nop(), runningNode{f.serve(t)})
+	e := NewBallotRevealEngine(zerolog.Nop(), runningNode{f.serve(t)}, revealOn)
 
 	require.NoError(t, e.tick(context.Background()))
 	require.Len(t, f.reveals(), 1)
 }
 
 func TestBallotRevealSkipsAStoppedNode(t *testing.T) {
-	e := NewBallotRevealEngine(zerolog.Nop(), runningNode{})
+	e := NewBallotRevealEngine(zerolog.Nop(), runningNode{}, revealOn)
 
 	require.NoError(t, e.tick(context.Background()))
+}
+
+func revealOn() bool { return true }
+
+func TestBallotRevealDoesNothingWhenTurnedOff(t *testing.T) {
+	f := sealedBallotNode()
+	f.answers["mainchain_sync_progress"] = idleSync
+	e := NewBallotRevealEngine(zerolog.Nop(), runningNode{f.serve(t)}, func() bool { return false })
+
+	require.NoError(t, e.tick(context.Background()))
+	require.Empty(t, f.calls)
 }

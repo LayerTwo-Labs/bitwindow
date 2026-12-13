@@ -170,6 +170,17 @@ func (h *Handler) SetSidechainAutoStart(ctx context.Context, req *pb.SetSidechai
 	return &pb.SetSidechainAutoStartResponse{}, nil
 }
 
+func (h *Handler) GetBallotAutoReveal(ctx context.Context, req *pb.GetBallotAutoRevealRequest) (*pb.GetBallotAutoRevealResponse, error) {
+	return &pb.GetBallotAutoRevealResponse{Enabled: h.orch.Settings.BallotAutoReveal()}, nil
+}
+
+func (h *Handler) SetBallotAutoReveal(ctx context.Context, req *pb.SetBallotAutoRevealRequest) (*pb.SetBallotAutoRevealResponse, error) {
+	if err := h.orch.Settings.SetBallotAutoReveal(req.Enabled); err != nil {
+		return nil, err
+	}
+	return &pb.SetBallotAutoRevealResponse{}, nil
+}
+
 func (h *Handler) StreamLogs(ctx context.Context, req *pb.StreamLogsRequest, stream rpc.OrchestratorServiceStreamLogsServerStream) error {
 	recent, sub, err := h.orch.SubscribeLogs(req.Name, int(req.Tail), req.RunId, req.AfterSequence)
 	if err != nil {

@@ -52,6 +52,9 @@ type OrchestratorSettings struct {
 	// SidechainAutoStart starts each downloaded sidechain once the enforcer is
 	// synced at boot. Default true.
 	SidechainAutoStart bool `json:"sidechain_auto_start"`
+	// BallotAutoReveal reveals each sealed truthcoin ballot of the wallet once
+	// its period reveals. Default true.
+	BallotAutoReveal bool `json:"ballot_auto_reveal"`
 }
 
 // StratumSettings is the work target of the Stratum server.
@@ -83,7 +86,7 @@ type StratumSettings struct {
 const DefaultTorProxy = "127.0.0.1:9050"
 
 func defaultOrchestratorSettings() OrchestratorSettings {
-	return OrchestratorSettings{CoreVariant: DefaultCoreVariantID, SidechainAutoStart: true}
+	return OrchestratorSettings{CoreVariant: DefaultCoreVariantID, SidechainAutoStart: true, BallotAutoReveal: true}
 }
 
 // SettingsPath returns the path to orchestrator_settings.json.
@@ -436,6 +439,28 @@ func (s *SettingsStore) SetSidechainAutoStart(enabled bool) error {
 	}
 	next := s.current
 	next.SidechainAutoStart = enabled
+	if err := SaveSettings(s.bitwindowDir, next); err != nil {
+		return err
+	}
+	s.current = next
+	return nil
+}
+
+// BallotAutoReveal reports whether sealed truthcoin ballots reveal by themselves.
+func (s *SettingsStore) BallotAutoReveal() bool {
+	return s.Get().BallotAutoReveal
+}
+
+// SetBallotAutoReveal persists whether sealed truthcoin ballots reveal by
+// themselves.
+func (s *SettingsStore) SetBallotAutoReveal(enabled bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current.BallotAutoReveal == enabled {
+		return nil
+	}
+	next := s.current
+	next.BallotAutoReveal = enabled
 	if err := SaveSettings(s.bitwindowDir, next); err != nil {
 		return err
 	}

@@ -157,6 +157,20 @@ func TestSidechainAutoStartSettingDefaultsOn(t *testing.T) {
 	assert.False(t, reloaded.SidechainAutoStart())
 }
 
+func TestBallotAutoRevealSettingDefaultsOn(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(SettingsPath(dir), []byte(`{"core_variant":"core"}`), 0o644))
+
+	store, err := NewSettingsStore(dir)
+	require.NoError(t, err)
+	assert.True(t, store.BallotAutoReveal())
+
+	require.NoError(t, store.SetBallotAutoReveal(false))
+	reloaded, err := NewSettingsStore(dir)
+	require.NoError(t, err)
+	assert.False(t, reloaded.BallotAutoReveal())
+}
+
 func TestStopByUserCancelsPendingAutoStart(t *testing.T) {
 	o := newTestOrchestrator(t)
 	downloadSidechain(t, o, "thunder")

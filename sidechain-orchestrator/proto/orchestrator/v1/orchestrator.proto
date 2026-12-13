@@ -220,6 +220,12 @@ service OrchestratorService {
 
   // Turn the boot start of the downloaded sidechains on or off.
   rpc SetSidechainAutoStart(SetSidechainAutoStartRequest) returns (SetSidechainAutoStartResponse);
+
+  // Read whether each sealed truthcoin ballot of the wallet reveals by itself.
+  rpc GetBallotAutoReveal(GetBallotAutoRevealRequest) returns (GetBallotAutoRevealResponse);
+
+  // Turn the reveal of sealed truthcoin ballots on or off.
+  rpc SetBallotAutoReveal(SetBallotAutoRevealRequest) returns (SetBallotAutoRevealResponse);
 }
 
 message WatchAppRunsRequest {}
@@ -459,6 +465,20 @@ message SetSidechainAutoStartRequest {
 }
 
 message SetSidechainAutoStartResponse {}
+
+// BallotAutoReveal
+
+message GetBallotAutoRevealRequest {}
+
+message GetBallotAutoRevealResponse {
+  bool enabled = 1;
+}
+
+message SetBallotAutoRevealRequest {
+  bool enabled = 1;
+}
+
+message SetBallotAutoRevealResponse {}
 
 // StreamLogs
 

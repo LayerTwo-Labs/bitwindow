@@ -515,7 +515,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		}
 	}()
 
-	ballotReveal := engines.NewBallotRevealEngine(log, orch)
+	ballotReveal := engines.NewBallotRevealEngine(log, orch, orch.Settings.BallotAutoReveal)
 	go func() {
 		if err := ballotReveal.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			log.Error().Err(err).Msg("ballot reveal engine exited")

@@ -168,6 +168,12 @@ const (
 	// OrchestratorServiceSetSidechainAutoStartProcedure is the procedure name of the
 	// OrchestratorService's SetSidechainAutoStart RPC.
 	OrchestratorServiceSetSidechainAutoStartProcedure = "/orchestrator.v1.OrchestratorService/SetSidechainAutoStart"
+	// OrchestratorServiceGetBallotAutoRevealProcedure is the procedure name of the
+	// OrchestratorService's GetBallotAutoReveal RPC.
+	OrchestratorServiceGetBallotAutoRevealProcedure = "/orchestrator.v1.OrchestratorService/GetBallotAutoReveal"
+	// OrchestratorServiceSetBallotAutoRevealProcedure is the procedure name of the
+	// OrchestratorService's SetBallotAutoReveal RPC.
+	OrchestratorServiceSetBallotAutoRevealProcedure = "/orchestrator.v1.OrchestratorService/SetBallotAutoReveal"
 )
 
 var (
@@ -507,6 +513,20 @@ var (
 			Procedure:  OrchestratorServiceSetSidechainAutoStartProcedure,
 		}
 	})
+	orchestratorServiceGetBallotAutoRevealSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("GetBallotAutoReveal"),
+			Procedure:  OrchestratorServiceGetBallotAutoRevealProcedure,
+		}
+	})
+	orchestratorServiceSetBallotAutoRevealSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("SetBallotAutoReveal"),
+			Procedure:  OrchestratorServiceSetBallotAutoRevealProcedure,
+		}
+	})
 )
 
 // OrchestratorServiceClient is a client for the orchestrator.v1.OrchestratorService service.
@@ -675,6 +695,10 @@ type OrchestratorServiceClient interface {
 	GetSidechainAutoStart(context.Context, *v1.GetSidechainAutoStartRequest) (*v1.GetSidechainAutoStartResponse, error)
 	// Turn the boot start of the downloaded sidechains on or off.
 	SetSidechainAutoStart(context.Context, *v1.SetSidechainAutoStartRequest) (*v1.SetSidechainAutoStartResponse, error)
+	// Read whether each sealed truthcoin ballot of the wallet reveals by itself.
+	GetBallotAutoReveal(context.Context, *v1.GetBallotAutoRevealRequest) (*v1.GetBallotAutoRevealResponse, error)
+	// Turn the reveal of sealed truthcoin ballots on or off.
+	SetBallotAutoReveal(context.Context, *v1.SetBallotAutoRevealRequest) (*v1.SetBallotAutoRevealResponse, error)
 }
 
 // NewOrchestratorServiceClient constructs a client for the orchestrator.v1.OrchestratorService
@@ -1081,6 +1105,10 @@ type OrchestratorServiceHandler interface {
 	GetSidechainAutoStart(context.Context, *v1.GetSidechainAutoStartRequest) (*v1.GetSidechainAutoStartResponse, error)
 	// Turn the boot start of the downloaded sidechains on or off.
 	SetSidechainAutoStart(context.Context, *v1.SetSidechainAutoStartRequest) (*v1.SetSidechainAutoStartResponse, error)
+	// Read whether each sealed truthcoin ballot of the wallet reveals by itself.
+	GetBallotAutoReveal(context.Context, *v1.GetBallotAutoRevealRequest) (*v1.GetBallotAutoRevealResponse, error)
+	// Turn the reveal of sealed truthcoin ballots on or off.
+	SetBallotAutoReveal(context.Context, *v1.SetBallotAutoRevealRequest) (*v1.SetBallotAutoRevealResponse, error)
 }
 
 // RegisterOrchestratorServiceHandler registers svc as the orchestrator.v1.OrchestratorService
@@ -1136,6 +1164,8 @@ func RegisterOrchestratorServiceHandler(server *connect.Server, svc Orchestrator
 		connect.Method{Spec: orchestratorServiceReportAppRunExitSpec(), Handler: adapter.reportAppRunExit},
 		connect.Method{Spec: orchestratorServiceGetSidechainAutoStartSpec(), Handler: adapter.getSidechainAutoStart},
 		connect.Method{Spec: orchestratorServiceSetSidechainAutoStartSpec(), Handler: adapter.setSidechainAutoStart},
+		connect.Method{Spec: orchestratorServiceGetBallotAutoRevealSpec(), Handler: adapter.getBallotAutoReveal},
+		connect.Method{Spec: orchestratorServiceSetBallotAutoRevealSpec(), Handler: adapter.setBallotAutoReveal},
 	)
 }
 
@@ -1508,6 +1538,14 @@ func (UnimplementedOrchestratorServiceHandler) GetSidechainAutoStart(context.Con
 
 func (UnimplementedOrchestratorServiceHandler) SetSidechainAutoStart(context.Context, *v1.SetSidechainAutoStartRequest) (*v1.SetSidechainAutoStartResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.SetSidechainAutoStart is not implemented")
+}
+
+func (UnimplementedOrchestratorServiceHandler) GetBallotAutoReveal(context.Context, *v1.GetBallotAutoRevealRequest) (*v1.GetBallotAutoRevealResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.GetBallotAutoReveal is not implemented")
+}
+
+func (UnimplementedOrchestratorServiceHandler) SetBallotAutoReveal(context.Context, *v1.SetBallotAutoRevealRequest) (*v1.SetBallotAutoRevealResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.SetBallotAutoReveal is not implemented")
 }
 
 type orchestratorServiceClient struct {
@@ -1893,6 +1931,22 @@ func (c *orchestratorServiceClient) GetSidechainAutoStart(ctx context.Context, r
 func (c *orchestratorServiceClient) SetSidechainAutoStart(ctx context.Context, req *v1.SetSidechainAutoStartRequest) (*v1.SetSidechainAutoStartResponse, error) {
 	var res v1.SetSidechainAutoStartResponse
 	if err := c.client.CallUnary(ctx, orchestratorServiceSetSidechainAutoStartSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orchestratorServiceClient) GetBallotAutoReveal(ctx context.Context, req *v1.GetBallotAutoRevealRequest) (*v1.GetBallotAutoRevealResponse, error) {
+	var res v1.GetBallotAutoRevealResponse
+	if err := c.client.CallUnary(ctx, orchestratorServiceGetBallotAutoRevealSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orchestratorServiceClient) SetBallotAutoReveal(ctx context.Context, req *v1.SetBallotAutoRevealRequest) (*v1.SetBallotAutoRevealResponse, error) {
+	var res v1.SetBallotAutoRevealResponse
+	if err := c.client.CallUnary(ctx, orchestratorServiceSetBallotAutoRevealSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2426,6 +2480,30 @@ func (h orchestratorServiceHandler) setSidechainAutoStart(ctx context.Context, _
 		return err
 	}
 	res, err := h.svc.SetSidechainAutoStart(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orchestratorServiceHandler) getBallotAutoReveal(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetBallotAutoRevealRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetBallotAutoReveal(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orchestratorServiceHandler) setBallotAutoReveal(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetBallotAutoRevealRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetBallotAutoReveal(ctx, &req)
 	if err != nil {
 		return err
 	}
