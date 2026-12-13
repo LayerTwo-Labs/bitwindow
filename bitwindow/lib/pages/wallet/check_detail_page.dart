@@ -1,7 +1,6 @@
 import 'package:auto_route/auto_route.dart' hide AutoRouterX;
 import 'package:bitwindow/pages/wallet/wallet_checks.dart';
 import 'package:bitwindow/providers/check_provider.dart';
-import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:collection/collection.dart';
@@ -16,7 +15,6 @@ import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 class CheckDetailViewModel extends BaseViewModel {
   Logger get log => GetIt.I.get<Logger>();
   final CheckProvider _checkProvider = GetIt.I.get<CheckProvider>();
-  final TransactionProvider _transactionProvider = GetIt.I.get<TransactionProvider>();
   final OrchestratorWalletRPC _orchestratorWallet = GetIt.I.get<OrchestratorRPC>().wallet;
   WalletReaderProvider get _walletReader => GetIt.I<WalletReaderProvider>();
   final int checkId;
@@ -28,8 +26,16 @@ class CheckDetailViewModel extends BaseViewModel {
   String? actionError;
   bool _funding = false;
   bool _sweeping = false;
+  SweepQuote? _sweepQuote;
+  String? _quotedKey;
+  bool _quoting = false;
 
   Cheque? get check => _check;
+
+  /// What Sweep Check to Wallet moves and its fee, or null while it is read.
+  SweepQuote? get sweepQuote => _sweepQuote;
+  bool get isQuoting => _quoting;
+  bool get canSweep => !_sweeping && !_quoting;
   bool get isLoading => _isLoading;
 
   CheckDetailViewModel(this.checkId) {
@@ -58,6 +64,41 @@ class CheckDetailViewModel extends BaseViewModel {
 
     _isLoading = false;
     notifyListeners();
+    await _quoteSweep();
+  }
+
+  /// Reads the sweep of the coins on the check again when they change.
+  Future<void> _quoteSweep() async {
+    final check = _check;
+    final holdsCoins = check != null && check.sweptTxid.isEmpty && check.onCheckSats > 0;
+    final wif = holdsCoins && check.hasPrivateKeyWif() ? check.privateKeyWif : '';
+    final key = wif.isEmpty ? null : '$wif:${check!.onCheckSats}:${check.fundedTxids.join(',')}';
+    if (key == _quotedKey || _sweeping) {
+      return;
+    }
+    _quotedKey = key;
+    _sweepQuote = null;
+    if (key == null) {
+      notifyListeners();
+      return;
+    }
+    _quoting = true;
+    _setActionError(null);
+    try {
+      final quote = await _checkProvider.quoteSweep(wif);
+      if (_quotedKey == key) {
+        _sweepQuote = quote;
+        actionError = quote.problem;
+      }
+    } catch (e) {
+      if (_quotedKey == key) {
+        _quotedKey = null;
+        actionError = 'Failed to read the sweep: $e';
+      }
+    } finally {
+      _quoting = false;
+      notifyListeners();
+    }
   }
 
   @override
@@ -128,7 +169,13 @@ class CheckDetailViewModel extends BaseViewModel {
 
   /// [onDone] runs after the sweep transaction is sent.
   Future<void> sweepCheck(BuildContext context, {required VoidCallback onDone}) async {
-    if (_sweeping) {
+    if (_sweeping || _quoting) {
+      return;
+    }
+    if (!(_sweepQuote?.canSweep ?? false) && (_check?.privateKeyWif.isNotEmpty ?? false)) {
+      // After a failed read or a refused quote the user sees the new numbers before a sweep.
+      _quotedKey = null;
+      await _quoteSweep();
       return;
     }
 
@@ -145,21 +192,19 @@ class CheckDetailViewModel extends BaseViewModel {
       return;
     }
 
-    _setActionError(null);
-    final destinationAddress = _transactionProvider.address;
-    if (destinationAddress.isEmpty) {
-      _setActionError('No receive address available');
-      return;
-    }
-
     if (!_check!.hasPrivateKeyWif() || _check!.privateKeyWif.isEmpty) {
       _setActionError('Private key not available - wallet may be locked');
       return;
     }
 
+    final quote = _sweepQuote;
+    if (quote == null || !quote.canSweep) {
+      return;
+    }
+
+    _setActionError(null);
     try {
-      // 0 means "use the backend's electrum fee estimate".
-      final txid = (await _checkProvider.sweepCheck(_check!.privateKeyWif, destinationAddress, 0)).txid;
+      final txid = (await _checkProvider.sweepCheck(quote)).txid;
 
       if (!context.mounted) {
         return;
@@ -190,6 +235,8 @@ class CheckDetailViewModel extends BaseViewModel {
           _setActionError('Backend wallet not initialized. Please restart the app.');
         }
       } else {
+        _sweepQuote = null;
+        _quotedKey = null;
         _setActionError('Failed to sweep check: $e');
       }
     }
@@ -414,11 +461,19 @@ class CheckDetailPage extends StatelessWidget {
                                       model.fundWithWallet(context, onDone: () => Navigator.of(context).pop()),
                                 ),
                               ),
+                            if (model.sweepQuote case final quote?
+                                when !swept && check.onCheckSats > 0 && quote.preview.hasFunds)
+                              SizedBox(
+                                width: phone ? double.infinity : 520,
+                                child: CheckSweepPreview(preview: quote.preview),
+                              ),
                             if (!swept && check.onCheckSats > 0)
                               SizedBox(
                                 width: buttonWidth,
                                 child: SailButton(
                                   label: 'Sweep Check to Wallet',
+                                  loading: model.isQuoting,
+                                  disabled: !model.canSweep,
                                   onPressed: () async =>
                                       model.sweepCheck(context, onDone: () => Navigator.of(context).pop()),
                                 ),
@@ -627,9 +682,13 @@ class _CheckPanelBody extends StatelessWidget {
             label: 'Fund with Wallet',
             onPressed: () async => model.fundWithWallet(context, onDone: onClose),
           ),
+        if (model.sweepQuote case final quote? when holdsCoins && quote.preview.hasFunds)
+          CheckSweepPreview(preview: quote.preview),
         if (holdsCoins)
           SailButton(
             label: 'Sweep Check to Wallet',
+            loading: model.isQuoting,
+            disabled: !model.canSweep,
             onPressed: () async => model.sweepCheck(context, onDone: () => onClose()),
           ),
         if (model.actionError != null) SailInlineError(model.actionError!),
@@ -721,6 +780,25 @@ class _CheckPanelBody extends StatelessWidget {
               ),
           ],
         ),
+      ],
+    );
+  }
+}
+
+/// What a sweep of the check moves, its fee and what the wallet receives.
+class CheckSweepPreview extends StatelessWidget {
+  final SweepPreview preview;
+
+  const CheckSweepPreview({super.key, required this.preview});
+
+  @override
+  Widget build(BuildContext context) {
+    return SailDetailGroup(
+      fill: SailDetailFill.canvas,
+      children: [
+        SailDetailLine(wrap: true, label: 'On the check', value: formatCheckSats(preview.amountSats)),
+        SailDetailLine(wrap: true, label: 'Network fee', value: formatCheckSats(preview.feeSats)),
+        SailDetailLine(wrap: true, label: 'You receive', value: formatCheckSats(preview.receiveSats)),
       ],
     );
   }

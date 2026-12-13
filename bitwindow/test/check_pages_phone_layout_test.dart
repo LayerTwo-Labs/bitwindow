@@ -21,10 +21,11 @@ const _txid = 'f3a1c09e5b7d2468ace013579bdf2468ace013579bdf2468ace013579bdf2468'
 const _phone = Size(390, 844);
 
 class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
-  _FakeCheckProvider({this.funded = false, this.swept = false});
+  _FakeCheckProvider({this.funded = false, this.swept = false, this.locked = false});
 
   final bool funded;
   final bool swept;
+  final bool locked;
 
   @override
   Future<bwpb.Cheque> getCheck(int id) async => bwpb.Cheque(
@@ -35,15 +36,29 @@ class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
     sweptTxid: swept ? _txid : null,
     fundedTxids: funded ? [_txid] : [],
     onCheckSats: Int64(funded && !swept ? 1000000 : 0),
-    privateKeyWif: funded ? 'cVt4o7BGAig1UXywgGSmARhxMdzP5qvQsxKkSsc1XEkw3tDTQFpy' : null,
+    privateKeyWif: funded && !locked ? 'cVt4o7BGAig1UXywgGSmARhxMdzP5qvQsxKkSsc1XEkw3tDTQFpy' : null,
   );
 
   @override
   List<bwpb.Cheque> get checks => const [];
 
   @override
-  Future<SweepChequeResult> sweepCheck(String privateKeyWif, String destinationAddress, int feeSatPerVbyte) =>
-      GetIt.I.get<BitwindowRPC>().wallet.sweepCheque('wallet-1', privateKeyWif, destinationAddress, feeSatPerVbyte);
+  Future<SweepQuote> quoteSweep(String privateKeyWif) async {
+    final destination = (await GetIt.I.get<OrchestratorRPC>().wallet.getNewAddress('wallet-1')).address;
+    final preview = await GetIt.I.get<BitwindowRPC>().wallet.previewSweep(
+      privateKeyWif,
+      destinationAddress: destination,
+    );
+    return SweepQuote(privateKeyWif: privateKeyWif, destinationAddress: destination, preview: preview);
+  }
+
+  @override
+  Future<SweepChequeResult> sweepCheck(SweepQuote quote) => GetIt.I.get<BitwindowRPC>().wallet.sweepCheque(
+    'wallet-1',
+    quote.privateKeyWif,
+    quote.destinationAddress,
+    quote.preview.feeSatPerVbyte,
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -84,6 +99,9 @@ class _FakeWalletAPI implements WalletAPI {
   final String invalidReason;
   String? previewDestination;
   (String, int)? sweep;
+  int previewFailures = 0;
+  String? sweepError;
+  int sweepCalls = 0;
 
   @override
   Future<SweepPreview> previewSweep(
@@ -92,6 +110,10 @@ class _FakeWalletAPI implements WalletAPI {
     String destinationAddress = '',
   }) async {
     previewDestination = destinationAddress;
+    if (previewFailures > 0) {
+      previewFailures--;
+      throw WalletException('chain source unavailable');
+    }
     return SweepPreview(
       address: _address,
       addressKind: bwpb.SweepAddressKind.SWEEP_ADDRESS_KIND_P2WPKH,
@@ -111,6 +133,10 @@ class _FakeWalletAPI implements WalletAPI {
     String destinationAddress,
     int feeSatPerVbyte,
   ) async {
+    sweepCalls++;
+    if (sweepError != null) {
+      throw WalletException(sweepError!);
+    }
     sweep = (destinationAddress, feeSatPerVbyte);
     return SweepChequeResult(txid: _txid, amountSats: 123456, receiveSats: 123236);
   }
@@ -138,9 +164,15 @@ class _CashCheckRouter extends AppRouter {
   ];
 }
 
-void _registerFakes({bool funded = false, bool swept = false, int keyAmountSats = 123456, String invalidReason = ''}) {
+void _registerFakes({
+  bool funded = false,
+  bool swept = false,
+  bool locked = false,
+  int keyAmountSats = 123456,
+  String invalidReason = '',
+}) {
   final providers = _FakeProviders();
-  GetIt.I.registerSingleton<CheckProvider>(_FakeCheckProvider(funded: funded, swept: swept));
+  GetIt.I.registerSingleton<CheckProvider>(_FakeCheckProvider(funded: funded, swept: swept, locked: locked));
   GetIt.I.registerSingleton<TransactionProvider>(providers);
   GetIt.I.registerSingleton<WalletReaderProvider>(providers);
   GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
@@ -329,6 +361,92 @@ void main() {
       final card = tester.getRect(find.byType(SailCard));
       final button = tester.getRect(find.widgetWithText(SailButton, 'Sweep Check to Wallet'));
       expect(button.width, closeTo(card.width - 2 * _cardPad(tester) - 2, 2));
+    });
+
+    for (final phone in [false, true]) {
+      testWidgets('a funded check shows the sweep amount, fee and received amount first (phone: $phone)', (
+        tester,
+      ) async {
+        _registerFakes(funded: true, keyAmountSats: 1000000);
+        await _pump(tester, const CheckDetailPage(checkId: 1), phone: phone);
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Network fee'), findsOneWidget);
+        expect(find.text('0.00000220 BTC'), findsOneWidget);
+        expect(find.text('You receive'), findsOneWidget);
+        expect(find.text('0.00999780 BTC'), findsOneWidget);
+        final wallet = (GetIt.I.get<BitwindowRPC>() as _FakeBitwindow).wallet;
+        expect(wallet.sweep, isNull);
+
+        await tester.tap(find.text('Sweep Check to Wallet'));
+        await tester.pump();
+        expect(wallet.sweep, (_address, 2));
+        await tester.pump(const Duration(seconds: 10));
+      });
+    }
+
+    testWidgets('a funded check that cannot pay the sweep fee shows the reason and reads the sweep again on a press', (
+      tester,
+    ) async {
+      _registerFakes(funded: true, keyAmountSats: 400, invalidReason: 'too small to sweep');
+      await _pump(tester, const CheckDetailPage(checkId: 1), phone: false);
+      await tester.pump();
+
+      expect(find.text('Too small to sweep.'), findsOneWidget);
+      final wallet = (GetIt.I.get<BitwindowRPC>() as _FakeBitwindow).wallet..previewDestination = null;
+      await tester.tap(find.text('Sweep Check to Wallet'));
+      await tester.pump();
+      await tester.pump();
+      expect(wallet.previewDestination, _address);
+      expect(find.text('Too small to sweep.'), findsOneWidget);
+      expect(wallet.sweep, isNull);
+    });
+
+    testWidgets('a failed sweep read shows the error, and Sweep reads it again before a sweep', (tester) async {
+      _registerFakes(funded: true, keyAmountSats: 1000000);
+      final wallet = (GetIt.I.get<BitwindowRPC>() as _FakeBitwindow).wallet..previewFailures = 1;
+      await _pump(tester, const CheckDetailPage(checkId: 1), phone: false);
+      await tester.pump();
+
+      expect(find.textContaining('chain source unavailable'), findsOneWidget);
+      expect(find.text('Network fee'), findsNothing);
+
+      await tester.tap(find.text('Sweep Check to Wallet'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Network fee'), findsOneWidget);
+      expect(wallet.sweep, isNull);
+    });
+
+    testWidgets('a refused sweep reads the sweep again before the next sweep', (tester) async {
+      _registerFakes(funded: true, keyAmountSats: 1000000);
+      final wallet = (GetIt.I.get<BitwindowRPC>() as _FakeBitwindow).wallet..sweepError = 'min relay fee not met';
+      await _pump(tester, const CheckDetailPage(checkId: 1), phone: false);
+      await tester.pump();
+
+      await tester.tap(find.text('Sweep Check to Wallet'));
+      await tester.pump();
+      expect(find.textContaining('min relay fee not met'), findsOneWidget);
+      expect(find.text('Network fee'), findsNothing);
+
+      wallet.sweepError = null;
+      final sweeps = wallet.sweepCalls;
+      await tester.tap(find.text('Sweep Check to Wallet'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Network fee'), findsOneWidget);
+      expect(wallet.sweepCalls, sweeps);
+    });
+
+    testWidgets('a funded check of a locked wallet says why it cannot sweep', (tester) async {
+      _registerFakes(funded: true, locked: true);
+      await _pump(tester, const CheckDetailPage(checkId: 1), phone: false);
+      await tester.pump();
+
+      await tester.tap(find.text('Sweep Check to Wallet'));
+      await tester.pump();
+      expect(find.text('Private key not available - wallet may be locked'), findsOneWidget);
     });
 
     testWidgets('the desktop keeps the rings and the 400 px button', (tester) async {

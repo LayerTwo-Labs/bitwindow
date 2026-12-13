@@ -38,7 +38,22 @@ class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
   );
 
   @override
-  Future<SweepChequeResult> sweepCheck(String privateKeyWif, String destinationAddress, int feeSatPerVbyte) {
+  Future<SweepQuote> quoteSweep(String privateKeyWif) async => SweepQuote(
+    privateKeyWif: privateKeyWif,
+    destinationAddress: _address,
+    preview: SweepPreview(
+      address: _address,
+      addressKind: bwpb.SweepAddressKind.SWEEP_ADDRESS_KIND_P2WPKH,
+      amountSats: 210000000,
+      outputCount: 1,
+      feeSatPerVbyte: 1,
+      feeSats: 110,
+      receiveSats: 209999890,
+    ),
+  );
+
+  @override
+  Future<SweepChequeResult> sweepCheck(SweepQuote quote) {
     sweepCalls++;
     return sweepCompleter.future;
   }
@@ -142,7 +157,7 @@ void main() {
     expect(checks.sweepCalls, 1);
   });
 
-  testWidgets('sweep a cheque again after a sweep error', (tester) async {
+  testWidgets('sweep a cheque again after a sweep error and a new read', (tester) async {
     final checks = _FakeCheckProvider(funded: true);
     GetIt.I.registerSingleton<CheckProvider>(checks);
     GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
@@ -159,6 +174,9 @@ void main() {
     expect(find.textContaining('Failed to sweep check'), findsOneWidget);
 
     checks.sweepCompleter = Completer<SweepChequeResult>();
+    await tester.tap(find.text('Sweep Check to Wallet'));
+    await tester.pump();
+    expect(checks.sweepCalls, 1);
     await tester.tap(find.text('Sweep Check to Wallet'));
     checks.sweepCompleter.completeError(Exception('stop'));
     await tester.pump();

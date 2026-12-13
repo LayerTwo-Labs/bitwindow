@@ -11,6 +11,27 @@ import 'package:sidechain_core/providers/node_mode_provider.dart';
 import 'package:sidechain_core/providers/sync_provider.dart';
 import 'package:sidechain_core/providers/wallet_reader_provider.dart';
 import 'package:sidechain_core/rpcs/bitwindow_api.dart';
+import 'package:sidechain_core/rpcs/orchestrator_rpc.dart';
+
+/// What a sweep of a key to a new address of the active wallet moves, and its fee.
+class SweepQuote {
+  final String privateKeyWif;
+  final String destinationAddress;
+  final SweepPreview preview;
+
+  const SweepQuote({required this.privateKeyWif, required this.destinationAddress, required this.preview});
+
+  /// Why the key cannot be swept, or null.
+  String? get problem {
+    if (!preview.hasFunds) {
+      return 'This key holds no coins.';
+    }
+    final reason = preview.invalidReason;
+    return reason.isEmpty ? null : '${reason[0].toUpperCase()}${reason.substring(1)}.';
+  }
+
+  bool get canSweep => problem == null;
+}
 
 class CheckProvider extends ChangeNotifier implements NetworkScoped {
   @override
@@ -168,20 +189,35 @@ class CheckProvider extends ChangeNotifier implements NetworkScoped {
     return _bitwindowRPC.wallet.getCheque(walletId, id);
   }
 
-  /// Sends every coin of [privateKeyWif] to [destinationAddress]. After a
-  /// sweep or a refused sweep it reads the checks again, as the key can be the
-  /// key of a check of this wallet.
-  Future<SweepChequeResult> sweepCheck(String privateKeyWif, String destinationAddress, int feeSatPerVbyte) async {
+  /// Reads what [privateKeyWif] holds and what a sweep to a new address of
+  /// the active wallet costs.
+  Future<SweepQuote> quoteSweep(String privateKeyWif) async {
     final walletId = _walletReader.activeWalletId;
     if (walletId == null) {
       throw Exception('No active wallet');
     }
+    final destination = (await GetIt.I.get<OrchestratorRPC>().wallet.getNewAddress(walletId)).address;
+    final preview = await _bitwindowRPC.wallet.previewSweep(privateKeyWif, destinationAddress: destination);
+    return SweepQuote(privateKeyWif: privateKeyWif, destinationAddress: destination, preview: preview);
+  }
+
+  /// Sends every coin of the key of [quote] to its address, at its fee rate.
+  /// After a sweep or a refused sweep it reads the checks again, as the key
+  /// can be the key of a check of this wallet.
+  Future<SweepChequeResult> sweepCheck(SweepQuote quote) async {
+    final walletId = _walletReader.activeWalletId;
+    if (walletId == null) {
+      throw Exception('No active wallet');
+    }
+    if (!quote.canSweep) {
+      throw Exception(quote.problem);
+    }
     try {
       return await _bitwindowRPC.wallet.sweepCheque(
         walletId,
-        privateKeyWif,
-        destinationAddress,
-        feeSatPerVbyte,
+        quote.privateKeyWif,
+        quote.destinationAddress,
+        quote.preview.feeSatPerVbyte,
       );
     } finally {
       await fetch();

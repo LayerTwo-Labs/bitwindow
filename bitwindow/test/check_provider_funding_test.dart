@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
 import 'mocks/api_mock.dart';
 
@@ -46,6 +47,26 @@ class _WalletAPI extends MockWalletAPI {
   final pendingKeys = <String, Completer<void>>{};
   Object? deleteError;
   Object? sweepError;
+  String? previewDestination;
+  (String, String, int)? sweep;
+
+  @override
+  Future<SweepPreview> previewSweep(
+    String privateKeyWif, {
+    int feeSatPerVbyte = 0,
+    String destinationAddress = '',
+  }) async {
+    previewDestination = destinationAddress;
+    return SweepPreview(
+      address: 'bcrt1qcheck',
+      addressKind: SweepAddressKind.SWEEP_ADDRESS_KIND_P2WPKH,
+      amountSats: 1000,
+      outputCount: 1,
+      feeSatPerVbyte: 3,
+      feeSats: 330,
+      receiveSats: 670,
+    );
+  }
 
   @override
   Future<SweepChequeResult> sweepCheque(
@@ -54,6 +75,7 @@ class _WalletAPI extends MockWalletAPI {
     String destinationAddress,
     int feeSatPerVbyte,
   ) async {
+    sweep = (privateKeyWif, destinationAddress, feeSatPerVbyte);
     if (sweepError != null) {
       throw sweepError!;
     }
@@ -92,6 +114,25 @@ class _WalletAPI extends MockWalletAPI {
     cheques = afterChainRead ?? cheques;
     return CheckChequeFundingResponse(cheque: chain ?? cheques.firstWhere((check) => check.id.toInt() == id));
   }
+}
+
+class _OrchestratorWallet implements OrchestratorWalletRPC {
+  int addresses = 0;
+
+  @override
+  Future<wmpb.GetNewAddressResponse> getNewAddress(String walletId, {wmpb.AddressType? addressType}) async =>
+      wmpb.GetNewAddressResponse(address: 'bcrt1qnew${++addresses}');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Orchestrator implements OrchestratorRPC {
+  @override
+  final _OrchestratorWallet wallet = _OrchestratorWallet();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _BitwindowRPC implements BitwindowRPC {
@@ -395,7 +436,20 @@ void main() {
         _check(funded: true, actual: 1000, txids: [_txid], swept: 'swept_externally', cashed: 1000),
       ];
       Object? error;
-      provider.sweepCheck('cWif', 'bcrt1qdest', 0).catchError((Object e) {
+      final quote = SweepQuote(
+        privateKeyWif: 'cWif',
+        destinationAddress: 'bcrt1qdest',
+        preview: SweepPreview(
+          address: 'bcrt1qcheck',
+          addressKind: SweepAddressKind.SWEEP_ADDRESS_KIND_P2WPKH,
+          amountSats: 1000,
+          outputCount: 1,
+          feeSatPerVbyte: 1,
+          feeSats: 110,
+          receiveSats: 890,
+        ),
+      );
+      provider.sweepCheck(quote).catchError((Object e) {
         error = e;
         return SweepChequeResult(txid: '', amountSats: 0, receiveSats: 0);
       });
@@ -405,6 +459,27 @@ void main() {
       final check = provider.checks.single;
       expect(check.sweptTxid, 'swept_externally');
       expect(check.onCheckSats, Int64.ZERO);
+      provider.dispose();
+    });
+  });
+
+  test('a sweep pays the fee of its quote to the new address of the quote', () {
+    fakeAsync((async) {
+      final orchestrator = _Orchestrator();
+      GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+      final provider = CheckProvider();
+      async.flushMicrotasks();
+
+      SweepQuote? quote;
+      provider.quoteSweep('cWif').then((q) => quote = q);
+      async.flushMicrotasks();
+      expect(quote!.destinationAddress, 'bcrt1qnew1');
+      expect(wallet.previewDestination, 'bcrt1qnew1');
+      expect(quote!.canSweep, isTrue);
+
+      provider.sweepCheck(quote!);
+      async.flushMicrotasks();
+      expect(wallet.sweep, ('cWif', 'bcrt1qnew1', 3));
       provider.dispose();
     });
   });
