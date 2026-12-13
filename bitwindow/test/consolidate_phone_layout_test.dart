@@ -31,7 +31,7 @@ class _FakeTransactions extends ChangeNotifier implements TransactionProvider {
   @override
   List<UnspentOutput> utxos = [
     for (var i = 0; i < 3; i++)
-      UnspentOutput(output: '${'$i' * 64}:0', valueSats: Int64(4000 + i), address: 'bcrt1q${'x' * 30}$i'),
+      UnspentOutput(output: '${'$i' * 64}:0', valueSats: Int64(4000 + i), address: 'bcrt1q${'x' * 30}$i', safe: true),
   ];
 
   @override
@@ -412,6 +412,28 @@ void main() {
     );
   });
 
+  testWidgets('the plan leaves out an unconfirmed payment from another wallet and says why', (tester) async {
+    final transactions = GetIt.I<TransactionProvider>() as _FakeTransactions;
+    for (final coin in transactions.utxos) {
+      coin.safe = false;
+    }
+    await _pump(tester, phone: false);
+
+    expect(find.text('3 of 3 coins selected'), findsOneWidget);
+    expect(
+      find.text(
+        '3 coins wait for their first confirmation. Another wallet sent them, so the plan leaves them out.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<SailButton>(find.byWidgetPredicate((w) => w is SailButton && w.label == 'Consolidate 0 coins'))
+          .disabled,
+      isTrue,
+    );
+  });
+
   test('each skip reason has a note with the right count words', () {
     UnspentOutput coin(int i) => UnspentOutput(output: '$i:0', valueSats: Int64(500), address: 'bcrt1p$i');
     final plan = ConsolidationPlan(
@@ -420,11 +442,13 @@ void main() {
         ConsolidationSkip(coin(0), ConsolidationSkipReason.tooSmall),
         ConsolidationSkip(coin(1), ConsolidationSkipReason.unknownSize),
         ConsolidationSkip(coin(2), ConsolidationSkipReason.unknownSize),
+        ConsolidationSkip(coin(3), ConsolidationSkipReason.unconfirmed),
       ],
       feeRateSatPerVbyte: 1,
     );
 
     expect(consolidationSkipNotes(plan), [
+      '1 coin waits for its first confirmation. Another wallet sent it, so the plan leaves it out.',
       '2 coins carry a script BitWindow cannot size. '
           'A transaction that holds them could pass the size limit, so the plan leaves them out.',
       '1 coin is worth less than the fee to spend it. The plan leaves it out.',

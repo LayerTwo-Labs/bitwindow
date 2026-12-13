@@ -17,8 +17,12 @@ import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wm
 
 import 'mocks/api_mock.dart';
 
-UnspentOutput coin(String id, int sats) =>
-    UnspentOutput(output: '$id:0', valueSats: Int64(sats), address: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4');
+UnspentOutput coin(String id, int sats) => UnspentOutput(
+  output: '$id:0',
+  valueSats: Int64(sats),
+  address: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
+  safe: true,
+);
 
 /// Stores the runs and records every change of a freeze mark, so a test can
 /// read the order of events.

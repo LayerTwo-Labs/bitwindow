@@ -22,13 +22,19 @@ const backendWeightUnits = <CoinScriptKind, int>{
   CoinScriptKind.p2tr: 231,
 };
 
-UnspentOutput coin(String id, int sats, {CoinScriptKind kind = CoinScriptKind.p2wpkh, bool measured = true}) =>
-    UnspentOutput(
-      output: '$id:0',
-      valueSats: Int64(sats),
-      address: addresses[kind]!,
-      inputWeightUnits: measured ? backendWeightUnits[kind]! : 0,
-    );
+UnspentOutput coin(
+  String id,
+  int sats, {
+  CoinScriptKind kind = CoinScriptKind.p2wpkh,
+  bool measured = true,
+  bool safe = true,
+}) => UnspentOutput(
+  output: '$id:0',
+  valueSats: Int64(sats),
+  address: addresses[kind]!,
+  inputWeightUnits: measured ? backendWeightUnits[kind]! : 0,
+  safe: safe,
+);
 
 List<UnspentOutput> coins(int count, int sats, {CoinScriptKind kind = CoinScriptKind.p2wpkh}) =>
     List.generate(count, (i) => coin('tx$i', sats, kind: kind));
@@ -291,6 +297,16 @@ void main() {
 
       expect(plan.batches.single.outpoints, ['a:0', 'b:0']);
       expect(plan.skippedFor(ConsolidationSkipReason.frozen).single.output, 'cold:0');
+    });
+
+    test('never spends an unconfirmed coin that another wallet sent', () {
+      final plan = planConsolidation(
+        coins: [coin('a', 50000), coin('b', 50000), coin('payment', 50000, safe: false)],
+        feeRateSatPerVbyte: 1,
+      );
+
+      expect(plan.batches.single.outpoints, ['a:0', 'b:0']);
+      expect(plan.skippedFor(ConsolidationSkipReason.unconfirmed).single.output, 'payment:0');
     });
 
     test('refuses to merge a single coin', () {

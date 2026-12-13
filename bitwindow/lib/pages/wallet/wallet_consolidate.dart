@@ -48,6 +48,10 @@ String _skipNote(ConsolidationSkipReason reason, int count) {
   switch (reason) {
     case ConsolidationSkipReason.frozen:
       return one ? '1 coin is frozen. The plan leaves it out.' : '$count coins are frozen. The plan leaves them out.';
+    case ConsolidationSkipReason.unconfirmed:
+      return one
+          ? '1 coin waits for its first confirmation. Another wallet sent it, so the plan leaves it out.'
+          : '$count coins wait for their first confirmation. Another wallet sent them, so the plan leaves them out.';
     case ConsolidationSkipReason.tooSmall:
       return one
           ? '1 coin is worth less than the fee to spend it. The plan leaves it out.'

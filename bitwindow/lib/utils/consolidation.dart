@@ -247,6 +247,10 @@ enum ConsolidationSkipReason {
   /// The coin is frozen, so the user marked it as unspendable.
   frozen,
 
+  /// Another wallet sent the coin, and no block holds it yet. Its sender can
+  /// still replace the payment.
+  unconfirmed,
+
   /// Nothing bounds what the coin costs to spend, so no transaction can hold
   /// it safely.
   unknownSize,
@@ -308,8 +312,9 @@ class ConsolidationPlan {
 /// [consolidationTargetVbytes]. The weight of every coin caps a transaction,
 /// not the coin count, because each script kind costs a different amount.
 ///
-/// The plan drops a frozen coin, a coin worth less than its own input fee, and
-/// a final coin that has nothing left to merge with.
+/// The plan drops a frozen coin, an unconfirmed coin from another wallet, a
+/// coin worth less than its own input fee, and a final coin that has nothing
+/// left to merge with.
 ConsolidationPlan planConsolidation({
   required List<UnspentOutput> coins,
   required int feeRateSatPerVbyte,
@@ -326,6 +331,10 @@ ConsolidationPlan planConsolidation({
   for (final coin in coins) {
     if (frozenOutpoints.contains(coin.output)) {
       skipped.add(ConsolidationSkip(coin, ConsolidationSkipReason.frozen));
+      continue;
+    }
+    if (!coin.safe) {
+      skipped.add(ConsolidationSkip(coin, ConsolidationSkipReason.unconfirmed));
       continue;
     }
     // The coin must cover the fee to spend itself, or it loses money.
