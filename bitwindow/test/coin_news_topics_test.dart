@@ -1,4 +1,5 @@
 import 'package:bitwindow/pages/overview_page.dart';
+import 'package:bitwindow/widgets/soft_forks_widget.dart';
 import 'package:bitwindow/widgets/coinnews_window.dart';
 import 'package:bitwindow/widgets/drivechain_activity.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
@@ -46,6 +47,14 @@ final _topics = [
 CoinNews _story(String topic, String headline) =>
     CoinNews(topic: topic, headline: headline, feeSats: Int64(1000), createTime: _ago(1));
 
+class _NodeMode extends ChangeNotifier implements NodeModeProvider {
+  @override
+  bool get isFull => true;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -91,6 +100,9 @@ void main() {
           ..recentTransactions = [_tx('dd', 2)],
       );
       await registerTestDependencies();
+      if (!GetIt.I.isRegistered<NodeModeProvider>()) {
+        GetIt.I.registerSingleton<NodeModeProvider>(_NodeMode());
+      }
     });
 
     tearDown(() => GetIt.I.reset());
@@ -165,7 +177,10 @@ void main() {
     });
 
     for (final (style, covered) in [
-      (SailThemeStyle.bitwindowV2, ['latest_transactions', 'latest_blocks', 'fireplace_stats', 'drivechain_activity']),
+      (
+        SailThemeStyle.bitwindowV2,
+        ['latest_transactions', 'latest_blocks', 'fireplace_stats', 'drivechain_activity', 'soft_forks'],
+      ),
       (SailThemeStyle.classic, <String>[]),
     ]) {
       testWidgets('the full Coin News in ${style.name} leaves out $covered', (tester) async {
@@ -185,16 +200,25 @@ void main() {
       });
     }
 
-    testWidgets('modern puts Drivechain Activity next to the news and Latest Chain Activity below', (tester) async {
-      await pumpNews(tester, SailThemeStyle.bitwindowV2);
+    testWidgets(
+      'modern puts Drivechain Activity next to the news, and Latest Chain Activity next to Soft forks below',
+      (
+        tester,
+      ) async {
+        await pumpNews(tester, SailThemeStyle.bitwindowV2);
 
-      final news = tester.getRect(find.byKey(const Key('coin_news_topics')));
-      final drivechain = tester.getRect(find.byType(DrivechainActivityCard));
-      final chain = tester.getRect(find.byType(ChainActivityCard));
-      expect(find.byType(FireplaceStats), findsNothing);
-      expect(drivechain.left, greaterThan(news.right));
-      expect(chain.top, greaterThan(drivechain.bottom));
-    });
+        final news = tester.getRect(find.byKey(const Key('coin_news_topics')));
+        final drivechain = tester.getRect(find.byType(DrivechainActivityCard));
+        final chain = tester.getRect(find.byType(ChainActivityCard));
+        final softForks = tester.getRect(find.byType(SoftForksWidget));
+        expect(find.byType(FireplaceStats), findsNothing);
+        expect(drivechain.left, greaterThan(news.right));
+        expect(chain.top, greaterThan(drivechain.bottom));
+        expect(softForks.top, chain.top);
+        expect(softForks.left, greaterThan(chain.right));
+        expect(softForks.width, closeTo(chain.width, 1));
+      },
+    );
 
     testWidgets('classic keeps the two topic cards and no chain activity', (tester) async {
       await pumpNews(tester, SailThemeStyle.classic);
