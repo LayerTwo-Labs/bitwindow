@@ -436,8 +436,11 @@ class _MarketTable extends StatelessWidget {
         final detail = model.marketDetails[market.marketId];
         final (first, second) = priceLines(sortedOutcomes(detail));
         return [
-          SailTableCell(value: market.title, secondaryValue: marketMetaLine(market, detail)),
-          SailTableCell(value: first, secondaryValue: second.isEmpty ? null : second),
+          SailTableCell(
+            value: market.title,
+            child: _TwoLines(market.title, marketMetaLine(market, detail)),
+          ),
+          SailTableCell(value: first, child: second.isEmpty ? null : _TwoLines(first, second)),
           SailTableCell(value: formatVolume(market.volumeSats), alignment: Alignment.centerRight),
           SailTableCell(
             value: market.marketState.displayName,
@@ -449,6 +452,27 @@ class _MarketTable extends StatelessWidget {
         ];
       },
       rowCount: markets.length,
+    );
+  }
+}
+
+/// A value of a list row with a second line under it.
+class _TwoLines extends StatelessWidget {
+  final String value;
+  final String secondary;
+
+  const _TwoLines(this.value, this.secondary);
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SailText.primary13(value, maxLines: 1),
+        const SizedBox(height: 1),
+        SailText.primary12(secondary, color: SailTheme.of(context).colors.textSecondary, maxLines: 1),
+      ],
     );
   }
 }
