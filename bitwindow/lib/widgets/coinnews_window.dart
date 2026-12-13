@@ -351,7 +351,7 @@ class _FeedRow extends StatelessWidget {
                   ],
                 ),
               ),
-              SailText.secondary12(storyTime(story, _time)),
+              SailText.secondary12(storyMeta(story, topicName: null, date: storyTime(story, _time))),
             ],
           ),
         ),

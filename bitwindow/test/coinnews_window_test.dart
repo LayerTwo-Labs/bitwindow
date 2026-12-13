@@ -339,6 +339,12 @@ void main() {
     expect(tester.getTopLeft(find.text('Agreed.')).dx, tester.getTopLeft(find.text('Same here.')).dx + 24);
   });
 
+  testWidgets('the feed row shows the kind and the NSFW mark of a story', (tester) async {
+    await pumpWindow(tester, [story(subtype: 2, nsfw: true)]);
+
+    expect(find.textContaining('Ask · NSFW · '), findsOneWidget);
+  });
+
   testWidgets('a fee below the story fee or a text longer than the story keeps the comment back', (tester) async {
     await pumpWindow(tester, [story(headline: 'Short', content: '', fee: 1000)], open: _itemId);
     final fee = find.byType(TextField).at(1);
