@@ -483,9 +483,7 @@ func (s *Server) ListCoinNews(ctx context.Context, req *miscv1.ListCoinNewsReque
 			rule = codec.StoryRules{Headline: n.Headline, Body: n.HeadBody}
 		}
 		story.MaxCommentChars = int32(rule.MaxCommentLen())
-		story.Reactions = lo.Map(reactions[n.ItemID], func(r cnstore.Reaction, _ int) *miscv1.Reaction {
-			return &miscv1.Reaction{Emoji: r.Emoji, FeeSats: r.FeeSats}
-		})
+		story.Reactions = localReactionsToProto(reactions[n.ItemID])
 		return story
 	}
 
@@ -566,6 +564,18 @@ func sortedReactions(totals map[string]int64) []*miscv1.Reaction {
 		return cmp.Or(cmp.Compare(b.FeeSats, a.FeeSats), strings.Compare(a.Emoji, b.Emoji))
 	})
 	return out
+}
+
+func localReactionsToProto(in []cnstore.Reaction) []*miscv1.Reaction {
+	return lo.Map(in, func(r cnstore.Reaction, _ int) *miscv1.Reaction {
+		return &miscv1.Reaction{Emoji: r.Emoji, FeeSats: r.FeeSats}
+	})
+}
+
+func remoteReactionsToProto(in []engines.RemoteReaction) []*miscv1.Reaction {
+	return lo.Map(in, func(r engines.RemoteReaction, _ int) *miscv1.Reaction {
+		return &miscv1.Reaction{Emoji: r.Emoji, FeeSats: r.FeeSats}
+	})
 }
 
 // withPendingReactions adds the fees of the mempool reactions to the totals.
@@ -666,20 +676,18 @@ func rankCoinNews(news []rankedStory) {
 func remoteCoinNewsToProto(item engines.RemoteItem, _ int) *miscv1.CoinNews {
 	return &miscv1.CoinNews{
 		MaxCommentChars: int32(codec.StoryRules{Headline: item.Headline, Body: item.Body}.MaxCommentLen()),
-		Reactions: lo.Map(item.Reactions, func(r engines.RemoteReaction, _ int) *miscv1.Reaction {
-			return &miscv1.Reaction{Emoji: r.Emoji, FeeSats: r.FeeSats}
-		}),
-		Topic:      item.TopicHex,
-		Headline:   codec.Line(item.Headline),
-		Content:    codec.Text(item.Body),
-		CreateTime: timestamppb.New(item.BlockTime),
-		ItemId:     item.ItemIDHex,
-		FeeSats:    item.FeeSats,
-		Url:        codec.Text(item.URL),
-		Subtype:    item.Subtype,
-		Nsfw:       item.NSFW,
-		Txid:       item.TxID,
-		Vout:       item.Vout,
+		Reactions:       remoteReactionsToProto(item.Reactions),
+		Topic:           item.TopicHex,
+		Headline:        codec.Line(item.Headline),
+		Content:         codec.Text(item.Body),
+		CreateTime:      timestamppb.New(item.BlockTime),
+		ItemId:          item.ItemIDHex,
+		FeeSats:         item.FeeSats,
+		Url:             codec.Text(item.URL),
+		Subtype:         item.Subtype,
+		Nsfw:            item.NSFW,
+		Txid:            item.TxID,
+		Vout:            item.Vout,
 	}
 }
 
@@ -871,10 +879,28 @@ func (s *Server) ListComments(ctx context.Context, req *miscv1.ListCommentsReque
 	if err != nil {
 		return nil, fmt.Errorf("list comments: %w", err)
 	}
+	reactions, err := cnstore.ListReactions(ctx, s.database)
+	if err != nil {
+		return nil, fmt.Errorf("list comments: %w", err)
+	}
+	pendingReactions, err := opreturns.ListPendingReactions(ctx, s.database)
+	if err != nil {
+		return nil, fmt.Errorf("list comments: %w", err)
+	}
 	remote, indexerErr := s.indexerThread(ctx, root.String())
+	remoteReactions := lo.SliceToMap(remote, func(c engines.RemoteComment) (string, []*miscv1.Reaction) {
+		return c.ItemIDHex, remoteReactionsToProto(c.Reactions)
+	})
 	comments = mergeComments(comments, remote)
+	out := lo.Map(cnstore.WithPending(root, comments, pending), commentToProto)
+	for _, c := range out {
+		c.Reactions = withPendingReactions(
+			mergeReactions(localReactionsToProto(reactions[c.ItemId]), remoteReactions[c.ItemId]),
+			pendingReactions[c.ItemId],
+		)
+	}
 	return &miscv1.ListCommentsResponse{
-		Comments:     lo.Map(cnstore.WithPending(root, comments, pending), commentToProto),
+		Comments:     out,
 		IndexerError: indexerErrorText(indexerErr),
 	}, nil
 }

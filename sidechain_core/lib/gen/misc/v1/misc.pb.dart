@@ -1952,6 +1952,7 @@ class Comment extends $pb.GeneratedMessage {
     $0.Timestamp? createTime,
     $fixnum.Int64? feeSats,
     $core.bool? pending,
+    $core.Iterable<Reaction>? reactions,
   }) {
     final result = Comment._();
     if (itemId != null) result.itemId = itemId;
@@ -1964,6 +1965,7 @@ class Comment extends $pb.GeneratedMessage {
     if (createTime != null) result.createTime = createTime;
     if (feeSats != null) result.feeSats = feeSats;
     if (pending != null) result.pending = pending;
+    if (reactions != null) result.reactions.addAll(reactions);
     return result;
   }
 
@@ -1987,6 +1989,7 @@ class Comment extends $pb.GeneratedMessage {
     ..aOM<$0.Timestamp>(8, _omitFieldNames ? '' : 'createTime', subBuilder: $0.Timestamp.$_createMessage)
     ..aInt64(12, _omitFieldNames ? '' : 'feeSats')
     ..aOB(13, _omitFieldNames ? '' : 'pending')
+    ..pPM<Reaction>(14, _omitFieldNames ? '' : 'reactions', subBuilder: Reaction.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2106,6 +2109,10 @@ class Comment extends $pb.GeneratedMessage {
   $core.bool hasPending() => $_has(9);
   @$pb.TagNumber(13)
   void clearPending() => $_clearField(13);
+
+  /// Reactions to the comment, highest total first.
+  @$pb.TagNumber(14)
+  $pb.PbList<Reaction> get reactions => $_getList(10);
 }
 
 class ListCommentsResponse extends $pb.GeneratedMessage {

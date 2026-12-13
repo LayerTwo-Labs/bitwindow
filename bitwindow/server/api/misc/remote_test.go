@@ -327,6 +327,34 @@ func TestService_ListComments_OfTheIndexer(t *testing.T) {
 	assert.EqualValues(t, 500, resp.Comments[1].FeeSats)
 }
 
+func TestService_ListComments_ReactionsOfTheIndexer(t *testing.T) {
+	t.Parallel()
+	db := database.Test(t)
+	topic, err := opreturns.ValidNewsTopicID("a1a1a1a1")
+	require.NoError(t, err)
+	seedCurrentNews(t, t.Context(), db, topic, "Story", "", 3, time.Now())
+	story, err := cnstore.ItemIDOf(fmt.Sprintf("%064x", 1003), 0)
+	require.NoError(t, err)
+	comment := lo.Must(cnstore.ItemIDOf(fmt.Sprintf("%064x", 1004), 0))
+	remote := remoteThread{comments: []engines.RemoteComment{{
+		ItemIDHex: comment.String(), ParentIDHex: story.String(), Body: "First", FeeSats: 500, BlockTime: time.Now(),
+		Reactions: []engines.RemoteReaction{{Emoji: "🔥", FeeSats: 2000}, {Emoji: "👍", FeeSats: 1000}},
+	}}}
+	reaction := lo.Must(coinnews.EncodeReaction(coinnews.Reaction{Parent: comment, Emoji: "👍"}))
+	require.NoError(t, opreturns.Persist(t.Context(), db, []opreturns.OPReturn{
+		{TxID: fmt.Sprintf("%064x", 1005), Data: reaction, Fee: 1300},
+	}))
+	srv := misc.New(db, nil, nil, fullNodeWallet(t), remote)
+
+	resp, err := srv.ListComments(t.Context(), &miscv1.ListCommentsRequest{ItemId: story.String()})
+	require.NoError(t, err)
+	require.Len(t, resp.Comments, 1)
+	got := lo.Map(resp.Comments[0].Reactions, func(r *miscv1.Reaction, _ int) string {
+		return fmt.Sprintf("%s %d", r.Emoji, r.FeeSats)
+	})
+	assert.Equal(t, []string{"👍 2300", "🔥 2000"}, got)
+}
+
 func TestService_ListComments_FailedIndexer(t *testing.T) {
 	t.Parallel()
 	srv := misc.New(database.Test(t), nil, nil, fullNodeWallet(t), failedIndexer{})

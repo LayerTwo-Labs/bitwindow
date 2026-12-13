@@ -1407,6 +1407,54 @@ func TestService_ListCoinNews(t *testing.T) {
 		})
 		assert.Equal(t, []string{"🔥 1000", "👍 800"}, got)
 	})
+
+	t.Run("list comments adds the reactions of each comment", func(t *testing.T) {
+		t.Parallel()
+
+		database := database.Test(t)
+		ctx := t.Context()
+		topicID := validTopicID()
+		seedCurrentTopic(t, ctx, database, topicID, "Test Topic", 1)
+		seedCurrentNews(t, ctx, database, topicID, "Story", "", 3, time.Now().Add(-time.Hour))
+		story := lo.Must(cnstore.ItemIDOf(fmt.Sprintf("%064x", 1003), 0))
+
+		commentTxID := fmt.Sprintf("%064x", 9200)
+		require.NoError(t, cnstore.Index(ctx, database, cnstore.IndexEnv{
+			Pos:     cnstore.BlockPos{BlockHeight: 201, BlockTime: time.Now(), TxID: commentTxID},
+			TypeTag: coinnews.TypeComment,
+			Msg: &coinnews.Comment{Parent: story, TLVs: []coinnews.TLV{
+				{Tag: coinnews.TLVBody, Value: []byte("A comment")},
+			}},
+		}))
+		comment := lo.Must(cnstore.ItemIDOf(commentTxID, 0))
+
+		confirmedTxID := fmt.Sprintf("%064x", 9201)
+		thumbs := lo.Must(coinnews.EncodeReaction(coinnews.Reaction{Parent: comment, Emoji: "👍"}))
+		height := uint32(202)
+		require.NoError(t, opreturns.Persist(ctx, database, []opreturns.OPReturn{
+			{TxID: confirmedTxID, Data: thumbs, Fee: 500, Height: &height},
+		}))
+		require.NoError(t, cnstore.Index(ctx, database, cnstore.IndexEnv{
+			Pos:     cnstore.BlockPos{BlockHeight: height, BlockTime: time.Now(), TxID: confirmedTxID},
+			TypeTag: coinnews.TypeReaction,
+			Msg:     &coinnews.Reaction{Parent: comment, Emoji: "👍"},
+		}))
+		require.NoError(t, opreturns.Persist(ctx, database, []opreturns.OPReturn{
+			{TxID: fmt.Sprintf("%064x", 9202), Data: thumbs, Fee: 300},
+			{TxID: fmt.Sprintf("%064x", 9203), Data: lo.Must(coinnews.EncodeReaction(coinnews.Reaction{Parent: comment, Emoji: "🔥"})), Fee: 1000},
+			{TxID: fmt.Sprintf("%064x", 9204), Data: lo.Must(coinnews.EncodeReaction(coinnews.Reaction{Parent: story, Emoji: "💯"})), Fee: 700},
+		}))
+
+		cli := miscv1connect.NewMiscServiceClient(apitests.RPC(t, database))
+		resp, err := cli.ListComments(ctx, &miscv1.ListCommentsRequest{ItemId: story.String()})
+		require.NoError(t, err)
+		require.Len(t, resp.Comments, 1)
+		assert.Equal(t, comment.String(), resp.Comments[0].ItemId)
+		got := lo.Map(resp.Comments[0].Reactions, func(r *miscv1.Reaction, _ int) string {
+			return fmt.Sprintf("%s %d", r.Emoji, r.FeeSats)
+		})
+		assert.Equal(t, []string{"🔥 1000", "👍 800"}, got)
+	})
 }
 
 // seedCurrentTopic indexes a topic creation and subscribes to the topic.

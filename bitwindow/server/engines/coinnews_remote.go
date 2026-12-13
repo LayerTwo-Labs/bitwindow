@@ -70,6 +70,8 @@ type RemoteComment struct {
 	ReplyQuote  string
 	BlockTime   time.Time
 	FeeSats     int64
+	// Reactions to the comment, highest total first.
+	Reactions []RemoteReaction
 }
 
 // connectRemote reads a coinnewsd deployment over ConnectRPC.
@@ -189,10 +191,6 @@ func (r *connectRemote) GetItem(ctx context.Context, itemIDHex string) (RemoteIt
 }
 
 func remoteItem(item *coinnewsv1.Item) RemoteItem {
-	reactions := make([]RemoteReaction, len(item.Reactions))
-	for i, r := range item.Reactions {
-		reactions[i] = RemoteReaction{Emoji: r.Emoji, FeeSats: r.FeeSats}
-	}
 	return RemoteItem{
 		ItemIDHex:   item.ItemIdHex,
 		TopicHex:    item.TopicHex,
@@ -206,7 +204,7 @@ func remoteItem(item *coinnewsv1.Item) RemoteItem {
 		FeeSats:     item.FeeSats,
 		TxID:        item.Txid,
 		Vout:        item.Vout,
-		Reactions:   reactions,
+		Reactions:   remoteReactions(item.Reactions),
 	}
 }
 
@@ -232,7 +230,16 @@ func (r *connectRemote) ListThread(ctx context.Context, rootIDHex string) ([]Rem
 			ReplyQuote:  c.ReplyQuote,
 			BlockTime:   c.BlockTime.AsTime(),
 			FeeSats:     c.FeeSats,
+			Reactions:   remoteReactions(c.Reactions),
 		}
 	}
 	return out, nil
+}
+
+func remoteReactions(in []*coinnewsv1.Reaction) []RemoteReaction {
+	out := make([]RemoteReaction, len(in))
+	for i, r := range in {
+		out[i] = RemoteReaction{Emoji: r.Emoji, FeeSats: r.FeeSats}
+	}
+	return out
 }

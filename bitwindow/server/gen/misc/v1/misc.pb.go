@@ -1627,7 +1627,9 @@ type Comment struct {
 	// Fee of the comment's transaction. 0 when unknown.
 	FeeSats int64 `protobuf:"varint,12,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
 	// True while the comment's transaction has no block.
-	Pending       bool `protobuf:"varint,13,opt,name=pending,proto3" json:"pending,omitempty"`
+	Pending bool `protobuf:"varint,13,opt,name=pending,proto3" json:"pending,omitempty"`
+	// Reactions to the comment, highest total first.
+	Reactions     []*Reaction `protobuf:"bytes,14,rep,name=reactions,proto3" json:"reactions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1730,6 +1732,13 @@ func (x *Comment) GetPending() bool {
 		return x.Pending
 	}
 	return false
+}
+
+func (x *Comment) GetReactions() []*Reaction {
+	if x != nil {
+		return x.Reactions
+	}
+	return nil
 }
 
 type ListCommentsResponse struct {
@@ -2279,7 +2288,7 @@ const file_misc_v1_misc_proto_rawDesc = "" +
 	"\x11ReactNewsResponse\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\".\n" +
 	"\x13ListCommentsRequest\x12\x17\n" +
-	"\aitem_id\x18\x01 \x01(\tR\x06itemId\"\xd1\x02\n" +
+	"\aitem_id\x18\x01 \x01(\tR\x06itemId\"\x82\x03\n" +
 	"\aComment\x12\x17\n" +
 	"\aitem_id\x18\x01 \x01(\tR\x06itemId\x12\x1b\n" +
 	"\tparent_id\x18\x02 \x01(\tR\bparentId\x12\x16\n" +
@@ -2292,7 +2301,8 @@ const file_misc_v1_misc_proto_rawDesc = "" +
 	"\vcreate_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12\x19\n" +
 	"\bfee_sats\x18\f \x01(\x03R\afeeSats\x12\x18\n" +
-	"\apending\x18\r \x01(\bR\apendingJ\x04\b\t\x10\n" +
+	"\apending\x18\r \x01(\bR\apending\x12/\n" +
+	"\treactions\x18\x0e \x03(\v2\x11.misc.v1.ReactionR\treactionsJ\x04\b\t\x10\n" +
 	"J\x04\b\n" +
 	"\x10\vJ\x04\b\v\x10\fR\aupvotesR\tdownvotesR\x05score\"i\n" +
 	"\x14ListCommentsResponse\x12,\n" +
@@ -2424,44 +2434,45 @@ var file_misc_v1_misc_proto_depIdxs = []int32{
 	16, // 9: misc.v1.CoinNews.reactions:type_name -> misc.v1.Reaction
 	15, // 10: misc.v1.ListCoinNewsResponse.coin_news:type_name -> misc.v1.CoinNews
 	31, // 11: misc.v1.Comment.create_time:type_name -> google.protobuf.Timestamp
-	23, // 12: misc.v1.ListCommentsResponse.comments:type_name -> misc.v1.Comment
-	31, // 13: misc.v1.FileTimestamp.created_at:type_name -> google.protobuf.Timestamp
-	31, // 14: misc.v1.FileTimestamp.confirmed_at:type_name -> google.protobuf.Timestamp
-	27, // 15: misc.v1.ListTimestampsResponse.timestamps:type_name -> misc.v1.FileTimestamp
-	27, // 16: misc.v1.VerifyTimestampResponse.timestamp:type_name -> misc.v1.FileTimestamp
-	2,  // 17: misc.v1.MiscService.ListOPReturn:input_type -> misc.v1.ListOPReturnRequest
-	5,  // 18: misc.v1.MiscService.BroadcastNews:input_type -> misc.v1.BroadcastNewsRequest
-	7,  // 19: misc.v1.MiscService.CreateTopic:input_type -> misc.v1.CreateTopicRequest
-	32, // 20: misc.v1.MiscService.ListTopics:input_type -> google.protobuf.Empty
-	32, // 21: misc.v1.MiscService.ListChainTopics:input_type -> google.protobuf.Empty
-	11, // 22: misc.v1.MiscService.SetTopicSubscribed:input_type -> misc.v1.SetTopicSubscribedRequest
-	14, // 23: misc.v1.MiscService.ListCoinNews:input_type -> misc.v1.ListCoinNewsRequest
-	18, // 24: misc.v1.MiscService.CommentNews:input_type -> misc.v1.CommentNewsRequest
-	22, // 25: misc.v1.MiscService.ListComments:input_type -> misc.v1.ListCommentsRequest
-	20, // 26: misc.v1.MiscService.ReactNews:input_type -> misc.v1.ReactNewsRequest
-	12, // 27: misc.v1.MiscService.EstimateNewsFee:input_type -> misc.v1.EstimateNewsFeeRequest
-	25, // 28: misc.v1.MiscService.TimestampFile:input_type -> misc.v1.TimestampFileRequest
-	32, // 29: misc.v1.MiscService.ListTimestamps:input_type -> google.protobuf.Empty
-	29, // 30: misc.v1.MiscService.VerifyTimestamp:input_type -> misc.v1.VerifyTimestampRequest
-	3,  // 31: misc.v1.MiscService.ListOPReturn:output_type -> misc.v1.ListOPReturnResponse
-	6,  // 32: misc.v1.MiscService.BroadcastNews:output_type -> misc.v1.BroadcastNewsResponse
-	8,  // 33: misc.v1.MiscService.CreateTopic:output_type -> misc.v1.CreateTopicResponse
-	10, // 34: misc.v1.MiscService.ListTopics:output_type -> misc.v1.ListTopicsResponse
-	10, // 35: misc.v1.MiscService.ListChainTopics:output_type -> misc.v1.ListTopicsResponse
-	32, // 36: misc.v1.MiscService.SetTopicSubscribed:output_type -> google.protobuf.Empty
-	17, // 37: misc.v1.MiscService.ListCoinNews:output_type -> misc.v1.ListCoinNewsResponse
-	19, // 38: misc.v1.MiscService.CommentNews:output_type -> misc.v1.CommentNewsResponse
-	24, // 39: misc.v1.MiscService.ListComments:output_type -> misc.v1.ListCommentsResponse
-	21, // 40: misc.v1.MiscService.ReactNews:output_type -> misc.v1.ReactNewsResponse
-	13, // 41: misc.v1.MiscService.EstimateNewsFee:output_type -> misc.v1.EstimateNewsFeeResponse
-	26, // 42: misc.v1.MiscService.TimestampFile:output_type -> misc.v1.TimestampFileResponse
-	28, // 43: misc.v1.MiscService.ListTimestamps:output_type -> misc.v1.ListTimestampsResponse
-	30, // 44: misc.v1.MiscService.VerifyTimestamp:output_type -> misc.v1.VerifyTimestampResponse
-	31, // [31:45] is the sub-list for method output_type
-	17, // [17:31] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	16, // 12: misc.v1.Comment.reactions:type_name -> misc.v1.Reaction
+	23, // 13: misc.v1.ListCommentsResponse.comments:type_name -> misc.v1.Comment
+	31, // 14: misc.v1.FileTimestamp.created_at:type_name -> google.protobuf.Timestamp
+	31, // 15: misc.v1.FileTimestamp.confirmed_at:type_name -> google.protobuf.Timestamp
+	27, // 16: misc.v1.ListTimestampsResponse.timestamps:type_name -> misc.v1.FileTimestamp
+	27, // 17: misc.v1.VerifyTimestampResponse.timestamp:type_name -> misc.v1.FileTimestamp
+	2,  // 18: misc.v1.MiscService.ListOPReturn:input_type -> misc.v1.ListOPReturnRequest
+	5,  // 19: misc.v1.MiscService.BroadcastNews:input_type -> misc.v1.BroadcastNewsRequest
+	7,  // 20: misc.v1.MiscService.CreateTopic:input_type -> misc.v1.CreateTopicRequest
+	32, // 21: misc.v1.MiscService.ListTopics:input_type -> google.protobuf.Empty
+	32, // 22: misc.v1.MiscService.ListChainTopics:input_type -> google.protobuf.Empty
+	11, // 23: misc.v1.MiscService.SetTopicSubscribed:input_type -> misc.v1.SetTopicSubscribedRequest
+	14, // 24: misc.v1.MiscService.ListCoinNews:input_type -> misc.v1.ListCoinNewsRequest
+	18, // 25: misc.v1.MiscService.CommentNews:input_type -> misc.v1.CommentNewsRequest
+	22, // 26: misc.v1.MiscService.ListComments:input_type -> misc.v1.ListCommentsRequest
+	20, // 27: misc.v1.MiscService.ReactNews:input_type -> misc.v1.ReactNewsRequest
+	12, // 28: misc.v1.MiscService.EstimateNewsFee:input_type -> misc.v1.EstimateNewsFeeRequest
+	25, // 29: misc.v1.MiscService.TimestampFile:input_type -> misc.v1.TimestampFileRequest
+	32, // 30: misc.v1.MiscService.ListTimestamps:input_type -> google.protobuf.Empty
+	29, // 31: misc.v1.MiscService.VerifyTimestamp:input_type -> misc.v1.VerifyTimestampRequest
+	3,  // 32: misc.v1.MiscService.ListOPReturn:output_type -> misc.v1.ListOPReturnResponse
+	6,  // 33: misc.v1.MiscService.BroadcastNews:output_type -> misc.v1.BroadcastNewsResponse
+	8,  // 34: misc.v1.MiscService.CreateTopic:output_type -> misc.v1.CreateTopicResponse
+	10, // 35: misc.v1.MiscService.ListTopics:output_type -> misc.v1.ListTopicsResponse
+	10, // 36: misc.v1.MiscService.ListChainTopics:output_type -> misc.v1.ListTopicsResponse
+	32, // 37: misc.v1.MiscService.SetTopicSubscribed:output_type -> google.protobuf.Empty
+	17, // 38: misc.v1.MiscService.ListCoinNews:output_type -> misc.v1.ListCoinNewsResponse
+	19, // 39: misc.v1.MiscService.CommentNews:output_type -> misc.v1.CommentNewsResponse
+	24, // 40: misc.v1.MiscService.ListComments:output_type -> misc.v1.ListCommentsResponse
+	21, // 41: misc.v1.MiscService.ReactNews:output_type -> misc.v1.ReactNewsResponse
+	13, // 42: misc.v1.MiscService.EstimateNewsFee:output_type -> misc.v1.EstimateNewsFeeResponse
+	26, // 43: misc.v1.MiscService.TimestampFile:output_type -> misc.v1.TimestampFileResponse
+	28, // 44: misc.v1.MiscService.ListTimestamps:output_type -> misc.v1.ListTimestampsResponse
+	30, // 45: misc.v1.MiscService.VerifyTimestamp:output_type -> misc.v1.VerifyTimestampResponse
+	32, // [32:46] is the sub-list for method output_type
+	18, // [18:32] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_misc_v1_misc_proto_init() }
