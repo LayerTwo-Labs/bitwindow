@@ -792,9 +792,13 @@ func (h *Handler) GetSidechainBalance(ctx context.Context, req *pb.GetSidechainB
 	pendingSats += depositSats
 
 	if h.orch.WalletSvc != nil {
+		loaded, err := h.orch.LoadedSidechainWallet(cfg)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		}
 		if err := h.orch.WalletSvc.SyncBalance(
 			req.Sidechain,
-			h.orch.WalletSvc.ActiveWalletID(),
+			loaded,
 			uint64(confirmedSats),
 			uint64(pendingSats),
 			displayName,

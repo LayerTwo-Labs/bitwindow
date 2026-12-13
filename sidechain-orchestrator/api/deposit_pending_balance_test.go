@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -283,4 +285,31 @@ func TestSidechainBalanceIgnoresADepositToAForeignAddress(t *testing.T) {
 	confirmed, pending := thunderBalance(t, handler)
 	assert.Zero(t, confirmed)
 	assert.Zero(t, pending)
+}
+
+// A watch-only wallet has no sidechain wallet, so the sidechain balance stays
+// the one of the starter wallet, and a backup counts it one time.
+func TestSidechainBalanceSnapshotBelongsToTheSidechainWallet(t *testing.T) {
+	config.SetHomeDir(t.TempDir())
+	t.Cleanup(func() { config.SetHomeDir("") })
+	state := &depositNodeState{balanceSats: 5000, coins: "[]"}
+	handler, svc := newDepositTestHandler(t, state)
+	starter := svc.ActiveWalletID()
+	dc, ok := config.DirConfigByName("thunder")
+	require.True(t, ok)
+	dir := dc.DatadirNetwork(config.NetworkECash, "")
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".wallet"), []byte(starter+"\n"), 0o600))
+
+	thunderBalance(t, handler)
+	require.NoError(t, svc.CreateWatchOnlyWallet("watch", "wpkh(tpubD6NzVbkrYhZ4XgiXtGrdW5XDAPFCL9h7we1vwNCpn8tGbBcgfVYjXyhWo4E1xkh56hjod1RhGjxbaTLV3X4FyWuejifB9jusQ46QzG87VKp/0/*)", ""))
+	require.NotEqual(t, starter, svc.ActiveWalletID())
+	thunderBalance(t, handler)
+
+	require.NoError(t, svc.DeleteAllWallets(nil, nil))
+	backups, err := svc.ListWalletBackups()
+	require.NoError(t, err)
+	require.Len(t, backups, 1)
+	require.Len(t, backups[0].LatestKnownBalance, 1)
+	assert.Equal(t, uint64(5000), backups[0].LatestKnownBalance[0].ConfirmedSats)
 }
