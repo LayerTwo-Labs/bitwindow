@@ -106,7 +106,7 @@ func DecodeTransaction(input string, net *chaincfg.Params) (*DecodedTransaction,
 		return &DecodedTransaction{Form: DecodedFormTxid, TxID: strings.ToLower(input)}, nil
 	}
 
-	if packet, err := parsePSBT(input); err == nil {
+	if packet, err := ParsePsbt(input); err == nil {
 		return decodePSBT(packet, net)
 	}
 
@@ -162,17 +162,6 @@ func DecodeStoredTransaction(tx *WalletTx, net *chaincfg.Params) (*RawTransactio
 		})
 	}
 	return raw, nil
-}
-
-func parsePSBT(input string) (*psbt.Packet, error) {
-	if p, err := psbt.NewFromRawBytes(strings.NewReader(input), true); err == nil {
-		return p, nil
-	}
-	raw, err := base64.StdEncoding.DecodeString(input)
-	if err != nil {
-		return nil, err
-	}
-	return psbt.NewFromRawBytes(bytes.NewReader(raw), false)
 }
 
 func decodeMsgTx(tx *wire.MsgTx, net *chaincfg.Params) *DecodedTransaction {

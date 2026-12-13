@@ -2,7 +2,6 @@ package wallet
 
 import (
 	"bytes"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"sort"
@@ -238,21 +237,9 @@ type MultisigPsbtValidation struct {
 	SignedKeys []int
 }
 
-func decodePsbt(psbtBase64 string) (*psbt.Packet, error) {
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(psbtBase64))
-	if err != nil {
-		return nil, fmt.Errorf("decode base64 psbt: %w", err)
-	}
-	packet, err := psbt.NewFromRawBytes(strings.NewReader(string(raw)), false)
-	if err != nil {
-		return nil, fmt.Errorf("parse psbt: %w", err)
-	}
-	return packet, nil
-}
-
 // PsbtOutpoints returns the coins that a base64 PSBT spends, in input order.
 func PsbtOutpoints(psbtBase64 string) ([]wire.OutPoint, error) {
-	packet, err := decodePsbt(psbtBase64)
+	packet, err := ParsePsbt(psbtBase64)
 	if err != nil {
 		return nil, err
 	}
@@ -273,7 +260,7 @@ func PsbtOutpoints(psbtBase64 string) ([]wire.OutPoint, error) {
 // at least requiredSigs partial signatures; Finalizable means the btcsuite
 // finalizer can produce a complete transaction.
 func ValidateMultisigPsbt(psbtBase64 string, requiredSigs int, group *MultisigLoungeGroup) (MultisigPsbtValidation, error) {
-	packet, err := decodePsbt(psbtBase64)
+	packet, err := ParsePsbt(psbtBase64)
 	if err != nil {
 		return MultisigPsbtValidation{}, err
 	}
@@ -521,13 +508,9 @@ type MultisigSigningStatus struct {
 // a partial signer must stay eligible to sign its remaining inputs. Cosigners
 // sharing a master fingerprint are still told apart by their derivation path.
 func MultisigPsbtSigningStatus(psbtBase64 string, cosigners []MultisigCosigner) (MultisigSigningStatus, error) {
-	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(psbtBase64))
+	packet, err := ParsePsbt(psbtBase64)
 	if err != nil {
-		return MultisigSigningStatus{}, fmt.Errorf("decode base64 psbt: %w", err)
-	}
-	packet, err := psbt.NewFromRawBytes(strings.NewReader(string(raw)), false)
-	if err != nil {
-		return MultisigSigningStatus{}, fmt.Errorf("parse psbt: %w", err)
+		return MultisigSigningStatus{}, err
 	}
 
 	// Taproot script-path multisig carries its signatures in a different field set.

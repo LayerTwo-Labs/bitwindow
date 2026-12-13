@@ -1699,7 +1699,7 @@ func (p *ElectrumBackend) psbtInputsFromPacket(packet *psbt.Packet, scan *electr
 }
 
 func decodePSBTBase64(b64 string) (*psbt.Packet, error) {
-	packet, err := psbt.NewFromRawBytes(strings.NewReader(b64), true)
+	packet, err := ParsePsbt(b64)
 	if err != nil {
 		return nil, fmt.Errorf("decode psbt: %w", err)
 	}

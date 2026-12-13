@@ -28,7 +28,7 @@ func MultisigTxSigners(txHex, describedPsbt string, group MultisigLoungeGroup) (
 	if err := tx.Deserialize(bytes.NewReader(raw)); err != nil {
 		return nil, fmt.Errorf("parse tx: %w", err)
 	}
-	described, err := decodePsbt(describedPsbt)
+	described, err := ParsePsbt(describedPsbt)
 	if err != nil {
 		return nil, err
 	}

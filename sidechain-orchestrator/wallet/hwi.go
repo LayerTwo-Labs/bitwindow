@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/btcsuite/btcd/btcutil/psbt"
 	"github.com/btcsuite/btcd/chaincfg"
@@ -124,7 +123,7 @@ func (r *HWIRunner) GetXpub(ctx context.Context, sel HardwareSelector, path stri
 
 // SignPSBT sends a base64 PSBT to the device and returns the signed PSBT.
 func (r *HWIRunner) SignPSBT(ctx context.Context, sel HardwareSelector, psbtBase64 string) (string, error) {
-	packet, err := psbt.NewFromRawBytes(strings.NewReader(psbtBase64), true)
+	packet, err := ParsePsbt(psbtBase64)
 	if err != nil {
 		return "", fmt.Errorf("read psbt for the device: %w", err)
 	}
@@ -160,7 +159,7 @@ func (r *HWIRunner) SignPSBT(ctx context.Context, sel HardwareSelector, psbtBase
 // transaction. The broadcast is the next step that reads a signature, so a
 // device fault reaches the user as a broadcast failure and names no device.
 func checkDeviceSignatures(psbtBase64 string) error {
-	packet, err := psbt.NewFromRawBytes(strings.NewReader(psbtBase64), true)
+	packet, err := ParsePsbt(psbtBase64)
 	if err != nil {
 		return fmt.Errorf("read the psbt the device signed: %w", err)
 	}

@@ -6,9 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 
-	"github.com/btcsuite/btcd/btcutil/psbt"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 )
 
 func readPSBTFile(path string) (string, error) {
@@ -16,12 +15,11 @@ func readPSBTFile(path string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("read the PSBT file: %w", err)
 	}
-	var packet *psbt.Packet
+	text := string(raw)
 	if bytes.HasPrefix(raw, []byte{'p', 's', 'b', 't', 0xff}) {
-		packet, err = psbt.NewFromRawBytes(bytes.NewReader(raw), false)
-	} else {
-		packet, err = psbt.NewFromRawBytes(strings.NewReader(strings.TrimSpace(string(raw))), true)
+		text = base64.StdEncoding.EncodeToString(raw)
 	}
+	packet, err := wallet.ParsePsbt(text)
 	if err != nil {
 		return "", fmt.Errorf("read the PSBT data: %w", err)
 	}
