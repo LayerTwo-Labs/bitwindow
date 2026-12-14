@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:logger/logger.dart';
+import 'package:sidechain_core/env.dart';
 import 'package:sidechain_core/providers/network_scoped.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter/foundation.dart';
@@ -7,6 +9,7 @@ import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/gen/bitwindowd/v1/bitwindowd.pb.dart';
 import 'package:sidechain_core/providers/wallet_reader_provider.dart';
 import 'package:sidechain_core/rpcs/bitwindow_api.dart';
+import 'package:sidechain_core/rpcs/stream_supervisor.dart';
 
 /// The label of each address in [entries]. The first entry with a label wins.
 Map<String, String> labelsByAddress(Iterable<AddressBookEntry> entries) {
@@ -42,11 +45,26 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
   /// The receive entries belong to this wallet.
   String? _walletId;
 
+  StreamSupervisor<WatchAddressBookResponse>? _watch;
+
+  /// Counts the stream frames. A read that a frame overtook can be older than the frame, so it reads again.
+  int _frames = 0;
+
   AddressBookProvider() {
     _walletId = _walletReader.activeWalletId;
     bitwindowd.addListener(fetch);
     _walletReader.addListener(_onWalletChanged);
     fetch();
+    if (!Environment.isInTest) {
+      _watch = StreamSupervisor<WatchAddressBookResponse>(
+        // A recreated connection replaces bitwindowd.bitwindowd, so resolve it per call.
+        subscribe: () => bitwindowd.bitwindowd.watchAddressBook(),
+        onEvent: applyWatchFrame,
+        onTransportDeath: () {},
+        logger: GetIt.I.get<Logger>(),
+        tag: 'AddressBookProvider',
+      )..start();
+    }
   }
 
   void _onWalletChanged() {
@@ -56,6 +74,16 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
     _walletId = _walletReader.activeWalletId;
     clear();
     unawaited(fetch());
+  }
+
+  /// Applies one WatchAddressBook frame. Another window can change the entries.
+  @visibleForTesting
+  void applyWatchFrame(WatchAddressBookResponse frame) {
+    if (frame.heartbeat) {
+      return;
+    }
+    _frames++;
+    _apply(frame.walletId, frame.entries);
   }
 
   /// Reads the entries. The future ends after a read that started after this call.
@@ -80,8 +108,14 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
 
   Future<void> _read() async {
     final walletId = _walletId;
+    final frames = _frames;
     try {
-      _apply(walletId, await bitwindowd.bitwindowd.listAddressBook());
+      final entries = await bitwindowd.bitwindowd.listAddressBook();
+      if (frames != _frames) {
+        _readAgain = true;
+        return;
+      }
+      _apply(walletId, entries);
     } catch (e) {
       if (walletId == _walletId && e.toString() != error) {
         error = e.toString();
@@ -139,6 +173,7 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
 
   @override
   void dispose() {
+    unawaited(_watch?.dispose());
     bitwindowd.removeListener(fetch);
     _walletReader.removeListener(_onWalletChanged);
     super.dispose();

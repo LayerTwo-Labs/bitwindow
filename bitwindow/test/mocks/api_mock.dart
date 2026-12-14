@@ -102,6 +102,9 @@ class MockBitwindowdAPI implements BitwindowAPI {
   }
 
   @override
+  Stream<WatchAddressBookResponse> watchAddressBook() => const Stream.empty();
+
+  @override
   Future<void> createAddressBookEntry(String label, String address, Direction direction) {
     return Future.value();
   }

@@ -74,6 +74,50 @@ void main() {
 
   List<String> labels(AddressBookProvider provider) => provider.receiveEntries.map((e) => e.label).toList();
 
+  test('a label that another window saves shows from the stream', () async {
+    final provider = AddressBookProvider();
+    addTearDown(provider.dispose);
+    await settle();
+    expect(labels(provider), isEmpty);
+
+    provider.applyWatchFrame(WatchAddressBookResponse(walletId: 'wallet-a', entries: [_entry('Rent')]));
+
+    expect(labels(provider), ['Rent']);
+  });
+
+  test('a stream frame of another wallet does not show', () async {
+    final provider = AddressBookProvider();
+    addTearDown(provider.dispose);
+    await settle();
+
+    provider.applyWatchFrame(
+      WatchAddressBookResponse(
+        walletId: 'wallet-b',
+        entries: [_entry('Rent', walletId: 'wallet-b')],
+      ),
+    );
+    provider.applyWatchFrame(WatchAddressBookResponse(heartbeat: true));
+
+    expect(labels(provider), isEmpty);
+  });
+
+  test('a read that a stream frame overtook does not undo the frame', () async {
+    rpc.book.hold = Completer<void>();
+    final provider = AddressBookProvider();
+    addTearDown(provider.dispose);
+    await settle();
+
+    rpc.book.stored = [_entry('Rent')];
+    provider.applyWatchFrame(WatchAddressBookResponse(walletId: 'wallet-a', entries: [_entry('Rent')]));
+    final hold = rpc.book.hold!;
+    rpc.book.hold = null;
+    hold.complete();
+    await settle();
+    await settle();
+
+    expect(labels(provider), ['Rent']);
+  });
+
   test('a save during a read ends after a read that holds the new label', () async {
     rpc.book.hold = Completer<void>();
     final provider = AddressBookProvider();
@@ -81,6 +125,23 @@ void main() {
 
     final saved = provider.createEntry('Rent', _address, Direction.DIRECTION_RECEIVE);
     await settle();
+    final hold = rpc.book.hold!;
+    rpc.book.hold = null;
+    hold.complete();
+    await saved;
+
+    expect(labels(provider), ['Rent']);
+  });
+
+  test('a save ends with the new label when an old stream frame overtakes its read', () async {
+    final provider = AddressBookProvider();
+    addTearDown(provider.dispose);
+    await settle();
+
+    rpc.book.hold = Completer<void>();
+    final saved = provider.createEntry('Rent', _address, Direction.DIRECTION_RECEIVE);
+    await settle();
+    provider.applyWatchFrame(WatchAddressBookResponse(walletId: 'wallet-a'));
     final hold = rpc.book.hold!;
     rpc.book.hold = null;
     hold.complete();

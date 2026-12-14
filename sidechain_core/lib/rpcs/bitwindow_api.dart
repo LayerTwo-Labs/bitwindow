@@ -406,6 +406,9 @@ abstract class BitwindowAPI {
 
   // Address book methods here
   Future<List<AddressBookEntry>> listAddressBook();
+
+  /// Sends the entries of the active wallet, then the entries again on each change.
+  Stream<WatchAddressBookResponse> watchAddressBook();
   Future<void> createAddressBookEntry(String label, String address, Direction direction);
   Future<void> updateAddressBookEntry(Int64 id, String label);
   Future<void> deleteAddressBookEntry(Int64 id);
@@ -497,6 +500,9 @@ class _BitwindowAPILive implements BitwindowAPI {
     final response = await _client.listAddressBook(Empty());
     return response.entries;
   }
+
+  @override
+  Stream<WatchAddressBookResponse> watchAddressBook() => _client.watchAddressBook(Empty());
 
   @override
   Future<void> createAddressBookEntry(String label, String address, Direction direction) async {
