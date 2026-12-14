@@ -9,6 +9,7 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/multisig/v1/multisig.pb.dart' as multisigpb;
 import 'package:sidechain_core/gen/multisiglounge/v1/multisiglounge.pb.dart' as mlpb;
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart' as tspb;
 
 import 'mocks/api_mock.dart';
 
@@ -321,5 +322,47 @@ void main() {
       expect(api.rows['D1']!.status, multisigpb.TxStatus.TX_STATUS_NEEDS_SIGNATURES);
       expect(api.row(_sentTxid), isNotNull, reason: 'the replaced tx shows as its own voided row');
     });
+  });
+
+  test('a spend to two addresses keeps each payee, and an old row gets them', () async {
+    lounge.history = [
+      _history(_sentTxid, confirmations: 1, status: 'broadcasted')
+        ..destination = 'payee-a'
+        ..payees.addAll([
+          mlpb.MultisigHistoryPayee(address: 'payee-a', amountSats: Int64(10000000)),
+          mlpb.MultisigHistoryPayee(address: 'payee-b', amountSats: Int64(40000000)),
+        ]),
+    ];
+
+    await MultisigStorage.restoreTransactionHistory(_group);
+    List<(String, int)> payees() => [for (final p in api.row(_sentTxid)!.payees) (p.address, p.amountSats.toInt())];
+    expect(payees(), [('payee-a', 10000000), ('payee-b', 40000000)]);
+
+    api.row(_sentTxid)!.payees.clear();
+    await MultisigStorage.restoreTransactionHistory(_group);
+    expect(payees(), [('payee-a', 10000000), ('payee-b', 40000000)]);
+
+    final row = (await TransactionStorage.loadTransactions()).single;
+    expect(row.payees.map((p) => p.amountSats).reduce((a, b) => a + b), (row.amount * 100000000).round());
+  });
+
+  test('a stored tx reads its times as local time', () async {
+    final at = DateTime.utc(2026, 12, 14, 12, 18);
+    api.rows['t1'] = multisigpb.MultisigTransaction(
+      id: 't1',
+      groupId: 'g1',
+      created: tspb.Timestamp.fromDateTime(at),
+      broadcastTime: tspb.Timestamp.fromDateTime(at),
+      keyPsbts: [
+        multisigpb.KeyPSBTStatus(keyId: 'xpub-g1-a', isSigned: true, signedAt: tspb.Timestamp.fromDateTime(at)),
+      ],
+    );
+
+    final tx = (await TransactionStorage.loadTransactions()).single;
+
+    for (final time in [tx.created, tx.broadcastTime!, tx.keyPSBTs.single.signedAt!]) {
+      expect(time.isUtc, isFalse);
+      expect(time, at.toLocal());
+    }
   });
 }

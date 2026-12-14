@@ -681,6 +681,7 @@ class TransactionStorage {
           )
           .toList(),
       confirmations: pb.confirmations,
+      payees: [for (final p in pb.payees) TxPayee(address: p.address, amountSats: p.amountSats.toInt())],
       requiredSignatures: pb.requiredSignatures,
     );
   }
@@ -724,6 +725,7 @@ class TransactionStorage {
           )
           .toList(),
       confirmations: tx.confirmations,
+      payees: [for (final p in tx.payees) multisigpb.TxPayee(address: p.address, amountSats: Int64(p.amountSats))],
       requiredSignatures: tx.requiredSignatures,
     );
   }
@@ -1014,14 +1016,17 @@ class MultisigStorage {
         }
         final status = _historyStatus(tx);
         final restoredFee = fee ?? existingTx.fee;
+        final payees = _payees(tx);
         if (existingTx.status != status ||
             existingTx.confirmations != tx.confirmations ||
-            existingTx.fee != restoredFee) {
+            existingTx.fee != restoredFee ||
+            !listEquals(existingTx.payees, payees)) {
           changed.add(
             existingTx.copyWith(
               status: status,
               confirmations: tx.confirmations,
               fee: restoredFee,
+              payees: payees,
             ),
           );
         }
@@ -1050,6 +1055,10 @@ class MultisigStorage {
   }
 
   static String _outpoint(String txid, int vout) => '$txid:$vout';
+
+  static List<TxPayee> _payees(mlpb.MultisigHistoryTx tx) => [
+    for (final p in tx.payees) TxPayee(address: p.address, amountSats: p.amountSats.toInt()),
+  ];
 
   /// The unsent draft that [tx] is: the same coins, payee and amount. A cosigner signed and sent it.
   static MultisigTransaction? _draftOf(
@@ -1089,6 +1098,7 @@ class MultisigStorage {
       fee: fee,
       finalHex: tx.finalHex.isEmpty ? null : tx.finalHex,
       broadcastTime: time,
+      payees: _payees(tx),
       keyPSBTs: [
         for (final k in draft.keyPSBTs)
           KeyPSBTStatus(
@@ -1159,6 +1169,7 @@ class MultisigStorage {
       broadcastTime: time,
       finalHex: tx.finalHex.isEmpty ? null : tx.finalHex,
       txid: tx.txid,
+      payees: _payees(tx),
       requiredSignatures: group.m,
     );
   }

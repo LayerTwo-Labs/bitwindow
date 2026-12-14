@@ -6,6 +6,7 @@ import 'package:path/path.dart' as path;
 import 'package:bitwindow/widgets/create_multisig_modal.dart';
 import 'package:bitwindow/models/multisig_group.dart';
 import 'package:bitwindow/models/multisig_transaction.dart';
+import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart' show middleEllipsis;
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/multisig_provider.dart';
 import 'package:bitwindow/widgets/combine_broadcast_modal.dart';
@@ -36,6 +37,21 @@ class TransactionRow {
     required this.hasWalletKeys,
     required this.walletHasSigned,
   });
+}
+
+/// The detail lines that name where [tx] pays: one Pays line per payee of a
+/// spend to many addresses, else one Destination line.
+List<(String, String)> recipientLines(MultisigTransaction tx) {
+  if (tx.payees.length < 2) {
+    return [('Destination:', tx.destination)];
+  }
+  return [
+    for (final p in tx.payees)
+      (
+        'Pays ${middleEllipsis(p.address, keep: 8)}',
+        '${satoshiToBTC(p.amountSats).toStringAsFixed(8)} ${activeTicker.symbol}',
+      ),
+  ];
 }
 
 class MultisigLoungeTab extends StatefulWidget {
@@ -1282,7 +1298,7 @@ class MultisigLoungeViewModel extends BaseViewModel {
                   label: 'Fee:',
                   value: '${transaction.fee.toStringAsFixed(8)} ${activeTicker.symbol}',
                 ),
-                DetailRow(label: 'Destination:', value: transaction.destination),
+                for (final (label, value) in recipientLines(transaction)) DetailRow(label: label, value: value),
                 DetailRow(
                   label: 'Created:',
                   value: _formatDateTime(transaction.created),
@@ -1902,7 +1918,7 @@ class _MultisigPanel extends StatelessWidget {
                 value: '${tx.amount.toStringAsFixed(8)} ${activeTicker.symbol}',
               ),
               SailDetailLine(wrap: true, label: 'Fee:', value: '${tx.fee.toStringAsFixed(8)} ${activeTicker.symbol}'),
-              SailDetailLine(wrap: true, label: 'Destination:', value: tx.destination),
+              for (final (label, value) in recipientLines(tx)) SailDetailLine(wrap: true, label: label, value: value),
               SailDetailLine(wrap: true, label: 'Created:', value: viewModel._formatDateTime(tx.created)),
               if (tx.txid != null) SailStackedDetail(monospace: false, label: 'Transaction ID:', value: tx.txid!),
               if (tx.confirmations > 0)

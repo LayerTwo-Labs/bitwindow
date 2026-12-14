@@ -164,6 +164,7 @@ const MultisigHistoryTx$json = {
     {'1': 'inputs', '3': 10, '4': 3, '5': 11, '6': '.multisiglounge.v1.MultisigHistoryInput', '10': 'inputs'},
     {'1': 'fee_sats', '3': 11, '4': 1, '5': 3, '9': 0, '10': 'feeSats', '17': true},
     {'1': 'signer_key_indices', '3': 12, '4': 3, '5': 13, '10': 'signerKeyIndices'},
+    {'1': 'payees', '3': 13, '4': 3, '5': 11, '6': '.multisiglounge.v1.MultisigHistoryPayee', '10': 'payees'},
   ],
   '8': [
     {'1': '_fee_sats'},
@@ -182,7 +183,22 @@ final $typed_data.Uint8List multisigHistoryTxDescriptor =
         'CWZpbmFsX2hleBgJIAEoCVIIZmluYWxIZXgSPwoGaW5wdXRzGAogAygLMicubXVsdGlzaWdsb3'
         'VuZ2UudjEuTXVsdGlzaWdIaXN0b3J5SW5wdXRSBmlucHV0cxIeCghmZWVfc2F0cxgLIAEoA0gA'
         'UgdmZWVTYXRziAEBEiwKEnNpZ25lcl9rZXlfaW5kaWNlcxgMIAMoDVIQc2lnbmVyS2V5SW5kaW'
-        'Nlc0ILCglfZmVlX3NhdHNKBAgGEAc=');
+        'NlcxI/CgZwYXllZXMYDSADKAsyJy5tdWx0aXNpZ2xvdW5nZS52MS5NdWx0aXNpZ0hpc3RvcnlQ'
+        'YXllZVIGcGF5ZWVzQgsKCV9mZWVfc2F0c0oECAYQBw==');
+
+@$core.Deprecated('Use multisigHistoryPayeeDescriptor instead')
+const MultisigHistoryPayee$json = {
+  '1': 'MultisigHistoryPayee',
+  '2': [
+    {'1': 'address', '3': 1, '4': 1, '5': 9, '10': 'address'},
+    {'1': 'amount_sats', '3': 2, '4': 1, '5': 3, '10': 'amountSats'},
+  ],
+};
+
+/// Descriptor for `MultisigHistoryPayee`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List multisigHistoryPayeeDescriptor =
+    $convert.base64Decode('ChRNdWx0aXNpZ0hpc3RvcnlQYXllZRIYCgdhZGRyZXNzGAEgASgJUgdhZGRyZXNzEh8KC2Ftb3'
+        'VudF9zYXRzGAIgASgDUgphbW91bnRTYXRz');
 
 @$core.Deprecated('Use restoreHistoryResponseDescriptor instead')
 const RestoreHistoryResponse$json = {
@@ -600,6 +616,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> MultisigLo
   '.multisiglounge.v1.RestoreHistoryResponse': RestoreHistoryResponse$json,
   '.multisiglounge.v1.MultisigHistoryTx': MultisigHistoryTx$json,
   '.multisiglounge.v1.MultisigHistoryInput': MultisigHistoryInput$json,
+  '.multisiglounge.v1.MultisigHistoryPayee': MultisigHistoryPayee$json,
   '.multisiglounge.v1.CreateSpendPsbtRequest': CreateSpendPsbtRequest$json,
   '.multisiglounge.v1.SpendDestination': SpendDestination$json,
   '.multisiglounge.v1.CreateSpendPsbtResponse': CreateSpendPsbtResponse$json,
