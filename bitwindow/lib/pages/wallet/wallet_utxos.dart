@@ -407,7 +407,7 @@ class UtxoSidePanel extends StatelessWidget {
 /// True when [query], in lower case, is part of the output, the address or the label of [utxo].
 bool utxoMatchesSearch(UnspentOutput utxo, String query) =>
     utxo.output.toLowerCase().contains(query) ||
-    utxo.address.toLowerCase().contains(query) ||
+    addressMatchesSearch(utxo.address, query) ||
     coinLabel(utxo).toLowerCase().contains(query);
 
 /// The label of a coin: its own label, else the label of its address.

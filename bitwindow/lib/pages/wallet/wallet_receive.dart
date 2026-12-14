@@ -624,10 +624,7 @@ class _ReceiveAddressesTableState extends State<ReceiveAddressesTable> {
     final entries = widget.model.receiveAddresses
         .where((a) => _kind.matches(a))
         .where(
-          (a) =>
-              query.isEmpty ||
-              displayAddress(a.address).toLowerCase().contains(query) ||
-              a.label.toLowerCase().contains(query),
+          (a) => query.isEmpty || addressMatchesSearch(a.address, query) || a.label.toLowerCase().contains(query),
         )
         .toList();
     entries.sort((a, b) {

@@ -1,10 +1,13 @@
 import 'package:bitwindow/pages/wallet/wallet_send.dart';
+import 'package:bitwindow/pages/wallet/wallet_utxos.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
+import 'package:bitwindow/utils/transaction_search.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
 import 'mocks/api_mock.dart';
 import 'test_utils.dart';
@@ -85,5 +88,20 @@ void main() {
       find.ancestor(of: find.text('Save to address book'), matching: find.byType(SailMenuItem)),
     );
     expect(save.onSelected, isNull);
+  });
+
+  test('the history search finds a transaction by the address shown', () {
+    final tx = WalletTransaction(txid: 'aa' * 32, address: _node);
+
+    expect(transactionMatchesSearch(tx, _shown), isTrue);
+    expect(transactionMatchesSearch(tx, _shown.substring(0, 14)), isTrue);
+    expect(transactionMatchesSearch(tx, _node), isTrue);
+  });
+
+  test('the coin search finds a coin by the address shown', () {
+    final coin = UnspentOutput(output: '${'bb' * 32}:0', address: _node);
+
+    expect(utxoMatchesSearch(coin, _shown), isTrue);
+    expect(utxoMatchesSearch(coin, _node), isTrue);
   });
 }
