@@ -877,6 +877,11 @@ const (
 // fireplaceStats returns the stats at now, and the time at which the oldest
 // counted block or story leaves its window. That time is zero when no item counts.
 func (s *Server) fireplaceStats(ctx context.Context, now time.Time) (*pb.GetFireplaceStatsResponse, time.Time, error) {
+	// Light mode processes no blocks, so the database holds no current counts.
+	if !s.walletEngine.NodeMode().RunsLocalNode(ctx) {
+		return nil, time.Time{}, connect.NewError(connect.CodeFailedPrecondition,
+			"dashboard stats need full mode, which runs a local Bitcoin node")
+	}
 	blockWindow, err := blocks.WindowSince(ctx, s.db, now.Add(-blockStatsWindow))
 	if err != nil {
 		return nil, time.Time{}, connect.NewError(connect.CodeInternal, fmt.Sprintf("get block stats: %s", err)).WithCause(err)

@@ -11,18 +11,23 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	corerpc "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha/bitcoindv1alphaconnect"
+	"github.com/btcsuite/btcd/chaincfg"
 	"github.com/btcsuite/btcd/chaincfg/chainhash"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/mock/gomock"
 	"google.golang.org/protobuf/types/known/emptypb"
 
 	api_bitwindowd "github.com/LayerTwo-Labs/sidesail/bitwindow/server/api/bitwindowd"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/config"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/database"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/engines"
 	v1 "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/bitwindowd/v1"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/bitwindowd/v1/bitwindowdv1connect"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/blocks"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/service"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/tests/mocks"
+	orchpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
 )
 
 func watchFireplaceStats(t *testing.T, server *api_bitwindowd.Server) bitwindowdv1connect.BitwindowdServiceWatchFireplaceStatsClientStream {
@@ -55,11 +60,23 @@ func nextStats(t *testing.T, stream bitwindowdv1connect.BitwindowdServiceWatchFi
 
 func statsServer(t *testing.T) (*api_bitwindowd.Server, *sql.DB) {
 	t.Helper()
+	return statsServerInMode(t, orchpb.NodeMode_NODE_MODE_FULL)
+}
+
+func statsServerInMode(t *testing.T, mode orchpb.NodeMode) (*api_bitwindowd.Server, *sql.DB) {
+	t.Helper()
 	db := database.Test(t)
-	core := service.New("bitcoind", func(context.Context) (corerpc.BitcoinServiceClient, error) {
+	connectCore := func(context.Context) (corerpc.BitcoinServiceClient, error) {
 		return nil, assert.AnError
-	})
-	return api_bitwindowd.New(nil, db, core, nil, nil, nil, config.Config{BitcoinCoreNetwork: config.NetworkRegtest}, nil), db
+	}
+	orch := mocks.NewMockWalletManagerServiceClient(gomock.NewController(t))
+	orch.EXPECT().
+		GetNodeMode(gomock.Any(), gomock.Any()).
+		Return(&orchpb.GetNodeModeResponse{Mode: mode}, nil).
+		AnyTimes()
+	wallet := engines.NewWalletEngine(connectCore, orch, &chaincfg.RegressionNetParams, nil)
+	core := service.New("bitcoind", connectCore)
+	return api_bitwindowd.New(nil, db, core, wallet, nil, nil, config.Config{BitcoinCoreNetwork: config.NetworkRegtest}, nil), db
 }
 
 func TestWatchFireplaceStats(t *testing.T) {
@@ -81,6 +98,21 @@ func TestWatchFireplaceStats(t *testing.T) {
 		next := nextStats(t, stream)
 		assert.Zero(t, next.BlockCount_24H)
 		assert.Zero(t, next.TransactionCount_24H)
+	})
+
+	t.Run("light mode refuses the stats of the local database", func(t *testing.T) {
+		t.Parallel()
+		server, db := statsServerInMode(t, orchpb.NodeMode_NODE_MODE_LIGHT)
+		require.NoError(t, blocks.MarkBlocksProcessed(t.Context(), db, []blocks.ProcessedBlock{
+			{Height: 1, Hash: chainhash.Hash{1}, BlockTime: time.Now(), Txids: []chainhash.Hash{{1}, {2}}},
+		}))
+
+		_, err := server.GetFireplaceStats(t.Context(), &emptypb.Empty{})
+		require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+
+		_, err = watchFireplaceStats(t, server).Receive()
+		require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
+		require.ErrorContains(t, err, "full mode")
 	})
 
 	t.Run("a new processed block sends new stats", func(t *testing.T) {
