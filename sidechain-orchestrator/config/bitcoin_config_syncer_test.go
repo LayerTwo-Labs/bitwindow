@@ -615,6 +615,18 @@ func TestNetworkFromConfigDetectsECash(t *testing.T) {
 	}
 }
 
+func TestNetworkFromConfigKeepsAnOldECashConf(t *testing.T) {
+	for _, uacomment := range []string{"ecash-ecash", "ecash-betanet", "drynet4"} {
+		conf := ParseBitcoinConfig("chain=main\n[main]\nrpcport=18302\ndrivechain=1\nuacomment=" + uacomment + "\n")
+		if got := NetworkFromConfig(conf, NetworkSignet); got != NetworkECash {
+			t.Errorf("uacomment=%s detected as %q, want eCash", uacomment, got)
+		}
+		if isForknetConfig(conf) {
+			t.Errorf("uacomment=%s read as the retired forknet", uacomment)
+		}
+	}
+}
+
 // A user's own bitcoin.conf carrying no chain selector is mainnet (Bitcoin
 // Core's default), so it must stay on the network whose root dir it was found
 // under — and it is the file bitcoind gets launched with. Reading it as signet

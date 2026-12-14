@@ -470,9 +470,13 @@ func SignetPeer() string {
 // port, so a user can change ports and keep the network.
 const ECashUAComment = "ecash"
 
-// IsECashConfig reports whether a chain=main config is an eCash config.
+// IsECashConfig reports whether a chain=main config is an eCash config. Older
+// builds wrote "ecash-<id>" or "drynet<N>"; those confs still name eCash.
 func IsECashConfig(conf *BitcoinConfig) bool {
-	return conf.GetEffectiveSetting("uacomment", "main") == ECashUAComment
+	uacomment := conf.GetEffectiveSetting("uacomment", "main")
+	return uacomment == ECashUAComment ||
+		strings.HasPrefix(uacomment, ECashUAComment+"-") ||
+		strings.HasPrefix(uacomment, "drynet")
 }
 
 // NetworkFromConfig detects the network from a parsed BitcoinConfig. eCash runs
