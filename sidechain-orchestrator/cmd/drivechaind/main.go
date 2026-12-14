@@ -109,6 +109,16 @@ func main() {
 				EnvVars: []string{"ORCHESTRATOR_OWNER_PID"},
 			},
 			&cli.StringFlag{
+				Name:    "web-addr",
+				Usage:   "listen address of the browser UI and its API, for example 127.0.0.1:8080; empty disables it",
+				EnvVars: []string{"ORCHESTRATOR_WEB_ADDR"},
+			},
+			&cli.StringFlag{
+				Name:    "web-dir",
+				Usage:   "directory of the static browser UI build",
+				EnvVars: []string{"ORCHESTRATOR_WEB_DIR"},
+			},
+			&cli.StringFlag{
 				Name:    "pprof-addr",
 				Usage:   "loopback host:port for the pprof debug server; empty disables it",
 				EnvVars: []string{"ORCHESTRATOR_PPROF_ADDR"},
@@ -168,6 +178,8 @@ func run(cctx *cli.Context) error {
 		ForceBackend: cctx.Bool("force-backend"),
 		OwnerPID:     cctx.Int("owner-pid"),
 		PprofAddr:    cctx.String("pprof-addr"),
+		WebAddr:      cctx.String("web-addr"),
+		WebDir:       cctx.String("web-dir"),
 		Log:          log,
 		Exit:         os.Exit,
 	})
