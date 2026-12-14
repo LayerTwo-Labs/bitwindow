@@ -48,7 +48,7 @@ Every one of those sits below the old six block window.
 
 ## Remote enforcer — 2026-09-09
 
-Light mode starts local sidechain daemons through the public alphanet validator.
+Light mode starts local sidechain daemons through the public eCash validator.
 BitWindow keeps its Electrum L1 wallet. Full mode keeps local Core and enforcer.
 
 - [x] Check remote validator support in all five Rust forks.
@@ -64,7 +64,7 @@ BitWindow keeps its Electrum L1 wallet. Full mode keeps local Core and enforcer.
 - [x] Show an unavailable state when a light-mode network has no remote validator.
 - [x] Isolate daemon test configuration and wait for test process shutdown.
 - [x] Run local tests, builds, lint, analysis, and the shared Flutter reload.
-- [x] Test a local Thunder daemon through the public alphanet endpoint.
+- [x] Test a local Thunder daemon through the public eCash endpoint.
 - [x] Open the frontend and Thunder fork PRs.
 
 ### Review
@@ -82,7 +82,7 @@ The Flutter tests cover wallet startup, local RPC use, mode changes, status cont
 The latest unavailable-state regression failed before the fix. All 26 focused cases passed after the fix.
 Dart analysis, format checks, both Go builds, and the shared Flutter reload passed.
 
-The public alphanet endpoint passed 13 checks for reads, subscriptions, health, and blocked methods.
+The public eCash endpoint passed 13 checks for reads, subscriptions, health, and blocked methods.
 A fresh Thunder node synced all 216 sidechain blocks. Both chain tips matched the seed.
 The final orchestrator launch used the patched Thunder binary and default DNS peers.
 Typed RPCs returned 216 blocks and zero sats. No local Core or enforcer started.
