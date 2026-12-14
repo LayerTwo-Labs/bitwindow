@@ -45,6 +45,9 @@ const (
 	// BitwindowdServiceListAddressBookProcedure is the procedure name of the BitwindowdService's
 	// ListAddressBook RPC.
 	BitwindowdServiceListAddressBookProcedure = "/bitwindowd.v1.BitwindowdService/ListAddressBook"
+	// BitwindowdServiceWatchAddressBookProcedure is the procedure name of the BitwindowdService's
+	// WatchAddressBook RPC.
+	BitwindowdServiceWatchAddressBookProcedure = "/bitwindowd.v1.BitwindowdService/WatchAddressBook"
 	// BitwindowdServiceUpdateAddressBookEntryProcedure is the procedure name of the BitwindowdService's
 	// UpdateAddressBookEntry RPC.
 	BitwindowdServiceUpdateAddressBookEntryProcedure = "/bitwindowd.v1.BitwindowdService/UpdateAddressBookEntry"
@@ -158,6 +161,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_bitwindowd_v1_bitwindowd_proto.Services().ByName("BitwindowdService").Methods().ByName("ListAddressBook"),
 			Procedure:  BitwindowdServiceListAddressBookProcedure,
+		}
+	})
+	bitwindowdServiceWatchAddressBookSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_bitwindowd_v1_bitwindowd_proto.Services().ByName("BitwindowdService").Methods().ByName("WatchAddressBook"),
+			Procedure:  BitwindowdServiceWatchAddressBookProcedure,
 		}
 	})
 	bitwindowdServiceUpdateAddressBookEntrySpec = sync.OnceValue(func() connect.Spec {
@@ -325,6 +335,9 @@ type BitwindowdServiceClient interface {
 	// Wallet operations
 	CreateAddressBookEntry(context.Context, *v1.CreateAddressBookEntryRequest) (*v1.CreateAddressBookEntryResponse, error)
 	ListAddressBook(context.Context, *emptypb.Empty) (*v1.ListAddressBookResponse, error)
+	// Stream ListAddressBook. The first frame holds the entries, later frames
+	// only changed entries or a heartbeat.
+	WatchAddressBook(context.Context, *emptypb.Empty) (BitwindowdServiceWatchAddressBookClientStream, error)
 	UpdateAddressBookEntry(context.Context, *v1.UpdateAddressBookEntryRequest) (*emptypb.Empty, error)
 	DeleteAddressBookEntry(context.Context, *v1.DeleteAddressBookEntryRequest) (*emptypb.Empty, error)
 	GetSyncInfo(context.Context, *emptypb.Empty) (*v1.GetSyncInfoResponse, error)
@@ -374,6 +387,27 @@ type BitwindowdServiceClient interface {
 // Multiple service clients may share a single connect.Client.
 func NewBitwindowdServiceClient(client *connect.Client) BitwindowdServiceClient {
 	return &bitwindowdServiceClient{client: client}
+}
+
+// BitwindowdServiceWatchAddressBookClientStream is the client stream for the BitwindowdService's
+// WatchAddressBook RPC.
+type BitwindowdServiceWatchAddressBookClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s BitwindowdServiceWatchAddressBookClientStream) Receive() (*v1.WatchAddressBookResponse, error) {
+	var res v1.WatchAddressBookResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s BitwindowdServiceWatchAddressBookClientStream) Close() error {
+	return s.stream.Close()
 }
 
 // BitwindowdServiceWatchSyncInfoClientStream is the client stream for the BitwindowdService's
@@ -455,6 +489,9 @@ type BitwindowdServiceHandler interface {
 	// Wallet operations
 	CreateAddressBookEntry(context.Context, *v1.CreateAddressBookEntryRequest) (*v1.CreateAddressBookEntryResponse, error)
 	ListAddressBook(context.Context, *emptypb.Empty) (*v1.ListAddressBookResponse, error)
+	// Stream ListAddressBook. The first frame holds the entries, later frames
+	// only changed entries or a heartbeat.
+	WatchAddressBook(context.Context, *emptypb.Empty, BitwindowdServiceWatchAddressBookServerStream) error
 	UpdateAddressBookEntry(context.Context, *v1.UpdateAddressBookEntryRequest) (*emptypb.Empty, error)
 	DeleteAddressBookEntry(context.Context, *v1.DeleteAddressBookEntryRequest) (*emptypb.Empty, error)
 	GetSyncInfo(context.Context, *emptypb.Empty) (*v1.GetSyncInfoResponse, error)
@@ -512,6 +549,7 @@ func RegisterBitwindowdServiceHandler(server *connect.Server, svc BitwindowdServ
 		connect.Method{Spec: bitwindowdServiceResumeDenialSpec(), Handler: adapter.resumeDenial},
 		connect.Method{Spec: bitwindowdServiceCreateAddressBookEntrySpec(), Handler: adapter.createAddressBookEntry},
 		connect.Method{Spec: bitwindowdServiceListAddressBookSpec(), Handler: adapter.listAddressBook},
+		connect.Method{Spec: bitwindowdServiceWatchAddressBookSpec(), Handler: adapter.watchAddressBook},
 		connect.Method{Spec: bitwindowdServiceUpdateAddressBookEntrySpec(), Handler: adapter.updateAddressBookEntry},
 		connect.Method{Spec: bitwindowdServiceDeleteAddressBookEntrySpec(), Handler: adapter.deleteAddressBookEntry},
 		connect.Method{Spec: bitwindowdServiceGetSyncInfoSpec(), Handler: adapter.getSyncInfo},
@@ -534,6 +572,22 @@ func RegisterBitwindowdServiceHandler(server *connect.Server, svc BitwindowdServ
 		connect.Method{Spec: bitwindowdServiceListMiningPoolsSpec(), Handler: adapter.listMiningPools},
 		connect.Method{Spec: bitwindowdServiceUpdateNetworkSpec(), Handler: adapter.updateNetwork},
 	)
+}
+
+// BitwindowdServiceWatchAddressBookServerStream is the server stream for the BitwindowdService's
+// WatchAddressBook RPC.
+type BitwindowdServiceWatchAddressBookServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s BitwindowdServiceWatchAddressBookServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s BitwindowdServiceWatchAddressBookServerStream) Send(res *v1.WatchAddressBookResponse) error {
+	return s.stream.Send(res)
 }
 
 // BitwindowdServiceWatchSyncInfoServerStream is the server stream for the BitwindowdService's
@@ -613,6 +667,10 @@ func (UnimplementedBitwindowdServiceHandler) CreateAddressBookEntry(context.Cont
 
 func (UnimplementedBitwindowdServiceHandler) ListAddressBook(context.Context, *emptypb.Empty) (*v1.ListAddressBookResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "bitwindowd.v1.BitwindowdService.ListAddressBook is not implemented")
+}
+
+func (UnimplementedBitwindowdServiceHandler) WatchAddressBook(context.Context, *emptypb.Empty, BitwindowdServiceWatchAddressBookServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "bitwindowd.v1.BitwindowdService.WatchAddressBook is not implemented")
 }
 
 func (UnimplementedBitwindowdServiceHandler) UpdateAddressBookEntry(context.Context, *v1.UpdateAddressBookEntryRequest) (*emptypb.Empty, error) {
@@ -757,6 +815,14 @@ func (c *bitwindowdServiceClient) ListAddressBook(ctx context.Context, req *empt
 		return nil, err
 	}
 	return &res, nil
+}
+
+func (c *bitwindowdServiceClient) WatchAddressBook(ctx context.Context, req *emptypb.Empty) (BitwindowdServiceWatchAddressBookClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, bitwindowdServiceWatchAddressBookSpec(), req)
+	if err != nil {
+		return BitwindowdServiceWatchAddressBookClientStream{}, err
+	}
+	return BitwindowdServiceWatchAddressBookClientStream{stream: stream}, nil
 }
 
 func (c *bitwindowdServiceClient) UpdateAddressBookEntry(ctx context.Context, req *v1.UpdateAddressBookEntryRequest) (*emptypb.Empty, error) {
@@ -1011,6 +1077,14 @@ func (h bitwindowdServiceHandler) listAddressBook(ctx context.Context, _ connect
 		return err
 	}
 	return stream.Send(res)
+}
+
+func (h bitwindowdServiceHandler) watchAddressBook(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req emptypb.Empty
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.WatchAddressBook(ctx, &req, BitwindowdServiceWatchAddressBookServerStream{stream: stream})
 }
 
 func (h bitwindowdServiceHandler) updateAddressBookEntry(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

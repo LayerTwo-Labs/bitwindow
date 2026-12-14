@@ -949,6 +949,81 @@ class ListAddressBookResponse extends $pb.GeneratedMessage {
   $pb.PbList<AddressBookEntry> get entries => $_getList(0);
 }
 
+class WatchAddressBookResponse extends $pb.GeneratedMessage {
+  factory WatchAddressBookResponse({
+    $core.Iterable<AddressBookEntry>? entries,
+    $core.String? walletId,
+    $core.bool? heartbeat,
+  }) {
+    final result = WatchAddressBookResponse._();
+    if (entries != null) result.entries.addAll(entries);
+    if (walletId != null) result.walletId = walletId;
+    if (heartbeat != null) result.heartbeat = heartbeat;
+    return result;
+  }
+
+  WatchAddressBookResponse._();
+
+  factory WatchAddressBookResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WatchAddressBookResponse()..mergeFromBuffer(data, registry);
+  factory WatchAddressBookResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WatchAddressBookResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'WatchAddressBookResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'bitwindowd.v1'),
+      createEmptyInstance: WatchAddressBookResponse.$_createMessage)
+    ..pPM<AddressBookEntry>(1, _omitFieldNames ? '' : 'entries', subBuilder: AddressBookEntry.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'walletId')
+    ..aOB(3, _omitFieldNames ? '' : 'heartbeat')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WatchAddressBookResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WatchAddressBookResponse copyWith(void Function(WatchAddressBookResponse) updates) =>
+      super.copyWith((message) => updates(message as WatchAddressBookResponse)) as WatchAddressBookResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use WatchAddressBookResponse() / WatchAddressBookResponse.new instead')
+  static WatchAddressBookResponse create() => WatchAddressBookResponse._();
+  static $pb.GeneratedMessage $_createMessage() => WatchAddressBookResponse._();
+  @$core.override
+  WatchAddressBookResponse createEmptyInstance() => WatchAddressBookResponse._();
+  @$core.pragma('dart2js:noInline')
+  static WatchAddressBookResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<WatchAddressBookResponse>(WatchAddressBookResponse.$_createMessage);
+  static WatchAddressBookResponse? _defaultInstance;
+
+  /// The entries that the wallet of wallet_id sees.
+  @$pb.TagNumber(1)
+  $pb.PbList<AddressBookEntry> get entries => $_getList(0);
+
+  /// The active wallet when the server read the entries.
+  @$pb.TagNumber(2)
+  $core.String get walletId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set walletId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasWalletId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearWalletId() => $_clearField(2);
+
+  /// True for an idle keepalive frame that carries no entries.
+  @$pb.TagNumber(3)
+  $core.bool get heartbeat => $_getBF(2);
+  @$pb.TagNumber(3)
+  set heartbeat($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHeartbeat() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearHeartbeat() => $_clearField(3);
+}
+
 class UpdateAddressBookEntryRequest extends $pb.GeneratedMessage {
   factory UpdateAddressBookEntryRequest({
     $fixnum.Int64? id,
@@ -4109,6 +4184,12 @@ class BitwindowdServiceApi {
           ctx, 'BitwindowdService', 'CreateAddressBookEntry', request, CreateAddressBookEntryResponse());
   $async.Future<ListAddressBookResponse> listAddressBook($pb.ClientContext? ctx, $1.Empty request) => _client
       .invoke<ListAddressBookResponse>(ctx, 'BitwindowdService', 'ListAddressBook', request, ListAddressBookResponse());
+
+  /// Stream ListAddressBook. The first frame holds the entries, later frames
+  /// only changed entries or a heartbeat.
+  $async.Future<WatchAddressBookResponse> watchAddressBook($pb.ClientContext? ctx, $1.Empty request) =>
+      _client.invoke<WatchAddressBookResponse>(
+          ctx, 'BitwindowdService', 'WatchAddressBook', request, WatchAddressBookResponse());
   $async.Future<$1.Empty> updateAddressBookEntry($pb.ClientContext? ctx, UpdateAddressBookEntryRequest request) =>
       _client.invoke<$1.Empty>(ctx, 'BitwindowdService', 'UpdateAddressBookEntry', request, $1.Empty());
   $async.Future<$1.Empty> deleteAddressBookEntry($pb.ClientContext? ctx, DeleteAddressBookEntryRequest request) =>

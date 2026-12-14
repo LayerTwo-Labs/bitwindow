@@ -538,19 +538,24 @@ func (s *Server) ListAddressBook(ctx context.Context, req *emptypb.Empty) (*pb.L
 	if err != nil {
 		return nil, err
 	}
+	entries, err := s.listAddressBook(ctx, walletID)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListAddressBookResponse{Entries: entries}, nil
+}
+
+// listAddressBook returns the entries that the wallet of walletID sees.
+func (s *Server) listAddressBook(ctx context.Context, walletID string) ([]*pb.AddressBookEntry, error) {
 	entries, err := addressbook.List(ctx, s.db, walletID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
-
-	var pbEntries []*pb.AddressBookEntry
+	pbEntries := make([]*pb.AddressBookEntry, 0, len(entries))
 	for i := range entries {
 		pbEntries = append(pbEntries, EntryToProto(&entries[i]))
 	}
-
-	return &pb.ListAddressBookResponse{
-		Entries: pbEntries,
-	}, nil
+	return pbEntries, nil
 }
 
 func (s *Server) UpdateAddressBookEntry(ctx context.Context, req *pb.UpdateAddressBookEntryRequest) (*emptypb.Empty, error) {

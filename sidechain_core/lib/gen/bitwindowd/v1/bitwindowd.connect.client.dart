@@ -136,6 +136,25 @@ extension type BitwindowdServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Stream ListAddressBook. The first frame holds the entries, later frames
+  /// only changed entries or a heartbeat.
+  Stream<bitwindowdv1bitwindowd.WatchAddressBookResponse> watchAddressBook(
+    googleprotobufempty.Empty input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).server(
+      specs.BitwindowdService.watchAddressBook,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   Future<googleprotobufempty.Empty> updateAddressBookEntry(
     bitwindowdv1bitwindowd.UpdateAddressBookEntryRequest input, {
     connect.Headers? headers,

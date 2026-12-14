@@ -22,6 +22,9 @@ service BitwindowdService {
   // Wallet operations
   rpc CreateAddressBookEntry(CreateAddressBookEntryRequest) returns (CreateAddressBookEntryResponse);
   rpc ListAddressBook(google.protobuf.Empty) returns (ListAddressBookResponse);
+  // Stream ListAddressBook. The first frame holds the entries, later frames
+  // only changed entries or a heartbeat.
+  rpc WatchAddressBook(google.protobuf.Empty) returns (stream WatchAddressBookResponse);
   rpc UpdateAddressBookEntry(UpdateAddressBookEntryRequest) returns (google.protobuf.Empty);
   rpc DeleteAddressBookEntry(DeleteAddressBookEntryRequest) returns (google.protobuf.Empty);
 
@@ -182,6 +185,15 @@ message AddressBookEntry {
 
 message ListAddressBookResponse {
   repeated AddressBookEntry entries = 1;
+}
+
+message WatchAddressBookResponse {
+  // The entries that the wallet of wallet_id sees.
+  repeated AddressBookEntry entries = 1;
+  // The active wallet when the server read the entries.
+  string wallet_id = 2;
+  // True for an idle keepalive frame that carries no entries.
+  bool heartbeat = 3;
 }
 
 message UpdateAddressBookEntryRequest {

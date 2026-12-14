@@ -30,6 +30,7 @@ abstract class BitwindowdServiceBase extends $pb.GeneratedService {
   $async.Future<$2.CreateAddressBookEntryResponse> createAddressBookEntry(
       $pb.ServerContext ctx, $2.CreateAddressBookEntryRequest request);
   $async.Future<$2.ListAddressBookResponse> listAddressBook($pb.ServerContext ctx, $1.Empty request);
+  $async.Future<$2.WatchAddressBookResponse> watchAddressBook($pb.ServerContext ctx, $1.Empty request);
   $async.Future<$1.Empty> updateAddressBookEntry($pb.ServerContext ctx, $2.UpdateAddressBookEntryRequest request);
   $async.Future<$1.Empty> deleteAddressBookEntry($pb.ServerContext ctx, $2.DeleteAddressBookEntryRequest request);
   $async.Future<$2.GetSyncInfoResponse> getSyncInfo($pb.ServerContext ctx, $1.Empty request);
@@ -71,6 +72,8 @@ abstract class BitwindowdServiceBase extends $pb.GeneratedService {
       case 'CreateAddressBookEntry':
         return $2.CreateAddressBookEntryRequest();
       case 'ListAddressBook':
+        return $1.Empty();
+      case 'WatchAddressBook':
         return $1.Empty();
       case 'UpdateAddressBookEntry':
         return $2.UpdateAddressBookEntryRequest();
@@ -136,6 +139,8 @@ abstract class BitwindowdServiceBase extends $pb.GeneratedService {
         return createAddressBookEntry(ctx, request as $2.CreateAddressBookEntryRequest);
       case 'ListAddressBook':
         return listAddressBook(ctx, request as $1.Empty);
+      case 'WatchAddressBook':
+        return watchAddressBook(ctx, request as $1.Empty);
       case 'UpdateAddressBookEntry':
         return updateAddressBookEntry(ctx, request as $2.UpdateAddressBookEntryRequest);
       case 'DeleteAddressBookEntry':
