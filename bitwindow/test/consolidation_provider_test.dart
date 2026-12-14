@@ -111,6 +111,10 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
   List<TransactionOutput> detailOutputs = [
     TransactionOutput(address: 'tb1qfresh', valueSats: Int64(99823), isMine: true),
   ];
+  List<TransactionInput> detailInputs = [];
+  Map<String, List<TransactionInput>> inputsOf = {};
+  int detailConfirmations = 0;
+  Future<void> Function()? onDetails;
   Future<void> Function()? onSend;
   Future<void> Function()? onGetNewAddress;
   final List<int> sentAmounts = [];
@@ -178,6 +182,7 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
     required String txid,
   }) async {
     detailRequests.add((walletId, txid));
+    await onDetails?.call();
     if (failDetails) {
       throw StateError('Core did not return the transaction');
     }
@@ -190,6 +195,8 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
       details: GetTransactionDetailsResponse(
         vsizeVbytes: 177,
         totalOutputSats: Int64(99823),
+        confirmations: detailConfirmations,
+        inputs: inputsOf[txid] ?? detailInputs,
         outputs: detailOutputs,
       ),
     );
@@ -1133,6 +1140,165 @@ void main() {
       await pumpEventQueue();
 
       expect(provider.runs.single.txid, 'other1');
+    });
+  });
+
+  test('follows a lost send that the list holds before the send returns', () async {
+    orchestrator.wallet.failSend = true;
+    orchestrator.wallet.detailInputs = [
+      TransactionInput(prevTxid: 'a', prevVout: 0),
+      TransactionInput(prevTxid: 'b', prevVout: 0),
+    ];
+    transactions.walletTransactions = [
+      WalletTransaction(
+        txid: 'lost1',
+        payments: [TransactionPayment(address: 'tb1qfresh', amountSats: Int64(99823))],
+        confirmationTime: Confirmation(height: 900000),
+      ),
+    ];
+
+    await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
+    await pumpEventQueue();
+
+    expect(provider.runs.single.txid, 'lost1');
+    expect(provider.runs.single.status, ConsolidationRunStatus.confirmed);
+  });
+
+  group('a send whose reply got lost', () {
+    WalletTransaction payment(String txid, {String address = 'tb1qfresh', int height = 0}) => WalletTransaction(
+      txid: txid,
+      payments: [TransactionPayment(address: address, amountSats: Int64(99823))],
+      confirmationTime: Confirmation(height: height),
+    );
+
+    Future<void> list(List<WalletTransaction> rows) async {
+      transactions.walletTransactions = rows;
+      transactions.notifyListeners();
+      await pumpEventQueue();
+    }
+
+    setUp(() async {
+      orchestrator.wallet.failSend = true;
+      await provider.start(walletId: 'wallet', plan: planOf([coin('a', 50000), coin('b', 50000)]));
+      orchestrator.wallet.detailInputs = [
+        TransactionInput(prevTxid: 'a', prevVout: 0),
+        TransactionInput(prevTxid: 'b', prevVout: 0),
+      ];
+    });
+
+    test('follows the transaction that pays its address and spends its coins', () async {
+      final run = provider.runs.single;
+      expect(run.status, ConsolidationRunStatus.failed);
+
+      await list([payment('lost1')]);
+
+      expect(run.txid, 'lost1');
+      expect(run.status, ConsolidationRunStatus.pending);
+      expect(run.error, isNull);
+      expect(run.vbytes, 177);
+      expect(run.outputSats, 99823);
+      expect(bitwindow.recordingRuns.held, {'a:0', 'b:0'});
+
+      await list([payment('lost1', height: 900000)]);
+
+      expect(run.status, ConsolidationRunStatus.confirmed);
+      expect(bitwindow.recordingRuns.held, isEmpty, reason: 'the marks of spent coins go');
+      expect(provider.startBlockReason, isNull);
+    });
+
+    test('confirms at once when the transaction already has a block', () async {
+      await list([payment('lost1', height: 900000)]);
+
+      expect(provider.runs.single.status, ConsolidationRunStatus.confirmed);
+      expect(bitwindow.recordingRuns.held, isEmpty);
+    });
+
+    test('ignores a payment to another address', () async {
+      await list([payment('other', address: 'tb1qother', height: 900000)]);
+
+      expect(provider.runs.single.status, ConsolidationRunStatus.failed);
+      expect(orchestrator.wallet.detailRequests, isEmpty);
+    });
+
+    test('ignores a payment to its address that spends none of its coins', () async {
+      orchestrator.wallet.detailInputs = [TransactionInput(prevTxid: 'c', prevVout: 0)];
+
+      await list([payment('outside', height: 900000)]);
+
+      final run = provider.runs.single;
+      expect(run.status, ConsolidationRunStatus.failed);
+      expect(run.txid, isNull);
+      expect(bitwindow.recordingRuns.held, {'a:0', 'b:0'});
+    });
+
+    test('shows a failed read one time and reads again on the next list', () async {
+      orchestrator.wallet.failDetails = true;
+      await list([payment('lost1')]);
+      await list([payment('lost1')]);
+
+      final run = provider.runs.single;
+      expect(run.status, ConsolidationRunStatus.failed);
+      expect(run.error, endsWith('Core did not return the transaction'));
+      expect('Core did not return the transaction'.allMatches(run.error!).length, 1);
+
+      orchestrator.wallet.failDetails = false;
+      await list([payment('lost1', height: 900000)]);
+
+      expect(run.status, ConsolidationRunStatus.confirmed);
+      expect(run.error, isNull);
+    });
+
+    test('skips a payment to its address that spends none of its coins', () async {
+      orchestrator.wallet.inputsOf = {
+        'outside': [TransactionInput(prevTxid: 'c', prevVout: 0)],
+      };
+
+      await list([payment('outside', height: 900001), payment('lost1', height: 900000)]);
+
+      expect(provider.runs.single.txid, 'lost1');
+      expect(provider.runs.single.status, ConsolidationRunStatus.confirmed);
+    });
+
+    test('takes only a transaction in a block after the user released the coins', () async {
+      final run = provider.runs.single;
+      await provider.unfreeze(run);
+      expect(bitwindow.recordingRuns.held, isEmpty);
+
+      await list([payment('lost1')]);
+      expect(run.status, ConsolidationRunStatus.failed);
+      expect(provider.startBlockReason, isNull);
+
+      orchestrator.wallet.detailConfirmations = 1;
+      await list([payment('lost1', height: 900000)]);
+      expect(run.status, ConsolidationRunStatus.confirmed);
+      expect(run.txid, 'lost1');
+    });
+
+    test('changes nothing when the network changes during the read', () async {
+      final run = provider.runs.single;
+      orchestrator.wallet.onDetails = () async {
+        conf.network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
+        await provider.onNetworkChanged();
+      };
+
+      await list([payment('lost1', height: 900000)]);
+
+      expect(run.status, ConsolidationRunStatus.failed);
+      expect(run.txid, isNull);
+      expect(bitwindow.recordingRuns.held, {'a:0', 'b:0'}, reason: 'the old chain keeps its marks');
+    });
+
+    test('follows the transaction after a restart', () async {
+      provider.dispose();
+      provider = ConsolidationProvider();
+      await pumpEventQueue();
+      expect(provider.runs.single.status, ConsolidationRunStatus.failed);
+
+      await list([payment('lost1', height: 900000)]);
+
+      expect(provider.runs.single.status, ConsolidationRunStatus.confirmed);
+      expect(provider.runs.single.txid, 'lost1');
+      expect(bitwindow.recordingRuns.held, isEmpty);
     });
   });
 

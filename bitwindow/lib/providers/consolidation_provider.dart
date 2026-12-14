@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/gen/consolidation/v1/consolidation.pb.dart' as pb;
+import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' show GetTransactionDetailsResponse;
 import 'package:sidechain_core/providers/bitcoin_conf_provider.dart';
 import 'package:sidechain_core/providers/network_scoped.dart';
 import 'package:sidechain_core/providers/wallet_reader_provider.dart';
@@ -316,10 +317,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
 
   /// Broadcasts every transaction of [plan]. Each run freezes its coins before
   /// the send, and unfreezes them again when the send fails.
-  Future<void> start({
-    required String walletId,
-    required ConsolidationPlan plan,
-  }) async {
+  Future<void> start({required String walletId, required ConsolidationPlan plan}) async {
     final blocked = startBlockReason;
     if (blocked != null) {
       throw StateError(blocked);
@@ -489,11 +487,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
   /// Points the run of [oldTxid] at [newTxid], the transaction that replaced
   /// it from the bump dialog. An Electrum history drops the replaced
   /// transaction and names no replacement, so the list cannot show it.
-  Future<void> followReplacement({
-    required String walletId,
-    required String oldTxid,
-    required String newTxid,
-  }) async {
+  Future<void> followReplacement({required String walletId, required String oldTxid, required String newTxid}) async {
     final run = runs.firstWhereOrNull((r) => r.txid == oldTxid);
     if (run == null || walletId != _walletId) {
       return;
@@ -583,10 +577,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     final String address;
     try {
       // start() froze every coin of the plan already.
-      address = (await _wallet.getNewAddress(
-        walletId,
-        addressType: addressTypeFor(batch.destinationKind),
-      )).address;
+      address = (await _wallet.getNewAddress(walletId, addressType: addressTypeFor(batch.destinationKind))).address;
     } catch (e) {
       // Nothing reached the node yet, so the coins go back.
       await _failAndUnfreeze(run, chain, e);
@@ -662,7 +653,9 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     }
     notifyListeners();
     await _freezeAgain(run, chain);
-    if (sentTxid != null && _chain == chain) {
+    if (sentTxid == null) {
+      _syncConfirmations();
+    } else if (_chain == chain) {
       await _readDetails(walletId, run, sentTxid);
       await _saveOrShow(run);
     }
@@ -675,19 +668,95 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
   Future<bool?> _readDetails(String walletId, ConsolidationRun run, String txid) async {
     try {
       final details = (await _wallet.getTransactionDetails(walletId: walletId, txid: txid)).details;
-      final merged = details.outputs.where((o) => o.address == run.address);
-      final paid = merged.isEmpty ? details.outputs.where((o) => o.isMine) : merged;
-      if (paid.isEmpty) {
-        return false;
-      }
-      run.outputSats = paid.fold(0, (sum, o) => sum + o.valueSats.toInt());
-      run.vbytes = details.vsizeVbytes;
-      notifyListeners();
-      return true;
+      return _applyDetails(run, details);
     } catch (error) {
       run.error = _joinError(run.error, errorText(error));
       notifyListeners();
       return null;
+    }
+  }
+
+  /// Puts the size and output of [details] on [run]. Returns whether the
+  /// transaction pays this wallet.
+  bool _applyDetails(ConsolidationRun run, GetTransactionDetailsResponse details) {
+    final merged = details.outputs.where((o) => o.address == run.address);
+    final paid = merged.isEmpty ? details.outputs.where((o) => o.isMine) : merged;
+    if (paid.isEmpty) {
+      return false;
+    }
+    run.outputSats = paid.fold(0, (sum, o) => sum + o.valueSats.toInt());
+    run.vbytes = details.vsizeVbytes;
+    notifyListeners();
+    return true;
+  }
+
+  /// Failed runs that [_adopt] reads now.
+  final Set<ConsolidationRun> _adopting = {};
+
+  /// Gives each failed run with no txid the wallet transaction that pays its
+  /// address. A run gets a new address of its own, so only its send pays it.
+  void _adoptLostSends() {
+    for (final run in runs) {
+      final address = run.address;
+      if (run.status != ConsolidationRunStatus.failed ||
+          run.txid != null ||
+          address == null ||
+          address.isEmpty ||
+          _adopting.contains(run)) {
+        continue;
+      }
+      final txids = [
+        for (final t in _transactions.walletTransactions)
+          if (t.payments.any((p) => p.address == address)) t.txid,
+      ];
+      if (txids.isEmpty) {
+        continue;
+      }
+      _adopting.add(run);
+      unawaited(_adopt(run, txids).whenComplete(() => _adopting.remove(run)));
+    }
+  }
+
+  /// Moves the failed [run] to the first of [txids] that spends a coin of the
+  /// run: the node took the send, and only its reply got lost. A run whose
+  /// coins the user released takes only a transaction a block holds.
+  Future<void> _adopt(ConsolidationRun run, List<String> txids) async {
+    final walletId = _walletId;
+    if (walletId == null) {
+      return;
+    }
+    final owner = _ownerKey;
+    for (final txid in txids) {
+      final GetTransactionDetailsResponse details;
+      try {
+        details = (await _wallet.getTransactionDetails(walletId: walletId, txid: txid)).details;
+      } catch (error) {
+        final text = errorText(error);
+        run.error = _joinError(_dropLine(run.error, text), text);
+        notifyListeners();
+        return;
+      }
+      if (_ownerKey != owner ||
+          !runs.contains(run) ||
+          run.txid != null ||
+          run.status != ConsolidationRunStatus.failed) {
+        return;
+      }
+      final spendsRun = details.inputs.any((i) => run.outpoints.contains('${i.prevTxid}:${i.prevVout}'));
+      if (!spendsRun) {
+        continue;
+      }
+      if (!run.coinsFrozen && details.confirmations <= 0) {
+        return;
+      }
+      run.txid = txid;
+      run.status = ConsolidationRunStatus.pending;
+      run.error = null;
+      _applyDetails(run, details);
+      notifyListeners();
+      _syncConfirmations();
+      await _saveOrShow(run);
+      return;
     }
   }
 
@@ -867,6 +936,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     if (runs.isEmpty || _transactions.walletTransactions.isEmpty) {
       return;
     }
+    _adoptLostSends();
 
     final confirmed = <String>{};
     final known = <String>{};
