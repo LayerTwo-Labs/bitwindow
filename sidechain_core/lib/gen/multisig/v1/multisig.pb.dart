@@ -948,6 +948,7 @@ class MultisigTransaction extends $pb.GeneratedMessage {
     $core.Iterable<UtxoDetail>? inputs,
     $core.int? confirmations,
     $core.int? requiredSignatures,
+    $core.Iterable<TxPayee>? payees,
   }) {
     final result = MultisigTransaction._();
     if (id != null) result.id = id;
@@ -967,6 +968,7 @@ class MultisigTransaction extends $pb.GeneratedMessage {
     if (inputs != null) result.inputs.addAll(inputs);
     if (confirmations != null) result.confirmations = confirmations;
     if (requiredSignatures != null) result.requiredSignatures = requiredSignatures;
+    if (payees != null) result.payees.addAll(payees);
     return result;
   }
 
@@ -999,6 +1001,7 @@ class MultisigTransaction extends $pb.GeneratedMessage {
     ..pPM<UtxoDetail>(15, _omitFieldNames ? '' : 'inputs', subBuilder: UtxoDetail.$_createMessage)
     ..aI(16, _omitFieldNames ? '' : 'confirmations')
     ..aI(17, _omitFieldNames ? '' : 'requiredSignatures')
+    ..pPM<TxPayee>(18, _omitFieldNames ? '' : 'payees', subBuilder: TxPayee.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1165,6 +1168,75 @@ class MultisigTransaction extends $pb.GeneratedMessage {
   $core.bool hasRequiredSignatures() => $_has(16);
   @$pb.TagNumber(17)
   void clearRequiredSignatures() => $_clearField(17);
+
+  /// Each output that the transaction pays. Empty for a draft and a deposit.
+  @$pb.TagNumber(18)
+  $pb.PbList<TxPayee> get payees => $_getList(17);
+}
+
+class TxPayee extends $pb.GeneratedMessage {
+  factory TxPayee({
+    $core.String? address,
+    $fixnum.Int64? amountSats,
+  }) {
+    final result = TxPayee._();
+    if (address != null) result.address = address;
+    if (amountSats != null) result.amountSats = amountSats;
+    return result;
+  }
+
+  TxPayee._();
+
+  factory TxPayee.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TxPayee()..mergeFromBuffer(data, registry);
+  factory TxPayee.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TxPayee()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'TxPayee',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'multisig.v1'),
+      createEmptyInstance: TxPayee.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'address')
+    ..aInt64(2, _omitFieldNames ? '' : 'amountSats')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TxPayee clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TxPayee copyWith(void Function(TxPayee) updates) =>
+      super.copyWith((message) => updates(message as TxPayee)) as TxPayee;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TxPayee() / TxPayee.new instead')
+  static TxPayee create() => TxPayee._();
+  static $pb.GeneratedMessage $_createMessage() => TxPayee._();
+  @$core.override
+  TxPayee createEmptyInstance() => TxPayee._();
+  @$core.pragma('dart2js:noInline')
+  static TxPayee getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TxPayee>(TxPayee.$_createMessage);
+  static TxPayee? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get address => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set address($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAddress() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAddress() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get amountSats => $_getI64(1);
+  @$pb.TagNumber(2)
+  set amountSats($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAmountSats() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAmountSats() => $_clearField(2);
 }
 
 class ListTransactionsRequest extends $pb.GeneratedMessage {

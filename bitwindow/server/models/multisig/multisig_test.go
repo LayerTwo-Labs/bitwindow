@@ -84,6 +84,7 @@ func saveGroupWithChildren(t *testing.T, store *multisig.Store, groupID string) 
 		Transaction: multisig.Transaction{ID: txID, GroupID: g.ID, Status: 1, Type: 1, Created: 1700000500},
 		KeyPSBTs:    []multisig.TxKeyPSBT{{TransactionID: txID, KeyID: "key-1", PSBT: "psbt-1"}},
 		Inputs:      []multisig.TxInput{{TransactionID: txID, Txid: "input-" + groupID, Amount: 1.0}},
+		Payees:      []multisig.TxPayee{{TransactionID: txID, Address: "payee-" + groupID, AmountSats: 50_000_000}},
 	}))
 }
 
@@ -111,6 +112,7 @@ func TestDeleteGroup(t *testing.T) {
 		{"transactions", `SELECT COUNT(*) FROM multisig_transactions WHERE group_id = ?`, "grp-"},
 		{"tx key psbts", `SELECT COUNT(*) FROM multisig_tx_key_psbts WHERE transaction_id = ?`, "tx-grp-"},
 		{"tx inputs", `SELECT COUNT(*) FROM multisig_tx_inputs WHERE transaction_id = ?`, "tx-grp-"},
+		{"tx payees", `SELECT COUNT(*) FROM multisig_tx_payees WHERE transaction_id = ?`, "tx-grp-"},
 	} {
 		t.Run(tc.table, func(t *testing.T) {
 			assert.Zero(t, countRows(t, db, tc.query, tc.arg+"1"))

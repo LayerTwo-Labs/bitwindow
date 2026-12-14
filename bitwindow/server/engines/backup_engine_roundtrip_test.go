@@ -44,12 +44,17 @@ func TestExportTransactionsJSON_RoundTrip(t *testing.T) {
 		{TransactionID: "tx-1", KeyID: "key-a", PSBT: "cHNidP8BAHECAAAAa", IsSigned: true, SignedAt: &signedAt},
 		{TransactionID: "tx-1", KeyID: "key-b", PSBT: "cHNidP8BAHECAAAAb", IsSigned: false},
 	}
+	wantPayees := []multisig.TxPayee{
+		{TransactionID: "tx-1", Address: "bc1qpayeeone", AmountSats: 100_000_000},
+		{TransactionID: "tx-1", Address: "bc1qpayeetwo", AmountSats: 50_000_000},
+	}
 	require.NoError(t, store.SaveTransactionAtomic(ctx, multisig.SaveTransactionAtomicParams{
 		Transaction: want,
 		KeyPSBTs:    wantPSBTs,
 		Inputs: []multisig.TxInput{
 			{TransactionID: "tx-1", Txid: "input-txid", Vout: 1, Address: "bc1qinput", Amount: 2.0, Confirmations: 6},
 		},
+		Payees: wantPayees,
 	}))
 
 	txJSON, err := e.exportTransactionsJSON(ctx)
@@ -57,6 +62,8 @@ func TestExportTransactionsJSON_RoundTrip(t *testing.T) {
 	require.NotNil(t, txJSON)
 
 	// Wipe the transaction, then restore it from the exported file.
+	_, err = db.ExecContext(ctx, `DELETE FROM multisig_tx_payees WHERE transaction_id = ?`, want.ID)
+	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, `DELETE FROM multisig_transactions WHERE id = ?`, want.ID)
 	require.NoError(t, err)
 	require.NoError(t, store.ImportTransactionsFromJSON(ctx, txJSON))
@@ -91,4 +98,8 @@ func TestExportTransactionsJSON_RoundTrip(t *testing.T) {
 	require.NotNil(t, byKey["key-a"].SignedAt, "signedAt must survive the round trip")
 	require.Equal(t, signedAt, *byKey["key-a"].SignedAt)
 	require.False(t, byKey["key-b"].IsSigned)
+
+	gotPayees, err := store.ListTxPayees(ctx, want.ID)
+	require.NoError(t, err)
+	require.Equal(t, wantPayees, gotPayees, "payees must survive the round trip")
 }

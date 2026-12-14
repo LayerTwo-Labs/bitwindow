@@ -297,11 +297,16 @@ func (s *Server) SaveTransaction(
 		})
 	}
 
+	payees := lo.Map(pt.Payees, func(p *pb.TxPayee, _ int) multisig.TxPayee {
+		return multisig.TxPayee{TransactionID: pt.Id, Address: p.Address, AmountSats: p.AmountSats}
+	})
+
 	// Persist everything atomically
 	if err := s.store.SaveTransactionAtomic(ctx, multisig.SaveTransactionAtomicParams{
 		Transaction: t,
 		KeyPSBTs:    psbts,
 		Inputs:      inputs,
+		Payees:      payees,
 	}); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Sprintf("save transaction atomic: %s", err)).WithCause(err)
 	}
@@ -550,6 +555,14 @@ func (s *Server) txToProto(ctx context.Context, t multisig.Transaction) (*pb.Mul
 			Amount:        inp.Amount,
 			Confirmations: int32(inp.Confirmations),
 		}
+	})
+
+	payees, err := s.store.ListTxPayees(ctx, t.ID)
+	if err != nil {
+		return nil, fmt.Errorf("list payees for tx %s: %w", t.ID, err)
+	}
+	pt.Payees = lo.Map(payees, func(p multisig.TxPayee, _ int) *pb.TxPayee {
+		return &pb.TxPayee{Address: p.Address, AmountSats: p.AmountSats}
 	})
 
 	return pt, nil

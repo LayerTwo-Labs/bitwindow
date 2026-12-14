@@ -109,6 +109,12 @@ type TxInput struct {
 	Confirmations int     `db:"confirmations"`
 }
 
+type TxPayee struct {
+	TransactionID string `db:"transaction_id"`
+	Address       string `db:"address"`
+	AmountSats    int64  `db:"amount_sats"`
+}
+
 type SoloKey struct {
 	Xpub           string `db:"xpub"`
 	DerivationPath string `db:"derivation_path"`
@@ -175,6 +181,7 @@ func (s *Store) DeleteGroup(ctx context.Context, id string) error {
 	for _, query := range []string{
 		`DELETE FROM multisig_tx_key_psbts WHERE transaction_id IN (SELECT id FROM multisig_transactions WHERE group_id = ?)`,
 		`DELETE FROM multisig_tx_inputs WHERE transaction_id IN (SELECT id FROM multisig_transactions WHERE group_id = ?)`,
+		`DELETE FROM multisig_tx_payees WHERE transaction_id IN (SELECT id FROM multisig_transactions WHERE group_id = ?)`,
 		`DELETE FROM multisig_transactions WHERE group_id = ?`,
 		`DELETE FROM multisig_key_psbts WHERE key_id IN (SELECT id FROM multisig_keys WHERE group_id = ?)`,
 		`DELETE FROM multisig_keys WHERE group_id = ?`,
@@ -486,6 +493,29 @@ func replaceTxInputsOn(ctx context.Context, e execer, transactionID string, inpu
 	return nil
 }
 
+// ─── Transaction Payees ────────────────────────────────────────────
+
+func (s *Store) ListTxPayees(ctx context.Context, transactionID string) ([]TxPayee, error) {
+	return database.Select[TxPayee](ctx, s.db, `
+		SELECT transaction_id, address, amount_sats
+		FROM multisig_tx_payees WHERE transaction_id = ? ORDER BY id`, transactionID)
+}
+
+func replaceTxPayeesOn(ctx context.Context, e execer, transactionID string, payees []TxPayee) error {
+	if _, err := e.ExecContext(ctx, `DELETE FROM multisig_tx_payees WHERE transaction_id = ?`, transactionID); err != nil {
+		return err
+	}
+
+	for _, p := range payees {
+		if _, err := e.ExecContext(ctx, `
+			INSERT INTO multisig_tx_payees (transaction_id, address, amount_sats)
+			VALUES (?, ?, ?)`, transactionID, p.Address, p.AmountSats); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ─── Solo Keys ─────────────────────────────────────────────────────
 
 func (s *Store) ListSoloKeys(ctx context.Context) ([]SoloKey, error) {
@@ -590,6 +620,7 @@ type SaveTransactionAtomicParams struct {
 	Transaction Transaction
 	KeyPSBTs    []TxKeyPSBT
 	Inputs      []TxInput
+	Payees      []TxPayee
 }
 
 // SaveTransactionAtomic persists a transaction and its key PSBTs and inputs in
@@ -611,6 +642,10 @@ func (s *Store) SaveTransactionAtomic(ctx context.Context, p SaveTransactionAtom
 
 	if err := replaceTxInputsOn(ctx, tx, p.Transaction.ID, p.Inputs); err != nil {
 		return fmt.Errorf("replace inputs: %w", err)
+	}
+
+	if err := replaceTxPayeesOn(ctx, tx, p.Transaction.ID, p.Payees); err != nil {
+		return fmt.Errorf("replace payees: %w", err)
 	}
 
 	return tx.Commit()
@@ -978,6 +1013,24 @@ func importTransactionsJSON(ctx context.Context, tx *sql.Tx, data []byte) error 
 				if err := replaceTxInputsOn(ctx, tx, t.ID, txInputs); err != nil {
 					return fmt.Errorf("replace inputs for tx %s: %w", t.ID, err)
 				}
+			}
+		}
+
+		if payees, ok := tj["payees"].([]interface{}); ok {
+			var txPayees []TxPayee
+			for _, pa := range payees {
+				paMap, ok := pa.(map[string]interface{})
+				if !ok {
+					continue
+				}
+				txPayees = append(txPayees, TxPayee{
+					TransactionID: t.ID,
+					Address:       getString(paMap, "address"),
+					AmountSats:    getInt64(paMap, "amountSats"),
+				})
+			}
+			if err := replaceTxPayeesOn(ctx, tx, t.ID, txPayees); err != nil {
+				return fmt.Errorf("replace payees for tx %s: %w", t.ID, err)
 			}
 		}
 	}

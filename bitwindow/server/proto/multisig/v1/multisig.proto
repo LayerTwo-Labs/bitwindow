@@ -144,6 +144,13 @@ message MultisigTransaction {
   repeated UtxoDetail inputs = 15;
   int32 confirmations = 16;
   int32 required_signatures = 17;
+  // Each output that the transaction pays. Empty for a draft and a deposit.
+  repeated TxPayee payees = 18;
+}
+
+message TxPayee {
+  string address = 1;
+  int64 amount_sats = 2;
 }
 
 message ListTransactionsRequest {
