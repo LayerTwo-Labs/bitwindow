@@ -1,5 +1,6 @@
 import 'package:bitwindow/widgets/chain_activity.dart';
 import 'package:bitwindow/widgets/drivechain_activity.dart';
+import 'package:bitwindow/widgets/soft_forks_widget.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
 import 'test_utils.dart';
 
@@ -114,6 +116,14 @@ void main() {
       expect(label.right, lessThanOrEqualTo(card.right), reason: '${tab.label} shows');
       expect((label.center.dy - title.center.dy).abs(), lessThan(4), reason: '${tab.label} is on the title line');
     }
+  });
+
+  testWidgets('the Soft forks card on a phone shows each enforcer name in full', (tester) async {
+    GetIt.I.registerSingleton<NodeModeProvider>(NodeModeProvider()..mode = wmpb.NodeMode.NODE_MODE_FULL);
+    await pump(tester, 406, const SoftForksWidget(), height: 300);
+
+    expect(find.text('bip300301_enforcer'), findsOneWidget);
+    expect(_cutTexts(tester, find.byType(SoftForksWidget)), isEmpty);
   });
 
   testWidgets('a Drivechain Activity card keeps the selected tab when a resize moves the tabs', (

@@ -75,7 +75,7 @@ class _SoftForkLine extends StatelessWidget {
             flex: 3,
             child: Align(alignment: Alignment.centerLeft, child: status),
           ),
-          Expanded(flex: 2, child: enforcer),
+          Expanded(flex: 3, child: enforcer),
         ],
       ),
     );
