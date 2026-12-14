@@ -247,6 +247,34 @@ void main() {
     expect(provider.blocksError, isNull);
   });
 
+  test('a hosted index that refuses the connection shows the error', () async {
+    final provider = await boot(wmpb.NodeMode.NODE_MODE_LIGHT);
+    await pumpEventQueue();
+    orchestrator.hosted = ListHostedChainActivityResponse(blocks: [HostedBlock(height: 5, hash: 'b5')]);
+    await provider.fetch();
+
+    orchestrator.hostedError = connect.ConnectException(
+      connect.Code.internal,
+      'Get "http://127.0.0.1:3000/blocks": dial tcp 127.0.0.1:3000: connect: connection refused',
+    );
+    await provider.fetch();
+
+    expect(provider.blocksError, contains('connection refused'));
+    expect(provider.recentError, contains('connection refused'));
+    expect(provider.blocks.map((b) => b.height), [5]);
+  });
+
+  test('an orchestrator that boots leaves no hosted error', () async {
+    final provider = await boot(wmpb.NodeMode.NODE_MODE_LIGHT);
+    await pumpEventQueue();
+
+    orchestrator.hostedError = connect.ConnectException(connect.Code.unavailable, 'connection refused');
+    await provider.fetch();
+
+    expect(provider.blocksError, isNull);
+    expect(provider.recentError, isNull);
+  });
+
   test('the hosted index is read at most once in the interval', () async {
     await GetIt.I.reset();
     await boot(wmpb.NodeMode.NODE_MODE_LIGHT);

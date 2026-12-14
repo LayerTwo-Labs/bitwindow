@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bitwindow/providers/peers_provider.dart';
 import 'package:bitwindow/utils/error_text.dart';
+import 'package:connectrpc/connect.dart' show Code, ConnectException;
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
@@ -304,7 +305,7 @@ class BlockchainProvider extends ChangeNotifier implements NetworkScoped {
       }
       _report('');
     } catch (e) {
-      final error = _shown(e);
+      final error = _hostedShown(e);
       if (error != blocksError || error != recentError) {
         blocksError = error;
         recentError = error;
@@ -335,6 +336,11 @@ class BlockchainProvider extends ChangeNotifier implements NetworkScoped {
   /// The text of [error] for the cards. A daemon that boots answers every call
   /// the same way, so that error shows nothing.
   static String? _shown(Object? error) => error == null || isExpectedBootError(error) ? null : errorText(error);
+
+  /// The text of a failed hosted read. The orchestrator relays the failure of the index, so only a call that does
+  /// not reach the orchestrator counts as a boot.
+  static String? _hostedShown(Object error) =>
+      error is ConnectException && error.code != Code.unavailable ? errorText(error) : _shown(error);
 
   void _startFetchTimer() {
     fetch();
