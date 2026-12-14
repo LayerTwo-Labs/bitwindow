@@ -34,8 +34,10 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
       _entries.where((entry) => entry.direction == Direction.DIRECTION_RECEIVE).toList();
 
   String? error;
-  bool _isFetching = false;
-  bool _fetchAgain = false;
+
+  /// The running read, which ends after each read that a [fetch] call asked for.
+  Future<void>? _reading;
+  bool _readAgain = false;
 
   /// The receive entries belong to this wallet.
   String? _walletId;
@@ -56,40 +58,49 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
     unawaited(fetch());
   }
 
-  Future<void> fetch() async {
-    if (_isFetching) {
-      _fetchAgain = true;
-      return;
+  /// Reads the entries. The future ends after a read that started after this call.
+  Future<void> fetch() {
+    if (_reading case final reading?) {
+      _readAgain = true;
+      return reading;
     }
-    _isFetching = true;
-    final walletId = _walletId;
+    return _reading = _readUntilCurrent();
+  }
 
+  Future<void> _readUntilCurrent() async {
     try {
-      final response = await bitwindowd.bitwindowd.listAddressBook();
-      if (walletId != _walletId) {
-        return;
-      }
+      do {
+        _readAgain = false;
+        await _read();
+      } while (_readAgain);
+    } finally {
+      _reading = null;
+    }
+  }
 
-      if (_dataHasChanged(response)) {
-        _entries = response;
-        notifyListeners();
-      }
+  Future<void> _read() async {
+    final walletId = _walletId;
+    try {
+      _apply(walletId, await bitwindowd.bitwindowd.listAddressBook());
     } catch (e) {
-      if (e.toString() != error) {
+      if (walletId == _walletId && e.toString() != error) {
         error = e.toString();
         notifyListeners();
-      }
-    } finally {
-      _isFetching = false;
-      if (_fetchAgain) {
-        _fetchAgain = false;
-        unawaited(fetch());
       }
     }
   }
 
-  bool _dataHasChanged(List<AddressBookEntry> newEntries) {
-    return !listEquals(entries, newEntries);
+  /// Shows [entries] when they belong to the wallet that is active now.
+  void _apply(String? walletId, List<AddressBookEntry> entries) {
+    if (walletId != _walletId) {
+      return;
+    }
+    if (error == null && listEquals(_entries, entries)) {
+      return;
+    }
+    error = null;
+    _entries = entries;
+    notifyListeners();
   }
 
   /// Wipe cached entries on network swap; next fetch repopulates from
