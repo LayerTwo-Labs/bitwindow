@@ -1,6 +1,7 @@
 import 'package:bitwindow/pages/wallet/wallet_checks.dart';
 import 'package:bitwindow/providers/check_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
+import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -245,6 +246,19 @@ void main() {
       find.descendant(of: panel, matching: find.widgetWithText(SailButton, 'Fund the Rest with Wallet')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a table row shows the check address in the form the panel shows', (tester) async {
+    const node = 'bcrt1qhx7tg0cavf07tp85u4dm6hmffkc0pca3dr8n4e';
+    await _pump(tester);
+    (GetIt.I<CheckProvider>() as _FakeCheckProvider)
+      ..checks.add(_partlyFunded.deepCopy()..address = node)
+      ..notifyListeners();
+    await tester.pump();
+
+    final table = find.byType(SailTable);
+    expect(find.descendant(of: table, matching: find.text('bc1qhx7tg0...pca39v9der')), findsOneWidget);
+    expect(find.descendant(of: table, matching: find.text(shortHash(node))), findsNothing);
   });
 
   testWidgets('a sent funding closes the panel, so Fund with Wallet cannot send twice', (tester) async {
