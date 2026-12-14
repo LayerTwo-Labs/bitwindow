@@ -68,16 +68,16 @@ void main() {
   });
 
   group('saved topics', () {
-    test('no saved list selects each topic', () {
-      expect(decodeFeeTopics(''), isNull);
+    test('no saved list hides no topic', () {
+      expect(decodeFeeTopics(''), isEmpty);
     });
 
     test('a saved list reads back', () {
       expect(decodeFeeTopics('["a1a1a1a1"]'), ['a1a1a1a1']);
     });
 
-    test('an empty saved list selects no topic', () {
-      expect(decodeFeeTopics('[]'), isEmpty);
+    test('a saved value that is not a list hides no topic', () {
+      expect(decodeFeeTopics('{}'), isEmpty);
     });
   });
 

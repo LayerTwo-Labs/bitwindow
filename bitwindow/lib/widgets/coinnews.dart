@@ -647,8 +647,8 @@ class CoinNewsViewModel extends BaseViewModel {
   List<Topic> get topics => _newsProvider.topics;
   bool get noTopics => _newsProvider.noTopics;
 
-  List<String>? _selectedTopicIds = [];
-  List<String> get selectedTopicIds => _newsProvider.topicsOnChain(_selectedTopicIds);
+  List<String> _hiddenTopicIds = [];
+  List<String> get selectedTopicIds => _newsProvider.shownTopics(_hiddenTopicIds);
 
   /// The topic for a new story: the one selected topic, or null when more topics are selected.
   String? get broadcastTopic => selectedTopicIds.length == 1 ? selectedTopicIds.single : null;
@@ -683,7 +683,7 @@ class CoinNewsViewModel extends BaseViewModel {
     }
 
     final setting = await _settings.getValue(SelectedTopicsSetting());
-    _selectedTopicIds = setting.value.selectedTopics;
+    _hiddenTopicIds = setting.value.hiddenTopics;
     notifyListeners();
   }
 
@@ -698,23 +698,19 @@ class CoinNewsViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  Future<void> setSelectedTopics(List<String> topicIds) async {
-    _selectedTopicIds = topicIds;
+  /// Shows only [topicIds] of the topics of this chain.
+  Future<void> setSelectedTopics(List<String> topicIds) => _setHiddenTopics([
+    for (final topic in topics)
+      if (!topicIds.contains(topic.topic)) topic.topic,
+  ]);
+
+  Future<void> toggleTopic(String topicId) => _setHiddenTopics(toggleHidden(_hiddenTopicIds, topicId));
+
+  Future<void> _setHiddenTopics(List<String> hidden) async {
+    _hiddenTopicIds = hidden;
     _currentPage = 1;
-
-    await _settings.mergeValue(SelectedTopicsSetting(), (config) => config.copyWith(selectedTopics: topicIds));
-
     notifyListeners();
-  }
-
-  Future<void> toggleTopic(String topicId) async {
-    final newSelection = List<String>.of(selectedTopicIds);
-    if (newSelection.contains(topicId)) {
-      newSelection.remove(topicId);
-    } else {
-      newSelection.add(topicId);
-    }
-    await setSelectedTopics(newSelection);
+    await _settings.mergeValue(SelectedTopicsSetting(), (config) => config.copyWith(hiddenTopics: hidden));
   }
 
   void sortEntries(String column) {
@@ -772,27 +768,28 @@ List<CoinNews> get dummyData => [
 ];
 
 class TopicsConfigData {
-  final List<String>? selectedTopics;
+  /// The topics that the Hacker Coin News card does not show. A new topic shows.
+  final List<String> hiddenTopics;
   final String? leftTopic;
   final String? rightTopic;
 
-  TopicsConfigData({this.selectedTopics, this.leftTopic, this.rightTopic});
+  TopicsConfigData({this.hiddenTopics = const [], this.leftTopic, this.rightTopic});
 
   Map<String, dynamic> toMap() {
-    return {'selectedTopics': selectedTopics, 'leftTopic': leftTopic, 'rightTopic': rightTopic};
+    return {'hiddenTopics': hiddenTopics, 'leftTopic': leftTopic, 'rightTopic': rightTopic};
   }
 
   factory TopicsConfigData.fromMap(Map<String, dynamic> map) {
     return TopicsConfigData(
-      selectedTopics: map['selectedTopics'] == null ? null : List<String>.from(map['selectedTopics']),
+      hiddenTopics: map['hiddenTopics'] == null ? const [] : List<String>.from(map['hiddenTopics']),
       leftTopic: map['leftTopic'] as String?,
       rightTopic: map['rightTopic'] as String?,
     );
   }
 
-  TopicsConfigData copyWith({List<String>? selectedTopics, String? leftTopic, String? rightTopic}) {
+  TopicsConfigData copyWith({List<String>? hiddenTopics, String? leftTopic, String? rightTopic}) {
     return TopicsConfigData(
-      selectedTopics: selectedTopics ?? this.selectedTopics,
+      hiddenTopics: hiddenTopics ?? this.hiddenTopics,
       leftTopic: leftTopic ?? this.leftTopic,
       rightTopic: rightTopic ?? this.rightTopic,
     );

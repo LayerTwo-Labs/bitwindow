@@ -45,9 +45,9 @@ void main() {
         builder: (context, model, child) => const CoinNewsView(),
       ),
     );
-    expect(find.text('0 topics'), findsOneWidget);
+    expect(find.text('2 topics'), findsOneWidget);
 
-    await tester.tap(find.text('0 topics'));
+    await tester.tap(find.text('2 topics'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('US Weekly'));
     await tester.pumpAndSettle();
@@ -55,7 +55,7 @@ void main() {
 
     await tester.tap(find.text('Japan Weekly'));
     await tester.pumpAndSettle();
-    expect(find.text('2 topics'), findsOneWidget);
+    expect(find.text('0 topics'), findsOneWidget);
   });
 
   group('UI Component Tests', () {

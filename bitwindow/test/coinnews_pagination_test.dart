@@ -66,7 +66,7 @@ void main() {
     await settings.setValue(
       SelectedTopicsSetting(
         newValue: TopicsConfigData(
-          selectedTopics: ['a1a1a1a1'],
+          hiddenTopics: ['a1a1a1a1'],
           leftTopic: 'c0ffee01',
           rightTopic: 'c0ffee02',
         ),
@@ -81,7 +81,7 @@ void main() {
     expect(model.rightTopic, 'c0ffee02');
   });
 
-  test('an empty topic selection stays empty after the model restarts', () async {
+  test('hidden topics stay hidden after the model restarts, and a new topic shows', () async {
     await registerTestDependencies();
     final dir = await Directory.systemTemp.createTemp('coinnews-topics-');
     addTearDown(() => dir.delete(recursive: true));
@@ -89,14 +89,15 @@ void main() {
     final provider = GetIt.I.get<NewsProvider>();
     await provider.fetch();
     provider.topics = [Topic(topic: 'a1a1a1a1', name: 'US Weekly')];
-    await settings.setValue(SelectedTopicsSetting(newValue: TopicsConfigData(selectedTopics: [])));
+    await settings.setValue(SelectedTopicsSetting(newValue: TopicsConfigData(hiddenTopics: ['a1a1a1a1'])));
     Environment.isInTest = false;
     final model = CoinNewsViewModel();
     addTearDown(model.dispose);
     await nextRead(model, count: 2);
+    expect(model.selectedTopicIds, isEmpty);
 
     provider.topics = [...provider.topics, Topic(topic: 'c0ffee01', name: 'New topic')];
-    expect(model.selectedTopicIds, isEmpty);
+    expect(model.selectedTopicIds, ['c0ffee01']);
   });
 
   test("the columns and the table keep each other's saved topics", () async {
@@ -113,13 +114,13 @@ void main() {
     await Future.wait([
       columns.setLeftTopic('c0ffee01'),
       columns.setRightTopic('c0ffee02'),
-      table.setSelectedTopics(['a1a1a1a1']),
+      table.toggleTopic('a2a2a2a2'),
     ]);
 
     final config = (await settings.getValue(SelectedTopicsSetting())).value;
     expect(config.leftTopic, 'c0ffee01');
     expect(config.rightTopic, 'c0ffee02');
-    expect(config.selectedTopics, ['a1a1a1a1']);
+    expect(config.hiddenTopics, ['a2a2a2a2']);
   });
 
   test('a first read selects all topics when no selection exists', () async {
@@ -170,6 +171,7 @@ void main() {
           createTime: Timestamp.fromDateTime(DateTime.utc(2026, 11, 1 + i)),
         ),
     ];
+    provider.topics = [Topic(topic: 'a1a1a1a1', name: 'US Weekly')];
     provider.initialized = true;
 
     final model = CoinNewsViewModel();
@@ -190,6 +192,7 @@ void main() {
     final provider = GetIt.I.get<NewsProvider>();
     await provider.fetch();
     provider.news = news;
+    provider.topics = [Topic(topic: 'a1a1a1a1', name: 'US Weekly'), Topic(topic: 'a2a2a2a2', name: 'Japan Weekly')];
     provider.initialized = true;
     final model = CoinNewsViewModel();
     addTearDown(model.dispose);
