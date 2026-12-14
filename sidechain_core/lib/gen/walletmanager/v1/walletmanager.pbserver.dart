@@ -95,7 +95,6 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
   $async.Future<$3.CancelTransactionResponse> cancelTransaction(
       $pb.ServerContext ctx, $3.CancelTransactionRequest request);
   $async.Future<$3.DeriveAddressesResponse> deriveAddresses($pb.ServerContext ctx, $3.DeriveAddressesRequest request);
-  $async.Future<$3.ListEcxBurnsResponse> listEcxBurns($pb.ServerContext ctx, $3.ListEcxBurnsRequest request);
   $async.Future<$3.CreatePsbtResponse> createPsbt($pb.ServerContext ctx, $3.CreatePsbtRequest request);
   $async.Future<$3.SignPsbtResponse> signPsbt($pb.ServerContext ctx, $3.SignPsbtRequest request);
   $async.Future<$3.SignPsbtWithCosignerResponse> signPsbtWithCosigner(
@@ -248,8 +247,6 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return $3.CancelTransactionRequest();
       case 'DeriveAddresses':
         return $3.DeriveAddressesRequest();
-      case 'ListEcxBurns':
-        return $3.ListEcxBurnsRequest();
       case 'CreatePsbt':
         return $3.CreatePsbtRequest();
       case 'SignPsbt':
@@ -424,8 +421,6 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return cancelTransaction(ctx, request as $3.CancelTransactionRequest);
       case 'DeriveAddresses':
         return deriveAddresses(ctx, request as $3.DeriveAddressesRequest);
-      case 'ListEcxBurns':
-        return listEcxBurns(ctx, request as $3.ListEcxBurnsRequest);
       case 'CreatePsbt':
         return createPsbt(ctx, request as $3.CreatePsbtRequest);
       case 'SignPsbt':

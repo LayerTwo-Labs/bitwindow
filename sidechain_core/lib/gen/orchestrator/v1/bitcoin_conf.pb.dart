@@ -73,7 +73,6 @@ class GetBitcoinConfigResponse extends $pb.GeneratedMessage {
     $core.String? rpcPassword,
     $core.String? defaultDatadir,
     $core.String? ecashDatadir,
-    $core.String? ecashNetworkId,
     $core.bool? mustSelectDatadir,
     $core.String? ecashEsploraUrl,
     $core.String? ecashExplorerHost,
@@ -92,7 +91,6 @@ class GetBitcoinConfigResponse extends $pb.GeneratedMessage {
     if (rpcPassword != null) result.rpcPassword = rpcPassword;
     if (defaultDatadir != null) result.defaultDatadir = defaultDatadir;
     if (ecashDatadir != null) result.ecashDatadir = ecashDatadir;
-    if (ecashNetworkId != null) result.ecashNetworkId = ecashNetworkId;
     if (mustSelectDatadir != null) result.mustSelectDatadir = mustSelectDatadir;
     if (ecashEsploraUrl != null) result.ecashEsploraUrl = ecashEsploraUrl;
     if (ecashExplorerHost != null) result.ecashExplorerHost = ecashExplorerHost;
@@ -124,7 +122,6 @@ class GetBitcoinConfigResponse extends $pb.GeneratedMessage {
     ..aOS(10, _omitFieldNames ? '' : 'rpcPassword')
     ..aOS(11, _omitFieldNames ? '' : 'defaultDatadir')
     ..aOS(13, _omitFieldNames ? '' : 'ecashDatadir')
-    ..aOS(14, _omitFieldNames ? '' : 'ecashNetworkId')
     ..aOB(15, _omitFieldNames ? '' : 'mustSelectDatadir')
     ..aOS(16, _omitFieldNames ? '' : 'ecashEsploraUrl')
     ..aOS(17, _omitFieldNames ? '' : 'ecashExplorerHost')
@@ -265,57 +262,47 @@ class GetBitcoinConfigResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(13)
   void clearEcashDatadir() => $_clearField(13);
 
-  /// Live eCash network id ("betanet").
-  @$pb.TagNumber(14)
-  $core.String get ecashNetworkId => $_getSZ(12);
-  @$pb.TagNumber(14)
-  set ecashNetworkId($core.String value) => $_setString(12, value);
-  @$pb.TagNumber(14)
-  $core.bool hasEcashNetworkId() => $_has(12);
-  @$pb.TagNumber(14)
-  void clearEcashNetworkId() => $_clearField(14);
-
   /// True when the current network and wallet backend need a datadir the user
   /// has not chosen yet. Drives the boot-time prompt.
   @$pb.TagNumber(15)
-  $core.bool get mustSelectDatadir => $_getBF(13);
+  $core.bool get mustSelectDatadir => $_getBF(12);
   @$pb.TagNumber(15)
-  set mustSelectDatadir($core.bool value) => $_setBool(13, value);
+  set mustSelectDatadir($core.bool value) => $_setBool(12, value);
   @$pb.TagNumber(15)
-  $core.bool hasMustSelectDatadir() => $_has(13);
+  $core.bool hasMustSelectDatadir() => $_has(12);
   @$pb.TagNumber(15)
   void clearMustSelectDatadir() => $_clearField(15);
 
   /// Esplora base URL the catalog publishes for the live eCash network, empty
   /// when it publishes none.
   @$pb.TagNumber(16)
-  $core.String get ecashEsploraUrl => $_getSZ(14);
+  $core.String get ecashEsploraUrl => $_getSZ(13);
   @$pb.TagNumber(16)
-  set ecashEsploraUrl($core.String value) => $_setString(14, value);
+  set ecashEsploraUrl($core.String value) => $_setString(13, value);
   @$pb.TagNumber(16)
-  $core.bool hasEcashEsploraUrl() => $_has(14);
+  $core.bool hasEcashEsploraUrl() => $_has(13);
   @$pb.TagNumber(16)
   void clearEcashEsploraUrl() => $_clearField(16);
 
   /// Explorer host the catalog publishes for the live eCash network, empty
   /// when it publishes none.
   @$pb.TagNumber(17)
-  $core.String get ecashExplorerHost => $_getSZ(15);
+  $core.String get ecashExplorerHost => $_getSZ(14);
   @$pb.TagNumber(17)
-  set ecashExplorerHost($core.String value) => $_setString(15, value);
+  set ecashExplorerHost($core.String value) => $_setString(14, value);
   @$pb.TagNumber(17)
-  $core.bool hasEcashExplorerHost() => $_has(15);
+  $core.bool hasEcashExplorerHost() => $_has(14);
   @$pb.TagNumber(17)
   void clearEcashExplorerHost() => $_clearField(17);
 
   /// Esplora base URL the catalog publishes for the active network, empty when
   /// it publishes none.
   @$pb.TagNumber(18)
-  $core.String get esploraUrl => $_getSZ(16);
+  $core.String get esploraUrl => $_getSZ(15);
   @$pb.TagNumber(18)
-  set esploraUrl($core.String value) => $_setString(16, value);
+  set esploraUrl($core.String value) => $_setString(15, value);
   @$pb.TagNumber(18)
-  $core.bool hasEsploraUrl() => $_has(16);
+  $core.bool hasEsploraUrl() => $_has(15);
   @$pb.TagNumber(18)
   void clearEsploraUrl() => $_clearField(18);
 }
@@ -411,7 +398,7 @@ class NetworkOption extends $pb.GeneratedMessage {
       _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<NetworkOption>(NetworkOption.$_createMessage);
   static NetworkOption? _defaultInstance;
 
-  /// Catalog id ("betanet", "bitcoin"), or "regtest" for the local-only row.
+  /// Catalog id ("ecash", "bitcoin"), or "regtest" for the local-only row.
   @$pb.TagNumber(1)
   $core.String get id => $_getSZ(0);
   @$pb.TagNumber(1)
@@ -421,7 +408,7 @@ class NetworkOption extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearId() => $_clearField(1);
 
-  /// Name to show the user ("Betanet").
+  /// Name to show the user ("eCash").
   @$pb.TagNumber(2)
   $core.String get displayName => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -614,192 +601,6 @@ class WatchBitcoinConfigResponse extends $pb.GeneratedMessage {
   $core.bool hasHeartbeat() => $_has(2);
   @$pb.TagNumber(3)
   void clearHeartbeat() => $_clearField(3);
-}
-
-class PlanECashSwitchRequest extends $pb.GeneratedMessage {
-  factory PlanECashSwitchRequest({
-    $core.String? networkId,
-  }) {
-    final result = PlanECashSwitchRequest._();
-    if (networkId != null) result.networkId = networkId;
-    return result;
-  }
-
-  PlanECashSwitchRequest._();
-
-  factory PlanECashSwitchRequest.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PlanECashSwitchRequest()..mergeFromBuffer(data, registry);
-  factory PlanECashSwitchRequest.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PlanECashSwitchRequest()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'PlanECashSwitchRequest',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: PlanECashSwitchRequest.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'networkId')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  PlanECashSwitchRequest clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  PlanECashSwitchRequest copyWith(void Function(PlanECashSwitchRequest) updates) =>
-      super.copyWith((message) => updates(message as PlanECashSwitchRequest)) as PlanECashSwitchRequest;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use PlanECashSwitchRequest() / PlanECashSwitchRequest.new instead')
-  static PlanECashSwitchRequest create() => PlanECashSwitchRequest._();
-  static $pb.GeneratedMessage $_createMessage() => PlanECashSwitchRequest._();
-  @$core.override
-  PlanECashSwitchRequest createEmptyInstance() => PlanECashSwitchRequest._();
-  @$core.pragma('dart2js:noInline')
-  static PlanECashSwitchRequest getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<PlanECashSwitchRequest>(PlanECashSwitchRequest.$_createMessage);
-  static PlanECashSwitchRequest? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get networkId => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set networkId($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasNetworkId() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearNetworkId() => $_clearField(1);
-}
-
-class PlanECashSwitchResponse extends $pb.GeneratedMessage {
-  factory PlanECashSwitchResponse({
-    $core.String? fromId,
-    $core.String? toId,
-    $core.int? rewindHeight,
-    $core.bool? needsRollback,
-    $core.bool? blocked,
-    $core.bool? hasChainData,
-    $core.String? chainId,
-  }) {
-    final result = PlanECashSwitchResponse._();
-    if (fromId != null) result.fromId = fromId;
-    if (toId != null) result.toId = toId;
-    if (rewindHeight != null) result.rewindHeight = rewindHeight;
-    if (needsRollback != null) result.needsRollback = needsRollback;
-    if (blocked != null) result.blocked = blocked;
-    if (hasChainData != null) result.hasChainData = hasChainData;
-    if (chainId != null) result.chainId = chainId;
-    return result;
-  }
-
-  PlanECashSwitchResponse._();
-
-  factory PlanECashSwitchResponse.fromBuffer($core.List<$core.int> data,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PlanECashSwitchResponse()..mergeFromBuffer(data, registry);
-  factory PlanECashSwitchResponse.fromJson($core.String json,
-          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
-      PlanECashSwitchResponse()..mergeFromJson(json, registry);
-
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'PlanECashSwitchResponse',
-      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
-      createEmptyInstance: PlanECashSwitchResponse.$_createMessage)
-    ..aOS(1, _omitFieldNames ? '' : 'fromId')
-    ..aOS(2, _omitFieldNames ? '' : 'toId')
-    ..aI(3, _omitFieldNames ? '' : 'rewindHeight', fieldType: $pb.PbFieldType.OU3)
-    ..aOB(4, _omitFieldNames ? '' : 'needsRollback')
-    ..aOB(5, _omitFieldNames ? '' : 'blocked')
-    ..aOB(6, _omitFieldNames ? '' : 'hasChainData')
-    ..aOS(7, _omitFieldNames ? '' : 'chainId')
-    ..hasRequiredFields = false;
-
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  PlanECashSwitchResponse clone() => deepCopy();
-  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
-  PlanECashSwitchResponse copyWith(void Function(PlanECashSwitchResponse) updates) =>
-      super.copyWith((message) => updates(message as PlanECashSwitchResponse)) as PlanECashSwitchResponse;
-
-  @$core.override
-  $pb.BuilderInfo get info_ => _i;
-
-  @$core.pragma('dart2js:noInline')
-  @$core.Deprecated('Use PlanECashSwitchResponse() / PlanECashSwitchResponse.new instead')
-  static PlanECashSwitchResponse create() => PlanECashSwitchResponse._();
-  static $pb.GeneratedMessage $_createMessage() => PlanECashSwitchResponse._();
-  @$core.override
-  PlanECashSwitchResponse createEmptyInstance() => PlanECashSwitchResponse._();
-  @$core.pragma('dart2js:noInline')
-  static PlanECashSwitchResponse getDefault() => _defaultInstance ??=
-      $pb.GeneratedMessage.$_defaultFor<PlanECashSwitchResponse>(PlanECashSwitchResponse.$_createMessage);
-  static PlanECashSwitchResponse? _defaultInstance;
-
-  @$pb.TagNumber(1)
-  $core.String get fromId => $_getSZ(0);
-  @$pb.TagNumber(1)
-  set fromId($core.String value) => $_setString(0, value);
-  @$pb.TagNumber(1)
-  $core.bool hasFromId() => $_has(0);
-  @$pb.TagNumber(1)
-  void clearFromId() => $_clearField(1);
-
-  @$pb.TagNumber(2)
-  $core.String get toId => $_getSZ(1);
-  @$pb.TagNumber(2)
-  set toId($core.String value) => $_setString(1, value);
-  @$pb.TagNumber(2)
-  $core.bool hasToId() => $_has(1);
-  @$pb.TagNumber(2)
-  void clearToId() => $_clearField(2);
-
-  /// Block the switch drops, one below the lower fork height. Core parks under
-  /// it and follows the new network from there. Zero when nothing is dropped.
-  @$pb.TagNumber(3)
-  $core.int get rewindHeight => $_getIZ(2);
-  @$pb.TagNumber(3)
-  set rewindHeight($core.int value) => $_setUnsignedInt32(2, value);
-  @$pb.TagNumber(3)
-  $core.bool hasRewindHeight() => $_has(2);
-  @$pb.TagNumber(3)
-  void clearRewindHeight() => $_clearField(3);
-
-  @$pb.TagNumber(4)
-  $core.bool get needsRollback => $_getBF(3);
-  @$pb.TagNumber(4)
-  set needsRollback($core.bool value) => $_setBool(3, value);
-  @$pb.TagNumber(4)
-  $core.bool hasNeedsRollback() => $_has(3);
-  @$pb.TagNumber(4)
-  void clearNeedsRollback() => $_clearField(4);
-
-  /// True when the switch cannot run: neither network publishes the fork height
-  /// that says where the chains part, so no rewind reaches shared history.
-  @$pb.TagNumber(5)
-  $core.bool get blocked => $_getBF(4);
-  @$pb.TagNumber(5)
-  set blocked($core.bool value) => $_setBool(4, value);
-  @$pb.TagNumber(5)
-  $core.bool hasBlocked() => $_has(4);
-  @$pb.TagNumber(5)
-  void clearBlocked() => $_clearField(5);
-
-  /// True when the ECX data directory has chain files.
-  @$pb.TagNumber(6)
-  $core.bool get hasChainData => $_getBF(5);
-  @$pb.TagNumber(6)
-  set hasChainData($core.bool value) => $_setBool(5, value);
-  @$pb.TagNumber(6)
-  $core.bool hasHasChainData() => $_has(5);
-  @$pb.TagNumber(6)
-  void clearHasChainData() => $_clearField(6);
-
-  /// The retained ECX chain ID. Empty when no chain files exist.
-  @$pb.TagNumber(7)
-  $core.String get chainId => $_getSZ(6);
-  @$pb.TagNumber(7)
-  set chainId($core.String value) => $_setString(6, value);
-  @$pb.TagNumber(7)
-  $core.bool hasChainId() => $_has(6);
-  @$pb.TagNumber(7)
-  void clearChainId() => $_clearField(7);
 }
 
 class TakeNewNetworksRequest extends $pb.GeneratedMessage {
@@ -1480,14 +1281,7 @@ class BitcoinConfServiceApi {
       _client.invoke<TakeNewNetworksResponse>(
           ctx, 'BitcoinConfService', 'TakeNewNetworks', request, TakeNewNetworksResponse());
 
-  /// What a move to another eCash network costs. Both fork mainnet, so the
-  /// blocks below the lower fork height are shared and the move is a reset
-  /// rather than a resync. Side-effect free.
-  $async.Future<PlanECashSwitchResponse> planECashSwitch($pb.ClientContext? ctx, PlanECashSwitchRequest request) =>
-      _client.invoke<PlanECashSwitchResponse>(
-          ctx, 'BitcoinConfService', 'PlanECashSwitch', request, PlanECashSwitchResponse());
-
-  /// Set the Bitcoin Core network. Takes a catalog id ("betanet") or a slot
+  /// Set the Bitcoin Core network. Takes a catalog id ("bitcoin") or a slot
   /// name (signet, mainnet, ecash, regtest).
   $async.Future<SetBitcoinConfigNetworkResponse> setBitcoinConfigNetwork(
           $pb.ClientContext? ctx, SetBitcoinConfigNetworkRequest request) =>

@@ -39,10 +39,6 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.ApplyUTXOSnapshotRequest request);
   $async.Future<$0.GetSnapshotStatusResponse> getSnapshotStatus(
       $pb.ServerContext ctx, $0.GetSnapshotStatusRequest request);
-  $async.Future<$0.GetPendingNetworkGenerationResponse> getPendingNetworkGeneration(
-      $pb.ServerContext ctx, $0.GetPendingNetworkGenerationRequest request);
-  $async.Future<$0.ConfirmPendingNetworkGenerationResponse> confirmPendingNetworkGeneration(
-      $pb.ServerContext ctx, $0.ConfirmPendingNetworkGenerationRequest request);
   $async.Future<$0.ShutdownAllResponse> shutdownAll($pb.ServerContext ctx, $0.ShutdownAllRequest request);
   $async.Future<$0.ShutdownResponse> shutdown($pb.ServerContext ctx, $0.ShutdownRequest request);
   $async.Future<$0.AdoptOwnerResponse> adoptOwner($pb.ServerContext ctx, $0.AdoptOwnerRequest request);
@@ -75,14 +71,6 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
   $async.Future<$0.CoreRawCallResponse> coreRawCall($pb.ServerContext ctx, $0.CoreRawCallRequest request);
   $async.Future<$0.ReportCoreCallResponse> reportCoreCall($pb.ServerContext ctx, $0.ReportCoreCallRequest request);
   $async.Future<$0.GetForkStatusResponse> getForkStatus($pb.ServerContext ctx, $0.GetForkStatusRequest request);
-  $async.Future<$0.PreviewECashMigrationResponse> previewECashMigration(
-      $pb.ServerContext ctx, $0.PreviewECashMigrationRequest request);
-  $async.Future<$0.StartECashMigrationResponse> startECashMigration(
-      $pb.ServerContext ctx, $0.StartECashMigrationRequest request);
-  $async.Future<$0.GetECashMigrationStatusResponse> getECashMigrationStatus(
-      $pb.ServerContext ctx, $0.GetECashMigrationStatusRequest request);
-  $async.Future<$0.WatchECashMigrationStatusResponse> watchECashMigrationStatus(
-      $pb.ServerContext ctx, $0.WatchECashMigrationStatusRequest request);
   $async.Future<$0.GetDatadirNetworkResponse> getDatadirNetwork(
       $pb.ServerContext ctx, $0.GetDatadirNetworkRequest request);
   $async.Future<$0.WatchAppRunsResponse> watchAppRuns($pb.ServerContext ctx, $0.WatchAppRunsRequest request);
@@ -127,10 +115,6 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return $0.ApplyUTXOSnapshotRequest();
       case 'GetSnapshotStatus':
         return $0.GetSnapshotStatusRequest();
-      case 'GetPendingNetworkGeneration':
-        return $0.GetPendingNetworkGenerationRequest();
-      case 'ConfirmPendingNetworkGeneration':
-        return $0.ConfirmPendingNetworkGenerationRequest();
       case 'ShutdownAll':
         return $0.ShutdownAllRequest();
       case 'Shutdown':
@@ -177,14 +161,6 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return $0.ReportCoreCallRequest();
       case 'GetForkStatus':
         return $0.GetForkStatusRequest();
-      case 'PreviewECashMigration':
-        return $0.PreviewECashMigrationRequest();
-      case 'StartECashMigration':
-        return $0.StartECashMigrationRequest();
-      case 'GetECashMigrationStatus':
-        return $0.GetECashMigrationStatusRequest();
-      case 'WatchECashMigrationStatus':
-        return $0.WatchECashMigrationStatusRequest();
       case 'GetDatadirNetwork':
         return $0.GetDatadirNetworkRequest();
       case 'WatchAppRuns':
@@ -235,10 +211,6 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return applyUTXOSnapshot(ctx, request as $0.ApplyUTXOSnapshotRequest);
       case 'GetSnapshotStatus':
         return getSnapshotStatus(ctx, request as $0.GetSnapshotStatusRequest);
-      case 'GetPendingNetworkGeneration':
-        return getPendingNetworkGeneration(ctx, request as $0.GetPendingNetworkGenerationRequest);
-      case 'ConfirmPendingNetworkGeneration':
-        return confirmPendingNetworkGeneration(ctx, request as $0.ConfirmPendingNetworkGenerationRequest);
       case 'ShutdownAll':
         return shutdownAll(ctx, request as $0.ShutdownAllRequest);
       case 'Shutdown':
@@ -285,14 +257,6 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return reportCoreCall(ctx, request as $0.ReportCoreCallRequest);
       case 'GetForkStatus':
         return getForkStatus(ctx, request as $0.GetForkStatusRequest);
-      case 'PreviewECashMigration':
-        return previewECashMigration(ctx, request as $0.PreviewECashMigrationRequest);
-      case 'StartECashMigration':
-        return startECashMigration(ctx, request as $0.StartECashMigrationRequest);
-      case 'GetECashMigrationStatus':
-        return getECashMigrationStatus(ctx, request as $0.GetECashMigrationStatusRequest);
-      case 'WatchECashMigrationStatus':
-        return watchECashMigrationStatus(ctx, request as $0.WatchECashMigrationStatusRequest);
       case 'GetDatadirNetwork':
         return getDatadirNetwork(ctx, request as $0.GetDatadirNetworkRequest);
       case 'WatchAppRuns':

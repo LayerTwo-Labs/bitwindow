@@ -3020,7 +3020,7 @@ class ListMiningPoolsResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   void clearRegistryAvailable() => $_clearField(6);
 
-  /// The registry URL, or "built-in" while the compiled-in seed is in use.
+  /// The registry URL.
   @$pb.TagNumber(7)
   $core.String get registrySource => $_getSZ(6);
   @$pb.TagNumber(7)
@@ -4104,8 +4104,7 @@ class UpdateNetworkRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearDataDir() => $_clearField(2);
 
-  /// Catalog id of the picked row ("betanet"). The eCash rows share one
-  /// network, so only the id names the fork. Empty falls back to network.
+  /// Catalog id of the picked row. Empty falls back to network.
   @$pb.TagNumber(3)
   $core.String get networkId => $_getSZ(2);
   @$pb.TagNumber(3)

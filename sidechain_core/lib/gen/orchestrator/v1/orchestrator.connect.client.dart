@@ -284,46 +284,6 @@ extension type OrchestratorServiceClient(connect.Transport _transport) {
     );
   }
 
-  /// The eCash network published but not switched to yet. Feeds the upgrade
-  /// prompt; pending_network_id is empty when already on the newest one.
-  Future<orchestratorv1orchestrator.GetPendingNetworkGenerationResponse> getPendingNetworkGeneration(
-    orchestratorv1orchestrator.GetPendingNetworkGenerationRequest input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).unary(
-      specs.OrchestratorService.getPendingNetworkGeneration,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
-  /// Record the user's go-ahead to switch to the published eCash network.
-  /// Nothing is stopped or deleted here: the caller must restart the backends,
-  /// and the switch runs on the next start. Wallets survive, chain history and
-  /// its transactions do not — only call with the user's confirmation.
-  Future<orchestratorv1orchestrator.ConfirmPendingNetworkGenerationResponse> confirmPendingNetworkGeneration(
-    orchestratorv1orchestrator.ConfirmPendingNetworkGenerationRequest input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).unary(
-      specs.OrchestratorService.confirmPendingNetworkGeneration,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
   /// Shutdown all running binaries.
   Stream<orchestratorv1orchestrator.ShutdownAllResponse> shutdownAll(
     orchestratorv1orchestrator.ShutdownAllRequest input, {
@@ -765,79 +725,6 @@ extension type OrchestratorServiceClient(connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.OrchestratorService.getForkStatus,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
-  /// Read the migration plan from the daemon without changes to node files.
-  Future<orchestratorv1orchestrator.PreviewECashMigrationResponse> previewECashMigration(
-    orchestratorv1orchestrator.PreviewECashMigrationRequest input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).unary(
-      specs.OrchestratorService.previewECashMigration,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
-  /// Start or resume a migration that continues after the client disconnects.
-  Future<orchestratorv1orchestrator.StartECashMigrationResponse> startECashMigration(
-    orchestratorv1orchestrator.StartECashMigrationRequest input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).unary(
-      specs.OrchestratorService.startECashMigration,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
-  /// Read the saved migration state from the daemon.
-  Future<orchestratorv1orchestrator.GetECashMigrationStatusResponse> getECashMigrationStatus(
-    orchestratorv1orchestrator.GetECashMigrationStatusRequest input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).unary(
-      specs.OrchestratorService.getECashMigrationStatus,
-      input,
-      signal: signal,
-      headers: headers,
-      onHeader: onHeader,
-      onTrailer: onTrailer,
-    );
-  }
-
-  /// Stream the GetECashMigrationStatus status. The first frame holds the
-  /// status, later frames only a changed status or a heartbeat.
-  Stream<orchestratorv1orchestrator.WatchECashMigrationStatusResponse> watchECashMigrationStatus(
-    orchestratorv1orchestrator.WatchECashMigrationStatusRequest input, {
-    connect.Headers? headers,
-    connect.AbortSignal? signal,
-    Function(connect.Headers)? onHeader,
-    Function(connect.Headers)? onTrailer,
-  }) {
-    return connect.Client(_transport).server(
-      specs.OrchestratorService.watchECashMigrationStatus,
       input,
       signal: signal,
       headers: headers,

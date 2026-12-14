@@ -22,7 +22,6 @@ String _neoxex(num lastPrice) => jsonEncode({
 void main() {
   test('each network reads the market of its own coin', () {
     expect(priceSourceFor(Ticker.bitcoin), PriceSource.blockchainInfo);
-    expect(priceSourceFor(Ticker.betanet), PriceSource.wbECX);
     expect(priceSourceFor(Ticker.ecash), PriceSource.neoxexECX);
   });
 
@@ -32,7 +31,7 @@ void main() {
   });
 
   test('dexscreener gives the pool price', () {
-    expect(PriceSource.wbECX.parse(jsonDecode(_dexScreener('2.63'))), 2.63);
+    expect(PriceSource.wECX.parse(jsonDecode(_dexScreener('2.63'))), 2.63);
     expect(() => PriceSource.wECX.parse(jsonDecode('{"pairs": null}')), throwsFormatException);
     expect(() => PriceSource.wECX.parse(jsonDecode(_dexScreener('n/a'))), throwsFormatException);
   });
@@ -87,19 +86,19 @@ void main() {
     expect(provider.usdPrice, 121.7);
   });
 
-  test('the provider converts the balance at the betanet price', () async {
+  test('the provider converts the balance at the pool price', () async {
     final urls = <String>[];
     final provider = PriceProvider(
       client: MockClient((req) async {
         urls.add(req.url.toString());
         return http.Response(_dexScreener('2.5'), 200);
       }),
-      source: () => PriceSource.wbECX,
+      source: () => PriceSource.wECX,
     );
     addTearDown(provider.dispose);
     await pumpEventQueue();
 
-    expect(urls, [PriceSource.wbECX.url]);
+    expect(urls, [PriceSource.wECX.url]);
     expect(provider.usdPrice, 2.5);
     expect(provider.toUsd(4), 10);
     expect(provider.error, isNull);
@@ -125,7 +124,7 @@ void main() {
     expect(provider.usdPrice, isNull);
     expect(provider.toUsd(1), isNull);
 
-    source = PriceSource.wbECX;
+    source = PriceSource.wECX;
     await provider.fetch();
     expect(provider.usdPrice, 2.5);
   });
@@ -208,7 +207,7 @@ void main() {
     addTearDown(provider.dispose);
     expect(provider.isFetching, isTrue);
 
-    source = PriceSource.wbECX;
+    source = PriceSource.wECX;
     network.value++;
     expect(provider.usdPrice, isNull);
 

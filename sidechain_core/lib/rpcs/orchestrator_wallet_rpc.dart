@@ -351,16 +351,6 @@ class OrchestratorWalletRPC {
     );
   }
 
-  Future<wmpb.ListEcxBurnsResponse> listEcxBurns({
-    String networkId = '',
-    String coreUrl = '',
-    String coreCookiePath = '',
-  }) {
-    return _unaryClient.listEcxBurns(
-      wmpb.ListEcxBurnsRequest(networkId: networkId, coreUrl: coreUrl, coreCookiePath: coreCookiePath),
-    );
-  }
-
   Future<wmpb.SendTransactionResponse> sendTransaction({
     required String walletId,
     required Map<String, int> destinations,

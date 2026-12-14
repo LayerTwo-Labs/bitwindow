@@ -29,7 +29,6 @@ abstract class BitcoinConfServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.PrepareNetworkChangeRequest request);
   $async.Future<$0.ListNetworksResponse> listNetworks($pb.ServerContext ctx, $0.ListNetworksRequest request);
   $async.Future<$0.TakeNewNetworksResponse> takeNewNetworks($pb.ServerContext ctx, $0.TakeNewNetworksRequest request);
-  $async.Future<$0.PlanECashSwitchResponse> planECashSwitch($pb.ServerContext ctx, $0.PlanECashSwitchRequest request);
   $async.Future<$0.SetBitcoinConfigNetworkResponse> setBitcoinConfigNetwork(
       $pb.ServerContext ctx, $0.SetBitcoinConfigNetworkRequest request);
   $async.Future<$0.SetBitcoinConfigDataDirResponse> setBitcoinConfigDataDir(
@@ -49,8 +48,6 @@ abstract class BitcoinConfServiceBase extends $pb.GeneratedService {
         return $0.ListNetworksRequest();
       case 'TakeNewNetworks':
         return $0.TakeNewNetworksRequest();
-      case 'PlanECashSwitch':
-        return $0.PlanECashSwitchRequest();
       case 'SetBitcoinConfigNetwork':
         return $0.SetBitcoinConfigNetworkRequest();
       case 'SetBitcoinConfigDataDir':
@@ -75,8 +72,6 @@ abstract class BitcoinConfServiceBase extends $pb.GeneratedService {
         return listNetworks(ctx, request as $0.ListNetworksRequest);
       case 'TakeNewNetworks':
         return takeNewNetworks(ctx, request as $0.TakeNewNetworksRequest);
-      case 'PlanECashSwitch':
-        return planECashSwitch(ctx, request as $0.PlanECashSwitchRequest);
       case 'SetBitcoinConfigNetwork':
         return setBitcoinConfigNetwork(ctx, request as $0.SetBitcoinConfigNetworkRequest);
       case 'SetBitcoinConfigDataDir':

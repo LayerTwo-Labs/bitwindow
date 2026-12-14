@@ -294,10 +294,6 @@ class OrchestratorRPC {
     return _streamClient.watchDownloadStatus(WatchDownloadStatusRequest());
   }
 
-  Stream<WatchECashMigrationStatusResponse> watchECashMigrationStatus() {
-    return _streamClient.watchECashMigrationStatus(WatchECashMigrationStatusRequest());
-  }
-
   Stream<WatchBinariesResponse> watchBinaries({bool forceBackend = false}) {
     return _streamClient.watchBinaries(WatchBinariesRequest(forceBackend: forceBackend));
   }
@@ -380,45 +376,9 @@ class OrchestratorRPC {
     return _unaryClient.getSnapshotStatus(GetSnapshotStatusRequest());
   }
 
-  /// The eCash network published but not switched to yet, with the UTXO
-  /// snapshot it offers. An empty pendingNetworkId means already current.
-  Future<GetPendingNetworkGenerationResponse> getPendingNetworkGeneration() {
-    return _unaryClient.getPendingNetworkGeneration(GetPendingNetworkGenerationRequest());
-  }
-
-  Future<PreviewECashMigrationResponse> previewECashMigration({
-    required String fromId,
-    required String toId,
-  }) {
-    return _unaryClient.previewECashMigration(
-      PreviewECashMigrationRequest(fromId: fromId, toId: toId),
-    );
-  }
-
-  Future<StartECashMigrationResponse> startECashMigration({
-    required String fromId,
-    required String toId,
-  }) {
-    return _unaryClient.startECashMigration(
-      StartECashMigrationRequest(fromId: fromId, toId: toId),
-    );
-  }
-
-  Future<GetECashMigrationStatusResponse> getECashMigrationStatus() {
-    return _unaryClient.getECashMigrationStatus(
-      GetECashMigrationStatusRequest(),
-    );
-  }
-
   /// The network the blocks on disk belong to, next to the one the app runs.
   Future<GetDatadirNetworkResponse> getDatadirNetwork() {
     return _unaryClient.getDatadirNetwork(GetDatadirNetworkRequest());
-  }
-
-  /// Record the go-ahead to switch to the published eCash network. Applied
-  /// on the next backend start, which the caller is responsible for.
-  Future<ConfirmPendingNetworkGenerationResponse> confirmPendingNetworkGeneration() {
-    return _unaryClient.confirmPendingNetworkGeneration(ConfirmPendingNetworkGenerationRequest());
   }
 
   Stream<ShutdownAllResponse> shutdownAll({bool force = false}) {

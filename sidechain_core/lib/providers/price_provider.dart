@@ -31,13 +31,6 @@ class PriceSource {
     Duration(seconds: 10),
   );
 
-  /// Orca wbECX/USDC pool. wbECX is betanet ECX, wrapped 1:1 on Solana.
-  static const wbECX = PriceSource._(
-    'https://api.dexscreener.com/latest/dex/pairs/solana/nNKg814Wq3uTkoG4fM8LzvBQv4Fu2iCgKFmK2YmPQzM',
-    _parseDexScreener,
-    Duration(seconds: 60),
-  );
-
   /// Orca wECX/USDC pool. wECX is mainnet ECX, traded before the launch.
   static const wECX = PriceSource._(
     'https://api.dexscreener.com/latest/dex/pairs/solana/7T4xAj1ENEuPckhWqz6nJP9ZkvDnFpVF7nLbUAvSwm43',
@@ -57,7 +50,6 @@ class PriceSource {
 /// The USD price feed for [ticker], or null when no market trades the coin.
 PriceSource? priceSourceFor(Ticker ticker) => switch (ticker) {
   Ticker.bitcoin => PriceSource.blockchainInfo,
-  Ticker.betanet => PriceSource.wbECX,
   Ticker.ecash => PriceSource.neoxexECX,
   _ => null,
 };

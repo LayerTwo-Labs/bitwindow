@@ -4,6 +4,7 @@
 //
 
 import "package:connectrpc/connect.dart" as connect;
+
 import "bitcoin_conf.pb.dart" as orchestratorv1bitcoin_conf;
 
 abstract final class BitcoinConfService {
@@ -54,17 +55,7 @@ abstract final class BitcoinConfService {
     orchestratorv1bitcoin_conf.TakeNewNetworksResponse.new,
   );
 
-  /// What a move to another eCash network costs. Both fork mainnet, so the
-  /// blocks below the lower fork height are shared and the move is a reset
-  /// rather than a resync. Side-effect free.
-  static const planECashSwitch = connect.Spec(
-    '/$name/PlanECashSwitch',
-    connect.StreamType.unary,
-    orchestratorv1bitcoin_conf.PlanECashSwitchRequest.new,
-    orchestratorv1bitcoin_conf.PlanECashSwitchResponse.new,
-  );
-
-  /// Set the Bitcoin Core network. Takes a catalog id ("betanet") or a slot
+  /// Set the Bitcoin Core network. Takes a catalog id ("bitcoin") or a slot
   /// name (signet, mainnet, ecash, regtest).
   static const setBitcoinConfigNetwork = connect.Spec(
     '/$name/SetBitcoinConfigNetwork',
