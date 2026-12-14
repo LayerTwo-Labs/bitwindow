@@ -135,6 +135,13 @@ message MultisigHistoryTx {
   optional int64 fee_sats = 11;
   // Index in group.keys of each key whose signature is on every group input.
   repeated uint32 signer_key_indices = 12;
+  // Each output that a spend pays, in output order. Empty for a deposit.
+  repeated MultisigHistoryPayee payees = 13;
+}
+
+message MultisigHistoryPayee {
+  string address = 1;
+  int64 amount_sats = 2;
 }
 
 message RestoreHistoryResponse {

@@ -850,7 +850,7 @@ func (h *MultisigLoungeHandler) RestoreHistory(
 		}
 		details, raw := walletTx.Details, walletTx.Decoded
 
-		amount, isDeposit, payee := historyPayment(details)
+		amount, isDeposit, payee, payees := historyPayment(details)
 		destination := "Unknown"
 		if payee != "" {
 			destination = payee
@@ -880,6 +880,7 @@ func (h *MultisigLoungeHandler) RestoreHistory(
 			Destination:      destination,
 			Confirmations:    uint32(maxInt32(wtx.Confirmations, 0)),
 			SignerKeyIndices: signers,
+			Payees:           payees,
 			Status:           restoreStatus(wtx.Confirmations),
 			Time:             wtx.Time,
 			FinalHex:         walletTx.Hex,
@@ -973,7 +974,7 @@ func (h *MultisigLoungeHandler) CreateSpendPsbt(
 // historyPayment reads the payment of one wallet transaction from its rows.
 // A spend pays the outputs outside the group. A spend with none pays the group
 // itself, so its own send rows are the payment. A tx with no send row is a deposit.
-func historyPayment(details []walletTxRow) (amount float64, isDeposit bool, payee string) {
+func historyPayment(details []walletTxRow) (amount float64, isDeposit bool, payee string, payees []*pb.MultisigHistoryPayee) {
 	owned := map[string]bool{}
 	net := 0.0
 	for _, r := range details {
@@ -985,7 +986,8 @@ func historyPayment(details []walletTxRow) (amount float64, isDeposit bool, paye
 
 	var external, self []walletTxRow
 	for _, r := range details {
-		if r.Category != "send" {
+		// A data output has no address and pays no one.
+		if r.Category != "send" || r.Address == "" {
 			continue
 		}
 		if owned[r.Address] {
@@ -1005,15 +1007,16 @@ func historyPayment(details []walletTxRow) (amount float64, isDeposit bool, paye
 				break
 			}
 		}
-		return absFloat(net), net > 0, payee
+		return absFloat(net), net > 0, payee, nil
 	}
 	for _, r := range sends {
 		amount -= r.Amount
 		if payee == "" {
 			payee = r.Address
 		}
+		payees = append(payees, &pb.MultisigHistoryPayee{Address: r.Address, AmountSats: btcToSatsInt(-r.Amount)})
 	}
-	return amount, false, payee
+	return amount, false, payee, payees
 }
 
 func btcToSatsInt(btc float64) int64 {

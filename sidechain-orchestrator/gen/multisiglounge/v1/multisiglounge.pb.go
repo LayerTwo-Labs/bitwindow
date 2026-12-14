@@ -570,8 +570,10 @@ type MultisigHistoryTx struct {
 	FeeSats *int64 `protobuf:"varint,11,opt,name=fee_sats,json=feeSats,proto3,oneof" json:"fee_sats,omitempty"`
 	// Index in group.keys of each key whose signature is on every group input.
 	SignerKeyIndices []uint32 `protobuf:"varint,12,rep,packed,name=signer_key_indices,json=signerKeyIndices,proto3" json:"signer_key_indices,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Each output that a spend pays, in output order. Empty for a deposit.
+	Payees        []*MultisigHistoryPayee `protobuf:"bytes,13,rep,name=payees,proto3" json:"payees,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MultisigHistoryTx) Reset() {
@@ -681,6 +683,65 @@ func (x *MultisigHistoryTx) GetSignerKeyIndices() []uint32 {
 	return nil
 }
 
+func (x *MultisigHistoryTx) GetPayees() []*MultisigHistoryPayee {
+	if x != nil {
+		return x.Payees
+	}
+	return nil
+}
+
+type MultisigHistoryPayee struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Address       string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	AmountSats    int64                  `protobuf:"varint,2,opt,name=amount_sats,json=amountSats,proto3" json:"amount_sats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MultisigHistoryPayee) Reset() {
+	*x = MultisigHistoryPayee{}
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MultisigHistoryPayee) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MultisigHistoryPayee) ProtoMessage() {}
+
+func (x *MultisigHistoryPayee) ProtoReflect() protoreflect.Message {
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MultisigHistoryPayee.ProtoReflect.Descriptor instead.
+func (*MultisigHistoryPayee) Descriptor() ([]byte, []int) {
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *MultisigHistoryPayee) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *MultisigHistoryPayee) GetAmountSats() int64 {
+	if x != nil {
+		return x.AmountSats
+	}
+	return 0
+}
+
 type RestoreHistoryResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Transactions  []*MultisigHistoryTx   `protobuf:"bytes,1,rep,name=transactions,proto3" json:"transactions,omitempty"`
@@ -690,7 +751,7 @@ type RestoreHistoryResponse struct {
 
 func (x *RestoreHistoryResponse) Reset() {
 	*x = RestoreHistoryResponse{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[9]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -702,7 +763,7 @@ func (x *RestoreHistoryResponse) String() string {
 func (*RestoreHistoryResponse) ProtoMessage() {}
 
 func (x *RestoreHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[9]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -715,7 +776,7 @@ func (x *RestoreHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreHistoryResponse.ProtoReflect.Descriptor instead.
 func (*RestoreHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{9}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RestoreHistoryResponse) GetTransactions() []*MultisigHistoryTx {
@@ -735,7 +796,7 @@ type DeriveWalletKeyRequest struct {
 
 func (x *DeriveWalletKeyRequest) Reset() {
 	*x = DeriveWalletKeyRequest{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[10]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -747,7 +808,7 @@ func (x *DeriveWalletKeyRequest) String() string {
 func (*DeriveWalletKeyRequest) ProtoMessage() {}
 
 func (x *DeriveWalletKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[10]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -760,7 +821,7 @@ func (x *DeriveWalletKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeriveWalletKeyRequest.ProtoReflect.Descriptor instead.
 func (*DeriveWalletKeyRequest) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{10}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DeriveWalletKeyRequest) GetWalletId() string {
@@ -789,7 +850,7 @@ type DeriveWalletKeyResponse struct {
 
 func (x *DeriveWalletKeyResponse) Reset() {
 	*x = DeriveWalletKeyResponse{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[11]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -801,7 +862,7 @@ func (x *DeriveWalletKeyResponse) String() string {
 func (*DeriveWalletKeyResponse) ProtoMessage() {}
 
 func (x *DeriveWalletKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[11]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -814,7 +875,7 @@ func (x *DeriveWalletKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeriveWalletKeyResponse.ProtoReflect.Descriptor instead.
 func (*DeriveWalletKeyResponse) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{11}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeriveWalletKeyResponse) GetXpub() string {
@@ -852,7 +913,7 @@ type SignTransactionRequest struct {
 
 func (x *SignTransactionRequest) Reset() {
 	*x = SignTransactionRequest{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[12]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -864,7 +925,7 @@ func (x *SignTransactionRequest) String() string {
 func (*SignTransactionRequest) ProtoMessage() {}
 
 func (x *SignTransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[12]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -877,7 +938,7 @@ func (x *SignTransactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignTransactionRequest.ProtoReflect.Descriptor instead.
 func (*SignTransactionRequest) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{12}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SignTransactionRequest) GetPsbtBase64() string {
@@ -914,7 +975,7 @@ type SignTransactionResponse struct {
 
 func (x *SignTransactionResponse) Reset() {
 	*x = SignTransactionResponse{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[13]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -926,7 +987,7 @@ func (x *SignTransactionResponse) String() string {
 func (*SignTransactionResponse) ProtoMessage() {}
 
 func (x *SignTransactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[13]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -939,7 +1000,7 @@ func (x *SignTransactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignTransactionResponse.ProtoReflect.Descriptor instead.
 func (*SignTransactionResponse) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{13}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SignTransactionResponse) GetPsbtBase64() string {
@@ -974,7 +1035,7 @@ type CombineAndBroadcastRequest struct {
 
 func (x *CombineAndBroadcastRequest) Reset() {
 	*x = CombineAndBroadcastRequest{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[14]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -986,7 +1047,7 @@ func (x *CombineAndBroadcastRequest) String() string {
 func (*CombineAndBroadcastRequest) ProtoMessage() {}
 
 func (x *CombineAndBroadcastRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[14]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -999,7 +1060,7 @@ func (x *CombineAndBroadcastRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombineAndBroadcastRequest.ProtoReflect.Descriptor instead.
 func (*CombineAndBroadcastRequest) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{14}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CombineAndBroadcastRequest) GetPsbts() []string {
@@ -1025,7 +1086,7 @@ type CombineAndBroadcastResponse struct {
 
 func (x *CombineAndBroadcastResponse) Reset() {
 	*x = CombineAndBroadcastResponse{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[15]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1037,7 +1098,7 @@ func (x *CombineAndBroadcastResponse) String() string {
 func (*CombineAndBroadcastResponse) ProtoMessage() {}
 
 func (x *CombineAndBroadcastResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[15]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1050,7 +1111,7 @@ func (x *CombineAndBroadcastResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombineAndBroadcastResponse.ProtoReflect.Descriptor instead.
 func (*CombineAndBroadcastResponse) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{15}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CombineAndBroadcastResponse) GetTxid() string {
@@ -1079,7 +1140,7 @@ type GroupKey struct {
 
 func (x *GroupKey) Reset() {
 	*x = GroupKey{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[16]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1091,7 +1152,7 @@ func (x *GroupKey) String() string {
 func (*GroupKey) ProtoMessage() {}
 
 func (x *GroupKey) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[16]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1104,7 +1165,7 @@ func (x *GroupKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupKey.ProtoReflect.Descriptor instead.
 func (*GroupKey) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{16}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GroupKey) GetOwner() string {
@@ -1169,7 +1230,7 @@ type GroupData struct {
 
 func (x *GroupData) Reset() {
 	*x = GroupData{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[17]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1181,7 +1242,7 @@ func (x *GroupData) String() string {
 func (*GroupData) ProtoMessage() {}
 
 func (x *GroupData) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[17]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1194,7 +1255,7 @@ func (x *GroupData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupData.ProtoReflect.Descriptor instead.
 func (*GroupData) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{17}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GroupData) GetId() string {
@@ -1278,7 +1339,7 @@ type PublishGroupRequest struct {
 
 func (x *PublishGroupRequest) Reset() {
 	*x = PublishGroupRequest{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[18]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1290,7 +1351,7 @@ func (x *PublishGroupRequest) String() string {
 func (*PublishGroupRequest) ProtoMessage() {}
 
 func (x *PublishGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[18]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1303,7 +1364,7 @@ func (x *PublishGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishGroupRequest.ProtoReflect.Descriptor instead.
 func (*PublishGroupRequest) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{18}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *PublishGroupRequest) GetGroup() *GroupData {
@@ -1329,7 +1390,7 @@ type PublishGroupResponse struct {
 
 func (x *PublishGroupResponse) Reset() {
 	*x = PublishGroupResponse{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[19]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1341,7 +1402,7 @@ func (x *PublishGroupResponse) String() string {
 func (*PublishGroupResponse) ProtoMessage() {}
 
 func (x *PublishGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[19]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1354,7 +1415,7 @@ func (x *PublishGroupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishGroupResponse.ProtoReflect.Descriptor instead.
 func (*PublishGroupResponse) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{19}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *PublishGroupResponse) GetTxid() string {
@@ -1375,7 +1436,7 @@ type ImportGroupFromTxidRequest struct {
 
 func (x *ImportGroupFromTxidRequest) Reset() {
 	*x = ImportGroupFromTxidRequest{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[20]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1387,7 +1448,7 @@ func (x *ImportGroupFromTxidRequest) String() string {
 func (*ImportGroupFromTxidRequest) ProtoMessage() {}
 
 func (x *ImportGroupFromTxidRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[20]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1400,7 +1461,7 @@ func (x *ImportGroupFromTxidRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportGroupFromTxidRequest.ProtoReflect.Descriptor instead.
 func (*ImportGroupFromTxidRequest) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{20}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ImportGroupFromTxidRequest) GetTxid() string {
@@ -1428,7 +1489,7 @@ type ImportGroupFromTxidResponse struct {
 
 func (x *ImportGroupFromTxidResponse) Reset() {
 	*x = ImportGroupFromTxidResponse{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[21]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1440,7 +1501,7 @@ func (x *ImportGroupFromTxidResponse) String() string {
 func (*ImportGroupFromTxidResponse) ProtoMessage() {}
 
 func (x *ImportGroupFromTxidResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[21]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1453,7 +1514,7 @@ func (x *ImportGroupFromTxidResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportGroupFromTxidResponse.ProtoReflect.Descriptor instead.
 func (*ImportGroupFromTxidResponse) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{21}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ImportGroupFromTxidResponse) GetGroup() *GroupData {
@@ -1480,7 +1541,7 @@ type FindWalletKeysRequest struct {
 
 func (x *FindWalletKeysRequest) Reset() {
 	*x = FindWalletKeysRequest{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[22]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1492,7 +1553,7 @@ func (x *FindWalletKeysRequest) String() string {
 func (*FindWalletKeysRequest) ProtoMessage() {}
 
 func (x *FindWalletKeysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[22]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1505,7 +1566,7 @@ func (x *FindWalletKeysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindWalletKeysRequest.ProtoReflect.Descriptor instead.
 func (*FindWalletKeysRequest) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{22}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *FindWalletKeysRequest) GetGroup() *GroupData {
@@ -1532,7 +1593,7 @@ type FindWalletKeysResponse struct {
 
 func (x *FindWalletKeysResponse) Reset() {
 	*x = FindWalletKeysResponse{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[23]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1544,7 +1605,7 @@ func (x *FindWalletKeysResponse) String() string {
 func (*FindWalletKeysResponse) ProtoMessage() {}
 
 func (x *FindWalletKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[23]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1557,7 +1618,7 @@ func (x *FindWalletKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindWalletKeysResponse.ProtoReflect.Descriptor instead.
 func (*FindWalletKeysResponse) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{23}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *FindWalletKeysResponse) GetWalletKeyIndices() []uint32 {
@@ -1586,7 +1647,7 @@ type MultisigKey struct {
 
 func (x *MultisigKey) Reset() {
 	*x = MultisigKey{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[24]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1598,7 +1659,7 @@ func (x *MultisigKey) String() string {
 func (*MultisigKey) ProtoMessage() {}
 
 func (x *MultisigKey) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[24]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1611,7 +1672,7 @@ func (x *MultisigKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MultisigKey.ProtoReflect.Descriptor instead.
 func (*MultisigKey) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{24}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *MultisigKey) GetXpub() string {
@@ -1663,7 +1724,7 @@ type MultisigGroup struct {
 
 func (x *MultisigGroup) Reset() {
 	*x = MultisigGroup{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[25]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1675,7 +1736,7 @@ func (x *MultisigGroup) String() string {
 func (*MultisigGroup) ProtoMessage() {}
 
 func (x *MultisigGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[25]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1688,7 +1749,7 @@ func (x *MultisigGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MultisigGroup.ProtoReflect.Descriptor instead.
 func (*MultisigGroup) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{25}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *MultisigGroup) GetM() uint32 {
@@ -1724,7 +1785,7 @@ type BuildDescriptorsRequest struct {
 
 func (x *BuildDescriptorsRequest) Reset() {
 	*x = BuildDescriptorsRequest{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[26]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1736,7 +1797,7 @@ func (x *BuildDescriptorsRequest) String() string {
 func (*BuildDescriptorsRequest) ProtoMessage() {}
 
 func (x *BuildDescriptorsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[26]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1749,7 +1810,7 @@ func (x *BuildDescriptorsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildDescriptorsRequest.ProtoReflect.Descriptor instead.
 func (*BuildDescriptorsRequest) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{26}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *BuildDescriptorsRequest) GetGroup() *MultisigGroup {
@@ -1778,7 +1839,7 @@ type BuildDescriptorsResponse struct {
 
 func (x *BuildDescriptorsResponse) Reset() {
 	*x = BuildDescriptorsResponse{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[27]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1790,7 +1851,7 @@ func (x *BuildDescriptorsResponse) String() string {
 func (*BuildDescriptorsResponse) ProtoMessage() {}
 
 func (x *BuildDescriptorsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[27]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1803,7 +1864,7 @@ func (x *BuildDescriptorsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildDescriptorsResponse.ProtoReflect.Descriptor instead.
 func (*BuildDescriptorsResponse) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{27}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *BuildDescriptorsResponse) GetReceiveDescriptor() string {
@@ -1833,7 +1894,7 @@ type ValidatePsbtRequest struct {
 
 func (x *ValidatePsbtRequest) Reset() {
 	*x = ValidatePsbtRequest{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[28]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1845,7 +1906,7 @@ func (x *ValidatePsbtRequest) String() string {
 func (*ValidatePsbtRequest) ProtoMessage() {}
 
 func (x *ValidatePsbtRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[28]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1858,7 +1919,7 @@ func (x *ValidatePsbtRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidatePsbtRequest.ProtoReflect.Descriptor instead.
 func (*ValidatePsbtRequest) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{28}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ValidatePsbtRequest) GetPsbtBase64() string {
@@ -1903,7 +1964,7 @@ type ValidatePsbtResponse struct {
 
 func (x *ValidatePsbtResponse) Reset() {
 	*x = ValidatePsbtResponse{}
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[29]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1915,7 +1976,7 @@ func (x *ValidatePsbtResponse) String() string {
 func (*ValidatePsbtResponse) ProtoMessage() {}
 
 func (x *ValidatePsbtResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[29]
+	mi := &file_multisiglounge_v1_multisiglounge_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1928,7 +1989,7 @@ func (x *ValidatePsbtResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidatePsbtResponse.ProtoReflect.Descriptor instead.
 func (*ValidatePsbtResponse) Descriptor() ([]byte, []int) {
-	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{29}
+	return file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ValidatePsbtResponse) GetHasSignatures() bool {
@@ -2017,7 +2078,7 @@ const file_multisiglounge_v1_multisiglounge_proto_rawDesc = "" +
 	"\twallet_id\x18\x02 \x01(\tR\bwalletId\">\n" +
 	"\x14MultisigHistoryInput\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x12\n" +
-	"\x04vout\x18\x02 \x01(\rR\x04vout\"\x9a\x03\n" +
+	"\x04vout\x18\x02 \x01(\rR\x04vout\"\xdb\x03\n" +
 	"\x11MultisigHistoryTx\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x1f\n" +
 	"\vamount_sats\x18\x02 \x01(\x03R\n" +
@@ -2032,8 +2093,13 @@ const file_multisiglounge_v1_multisiglounge_proto_rawDesc = "" +
 	"\x06inputs\x18\n" +
 	" \x03(\v2'.multisiglounge.v1.MultisigHistoryInputR\x06inputs\x12\x1e\n" +
 	"\bfee_sats\x18\v \x01(\x03H\x00R\afeeSats\x88\x01\x01\x12,\n" +
-	"\x12signer_key_indices\x18\f \x03(\rR\x10signerKeyIndicesB\v\n" +
-	"\t_fee_satsJ\x04\b\x06\x10\a\"b\n" +
+	"\x12signer_key_indices\x18\f \x03(\rR\x10signerKeyIndices\x12?\n" +
+	"\x06payees\x18\r \x03(\v2'.multisiglounge.v1.MultisigHistoryPayeeR\x06payeesB\v\n" +
+	"\t_fee_satsJ\x04\b\x06\x10\a\"Q\n" +
+	"\x14MultisigHistoryPayee\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1f\n" +
+	"\vamount_sats\x18\x02 \x01(\x03R\n" +
+	"amountSats\"b\n" +
 	"\x16RestoreHistoryResponse\x12H\n" +
 	"\ftransactions\x18\x01 \x03(\v2$.multisiglounge.v1.MultisigHistoryTxR\ftransactions\"^\n" +
 	"\x16DeriveWalletKeyRequest\x12\x1b\n" +
@@ -2153,7 +2219,7 @@ func file_multisiglounge_v1_multisiglounge_proto_rawDescGZIP() []byte {
 	return file_multisiglounge_v1_multisiglounge_proto_rawDescData
 }
 
-var file_multisiglounge_v1_multisiglounge_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_multisiglounge_v1_multisiglounge_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_multisiglounge_v1_multisiglounge_proto_goTypes = []any{
 	(*SpendDestination)(nil),            // 0: multisiglounge.v1.SpendDestination
 	(*CreateSpendPsbtRequest)(nil),      // 1: multisiglounge.v1.CreateSpendPsbtRequest
@@ -2164,73 +2230,75 @@ var file_multisiglounge_v1_multisiglounge_proto_goTypes = []any{
 	(*RestoreHistoryRequest)(nil),       // 6: multisiglounge.v1.RestoreHistoryRequest
 	(*MultisigHistoryInput)(nil),        // 7: multisiglounge.v1.MultisigHistoryInput
 	(*MultisigHistoryTx)(nil),           // 8: multisiglounge.v1.MultisigHistoryTx
-	(*RestoreHistoryResponse)(nil),      // 9: multisiglounge.v1.RestoreHistoryResponse
-	(*DeriveWalletKeyRequest)(nil),      // 10: multisiglounge.v1.DeriveWalletKeyRequest
-	(*DeriveWalletKeyResponse)(nil),     // 11: multisiglounge.v1.DeriveWalletKeyResponse
-	(*SignTransactionRequest)(nil),      // 12: multisiglounge.v1.SignTransactionRequest
-	(*SignTransactionResponse)(nil),     // 13: multisiglounge.v1.SignTransactionResponse
-	(*CombineAndBroadcastRequest)(nil),  // 14: multisiglounge.v1.CombineAndBroadcastRequest
-	(*CombineAndBroadcastResponse)(nil), // 15: multisiglounge.v1.CombineAndBroadcastResponse
-	(*GroupKey)(nil),                    // 16: multisiglounge.v1.GroupKey
-	(*GroupData)(nil),                   // 17: multisiglounge.v1.GroupData
-	(*PublishGroupRequest)(nil),         // 18: multisiglounge.v1.PublishGroupRequest
-	(*PublishGroupResponse)(nil),        // 19: multisiglounge.v1.PublishGroupResponse
-	(*ImportGroupFromTxidRequest)(nil),  // 20: multisiglounge.v1.ImportGroupFromTxidRequest
-	(*ImportGroupFromTxidResponse)(nil), // 21: multisiglounge.v1.ImportGroupFromTxidResponse
-	(*FindWalletKeysRequest)(nil),       // 22: multisiglounge.v1.FindWalletKeysRequest
-	(*FindWalletKeysResponse)(nil),      // 23: multisiglounge.v1.FindWalletKeysResponse
-	(*MultisigKey)(nil),                 // 24: multisiglounge.v1.MultisigKey
-	(*MultisigGroup)(nil),               // 25: multisiglounge.v1.MultisigGroup
-	(*BuildDescriptorsRequest)(nil),     // 26: multisiglounge.v1.BuildDescriptorsRequest
-	(*BuildDescriptorsResponse)(nil),    // 27: multisiglounge.v1.BuildDescriptorsResponse
-	(*ValidatePsbtRequest)(nil),         // 28: multisiglounge.v1.ValidatePsbtRequest
-	(*ValidatePsbtResponse)(nil),        // 29: multisiglounge.v1.ValidatePsbtResponse
+	(*MultisigHistoryPayee)(nil),        // 9: multisiglounge.v1.MultisigHistoryPayee
+	(*RestoreHistoryResponse)(nil),      // 10: multisiglounge.v1.RestoreHistoryResponse
+	(*DeriveWalletKeyRequest)(nil),      // 11: multisiglounge.v1.DeriveWalletKeyRequest
+	(*DeriveWalletKeyResponse)(nil),     // 12: multisiglounge.v1.DeriveWalletKeyResponse
+	(*SignTransactionRequest)(nil),      // 13: multisiglounge.v1.SignTransactionRequest
+	(*SignTransactionResponse)(nil),     // 14: multisiglounge.v1.SignTransactionResponse
+	(*CombineAndBroadcastRequest)(nil),  // 15: multisiglounge.v1.CombineAndBroadcastRequest
+	(*CombineAndBroadcastResponse)(nil), // 16: multisiglounge.v1.CombineAndBroadcastResponse
+	(*GroupKey)(nil),                    // 17: multisiglounge.v1.GroupKey
+	(*GroupData)(nil),                   // 18: multisiglounge.v1.GroupData
+	(*PublishGroupRequest)(nil),         // 19: multisiglounge.v1.PublishGroupRequest
+	(*PublishGroupResponse)(nil),        // 20: multisiglounge.v1.PublishGroupResponse
+	(*ImportGroupFromTxidRequest)(nil),  // 21: multisiglounge.v1.ImportGroupFromTxidRequest
+	(*ImportGroupFromTxidResponse)(nil), // 22: multisiglounge.v1.ImportGroupFromTxidResponse
+	(*FindWalletKeysRequest)(nil),       // 23: multisiglounge.v1.FindWalletKeysRequest
+	(*FindWalletKeysResponse)(nil),      // 24: multisiglounge.v1.FindWalletKeysResponse
+	(*MultisigKey)(nil),                 // 25: multisiglounge.v1.MultisigKey
+	(*MultisigGroup)(nil),               // 26: multisiglounge.v1.MultisigGroup
+	(*BuildDescriptorsRequest)(nil),     // 27: multisiglounge.v1.BuildDescriptorsRequest
+	(*BuildDescriptorsResponse)(nil),    // 28: multisiglounge.v1.BuildDescriptorsResponse
+	(*ValidatePsbtRequest)(nil),         // 29: multisiglounge.v1.ValidatePsbtRequest
+	(*ValidatePsbtResponse)(nil),        // 30: multisiglounge.v1.ValidatePsbtResponse
 }
 var file_multisiglounge_v1_multisiglounge_proto_depIdxs = []int32{
-	17, // 0: multisiglounge.v1.CreateSpendPsbtRequest.group:type_name -> multisiglounge.v1.GroupData
+	18, // 0: multisiglounge.v1.CreateSpendPsbtRequest.group:type_name -> multisiglounge.v1.GroupData
 	0,  // 1: multisiglounge.v1.CreateSpendPsbtRequest.destinations:type_name -> multisiglounge.v1.SpendDestination
 	7,  // 2: multisiglounge.v1.CreateSpendPsbtResponse.inputs:type_name -> multisiglounge.v1.MultisigHistoryInput
-	17, // 3: multisiglounge.v1.SyncGroupRequest.group:type_name -> multisiglounge.v1.GroupData
+	18, // 3: multisiglounge.v1.SyncGroupRequest.group:type_name -> multisiglounge.v1.GroupData
 	4,  // 4: multisiglounge.v1.SyncGroupResponse.utxos:type_name -> multisiglounge.v1.MultisigUtxo
-	17, // 5: multisiglounge.v1.RestoreHistoryRequest.group:type_name -> multisiglounge.v1.GroupData
+	18, // 5: multisiglounge.v1.RestoreHistoryRequest.group:type_name -> multisiglounge.v1.GroupData
 	7,  // 6: multisiglounge.v1.MultisigHistoryTx.inputs:type_name -> multisiglounge.v1.MultisigHistoryInput
-	8,  // 7: multisiglounge.v1.RestoreHistoryResponse.transactions:type_name -> multisiglounge.v1.MultisigHistoryTx
-	17, // 8: multisiglounge.v1.SignTransactionRequest.group:type_name -> multisiglounge.v1.GroupData
-	17, // 9: multisiglounge.v1.CombineAndBroadcastRequest.group:type_name -> multisiglounge.v1.GroupData
-	16, // 10: multisiglounge.v1.GroupData.keys:type_name -> multisiglounge.v1.GroupKey
-	17, // 11: multisiglounge.v1.PublishGroupRequest.group:type_name -> multisiglounge.v1.GroupData
-	17, // 12: multisiglounge.v1.ImportGroupFromTxidResponse.group:type_name -> multisiglounge.v1.GroupData
-	17, // 13: multisiglounge.v1.FindWalletKeysRequest.group:type_name -> multisiglounge.v1.GroupData
-	24, // 14: multisiglounge.v1.MultisigGroup.keys:type_name -> multisiglounge.v1.MultisigKey
-	25, // 15: multisiglounge.v1.BuildDescriptorsRequest.group:type_name -> multisiglounge.v1.MultisigGroup
-	25, // 16: multisiglounge.v1.ValidatePsbtRequest.group:type_name -> multisiglounge.v1.MultisigGroup
-	26, // 17: multisiglounge.v1.MultisigLoungeService.BuildDescriptors:input_type -> multisiglounge.v1.BuildDescriptorsRequest
-	28, // 18: multisiglounge.v1.MultisigLoungeService.ValidatePsbt:input_type -> multisiglounge.v1.ValidatePsbtRequest
-	18, // 19: multisiglounge.v1.MultisigLoungeService.PublishGroup:input_type -> multisiglounge.v1.PublishGroupRequest
-	20, // 20: multisiglounge.v1.MultisigLoungeService.ImportGroupFromTxid:input_type -> multisiglounge.v1.ImportGroupFromTxidRequest
-	10, // 21: multisiglounge.v1.MultisigLoungeService.DeriveWalletKey:input_type -> multisiglounge.v1.DeriveWalletKeyRequest
-	22, // 22: multisiglounge.v1.MultisigLoungeService.FindWalletKeys:input_type -> multisiglounge.v1.FindWalletKeysRequest
-	12, // 23: multisiglounge.v1.MultisigLoungeService.SignTransaction:input_type -> multisiglounge.v1.SignTransactionRequest
-	14, // 24: multisiglounge.v1.MultisigLoungeService.CombineAndBroadcast:input_type -> multisiglounge.v1.CombineAndBroadcastRequest
-	3,  // 25: multisiglounge.v1.MultisigLoungeService.SyncGroup:input_type -> multisiglounge.v1.SyncGroupRequest
-	6,  // 26: multisiglounge.v1.MultisigLoungeService.RestoreHistory:input_type -> multisiglounge.v1.RestoreHistoryRequest
-	1,  // 27: multisiglounge.v1.MultisigLoungeService.CreateSpendPsbt:input_type -> multisiglounge.v1.CreateSpendPsbtRequest
-	27, // 28: multisiglounge.v1.MultisigLoungeService.BuildDescriptors:output_type -> multisiglounge.v1.BuildDescriptorsResponse
-	29, // 29: multisiglounge.v1.MultisigLoungeService.ValidatePsbt:output_type -> multisiglounge.v1.ValidatePsbtResponse
-	19, // 30: multisiglounge.v1.MultisigLoungeService.PublishGroup:output_type -> multisiglounge.v1.PublishGroupResponse
-	21, // 31: multisiglounge.v1.MultisigLoungeService.ImportGroupFromTxid:output_type -> multisiglounge.v1.ImportGroupFromTxidResponse
-	11, // 32: multisiglounge.v1.MultisigLoungeService.DeriveWalletKey:output_type -> multisiglounge.v1.DeriveWalletKeyResponse
-	23, // 33: multisiglounge.v1.MultisigLoungeService.FindWalletKeys:output_type -> multisiglounge.v1.FindWalletKeysResponse
-	13, // 34: multisiglounge.v1.MultisigLoungeService.SignTransaction:output_type -> multisiglounge.v1.SignTransactionResponse
-	15, // 35: multisiglounge.v1.MultisigLoungeService.CombineAndBroadcast:output_type -> multisiglounge.v1.CombineAndBroadcastResponse
-	5,  // 36: multisiglounge.v1.MultisigLoungeService.SyncGroup:output_type -> multisiglounge.v1.SyncGroupResponse
-	9,  // 37: multisiglounge.v1.MultisigLoungeService.RestoreHistory:output_type -> multisiglounge.v1.RestoreHistoryResponse
-	2,  // 38: multisiglounge.v1.MultisigLoungeService.CreateSpendPsbt:output_type -> multisiglounge.v1.CreateSpendPsbtResponse
-	28, // [28:39] is the sub-list for method output_type
-	17, // [17:28] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	9,  // 7: multisiglounge.v1.MultisigHistoryTx.payees:type_name -> multisiglounge.v1.MultisigHistoryPayee
+	8,  // 8: multisiglounge.v1.RestoreHistoryResponse.transactions:type_name -> multisiglounge.v1.MultisigHistoryTx
+	18, // 9: multisiglounge.v1.SignTransactionRequest.group:type_name -> multisiglounge.v1.GroupData
+	18, // 10: multisiglounge.v1.CombineAndBroadcastRequest.group:type_name -> multisiglounge.v1.GroupData
+	17, // 11: multisiglounge.v1.GroupData.keys:type_name -> multisiglounge.v1.GroupKey
+	18, // 12: multisiglounge.v1.PublishGroupRequest.group:type_name -> multisiglounge.v1.GroupData
+	18, // 13: multisiglounge.v1.ImportGroupFromTxidResponse.group:type_name -> multisiglounge.v1.GroupData
+	18, // 14: multisiglounge.v1.FindWalletKeysRequest.group:type_name -> multisiglounge.v1.GroupData
+	25, // 15: multisiglounge.v1.MultisigGroup.keys:type_name -> multisiglounge.v1.MultisigKey
+	26, // 16: multisiglounge.v1.BuildDescriptorsRequest.group:type_name -> multisiglounge.v1.MultisigGroup
+	26, // 17: multisiglounge.v1.ValidatePsbtRequest.group:type_name -> multisiglounge.v1.MultisigGroup
+	27, // 18: multisiglounge.v1.MultisigLoungeService.BuildDescriptors:input_type -> multisiglounge.v1.BuildDescriptorsRequest
+	29, // 19: multisiglounge.v1.MultisigLoungeService.ValidatePsbt:input_type -> multisiglounge.v1.ValidatePsbtRequest
+	19, // 20: multisiglounge.v1.MultisigLoungeService.PublishGroup:input_type -> multisiglounge.v1.PublishGroupRequest
+	21, // 21: multisiglounge.v1.MultisigLoungeService.ImportGroupFromTxid:input_type -> multisiglounge.v1.ImportGroupFromTxidRequest
+	11, // 22: multisiglounge.v1.MultisigLoungeService.DeriveWalletKey:input_type -> multisiglounge.v1.DeriveWalletKeyRequest
+	23, // 23: multisiglounge.v1.MultisigLoungeService.FindWalletKeys:input_type -> multisiglounge.v1.FindWalletKeysRequest
+	13, // 24: multisiglounge.v1.MultisigLoungeService.SignTransaction:input_type -> multisiglounge.v1.SignTransactionRequest
+	15, // 25: multisiglounge.v1.MultisigLoungeService.CombineAndBroadcast:input_type -> multisiglounge.v1.CombineAndBroadcastRequest
+	3,  // 26: multisiglounge.v1.MultisigLoungeService.SyncGroup:input_type -> multisiglounge.v1.SyncGroupRequest
+	6,  // 27: multisiglounge.v1.MultisigLoungeService.RestoreHistory:input_type -> multisiglounge.v1.RestoreHistoryRequest
+	1,  // 28: multisiglounge.v1.MultisigLoungeService.CreateSpendPsbt:input_type -> multisiglounge.v1.CreateSpendPsbtRequest
+	28, // 29: multisiglounge.v1.MultisigLoungeService.BuildDescriptors:output_type -> multisiglounge.v1.BuildDescriptorsResponse
+	30, // 30: multisiglounge.v1.MultisigLoungeService.ValidatePsbt:output_type -> multisiglounge.v1.ValidatePsbtResponse
+	20, // 31: multisiglounge.v1.MultisigLoungeService.PublishGroup:output_type -> multisiglounge.v1.PublishGroupResponse
+	22, // 32: multisiglounge.v1.MultisigLoungeService.ImportGroupFromTxid:output_type -> multisiglounge.v1.ImportGroupFromTxidResponse
+	12, // 33: multisiglounge.v1.MultisigLoungeService.DeriveWalletKey:output_type -> multisiglounge.v1.DeriveWalletKeyResponse
+	24, // 34: multisiglounge.v1.MultisigLoungeService.FindWalletKeys:output_type -> multisiglounge.v1.FindWalletKeysResponse
+	14, // 35: multisiglounge.v1.MultisigLoungeService.SignTransaction:output_type -> multisiglounge.v1.SignTransactionResponse
+	16, // 36: multisiglounge.v1.MultisigLoungeService.CombineAndBroadcast:output_type -> multisiglounge.v1.CombineAndBroadcastResponse
+	5,  // 37: multisiglounge.v1.MultisigLoungeService.SyncGroup:output_type -> multisiglounge.v1.SyncGroupResponse
+	10, // 38: multisiglounge.v1.MultisigLoungeService.RestoreHistory:output_type -> multisiglounge.v1.RestoreHistoryResponse
+	2,  // 39: multisiglounge.v1.MultisigLoungeService.CreateSpendPsbt:output_type -> multisiglounge.v1.CreateSpendPsbtResponse
+	29, // [29:40] is the sub-list for method output_type
+	18, // [18:29] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_multisiglounge_v1_multisiglounge_proto_init() }
@@ -2245,7 +2313,7 @@ func file_multisiglounge_v1_multisiglounge_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_multisiglounge_v1_multisiglounge_proto_rawDesc), len(file_multisiglounge_v1_multisiglounge_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   30,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

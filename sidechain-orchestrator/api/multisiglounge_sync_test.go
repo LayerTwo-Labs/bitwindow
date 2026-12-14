@@ -436,6 +436,10 @@ func TestRestoreHistoryNetsRowsPerTxid(t *testing.T) {
 		{"txid":"aa","address":"payee","category":"send","amount":-0.1,"confirmations":7,"time":100},
 		{"txid":"aa","address":"other","category":"send","amount":-0.2,"confirmations":7,"time":100}
 	]`
+	const dataOutputRows = `[
+		{"txid":"aa","address":"payee","category":"send","amount":-0.1,"confirmations":7,"time":100},
+		{"txid":"aa","category":"send","amount":0,"confirmations":7,"time":100}
+	]`
 	// The group's own address is vout[0], as when Core randomises change first.
 	const raw = `{"txid":"aa","hex":"0100","vin":[{"txid":"bb","vout":0}],
 		"vout":[{"scriptPubKey":{"address":"grp"}},{"scriptPubKey":{"address":"payee"}}]}`
@@ -446,11 +450,13 @@ func TestRestoreHistoryNetsRowsPerTxid(t *testing.T) {
 		isDeposit   bool
 		amountSats  int64
 		destination string
+		payees      map[string]int64
 	}{
-		{"spend with change to a group address", spendRows, false, 50_000_000, "payee"},
-		{"deposit", depositRows, true, 100_000_000, "grp"},
-		{"payment to the group itself", selfRows, false, 10_000_000, "grp"},
-		{"payment to two payees", twoPayeeRows, false, 30_000_000, "payee"},
+		{"spend with change to a group address", spendRows, false, 50_000_000, "payee", map[string]int64{"payee": 50_000_000}},
+		{"deposit", depositRows, true, 100_000_000, "grp", map[string]int64{}},
+		{"payment to the group itself", selfRows, false, 10_000_000, "grp", map[string]int64{"grp": 10_000_000}},
+		{"payment to two payees", twoPayeeRows, false, 30_000_000, "payee", map[string]int64{"payee": 10_000_000, "other": 20_000_000}},
+		{"payment with a data output", dataOutputRows, false, 10_000_000, "payee", map[string]int64{"payee": 10_000_000}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -486,6 +492,12 @@ func TestRestoreHistoryNetsRowsPerTxid(t *testing.T) {
 			require.Equal(t, tt.isDeposit, tx.IsDeposit)
 			require.Equal(t, tt.amountSats, tx.AmountSats)
 			require.Equal(t, tt.destination, tx.Destination)
+			payees := map[string]int64{}
+			require.Len(t, tx.Payees, len(tt.payees))
+			for _, p := range tx.Payees {
+				payees[p.Address] += p.AmountSats
+			}
+			require.Equal(t, tt.payees, payees)
 		})
 	}
 }
