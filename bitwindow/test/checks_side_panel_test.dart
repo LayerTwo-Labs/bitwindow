@@ -61,6 +61,23 @@ class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
   @override
   Future<bwpb.Cheque> getCheck(int id) async => checks.firstWhere((c) => c.id.toInt() == id);
 
+  int funds = 0;
+
+  @override
+  Future<FundQuote> quoteFunding(bwpb.Cheque check) async => FundQuote(
+    walletId: 'wallet-1',
+    address: check.address,
+    amountSats: checkMissingSats(check),
+    feeRateSatPerVbyte: 1,
+    preview: wmpb.PreviewSendResponse(feeSats: Int64(141)),
+  );
+
+  @override
+  Future<String> fundCheck(FundQuote quote) async {
+    funds++;
+    return 'cd' * 32;
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -82,26 +99,6 @@ class _FakeWalletReader extends ChangeNotifier implements WalletReaderProvider {
 }
 
 class _FakeOrchestratorWallet implements OrchestratorWalletRPC {
-  int sends = 0;
-
-  @override
-  Future<wmpb.SendTransactionResponse> sendTransaction({
-    required String walletId,
-    required Map<String, int> destinations,
-    double? feeRateSatPerVbyte,
-    int? fixedFeeSats,
-    bool subtractFeeFromAmount = false,
-    String subtractFeeFromAddress = '',
-    String? opReturnMessage,
-    String? opReturnHex,
-    List<bwpb.UnspentOutput>? requiredInputs,
-    bwpb.UnspentOutput? notificationInput,
-    bool allowReplay = false,
-  }) async {
-    sends++;
-    return wmpb.SendTransactionResponse(txid: 'cd' * 32);
-  }
-
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -212,6 +209,44 @@ void main() {
     expect(find.descendant(of: panel, matching: find.text('Address')), findsWidgets);
   });
 
+  testWidgets('the panel shows the payment and its fee before Fund with Wallet', (tester) async {
+    await _pump(tester);
+
+    await tester.tap(find.text(formatChequeDate(_unfunded.createdAt)));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    final panel = find.byType(SailSidePanel);
+    expect(find.descendant(of: panel, matching: find.text('To the check')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('0.00000141 ${activeTicker.symbol}')), findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.text('0.01000141 ${activeTicker.symbol}')), findsOneWidget);
+    final rows = tester.getRect(find.descendant(of: panel, matching: find.text('From your wallet')));
+    final button = tester.getRect(
+      find.descendant(of: panel, matching: find.widgetWithText(SailButton, 'Fund with Wallet')),
+    );
+    expect(rows.bottom, lessThan(button.top));
+  });
+
+  testWidgets('a partly funded check offers Fund the Rest with its fee in the panel', (tester) async {
+    await _pump(tester);
+    (GetIt.I<CheckProvider>() as _FakeCheckProvider)
+      ..checks.add(_partlyFunded)
+      ..notifyListeners();
+    await tester.pump();
+
+    await tester.tap(find.text(formatChequeDate(_partlyFunded.createdAt)));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    final panel = find.byType(SailSidePanel);
+    expect(find.descendant(of: panel, matching: find.text('0.15000000 ${activeTicker.symbol}')), findsWidgets);
+    expect(find.descendant(of: panel, matching: find.text('0.15000141 ${activeTicker.symbol}')), findsOneWidget);
+    expect(
+      find.descendant(of: panel, matching: find.widgetWithText(SailButton, 'Fund the Rest with Wallet')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a sent funding closes the panel, so Fund with Wallet cannot send twice', (tester) async {
     await _pump(tester);
 
@@ -233,8 +268,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
 
-    final wallet = (GetIt.I<OrchestratorRPC>() as _FakeOrchestrator).wallet;
-    expect(wallet.sends, 1);
+    expect((GetIt.I<CheckProvider>() as _FakeCheckProvider).funds, 1);
     expect(find.byType(SailSidePanel), findsNothing);
     await tester.pump(const Duration(minutes: 1));
   });

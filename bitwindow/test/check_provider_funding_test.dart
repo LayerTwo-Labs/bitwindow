@@ -118,6 +118,59 @@ class _WalletAPI extends MockWalletAPI {
 
 class _OrchestratorWallet implements OrchestratorWalletRPC {
   int addresses = 0;
+  double? estimate;
+  final estimateTargets = <int>[];
+  ({Map<String, int> destinations, double? rate})? previewed;
+  ({Map<String, int> destinations, double? rate, int? fixedFee, List<String> inputs})? sent;
+
+  @override
+  Future<double?> estimateFee(int confTarget, {String? walletId}) async {
+    estimateTargets.add(confTarget);
+    return estimate;
+  }
+
+  @override
+  Future<wmpb.PreviewSendResponse> previewSend({
+    required String walletId,
+    required Map<String, int> destinations,
+    double? feeRateSatPerVbyte,
+    int? fixedFeeSats,
+    bool subtractFeeFromAmount = false,
+    String subtractFeeFromAddress = '',
+    bool notificationOnly = false,
+    List<UnspentOutput>? requiredInputs,
+    wmpb.CoinOrder coinOrder = wmpb.CoinOrder.COIN_ORDER_UNSPECIFIED,
+  }) async {
+    previewed = (destinations: destinations, rate: feeRateSatPerVbyte);
+    return wmpb.PreviewSendResponse(
+      feeSats: Int64(((feeRateSatPerVbyte ?? 0) * 141).ceil()),
+      vsizeVbytes: Int64(141),
+      inputs: [wmpb.UnspentOutput(txid: 'cc' * 32, vout: 1, amountSats: Int64(5000))],
+    );
+  }
+
+  @override
+  Future<wmpb.SendTransactionResponse> sendTransaction({
+    required String walletId,
+    required Map<String, int> destinations,
+    double? feeRateSatPerVbyte,
+    int? fixedFeeSats,
+    bool subtractFeeFromAmount = false,
+    String subtractFeeFromAddress = '',
+    String? opReturnMessage,
+    String? opReturnHex,
+    List<UnspentOutput>? requiredInputs,
+    UnspentOutput? notificationInput,
+    bool allowReplay = false,
+  }) async {
+    sent = (
+      destinations: destinations,
+      rate: feeRateSatPerVbyte,
+      fixedFee: fixedFeeSats,
+      inputs: [for (final input in requiredInputs ?? <UnspentOutput>[]) input.output],
+    );
+    return wmpb.SendTransactionResponse(txid: 'fund');
+  }
 
   @override
   Future<wmpb.GetNewAddressResponse> getNewAddress(String walletId, {wmpb.AddressType? addressType}) async =>
@@ -480,6 +533,113 @@ void main() {
       provider.sweepCheck(quote!);
       async.flushMicrotasks();
       expect(wallet.sweep, ('cWif', 'bcrt1qnew1', 3));
+      provider.dispose();
+    });
+  });
+
+  test('a payment to a check pays the sats it still needs at the 6-block estimate', () {
+    fakeAsync((async) {
+      final orchestrator = _Orchestrator();
+      orchestrator.wallet.estimate = 4;
+      GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+      final provider = CheckProvider();
+      async.flushMicrotasks();
+
+      FundQuote? quote;
+      provider.quoteFunding(_check(actual: 300, txids: [_txid])).then((q) => quote = q);
+      async.flushMicrotasks();
+
+      expect(orchestrator.wallet.estimateTargets, [6]);
+      expect(orchestrator.wallet.previewed!.destinations, {'bcrt1qcheck': 700});
+      expect(orchestrator.wallet.previewed!.rate, 4.0);
+      expect(quote!.amountSats, 700);
+      expect(quote!.feeSats, 564);
+      expect(quote!.totalSats, 1264);
+      provider.dispose();
+    });
+  });
+
+  test('a payment to a check with no fee estimate pays the minimum rate', () {
+    fakeAsync((async) {
+      final orchestrator = _Orchestrator();
+      GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+      final provider = CheckProvider();
+      async.flushMicrotasks();
+
+      FundQuote? quote;
+      provider.quoteFunding(_check()).then((q) => quote = q);
+      async.flushMicrotasks();
+
+      expect(quote!.feeRateSatPerVbyte, 1);
+      expect(quote!.feeSats, 141);
+      provider.dispose();
+    });
+  });
+
+  test('a payment to a check sends the coins and the rate of its quote, then reads the checks', () {
+    fakeAsync((async) {
+      final orchestrator = _Orchestrator();
+      orchestrator.wallet.estimate = 4;
+      GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+      final provider = CheckProvider();
+      async.flushMicrotasks();
+
+      FundQuote? quote;
+      provider.quoteFunding(_check()).then((q) => quote = q);
+      async.flushMicrotasks();
+      final lists = wallet.listCalls;
+
+      String? txid;
+      provider.fundCheck(quote!).then((t) => txid = t);
+      async.flushMicrotasks();
+
+      expect(txid, 'fund');
+      final sent = orchestrator.wallet.sent!;
+      expect(sent.destinations, {'bcrt1qcheck': 1000});
+      expect(sent.rate, 4.0);
+      expect(sent.fixedFee, isNull);
+      expect(sent.inputs, ['${'cc' * 32}:1']);
+      expect(wallet.listCalls, lists + 1);
+      provider.dispose();
+    });
+  });
+
+  test('a payment quoted in one wallet does not send from the next wallet', () {
+    fakeAsync((async) {
+      final orchestrator = _Orchestrator();
+      GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+      final provider = CheckProvider();
+      async.flushMicrotasks();
+
+      FundQuote? quote;
+      provider.quoteFunding(_check()).then((q) => quote = q);
+      async.flushMicrotasks();
+      reader.switchTo('wallet-2');
+      async.flushMicrotasks();
+
+      Object? error;
+      provider.fundCheck(quote!).then<void>((_) {}, onError: (Object e) => error = e);
+      async.flushMicrotasks();
+
+      expect(error, isNotNull);
+      expect(orchestrator.wallet.sent, isNull);
+      provider.dispose();
+    });
+  });
+
+  test('a check that needs less than the dust minimum gets no payment', () {
+    fakeAsync((async) {
+      final orchestrator = _Orchestrator();
+      GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+      final provider = CheckProvider();
+      async.flushMicrotasks();
+
+      Object? error;
+      provider.quoteFunding(_check(actual: 600, txids: [_txid])).then<void>((_) {}, onError: (Object e) => error = e);
+      async.flushMicrotasks();
+
+      expect(error.toString(), 'the check needs 400 sats, less than the 546 sat minimum of a payment');
+      expect(orchestrator.wallet.previewed, isNull);
       provider.dispose();
     });
   });

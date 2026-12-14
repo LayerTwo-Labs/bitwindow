@@ -45,6 +45,23 @@ class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
   @override
   Future<bwpb.Cheque> getCheck(int id) async => check;
 
+  final funds = <FundQuote>[];
+
+  @override
+  Future<FundQuote> quoteFunding(bwpb.Cheque check) async => FundQuote(
+    walletId: 'wallet-1',
+    address: check.address,
+    amountSats: checkMissingSats(check),
+    feeRateSatPerVbyte: 2,
+    preview: wmpb.PreviewSendResponse(feeSats: Int64(282)),
+  );
+
+  @override
+  Future<String> fundCheck(FundQuote quote) {
+    funds.add(quote);
+    return Completer<String>().future;
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -63,26 +80,6 @@ class _FakeWalletReader extends ChangeNotifier implements WalletReaderProvider {
 }
 
 class _FakeOrchestratorWallet implements OrchestratorWalletRPC {
-  final sends = <(Map<String, int>, double?)>[];
-
-  @override
-  Future<wmpb.SendTransactionResponse> sendTransaction({
-    required String walletId,
-    required Map<String, int> destinations,
-    double? feeRateSatPerVbyte,
-    int? fixedFeeSats,
-    bool subtractFeeFromAmount = false,
-    String subtractFeeFromAddress = '',
-    String? opReturnMessage,
-    String? opReturnHex,
-    List<bwpb.UnspentOutput>? requiredInputs,
-    bwpb.UnspentOutput? notificationInput,
-    bool allowReplay = false,
-  }) {
-    sends.add((destinations, feeRateSatPerVbyte));
-    return Completer<wmpb.SendTransactionResponse>().future;
-  }
-
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -104,16 +101,16 @@ void main() {
     await GetIt.I.reset();
   });
 
-  Future<_FakeOrchestrator> pumpCheck(WidgetTester tester, bwpb.Cheque check) async {
-    final orchestrator = _FakeOrchestrator();
-    GetIt.I.registerSingleton<CheckProvider>(_FakeCheckProvider(check));
+  Future<_FakeCheckProvider> pumpCheck(WidgetTester tester, bwpb.Cheque check) async {
+    final checks = _FakeCheckProvider(check);
+    GetIt.I.registerSingleton<CheckProvider>(checks);
     GetIt.I.registerSingleton<TransactionProvider>(_FakeTransactions());
     GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
-    GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
+    GetIt.I.registerSingleton<OrchestratorRPC>(_FakeOrchestrator());
     await tester.pumpSailPage(const CheckDetailPage(checkId: 1));
     await tester.pump();
     await tester.pump();
-    return orchestrator;
+    return checks;
   }
 
   String rowValue(WidgetTester tester, String label) {
@@ -123,7 +120,7 @@ void main() {
   }
 
   testWidgets('a partly funded check shows what it holds and funds only the rest', (tester) async {
-    final orchestrator = await pumpCheck(tester, _check(onCheck: 50000));
+    final checks = await pumpCheck(tester, _check(onCheck: 50000));
 
     expect(rowValue(tester, 'On the check'), '0.00050000 BTC');
     expect(rowValue(tester, 'Still to fund'), '0.00150000 BTC');
@@ -131,9 +128,8 @@ void main() {
     await tester.tap(find.text('Fund the Rest with Wallet'));
     await tester.pump();
 
-    expect(orchestrator.wallet.sends.map((s) => s.$1), [
-      {_address: 150000},
-    ]);
+    expect(rowValue(tester, 'From your wallet'), '0.00150282 BTC');
+    expect(checks.funds.map((q) => (q.address, q.amountSats)), [(_address, 150000)]);
   });
 
   testWidgets('an over-funded check shows the full amount it holds', (tester) async {
@@ -155,16 +151,14 @@ void main() {
     expect(find.text('Sweep Check to Wallet'), findsOneWidget);
   });
 
-  testWidgets('an empty check funds the check amount at the wallet fee estimate', (tester) async {
-    final orchestrator = await pumpCheck(tester, _check());
+  testWidgets('an empty check funds the check amount at the rate of the fee shown', (tester) async {
+    final checks = await pumpCheck(tester, _check());
+    expect(rowValue(tester, 'Network fee'), '0.00000282 BTC');
 
     await tester.tap(find.text('Fund with Wallet'));
     await tester.pump();
 
-    expect(orchestrator.wallet.sends.map((s) => s.$1), [
-      {_address: 200000},
-    ]);
-    expect(orchestrator.wallet.sends.single.$2, isNull);
+    expect(checks.funds.map((q) => (q.address, q.amountSats, q.feeRateSatPerVbyte)), [(_address, 200000, 2.0)]);
   });
 
   testWidgets('a swept check shows the sweep and no private key', (tester) async {
