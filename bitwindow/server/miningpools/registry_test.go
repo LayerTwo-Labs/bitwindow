@@ -19,7 +19,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/config"
 )
 
-const onePool = `{"network": "betanet", "pools": [{"name": "Only Pool", "coinbase_tag": "/only/"}]}`
+const onePool = `{"network": "mainnet", "pools": [{"name": "Only Pool", "coinbase_tag": "/only/"}]}`
 
 func failingFetch(context.Context, string) ([]byte, error) {
 	return nil, errors.New("offline")
@@ -44,13 +44,11 @@ func TestSource(t *testing.T) {
 	for _, test := range []struct {
 		name    string
 		network config.Network
-		ecashID string
 		datadir string
 		want    string
 	}{
-		{name: "eCash reads its network's registry", network: config.NetworkECash, ecashID: "betanet",
-			want: "https://pool.drivechain.info/networks/betanet/pools.json"},
-		{name: "eCash with no network id has none", network: config.NetworkECash},
+		{name: "eCash reads the registry of its release channel", network: config.NetworkECash,
+			want: "https://pool.drivechain.info/networks/mainnet/pools.json"},
 		{name: "mainnet reads mempool's list", network: config.NetworkMainnet, want: mempoolRegistry},
 		{name: "regtest reads the datadir file", network: config.NetworkRegtest, datadir: datadir,
 			want: "file://" + filepath.Join(datadir, RegtestFile)},
@@ -59,7 +57,7 @@ func TestSource(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			url, parse := source(test.network, test.ecashID, test.datadir)
+			url, parse := source(test.network, test.datadir)
 			assert.Equal(t, test.want, url)
 			assert.Equal(t, test.want != "", parse != nil)
 		})
@@ -70,18 +68,7 @@ func TestRegistry(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 
-	t.Run("betanet serves the built-in list while the fetch fails", func(t *testing.T) {
-		t.Parallel()
-		r := New(ctx, config.NetworkECash, "betanet", "", failingFetch)
-		settle(t, r)
-
-		resolved := r.Pools()
-		assert.True(t, resolved.Available)
-		assert.Equal(t, SourceBuiltIn, resolved.Source)
-		assert.Len(t, resolved.Pools, len(betanetPools(t)))
-	})
-
-	t.Run("a fetched list replaces the built-in list", func(t *testing.T) {
+	t.Run("a fetched list is served", func(t *testing.T) {
 		t.Parallel()
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = w.Write([]byte(onePool))
@@ -91,11 +78,11 @@ func TestRegistry(t *testing.T) {
 			return DefaultFetch(ctx, server.URL)
 		}
 
-		r := New(ctx, config.NetworkECash, "betanet", "", fetch)
+		r := New(ctx, config.NetworkECash, "", fetch)
 		settle(t, r)
 
 		resolved := r.Pools()
-		assert.Equal(t, "https://pool.drivechain.info/networks/betanet/pools.json", resolved.Source)
+		assert.Equal(t, "https://pool.drivechain.info/networks/mainnet/pools.json", resolved.Source)
 		require.Len(t, resolved.Pools, 1)
 		assert.Equal(t, "Only Pool", resolved.Pools[0].Name)
 	})
@@ -109,7 +96,7 @@ func TestRegistry(t *testing.T) {
 			}
 			return []byte(onePool), nil
 		}
-		r := New(ctx, config.NetworkECash, "betanet", "", fetch)
+		r := New(ctx, config.NetworkECash, "", fetch)
 		settle(t, r)
 
 		fail.Store(true)
@@ -124,20 +111,22 @@ func TestRegistry(t *testing.T) {
 		assert.Equal(t, "Only Pool", resolved.Pools[0].Name)
 	})
 
-	t.Run("a list that does not parse keeps the last good list", func(t *testing.T) {
+	t.Run("a list that does not parse leaves the list empty", func(t *testing.T) {
 		t.Parallel()
-		r := New(ctx, config.NetworkECash, "betanet", "", func(context.Context, string) ([]byte, error) {
+		r := New(ctx, config.NetworkECash, "", func(context.Context, string) ([]byte, error) {
 			return []byte(`<html>`), nil
 		})
 		settle(t, r)
 
-		assert.Equal(t, SourceBuiltIn, r.Pools().Source)
+		resolved := r.Pools()
+		assert.Empty(t, resolved.Source)
+		assert.Empty(t, resolved.Pools)
 	})
 
 	t.Run("the list refreshes once per TTL", func(t *testing.T) {
 		t.Parallel()
 		var fetches atomic.Int32
-		r := New(ctx, config.NetworkECash, "betanet", "", func(context.Context, string) ([]byte, error) {
+		r := New(ctx, config.NetworkECash, "", func(context.Context, string) ([]byte, error) {
 			fetches.Add(1)
 			return []byte(onePool), nil
 		})
@@ -156,7 +145,7 @@ func TestRegistry(t *testing.T) {
 		parent, cancel := context.WithCancel(zerolog.New(&logs).WithContext(ctx))
 		release := make(chan struct{})
 		var fetchErr error
-		r := New(parent, config.NetworkECash, "betanet", "", func(ctx context.Context, _ string) ([]byte, error) {
+		r := New(parent, config.NetworkECash, "", func(ctx context.Context, _ string) ([]byte, error) {
 			<-release
 			fetchErr = ctx.Err()
 			zerolog.Ctx(ctx).Info().Msg("fetch")
@@ -167,12 +156,12 @@ func TestRegistry(t *testing.T) {
 		settle(t, r)
 
 		require.NoError(t, fetchErr)
-		assert.Contains(t, logs.String(), `"registry":"https://pool.drivechain.info/networks/betanet/pools.json"`)
+		assert.Contains(t, logs.String(), `"registry":"https://pool.drivechain.info/networks/mainnet/pools.json"`)
 	})
 
 	t.Run("a network with no registry is not available", func(t *testing.T) {
 		t.Parallel()
-		r := New(ctx, config.NetworkSignet, "", "", failingFetch)
+		r := New(ctx, config.NetworkSignet, "", failingFetch)
 
 		assert.False(t, r.Available())
 		assert.Equal(t, Resolved{}, r.Pools())

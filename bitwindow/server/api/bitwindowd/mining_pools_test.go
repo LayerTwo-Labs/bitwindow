@@ -27,7 +27,7 @@ import (
 )
 
 // offlineRegistry keeps a test off the network: every refresh fails, so the
-// registry serves its built-in list.
+// registry serves no list.
 func offlineRegistry(context.Context, string) ([]byte, error) {
 	return nil, errors.New("the test has no network")
 }
@@ -49,7 +49,7 @@ func regtestRegistry(t *testing.T) *miningpools.Registry {
 	path := filepath.Join(datadir, miningpools.RegtestFile)
 	require.NoError(t, os.WriteFile(path, []byte(regtestPools), 0o600))
 
-	registry := miningpools.New(t.Context(), config.NetworkRegtest, "", datadir, nil)
+	registry := miningpools.New(t.Context(), config.NetworkRegtest, datadir, nil)
 	require.Eventually(t, func() bool {
 		return registry.Pools().Source == "file://"+path
 	}, 5*time.Second, 10*time.Millisecond)
@@ -134,7 +134,7 @@ func TestService_ListMiningPools(t *testing.T) {
 		require.NoError(t, coinbases.Put(t.Context(), db, []coinbases.Coinbase{
 			coinbase(10, "h10", "/alpha/", time.Now(), 2),
 		}))
-		registry := miningpools.New(t.Context(), config.NetworkSignet, "", "", offlineRegistry)
+		registry := miningpools.New(t.Context(), config.NetworkSignet, "", offlineRegistry)
 		server := api_bitwindowd.New(nil, db, nil, nil, nil, registry, config.Config{}, nil)
 
 		response, err := server.ListMiningPools(t.Context(), &v1.ListMiningPoolsRequest{})

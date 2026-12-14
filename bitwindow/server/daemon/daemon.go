@@ -115,14 +115,13 @@ func Run(ctx context.Context, args []string, opts Options) (err error) {
 	// bitcoin.conf is the source of truth, and reading it is one file read.
 	// Ask drivechaind only on a first run, where it still has to write the
 	// file — a wait on its boot otherwise picks our datadir minutes late.
-	var ecashNetworkID string
 	network := ""
-	if n, id, confErr := orchconfig.ResolveNetwork(bitwindowDir); confErr == nil {
-		network, ecashNetworkID = string(n), id
+	if n, confErr := orchconfig.ResolveNetwork(bitwindowDir); confErr == nil {
+		network = string(n)
 		bootLogger.Info().Str("network", network).Msg("read the network from bitwindow-bitcoin.conf")
 	} else {
 		var err error
-		network, ecashNetworkID, err = waitForOrchestratorNetwork(bootCtx, conf.OrchestratorAddr, bitwindowDir, bootLogger)
+		network, err = waitForOrchestratorNetwork(bootCtx, conf.OrchestratorAddr, bitwindowDir, bootLogger)
 		if err != nil {
 			return fmt.Errorf("read network from drivechaind: %w (and from conf: %v)", err, confErr)
 		}
@@ -227,7 +226,6 @@ func Run(ctx context.Context, args []string, opts Options) (err error) {
 	}
 
 	services := api.Services{
-		ECashNetworkID:    ecashNetworkID,
 		BitcoindConnector: bitcoindConnector,
 		EnforcerConnector: enforcerConnector,
 		CryptoConnector:   cryptoConnector,
@@ -893,7 +891,7 @@ func retireOrchestrator(ctx context.Context, addr, bitwindowDir string, log *zer
 // eCash, the catalog id inside it. It retries for ~15s while drivechaind boots.
 // The id seeds the runtime identity: the eCash rows share one network, so only
 // the id tells two of them apart.
-func waitForOrchestratorNetwork(ctx context.Context, addr, bitwindowDir string, log zerolog.Logger) (string, string, error) {
+func waitForOrchestratorNetwork(ctx context.Context, addr, bitwindowDir string, log zerolog.Logger) (string, error) {
 	confClient := dial.BitcoinConf(addr, bitwindowDir)
 
 	for i := 0; i < 30; i++ {
@@ -901,21 +899,21 @@ func waitForOrchestratorNetwork(ctx context.Context, addr, bitwindowDir string, 
 		if err == nil {
 			network := resp.GetNetwork()
 			if network == "" {
-				return "", "", errors.New("drivechaind returned empty network")
+				return "", errors.New("drivechaind returned empty network")
 			}
 			log.Info().Str("network", network).Int("attempts", i+1).Msg("aligned to drivechaind network")
-			return network, resp.GetEcashNetworkId(), nil
+			return network, nil
 		}
 		if i == 29 {
-			return "", "", fmt.Errorf("drivechaind did not become ready: %w", err)
+			return "", fmt.Errorf("drivechaind did not become ready: %w", err)
 		}
 		select {
 		case <-ctx.Done():
-			return "", "", ctx.Err()
+			return "", ctx.Err()
 		case <-time.After(500 * time.Millisecond):
 		}
 	}
-	return "", "", errors.New("drivechaind did not become ready in time")
+	return "", errors.New("drivechaind did not become ready in time")
 }
 
 // splitAddr parses a host:port flag value.

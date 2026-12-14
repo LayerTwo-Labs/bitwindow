@@ -60,7 +60,7 @@ func TestRuntimeCloseClosesTheCoinnewsLog(t *testing.T) {
 	conf := config.Config{Datadir: t.TempDir(), BitcoinCoreNetwork: config.NetworkRegtest}
 	s := &Server{svcs: Services{Database: database.Test(t), WalletDir: t.TempDir()}}
 
-	rt, err := s.buildRuntime(t.Context(), conf, "")
+	rt, err := s.buildRuntime(t.Context(), conf)
 	require.NoError(t, err)
 	require.NotNil(t, rt.coinnewsLog)
 
@@ -175,7 +175,7 @@ func TestRuntimeCloseStopsTheAddressSync(t *testing.T) {
 	conf := config.Config{Datadir: t.TempDir(), BitcoinCoreNetwork: config.NetworkRegtest}
 	s := &Server{svcs: Services{Database: database.Test(t), WalletDir: t.TempDir()}}
 
-	rt, err := s.buildRuntime(t.Context(), conf, "")
+	rt, err := s.buildRuntime(t.Context(), conf)
 	require.NoError(t, err)
 
 	rt.ctx, rt.cancel = context.WithCancel(t.Context())
@@ -197,7 +197,7 @@ func TestServeReturnsAfterTheRuntimeCloses(t *testing.T) {
 	conf := config.Config{Datadir: t.TempDir(), BitcoinCoreNetwork: config.NetworkRegtest}
 	s := &Server{svcs: Services{Database: database.Test(t), WalletDir: t.TempDir()}, topSwap: newSwappableHandler()}
 
-	rt, err := s.buildRuntime(t.Context(), conf, "")
+	rt, err := s.buildRuntime(t.Context(), conf)
 	require.NoError(t, err)
 	rt.ctx = t.Context()
 	s.current.Store(rt)
@@ -223,13 +223,12 @@ func refuse[T any](context.Context) (T, error) {
 
 // newRecycleServer builds a server on the network with a real database in a
 // temporary datadir.
-func newRecycleServer(t *testing.T, network config.Network, networkID string) *Server {
+func newRecycleServer(t *testing.T, network config.Network) *Server {
 	t.Helper()
 
 	conf := config.Config{Datadir: t.TempDir()}
 	require.NoError(t, conf.Finalize(network))
 	srv, err := New(t.Context(), Services{
-		ECashNetworkID:         networkID,
 		MiningPoolFetch:        func(context.Context, string) ([]byte, error) { return nil, errors.New("no pool registry in tests") },
 		BitcoindConnector:      refuse[corerpc.BitcoinServiceClient],
 		EnforcerConnector:      refuse[validatorrpc.ValidatorServiceClient],
@@ -259,75 +258,36 @@ func requireClosed(t *testing.T, rt *Runtime) {
 
 func TestRecycle(t *testing.T) {
 	t.Run("the active network returns at once", func(t *testing.T) {
-		srv := newRecycleServer(t, config.NetworkRegtest, "")
+		srv := newRecycleServer(t, config.NetworkRegtest)
 		old := srv.current.Load()
 
-		require.NoError(t, srv.Recycle(t.Context(), config.NetworkRegtest, "regtest", 0))
+		require.NoError(t, srv.Recycle(t.Context(), config.NetworkRegtest))
 
 		assert.Same(t, old, srv.current.Load())
 		require.NoError(t, old.db.PingContext(t.Context()))
 	})
 
 	t.Run("a new network serves the new runtime and closes the old one", func(t *testing.T) {
-		srv := newRecycleServer(t, config.NetworkRegtest, "")
+		srv := newRecycleServer(t, config.NetworkRegtest)
 		old := srv.current.Load()
 
-		require.NoError(t, srv.Recycle(t.Context(), config.NetworkSignet, "signet", 0))
+		require.NoError(t, srv.Recycle(t.Context(), config.NetworkSignet))
 
 		rt := srv.current.Load()
 		require.NotSame(t, old, rt)
 		assert.Equal(t, config.NetworkSignet, rt.conf.BitcoinCoreNetwork)
 		assert.Equal(t, filepath.Join(filepath.Dir(old.conf.Datadir), "signet"), rt.conf.Datadir)
-		assert.Equal(t, "signet", srv.networkID)
 		require.NoError(t, rt.db.PingContext(t.Context()))
 		requireClosed(t, old)
 	})
 
-	t.Run("an eCash id change resets the chain rows and keeps the user rows", func(t *testing.T) {
-		srv := newRecycleServer(t, config.NetworkECash, "betanet")
-		old := srv.current.Load()
-		ctx := t.Context()
-		for _, insert := range []string{
-			`INSERT INTO address_book (label, address, direction) VALUES ('rent', 'bc1qrent', 'send')`,
-			`INSERT INTO processed_blocks (height, block_hash, txids, block_time) VALUES (5, 'h5', '[]', CURRENT_TIMESTAMP)`,
-			`INSERT INTO processed_blocks (height, block_hash, txids, block_time) VALUES (10, 'h10', '[]', CURRENT_TIMESTAMP)`,
-		} {
-			_, err := old.db.ExecContext(ctx, insert)
-			require.NoError(t, err)
-		}
-
-		require.NoError(t, srv.Recycle(ctx, config.NetworkECash, "ecash", 8))
-
-		rt := srv.current.Load()
-		require.NotSame(t, old, rt)
-		assert.Equal(t, old.conf.Datadir, rt.conf.Datadir)
-		assert.Equal(t, "ecash", srv.networkID)
-		requireClosed(t, old)
-
-		var heights []int
-		rows, err := rt.db.QueryContext(ctx, `SELECT height FROM processed_blocks ORDER BY height`)
-		require.NoError(t, err)
-		for rows.Next() {
-			var h int
-			require.NoError(t, rows.Scan(&h))
-			heights = append(heights, h)
-		}
-		require.NoError(t, rows.Err())
-		require.NoError(t, rows.Close())
-		assert.Equal(t, []int{5}, heights)
-
-		var labels int
-		require.NoError(t, rt.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM address_book`).Scan(&labels))
-		assert.Equal(t, 1, labels)
-	})
-
-	t.Run("an eCash switch from a request of the old runtime does not wait for that request", func(t *testing.T) {
-		srv := newRecycleServer(t, config.NetworkECash, "betanet")
+	t.Run("a switch from a request of the old runtime does not wait for that request", func(t *testing.T) {
+		srv := newRecycleServer(t, config.NetworkECash)
 		old := srv.current.Load()
 		recycled := make(chan error, 1)
 		old.mux = http.NewServeMux()
 		old.mux.HandleFunc(bitwindowdv1connect.BitwindowdServiceUpdateNetworkProcedure, func(w http.ResponseWriter, r *http.Request) {
-			recycled <- srv.Recycle(r.Context(), config.NetworkECash, "ecash", 0)
+			recycled <- srv.Recycle(r.Context(), config.NetworkSignet)
 		})
 		server := httptest.NewServer(srv.Handler())
 		t.Cleanup(server.Close)
@@ -342,8 +302,8 @@ func TestRecycle(t *testing.T) {
 		assert.NotSame(t, old, srv.current.Load())
 	})
 
-	t.Run("an eCash switch waits for the other requests of the old runtime", func(t *testing.T) {
-		srv := newRecycleServer(t, config.NetworkECash, "betanet")
+	t.Run("a switch waits for the other requests of the old runtime", func(t *testing.T) {
+		srv := newRecycleServer(t, config.NetworkECash)
 		old := srv.current.Load()
 		slowStarted := make(chan struct{})
 		slowErr := make(chan error, 1)
@@ -355,7 +315,7 @@ func TestRecycle(t *testing.T) {
 			slowErr <- old.db.PingContext(r.Context())
 		})
 		old.mux.HandleFunc(bitwindowdv1connect.BitwindowdServiceUpdateNetworkProcedure, func(w http.ResponseWriter, r *http.Request) {
-			recycled <- srv.Recycle(r.Context(), config.NetworkECash, "ecash", 0)
+			recycled <- srv.Recycle(r.Context(), config.NetworkSignet)
 		})
 		server := httptest.NewServer(srv.Handler())
 		t.Cleanup(server.Close)
@@ -401,8 +361,8 @@ func TestZmqAddress(t *testing.T) {
 	})
 }
 
-func TestKeyScopeIsStableAcrossRestart(t *testing.T) {
-	assert.Equal(t, keyScope(config.NetworkSignet, ""), keyScope(config.NetworkSignet, "signet"))
-	assert.Equal(t, "signet/", keyScope(config.NetworkSignet, "signet"))
-	assert.Equal(t, "ecash/betanet", keyScope(config.NetworkECash, "betanet"))
+// Cheques made before this release carry these scopes, so they must not change.
+func TestKeyScopeKeepsTheStoredScopes(t *testing.T) {
+	assert.Equal(t, "signet/", keyScope(config.NetworkSignet))
+	assert.Equal(t, "ecash/ecash", keyScope(config.NetworkECash))
 }

@@ -63,6 +63,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/utxometadata"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/walletpsbt"
 	service "github.com/LayerTwo-Labs/sidesail/bitwindow/server/service"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/enforcerproxy"
 	cryptorpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/crypto/v1/cryptov1connect"
 	validatorpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1"
@@ -140,7 +141,7 @@ func coinnewsLogPath(conf config.Config) string {
 // buildRuntime opens the network-scoped DB, instantiates engines, and
 // registers all Connect sub-handlers on a fresh mux. Engines are NOT
 // started — call rt.Start to start them.
-func (s *Server) buildRuntime(ctx context.Context, conf config.Config, networkID string) (*Runtime, error) {
+func (s *Server) buildRuntime(ctx context.Context, conf config.Config) (*Runtime, error) {
 	log := zerolog.Ctx(ctx)
 
 	walletDir := s.svcs.WalletDir
@@ -204,7 +205,7 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config, networkID
 		}))
 	})
 
-	chequeScope := keyScope(conf.BitcoinCoreNetwork, networkID)
+	chequeScope := keyScope(conf.BitcoinCoreNetwork)
 	rt.chequeChain = engines.NewElectrumChequeChain(rt.walletEngine)
 	rt.chequeEngine = engines.NewChequeEngine(rt.db, rt.walletEngine, rt.chainParams, rt.chequeChain, chequeScope)
 	rt.timestampEngine = engines.NewTimestampEngine(rt.db, rt.walletEngine, s.Bitcoind, rt.walletEngine.NodeMode())
@@ -256,7 +257,7 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config, networkID
 	// which builds a fresh Runtime. Method value is bound to s, late-binds
 	// to current runtime via s.current at call time.
 	{
-		pools := miningpools.New(ctx, conf.BitcoinCoreNetwork, networkID, conf.Datadir, s.svcs.MiningPoolFetch)
+		pools := miningpools.New(ctx, conf.BitcoinCoreNetwork, conf.Datadir, s.svcs.MiningPoolFetch)
 		bwSvc := api_bitwindowd.New(s.onShutdown, rt.db, s.Bitcoind, rt.walletEngine, rt.mempoolWatcher, pools, conf, s.Recycle)
 		bwSvc.SetTipSource(rt.bitcoinEngine.SubscribeTip)
 		bwSvc.SetMempool(mempool)
@@ -277,7 +278,7 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config, networkID
 	}
 	{
 		miscSvc := api_misc.New(rt.db, rt.timestampEngine, s.Bitcoind, rt.walletEngine,
-			engines.NewRemoteCoinNews(string(conf.BitcoinCoreNetwork), networkID))
+			engines.NewRemoteCoinNews(string(conf.BitcoinCoreNetwork)))
 		miscv1connect.RegisterMiscServiceHandler(rpcServer, miscSvc)
 	}
 	{
@@ -685,11 +686,10 @@ func activeSidechainSlots(ctx context.Context, enforcer *service.Service[validat
 	return slots, nil
 }
 
-// keyScope names the network that cheque keys and backups belong to. Only eCash
-// has a catalog ID; other networks get an empty one.
-func keyScope(network config.Network, networkID string) string {
-	if network != config.NetworkECash {
-		networkID = ""
+// keyScope names the network that cheque keys and backups belong to.
+func keyScope(network config.Network) string {
+	if network == config.NetworkECash {
+		return string(network) + "/" + netcatalog.ECashID
 	}
-	return string(network) + "/" + networkID
+	return string(network) + "/"
 }

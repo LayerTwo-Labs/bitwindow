@@ -437,7 +437,7 @@ func TestConnectRemoteECashMainnetSkipsCatalog(t *testing.T) {
 		assert.NoError(t, err)
 	}))
 	t.Cleanup(catalog.Close)
-	r := &connectRemote{network: "ecash", ecashID: ecashMainnetID, catalogURL: catalog.URL}
+	r := &connectRemote{network: "ecash", catalogURL: catalog.URL}
 
 	first := r.resolve(t.Context())
 	assert.NotNil(t, first)
@@ -445,8 +445,8 @@ func TestConnectRemoteECashMainnetSkipsCatalog(t *testing.T) {
 	assert.Equal(t, int32(0), fetches.Load())
 }
 
-// A failed catalog fetch must not keep the miss of the embedded catalog: the
-// embedded catalog has no gammanet entry.
+// A failed catalog fetch serves the embedded entry, and a later fetch that
+// works replaces it.
 func TestConnectRemoteResolve(t *testing.T) {
 	var up atomic.Bool
 	var fetches atomic.Int32
@@ -456,25 +456,29 @@ func TestConnectRemoteResolve(t *testing.T) {
 			http.Error(w, "down", http.StatusServiceUnavailable)
 			return
 		}
-		_, err := w.Write([]byte(`{"schema_version":1,"networks":[{"id":"gammanet","family":"ecash","services":{"coinnews":{"url":"http://coinnews.test"}}}]}`))
+		_, err := w.Write([]byte(`{"schema_version":1,"networks":[{"id":"signet","family":"bitcoin","chain":"signet","services":{"coinnews":{"url":"http://coinnews.test"}}}]}`))
 		assert.NoError(t, err)
 	}))
 	t.Cleanup(catalog.Close)
-	r := &connectRemote{network: "ecash", ecashID: "gammanet", catalogURL: catalog.URL}
+	r := &connectRemote{network: "signet", catalogURL: catalog.URL}
 
-	assert.Nil(t, r.resolve(t.Context()))
+	fallback := r.resolve(t.Context())
+	assert.NotNil(t, fallback)
+	assert.False(t, r.resolved)
 	assert.Equal(t, int32(1), fetches.Load())
 
 	up.Store(true)
-	assert.Nil(t, r.resolve(t.Context()))
+	assert.Same(t, fallback, r.resolve(t.Context()))
 	assert.Equal(t, int32(1), fetches.Load())
 
 	r.failedAt = time.Now().Add(-catalogRetryAfter)
-	assert.NotNil(t, r.resolve(t.Context()))
+	live := r.resolve(t.Context())
+	assert.NotNil(t, live)
+	assert.True(t, r.resolved)
 	assert.Equal(t, int32(2), fetches.Load())
 
 	up.Store(false)
-	assert.NotNil(t, r.resolve(t.Context()))
+	assert.Same(t, live, r.resolve(t.Context()))
 	assert.Equal(t, int32(2), fetches.Load())
 }
 

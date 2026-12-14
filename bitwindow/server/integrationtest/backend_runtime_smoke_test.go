@@ -203,7 +203,7 @@ func newOrchestratorOnlyNode(t *testing.T) *orchestratorOnlyNode {
 		0o600,
 	))
 	smokeConfigs := orchestrator.AllDefaults()
-	bitcoindDestPath := orchestrator.ActiveCoreBinaryPath(bitwindowDir, bitwindowDir, smokeConfigs, "bitcoind", "regtest", "")
+	bitcoindDestPath := orchestrator.ActiveCoreBinaryPath(bitwindowDir, bitwindowDir, smokeConfigs, "bitcoind", "regtest")
 	copyManagedBinary(t, bitcoindBin, bitcoindDestPath)
 	enforcerBin := findEnforcer(t)
 	copyManagedBinary(t, enforcerBin, orchestrator.BinaryPath(bitwindowDir, "bip300301-enforcer"))

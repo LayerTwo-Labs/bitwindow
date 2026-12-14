@@ -2491,7 +2491,7 @@ type ListMiningPoolsResponse struct {
 	NetworkHashrate float64 `protobuf:"fixed64,5,opt,name=network_hashrate,json=networkHashrate,proto3" json:"network_hashrate,omitempty"`
 	// False on networks without a pool registry; every block is then Unknown.
 	RegistryAvailable bool `protobuf:"varint,6,opt,name=registry_available,json=registryAvailable,proto3" json:"registry_available,omitempty"`
-	// The registry URL, or "built-in" while the compiled-in seed is in use.
+	// The registry URL.
 	RegistrySource string `protobuf:"bytes,7,opt,name=registry_source,json=registrySource,proto3" json:"registry_source,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -3336,8 +3336,7 @@ type UpdateNetworkRequest struct {
 	Network string `protobuf:"bytes,1,opt,name=network,proto3" json:"network,omitempty"`
 	// The user's answer to must_select_datadir, when they were asked.
 	DataDir string `protobuf:"bytes,2,opt,name=data_dir,json=dataDir,proto3" json:"data_dir,omitempty"`
-	// Catalog id of the picked row ("betanet"). The eCash rows share one
-	// network, so only the id names the fork. Empty falls back to network.
+	// Catalog id of the picked row. Empty falls back to network.
 	NetworkId     string `protobuf:"bytes,3,opt,name=network_id,json=networkId,proto3" json:"network_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

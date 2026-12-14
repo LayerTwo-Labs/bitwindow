@@ -7,9 +7,105 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func betanetPools(t *testing.T) []Pool {
+// registryFixture is a pool registry document as of 2026-09-20.
+const registryFixture = `{
+  "network": "mainnet",
+  "updated": "2026-09-20",
+  "schema_version": 1,
+  "pools": [
+    {
+      "name": "bip300.xyz",
+      "operator": "bip300.xyz",
+      "chain": "mainnet",
+      "mode": "pplns",
+      "fee_bps": 100,
+      "coinbase_tag": "/bip300xyz/",
+      "stratum_url": "stratum+tcp://stratum.beta.bip300.xyz:3334",
+      "dashboard_url": "https://pool.beta.bip300.xyz",
+      "status_url": "https://pool.beta.bip300.xyz/api/status",
+      "operator_address": "bc1qljvzxk0tp6qtrunt590z5rtdhs8jhkkn4ny4rm",
+      "pool_btc_address": null,
+      "payout": "The stratum username is your BTC address; the coinbase pays every miner in the PPLNS window directly, so the pool never holds funds.",
+      "software": "simplepool",
+      "logo": "mining-pool-logos/bip300xyz.svg",
+      "contact": null
+    },
+    {
+      "name": "eCPool.tech",
+      "operator": "Wired4ncer",
+      "chain": "mainnet",
+      "mode": "proportional",
+      "fee_bps": 50,
+      "coinbase_tag": "/ecpool.tech/",
+      "stratum_url": "stratum+tcp://mining.ecpool.tech:3334",
+      "dashboard_url": "https://ecpool.tech",
+      "status_url": "https://ecpool.tech/api/pool/health",
+      "operator_address": "bc1p8f2nswh6pa6aedye80wkak74z0g40gkfdds8wcsaznm550altd4qptz0dk",
+      "pool_btc_address": null,
+      "payout": "The stratum username is your address (bc1q or bc1p); the coinbase pays every miner in the PPLNS window directly, so the pool never holds funds. Port 3336 is solo mode, 3335 is for rented hashrate.",
+      "software": "simplepool",
+      "logo": "mining-pool-logos/ecpool.png",
+      "contact": "https://t.me/+5ajPd2Q70Is0YzM0"
+    },
+    {
+      "name": "ePool",
+      "operator": "bitlewis",
+      "chain": "mainnet",
+      "mode": "vibes",
+      "fee_bps": 60,
+      "coinbase_tag": "ePool",
+      "stratum_url": "stratum+tcp://mine.ecash.epool.cash:3334",
+      "dashboard_url": "https://ecash.epool.cash",
+      "status_url": "https://ecash.epool.cash/api/pool",
+      "operator_address": "bc1qr7x0rlf56rphwrzcqgl37rmh2zed6xxrmnpwuq",
+      "pool_btc_address": "bc1qr7x0rlf56rphwrzcqgl37rmh2zed6xxrmnpwuq",
+      "payout": "The stratum username is your BTC address; rewards are split proportionally across the VIBES window and paid directly in the block coinbase.",
+      "software": "DATUM / Blocktfabric",
+      "logo": "mining-pool-logos/ePool.png",
+      "contact": "https://t.me/+don8J6skqi02OTZh"
+    },
+    {
+      "name": "Pow.re",
+      "operator": "Pow.re",
+      "chain": "mainnet",
+      "mode": "solo",
+      "fee_bps": 0,
+      "coinbase_tag": "/powre/",
+      "stratum_url": null,
+      "dashboard_url": null,
+      "status_url": null,
+      "operator_address": "3HxectQ44ECnadiofJjPGRMukEEAkjWjFk",
+      "pool_btc_address": null,
+      "coinbase_addresses": [
+        "3HxectQ44ECnadiofJjPGRMukEEAkjWjFk"
+      ],
+      "payout": "Pow.re's own fleet only, no outside hashrate. Solo mode: each block's coinbase pays Pow.re's address directly.",
+      "software": "simplepool",
+      "contact": "gabriel.hardy@pow.re"
+    },
+    {
+      "name": "avonpool",
+      "operator": "avonpool.xyz",
+      "chain": "mainnet",
+      "mode": "solo",
+      "fee_bps": 100,
+      "coinbase_tag": "/avonpool/",
+      "stratum_url": "stratum+tcp://pool.beta.avonpool.xyz:3334",
+      "dashboard_url": "https://pool.beta.avonpool.xyz",
+      "status_url": "https://pool.beta.avonpool.xyz/api/status",
+      "operator_address": "bc1qljvzxk0tp6qtrunt590z5rtdhs8jhkkn4ny4rm",
+      "pool_btc_address": null,
+      "payout": "The stratum username is your own BTC address (bc1q, 1 or 3 — not taproot); solo mode pays the finder's address directly in that block's coinbase, minus the 1% operator fee.",
+      "software": "simplepool",
+      "logo": "mining-pool-logos/avonpool.svg",
+      "contact": null
+    }
+  ]
+}`
+
+func fixturePools(t *testing.T) []Pool {
 	t.Helper()
-	pools, err := ParseRegistry([]byte(betanetSeed))
+	pools, err := ParseRegistry([]byte(registryFixture))
 	require.NoError(t, err)
 	return pools
 }
@@ -28,7 +124,7 @@ func byName(t *testing.T, pools []Pool, name string) Pool {
 func TestParseRegistry(t *testing.T) {
 	t.Parallel()
 
-	pools := betanetPools(t)
+	pools := fixturePools(t)
 
 	t.Run("the payout fields come through", func(t *testing.T) {
 		t.Parallel()
@@ -97,7 +193,7 @@ func TestParseMempool(t *testing.T) {
 func TestMatch(t *testing.T) {
 	t.Parallel()
 
-	pools := betanetPools(t)
+	pools := fixturePools(t)
 	const operator = "bc1qljvzxk0tp6qtrunt590z5rtdhs8jhkkn4ny4rm"
 
 	for _, test := range []struct {

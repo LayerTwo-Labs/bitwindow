@@ -27,7 +27,7 @@ func block(height uint32, at time.Time, tag string, txCount uint32) coinbases.Co
 func TestSummarize(t *testing.T) {
 	t.Parallel()
 
-	pools := betanetPools(t)
+	pools := fixturePools(t)
 	start := time.Unix(1_800_000_000, 0)
 
 	t.Run("an empty window lists every pool with no blocks", func(t *testing.T) {

@@ -62,7 +62,7 @@ func New(
 	mempoolWatcher *engines.MempoolWatcher,
 	pools *miningpools.Registry,
 	config config.Config,
-	recycle func(ctx context.Context, network config.Network, networkID string, resetFrom uint32) error,
+	recycle func(ctx context.Context, network config.Network) error,
 ) *Server {
 	s := &Server{
 		onShutdown:       onShutdown,
@@ -87,7 +87,7 @@ type Server struct {
 	mempoolWatcher   *engines.MempoolWatcher
 	pools            *miningpools.Registry
 	bandwidthTracker *bandwidth.Tracker
-	recycle          func(ctx context.Context, network config.Network, networkID string, resetFrom uint32) error
+	recycle          func(ctx context.Context, network config.Network) error
 	tipChanged       func(ctx context.Context) <-chan struct{}
 	mempool          mempoolrpc.MempoolServiceClient
 
@@ -179,30 +179,6 @@ func (s *Server) UpdateNetwork(ctx context.Context, req *pb.UpdateNetworkRequest
 	if target == "" {
 		target = req.Network
 	}
-	// Planned before the switch runs: once it has, the plan reads as a no-op.
-	var resetFrom uint32
-	if network == config.NetworkECash && req.NetworkId != "" {
-		plan, err := confClient.PlanECashSwitch(ctx, &orchpb.PlanECashSwitchRequest{
-			NetworkId: req.NetworkId,
-		})
-		if err != nil {
-			return nil, connect.NewError(connect.CodeOf(err), fmt.Sprintf("orchestrator.PlanECashSwitch: %s", err)).WithCause(err)
-		}
-		if plan.NeedsRollback {
-			resetFrom = plan.RewindHeight + 1
-		} else {
-			// A completed migration already moved Core, so the switch plan has no rollback.
-			client := dial.Orchestrator(s.config.OrchestratorAddr, s.config.BitwindowDir())
-			status, err := client.GetECashMigrationStatus(ctx, &orchpb.GetECashMigrationStatusRequest{})
-			if err != nil {
-				return nil, connect.NewError(connect.CodeOf(err), fmt.Sprintf("orchestrator.GetECashMigrationStatus: %s", err)).WithCause(err)
-			}
-			migration := status.GetStatus()
-			if migration.GetComplete() && migration.GetToId() == target && !migration.GetWalletOnly() {
-				resetFrom = uint32(migration.GetCommonHeight()) + 1
-			}
-		}
-	}
 	if _, err := confClient.SetBitcoinConfigNetwork(ctx, &orchpb.SetBitcoinConfigNetworkRequest{
 		Network: target,
 		DataDir: req.DataDir,
@@ -210,7 +186,7 @@ func (s *Server) UpdateNetwork(ctx context.Context, req *pb.UpdateNetworkRequest
 		return nil, connect.NewError(connect.CodeOf(err), fmt.Sprintf("orchestrator.SetBitcoinConfigNetwork: %s", err)).WithCause(err)
 	}
 
-	if err := s.recycle(ctx, network, target, resetFrom); err != nil {
+	if err := s.recycle(ctx, network); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Sprintf("recycle runtime to %s: %s", network, err)).WithCause(err)
 	}
 

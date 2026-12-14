@@ -20,7 +20,6 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/config"
-	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/database"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/dial"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/engines"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/miningpools"
@@ -40,11 +39,6 @@ import (
 )
 
 type Services struct {
-	// ECashNetworkID is the catalog id the orchestrator serves at startup. The
-	// eCash rows share one network, so without it the first request naming that
-	// id reads as a chain change and throws the database away.
-	ECashNetworkID string
-
 	// MiningPoolFetch downloads the pool registry. A nil value uses DefaultFetch.
 	MiningPoolFetch miningpools.Fetch
 
@@ -114,10 +108,6 @@ type Server struct {
 
 	svcs       Services
 	onShutdown func(ctx context.Context)
-
-	// networkID is the catalog id the runtime serves, guarded by recycleMu. The
-	// eCash rows share one network, so only the id tells two of them apart.
-	networkID string
 
 	// Per-network runtime — atomically swapped on Recycle.
 	current atomic.Pointer[Runtime]
@@ -195,9 +185,7 @@ func New(
 		rootCtx:       ctx,
 	}
 
-	srv.networkID = svcs.ECashNetworkID
-
-	rt, err := srv.buildRuntime(ctx, conf, svcs.ECashNetworkID)
+	rt, err := srv.buildRuntime(ctx, conf)
 	if err != nil {
 		return nil, fmt.Errorf("build initial runtime: %w", err)
 	}
@@ -212,26 +200,16 @@ func New(
 // network-scoped DB, builds new engines, registers new sub-handlers on a
 // new mux, atomically points the listener at the new mux, and tears down
 // the old runtime asynchronously. The HTTP server keeps running across
-// the swap on the same port; the bitwindowd process never exits. resetFrom is
-// the first block the new eCash network does not share with the old one.
-func (s *Server) Recycle(ctx context.Context, network config.Network, networkID string, resetFrom uint32) error {
+// the swap on the same port; the bitwindowd process never exits.
+func (s *Server) Recycle(ctx context.Context, network config.Network) error {
 	s.recycleMu.Lock()
 	defer s.recycleMu.Unlock()
 
 	log := zerolog.Ctx(ctx)
-	log.Info().Str("network", string(network)).Str("network_id", networkID).
-		Msg("recycling runtime for new network")
+	log.Info().Str("network", string(network)).Msg("recycling runtime for new network")
 
-	// The eCash networks share one slot and one datadir, so the slot alone does
-	// not say the chain moved. The id does, and a runtime that keeps its
-	// database open would go on serving rows from the fork it left.
-	// Only the eCash rows share a network, so only they are told apart by id.
-	// Elsewhere the network is the identity: a client that sends the slot name
-	// where another sent a catalog id names the same runtime, and reading those
-	// as different would close the database and force a full reindex.
-	sameID := network != config.NetworkECash || s.networkID == networkID
 	old := s.current.Load()
-	if old != nil && old.conf.BitcoinCoreNetwork == network && sameID {
+	if old != nil && old.conf.BitcoinCoreNetwork == network {
 		log.Info().Msg("network already active, skipping recycle")
 		return nil
 	}
@@ -242,29 +220,12 @@ func (s *Server) Recycle(ctx context.Context, network config.Network, networkID 
 		return fmt.Errorf("finalize conf for %s: %w", network, err)
 	}
 
-	// Only an eCash id change reaches here with the network unchanged, and only
-	// then do the old and the new runtime name the same database file. The old
-	// one closes first, so its engines write no rows from the old chain after
-	// the reset.
-	sameDatabase := old != nil && old.conf.BitcoinCoreNetwork == network && network == config.NetworkECash
-	if sameDatabase {
-		old.Close()
-		old = nil
-		log.Info().Msg("old runtime closed before the database reset")
-		if err := resetChainDatabase(ctx, newConf, resetFrom); err != nil {
-			return fmt.Errorf("reset chain database for %s: %w", network, err)
-		}
-	}
-
-	rt, err := s.buildRuntime(ctx, newConf, networkID)
+	rt, err := s.buildRuntime(ctx, newConf)
 	if err != nil {
 		return fmt.Errorf("build runtime for %s: %w", network, err)
 	}
 
 	s.conf = newConf
-	// Recorded only here: a failure above must leave the retry with work to do,
-	// and an id committed early would make it read as already active.
-	s.networkID = networkID
 	s.topSwap.swap(rt.Handler())
 	s.current.Store(rt)
 	rt.Start(s.rootCtx)
@@ -553,17 +514,4 @@ func getCode(err error) (connect.Code, bool) {
 		err = errors.Unwrap(err)
 	}
 	return connect.CodeUnknown, false
-}
-
-// resetChainDatabase deletes the rows a network's database derived from blocks
-// at or above height. The user's rows stay. Called only with the database closed.
-func resetChainDatabase(ctx context.Context, conf config.Config, height uint32) error {
-	db, err := database.New(ctx, conf)
-	if err != nil {
-		return fmt.Errorf("open database: %w", err)
-	}
-	if err := engines.ResetChainData(ctx, db, height); err != nil {
-		return errors.Join(fmt.Errorf("reset chain data: %w", err), db.Close())
-	}
-	return db.Close()
 }
