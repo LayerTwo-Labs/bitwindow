@@ -8,6 +8,7 @@ require (
 	connectrpc.com/connect v1.20.0
 	connectrpc.com/connect/v2 v2.0.2
 	connectrpc.com/grpchealth v1.5.0
+	connectrpc.com/vanguard v0.4.0
 	github.com/LayerTwo-Labs/sidesail/sqlitemigrate v0.0.0
 	github.com/barebitcoin/btc-buf v0.0.0-20260917063047-0c92ce12f8f0
 	github.com/btcsuite/btcd v0.25.0
