@@ -53,14 +53,6 @@ String? chainSourceBlocks(SyncInfo? syncInfo) {
   return '${formatWithThousandSpacers(height)} blocks';
 }
 
-/// What the daemon status reads and opens while a long job owns the daemons.
-class BottomNavStatusOverride {
-  final String label;
-  final VoidCallback onTap;
-
-  const BottomNavStatusOverride({required this.label, required this.onTap});
-}
-
 /// The width the phone bar keeps for the connection icon when the balance is wide.
 const _phoneStatusMinWidth = 56.0;
 
@@ -74,7 +66,6 @@ class BottomNav extends StatelessWidget {
   final VoidCallback? onOpenConfConfigurator;
   final VoidCallback? onOpenEnforcerConfConfigurator;
   final VoidCallback? onOpenAdditionalConfConfigurator;
-  final BottomNavStatusOverride? statusOverride;
 
   /// Shown before the connection status. Null shows nothing there.
   final Widget? modeChip;
@@ -97,7 +88,6 @@ class BottomNav extends StatelessWidget {
     this.onOpenConfConfigurator,
     this.onOpenEnforcerConfConfigurator,
     this.onOpenAdditionalConfConfigurator,
-    this.statusOverride,
     this.modeChip,
     this.onRunLocally,
     this.balance,
@@ -118,8 +108,7 @@ class BottomNav extends StatelessWidget {
         final compact = SailStyleValues.compactBars(context);
         final allConnected = model.connectionStatus == 'All binaries connected';
         // A phone shows no chain loaders, so only the desktop drops a status that repeats one.
-        final statusText =
-            statusOverride != null || ((!compact || !allConnected) && (phone || !model.statusRepeatsLoaders));
+        final statusText = (!compact || !allConnected) && (phone || !model.statusRepeatsLoaders);
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -127,11 +116,6 @@ class BottomNav extends StatelessWidget {
             Flexible(
               child: InkWell(
                 onTap: () {
-                  final override = statusOverride;
-                  if (override != null) {
-                    override.onTap();
-                    return;
-                  }
                   displayConnectionStatusDialog(
                     context,
                     additionalConnection,
@@ -139,22 +123,13 @@ class BottomNav extends StatelessWidget {
                   );
                 },
                 child: Tooltip(
-                  message: !statusText
-                      ? model.connectionStatus
-                      : compact
-                      ? statusOverride?.label ?? model.connectionStatus
-                      : statusOverride == null
-                      ? 'Open daemon status dialog'
-                      : 'Open the swap progress',
+                  message: !statusText || compact ? model.connectionStatus : 'Open daemon status dialog',
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const SizedBox(width: SailStyleValues.padding08),
                       DecoratedBox(
-                        decoration:
-                            statusOverride == null &&
-                                !model.initializingAny &&
-                                model.connectionColor == SailColorScheme.red
+                        decoration: !model.initializingAny && model.connectionColor == SailColorScheme.red
                             ? BoxDecoration(
                                 boxShadow: [
                                   BoxShadow(
@@ -171,10 +146,7 @@ class BottomNav extends StatelessWidget {
                           SailSVGAsset.iconConnectionStatus,
                           width: 24,
                           height: 20,
-                          // The swap stops the daemons on purpose, so the red alarm would misread.
-                          color: statusOverride != null
-                              ? SailTheme.of(context).colors.primary
-                              : model.connectionColor == SailColorScheme.grey
+                          color: model.connectionColor == SailColorScheme.grey
                               ? SailTheme.of(context).colors.textSecondary
                               : model.connectionColor,
                         ),
@@ -184,13 +156,7 @@ class BottomNav extends StatelessWidget {
                         Flexible(
                           child: ConstrainedBox(
                             constraints: BoxConstraints(maxWidth: compact ? 140 : 200),
-                            child: statusOverride != null
-                                ? SailText.primary12(
-                                    statusOverride!.label,
-                                    overflow: TextOverflow.ellipsis,
-                                    maxLines: 1,
-                                  )
-                                : allConnected
+                            child: allConnected
                                 ? SailText.secondary12(
                                     model.connectionStatus,
                                     overflow: TextOverflow.ellipsis,

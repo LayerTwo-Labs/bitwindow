@@ -51,9 +51,6 @@ class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_SIGNET;
 
   @override
-  String ecashNetworkId = '';
-
-  @override
   String? get detectedDataDir => null;
 
   @override
@@ -305,7 +302,7 @@ void main() {
 
     expect(model.allConnected, isFalse);
     expect(model.enforcerIsRemote, isTrue);
-    enforcer.connectionError = 'the remote enforcer for Betanet is not live yet';
+    enforcer.connectionError = 'the remote enforcer for Signet is not live yet';
     expect(model.connectionColor, SailColorScheme.orange);
   });
 
@@ -633,54 +630,6 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
-
-  testWidgets('a status override renames the daemon status and opens its own dialog', (tester) async {
-    if (!GetIt.I.isRegistered<BalanceProvider>()) {
-      GetIt.I.registerSingleton<BalanceProvider>(_Balance());
-    }
-    if (!GetIt.I.isRegistered<PriceProvider>()) {
-      GetIt.I.registerSingleton<PriceProvider>(_Price());
-    }
-    if (!GetIt.I.isRegistered<UpdateProvider>()) {
-      GetIt.I.registerSingleton<UpdateProvider>(_Update());
-    }
-    tester.view.physicalSize = const Size(1600, 400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    addTearDown(() => tester.pumpWidget(const SizedBox.shrink()));
-
-    var taps = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: SailTheme(
-          data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter),
-          child: Scaffold(
-            bottomNavigationBar: BottomNav(
-              endWidgets: const [],
-              additionalConnection: model.additionalConnection,
-              mainchainInfo: true,
-              navigateToLogs: (_, _, _) {},
-              statusOverride: BottomNavStatusOverride(
-                label: 'Swapping to Betanet',
-                onTap: () => taps++,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    expect(tester.takeException(), isNull);
-    expect(find.text('Swapping to Betanet'), findsOneWidget);
-    expect(find.byTooltip('Open the swap progress'), findsOneWidget);
-    expect(find.byTooltip('Open daemon status dialog'), findsNothing);
-
-    await tester.tap(find.byTooltip('Open the swap progress'));
-    await tester.pump();
-    expect(taps, 1);
-    expect(find.byType(DaemonConnectionCard), findsNothing);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
 
   testWidgets('on a 390 px phone a pending balance leaves room for the status icon', (tester) async {
     SailStyleValues.phoneLayoutOverride = true;

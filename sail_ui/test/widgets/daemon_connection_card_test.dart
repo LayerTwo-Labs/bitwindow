@@ -200,11 +200,11 @@ void main() {
     test('a remote daemon moves its failure to the info line', () {
       final status = resolveRemoteDaemonStatus(
         remote: true,
-        connectionError: 'the remote enforcer for Betanet is not live yet',
+        connectionError: 'the remote enforcer for Signet is not live yet',
         infoMessage: null,
       );
       expect(status.connectionError, isNull);
-      expect(status.infoMessage, 'the remote enforcer for Betanet is not live yet');
+      expect(status.infoMessage, 'the remote enforcer for Signet is not live yet');
       expect(
         resolveDaemonStatusColor(
           theme: theme,
