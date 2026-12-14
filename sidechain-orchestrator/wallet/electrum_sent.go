@@ -47,6 +47,9 @@ func (s *Service) saveSentTx(ctx context.Context, network, walletID string, tx E
 		network, walletID, tx.TxID, tx.Status.BlockTime); err != nil {
 		return fmt.Errorf("save send time of %s: %w", tx.TxID, err)
 	}
+	if err := insertSpends(ctx, dbTx, network, walletID, tx); err != nil {
+		return err
+	}
 	if err := dbTx.Commit(); err != nil {
 		return fmt.Errorf("save sent transaction %s: %w", tx.TxID, err)
 	}

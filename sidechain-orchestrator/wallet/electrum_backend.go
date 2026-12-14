@@ -113,6 +113,7 @@ type ElectrumBackend struct {
 	spends      map[string]uint64        // walletID -> sends folded into the cache, so a walk can tell it is older
 	lastScan    map[string][]byte        // walletID -> last persisted scan bytes (skip rewrites)
 	firstSeen   map[string]int64         // network/walletID/txid -> unix time the wallet first saw it unconfirmed
+	spendsSaved map[string]bool          // network/walletID/txid -> the coins it spends are in electrum_spends
 	// addrSpots holds walletID -> address -> where it sits on the derivation
 	// chains, with the window each chain derives through.
 	addrSpots       map[string]map[string]addressSpot
@@ -172,6 +173,7 @@ func NewElectrumBackend(svc *Service, client ChainDataSource, params ParamsFunc,
 		spends:      make(map[string]uint64),
 		lastScan:    make(map[string][]byte),
 		firstSeen:   make(map[string]int64),
+		spendsSaved: make(map[string]bool),
 
 		addrSpots:       make(map[string]map[string]addressSpot),
 		addrSpotWindows: make(map[string]map[walletChain]uint32),
@@ -456,6 +458,10 @@ func (p *ElectrumBackend) ListTransactionsRange(ctx context.Context, walletID st
 	}
 
 	txByID := scanTxs(scan)
+	replaced, err := p.replacedTxs(ctx, walletID, txByID)
+	if err != nil {
+		return nil, err
+	}
 
 	now := time.Now().Unix()
 	var rows []WalletTransaction
@@ -464,7 +470,10 @@ func (p *ElectrumBackend) ListTransactionsRange(ctx context.Context, walletID st
 		if err != nil {
 			return nil, err
 		}
-		rows = append(rows, walletRowsForTx(tx, scan, tip, at)...)
+		for _, row := range walletRowsForTx(tx, scan, tip, at) {
+			row.WalletConflicts = replaced[tx.TxID]
+			rows = append(rows, row)
+		}
 	}
 	dropped, err := p.droppedSends(ctx, walletID, scan, txByID)
 	if err != nil {
@@ -3783,6 +3792,29 @@ func (p *ElectrumBackend) txTime(ctx context.Context, walletID, txid string, sta
 	p.firstSeen[key] = seen
 	p.mu.Unlock()
 	return seen, nil
+}
+
+// replacedTxs stores the coins each new unconfirmed tx of txByID spends, and
+// maps each tx of txByID to the wallet txs it took the place of.
+func (p *ElectrumBackend) replacedTxs(ctx context.Context, walletID string, txByID map[string]EsploraTx) (map[string][]string, error) {
+	network := p.svc.Network()
+	var unsaved []EsploraTx
+	p.mu.Lock()
+	for txid, tx := range txByID {
+		if !tx.Status.Confirmed && !p.spendsSaved[network+"/"+walletID+"/"+txid] {
+			unsaved = append(unsaved, tx)
+		}
+	}
+	p.mu.Unlock()
+	if err := p.svc.saveSpends(ctx, network, walletID, unsaved); err != nil {
+		return nil, err
+	}
+	p.mu.Lock()
+	for _, tx := range unsaved {
+		p.spendsSaved[network+"/"+walletID+"/"+tx.TxID] = true
+	}
+	p.mu.Unlock()
+	return p.svc.replacedTxs(ctx, network, walletID, txByID)
 }
 
 // walletRowsForTx maps one Esplora tx to listtransactions-style rows: a send
