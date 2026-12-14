@@ -606,7 +606,7 @@ class AddressBookButton extends StatelessWidget {
     required this.onSave,
   });
 
-  bool get _canSave => address.isNotEmpty && !entries.any((e) => e.address == address);
+  bool get _canSave => address.isNotEmpty && !entries.any((e) => e.address == nodeAddressOfNode(address));
 
   Future<void> _open(BuildContext context, SailMenu menu) async {
     final box = context.findRenderObject()! as RenderBox;

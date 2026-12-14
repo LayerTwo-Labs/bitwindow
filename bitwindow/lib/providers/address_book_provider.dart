@@ -10,6 +10,7 @@ import 'package:sidechain_core/gen/bitwindowd/v1/bitwindowd.pb.dart';
 import 'package:sidechain_core/providers/wallet_reader_provider.dart';
 import 'package:sidechain_core/rpcs/bitwindow_api.dart';
 import 'package:sidechain_core/rpcs/stream_supervisor.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 /// The label of each address in [entries]. The first entry with a label wins.
 Map<String, String> labelsByAddress(Iterable<AddressBookEntry> entries) {
@@ -145,8 +146,17 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
     notifyListeners();
   }
 
-  Future<void> createEntry(String label, String address, Direction direction) async {
-    await bitwindowd.bitwindowd.createAddressBookEntry(label, address, direction);
+  /// Saves [address] in the form the node reads, so the labels of the wallet find it.
+  Future<void> createEntry(
+    String label,
+    String address,
+    Direction direction,
+  ) async {
+    await bitwindowd.bitwindowd.createAddressBookEntry(
+      label,
+      nodeAddressOfNode(address),
+      direction,
+    );
     await fetch();
     notifyListeners();
   }
