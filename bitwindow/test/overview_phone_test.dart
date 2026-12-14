@@ -63,9 +63,6 @@ class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   BitcoinNetwork get network => BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
 
   @override
-  String get ecashNetworkId => '';
-
-  @override
   String get currentNetworkOptionId => '';
 
   @override

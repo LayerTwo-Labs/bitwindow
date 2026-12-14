@@ -31,7 +31,6 @@ import 'package:bitwindow/providers/bitdrive_provider.dart';
 import 'package:bitwindow/providers/chat_provider.dart';
 import 'package:bitwindow/providers/fast_withdrawal_provider.dart';
 import 'package:bitwindow/providers/backend_swap_provider.dart';
-import 'package:bitwindow/providers/ecash_migration_provider.dart';
 import 'package:bitwindow/providers/fork_provider.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/network_provider.dart';
@@ -62,10 +61,10 @@ import 'package:bitwindow/widgets/address_list.dart';
 import 'package:bitwindow/widgets/backend_swap.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/datadir_network_notice.dart';
-import 'package:bitwindow/widgets/ecash_upgrade_banner.dart';
 import 'package:bitwindow/widgets/coinnews_window.dart';
 import 'package:bitwindow/widgets/converter_window.dart';
 import 'package:bitwindow/widgets/hash_calculator_modal.dart';
+import 'package:bitwindow/widgets/new_network_banner.dart';
 // App shell needs MaterialApp + ThemeData; Colors/Scaffold serve the
 // ancestor-independent error boundary. Everything below uses sail_ui.
 import 'package:flutter/material.dart' show Colors, MaterialApp, Scaffold, ThemeData, VisualDensity;
@@ -371,7 +370,6 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
   GetIt.I.registerLazySingleton<NotificationActions>(
     () => NotificationActions(
       {
-        ecashUpgradeAction: openECashUpgrade,
         datadirNetworkAction: openDatadirNetworkSwitch,
         sidechainTabAction: sidechainTabHandler(
           moduleFor: hostedModuleByKey,
@@ -440,7 +438,7 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
     );
   }
   // Eager, and after the orchestrator it polls: nothing ever resolves it.
-  put<ECashUpgradeWatcher>(() => ECashUpgradeWatcher());
+  put<NewNetworkWatcher>(() => NewNetworkWatcher());
   put<BackendStateProvider>(() => BackendStateProvider(orchestrator));
 
   final bitwindow = BitwindowRPCLive(
@@ -592,7 +590,6 @@ Future<(Directory, File, Logger)> init(String arguments, {required EngineKind ki
   put<NotificationStreamProvider>(() => NotificationStreamProvider());
   putScoped<ForkProvider>(() => ForkProvider()..init());
   put<BackendSwapProvider>(() => BackendSwapProvider());
-  put<ECashMigrationProvider>(() => ECashMigrationProvider()..start());
   put<ChatProvider>(() => ChatProvider());
   putScoped<FastWithdrawalProvider>(() => FastWithdrawalProvider());
   put<UpdateProvider>(

@@ -30,9 +30,6 @@ class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_SIGNET;
 
   @override
-  String ecashNetworkId = '';
-
-  @override
   bool get networkSupportsSidechains => true;
 
   @override

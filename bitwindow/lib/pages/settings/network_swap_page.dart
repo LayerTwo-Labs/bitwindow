@@ -13,8 +13,7 @@ class NetworkSwapPage extends StatefulWidget {
   final BitcoinNetwork toNetwork;
   final String dataDir;
 
-  /// Catalog id of the target row. The eCash entries share one [BitcoinNetwork],
-  /// so the id decides which fork boots.
+  /// Catalog id of the target row.
   final String networkId;
 
   const NetworkSwapPage({
@@ -34,11 +33,6 @@ class _NetworkSwapPageState extends State<NetworkSwapPage> {
 
   final _SwapStep _step = _SwapStep('Switching network');
 
-  /// Names the block the move rewinds to, when it is between two eCash
-  /// networks. They share their history below the fork, so a rewind beats a
-  /// download of the whole chain. The backend does the rewind inside the swap.
-  int? _rewindHeight;
-
   bool _isSwapping = false;
   bool _swapComplete = false;
   String? _error;
@@ -52,7 +46,6 @@ class _NetworkSwapPageState extends State<NetworkSwapPage> {
     });
 
     try {
-      await _readRewindHeight();
       await GetIt.I.get<BitcoinConfProvider>().updateNetwork(
         widget.toNetwork,
         dataDir: widget.dataDir,
@@ -72,22 +65,6 @@ class _NetworkSwapPageState extends State<NetworkSwapPage> {
           _error = e.toString();
         });
       }
-    }
-  }
-
-  /// Reads the block the backend rewinds to, so the step can name it. The
-  /// rewind itself runs inside the network change.
-  Future<void> _readRewindHeight() async {
-    if (widget.networkId.isEmpty || widget.toNetwork != BitcoinNetwork.BITCOIN_NETWORK_ECASH) {
-      return;
-    }
-    try {
-      final plan = await GetIt.I.get<BitcoinConfProvider>().planECashSwitch(widget.networkId);
-      if (plan.needsRollback && mounted) {
-        setState(() => _rewindHeight = plan.rewindHeight);
-      }
-    } catch (e) {
-      _log.w('NetworkSwapPage: could not plan the eCash switch: $e');
     }
   }
 
@@ -135,7 +112,7 @@ class _NetworkSwapPageState extends State<NetworkSwapPage> {
             child: Padding(
               padding: const EdgeInsets.all(SailStyleValues.padding12),
               child: ProgressStepTile(
-                name: _rewindHeight == null ? _step.name : 'Rewinding to block $_rewindHeight, then switching network',
+                name: _step.name,
                 isCompleted: _step.isCompleted,
                 duration: _step.duration,
                 isActive: _isSwapping && !_step.isCompleted,

@@ -43,20 +43,20 @@ void main() {
   group('NotificationItem persistence', () {
     test('round-trips the banner fields', () {
       final item = NotificationItem(
-        id: 'ecash-upgrade-drynet3',
-        title: 'drynet3 is out',
+        id: 'network-available-signet',
+        title: 'Signet is now available',
         content: 'Switch here →',
         dialogType: DialogType.info,
         timestamp: DateTime.now(),
         style: NotificationStyle.banner,
-        action: 'ecash_upgrade',
+        action: 'open_settings',
         read: true,
       );
 
       final restored = NotificationItem.fromMap(item.toMap());
 
       expect(restored.style, NotificationStyle.banner);
-      expect(restored.action, 'ecash_upgrade');
+      expect(restored.action, 'open_settings');
       expect(restored.read, isTrue);
       expect(restored.id, item.id);
     });
@@ -80,16 +80,16 @@ void main() {
   group('NotificationProvider banners', () {
     test('only the newest unread banner is active', () async {
       final p = await freshProvider();
-      addBanner(p, 'first', 'drynet3 is out');
-      addBanner(p, 'second', 'drynet4 is out');
+      addBanner(p, 'first', 'Signet is now available');
+      addBanner(p, 'second', 'Regtest is now available');
 
       expect(p.activeBanner?.id, 'second');
     });
 
     test('marking read falls through to the next banner, then to none', () async {
       final p = await freshProvider();
-      addBanner(p, 'first', 'drynet3 is out');
-      addBanner(p, 'second', 'drynet4 is out');
+      addBanner(p, 'first', 'Signet is now available');
+      addBanner(p, 'second', 'Regtest is now available');
 
       await p.markRead('second');
       expect(p.activeBanner?.id, 'first');
@@ -100,13 +100,13 @@ void main() {
 
     test('a banner dismissed before restart stays dismissed', () async {
       final p = await freshProvider();
-      addBanner(p, 'ecash-upgrade-drynet3', 'drynet3 is out');
-      await p.markRead('ecash-upgrade-drynet3');
+      addBanner(p, 'network-available-signet', 'Signet is now available');
+      await p.markRead('network-available-signet');
 
       // A fresh provider re-adds it from its 15s poll before the async history
       // load lands — the load must not resurrect it as unread.
       final restarted = NotificationProvider();
-      addBanner(restarted, 'ecash-upgrade-drynet3', 'drynet3 is out');
+      addBanner(restarted, 'network-available-signet', 'Signet is now available');
       await Future<void>.delayed(Duration.zero);
 
       expect(restarted.activeBanner, isNull);
@@ -114,7 +114,7 @@ void main() {
 
     test('a read banner stays in the bell history', () async {
       final p = await freshProvider();
-      addBanner(p, 'first', 'drynet3 is out');
+      addBanner(p, 'first', 'Signet is now available');
 
       await p.markRead('first');
 
@@ -123,15 +123,15 @@ void main() {
 
     test('re-adding the same id is a no-op, so polling cannot stack copies', () async {
       final p = await freshProvider();
-      addBanner(p, 'ecash-upgrade-drynet3', 'drynet3 is out');
-      addBanner(p, 'ecash-upgrade-drynet3', 'drynet3 is out');
+      addBanner(p, 'network-available-signet', 'Signet is now available');
+      addBanner(p, 'network-available-signet', 'Signet is now available');
 
-      expect(p.history.where((n) => n.id == 'ecash-upgrade-drynet3'), hasLength(1));
+      expect(p.history.where((n) => n.id == 'network-available-signet'), hasLength(1));
     });
 
     test('a banner raises no toast', () async {
       final p = await freshProvider();
-      addBanner(p, 'first', 'drynet3 is out');
+      addBanner(p, 'first', 'Signet is now available');
 
       expect(p.notifications, isEmpty);
     });
@@ -140,21 +140,21 @@ void main() {
   group('NotificationBanner widget', () {
     testWidgets('renders one strip at a time and clears once read', (tester) async {
       final p = await freshProvider(tester: tester);
-      addBanner(p, 'first', 'drynet3 is out');
-      addBanner(p, 'second', 'drynet4 is out');
+      addBanner(p, 'first', 'Signet is now available');
+      addBanner(p, 'second', 'Regtest is now available');
 
       await tester.pumpSailPage(const Column(children: [NotificationBanner()]));
 
-      expect(find.text('drynet4 is out'), findsOneWidget);
-      expect(find.text('drynet3 is out'), findsNothing);
+      expect(find.text('Regtest is now available'), findsOneWidget);
+      expect(find.text('Signet is now available'), findsNothing);
 
       await p.markRead('second');
       await tester.pump();
-      expect(find.text('drynet3 is out'), findsOneWidget);
+      expect(find.text('Signet is now available'), findsOneWidget);
 
       await p.markRead('first');
       await tester.pump();
-      expect(find.text('drynet3 is out'), findsNothing);
+      expect(find.text('Signet is now available'), findsNothing);
     });
 
     // A handler that opens its own dialog carries the whole message, so the
@@ -183,7 +183,7 @@ void main() {
       );
       p.add(
         id: 'first',
-        title: 'drynet3 is out',
+        title: 'Signet is now available',
         content: 'Switch here →',
         dialogType: DialogType.info,
         style: NotificationStyle.banner,

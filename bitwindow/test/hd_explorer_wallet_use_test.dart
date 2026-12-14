@@ -79,9 +79,6 @@ class _BitcoinConf implements BitcoinConfProvider {
   BitcoinNetwork get network => BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
 
   @override
-  String ecashNetworkId = '';
-
-  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

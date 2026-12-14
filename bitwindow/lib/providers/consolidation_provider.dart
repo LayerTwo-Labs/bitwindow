@@ -137,10 +137,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
 
   /// The chain the backend serves now. It changes before the reset callbacks
   /// run, so a write guard reads it instead of a reset counter.
-  ///
-  /// Every eCash fork carries the same network value, so the fork id joins it.
-  /// Without that, a switch between two forks reads as no change at all.
-  String get _chain => '${_conf.network.name}/${_conf.ecashNetworkId}';
+  String get _chain => _conf.network.name;
   Logger get _log => GetIt.I.get<Logger>();
 
   List<ConsolidationRun> runs = [];

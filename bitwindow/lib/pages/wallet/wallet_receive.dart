@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:bitwindow/models/burn_ecx_amount.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
@@ -8,8 +7,6 @@ import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:bitwindow/utils/bitcoin_uri.dart';
 import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/utils/explorer_url.dart';
-import 'package:bitwindow/widgets/burn_ecx_card.dart';
-// import 'package:bitwindow/widgets/claim_ecx_card.dart';
 import 'package:bitwindow/widgets/regtest_wallet_warning.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
@@ -23,15 +20,10 @@ import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 import 'package:sail_ui/sail_ui.dart';
 
-const _claimCardWidth = 420.0;
-
 const _maxSats = 21000000 * 100000000;
 
 /// The longest request that the Receive QR code shows with modules a phone can read.
 const _maxRequestLength = 500;
-
-/// Below this the claim card drops under the address card instead of beside it.
-const _claimBesideAddress = 1100.0;
 
 class ReceiveTab extends StatelessWidget {
   const ReceiveTab({super.key});
@@ -61,135 +53,102 @@ class ReceiveTab extends StatelessWidget {
       child: SailColumn(
         spacing: 16,
         children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final conf = GetIt.I.get<BitcoinConfProvider>();
-              final actionCards = ListenableBuilder(
-                listenable: conf,
-                builder: (context, child) => SailColumn(
-                  spacing: SailStyleValues.padding16,
-                  children: [
-                    // Hidden: nearly everyone has claimed their ECX.
-                    // const ClaimEcxCard(),
-                    if (conf.network == BitcoinNetwork.BITCOIN_NETWORK_ECASH &&
-                        burnEcxNetworks.containsKey(
-                          conf.ecashNetworkId.isNotEmpty ? conf.ecashNetworkId : conf.currentNetworkOptionId,
-                        ))
-                      const BurnEcxCard(),
-                  ],
-                ),
-              );
-              final addressRow = SailRow(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                spacing: SailStyleValues.padding08,
-                children: [
-                  Expanded(
-                    child: SailCard(
-                      title: 'Receive ${activeTicker.name} on L1',
-                      error: model.addressError,
-                      child: SailColumn(
-                        spacing: SailStyleValues.padding16,
-                        mainAxisSize: MainAxisSize.min,
+          SailRow(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            spacing: SailStyleValues.padding08,
+            children: [
+              Expanded(
+                child: SailCard(
+                  title: 'Receive ${activeTicker.name} on L1',
+                  error: model.addressError,
+                  child: SailColumn(
+                    spacing: SailStyleValues.padding16,
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // A wallet that derives one kind has nothing to choose.
+                      if (model.addressTypes.length > 1)
+                        SailDropdownButton<wmpb.AddressType>(
+                          value: model.addressType,
+                          onChanged: (type) {
+                            if (type != null) {
+                              model.setAddressType(type);
+                            }
+                          },
+                          items: model.addressTypes
+                              .map(
+                                (type) => SailDropdownItem<wmpb.AddressType>(
+                                  value: type,
+                                  label: addressTypeLabel(type),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      SailRow(
+                        spacing: SailStyleValues.padding08,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // A wallet that derives one kind has nothing to choose.
-                          if (model.addressTypes.length > 1)
-                            SailDropdownButton<wmpb.AddressType>(
-                              value: model.addressType,
-                              onChanged: (type) {
-                                if (type != null) {
-                                  model.setAddressType(type);
-                                }
-                              },
-                              items: model.addressTypes
-                                  .map(
-                                    (type) => SailDropdownItem<wmpb.AddressType>(
-                                      value: type,
-                                      label: addressTypeLabel(type),
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
-                          SailRow(
-                            spacing: SailStyleValues.padding08,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: SailColumn(
-                                  spacing: SailStyleValues.padding08,
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    SailTextField(
-                                      loading: LoadingDetails(
-                                        enabled: model.address.isEmpty && model.addressError == null,
-                                        description: 'Waiting for enforcer to start and wallet to sync..',
-                                      ),
-                                      controller: TextEditingController(text: model.shownAddress),
-                                      hintText: 'A Drivechain address',
-                                      readOnly: true,
-                                      minLines: SailStyleValues.phoneLayout(context) ? 1 : null,
-                                      maxLines: SailStyleValues.phoneLayout(context) ? null : 1,
-                                      suffixWidget: CopyButton(text: model.shownAddress),
-                                    ),
-                                    if (model.addressDerivationPath.isNotEmpty)
-                                      SailText.secondary12(model.addressDerivationPath, monospace: true),
-                                    if (model.address.isNotEmpty) PaymentRequestFields(model: model),
-                                  ],
-                                ),
-                              ),
-                              SizedBox(
-                                width: 128,
-                                child: SailCard(
-                                  padding: true,
-                                  child: QrImageView(
-                                    key: ValueKey(model.paymentRequest),
-                                    padding: EdgeInsets.zero,
-                                    eyeStyle: QrEyeStyle(
-                                      color: theme.colors.text,
-                                      eyeShape: QrEyeShape.square,
-                                    ),
-                                    dataModuleStyle: QrDataModuleStyle(color: theme.colors.text),
-                                    data: model.paymentRequest,
-                                    version: QrVersions.auto,
+                          Expanded(
+                            child: SailColumn(
+                              spacing: SailStyleValues.padding08,
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SailTextField(
+                                  loading: LoadingDetails(
+                                    enabled: model.address.isEmpty && model.addressError == null,
+                                    description: 'Waiting for enforcer to start and wallet to sync..',
                                   ),
+                                  controller: TextEditingController(text: model.shownAddress),
+                                  hintText: 'A Drivechain address',
+                                  readOnly: true,
+                                  minLines: SailStyleValues.phoneLayout(context) ? 1 : null,
+                                  maxLines: SailStyleValues.phoneLayout(context) ? null : 1,
+                                  suffixWidget: CopyButton(text: model.shownAddress),
                                 ),
-                              ),
-                            ],
+                                if (model.addressDerivationPath.isNotEmpty)
+                                  SailText.secondary12(model.addressDerivationPath, monospace: true),
+                                if (model.address.isNotEmpty) PaymentRequestFields(model: model),
+                              ],
+                            ),
                           ),
-                          if (model.address.isEmpty)
-                            SailButton(label: 'Generate new address', onPressed: model.generateNewAddress)
-                          else
-                            SizedBox(
-                              width: double.infinity,
-                              child: SailButton(
-                                label: 'New address',
-                                variant: ButtonVariant.secondary,
-                                onPressed: model.newAddress,
+                          SizedBox(
+                            width: 128,
+                            child: SailCard(
+                              padding: true,
+                              child: QrImageView(
+                                key: ValueKey(model.paymentRequest),
+                                padding: EdgeInsets.zero,
+                                eyeStyle: QrEyeStyle(
+                                  color: theme.colors.text,
+                                  eyeShape: QrEyeShape.square,
+                                ),
+                                dataModuleStyle: QrDataModuleStyle(color: theme.colors.text),
+                                data: model.paymentRequest,
+                                version: QrVersions.auto,
                               ),
                             ),
+                          ),
                         ],
                       ),
-                    ),
+                      if (model.address.isEmpty)
+                        SailButton(label: 'Generate new address', onPressed: model.generateNewAddress)
+                      else
+                        SizedBox(
+                          width: double.infinity,
+                          child: SailButton(
+                            label: 'New address',
+                            variant: ButtonVariant.secondary,
+                            onPressed: model.newAddress,
+                          ),
+                        ),
+                    ],
                   ),
-                ],
-              );
-
-              if (constraints.maxWidth < _claimBesideAddress) {
-                return SailColumn(spacing: SailStyleValues.padding16, children: [addressRow, actionCards]);
-              }
-
-              return SailRow(
-                spacing: SailStyleValues.padding08,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: addressRow),
-                  SizedBox(width: _claimCardWidth, child: actionCards),
-                ],
-              );
-            },
+                ),
+              ),
+            ],
           ),
 
           if (!model.hideBip47)
@@ -217,32 +176,7 @@ class ReceiveTab extends StatelessWidget {
   }
 }
 
-/// The Betanet burn card on a network that burns.
-class ReceiveActionCards extends StatelessWidget {
-  const ReceiveActionCards({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final conf = GetIt.I.get<BitcoinConfProvider>();
-    return ListenableBuilder(
-      listenable: conf,
-      builder: (context, child) => SailColumn(
-        spacing: walletGap,
-        children: [
-          // Hidden: nearly everyone has claimed their ECX.
-          // const ClaimEcxCard(),
-          if (conf.network == BitcoinNetwork.BITCOIN_NETWORK_ECASH &&
-              burnEcxNetworks.containsKey(
-                conf.ecashNetworkId.isNotEmpty ? conf.ecashNetworkId : conf.currentNetworkOptionId,
-              ))
-            const BurnEcxCard(),
-        ],
-      ),
-    );
-  }
-}
-
-/// The desktop Receive tab: the address strip over the addresses, with claim and burn at the right.
+/// The desktop Receive tab: the address strip over the addresses.
 class ReceiveDesktop extends StatelessWidget {
   final ReceivePageViewModel model;
 
@@ -266,8 +200,6 @@ class ReceiveDesktop extends StatelessWidget {
                   height: _narrowTableHeight,
                   child: ReceiveAddressesTable(model: model),
                 ),
-                const SizedBox(height: walletGap),
-                const ReceiveActionCards(),
               ],
             ),
           );
@@ -282,11 +214,6 @@ class ReceiveDesktop extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(child: ReceiveAddressesTable(model: model)),
-                  const SizedBox(width: walletGap),
-                  const SizedBox(
-                    width: SailSidePanel.width,
-                    child: SingleChildScrollView(child: ReceiveActionCards()),
-                  ),
                 ],
               ),
             ),

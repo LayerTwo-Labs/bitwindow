@@ -116,9 +116,6 @@ class _FakeConf implements BitcoinConfProvider {
   BitcoinNetwork get network => BitcoinNetwork.BITCOIN_NETWORK_ECASH;
 
   @override
-  String get ecashNetworkId => 'ecash-mainnet';
-
-  @override
   String get ecashExplorerHost => 'explorer.example';
 
   @override
@@ -230,7 +227,7 @@ void main() {
     );
   }
 
-  const warning = 'This transaction burns Betanet coins for a claim of real ECX.';
+  const warning = 'This transaction spends a coin of another network.';
   final messages = {'backend text': warning, 'no warning': '', 'long warning': List.filled(4, warning).join(' ')};
   for (final message in messages.entries) {
     testWidgets('the signature panel shows the RPC warning: ${message.key}', (tester) async {

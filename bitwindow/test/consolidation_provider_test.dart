@@ -43,7 +43,7 @@ class _RecordingRuns extends MockConsolidationAPI {
   @override
   Map<String, List<consolidationpb.Run>> get runs {
     final conf = GetIt.I.get<BitcoinConfProvider>();
-    return _chains.putIfAbsent('${conf.network}/${conf.ecashNetworkId}', () => {});
+    return _chains.putIfAbsent('${conf.network}', () => {});
   }
 
   @override
@@ -232,9 +232,6 @@ class _FakeCoinSelection extends ChangeNotifier implements CoinSelectionProvider
 class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
   @override
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_SIGNET;
-
-  @override
-  String ecashNetworkId = 'betanet';
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -994,7 +991,6 @@ void main() {
 
     for (final (name, change) in [
       ('network', () => conf.network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST),
-      ('eCash fork', () => conf.ecashNetworkId = 'drynet2'),
     ]) {
       test('broadcasts nothing when the $name changes during the freeze', () async {
         bitwindow.recordingRuns.onFreeze = () async => change();

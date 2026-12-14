@@ -169,12 +169,12 @@ void main() {
   group('lightSidechainNetworksLine', () {
     test('names the networks that host an enforcer', () {
       expect(
-        lightSidechainNetworksLine(['Betanet']),
-        'Light mode serves sidechains on Betanet.',
+        lightSidechainNetworksLine(['eCash']),
+        'Light mode serves sidechains on eCash.',
       );
       expect(
-        lightSidechainNetworksLine(['Betanet', 'signet']),
-        'Light mode serves sidechains on Betanet, signet.',
+        lightSidechainNetworksLine(['eCash', 'signet']),
+        'Light mode serves sidechains on eCash, signet.',
       );
     });
 

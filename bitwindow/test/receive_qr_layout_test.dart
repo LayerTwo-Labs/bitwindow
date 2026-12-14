@@ -5,8 +5,6 @@ import 'package:bitwindow/pages/wallet/wallet_receive.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/hd_wallet_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
-import 'package:bitwindow/widgets/burn_ecx_card.dart';
-import 'package:bitwindow/widgets/claim_ecx_card.dart';
 import 'package:bitwindow/widgets/regtest_wallet_warning.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -127,14 +125,10 @@ class _FakeConf extends ChangeNotifier implements BitcoinConfProvider {
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
 
   @override
-  String ecashNetworkId = '';
-
-  @override
   String currentNetworkOptionId = 'regtest';
 
   void changeNetwork(BitcoinNetwork value, String id) {
     network = value;
-    ecashNetworkId = value == BitcoinNetwork.BITCOIN_NETWORK_ECASH ? id : '';
     currentNetworkOptionId = id;
     notifyListeners();
   }
@@ -207,61 +201,6 @@ void main() {
 
   setUp(() async {
     await GetIt.I.reset();
-  });
-
-  testWidgets('the Receive tab shows the production burn on Betanet, and no claim', (tester) async {
-    final conf = _FakeConf()..changeNetwork(BitcoinNetwork.BITCOIN_NETWORK_ECASH, 'betanet');
-    await _pumpReceiveTab(tester, conf: conf);
-
-    final card = tester.widget<BurnEcxCard>(find.byType(BurnEcxCard));
-    expect(card.burnAddress, '1BitcoinEaterAddressDontSendf59kuE');
-    expect(card.minimumSats, 100000000000);
-    final title = find
-        .text('Burn Betanet Coins')
-        .evaluate()
-        .where((element) => element.findAncestorWidgetOfExactType<SailButton>() == null);
-    expect(title, hasLength(1));
-    expect(
-      find.byWidgetPredicate((widget) => widget is SailButton && widget.label == 'Burn Transaction'),
-      findsOneWidget,
-    );
-    expect(find.byType(ClaimEcxCard), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the Receive tab changes burn access with the network', (tester) async {
-    final conf = _FakeConf();
-    await _pumpReceiveTab(tester, conf: conf);
-    void expectNoBurnGap() {
-      expect(find.byType(BurnEcxCard), findsNothing);
-      expect(find.byType(ClaimEcxCard), findsNothing);
-    }
-
-    expectNoBurnGap();
-
-    conf.changeNetwork(BitcoinNetwork.BITCOIN_NETWORK_ECASH, 'betanet');
-    await tester.pump();
-    expect(find.byType(BurnEcxCard), findsOneWidget);
-    expect(find.text('Burn Betanet Coins'), findsOneWidget);
-
-    conf.changeNetwork(BitcoinNetwork.BITCOIN_NETWORK_ECASH, 'ecash');
-    await tester.pump();
-    expectNoBurnGap();
-
-    conf.changeNetwork(BitcoinNetwork.BITCOIN_NETWORK_MAINNET, 'betanet');
-    await tester.pump();
-    expectNoBurnGap();
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the Receive tab uses the catalog Betanet ID when the explicit ID is empty', (tester) async {
-    final conf = _FakeConf()
-      ..network = BitcoinNetwork.BITCOIN_NETWORK_ECASH
-      ..currentNetworkOptionId = 'betanet';
-    await _pumpReceiveTab(tester, conf: conf);
-
-    expect(find.byType(BurnEcxCard), findsOneWidget);
-    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the QR code sits inside the address strip', (tester) async {
@@ -438,7 +377,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the narrowest window stacks the strip, the addresses and the claim card', (tester) async {
+  testWidgets('the narrowest window stacks the strip over the addresses', (tester) async {
     await _pumpReceiveTab(tester);
     await _setWindowSize(tester, const Size(400, 900));
 

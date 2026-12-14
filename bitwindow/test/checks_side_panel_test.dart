@@ -111,9 +111,6 @@ class _FakeBitcoinConf extends ChangeNotifier implements BitcoinConfProvider {
   BitcoinNetwork network = BitcoinNetwork.BITCOIN_NETWORK_REGTEST;
 
   @override
-  String get ecashNetworkId => '';
-
-  @override
   String get ecashEsploraUrl => '';
 
   @override
