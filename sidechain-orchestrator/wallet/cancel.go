@@ -65,7 +65,9 @@ type cancelTx struct {
 	// OwnInputs are the inputs the wallet signs, with their values.
 	OwnInputs []RequiredInput
 	// EvictedFeeSats is the fee of the transaction and every descendant.
-	EvictedFeeSats       int64
+	EvictedFeeSats int64
+	// InputVsize is the vbytes to spend one of the wallet's inputs.
+	InputVsize           int64
 	IncrementalSatPerKvB int64
 	RateSatPerVB         int64
 	ChangeKind           ScriptKind
@@ -74,7 +76,7 @@ type cancelTx struct {
 }
 
 // planCancel prices a cancel of tx. It returns a reason, and no plan, when the
-// cancel cannot return a coin to the wallet.
+// cancel cannot return a coin to the wallet or pays over the fee limit.
 func planCancel(tx cancelTx) (*CancelPlan, string) {
 	if len(tx.OwnInputs) == 0 {
 		return nil, "this wallet signs none of the inputs, so it cannot cancel the transaction"
@@ -86,6 +88,11 @@ func planCancel(tx cancelTx) (*CancelPlan, string) {
 	// The cancel holds a subset of the inputs and one output, so this bounds its size.
 	vsize := tx.VsizeVBytes + int64(len(tx.OwnInputs)) + int64(outputVsizeForKind(tx.ChangeKind))
 	feeSats := CancelFeeSats(tx.EvictedFeeSats, vsize, tx.IncrementalSatPerKvB, tx.RateSatPerVB)
+	// The cancel holds only the own inputs and one output, so it pays a higher rate than vsize gives.
+	cancelVsize := 11 + int64(len(tx.OwnInputs))*tx.InputVsize + int64(outputVsizeForKind(tx.ChangeKind))
+	if err := checkFeeLimit(feeSats, cancelVsize); err != nil {
+		return nil, err.Error()
+	}
 	recoveredSats := totalSats - feeSats
 	if recoveredSats < CancelDustSats {
 		return nil, fmt.Sprintf(

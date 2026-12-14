@@ -2118,6 +2118,10 @@ func (p *ElectrumBackend) previewCancel(ctx context.Context, walletID string, sc
 	if reason := w.cannotSign(signCancel); reason != "" {
 		return &CancelPreview{Reason: reason}, nil
 	}
+	d, err := p.walletDescriptor(w)
+	if err != nil {
+		return nil, err
+	}
 
 	var own []RequiredInput
 	for _, vin := range tx.Vin {
@@ -2149,9 +2153,10 @@ func (p *ElectrumBackend) previewCancel(ctx context.Context, walletID string, sc
 		VsizeVBytes:          int64(math.Ceil(float64(tx.Weight) / 4)),
 		OwnInputs:            own,
 		EvictedFeeSats:       evictedSats,
+		InputVsize:           int64(walletInputVsize(d)),
 		IncrementalSatPerKvB: electrumIncrementalSatPerKvB,
 		RateSatPerVB:         rate,
-		ChangeKind:           w.scriptKind(),
+		ChangeKind:           d.Kind,
 		Descendants:          descendants,
 	})
 	return &CancelPreview{Plan: plan, Reason: reason}, nil

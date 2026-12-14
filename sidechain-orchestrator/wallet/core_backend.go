@@ -2286,6 +2286,14 @@ func (p *CoreBackend) previewCancel(ctx context.Context, walletID, name, txid st
 	if err != nil {
 		return nil, false, err
 	}
+	w := p.svc.GetWalletByID(walletID)
+	if w == nil {
+		return nil, false, fmt.Errorf("wallet %s not found", walletID)
+	}
+	d, err := DescriptorFor(w, w.scriptKind(), p.net())
+	if err != nil {
+		return nil, false, err
+	}
 	incremental, err := p.rpc.IncrementalRelayFeeSatPerKvB(ctx)
 	if err != nil {
 		return nil, false, err
@@ -2305,9 +2313,10 @@ func (p *CoreBackend) previewCancel(ctx context.Context, walletID, name, txid st
 		VsizeVBytes:          entry.Vsize,
 		OwnInputs:            own,
 		EvictedFeeSats:       btcToSats(entry.Fees.Descendant),
+		InputVsize:           int64(walletInputVsize(d)),
 		IncrementalSatPerKvB: incremental,
 		RateSatPerVB:         rate,
-		ChangeKind:           p.walletScriptKind(walletID),
+		ChangeKind:           d.Kind,
 		Descendants:          descendants,
 	})
 	return &CancelPreview{Plan: plan, Reason: reason}, entry.NotInMempool, nil
