@@ -6,9 +6,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
-	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/instance"
 	"github.com/fsnotify/fsnotify"
 	"github.com/rs/zerolog"
@@ -27,11 +27,7 @@ type BitcoinConfManager struct {
 	DetectedDataDir string
 	HasPrivateConf  bool
 
-	// ECashID is the live eCash network ("betanet"). Set from the
-	// resolved network catalog; falls back to the embedded id until
-	// then, so a first boot still writes a usable peer.
-	ECashID string
-	log     zerolog.Logger
+	log zerolog.Logger
 
 	// OnNetworkChanged is called after a network switch completes.
 	// Set by the server to restart services (orchestrator binaries).
@@ -89,35 +85,25 @@ func (m *BitcoinConfManager) LoadConfig(isFirst bool) error {
 	return nil
 }
 
-// ResolvedECashID returns the eCash network to write into bitcoin.conf. It
-// falls back to the embedded catalog so a first boot — which happens before the
-// catalog resolves — still writes a real id rather than an empty value.
-func (m *BitcoinConfManager) ResolvedECashID() string {
-	if m.ECashID != "" {
-		return m.ECashID
+// eCashMainSettings returns the [main] settings of an eCash bitcoin.conf. The
+// catalog peer gives the P2P port, because eCash has no DNS seeds.
+func eCashMainSettings() ([]mainSetting, error) {
+	n := ECashEndpoints()
+	port, err := n.P2PPort()
+	if err != nil {
+		return nil, fmt.Errorf("ecash p2p port: %w", err)
 	}
-	return ECashNetworkID()
+	return []mainSetting{
+		{"port", strconv.Itoa(port)},
+		{"rpcport", strconv.Itoa(RPCPortForNetwork(NetworkECash))},
+		{"addnode", n.P2P.Address},
+		{"uacomment", ECashUAComment},
+		{"listenonion", "0"},
+		{"fallbackfee", "0.00021"},
+	}, nil
 }
 
-// ECashPeer is the seed node for the active eCash network. ECash has no
-// DNS seeds, so bitcoind needs an explicit peer to find the network at all.
-func (m *BitcoinConfManager) ECashPeer() string {
-	return ECashPeerFor(m.ResolvedECashID())
-}
-
-// ECashPeerFor is the seed node for a given eCash network, empty when
-// neither the live catalog nor the embedded one publishes an address for it.
-// Every eCash network seeds on its own port, so a built-up name would be a
-// guess.
-func ECashPeerFor(id string) string {
-	if id == "" {
-		return ""
-	}
-	if address := PublishedECashPeer(id); address != "" {
-		return address
-	}
-	return netcatalog.EmbeddedPeer(id)
-}
+type mainSetting struct{ k, v string }
 
 // GetConfFilePath returns the resolved -conf= path to pass to bitcoind.
 // Mirrors the confFile() logic from binaries.dart.
@@ -285,7 +271,7 @@ func ReadCookieFile(path string) (user, password string, err error) {
 // fallbackfee deliberately lives only in the non-mainnet sections — Bitcoin
 // Core rejects a non-zero fallbackfee on mainnet, and the setting is mainly
 // useful for testnet/signet/regtest where fee estimation is unreliable.
-func (m *BitcoinConfManager) GetDefaultConfig() string {
+func (m *BitcoinConfManager) GetDefaultConfig() (string, error) {
 	currentNetwork := CoreSectionForNetwork(m.Network)
 
 	// Per-network [main] section overrides. Mainnet has no [main] overrides;
@@ -295,23 +281,16 @@ func (m *BitcoinConfManager) GetDefaultConfig() string {
 	var mainSection string
 	switch m.Network {
 	case NetworkECash:
-		// ECash runs chain=main, so fallbackfee belongs here (not in the
-		// common block). It has no DNS seeds, so it needs an explicit peer.
-		addnode := ""
-		if peer := m.ECashPeer(); peer != "" {
-			addnode = fmt.Sprintf("addnode=%s\n", peer)
+		settings, err := eCashMainSettings()
+		if err != nil {
+			return "", err
 		}
-		mainSection = fmt.Sprintf(`# eCash-specific settings (drivechain testnet on mainnet params)
-[main]
-port=8301
-rpcport=18302
-%suacomment=%s
-assumevalid=0000000000000000000000000000000000000000000000000000000000000000
-minimumchainwork=0x00
-listenonion=0
-drivechain=1
-fallbackfee=0.00021
-`, addnode, ECashUAComment(m.ResolvedECashID()))
+		var b strings.Builder
+		b.WriteString("# eCash-specific settings\n[main]\n")
+		for _, s := range settings {
+			b.WriteString(confLine(s.k, s.v))
+		}
+		mainSection = b.String()
 	default:
 		mainSection = `# Mainnet-specific settings
 [main]
@@ -363,7 +342,7 @@ fallbackfee=0.00021
 acceptnonstdtxn=1
 fallbackfee=0.00021
 `, bitcoinConfVersionCommentPrefix, BitcoinConfMigrationsVersion, defaultDBCacheSetting(), currentNetwork,
-		confLine("addnode", SignetPeer()), confLine("signetchallenge", SignetChallenge()), mainSection)
+		confLine("addnode", SignetPeer()), confLine("signetchallenge", SignetChallenge()), mainSection), nil
 }
 
 // confLine is a "key=value" conf line, empty for an empty value.
@@ -425,7 +404,9 @@ func (m *BitcoinConfManager) UpdateNetwork(n Network) error {
 	}
 	m.Config.SetSetting("chain", chainValue)
 
-	m.applyMainSectionDefaults(n)
+	if err := m.applyMainSectionDefaults(n); err != nil {
+		return err
+	}
 
 	if oldGroup != newGroup {
 		m.materializeDatadirForGroup(newGroup)
@@ -492,7 +473,10 @@ func (m *BitcoinConfManager) loadOrCreateConfigContent() (string, error) {
 		}
 	}
 
-	content := m.GetDefaultConfig()
+	content, err := m.GetDefaultConfig()
+	if err != nil {
+		return "", err
+	}
 	if config := ParseBitcoinConfig(content); moveGeneratedZMQPublishers(config) {
 		content = config.Serialize()
 	}
@@ -588,10 +572,9 @@ func (m *BitcoinConfManager) getBitWindowConfigPath() string {
 	return filepath.Join(m.BitwindowDir, bitwindowBitcoinConfFilename)
 }
 
-// ResolveNetwork reads the network and, for eCash, its catalog id out of
-// bitwindow-bitcoin.conf. The file is the source of truth, so a caller aligns
+// ResolveNetwork reads the network out of bitwindow-bitcoin.conf. The file is the source of truth, so a caller aligns
 // with it in one read instead of a wait on the orchestrator. Never writes it.
-func ResolveNetwork(bitwindowDir string) (Network, string, error) {
+func ResolveNetwork(bitwindowDir string) (Network, error) {
 	m := &BitcoinConfManager{
 		BitwindowDir: bitwindowDir,
 		Network:      NetworkSignet,
@@ -600,7 +583,7 @@ func ResolveNetwork(bitwindowDir string) (Network, string, error) {
 
 	content, err := os.ReadFile(m.getBitWindowConfigPath())
 	if err != nil {
-		return "", "", fmt.Errorf("read %s: %w", bitwindowBitcoinConfFilename, err)
+		return "", fmt.Errorf("read %s: %w", bitwindowBitcoinConfFilename, err)
 	}
 	m.parseAndApplyConfig(string(content), NetworkSignet)
 
@@ -608,11 +591,7 @@ func ResolveNetwork(bitwindowDir string) (Network, string, error) {
 	m.tryLoadPrivateConfig()
 
 	if m.Network == "" {
-		return "", "", fmt.Errorf("no network configured in %s", bitwindowBitcoinConfFilename)
+		return "", fmt.Errorf("no network configured in %s", bitwindowBitcoinConfFilename)
 	}
-	var ecashID string
-	if m.Network == NetworkECash && m.Config != nil {
-		ecashID = ECashIDFromUAComment(m.Config.GetEffectiveSetting("uacomment", "main"))
-	}
-	return m.Network, ecashID, nil
+	return m.Network, nil
 }

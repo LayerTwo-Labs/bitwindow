@@ -68,16 +68,6 @@ service OrchestratorService {
   // settings UI: pre-fills the snapshot field and shows what is loaded.
   rpc GetSnapshotStatus(GetSnapshotStatusRequest) returns (GetSnapshotStatusResponse);
 
-  // The eCash network published but not switched to yet. Feeds the upgrade
-  // prompt; pending_network_id is empty when already on the newest one.
-  rpc GetPendingNetworkGeneration(GetPendingNetworkGenerationRequest) returns (GetPendingNetworkGenerationResponse);
-
-  // Record the user's go-ahead to switch to the published eCash network.
-  // Nothing is stopped or deleted here: the caller must restart the backends,
-  // and the switch runs on the next start. Wallets survive, chain history and
-  // its transactions do not — only call with the user's confirmation.
-  rpc ConfirmPendingNetworkGeneration(ConfirmPendingNetworkGenerationRequest) returns (ConfirmPendingNetworkGenerationResponse);
-
   // Shutdown all running binaries.
   rpc ShutdownAll(ShutdownAllRequest) returns (stream ShutdownAllResponse);
 
@@ -188,19 +178,6 @@ service OrchestratorService {
   // per wallet — this RPC only supplies the height.
   rpc GetForkStatus(GetForkStatusRequest) returns (GetForkStatusResponse);
 
-  // Read the migration plan from the daemon without changes to node files.
-  rpc PreviewECashMigration(PreviewECashMigrationRequest) returns (PreviewECashMigrationResponse);
-
-  // Start or resume a migration that continues after the client disconnects.
-  rpc StartECashMigration(StartECashMigrationRequest) returns (StartECashMigrationResponse);
-
-  // Read the saved migration state from the daemon.
-  rpc GetECashMigrationStatus(GetECashMigrationStatusRequest) returns (GetECashMigrationStatusResponse);
-
-  // Stream the GetECashMigrationStatus status. The first frame holds the
-  // status, later frames only a changed status or a heartbeat.
-  rpc WatchECashMigrationStatus(WatchECashMigrationStatusRequest) returns (stream WatchECashMigrationStatusResponse);
-
   // Read the network the blocks on disk belong to, next to the one the app
   // runs. The blocks name the chain, so a datadir from another network says so
   // before a rollback throws the balance away.
@@ -275,21 +252,13 @@ message GetDatadirNetworkResponse {
   // Core keeps one directory per chain and one per datadir group.
   bool switch_reads_blocks = 7;
   // The magic the first record of the oldest file carries, and the network that
-  // writes it. They differ from magic and detected_id when a conversion stopped
-  // part way.
+  // writes it.
   string first_magic = 8;
   string first_id = 9;
   string first_name = 10;
   // True when the two ends of the directory carry different networks, so no
   // node reads every block in it.
   bool mixed = 11;
-  // The conversion that leaves one network in this directory, empty when none
-  // can run. A saved migration names its own direction, which is not always the
-  // network the app runs: the job writes the pick after it moves the records.
-  string convert_from_id = 12;
-  string convert_from_name = 13;
-  string convert_to_id = 14;
-  string convert_to_name = 15;
 }
 
 message BinaryStatusMsg {
@@ -576,35 +545,6 @@ message GetSnapshotStatusResponse {
   bool active_validated = 7;
   double active_verification_progress = 8;
 }
-
-// GetPendingNetworkGeneration
-
-message GetPendingNetworkGenerationRequest {}
-
-message GetPendingNetworkGenerationResponse {
-  // The eCash network this install runs now, and the newer one published,
-  // empty when already current.
-  string current_network_id = 1;
-  string pending_network_id = 2;
-
-  // The new network's UTXO snapshot, which the switch syncs from. Zero height
-  // means none is published.
-  int64 snapshot_height = 3;
-  int64 snapshot_size_bytes = 4;
-
-  // The new network's seed node, for the manual switch instructions.
-  string pending_peer = 5;
-
-  // True when the user's own bitcoin.conf names the network. The switch cannot
-  // be made here — the prompt spells out what to change instead.
-  bool user_managed_conf = 6;
-}
-
-// ConfirmPendingNetworkGeneration
-
-message ConfirmPendingNetworkGenerationRequest {}
-
-message ConfirmPendingNetworkGenerationResponse {}
 
 // ShutdownAll
 
@@ -1146,8 +1086,8 @@ message GetForkStatusResponse {
   bool show_countdown = 8;
   // Per-wallet claimable coins, with the exact UTXOs the sweep spends.
   repeated ForkWalletClaim claims = 9;
-  // Name of the fork being counted down to ("Betanet"), from the published
-  // catalog. A rehearsal must never read as the real eCash fork.
+  // Name of the fork being counted down to, from the published catalog. A
+  // rehearsal must never read as the real eCash fork.
   string network_name = 10;
   // nLockTime the live eCash network's node treats as final. A transaction
   // that carries it, with a non-final input, cannot replay onto Bitcoin.
@@ -1194,73 +1134,4 @@ message AdoptOwnerRequest {
 message AdoptOwnerResponse {
   // True when the daemon was on its way out and this call stopped the exit.
   bool canceled_exit = 1;
-}
-
-message PreviewECashMigrationRequest {
-  string from_id = 1;
-  string to_id = 2;
-}
-
-message PreviewECashMigrationResponse {
-  ECashMigrationStatus status = 1;
-}
-
-message StartECashMigrationRequest {
-  string from_id = 1;
-  string to_id = 2;
-}
-
-message StartECashMigrationResponse {
-  ECashMigrationStatus status = 1;
-}
-
-message GetECashMigrationStatusRequest {}
-
-message GetECashMigrationStatusResponse {
-  ECashMigrationStatus status = 1;
-}
-
-message WatchECashMigrationStatusRequest {}
-
-message WatchECashMigrationStatusResponse {
-  // Unset in a heartbeat frame.
-  ECashMigrationStatus status = 1;
-  // True for an idle keepalive frame that carries no status.
-  bool heartbeat = 2;
-}
-
-message ECashMigrationStatus {
-  string job_id = 1;
-  string from_id = 2;
-  string to_id = 3;
-  string phase = 4;
-  string data_dir = 5;
-  int64 common_height = 6;
-  string common_hash = 7;
-  string source_magic = 8;
-  string target_magic = 9;
-  uint64 block_files = 10;
-  uint64 undo_files = 11;
-  uint64 records_done = 12;
-  uint64 records_total = 13;
-  bool running = 14;
-  // Local target checks passed. Network sync can continue after this point.
-  bool complete = 15;
-  string error = 16;
-  string sync_state = 17;
-  bool pruned = 18;
-  int64 prune_height = 19;
-  bool wallet_only = 20;
-  // Unix seconds the job started, zero before a start.
-  int64 started_at_unix = 21;
-  // Record conversion stage: "preflight" counts the records, "convert" writes
-  // them. Empty before the conversion starts.
-  string record_stage = 22;
-  // Megabytes of the target Core build. Total is -1 when the server states no
-  // length, and both are zero when no download runs.
-  int64 download_mb_done = 23;
-  int64 download_mb_total = 24;
-  // The source tip is below the fork, so the migration skips the rollback.
-  // common_height is then the source tip.
-  bool below_fork = 25;
 }

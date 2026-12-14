@@ -251,25 +251,15 @@ func TestFlutterFrontendPath(t *testing.T) {
 }
 
 func TestEnforcerChainDirObeysTheEnforcerDataDir(t *testing.T) {
-	for _, tc := range []struct {
-		network Network
-		ecashID string
-		want    string
-	}{
-		{NetworkMainnet, "", filepath.Join("bitcoin", "mainnet")},
-		{NetworkECash, "betanet", filepath.Join("ecash-betanet", "mainnet")},
-		{NetworkECash, "ecash", filepath.Join("ecash", "mainnet")},
-		{NetworkSignet, "", filepath.Join("bitcoin", "signet_855620c3")},
-		{NetworkRegtest, "", filepath.Join("bitcoin", "regtest")},
-		{NetworkTestnet, "", filepath.Join("bitcoin", "testnet3")},
+	for network, want := range map[Network]string{
+		NetworkMainnet: filepath.Join("bitcoin", "mainnet"),
+		NetworkECash:   filepath.Join("ecash", "mainnet"),
+		NetworkSignet:  filepath.Join("bitcoin", "signet_855620c3"),
+		NetworkRegtest: filepath.Join("bitcoin", "regtest"),
+		NetworkTestnet: filepath.Join("bitcoin", "testnet3"),
 	} {
-		got, err := EnforcerChainDir(tc.network, tc.ecashID)
-		require.NoError(t, err, tc.network)
-		require.Equal(t, tc.want, got, "%s %s", tc.network, tc.ecashID)
+		require.Equal(t, want, EnforcerChainDir(network), network)
 	}
-
-	_, err := EnforcerChainDir(NetworkECash, "drynet4")
-	require.ErrorContains(t, err, `"drynet4"`)
 }
 
 // The enforcer names a custom signet directory for the BIP325 magic of its
@@ -277,18 +267,13 @@ func TestEnforcerChainDirObeysTheEnforcerDataDir(t *testing.T) {
 func TestEnforcerSignetDirIsTheMagicOfTheCatalogChallenge(t *testing.T) {
 	challenge, err := hex.DecodeString(SignetChallenge())
 	require.NoError(t, err)
-	require.Contains(t, (&BitcoinConfManager{Network: NetworkSignet}).GetDefaultConfig(), "signetchallenge="+hex.EncodeToString(challenge))
+	conf, err := (&BitcoinConfManager{Network: NetworkSignet}).GetDefaultConfig()
+	require.NoError(t, err)
+	require.Contains(t, conf, "signetchallenge="+hex.EncodeToString(challenge))
 
 	first := sha256.Sum256(append([]byte{byte(len(challenge))}, challenge...))
 	second := sha256.Sum256(first[:])
 	require.Equal(t, "signet_"+hex.EncodeToString(second[:4]), enforcerChainName(NetworkSignet))
-}
-
-func useECashNetworkID(t *testing.T, id string) {
-	t.Helper()
-	previous := ECashNetworkID()
-	SetECashNetworkID(id)
-	t.Cleanup(func() { SetECashNetworkID(previous) })
 }
 
 func seedEnforcerDirs(t *testing.T, root string, names ...string) {
@@ -302,11 +287,10 @@ func TestEnforcerPathListsHoldTheForkAndTheLegacyLayout(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	useECashNetworkID(t, "betanet")
 	root := EnforcerDirs.RootDir()
 	require.True(t, strings.HasPrefix(root, home))
 
-	chain := filepath.Join("ecash-betanet", "mainnet")
+	chain := filepath.Join("ecash", "mainnet")
 	signet := filepath.Join("bitcoin", "signet_855620c3")
 	seedEnforcerDirs(t, root,
 		filepath.Join(chain, "validator"), filepath.Join(chain, "wallet"), filepath.Join(chain, "logs"),
@@ -348,10 +332,9 @@ func TestWipeEnforcerChainDataTakesBothLayouts(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	useECashNetworkID(t, "betanet")
 	root := EnforcerDirs.RootDir()
 
-	chain := filepath.Join("ecash-betanet", "mainnet")
+	chain := filepath.Join("ecash", "mainnet")
 	seedEnforcerDirs(t, root,
 		filepath.Join(chain, "validator"), filepath.Join(chain, "wallet"),
 		filepath.Join("validator", "bitcoin"), filepath.Join("wallet", "bitcoin"),

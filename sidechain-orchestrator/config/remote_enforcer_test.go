@@ -18,7 +18,6 @@ func TestRemoteEnforcerURLForNetwork(t *testing.T) {
 		ecashMu.Unlock()
 	})
 
-	const betanetURL = "https://enforcer.beta.ecash.ninja"
 	const signetURL = "https://enforcer.signet.ecash.eu.com"
 	const ecashURL = "https://seed.ecash.eu.com/enforcer"
 	liveURL := netcatalog.EmbeddedECash().Services.Enforcer.URL()
@@ -29,12 +28,7 @@ func TestRemoteEnforcerURLForNetwork(t *testing.T) {
 	if got := RemoteEnforcerURLForNetwork(NetworkECash); got != ecashURL {
 		t.Fatalf("ecash URL = %q, want %q", got, ecashURL)
 	}
-	SetECashEndpoints(netcatalog.Network{ID: "betanet"})
-	if got := RemoteEnforcerURLForNetwork(NetworkECash); got != betanetURL {
-		t.Fatalf("old catalog URL = %q, want %q", got, betanetURL)
-	}
-
-	entry := netcatalog.Network{ID: "betanet"}
+	entry := netcatalog.Network{ID: netcatalog.ECashID}
 	entry.Services.Enforcer = netcatalog.Endpoints{{URL: "https://validator.example/enforcer"}}
 	SetECashEndpoints(entry)
 	if got := RemoteEnforcerURLForNetwork(NetworkECash); got != entry.Services.Enforcer.URL() {

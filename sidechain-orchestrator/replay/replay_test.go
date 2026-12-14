@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	betanetLockTime uint32 = 499999999
+	defaultLockTime uint32 = 499999999
 	mainnetLockTime uint32 = 499999998
 )
 
@@ -26,7 +26,7 @@ func txWithSequence(seq uint32) *wire.MsgTx {
 }
 
 func TestApplyLockTimeSetsMagicLockTime(t *testing.T) {
-	for _, lockTime := range []uint32{betanetLockTime, mainnetLockTime} {
+	for _, lockTime := range []uint32{defaultLockTime, mainnetLockTime} {
 		tx := txWithSequence(wire.MaxTxInSequenceNum)
 		ApplyLockTime(tx, lockTime)
 		if tx.LockTime != lockTime {
@@ -37,7 +37,7 @@ func TestApplyLockTimeSetsMagicLockTime(t *testing.T) {
 
 func TestApplyLockTimeMakesFinalInputNonFinal(t *testing.T) {
 	tx := txWithSequence(wire.MaxTxInSequenceNum)
-	ApplyLockTime(tx, betanetLockTime)
+	ApplyLockTime(tx, defaultLockTime)
 	// A final input would make bitcoind ignore the locktime, defeating the
 	// protection — it must be lowered below SEQUENCE_FINAL.
 	if tx.TxIn[0].Sequence >= wire.MaxTxInSequenceNum {
@@ -48,7 +48,7 @@ func TestApplyLockTimeMakesFinalInputNonFinal(t *testing.T) {
 func TestApplyLockTimeLeavesNonFinalInputAlone(t *testing.T) {
 	const rbf = wire.MaxTxInSequenceNum - 2 // an already non-final sequence
 	tx := txWithSequence(rbf)
-	ApplyLockTime(tx, betanetLockTime)
+	ApplyLockTime(tx, defaultLockTime)
 	if tx.TxIn[0].Sequence != rbf {
 		t.Fatalf("non-final sequence changed: got %#x, want %#x", tx.TxIn[0].Sequence, rbf)
 	}
@@ -65,7 +65,7 @@ func rawHexOf(t *testing.T, tx *wire.MsgTx) string {
 }
 
 func TestApplyLockTimeHexStampsTheRawTransaction(t *testing.T) {
-	for _, lockTime := range []uint32{betanetLockTime, mainnetLockTime} {
+	for _, lockTime := range []uint32{defaultLockTime, mainnetLockTime} {
 		in := rawHexOf(t, txWithSequence(wire.MaxTxInSequenceNum))
 
 		out, err := ApplyLockTimeHex(in, lockTime)
@@ -92,7 +92,7 @@ func TestApplyLockTimeHexStampsTheRawTransaction(t *testing.T) {
 
 func TestApplyLockTimeHexKeepsTheOutputs(t *testing.T) {
 	src := txWithSequence(wire.MaxTxInSequenceNum)
-	out, err := ApplyLockTimeHex(rawHexOf(t, src), betanetLockTime)
+	out, err := ApplyLockTimeHex(rawHexOf(t, src), defaultLockTime)
 	if err != nil {
 		t.Fatalf("ApplyLockTimeHex: %v", err)
 	}
@@ -115,26 +115,26 @@ func TestApplyLockTimeHexKeepsTheOutputs(t *testing.T) {
 
 func TestApplyLockTimeHexRejectsBadInput(t *testing.T) {
 	for _, in := range []string{"zz", "00"} {
-		if _, err := ApplyLockTimeHex(in, betanetLockTime); err == nil {
+		if _, err := ApplyLockTimeHex(in, defaultLockTime); err == nil {
 			t.Fatalf("ApplyLockTimeHex(%q) must return an error", in)
 		}
 	}
 }
 
 func TestProtectedNeedsANonFinalInput(t *testing.T) {
-	if Protected(betanetLockTime, betanetLockTime, []uint32{wire.MaxTxInSequenceNum}) {
+	if Protected(defaultLockTime, defaultLockTime, []uint32{wire.MaxTxInSequenceNum}) {
 		t.Fatal("a tx with every input final counts as protected")
 	}
-	if !Protected(betanetLockTime, betanetLockTime, []uint32{wire.MaxTxInSequenceNum, nonFinalSequence}) {
+	if !Protected(defaultLockTime, defaultLockTime, []uint32{wire.MaxTxInSequenceNum, nonFinalSequence}) {
 		t.Fatal("one non-final input does not count as protected")
 	}
 }
 
 func TestProtectedNeedsTheMagicLocktime(t *testing.T) {
-	if Protected(betanetLockTime, 0, []uint32{nonFinalSequence}) {
+	if Protected(defaultLockTime, 0, []uint32{nonFinalSequence}) {
 		t.Fatal("a plain locktime counts as protected")
 	}
-	if Protected(betanetLockTime, betanetLockTime, nil) {
+	if Protected(defaultLockTime, defaultLockTime, nil) {
 		t.Fatal("a tx without inputs counts as protected")
 	}
 }
@@ -146,10 +146,10 @@ func TestProtectedNeedsTheNetworkLockTime(t *testing.T) {
 		stamped uint32
 		want    bool
 	}{
-		{"betanet stamp on betanet", betanetLockTime, betanetLockTime, true},
+		{"default stamp on default", defaultLockTime, defaultLockTime, true},
 		{"mainnet stamp on mainnet", mainnetLockTime, mainnetLockTime, true},
-		{"betanet stamp on mainnet", mainnetLockTime, betanetLockTime, false},
-		{"mainnet stamp on betanet", betanetLockTime, mainnetLockTime, false},
+		{"default stamp on mainnet", mainnetLockTime, defaultLockTime, false},
+		{"mainnet stamp on default", defaultLockTime, mainnetLockTime, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

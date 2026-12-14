@@ -40,10 +40,6 @@ type NetworkChangePlan struct {
 func (o *Orchestrator) PlanNetworkChange(req NetworkChangeRequest) NetworkChangePlan {
 	current := config.NetworkFromString(o.CurrentNetwork())
 	target := current
-	// The eCash entries share one slot, so a move between two of them changes
-	// no network. Only the id says the chain moves, and a plan that read that
-	// as no work would stop the switch before it started.
-	ecashSwitch := false
 	if req.Network != "" {
 		if resolved, ok := o.NetworkForOption(req.Network); ok {
 			target = resolved
@@ -53,9 +49,6 @@ func (o *Orchestrator) PlanNetworkChange(req NetworkChangeRequest) NetworkChange
 			// A request names this, and a handler checks it. Signet here would
 			// plan a switch to a chain nobody asked for.
 			panic(fmt.Sprintf("unknown network %q", req.Network))
-		}
-		if plan, err := o.PlanECashSwitch(req.Network); err == nil {
-			ecashSwitch = plan.FromID != "" && plan.FromID != plan.ToID
 		}
 	}
 
@@ -88,7 +81,7 @@ func (o *Orchestrator) PlanNetworkChange(req NetworkChangeRequest) NetworkChange
 		WalletBackend:      targetBackend,
 		DatadirGroup:       config.DatadirGroupForNetwork(target),
 		NeedsLocalBackends: needsLocalBackends,
-		NoOp:               target == current && targetBackend == currentBackend && !ecashSwitch,
+		NoOp:               target == current && targetBackend == currentBackend,
 	}
 
 	if o.BitcoinConf != nil && o.BitcoinConf.Config != nil {
@@ -172,7 +165,5 @@ func (o *Orchestrator) SetDatadirForCurrentNetwork(dataDir string) error {
 	if o.BitcoinConf == nil {
 		return fmt.Errorf("bitcoin config manager not initialised")
 	}
-	return o.EditBitcoinConfig(func() error {
-		return o.BitcoinConf.UpdateDataDir(dataDir, config.NetworkFromString(o.CurrentNetwork()))
-	})
+	return o.BitcoinConf.UpdateDataDir(dataDir, config.NetworkFromString(o.CurrentNetwork()))
 }

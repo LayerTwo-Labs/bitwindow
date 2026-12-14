@@ -127,8 +127,6 @@ type GetBitcoinConfigResponse struct {
 	// restored on the next swap into that group. Empty = no path stored.
 	DefaultDatadir string `protobuf:"bytes,11,opt,name=default_datadir,json=defaultDatadir,proto3" json:"default_datadir,omitempty"`
 	EcashDatadir   string `protobuf:"bytes,13,opt,name=ecash_datadir,json=ecashDatadir,proto3" json:"ecash_datadir,omitempty"`
-	// Live eCash network id ("betanet").
-	EcashNetworkId string `protobuf:"bytes,14,opt,name=ecash_network_id,json=ecashNetworkId,proto3" json:"ecash_network_id,omitempty"`
 	// True when the current network and wallet backend need a datadir the user
 	// has not chosen yet. Drives the boot-time prompt.
 	MustSelectDatadir bool `protobuf:"varint,15,opt,name=must_select_datadir,json=mustSelectDatadir,proto3" json:"must_select_datadir,omitempty"`
@@ -259,13 +257,6 @@ func (x *GetBitcoinConfigResponse) GetEcashDatadir() string {
 	return ""
 }
 
-func (x *GetBitcoinConfigResponse) GetEcashNetworkId() string {
-	if x != nil {
-		return x.EcashNetworkId
-	}
-	return ""
-}
-
 func (x *GetBitcoinConfigResponse) GetMustSelectDatadir() bool {
 	if x != nil {
 		return x.MustSelectDatadir
@@ -333,9 +324,9 @@ func (*ListNetworksRequest) Descriptor() ([]byte, []int) {
 // NetworkOption is one row of the network picker.
 type NetworkOption struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Catalog id ("betanet", "bitcoin"), or "regtest" for the local-only row.
+	// Catalog id ("ecash", "bitcoin"), or "regtest" for the local-only row.
 	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Name to show the user ("Betanet").
+	// Name to show the user ("eCash").
 	DisplayName string `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	// Slot this row runs in: mainnet | signet | ecash | regtest.
 	Network string `protobuf:"bytes,3,opt,name=network,proto3" json:"network,omitempty"`
@@ -546,148 +537,6 @@ func (x *WatchBitcoinConfigResponse) GetHeartbeat() bool {
 	return false
 }
 
-type PlanECashSwitchRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	NetworkId     string                 `protobuf:"bytes,1,opt,name=network_id,json=networkId,proto3" json:"network_id,omitempty"` // catalog id to move to
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PlanECashSwitchRequest) Reset() {
-	*x = PlanECashSwitchRequest{}
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PlanECashSwitchRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PlanECashSwitchRequest) ProtoMessage() {}
-
-func (x *PlanECashSwitchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PlanECashSwitchRequest.ProtoReflect.Descriptor instead.
-func (*PlanECashSwitchRequest) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *PlanECashSwitchRequest) GetNetworkId() string {
-	if x != nil {
-		return x.NetworkId
-	}
-	return ""
-}
-
-type PlanECashSwitchResponse struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	FromId string                 `protobuf:"bytes,1,opt,name=from_id,json=fromId,proto3" json:"from_id,omitempty"`
-	ToId   string                 `protobuf:"bytes,2,opt,name=to_id,json=toId,proto3" json:"to_id,omitempty"`
-	// Block the switch drops, one below the lower fork height. Core parks under
-	// it and follows the new network from there. Zero when nothing is dropped.
-	RewindHeight  uint32 `protobuf:"varint,3,opt,name=rewind_height,json=rewindHeight,proto3" json:"rewind_height,omitempty"`
-	NeedsRollback bool   `protobuf:"varint,4,opt,name=needs_rollback,json=needsRollback,proto3" json:"needs_rollback,omitempty"`
-	// True when the switch cannot run: neither network publishes the fork height
-	// that says where the chains part, so no rewind reaches shared history.
-	Blocked bool `protobuf:"varint,5,opt,name=blocked,proto3" json:"blocked,omitempty"`
-	// True when the ECX data directory has chain files.
-	HasChainData bool `protobuf:"varint,6,opt,name=has_chain_data,json=hasChainData,proto3" json:"has_chain_data,omitempty"`
-	// The retained ECX chain ID. Empty when no chain files exist.
-	ChainId       string `protobuf:"bytes,7,opt,name=chain_id,json=chainId,proto3" json:"chain_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PlanECashSwitchResponse) Reset() {
-	*x = PlanECashSwitchResponse{}
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PlanECashSwitchResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PlanECashSwitchResponse) ProtoMessage() {}
-
-func (x *PlanECashSwitchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PlanECashSwitchResponse.ProtoReflect.Descriptor instead.
-func (*PlanECashSwitchResponse) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *PlanECashSwitchResponse) GetFromId() string {
-	if x != nil {
-		return x.FromId
-	}
-	return ""
-}
-
-func (x *PlanECashSwitchResponse) GetToId() string {
-	if x != nil {
-		return x.ToId
-	}
-	return ""
-}
-
-func (x *PlanECashSwitchResponse) GetRewindHeight() uint32 {
-	if x != nil {
-		return x.RewindHeight
-	}
-	return 0
-}
-
-func (x *PlanECashSwitchResponse) GetNeedsRollback() bool {
-	if x != nil {
-		return x.NeedsRollback
-	}
-	return false
-}
-
-func (x *PlanECashSwitchResponse) GetBlocked() bool {
-	if x != nil {
-		return x.Blocked
-	}
-	return false
-}
-
-func (x *PlanECashSwitchResponse) GetHasChainData() bool {
-	if x != nil {
-		return x.HasChainData
-	}
-	return false
-}
-
-func (x *PlanECashSwitchResponse) GetChainId() string {
-	if x != nil {
-		return x.ChainId
-	}
-	return ""
-}
-
 type TakeNewNetworksRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -696,7 +545,7 @@ type TakeNewNetworksRequest struct {
 
 func (x *TakeNewNetworksRequest) Reset() {
 	*x = TakeNewNetworksRequest{}
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[9]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -708,7 +557,7 @@ func (x *TakeNewNetworksRequest) String() string {
 func (*TakeNewNetworksRequest) ProtoMessage() {}
 
 func (x *TakeNewNetworksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[9]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -721,7 +570,7 @@ func (x *TakeNewNetworksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeNewNetworksRequest.ProtoReflect.Descriptor instead.
 func (*TakeNewNetworksRequest) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{9}
+	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{7}
 }
 
 type TakeNewNetworksResponse struct {
@@ -733,7 +582,7 @@ type TakeNewNetworksResponse struct {
 
 func (x *TakeNewNetworksResponse) Reset() {
 	*x = TakeNewNetworksResponse{}
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[10]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -745,7 +594,7 @@ func (x *TakeNewNetworksResponse) String() string {
 func (*TakeNewNetworksResponse) ProtoMessage() {}
 
 func (x *TakeNewNetworksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[10]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -758,7 +607,7 @@ func (x *TakeNewNetworksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeNewNetworksResponse.ProtoReflect.Descriptor instead.
 func (*TakeNewNetworksResponse) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{10}
+	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *TakeNewNetworksResponse) GetNetworks() []*NetworkOption {
@@ -779,7 +628,7 @@ type PrepareNetworkChangeRequest struct {
 
 func (x *PrepareNetworkChangeRequest) Reset() {
 	*x = PrepareNetworkChangeRequest{}
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[11]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -791,7 +640,7 @@ func (x *PrepareNetworkChangeRequest) String() string {
 func (*PrepareNetworkChangeRequest) ProtoMessage() {}
 
 func (x *PrepareNetworkChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[11]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -804,7 +653,7 @@ func (x *PrepareNetworkChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareNetworkChangeRequest.ProtoReflect.Descriptor instead.
 func (*PrepareNetworkChangeRequest) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{11}
+	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PrepareNetworkChangeRequest) GetNetwork() string {
@@ -848,7 +697,7 @@ type NetworkChangePlan struct {
 
 func (x *NetworkChangePlan) Reset() {
 	*x = NetworkChangePlan{}
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[12]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -860,7 +709,7 @@ func (x *NetworkChangePlan) String() string {
 func (*NetworkChangePlan) ProtoMessage() {}
 
 func (x *NetworkChangePlan) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[12]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -873,7 +722,7 @@ func (x *NetworkChangePlan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkChangePlan.ProtoReflect.Descriptor instead.
 func (*NetworkChangePlan) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{12}
+	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *NetworkChangePlan) GetNetwork() string {
@@ -956,7 +805,7 @@ type SetBitcoinConfigNetworkRequest struct {
 
 func (x *SetBitcoinConfigNetworkRequest) Reset() {
 	*x = SetBitcoinConfigNetworkRequest{}
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[13]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -968,7 +817,7 @@ func (x *SetBitcoinConfigNetworkRequest) String() string {
 func (*SetBitcoinConfigNetworkRequest) ProtoMessage() {}
 
 func (x *SetBitcoinConfigNetworkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[13]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -981,7 +830,7 @@ func (x *SetBitcoinConfigNetworkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBitcoinConfigNetworkRequest.ProtoReflect.Descriptor instead.
 func (*SetBitcoinConfigNetworkRequest) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{13}
+	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SetBitcoinConfigNetworkRequest) GetNetwork() string {
@@ -1007,7 +856,7 @@ type SetBitcoinConfigNetworkResponse struct {
 
 func (x *SetBitcoinConfigNetworkResponse) Reset() {
 	*x = SetBitcoinConfigNetworkResponse{}
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[14]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1019,7 +868,7 @@ func (x *SetBitcoinConfigNetworkResponse) String() string {
 func (*SetBitcoinConfigNetworkResponse) ProtoMessage() {}
 
 func (x *SetBitcoinConfigNetworkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[14]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1032,7 +881,7 @@ func (x *SetBitcoinConfigNetworkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBitcoinConfigNetworkResponse.ProtoReflect.Descriptor instead.
 func (*SetBitcoinConfigNetworkResponse) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{14}
+	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SetBitcoinConfigNetworkResponse) GetApplied() *NetworkChangePlan {
@@ -1052,7 +901,7 @@ type SetBitcoinConfigDataDirRequest struct {
 
 func (x *SetBitcoinConfigDataDirRequest) Reset() {
 	*x = SetBitcoinConfigDataDirRequest{}
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[15]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1064,7 +913,7 @@ func (x *SetBitcoinConfigDataDirRequest) String() string {
 func (*SetBitcoinConfigDataDirRequest) ProtoMessage() {}
 
 func (x *SetBitcoinConfigDataDirRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[15]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1077,7 +926,7 @@ func (x *SetBitcoinConfigDataDirRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBitcoinConfigDataDirRequest.ProtoReflect.Descriptor instead.
 func (*SetBitcoinConfigDataDirRequest) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{15}
+	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetBitcoinConfigDataDirRequest) GetDataDir() string {
@@ -1102,7 +951,7 @@ type SetBitcoinConfigDataDirResponse struct {
 
 func (x *SetBitcoinConfigDataDirResponse) Reset() {
 	*x = SetBitcoinConfigDataDirResponse{}
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[16]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1114,7 +963,7 @@ func (x *SetBitcoinConfigDataDirResponse) String() string {
 func (*SetBitcoinConfigDataDirResponse) ProtoMessage() {}
 
 func (x *SetBitcoinConfigDataDirResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[16]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1127,7 +976,7 @@ func (x *SetBitcoinConfigDataDirResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBitcoinConfigDataDirResponse.ProtoReflect.Descriptor instead.
 func (*SetBitcoinConfigDataDirResponse) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{16}
+	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{14}
 }
 
 type WriteBitcoinConfigRequest struct {
@@ -1139,7 +988,7 @@ type WriteBitcoinConfigRequest struct {
 
 func (x *WriteBitcoinConfigRequest) Reset() {
 	*x = WriteBitcoinConfigRequest{}
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[17]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1151,7 +1000,7 @@ func (x *WriteBitcoinConfigRequest) String() string {
 func (*WriteBitcoinConfigRequest) ProtoMessage() {}
 
 func (x *WriteBitcoinConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[17]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1164,7 +1013,7 @@ func (x *WriteBitcoinConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteBitcoinConfigRequest.ProtoReflect.Descriptor instead.
 func (*WriteBitcoinConfigRequest) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{17}
+	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *WriteBitcoinConfigRequest) GetConfigContent() string {
@@ -1182,7 +1031,7 @@ type WriteBitcoinConfigResponse struct {
 
 func (x *WriteBitcoinConfigResponse) Reset() {
 	*x = WriteBitcoinConfigResponse{}
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[18]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1194,7 +1043,7 @@ func (x *WriteBitcoinConfigResponse) String() string {
 func (*WriteBitcoinConfigResponse) ProtoMessage() {}
 
 func (x *WriteBitcoinConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[18]
+	mi := &file_orchestrator_v1_bitcoin_conf_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1207,7 +1056,7 @@ func (x *WriteBitcoinConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteBitcoinConfigResponse.ProtoReflect.Descriptor instead.
 func (*WriteBitcoinConfigResponse) Descriptor() ([]byte, []int) {
-	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{18}
+	return file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP(), []int{16}
 }
 
 var File_orchestrator_v1_bitcoin_conf_proto protoreflect.FileDescriptor
@@ -1215,7 +1064,7 @@ var File_orchestrator_v1_bitcoin_conf_proto protoreflect.FileDescriptor
 const file_orchestrator_v1_bitcoin_conf_proto_rawDesc = "" +
 	"\n" +
 	"\"orchestrator/v1/bitcoin_conf.proto\x12\x0forchestrator.v1\"\x19\n" +
-	"\x17GetBitcoinConfigRequest\"\xb8\x05\n" +
+	"\x17GetBitcoinConfigRequest\"\x8e\x05\n" +
 	"\x18GetBitcoinConfigResponse\x12\x18\n" +
 	"\anetwork\x18\x01 \x01(\tR\anetwork\x12\x19\n" +
 	"\brpc_port\x18\x02 \x01(\x05R\arpcPort\x12(\n" +
@@ -1231,8 +1080,7 @@ const file_orchestrator_v1_bitcoin_conf_proto_rawDesc = "" +
 	"\frpc_password\x18\n" +
 	" \x01(\tR\vrpcPassword\x12'\n" +
 	"\x0fdefault_datadir\x18\v \x01(\tR\x0edefaultDatadir\x12#\n" +
-	"\recash_datadir\x18\r \x01(\tR\fecashDatadir\x12(\n" +
-	"\x10ecash_network_id\x18\x0e \x01(\tR\x0eecashNetworkId\x12.\n" +
+	"\recash_datadir\x18\r \x01(\tR\fecashDatadir\x12.\n" +
 	"\x13must_select_datadir\x18\x0f \x01(\bR\x11mustSelectDatadir\x12*\n" +
 	"\x11ecash_esplora_url\x18\x10 \x01(\tR\x0fecashEsploraUrl\x12.\n" +
 	"\x13ecash_explorer_host\x18\x11 \x01(\tR\x11ecashExplorerHost\x12\x1f\n" +
@@ -1251,18 +1099,7 @@ const file_orchestrator_v1_bitcoin_conf_proto_rawDesc = "" +
 	"\x1aWatchBitcoinConfigResponse\x12A\n" +
 	"\x06config\x18\x01 \x01(\v2).orchestrator.v1.GetBitcoinConfigResponseR\x06config\x12:\n" +
 	"\bnetworks\x18\x02 \x03(\v2\x1e.orchestrator.v1.NetworkOptionR\bnetworks\x12\x1c\n" +
-	"\theartbeat\x18\x03 \x01(\bR\theartbeat\"7\n" +
-	"\x16PlanECashSwitchRequest\x12\x1d\n" +
-	"\n" +
-	"network_id\x18\x01 \x01(\tR\tnetworkId\"\xee\x01\n" +
-	"\x17PlanECashSwitchResponse\x12\x17\n" +
-	"\afrom_id\x18\x01 \x01(\tR\x06fromId\x12\x13\n" +
-	"\x05to_id\x18\x02 \x01(\tR\x04toId\x12#\n" +
-	"\rrewind_height\x18\x03 \x01(\rR\frewindHeight\x12%\n" +
-	"\x0eneeds_rollback\x18\x04 \x01(\bR\rneedsRollback\x12\x18\n" +
-	"\ablocked\x18\x05 \x01(\bR\ablocked\x12$\n" +
-	"\x0ehas_chain_data\x18\x06 \x01(\bR\fhasChainData\x12\x19\n" +
-	"\bchain_id\x18\a \x01(\tR\achainId\"\x18\n" +
+	"\theartbeat\x18\x03 \x01(\bR\theartbeat\"\x18\n" +
 	"\x16TakeNewNetworksRequest\"U\n" +
 	"\x17TakeNewNetworksResponse\x12:\n" +
 	"\bnetworks\x18\x01 \x03(\v2\x1e.orchestrator.v1.NetworkOptionR\bnetworks\"\x9b\x01\n" +
@@ -1297,14 +1134,13 @@ const file_orchestrator_v1_bitcoin_conf_proto_rawDesc = "" +
 	"\rWalletBackend\x12\x1e\n" +
 	"\x1aWALLET_BACKEND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17WALLET_BACKEND_ELECTRUM\x10\x01\x12\x17\n" +
-	"\x13WALLET_BACKEND_CORE\x10\x02\"\x04\b\x03\x10\x03*\x17WALLET_BACKEND_ENFORCER2\xec\a\n" +
+	"\x13WALLET_BACKEND_CORE\x10\x02\"\x04\b\x03\x10\x03*\x17WALLET_BACKEND_ENFORCER2\x86\a\n" +
 	"\x12BitcoinConfService\x12g\n" +
 	"\x10GetBitcoinConfig\x12(.orchestrator.v1.GetBitcoinConfigRequest\x1a).orchestrator.v1.GetBitcoinConfigResponse\x12o\n" +
 	"\x12WatchBitcoinConfig\x12*.orchestrator.v1.WatchBitcoinConfigRequest\x1a+.orchestrator.v1.WatchBitcoinConfigResponse0\x01\x12h\n" +
 	"\x14PrepareNetworkChange\x12,.orchestrator.v1.PrepareNetworkChangeRequest\x1a\".orchestrator.v1.NetworkChangePlan\x12[\n" +
 	"\fListNetworks\x12$.orchestrator.v1.ListNetworksRequest\x1a%.orchestrator.v1.ListNetworksResponse\x12d\n" +
-	"\x0fTakeNewNetworks\x12'.orchestrator.v1.TakeNewNetworksRequest\x1a(.orchestrator.v1.TakeNewNetworksResponse\x12d\n" +
-	"\x0fPlanECashSwitch\x12'.orchestrator.v1.PlanECashSwitchRequest\x1a(.orchestrator.v1.PlanECashSwitchResponse\x12|\n" +
+	"\x0fTakeNewNetworks\x12'.orchestrator.v1.TakeNewNetworksRequest\x1a(.orchestrator.v1.TakeNewNetworksResponse\x12|\n" +
 	"\x17SetBitcoinConfigNetwork\x12/.orchestrator.v1.SetBitcoinConfigNetworkRequest\x1a0.orchestrator.v1.SetBitcoinConfigNetworkResponse\x12|\n" +
 	"\x17SetBitcoinConfigDataDir\x12/.orchestrator.v1.SetBitcoinConfigDataDirRequest\x1a0.orchestrator.v1.SetBitcoinConfigDataDirResponse\x12m\n" +
 	"\x12WriteBitcoinConfig\x12*.orchestrator.v1.WriteBitcoinConfigRequest\x1a+.orchestrator.v1.WriteBitcoinConfigResponseB\xe1\x01\n" +
@@ -1323,7 +1159,7 @@ func file_orchestrator_v1_bitcoin_conf_proto_rawDescGZIP() []byte {
 }
 
 var file_orchestrator_v1_bitcoin_conf_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_orchestrator_v1_bitcoin_conf_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_orchestrator_v1_bitcoin_conf_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_orchestrator_v1_bitcoin_conf_proto_goTypes = []any{
 	(WalletBackend)(0),                      // 0: orchestrator.v1.WalletBackend
 	(*GetBitcoinConfigRequest)(nil),         // 1: orchestrator.v1.GetBitcoinConfigRequest
@@ -1333,18 +1169,16 @@ var file_orchestrator_v1_bitcoin_conf_proto_goTypes = []any{
 	(*ListNetworksResponse)(nil),            // 5: orchestrator.v1.ListNetworksResponse
 	(*WatchBitcoinConfigRequest)(nil),       // 6: orchestrator.v1.WatchBitcoinConfigRequest
 	(*WatchBitcoinConfigResponse)(nil),      // 7: orchestrator.v1.WatchBitcoinConfigResponse
-	(*PlanECashSwitchRequest)(nil),          // 8: orchestrator.v1.PlanECashSwitchRequest
-	(*PlanECashSwitchResponse)(nil),         // 9: orchestrator.v1.PlanECashSwitchResponse
-	(*TakeNewNetworksRequest)(nil),          // 10: orchestrator.v1.TakeNewNetworksRequest
-	(*TakeNewNetworksResponse)(nil),         // 11: orchestrator.v1.TakeNewNetworksResponse
-	(*PrepareNetworkChangeRequest)(nil),     // 12: orchestrator.v1.PrepareNetworkChangeRequest
-	(*NetworkChangePlan)(nil),               // 13: orchestrator.v1.NetworkChangePlan
-	(*SetBitcoinConfigNetworkRequest)(nil),  // 14: orchestrator.v1.SetBitcoinConfigNetworkRequest
-	(*SetBitcoinConfigNetworkResponse)(nil), // 15: orchestrator.v1.SetBitcoinConfigNetworkResponse
-	(*SetBitcoinConfigDataDirRequest)(nil),  // 16: orchestrator.v1.SetBitcoinConfigDataDirRequest
-	(*SetBitcoinConfigDataDirResponse)(nil), // 17: orchestrator.v1.SetBitcoinConfigDataDirResponse
-	(*WriteBitcoinConfigRequest)(nil),       // 18: orchestrator.v1.WriteBitcoinConfigRequest
-	(*WriteBitcoinConfigResponse)(nil),      // 19: orchestrator.v1.WriteBitcoinConfigResponse
+	(*TakeNewNetworksRequest)(nil),          // 8: orchestrator.v1.TakeNewNetworksRequest
+	(*TakeNewNetworksResponse)(nil),         // 9: orchestrator.v1.TakeNewNetworksResponse
+	(*PrepareNetworkChangeRequest)(nil),     // 10: orchestrator.v1.PrepareNetworkChangeRequest
+	(*NetworkChangePlan)(nil),               // 11: orchestrator.v1.NetworkChangePlan
+	(*SetBitcoinConfigNetworkRequest)(nil),  // 12: orchestrator.v1.SetBitcoinConfigNetworkRequest
+	(*SetBitcoinConfigNetworkResponse)(nil), // 13: orchestrator.v1.SetBitcoinConfigNetworkResponse
+	(*SetBitcoinConfigDataDirRequest)(nil),  // 14: orchestrator.v1.SetBitcoinConfigDataDirRequest
+	(*SetBitcoinConfigDataDirResponse)(nil), // 15: orchestrator.v1.SetBitcoinConfigDataDirResponse
+	(*WriteBitcoinConfigRequest)(nil),       // 16: orchestrator.v1.WriteBitcoinConfigRequest
+	(*WriteBitcoinConfigResponse)(nil),      // 17: orchestrator.v1.WriteBitcoinConfigResponse
 }
 var file_orchestrator_v1_bitcoin_conf_proto_depIdxs = []int32{
 	4,  // 0: orchestrator.v1.ListNetworksResponse.networks:type_name -> orchestrator.v1.NetworkOption
@@ -1353,27 +1187,25 @@ var file_orchestrator_v1_bitcoin_conf_proto_depIdxs = []int32{
 	4,  // 3: orchestrator.v1.TakeNewNetworksResponse.networks:type_name -> orchestrator.v1.NetworkOption
 	0,  // 4: orchestrator.v1.PrepareNetworkChangeRequest.wallet_backend:type_name -> orchestrator.v1.WalletBackend
 	0,  // 5: orchestrator.v1.NetworkChangePlan.wallet_backend:type_name -> orchestrator.v1.WalletBackend
-	13, // 6: orchestrator.v1.SetBitcoinConfigNetworkResponse.applied:type_name -> orchestrator.v1.NetworkChangePlan
+	11, // 6: orchestrator.v1.SetBitcoinConfigNetworkResponse.applied:type_name -> orchestrator.v1.NetworkChangePlan
 	1,  // 7: orchestrator.v1.BitcoinConfService.GetBitcoinConfig:input_type -> orchestrator.v1.GetBitcoinConfigRequest
 	6,  // 8: orchestrator.v1.BitcoinConfService.WatchBitcoinConfig:input_type -> orchestrator.v1.WatchBitcoinConfigRequest
-	12, // 9: orchestrator.v1.BitcoinConfService.PrepareNetworkChange:input_type -> orchestrator.v1.PrepareNetworkChangeRequest
+	10, // 9: orchestrator.v1.BitcoinConfService.PrepareNetworkChange:input_type -> orchestrator.v1.PrepareNetworkChangeRequest
 	3,  // 10: orchestrator.v1.BitcoinConfService.ListNetworks:input_type -> orchestrator.v1.ListNetworksRequest
-	10, // 11: orchestrator.v1.BitcoinConfService.TakeNewNetworks:input_type -> orchestrator.v1.TakeNewNetworksRequest
-	8,  // 12: orchestrator.v1.BitcoinConfService.PlanECashSwitch:input_type -> orchestrator.v1.PlanECashSwitchRequest
-	14, // 13: orchestrator.v1.BitcoinConfService.SetBitcoinConfigNetwork:input_type -> orchestrator.v1.SetBitcoinConfigNetworkRequest
-	16, // 14: orchestrator.v1.BitcoinConfService.SetBitcoinConfigDataDir:input_type -> orchestrator.v1.SetBitcoinConfigDataDirRequest
-	18, // 15: orchestrator.v1.BitcoinConfService.WriteBitcoinConfig:input_type -> orchestrator.v1.WriteBitcoinConfigRequest
-	2,  // 16: orchestrator.v1.BitcoinConfService.GetBitcoinConfig:output_type -> orchestrator.v1.GetBitcoinConfigResponse
-	7,  // 17: orchestrator.v1.BitcoinConfService.WatchBitcoinConfig:output_type -> orchestrator.v1.WatchBitcoinConfigResponse
-	13, // 18: orchestrator.v1.BitcoinConfService.PrepareNetworkChange:output_type -> orchestrator.v1.NetworkChangePlan
-	5,  // 19: orchestrator.v1.BitcoinConfService.ListNetworks:output_type -> orchestrator.v1.ListNetworksResponse
-	11, // 20: orchestrator.v1.BitcoinConfService.TakeNewNetworks:output_type -> orchestrator.v1.TakeNewNetworksResponse
-	9,  // 21: orchestrator.v1.BitcoinConfService.PlanECashSwitch:output_type -> orchestrator.v1.PlanECashSwitchResponse
-	15, // 22: orchestrator.v1.BitcoinConfService.SetBitcoinConfigNetwork:output_type -> orchestrator.v1.SetBitcoinConfigNetworkResponse
-	17, // 23: orchestrator.v1.BitcoinConfService.SetBitcoinConfigDataDir:output_type -> orchestrator.v1.SetBitcoinConfigDataDirResponse
-	19, // 24: orchestrator.v1.BitcoinConfService.WriteBitcoinConfig:output_type -> orchestrator.v1.WriteBitcoinConfigResponse
-	16, // [16:25] is the sub-list for method output_type
-	7,  // [7:16] is the sub-list for method input_type
+	8,  // 11: orchestrator.v1.BitcoinConfService.TakeNewNetworks:input_type -> orchestrator.v1.TakeNewNetworksRequest
+	12, // 12: orchestrator.v1.BitcoinConfService.SetBitcoinConfigNetwork:input_type -> orchestrator.v1.SetBitcoinConfigNetworkRequest
+	14, // 13: orchestrator.v1.BitcoinConfService.SetBitcoinConfigDataDir:input_type -> orchestrator.v1.SetBitcoinConfigDataDirRequest
+	16, // 14: orchestrator.v1.BitcoinConfService.WriteBitcoinConfig:input_type -> orchestrator.v1.WriteBitcoinConfigRequest
+	2,  // 15: orchestrator.v1.BitcoinConfService.GetBitcoinConfig:output_type -> orchestrator.v1.GetBitcoinConfigResponse
+	7,  // 16: orchestrator.v1.BitcoinConfService.WatchBitcoinConfig:output_type -> orchestrator.v1.WatchBitcoinConfigResponse
+	11, // 17: orchestrator.v1.BitcoinConfService.PrepareNetworkChange:output_type -> orchestrator.v1.NetworkChangePlan
+	5,  // 18: orchestrator.v1.BitcoinConfService.ListNetworks:output_type -> orchestrator.v1.ListNetworksResponse
+	9,  // 19: orchestrator.v1.BitcoinConfService.TakeNewNetworks:output_type -> orchestrator.v1.TakeNewNetworksResponse
+	13, // 20: orchestrator.v1.BitcoinConfService.SetBitcoinConfigNetwork:output_type -> orchestrator.v1.SetBitcoinConfigNetworkResponse
+	15, // 21: orchestrator.v1.BitcoinConfService.SetBitcoinConfigDataDir:output_type -> orchestrator.v1.SetBitcoinConfigDataDirResponse
+	17, // 22: orchestrator.v1.BitcoinConfService.WriteBitcoinConfig:output_type -> orchestrator.v1.WriteBitcoinConfigResponse
+	15, // [15:23] is the sub-list for method output_type
+	7,  // [7:15] is the sub-list for method input_type
 	7,  // [7:7] is the sub-list for extension type_name
 	7,  // [7:7] is the sub-list for extension extendee
 	0,  // [0:7] is the sub-list for field type_name
@@ -1390,7 +1222,7 @@ func file_orchestrator_v1_bitcoin_conf_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orchestrator_v1_bitcoin_conf_proto_rawDesc), len(file_orchestrator_v1_bitcoin_conf_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   19,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

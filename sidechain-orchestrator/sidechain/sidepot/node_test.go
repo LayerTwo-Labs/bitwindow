@@ -73,7 +73,7 @@ func TestNoBlockSourceStopsTheStart(t *testing.T) {
 }
 
 func TestOtherNetworksAreRefused(t *testing.T) {
-	for _, network := range []string{"", "signet", "regtest", "betanet"} {
+	for _, network := range []string{"", "signet", "regtest", "testnet"} {
 		node := NewNode(sidechain.NewJSONRPCProxy("127.0.0.1", 6088), network)
 		_, err := node.Args(context.Background(), fakeHost{esplora: "https://esplora.example"})
 		require.ErrorContains(t, err, "eCash mainnet only", network)

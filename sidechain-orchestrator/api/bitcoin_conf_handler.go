@@ -82,7 +82,6 @@ func (h *BitcoinConfHandler) GetBitcoinConfig(ctx context.Context, req *pb.GetBi
 		RpcPassword:               rpcPassword,
 		DefaultDatadir:            defaultDatadir,
 		EcashDatadir:              ecashDatadir,
-		EcashNetworkId:            config.ECashNetworkID(),
 		EcashEsploraUrl:           config.EsploraURLForNetwork(config.NetworkECash),
 		EcashExplorerHost:         config.ECashExplorerHost(),
 		EsploraUrl:                config.EsploraURLForNetwork(network),
@@ -126,22 +125,6 @@ func (h *BitcoinConfHandler) TakeNewNetworks(ctx context.Context, req *pb.TakeNe
 	return &pb.TakeNewNetworksResponse{Networks: networkOptionsToProto(h.orch.TakeNewNetworks())}, nil
 }
 
-func (h *BitcoinConfHandler) PlanECashSwitch(ctx context.Context, req *pb.PlanECashSwitchRequest) (*pb.PlanECashSwitchResponse, error) {
-	plan, err := h.orch.PlanECashSwitch(strings.TrimSpace(req.NetworkId))
-	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
-	}
-	return &pb.PlanECashSwitchResponse{
-		FromId:        plan.FromID,
-		ToId:          plan.ToID,
-		RewindHeight:  plan.RewindHeight,
-		NeedsRollback: plan.NeedsRollback,
-		Blocked:       plan.Blocked,
-		HasChainData:  plan.HasChainData,
-		ChainId:       plan.ChainID,
-	}, nil
-}
-
 func (h *BitcoinConfHandler) SetBitcoinConfigNetwork(ctx context.Context, req *pb.SetBitcoinConfigNetworkRequest) (*pb.SetBitcoinConfigNetworkResponse, error) {
 	if h.conf == nil {
 		return nil, connect.Errorf(connect.CodeFailedPrecondition, "bitcoin config manager not initialized")
@@ -162,9 +145,7 @@ func (h *BitcoinConfHandler) SetBitcoinConfigNetwork(ctx context.Context, req *p
 		if err := validateDirWritable(dataDir); err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("directory not writable: %w", err).Error())
 		}
-		if err := h.orch.EditBitcoinConfig(func() error {
-			return h.conf.UpdateDataDir(dataDir, network)
-		}); err != nil {
+		if err := h.conf.UpdateDataDir(dataDir, network); err != nil {
 			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("update datadir: %w", err).Error())
 		}
 	}
@@ -179,42 +160,6 @@ func (h *BitcoinConfHandler) SetBitcoinConfigNetwork(ctx context.Context, req *p
 		return nil, requirementsUnmet(plan)
 	}
 
-	// The picker sends a catalog id, and the eCash rows all share one slot, so
-	// the id is the only thing that says which fork to boot. This runs only
-	// once every requirement passes: the pick clears the retired chain, and a
-	// request the RPC goes on to refuse must leave that chain alone.
-	previousECashID := ""
-	if network == config.NetworkECash {
-		onECash := config.NetworkFromString(h.orch.CurrentNetwork()) == config.NetworkECash
-		ecashPlan, planErr := h.orch.PlanECashSwitch(selection)
-		// A move between two eCash networks changes no slot, so the swap below
-		// would see no work. Only that case runs the rewind, and only from a
-		// live chain; from another network the pick alone is the change.
-		if onECash && planErr == nil && ecashPlan.FromID != "" && ecashPlan.FromID != ecashPlan.ToID {
-			if err := h.orch.ApplyECashSwitch(ctx, selection); err != nil {
-				return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("switch ecash network: %w", err).Error())
-			}
-			return &pb.SetBitcoinConfigNetworkResponse{
-				Applied: networkChangePlanToProto(h.orch.PlanNetworkChange(orchestrator.NetworkChangeRequest{})),
-			}, nil
-		}
-		if err := h.orch.SelectECashNetwork(selection); err != nil {
-			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("select ecash network: %w", err).Error())
-		}
-		// The swap below writes the conf and starts the binaries, and both read
-		// the id from memory. A pick that only reached the settings file would
-		// boot the network the user just left.
-		if planErr == nil {
-			if err := h.orch.AdoptECashID(ecashPlan.ToID); err != nil {
-				return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("select ecash network: %w", err).Error())
-			}
-			previousECashID = ecashPlan.FromID
-		}
-		// Before the swap, not after: the swap starts the L1 boot on a
-		// goroutine that reads the enforcer conf at once.
-		h.orch.RetargetECashEnforcerConf(previousECashID)
-	}
-
 	if err := h.orch.SwapNetwork(ctx, network); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("swap network: %w", err).Error())
 	}
@@ -227,16 +172,11 @@ func (h *BitcoinConfHandler) WriteBitcoinConfig(ctx context.Context, req *pb.Wri
 		return nil, connect.Errorf(connect.CodeFailedPrecondition, "bitcoin config manager not initialized")
 	}
 
-	if err := h.orch.EditBitcoinConfig(func() error {
-		if err := h.conf.WriteConfig(req.ConfigContent); err != nil {
-			return fmt.Errorf("write config: %w", err)
-		}
-		if err := h.conf.LoadConfig(false); err != nil {
-			return fmt.Errorf("reload config: %w", err)
-		}
-		return nil
-	}); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	if err := h.conf.WriteConfig(req.ConfigContent); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("write config: %w", err).Error()).WithCause(err)
+	}
+	if err := h.conf.LoadConfig(false); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("reload config: %w", err).Error()).WithCause(err)
 	}
 
 	return &pb.WriteBitcoinConfigResponse{}, nil
@@ -265,9 +205,7 @@ func (h *BitcoinConfHandler) SetBitcoinConfigDataDir(ctx context.Context, req *p
 		}
 	}
 
-	if err := h.orch.EditBitcoinConfig(func() error {
-		return h.conf.UpdateDataDir(dataDir, forNetwork)
-	}); err != nil {
+	if err := h.conf.UpdateDataDir(dataDir, forNetwork); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("update datadir: %w", err).Error())
 	}
 

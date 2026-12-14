@@ -178,3 +178,18 @@ func TestCoreReceiveSkipsImmatureCoinbaseAddress(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEqual(t, first.Address, next.Address)
 }
+
+func requireCoreWallet(t *testing.T, ctx context.Context, client interface {
+	ListWallets(context.Context, *pb.ListWalletsRequest) (*pb.ListWalletsResponse, error)
+}, walletID string) {
+	t.Helper()
+	wallets, err := client.ListWallets(ctx, &pb.ListWalletsRequest{})
+	require.NoError(t, err)
+	for _, w := range wallets.Wallets {
+		if w.Id == walletID {
+			require.Equal(t, pb.WalletType_WALLET_TYPE_BITCOIN_CORE, w.WalletType)
+			return
+		}
+	}
+	t.Fatalf("wallet %s is absent", walletID)
+}

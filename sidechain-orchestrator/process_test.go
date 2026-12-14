@@ -36,13 +36,14 @@ func TestProcessManagerRejectsCancellationDuringStartCheck(t *testing.T) {
 	symlinkSystemBinary(t, o.DataDir, "sleep")
 	stopOnCleanup(t, pm, "enforcer")
 
-	o.migrationMu.Lock()
-	release := sync.OnceFunc(o.migrationMu.Unlock)
+	hold := make(chan struct{})
+	release := sync.OnceFunc(func() { close(hold) })
 	defer release()
 	entered := make(chan struct{})
 	beforeStart := pm.BeforeStart
 	pm.BeforeStart = func(ctx context.Context, cfg BinaryConfig) error {
 		close(entered)
+		<-hold
 		return beforeStart(ctx, cfg)
 	}
 	ctx, cancel := context.WithCancel(t.Context())

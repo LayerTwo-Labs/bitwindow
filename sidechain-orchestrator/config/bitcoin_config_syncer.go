@@ -54,7 +54,7 @@ func isForknetConfig(config *BitcoinConfig) bool {
 	default:
 		return false
 	}
-	if IsECashUAComment(config.GetEffectiveSetting("uacomment", "main")) {
+	if IsECashConfig(config) {
 		return false
 	}
 	return config.GetEffectiveSetting("drivechain", "main") == "1"
@@ -437,11 +437,11 @@ func (m *BitcoinConfManager) saveConfig() error {
 
 // GetCurrentConfigContent returns the current configuration content as string.
 // Dart: getCurrentConfigContent (L747)
-func (m *BitcoinConfManager) GetCurrentConfigContent() string {
+func (m *BitcoinConfManager) GetCurrentConfigContent() (string, error) {
 	if m.Config == nil {
 		return m.GetDefaultConfig()
 	}
-	return m.Config.Serialize()
+	return m.Config.Serialize(), nil
 }
 
 // WriteConfig writes raw configuration content to the appropriate file.
@@ -626,21 +626,22 @@ func (m *BitcoinConfManager) RefreshMainSectionDefaults() error {
 	if m.Config == nil || m.HasPrivateConf {
 		return nil
 	}
-	m.applyMainSectionDefaults(m.Network)
+	if err := m.applyMainSectionDefaults(m.Network); err != nil {
+		return err
+	}
 	return m.SaveConfig()
 }
 
 // applyMainSectionDefaults ensures master's [main] section matches what the
-// active network expects. eCash wants drivechain=1 + the alternate ports;
-// real mainnet/the default group want those keys absent. signet/test/regtest
-// don't read [main], so this is a no-op for them.
-func (m *BitcoinConfManager) applyMainSectionDefaults(n Network) {
+// active network expects. eCash wants its ports and peer; real mainnet wants
+// those keys absent. signet/test/regtest don't read [main].
+func (m *BitcoinConfManager) applyMainSectionDefaults(n Network) error {
 	if m.Config == nil {
-		return
+		return nil
 	}
 	// Keys that identify a specific chain=main network (eCash vs real
 	// mainnet). Strip them first so a swap never leaves a sibling's port or
-	// peer behind — only eCash sets addnode/uacomment.
+	// peer behind. Only eCash sets port and addnode.
 	mainVariantKeys := []string{
 		"port", "rpcport", "rpcbind", "rpcallowip", "addnode", "uacomment",
 		"assumevalid", "minimumchainwork", "listenonion", "drivechain", "fallbackfee",
@@ -649,28 +650,17 @@ func (m *BitcoinConfManager) applyMainSectionDefaults(n Network) {
 		m.Config.RemoveSetting(k, "main")
 	}
 
-	var defaults []struct{ k, v string }
-	switch n {
-	case NetworkECash:
-		defaults = []struct{ k, v string }{
-			{"port", "8301"},
-			{"rpcport", "18302"},
-			{"addnode", m.ECashPeer()},
-			{"uacomment", ECashUAComment(m.ResolvedECashID())},
-			{"assumevalid", "0000000000000000000000000000000000000000000000000000000000000000"},
-			{"minimumchainwork", "0x00"},
-			{"listenonion", "0"},
-			{"drivechain", "1"},
-			{"fallbackfee", "0.00021"},
-		}
+	if n != NetworkECash {
+		return nil
 	}
-	for _, kv := range defaults {
-		// An unpublished peer must not become `addnode=`, which bitcoind rejects.
-		if kv.v == "" {
-			continue
-		}
-		m.Config.SetSetting(kv.k, kv.v, "main")
+	settings, err := eCashMainSettings()
+	if err != nil {
+		return err
 	}
+	for _, s := range settings {
+		m.Config.SetSetting(s.k, s.v, "main")
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------

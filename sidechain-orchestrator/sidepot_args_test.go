@@ -19,16 +19,11 @@ func sidepotOrchestrator(t *testing.T, mode NodeMode) *Orchestrator {
 	server := remoteValidatorServer(t, 42, nil)
 	o := remoteTestOrchestrator(t, server.URL)
 	previous := config.ECashEndpoints()
-	previousID := config.ECashNetworkID()
 	entry, ok := netcatalog.Embedded().ByID("ecash")
 	require.True(t, ok)
 	entry.Services.Enforcer = netcatalog.Endpoints{{URL: server.URL}}
 	config.SetECashEndpoints(entry)
-	config.SetECashNetworkID(entry.ID)
-	t.Cleanup(func() {
-		config.SetECashEndpoints(previous)
-		config.SetECashNetworkID(previousID)
-	})
+	t.Cleanup(func() { config.SetECashEndpoints(previous) })
 	o.setNetwork("ecash")
 	o.BitcoinConf.Network = config.NetworkECash
 	require.NoError(t, WriteNodeMode(o.BitwindowDir, mode))

@@ -7,9 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 	"github.com/samber/lo"
 )
@@ -29,14 +31,18 @@ const walletSwapExitTimeout = 30 * time.Second
 // the one it starts with.
 const seedRefusal = "seed has already been set"
 
-// walletParkKey scopes a parked wallet.mdb to its wallet and, on eCash, to its
-// network, because every eCash network shares one datadir.
+// walletParkKey scopes a parked wallet.mdb to its wallet and, on eCash, to the
+// eCash network, because eCash and mainnet share one datadir layout.
 func walletParkKey(walletID, ecashID string) string {
 	if ecashID == "" {
 		return "wallet-" + walletID
 	}
 	return "wallet-" + walletID + "-ecash-" + ecashID
 }
+
+// walletAlignMu serializes the moves, because two starts of one stopped
+// sidechain both run before either registers a process.
+var walletAlignMu sync.Mutex
 
 func (o *Orchestrator) waitForWallet(ctx context.Context) error {
 	if o.WalletSvc == nil || o.WalletSvc.State() == wallet.StateUnlocked {
@@ -83,9 +89,6 @@ func (o *Orchestrator) alignSidechainState(cfg BinaryConfig) (string, error) {
 	if err := o.parkRefusedWallet(cfg); err != nil {
 		return "", err
 	}
-	if err := o.alignECashSidechainState(cfg); err != nil {
-		return "", err
-	}
 	dir, ecashID, ok := o.sidechainWalletDir(cfg)
 	// A running daemon holds its database open.
 	if !ok || o.process.IsRunning(cfg.Name) {
@@ -95,8 +98,8 @@ func (o *Orchestrator) alignSidechainState(cfg BinaryConfig) (string, error) {
 	if walletID == "" {
 		return "", nil
 	}
-	ecashAlignMu.Lock()
-	defer ecashAlignMu.Unlock()
+	walletAlignMu.Lock()
+	defer walletAlignMu.Unlock()
 	if err := alignWalletState(dir, ecashID, walletID, o.WalletSvc.StarterWalletID()); err != nil {
 		return "", err
 	}
@@ -115,9 +118,7 @@ func (o *Orchestrator) sidechainWalletDir(cfg BinaryConfig) (dir, ecashID string
 	}
 	network := config.Network(o.CurrentNetwork())
 	if network == config.NetworkECash {
-		o.mu.RLock()
-		ecashID = o.ecashID
-		o.mu.RUnlock()
+		ecashID = netcatalog.ECashID
 	}
 	bitcoinOverride := ""
 	if o.BitcoinConf != nil {
@@ -223,10 +224,7 @@ func pathExists(path string) (bool, error) {
 	}
 }
 
-func (o *Orchestrator) beforeStart(ctx context.Context, cfg BinaryConfig) error {
-	if err := o.checkECashMigrationStart(ctx, cfg); err != nil {
-		return err
-	}
+func (o *Orchestrator) beforeStart(_ context.Context, cfg BinaryConfig) error {
 	return o.parkRefusedWallet(cfg)
 }
 
@@ -245,25 +243,15 @@ func (o *Orchestrator) parkRefusedWallet(cfg BinaryConfig) error {
 	if handled, _ := o.refusedRuns.Load(cfg.Name); handled == last {
 		return nil
 	}
-	// Before a network swap the file is still the one of the network it names.
-	if ecashID != "" {
-		raw, err := os.ReadFile(filepath.Join(dir, ecashStampFile))
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("read the network stamp of %s: %w", dir, err)
-		}
-		if stamped := strings.TrimSpace(string(raw)); stamped != "" {
-			ecashID = stamped
-		}
-	}
 	live := filepath.Join(dir, sidechainWalletFile)
 	exists, err := pathExists(live)
 	if err != nil {
 		return fmt.Errorf("read %s before parking it: %w", live, err)
 	}
 	if exists {
-		ecashAlignMu.Lock()
+		walletAlignMu.Lock()
 		err := parkWallet(live, walletParkKey(externalWalletID, ecashID))
-		ecashAlignMu.Unlock()
+		walletAlignMu.Unlock()
 		if err != nil {
 			return err
 		}

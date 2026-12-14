@@ -158,7 +158,7 @@ func TestRootDataDirPrefersTheConfiguredDatadir(t *testing.T) {
 
 // The default conf must ship no credentials, so Core generates a cookie.
 func TestDefaultConfigHasNoStaticCredentials(t *testing.T) {
-	conf := (&BitcoinConfManager{Network: NetworkSignet}).GetDefaultConfig()
+	conf := mustDefaultConfig(t, &BitcoinConfManager{Network: NetworkSignet})
 	assert.NotContains(t, conf, "rpcuser=")
 	assert.NotContains(t, conf, "rpcpassword=")
 }

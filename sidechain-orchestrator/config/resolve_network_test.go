@@ -20,10 +20,9 @@ func TestResolveNetworkReadsTheConf(t *testing.T) {
 	dir := t.TempDir()
 	writeConf(t, dir, "bitwindow-bitcoin.conf", "signet=1\n[signet]\nrpcuser=user\n")
 
-	network, ecashID, err := ResolveNetwork(dir)
+	network, err := ResolveNetwork(dir)
 	require.NoError(t, err)
 	assert.Equal(t, NetworkSignet, network)
-	assert.Empty(t, ecashID)
 }
 
 func TestResolveNetworkReadsEachNetwork(t *testing.T) {
@@ -41,7 +40,7 @@ func TestResolveNetworkReadsEachNetwork(t *testing.T) {
 		dir := t.TempDir()
 		writeConf(t, dir, "bitwindow-bitcoin.conf", tt.conf)
 
-		network, _, err := ResolveNetwork(dir)
+		network, err := ResolveNetwork(dir)
 		require.NoErrorf(t, err, "conf %q", tt.conf)
 		assert.Equalf(t, tt.want, network, "conf %q", tt.conf)
 	}
@@ -50,7 +49,7 @@ func TestResolveNetworkReadsEachNetwork(t *testing.T) {
 // Without a conf there is nothing to align to, and guessing a network would
 // open the wrong datadir.
 func TestResolveNetworkFailsWithoutAConf(t *testing.T) {
-	_, _, err := ResolveNetwork(t.TempDir())
+	_, err := ResolveNetwork(t.TempDir())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "bitwindow-bitcoin.conf")
 }
@@ -65,7 +64,7 @@ func TestResolveNetworkDoesNotWrite(t *testing.T) {
 	entriesBefore, err := os.ReadDir(dir)
 	require.NoError(t, err)
 
-	_, _, err = ResolveNetwork(dir)
+	_, err = ResolveNetwork(dir)
 	require.NoError(t, err)
 
 	after, err := os.ReadFile(filepath.Join(dir, "bitwindow-bitcoin.conf"))
@@ -77,60 +76,26 @@ func TestResolveNetworkDoesNotWrite(t *testing.T) {
 	assert.Len(t, entriesAfter, len(entriesBefore), "a file was created")
 }
 
-// eCash and mainnet are both chain=main to Core; only the uacomment sentinel
+// eCash and mainnet are both chain=main to Core; only the eCash uacomment
 // tells them apart. Same NetworkFromConfig the orchestrator uses.
-func TestResolveNetworkReadsTheECashSentinel(t *testing.T) {
+func TestResolveNetworkReadsTheECashUAComment(t *testing.T) {
 	for _, tt := range []struct {
 		name string
 		conf string
 		want Network
 	}{
-		{
-			name: "ecash",
-			conf: "chain=main\n[main]\ndrivechain=1\nuacomment=ecash-betanet\n",
-			want: NetworkECash,
-		},
-		{
-			name: "later eCash network still eCash",
-			conf: "chain=main\n[main]\ndrivechain=1\nuacomment=ecash-betanet\n",
-			want: NetworkECash,
-		},
-		{
-			name: "no sentinel is plain mainnet",
-			conf: "chain=main\n[main]\ndrivechain=1\nuacomment=BitWindow-0.2\n",
-			want: NetworkMainnet,
-		},
+		{"ecash", "chain=main\n[main]\nport=8533\nrpcport=18302\nuacomment=ecash\n", NetworkECash},
+		{"another rpcport stays eCash", "chain=main\n[main]\nrpcport=19999\nuacomment=ecash\n", NetworkECash},
+		{"the eCash rpcport alone is mainnet", "chain=main\n[main]\nrpcport=18302\n", NetworkMainnet},
+		{"no uacomment is mainnet", "chain=main\n", NetworkMainnet},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
 			writeConf(t, dir, "bitwindow-bitcoin.conf", tt.conf)
 
-			network, _, err := ResolveNetwork(dir)
+			network, err := ResolveNetwork(dir)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, network)
-		})
-	}
-}
-
-// bitwindowd takes the eCash id from the conf too, so it never waits on the
-// orchestrator to learn which eCash network it serves.
-func TestResolveNetworkReadsTheECashID(t *testing.T) {
-	for _, tt := range []struct {
-		name string
-		conf string
-		want string
-	}{
-		{"betanet", "chain=main\n[main]\ndrivechain=1\nuacomment=ecash-betanet\n", "betanet"},
-		{"mainnet carries none", "chain=main\n[main]\ndrivechain=1\nuacomment=BitWindow-0.2\n", ""},
-		{"signet carries none", "signet=1\n", ""},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			dir := t.TempDir()
-			writeConf(t, dir, "bitwindow-bitcoin.conf", tt.conf)
-
-			_, ecashID, err := ResolveNetwork(dir)
-			require.NoError(t, err)
-			assert.Equal(t, tt.want, ecashID)
 		})
 	}
 }

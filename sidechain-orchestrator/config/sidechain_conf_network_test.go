@@ -23,42 +23,8 @@ func sidechainConfFor(t *testing.T, name string, network Network, settings map[s
 	}
 }
 
-// A Bitcoin mainnet box gets no flag rather than a name that makes clap exit.
-func TestCusfNetworkName(t *testing.T) {
-	for network, want := range map[Network]string{
-		NetworkRegtest: "regtest",
-		NetworkECash:   "betanet",
-		NetworkSignet:  "signet",
-		NetworkMainnet: "",
-		NetworkTestnet: "",
-	} {
-		if got := CusfNetworkName(network, "betanet"); got != want {
-			t.Errorf("CusfNetworkName(%q) = %q, want %q", network, got, want)
-		}
-	}
-}
-
-// eCash carries a generation. drynet4 runs its own thunder build with its own
-// magic, and the daemon's enum has no name for it, so it takes no flag.
-func TestCusfNetworkNameWithholdsAnUnknownECashGeneration(t *testing.T) {
-	for _, id := range []string{"drynet4", "drynet3", "ecash-mainnet", "mainnet", ""} {
-		if got := CusfNetworkName(NetworkECash, id); got != "" {
-			t.Errorf("CusfNetworkName(ecash, %q) = %q, want no name", id, got)
-		}
-	}
-	if got := CusfNetworkName(NetworkECash, "betanet"); got != "betanet" {
-		t.Errorf("CusfNetworkName(ecash, betanet) = %q, want betanet", got)
-	}
-}
-
-func TestCusfNetworkNameGivesECashMainnetItsName(t *testing.T) {
-	if got := CusfNetworkName(NetworkECash, "ecash"); got != "mainnet" {
-		t.Errorf("CusfNetworkName(ecash, ecash) = %q, want mainnet", got)
-	}
-}
-
 // An eCash box runs the +20000 port group, and the flag carries the daemon's
-// own name for the generation.
+// own name for eCash.
 func TestGetCliArgsGivesThunderTheDaemonNetworkName(t *testing.T) {
 	m := sidechainConfFor(t, "thunder", NetworkECash, map[string]string{
 		"net-addr": "0.0.0.0:24009",
@@ -66,10 +32,8 @@ func TestGetCliArgsGivesThunderTheDaemonNetworkName(t *testing.T) {
 
 	args := m.GetCliArgs()
 
-	// The embedded catalog picks the generation, so read the name it gives.
-	want := CusfNetworkName(NetworkECash, ECashNetworkID())
-	if want != "" && !slices.Contains(args, "--network="+want) {
-		t.Errorf("args = %v, want --network=%s", args, want)
+	if !slices.Contains(args, "--network=mainnet") {
+		t.Errorf("args = %v, want --network=mainnet", args)
 	}
 	if !slices.Contains(args, "--net-addr=0.0.0.0:24009") {
 		t.Errorf("args = %v, want the conf net-addr", args)
@@ -406,7 +370,7 @@ func TestGetCliArgsDropsTheOldTruthcoinFlags(t *testing.T) {
 	}
 }
 
-// A full node starts zSide from its conf, and zSide 0.18 defaults to betanet.
+// A full node starts zSide from its conf, and zSide 0.18 defaults to another network.
 func TestGetCliArgsGivesZSideTheNetwork(t *testing.T) {
 	m := sidechainConfFor(t, "zside", NetworkSignet, map[string]string{
 		"net-addr":           "0.0.0.0:34098",

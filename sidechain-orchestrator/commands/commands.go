@@ -23,7 +23,6 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 	orchestrator "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
-	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1"
 	rpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1/orchestratorv1connect"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/instance"
@@ -91,7 +90,6 @@ func Commands() []*cli.Command {
 		walletCommand,
 		bmmCommand,
 		resetCommand,
-		ecashCommand,
 		m1Command,
 		miningCommand,
 	}
@@ -848,7 +846,7 @@ var whichCommand = &cli.Command{
 
 // activeNetwork returns the network the install records, else the --network flag.
 func activeNetwork(cctx *cli.Context) string {
-	if n, _, err := config.ResolveNetwork(cctx.String("bitwindow-dir")); err == nil {
+	if n, err := config.ResolveNetwork(cctx.String("bitwindow-dir")); err == nil {
 		return string(n)
 	}
 	return cctx.String("network")
@@ -870,31 +868,7 @@ func binaryPathFor(cctx *cli.Context, dataDir, name string) string {
 		orchestrator.LoadConfigFile(orchestrator.ConfigFilePath(bitwindowDir), zerolog.Nop()),
 		name,
 		network,
-		servedECashNetwork(cctx, bitwindowDir),
 	)
-}
-
-// servedECashNetwork returns the eCash network the daemon runs. Do not read the
-// published document instead: it names the newest network, and a path from that
-// document names a build no process runs — `wipe` then deletes that one while
-// the live build stays.
-func servedECashNetwork(cctx *cli.Context, bitwindowDir string) string {
-	// A path lookup must not wait forever on an address that never answers.
-	ctx, cancel := context.WithTimeout(cctx.Context, 2*time.Second)
-	defer cancel()
-
-	resp, err := newClient(cctx).GetPendingNetworkGeneration(
-		ctx, &pb.GetPendingNetworkGenerationRequest{},
-	)
-	if err == nil {
-		return resp.CurrentNetworkId
-	}
-	// No daemon answers. The next start serves the network this install records,
-	// and only then the one compiled into the binary.
-	if s, err := orchestrator.LoadSettings(bitwindowDir); err == nil && s.ECashChainID != "" {
-		return s.ECashChainID
-	}
-	return netcatalog.EmbeddedECashID()
 }
 
 func extractVersion(s string) string {

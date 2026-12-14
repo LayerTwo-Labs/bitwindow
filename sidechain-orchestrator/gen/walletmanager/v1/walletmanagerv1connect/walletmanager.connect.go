@@ -175,9 +175,6 @@ const (
 	// WalletManagerServiceDeriveAddressesProcedure is the procedure name of the WalletManagerService's
 	// DeriveAddresses RPC.
 	WalletManagerServiceDeriveAddressesProcedure = "/walletmanager.v1.WalletManagerService/DeriveAddresses"
-	// WalletManagerServiceListEcxBurnsProcedure is the procedure name of the WalletManagerService's
-	// ListEcxBurns RPC.
-	WalletManagerServiceListEcxBurnsProcedure = "/walletmanager.v1.WalletManagerService/ListEcxBurns"
 	// WalletManagerServiceCreatePsbtProcedure is the procedure name of the WalletManagerService's
 	// CreatePsbt RPC.
 	WalletManagerServiceCreatePsbtProcedure = "/walletmanager.v1.WalletManagerService/CreatePsbt"
@@ -630,13 +627,6 @@ var (
 			Procedure:  WalletManagerServiceDeriveAddressesProcedure,
 		}
 	})
-	walletManagerServiceListEcxBurnsSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("ListEcxBurns"),
-			Procedure:  WalletManagerServiceListEcxBurnsProcedure,
-		}
-	})
 	walletManagerServiceCreatePsbtSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -961,8 +951,6 @@ type WalletManagerServiceClient interface {
 	// the wallet's own inputs of it back to the wallet.
 	CancelTransaction(context.Context, *v1.CancelTransactionRequest) (*v1.CancelTransactionResponse, error)
 	DeriveAddresses(context.Context, *v1.DeriveAddressesRequest) (*v1.DeriveAddressesResponse, error)
-	// ListEcxBurns lists every burn of the current eCash network, newest first.
-	ListEcxBurns(context.Context, *v1.ListEcxBurnsRequest) (*v1.ListEcxBurnsResponse, error)
 	// PSBT (BIP174). CreatePsbt builds an unsigned PSBT for a send (works for
 	// watch-only wallets); SignPsbt adds this wallet's signatures; CombinePsbt
 	// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction.
@@ -1192,8 +1180,6 @@ type WalletManagerServiceHandler interface {
 	// the wallet's own inputs of it back to the wallet.
 	CancelTransaction(context.Context, *v1.CancelTransactionRequest) (*v1.CancelTransactionResponse, error)
 	DeriveAddresses(context.Context, *v1.DeriveAddressesRequest) (*v1.DeriveAddressesResponse, error)
-	// ListEcxBurns lists every burn of the current eCash network, newest first.
-	ListEcxBurns(context.Context, *v1.ListEcxBurnsRequest) (*v1.ListEcxBurnsResponse, error)
 	// PSBT (BIP174). CreatePsbt builds an unsigned PSBT for a send (works for
 	// watch-only wallets); SignPsbt adds this wallet's signatures; CombinePsbt
 	// merges cosigner PSBTs; FinalizePsbt extracts the raw transaction.
@@ -1317,7 +1303,6 @@ func RegisterWalletManagerServiceHandler(server *connect.Server, svc WalletManag
 		connect.Method{Spec: walletManagerServicePreviewCpfpSpec(), Handler: adapter.previewCpfp},
 		connect.Method{Spec: walletManagerServiceCancelTransactionSpec(), Handler: adapter.cancelTransaction},
 		connect.Method{Spec: walletManagerServiceDeriveAddressesSpec(), Handler: adapter.deriveAddresses},
-		connect.Method{Spec: walletManagerServiceListEcxBurnsSpec(), Handler: adapter.listEcxBurns},
 		connect.Method{Spec: walletManagerServiceCreatePsbtSpec(), Handler: adapter.createPsbt},
 		connect.Method{Spec: walletManagerServiceSignPsbtSpec(), Handler: adapter.signPsbt},
 		connect.Method{Spec: walletManagerServiceSignPsbtWithCosignerSpec(), Handler: adapter.signPsbtWithCosigner},
@@ -1603,10 +1588,6 @@ func (UnimplementedWalletManagerServiceHandler) CancelTransaction(context.Contex
 
 func (UnimplementedWalletManagerServiceHandler) DeriveAddresses(context.Context, *v1.DeriveAddressesRequest) (*v1.DeriveAddressesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.DeriveAddresses is not implemented")
-}
-
-func (UnimplementedWalletManagerServiceHandler) ListEcxBurns(context.Context, *v1.ListEcxBurnsRequest) (*v1.ListEcxBurnsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.ListEcxBurns is not implemented")
 }
 
 func (UnimplementedWalletManagerServiceHandler) CreatePsbt(context.Context, *v1.CreatePsbtRequest) (*v1.CreatePsbtResponse, error) {
@@ -2140,14 +2121,6 @@ func (c *walletManagerServiceClient) CancelTransaction(ctx context.Context, req 
 func (c *walletManagerServiceClient) DeriveAddresses(ctx context.Context, req *v1.DeriveAddressesRequest) (*v1.DeriveAddressesResponse, error) {
 	var res v1.DeriveAddressesResponse
 	if err := c.client.CallUnary(ctx, walletManagerServiceDeriveAddressesSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *walletManagerServiceClient) ListEcxBurns(ctx context.Context, req *v1.ListEcxBurnsRequest) (*v1.ListEcxBurnsResponse, error) {
-	var res v1.ListEcxBurnsResponse
-	if err := c.client.CallUnary(ctx, walletManagerServiceListEcxBurnsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -3009,18 +2982,6 @@ func (h walletManagerServiceHandler) deriveAddresses(ctx context.Context, _ conn
 		return err
 	}
 	res, err := h.svc.DeriveAddresses(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h walletManagerServiceHandler) listEcxBurns(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.ListEcxBurnsRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ListEcxBurns(ctx, &req)
 	if err != nil {
 		return err
 	}

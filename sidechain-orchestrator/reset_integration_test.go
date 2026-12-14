@@ -166,8 +166,7 @@ func bootedLayout(t *testing.T, home, network string) []string {
 	// that is where we seed the logs we expect the preview to find.
 	writeStub(t, filepath.Join(enfRoot, "bip300301_enforcer.log"))
 	writeDir(t, filepath.Join(enfRoot, "logs"))
-	chainDir, err := config.EnforcerChainDir(config.NetworkFromString(network), config.ECashNetworkID())
-	require.NoError(t, err)
+	chainDir := config.EnforcerChainDir(config.NetworkFromString(network))
 	for _, name := range []string{"validator", "wallet", "logs"} {
 		writeDir(t, filepath.Join(enfRoot, chainDir, name))
 	}

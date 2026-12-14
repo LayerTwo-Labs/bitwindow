@@ -85,12 +85,6 @@ func ParseBitcoinConfig(content string) *BitcoinConfig {
 			rest := trimmed[len(datadirSlotCommentPrefix):]
 			if eq := strings.Index(rest, "="); eq > 0 {
 				group := DatadirGroup(strings.TrimSpace(rest[:eq]))
-				// The eCash slot went out as "drynet". It is read, never
-				// written: dropping it makes an upgraded install ask for a
-				// directory it already holds a chain in.
-				if group == legacyECashDatadirGroup {
-					group = DatadirGroupECash
-				}
 				path := strings.TrimSpace(rest[eq+1:])
 				if group == DatadirGroupDefault || group == DatadirGroupECash {
 					config.DatadirSlots[group] = path

@@ -52,45 +52,18 @@ const (
 	DatadirGroupECash   DatadirGroup = "ecash"
 )
 
-// ecashNetworkID is the live eCash network id ("betanet"), resolved from the
-// network catalog at startup. Package-level because the URL helpers below are
-// package functions called from everywhere; guarded because the catalog is
-// refreshed on a background goroutine.
+// The catalog refreshes on a background goroutine, so these values take a lock.
 var (
 	ecashMu        sync.RWMutex
-	ecashNetworkID string
-	ecashPeers     = map[string]string{}
 	forkHeights    = map[Network]int{}
 	displayNames   = map[Network]string{}
 	ecashEndpoints netcatalog.Network
 	published      = map[Network]netcatalog.Network{}
 )
 
-// SetECashPeer records the seed address published for a eCash network.
-func SetECashPeer(id, address string) {
-	if id == "" || address == "" {
-		return
-	}
-	ecashMu.Lock()
-	defer ecashMu.Unlock()
-	ecashPeers[id] = address
-}
-
-// PublishedECashPeer returns the catalog's seed address for an eCash network,
-// empty when the catalog carried none.
-func PublishedECashPeer(id string) string {
-	ecashMu.RLock()
-	defer ecashMu.RUnlock()
-	return ecashPeers[id]
-}
-
-// ECashReleaseChannelFor returns the release folder an eCash network takes its
-// L1 build from: the compiled-in one, else the id.
-func ECashReleaseChannelFor(id string) string {
-	if n, ok := netcatalog.Embedded().ByID(id); ok {
-		return n.ReleaseChannelOrID()
-	}
-	return id
+// ECashReleaseChannel returns the release folder the eCash L1 build comes from.
+func ECashReleaseChannel() string {
+	return netcatalog.EmbeddedECash().ReleaseChannelOrID()
 }
 
 // SetNetworkDisplayName records a network's published name ("ECash 4"), so the
@@ -128,27 +101,6 @@ func PublishedForkHeight(network Network) int {
 	return forkHeights[network]
 }
 
-// SetECashNetworkID records the resolved eCash network. Called once the
-// network catalog is loaded, before anything dials.
-func SetECashNetworkID(id string) {
-	ecashMu.Lock()
-	defer ecashMu.Unlock()
-	ecashNetworkID = id
-}
-
-// ECashNetworkID returns the live eCash network, falling back to the
-// id compiled into the binary so the URLs resolve before the catalog
-// has been read.
-func ECashNetworkID() string {
-	ecashMu.RLock()
-	id := ecashNetworkID
-	ecashMu.RUnlock()
-	if id != "" {
-		return id
-	}
-	return netcatalog.EmbeddedECashID()
-}
-
 // SetECashEndpoints records the endpoints the catalog publishes for the live
 // eCash network. Called once the network catalog is loaded, before anything
 // dials.
@@ -171,21 +123,13 @@ func ECashEndpoints() netcatalog.Network {
 	return netcatalog.EmbeddedECash()
 }
 
-// ECashReplayLockTime returns the replay locktime of the live eCash network. It
-// fails while no catalog row for that network is loaded, so a send never takes
-// another network's locktime.
+// ECashReplayLockTime returns the replay locktime of the eCash network.
 func ECashReplayLockTime() (uint32, error) {
-	id := ECashNetworkID()
-	ecashMu.RLock()
-	n := ecashEndpoints
-	ecashMu.RUnlock()
-	if n.ID == id {
-		return n.ReplayLockTimeOrDefault(), nil
+	n := ECashEndpoints()
+	if n.ID != netcatalog.ECashID {
+		return 0, fmt.Errorf("the network catalog has no %s entry, so the replay locktime is unknown", netcatalog.ECashID)
 	}
-	if n, ok := netcatalog.Embedded().ByID(id); ok {
-		return n.ReplayLockTimeOrDefault(), nil
-	}
-	return 0, fmt.Errorf("the network catalog for %s is not loaded yet, so the replay locktime is unknown", id)
+	return n.ReplayLockTimeOrDefault(), nil
 }
 
 // SetNetworkEndpoints records the entry the catalog publishes for a network.
@@ -198,8 +142,7 @@ func SetNetworkEndpoints(network Network, n netcatalog.Network) {
 }
 
 // PublishedEndpoints returns the entry the catalog publishes for a network,
-// zero when it lists none. eCash keys off its resolved entry, because its id is
-// free-form and names no network slot.
+// zero when it lists none.
 func PublishedEndpoints(network Network) netcatalog.Network {
 	if network == NetworkECash {
 		return ECashEndpoints()
@@ -257,8 +200,7 @@ func EsploraURLsForNetwork(n Network) []string {
 	if url := PublishedEndpoints(n).BackendURL("esplora"); url != "" {
 		return []string{url}
 	}
-	// The eCash fallback is the running generation's entry, which
-	// PublishedEndpoints already returns.
+	// PublishedEndpoints already falls back to the compiled-in eCash entry.
 	if n == NetworkECash {
 		return nil
 	}
@@ -280,8 +222,6 @@ func FeeExplorerURLForNetwork(n Network) string {
 	if n != NetworkECash {
 		return ""
 	}
-	// Each eCash generation runs its own explorer, and a bid priced off another
-	// generation's fee market loses the round or pays far over it.
 	host := ECashExplorerHost()
 	if host == "" {
 		return ""
@@ -296,29 +236,19 @@ func FeeExplorerURLForNetwork(n Network) string {
 // sit under a chain path. A network with no index answers empty, and a light
 // install there reads no sidechains.
 func DrivechainIndexURLForNetwork(n Network) string {
-	host := ecashIndexHost(n, ECashNetworkID())
+	host := ecashIndexHost(n)
 	if host == "" {
 		return ""
 	}
 	return host + "/drivechain"
 }
 
-// ecashIndexHost names the box that serves one eCash generation's address
-// indexes. Each test generation runs its own; real ECX runs the bare host.
-func ecashIndexHost(n Network, generation string) string {
+// ecashIndexHost names the host that serves the eCash address indexes.
+func ecashIndexHost(n Network) string {
 	if n != NetworkECash {
 		return ""
 	}
-	switch {
-	case generation == "betanet":
-		return "https://seed.beta.ecash.eu.com"
-	case strings.HasPrefix(generation, legacyECashUAComment):
-		// The drynet series is retired and runs no box. Real ECX data under a
-		// test fork would read as that fork's own history.
-		return ""
-	default:
-		return "https://seed.ecash.eu.com"
-	}
+	return "https://seed.ecash.eu.com"
 }
 
 // indexedSidechains names every chain with a hosted address index. A node of
@@ -366,7 +296,7 @@ func SidechainEsploraURLForNetwork(chain string, n Network) string {
 	if !slices.Contains(indexedSidechains, chain) {
 		return ""
 	}
-	host := ecashIndexHost(n, ECashNetworkID())
+	host := ecashIndexHost(n)
 	if host == "" {
 		return ""
 	}
@@ -496,47 +426,10 @@ func CoreSectionForNetwork(n Network) string {
 	}
 }
 
-// ecashUACommentPrefix marks a generated bitcoin.conf as eCash. The suffix is
-// the catalog id, which is free-form, so only the prefix is a sentinel.
-const ecashUACommentPrefix = "ecash-"
-
-// legacyECashUAComment is the sentinel the drynet series wrote.
-const legacyECashUAComment = "drynet"
-
-// legacyECashDatadirGroup is the slot name the drynet series wrote.
-const legacyECashDatadirGroup DatadirGroup = "drynet"
-
-// ECashUAComment returns the uacomment a generated eCash bitcoin.conf carries.
-func ECashUAComment(id string) string {
-	return ecashUACommentPrefix + id
-}
-
-// IsECashUAComment reports whether a uacomment marks an eCash install. A bare
-// "drynet<N>" is what builds before the free-form ids wrote. It is read, never
-// written: a conf that carries it still names an eCash chain, and reading it as
-// mainnet would boot the wrong network behind the user's back.
-func IsECashUAComment(uacomment string) bool {
-	return strings.HasPrefix(uacomment, ecashUACommentPrefix) ||
-		strings.HasPrefix(uacomment, legacyECashUAComment)
-}
-
-// ECashIDFromUAComment returns the eCash network id a uacomment names, empty
-// when it names none.
-func ECashIDFromUAComment(uacomment string) string {
-	if !IsECashUAComment(uacomment) {
-		return ""
-	}
-	return strings.TrimPrefix(uacomment, ecashUACommentPrefix)
-}
-
 // NetworkForCatalogEntry maps a published catalog entry onto the slot it runs
-// in. Every eCash fork shares one slot, whatever its id. A signet entry runs in
-// the signet slot, whatever its family. The rest are named after the slot
-// itself. false means the app cannot run that entry.
+// in. A signet entry runs in the signet slot, whatever its family. The rest are
+// named after the slot itself. false means the app cannot run that entry.
 func NetworkForCatalogEntry(n netcatalog.Network) (Network, bool) {
-	if n.IsECashFork() {
-		return NetworkECash, true
-	}
 	if n.Chain == "signet" {
 		return NetworkSignet, true
 	}
@@ -573,9 +466,18 @@ func SignetPeer() string {
 	return n.P2P.Address
 }
 
+// ECashUAComment marks a generated eCash bitcoin.conf. It does not depend on a
+// port, so a user can change ports and keep the network.
+const ECashUAComment = "ecash"
+
+// IsECashConfig reports whether a chain=main config is an eCash config.
+func IsECashConfig(conf *BitcoinConfig) bool {
+	return conf.GetEffectiveSetting("uacomment", "main") == ECashUAComment
+}
+
 // NetworkFromConfig detects the network from a parsed BitcoinConfig. eCash runs
-// on chain=main, and the uacomment sentinel it writes into [main] tells it apart
-// from mainnet. fallback is returned when the config carries no chain=/testnet=/signet=/
+// on chain=main, and the eCash uacomment in [main] tells it apart from mainnet.
+// fallback is returned when the config carries no chain=/testnet=/signet=/
 // regtest= selector at all — signet for our own managed conf, but the network
 // the file was found under for a user's private bitcoin.conf.
 func NetworkFromConfig(conf *BitcoinConfig, fallback Network) Network {
@@ -583,7 +485,7 @@ func NetworkFromConfig(conf *BitcoinConfig, fallback Network) Network {
 	if chainSetting != "" {
 		switch strings.ToLower(chainSetting) {
 		case "main", "mainnet":
-			if IsECashUAComment(conf.GetEffectiveSetting("uacomment", "main")) {
+			if IsECashConfig(conf) {
 				return NetworkECash
 			}
 			return NetworkMainnet
@@ -623,15 +525,12 @@ func NetworkFromString(s string) Network {
 }
 
 // LookupNetwork converts a string to a Network value and reports whether it
-// named one. A catalog id such as "betanet" is not a network name.
+// named one.
 func LookupNetwork(s string) (Network, bool) {
 	switch strings.ToLower(s) {
 	case "mainnet", "main", "bitcoin":
 		return NetworkMainnet, true
-	// "drynet" is what launch scripts and ORCHESTRATOR_NETWORK carried before
-	// the rename. It is read, never written: falling through to signet would
-	// boot a different network than the caller asked for.
-	case "ecash", "drynet":
+	case "ecash":
 		return NetworkECash, true
 	case "testnet", "test", "testnet4":
 		return NetworkTestnet, true

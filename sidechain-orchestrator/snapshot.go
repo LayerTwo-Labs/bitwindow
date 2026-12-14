@@ -151,20 +151,8 @@ func (o *Orchestrator) publishedSnapshot() *netcatalog.AssumeUTXO {
 func (o *Orchestrator) RunningCatalogEntry() (netcatalog.Network, bool) {
 	o.mu.RLock()
 	cat := o.Catalog
-	ecashID := o.ecashID
 	o.mu.RUnlock()
-	return o.catalogEntryForRunningNetwork(cat, ecashID)
-}
-
-// catalogEntryForRunningNetwork returns the entry this install runs. The eCash
-// rows share one network, so document order names the wrong one whenever the
-// user picked a row the catalog does not list first.
-func (o *Orchestrator) catalogEntryForRunningNetwork(cat netcatalog.Catalog, ecashID string) (netcatalog.Network, bool) {
-	network := config.NetworkFromString(o.Network)
-	if network == config.NetworkECash && ecashID != "" {
-		return cat.ByID(ecashID)
-	}
-	return catalogEntryForNetwork(cat, network)
+	return catalogEntryForNetwork(cat, config.NetworkFromString(o.Network))
 }
 
 // SnapshotStatus reports the snapshot published for the active network and the

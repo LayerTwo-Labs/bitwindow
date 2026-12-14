@@ -5,7 +5,6 @@ import (
 	"slices"
 	"time"
 
-	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
 
 	orchestrator "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator"
@@ -226,26 +225,5 @@ func (h *Handler) WatchDownloadStatus(ctx context.Context, req *pb.WatchDownload
 			return stream.Send(&pb.WatchDownloadStatusResponse{Downloads: downloads})
 		},
 		func() error { return stream.Send(&pb.WatchDownloadStatusResponse{Heartbeat: true}) },
-	)
-}
-
-// migrationRecheckInterval matches the old frontend poll of the migration.
-const migrationRecheckInterval = 3 * time.Second
-
-func (h *Handler) WatchECashMigrationStatus(ctx context.Context, req *pb.WatchECashMigrationStatusRequest, stream rpc.OrchestratorServiceWatchECashMigrationStatusServerStream) error {
-	changed := h.orch.SubscribeECashMigration(ctx)
-	read := func() (*pb.ECashMigrationStatus, error) {
-		status, err := h.orch.ECashMigrationStatus()
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
-		}
-		return ecashMigrationStatusToProto(status), nil
-	}
-	return watch.Changes(ctx, changed, migrationRecheckInterval, WatchHeartbeatInterval, read,
-		func(a, b *pb.ECashMigrationStatus) bool { return proto.Equal(a, b) },
-		func(status *pb.ECashMigrationStatus) error {
-			return stream.Send(&pb.WatchECashMigrationStatusResponse{Status: status})
-		},
-		func() error { return stream.Send(&pb.WatchECashMigrationStatusResponse{Heartbeat: true}) },
 	)
 }

@@ -23,7 +23,7 @@ func publishSignet(t *testing.T, n netcatalog.Network) {
 func eCashSignet() netcatalog.Network {
 	n := netcatalog.Network{
 		ID:              "signet",
-		Family:          netcatalog.FamilyECash,
+		Family:          "ecash",
 		Chain:           "signet",
 		SignetChallenge: "001442016c7be29dcc0f977f93e70fb5acccbb90bd2c",
 		NetworkMagic:    "855620c3",
@@ -37,7 +37,7 @@ func TestNetworkForCatalogEntryPutsECashSignetInTheSignetSlot(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, NetworkSignet, slot)
 
-	slot, ok = NetworkForCatalogEntry(netcatalog.Network{ID: "ecash", Family: netcatalog.FamilyECash, Chain: "main"})
+	slot, ok = NetworkForCatalogEntry(netcatalog.Network{ID: "ecash", Family: "ecash", Chain: "main"})
 	require.True(t, ok)
 	require.Equal(t, NetworkECash, slot)
 }
@@ -48,13 +48,13 @@ func TestDefaultConfWritesThePublishedSignetValues(t *testing.T) {
 	published.P2P.Address = "seed.example:38333"
 	publishSignet(t, published)
 
-	conf := ParseBitcoinConfig((&BitcoinConfManager{Network: NetworkSignet}).GetDefaultConfig())
+	conf := ParseBitcoinConfig(mustDefaultConfig(t, &BitcoinConfManager{Network: NetworkSignet}))
 	require.Equal(t, published.SignetChallenge, conf.GetSetting("signetchallenge", "signet"))
 	require.Equal(t, "seed.example:38333", conf.GetSetting("addnode", "signet"))
 }
 
 func TestSignetTakesTheEmbeddedValuesTheCatalogLeavesOut(t *testing.T) {
-	publishSignet(t, netcatalog.Network{ID: "signet", Family: netcatalog.FamilyECash, Chain: "signet"})
+	publishSignet(t, netcatalog.Network{ID: "signet", Family: "ecash", Chain: "signet"})
 
 	embedded, ok := netcatalog.Embedded().ByID("signet")
 	require.True(t, ok)

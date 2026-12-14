@@ -10,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/instance"
 
 	"github.com/fsnotify/fsnotify"
@@ -52,25 +51,14 @@ const legacyNetworkKey = "network"
 const CliNetworkFlag = "--network"
 
 // CusfNetworkName gives the network name a CUSF sidechain daemon accepts for
-// the mainchain network n, on the eCash generation ecashID. It returns "" when
-// the daemon has no such network, and the launch path then stops the daemon.
-//
-// eCash carries a generation the daemon does not model: mainnet and betanet
-// have a name in the daemon's own enum, and the rest do not. Each generation
-// runs a build with its own magic, so a name from another generation stops it
-// from syncing.
-func CusfNetworkName(n Network, ecashID string) string {
+// the mainchain network n. It returns "" when the daemon has no such network,
+// and the launch path then stops the daemon.
+func CusfNetworkName(n Network) string {
 	switch n {
 	case NetworkRegtest:
 		return "regtest"
 	case NetworkECash:
-		if ecashID == "betanet" {
-			return ecashID
-		}
-		if n, ok := netcatalog.Embedded().ByID(ecashID); ok && n.ReleaseChannelOrID() == "mainnet" {
-			return "mainnet"
-		}
-		return ""
+		return "mainnet"
 	case NetworkSignet:
 		return "signet"
 	default:
@@ -367,7 +355,7 @@ func (m *SidechainConfManager) GetCliArgs() []string {
 	}
 
 	if m.BitcoinConf != nil {
-		if name := CusfNetworkName(m.BitcoinConf.Network, ECashNetworkID()); name != "" {
+		if name := CusfNetworkName(m.BitcoinConf.Network); name != "" {
 			args = append(args, fmt.Sprintf("%s=%s", CliNetworkFlag, name))
 		}
 		if m.BitcoinConf.Network == NetworkRegtest {

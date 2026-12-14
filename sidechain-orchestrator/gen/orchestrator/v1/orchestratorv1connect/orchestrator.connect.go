@@ -66,12 +66,6 @@ const (
 	// OrchestratorServiceGetSnapshotStatusProcedure is the procedure name of the OrchestratorService's
 	// GetSnapshotStatus RPC.
 	OrchestratorServiceGetSnapshotStatusProcedure = "/orchestrator.v1.OrchestratorService/GetSnapshotStatus"
-	// OrchestratorServiceGetPendingNetworkGenerationProcedure is the procedure name of the
-	// OrchestratorService's GetPendingNetworkGeneration RPC.
-	OrchestratorServiceGetPendingNetworkGenerationProcedure = "/orchestrator.v1.OrchestratorService/GetPendingNetworkGeneration"
-	// OrchestratorServiceConfirmPendingNetworkGenerationProcedure is the procedure name of the
-	// OrchestratorService's ConfirmPendingNetworkGeneration RPC.
-	OrchestratorServiceConfirmPendingNetworkGenerationProcedure = "/orchestrator.v1.OrchestratorService/ConfirmPendingNetworkGeneration"
 	// OrchestratorServiceShutdownAllProcedure is the procedure name of the OrchestratorService's
 	// ShutdownAll RPC.
 	OrchestratorServiceShutdownAllProcedure = "/orchestrator.v1.OrchestratorService/ShutdownAll"
@@ -141,18 +135,6 @@ const (
 	// OrchestratorServiceGetForkStatusProcedure is the procedure name of the OrchestratorService's
 	// GetForkStatus RPC.
 	OrchestratorServiceGetForkStatusProcedure = "/orchestrator.v1.OrchestratorService/GetForkStatus"
-	// OrchestratorServicePreviewECashMigrationProcedure is the procedure name of the
-	// OrchestratorService's PreviewECashMigration RPC.
-	OrchestratorServicePreviewECashMigrationProcedure = "/orchestrator.v1.OrchestratorService/PreviewECashMigration"
-	// OrchestratorServiceStartECashMigrationProcedure is the procedure name of the
-	// OrchestratorService's StartECashMigration RPC.
-	OrchestratorServiceStartECashMigrationProcedure = "/orchestrator.v1.OrchestratorService/StartECashMigration"
-	// OrchestratorServiceGetECashMigrationStatusProcedure is the procedure name of the
-	// OrchestratorService's GetECashMigrationStatus RPC.
-	OrchestratorServiceGetECashMigrationStatusProcedure = "/orchestrator.v1.OrchestratorService/GetECashMigrationStatus"
-	// OrchestratorServiceWatchECashMigrationStatusProcedure is the procedure name of the
-	// OrchestratorService's WatchECashMigrationStatus RPC.
-	OrchestratorServiceWatchECashMigrationStatusProcedure = "/orchestrator.v1.OrchestratorService/WatchECashMigrationStatus"
 	// OrchestratorServiceGetDatadirNetworkProcedure is the procedure name of the OrchestratorService's
 	// GetDatadirNetwork RPC.
 	OrchestratorServiceGetDatadirNetworkProcedure = "/orchestrator.v1.OrchestratorService/GetDatadirNetwork"
@@ -273,20 +255,6 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("GetSnapshotStatus"),
 			Procedure:  OrchestratorServiceGetSnapshotStatusProcedure,
-		}
-	})
-	orchestratorServiceGetPendingNetworkGenerationSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("GetPendingNetworkGeneration"),
-			Procedure:  OrchestratorServiceGetPendingNetworkGenerationProcedure,
-		}
-	})
-	orchestratorServiceConfirmPendingNetworkGenerationSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("ConfirmPendingNetworkGeneration"),
-			Procedure:  OrchestratorServiceConfirmPendingNetworkGenerationProcedure,
 		}
 	})
 	orchestratorServiceShutdownAllSpec = sync.OnceValue(func() connect.Spec {
@@ -450,34 +418,6 @@ var (
 			Procedure:  OrchestratorServiceGetForkStatusProcedure,
 		}
 	})
-	orchestratorServicePreviewECashMigrationSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("PreviewECashMigration"),
-			Procedure:  OrchestratorServicePreviewECashMigrationProcedure,
-		}
-	})
-	orchestratorServiceStartECashMigrationSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("StartECashMigration"),
-			Procedure:  OrchestratorServiceStartECashMigrationProcedure,
-		}
-	})
-	orchestratorServiceGetECashMigrationStatusSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("GetECashMigrationStatus"),
-			Procedure:  OrchestratorServiceGetECashMigrationStatusProcedure,
-		}
-	})
-	orchestratorServiceWatchECashMigrationStatusSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeServer,
-			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("WatchECashMigrationStatus"),
-			Procedure:  OrchestratorServiceWatchECashMigrationStatusProcedure,
-		}
-	})
 	orchestratorServiceGetDatadirNetworkSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -582,14 +522,6 @@ type OrchestratorServiceClient interface {
 	// catalog) plus the one currently loaded in Bitcoin Core, if any. Feeds the
 	// settings UI: pre-fills the snapshot field and shows what is loaded.
 	GetSnapshotStatus(context.Context, *v1.GetSnapshotStatusRequest) (*v1.GetSnapshotStatusResponse, error)
-	// The eCash network published but not switched to yet. Feeds the upgrade
-	// prompt; pending_network_id is empty when already on the newest one.
-	GetPendingNetworkGeneration(context.Context, *v1.GetPendingNetworkGenerationRequest) (*v1.GetPendingNetworkGenerationResponse, error)
-	// Record the user's go-ahead to switch to the published eCash network.
-	// Nothing is stopped or deleted here: the caller must restart the backends,
-	// and the switch runs on the next start. Wallets survive, chain history and
-	// its transactions do not — only call with the user's confirmation.
-	ConfirmPendingNetworkGeneration(context.Context, *v1.ConfirmPendingNetworkGenerationRequest) (*v1.ConfirmPendingNetworkGenerationResponse, error)
 	// Shutdown all running binaries.
 	ShutdownAll(context.Context, *v1.ShutdownAllRequest) (OrchestratorServiceShutdownAllClientStream, error)
 	// Detached-daemon shutdown. bitwindowd calls this on window close;
@@ -671,15 +603,6 @@ type OrchestratorServiceClient interface {
 	// existing WalletManagerService (listUnspent / sendTransaction), one call
 	// per wallet — this RPC only supplies the height.
 	GetForkStatus(context.Context, *v1.GetForkStatusRequest) (*v1.GetForkStatusResponse, error)
-	// Read the migration plan from the daemon without changes to node files.
-	PreviewECashMigration(context.Context, *v1.PreviewECashMigrationRequest) (*v1.PreviewECashMigrationResponse, error)
-	// Start or resume a migration that continues after the client disconnects.
-	StartECashMigration(context.Context, *v1.StartECashMigrationRequest) (*v1.StartECashMigrationResponse, error)
-	// Read the saved migration state from the daemon.
-	GetECashMigrationStatus(context.Context, *v1.GetECashMigrationStatusRequest) (*v1.GetECashMigrationStatusResponse, error)
-	// Stream the GetECashMigrationStatus status. The first frame holds the
-	// status, later frames only a changed status or a heartbeat.
-	WatchECashMigrationStatus(context.Context, *v1.WatchECashMigrationStatusRequest) (OrchestratorServiceWatchECashMigrationStatusClientStream, error)
 	// Read the network the blocks on disk belong to, next to the one the app
 	// runs. The blocks name the chain, so a datadir from another network says so
 	// before a rollback throws the balance away.
@@ -896,27 +819,6 @@ func (s OrchestratorServiceResetToBlockClientStream) Close() error {
 	return s.stream.Close()
 }
 
-// OrchestratorServiceWatchECashMigrationStatusClientStream is the client stream for the
-// OrchestratorService's WatchECashMigrationStatus RPC.
-type OrchestratorServiceWatchECashMigrationStatusClientStream struct {
-	stream connect.ClientStream
-}
-
-// Receive returns the next response message from the server.
-func (s OrchestratorServiceWatchECashMigrationStatusClientStream) Receive() (*v1.WatchECashMigrationStatusResponse, error) {
-	var res v1.WatchECashMigrationStatusResponse
-	if err := s.stream.Receive(&res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
-// stream abandoned before io.EOF.
-func (s OrchestratorServiceWatchECashMigrationStatusClientStream) Close() error {
-	return s.stream.Close()
-}
-
 // OrchestratorServiceWatchAppRunsClientStream is the client stream for the OrchestratorService's
 // WatchAppRuns RPC.
 type OrchestratorServiceWatchAppRunsClientStream struct {
@@ -992,14 +894,6 @@ type OrchestratorServiceHandler interface {
 	// catalog) plus the one currently loaded in Bitcoin Core, if any. Feeds the
 	// settings UI: pre-fills the snapshot field and shows what is loaded.
 	GetSnapshotStatus(context.Context, *v1.GetSnapshotStatusRequest) (*v1.GetSnapshotStatusResponse, error)
-	// The eCash network published but not switched to yet. Feeds the upgrade
-	// prompt; pending_network_id is empty when already on the newest one.
-	GetPendingNetworkGeneration(context.Context, *v1.GetPendingNetworkGenerationRequest) (*v1.GetPendingNetworkGenerationResponse, error)
-	// Record the user's go-ahead to switch to the published eCash network.
-	// Nothing is stopped or deleted here: the caller must restart the backends,
-	// and the switch runs on the next start. Wallets survive, chain history and
-	// its transactions do not — only call with the user's confirmation.
-	ConfirmPendingNetworkGeneration(context.Context, *v1.ConfirmPendingNetworkGenerationRequest) (*v1.ConfirmPendingNetworkGenerationResponse, error)
 	// Shutdown all running binaries.
 	ShutdownAll(context.Context, *v1.ShutdownAllRequest, OrchestratorServiceShutdownAllServerStream) error
 	// Detached-daemon shutdown. bitwindowd calls this on window close;
@@ -1081,15 +975,6 @@ type OrchestratorServiceHandler interface {
 	// existing WalletManagerService (listUnspent / sendTransaction), one call
 	// per wallet — this RPC only supplies the height.
 	GetForkStatus(context.Context, *v1.GetForkStatusRequest) (*v1.GetForkStatusResponse, error)
-	// Read the migration plan from the daemon without changes to node files.
-	PreviewECashMigration(context.Context, *v1.PreviewECashMigrationRequest) (*v1.PreviewECashMigrationResponse, error)
-	// Start or resume a migration that continues after the client disconnects.
-	StartECashMigration(context.Context, *v1.StartECashMigrationRequest) (*v1.StartECashMigrationResponse, error)
-	// Read the saved migration state from the daemon.
-	GetECashMigrationStatus(context.Context, *v1.GetECashMigrationStatusRequest) (*v1.GetECashMigrationStatusResponse, error)
-	// Stream the GetECashMigrationStatus status. The first frame holds the
-	// status, later frames only a changed status or a heartbeat.
-	WatchECashMigrationStatus(context.Context, *v1.WatchECashMigrationStatusRequest, OrchestratorServiceWatchECashMigrationStatusServerStream) error
 	// Read the network the blocks on disk belong to, next to the one the app
 	// runs. The blocks name the chain, so a datadir from another network says so
 	// before a rollback throws the balance away.
@@ -1130,8 +1015,6 @@ func RegisterOrchestratorServiceHandler(server *connect.Server, svc Orchestrator
 		connect.Method{Spec: orchestratorServiceRestartL1Spec(), Handler: adapter.restartL1},
 		connect.Method{Spec: orchestratorServiceApplyUTXOSnapshotSpec(), Handler: adapter.applyUTXOSnapshot},
 		connect.Method{Spec: orchestratorServiceGetSnapshotStatusSpec(), Handler: adapter.getSnapshotStatus},
-		connect.Method{Spec: orchestratorServiceGetPendingNetworkGenerationSpec(), Handler: adapter.getPendingNetworkGeneration},
-		connect.Method{Spec: orchestratorServiceConfirmPendingNetworkGenerationSpec(), Handler: adapter.confirmPendingNetworkGeneration},
 		connect.Method{Spec: orchestratorServiceShutdownAllSpec(), Handler: adapter.shutdownAll},
 		connect.Method{Spec: orchestratorServiceShutdownSpec(), Handler: adapter.shutdown},
 		connect.Method{Spec: orchestratorServiceAdoptOwnerSpec(), Handler: adapter.adoptOwner},
@@ -1155,10 +1038,6 @@ func RegisterOrchestratorServiceHandler(server *connect.Server, svc Orchestrator
 		connect.Method{Spec: orchestratorServiceCoreRawCallSpec(), Handler: adapter.coreRawCall},
 		connect.Method{Spec: orchestratorServiceReportCoreCallSpec(), Handler: adapter.reportCoreCall},
 		connect.Method{Spec: orchestratorServiceGetForkStatusSpec(), Handler: adapter.getForkStatus},
-		connect.Method{Spec: orchestratorServicePreviewECashMigrationSpec(), Handler: adapter.previewECashMigration},
-		connect.Method{Spec: orchestratorServiceStartECashMigrationSpec(), Handler: adapter.startECashMigration},
-		connect.Method{Spec: orchestratorServiceGetECashMigrationStatusSpec(), Handler: adapter.getECashMigrationStatus},
-		connect.Method{Spec: orchestratorServiceWatchECashMigrationStatusSpec(), Handler: adapter.watchECashMigrationStatus},
 		connect.Method{Spec: orchestratorServiceGetDatadirNetworkSpec(), Handler: adapter.getDatadirNetwork},
 		connect.Method{Spec: orchestratorServiceWatchAppRunsSpec(), Handler: adapter.watchAppRuns},
 		connect.Method{Spec: orchestratorServiceReportAppRunExitSpec(), Handler: adapter.reportAppRunExit},
@@ -1313,22 +1192,6 @@ func (s OrchestratorServiceResetToBlockServerStream) Send(res *v1.ResetToBlockRe
 	return s.stream.Send(res)
 }
 
-// OrchestratorServiceWatchECashMigrationStatusServerStream is the server stream for the
-// OrchestratorService's WatchECashMigrationStatus RPC.
-type OrchestratorServiceWatchECashMigrationStatusServerStream struct {
-	stream connect.ServerStream
-}
-
-// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
-func (s OrchestratorServiceWatchECashMigrationStatusServerStream) SendHeaders() error {
-	return s.stream.SendHeaders()
-}
-
-// Send sends a response message to the client.
-func (s OrchestratorServiceWatchECashMigrationStatusServerStream) Send(res *v1.WatchECashMigrationStatusResponse) error {
-	return s.stream.Send(res)
-}
-
 // OrchestratorServiceWatchAppRunsServerStream is the server stream for the OrchestratorService's
 // WatchAppRuns RPC.
 type OrchestratorServiceWatchAppRunsServerStream struct {
@@ -1402,14 +1265,6 @@ func (UnimplementedOrchestratorServiceHandler) ApplyUTXOSnapshot(context.Context
 
 func (UnimplementedOrchestratorServiceHandler) GetSnapshotStatus(context.Context, *v1.GetSnapshotStatusRequest) (*v1.GetSnapshotStatusResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.GetSnapshotStatus is not implemented")
-}
-
-func (UnimplementedOrchestratorServiceHandler) GetPendingNetworkGeneration(context.Context, *v1.GetPendingNetworkGenerationRequest) (*v1.GetPendingNetworkGenerationResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.GetPendingNetworkGeneration is not implemented")
-}
-
-func (UnimplementedOrchestratorServiceHandler) ConfirmPendingNetworkGeneration(context.Context, *v1.ConfirmPendingNetworkGenerationRequest) (*v1.ConfirmPendingNetworkGenerationResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.ConfirmPendingNetworkGeneration is not implemented")
 }
 
 func (UnimplementedOrchestratorServiceHandler) ShutdownAll(context.Context, *v1.ShutdownAllRequest, OrchestratorServiceShutdownAllServerStream) error {
@@ -1502,22 +1357,6 @@ func (UnimplementedOrchestratorServiceHandler) ReportCoreCall(context.Context, *
 
 func (UnimplementedOrchestratorServiceHandler) GetForkStatus(context.Context, *v1.GetForkStatusRequest) (*v1.GetForkStatusResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.GetForkStatus is not implemented")
-}
-
-func (UnimplementedOrchestratorServiceHandler) PreviewECashMigration(context.Context, *v1.PreviewECashMigrationRequest) (*v1.PreviewECashMigrationResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.PreviewECashMigration is not implemented")
-}
-
-func (UnimplementedOrchestratorServiceHandler) StartECashMigration(context.Context, *v1.StartECashMigrationRequest) (*v1.StartECashMigrationResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.StartECashMigration is not implemented")
-}
-
-func (UnimplementedOrchestratorServiceHandler) GetECashMigrationStatus(context.Context, *v1.GetECashMigrationStatusRequest) (*v1.GetECashMigrationStatusResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.GetECashMigrationStatus is not implemented")
-}
-
-func (UnimplementedOrchestratorServiceHandler) WatchECashMigrationStatus(context.Context, *v1.WatchECashMigrationStatusRequest, OrchestratorServiceWatchECashMigrationStatusServerStream) error {
-	return connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.WatchECashMigrationStatus is not implemented")
 }
 
 func (UnimplementedOrchestratorServiceHandler) GetDatadirNetwork(context.Context, *v1.GetDatadirNetworkRequest) (*v1.GetDatadirNetworkResponse, error) {
@@ -1659,22 +1498,6 @@ func (c *orchestratorServiceClient) ApplyUTXOSnapshot(ctx context.Context, req *
 func (c *orchestratorServiceClient) GetSnapshotStatus(ctx context.Context, req *v1.GetSnapshotStatusRequest) (*v1.GetSnapshotStatusResponse, error) {
 	var res v1.GetSnapshotStatusResponse
 	if err := c.client.CallUnary(ctx, orchestratorServiceGetSnapshotStatusSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *orchestratorServiceClient) GetPendingNetworkGeneration(ctx context.Context, req *v1.GetPendingNetworkGenerationRequest) (*v1.GetPendingNetworkGenerationResponse, error) {
-	var res v1.GetPendingNetworkGenerationResponse
-	if err := c.client.CallUnary(ctx, orchestratorServiceGetPendingNetworkGenerationSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *orchestratorServiceClient) ConfirmPendingNetworkGeneration(ctx context.Context, req *v1.ConfirmPendingNetworkGenerationRequest) (*v1.ConfirmPendingNetworkGenerationResponse, error) {
-	var res v1.ConfirmPendingNetworkGenerationResponse
-	if err := c.client.CallUnary(ctx, orchestratorServiceConfirmPendingNetworkGenerationSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1862,38 +1685,6 @@ func (c *orchestratorServiceClient) GetForkStatus(ctx context.Context, req *v1.G
 		return nil, err
 	}
 	return &res, nil
-}
-
-func (c *orchestratorServiceClient) PreviewECashMigration(ctx context.Context, req *v1.PreviewECashMigrationRequest) (*v1.PreviewECashMigrationResponse, error) {
-	var res v1.PreviewECashMigrationResponse
-	if err := c.client.CallUnary(ctx, orchestratorServicePreviewECashMigrationSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *orchestratorServiceClient) StartECashMigration(ctx context.Context, req *v1.StartECashMigrationRequest) (*v1.StartECashMigrationResponse, error) {
-	var res v1.StartECashMigrationResponse
-	if err := c.client.CallUnary(ctx, orchestratorServiceStartECashMigrationSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *orchestratorServiceClient) GetECashMigrationStatus(ctx context.Context, req *v1.GetECashMigrationStatusRequest) (*v1.GetECashMigrationStatusResponse, error) {
-	var res v1.GetECashMigrationStatusResponse
-	if err := c.client.CallUnary(ctx, orchestratorServiceGetECashMigrationStatusSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *orchestratorServiceClient) WatchECashMigrationStatus(ctx context.Context, req *v1.WatchECashMigrationStatusRequest) (OrchestratorServiceWatchECashMigrationStatusClientStream, error) {
-	stream, err := c.client.CallServerStream(ctx, orchestratorServiceWatchECashMigrationStatusSpec(), req)
-	if err != nil {
-		return OrchestratorServiceWatchECashMigrationStatusClientStream{}, err
-	}
-	return OrchestratorServiceWatchECashMigrationStatusClientStream{stream: stream}, nil
 }
 
 func (c *orchestratorServiceClient) GetDatadirNetwork(ctx context.Context, req *v1.GetDatadirNetworkRequest) (*v1.GetDatadirNetworkResponse, error) {
@@ -2100,30 +1891,6 @@ func (h orchestratorServiceHandler) getSnapshotStatus(ctx context.Context, _ con
 		return err
 	}
 	res, err := h.svc.GetSnapshotStatus(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h orchestratorServiceHandler) getPendingNetworkGeneration(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.GetPendingNetworkGenerationRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.GetPendingNetworkGeneration(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h orchestratorServiceHandler) confirmPendingNetworkGeneration(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.ConfirmPendingNetworkGenerationRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.ConfirmPendingNetworkGeneration(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -2384,50 +2151,6 @@ func (h orchestratorServiceHandler) getForkStatus(ctx context.Context, _ connect
 		return err
 	}
 	return stream.Send(res)
-}
-
-func (h orchestratorServiceHandler) previewECashMigration(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.PreviewECashMigrationRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.PreviewECashMigration(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h orchestratorServiceHandler) startECashMigration(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.StartECashMigrationRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.StartECashMigration(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h orchestratorServiceHandler) getECashMigrationStatus(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.GetECashMigrationStatusRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.GetECashMigrationStatus(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h orchestratorServiceHandler) watchECashMigrationStatus(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.WatchECashMigrationStatusRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	return h.svc.WatchECashMigrationStatus(ctx, &req, OrchestratorServiceWatchECashMigrationStatusServerStream{stream: stream})
 }
 
 func (h orchestratorServiceHandler) getDatadirNetwork(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

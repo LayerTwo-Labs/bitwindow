@@ -53,14 +53,3 @@ func TestChainMainNetworksHaveDistinctDatadirGroups(t *testing.T) {
 		groups[g] = n
 	}
 }
-
-// Launch scripts and ORCHESTRATOR_NETWORK still carry the name the slot went
-// out with. Falling through to signet would boot a network nobody asked for.
-func TestLookupNetworkAcceptsTheLegacyECashName(t *testing.T) {
-	for _, name := range []string{"ecash", "drynet", "DRYNET"} {
-		got, ok := LookupNetwork(name)
-		if !ok || got != NetworkECash {
-			t.Errorf("LookupNetwork(%q) = %q/%v, want ecash/true", name, got, ok)
-		}
-	}
-}

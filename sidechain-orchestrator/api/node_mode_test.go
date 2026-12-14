@@ -50,24 +50,21 @@ func TestNodeModeUsesThePublishedRemoteEnforcer(t *testing.T) {
 	}
 }
 
-// The list reads the live catalog, so it names every eCash network that hosts
-// an enforcer, and none that the catalog does not run or gives no enforcer.
+// The list names every catalog network with a slot and an enforcer.
 func TestNodeModeListsTheLiveCatalogEnforcers(t *testing.T) {
-	network := func(id, family, name, enforcer string, migrationOnly bool) netcatalog.Network {
-		n := netcatalog.Network{ID: id, Family: family, DisplayName: name, MigrationOnly: migrationOnly}
+	network := func(id, family, name, enforcer string) netcatalog.Network {
+		n := netcatalog.Network{ID: id, Family: family, DisplayName: name}
 		if enforcer != "" {
 			n.Services.Enforcer = netcatalog.Endpoints{{URL: enforcer}}
 		}
 		return n
 	}
 	catalog := netcatalog.Catalog{Networks: []netcatalog.Network{
-		network("bitcoin", "bitcoin", "Bitcoin", "", false),
-		network("signet", "bitcoin", "Test Signet", "https://enforcer.signet.example", false),
-		network("devnet", "bitcoin", "Devnet", "https://enforcer.dev.example", false),
-		network("alphanet", netcatalog.FamilyECash, "Alphanet", "https://enforcer.alpha.example", true),
-		network("betanet", netcatalog.FamilyECash, "Betanet", "", false),
-		network("gammanet", netcatalog.FamilyECash, "Gammanet", "https://enforcer.gamma.example", false),
-		network("ecash", netcatalog.FamilyECash, "eCash", "https://enforcer.ecash.example", false),
+		network("bitcoin", "bitcoin", "Bitcoin", ""),
+		network("signet", "bitcoin", "Test Signet", "https://enforcer.signet.example"),
+		network("devnet", "bitcoin", "Devnet", "https://enforcer.dev.example"),
+		network("gammanet", "ecash", "Gammanet", "https://enforcer.gamma.example"),
+		network("ecash", "ecash", "eCash", "https://enforcer.ecash.example"),
 	}}
 	orch := &orchestrator.Orchestrator{
 		Network: string(config.NetworkECash), BitwindowDir: t.TempDir(), Catalog: catalog,
@@ -77,5 +74,5 @@ func TestNodeModeListsTheLiveCatalogEnforcers(t *testing.T) {
 	response, err := handler.GetNodeMode(context.Background(), &pb.GetNodeModeRequest{})
 
 	require.NoError(t, err)
-	require.Equal(t, []string{"Test Signet", "Gammanet", "eCash"}, response.RemoteEnforcerNetworks)
+	require.Equal(t, []string{"Test Signet", "eCash"}, response.RemoteEnforcerNetworks)
 }

@@ -24,7 +24,7 @@ import (
 // It needs prebuilt binaries, supplied via env:
 //
 //	BITCOIND_STOCK         - an unpatched bitcoind
-//	BITCOIND_REPLAY        - the betanet patch (final at 499999999)
+//	BITCOIND_REPLAY        - the default replay patch (final at 499999999)
 //	BITCOIND_ECASH_MAINNET - the eCash v1 node (final at 499999998), optional
 //
 // Run: BITCOIND_STOCK=... BITCOIND_REPLAY=... BITCOIND_ECASH_MAINNET=... go test -tags integration -run TestReplayLockTime ./...
@@ -51,15 +51,15 @@ func TestReplayLockTime(t *testing.T) {
 		require.NoError(t, node.Mine(ctx, t, 1))
 		requireConfirmed(ctx, t, node, normal.Txid)
 
-		for _, lockTime := range []uint32{betanetLockTime, ecashMainnetLockTime} {
+		for _, lockTime := range []uint32{defaultLockTime, ecashMainnetLockTime} {
 			_, err = broadcastProtected(ctx, t, node, dest, lockTime)
 			require.Error(t, err, "stock bitcoind must reject locktime %d", lockTime)
 			require.Contains(t, strings.ToLower(err.Error()), "non-final")
 		}
 	})
 
-	t.Run("BetanetConfirmsItsLockTime", func(t *testing.T) {
-		requireNodeTakesOnly(t, replayBin, betanetLockTime, ecashMainnetLockTime)
+	t.Run("DefaultConfirmsItsLockTime", func(t *testing.T) {
+		requireNodeTakesOnly(t, replayBin, defaultLockTime, ecashMainnetLockTime)
 	})
 
 	t.Run("ECashMainnetConfirmsItsLockTime", func(t *testing.T) {
@@ -67,12 +67,12 @@ func TestReplayLockTime(t *testing.T) {
 		if mainnetBin == "" {
 			t.Skip("set BITCOIND_ECASH_MAINNET to run")
 		}
-		requireNodeTakesOnly(t, mainnetBin, ecashMainnetLockTime, betanetLockTime)
+		requireNodeTakesOnly(t, mainnetBin, ecashMainnetLockTime, defaultLockTime)
 	})
 }
 
 const (
-	betanetLockTime      = netcatalog.DefaultReplayLockTime
+	defaultLockTime      = netcatalog.DefaultReplayLockTime
 	ecashMainnetLockTime = uint32(499999998)
 )
 

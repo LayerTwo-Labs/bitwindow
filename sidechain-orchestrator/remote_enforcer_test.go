@@ -180,7 +180,7 @@ func TestRemoteEnforcerReturnsAfterNetworkSwap(t *testing.T) {
 	server := remoteValidatorServer(t, 42, nil)
 	o := remoteTestOrchestrator(t, server.URL)
 	previous := config.ECashEndpoints()
-	entry, ok := netcatalog.Embedded().ByID("betanet")
+	entry, ok := netcatalog.Embedded().ByID(netcatalog.ECashID)
 	require.True(t, ok)
 	entry.Services.Enforcer = netcatalog.Endpoints{{URL: server.URL}}
 	config.SetECashEndpoints(entry)
@@ -274,16 +274,11 @@ func TestRemoteSidechainECashArgs(t *testing.T) {
 	server := remoteValidatorServer(t, 42, nil)
 	o := remoteTestOrchestrator(t, server.URL)
 	previous := config.ECashEndpoints()
-	previousID := config.ECashNetworkID()
-	entry, ok := netcatalog.Embedded().ByID("betanet")
+	entry, ok := netcatalog.Embedded().ByID(netcatalog.ECashID)
 	require.True(t, ok)
 	entry.Services.Enforcer = netcatalog.Endpoints{{URL: server.URL}}
 	config.SetECashEndpoints(entry)
-	config.SetECashNetworkID(entry.ID)
-	t.Cleanup(func() {
-		config.SetECashEndpoints(previous)
-		config.SetECashNetworkID(previousID)
-	})
+	t.Cleanup(func() { config.SetECashEndpoints(previous) })
 	o.setNetwork("ecash")
 	endpoint, err := o.EnforcerURL()
 	require.NoError(t, err)
@@ -298,7 +293,7 @@ func TestRemoteSidechainECashArgs(t *testing.T) {
 				"--mainchain-grpc-host", "localhost", "--mainchain-grpc-port", "50051",
 			}}
 			require.NoError(t, o.prepareSidechainArgs(cfg, &opts))
-			require.Contains(t, opts.TargetArgs, "--network="+entry.ID)
+			require.Contains(t, opts.TargetArgs, "--network="+config.CusfNetworkName(config.NetworkECash))
 			require.NotContains(t, strings.Join(opts.TargetArgs, " "), "localhost")
 			switch name {
 			case "bitassets":
@@ -557,11 +552,11 @@ func TestRemoteSidechainStopsBeforeAnUnavailableValidator(t *testing.T) {
 // answers, light mode waits; it does not report a broken install.
 func TestRemoteEnforcerCheckErrorNamesAHostThatIsNotUp(t *testing.T) {
 	unreachable := connect.Errorf(connect.CodeUnavailable, "dial tcp: no such host")
-	require.EqualError(t, remoteEnforcerCheckError("Betanet", unreachable),
-		"the remote enforcer for Betanet is not live yet")
+	require.EqualError(t, remoteEnforcerCheckError("eCash", unreachable),
+		"the remote enforcer for eCash is not live yet")
 
 	refused := connect.Errorf(connect.CodeInternal, "bad certificate")
-	require.EqualError(t, remoteEnforcerCheckError("Betanet", refused),
+	require.EqualError(t, remoteEnforcerCheckError("eCash", refused),
 		"check the remote validator service: internal: bad certificate")
 }
 

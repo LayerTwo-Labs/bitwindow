@@ -204,7 +204,7 @@ func (o *Orchestrator) prepareRemoteSidechainArgs(cfg BinaryConfig, opts *StartO
 	if cfg.IsBitcoinCore || !ok || spec.EnforcerArg == "" {
 		return fmt.Errorf("%s does not support a remote enforcer; select full mode", cfg.Name)
 	}
-	network := config.CusfNetworkName(config.Network(o.CurrentNetwork()), config.ECashNetworkID())
+	network := config.CusfNetworkName(config.Network(o.CurrentNetwork()))
 	if network == "" {
 		return fmt.Errorf("%s on %s: %w", cfg.Name, o.CurrentNetwork(), errSidechainNetworkUnknown)
 	}

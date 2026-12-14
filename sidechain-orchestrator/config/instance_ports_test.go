@@ -235,3 +235,7 @@ func TestMaxPortOffsetKeepsEveryPortValid(t *testing.T) {
 		require.LessOrEqual(t, instance.Port(base), 65535)
 	}
 }
+
+func TestECashP2PPortIsTheCatalogPeerPort(t *testing.T) {
+	require.Equal(t, 8533, P2PPortForNetwork(NetworkECash))
+}

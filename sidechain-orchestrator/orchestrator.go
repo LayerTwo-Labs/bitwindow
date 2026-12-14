@@ -152,30 +152,13 @@ type Orchestrator struct {
 	networkMu    sync.RWMutex
 	BitwindowDir string
 
-	// Catalog is the resolved network catalog (service endpoints, explorer
-	// templates, and the live eCash network id).
+	// Catalog is the resolved network catalog: service endpoints and explorer
+	// templates.
 	Catalog netcatalog.Catalog
-
-	// rawConfigs holds the binary configs exactly as loaded, placeholders
-	// intact. Expansion is not reversible, so a later generation has to be
-	// applied to these rather than to the already-expanded o.configs.
-	rawConfigs map[string]BinaryConfig
 
 	// pendingSnapshot is a UTXO snapshot to apply the next time bitcoind comes
 	// up. Guarded by mu.
 	pendingSnapshot *SnapshotSource
-
-	// ecashID is the live eCash network ("betanet"). Guarded by mu; read
-	// by UpdateConfigs to expand the placeholder in freshly loaded configs.
-	ecashID        string
-	migrationMu    sync.Mutex
-	migrationBusy  bool
-	migrationState *ecashMigration
-	// failedStart is the status of a job that failed before it changed a file.
-	// Guarded by migrationMu.
-	failedStart *ECashMigrationStatus
-	// migrationChanged fires on each change of ECashMigrationStatus.
-	migrationChanged changeBroadcast
 
 	// releases reports whether a newer build of each binary is published.
 	releases *ReleaseChecker
@@ -202,11 +185,6 @@ type Orchestrator struct {
 	// chainTip reads the height from the wallet chain source (esplora or
 	// electrum), so an electrum wallet gets a tip with no local Core.
 	chainTip ChainTipSource
-
-	// clearedMark is the block an eCash rewind lifted the bar from, kept so a
-	// rollback can put that bar back. Guarded by swapNetworkMu, which every
-	// eCash switch holds.
-	clearedMark string
 
 	// btcGuest is the BTC guest of btcGuestNetwork, nil when it has none. Guarded by btcGuestMu.
 	btcGuestMu      sync.Mutex
@@ -421,8 +399,7 @@ func New(dataDir, network, bitwindowDir string, configs []BinaryConfig, log zero
 		Network:      network,
 		BitwindowDir: bitwindowDir,
 		Settings:     settings,
-		configs:      lo.SliceToMap(configs, func(c BinaryConfig) (string, BinaryConfig) { return c.Name, c }),
-		rawConfigs:   lo.SliceToMap(configs, func(c BinaryConfig) (string, BinaryConfig) { return c.Name, c }),
+		configs:      lo.SliceToMap(configs, func(c BinaryConfig) (string, BinaryConfig) { return c.Name, expandECashPlaceholder(c) }),
 		download:     downloads,
 		process:      NewProcessManager(dataDir, pidMgr, log),
 		pidManager:   pidMgr,
@@ -662,12 +639,8 @@ func (o *Orchestrator) discoverPid(cfg BinaryConfig) int {
 func (o *Orchestrator) UpdateConfigs(configs []BinaryConfig) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if o.rawConfigs == nil {
-		o.rawConfigs = make(map[string]BinaryConfig, len(configs))
-	}
 	for _, c := range configs {
-		o.rawConfigs[c.Name] = c
-		o.configs[c.Name] = expandECashPlaceholder(c, o.ecashID)
+		o.configs[c.Name] = expandECashPlaceholder(c)
 	}
 }
 
@@ -1076,9 +1049,6 @@ func (o *Orchestrator) StartWithL1(ctx context.Context, target string, opts Star
 		return nil, err
 	}
 	if err := config.refuseExternal(); err != nil {
-		return nil, err
-	}
-	if err := o.checkECashMigrationStart(ctx, config); err != nil {
 		return nil, err
 	}
 	if err := o.refuseWhileParked(); err != nil {
@@ -1902,9 +1872,6 @@ func (o *Orchestrator) RestartDaemon(ctx context.Context, name string, options .
 	if err != nil {
 		return nil, err
 	}
-	if err := o.checkECashMigrationStart(ctx, config); err != nil {
-		return nil, err
-	}
 	if err := o.refuseWhileParked(); err != nil {
 		return nil, err
 	}
@@ -1998,15 +1965,6 @@ func (o *Orchestrator) exitedFunc(name string) func() (int, bool) {
 // in parallel and we wait on its completion instead of starting a new download.
 func (o *Orchestrator) startEnforcerWhenReady(ctx context.Context, opts StartOpts, prefetched <-chan error) error {
 	if err := config.CheckEnforcerFork(opts.EnforcerArgs); err != nil {
-		mon := o.getOrCreateMonitor("enforcer", NewHealthChecker(o.Configs()["enforcer"]), enforcerStartupPatterns)
-		mon.SetConnectionError(err.Error())
-		mon.SetInitializing(false)
-		return err
-	}
-	// A switch that could not finish its enforcer cleanup journalled it. Here,
-	// because a leftover validator chain serves the retired generation.
-	if err := o.ApplyPendingEnforcerWipe(); err != nil {
-		o.log.Error().Err(err).Msg("could not clear the enforcer chain a switch left behind")
 		mon := o.getOrCreateMonitor("enforcer", NewHealthChecker(o.Configs()["enforcer"]), enforcerStartupPatterns)
 		mon.SetConnectionError(err.Error())
 		mon.SetInitializing(false)
@@ -2905,11 +2863,7 @@ func (o *Orchestrator) AdoptOrphans(ctx context.Context) error {
 			config.Name = sidechainGUIProcessName(config.Name)
 			binPath = TestSidechainBinaryPath(o.DataDir, realBinaryName)
 		} else if config.IsMainchainCore() && o.process.CoreVariant != nil {
-			var err error
-			config, err = o.migrationCoreConfig(config)
-			if err != nil {
-				return err
-			}
+			config = expandECashPlaceholder(config)
 			if v, ok := o.process.CoreVariant(config); ok {
 				binPath = CoreBinaryPath(o.DataDir, v, config.BinaryName)
 			}
@@ -2957,9 +2911,6 @@ func (o *Orchestrator) ListCoreVariants() []CoreVariantSpec {
 // On stop failure we escalate to SIGKILL; if even that fails we abort before
 // touching settings.
 func (o *Orchestrator) SetCoreVariant(ctx context.Context, id string) error {
-	if err := o.checkECashMigrationStart(ctx, BinaryConfig{IsBitcoinCore: true, ChainLayer: 1}); err != nil {
-		return err
-	}
 	if o.Settings == nil {
 		return fmt.Errorf("orchestrator settings not initialised")
 	}
@@ -3028,13 +2979,6 @@ func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error 
 			return fmt.Errorf("%s runs full mode only: %w", n, err)
 		}
 	}
-	startConfig := BinaryConfig{IsBitcoinCore: true, ChainLayer: 1}
-	if o.NodeMode() == NodeModeLight {
-		startConfig = BinaryConfig{Name: "enforcer"}
-	}
-	if err := o.checkECashMigrationStart(ctx, startConfig); err != nil {
-		return err
-	}
 	if o.BitcoinConf == nil {
 		return fmt.Errorf("bitcoin config manager not initialised")
 	}
@@ -3046,21 +2990,7 @@ func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error 
 		if o.pendingSwap == nil || o.pendingSwap.network != n {
 			return nil
 		}
-		// A tail an eCash fork switch left owes more than the restart: the two
-		// records, the enforcer conf, the wallet scans and the caches.
-		if o.pendingSwap.fromECashID != "" {
-			o.mu.RLock()
-			toID := o.ecashID
-			o.mu.RUnlock()
-			return o.finishECashSwitch(o.pendingSwap.fromECashID, toID, o.pendingSwap.restartL1)
-		}
 		return o.finishNetworkSwap(n, o.pendingSwap.restartL1)
-	}
-	// A tail an eCash switch left must not outlive the swap that replaces it:
-	// its records still name the outgoing fork, and this swap strips the conf
-	// sentinel that says otherwise.
-	if err := o.drainECashTail(); err != nil {
-		return err
 	}
 
 	plan := o.PlanNetworkChange(NetworkChangeRequest{Network: string(n)})
@@ -3136,9 +3066,6 @@ func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error 
 type pendingNetworkSwap struct {
 	network   config.Network
 	restartL1 bool
-	// fromECashID is the network an eCash switch left. The retry rewrites the
-	// enforcer conf with it, which is where the retired endpoint still sits.
-	fromECashID string
 }
 
 // owedRestartL1 reports whether the L1 stack has to come back up: it runs now,

@@ -238,22 +238,13 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	}
 	orch.WalletSvc = walletSvc
 
-	// A saved job that stopped in its download changed no file, but it refuses every node start.
-	if err := orch.DropUnstartedECashMigration(); err != nil {
-		return fmt.Errorf("drop the unstarted ECX migration: %w", err)
-	}
-
 	// Adopt orphaned processes from previous session
 	if err := orch.AdoptOrphans(ctx); err != nil {
 		log.Warn().Err(err).Msg("adopt orphans")
 	}
 
-	// Strictly after AdoptOrphans: a eCash network rollover wipes chain
-	// data, and it decides whether that is safe by asking whether bitcoind is
-	// running. Before adoption the process manager is empty, so a Core still
-	// alive from the previous session would look stopped and have its blocks
-	// renamed out from under it. Still before the listener binds, so the
-	// generation is settled before anything can be served.
+	// Before the listener binds, so the catalog is settled before anything can
+	// be served.
 	orch.ResolveNetworkCatalog(ctx)
 
 	// A swap that died between the park and the conf write left this network's
@@ -263,10 +254,6 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	// daemon over an absent path builds fresh state that hides the real one.
 	if err := orch.RestoreParkedSwapState(); err != nil {
 		return fmt.Errorf("restore parked network-swap state: %w", err)
-	}
-
-	if err := orch.ApplyPendingEnforcerWipe(); err != nil {
-		return fmt.Errorf("apply the enforcer cleanup a switch left behind: %w", err)
 	}
 
 	// Set up gRPC/ConnectRPC server
@@ -435,7 +422,6 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		// Fork engine: single source of truth for eCash fork state, needs
 		// Core-backed wallet access for its claimable scan.
 		orch.InitForkEngine(walletEngine)
-		go orch.RunStrandedRelease(ctx)
 
 		// Split engine: one BTC-mainnet lookup per claimable outpoint, so the
 		// claim UI can mark which coins are splittable.

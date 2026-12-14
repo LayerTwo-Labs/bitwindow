@@ -20,10 +20,8 @@ func RemoteEnforcerURLForNetwork(network Network) string {
 	return embedded.Services.Enforcer.URL()
 }
 
-// embeddedEntryFor finds the compiled-in entry that stands for a network. An id
-// from the published document matches by id, so each eCash network reads its
-// own row; the family lookup serves only a caller that has no id yet, because
-// it takes the live eCash row, which comes last.
+// embeddedEntryFor finds the compiled-in entry that stands for a network: by
+// the published id, else by the network for a caller that has no id yet.
 func embeddedEntryFor(id string, network Network) (netcatalog.Network, bool) {
 	if id != "" {
 		return netcatalog.Embedded().ByID(id)

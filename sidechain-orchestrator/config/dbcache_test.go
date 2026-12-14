@@ -16,7 +16,7 @@ func TestDefaultDBCacheMiBStaysInRange(t *testing.T) {
 func TestDefaultConfigCarriesDBCache(t *testing.T) {
 	m := &BitcoinConfManager{Network: NetworkECash}
 	want := "dbcache=" + strconv.Itoa(DefaultDBCacheMiB())
-	if !strings.Contains(m.GetDefaultConfig(), want) {
+	if !strings.Contains(mustDefaultConfig(t, m), want) {
 		t.Fatalf("default config misses %q", want)
 	}
 }

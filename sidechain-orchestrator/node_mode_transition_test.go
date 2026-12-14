@@ -14,16 +14,11 @@ import (
 func nodeModeECashFixture(t *testing.T, endpoint string) *Orchestrator {
 	t.Helper()
 	previous := config.ECashEndpoints()
-	previousID := config.ECashNetworkID()
-	entry, ok := netcatalog.Embedded().ByID("betanet")
+	entry, ok := netcatalog.Embedded().ByID(netcatalog.ECashID)
 	require.True(t, ok)
 	entry.Services.Enforcer = netcatalog.Endpoints{{URL: endpoint}}
 	config.SetECashEndpoints(entry)
-	config.SetECashNetworkID(entry.ID)
-	t.Cleanup(func() {
-		config.SetECashEndpoints(previous)
-		config.SetECashNetworkID(previousID)
-	})
+	t.Cleanup(func() { config.SetECashEndpoints(previous) })
 	return planFixture(t, "ecash")
 }
 

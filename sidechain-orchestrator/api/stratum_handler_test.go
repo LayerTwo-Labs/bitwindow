@@ -96,8 +96,8 @@ func (unservedNode) GetBlockTemplate(context.Context) (stratum.Template, error) 
 
 func (unservedNode) SubmitBlock(context.Context, []byte, string) error { return nil }
 
-func betanetEntry() netcatalog.Network {
-	entry := netcatalog.Network{ID: "betanet"}
+func ecashEntry() netcatalog.Network {
+	entry := netcatalog.Network{ID: netcatalog.ECashID}
 	stratumURL := "stratum+tcp://pool.beta.bip300.xyz:3334"
 	entry.Services.MiningPool.Stratum = &stratumURL
 	return entry
@@ -168,7 +168,7 @@ func TestStratumHandlerStart(t *testing.T) {
 }
 
 func TestStratumHandlerTargets(t *testing.T) {
-	network := fakeStratumNetwork{network: "ecash", entry: betanetEntry()}
+	network := fakeStratumNetwork{network: "ecash", entry: ecashEntry()}
 
 	t.Run("the catalog pool of the running network", func(t *testing.T) {
 		h, _ := newTestStratumHandler(t, network, &fakeStratumSettings{})
@@ -241,11 +241,11 @@ func TestStratumHandlerTargets(t *testing.T) {
 	})
 }
 
-// The overview the bip300 betanet pool served on 2026-09-19.
-const betanetPoolOverview = `{"accepted":685985,"rejected":144,"blocks":112,"blocks_pending":0,"blocks_orphaned":1,"blocks_rejected":5,"workers_active":22,"hashrate":6100355035537160,"hashrate_1h":15857720329737.973,"hashrate_5m":16531755363981.977,"best_share_24h":226771532.3177558,"best_share_lifetime":226771532.3177558,"reject_rate_pct":0.020987307051589424,"shares_lifetime":730719,"rejects_lifetime":235,"blocks_lifetime":112,"oldest_share_ts":1789634904,"last_share_ts":1789823392,"window_sec":86400,"window_effective_sec":86400,"db_ready":true}`
+// The overview a bip300 pool served on 2026-09-19.
+const poolOverview = `{"accepted":685985,"rejected":144,"blocks":112,"blocks_pending":0,"blocks_orphaned":1,"blocks_rejected":5,"workers_active":22,"hashrate":6100355035537160,"hashrate_1h":15857720329737.973,"hashrate_5m":16531755363981.977,"best_share_24h":226771532.3177558,"best_share_lifetime":226771532.3177558,"reject_rate_pct":0.020987307051589424,"shares_lifetime":730719,"rejects_lifetime":235,"blocks_lifetime":112,"oldest_share_ts":1789634904,"last_share_ts":1789823392,"window_sec":86400,"window_effective_sec":86400,"db_ready":true}`
 
 func TestParsePoolOverview(t *testing.T) {
-	hashrate, ok := parsePoolOverview([]byte(betanetPoolOverview))
+	hashrate, ok := parsePoolOverview([]byte(poolOverview))
 	require.True(t, ok)
 	assert.InDelta(t, 16531755363981.977, hashrate, 1e-3)
 
@@ -261,11 +261,11 @@ func TestListTargetsPoolHashrate(t *testing.T) {
 	requests := 0
 	stats := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		requests++
-		_, _ = w.Write([]byte(betanetPoolOverview))
+		_, _ = w.Write([]byte(poolOverview))
 	}))
 	t.Cleanup(stats.Close)
 
-	entry := betanetEntry()
+	entry := ecashEntry()
 	entry.Services.MiningPool.StatsURL = stats.URL
 	h, _ := newTestStratumHandler(t, fakeStratumNetwork{network: "ecash", entry: entry}, &fakeStratumSettings{})
 
@@ -290,7 +290,7 @@ func TestListTargetsPoolHashrate(t *testing.T) {
 	})
 
 	t.Run("a pool with no stats URL has no hashrate", func(t *testing.T) {
-		h, _ := newTestStratumHandler(t, fakeStratumNetwork{network: "ecash", entry: betanetEntry()}, &fakeStratumSettings{})
+		h, _ := newTestStratumHandler(t, fakeStratumNetwork{network: "ecash", entry: ecashEntry()}, &fakeStratumSettings{})
 		resp, err := h.ListTargets(context.Background(), &pb.ListTargetsRequest{})
 		require.NoError(t, err)
 		assert.Nil(t, resp.Pools[0].Hashrate)
@@ -547,7 +547,7 @@ func TestCoinbasePayout(t *testing.T) {
 }
 
 func TestStratumHandlerPoolBlocks(t *testing.T) {
-	network := fakeStratumNetwork{network: "ecash", entry: betanetEntry()}
+	network := fakeStratumNetwork{network: "ecash", entry: ecashEntry()}
 
 	t.Run("a solo target lists none", func(t *testing.T) {
 		h, _ := newTestStratumHandler(t, network, &fakeStratumSettings{})
@@ -789,7 +789,7 @@ func TestStratumHandlerCachesThePoolBlocks(t *testing.T) {
 	}))
 	defer pool.Close()
 
-	entry := betanetEntry()
+	entry := ecashEntry()
 	entry.Services.MiningPool.StatsURL = pool.URL + "/api/overview"
 	network := fakeStratumNetwork{network: "ecash", entry: entry}
 	settings := &fakeStratumSettings{current: orchestrator.StratumSettings{Target: "pool", PoolID: "bip300"}}
@@ -819,7 +819,7 @@ func TestStratumHandlerCachesThePoolBlocks(t *testing.T) {
 			_, _ = w.Write([]byte(`{"rows":[{"height":968556,"hash":"aa","finder":"someone.else"}]}`))
 		}))
 		defer pool.Close()
-		entry := betanetEntry()
+		entry := ecashEntry()
 		entry.Services.MiningPool.StatsURL = pool.URL + "/api/overview"
 		h.network = fakeStratumNetwork{network: "ecash", entry: entry}
 

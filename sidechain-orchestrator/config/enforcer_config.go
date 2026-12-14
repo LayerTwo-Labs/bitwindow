@@ -105,7 +105,7 @@ func (c *EnforcerConfig) convertNetworkPreset() bool {
 	}
 	delete(c.Settings, legacyNetworkPresetSetting)
 	if _, set := c.Settings[enforcerForkSetting]; !set && id != "" {
-		c.Settings[enforcerForkSetting] = enforcerForkSettingFor(id)
+		c.Settings[enforcerForkSetting] = id
 	}
 	return true
 }

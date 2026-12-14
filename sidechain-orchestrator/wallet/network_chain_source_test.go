@@ -156,7 +156,7 @@ func TestNetworkChainSource_SwitchesProtocolClass(t *testing.T) {
 	nv := &networkVar{
 		network: "ecash",
 		urls: map[string][]string{
-			"ecash":   {"https://esplora.drynet3.drivechain.dev"},
+			"ecash":   {"https://esplora.ecash.ninja"},
 			"mainnet": {"ssl://explorer.mainnet.drivechain.info:50002"},
 		},
 		params: map[string]*chaincfg.Params{
@@ -166,13 +166,13 @@ func TestNetworkChainSource_SwitchesProtocolClass(t *testing.T) {
 	}
 	src := NewNetworkChainSource(nv.resolve, zerolog.Nop())
 
-	assert.Equal(t, []string{"https://esplora.drynet3.drivechain.dev"}, src.BaseURLs())
+	assert.Equal(t, []string{"https://esplora.ecash.ninja"}, src.BaseURLs())
 
 	nv.set("mainnet")
 	assert.Equal(t, []string{"ssl://explorer.mainnet.drivechain.info:50002"}, src.BaseURLs())
 
 	nv.set("ecash")
-	assert.Equal(t, []string{"https://esplora.drynet3.drivechain.dev"}, src.BaseURLs())
+	assert.Equal(t, []string{"https://esplora.ecash.ninja"}, src.BaseURLs())
 }
 
 // TestNetworkChainSource_DropsPinOnSwap covers a user-chosen endpoint: it must

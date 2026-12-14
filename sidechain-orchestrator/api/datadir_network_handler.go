@@ -24,9 +24,5 @@ func (h *Handler) GetDatadirNetwork(ctx context.Context, _ *pb.GetDatadirNetwork
 		FirstId:           out.FirstID,
 		FirstName:         out.FirstName,
 		Mixed:             out.Mixed,
-		ConvertFromId:     out.ConvertFromID,
-		ConvertFromName:   out.ConvertFromName,
-		ConvertToId:       out.ConvertToID,
-		ConvertToName:     out.ConvertToName,
 	}, nil
 }

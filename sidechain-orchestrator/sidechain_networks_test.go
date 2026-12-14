@@ -22,7 +22,7 @@ Options:
       --net-addr <NET_ADDR>
           Socket address to use for P2P networking [default: 0.0.0.0:4004]
       --network <NETWORK>
-          Set the network. Setting this may affect other defaults [default: betanet] [possible values: betanet, forknet, regtest, signet]
+          Set the network. Setting this may affect other defaults [default: testnet] [possible values: testnet, forknet, regtest, signet]
       --network-magic <NETWORK_MAGIC>
           Manually provide the network magic bytes
       --private-rpc-host <PRIVATE_RPC_HOST>
@@ -68,7 +68,7 @@ func TestParseCliNetworks(t *testing.T) {
 		want  []string
 		known bool
 	}{
-		{"one-line clap help", bitassetsHelp, []string{"betanet", "forknet", "regtest", "signet"}, true},
+		{"one-line clap help", bitassetsHelp, []string{"testnet", "forknet", "regtest", "signet"}, true},
 		{"a build with mainnet", thunderHelp, []string{"forknet", "mainnet", "regtest", "signet"}, true},
 		{"network-magic before network, values on their own line", magicFirstHelp, []string{"signet", "regtest", "forknet"}, true},
 		{"long form with one value per line", longFormHelp, []string{"signet", "regtest", "mainnet"}, true},
@@ -93,7 +93,7 @@ func TestCliNetworkFlagValue(t *testing.T) {
 }
 
 func TestUnsupportedNetworkReason(t *testing.T) {
-	networks := []string{"betanet", "forknet", "regtest", "signet"}
+	networks := []string{"testnet", "forknet", "regtest", "signet"}
 	tests := []struct {
 		name     string
 		wanted   string

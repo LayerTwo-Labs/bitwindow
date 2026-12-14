@@ -30,7 +30,7 @@ func New(name, host string, port int, isBitcoinCore bool, network config.Network
 		case "solana":
 			return solana.NewClient(host, port), nil
 		case "sidepot":
-			return sidepot.NewNode(Proxy(name, host, port, network), config.CusfNetworkName(network, config.ECashNetworkID())), nil
+			return sidepot.NewNode(Proxy(name, host, port, network), config.CusfNetworkName(network)), nil
 		case "bitassets", "photon":
 			return selfMinedNode{Proxy(name, host, port, network)}, nil
 		default:

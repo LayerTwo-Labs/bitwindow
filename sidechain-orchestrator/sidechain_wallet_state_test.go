@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
@@ -20,6 +21,13 @@ func newSeededWalletService(t *testing.T) *wallet.Service {
 	_, err := svc.GenerateWallet("A", "", "", []wallet.SidechainSlot{{Slot: 9, Name: "Thunder"}})
 	require.NoError(t, err)
 	return svc
+}
+
+func readState(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+	return string(raw)
 }
 
 func writeWallet(t *testing.T, dir, content string) {
@@ -89,39 +97,6 @@ func TestUnstampedWalletIsParkedUnderTheStarterWallet(t *testing.T) {
 
 	require.NoError(t, alignWalletState(dir, "", "A", "A"))
 	require.Equal(t, "starter wallet", readState(t, filepath.Join(dir, sidechainWalletFile)))
-}
-
-// Every eCash network shares one datadir, so a wallet parked on one network
-// must not open on another.
-func TestParkedWalletStaysOnItsECashNetwork(t *testing.T) {
-	dir := t.TempDir()
-	require.NoError(t, alignWalletState(dir, "betanet", "A", "A"))
-	writeWallet(t, dir, "betanet wallet A")
-	require.NoError(t, alignWalletState(dir, "betanet", "B", "A"))
-
-	require.NoError(t, alignECashState(dir, "betanet"))
-	require.NoError(t, alignECashState(dir, "ecash"))
-	require.NoError(t, alignWalletState(dir, "ecash", "A", "A"))
-
-	require.NoFileExists(t, filepath.Join(dir, sidechainWalletFile))
-	require.Equal(t, "betanet wallet A", readState(t, filepath.Join(dir, "wallet.mdb.network-wallet-A-ecash-betanet")))
-}
-
-// A network switch carries the stamp with the wallet.mdb it names.
-func TestECashSwitchCarriesTheWalletStamp(t *testing.T) {
-	dir := t.TempDir()
-	require.NoError(t, alignECashState(dir, "betanet"))
-	require.NoError(t, alignWalletState(dir, "betanet", "A", "A"))
-	writeWallet(t, dir, "betanet wallet A")
-	require.NoError(t, alignECashState(dir, "ecash"))
-	require.NoError(t, alignWalletState(dir, "ecash", "B", "A"))
-	writeWallet(t, dir, "ecash wallet B")
-
-	require.NoError(t, alignECashState(dir, "betanet"))
-	require.NoError(t, alignWalletState(dir, "betanet", "A", "A"))
-
-	require.Equal(t, "betanet wallet A", readState(t, filepath.Join(dir, sidechainWalletFile)))
-	require.Equal(t, "A\n", readState(t, filepath.Join(dir, walletStampFile)))
 }
 
 func TestAlignFinishesAnInterruptedWalletRestore(t *testing.T) {
@@ -352,36 +327,26 @@ func TestStatusShowsAnExternalWallet(t *testing.T) {
 	require.True(t, o.Status(cfg.Name).HasExternalWallet)
 }
 
-// A refusal on one eCash network must not park the saved wallet of the next.
-func TestRefusalOnOneECashNetworkStaysWithThatNetwork(t *testing.T) {
+// eCash parks under its own key, so a wallet parked before this release stays
+// findable.
+func TestRefusalOnECashParksUnderTheECashKey(t *testing.T) {
 	useTempHome(t)
 	o := newTestOrchestrator(t)
 	o.WalletSvc = newSeededWalletService(t)
 	o.setNetwork(string(config.NetworkECash))
-	setECashID := func(id string) {
-		o.mu.Lock()
-		o.ecashID = id
-		o.mu.Unlock()
-	}
-	setECashID("betanet")
 	cfg := thunderConfig(t, o)
-	dir, _, ok := o.sidechainWalletDir(cfg)
+	dir, ecashID, ok := o.sidechainWalletDir(cfg)
 	require.True(t, ok)
-
-	_, err := o.alignSidechainState(cfg)
-	require.NoError(t, err)
-	writeWallet(t, dir, "refused on betanet")
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "wallet.mdb.network-ecash-ecash"), []byte("saved on ecash"), 0o644))
+	require.Equal(t, netcatalog.ECashID, ecashID)
+	writeWallet(t, dir, "refused on ecash")
 	o.process.mu.Lock()
 	o.process.lastExited[cfg.Name] = refusedRun("Error: " + seedRefusal)
 	o.process.mu.Unlock()
 
-	setECashID("ecash")
-	_, err = o.alignSidechainState(cfg)
-	require.NoError(t, err)
+	require.NoError(t, o.parkRefusedWallet(cfg))
 
-	require.Equal(t, "saved on ecash", readState(t, filepath.Join(dir, sidechainWalletFile)))
-	require.Equal(t, "refused on betanet", readState(t, filepath.Join(dir, "wallet.mdb.network-"+walletParkKey(externalWalletID, "betanet"))))
+	require.NoFileExists(t, filepath.Join(dir, sidechainWalletFile))
+	require.Equal(t, "refused on ecash", readState(t, filepath.Join(dir, "wallet.mdb.network-wallet-external-ecash-ecash")))
 }
 
 // A daemon the swap skipped while it ran gets the wallet and the seed of the

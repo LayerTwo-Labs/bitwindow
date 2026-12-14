@@ -39,9 +39,6 @@ const (
 	// BitcoinConfServiceTakeNewNetworksProcedure is the procedure name of the BitcoinConfService's
 	// TakeNewNetworks RPC.
 	BitcoinConfServiceTakeNewNetworksProcedure = "/orchestrator.v1.BitcoinConfService/TakeNewNetworks"
-	// BitcoinConfServicePlanECashSwitchProcedure is the procedure name of the BitcoinConfService's
-	// PlanECashSwitch RPC.
-	BitcoinConfServicePlanECashSwitchProcedure = "/orchestrator.v1.BitcoinConfService/PlanECashSwitch"
 	// BitcoinConfServiceSetBitcoinConfigNetworkProcedure is the procedure name of the
 	// BitcoinConfService's SetBitcoinConfigNetwork RPC.
 	BitcoinConfServiceSetBitcoinConfigNetworkProcedure = "/orchestrator.v1.BitcoinConfService/SetBitcoinConfigNetwork"
@@ -89,13 +86,6 @@ var (
 			Procedure:  BitcoinConfServiceTakeNewNetworksProcedure,
 		}
 	})
-	bitcoinConfServicePlanECashSwitchSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_orchestrator_v1_bitcoin_conf_proto.Services().ByName("BitcoinConfService").Methods().ByName("PlanECashSwitch"),
-			Procedure:  BitcoinConfServicePlanECashSwitchProcedure,
-		}
-	})
 	bitcoinConfServiceSetBitcoinConfigNetworkSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -135,11 +125,7 @@ type BitcoinConfServiceClient interface {
 	// can name them in a notice. Reporting a network also marks it told: a
 	// second call returns it no more. A first run reports nothing.
 	TakeNewNetworks(context.Context, *v1.TakeNewNetworksRequest) (*v1.TakeNewNetworksResponse, error)
-	// What a move to another eCash network costs. Both fork mainnet, so the
-	// blocks below the lower fork height are shared and the move is a reset
-	// rather than a resync. Side-effect free.
-	PlanECashSwitch(context.Context, *v1.PlanECashSwitchRequest) (*v1.PlanECashSwitchResponse, error)
-	// Set the Bitcoin Core network. Takes a catalog id ("betanet") or a slot
+	// Set the Bitcoin Core network. Takes a catalog id ("bitcoin") or a slot
 	// name (signet, mainnet, ecash, regtest).
 	SetBitcoinConfigNetwork(context.Context, *v1.SetBitcoinConfigNetworkRequest) (*v1.SetBitcoinConfigNetworkResponse, error)
 	// Set the Bitcoin Core datadir for a specific network.
@@ -191,11 +177,7 @@ type BitcoinConfServiceHandler interface {
 	// can name them in a notice. Reporting a network also marks it told: a
 	// second call returns it no more. A first run reports nothing.
 	TakeNewNetworks(context.Context, *v1.TakeNewNetworksRequest) (*v1.TakeNewNetworksResponse, error)
-	// What a move to another eCash network costs. Both fork mainnet, so the
-	// blocks below the lower fork height are shared and the move is a reset
-	// rather than a resync. Side-effect free.
-	PlanECashSwitch(context.Context, *v1.PlanECashSwitchRequest) (*v1.PlanECashSwitchResponse, error)
-	// Set the Bitcoin Core network. Takes a catalog id ("betanet") or a slot
+	// Set the Bitcoin Core network. Takes a catalog id ("bitcoin") or a slot
 	// name (signet, mainnet, ecash, regtest).
 	SetBitcoinConfigNetwork(context.Context, *v1.SetBitcoinConfigNetworkRequest) (*v1.SetBitcoinConfigNetworkResponse, error)
 	// Set the Bitcoin Core datadir for a specific network.
@@ -214,7 +196,6 @@ func RegisterBitcoinConfServiceHandler(server *connect.Server, svc BitcoinConfSe
 		connect.Method{Spec: bitcoinConfServicePrepareNetworkChangeSpec(), Handler: adapter.prepareNetworkChange},
 		connect.Method{Spec: bitcoinConfServiceListNetworksSpec(), Handler: adapter.listNetworks},
 		connect.Method{Spec: bitcoinConfServiceTakeNewNetworksSpec(), Handler: adapter.takeNewNetworks},
-		connect.Method{Spec: bitcoinConfServicePlanECashSwitchSpec(), Handler: adapter.planECashSwitch},
 		connect.Method{Spec: bitcoinConfServiceSetBitcoinConfigNetworkSpec(), Handler: adapter.setBitcoinConfigNetwork},
 		connect.Method{Spec: bitcoinConfServiceSetBitcoinConfigDataDirSpec(), Handler: adapter.setBitcoinConfigDataDir},
 		connect.Method{Spec: bitcoinConfServiceWriteBitcoinConfigSpec(), Handler: adapter.writeBitcoinConfig},
@@ -258,10 +239,6 @@ func (UnimplementedBitcoinConfServiceHandler) ListNetworks(context.Context, *v1.
 
 func (UnimplementedBitcoinConfServiceHandler) TakeNewNetworks(context.Context, *v1.TakeNewNetworksRequest) (*v1.TakeNewNetworksResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.BitcoinConfService.TakeNewNetworks is not implemented")
-}
-
-func (UnimplementedBitcoinConfServiceHandler) PlanECashSwitch(context.Context, *v1.PlanECashSwitchRequest) (*v1.PlanECashSwitchResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.BitcoinConfService.PlanECashSwitch is not implemented")
 }
 
 func (UnimplementedBitcoinConfServiceHandler) SetBitcoinConfigNetwork(context.Context, *v1.SetBitcoinConfigNetworkRequest) (*v1.SetBitcoinConfigNetworkResponse, error) {
@@ -315,14 +292,6 @@ func (c *bitcoinConfServiceClient) ListNetworks(ctx context.Context, req *v1.Lis
 func (c *bitcoinConfServiceClient) TakeNewNetworks(ctx context.Context, req *v1.TakeNewNetworksRequest) (*v1.TakeNewNetworksResponse, error) {
 	var res v1.TakeNewNetworksResponse
 	if err := c.client.CallUnary(ctx, bitcoinConfServiceTakeNewNetworksSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *bitcoinConfServiceClient) PlanECashSwitch(ctx context.Context, req *v1.PlanECashSwitchRequest) (*v1.PlanECashSwitchResponse, error) {
-	var res v1.PlanECashSwitchResponse
-	if err := c.client.CallUnary(ctx, bitcoinConfServicePlanECashSwitchSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -404,18 +373,6 @@ func (h bitcoinConfServiceHandler) takeNewNetworks(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.TakeNewNetworks(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h bitcoinConfServiceHandler) planECashSwitch(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.PlanECashSwitchRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.PlanECashSwitch(ctx, &req)
 	if err != nil {
 		return err
 	}

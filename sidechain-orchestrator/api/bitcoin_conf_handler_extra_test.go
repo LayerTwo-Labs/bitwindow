@@ -14,7 +14,6 @@ import (
 
 	orchestrator "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
-	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1"
 )
 
@@ -108,41 +107,4 @@ func TestGetBitcoinConfigReportsCookieCredentials(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "__cookie__", resp.RpcUser)
 	assert.Equal(t, "s3cret", resp.RpcPassword)
-}
-
-// The pick clears the retired eCash chain and moves what the next boot runs.
-// A request the RPC goes on to refuse must leave both alone, so nothing may
-// change until every requirement passes.
-func TestSetBitcoinConfigNetwork_RefusesBeforeMovingTheECashPick(t *testing.T) {
-	bitwindowDir := t.TempDir()
-	confPath := filepath.Join(bitwindowDir, "bitwindow-bitcoin.conf")
-	require.NoError(t, os.WriteFile(confPath, []byte("chain=signet\n[signet]\nrpcuser=u\nrpcpassword=p\n"), 0o644))
-
-	orch := orchestrator.New(t.TempDir(), "signet", bitwindowDir, []orchestrator.BinaryConfig{}, zerolog.New(io.Discard))
-	require.NotNil(t, orch.BitcoinConf)
-	// A cancelled context keeps the live catalog out of the package globals.
-	offline, cancel := context.WithCancel(context.Background())
-	cancel()
-	orch.ResolveNetworkCatalog(offline)
-
-	// Two eCash rows, so the request names a network the pick is not already on.
-	orch.Catalog = netcatalog.Catalog{Networks: []netcatalog.Network{
-		{ID: "drynet4", Family: netcatalog.FamilyECash, ForkHeight: 961632},
-		{ID: "betanet", Family: netcatalog.FamilyECash, ForkHeight: 963648},
-		// The resolve above pins the embedded generation, and a switch away
-		// from it reads its fork height.
-		{ID: netcatalog.EmbeddedECashID(), Family: netcatalog.FamilyECash, ForkHeight: 967680},
-	}}
-	require.NoError(t, orch.SelectECashNetwork("drynet4"))
-	require.Equal(t, "drynet4", orch.RunningECashID(orch.Catalog))
-
-	h := NewBitcoinConfHandler(orch)
-	_, err := h.SetBitcoinConfigNetwork(context.Background(), &pb.SetBitcoinConfigNetworkRequest{
-		Network: "betanet",
-		DataDir: filepath.Join(confPath, "not-a-directory"),
-	})
-	require.Error(t, err, "an unwritable datadir must be refused")
-
-	assert.Equal(t, "drynet4", orch.RunningECashID(orch.Catalog),
-		"a refused request must not move the pick")
 }

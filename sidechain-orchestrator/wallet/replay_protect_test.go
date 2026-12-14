@@ -34,7 +34,7 @@ var replayNetworks = []struct {
 	lockTime uint32
 	other    uint32
 }{
-	{name: "betanet", lockTime: 499999999, other: 499999998},
+	{name: "default", lockTime: 499999999, other: 499999998},
 	{name: "mainnet", lockTime: 499999998, other: 499999999},
 }
 

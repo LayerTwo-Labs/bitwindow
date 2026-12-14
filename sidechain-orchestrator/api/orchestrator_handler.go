@@ -316,28 +316,6 @@ func (h *Handler) GetSnapshotStatus(ctx context.Context, req *pb.GetSnapshotStat
 	}, nil
 }
 
-func (h *Handler) GetPendingNetworkGeneration(ctx context.Context, req *pb.GetPendingNetworkGenerationRequest) (*pb.GetPendingNetworkGenerationResponse, error) {
-	pending := h.orch.PendingECashUpgrade()
-	resp := &pb.GetPendingNetworkGenerationResponse{
-		CurrentNetworkId: config.ECashNetworkID(),
-		PendingNetworkId: pending.ID,
-		PendingPeer:      pending.Peer,
-		UserManagedConf:  pending.UserManagedConf,
-	}
-	if pending.Snapshot != nil {
-		resp.SnapshotHeight = pending.Snapshot.Height
-		resp.SnapshotSizeBytes = pending.Snapshot.SizeBytes
-	}
-	return resp, nil
-}
-
-func (h *Handler) ConfirmPendingNetworkGeneration(ctx context.Context, req *pb.ConfirmPendingNetworkGenerationRequest) (*pb.ConfirmPendingNetworkGenerationResponse, error) {
-	if err := h.orch.ConfirmPendingECashNetwork(ctx); err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
-	}
-	return &pb.ConfirmPendingNetworkGenerationResponse{}, nil
-}
-
 func (h *Handler) StartWithL1(ctx context.Context, req *pb.StartWithL1Request) (*pb.StartWithL1Response, error) {
 	opts := orchestrator.StartOpts{
 		TargetArgs:   req.TargetArgs,

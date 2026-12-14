@@ -70,13 +70,12 @@ func walletTypeToProto(t wallet.WalletType) pb.WalletType {
 
 // WalletHandler implements the WalletManagerService gRPC handler.
 type WalletHandler struct {
-	svc             *wallet.Service
-	engine          *wallet.WalletEngine       // nil until Core RPC is configured
-	orch            *orchestrator.Orchestrator // nil until set; used for Core variant RPCs
-	chainData       *chaindata.Engine          // nil until SetOrchestrator
-	bip47State      *bip47state.Store          // nil until SetBip47StateStore is called
-	core            CoreRawCaller              // nil calls the local Core
-	ecxBurnWarnings sync.Map
+	svc        *wallet.Service
+	engine     *wallet.WalletEngine       // nil until Core RPC is configured
+	orch       *orchestrator.Orchestrator // nil until set; used for Core variant RPCs
+	chainData  *chaindata.Engine          // nil until SetOrchestrator
+	bip47State *bip47state.Store          // nil until SetBip47StateStore is called
+	core       CoreRawCaller              // nil calls the local Core
 	// bidScripts holds the first output script per txid for the bid labels.
 	bidScripts sync.Map
 
@@ -1398,9 +1397,6 @@ func (h *WalletHandler) transactionEntries(ctx context.Context, walletID string,
 			}
 		}
 	}
-	if err := h.setTransactionWarnings(ctx, walletID, pbTxs); err != nil {
-		return nil, rpcError(err)
-	}
 
 	return pbTxs, nil
 }
@@ -1675,15 +1671,14 @@ func (h *WalletHandler) GetTransactionDetails(ctx context.Context, req *pb.GetTr
 
 	return &pb.GetTransactionDetailsResponse{
 		Transaction: &pb.TransactionEntry{
-			Txid:           tx.TxID,
-			WarningMessage: h.transactionWarning(outputs),
-			Amount:         tx.Amount,
-			AmountSats:     int64(math.Round(tx.Amount * 1e8)),
-			Fee:            tx.Fee,
-			Confirmations:  int32(tx.Confirmations),
-			BlockTime:      tx.BlockTime,
-			Time:           tx.Time,
-			WalletId:       walletID,
+			Txid:          tx.TxID,
+			Amount:        tx.Amount,
+			AmountSats:    int64(math.Round(tx.Amount * 1e8)),
+			Fee:           tx.Fee,
+			Confirmations: int32(tx.Confirmations),
+			BlockTime:     tx.BlockTime,
+			Time:          tx.Time,
+			WalletId:      walletID,
 		},
 		RawHex:          tx.Hex,
 		Blockhash:       rawTx.Blockhash,
@@ -1741,7 +1736,6 @@ func (h *WalletHandler) DecodeTransaction(ctx context.Context, req *pb.DecodeTra
 			output.IsChange, output.IsMine = owned[output.Address]
 		}
 	}
-	response.WarningMessage = h.transactionWarning(response.Outputs)
 	return response, nil
 }
 

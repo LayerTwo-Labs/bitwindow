@@ -770,6 +770,23 @@ func (c *CoreRPCClient) TxIndexReady(ctx context.Context) (bool, error) {
 	return info.TxIndex != nil && info.TxIndex.Synced, nil
 }
 
+// chainSynced reports whether Core holds every block of its best header.
+func (c *CoreRPCClient) chainSynced(ctx context.Context) (bool, error) {
+	raw, err := c.GetBlockchainInfo(ctx)
+	if err != nil {
+		return false, err
+	}
+	var info struct {
+		Blocks               int64 `json:"blocks"`
+		Headers              int64 `json:"headers"`
+		InitialBlockDownload bool  `json:"initialblockdownload"`
+	}
+	if err := json.Unmarshal(raw, &info); err != nil {
+		return false, fmt.Errorf("decode getblockchaininfo: %w", err)
+	}
+	return !info.InitialBlockDownload && info.Headers > 0 && info.Blocks >= info.Headers, nil
+}
+
 // ListReceivedByAddress returns the receive addresses of the wallet and what
 // each received, immature coinbase included.
 func (c *CoreRPCClient) ListReceivedByAddress(ctx context.Context, walletName string) ([]ReceivedByAddress, error) {

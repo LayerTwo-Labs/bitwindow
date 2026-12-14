@@ -82,7 +82,7 @@ func TestRawBinaryTakesTheLaunchName(t *testing.T) {
 	require.Equal(t, "truthcoin", rawBinaryName("truthcoin", "linux"))
 }
 
-// The octobocto fork release has no betanet, so zSide reads the upstream
+// The octobocto fork release has no build for this network, so zSide reads the upstream
 // release, which publishes a bare daemon and a bare CLI beside it.
 func TestZSideDownloadsTheUpstreamBinary(t *testing.T) {
 	var cfg BinaryConfig

@@ -13,12 +13,12 @@ import (
 )
 
 func TestListTransactionsGivesTheBlockHeight(t *testing.T) {
-	raw, _, tx := warningTransaction(t, warningOutputs(t)[:1])
+	raw, tx := txTestTransaction(t, txTestOutputs(t)[:1])
 	var rows []wallet.WalletTransaction
 	require.NoError(t, json.Unmarshal(
 		[]byte(`[{"txid":"`+tx.TxID+`","category":"receive","confirmations":3,"blockheight":102}]`), &rows))
-	backend := &warningBackend{hexByID: map[string]string{tx.TxID: raw}, transactions: rows}
-	h, walletID := newWarningHandler(t, backend)
+	backend := &txTestBackend{hexByID: map[string]string{tx.TxID: raw}, transactions: rows}
+	h, walletID := newTxTestHandler(t, backend)
 
 	resp, err := h.ListTransactions(context.Background(), &wpb.ListTransactionsRequest{WalletId: walletID})
 	require.NoError(t, err)
