@@ -2,7 +2,6 @@ import 'package:bitwindow/widgets/edit_wallet_flow.dart';
 import 'package:bitwindow/widgets/lock_wallet_action.dart';
 import 'package:bitwindow/dialogs/change_password_dialog.dart';
 import 'package:bitwindow/dialogs/encrypt_wallet_dialog.dart';
-import 'package:bitwindow/main.dart' show rebootBitwindowBackend;
 import 'package:bitwindow/routing/router.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -175,10 +174,7 @@ class _SettingsWalletState extends State<SettingsWallet> {
                 variant: ButtonVariant.secondary,
                 onPressed: () async {
                   await GetIt.I.get<AppRouter>().push(
-                    sail_routes.RestoreWalletRoute(
-                      bootBinaries: (log) async => rebootBitwindowBackend(log),
-                      binariesToStop: [BitcoinCore(), Enforcer(), BitWindow()],
-                    ),
+                    const sail_routes.RestoreWalletRoute(),
                   );
                 },
               ),

@@ -490,20 +490,11 @@ class RestoreProgressStep {
 /// Page for restoring wallet from backup - matches CreateWalletPage style
 @RoutePage()
 class RestoreWalletPage extends StatelessWidget {
-  final Future<void> Function(Logger log) bootBinaries;
-  final List<Binary> binariesToStop;
-
-  const RestoreWalletPage({
-    super.key,
-    required this.bootBinaries,
-    required this.binariesToStop,
-  });
+  const RestoreWalletPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return WalletBackupRestoreOptions(
-      bootBinaries: bootBinaries,
-      binariesToStop: binariesToStop,
+    return const WalletBackupRestoreOptions(
       showScaffold: true,
       showTitle: true,
       showBackButton: true,
@@ -512,16 +503,12 @@ class RestoreWalletPage extends StatelessWidget {
 }
 
 class WalletBackupRestoreOptions extends StatefulWidget {
-  final Future<void> Function(Logger log) bootBinaries;
-  final List<Binary> binariesToStop;
   final bool showScaffold;
   final bool showTitle;
   final bool showBackButton;
 
   const WalletBackupRestoreOptions({
     super.key,
-    required this.bootBinaries,
-    required this.binariesToStop,
     this.showScaffold = false,
     this.showTitle = false,
     this.showBackButton = false,
@@ -726,9 +713,6 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
       if (hasCurrent) 'Backing up current wallet',
       'Validating backup file',
       'Restoring wallet files',
-      'Stopping binaries',
-      'Waiting for processes to stop',
-      'Restarting binaries',
       'Restore complete',
     ]);
 
@@ -748,21 +732,9 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
       }
 
       _updateStatus('Validating backup file');
+      // The backend restarts Bitcoin Core and the enforcer itself.
       await restoreWalletBackupFile(file, onValidated: () => _updateStatus('Restoring wallet files'));
       log.i('Wallet restore completed via RPC');
-
-      // Stop binaries so they pick up the new wallet on restart
-      _updateStatus('Stopping binaries');
-      final binaryProvider = GetIt.I.get<BinaryProvider>();
-      for (final binary in widget.binariesToStop) {
-        await binaryProvider.stop(binary);
-      }
-
-      _updateStatus('Waiting for processes to stop');
-      await Future.delayed(const Duration(seconds: 5));
-
-      _updateStatus('Restarting binaries');
-      await widget.bootBinaries(log);
 
       _updateStatus('Restore complete');
 

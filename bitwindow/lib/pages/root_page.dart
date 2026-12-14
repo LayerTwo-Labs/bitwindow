@@ -229,10 +229,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
         label: 'Restore',
         category: 'Wallet',
         onSelected: () => GetIt.I.get<AppRouter>().push(
-          sail_routes.RestoreWalletRoute(
-            bootBinaries: (log) async => rebootBitwindowBackend(log),
-            binariesToStop: [BitcoinCore(), Enforcer(), BitWindow()],
-          ),
+          const sail_routes.RestoreWalletRoute(),
         ),
       ),
       CommandItem(
@@ -553,10 +550,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                       label: 'Restore',
                       onSelected: () async {
                         await GetIt.I.get<AppRouter>().push(
-                          sail_routes.RestoreWalletRoute(
-                            bootBinaries: (log) async => rebootBitwindowBackend(log),
-                            binariesToStop: [BitcoinCore(), Enforcer(), BitWindow()],
-                          ),
+                          const sail_routes.RestoreWalletRoute(),
                         );
                       },
                     ),

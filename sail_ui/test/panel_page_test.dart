@@ -86,7 +86,7 @@ void main() {
       }
     });
 
-    Widget page() => RestoreWalletPage(bootBinaries: (_) async {}, binariesToStop: const []);
+    Widget page() => const RestoreWalletPage();
 
     testWidgets('on a phone shows its title in a panel, not 40 px in the middle', (tester) async {
       SailStyleValues.phoneLayoutOverride = true;

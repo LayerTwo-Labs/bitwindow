@@ -179,16 +179,6 @@ SidechainConfProvider sidechainConfProvider(SidechainModule module) {
   );
 }
 
-void bootSidechainBinaries(SidechainModule module, Logger log) {
-  unawaited(
-    bootBackendManagedSidechain(
-      log: log,
-      binary: module.chain.type,
-      appRpc: GetIt.I.isRegistered<SidechainRPC>() ? GetIt.I.get<SidechainRPC>() : null,
-    ),
-  );
-}
-
 Future<void> _runMainWindow(SidechainModule module, Logger log, Directory applicationDir, File logFile) async {
   await windowManager.ensureInitialized();
   final windowOptions = WindowOptions(

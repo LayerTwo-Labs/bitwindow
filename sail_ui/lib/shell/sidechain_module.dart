@@ -120,6 +120,4 @@ abstract class SidechainModule {
 
   /// The pages of the chain that open on top of the shell.
   List<AutoRoute> get pageRoutes => const [];
-
-  List<Binary> get binariesToStop => [BitcoinCore(), Enforcer(), chain];
 }
