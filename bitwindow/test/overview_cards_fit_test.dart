@@ -1,4 +1,5 @@
 import 'package:bitwindow/widgets/chain_activity.dart';
+import 'package:bitwindow/widgets/drivechain_activity.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -81,5 +82,69 @@ void main() {
 
     expect(find.text('Time'), findsOneWidget);
     expect(_cutTexts(tester, find.byType(ChainActivityTable)), isEmpty);
+  });
+
+  for (final width in [_narrowCard, _wideCard]) {
+    testWidgets('a $width px Drivechain Activity card shows every tab inside the card, under the title', (
+      tester,
+    ) async {
+      await pump(tester, width, const DrivechainActivityView(events: []));
+
+      final card = tester.getRect(find.byKey(const Key('drivechain_activity')));
+      final title = tester.getRect(find.text('Drivechain Activity'));
+      for (final tab in DrivechainActivityTab.values) {
+        final label = tester.getRect(find.text(tab.label));
+        expect(label.right, lessThanOrEqualTo(card.right), reason: '${tab.label} shows');
+        expect(label.top, greaterThan(title.bottom), reason: '${tab.label} is under the title');
+      }
+    });
+  }
+
+  testWidgets('a Drivechain Activity card at the inline width shows every tab on the title line', (tester) async {
+    await pump(
+      tester,
+      DrivechainActivityView.inlineTabsMinWidth + _cardPadding,
+      const DrivechainActivityView(events: []),
+    );
+
+    final card = tester.getRect(find.byKey(const Key('drivechain_activity')));
+    final title = tester.getRect(find.text('Drivechain Activity'));
+    for (final tab in DrivechainActivityTab.values) {
+      final label = tester.getRect(find.text(tab.label));
+      expect(label.right, lessThanOrEqualTo(card.right), reason: '${tab.label} shows');
+      expect((label.center.dy - title.center.dy).abs(), lessThan(4), reason: '${tab.label} is on the title line');
+    }
+  });
+
+  testWidgets('a Drivechain Activity card keeps the selected tab when a resize moves the tabs', (
+    tester,
+  ) async {
+    final width = ValueNotifier(DrivechainActivityView.inlineTabsMinWidth + _cardPadding);
+    final events = [
+      DrivechainEvent(kind: DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT, slot: 9, blockHeight: 2),
+      DrivechainEvent(kind: DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID, slot: 9, blockHeight: 1),
+    ];
+    final card = DrivechainActivityView(events: events);
+    await pump(
+      tester,
+      double.infinity,
+      ValueListenableBuilder<double>(
+        valueListenable: width,
+        builder: (context, w, _) => Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(width: w, height: 440, child: card),
+        ),
+      ),
+      height: double.infinity,
+    );
+
+    await tester.tap(find.text('Withdrawals'));
+    await tester.pumpAndSettle();
+    expect(find.text('Deposit'), findsNothing);
+
+    width.value = _narrowCard;
+    await tester.pumpAndSettle();
+    expect(find.text('Withdrawal paid'), findsOneWidget);
+    expect(find.text('Deposit'), findsNothing, reason: 'Withdrawals stays selected');
   });
 }

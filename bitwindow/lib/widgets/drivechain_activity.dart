@@ -15,7 +15,7 @@ enum DrivechainActivityTab {
   deposits('Deposits'),
   withdrawals('Withdrawals'),
   bmm('BMM'),
-  proposals('Sidechain Proposals');
+  proposals('Proposals');
 
   final String label;
 
@@ -227,6 +227,9 @@ class DrivechainActivityCard extends StatelessWidget {
 }
 
 class DrivechainActivityView extends StatelessWidget {
+  /// The narrowest card content that holds the title and every tab on one line.
+  static const double inlineTabsMinWidth = 840;
+
   final List<DrivechainEvent> events;
   final String? error;
   final bool loading;
@@ -241,8 +244,9 @@ class DrivechainActivityView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final error = this.error;
-    final tabs = InlineTabBar(
-      leading: SailText.primary15('Drivechain Activity', bold: true),
+    final title = SailText.primary15('Drivechain Activity', bold: true);
+    Widget tabs(bool inline) => InlineTabBar(
+      leading: inline ? title : null,
       tabs: [
         for (final tab in DrivechainActivityTab.values)
           SingleTabItem(
@@ -261,18 +265,26 @@ class DrivechainActivityView extends StatelessWidget {
     return SailCard(
       key: const Key('drivechain_activity'),
       child: LayoutBuilder(
-        builder: (context, constraints) => SailColumn(
-          spacing: SailStyleValues.padding04,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: constraints.hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
-          children: [
-            if (constraints.hasBoundedHeight)
-              Expanded(child: tabs)
-            else
-              SizedBox(height: DrivechainActivityCard.tableHeight, child: tabs),
-            if (error != null) SailText.secondary12(error),
-          ],
-        ),
+        builder: (context, constraints) {
+          final inline = constraints.maxWidth >= inlineTabsMinWidth;
+          return SailColumn(
+            spacing: SailStyleValues.padding04,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: constraints.hasBoundedHeight ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              if (!inline)
+                SizedBox(
+                  height: 36,
+                  child: Align(alignment: Alignment.centerLeft, child: title),
+                ),
+              if (constraints.hasBoundedHeight)
+                Expanded(child: tabs(inline))
+              else
+                SizedBox(height: DrivechainActivityCard.tableHeight, child: tabs(inline)),
+              if (error != null) SailText.secondary12(error),
+            ],
+          );
+        },
       ),
     );
   }
