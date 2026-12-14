@@ -100,3 +100,38 @@ func TestElectrumHistoryNamesTheSendThatAnotherToolReplaced(t *testing.T) {
 	require.Len(t, bumped, 1)
 	assert.Equal(t, []string{paymentTxid}, bumped[0].Replaces())
 }
+
+func TestElectrumHistoryNamesNoSendThatNoNodeTook(t *testing.T) {
+	p, _, w, addr := droppedSendFixture(t)
+	ctx := context.Background()
+	network := p.svc.Network()
+	refused := EsploraTx{
+		TxID: paymentTxid,
+		Vin:  []EsploraVin{{TxID: droppedFundingTxid, Vout: 0, Prevout: &EsploraVout{ScriptPubKeyAddress: addr, Value: 200_000}}},
+		Vout: []EsploraVout{{ScriptPubKeyAddress: electrumCancelForeignAddr, Value: 199_859}},
+	}
+	require.NoError(t, p.svc.saveSentTx(ctx, network, w.ID, refused, "refused-hex"))
+	require.NoError(t, p.svc.deleteSentTx(ctx, network, w.ID, paymentTxid))
+	sent := refused
+	sent.TxID = bumpedTxid
+
+	replaced, err := p.svc.replacedTxs(ctx, network, w.ID, map[string]EsploraTx{bumpedTxid: sent})
+	require.NoError(t, err)
+	assert.Empty(t, replaced)
+}
+
+func TestElectrumWalletDeleteDropsItsSpends(t *testing.T) {
+	p, _, w, addr := droppedSendFixture(t)
+	ctx := context.Background()
+	network := p.svc.Network()
+	tx := EsploraTx{
+		TxID: paymentTxid,
+		Vin:  []EsploraVin{{TxID: droppedFundingTxid, Vout: 0, Prevout: &EsploraVout{ScriptPubKeyAddress: addr, Value: 200_000}}},
+	}
+	require.NoError(t, p.svc.saveSpends(ctx, network, w.ID, []EsploraTx{tx}))
+	p.svc.deleteElectrumScan(w.ID)
+
+	var count int
+	require.NoError(t, p.svc.db().QueryRowContext(ctx, `SELECT COUNT(*) FROM electrum_spends`).Scan(&count))
+	assert.Zero(t, count)
+}

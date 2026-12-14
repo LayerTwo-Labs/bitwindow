@@ -62,10 +62,12 @@ func (s *Service) deleteSentTx(ctx context.Context, network, walletID, txid stri
 	if db == nil {
 		return errors.New("the wallet database is not open")
 	}
-	if _, err := db.ExecContext(ctx,
-		`DELETE FROM electrum_sent WHERE network = ? AND wallet_id = ? AND txid = ?`,
-		network, walletID, txid); err != nil {
-		return fmt.Errorf("delete sent transaction %s: %w", txid, err)
+	for _, table := range []string{"electrum_sent", "electrum_spends"} {
+		if _, err := db.ExecContext(ctx,
+			"DELETE FROM "+table+" WHERE network = ? AND wallet_id = ? AND txid = ?",
+			network, walletID, txid); err != nil {
+			return fmt.Errorf("delete sent transaction %s: %w", txid, err)
+		}
 	}
 	return nil
 }
