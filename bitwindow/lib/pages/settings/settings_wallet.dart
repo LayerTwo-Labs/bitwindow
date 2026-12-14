@@ -1,4 +1,5 @@
 import 'package:bitwindow/widgets/edit_wallet_flow.dart';
+import 'package:bitwindow/widgets/lock_wallet_action.dart';
 import 'package:bitwindow/dialogs/change_password_dialog.dart';
 import 'package:bitwindow/dialogs/encrypt_wallet_dialog.dart';
 import 'package:bitwindow/main.dart' show rebootBitwindowBackend;
@@ -122,6 +123,16 @@ class _SettingsWalletState extends State<SettingsWallet> {
                       showSailToast(context, 'Password changed', variant: SailToastVariant.success);
                     }
                   },
+                ),
+              ),
+              SailSettingsRow(
+                label: 'Lock wallet',
+                description: 'Close the wallet until you type the password',
+                trailing: SailButton(
+                  label: 'Lock',
+                  small: true,
+                  variant: ButtonVariant.secondary,
+                  onPressed: () async => lockWalletNow(context),
                 ),
               ),
               SailSettingsRow(

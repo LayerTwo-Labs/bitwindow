@@ -12,6 +12,7 @@ import 'package:bitwindow/pages/settings_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
 import 'package:bitwindow/pages/sidechain_host_page.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
+import 'package:bitwindow/widgets/lock_wallet_action.dart';
 import 'package:bitwindow/widgets/accounts_status_balance.dart';
 import 'package:bitwindow/providers/accounts_provider.dart';
 import 'package:bitwindow/utils/navigation_registry.dart';
@@ -567,6 +568,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                   onEncrypt: () {
                     showThemedDialog(context: context, builder: (context) => const EncryptWalletDialog());
                   },
+                  onLock: () => unawaited(lockWalletNow(context)),
                   onChangePassword: () {
                     showThemedDialog(context: context, builder: (context) => const ChangePasswordDialog());
                   },
@@ -1439,11 +1441,13 @@ List<PlatformMenuItem> encryptionMenuGroups({
   required bool encrypted,
   required bool hasWallet,
   required VoidCallback onEncrypt,
+  required VoidCallback onLock,
   required VoidCallback onChangePassword,
   required VoidCallback onRemoveEncryption,
 }) {
   final members = [
     if (!encrypted && hasWallet) PlatformMenuItem(label: 'Encrypt Wallet', onSelected: onEncrypt),
+    if (encrypted) PlatformMenuItem(label: 'Lock Wallet', onSelected: onLock),
     if (encrypted) PlatformMenuItem(label: 'Change Password', onSelected: onChangePassword),
     if (encrypted) PlatformMenuItem(label: 'Remove Encryption', onSelected: onRemoveEncryption),
   ];
