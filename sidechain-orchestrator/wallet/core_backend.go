@@ -2966,6 +2966,13 @@ func createAndImport(
 		if len(descriptors) == 0 {
 			return nil
 		}
+		// Before legacy receive the app gave out no m/44' address, so no coin waits there.
+		if len(held) > 0 && lo.EveryBy(descriptors, func(d ImportDescriptor) bool { return strings.HasPrefix(d.Desc, "pkh(") }) {
+			descriptors = lo.Map(descriptors, func(d ImportDescriptor, _ int) ImportDescriptor {
+				d.Timestamp = "now"
+				return d
+			})
+		}
 	}
 
 	importDescriptors := rpc.ImportDescriptors

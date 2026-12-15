@@ -225,14 +225,17 @@ func TestCoreBackendEnsureCreatesDescriptorWallet(t *testing.T) {
 	assert.Contains(t, singleSig[4].Desc, "/0/*")
 	assert.Contains(t, singleSig[5].Desc, "/1/*")
 	assert.True(t, singleSig[5].Internal)
+	born := backend.svc.GetWalletByID(coreID)
+	require.NotNil(t, born)
+	for _, d := range singleSig {
+		assert.Equal(t, float64(born.CreatedAt.Unix()), asFloat(t, d.Timestamp), "a new wallet scans from its birthday")
+	}
 
 	var notif []ImportDescriptor
 	require.NoError(t, json.Unmarshal(imports[1].Params[0], &notif))
 	require.Len(t, notif, 1)
 	assert.True(t, strings.HasPrefix(notif[0].Desc, "pkh("), "bip47 notification key is P2PKH")
 	assert.Contains(t, notif[0].Desc, "#", "descriptor carries a checksum")
-	born := backend.svc.GetWalletByID(coreID)
-	require.NotNil(t, born)
 	assert.Equal(t, float64(born.CreatedAt.Unix()), asFloat(t, notif[0].Timestamp),
 		"a generated seed scans from its birthday, not genesis and not the tip")
 
@@ -2046,6 +2049,7 @@ func TestCoreBackendAddsLegacyToAnExistingWallet(t *testing.T) {
 	for _, d := range singleSig {
 		assert.Contains(t, d.Desc, "pkh([")
 		assert.Contains(t, d.Desc, "/44'/1'/0']")
+		assert.Equal(t, "now", d.Timestamp, "no coin waits on a legacy address the app never gave out")
 	}
 	assert.False(t, singleSig[0].Internal)
 	assert.True(t, singleSig[1].Internal)
