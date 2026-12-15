@@ -1,0 +1,74 @@
+import 'package:bitwindow/providers/peers_provider.dart';
+import 'package:bitwindow/widgets/peers_table_widget.dart';
+import 'package:fixnum/fixnum.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:protobuf/well_known_types/google/protobuf/duration.pb.dart' as pb;
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+import 'package:sidechain_core/gen/bitcoin/bitcoind/v1alpha/bitcoin.pb.dart';
+
+import 'test_utils.dart';
+
+class _Peers extends ChangeNotifier implements PeersProvider {
+  _Peers(this.peers);
+
+  @override
+  List<Peer> peers;
+
+  @override
+  String? get error => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Peer _peer(String addr, {required int pingMicros, required DateTime connectedAt}) => Peer(
+  addr: addr,
+  pingTime: pb.Duration(seconds: Int64(pingMicros ~/ 1000000), nanos: (pingMicros % 1000000) * 1000),
+  connectedAt: Timestamp.fromDateTime(connectedAt),
+);
+
+List<String> _addresses(WidgetTester tester) => find
+    .textContaining('127.0.0.1:')
+    .evaluate()
+    .map((e) => (e.widget as Text).data ?? '')
+    .where((t) => t.isNotEmpty)
+    .toList();
+
+void main() {
+  setUp(() async {
+    await GetIt.I.reset();
+  });
+
+  tearDown(() async {
+    await GetIt.I.reset();
+  });
+
+  testWidgets('sorts the peers by ping', (tester) async {
+    final now = DateTime.now();
+    GetIt.I.registerSingleton<PeersProvider>(
+      _Peers([
+        _peer('127.0.0.1:1', pingMicros: 2500000, connectedAt: now),
+        _peer('127.0.0.1:2', pingMicros: 100, connectedAt: now),
+        _peer('127.0.0.1:3', pingMicros: 42000, connectedAt: now),
+      ]),
+    );
+    await tester.pumpSailPage(const SizedBox(width: 1000, child: PeersTableWidget()));
+    await tester.pump();
+
+    await tester.tap(find.text('Ping'));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(_addresses(tester), ['127.0.0.1:2', '127.0.0.1:3', '127.0.0.1:1']);
+    expect(find.text('100 µs'), findsOneWidget);
+    expect(find.text('42 ms'), findsOneWidget);
+    expect(find.text('2.50 s'), findsOneWidget);
+
+    await tester.tap(find.text('Ping'));
+    await tester.pump();
+
+    expect(_addresses(tester), ['127.0.0.1:1', '127.0.0.1:3', '127.0.0.1:2']);
+  });
+}

@@ -44,40 +44,14 @@ class PeersTableViewModel extends BaseViewModel {
   List<Peer> get sortedPeers {
     final sorted = List<Peer>.from(peers);
     sorted.sort((a, b) {
-      dynamic aValue;
-      dynamic bValue;
-
-      switch (sortColumn) {
-        case 'addr':
-          aValue = a.addr;
-          bValue = b.addr;
-          break;
-        case 'direction':
-          aValue = a.inbound ? 0 : 1;
-          bValue = b.inbound ? 0 : 1;
-          break;
-        case 'ping':
-          aValue = a.pingTime;
-          bValue = b.pingTime;
-          break;
-        case 'sent':
-          aValue = a.bytesSent;
-          bValue = b.bytesSent;
-          break;
-        case 'recv':
-          aValue = a.bytesReceived;
-          bValue = b.bytesReceived;
-          break;
-        case 'conntime':
-          aValue = a.connectedAt.seconds;
-          bValue = b.connectedAt.seconds;
-          break;
-        default:
-          aValue = a.addr;
-          bValue = b.addr;
-      }
-
-      final comparison = (aValue as Comparable).compareTo(bValue);
+      final comparison = switch (sortColumn) {
+        'direction' => (a.inbound ? 0 : 1).compareTo(b.inbound ? 0 : 1),
+        'ping' => _pingMicros(a).compareTo(_pingMicros(b)),
+        'sent' => a.bytesSent.compareTo(b.bytesSent),
+        'recv' => a.bytesReceived.compareTo(b.bytesReceived),
+        'conntime' => a.connectedAt.seconds.compareTo(b.connectedAt.seconds),
+        _ => a.addr.compareTo(b.addr),
+      };
       return sortAscending ? comparison : -comparison;
     });
     return sorted;
@@ -189,7 +163,7 @@ class PeersTable extends StatelessWidget {
                 child: phone ? SailText.primary13(peer.addr) : null,
               ),
               SailTableCell(value: peer.inbound ? 'Inbound' : 'Outbound'),
-              SailTableCell(value: _formatPing(peer.pingTime)),
+              SailTableCell(value: _formatPing(_pingMicros(peer))),
               SailTableCell(value: _formatBytes(peer.bytesSent.toInt())),
               SailTableCell(value: _formatBytes(peer.bytesReceived.toInt()), width: phone ? _phoneReceivedWidth : null),
               SailTableCell(value: _formatDuration(peer.connectedAt), width: phone ? _phoneConnectedWidth : null),
@@ -206,29 +180,17 @@ class PeersTable extends StatelessWidget {
     );
   }
 
-  String _formatPing(dynamic pingTime) {
-    if (pingTime == null) {
+  String _formatPing(int micros) {
+    if (micros <= 0) {
       return '-';
     }
-    try {
-      // pingTime is a protobuf Duration with seconds and nanos
-      final seconds = pingTime.seconds.toDouble();
-      final nanos = pingTime.nanos.toDouble();
-      final totalMs = (seconds * 1000) + (nanos / 1000000);
-
-      if (totalMs <= 0) {
-        return '-';
-      }
-      if (totalMs < 1) {
-        return '${(totalMs * 1000).toStringAsFixed(0)} \u00B5s';
-      }
-      if (totalMs < 1000) {
-        return '${totalMs.toStringAsFixed(0)} ms';
-      }
-      return '${(totalMs / 1000).toStringAsFixed(2)} s';
-    } catch (e) {
-      return '-';
+    if (micros < 1000) {
+      return '$micros \u00B5s';
     }
+    if (micros < 1000000) {
+      return '${(micros / 1000).toStringAsFixed(0)} ms';
+    }
+    return '${(micros / 1000000).toStringAsFixed(2)} s';
   }
 
   String _formatBytes(int bytes) {
@@ -257,3 +219,6 @@ class PeersTable extends StatelessWidget {
     }
   }
 }
+
+int _pingMicros(Peer peer) =>
+    peer.pingTime.seconds.toInt() * Duration.microsecondsPerSecond + peer.pingTime.nanos ~/ 1000;
