@@ -191,7 +191,7 @@ class BlockchainProvider extends ChangeNotifier implements NetworkScoped {
           : null;
       // A shown peer list polls getpeerinfo, so the count reads no more.
       final peerList = GetIt.I.get<PeersProvider>();
-      final nReq = peerList.polling
+      final nReq = peerList.polling && peerList.error == null
           ? Future.value(peerList.peers.length)
           : _orchestrator.bitcoind.getNetworkInfo(GetNetworkInfoRequest()).then((r) => r.connections).onError((
               e,

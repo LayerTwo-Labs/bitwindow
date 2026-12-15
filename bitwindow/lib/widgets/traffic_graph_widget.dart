@@ -25,6 +25,7 @@ class TrafficGraphViewModel extends BaseViewModel {
   }
 
   List<BandwidthDataPoint> get bandwidthHistory => _networkProvider.bandwidthHistory;
+  String? get readError => _networkProvider.error;
   double get currentRxRate => _networkProvider.currentRxRate;
   double get currentTxRate => _networkProvider.currentTxRate;
 
@@ -48,13 +49,14 @@ class TrafficGraphWidget extends StatelessWidget {
           child: SailCard(
             title: 'Network Traffic',
             subtitle: 'Bandwidth over time',
+            error: model.readError,
             child: model.bandwidthHistory.length > 1
                 ? TrafficGraphContent(
                     bandwidthHistory: model.bandwidthHistory,
                     currentRxRate: model.currentRxRate,
                     currentTxRate: model.currentTxRate,
                   )
-                : const TrafficGraphPlaceholder(),
+                : TrafficGraphPlaceholder(collecting: model.readError == null),
           ),
         );
       },
@@ -63,10 +65,16 @@ class TrafficGraphWidget extends StatelessWidget {
 }
 
 class TrafficGraphPlaceholder extends StatelessWidget {
-  const TrafficGraphPlaceholder({super.key});
+  /// False after a failed read: the card header shows the error.
+  final bool collecting;
+
+  const TrafficGraphPlaceholder({super.key, this.collecting = true});
 
   @override
   Widget build(BuildContext context) {
+    if (!collecting) {
+      return const SizedBox(height: 200);
+    }
     return SizedBox(
       height: 200,
       child: Center(

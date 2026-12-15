@@ -29,6 +29,7 @@ class PeersTableViewModel extends BaseViewModel {
   }
 
   List<Peer> get peers => _peersProvider.peers;
+  String? get readError => _peersProvider.error;
 
   void onSort(String column) {
     if (sortColumn == column) {
@@ -101,8 +102,9 @@ class PeersTableWidget extends StatelessWidget {
         child: SailCard(
           title: 'Connected Peers',
           subtitle: '${model.peers.length} peer${model.peers.length == 1 ? '' : 's'} connected',
+          error: model.readError,
           child: model.peers.isEmpty
-              ? const PeersTablePlaceholder()
+              ? (model.readError == null ? const PeersTablePlaceholder() : const SizedBox(height: 200))
               : SizedBox(
                   height: 300,
                   child: PeersTable(

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
@@ -15,8 +16,12 @@ class PeersProvider extends ChangeNotifier implements NetworkScoped {
   OrchestratorRPC get _orchestrator => GetIt.I.get<OrchestratorRPC>();
 
   static const _fetchInterval = Duration(seconds: 5);
+  static const lightModeError = 'The peer list needs full mode, which runs a local Bitcoin node';
 
   List<Peer> peers = [];
+
+  /// The reason of the last failed read, or null after a read that worked.
+  String? error;
   bool _isFetching = false;
   Timer? _fetchTimer;
   String? _loggedError;
@@ -48,7 +53,8 @@ class PeersProvider extends ChangeNotifier implements NetworkScoped {
     if (_fetchTimer != null) {
       return;
     }
-    unawaited(fetch());
+    // A widget listens from its build, and a light-mode read notifies at once.
+    scheduleMicrotask(fetch);
     if (Environment.isInTest) {
       return;
     }
@@ -67,13 +73,15 @@ class PeersProvider extends ChangeNotifier implements NetworkScoped {
   @override
   Future<void> onNetworkChanged() async {
     peers = [];
+    error = null;
     notifyListeners();
   }
 
   Future<void> fetch() async {
     if (!NodeModeProvider.runsLocalBackends) {
-      if (peers.isNotEmpty) {
+      if (peers.isNotEmpty || error != lightModeError) {
         peers = [];
+        error = lightModeError;
         notifyListeners();
       }
       return;
@@ -85,7 +93,8 @@ class PeersProvider extends ChangeNotifier implements NetworkScoped {
     try {
       final response = await _orchestrator.bitcoind.getPeerInfo(GetPeerInfoRequest());
       _loggedError = null;
-      if (!listEquals(peers, response.peers)) {
+      if (error != null || !listEquals(peers, response.peers)) {
+        error = null;
         peers = List.of(response.peers);
         notifyListeners();
       }
@@ -93,6 +102,11 @@ class PeersProvider extends ChangeNotifier implements NetworkScoped {
       if (!isExpectedBootError(e) && _loggedError != e.toString()) {
         _loggedError = e.toString();
         log.e('fetch peers: $e');
+      }
+      final reason = 'Could not read the peer list: ${errorReason(e)}';
+      if (reason != error) {
+        error = reason;
+        notifyListeners();
       }
     } finally {
       _isFetching = false;
