@@ -243,7 +243,7 @@ func (h *MultisigLoungeHandler) PublishGroup(
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("encode group op_return: %w", err).Error())
 	}
 
-	derived, err := h.engine.Backend().NextReceiveAddress(ctx, walletID, wallet.ScriptNativeSegwit)
+	derived, err := h.engine.Backend().IssueReceiveAddress(ctx, walletID, wallet.ScriptNativeSegwit)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("get receive address: %w", err).Error())
 	}
