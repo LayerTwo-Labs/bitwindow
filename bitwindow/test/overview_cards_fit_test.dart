@@ -38,6 +38,35 @@ final _entries = chainActivity(
   ],
 );
 
+final _drivechainEvents = [
+  for (final (kind, amount) in [
+    (DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED, 0),
+    (DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT, 1_234_567_890),
+    (DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK, 0),
+    (DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE, 0),
+    (DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID, 1_234_567_890),
+    (DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED, 0),
+    (DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL, 0),
+  ])
+    DrivechainEvent(
+      kind: kind,
+      slot: 9,
+      sidechainName: 'Thunder',
+      title: 'Thunder',
+      blockHeight: 974_512,
+      blockTime: Int64(1797254880),
+      amountSatoshi: Int64(amount),
+      address: kind == DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT ? '2jGjkPVdqwu5LxrTL8SopcWB5iRa' : '',
+      m6id: kind.name.contains('WITHDRAWAL') ? '5947c9cfe6a37e57a9e3d19d6b339441d43d67e0c8d6dabb3d2c95482ec5dba5' : '',
+      acks: 13_149,
+      ackThreshold: 13_150,
+      blocksLeft: 26_299,
+      payoutCount: 1_000,
+      bmmCommitment: kind == DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK ? '2c8839be91b1fc45' : '',
+      bmmFeeSats: kind == DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK ? Int64(1_234_567) : null,
+    ),
+];
+
 /// The texts in [of] that the layout cuts or puts outside of [of].
 List<String> _cutTexts(WidgetTester tester, Finder of) {
   final bounds = tester.getRect(of);
@@ -56,14 +85,20 @@ void main() {
   setUp(registerTestDependencies);
   tearDown(GetIt.I.reset);
 
-  Future<void> pump(WidgetTester tester, double width, Widget child, {double height = 440}) async {
+  Future<void> pump(
+    WidgetTester tester,
+    double width,
+    Widget child, {
+    double height = 440,
+    SailThemeStyle style = SailThemeStyle.bitwindowV2,
+  }) async {
     await loadBundledFonts();
     await tester.pumpSailPage(
       Align(
         alignment: Alignment.topLeft,
         child: SizedBox(width: width, height: height, child: child),
       ),
-      style: SailThemeStyle.bitwindowV2,
+      style: style,
     );
     await tester.pumpAndSettle();
   }
@@ -116,6 +151,89 @@ void main() {
       expect(label.right, lessThanOrEqualTo(card.right), reason: '${tab.label} shows');
       expect((label.center.dy - title.center.dy).abs(), lessThan(4), reason: '${tab.label} is on the title line');
     }
+  });
+
+  for (final width in [_narrowCard, _wideCard, 940.0]) {
+    testWidgets(
+      'a $width px Drivechain Activity card shows the event, main figure and block of each row in every tab',
+      (
+        tester,
+      ) async {
+        await pump(tester, width, DrivechainActivityView(events: _drivechainEvents));
+        final formatter = GetIt.I<FormatterProvider>();
+
+        for (final tab in DrivechainActivityTab.values) {
+          await tester.tap(find.text(tab.label));
+          await tester.pumpAndSettle();
+
+          final table = find.byType(DrivechainEventTable);
+          expect(
+            find.descendant(of: table, matching: find.text('Detail')),
+            findsOneWidget,
+            reason: tab.label,
+          );
+          final secondLines = {for (final e in _drivechainEvents) drivechainEventLines(e, formatter).$2};
+          expect(
+            _cutTexts(tester, table).where((t) => !secondLines.contains(t)),
+            isEmpty,
+            reason: '${tab.label}: only a second line may end in an ellipsis',
+          );
+          for (final e in drivechainEventsOf(_drivechainEvents, tab)) {
+            expect(
+              find.descendant(of: table, matching: find.text(drivechainEventLines(e, formatter).$1)),
+              findsWidgets,
+              reason: '${tab.label}: ${e.kind.name}',
+            );
+          }
+          expect(
+            find.descendant(of: table, matching: find.text('974 512')),
+            findsNWidgets(drivechainEventsOf(_drivechainEvents, tab).length),
+            reason: '${tab.label}: block of each row',
+          );
+        }
+      },
+    );
+  }
+
+  testWidgets('a narrow Drivechain Activity card in the Classic look keeps the one-line tab tables', (tester) async {
+    await pump(tester, 1000, DrivechainActivityView(events: _drivechainEvents), style: SailThemeStyle.classic);
+
+    await tester.tap(find.text('Withdrawals'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final table = find.byType(DrivechainEventTable);
+    for (final column in ['Time', 'Event', 'Amount', 'Payouts', 'Blocks left', 'Block']) {
+      expect(
+        find.descendant(of: table, matching: find.text(column)),
+        findsOneWidget,
+        reason: column,
+      );
+    }
+    expect(find.descendant(of: table, matching: find.text('Detail')), findsNothing);
+  });
+
+  testWidgets('a Drivechain Activity table at the wide width keeps the columns of each tab with nothing cut', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      DrivechainEventTable.wideMinWidth + _cardPadding,
+      DrivechainActivityView(events: _drivechainEvents),
+    );
+
+    await tester.tap(find.text('Withdrawals'));
+    await tester.pumpAndSettle();
+
+    final table = find.byType(DrivechainEventTable);
+    for (final column in ['Time', 'Bundle', 'Acks', 'Amount', 'Payouts', 'Blocks left', 'Block']) {
+      expect(
+        find.descendant(of: table, matching: find.text(column)),
+        findsOneWidget,
+        reason: column,
+      );
+    }
+    expect(_cutTexts(tester, table), isEmpty);
   });
 
   testWidgets('the Soft forks card on a phone shows each enforcer name in full', (tester) async {

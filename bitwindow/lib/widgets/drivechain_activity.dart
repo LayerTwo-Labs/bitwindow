@@ -78,7 +78,7 @@ String drivechainEventDetail(DrivechainEvent e, FormatterProvider formatter) {
     DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE => '$bundle · ${drivechainAcks(e)}',
     DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID => [
       drivechainAmount(e, formatter) ?? bundle,
-      '${e.payoutCount} ${e.payoutCount == 1 ? 'payout' : 'payouts'}',
+      _payouts(e),
     ].join(' · '),
     DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED => bundle,
     DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK => [
@@ -91,6 +91,41 @@ String drivechainEventDetail(DrivechainEvent e, FormatterProvider formatter) {
     _ => '',
   };
 }
+
+/// The main figure of [e] and the rest of its detail, for a row of two lines.
+(String, String?) drivechainEventLines(DrivechainEvent e, FormatterProvider formatter) {
+  final bundle = 'Bundle ${walletShortId(e.m6id)}';
+  return switch (e.kind) {
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_DEPOSIT => (
+      drivechainAmount(e, formatter) ?? '—',
+      e.address.isEmpty ? null : walletShortId(e.address),
+    ),
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PROPOSED ||
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_FAILED => (bundle, null),
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_VOTE => (
+      drivechainAcks(e),
+      '${_blocks(e.blocksLeft)} left · $bundle',
+    ),
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_WITHDRAWAL_PAID => switch (drivechainAmount(e, formatter)) {
+      final amount? => (amount, '${_payouts(e)} · $bundle'),
+      null => (bundle, _payouts(e)),
+    },
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_BMM_BLOCK => switch (drivechainBmmFee(e, formatter)) {
+      final fee? => (fee, 'fee · h* ${walletShortId(e.bmmCommitment)}'),
+      null => ('h* ${walletShortId(e.bmmCommitment)}', null),
+    },
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_PROPOSAL => (
+      '${e.title} · slot ${e.slot}',
+      '${drivechainAcks(e)} · ${_blocks(e.age)} old',
+    ),
+    DrivechainEventKind.DRIVECHAIN_EVENT_KIND_SIDECHAIN_ACTIVATED => ('${e.title} · slot ${e.slot}', null),
+    _ => ('', null),
+  };
+}
+
+String _blocks(int n) => '${formatWithThousandSpacers(n)} ${n == 1 ? 'block' : 'blocks'}';
+
+String _payouts(DrivechainEvent e) => '${e.payoutCount} ${e.payoutCount == 1 ? 'payout' : 'payouts'}';
 
 /// The status of [e] in its side panel.
 (String, SailStatusTone) drivechainEventStatus(DrivechainEvent e) => switch (e.kind) {
@@ -301,52 +336,97 @@ class DrivechainEventTable extends StatelessWidget {
     required this.events,
   });
 
+  /// The narrowest table that shows the columns of each tab; a narrower one with two-line rows shows Event, Detail and Block.
+  static const double wideMinWidth = 1080;
+
   @override
   Widget build(BuildContext context) {
     final formatter = GetIt.I<FormatterProvider>();
-    final columns = _columns(tab);
-    return ListenableBuilder(
-      listenable: formatter,
-      builder: (context, _) => SailTable(
-        getRowId: (index) => drivechainEventId(events[index]),
-        headerBuilder: (context) => [
-          const SailTableHeaderCell(name: ''),
-          for (final column in columns) SailTableHeaderCell(name: column),
-        ],
-        rowBuilder: (context, row, selected) {
-          final e = events[row];
-          return [
-            SailTableCell(
-              value: e.sidechainName,
-              width: DrivechainEventIcon.size + SailStyleValues.padding12,
-              padding: const EdgeInsets.only(left: SailStyleValues.padding12),
-              child: DrivechainEventIcon(
-                key: const Key('drivechain_event_icon'),
-                event: e,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact =
+            constraints.maxWidth < wideMinWidth && SailTheme.of(context).chrome.density.tableRowHeight >= 36;
+        final columns = compact ? const ['Event', 'Detail', 'Block'] : _columns(tab);
+        return ListenableBuilder(
+          listenable: formatter,
+          builder: (context, _) => SailTable(
+            getRowId: (index) => drivechainEventId(events[index]),
+            headerBuilder: (context) => [
+              if (!compact) const SailTableHeaderCell(name: ''),
+              for (final column in columns) SailTableHeaderCell(name: column),
+            ],
+            rowBuilder: (context, row, selected) {
+              final e = events[row];
+              if (compact) {
+                return _compactCells(e, formatter);
+              }
+              return [
+                SailTableCell(
+                  value: e.sidechainName,
+                  width: DrivechainEventIcon.size + SailStyleValues.padding12,
+                  padding: const EdgeInsets.only(left: SailStyleValues.padding12),
+                  child: DrivechainEventIcon(
+                    key: const Key('drivechain_event_icon'),
+                    event: e,
+                  ),
+                ),
+                for (final (i, value) in _values(tab, e, formatter).indexed)
+                  i == columns.length - 1 || tab == DrivechainActivityTab.overview && i == 2
+                      ? SailTableCell(
+                          value: value,
+                          fill: i != columns.length - 1,
+                          hugContent: i == columns.length - 1,
+                        )
+                      : SailTableCell(value: value, hugContent: true),
+              ];
+            },
+            onRowTap: (id) {
+              final event = events.where((e) => drivechainEventId(e) == id).firstOrNull;
+              if (event != null) {
+                unawaited(showDrivechainEvent(context, event));
+              }
+            },
+            rowMenuButton: false,
+            rowCount: events.length,
+            emptyPlaceholder:
+                'No ${tab == DrivechainActivityTab.overview ? 'drivechain events' : tab.label} in the last blocks',
+          ),
+        );
+      },
+    );
+  }
+
+  static List<SailTableCell> _compactCells(DrivechainEvent e, FormatterProvider formatter) {
+    final (main, rest) = drivechainEventLines(e, formatter);
+    final title = drivechainEventTitle(e.kind);
+    final time = _time(e);
+    return [
+      SailTableCell(
+        value: title.length >= time.length ? title : time,
+        copyValue: title,
+        leadingWidth: DrivechainEventIcon.size + SailStyleValues.padding08,
+        hugContent: true,
+        child: Row(
+          spacing: SailStyleValues.padding08,
+          children: [
+            DrivechainEventIcon(key: const Key('drivechain_event_icon'), event: e),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SailText.primary13(title, maxLines: 1),
+                  const SizedBox(height: 1),
+                  SailText.secondary12(time, maxLines: 1),
+                ],
               ),
             ),
-            for (final (i, value) in _values(tab, e, formatter).indexed)
-              i == columns.length - 1 || tab == DrivechainActivityTab.overview && i == 2
-                  ? SailTableCell(
-                      value: value,
-                      fill: i != columns.length - 1,
-                      hugContent: i == columns.length - 1,
-                    )
-                  : SailTableCell(value: value, hugContent: true),
-          ];
-        },
-        onRowTap: (id) {
-          final event = events.where((e) => drivechainEventId(e) == id).firstOrNull;
-          if (event != null) {
-            unawaited(showDrivechainEvent(context, event));
-          }
-        },
-        rowMenuButton: false,
-        rowCount: events.length,
-        emptyPlaceholder:
-            'No ${tab == DrivechainActivityTab.overview ? 'drivechain events' : tab.label} in the last blocks',
+          ],
+        ),
       ),
-    );
+      SailTableCell(value: main, secondaryValue: rest, fill: true),
+      SailTableCell(value: formatWithThousandSpacers(e.blockHeight), hugContent: true),
+    ];
   }
 
   static List<String> _columns(DrivechainActivityTab tab) => switch (tab) {
