@@ -131,7 +131,6 @@ export 'widgets/containers/sail_stepper.dart';
 export 'widgets/containers/tab_bar.dart';
 export 'widgets/buttons/sail_tappable.dart';
 export 'widgets/core/background_svg.dart';
-export 'widgets/core/hover_hold.dart';
 export 'widgets/core/sail_app_bar.dart';
 export 'widgets/core/sail_editable_text.dart';
 export 'widgets/core/sail_padding.dart';

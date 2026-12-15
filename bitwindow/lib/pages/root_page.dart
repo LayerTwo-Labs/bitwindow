@@ -124,11 +124,6 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
     _routerKey.currentState?.controller?.setActiveIndex(_tabIndex(id));
   }
 
-  void _openSoftForks() {
-    SettingsPage.setSection(SettingsPage.sectionIndex('Soft forks'));
-    _showTab(TabIndices.settings);
-  }
-
   @override
   void initState() {
     super.initState();
@@ -945,7 +940,7 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                           if (GetIt.I.isRegistered<AccountsProvider>()) GetIt.I<AccountsProvider>(),
                         ]),
                         builder: (context, _) => WalletDropdown(
-                          maxWidth: railMode ? double.infinity : 200,
+                          maxWidth: 200,
                           summaries: walletMenuSummaries(),
                           moreActions: [
                             WalletMenuAction(
@@ -1056,13 +1051,16 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
                       backgroundColor: theme.colors.background,
                       body: ChainRailLayout(
                         rail: _rail,
-                        wallet: walletControl,
-                        network: networkControl,
                         sidechains: _confProvider.drivechainFeaturesAvailable,
-                        onSoftForks: _confProvider.drivechainFeaturesAvailable ? _openSoftForks : null,
                         child: ListenableBuilder(
                           listenable: _rail,
-                          builder: (context, _) => _railContent(context, tabsRouter, l1Page),
+                          builder: (context, _) => _railContent(
+                            context,
+                            tabsRouter,
+                            l1Page,
+                            wallet: walletControl,
+                            network: networkControl,
+                          ),
                         ),
                       ),
                     ),
@@ -1108,7 +1106,13 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
       SailAppLook(theme: look.theme, font: look.font, fontScale: 1, style: look.style);
 
   /// The page right of the rail: L1 with its tabs, or the view of the selected sidechain.
-  Widget _railContent(BuildContext context, TabsRouter controller, Widget l1Page) {
+  Widget _railContent(
+    BuildContext context,
+    TabsRouter controller,
+    Widget l1Page, {
+    required Widget wallet,
+    required Widget network,
+  }) {
     Widget navEnd({Widget? newWindow}) => SailRow(
       spacing: SailStyleValues.padding08,
       children: [
@@ -1143,27 +1147,24 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: SailTheme.of(context).chrome.density.topNavHeight,
-          child: TopNav(
-            height: SailTheme.of(context).chrome.density.topNavHeight,
-            locked: _homepageProvider.editing,
-            showBell: false,
-            routes: withGroupSeparators([
-              for (final (i, t) in _navTabs.indexed)
-                if (t.id != TabIndices.sidechains)
-                  (
-                    id: t.id,
-                    nav: TopNavRoute(
-                      label: t.nav.label,
-                      icon: t.nav.icon,
-                      optionalKey: i,
-                      onTap: () => controller.setActiveIndex(i),
-                    ),
+        RailL1TopNav(
+          locked: _homepageProvider.editing,
+          wallet: wallet,
+          network: network,
+          end: navEnd(),
+          routes: withGroupSeparators([
+            for (final (i, t) in _navTabs.indexed)
+              if (t.id != TabIndices.sidechains)
+                (
+                  id: t.id,
+                  nav: TopNavRoute(
+                    label: t.nav.label,
+                    icon: t.nav.icon,
+                    optionalKey: i,
+                    onTap: () => controller.setActiveIndex(i),
                   ),
-            ], classic: SailTheme.of(context).isClassic),
-            endWidget: navEnd(),
-          ),
+                ),
+          ], classic: SailTheme.of(context).isClassic),
         ),
         Expanded(child: l1Page),
         if (!_homepageProvider.editing) const StatusBar(),
