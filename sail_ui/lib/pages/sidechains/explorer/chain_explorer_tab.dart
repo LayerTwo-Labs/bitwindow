@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sail_ui/pages/sidechains/bmm_tab.dart';
 import 'package:sail_ui/pages/sidechains/explorer/explorer_parts.dart';
 import 'package:sail_ui/pages/sidechains/explorer/transaction_broadcast.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -207,6 +208,7 @@ class _BlockStrip extends StatefulWidget {
 
 class _BlockStripState extends State<_BlockStrip> {
   final ScrollController _controller = ScrollController();
+  final BMMProvider _bmm = GetIt.I.get<SidechainBMMProvider>();
 
   @override
   void initState() {
@@ -242,12 +244,27 @@ class _BlockStripState extends State<_BlockStrip> {
           spacing: SailStyleValues.padding12,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _BlockCard(
-              label: 'Next',
-              mainchain: null,
-              amount: blockAmount(context, overview.mempool.feesSats.toInt()),
-              transactions: transactionCount(overview.mempool.txCount),
-              footer: const SailStatusPill(label: 'Waits for a bid', tone: SailStatusTone.warning),
+            ListenableBuilder(
+              listenable: _bmm,
+              builder: (context, _) {
+                final bid = nextBlockBidState(_bmm.current);
+                final attempts = _bmm.current?.ourBids.length ?? 0;
+                return _BlockCard(
+                  label: 'Next',
+                  mainchain: null,
+                  onTap: () => unawaited(showNextBlockBids(context, _bmm)),
+                  amount: blockAmount(context, overview.mempool.feesSats.toInt()),
+                  transactions: transactionCount(overview.mempool.txCount),
+                  footer: SailColumn(
+                    spacing: 4,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (attempts > 0) SailText.secondary12(attemptCount(attempts)),
+                      SailStatusPill(label: bid.label, tone: bid.tone),
+                    ],
+                  ),
+                );
+              },
             ),
             for (final block in widget.model.blocks)
               _BlockCard(

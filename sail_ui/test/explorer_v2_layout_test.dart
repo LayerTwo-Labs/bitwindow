@@ -10,6 +10,7 @@ import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/pages/sidechains/explorer/transaction_broadcast.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/gen/bmm/v1/bmm.pb.dart' as bmmpb;
 import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 import 'package:sidechain_core/mocks/mocks.dart';
 
@@ -145,6 +146,14 @@ class _Store implements KeyValueStore {
   }
 }
 
+class _Bmm extends ChangeNotifier implements SidechainBMMProvider {
+  @override
+  bmmpb.Round? get current => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Orchestrator extends Fake implements OrchestratorRPC {
   @override
   final OrchestratorExplorerRPC explorer;
@@ -217,6 +226,7 @@ void main() {
     GetIt.I.registerSingleton<BinaryProvider>(MockBinaryProvider());
     GetIt.I.registerSingleton<SidechainRPC>(MockThunderRPC());
     GetIt.I.registerSingleton<BitcoinConfProvider>(_Conf());
+    GetIt.I.registerSingleton<SidechainBMMProvider>(_Bmm());
     explorer = _Explorer();
     GetIt.I.registerSingleton<OrchestratorRPC>(_Orchestrator(explorer));
   });
