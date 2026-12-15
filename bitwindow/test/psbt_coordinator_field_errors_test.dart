@@ -1,4 +1,5 @@
 import 'package:bitwindow/models/multisig_group.dart';
+import 'package:bitwindow/providers/multisig_provider.dart';
 import 'package:bitwindow/widgets/psbt_coordinator_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,7 +32,11 @@ class _RegtestConf extends ChangeNotifier implements BitcoinConfProvider {
 }
 
 CreateTransactionViewModel _viewModel(String address, String amount) {
-  return CreateTransactionViewModel(group: _group(), addressNetwork: BitcoinNetwork.BITCOIN_NETWORK_REGTEST)
+  return CreateTransactionViewModel(
+      group: _group(),
+      addressNetwork: BitcoinNetwork.BITCOIN_NETWORK_REGTEST,
+      coins: const SpendableCoins(freeSats: 100000000, freeCount: 1, heldSats: 0, held: []),
+    )
     ..destinationController.text = address
     ..amountController.text = amount;
 }

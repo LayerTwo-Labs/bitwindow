@@ -16,10 +16,14 @@ class PSBTCoordinatorModal extends StatelessWidget {
   final MultisigGroup? group;
   final List<MultisigGroup>? availableGroups;
 
+  /// The coins that a new draft can spend. Null reads them from [MultisigStateManager].
+  final SpendableCoins? coins;
+
   const PSBTCoordinatorModal({
     super.key,
     this.group,
     this.availableGroups,
+    this.coins,
   });
 
   @override
@@ -29,7 +33,7 @@ class PSBTCoordinatorModal extends StatelessWidget {
     }
 
     return ViewModelBuilder<CreateTransactionViewModel>.reactive(
-      viewModelBuilder: () => CreateTransactionViewModel(group: group!),
+      viewModelBuilder: () => CreateTransactionViewModel(group: group!, coins: coins),
       builder: (context, viewModel, child) {
         return SailModal(
           constraints: const BoxConstraints(maxWidth: 600, maxHeight: 500),
@@ -44,8 +48,12 @@ class PSBTCoordinatorModal extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SailText.primary13(
-                  'Available Balance: ${group!.balance.toStringAsFixed(8)} ${activeTicker.symbol} (${group!.utxos} UTXOs)',
+                  'Available Balance: ${_btc(viewModel.coins.freeSats)} ${activeTicker.symbol} (${viewModel.coins.freeCount} UTXOs)',
                 ),
+                if (viewModel.coins.heldSats > 0)
+                  SailText.secondary12(
+                    'Open drafts hold ${_btc(viewModel.coins.heldSats)} ${activeTicker.symbol}. Void a draft to spend it.',
+                  ),
                 SailTextField(
                   label: 'Destination Address',
                   controller: viewModel.destinationController,
@@ -81,6 +89,8 @@ class PSBTCoordinatorModal extends StatelessWidget {
     );
   }
 }
+
+String _btc(int sats) => (sats / 100000000).toStringAsFixed(8);
 
 class _GroupSelectionModal extends StatelessWidget {
   final List<MultisigGroup>? availableGroups;
@@ -174,7 +184,11 @@ class CreateTransactionViewModel extends BaseViewModel {
 
   BitcoinNetwork get network => addressNetwork ?? GetIt.I.get<BitcoinConfProvider>().network;
 
-  CreateTransactionViewModel({required this.group, this.addressNetwork}) {
+  /// The coins that a new draft can spend.
+  final SpendableCoins coins;
+
+  CreateTransactionViewModel({required this.group, this.addressNetwork, SpendableCoins? coins})
+    : coins = coins ?? MultisigStateManager().spendable(group) {
     destinationController.addListener(notifyListeners);
     amountController.addListener(notifyListeners);
   }
@@ -194,7 +208,7 @@ class CreateTransactionViewModel extends BaseViewModel {
     if (amount == null || amount <= 0) {
       return 'The amount must be more than zero.';
     }
-    if ((amount * 100000000).roundToDouble() > (group.balance * 100000000).roundToDouble()) {
+    if ((amount * 100000000).roundToDouble() > coins.freeSats) {
       return 'The amount is more than the available balance.';
     }
     return null;
@@ -206,7 +220,7 @@ class CreateTransactionViewModel extends BaseViewModel {
   String? get modalError => _error;
 
   Future<void> useMaxAmount() async {
-    amountController.text = group.balance.toStringAsFixed(8);
+    amountController.text = _btc(coins.freeSats);
     notifyListeners();
   }
 
@@ -236,7 +250,7 @@ class CreateTransactionViewModel extends BaseViewModel {
       final amount = double.parse(amountController.text.trim());
       final sats = (amount * 100000000).round();
       // A spend of the full balance has no coin left for the fee.
-      final subtractFee = sats >= (group.balance * 100000000).round();
+      final subtractFee = sats >= coins.freeSats;
       final walletId = _walletReader.activeWalletId;
       if (walletId == null) {
         throw Exception('No active wallet');
@@ -249,6 +263,7 @@ class CreateTransactionViewModel extends BaseViewModel {
           mlpb.SpendDestination(address: destination, sats: Int64(sats)),
         ],
         subtractFeeFromOutputs: subtractFee,
+        heldInputs: heldInputs(await TransactionStorage.getTransactionsForGroup(group.id)).values.toList(),
       );
 
       final psbt = resp.psbtBase64;
