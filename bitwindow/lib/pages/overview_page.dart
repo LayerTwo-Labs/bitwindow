@@ -374,9 +374,21 @@ List<T> sortedInChainOrder<T>(List<T> rows, int Function(T a, T b) compare) {
 
 const _blockColumns = ['time', 'height', 'hash', 'txs', 'pool'];
 
-/// A local time such as 10-Dec-26 16:56.
-String compactTime(Timestamp time) =>
-    cachedDateFormat('d-MMM-yy H:mm', Intl.getCurrentLocale()).format(time.toDateTime().toLocal());
+/// A local time such as Today 16:56, Yesterday 16:56 or 10-Dec-26 16:56.
+String compactTime(Timestamp time, {DateTime? now}) {
+  final local = time.toDateTime().toLocal();
+  final at = now ?? DateTime.now();
+  final today = DateTime(at.year, at.month, at.day);
+  final day = DateTime(local.year, local.month, local.day);
+  final clock = cachedDateFormat('H:mm', Intl.getCurrentLocale()).format(local);
+  if (day == today) {
+    return 'Today $clock';
+  }
+  if (day == DateTime(at.year, at.month, at.day - 1)) {
+    return 'Yesterday $clock';
+  }
+  return cachedDateFormat('d-MMM-yy H:mm', Intl.getCurrentLocale()).format(local);
+}
 
 /// The first and last 8 characters of [hash].
 String shortHash(String hash) =>
