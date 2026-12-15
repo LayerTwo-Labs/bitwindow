@@ -35,6 +35,9 @@ bwpb.Cheque _check({int? onCheck, int cashed = 0, String? sweptTxid}) {
 }
 
 class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
+  @override
+  String? modelError;
+
   _FakeCheckProvider(this.check);
 
   final bwpb.Cheque check;

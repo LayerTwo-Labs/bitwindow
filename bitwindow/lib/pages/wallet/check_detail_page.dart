@@ -37,6 +37,9 @@ class CheckDetailViewModel extends BaseViewModel {
 
   Cheque? get check => _check;
 
+  /// Why the last read of the checks of this wallet failed, or null.
+  String? get readError => _checkProvider.modelError;
+
   /// What Sweep Check to Wallet moves and its fee, or null while it is read.
   SweepQuote? get sweepQuote => _sweepQuote;
   bool get isQuoting => _quoting;
@@ -397,6 +400,11 @@ class CheckDetailPage extends StatelessWidget {
                                 SailText.primary13(swept ? 'Swept' : _statusLabel(check)),
                               ],
                             ),
+                            if (model.readError case final error?)
+                              SizedBox(
+                                width: buttonWidth,
+                                child: SailInlineError('Failed to read the checks: $error'),
+                              ),
                             if (!awaitingFunding)
                               SizedBox(
                                 width: phone ? double.infinity : 520,

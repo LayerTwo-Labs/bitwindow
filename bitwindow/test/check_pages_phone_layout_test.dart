@@ -43,6 +43,9 @@ class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
   List<bwpb.Cheque> get checks => const [];
 
   @override
+  String? modelError;
+
+  @override
   Future<SweepQuote> quoteSweep(String privateKeyWif) async {
     final destination = (await GetIt.I.get<OrchestratorRPC>().wallet.getNewAddress('wallet-1')).address;
     final preview = await GetIt.I.get<BitwindowRPC>().wallet.previewSweep(
@@ -351,6 +354,39 @@ void main() {
       final button = tester.getRect(find.widgetWithText(SailButton, 'Fund with Wallet'));
       expect(button.width, closeTo(card.width - 2 * _cardPad(tester) - 2, 2));
     });
+
+    for (final phone in [false, true]) {
+      testWidgets('a failed chain read shows its error under the status until a good read (phone: $phone)', (
+        tester,
+      ) async {
+        _registerFakes(funded: true);
+        await _pump(tester, const CheckDetailPage(checkId: 1), phone: phone);
+        const error = 'Failed to read the checks: Bitcoin Core does not answer';
+        expect(find.text(error), findsNothing);
+
+        final checks = GetIt.I.get<CheckProvider>() as _FakeCheckProvider;
+        checks
+          ..modelError = 'Bitcoin Core does not answer'
+          ..notifyListeners();
+        await tester.pump();
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text(error), findsOneWidget);
+        expect(tester.getTopLeft(find.text(error)).dy, greaterThan(tester.getBottomLeft(find.text('Funded')).dy));
+        expect(
+          tester.getBottomLeft(find.text(error)).dy,
+          lessThan(tester.getTopLeft(find.text('Private Key (WIF)')).dy),
+        );
+
+        checks
+          ..modelError = null
+          ..notifyListeners();
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(error), findsNothing);
+      });
+    }
 
     testWidgets('a funded check on a phone shows a full-width sweep button', (tester) async {
       _registerFakes(funded: true);

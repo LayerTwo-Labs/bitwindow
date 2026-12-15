@@ -16,6 +16,9 @@ import 'test_utils.dart';
 const _address = 'bcrt1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq';
 
 class _FakeCheckProvider extends ChangeNotifier implements CheckProvider {
+  @override
+  String? modelError;
+
   _FakeCheckProvider({this.funded = false});
 
   final bool funded;
