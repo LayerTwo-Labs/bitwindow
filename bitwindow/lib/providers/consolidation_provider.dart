@@ -574,7 +574,7 @@ class ConsolidationProvider extends ChangeNotifier implements NetworkScoped {
     final String address;
     try {
       // start() froze every coin of the plan already.
-      address = (await _wallet.getNewAddress(walletId, addressType: addressTypeFor(batch.destinationKind))).address;
+      address = (await _wallet.issueAddress(walletId, addressType: addressTypeFor(batch.destinationKind))).address;
     } catch (e) {
       // Nothing reached the node yet, so the coins go back.
       await _failAndUnfreeze(run, chain, e);

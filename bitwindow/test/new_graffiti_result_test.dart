@@ -12,9 +12,14 @@ const _txid = 'f948b0cd4d013fbc345d1460ca3cbb0d9b26cb2c260780dd6b61b9821e757513'
 
 class _Wallet implements OrchestratorWalletRPC {
   bool reject = false;
+  final sent = <Map<String, int>>[];
 
   @override
   Future<wmpb.GetNewAddressResponse> getNewAddress(String walletId, {wmpb.AddressType? addressType}) async =>
+      wmpb.GetNewAddressResponse(address: 'bcrt1-shown');
+
+  @override
+  Future<wmpb.GetNewAddressResponse> issueAddress(String walletId, {wmpb.AddressType? addressType}) async =>
       wmpb.GetNewAddressResponse(address: 'bcrt1-test');
 
   @override
@@ -34,6 +39,7 @@ class _Wallet implements OrchestratorWalletRPC {
     if (reject) {
       throw StateError('Insufficient funds');
     }
+    sent.add(destinations);
     return wmpb.SendTransactionResponse(txid: _txid);
   }
 
@@ -110,6 +116,19 @@ void main() {
     expect(find.textContaining('Insufficient funds'), findsOneWidget);
     expect(tester.widget<EditableText>(field).controller.text, 'Second draft');
     expect(notifications.history.single.content, _txid);
+  });
+
+  testWidgets('the graffiti pays a new address, not the shown receive address', (tester) async {
+    await tester.pumpSailPage(const NewGraffitiView());
+    await tester.enterText(find.byType(EditableText), 'Graffiti');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(SailButton, 'Broadcast'));
+    await tester.pumpAndSettle();
+
+    expect(wallet.sent, [
+      {'bcrt1-test': 10000},
+    ]);
+    await tester.pump(const Duration(seconds: 6));
   });
 
   testWidgets('large text keeps the transaction link in the phone dialog', (tester) async {

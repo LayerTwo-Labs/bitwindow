@@ -544,7 +544,7 @@ class ForkProvider extends ChangeNotifier implements NetworkScoped {
     final claim = claims.firstWhere((c) => c.walletId == walletId);
     final inputs = _claimInputs(claim, outpoints);
     final amountSats = inputs.fold<int>(0, (sum, u) => sum + u.valueSats.toInt());
-    final address = (await _wallet.getNewAddress(walletId)).address;
+    final address = (await _wallet.issueAddress(walletId)).address;
 
     _log.i(
       'Claiming eCash: wallet="${claim.walletName}" id=$walletId '

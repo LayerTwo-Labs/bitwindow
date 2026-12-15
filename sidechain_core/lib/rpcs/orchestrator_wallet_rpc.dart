@@ -321,6 +321,7 @@ class OrchestratorWalletRPC {
     return _unaryClient.getBalance(wmpb.GetBalanceRequest(walletId: walletId));
   }
 
+  /// The receive address the Receive tab shows. A payment of the wallet to itself takes [issueAddress].
   Future<wmpb.GetNewAddressResponse> getNewAddress(
     String walletId, {
     wmpb.AddressType? addressType,

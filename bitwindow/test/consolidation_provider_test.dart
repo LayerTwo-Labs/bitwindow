@@ -135,7 +135,7 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
   }
 
   @override
-  Future<wmpb.GetNewAddressResponse> getNewAddress(String walletId, {wmpb.AddressType? addressType}) async {
+  Future<wmpb.GetNewAddressResponse> issueAddress(String walletId, {wmpb.AddressType? addressType}) async {
     addressTypes.add(addressType);
     await onGetNewAddress?.call();
     if (failAddress) {

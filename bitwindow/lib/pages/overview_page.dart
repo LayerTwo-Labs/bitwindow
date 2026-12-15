@@ -1643,7 +1643,7 @@ class NewGraffitiViewModel extends BaseViewModel {
         throw Exception('No active wallet');
       }
 
-      final address = (await _orchestratorWallet.getNewAddress(walletId)).address;
+      final address = (await _orchestratorWallet.issueAddress(walletId)).address;
       final txid = (await _orchestratorWallet.sendTransaction(
         walletId: walletId,
         destinations: {address: 10000}, // 0.0001 BTC
