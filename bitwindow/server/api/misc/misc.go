@@ -888,6 +888,15 @@ func (s *Server) ListComments(ctx context.Context, req *miscv1.ListCommentsReque
 		return nil, fmt.Errorf("list comments: %w", err)
 	}
 	remote, indexerErr := s.indexerThread(ctx, root.String())
+	if len(pending) > 0 {
+		story, found, err := s.storyRules(ctx, root)
+		switch {
+		case err != nil:
+			indexerErr = cmp.Or(indexerErr, err)
+		case found:
+			pending = cnstore.KeepAllowed(story, pending)
+		}
+	}
 	remoteReactions := lo.SliceToMap(remote, func(c engines.RemoteComment) (string, []*miscv1.Reaction) {
 		return c.ItemIDHex, remoteReactionsToProto(c.Reactions)
 	})

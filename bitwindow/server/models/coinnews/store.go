@@ -89,6 +89,13 @@ func WithPending(root codec.ItemID, thread, pending []Comment) []Comment {
 	return out
 }
 
+// KeepAllowed returns the comments of pending that the rules of story let an index hold (spec §7.1).
+func KeepAllowed(story codec.StoryRules, pending []Comment) []Comment {
+	return slices.DeleteFunc(slices.Clone(pending), func(c Comment) bool {
+		return codec.CheckComment(story, c.FeeSats, c.Body) != nil
+	})
+}
+
 // PendingComment returns the comment of a mempool output, or false for a
 // payload that is not a comment with a valid signature.
 func PendingComment(txid string, vout uint32, data []byte, feeSats int64, seen time.Time) (Comment, bool, error) {
