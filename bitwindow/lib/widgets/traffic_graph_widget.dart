@@ -175,11 +175,11 @@ class TrafficGraphContent extends StatelessWidget {
                     reservedSize: 22,
                     interval: bandwidthHistory.length / 4,
                     getTitlesWidget: (value, meta) {
-                      final seconds = (bandwidthHistory.length - value.toInt()) * 5;
-                      if (seconds == 0) {
+                      final age = NetworkProvider.sampleInterval * (bandwidthHistory.length - 1 - value.toInt());
+                      if (age == Duration.zero) {
                         return SailText.secondary12('now');
                       }
-                      return SailText.secondary12('-${compactDuration(Duration(seconds: seconds))}');
+                      return SailText.secondary12('-${compactDuration(age)}');
                     },
                   ),
                 ),

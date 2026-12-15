@@ -126,4 +126,29 @@ void main() {
       expect(bar.isCurved, isFalse);
     }
   });
+
+  testWidgets('the newest traffic sample is at now', (tester) async {
+    await tester.pumpSailPage(
+      SizedBox(
+        width: 560,
+        child: TrafficGraphContent(
+          bandwidthHistory: _history(List.filled(13, 100)),
+          currentRxRate: 100,
+          currentTxRate: 100,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final labels = find
+        .descendant(of: find.byType(LineChart), matching: find.byType(Text))
+        .evaluate()
+        .map((e) => (e.widget as Text).data)
+        .where((t) => t != null && !t.endsWith('/s'))
+        .toList();
+
+    expect(labels.last, 'now');
+    expect(labels, contains('-1m'));
+    expect(labels, isNot(contains('-1m05s')));
+  });
 }
