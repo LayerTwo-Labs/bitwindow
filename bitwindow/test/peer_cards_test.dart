@@ -36,6 +36,11 @@ List<String> _addresses(WidgetTester tester) => find
     .where((t) => t.isNotEmpty)
     .toList();
 
+int _connectedSeconds() {
+  final text = find.textContaining(RegExp(r'^\d+s$')).evaluate().single.widget as Text;
+  return int.parse(text.data!.replaceAll('s', ''));
+}
+
 void main() {
   setUp(() async {
     await GetIt.I.reset();
@@ -70,5 +75,22 @@ void main() {
     await tester.pump();
 
     expect(_addresses(tester), ['127.0.0.1:1', '127.0.0.1:3', '127.0.0.1:2']);
+  });
+
+  testWidgets('the connected time counts up with no new peer list', (tester) async {
+    GetIt.I.registerSingleton<PeersProvider>(
+      _Peers([
+        _peer('127.0.0.1:1', pingMicros: 100, connectedAt: DateTime.now().subtract(const Duration(seconds: 10))),
+      ]),
+    );
+    await tester.pumpSailPage(const SizedBox(width: 1000, child: PeersTableWidget()));
+    await tester.pump();
+    final before = _connectedSeconds();
+    expect(before, inInclusiveRange(10, 11));
+
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(_connectedSeconds(), inInclusiveRange(before + 2, before + 3));
   });
 }

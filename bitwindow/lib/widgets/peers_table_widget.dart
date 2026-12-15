@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:bitwindow/providers/peers_provider.dart';
+import 'package:bitwindow/utils/second_clock.dart';
 import 'package:bitwindow/widgets/shown_signal.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -23,8 +24,10 @@ class PeersTableViewModel extends BaseViewModel {
     _listening = shown;
     if (shown) {
       _peersProvider.addListener(notifyListeners);
+      SecondClock.shared.addListener(notifyListeners);
     } else {
       _peersProvider.removeListener(notifyListeners);
+      SecondClock.shared.removeListener(notifyListeners);
     }
   }
 
