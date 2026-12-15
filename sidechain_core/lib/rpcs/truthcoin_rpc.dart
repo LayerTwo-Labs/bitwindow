@@ -202,6 +202,9 @@ abstract class TruthcoinRPC extends SidechainRPC {
   /// Get voting period information
   Future<Map<String, dynamic>?> votePeriod({int? periodId});
 
+  /// Resolve a made-up voting period, changing nothing
+  Future<Map<String, dynamic>> voteSimulate(Map<String, dynamic> scenario);
+
   // Votecoin
   /// Transfer votecoins, amount in whole units
   Future<String> votecoinTransfer({
@@ -917,6 +920,11 @@ class TruthcoinLive extends TruthcoinRPC {
     return jsonDecode(resp.periodJson) as Map<String, dynamic>;
   }
 
+  @override
+  Future<Map<String, dynamic>> voteSimulate(Map<String, dynamic> scenario) async {
+    return await callRAW('vote_simulate', [scenario]) as Map<String, dynamic>;
+  }
+
   // Votecoin
   @override
   Future<String> votecoinTransfer({
@@ -1238,6 +1246,7 @@ final truthcoinRPCMethods = [
   'vote_list',
   'vote_period',
   'vote_reveal',
+  'vote_simulate',
   'vote_submit',
   'vote_voter',
   'vote_voters',
