@@ -493,6 +493,19 @@ func (e *WalletEngine) GetNewAddress(ctx context.Context, walletID string, addre
 	return resp.Address, nil
 }
 
+// IssueAddress issues a new receive address of the wallet, also when the
+// shown one is unused, for a payment of the wallet to itself.
+func (e *WalletEngine) IssueAddress(ctx context.Context, walletID string) (string, error) {
+	resp, err := e.orchClient.GetNewAddress(ctx, &orchpb.GetNewAddressRequest{
+		WalletId: walletID,
+		Fresh:    true,
+	})
+	if err != nil {
+		return "", fmt.Errorf("issue address: %w", err)
+	}
+	return resp.Address, nil
+}
+
 // DeriveReceiveAddresses returns the first count receive addresses of the
 // wallet, as the orchestrator derives them.
 func (e *WalletEngine) DeriveReceiveAddresses(ctx context.Context, walletID string, count int) ([]string, error) {

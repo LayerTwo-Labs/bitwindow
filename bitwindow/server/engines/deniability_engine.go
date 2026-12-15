@@ -712,7 +712,7 @@ func (e *DeniabilityEngine) getNewAddress(ctx context.Context, walletType Wallet
 		}
 		return e.getBitcoinCoreNewAddress(ctx, walletID)
 	case WalletTypeElectrum:
-		return e.walletEngine.GetNewAddress(ctx, walletID, orchpb.AddressType_ADDRESS_TYPE_UNSPECIFIED)
+		return e.walletEngine.IssueAddress(ctx, walletID)
 	default:
 		return "", fmt.Errorf("unsupported wallet type for deniability: %s", walletType)
 	}
