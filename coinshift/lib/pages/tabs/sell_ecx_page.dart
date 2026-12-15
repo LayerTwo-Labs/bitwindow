@@ -347,7 +347,7 @@ class _OfferForm extends StatelessWidget {
         SailButton(
           label: modify ? 'Modify Offer' : 'Create Offer',
           disabled: model.formError != null,
-          onPressed: model.submitForm,
+          onPressed: () => confirmOffer(context, model),
         ),
       ],
     );
@@ -434,6 +434,38 @@ class _MakerReservationDetails extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Shows the terms of the form, then creates or modifies the offer on Confirm.
+Future<void> confirmOffer(BuildContext context, SellEcxViewModel model) async {
+  if (model.formError != null) {
+    return;
+  }
+  final label = model.panel == SellPanel.modify ? 'Modify Offer' : 'Create Offer';
+  final confirmed = await widgetDialog<bool>(
+    context: context,
+    title: label,
+    maxWidth: 480,
+    child: SailDetailGroup(
+      children: [
+        SailDetailLine(label: 'You sell', value: '${swapAmount(model.formEscrowSats!)} ECX'),
+        SailDetailLine(label: 'You get', value: '${swapAmount(model.formBtcSats!)} BTC'),
+        SailDetailLine(label: 'Bond', value: '${swapAmount(model.formBondSats)} ECX'),
+        SailDetailLine(label: 'Lifetime', value: 'BTC block ${model.lifetimeController.text.trim()}'),
+        SailDetailLine(label: 'Window', value: '${model.windowController.text.trim()} BTC blocks'),
+        SailDetailLine(label: 'Min confs', value: model.minConfsController.text.trim()),
+        SailDetailLine(label: 'BTC tip', value: '${model.btcTip ?? '—'}'),
+      ],
+    ),
+    action: SailDialogAction(
+      label: label,
+      onPressed: () async => Navigator.of(context, rootNavigator: true).pop(true),
+    ),
+  );
+  if (confirmed != true) {
+    return;
+  }
+  await model.submitForm();
 }
 
 /// Why Reclaim is off for [row].
@@ -603,6 +635,9 @@ class SellEcxViewModel extends BaseViewModel {
   static String _trim(double v) => v.toStringAsFixed(6).replaceFirst(RegExp(r'\.?0+$'), '');
 
   int? _int(TextEditingController c) => int.tryParse(c.text.trim());
+
+  int? get formEscrowSats => _int(escrowController);
+  int? get formBtcSats => _int(btcController);
 
   int get formBondSats {
     final kept = _modifyBond;

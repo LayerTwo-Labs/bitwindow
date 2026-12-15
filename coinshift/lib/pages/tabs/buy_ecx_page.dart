@@ -193,7 +193,7 @@ class BuyEcxViewModel extends BaseViewModel {
   String? instructionsError;
   bool rush = false;
 
-  /// The real BTC tip the user typed, for a node without a BTC node to ask.
+  /// The real BTC tip the user typed for the selected reservation, for a node without a BTC node to ask.
   int? realBtcTip;
   final realBtcTipController = TextEditingController();
 
@@ -231,35 +231,51 @@ class BuyEcxViewModel extends BaseViewModel {
   }
 
   Future<void> refresh() async {
+    final errors = <String>[];
     try {
       params = await _rpc.getSwapParams();
       try {
         btcTip = (await _rpc.getBtcHeaderTip()).height;
-      } catch (_) {
+      } catch (e) {
         btcTip = null;
+        errors.add('Could not read the BTC tip: ${swapErrorText(e)}');
       }
-      guestTip = await _readGuestTip();
+      guestTip = await _readGuestTip(errors);
       balance = await _rpc.getWalletBalance();
       allOffers = await _rpc.listSwapOffers();
       final res = await _rpc.listSwapReservations();
       final history = await _rpc.listSwapHistory();
       reservations = swapRows(res, history, SwapRole.taker);
-      failure = null;
     } catch (e) {
-      failure = 'Could not read the swaps: ${swapErrorText(e)}';
+      errors.add('Could not read the swaps: ${swapErrorText(e)}');
+    }
+    failure = errors.isEmpty ? null : errors.join('\n');
+    final tip = btcTip;
+    final typed = realBtcTip;
+    // CoinShift has a later BTC block than the typed tip, so the typed tip is old.
+    if (tip != null && typed != null && tip > typed) {
+      _clearRealBtcTip();
     }
     await _readInstructions();
     notifyListeners();
   }
 
-  Future<int?> _readGuestTip() async {
-    if (!isRegtest || !GetIt.I.isRegistered<OrchestratorRPC>()) return null;
+  Future<int?> _readGuestTip(List<String> errors) async {
+    if (!isRegtest || !GetIt.I.isRegistered<OrchestratorRPC>()) {
+      return null;
+    }
     try {
       final guest = await GetIt.I.get<OrchestratorRPC>().getBtcGuest();
       return guest.running ? guest.height.toInt() : null;
-    } catch (_) {
+    } catch (e) {
+      errors.add('Could not read the BTC guest: ${swapErrorText(e)}');
       return null;
     }
+  }
+
+  void _clearRealBtcTip() {
+    realBtcTip = null;
+    realBtcTipController.clear();
   }
 
   // Only the newest read applies, and a failed one drops the instructions, so no stale address stays.
@@ -270,6 +286,7 @@ class BuyEcxViewModel extends BaseViewModel {
     if (id == null || (status != SwapHistoryStatus.pendingL2 && status != SwapHistoryStatus.reserved)) {
       instructions = null;
       instructionsError = null;
+      _clearRealBtcTip();
       _prefill();
       return;
     }
@@ -310,6 +327,7 @@ class BuyEcxViewModel extends BaseViewModel {
       rush = false;
       txidController.clear();
       _prefilledFor = null;
+      _clearRealBtcTip();
     }
     selectedId = id;
     notifyListeners();

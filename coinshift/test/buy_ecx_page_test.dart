@@ -8,6 +8,7 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
 
+import 'btc_mock.dart';
 import 'swap_fixture.dart';
 import 'test_utils.dart';
 
@@ -297,6 +298,52 @@ void main() {
       expect(find.text(mockSwapAddress), findsOneWidget);
       expect(find.text('pay now'), findsOneWidget);
       expect(find.text('Real BTC tip'), findsOneWidget);
+    });
+
+    testWidgets('a typed real BTC tip applies to one reservation and expires once CoinShift passes it', (tester) async {
+      final rpc = await withReservation();
+      rpc.swapReservations = [...rpc.swapReservations, mockSwapReservation(swapId(7))];
+      rpc.swapHistory = [...rpc.swapHistory, mockSwapHistoryEntry(swapId(7))];
+      rpc.btcGuestConnected = false;
+      await _pump(tester);
+      await select(tester);
+      final model = GetIt.I.get<BuyEcxViewModel>();
+      Object? lastTip() => rpc.swapCalls.where((c) => c.$1 == 'swap_payment_instructions').last.$2[1];
+
+      await tester.enterText(
+        find.descendant(of: find.widgetWithText(SailTextField, 'Real BTC tip'), matching: find.byType(EditableText)),
+        '112',
+      );
+      await tester.tap(find.text('Use tip'));
+      await tester.pumpAndSettle();
+      expect(lastTip(), 112);
+
+      await tester.tap(find.text('07070707…:0'));
+      await tester.pumpAndSettle();
+      expect(model.realBtcTip, isNull);
+      expect(model.realBtcTipController.text, isEmpty);
+      expect(lastTip(), isNull, reason: 'a tip typed for one reservation never goes to another');
+
+      await tester.enterText(
+        find.descendant(of: find.widgetWithText(SailTextField, 'Real BTC tip'), matching: find.byType(EditableText)),
+        '110',
+      );
+      await tester.tap(find.text('Use tip'));
+      await tester.pumpAndSettle();
+      expect(lastTip(), 110);
+
+      rpc.btcHeaders = btcChainRPC(111).btcHeaders;
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(model.realBtcTip, isNull);
+      expect(lastTip(), isNull, reason: 'CoinShift has BTC block 111, so a typed 110 is old');
+    });
+
+    testWidgets('a failed BTC tip read shows its error', (tester) async {
+      final rpc = await _setUp();
+      rpc.btcHeaders = [];
+      await _pump(tester);
+      expect(find.text('Could not read the BTC tip: no BTC headers'), findsOneWidget);
     });
 
     testWidgets('Save TxID stores the pasted txid and vout', (tester) async {
