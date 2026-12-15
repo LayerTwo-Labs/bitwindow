@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 
 	"connectrpc.com/connect/v2"
 
@@ -53,7 +54,7 @@ func (h *WalletHandler) GetNodeMode(
 	return &pb.GetNodeModeResponse{
 		Mode:                    nodeModeToProto(mode),
 		LightModeAvailable:      config.SupportsLightMode(network),
-		RemoteEnforcerAvailable: config.RemoteEnforcerURLForNetwork(network) != "",
+		RemoteEnforcerAvailable: h.orch.RemoteEnforcerURL(network) != "",
 		RemoteEnforcerNetworks:  h.orch.RemoteEnforcerNetworks(),
 	}, nil
 }
@@ -78,4 +79,36 @@ func (h *WalletHandler) SetNodeMode(
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 	return &pb.SetNodeModeResponse{}, nil
+}
+
+// GetRemoteEnforcer reports the remote enforcer endpoint of the current network.
+func (h *WalletHandler) GetRemoteEnforcer(
+	ctx context.Context, req *pb.GetRemoteEnforcerRequest,
+) (*pb.GetRemoteEnforcerResponse, error) {
+	if h.orch == nil {
+		return nil, connect.Errorf(connect.CodeFailedPrecondition, "orchestrator not wired")
+	}
+	network := h.currentNetwork()
+	return &pb.GetRemoteEnforcerResponse{
+		Url:        h.orch.RemoteEnforcerURL(network),
+		IsOverride: h.orch.RemoteEnforcerOverride(network) != "",
+		DefaultUrl: config.RemoteEnforcerURLForNetwork(network),
+	}, nil
+}
+
+// SetRemoteEnforcer stores the user remote enforcer endpoint of the current
+// network. An empty URL clears it.
+func (h *WalletHandler) SetRemoteEnforcer(
+	ctx context.Context, req *pb.SetRemoteEnforcerRequest,
+) (*pb.SetRemoteEnforcerResponse, error) {
+	if h.orch == nil {
+		return nil, connect.Errorf(connect.CodeFailedPrecondition, "orchestrator not wired")
+	}
+	if err := h.orch.SetRemoteEnforcerOverride(req.Url); err != nil {
+		if errors.Is(err, config.ErrInvalidRemoteEnforcerURL) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+		}
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
+	return &pb.SetRemoteEnforcerResponse{Url: h.orch.RemoteEnforcerURL(h.currentNetwork())}, nil
 }

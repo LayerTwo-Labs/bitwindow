@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -36,6 +37,8 @@ type OrchestratorSettings struct {
 	// BallotAutoReveal reveals each sealed truthcoin ballot of the wallet once
 	// its period reveals. Default true.
 	BallotAutoReveal bool `json:"ballot_auto_reveal"`
+	// RemoteEnforcerURLs holds the user remote enforcer URL of each network.
+	RemoteEnforcerURLs map[string]string `json:"remote_enforcer_urls,omitempty"`
 }
 
 // StratumSettings is the work target of the Stratum server.
@@ -330,4 +333,41 @@ func (s *SettingsStore) SetBallotAutoReveal(enabled bool) error {
 	}
 	s.current = next
 	return nil
+}
+
+// RemoteEnforcerURL returns the user remote enforcer URL of network, or "".
+func (s *SettingsStore) RemoteEnforcerURL(network string) string {
+	return s.Get().RemoteEnforcerURLs[network]
+}
+
+// SetRemoteEnforcerURL persists the user remote enforcer URL of network. An
+// empty url clears it.
+func (s *SettingsStore) SetRemoteEnforcerURL(network, url string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current.RemoteEnforcerURLs[network] == url {
+		return nil
+	}
+	next := s.current
+	next.RemoteEnforcerURLs = withRemoteEnforcerURL(s.current.RemoteEnforcerURLs, network, url)
+	if err := SaveSettings(s.bitwindowDir, next); err != nil {
+		return err
+	}
+	s.current = next
+	return nil
+}
+
+// withRemoteEnforcerURL returns a copy of urls with the url of network set, or
+// removed when url is empty. A reader of the old map never sees a write.
+func withRemoteEnforcerURL(urls map[string]string, network, url string) map[string]string {
+	next := maps.Clone(urls)
+	if url == "" {
+		delete(next, network)
+		return next
+	}
+	if next == nil {
+		next = make(map[string]string)
+	}
+	next[network] = url
+	return next
 }

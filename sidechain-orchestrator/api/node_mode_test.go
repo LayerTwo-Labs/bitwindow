@@ -5,6 +5,7 @@ import (
 	"io"
 	"testing"
 
+	"connectrpc.com/connect/v2"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
 
@@ -75,4 +76,34 @@ func TestNodeModeListsTheLiveCatalogEnforcers(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, []string{"Test Signet", "eCash"}, response.RemoteEnforcerNetworks)
+}
+
+func TestRemoteEnforcerUserURLMakesTheEnforcerAvailable(t *testing.T) {
+	orch := orchestrator.New(t.TempDir(), string(config.NetworkMainnet), t.TempDir(), nil, zerolog.New(io.Discard))
+	handler := &WalletHandler{orch: orch}
+	const userURL = "http://127.0.0.1:50051"
+	available := func() bool {
+		t.Helper()
+		response, err := handler.GetNodeMode(context.Background(), &pb.GetNodeModeRequest{})
+		require.NoError(t, err)
+		return response.RemoteEnforcerAvailable
+	}
+	require.False(t, available())
+
+	set, err := handler.SetRemoteEnforcer(context.Background(), &pb.SetRemoteEnforcerRequest{Url: userURL})
+	require.NoError(t, err)
+	require.Equal(t, userURL, set.Url)
+	require.True(t, available())
+	got, err := handler.GetRemoteEnforcer(context.Background(), &pb.GetRemoteEnforcerRequest{})
+	require.NoError(t, err)
+	require.Equal(t, userURL, got.Url)
+	require.True(t, got.IsOverride)
+	require.Empty(t, got.DefaultUrl)
+
+	_, err = handler.SetRemoteEnforcer(context.Background(), &pb.SetRemoteEnforcerRequest{Url: "enforcer.example:50051"})
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+
+	_, err = handler.SetRemoteEnforcer(context.Background(), &pb.SetRemoteEnforcerRequest{})
+	require.NoError(t, err)
+	require.False(t, available())
 }

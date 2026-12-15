@@ -101,6 +101,41 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Remote enforcer endpoint of the current network for light mode.
+  Future<walletmanagerv1walletmanager.GetRemoteEnforcerResponse> getRemoteEnforcer(
+    walletmanagerv1walletmanager.GetRemoteEnforcerRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.getRemoteEnforcer,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  Future<walletmanagerv1walletmanager.SetRemoteEnforcerResponse> setRemoteEnforcer(
+    walletmanagerv1walletmanager.SetRemoteEnforcerRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.setRemoteEnforcer,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   Future<walletmanagerv1walletmanager.GenerateWalletResponse> generateWallet(
     walletmanagerv1walletmanager.GenerateWalletRequest input, {
     connect.Headers? headers,

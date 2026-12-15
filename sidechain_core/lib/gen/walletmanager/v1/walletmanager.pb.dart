@@ -810,6 +810,235 @@ class SetNodeModeResponse extends $pb.GeneratedMessage {
   static SetNodeModeResponse? _defaultInstance;
 }
 
+class GetRemoteEnforcerRequest extends $pb.GeneratedMessage {
+  factory GetRemoteEnforcerRequest() => GetRemoteEnforcerRequest._();
+
+  GetRemoteEnforcerRequest._();
+
+  factory GetRemoteEnforcerRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetRemoteEnforcerRequest()..mergeFromBuffer(data, registry);
+  factory GetRemoteEnforcerRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetRemoteEnforcerRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetRemoteEnforcerRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetRemoteEnforcerRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetRemoteEnforcerRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetRemoteEnforcerRequest copyWith(void Function(GetRemoteEnforcerRequest) updates) =>
+      super.copyWith((message) => updates(message as GetRemoteEnforcerRequest)) as GetRemoteEnforcerRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetRemoteEnforcerRequest() / GetRemoteEnforcerRequest.new instead')
+  static GetRemoteEnforcerRequest create() => GetRemoteEnforcerRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetRemoteEnforcerRequest._();
+  @$core.override
+  GetRemoteEnforcerRequest createEmptyInstance() => GetRemoteEnforcerRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetRemoteEnforcerRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetRemoteEnforcerRequest>(GetRemoteEnforcerRequest.$_createMessage);
+  static GetRemoteEnforcerRequest? _defaultInstance;
+}
+
+class GetRemoteEnforcerResponse extends $pb.GeneratedMessage {
+  factory GetRemoteEnforcerResponse({
+    $core.String? url,
+    $core.bool? isOverride,
+    $core.String? defaultUrl,
+  }) {
+    final result = GetRemoteEnforcerResponse._();
+    if (url != null) result.url = url;
+    if (isOverride != null) result.isOverride = isOverride;
+    if (defaultUrl != null) result.defaultUrl = defaultUrl;
+    return result;
+  }
+
+  GetRemoteEnforcerResponse._();
+
+  factory GetRemoteEnforcerResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetRemoteEnforcerResponse()..mergeFromBuffer(data, registry);
+  factory GetRemoteEnforcerResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetRemoteEnforcerResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetRemoteEnforcerResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetRemoteEnforcerResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'url')
+    ..aOB(2, _omitFieldNames ? '' : 'isOverride')
+    ..aOS(3, _omitFieldNames ? '' : 'defaultUrl')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetRemoteEnforcerResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetRemoteEnforcerResponse copyWith(void Function(GetRemoteEnforcerResponse) updates) =>
+      super.copyWith((message) => updates(message as GetRemoteEnforcerResponse)) as GetRemoteEnforcerResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetRemoteEnforcerResponse() / GetRemoteEnforcerResponse.new instead')
+  static GetRemoteEnforcerResponse create() => GetRemoteEnforcerResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetRemoteEnforcerResponse._();
+  @$core.override
+  GetRemoteEnforcerResponse createEmptyInstance() => GetRemoteEnforcerResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetRemoteEnforcerResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetRemoteEnforcerResponse>(GetRemoteEnforcerResponse.$_createMessage);
+  static GetRemoteEnforcerResponse? _defaultInstance;
+
+  /// Endpoint in use: the user URL when set, else the published one.
+  @$pb.TagNumber(1)
+  $core.String get url => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set url($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUrl() => $_clearField(1);
+
+  /// True when url is the user URL.
+  @$pb.TagNumber(2)
+  $core.bool get isOverride => $_getBF(1);
+  @$pb.TagNumber(2)
+  set isOverride($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIsOverride() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIsOverride() => $_clearField(2);
+
+  /// Published endpoint of the network, or empty.
+  @$pb.TagNumber(3)
+  $core.String get defaultUrl => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set defaultUrl($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDefaultUrl() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDefaultUrl() => $_clearField(3);
+}
+
+class SetRemoteEnforcerRequest extends $pb.GeneratedMessage {
+  factory SetRemoteEnforcerRequest({
+    $core.String? url,
+  }) {
+    final result = SetRemoteEnforcerRequest._();
+    if (url != null) result.url = url;
+    return result;
+  }
+
+  SetRemoteEnforcerRequest._();
+
+  factory SetRemoteEnforcerRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetRemoteEnforcerRequest()..mergeFromBuffer(data, registry);
+  factory SetRemoteEnforcerRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetRemoteEnforcerRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetRemoteEnforcerRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: SetRemoteEnforcerRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'url')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetRemoteEnforcerRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetRemoteEnforcerRequest copyWith(void Function(SetRemoteEnforcerRequest) updates) =>
+      super.copyWith((message) => updates(message as SetRemoteEnforcerRequest)) as SetRemoteEnforcerRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetRemoteEnforcerRequest() / SetRemoteEnforcerRequest.new instead')
+  static SetRemoteEnforcerRequest create() => SetRemoteEnforcerRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetRemoteEnforcerRequest._();
+  @$core.override
+  SetRemoteEnforcerRequest createEmptyInstance() => SetRemoteEnforcerRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetRemoteEnforcerRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetRemoteEnforcerRequest>(SetRemoteEnforcerRequest.$_createMessage);
+  static SetRemoteEnforcerRequest? _defaultInstance;
+
+  /// New http or https endpoint. Empty clears the user URL.
+  @$pb.TagNumber(1)
+  $core.String get url => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set url($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUrl() => $_clearField(1);
+}
+
+class SetRemoteEnforcerResponse extends $pb.GeneratedMessage {
+  factory SetRemoteEnforcerResponse({
+    $core.String? url,
+  }) {
+    final result = SetRemoteEnforcerResponse._();
+    if (url != null) result.url = url;
+    return result;
+  }
+
+  SetRemoteEnforcerResponse._();
+
+  factory SetRemoteEnforcerResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetRemoteEnforcerResponse()..mergeFromBuffer(data, registry);
+  factory SetRemoteEnforcerResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetRemoteEnforcerResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetRemoteEnforcerResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: SetRemoteEnforcerResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'url')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetRemoteEnforcerResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetRemoteEnforcerResponse copyWith(void Function(SetRemoteEnforcerResponse) updates) =>
+      super.copyWith((message) => updates(message as SetRemoteEnforcerResponse)) as SetRemoteEnforcerResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetRemoteEnforcerResponse() / SetRemoteEnforcerResponse.new instead')
+  static SetRemoteEnforcerResponse create() => SetRemoteEnforcerResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetRemoteEnforcerResponse._();
+  @$core.override
+  SetRemoteEnforcerResponse createEmptyInstance() => SetRemoteEnforcerResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetRemoteEnforcerResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetRemoteEnforcerResponse>(SetRemoteEnforcerResponse.$_createMessage);
+  static SetRemoteEnforcerResponse? _defaultInstance;
+
+  /// Endpoint in use after the change.
+  @$pb.TagNumber(1)
+  $core.String get url => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set url($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUrl() => $_clearField(1);
+}
+
 class GenerateWalletRequest extends $pb.GeneratedMessage {
   factory GenerateWalletRequest({
     $core.String? name,
@@ -15564,6 +15793,16 @@ class WalletManagerServiceApi {
       _client.invoke<GetNodeModeResponse>(ctx, 'WalletManagerService', 'GetNodeMode', request, GetNodeModeResponse());
   $async.Future<SetNodeModeResponse> setNodeMode($pb.ClientContext? ctx, SetNodeModeRequest request) =>
       _client.invoke<SetNodeModeResponse>(ctx, 'WalletManagerService', 'SetNodeMode', request, SetNodeModeResponse());
+
+  /// Remote enforcer endpoint of the current network for light mode.
+  $async.Future<GetRemoteEnforcerResponse> getRemoteEnforcer(
+          $pb.ClientContext? ctx, GetRemoteEnforcerRequest request) =>
+      _client.invoke<GetRemoteEnforcerResponse>(
+          ctx, 'WalletManagerService', 'GetRemoteEnforcer', request, GetRemoteEnforcerResponse());
+  $async.Future<SetRemoteEnforcerResponse> setRemoteEnforcer(
+          $pb.ClientContext? ctx, SetRemoteEnforcerRequest request) =>
+      _client.invoke<SetRemoteEnforcerResponse>(
+          ctx, 'WalletManagerService', 'SetRemoteEnforcer', request, SetRemoteEnforcerResponse());
   $async.Future<GenerateWalletResponse> generateWallet($pb.ClientContext? ctx, GenerateWalletRequest request) => _client
       .invoke<GenerateWalletResponse>(ctx, 'WalletManagerService', 'GenerateWallet', request, GenerateWalletResponse());
   $async.Future<UnlockWalletResponse> unlockWallet($pb.ClientContext? ctx, UnlockWalletRequest request) => _client

@@ -209,8 +209,8 @@ func (o *Orchestrator) ListNetworks() []NetworkOption {
 	return append(options, regtest)
 }
 
-// RemoteEnforcerNetworks names every network in the live catalog that
-// publishes an enforcer URL. Light mode serves sidechains on these only.
+// RemoteEnforcerNetworks names every network in the live catalog that has a
+// published or a user enforcer URL. Light mode serves sidechains on these only.
 func (o *Orchestrator) RemoteEnforcerNetworks() []string {
 	o.mu.RLock()
 	cat := o.Catalog
@@ -218,10 +218,11 @@ func (o *Orchestrator) RemoteEnforcerNetworks() []string {
 
 	var names []string
 	for _, n := range cat.Networks {
-		if n.Services.Enforcer.URL() == "" {
+		slot, ok := config.NetworkForCatalogEntry(n)
+		if !ok {
 			continue
 		}
-		if _, ok := config.NetworkForCatalogEntry(n); !ok {
+		if n.Services.Enforcer.URL() == "" && o.RemoteEnforcerOverride(slot) == "" {
 			continue
 		}
 		names = append(names, n.DisplayName)

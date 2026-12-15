@@ -18,6 +18,9 @@ service WalletManagerService {
   rpc GetSidechainDepositTotals(GetSidechainDepositTotalsRequest) returns (GetSidechainDepositTotalsResponse);
   rpc GetNodeMode(GetNodeModeRequest) returns (GetNodeModeResponse);
   rpc SetNodeMode(SetNodeModeRequest) returns (SetNodeModeResponse);
+  // Remote enforcer endpoint of the current network for light mode.
+  rpc GetRemoteEnforcer(GetRemoteEnforcerRequest) returns (GetRemoteEnforcerResponse);
+  rpc SetRemoteEnforcer(SetRemoteEnforcerRequest) returns (SetRemoteEnforcerResponse);
   rpc GenerateWallet(GenerateWalletRequest) returns (GenerateWalletResponse);
   rpc UnlockWallet(UnlockWalletRequest) returns (UnlockWalletResponse);
   rpc LockWallet(LockWalletRequest) returns (LockWalletResponse);
@@ -276,6 +279,27 @@ message SetNodeModeRequest {
 }
 
 message SetNodeModeResponse {}
+
+message GetRemoteEnforcerRequest {}
+
+message GetRemoteEnforcerResponse {
+  // Endpoint in use: the user URL when set, else the published one.
+  string url = 1;
+  // True when url is the user URL.
+  bool is_override = 2;
+  // Published endpoint of the network, or empty.
+  string default_url = 3;
+}
+
+message SetRemoteEnforcerRequest {
+  // New http or https endpoint. Empty clears the user URL.
+  string url = 1;
+}
+
+message SetRemoteEnforcerResponse {
+  // Endpoint in use after the change.
+  string url = 1;
+}
 
 // ============================================================================
 // Generate

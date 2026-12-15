@@ -40,6 +40,12 @@ const (
 	// WalletManagerServiceSetNodeModeProcedure is the procedure name of the WalletManagerService's
 	// SetNodeMode RPC.
 	WalletManagerServiceSetNodeModeProcedure = "/walletmanager.v1.WalletManagerService/SetNodeMode"
+	// WalletManagerServiceGetRemoteEnforcerProcedure is the procedure name of the
+	// WalletManagerService's GetRemoteEnforcer RPC.
+	WalletManagerServiceGetRemoteEnforcerProcedure = "/walletmanager.v1.WalletManagerService/GetRemoteEnforcer"
+	// WalletManagerServiceSetRemoteEnforcerProcedure is the procedure name of the
+	// WalletManagerService's SetRemoteEnforcer RPC.
+	WalletManagerServiceSetRemoteEnforcerProcedure = "/walletmanager.v1.WalletManagerService/SetRemoteEnforcer"
 	// WalletManagerServiceGenerateWalletProcedure is the procedure name of the WalletManagerService's
 	// GenerateWallet RPC.
 	WalletManagerServiceGenerateWalletProcedure = "/walletmanager.v1.WalletManagerService/GenerateWallet"
@@ -310,6 +316,20 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("SetNodeMode"),
 			Procedure:  WalletManagerServiceSetNodeModeProcedure,
+		}
+	})
+	walletManagerServiceGetRemoteEnforcerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("GetRemoteEnforcer"),
+			Procedure:  WalletManagerServiceGetRemoteEnforcerProcedure,
+		}
+	})
+	walletManagerServiceSetRemoteEnforcerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("SetRemoteEnforcer"),
+			Procedure:  WalletManagerServiceSetRemoteEnforcerProcedure,
 		}
 	})
 	walletManagerServiceGenerateWalletSpec = sync.OnceValue(func() connect.Spec {
@@ -872,6 +892,9 @@ type WalletManagerServiceClient interface {
 	GetSidechainDepositTotals(context.Context, *v1.GetSidechainDepositTotalsRequest) (*v1.GetSidechainDepositTotalsResponse, error)
 	GetNodeMode(context.Context, *v1.GetNodeModeRequest) (*v1.GetNodeModeResponse, error)
 	SetNodeMode(context.Context, *v1.SetNodeModeRequest) (*v1.SetNodeModeResponse, error)
+	// Remote enforcer endpoint of the current network for light mode.
+	GetRemoteEnforcer(context.Context, *v1.GetRemoteEnforcerRequest) (*v1.GetRemoteEnforcerResponse, error)
+	SetRemoteEnforcer(context.Context, *v1.SetRemoteEnforcerRequest) (*v1.SetRemoteEnforcerResponse, error)
 	GenerateWallet(context.Context, *v1.GenerateWalletRequest) (*v1.GenerateWalletResponse, error)
 	UnlockWallet(context.Context, *v1.UnlockWalletRequest) (*v1.UnlockWalletResponse, error)
 	LockWallet(context.Context, *v1.LockWalletRequest) (*v1.LockWalletResponse, error)
@@ -1101,6 +1124,9 @@ type WalletManagerServiceHandler interface {
 	GetSidechainDepositTotals(context.Context, *v1.GetSidechainDepositTotalsRequest) (*v1.GetSidechainDepositTotalsResponse, error)
 	GetNodeMode(context.Context, *v1.GetNodeModeRequest) (*v1.GetNodeModeResponse, error)
 	SetNodeMode(context.Context, *v1.SetNodeModeRequest) (*v1.SetNodeModeResponse, error)
+	// Remote enforcer endpoint of the current network for light mode.
+	GetRemoteEnforcer(context.Context, *v1.GetRemoteEnforcerRequest) (*v1.GetRemoteEnforcerResponse, error)
+	SetRemoteEnforcer(context.Context, *v1.SetRemoteEnforcerRequest) (*v1.SetRemoteEnforcerResponse, error)
 	GenerateWallet(context.Context, *v1.GenerateWalletRequest) (*v1.GenerateWalletResponse, error)
 	UnlockWallet(context.Context, *v1.UnlockWalletRequest) (*v1.UnlockWalletResponse, error)
 	LockWallet(context.Context, *v1.LockWalletRequest) (*v1.LockWalletResponse, error)
@@ -1258,6 +1284,8 @@ func RegisterWalletManagerServiceHandler(server *connect.Server, svc WalletManag
 		connect.Method{Spec: walletManagerServiceGetSidechainDepositTotalsSpec(), Handler: adapter.getSidechainDepositTotals},
 		connect.Method{Spec: walletManagerServiceGetNodeModeSpec(), Handler: adapter.getNodeMode},
 		connect.Method{Spec: walletManagerServiceSetNodeModeSpec(), Handler: adapter.setNodeMode},
+		connect.Method{Spec: walletManagerServiceGetRemoteEnforcerSpec(), Handler: adapter.getRemoteEnforcer},
+		connect.Method{Spec: walletManagerServiceSetRemoteEnforcerSpec(), Handler: adapter.setRemoteEnforcer},
 		connect.Method{Spec: walletManagerServiceGenerateWalletSpec(), Handler: adapter.generateWallet},
 		connect.Method{Spec: walletManagerServiceUnlockWalletSpec(), Handler: adapter.unlockWallet},
 		connect.Method{Spec: walletManagerServiceLockWalletSpec(), Handler: adapter.lockWallet},
@@ -1408,6 +1436,14 @@ func (UnimplementedWalletManagerServiceHandler) GetNodeMode(context.Context, *v1
 
 func (UnimplementedWalletManagerServiceHandler) SetNodeMode(context.Context, *v1.SetNodeModeRequest) (*v1.SetNodeModeResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.SetNodeMode is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) GetRemoteEnforcer(context.Context, *v1.GetRemoteEnforcerRequest) (*v1.GetRemoteEnforcerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.GetRemoteEnforcer is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) SetRemoteEnforcer(context.Context, *v1.SetRemoteEnforcerRequest) (*v1.SetRemoteEnforcerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.SetRemoteEnforcer is not implemented")
 }
 
 func (UnimplementedWalletManagerServiceHandler) GenerateWallet(context.Context, *v1.GenerateWalletRequest) (*v1.GenerateWalletResponse, error) {
@@ -1761,6 +1797,22 @@ func (c *walletManagerServiceClient) GetNodeMode(ctx context.Context, req *v1.Ge
 func (c *walletManagerServiceClient) SetNodeMode(ctx context.Context, req *v1.SetNodeModeRequest) (*v1.SetNodeModeResponse, error) {
 	var res v1.SetNodeModeResponse
 	if err := c.client.CallUnary(ctx, walletManagerServiceSetNodeModeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) GetRemoteEnforcer(ctx context.Context, req *v1.GetRemoteEnforcerRequest) (*v1.GetRemoteEnforcerResponse, error) {
+	var res v1.GetRemoteEnforcerResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceGetRemoteEnforcerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) SetRemoteEnforcer(ctx context.Context, req *v1.SetRemoteEnforcerRequest) (*v1.SetRemoteEnforcerResponse, error) {
+	var res v1.SetRemoteEnforcerResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceSetRemoteEnforcerSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2446,6 +2498,30 @@ func (h walletManagerServiceHandler) setNodeMode(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.SetNodeMode(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) getRemoteEnforcer(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetRemoteEnforcerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetRemoteEnforcer(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) setRemoteEnforcer(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetRemoteEnforcerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetRemoteEnforcer(ctx, &req)
 	if err != nil {
 		return err
 	}

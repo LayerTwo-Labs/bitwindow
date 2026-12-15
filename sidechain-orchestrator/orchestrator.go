@@ -3101,7 +3101,7 @@ func (o *Orchestrator) finishNetworkSwap(n config.Network, restartL1 bool) error
 	bootTarget := "bitcoind"
 	if o.NodeMode() == NodeModeLight {
 		bootTarget = "enforcer"
-		restartL1 = config.RemoteEnforcerURLForNetwork(n) != ""
+		restartL1 = o.RemoteEnforcerURL(n) != ""
 	}
 	if !restartL1 {
 		o.pendingSwap = nil

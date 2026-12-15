@@ -1,8 +1,50 @@
 package config
 
 import (
+	"errors"
+	"fmt"
+	"net/url"
+	"strconv"
+	"strings"
+
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 )
+
+// ErrInvalidRemoteEnforcerURL marks a remote enforcer URL that the orchestrator rejects.
+var ErrInvalidRemoteEnforcerURL = errors.New("invalid remote enforcer URL")
+
+// ParseRemoteEnforcerURL returns raw without the outer spaces when it is an
+// http or https URL with a host and an optional port.
+func ParseRemoteEnforcerURL(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	u, err := url.Parse(trimmed)
+	if err != nil {
+		return "", fmt.Errorf("%w: %v", ErrInvalidRemoteEnforcerURL, err)
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return "", fmt.Errorf("%w: start it with http:// or https://", ErrInvalidRemoteEnforcerURL)
+	}
+	if u.Hostname() == "" {
+		return "", fmt.Errorf("%w: give a host", ErrInvalidRemoteEnforcerURL)
+	}
+	if port := u.Port(); port != "" {
+		if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+			return "", fmt.Errorf("%w: use a port from 1 to 65535", ErrInvalidRemoteEnforcerURL)
+		}
+	}
+	if u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("%w: remove the user, query and fragment", ErrInvalidRemoteEnforcerURL)
+	}
+	return trimmed, nil
+}
+
+// RemoteEnforcerURL returns userURL when it is set, else the published URL of network.
+func RemoteEnforcerURL(network Network, userURL string) string {
+	if userURL != "" {
+		return userURL
+	}
+	return RemoteEnforcerURLForNetwork(network)
+}
 
 // RemoteEnforcerURLForNetwork returns the published validator URL, or an empty string.
 func RemoteEnforcerURLForNetwork(network Network) string {

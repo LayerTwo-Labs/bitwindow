@@ -53,6 +53,21 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.SetNodeModeResponse.new,
   );
 
+  /// Remote enforcer endpoint of the current network for light mode.
+  static const getRemoteEnforcer = connect.Spec(
+    '/$name/GetRemoteEnforcer',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.GetRemoteEnforcerRequest.new,
+    walletmanagerv1walletmanager.GetRemoteEnforcerResponse.new,
+  );
+
+  static const setRemoteEnforcer = connect.Spec(
+    '/$name/SetRemoteEnforcer',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.SetRemoteEnforcerRequest.new,
+    walletmanagerv1walletmanager.SetRemoteEnforcerResponse.new,
+  );
+
   static const generateWallet = connect.Spec(
     '/$name/GenerateWallet',
     connect.StreamType.unary,

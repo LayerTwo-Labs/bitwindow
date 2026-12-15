@@ -918,6 +918,15 @@ class OrchestratorWalletRPC {
     );
   }
 
+  Future<wmpb.GetRemoteEnforcerResponse> getRemoteEnforcer() {
+    return _unaryClient.getRemoteEnforcer(wmpb.GetRemoteEnforcerRequest());
+  }
+
+  /// Sets the remote enforcer URL of the current network. An empty url clears it.
+  Future<wmpb.SetRemoteEnforcerResponse> setRemoteEnforcer(String url) {
+    return _unaryClient.setRemoteEnforcer(wmpb.SetRemoteEnforcerRequest(url: url));
+  }
+
   Future<wmpb.GetTorConfigResponse> getTorConfig() {
     return _unaryClient.getTorConfig(wmpb.GetTorConfigRequest());
   }

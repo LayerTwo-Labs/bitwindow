@@ -132,7 +132,7 @@ func (o *Orchestrator) SetNodeMode(ctx context.Context, mode NodeMode) error {
 			if cfg.IsBitcoinCore || !known || spec.EnforcerArg == "" {
 				return fmt.Errorf("stop %s before you select light mode; it uses local Bitcoin services", cfg.Name)
 			}
-			if config.RemoteEnforcerURLForNetwork(config.Network(o.CurrentNetwork())) == "" {
+			if o.RemoteEnforcerURL(config.Network(o.CurrentNetwork())) == "" {
 				return fmt.Errorf("%s has no remote enforcer endpoint", o.CurrentNetwork())
 			}
 		}

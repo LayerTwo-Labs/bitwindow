@@ -29,6 +29,10 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $3.GetSidechainDepositTotalsRequest request);
   $async.Future<$3.GetNodeModeResponse> getNodeMode($pb.ServerContext ctx, $3.GetNodeModeRequest request);
   $async.Future<$3.SetNodeModeResponse> setNodeMode($pb.ServerContext ctx, $3.SetNodeModeRequest request);
+  $async.Future<$3.GetRemoteEnforcerResponse> getRemoteEnforcer(
+      $pb.ServerContext ctx, $3.GetRemoteEnforcerRequest request);
+  $async.Future<$3.SetRemoteEnforcerResponse> setRemoteEnforcer(
+      $pb.ServerContext ctx, $3.SetRemoteEnforcerRequest request);
   $async.Future<$3.GenerateWalletResponse> generateWallet($pb.ServerContext ctx, $3.GenerateWalletRequest request);
   $async.Future<$3.UnlockWalletResponse> unlockWallet($pb.ServerContext ctx, $3.UnlockWalletRequest request);
   $async.Future<$3.LockWalletResponse> lockWallet($pb.ServerContext ctx, $3.LockWalletRequest request);
@@ -157,6 +161,10 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return $3.GetNodeModeRequest();
       case 'SetNodeMode':
         return $3.SetNodeModeRequest();
+      case 'GetRemoteEnforcer':
+        return $3.GetRemoteEnforcerRequest();
+      case 'SetRemoteEnforcer':
+        return $3.SetRemoteEnforcerRequest();
       case 'GenerateWallet':
         return $3.GenerateWalletRequest();
       case 'UnlockWallet':
@@ -331,6 +339,10 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return getNodeMode(ctx, request as $3.GetNodeModeRequest);
       case 'SetNodeMode':
         return setNodeMode(ctx, request as $3.SetNodeModeRequest);
+      case 'GetRemoteEnforcer':
+        return getRemoteEnforcer(ctx, request as $3.GetRemoteEnforcerRequest);
+      case 'SetRemoteEnforcer':
+        return setRemoteEnforcer(ctx, request as $3.SetRemoteEnforcerRequest);
       case 'GenerateWallet':
         return generateWallet(ctx, request as $3.GenerateWalletRequest);
       case 'UnlockWallet':

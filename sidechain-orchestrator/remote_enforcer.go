@@ -27,7 +27,7 @@ func (o *Orchestrator) EnforcerURL() (string, error) {
 	}
 
 	network := config.Network(o.CurrentNetwork())
-	upstream := config.RemoteEnforcerURLForNetwork(network)
+	upstream := o.RemoteEnforcerURL(network)
 	if upstream == "" {
 		return "", fmt.Errorf("%s has no remote enforcer endpoint", network)
 	}
@@ -57,6 +57,58 @@ func (o *Orchestrator) EnforcerURL() (string, error) {
 	o.remoteNetwork = network
 	o.remoteUpstream = upstream
 	return remote.URL(), nil
+}
+
+// RemoteEnforcerURL returns the remote enforcer URL of network: the user URL
+// when set, else the published one.
+func (o *Orchestrator) RemoteEnforcerURL(network config.Network) string {
+	return config.RemoteEnforcerURL(network, o.RemoteEnforcerOverride(network))
+}
+
+// RemoteEnforcerOverride returns the user remote enforcer URL of network, or "".
+func (o *Orchestrator) RemoteEnforcerOverride(network config.Network) string {
+	if o.Settings == nil {
+		return ""
+	}
+	return o.Settings.RemoteEnforcerURL(string(network))
+}
+
+// SetRemoteEnforcerOverride stores the user remote enforcer URL of the current
+// network and uses it at once. An empty raw clears it.
+func (o *Orchestrator) SetRemoteEnforcerOverride(raw string) error {
+	if o.Settings == nil {
+		return fmt.Errorf("orchestrator settings not initialised")
+	}
+	value := ""
+	if strings.TrimSpace(raw) != "" {
+		parsed, err := config.ParseRemoteEnforcerURL(raw)
+		if err != nil {
+			return err
+		}
+		value = parsed
+	}
+	network := config.Network(o.CurrentNetwork())
+	if err := o.Settings.SetRemoteEnforcerURL(string(network), value); err != nil {
+		return fmt.Errorf("save the remote enforcer URL: %w", err)
+	}
+	return o.applyRemoteEnforcerURL(network)
+}
+
+func (o *Orchestrator) applyRemoteEnforcerURL(network config.Network) error {
+	if o.NodeMode() != NodeModeLight {
+		return nil
+	}
+	if o.RemoteEnforcerURL(network) == "" {
+		return o.closeRemoteEnforcer()
+	}
+	o.remoteEnforcerMu.Lock()
+	bridged := o.remoteEnforcer != nil
+	o.remoteEnforcerMu.Unlock()
+	if !bridged {
+		return o.ConnectRemoteEnforcer(context.Background())
+	}
+	_, err := o.EnforcerURL()
+	return err
 }
 
 func (o *Orchestrator) closeRemoteEnforcer() error {
@@ -154,7 +206,7 @@ func (o *Orchestrator) startRemoteEnforcer(ctx context.Context, ch chan<- Startu
 // that publishes one. The enforcer monitor retries a failed connect.
 func (o *Orchestrator) ConnectRemoteEnforcer(ctx context.Context) error {
 	if _, ok := o.Configs()["enforcer"]; !ok || o.NodeMode() != NodeModeLight ||
-		config.RemoteEnforcerURLForNetwork(config.Network(o.CurrentNetwork())) == "" {
+		o.RemoteEnforcerURL(config.Network(o.CurrentNetwork())) == "" {
 		return nil
 	}
 	ch, err := o.StartWithL1(ctx, "enforcer", StartOpts{})
