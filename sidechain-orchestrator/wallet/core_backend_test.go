@@ -4318,3 +4318,36 @@ func TestCoreBackendImportsNoKeyIntoAWalletOfAnotherSeed(t *testing.T) {
 		}
 	}
 }
+
+// Core lists an origin fingerprint in lowercase. A typed descriptor with an
+// uppercase fingerprint is the same seed.
+func TestCoreBackendMatchesAnUppercaseFingerprint(t *testing.T) {
+	net := &chaincfg.RegressionNetParams
+	svc := newTestService(t)
+	seedHex := hex.EncodeToString(MnemonicToSeed(testMnemonic, ""))
+	desc := "wpkh([D34DB33F/84h/1h/0h]" + accountXpub(t, seedHex, net) + "/0/*)"
+	require.NoError(t, svc.CreateWatchOnlyWallet("Watch", desc, `{"background_svg":""}`))
+	w := svc.GetWalletByID(svc.ActiveWalletID())
+	require.NotNil(t, w)
+
+	fake := newFakeBitcoind(t)
+	fake.stubEnsureFlow()
+	backend := NewCoreBackend(svc, fake.client(t), StaticParams(net), zerolog.New(zerolog.NewTestWriter(t)))
+	_, err := backend.Ensure(context.Background(), w.ID)
+	require.NoError(t, err)
+
+	var imports []ImportDescriptor
+	require.NoError(t, json.Unmarshal(fake.callsFor("importdescriptors")[0].Params[0], &imports))
+	require.Contains(t, imports[0].Desc, "[D34DB33F/")
+	fake.handle("listwallets", func(bitcoindCall) (any, string) { return []string{"wallet_" + w.ID[:8]}, "" })
+	fake.handle("listdescriptors", func(bitcoindCall) (any, string) {
+		descs := lo.Map(imports, func(d ImportDescriptor, _ int) map[string]any {
+			return map[string]any{"desc": strings.Replace(d.Desc, "D34DB33F", "d34db33f", 1), "active": true, "internal": d.Internal}
+		})
+		return map[string]any{"descriptors": descs}, ""
+	})
+
+	backend = NewCoreBackend(svc, fake.client(t), StaticParams(net), zerolog.New(zerolog.NewTestWriter(t)))
+	_, err = backend.Ensure(context.Background(), w.ID)
+	require.NoError(t, err)
+}

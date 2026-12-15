@@ -456,15 +456,15 @@ type HeldDescriptor struct {
 	Fingerprint string
 }
 
-// FingerprintOf returns the master key fingerprint of desc, empty for a
-// descriptor with no key origin.
+// FingerprintOf returns the master key fingerprint of desc in lowercase hex,
+// empty for a descriptor with no key origin.
 func FingerprintOf(desc string) string {
 	_, origin, ok := strings.Cut(desc, "[")
 	if !ok {
 		return ""
 	}
 	fp, _, _ := strings.Cut(origin, "/")
-	return fp
+	return strings.ToLower(fp)
 }
 
 // ActiveDescriptors returns the active descriptors a wallet holds. A wallet
