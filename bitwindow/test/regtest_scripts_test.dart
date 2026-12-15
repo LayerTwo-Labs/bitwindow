@@ -526,7 +526,10 @@ class _Truthcoin {
   final List<Map<String, dynamic>> markets = [];
   final List<Map<String, dynamic>> trades = [];
   final List<List<dynamic>> ballots = [];
+  final List<int> reveals = [];
   Map<String, dynamic>? period;
+  String periodStatus = 'Active';
+  String? revealError;
   void Function()? onTrade;
 
   void addMarket(String decision, List<double> prices) => markets.add({
@@ -590,15 +593,49 @@ class _Truthcoin {
           'new_prices': [0.5, 0.5],
         };
       case 'vote_period':
-        return period;
+        if (params?.first == null) {
+          return period;
+        }
+        return {'period_id': params!.first, 'status': periodStatus};
       case 'vote_submit':
         ballots.add(params!.first as List<dynamic>);
         return 'tx';
-      case 'vote_reveal' || 'market_amplify_beta':
+      case 'vote_reveal':
+        if (periodStatus != 'Closed') {
+          throw Exception('Voting period ${params!.first} is not revealing');
+        }
+        if (revealError != null) {
+          throw Exception(revealError);
+        }
+        reveals.add(params!.first as int);
+        return 'tx';
+      case 'market_amplify_beta':
         return 'tx';
     }
     throw StateError('unexpected $method');
   }
+}
+
+/// A node with one binary decision to vote on in period 4.
+_Truthcoin _sealingNode() => _Truthcoin()
+  ..addMarket('binary', [0.2, 0.8])
+  ..period = {
+    'period_id': 4,
+    'decisions': [
+      {'decision_id_hex': 'binary', 'decision_type': 'Binary'},
+    ],
+  };
+
+/// A bot on the node, with what it reports and the errors it reports.
+(TruthcoinBot, List<String>, List<String>) _bot(_Truthcoin node) {
+  final said = <String>[];
+  final errors = <String>[];
+  final bot = TruthcoinBot(
+    rpc: node.call,
+    report: (text, {error = false}) => (error ? errors : said).add(text),
+    random: _Middle(),
+  );
+  return (bot, said, errors);
 }
 
 /// Always rolls the middle, so no market is created and no vote is an upset.
@@ -1284,7 +1321,12 @@ void main() {
         ],
       };
     final said = <String>[];
-    final bot = TruthcoinBot(rpc: node.call, report: (text, {error = false}) => said.add(text), random: _Middle());
+    final errors = <String>[];
+    final bot = TruthcoinBot(
+      rpc: node.call,
+      report: (text, {error = false}) => (error ? errors : said).add(text),
+      random: _Middle(),
+    );
 
     await bot.tick();
     await bot.tick();
@@ -1292,7 +1334,65 @@ void main() {
     expect(node.ballots, hasLength(1));
     expect(node.ballots.single.map((v) => v['vote_value']), [1.0, 2.0, 75.0, 1.0]);
     expect(said, contains('Sealed a ballot on 4 decisions of period 4'));
+    expect(node.reveals, isEmpty);
+
+    node.periodStatus = 'Closed';
+    await bot.tick();
+
+    expect(node.reveals, [4]);
     expect(said, contains('Revealed the ballot of period 4'));
+    expect(errors, isEmpty);
+  });
+
+  test('the Truthcoin bot reports a reveal error and tries again in the next block', () async {
+    final node = _sealingNode();
+    final (bot, said, errors) = _bot(node);
+    await bot.tick();
+    node
+      ..periodStatus = 'Closed'
+      ..revealError = 'This wallet does not hold the sealed ballot for period 4';
+
+    await bot.tick();
+    await bot.tick();
+
+    expect(errors, [
+      'Could not reveal the ballot of period 4: This wallet does not hold the sealed ballot for period 4',
+      'Could not reveal the ballot of period 4: This wallet does not hold the sealed ballot for period 4',
+    ]);
+
+    node.revealError = null;
+    await bot.tick();
+
+    expect(node.reveals, [4]);
+    expect(said, contains('Revealed the ballot of period 4'));
+  });
+
+  test('the Truthcoin bot reports the vote of a resolved period as lost, one time', () async {
+    final node = _sealingNode();
+    final (bot, _, errors) = _bot(node);
+    await bot.tick();
+    node.periodStatus = 'Resolved';
+
+    await bot.tick();
+    await bot.tick();
+
+    expect(errors, ['Lost the vote of period 4: the period resolved before the reveal']);
+    expect(node.calls.where((c) => c == 'vote_reveal'), isEmpty);
+  });
+
+  test('the Truthcoin bot reports the vote as lost when the node has no sealed ballot', () async {
+    final node = _sealingNode();
+    final (bot, _, errors) = _bot(node);
+    await bot.tick();
+    node
+      ..periodStatus = 'Closed'
+      ..revealError = 'No sealed ballot for period 4';
+
+    await bot.tick();
+    await bot.tick();
+
+    expect(errors, ['Lost the vote of period 4: the node has no sealed ballot']);
+    expect(node.calls.where((c) => c == 'vote_reveal'), hasLength(1));
   });
 
   test('the Truthcoin bot sells nothing it does not hold and caps each buy', () async {

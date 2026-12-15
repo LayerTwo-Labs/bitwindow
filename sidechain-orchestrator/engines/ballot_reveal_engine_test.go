@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/require"
@@ -25,7 +27,9 @@ type fakeTruthcoinNode struct {
 	mu      sync.Mutex
 	answers map[string]string
 	errors  map[string]string
-	calls   []revealCall
+	// paramErrors fails each call whose params hold the key.
+	paramErrors map[string]string
+	calls       []revealCall
 }
 
 func (f *fakeTruthcoinNode) serve(t *testing.T) sidechain.Node {
@@ -43,6 +47,11 @@ func (f *fakeTruthcoinNode) serve(t *testing.T) sidechain.Node {
 		f.mu.Lock()
 		f.calls = append(f.calls, revealCall{req.Method, string(req.Params)})
 		answer, message := f.answers[req.Method], f.errors[req.Method]
+		for key, m := range f.paramErrors {
+			if strings.Contains(string(req.Params), key) {
+				message = m
+			}
+		}
 		f.mu.Unlock()
 
 		w.Header().Set("Content-Type", "application/json")
@@ -63,6 +72,18 @@ func (f *fakeTruthcoinNode) serve(t *testing.T) sidechain.Node {
 	port, err := strconv.Atoi(portText)
 	require.NoError(t, err)
 	return sidechain.NewJSONRPCProxy(host, port)
+}
+
+func (f *fakeTruthcoinNode) set(method, answer string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.answers[method] = answer
+}
+
+func (f *fakeTruthcoinNode) callCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.calls)
 }
 
 func (f *fakeTruthcoinNode) reveals() []string {
@@ -92,7 +113,7 @@ func sealedBallotNode() *fakeTruthcoinNode {
 func TestBallotRevealRevealsASealedBallot(t *testing.T) {
 	f := sealedBallotNode()
 
-	txids, err := revealBallots(context.Background(), f.serve(t))
+	txids, err := revealBallots(context.Background(), f.serve(t), 8)
 	require.NoError(t, err)
 	require.Equal(t, []string{"revealtx"}, txids)
 	require.Equal(t, []string{`[7,null,"3dWL5oSH54rxzXbU5RVi7bBkeuWd"]`}, f.reveals())
@@ -101,17 +122,16 @@ func TestBallotRevealRevealsASealedBallot(t *testing.T) {
 func TestBallotRevealAsksForTheLastPeriod(t *testing.T) {
 	f := sealedBallotNode()
 
-	_, err := revealBallots(context.Background(), f.serve(t))
+	_, err := revealBallots(context.Background(), f.serve(t), 8)
 	require.NoError(t, err)
-	require.Equal(t, "decision_status", f.calls[0].method)
-	require.Equal(t, revealCall{"vote_period", `[7]`}, f.calls[1])
+	require.Equal(t, revealCall{"vote_period", `[7]`}, f.calls[0])
 }
 
 func TestBallotRevealSkipsARevealedBallot(t *testing.T) {
 	f := sealedBallotNode()
 	f.answers["vote_list"] = `[{"voter_address":"3dWL5oSH54rxzXbU5RVi7bBkeuWd","decision_id":"00060001","vote_value":1.0,"period_id":7,"block_height":90,"txid":"","is_batch_vote":false}]`
 
-	txids, err := revealBallots(context.Background(), f.serve(t))
+	txids, err := revealBallots(context.Background(), f.serve(t), 8)
 	require.NoError(t, err)
 	require.Empty(t, txids)
 	require.Empty(t, f.reveals())
@@ -121,7 +141,7 @@ func TestBallotRevealSkipsARevealInTheMempool(t *testing.T) {
 	f := sealedBallotNode()
 	f.answers["list_mempool"] = `[{"txid":"aa","size":200,"raw":"","tx":{"inputs":[],"outputs":[],"proof":null,"data":{"RevealBallot":{"voter":"3dWL5oSH54rxzXbU5RVi7bBkeuWd","voting_period":7,"votes":[],"salt":[]}}}}]`
 
-	txids, err := revealBallots(context.Background(), f.serve(t))
+	txids, err := revealBallots(context.Background(), f.serve(t), 8)
 	require.NoError(t, err)
 	require.Empty(t, txids)
 	require.Empty(t, f.reveals())
@@ -131,7 +151,7 @@ func TestBallotRevealSkipsAVoterWithNoBallot(t *testing.T) {
 	f := sealedBallotNode()
 	f.errors = map[string]string{"vote_reveal": "No sealed ballot for period 7"}
 
-	txids, err := revealBallots(context.Background(), f.serve(t))
+	txids, err := revealBallots(context.Background(), f.serve(t), 8)
 	require.NoError(t, err)
 	require.Empty(t, txids)
 }
@@ -140,7 +160,7 @@ func TestBallotRevealReturnsARevealError(t *testing.T) {
 	f := sealedBallotNode()
 	f.errors = map[string]string{"vote_reveal": "This wallet does not hold the sealed ballot for period 7"}
 
-	_, err := revealBallots(context.Background(), f.serve(t))
+	_, err := revealBallots(context.Background(), f.serve(t), 8)
 	require.ErrorContains(t, err, "does not hold the sealed ballot")
 }
 
@@ -148,10 +168,25 @@ func TestBallotRevealDoesNothingOutsideARevealWindow(t *testing.T) {
 	f := sealedBallotNode()
 	f.answers["vote_period"] = `{"period_id":7,"status":"Resolved","decisions":[]}`
 
-	txids, err := revealBallots(context.Background(), f.serve(t))
+	txids, err := revealBallots(context.Background(), f.serve(t), 8)
 	require.NoError(t, err)
 	require.Empty(t, txids)
-	require.Len(t, f.calls, 2)
+	require.Len(t, f.calls, 1)
+}
+
+func TestBallotRevealTriesEveryVoter(t *testing.T) {
+	f := sealedBallotNode()
+	f.answers["voter_addresses"] = `[{"address":"voterA"},{"address":"voterB"},{"address":"voterC"}]`
+	f.paramErrors = map[string]string{
+		`"voterA"]`: "This wallet does not hold the sealed ballot for period 7",
+		`"voterB"]`: "Voting period 7 is not revealing",
+	}
+
+	txids, err := revealBallots(context.Background(), f.serve(t), 8)
+	require.Equal(t, []string{"revealtx"}, txids)
+	require.ErrorContains(t, err, "ballot of voterA in period 7: rpc error -32000: This wallet does not hold the sealed ballot")
+	require.ErrorContains(t, err, "ballot of voterB in period 7: rpc error -32000: Voting period 7 is not revealing")
+	require.Len(t, f.reveals(), 3)
 }
 
 type runningNode struct {
@@ -190,6 +225,42 @@ func TestBallotRevealSkipsAStoppedNode(t *testing.T) {
 }
 
 func revealOn() bool { return true }
+
+func TestBallotRevealPassesOnEachNewTipInTestingMode(t *testing.T) {
+	f := sealedBallotNode()
+	f.answers["mainchain_sync_progress"] = idleSync
+	f.answers["getblockcount"] = `5`
+	e := NewBallotRevealEngine(zerolog.Nop(), runningNode{f.serve(t)}, revealOn)
+	start := time.Now()
+
+	require.NoError(t, e.poll(context.Background(), start))
+	require.Len(t, f.reveals(), 1)
+	require.NoError(t, e.poll(context.Background(), start.Add(ballotRevealTipPoll)))
+	require.Len(t, f.reveals(), 2)
+	require.NoError(t, e.poll(context.Background(), start.Add(2*ballotRevealTipPoll)))
+	require.Len(t, f.reveals(), 2)
+
+	f.set("getblockcount", `6`)
+	require.NoError(t, e.poll(context.Background(), start.Add(3*ballotRevealTipPoll)))
+	require.Len(t, f.reveals(), 3)
+}
+
+func TestBallotRevealWaitsForTheTickOutsideTestingMode(t *testing.T) {
+	f := sealedBallotNode()
+	f.answers["mainchain_sync_progress"] = idleSync
+	f.answers["decision_status"] = `{"is_testing_mode":false,"current_period":8}`
+	f.answers["getblockcount"] = `5`
+	e := NewBallotRevealEngine(zerolog.Nop(), runningNode{f.serve(t)}, revealOn)
+	start := time.Now()
+
+	require.NoError(t, e.poll(context.Background(), start))
+	calls := f.callCount()
+	require.NoError(t, e.poll(context.Background(), start.Add(ballotRevealTipPoll)))
+	require.Equal(t, calls, f.callCount())
+
+	require.NoError(t, e.poll(context.Background(), start.Add(ballotRevealTickInterval)))
+	require.Len(t, f.reveals(), 2)
+}
 
 func TestBallotRevealDoesNothingWhenTurnedOff(t *testing.T) {
 	f := sealedBallotNode()

@@ -61,11 +61,11 @@ In the **Sidechains** tab, press **Download** on the Truthcoin row, then
 
 ## 5. Deposit
 
-1. Open the menu of the Truthcoin row and pick **Deposit**.
+1. Open the menu of the Truthcoin row and pick **Make deposit**.
 2. Type a **Deposit Amount**, such as `10`, and press **Deposit**.
 3. Mine 1 block.
 
-**On screen:** **See Deposits** lists the deposit and counts its
+**On screen:** the **Activity** tab lists the deposit and counts its
 confirmations.
 
 ## 6. Mine Truthcoin blocks
@@ -108,13 +108,18 @@ the price both ways.
 
 ## Voting
 
-On regtest BitWindow starts Truthcoin with voting periods of 20 Truthcoin
+On regtest BitWindow starts Truthcoin with voting periods of 130 Truthcoin
 blocks, instead of a calendar quarter, and gives all the votecoin to whoever
 mines the first Truthcoin block. That is you, so your wallet can vote in the
 **Voting** tab.
 
+A sealed ballot counts only after you reveal it. The reveal window is the 10
+Truthcoin blocks after the period ends.
+
 This needs Truthcoin 1.0.0 or later, and a Truthcoin chain that started with
-it. On an older chain, reset first (**Regtest Scripts → Reset Environment**).
+it. A Truthcoin binary older than 1.0.0 does not start on regtest, because it
+rejects `--genesis-reputation-to-miner`. On an older chain, reset first
+(**Regtest Scripts → Reset Environment**).
 
 ## If something does not show
 

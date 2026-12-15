@@ -710,7 +710,7 @@ var KnownSidechainSpecs = map[string]SidechainConfSpec{
 		ConfigFilename:    "truthcoin.conf",
 		BasePort:          6013,
 		CliArgKeys:        []string{"net-addr", "mainchain-grpc-url"},
-		RegtestArgs:       []string{"--decision-config-testing=20", "--genesis-reputation-to-miner"},
+		RegtestArgs:       []string{"--decision-config-testing=130", "--genesis-reputation-to-miner"},
 		PortStyle:         "grpc",
 		RPCKey:            "rpc-addr",
 		PrivateRPCKey:     "private-rpc-addr",
