@@ -284,6 +284,9 @@ String transactionStatusDetail(WalletTransaction tx) {
     final left = tx.maturityConfirmations - tx.confirmations;
     return '$left block${left == 1 ? '' : 's'} left';
   }
+  if (tx.hasDepositRequest()) {
+    return tx.confirmations == 0 ? 'unconfirmed' : 'confirmed';
+  }
   return confirmationsText(tx.confirmations);
 }
 
@@ -625,14 +628,17 @@ String transactionStatus(WalletTransaction tx) {
     return tx.bmmBid.lost ? 'BMM bid \u00b7 lost' : 'BMM bid \u00b7 slot ${tx.bmmBid.slot}';
   }
   if (tx.hasDepositRequest()) {
-    final state = tx.confirmations == 0 ? 'unconfirmed' : 'confirmed';
-    return 'Deposit \u00b7 slot ${tx.depositRequest.slot} \u00b7 $state';
+    return 'Deposit \u00b7 slot ${tx.depositRequest.slot}';
   }
   if (tx.immature) {
     return 'Maturing (${tx.confirmations}/${tx.maturityConfirmations})';
   }
   return tx.confirmations == 0 ? 'Unconfirmed' : 'Confirmed';
 }
+
+/// The status of [tx] on one line, for a CSV or a label and value row.
+String transactionStatusLine(WalletTransaction tx) =>
+    tx.hasDepositRequest() ? '${transactionStatus(tx)} \u00b7 ${transactionStatusDetail(tx)}' : transactionStatus(tx);
 
 /// [net] sats with its sign, as the history shows an amount.
 String signedAmount(int net, String Function(int sats) format) => '${net > 0 ? '+' : '-'}${format(net.abs())}';
@@ -642,7 +648,7 @@ List<(String, String)> walletTransactionRows(WalletTransaction tx, FormatterProv
   final addresses = transactionAddresses(tx);
   return [
     ('Date', formatDate(tx.confirmationTime.timestamp.toDateTime().toLocal())),
-    ('Status', transactionStatus(tx)),
+    ('Status', transactionStatusLine(tx)),
     ('Amount', signedAmount(walletNetSats(tx), formatter.formatSats)),
     if (addresses.isNotEmpty) (addresses.length == 1 ? 'Address' : 'Addresses', addresses.join('\n')),
     if (tx.note.isNotEmpty) ('Note', tx.note),
@@ -676,7 +682,7 @@ String transactionsCsv(List<WalletTransaction> transactions) {
       date,
       tx.txid,
       transactionDirection(tx),
-      transactionStatus(tx),
+      transactionStatusLine(tx),
       transactionAddresses(tx).join('; '),
       tx.addressLabel,
       amountBTC,

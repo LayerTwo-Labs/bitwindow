@@ -284,7 +284,7 @@ ActivityItem _deposit(WalletTransaction tx, SidechainHistory? chain, int slot) {
   final bool pending;
   if (tx.abandoned || tx.notInMempool || tx.confirmations == 0) {
     status = transactionStatus(tx).startsWith('Deposit') ? 'Unconfirmed' : transactionStatus(tx);
-    detail = transactionStatusDetail(tx);
+    detail = tx.abandoned || tx.notInMempool ? transactionStatusDetail(tx) : confirmationsText(tx.confirmations);
     tone = transactionTone(tx);
     pending = !tx.abandoned;
   } else if (credit != null) {

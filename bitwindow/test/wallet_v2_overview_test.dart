@@ -382,6 +382,33 @@ void main() {
     });
   }
 
+  testWidgets('deposit, maturing and bid rows beside the side panel at 1024 px show each amount whole', (tester) async {
+    final deposit = _tx('eee4${'c' * 56}ede9', sent: 5000000, confirmations: 0)
+      ..depositRequest = DepositRequest(slot: 9, destination: '2jGjkPVdqwu5LxrTL8SopcWB5iRa');
+    final bid = _tx('514c${'d' * 56}346d', sent: 774, confirmations: 1)
+      ..bmmBid = BmmBid(slot: 9, criticalHash: 'aa', prevMainHash: 'bb');
+    final coinbase = _tx('2061${'e' * 56}07f2', received: 2500001226, confirmations: 1)
+      ..immature = true
+      ..maturityConfirmations = 101;
+    transactions.walletTransactions = [deposit, bid, coinbase];
+    final model = await pumpOverview(tester, size: const Size(1000, 520));
+    await tester.tap(find.text(walletShortId(deposit.txid)));
+    await tester.pumpAndSettle();
+    await _shot(tester, 'overview-panel-deposit-1024');
+
+    final card = tester.getRect(find.byType(WalletTableCard));
+    final amountHeader = find.byWidgetPredicate((w) => w is SailTableHeaderCell && w.name == 'Amount');
+    expect(tester.getRect(amountHeader).right, lessThanOrEqualTo(card.right));
+    for (final sats in [5000226, 1000, 2500001000]) {
+      final amount = find.descendant(
+        of: find.byType(SailTable),
+        matching: find.textContaining(walletAmountText(sats)),
+      );
+      expect(tester.getRect(amount).right, lessThanOrEqualTo(card.right), reason: walletAmountText(sats));
+    }
+    model.dispose();
+  });
+
   test('a narrow history leaves out the address', () {
     expect(visibleTransactionColumns(584), isNot(contains('address')));
     expect(visibleTransactionColumns(840), desktopTransactionColumns);
