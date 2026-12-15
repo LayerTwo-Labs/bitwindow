@@ -2261,7 +2261,7 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 			}
 			ch <- StartupProgress{Stage: "done", Message: fmt.Sprintf("%s started", config.DisplayName), Done: true}
 			return
-		case !refusesOldDB(config, err):
+		case !refusesOldDB(config, o.CurrentNetwork(), err):
 			failBoot(targetMon, ch, "wait for "+config.Name, err)
 			return
 		}

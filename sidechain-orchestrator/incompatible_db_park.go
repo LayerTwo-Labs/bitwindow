@@ -16,7 +16,11 @@ import (
 var incompatibleDBRefusal = regexp.MustCompile("Incompatible DB version \\(([^)]+)\\)\\. Please clear the DB \\(`([^`]+)`\\) and re-sync")
 
 // parksIncompatibleDB names the daemons whose refused database the orchestrator parks.
-var parksIncompatibleDB = map[string]bool{"truthcoin": true, "coinshift": true}
+var parksIncompatibleDB = map[string]bool{"truthcoin": true}
+
+// parksIncompatibleDBOnRegtest names the daemons whose refused database the
+// orchestrator parks only on regtest, where a wallet holds no real coins.
+var parksIncompatibleDBOnRegtest = map[string]bool{"coinshift": true}
 
 // parkIncompatibleDB moves aside the database that a refusal in exitErr names,
 // so the next start builds a new one. It reports false when exitErr holds no
@@ -55,9 +59,11 @@ func parkIncompatibleDB(datadir string, exitErr error, parked map[string]bool) (
 // maxRefusedDBRestarts caps the starts after a park: one per database.
 const maxRefusedDBRestarts = 4
 
-// refusesOldDB reports whether exitErr is a refusal the orchestrator parks for cfg.
-func refusesOldDB(cfg BinaryConfig, exitErr error) bool {
-	return parksIncompatibleDB[cfg.Name] && incompatibleDBRefusal.MatchString(exitErr.Error())
+// refusesOldDB reports whether exitErr is a refusal the orchestrator parks for cfg on network.
+func refusesOldDB(cfg BinaryConfig, network string, exitErr error) bool {
+	parks := parksIncompatibleDB[cfg.Name] ||
+		(parksIncompatibleDBOnRegtest[cfg.Name] && network == string(config.NetworkRegtest))
+	return parks && incompatibleDBRefusal.MatchString(exitErr.Error())
 }
 
 // refusedDBMu serializes the parks, because each start that waits on one
@@ -71,7 +77,7 @@ var handledRefusals = map[*ManagedProcess]bool{}
 // move. It reports true when the caller must start cfg again: after its own
 // park, or when another start already parked for this exit.
 func (o *Orchestrator) parkRefusedDB(cfg BinaryConfig, exitErr error, parked map[string]bool) (bool, error) {
-	if !refusesOldDB(cfg, exitErr) {
+	if !refusesOldDB(cfg, o.CurrentNetwork(), exitErr) {
 		return false, nil
 	}
 	dc, ok := config.DirConfigByName(cfg.Name)

@@ -277,9 +277,81 @@ func TestStartTargetOnlyParksOnceForTwoStarts(t *testing.T) {
 	}
 }
 
-func TestRefusesOldDBParksCoinShift(t *testing.T) {
+func TestRefusesOldDBParksCoinShiftOnlyOnRegtest(t *testing.T) {
 	coinshift := fmt.Errorf("coinshift exited with code 1: Error: Incompatible DB version (0.19.2). Please clear the DB (`%s`) and re-sync",
-		"/home/u/.local/share/coinshift/data.mdb")
-	assert.True(t, refusesOldDB(BinaryConfig{Name: "coinshift"}, coinshift))
-	assert.False(t, refusesOldDB(BinaryConfig{Name: "thunder"}, coinshift))
+		"/home/u/.local/share/coinshift/wallet.mdb")
+	assert.True(t, refusesOldDB(BinaryConfig{Name: "coinshift"}, "regtest", coinshift))
+	for _, network := range []string{"ecash", "mainnet", "signet"} {
+		assert.False(t, refusesOldDB(BinaryConfig{Name: "coinshift"}, network, coinshift), network)
+		assert.True(t, refusesOldDB(BinaryConfig{Name: "truthcoin"}, network, coinshift), network)
+	}
+	assert.False(t, refusesOldDB(BinaryConfig{Name: "thunder"}, "regtest", coinshift))
+}
+
+// startCoinShiftOnOldWallet starts a fake CoinShift that refuses its old
+// wallet on network, and returns the wallet path and the boot error.
+func startCoinShiftOnOldWallet(t *testing.T, network string) (string, error) {
+	setTestHome(t)
+	dataDir := t.TempDir()
+	o := New(dataDir, network, t.TempDir(), AllDefaults(), testLogger(t))
+	t.Cleanup(func() {
+		o.StopAllMonitors()
+		_ = o.process.StopAll(context.Background(), true)
+		o.process.WaitForExit("coinshift", 5*time.Second)
+	})
+
+	binDir := BinDir(dataDir)
+	require.NoError(t, os.MkdirAll(binDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(binDir, "coinshift"), []byte(fakeTruthcoin), 0o755))
+
+	dc, ok := config.DirConfigByName("coinshift")
+	require.True(t, ok)
+	datadir := dc.DatadirNetwork(config.Network(o.CurrentNetwork()), "")
+	wallet := filepath.Join(datadir, "wallet.mdb")
+	require.NoError(t, os.MkdirAll(wallet, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(wallet, "old"), nil, 0o644))
+
+	cfg := BinaryConfig{Name: "coinshift", DisplayName: "CoinShift", BinaryName: "coinshift"}
+	o.getOrCreateMonitor(cfg.Name, fileChecker{path: filepath.Join(datadir, "up")}, nil)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	prefetched := make(chan error)
+	close(prefetched)
+	ch := make(chan StartupProgress, 32)
+	o.startTargetOnly(ctx, cfg, StartOpts{TargetEnv: map[string]string{"TC_DATADIR": datadir}}, ch, prefetched)
+	close(ch)
+
+	var bootErr error
+	for p := range ch {
+		if p.Error != nil {
+			bootErr = p.Error
+		}
+	}
+	return wallet, bootErr
+}
+
+func TestStartTargetOnlyParksTheCoinShiftWalletOnRegtest(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake node is a shell script")
+	}
+	wallet, bootErr := startCoinShiftOnOldWallet(t, "regtest")
+	require.NoError(t, bootErr)
+	assert.FileExists(t, filepath.Join(wallet+".network-version-0.19.0", "old"))
+	assert.NoFileExists(t, filepath.Join(wallet, "old"))
+}
+
+func TestStartTargetOnlyKeepsTheCoinShiftWalletOffRegtest(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake node is a shell script")
+	}
+	for _, network := range []string{"ecash", "mainnet"} {
+		t.Run(network, func(t *testing.T) {
+			wallet, bootErr := startCoinShiftOnOldWallet(t, network)
+			require.Error(t, bootErr)
+			assert.Contains(t, bootErr.Error(), "Incompatible DB version")
+			assert.FileExists(t, filepath.Join(wallet, "old"))
+			assert.NoDirExists(t, wallet+".network-version-0.19.0")
+		})
+	}
 }
