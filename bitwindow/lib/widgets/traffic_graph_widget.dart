@@ -195,8 +195,6 @@ class TrafficGraphContent extends StatelessWidget {
                 // Received (green)
                 LineChartBarData(
                   spots: rxSpots,
-                  isCurved: true,
-                  curveSmoothness: 0.3,
                   color: theme.colors.success,
                   barWidth: 2,
                   dotData: const FlDotData(show: false),
@@ -208,8 +206,6 @@ class TrafficGraphContent extends StatelessWidget {
                 // Sent (orange)
                 LineChartBarData(
                   spots: txSpots,
-                  isCurved: true,
-                  curveSmoothness: 0.3,
                   color: theme.colors.orange,
                   barWidth: 2,
                   dotData: const FlDotData(show: false),

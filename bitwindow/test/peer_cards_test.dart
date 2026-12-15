@@ -1,6 +1,9 @@
+import 'package:bitwindow/models/bandwidth_data.dart';
 import 'package:bitwindow/providers/peers_provider.dart';
 import 'package:bitwindow/widgets/peers_table_widget.dart';
+import 'package:bitwindow/widgets/traffic_graph_widget.dart';
 import 'package:fixnum/fixnum.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -35,6 +38,17 @@ List<String> _addresses(WidgetTester tester) => find
     .map((e) => (e.widget as Text).data ?? '')
     .where((t) => t.isNotEmpty)
     .toList();
+
+List<BandwidthDataPoint> _history(List<double> rates) => [
+  for (var i = 0; i < rates.length; i++)
+    BandwidthDataPoint(
+      time: DateTime(2026, 1, 1, 0, 0, i * 5),
+      totalRxBytes: 0,
+      totalTxBytes: 0,
+      rxBytesPerSec: rates[i],
+      txBytesPerSec: rates[i],
+    ),
+];
 
 int _connectedSeconds() {
   final text = find.textContaining(RegExp(r'^\d+s$')).evaluate().single.widget as Text;
@@ -92,5 +106,24 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     expect(_connectedSeconds(), inInclusiveRange(before + 2, before + 3));
+  });
+
+  testWidgets('the traffic graph draws no rate below zero', (tester) async {
+    await tester.pumpSailPage(
+      SizedBox(
+        width: 560,
+        child: TrafficGraphContent(
+          bandwidthHistory: _history([0, 0, 0, 15000, 2000, 0, 0, 0]),
+          currentRxRate: 0,
+          currentTxRate: 0,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
+    for (final bar in chart.data.lineBarsData) {
+      expect(bar.isCurved, isFalse);
+    }
   });
 }
