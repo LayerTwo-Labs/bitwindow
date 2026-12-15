@@ -200,6 +200,23 @@ func (e *WalletEngine) ElectrumAvailable() bool {
 	return eb.Available()
 }
 
+// BroadcastWalletTx sends a transaction that walletID signed. An Electrum
+// wallet records it as its own send, so balance and history show it at once.
+func (e *WalletEngine) BroadcastWalletTx(ctx context.Context, walletID, txHex string) (string, error) {
+	w := e.svc.GetWalletByID(walletID)
+	if w == nil {
+		return "", fmt.Errorf("wallet %s not found", walletID)
+	}
+	if w.WalletType != WalletTypeElectrum {
+		return e.ChainForWallet(walletID).Broadcast(ctx, txHex)
+	}
+	eb, err := e.electrumBackend()
+	if err != nil {
+		return "", err
+	}
+	return eb.BroadcastSigned(ctx, walletID, txHex)
+}
+
 // RefreshElectrumScan scans an electrum wallet again over its chain source. A
 // Bitcoin Core wallet has no scan, so it returns nil for one.
 func (e *WalletEngine) RefreshElectrumScan(ctx context.Context, walletID string) error {

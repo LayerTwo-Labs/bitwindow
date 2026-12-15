@@ -480,7 +480,7 @@ func (h *WalletHandler) broadcastBip47Notification(ctx context.Context, walletID
 	if !signed.Complete {
 		return "", errors.New("notification tx signing incomplete")
 	}
-	txid, err := h.engine.ChainForWallet(walletID).Broadcast(ctx, signed.Hex)
+	txid, err := h.engine.BroadcastWalletTx(ctx, walletID, signed.Hex)
 	if err != nil {
 		return "", fmt.Errorf("broadcast notification tx: %w", err)
 	}
@@ -489,13 +489,6 @@ func (h *WalletHandler) broadcastBip47Notification(ctx context.Context, walletID
 		// Future sends to this recipient will retry the notification, which is
 		// wasteful but not unsafe.
 		return txid, fmt.Errorf("notification broadcast %s succeeded but state write failed: %w", txid, err)
-	}
-	// The broadcast went around the electrum backend, so its scan still lists
-	// the spent coin. The payment may spend the notification change instead.
-	if w := h.svc.GetWalletByID(walletID); w != nil && w.WalletType == wallet.WalletTypeElectrum {
-		if err := h.engine.RefreshElectrumScan(ctx, walletID); err != nil {
-			return txid, fmt.Errorf("notification broadcast %s succeeded but the wallet scan failed: %w", txid, err)
-		}
 	}
 	return txid, nil
 }

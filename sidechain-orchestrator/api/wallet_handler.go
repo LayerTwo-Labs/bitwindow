@@ -729,12 +729,9 @@ func (h *WalletHandler) BroadcastTransaction(ctx context.Context, req *pb.Broadc
 		return nil, err
 	}
 
-	txid, err := h.engine.ChainForWallet(walletID).Broadcast(ctx, req.TxHex)
+	txid, err := h.engine.BroadcastWalletTx(ctx, walletID, req.TxHex)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("broadcast: %w", err).Error())
-	}
-	if rerr := h.engine.RefreshElectrumScan(ctx, walletID); rerr != nil {
-		h.svc.Log().Warn().Err(rerr).Str("wallet_id", walletID).Msg("refresh scan after broadcast failed")
 	}
 	return &pb.BroadcastTransactionResponse{Txid: txid}, nil
 }

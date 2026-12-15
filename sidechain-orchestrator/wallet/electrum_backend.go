@@ -951,12 +951,18 @@ func (p *ElectrumBackend) signAndBroadcast(ctx context.Context, walletID string,
 		p.logRejectedPacket(packet, err)
 		return "", err
 	}
+	return p.broadcastRecorded(ctx, walletID, hexToSend, effect, packet)
+}
+
+// broadcastRecorded saves a signed send, broadcasts it, and folds it into the
+// cached scan, so balance and history show it before the index pushes it.
+func (p *ElectrumBackend) broadcastRecorded(ctx context.Context, walletID, hexToSend string, effect *spendEffect, packet *psbt.Packet) (string, error) {
 	txid, err := signedTxID(hexToSend)
 	if err != nil {
 		return "", err
 	}
 	network := p.svc.Network()
-	sent := buildSentTx(txid, effect, packet, net, time.Now().Unix())
+	sent := buildSentTx(txid, effect, packet, p.params(), time.Now().Unix())
 	if err := p.svc.saveSentTx(ctx, network, walletID, sent, hexToSend); err != nil {
 		return "", err
 	}
@@ -967,13 +973,81 @@ func (p *ElectrumBackend) signAndBroadcast(ctx context.Context, walletID string,
 		}
 		return "", err
 	}
-	txid = broadcastID
-	// We already know exactly what the spend changed — the inputs it consumed and
-	// the change it created — so apply that to the cached scan directly instead of
-	// re-walking the whole wallet over Esplora. Balance/utxo reads reflect the
-	// send immediately; the next block's scan reconciles against the chain.
-	p.applySpend(walletID, txid, effect, packet)
-	return txid, nil
+	p.applySpend(walletID, broadcastID, effect, packet)
+	return broadcastID, nil
+}
+
+// BroadcastSigned sends a transaction the wallet signed outside Send, such as
+// a saved draft, and records it as Send does.
+func (p *ElectrumBackend) BroadcastSigned(ctx context.Context, walletID, txHex string) (string, error) {
+	scan, err := p.scanWallet(ctx, walletID)
+	if err != nil {
+		return "", err
+	}
+	raw, err := hex.DecodeString(txHex)
+	if err != nil {
+		return "", fmt.Errorf("decode signed transaction: %w", err)
+	}
+	var tx wire.MsgTx
+	if err := tx.Deserialize(bytes.NewReader(raw)); err != nil {
+		return "", fmt.Errorf("decode signed transaction: %w", err)
+	}
+	if lo.ContainsBy(scan.addrs, func(a scannedAddr) bool { return holdsTx(a.txs, tx.TxHash().String()) }) {
+		return p.client.Broadcast(ctx, txHex)
+	}
+	effect, err := p.signedTxEffect(ctx, walletID, scan, &tx)
+	if err != nil {
+		return "", err
+	}
+	return p.broadcastRecorded(ctx, walletID, txHex, effect, &psbt.Packet{UnsignedTx: &tx})
+}
+
+// signedTxEffect finds the wallet coins tx spends and the outputs it pays back
+// to the wallet.
+func (p *ElectrumBackend) signedTxEffect(ctx context.Context, walletID string, scan *electrumScan, tx *wire.MsgTx) (*spendEffect, error) {
+	pool := p.spendableUTXOs(scan)
+	effect := &spendEffect{}
+	inputs := make([]RequiredInput, 0, len(tx.TxIn))
+	for _, in := range tx.TxIn {
+		txid, vout := in.PreviousOutPoint.Hash.String(), int(in.PreviousOutPoint.Index)
+		inputs = append(inputs, RequiredInput{TxID: txid, Vout: vout})
+		if u, ok := findUTXO(pool, txid, vout); ok {
+			effect.spent = append(effect.spent, u)
+			continue
+		}
+		prev, err := p.client.Tx(ctx, txid)
+		if err != nil {
+			return nil, fmt.Errorf("read input tx %s: %w", txid, err)
+		}
+		if vout >= len(prev.Vout) {
+			return nil, fmt.Errorf("input %s:%d names no output", txid, vout)
+		}
+		out := prev.Vout[vout]
+		if scan.owns(out.ScriptPubKeyAddress) {
+			effect.spent = append(effect.spent, electrumUTXO{txid: txid, vout: vout, address: out.ScriptPubKeyAddress, amountSats: out.Value})
+			continue
+		}
+		effect.external = append(effect.external, ExternalInput{TxID: txid, Vout: vout, AmountSats: out.Value, ScriptPubKeyHex: out.ScriptPubKey})
+	}
+	if txid, evicted, ok := replacedChain(scan, inputs); ok {
+		effect.replaces, effect.replacedTxID, effect.evicted = true, txid, evicted
+	}
+	for i, out := range tx.TxOut {
+		_, addrs, _, err := txscript.ExtractPkScriptAddrs(out.PkScript, p.params())
+		if err != nil || len(addrs) == 0 {
+			continue
+		}
+		sa, ok := scan.byAddr[addrs[0].EncodeAddress()]
+		if !ok {
+			if sa, ok, err = p.addrPastScan(walletID, scan, addrs[0].EncodeAddress()); err != nil {
+				return nil, err
+			}
+		}
+		if ok {
+			effect.credited = append(effect.credited, walletCredit{addr: sa, sats: out.Value, vout: i})
+		}
+	}
+	return effect, nil
 }
 
 // signedTxID is the txid of a signed transaction in hex.

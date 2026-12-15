@@ -121,6 +121,32 @@ func (p *ElectrumBackend) spotsFor(walletID string, w *WalletData, scan *electru
 	return spots, nil
 }
 
+// addrPastScan derives a wallet address the scan does not hold, such as change
+// past the walked window.
+func (p *ElectrumBackend) addrPastScan(walletID string, scan *electrumScan, address string) (scannedAddr, bool, error) {
+	w := p.svc.GetWalletByID(walletID)
+	if w == nil {
+		return scannedAddr{}, false, fmt.Errorf("wallet %s not found", walletID)
+	}
+	spots, err := p.spotsFor(walletID, w, scan)
+	if err != nil {
+		return scannedAddr{}, false, err
+	}
+	spot, ok := spots[address]
+	if !ok {
+		return scannedAddr{}, false, nil
+	}
+	d, err := p.walletDescriptorFor(w, spot.kind)
+	if err != nil {
+		return scannedAddr{}, false, err
+	}
+	a, err := p.deriveAddr(d, spot.change, spot.index)
+	if err != nil {
+		return scannedAddr{}, false, err
+	}
+	return a, a.address == address, nil
+}
+
 // unchecked drops the addresses a previous scan already looked up and did not
 // find, so a steady wallet derives nothing on a refresh.
 func (p *ElectrumBackend) unchecked(walletID string, addresses []string) []string {
