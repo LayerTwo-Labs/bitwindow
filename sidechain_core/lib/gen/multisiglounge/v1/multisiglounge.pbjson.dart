@@ -38,6 +38,7 @@ const CreateSpendPsbtRequest$json = {
     {'1': 'destinations', '3': 3, '4': 3, '5': 11, '6': '.multisiglounge.v1.SpendDestination', '10': 'destinations'},
     {'1': 'fee_rate_sat_vb', '3': 4, '4': 1, '5': 1, '10': 'feeRateSatVb'},
     {'1': 'subtract_fee_from_outputs', '3': 5, '4': 1, '5': 8, '10': 'subtractFeeFromOutputs'},
+    {'1': 'held_inputs', '3': 6, '4': 3, '5': 11, '6': '.multisiglounge.v1.MultisigHistoryInput', '10': 'heldInputs'},
   ],
 };
 
@@ -47,7 +48,9 @@ final $typed_data.Uint8List createSpendPsbtRequestDescriptor =
         'UudjEuR3JvdXBEYXRhUgVncm91cBIbCgl3YWxsZXRfaWQYAiABKAlSCHdhbGxldElkEkcKDGRl'
         'c3RpbmF0aW9ucxgDIAMoCzIjLm11bHRpc2lnbG91bmdlLnYxLlNwZW5kRGVzdGluYXRpb25SDG'
         'Rlc3RpbmF0aW9ucxIlCg9mZWVfcmF0ZV9zYXRfdmIYBCABKAFSDGZlZVJhdGVTYXRWYhI5Chlz'
-        'dWJ0cmFjdF9mZWVfZnJvbV9vdXRwdXRzGAUgASgIUhZzdWJ0cmFjdEZlZUZyb21PdXRwdXRz');
+        'dWJ0cmFjdF9mZWVfZnJvbV9vdXRwdXRzGAUgASgIUhZzdWJ0cmFjdEZlZUZyb21PdXRwdXRzEk'
+        'gKC2hlbGRfaW5wdXRzGAYgAygLMicubXVsdGlzaWdsb3VuZ2UudjEuTXVsdGlzaWdIaXN0b3J5'
+        'SW5wdXRSCmhlbGRJbnB1dHM=');
 
 @$core.Deprecated('Use createSpendPsbtResponseDescriptor instead')
 const CreateSpendPsbtResponse$json = {

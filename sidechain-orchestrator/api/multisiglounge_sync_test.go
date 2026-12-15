@@ -790,6 +790,86 @@ func TestCreateSpendPsbtWithNoFeeEstimateE2E(t *testing.T) {
 	require.InDelta(t, float64(100_000_000-all.FeeSats)/1e8, destValue(all.PsbtBase64), 1e-9)
 }
 
+// A spend leaves out the coins that open drafts hold.
+func TestCreateSpendPsbtLeavesHeldCoinsE2E(t *testing.T) {
+	rt := newLoungeRegtest(t)
+	h := newSyncHandler(rt)
+	group := loungeSyncTestGroup(t)
+	ctx := t.Context()
+
+	_, err := h.SyncGroup(ctx, &pb.SyncGroupRequest{Group: group})
+	require.NoError(t, err)
+
+	rt.rpcInto(t, "", "createwallet", `["fund"]`, nil)
+	var fundAddr string
+	rt.rpcInto(t, "fund", "getnewaddress", "", &fundAddr)
+	rt.rpcInto(t, "", "generatetoaddress", fmt.Sprintf(`[101,%q]`, fundAddr), nil)
+	for range 2 {
+		var msAddr string
+		rt.rpcInto(t, "ms_sync", "getnewaddress", "", &msAddr)
+		rt.rpcInto(t, "fund", "sendtoaddress", fmt.Sprintf(`[%q,"0.5"]`, msAddr), nil)
+	}
+	rt.rpcInto(t, "", "generatetoaddress", fmt.Sprintf(`[1,%q]`, fundAddr), nil)
+
+	var dest string
+	rt.rpcInto(t, "fund", "getnewaddress", "", &dest)
+	spend := func(held []*pb.MultisigHistoryInput) (*pb.CreateSpendPsbtResponse, error) {
+		return h.CreateSpendPsbt(ctx, &pb.CreateSpendPsbtRequest{
+			Group:        group,
+			Destinations: []*pb.SpendDestination{{Address: dest, Sats: 20_000_000}},
+			HeldInputs:   held,
+		})
+	}
+	outpoints := func(ins []*pb.MultisigHistoryInput) []string {
+		var out []string
+		for _, in := range ins {
+			out = append(out, fmt.Sprintf("%s:%d", in.Txid, in.Vout))
+		}
+		return out
+	}
+
+	first, err := spend(nil)
+	require.NoError(t, err)
+	require.Len(t, first.Inputs, 1)
+
+	for range 3 {
+		next, err := spend(first.Inputs)
+		require.NoError(t, err)
+		require.NotEmpty(t, next.Inputs)
+		require.NotContains(t, outpoints(next.Inputs), outpoints(first.Inputs)[0],
+			"a new draft must not spend the coin of an open draft")
+	}
+
+	second, err := spend(first.Inputs)
+	require.NoError(t, err)
+	_, err = spend(append(first.Inputs, second.Inputs...))
+	require.Error(t, err, "no free coin is left")
+
+	var locked []coreOutpoint
+	rt.rpcInto(t, "ms_sync", "listlockunspent", "", &locked)
+	require.Empty(t, locked, "the held coins are unlocked after each spend")
+
+	cli := rt.coreCaller()
+	h.SetCoreCaller(func(ctx context.Context, method, paramsJSON, wallet string) (json.RawMessage, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		return cli(ctx, method, paramsJSON, wallet)
+	})
+	canceled, cancel := context.WithCancel(ctx)
+	err = h.fundAroundHeldCoins(canceled, "ms_sync", first.Inputs, func() error {
+		cancel()
+		return canceled.Err()
+	})
+	require.ErrorIs(t, err, context.Canceled)
+	rt.rpcInto(t, "ms_sync", "listlockunspent", "", &locked)
+	require.Empty(t, locked, "a canceled request unlocks the held coins")
+
+	spent := &pb.MultisigHistoryInput{Txid: strings.Repeat("ab", 32), Vout: 7}
+	_, err = spend([]*pb.MultisigHistoryInput{spent})
+	require.NoError(t, err, "a held coin that is spent or unknown is left out")
+}
+
 func TestBtcPerKvbToSatPerVb(t *testing.T) {
 	for _, tc := range []struct {
 		btcPerKvb float64

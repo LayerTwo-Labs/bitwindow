@@ -92,6 +92,7 @@ class CreateSpendPsbtRequest extends $pb.GeneratedMessage {
     $core.Iterable<SpendDestination>? destinations,
     $core.double? feeRateSatVb,
     $core.bool? subtractFeeFromOutputs,
+    $core.Iterable<MultisigHistoryInput>? heldInputs,
   }) {
     final result = CreateSpendPsbtRequest._();
     if (group != null) result.group = group;
@@ -99,6 +100,7 @@ class CreateSpendPsbtRequest extends $pb.GeneratedMessage {
     if (destinations != null) result.destinations.addAll(destinations);
     if (feeRateSatVb != null) result.feeRateSatVb = feeRateSatVb;
     if (subtractFeeFromOutputs != null) result.subtractFeeFromOutputs = subtractFeeFromOutputs;
+    if (heldInputs != null) result.heldInputs.addAll(heldInputs);
     return result;
   }
 
@@ -119,6 +121,8 @@ class CreateSpendPsbtRequest extends $pb.GeneratedMessage {
     ..pPM<SpendDestination>(3, _omitFieldNames ? '' : 'destinations', subBuilder: SpendDestination.$_createMessage)
     ..aD(4, _omitFieldNames ? '' : 'feeRateSatVb')
     ..aOB(5, _omitFieldNames ? '' : 'subtractFeeFromOutputs')
+    ..pPM<MultisigHistoryInput>(6, _omitFieldNames ? '' : 'heldInputs',
+        subBuilder: MultisigHistoryInput.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -184,6 +188,10 @@ class CreateSpendPsbtRequest extends $pb.GeneratedMessage {
   $core.bool hasSubtractFeeFromOutputs() => $_has(4);
   @$pb.TagNumber(5)
   void clearSubtractFeeFromOutputs() => $_clearField(5);
+
+  /// Coins of open drafts. The PSBT does not spend them.
+  @$pb.TagNumber(6)
+  $pb.PbList<MultisigHistoryInput> get heldInputs => $_getList(5);
 }
 
 class CreateSpendPsbtResponse extends $pb.GeneratedMessage {

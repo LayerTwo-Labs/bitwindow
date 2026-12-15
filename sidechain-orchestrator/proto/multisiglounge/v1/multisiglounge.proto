@@ -68,6 +68,8 @@ message CreateSpendPsbtRequest {
   double fee_rate_sat_vb = 4;
   // Takes the fee from the destination amounts, so a spend of the full balance funds.
   bool subtract_fee_from_outputs = 5;
+  // Coins of open drafts. The PSBT does not spend them.
+  repeated MultisigHistoryInput held_inputs = 6;
 }
 
 message CreateSpendPsbtResponse {

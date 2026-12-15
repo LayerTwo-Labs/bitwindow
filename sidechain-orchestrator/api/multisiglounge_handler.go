@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -40,6 +41,8 @@ type MultisigLoungeHandler struct {
 	svc        *wallet.Service
 	engine     *wallet.WalletEngine // nil until Core/Electrum RPC is configured
 	coreCaller CoreRawCaller        // nil until Core RPC is configured
+	// spendMu keeps the coin locks of one spend apart from the next.
+	spendMu sync.Mutex
 }
 
 func NewMultisigLoungeHandler() *MultisigLoungeHandler {
@@ -944,9 +947,11 @@ func (h *MultisigLoungeHandler) CreateSpendPsbt(
 		PSBT string  `json:"psbt"`
 		Fee  float64 `json:"fee"`
 	}
-	// walletcreatefundedpsbt([], outputs, 0, options)
-	if err := h.coreCallWallet(ctx, name, "walletcreatefundedpsbt",
-		[]interface{}{[]interface{}{}, outputs, 0, options}, &res); err != nil {
+	if err := h.fundAroundHeldCoins(ctx, name, req.GetHeldInputs(), func() error {
+		// walletcreatefundedpsbt([], outputs, 0, options)
+		return h.coreCallWallet(ctx, name, "walletcreatefundedpsbt",
+			[]interface{}{[]interface{}{}, outputs, 0, options}, &res)
+	}); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("walletcreatefundedpsbt: %w", err).Error())
 	}
 	if res.PSBT == "" {
@@ -969,6 +974,62 @@ func (h *MultisigLoungeHandler) CreateSpendPsbt(
 		FeeSats:    btcToSatsInt(res.Fee),
 		Inputs:     inputs,
 	}, nil
+}
+
+type coreOutpoint struct {
+	Txid string `json:"txid"`
+	Vout uint32 `json:"vout"`
+}
+
+// fundAroundHeldCoins runs fund while the unspent coins in held are locked, so
+// coin selection leaves them out.
+func (h *MultisigLoungeHandler) fundAroundHeldCoins(
+	ctx context.Context, watchWallet string, held []*pb.MultisigHistoryInput, fund func() error,
+) error {
+	h.spendMu.Lock()
+	defer h.spendMu.Unlock()
+
+	var unspent []coreOutpoint
+	if err := h.coreCallWallet(ctx, watchWallet, "listunspent",
+		[]interface{}{0, 9999999, []string{}, true}, &unspent); err != nil {
+		return fmt.Errorf("listunspent: %w", err)
+	}
+	var locked []coreOutpoint
+	if err := h.coreCallWallet(ctx, watchWallet, "listlockunspent", nil, &locked); err != nil {
+		return fmt.Errorf("listlockunspent: %w", err)
+	}
+	isUnspent := make(map[coreOutpoint]bool, len(unspent))
+	for _, u := range unspent {
+		isUnspent[u] = true
+	}
+	isLocked := make(map[coreOutpoint]bool, len(locked))
+	for _, l := range locked {
+		isLocked[l] = true
+	}
+	var lock []coreOutpoint
+	for _, in := range held {
+		op := coreOutpoint{Txid: in.GetTxid(), Vout: in.GetVout()}
+		if isUnspent[op] && !isLocked[op] {
+			lock = append(lock, op)
+			isLocked[op] = true
+		}
+	}
+	if len(lock) == 0 {
+		return fund()
+	}
+
+	var ok bool
+	if err := h.coreCallWallet(ctx, watchWallet, "lockunspent", []interface{}{false, lock}, &ok); err != nil {
+		return fmt.Errorf("lock held coins: %w", err)
+	}
+	fundErr := fund()
+	// The unlock runs also when the client cancels the request.
+	unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	if err := h.coreCallWallet(unlockCtx, watchWallet, "lockunspent", []interface{}{true, lock}, &ok); err != nil {
+		return errors.Join(fundErr, fmt.Errorf("unlock held coins: %w", err))
+	}
+	return fundErr
 }
 
 // historyPayment reads the payment of one wallet transaction from its rows.
