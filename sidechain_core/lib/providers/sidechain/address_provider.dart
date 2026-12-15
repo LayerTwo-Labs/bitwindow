@@ -18,6 +18,7 @@ class AddressProvider extends ChangeNotifier {
   String? get depositError => rpc.connected ? _depositError : null;
 
   bool _isFetching = false;
+  bool _disposed = false;
   Timer? _retryTimer;
 
   /// [rpc] defaults to the sidechain RPC in GetIt.
@@ -59,11 +60,11 @@ class AddressProvider extends ChangeNotifier {
       try {
         receiveAddress = await rpc.getSideAddress();
         initialized = true;
-        notifyListeners();
+        _notify();
       } catch (e) {
         if (e.toString() != _error) {
           _error = e.toString();
-          notifyListeners();
+          _notify();
         }
       }
     }
@@ -72,11 +73,11 @@ class AddressProvider extends ChangeNotifier {
       try {
         depositAddress = await rpc.getDepositAddress();
         initialized = true;
-        notifyListeners();
+        _notify();
       } catch (e) {
         if (e.toString() != _depositError) {
           _depositError = e.toString();
-          notifyListeners();
+          _notify();
         }
       }
     }
@@ -92,11 +93,19 @@ class AddressProvider extends ChangeNotifier {
     } catch (e) {
       _depositError = e.toString();
     }
-    notifyListeners();
+    _notify();
+  }
+
+  /// A fetch can end after [dispose], when no listener is left to tell.
+  void _notify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _retryTimer?.cancel();
     rpc.removeListener(fetch);
     super.dispose();

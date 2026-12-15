@@ -45,6 +45,13 @@ class InlineTabBarState extends State<InlineTabBar> {
         _selectedIndex = widget.selectedIndex!;
         _selectedSubItem = null;
       });
+      return;
+    }
+    final label = _selectedSubItem ?? oldWidget.tabs.elementAtOrNull(_selectedIndex)?.label;
+    final kept = tabSelectionForLabel(widget.tabs, label);
+    if (kept != (index: _selectedIndex, subItem: _selectedSubItem)) {
+      _selectedIndex = kept.index;
+      _selectedSubItem = kept.subItem;
     }
   }
 
@@ -73,7 +80,7 @@ class InlineTabBarState extends State<InlineTabBar> {
   Widget _selectedChild() {
     final tab = widget.tabs[_selectedIndex];
     if (tab is MultiSelectTabItem && _selectedSubItem != null) {
-      return tab.items.firstWhere((item) => item.label == _selectedSubItem).child;
+      return (tab.items.where((item) => item.label == _selectedSubItem).firstOrNull ?? tab).child;
     }
     return tab.child;
   }
@@ -813,6 +820,20 @@ class SingleTabItem extends TabItem {
     super.onLabelChanged,
     super.leading,
   });
+}
+
+/// The tab and the menu item in [tabs] that show [label]. The first tab when no tab shows it.
+({int index, String? subItem}) tabSelectionForLabel(List<TabItem> tabs, String? label) {
+  for (final (index, tab) in tabs.indexed) {
+    if (tab is MultiSelectTabItem) {
+      if (tab.items.any((item) => item.label == label)) {
+        return (index: index, subItem: label);
+      }
+    } else if (tab.label == label) {
+      return (index: index, subItem: null);
+    }
+  }
+  return (index: 0, subItem: null);
 }
 
 class MultiSelectTabItem extends TabItem {
