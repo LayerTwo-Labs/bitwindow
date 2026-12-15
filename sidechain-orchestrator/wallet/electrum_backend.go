@@ -290,6 +290,7 @@ type electrumScan struct {
 	byAddr    map[string]scannedAddr
 	keys      mapKeySource
 	watchOnly bool // no seed: addresses derive from an xpub, cannot sign
+	kinds     []ScriptKind
 }
 
 func (s *electrumScan) owns(address string) bool {
@@ -769,7 +770,11 @@ func (p *ElectrumBackend) receiveTarget(walletID string, kind ScriptKind) (*Wall
 	}
 	// Serving a kind the wallet doesn't derive would yield an address it can
 	// neither track nor spend, so reject it rather than silently downgrade.
-	if !lo.Contains(p.receiveKinds(w), target) {
+	kinds, err := p.receiveKinds(w)
+	if err != nil {
+		return nil, ScriptUnknown, err
+	}
+	if !lo.Contains(kinds, target) {
 		return nil, ScriptUnknown, connect.Errorf(
 			connect.CodeUnimplemented,
 			"electrum wallet does not derive %s addresses", target,
@@ -1327,6 +1332,7 @@ func copyScan(s *electrumScan) *electrumScan {
 		byAddr:    make(map[string]scannedAddr, len(s.byAddr)),
 		keys:      make(mapKeySource, len(s.keys)),
 		watchOnly: s.watchOnly,
+		kinds:     s.kinds,
 	}
 }
 
@@ -2970,7 +2976,12 @@ func (p *ElectrumBackend) scan(ctx context.Context, walletID string, allowCache 
 	if behind := p.blocksBehind(ctx, network, walletID); behind > 0 {
 		p.svc.syncReporter.publish(walletID, catchupProgress(behind))
 	}
-	for _, kind := range p.receiveKinds(w) {
+	kinds, err := p.receiveKinds(w)
+	if err != nil {
+		return nil, err
+	}
+	scan.kinds = kinds
+	for _, kind := range kinds {
 		derivers, err := p.kindDerivers(w, kind)
 		if err != nil {
 			return nil, err
@@ -3169,6 +3180,17 @@ func (p *ElectrumBackend) lockScan(walletID string) func() {
 // cache after one cheap TipHeight call instead of a full re-walk. Returns nil
 // when there is no cache or a new block has arrived (the caller re-walks once
 // and refreshes the cache).
+// holdsKinds reports whether a scan walked the kinds the wallet owns now. A
+// legacy twin added or removed since then changes them.
+func (p *ElectrumBackend) holdsKinds(walletID string, scan *electrumScan) bool {
+	w := p.svc.GetWalletByID(walletID)
+	if w == nil {
+		return false
+	}
+	kinds, err := p.receiveKinds(w)
+	return err == nil && slices.Equal(kinds, scan.kinds)
+}
+
 func (p *ElectrumBackend) cachedScan(ctx context.Context, walletID string) *electrumScan {
 	p.mu.Lock()
 	scan := p.warmScan[walletID]
@@ -3182,7 +3204,7 @@ func (p *ElectrumBackend) cachedScan(ctx context.Context, walletID string) *elec
 	// TipHeight resolves the current network and can switch it, which drops the
 	// caches — but not this already-checked-out scan.
 	tip, err := p.client.TipHeight(ctx)
-	if gen != p.chainGeneration() {
+	if gen != p.chainGeneration() || !p.holdsKinds(walletID, scan) {
 		return nil
 	}
 	if err != nil {
@@ -3287,8 +3309,16 @@ func (p *ElectrumBackend) rebuildScanFromDisk(network, walletID string, w *Walle
 		keys:      make(mapKeySource),
 		watchOnly: w.IsWatchOnly(),
 	}
+	kinds, err := p.receiveKinds(w)
+	if err != nil {
+		return nil, nil, false
+	}
+	scan.kinds = kinds
 	descByKind := make(map[ScriptKind]*Descriptor)
 	for _, pa := range ps.Addrs {
+		if !lo.Contains(kinds, pa.Kind) {
+			continue
+		}
 		d, ok := descByKind[pa.Kind]
 		if !ok {
 			var err error
@@ -3308,7 +3338,7 @@ func (p *ElectrumBackend) rebuildScanFromDisk(network, walletID string, w *Walle
 		a.txs = pa.Txs
 		scan.addrs = append(scan.addrs, a)
 	}
-	for _, kind := range p.receiveKinds(w) {
+	for _, kind := range kinds {
 		if descByKind[kind] == nil {
 			return nil, nil, false
 		}
@@ -3368,8 +3398,12 @@ func (p *ElectrumBackend) persistScan(network, walletID string, scan *electrumSc
 // chainDeriver derives the address+key at an index of one derivation chain.
 type chainDeriver func(index uint32) (scannedAddr, error)
 
-func (p *ElectrumBackend) receiveKinds(w *WalletData) []ScriptKind {
-	return ReceiveKinds(w)
+func (p *ElectrumBackend) receiveKinds(w *WalletData) ([]ScriptKind, error) {
+	legacyTwin, err := p.svc.LegacyTwin(w)
+	if err != nil {
+		return nil, err
+	}
+	return ReceiveKinds(w, legacyTwin), nil
 }
 
 // kindDerivers returns the external (index 0) and change (index 1) address

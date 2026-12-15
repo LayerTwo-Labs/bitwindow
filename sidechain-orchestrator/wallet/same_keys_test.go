@@ -51,10 +51,55 @@ func TestASeedThatIsAWalletAlreadyMakesNoSecondWallet(t *testing.T) {
 	_, err = svc.GenerateWalletWithPath("Account 1", testMnemonic, "", 1, "", "", nil)
 	require.NoError(t, err, "another account holds other coins")
 	_, err = svc.GenerateWalletWithPath("Legacy", testMnemonic, "", 0, "", "legacy", nil)
-	requireSameKeys(t, err, "First")
+	require.NoError(t, err, "another address type holds other coins")
 	_, err = svc.GenerateWalletWithPath("Nested", testMnemonic, "", 0, "", "nested-segwit", nil)
 	require.NoError(t, err, "another address type holds other coins")
-	assert.Len(t, svc.ListWallets(), 5)
+	assert.Len(t, svc.ListWallets(), 6)
+}
+
+func TestALegacyTwinTakesTheLegacyChain(t *testing.T) {
+	svc := newTestService(t)
+	first, err := svc.GenerateWallet("First", testMnemonic, "", nil)
+	require.NoError(t, err)
+	twin, err := svc.LegacyTwin(first)
+	require.NoError(t, err)
+	assert.Equal(t, []ScriptKind{ScriptNativeSegwit, ScriptTaproot, ScriptLegacy}, ReceiveKinds(first, twin))
+
+	_, err = svc.GenerateWalletWithPath("Legacy 1", testMnemonic, "", 1, "", "legacy", nil)
+	require.NoError(t, err)
+	twin, err = svc.LegacyTwin(first)
+	require.NoError(t, err)
+	assert.False(t, twin, "a legacy wallet on another account holds other coins")
+
+	legacy, err := svc.GenerateWalletWithPath("Legacy", testMnemonic, "", 0, "", "legacy", nil)
+	require.NoError(t, err)
+	twin, err = svc.LegacyTwin(first)
+	require.NoError(t, err)
+	assert.Equal(t, []ScriptKind{ScriptNativeSegwit, ScriptTaproot}, ReceiveKinds(first, twin))
+	twin, err = svc.LegacyTwin(legacy)
+	require.NoError(t, err)
+	assert.Equal(t, []ScriptKind{ScriptLegacy}, ReceiveKinds(legacy, twin))
+}
+
+func TestALegacyAccountKeyIsALegacyTwin(t *testing.T) {
+	svc := newTestService(t)
+	first, err := svc.GenerateWallet("First", testMnemonic, "", nil)
+	require.NoError(t, err)
+	seedHex := hex.EncodeToString(MnemonicToSeed(testMnemonic, ""))
+	xprv, xpub, err := DeriveAccountXprv(seedHex, "m/44'/1'/0'", &chaincfg.RegressionNetParams)
+	require.NoError(t, err)
+
+	_, err = svc.CreateElectrumWallet("Watch", nil, nil, "", "", "pkh("+xpub+"/0/*)", "", 0, "")
+	require.NoError(t, err)
+	twin, err := svc.LegacyTwin(first)
+	require.NoError(t, err)
+	assert.False(t, twin, "a watch-only copy cannot sign for the legacy chain")
+
+	_, err = svc.CreateDescriptorWallet("Account key", nil, "pkh("+xprv+"/0/*)", WalletTypeElectrum)
+	require.NoError(t, err)
+	twin, err = svc.LegacyTwin(first)
+	require.NoError(t, err)
+	assert.True(t, twin)
 }
 
 func TestAWatchOnlyKeyThatIsAWalletAlreadyMakesNoSecondWallet(t *testing.T) {

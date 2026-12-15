@@ -209,6 +209,10 @@ func (h *WalletHandler) ListWallets(ctx context.Context, req *pb.ListWalletsRequ
 	// Use GetAllWallets so we can access the seed for BIP47 derivation —
 	// parity with sendWalletData. ListWallets (metadata-only) can't see it.
 	wallets := h.svc.GetAllWallets()
+	twins, err := legacyTwins(h.svc, wallets)
+	if err != nil {
+		return nil, rpcError(err)
+	}
 	starterID := h.svc.StarterWalletID()
 	pbWallets := make([]*pb.WalletMetadata, len(wallets))
 	for i, w := range wallets {
@@ -240,7 +244,7 @@ func (h *WalletHandler) ListWallets(ctx context.Context, req *pb.ListWalletsRequ
 			CreatedAt:           w.CreatedAt.Format(time.RFC3339),
 			Bip47PaymentCode:    bip47Code,
 			Multisig:            multisigInfoProto(&w),
-			ReceiveAddressTypes: receiveAddressTypesProto(&w),
+			ReceiveAddressTypes: receiveAddressTypesProto(&w, twins[w.ID]),
 			IsStarter:           w.ID == starterID,
 			ScriptType:          w.ScriptType,
 			AccountIndex:        w.AccountIndex,
@@ -253,10 +257,24 @@ func (h *WalletHandler) ListWallets(ctx context.Context, req *pb.ListWalletsRequ
 	}, nil
 }
 
+// legacyTwins maps the ID of each wallet that leaves its legacy chain to a
+// legacy twin.
+func legacyTwins(svc *wallet.Service, wallets []wallet.WalletData) (map[string]bool, error) {
+	twins := make(map[string]bool, len(wallets))
+	for i := range wallets {
+		twin, err := svc.LegacyTwin(&wallets[i])
+		if err != nil {
+			return nil, err
+		}
+		twins[wallets[i].ID] = twin
+	}
+	return twins, nil
+}
+
 // receiveAddressTypesProto lists the address types a wallet derives, its own
 // kind first, so the frontend asks for one the wallet can actually serve.
-func receiveAddressTypesProto(w *wallet.WalletData) []pb.AddressType {
-	return lo.FilterMap(wallet.ReceiveKinds(w), func(k wallet.ScriptKind, _ int) (pb.AddressType, bool) {
+func receiveAddressTypesProto(w *wallet.WalletData, legacyTwin bool) []pb.AddressType {
+	return lo.FilterMap(wallet.ReceiveKinds(w, legacyTwin), func(k wallet.ScriptKind, _ int) (pb.AddressType, bool) {
 		switch k {
 		case wallet.ScriptNativeSegwit:
 			return pb.AddressType_ADDRESS_TYPE_SEGWIT, true
@@ -2393,8 +2411,14 @@ func (h *WalletHandler) WatchWalletData(ctx context.Context, req *emptypb.Empty,
 }
 
 func (h *WalletHandler) sendWalletData(stream rpc.WalletManagerServiceWatchWalletDataServerStream, seq *int64) error {
+	wallets := h.svc.GetAllWallets()
+	twins, err := legacyTwins(h.svc, wallets)
+	if err != nil {
+		return err
+	}
 	resp := buildWatchWalletDataResponse(
-		h.svc.GetAllWallets(),
+		wallets,
+		twins,
 		h.svc.ActiveWalletID(),
 		h.svc.StarterWalletID(),
 		h.svc.State(),
@@ -2430,7 +2454,7 @@ func (h *WalletHandler) bip47Capable(walletID string) bool {
 	return ok
 }
 
-func buildWatchWalletDataResponse(wallets []wallet.WalletData, activeID, starterID string, state wallet.State, encrypted bool, netParams *chaincfg.Params, bip47Capable func(walletID string) bool, onBip47Err func(walletID string, err error)) *pb.WatchWalletDataResponse {
+func buildWatchWalletDataResponse(wallets []wallet.WalletData, legacyTwins map[string]bool, activeID, starterID string, state wallet.State, encrypted bool, netParams *chaincfg.Params, bip47Capable func(walletID string) bool, onBip47Err func(walletID string, err error)) *pb.WatchWalletDataResponse {
 	pbWallets := make([]*pb.WalletMetadata, len(wallets))
 	for i, w := range wallets {
 		var gradientJSON string
@@ -2461,7 +2485,7 @@ func buildWatchWalletDataResponse(wallets []wallet.WalletData, activeID, starter
 			CreatedAt:           w.CreatedAt.Format(time.RFC3339),
 			Bip47PaymentCode:    bip47Code,
 			Multisig:            multisigInfoProto(&w),
-			ReceiveAddressTypes: receiveAddressTypesProto(&w),
+			ReceiveAddressTypes: receiveAddressTypesProto(&w, legacyTwins[w.ID]),
 			IsStarter:           w.ID == starterID,
 			ScriptType:          w.ScriptType,
 			AccountIndex:        w.AccountIndex,

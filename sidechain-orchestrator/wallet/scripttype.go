@@ -291,8 +291,9 @@ func bytesLess(a, b []byte) bool {
 
 // ReceiveKinds lists the address kinds a wallet derives, its own kind first.
 // A hot single-sig wallet on a standard segwit or taproot account derives both,
-// and legacy P2PKH; everything else serves exactly one kind.
-func ReceiveKinds(w *WalletData) []ScriptKind {
+// and legacy P2PKH unless a legacy twin holds that chain; everything else
+// serves exactly one kind.
+func ReceiveKinds(w *WalletData, legacyTwin bool) []ScriptKind {
 	if w == nil {
 		return nil
 	}
@@ -300,12 +301,17 @@ func ReceiveKinds(w *WalletData) []ScriptKind {
 	if w.Multisig != nil || len(w.WatchOnly) > 0 || w.pinsOneKind() {
 		return []ScriptKind{primary}
 	}
+	var kinds []ScriptKind
 	switch primary {
 	case ScriptNativeSegwit:
-		return []ScriptKind{ScriptNativeSegwit, ScriptTaproot, ScriptLegacy}
+		kinds = []ScriptKind{ScriptNativeSegwit, ScriptTaproot}
 	case ScriptTaproot:
-		return []ScriptKind{ScriptTaproot, ScriptNativeSegwit, ScriptLegacy}
+		kinds = []ScriptKind{ScriptTaproot, ScriptNativeSegwit}
 	default:
 		return []ScriptKind{primary}
 	}
+	if legacyTwin {
+		return kinds
+	}
+	return append(kinds, ScriptLegacy)
 }

@@ -203,6 +203,43 @@ func newElectrumFixture(t *testing.T) (*ElectrumBackend, *fakeEsplora, *WalletDa
 	return p, fake, w, firstAddr
 }
 
+// A Legacy wallet on the same seed and account holds the legacy chain, so the
+// segwit wallet neither scans it nor serves an address on it.
+func TestElectrumLeavesTheLegacyChainToALegacyTwin(t *testing.T) {
+	p, _, w, _ := newElectrumFixture(t)
+	kinds, err := p.receiveKinds(w)
+	require.NoError(t, err)
+	require.Contains(t, kinds, ScriptLegacy)
+
+	_, err = p.svc.GenerateWalletWithPath("Legacy", w.Master.Mnemonic, "", 0, "", "legacy", nil)
+	require.NoError(t, err)
+	kinds, err = p.receiveKinds(w)
+	require.NoError(t, err)
+	assert.Equal(t, []ScriptKind{ScriptNativeSegwit, ScriptTaproot}, kinds)
+	_, _, err = p.receiveTarget(w.ID, ScriptLegacy)
+	assert.Equal(t, connect.CodeUnimplemented, connect.CodeOf(err))
+}
+
+// A Legacy twin that comes after a scan changes the chains of the wallet, so
+// the next read walks again instead of the warm scan.
+func TestElectrumDropsAWarmScanWhenALegacyTwinComes(t *testing.T) {
+	p, _, w, _ := newElectrumFixture(t)
+	ctx := context.Background()
+	_, err := p.scanWallet(ctx, w.ID)
+	require.NoError(t, err)
+	require.NotNil(t, p.cachedScan(ctx, w.ID))
+
+	_, err = p.svc.GenerateWalletWithPath("Legacy", w.Master.Mnemonic, "", 0, "", "legacy", nil)
+	require.NoError(t, err)
+	assert.Nil(t, p.cachedScan(ctx, w.ID))
+	scan, err := p.scanWallet(ctx, w.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []ScriptKind{ScriptNativeSegwit, ScriptTaproot}, scan.kinds)
+	for _, a := range scan.addrs {
+		assert.NotEqual(t, ScriptLegacy, a.kind)
+	}
+}
+
 func TestElectrumBalanceAndUnspent(t *testing.T) {
 	p, fake, w, addr := newElectrumFixture(t)
 	ctx := context.Background()
@@ -1974,7 +2011,7 @@ func TestElectrumStandardPathFindsSegwitChange(t *testing.T) {
 	svc := newTestService(t)
 	w, err := svc.CreateElectrumWallet("Light", nil, nil, testMnemonic, "", "", "taproot", 0, "m/86'/1'/0'")
 	require.NoError(t, err)
-	require.Equal(t, []ScriptKind{ScriptTaproot, ScriptNativeSegwit, ScriptLegacy}, ReceiveKinds(w))
+	require.Equal(t, []ScriptKind{ScriptTaproot, ScriptNativeSegwit, ScriptLegacy}, ReceiveKinds(w, false))
 
 	acct, err := accountKeyFromSeed(w.Master.SeedHex, ScriptNativeSegwit, net)
 	require.NoError(t, err)

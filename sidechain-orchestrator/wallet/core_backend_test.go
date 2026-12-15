@@ -1930,7 +1930,7 @@ func TestCoreBackendImportsTheWalletScriptTypeWithoutAPath(t *testing.T) {
 	// Address requests, change and CPFP sizing all read this. A different kind
 	// here asks Core for a family it holds no descriptor for.
 	assert.Equal(t, ScriptLegacy, backend.walletScriptKind(core.ID))
-	assert.Equal(t, []ScriptKind{ScriptLegacy}, ReceiveKinds(core))
+	assert.Equal(t, []ScriptKind{ScriptLegacy}, ReceiveKinds(core, false))
 }
 
 // A taproot wallet advertises taproot and native segwit, so Core imports both
@@ -1941,7 +1941,7 @@ func TestCoreBackendImportsEveryKindTheWalletAdvertises(t *testing.T) {
 	require.NoError(t, err)
 	core, err := svc.GenerateWalletWithPath("CoreTaproot", "", "", 0, "", "taproot", testSlots)
 	require.NoError(t, err)
-	require.Equal(t, []ScriptKind{ScriptTaproot, ScriptNativeSegwit, ScriptLegacy}, ReceiveKinds(core))
+	require.Equal(t, []ScriptKind{ScriptTaproot, ScriptNativeSegwit, ScriptLegacy}, ReceiveKinds(core, false))
 
 	fake := newFakeBitcoind(t)
 	backend := NewCoreBackend(svc, fake.client(t), StaticParams(&chaincfg.RegressionNetParams), zerolog.New(zerolog.NewTestWriter(t)))
@@ -2070,6 +2070,100 @@ func TestCoreBackendImportsNothingIntoACompleteWallet(t *testing.T) {
 				"Core holds %s already", d.Desc)
 		}
 	}
+}
+
+// A Legacy wallet on the same seed and account holds the legacy chain, so Core
+// imports the segwit and taproot pairs only, and nothing more once it holds them.
+func TestCoreBackendLeavesTheLegacyChainToALegacyTwin(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	core := backend.svc.GetWalletByID(coreID)
+	require.NotNil(t, core)
+	_, err := backend.svc.GenerateWalletWithPath("Legacy", core.Master.Mnemonic, "", 0, "", "legacy", nil)
+	require.NoError(t, err)
+	fake.stubEnsureFlow()
+
+	_, err = backend.Ensure(context.Background(), coreID)
+	require.NoError(t, err)
+	var singleSig []ImportDescriptor
+	require.NoError(t, json.Unmarshal(fake.callsFor("importdescriptors")[0].Params[0], &singleSig))
+	require.Len(t, singleSig, 4, "the segwit and taproot pairs")
+	for _, d := range singleSig {
+		assert.NotContains(t, d.Desc, "/44'/")
+	}
+
+	held := lo.Map(singleSig, func(d ImportDescriptor, _ int) map[string]any {
+		return map[string]any{"desc": d.Desc, "active": true, "internal": d.Internal}
+	})
+	again := newFakeBitcoind(t)
+	again.stubEnsureFlow()
+	again.handle("listwallets", func(bitcoindCall) (any, string) { return []string{"wallet_" + coreID[:8]}, "" })
+	again.handle("listdescriptors", func(bitcoindCall) (any, string) { return map[string]any{"descriptors": held}, "" })
+	reloaded := NewCoreBackend(backend.svc, again.client(t), StaticParams(&chaincfg.RegressionNetParams), zerolog.New(zerolog.NewTestWriter(t)))
+	t.Cleanup(reloaded.bip47Imports.Wait)
+
+	_, err = reloaded.Ensure(context.Background(), coreID)
+	require.NoError(t, err)
+	reloaded.bip47Imports.Wait()
+	for _, c := range again.callsFor("importdescriptors") {
+		var descs []ImportDescriptor
+		require.NoError(t, json.Unmarshal(c.Params[0], &descs))
+		for _, d := range descs {
+			assert.NotRegexp(t, `/(44|84|86)'/1'/0'\]`, d.Desc, "Core holds every chain of the wallet")
+		}
+	}
+}
+
+// A Core wallet that holds the legacy pair from before its Legacy twin came
+// shows, counts and spends none of the twin's coins.
+func TestCoreBackendHidesTheCoinsOfALegacyTwin(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	core := backend.svc.GetWalletByID(coreID)
+	require.NotNil(t, core)
+	_, err := backend.svc.GenerateWalletWithPath("Legacy", core.Master.Mnemonic, "", 0, "", "legacy", nil)
+	require.NoError(t, err)
+	fake.stubEnsureFlow()
+	paths := map[string]string{"segwit": "m/84h/1h/0h/0/0", "legacy": "m/44h/1h/0h/0/0"}
+	fake.handle("getaddressinfo", func(c bitcoindCall) (any, string) {
+		var address string
+		_ = json.Unmarshal(c.Params[0], &address)
+		return map[string]any{
+			"address": address, "ismine": true, "hdkeypath": paths[address],
+			"parent_desc": "pkh([d34db33f/44h/1h/0h]tpub.../0/*)#aaaaaaaa",
+		}, ""
+	})
+	fake.handle("listunspent", func(bitcoindCall) (any, string) {
+		return []map[string]any{
+			{"txid": strings.Repeat("11", 32), "vout": 0, "address": "segwit", "amount": 1.0, "confirmations": 3, "spendable": true, "safe": true},
+			{"txid": strings.Repeat("22", 32), "vout": 1, "address": "legacy", "amount": 2.0, "confirmations": 3, "spendable": true, "safe": true},
+		}, ""
+	})
+	fake.handle("getbalances", func(bitcoindCall) (any, string) {
+		return map[string]any{"mine": map[string]any{"trusted": 3.0, "untrusted_pending": 0.0, "immature": 0.0}}, ""
+	})
+	var locked []RawInput
+	fake.handle("lockunspent", func(c bitcoindCall) (any, string) {
+		var unlock bool
+		require.NoError(t, json.Unmarshal(c.Params[0], &unlock))
+		if !unlock {
+			require.NoError(t, json.Unmarshal(c.Params[1], &locked))
+		}
+		return true, ""
+	})
+	ctx := context.Background()
+
+	utxos, err := backend.ListUnspent(ctx, coreID)
+	require.NoError(t, err)
+	require.Len(t, utxos, 1)
+	assert.Equal(t, "segwit", utxos[0].Address)
+
+	trusted, _, _, err := backend.Balance(ctx, coreID)
+	require.NoError(t, err)
+	assert.InDelta(t, 1.0, trusted, 1e-9)
+
+	unlock, err := backend.lockFrozenCoins(ctx, coreID, "wallet_"+coreID[:8])
+	require.NoError(t, err)
+	unlock()
+	assert.Equal(t, []RawInput{{TxID: strings.Repeat("22", 32), Vout: 1}}, locked, "Core selection never spends a coin of the twin")
 }
 
 // coreBumpFeeFixture stubs an unconfirmed wallet transaction that pays a

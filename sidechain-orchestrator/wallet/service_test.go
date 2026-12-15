@@ -888,7 +888,7 @@ func TestServiceCreateDescriptorWalletSigns(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, w.IsWatchOnly())
 	assert.Equal(t, WalletTypeElectrum, w.WalletType)
-	assert.Equal(t, []ScriptKind{ScriptNativeSegwit}, ReceiveKinds(w))
+	assert.Equal(t, []ScriptKind{ScriptNativeSegwit}, ReceiveKinds(w, false))
 
 	d, err := DescriptorFor(w, ScriptNativeSegwit, net)
 	require.NoError(t, err)

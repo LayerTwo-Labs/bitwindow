@@ -139,7 +139,8 @@ func (p *ElectrumBackend) dropFrozenCoins(
 }
 
 // lockFrozenCoins locks the coins no send may take for the length of one send,
-// because Core picks the coins itself on most of its send paths. The caller
+// frozen coins and the coins of a legacy twin, because Core picks the coins
+// itself on most of its send paths. The caller
 // unlocks them with the function it gets back.
 //
 // Every step of one wallet's freeze runs under the wallet's own hold, so a
@@ -147,7 +148,12 @@ func (p *ElectrumBackend) dropFrozenCoins(
 // It then locks whatever Core still shows frozen, which covers a coin the user
 // froze while the first send ran.
 func (p *CoreBackend) lockFrozenCoins(ctx context.Context, walletID, walletName string) (func(), error) {
-	if !p.svc.FreezesCoins() {
+	left, err := p.leftAccount(walletID)
+	if err != nil {
+		return nil, err
+	}
+	freezes := p.svc.FreezesCoins()
+	if !freezes && left == nil {
 		return func() {}, nil
 	}
 	hold := p.holdFor(walletName)
@@ -163,16 +169,31 @@ func (p *CoreBackend) lockFrozenCoins(ctx context.Context, walletID, walletName 
 		hold.senders--
 		return nil, fmt.Errorf("list unspent: %w", err)
 	}
-	frozen, err := p.svc.FrozenCoins(ctx, walletID, lo.Map(utxos, func(u UTXO, _ int) Outpoint {
-		return Outpoint{TxID: u.TxID, Vout: u.Vout, Confirmed: u.Confirmations > 0}
-	}))
-	if err != nil {
-		hold.senders--
-		return nil, err
+	frozen := map[string]bool{}
+	if freezes {
+		frozen, err = p.svc.FrozenCoins(ctx, walletID, lo.Map(utxos, func(u UTXO, _ int) Outpoint {
+			return Outpoint{TxID: u.TxID, Vout: u.Vout, Confirmed: u.Confirmations > 0}
+		}))
+		if err != nil {
+			hold.senders--
+			return nil, err
+		}
 	}
-	held := lo.FilterMap(utxos, func(u UTXO, _ int) (RawInput, bool) {
-		return RawInput{TxID: u.TxID, Vout: u.Vout}, frozen[Outpoint{TxID: u.TxID, Vout: u.Vout}.Key()]
-	})
+	var held []RawInput
+	for _, u := range utxos {
+		take := frozen[Outpoint{TxID: u.TxID, Vout: u.Vout}.Key()]
+		if !take && left != nil {
+			info, err := p.cachedAddress(ctx, walletID, walletName, u.Address)
+			if err != nil {
+				hold.senders--
+				return nil, err
+			}
+			take = onAccount(info.path, left)
+		}
+		if take {
+			held = append(held, RawInput{TxID: u.TxID, Vout: u.Vout})
+		}
+	}
 	if len(held) > 0 {
 		if err := p.rpc.LockUnspent(ctx, walletName, false, held); err != nil {
 			hold.senders--

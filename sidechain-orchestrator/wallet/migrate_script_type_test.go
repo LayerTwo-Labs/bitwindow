@@ -38,7 +38,7 @@ func TestCoreWalletStoresTheScriptTypeOfItsPath(t *testing.T) {
 		assert.Equal(t, "taproot", svc.GetWalletByID("CORE86").ScriptType)
 		elec := svc.GetWalletByID("ELEC86")
 		assert.Empty(t, elec.ScriptType)
-		assert.Equal(t, []ScriptKind{ScriptNativeSegwit}, ReceiveKinds(elec))
+		assert.Equal(t, []ScriptKind{ScriptNativeSegwit}, ReceiveKinds(elec, false))
 		svc.Close()
 	}
 }

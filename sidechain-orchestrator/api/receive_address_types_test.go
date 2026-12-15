@@ -59,7 +59,7 @@ func TestReceiveAddressTypesFollowTheWallet(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, tc.want, receiveAddressTypesProto(&tc.wallet))
+			require.Equal(t, tc.want, receiveAddressTypesProto(&tc.wallet, false))
 		})
 	}
 }
@@ -73,5 +73,5 @@ func TestReceiveAddressTypesDropsAKindTheEnumOmits(t *testing.T) {
 		Multisig:   &wallet.MultisigWalletData{M: 2, N: 3},
 	}
 
-	require.Empty(t, receiveAddressTypesProto(&w))
+	require.Empty(t, receiveAddressTypesProto(&w, false))
 }

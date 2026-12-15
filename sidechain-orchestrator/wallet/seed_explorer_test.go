@@ -129,7 +129,7 @@ func TestExploreSeedGivesTheAccountWatchDescriptor(t *testing.T) {
 func TestExploreWalletGivesTheWatchDescriptorOfTheWallet(t *testing.T) {
 	net := &chaincfg.RegressionNetParams
 	w := explorerTestWallet("TREZOR", 2)
-	out, err := ExploreWallet(w, "", 0, 1, net)
+	out, err := ExploreWallet(w, false, "", 0, 1, net)
 	require.NoError(t, err)
 	require.Contains(t, out.WatchDescriptor, "/84'/1'/2']")
 	desc, err := ParseDescriptor(out.WatchDescriptor)
@@ -150,7 +150,7 @@ func explorerTestWallet(passphrase string, account uint32) *WalletData {
 
 func walletReceiveAddress(t *testing.T, w *WalletData, net *chaincfg.Params, index uint32) string {
 	t.Helper()
-	d, err := DescriptorFor(w, ReceiveKinds(w)[0], net)
+	d, err := DescriptorFor(w, ReceiveKinds(w, false)[0], net)
 	require.NoError(t, err)
 	ds, _, err := d.DeriveScript(false, index, net)
 	require.NoError(t, err)
@@ -168,7 +168,7 @@ func TestExploreWalletGivesTheWalletAddresses(t *testing.T) {
 		{"passphrase", explorerTestWallet("TREZOR", 0), "m/84'/1'/0'/0"},
 		{"account 2", explorerTestWallet("", 2), "m/84'/1'/2'/0"},
 	} {
-		out, err := ExploreWallet(c.w, "", 3, 2, net)
+		out, err := ExploreWallet(c.w, false, "", 3, 2, net)
 		require.NoError(t, err, c.name)
 		require.Equal(t, c.basePath, out.BasePath, c.name)
 		require.Equal(t, c.w.Master.SeedHex, out.SeedHex, c.name)
@@ -182,7 +182,7 @@ func TestExploreWalletGivesTheWalletAddresses(t *testing.T) {
 
 func TestExploreWalletTakesAnOtherPath(t *testing.T) {
 	net := &chaincfg.RegressionNetParams
-	out, err := ExploreWallet(explorerTestWallet("", 0), "m/86'/1'/0'/1", 0, 1, net)
+	out, err := ExploreWallet(explorerTestWallet("", 0), false, "m/86'/1'/0'/1", 0, 1, net)
 	require.NoError(t, err)
 	require.Equal(t, "m/86'/1'/0'/1/0", out.Keys[0].Path)
 	require.Regexp(t, "^bcrt1p", out.Keys[0].Address)
@@ -191,18 +191,18 @@ func TestExploreWalletTakesAnOtherPath(t *testing.T) {
 func TestExploreWalletRefusesAWalletWithNoSeed(t *testing.T) {
 	net := &chaincfg.RegressionNetParams
 	watch := &WalletData{ID: "D9D74389C23042F863BD29D71C34515D", Name: "Cold", WatchOnly: json.RawMessage(`{"xpub":"tpub"}`)}
-	_, err := ExploreWallet(watch, "", 0, 1, net)
+	_, err := ExploreWallet(watch, false, "", 0, 1, net)
 	require.ErrorIs(t, err, ErrNoSingleSeed)
 	require.EqualError(t, err, `"Cold" is a watch-only wallet and holds no single seed to explore`)
 
 	multisig := explorerTestWallet("", 0)
 	multisig.Name = "Vault"
 	multisig.Multisig = &MultisigWalletData{M: 1, N: 2}
-	_, err = ExploreWallet(multisig, "", 0, 1, net)
+	_, err = ExploreWallet(multisig, false, "", 0, 1, net)
 	require.ErrorIs(t, err, ErrNoSingleSeed)
 	require.EqualError(t, err, `"Vault" is a multisig wallet and holds no single seed to explore`)
 
-	_, err = ExploreWallet(&WalletData{ID: "D9D74389", Name: "Spare"}, "", 0, 1, net)
+	_, err = ExploreWallet(&WalletData{ID: "D9D74389", Name: "Spare"}, false, "", 0, 1, net)
 	require.EqualError(t, err, `"Spare" holds no single seed to explore`)
 }
 
@@ -225,7 +225,7 @@ func TestExploreWalletUsesScriptTypeForCustomPath(t *testing.T) {
 		{name: "change", path: "m/7'/2'/1", branch: "1", change: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			out, err := ExploreWallet(w, tc.path, 10, 1, net)
+			out, err := ExploreWallet(w, false, tc.path, 10, 1, net)
 			require.NoError(t, err)
 			require.Len(t, out.Keys, 1)
 			want, _, err := descriptor.DeriveScript(tc.change, 10, net)

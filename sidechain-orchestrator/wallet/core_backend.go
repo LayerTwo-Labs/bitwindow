@@ -319,6 +319,11 @@ func (p *CoreBackend) Balance(ctx context.Context, walletID string) (float64, fl
 	if err != nil {
 		return 0, 0, 0, err
 	}
+	left, err := p.leftCoins(ctx, walletID, name)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	b = withoutCoins(b, left)
 	return b.Trusted, b.UntrustedPending, b.Immature, nil
 }
 
@@ -345,7 +350,11 @@ func (p *CoreBackend) ListUnspent(ctx context.Context, walletID string) ([]UTXO,
 		utxos[i].HDPath = info.path
 		utxos[i].Change = info.change
 	}
-	return utxos, nil
+	left, err := p.leftAccount(walletID)
+	if err != nil {
+		return nil, err
+	}
+	return lo.Reject(utxos, func(u UTXO, _ int) bool { return onAccount(u.HDPath, left) }), nil
 }
 
 // receivedAtListMin is the count of coins with an unknown time above which
@@ -420,7 +429,7 @@ func (p *CoreBackend) ListTransactions(ctx context.Context, walletID string, cou
 	if err := p.markNotInMempool(ctx, txs); err != nil {
 		return nil, err
 	}
-	return txs, nil
+	return p.withoutLeftRows(ctx, walletID, name, txs)
 }
 
 // withForeignInputFees gives each tx whose Core fee is positive an unknown
@@ -519,7 +528,11 @@ func (p *CoreBackend) ListTransactionsRange(ctx context.Context, walletID string
 	if err != nil {
 		return nil, err
 	}
-	return p.rpc.ListTransactionsRange(ctx, name, count, skip)
+	txs, err := p.rpc.ListTransactionsRange(ctx, name, count, skip)
+	if err != nil {
+		return nil, err
+	}
+	return p.withoutLeftRows(ctx, walletID, name, txs)
 }
 
 func (p *CoreBackend) ListReceivedByAddress(ctx context.Context, walletID string) ([]ReceivedByAddress, error) {
@@ -547,6 +560,11 @@ func (p *CoreBackend) ListReceivedByAddress(ctx context.Context, walletID string
 	if err := p.fillAddressInfo(ctx, walletID, name, out); err != nil {
 		return nil, err
 	}
+	left, err := p.leftAccount(walletID)
+	if err != nil {
+		return nil, err
+	}
+	out = lo.Reject(out, func(r ReceivedByAddress, _ int) bool { return onAccount(r.HDPath, left) })
 	// A key that the wallet imported alone shows once it received, the same
 	// way the electrum list shows it.
 	out = lo.Filter(out, func(r ReceivedByAddress, _ int) bool {
@@ -886,6 +904,10 @@ func (p *CoreBackend) OwnedAddresses(ctx context.Context, walletID string, addre
 	if err != nil {
 		return nil, err
 	}
+	left, err := p.leftAccount(walletID)
+	if err != nil {
+		return nil, err
+	}
 	owned := make(map[string]bool, len(addresses))
 	for _, address := range addresses {
 		if address == "" {
@@ -898,7 +920,7 @@ func (p *CoreBackend) OwnedAddresses(ctx context.Context, walletID string, addre
 		if err != nil {
 			return nil, fmt.Errorf("get address info for %s: %w", address, err)
 		}
-		if !info.IsMine {
+		if !info.IsMine || onAccount(info.SeedPath(), left) {
 			continue
 		}
 		owned[address] = info.IsChange
@@ -1026,7 +1048,7 @@ func (p *CoreBackend) changeType(walletID string) string {
 	if _, ok := descriptorOnlyCoreReads(w); ok {
 		return ""
 	}
-	kinds := ReceiveKinds(w)
+	kinds := ReceiveKinds(w, false)
 	if len(kinds) != 1 {
 		return ""
 	}
@@ -2459,7 +2481,7 @@ func (p *CoreBackend) previewCpfp(ctx context.Context, walletID, name string, re
 	}
 	// minconf 0: the parent we must spend is unconfirmed, so the default
 	// (minconf 1) would hide it.
-	utxos, err := p.rpc.ListUnspentMinConf(ctx, name, 0)
+	utxos, err := p.ListUnspent(ctx, walletID)
 	if err != nil {
 		return nil, cpfpOutput{}, err
 	}
@@ -2871,8 +2893,12 @@ func (p *CoreBackend) createCoreWallet(ctx context.Context, walletName string, w
 			Desc: desc, Active: true, Timestamp: importTimestamp(w), Range: []int{0, 999},
 		}})
 	}
+	legacyTwin, err := p.svc.LegacyTwin(w)
+	if err != nil {
+		return err
+	}
 	net := p.net()
-	descriptors, err := WalletDescriptors(w, net)
+	descriptors, err := WalletDescriptors(w, legacyTwin, net)
 	if err != nil {
 		return err
 	}
@@ -2997,6 +3023,92 @@ func importResultsErr(results []ImportDescriptorResult) error {
 		}
 	}
 	return nil
+}
+
+// leftAccount returns the path of the account whose coins walletID leaves to a
+// legacy twin, or nil when the wallet owns every coin Core holds for it.
+func (p *CoreBackend) leftAccount(walletID string) ([]uint32, error) {
+	w := p.svc.GetWalletByID(walletID)
+	if w == nil {
+		return nil, fmt.Errorf("wallet %s not found", walletID)
+	}
+	twin, err := p.svc.LegacyTwin(w)
+	if err != nil || !twin {
+		return nil, err
+	}
+	account, err := accountPathFor(w, ScriptLegacy, p.net())
+	if err != nil {
+		return nil, err
+	}
+	return account.Indices(), nil
+}
+
+// onAccount reports whether hdPath derives below the account at path account.
+func onAccount(hdPath string, account []uint32) bool {
+	if len(account) == 0 {
+		return false
+	}
+	levels, ok := parseOriginPath(hdPath)
+	return ok && len(levels) > len(account) && slices.Equal(levels[:len(account)], account)
+}
+
+// leftCoins lists the coins Core holds for walletID that a legacy twin owns.
+func (p *CoreBackend) leftCoins(ctx context.Context, walletID, name string) ([]UTXO, error) {
+	left, err := p.leftAccount(walletID)
+	if err != nil || left == nil {
+		return nil, err
+	}
+	utxos, err := p.rpc.ListUnspentMinConf(ctx, name, 0)
+	if err != nil {
+		return nil, err
+	}
+	var out []UTXO
+	for _, u := range utxos {
+		info, err := p.cachedAddress(ctx, walletID, name, u.Address)
+		if err != nil {
+			return nil, err
+		}
+		if onAccount(info.path, left) {
+			out = append(out, u)
+		}
+	}
+	return out, nil
+}
+
+// withoutCoins takes coins out of a balance. Core trusts an unconfirmed coin
+// that it marks safe.
+func withoutCoins(b WalletBalances, coins []UTXO) WalletBalances {
+	for _, u := range coins {
+		if u.Confirmations > 0 || u.Safe {
+			b.Trusted -= u.Amount
+		} else {
+			b.UntrustedPending -= u.Amount
+		}
+	}
+	return b
+}
+
+// withoutLeftRows drops the history rows that pay an address of the account a
+// legacy twin owns.
+func (p *CoreBackend) withoutLeftRows(ctx context.Context, walletID, name string, rows []WalletTransaction) ([]WalletTransaction, error) {
+	left, err := p.leftAccount(walletID)
+	if err != nil || left == nil {
+		return rows, err
+	}
+	out := make([]WalletTransaction, 0, len(rows))
+	for _, row := range rows {
+		if row.Category != "send" && row.Address != "" {
+			info, err := p.cachedAddress(ctx, walletID, name, row.Address)
+			if err != nil {
+				return nil, err
+			}
+			if onAccount(info.path, left) {
+				continue
+			}
+		}
+		out = append(out, row)
+	}
+	return out, nil
 }
 
 // walletScriptKind resolves the script kind a Core wallet receives to.

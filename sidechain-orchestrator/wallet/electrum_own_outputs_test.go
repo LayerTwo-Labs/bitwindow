@@ -199,14 +199,18 @@ func TestChainWindowsHoldTheWholeWindow(t *testing.T) {
 
 	segwit := walletChain{ScriptNativeSegwit, true}
 	scan := &electrumScan{}
-	assert.Equal(t, uint32(electrumOwnOutputWindow), p.chainWindows(w, scan)[segwit])
+	windows, err := p.chainWindows(w, scan)
+	require.NoError(t, err)
+	assert.Equal(t, uint32(electrumOwnOutputWindow), windows[segwit])
 
 	for _, used := range []uint32{3, 60, electrumOwnOutputWindow, 4321} {
 		scan.addrs = []scannedAddr{{
 			kind: ScriptNativeSegwit, change: true, index: used, hdPath: "m/84'/1'/0'/1/0",
 			stats: EsploraAddressStats{ChainStats: EsploraTxoStats{TxCount: 1}},
 		}}
-		end := p.chainWindows(w, scan)[segwit]
+		windows, err := p.chainWindows(w, scan)
+		require.NoError(t, err)
+		end := windows[segwit]
 		assert.GreaterOrEqual(t, end, used+1+electrumOwnOutputWindow)
 	}
 }
@@ -232,7 +236,8 @@ func TestWindowsCover(t *testing.T) {
 	taproot := walletChain{ScriptTaproot, false}
 
 	built := map[walletChain]uint32{segwit: 1000, taproot: 1000}
-	assert.True(t, windowsCover(built, map[walletChain]uint32{segwit: 1000}))
-	assert.False(t, windowsCover(built, map[walletChain]uint32{segwit: 2000}))
-	assert.False(t, windowsCover(built, map[walletChain]uint32{{ScriptLegacy, false}: 1}))
+	assert.True(t, windowsCover(built, map[walletChain]uint32{segwit: 1000, taproot: 500}))
+	assert.False(t, windowsCover(built, map[walletChain]uint32{segwit: 2000, taproot: 1000}))
+	assert.False(t, windowsCover(built, map[walletChain]uint32{segwit: 1000, {ScriptLegacy, false}: 1}))
+	assert.False(t, windowsCover(built, map[walletChain]uint32{segwit: 1000}), "a chain the wallet left")
 }

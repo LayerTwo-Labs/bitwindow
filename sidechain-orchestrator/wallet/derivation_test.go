@@ -110,7 +110,7 @@ func TestAccountPathForOverrides(t *testing.T) {
 
 	// A path whose purpose differs from the script type keeps its one chain.
 	pathOnly := &WalletData{DerivationPath: "m/86'/0'/0'"}
-	assert.Equal(t, []ScriptKind{ScriptNativeSegwit}, ReceiveKinds(pathOnly))
+	assert.Equal(t, []ScriptKind{ScriptNativeSegwit}, ReceiveKinds(pathOnly, false))
 	ap, err = accountPathFor(pathOnly, ScriptNativeSegwit, net)
 	require.NoError(t, err)
 	assert.Equal(t, "m/86'/0'/0'", ap.String())
@@ -202,7 +202,7 @@ func TestAStandardPathGivesOneAddressOnEveryBackend(t *testing.T) {
 			require.NoError(t, err)
 
 			eb := NewElectrumBackend(svc, newFakeEsplora(), StaticParams(net), zerolog.Nop())
-			d, err := eb.walletDescriptorFor(elec, ReceiveKinds(elec)[0])
+			d, err := eb.walletDescriptorFor(elec, ReceiveKinds(elec, false)[0])
 			require.NoError(t, err)
 			a, err := eb.deriveAddr(d, false, 0)
 			require.NoError(t, err)
