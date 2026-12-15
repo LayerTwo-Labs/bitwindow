@@ -137,9 +137,8 @@ class ChainActivityTable extends StatelessWidget {
           builder: (context, _) => SailTable(
             shrinkWrap: shrinkWrap,
             getRowId: (index) => entries[index].id,
-            phoneColumns: showTime ? const [0, 2, 4] : const [0, 1, 3],
+            phoneColumns: showTime ? const [1, 3] : const [0, 2],
             headerBuilder: (context) => [
-              const SailTableHeaderCell(name: ''),
               if (showTime) const SailTableHeaderCell(name: 'Time'),
               const SailTableHeaderCell(name: 'What'),
               const SailTableHeaderCell(name: 'Hash'),
@@ -160,14 +159,19 @@ class ChainActivityTable extends StatelessWidget {
                 ),
               };
               return [
+                if (showTime) SailTableCell(value: compactTime(entry.time), hugContent: true),
                 SailTableCell(
                   value: what,
-                  width: 14 + SailStyleValues.padding12,
-                  padding: const EdgeInsets.only(left: SailStyleValues.padding12),
-                  child: SailSVG.fromAsset(icon, color: colors.textSecondary, width: 14, height: 14),
+                  hugContent: true,
+                  leadingWidth: _iconSize + SailStyleValues.padding08,
+                  child: Row(
+                    spacing: SailStyleValues.padding08,
+                    children: [
+                      SailSVG.fromAsset(icon, color: colors.textSecondary, width: _iconSize, height: _iconSize),
+                      SailText.primary13(what, maxLines: 1),
+                    ],
+                  ),
                 ),
-                if (showTime) SailTableCell(value: compactTime(entry.time), hugContent: true),
-                SailTableCell(value: what, hugContent: true),
                 SailTableCell(
                   value: shortHash(entry.hash),
                   copyValue: entry.hash,
@@ -191,6 +195,8 @@ class ChainActivityTable extends StatelessWidget {
     );
   }
 }
+
+const double _iconSize = 14;
 
 /// The fee of [transaction] as a rate, or in sats when its size is unknown.
 String feeText(RecentTransaction transaction) {

@@ -208,18 +208,14 @@ void main() {
     expect(find.text('3 txs'), findsOneWidget);
     expect(find.text('1.6 sat/vB'), findsOneWidget);
 
-    final rowLeft = tester.getTopLeft(find.byType(ChainActivityTable)).dx;
-    final iconLeft = tester
-        .getTopLeft(
-          find
-              .descendant(
-                of: find.byType(ChainActivityTable),
-                matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'SvgPicture'),
-              )
-              .first,
-        )
-        .dx;
-    expect(iconLeft - rowLeft, lessThanOrEqualTo(SailStyleValues.padding12));
+    final icons = find.descendant(
+      of: find.byType(ChainActivityTable),
+      matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == 'SvgPicture'),
+    );
+    final labelLeft = tester.getTopLeft(find.text('Mempool tx')).dx;
+    final iconRight = tester.getTopRight(icons.last).dx;
+    expect(labelLeft - iconRight, SailStyleValues.padding08);
+    expect(find.widgetWithText(SailTableHeaderCell, ''), findsNothing);
   });
 
   test('the fee shows as a rate, or in sats when the size is unknown', () {
