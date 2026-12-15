@@ -4272,6 +4272,31 @@ func TestCoreBackendWatchOnlySignsNothing(t *testing.T) {
 	}
 }
 
+// Core quotes a refused descriptor in full. The error goes to the log and the
+// screen, so it must not hold the account private key.
+func TestARefusedImportHidesThePrivateKey(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+	fake.handle("importdescriptors", func(c bitcoindCall) (any, string) {
+		var descs []ImportDescriptor
+		_ = json.Unmarshal(c.Params[0], &descs)
+		results := make([]map[string]any, len(descs))
+		for i, d := range descs {
+			results[i] = map[string]any{"success": false, "error": map[string]any{
+				"code": -4, "message": "Could not add descriptor '" + d.Desc + "': new range must include current range = [0,1005]",
+			}}
+		}
+		return results, ""
+	})
+
+	_, err := backend.Ensure(context.Background(), coreID)
+	require.Error(t, err)
+
+	assert.NotContains(t, err.Error(), "tprv")
+	assert.Contains(t, err.Error(), "Could not add descriptor")
+	assert.Contains(t, err.Error(), "<private key>")
+}
+
 // A Core wallet of the same name that another seed made gets no key of this one.
 func TestCoreBackendImportsNoKeyIntoAWalletOfAnotherSeed(t *testing.T) {
 	backend, fake, coreID := newCoreBackendFixture(t)

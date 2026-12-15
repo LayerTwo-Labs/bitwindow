@@ -302,7 +302,20 @@ func (c *CoreRPCClient) importDescriptors(ctx context.Context, client *http.Clie
 	if err := json.Unmarshal(result, &results); err != nil {
 		return nil, fmt.Errorf("decode importdescriptors: %w", err)
 	}
+	// Core quotes the refused descriptor, and the caller logs and shows the message.
+	for _, r := range results {
+		if r.Error != nil {
+			r.Error.Message = withoutPrivateKeys(r.Error.Message)
+		}
+	}
 	return results, nil
+}
+
+var extendedPrivateKey = regexp.MustCompile(`[xt]prv[1-9A-HJ-NP-Za-km-z]{100,}`)
+
+// withoutPrivateKeys returns text with each extended private key replaced.
+func withoutPrivateKeys(text string) string {
+	return extendedPrivateKey.ReplaceAllString(text, "<private key>")
 }
 
 // ============================================================================
