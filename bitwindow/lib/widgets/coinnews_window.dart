@@ -405,8 +405,9 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
   /// The comment that the form replies to, or null for a comment on the story.
   Comment? _replyTo;
 
-  /// The item that the reaction form is open on, and its first emoji.
-  ({String itemId, String emoji})? _reacting;
+  /// The item that the reaction form is open on, its first emoji, and the count of the request that opened it.
+  ({String itemId, String emoji, int request})? _reacting;
+  int _reactRequests = 0;
   String? _loadError;
   String? _postError;
   bool _posting = false;
@@ -541,7 +542,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
   }
 
   Future<void> _react([String? emoji]) async {
-    setState(() => _reacting = (itemId: widget.story.itemId, emoji: emoji ?? reactionEmoji.first));
+    _openReaction(widget.story.itemId, emoji);
   }
 
   /// Opens the reaction form under [comment]. Null for a comment with no block: a reaction has no item to point at yet.
@@ -549,8 +550,13 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
     if (comment.pending || comment.itemId.isEmpty) {
       return null;
     }
-    return (emoji) => setState(() => _reacting = (itemId: comment.itemId, emoji: emoji ?? reactionEmoji.first));
+    return (emoji) => _openReaction(comment.itemId, emoji);
   }
+
+  /// Each request opens a new form, so a tap on a total always selects that emoji.
+  void _openReaction(String itemId, String? emoji) => setState(
+    () => _reacting = (itemId: itemId, emoji: emoji ?? reactionEmoji.first, request: ++_reactRequests),
+  );
 
   void _closeReaction() => setState(() => _reacting = null);
 
@@ -563,6 +569,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
     return Padding(
       padding: EdgeInsets.only(left: _replyIndent(depth)),
       child: ReactionForm.comment(
+        key: ValueKey(reacting.request),
         comment: comment,
         emoji: reacting.emoji,
         onClose: _closeReaction,
@@ -594,8 +601,14 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
       if (story.content.isNotEmpty && story.content.trim() != story.url.trim())
         SailSelectableText(story.content, style: modern ? _text(context, size: 15) : null),
       if (canComment) _reactions(modern: modern),
-      if (_reacting case (:final itemId, :final emoji) when itemId == story.itemId)
-        ReactionForm(story: story, emoji: emoji, onClose: _closeReaction, onSent: () async => _closeReaction()),
+      if (_reacting case (:final itemId, :final emoji, :final request) when itemId == story.itemId)
+        ReactionForm(
+          key: ValueKey(request),
+          story: story,
+          emoji: emoji,
+          onClose: _closeReaction,
+          onSent: () async => _closeReaction(),
+        ),
       const SailSeparator(),
       Row(
         children: [
@@ -1015,14 +1028,6 @@ class _ReactionFormState extends State<ReactionForm> {
     super.initState();
     _fee.addListener(() => setState(() {}));
     unawaited(_estimate());
-  }
-
-  @override
-  void didUpdateWidget(ReactionForm old) {
-    super.didUpdateWidget(old);
-    if (widget.emoji != old.emoji) {
-      _emoji = widget.emoji;
-    }
   }
 
   @override

@@ -378,6 +378,10 @@ void main() {
     await tester.tap(find.widgetWithText(SailButton, '😂'));
     await tester.pumpAndSettle();
     expect(find.text('😂 ${formatSatoshis(0)} → ${formatSatoshis(141)}'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(SailButton, '🔥 ${formatSatoshis(1500)}'));
+    await tester.pumpAndSettle();
+    expect(find.text('🔥 ${formatSatoshis(1500)} → ${formatSatoshis(1500 + 141)}'), findsOneWidget);
   });
 
   testWidgets('the feed row shows the kind and the NSFW mark of a story', (tester) async {

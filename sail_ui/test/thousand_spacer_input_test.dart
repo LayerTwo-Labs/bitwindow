@@ -30,9 +30,29 @@ void main() {
   });
 
   test('a backspace on a space removes the digit before it', () {
-    final value = _type('1 234', '1234', 1);
+    final value = ThousandSpacerInputFormatter().formatEditUpdate(
+      const TextEditingValue(text: '1 234', selection: TextSelection.collapsed(offset: 2)),
+      const TextEditingValue(text: '1234', selection: TextSelection.collapsed(offset: 1)),
+    );
     expect(value.text, '234');
     expect(value.selection.baseOffset, 0);
+  });
+
+  test('a delete on a space removes the digit after it', () {
+    final value = ThousandSpacerInputFormatter().formatEditUpdate(
+      const TextEditingValue(text: '12 345', selection: TextSelection.collapsed(offset: 2)),
+      const TextEditingValue(text: '12345', selection: TextSelection.collapsed(offset: 2)),
+    );
+    expect(value.text, '1 245');
+    expect(value.selection.baseOffset, 3);
+  });
+
+  test('a cut of a lone space keeps every digit', () {
+    final value = ThousandSpacerInputFormatter().formatEditUpdate(
+      const TextEditingValue(text: '12 345', selection: TextSelection(baseOffset: 2, extentOffset: 3)),
+      const TextEditingValue(text: '12345', selection: TextSelection.collapsed(offset: 2)),
+    );
+    expect(value.text, '12 345');
   });
 
   test('parse reads the number without the spaces', () {

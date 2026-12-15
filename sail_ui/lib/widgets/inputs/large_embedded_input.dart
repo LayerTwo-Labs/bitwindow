@@ -100,11 +100,19 @@ class ThousandSpacerInputFormatter extends TextInputFormatter {
     final cursor = newValue.selection.isValid ? newValue.selection.end : newValue.text.length;
     var digits = _digits(newValue.text);
     var digitsBefore = _digits(newValue.text.substring(0, cursor)).length;
-    // A backspace on a space removes the digit before it.
-    final removedSpace = digits == _digits(oldValue.text) && newValue.text.length < oldValue.text.length;
-    if (removedSpace && digitsBefore > 0) {
-      digits = digits.substring(0, digitsBefore - 1) + digits.substring(digitsBefore);
-      digitsBefore--;
+    final removedOneSpace =
+        oldValue.selection.isCollapsed &&
+        digits == _digits(oldValue.text) &&
+        newValue.text.length == oldValue.text.length - 1;
+    if (removedOneSpace) {
+      final backspace = newValue.selection.end == oldValue.selection.end - 1;
+      // A backspace on a space removes the digit before it, a delete the digit after it.
+      if (backspace && digitsBefore > 0) {
+        digits = digits.substring(0, digitsBefore - 1) + digits.substring(digitsBefore);
+        digitsBefore--;
+      } else if (!backspace && digitsBefore < digits.length) {
+        digits = digits.substring(0, digitsBefore) + digits.substring(digitsBefore + 1);
+      }
     }
     final text = formatWithThousandSpacers(digits);
     var offset = 0;
