@@ -583,6 +583,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) GetNodeMode(arg0, arg1 any
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetNodeMode", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetNodeMode), arg0, arg1)
 }
 
+// GetRemoteEnforcer mocks base method.
+func (m *MockWalletManagerServiceClient) GetRemoteEnforcer(arg0 context.Context, arg1 *walletmanagerv1.GetRemoteEnforcerRequest) (*walletmanagerv1.GetRemoteEnforcerResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetRemoteEnforcer", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetRemoteEnforcerResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetRemoteEnforcer indicates an expected call of GetRemoteEnforcer.
+func (mr *MockWalletManagerServiceClientMockRecorder) GetRemoteEnforcer(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRemoteEnforcer", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetRemoteEnforcer), arg0, arg1)
+}
+
 // GetSidechainDepositTotals mocks base method.
 func (m *MockWalletManagerServiceClient) GetSidechainDepositTotals(arg0 context.Context, arg1 *walletmanagerv1.GetSidechainDepositTotalsRequest) (*walletmanagerv1.GetSidechainDepositTotalsResponse, error) {
 	m.ctrl.T.Helper()
@@ -1106,6 +1121,21 @@ func (m *MockWalletManagerServiceClient) SetNodeMode(arg0 context.Context, arg1 
 func (mr *MockWalletManagerServiceClientMockRecorder) SetNodeMode(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetNodeMode", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).SetNodeMode), arg0, arg1)
+}
+
+// SetRemoteEnforcer mocks base method.
+func (m *MockWalletManagerServiceClient) SetRemoteEnforcer(arg0 context.Context, arg1 *walletmanagerv1.SetRemoteEnforcerRequest) (*walletmanagerv1.SetRemoteEnforcerResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetRemoteEnforcer", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.SetRemoteEnforcerResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetRemoteEnforcer indicates an expected call of SetRemoteEnforcer.
+func (mr *MockWalletManagerServiceClientMockRecorder) SetRemoteEnforcer(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetRemoteEnforcer", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).SetRemoteEnforcer), arg0, arg1)
 }
 
 // SetTorConfig mocks base method.
@@ -1852,6 +1882,21 @@ func (mr *MockWalletManagerServiceHandlerMockRecorder) GetNodeMode(arg0, arg1 an
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetNodeMode", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetNodeMode), arg0, arg1)
 }
 
+// GetRemoteEnforcer mocks base method.
+func (m *MockWalletManagerServiceHandler) GetRemoteEnforcer(arg0 context.Context, arg1 *walletmanagerv1.GetRemoteEnforcerRequest) (*walletmanagerv1.GetRemoteEnforcerResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetRemoteEnforcer", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetRemoteEnforcerResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetRemoteEnforcer indicates an expected call of GetRemoteEnforcer.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) GetRemoteEnforcer(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetRemoteEnforcer", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetRemoteEnforcer), arg0, arg1)
+}
+
 // GetSidechainDepositTotals mocks base method.
 func (m *MockWalletManagerServiceHandler) GetSidechainDepositTotals(arg0 context.Context, arg1 *walletmanagerv1.GetSidechainDepositTotalsRequest) (*walletmanagerv1.GetSidechainDepositTotalsResponse, error) {
 	m.ctrl.T.Helper()
@@ -2374,6 +2419,21 @@ func (m *MockWalletManagerServiceHandler) SetNodeMode(arg0 context.Context, arg1
 func (mr *MockWalletManagerServiceHandlerMockRecorder) SetNodeMode(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetNodeMode", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).SetNodeMode), arg0, arg1)
+}
+
+// SetRemoteEnforcer mocks base method.
+func (m *MockWalletManagerServiceHandler) SetRemoteEnforcer(arg0 context.Context, arg1 *walletmanagerv1.SetRemoteEnforcerRequest) (*walletmanagerv1.SetRemoteEnforcerResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetRemoteEnforcer", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.SetRemoteEnforcerResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SetRemoteEnforcer indicates an expected call of SetRemoteEnforcer.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) SetRemoteEnforcer(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetRemoteEnforcer", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).SetRemoteEnforcer), arg0, arg1)
 }
 
 // SetTorConfig mocks base method.

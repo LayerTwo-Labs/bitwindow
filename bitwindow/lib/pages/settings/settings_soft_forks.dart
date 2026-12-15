@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:bitwindow/pages/sidechains_page.dart';
+import 'package:bitwindow/soft_forks/remote_enforcer_dialog.dart';
 import 'package:bitwindow/soft_forks/soft_forks.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -111,7 +114,10 @@ class SoftForkCard extends StatelessWidget {
           const SailSpacing(SailStyleValues.padding12),
           _Line(
             label: 'Status',
-            child: SidechainStatusCell(status: status),
+            child: SidechainStatusCell(
+              status: status,
+              onDetail: remoteEnforcerEditable(fork) ? () => unawaited(showRemoteEnforcerDialog(context)) : null,
+            ),
           ),
           const SailSpacing(SailStyleValues.padding08),
           _Line(label: 'Enforcer', child: SailText.primary12(fork.binaryName)),

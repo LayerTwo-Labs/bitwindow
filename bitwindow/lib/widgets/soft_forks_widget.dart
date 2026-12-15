@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/pages/settings_page.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
 import 'package:bitwindow/routing/router.dart';
+import 'package:bitwindow/soft_forks/remote_enforcer_dialog.dart';
 import 'package:bitwindow/soft_forks/soft_forks.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -44,7 +47,10 @@ class SoftForksWidget extends StatelessWidget {
               _SoftForkLine(
                 key: ValueKey('soft_forks_widget_${fork.name}'),
                 name: SailText.primary13(fork.name),
-                status: SidechainStatusCell(status: softForkStatus(fork)),
+                status: SidechainStatusCell(
+                  status: softForkStatus(fork),
+                  onDetail: remoteEnforcerEditable(fork) ? () => unawaited(showRemoteEnforcerDialog(context)) : null,
+                ),
                 enforcer: SailText.primary12(fork.binaryName),
               ),
           ],

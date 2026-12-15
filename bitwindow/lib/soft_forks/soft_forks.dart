@@ -57,6 +57,11 @@ const bip360 = SoftFork(
 /// The soft forks a user can enforce.
 const softForks = [bip300301, bip360];
 
+const remoteEnforcerDetail = 'Remote enforcer';
+
+/// True when the status detail of [fork] opens the remote enforcer dialog.
+bool remoteEnforcerEditable(SoftFork fork) => fork == bip300301 && !GetIt.I.get<NodeModeProvider>().isFull;
+
 /// The state of the enforcer of [fork].
 SidechainStatus softForkStatus(SoftFork fork) {
   if (fork.comingSoon) {
@@ -66,15 +71,15 @@ SidechainStatus softForkStatus(SoftFork fork) {
   final sync = GetIt.I.isRegistered<SyncProvider>() ? GetIt.I.get<SyncProvider>() : null;
   if (!nodeMode.isFull) {
     if (!nodeMode.remoteEnforcerAvailable) {
-      return const SidechainStatus('Off', detail: 'Light mode');
+      return const SidechainStatus('Off', detail: remoteEnforcerDetail);
     }
     if (sync?.enforcerError case final error?) {
       return SidechainStatus('Not reachable', detail: error, tone: SailStatusTone.error);
     }
     if (sync?.enforcerSyncInfo == null) {
-      return const SidechainStatus('Connecting', detail: 'Remote enforcer', tone: SailStatusTone.warning);
+      return const SidechainStatus('Connecting', detail: remoteEnforcerDetail, tone: SailStatusTone.warning);
     }
-    return _syncStatus(sync!.enforcerSyncInfo!, 'Remote enforcer');
+    return _syncStatus(sync!.enforcerSyncInfo!, remoteEnforcerDetail);
   }
 
   final binaries = GetIt.I.get<BinaryProvider>();

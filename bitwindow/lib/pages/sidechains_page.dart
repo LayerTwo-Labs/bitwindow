@@ -613,11 +613,15 @@ class SidechainStatus {
 class SidechainStatusCell extends StatelessWidget {
   final SidechainStatus status;
 
-  const SidechainStatusCell({super.key, required this.status});
+  /// Non-null shows the detail as a link that runs this.
+  final VoidCallback? onDetail;
+
+  const SidechainStatusCell({super.key, required this.status, this.onDetail});
 
   @override
   Widget build(BuildContext context) {
     final detail = status.detail;
+    final onDetail = this.onDetail;
     final cell = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -626,7 +630,23 @@ class SidechainStatusCell extends StatelessWidget {
         SailText.primary12(status.label, maxLines: 1),
         if (detail != null) ...[
           const SizedBox(width: 6),
-          Flexible(child: SailText.secondary12(detail, maxLines: 1)),
+          Flexible(
+            child: onDetail == null
+                ? SailText.secondary12(detail, maxLines: 1)
+                : MouseRegion(
+                    cursor: SystemMouseCursors.click,
+                    child: GestureDetector(
+                      key: const ValueKey('sidechain_status_detail'),
+                      onTap: onDetail,
+                      child: SailText.primary12(
+                        detail,
+                        maxLines: 1,
+                        color: SailTheme.of(context).colors.textSecondary,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+          ),
         ],
       ],
     );
