@@ -3,14 +3,14 @@
 /* eslint-disable */
 
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import { file_bitcoin_bitcoind_v1alpha_bitcoin } from "../../bitcoin/bitcoind/v1alpha/bitcoin_pb";
 import { file_buf_validate_validate } from "../../buf/validate/validate_pb";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 
 /**
  * Describes the file hub/v1/faucet.proto.
  */
 export const file_hub_v1_faucet = /*@__PURE__*/
-  fileDesc("ChNodWIvdjEvZmF1Y2V0LnByb3RvEgZodWIudjEiSwoURGlzcGVuc2VDb2luc1JlcXVlc3QSGwoLZGVzdGluYXRpb24YASABKAlCBrpIA8gBARIWCgZhbW91bnQYAiABKAFCBrpIA8gBASIlChVEaXNwZW5zZUNvaW5zUmVzcG9uc2USDAoEdHhpZBgBIAEoCSITChFMaXN0Q2xhaW1zUmVxdWVzdCJcChJMaXN0Q2xhaW1zUmVzcG9uc2USRgoMdHJhbnNhY3Rpb25zGAEgAygLMjAuYml0Y29pbi5iaXRjb2luZC52MWFscGhhLkdldFRyYW5zYWN0aW9uUmVzcG9uc2UiEgoQR2V0U3RhdHVzUmVxdWVzdCJIChFHZXRTdGF0dXNSZXNwb25zZRIRCglhdmFpbGFibGUYASABKAESDwoHcGVuZGluZxgCIAEoARIPCgdoZWFsdGh5GAMgASgIMuoBCg1GYXVjZXRTZXJ2aWNlEk4KDURpc3BlbnNlQ29pbnMSHC5odWIudjEuRGlzcGVuc2VDb2luc1JlcXVlc3QaHS5odWIudjEuRGlzcGVuc2VDb2luc1Jlc3BvbnNlIgASRQoKTGlzdENsYWltcxIZLmh1Yi52MS5MaXN0Q2xhaW1zUmVxdWVzdBoaLmh1Yi52MS5MaXN0Q2xhaW1zUmVzcG9uc2UiABJCCglHZXRTdGF0dXMSGC5odWIudjEuR2V0U3RhdHVzUmVxdWVzdBoZLmh1Yi52MS5HZXRTdGF0dXNSZXNwb25zZSIAYgZwcm90bzM", [file_bitcoin_bitcoind_v1alpha_bitcoin, file_buf_validate_validate]);
+  fileDesc("ChNodWIvdjEvZmF1Y2V0LnByb3RvEgZodWIudjEiSwoURGlzcGVuc2VDb2luc1JlcXVlc3QSGwoLZGVzdGluYXRpb24YASABKAlCBrpIA8gBARIWCgZhbW91bnQYAiABKAFCBrpIA8gBASIlChVEaXNwZW5zZUNvaW5zUmVzcG9uc2USDAoEdHhpZBgBIAEoCSITChFMaXN0Q2xhaW1zUmVxdWVzdCI5ChJMaXN0Q2xhaW1zUmVzcG9uc2USIwoMdHJhbnNhY3Rpb25zGAEgAygLMg0uaHViLnYxLkNsYWltImYKBUNsYWltEg4KBmFtb3VudBgBIAEoARIVCg1jb25maXJtYXRpb25zGAMgASgFEgwKBHR4aWQYCiABKAkSKAoEdGltZRgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiEgoQR2V0U3RhdHVzUmVxdWVzdCJIChFHZXRTdGF0dXNSZXNwb25zZRIRCglhdmFpbGFibGUYASABKAESDwoHcGVuZGluZxgCIAEoARIPCgdoZWFsdGh5GAMgASgIMuoBCg1GYXVjZXRTZXJ2aWNlEk4KDURpc3BlbnNlQ29pbnMSHC5odWIudjEuRGlzcGVuc2VDb2luc1JlcXVlc3QaHS5odWIudjEuRGlzcGVuc2VDb2luc1Jlc3BvbnNlIgASRQoKTGlzdENsYWltcxIZLmh1Yi52MS5MaXN0Q2xhaW1zUmVxdWVzdBoaLmh1Yi52MS5MaXN0Q2xhaW1zUmVzcG9uc2UiABJCCglHZXRTdGF0dXMSGC5odWIudjEuR2V0U3RhdHVzUmVxdWVzdBoZLmh1Yi52MS5HZXRTdGF0dXNSZXNwb25zZSIAYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_timestamp]);
 
 /**
  * Describes the message hub.v1.DispenseCoinsRequest.
@@ -41,18 +41,25 @@ export const ListClaimsResponseSchema = /*@__PURE__*/
   messageDesc(file_hub_v1_faucet, 3);
 
 /**
+ * Describes the message hub.v1.Claim.
+ * Use `create(ClaimSchema)` to create a new message.
+ */
+export const ClaimSchema = /*@__PURE__*/
+  messageDesc(file_hub_v1_faucet, 4);
+
+/**
  * Describes the message hub.v1.GetStatusRequest.
  * Use `create(GetStatusRequestSchema)` to create a new message.
  */
 export const GetStatusRequestSchema = /*@__PURE__*/
-  messageDesc(file_hub_v1_faucet, 4);
+  messageDesc(file_hub_v1_faucet, 5);
 
 /**
  * Describes the message hub.v1.GetStatusResponse.
  * Use `create(GetStatusResponseSchema)` to create a new message.
  */
 export const GetStatusResponseSchema = /*@__PURE__*/
-  messageDesc(file_hub_v1_faucet, 5);
+  messageDesc(file_hub_v1_faucet, 6);
 
 /**
  * @generated from service hub.v1.FaucetService

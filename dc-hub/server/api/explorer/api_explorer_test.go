@@ -8,9 +8,10 @@ import (
 	"testing"
 	"time"
 
-	connectv1 "connectrpc.com/connect"
-	btcpb "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha"
-	btcrpc "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha/bitcoindv1alphaconnect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
+	btcpb "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1"
+	btcrpc "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1/bitcoindv1connect"
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -99,58 +100,15 @@ func TestGetChainTipsBySlot(t *testing.T) {
 		"l1-tip":  {Hash: "l1-tip", Height: 100, Time: timestamppb.New(time.Unix(1_700_000_600, 0))},
 		"l1-prev": {Hash: "l1-prev", Height: 99, Time: timestamppb.New(time.Unix(1_700_000_000, 0))},
 	}
-	core := http.NewServeMux()
-	core.Handle(btcrpc.BitcoinServiceGetBlockchainInfoProcedure, connectv1.NewUnaryHandler(
-		btcrpc.BitcoinServiceGetBlockchainInfoProcedure,
-		func(context.Context, *connectv1.Request[btcpb.GetBlockchainInfoRequest]) (*connectv1.Response[btcpb.GetBlockchainInfoResponse], error) {
-			return connectv1.NewResponse(&btcpb.GetBlockchainInfoResponse{BestBlockHash: "l1-tip"}), nil
-		},
-	))
-	core.Handle(btcrpc.BitcoinServiceGetBlockProcedure, connectv1.NewUnaryHandler(
-		btcrpc.BitcoinServiceGetBlockProcedure,
-		func(_ context.Context, req *connectv1.Request[btcpb.GetBlockRequest]) (*connectv1.Response[btcpb.GetBlockResponse], error) {
-			return connectv1.NewResponse(blocks[req.Msg.Hash]), nil
-		},
-	))
-	coreServer := httptest.NewServer(core)
+	coreServer := httptest.NewServer(serve(func(server *connect.Server) {
+		btcrpc.RegisterBitcoinServiceHandler(server, fakeCore{blocks: blocks})
+	}))
 	t.Cleanup(coreServer.Close)
 
-	enforcer := http.NewServeMux()
-	enforcer.Handle(mainchainv1connect.ValidatorServiceGetSidechainsProcedure, connectv1.NewUnaryHandler(
-		mainchainv1connect.ValidatorServiceGetSidechainsProcedure,
-		func(context.Context, *connectv1.Request[validatorpb.GetSidechainsRequest]) (*connectv1.Response[validatorpb.GetSidechainsResponse], error) {
-			return connectv1.NewResponse(&validatorpb.GetSidechainsResponse{
-				Sidechains: []*validatorpb.GetSidechainsResponse_SidechainInfo{
-					{SidechainNumber: wrapperspb.UInt32(slotThunder)},
-					{SidechainNumber: wrapperspb.UInt32(slotZside)},
-				},
-			}), nil
-		},
-	))
-	enforcer.Handle(mainchainv1connect.ValidatorServiceGetChainInfoProcedure, connectv1.NewUnaryHandler(
-		mainchainv1connect.ValidatorServiceGetChainInfoProcedure,
-		func(context.Context, *connectv1.Request[validatorpb.GetChainInfoRequest]) (*connectv1.Response[validatorpb.GetChainInfoResponse], error) {
-			return connectv1.NewResponse(&validatorpb.GetChainInfoResponse{
-				Bip300Constants: &validatorpb.GetChainInfoResponse_Bip300Constants{
-					UnusedSidechainSlotActivationThreshold: 1008,
-					UnusedSidechainSlotProposalMaxAge:      2016,
-				},
-			}), nil
-		},
-	))
-	enforcer.Handle(mainchainv1connect.ValidatorServiceGetSidechainProposalsProcedure, connectv1.NewUnaryHandler(
-		mainchainv1connect.ValidatorServiceGetSidechainProposalsProcedure,
-		func(context.Context, *connectv1.Request[validatorpb.GetSidechainProposalsRequest]) (*connectv1.Response[validatorpb.GetSidechainProposalsResponse], error) {
-			return connectv1.NewResponse(&validatorpb.GetSidechainProposalsResponse{
-				SidechainProposals: []*validatorpb.GetSidechainProposalsResponse_SidechainProposal{{
-					SidechainNumber: wrapperspb.UInt32(slotBitassets),
-					VoteCount:       wrapperspb.UInt32(10),
-					ProposalAge:     wrapperspb.UInt32(16),
-				}},
-			}), nil
-		},
-	))
-	enforcerServer := httptest.NewUnstartedServer(enforcer)
+	// The enforcer is dialled over gRPC, which needs HTTP/2.
+	enforcerServer := httptest.NewUnstartedServer(serve(func(server *connect.Server) {
+		mainchainv1connect.RegisterValidatorServiceHandler(server, fakeEnforcer{})
+	}))
 	enforcerServer.Config.Protocols = new(http.Protocols)
 	enforcerServer.Config.Protocols.SetHTTP1(true)
 	enforcerServer.Config.Protocols.SetUnencryptedHTTP2(true)
@@ -177,7 +135,7 @@ func TestGetChainTipsBySlot(t *testing.T) {
 		return dial.EnforcerValidator(ctx, enforcerServer.URL)
 	})
 	unserved := jsonrpc.NewClient("http://127.0.0.1:1", "", "")
-	s := New(btcrpc.NewBitcoinServiceClient(coreServer.Client(), coreServer.URL), &RpcClients{
+	s := New(btcrpc.NewBitcoinServiceClient(connect.NewClient(connecthttp.NewTransport(coreServer.Client(), coreServer.URL))), &RpcClients{
 		Thunder: jsonrpc.NewClient(thunder.URL, "", ""), BitAssets: unserved, BitNames: unserved,
 		CoinShift: unserved, Photon: unserved, Truthcoin: unserved,
 	}, validator, 0)
@@ -212,4 +170,57 @@ func TestGetChainTipsBySlot(t *testing.T) {
 		"an active slot with no node configured is not dialled")
 	assert.Equal(t, "zSide", bySlot[slotZside].Name)
 	assert.Empty(t, res.Mainchain.MainchainBlockHash, "L1 has no mainchain block of its own")
+}
+
+func serve(register func(*connect.Server)) http.Handler {
+	server := connect.NewServer()
+	register(server)
+	mux := http.NewServeMux()
+	connecthttp.Mount(mux, server)
+	return mux
+}
+
+type fakeCore struct {
+	btcrpc.UnimplementedBitcoinServiceHandler
+	blocks map[string]*btcpb.GetBlockResponse
+}
+
+func (fakeCore) GetBlockchainInfo(context.Context, *btcpb.GetBlockchainInfoRequest) (*btcpb.GetBlockchainInfoResponse, error) {
+	return &btcpb.GetBlockchainInfoResponse{BestBlockHash: "l1-tip"}, nil
+}
+
+func (f fakeCore) GetBlock(_ context.Context, req *btcpb.GetBlockRequest) (*btcpb.GetBlockResponse, error) {
+	return f.blocks[req.Hash], nil
+}
+
+type fakeEnforcer struct {
+	mainchainv1connect.UnimplementedValidatorServiceHandler
+}
+
+func (fakeEnforcer) GetSidechains(context.Context, *validatorpb.GetSidechainsRequest) (*validatorpb.GetSidechainsResponse, error) {
+	return &validatorpb.GetSidechainsResponse{
+		Sidechains: []*validatorpb.GetSidechainsResponse_SidechainInfo{
+			{SidechainNumber: wrapperspb.UInt32(slotThunder)},
+			{SidechainNumber: wrapperspb.UInt32(slotZside)},
+		},
+	}, nil
+}
+
+func (fakeEnforcer) GetChainInfo(context.Context, *validatorpb.GetChainInfoRequest) (*validatorpb.GetChainInfoResponse, error) {
+	return &validatorpb.GetChainInfoResponse{
+		Bip300Constants: &validatorpb.GetChainInfoResponse_Bip300Constants{
+			UnusedSidechainSlotActivationThreshold: 1008,
+			UnusedSidechainSlotProposalMaxAge:      2016,
+		},
+	}, nil
+}
+
+func (fakeEnforcer) GetSidechainProposals(context.Context, *validatorpb.GetSidechainProposalsRequest) (*validatorpb.GetSidechainProposalsResponse, error) {
+	return &validatorpb.GetSidechainProposalsResponse{
+		SidechainProposals: []*validatorpb.GetSidechainProposalsResponse_SidechainProposal{{
+			SidechainNumber: wrapperspb.UInt32(slotBitassets),
+			VoteCount:       wrapperspb.UInt32(10),
+			ProposalAge:     wrapperspb.UInt32(16),
+		}},
+	}, nil
 }

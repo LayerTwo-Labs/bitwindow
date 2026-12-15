@@ -8,12 +8,11 @@ import (
 	"sync"
 	"time"
 
-	connectv1 "connectrpc.com/connect"
 	"connectrpc.com/connect/v2"
 	pb "github.com/LayerTwo-Labs/sidesail/dc-hub/server/gen/hub/v1"
 	rpc "github.com/LayerTwo-Labs/sidesail/dc-hub/server/gen/hub/v1/hubv1connect"
-	btcpb "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha"
-	"github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1alpha/bitcoindv1alphaconnect"
+	btcpb "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1"
+	btcrpc "github.com/barebitcoin/btc-buf/gen/bitcoin/bitcoind/v1/bitcoindv1connect"
 	"github.com/btcsuite/btcd/btcutil"
 	"github.com/samber/lo"
 )
@@ -22,7 +21,7 @@ var _ rpc.FaucetServiceHandler = new(Server)
 
 // New creates a new Client
 func New(
-	bitcoind bitcoindv1alphaconnect.BitcoinServiceClient,
+	bitcoind btcrpc.BitcoinServiceClient,
 ) *Server {
 	s := &Server{
 		bitcoind:       bitcoind,
@@ -33,7 +32,7 @@ func New(
 }
 
 type Server struct {
-	bitcoind       bitcoindv1alphaconnect.BitcoinServiceClient
+	bitcoind       btcrpc.BitcoinServiceClient
 	mu             sync.Mutex
 	dispensed      map[string]btcutil.Amount
 	totalDispensed btcutil.Amount
@@ -78,12 +77,10 @@ func (s *Server) DispenseCoins(ctx context.Context, c *pb.DispenseCoinsRequest) 
 
 	s.recordDispensation(c.Destination, amount)
 
-	txid, err := s.bitcoind.SendToAddress(ctx, &connectv1.Request[btcpb.SendToAddressRequest]{
-		Msg: &btcpb.SendToAddressRequest{
-			Address: c.Destination,
-			Amount:  amount.ToBTC(),
-			Comment: "faucet-dispensation",
-		},
+	txid, err := s.bitcoind.SendToAddress(ctx, &btcpb.SendToAddressRequest{
+		Address: c.Destination,
+		Amount:  amount.ToBTC(),
+		Comment: "faucet-dispensation",
 	})
 	if err != nil {
 		s.undoDispensation(c.Destination, amount)
@@ -102,10 +99,10 @@ func (s *Server) DispenseCoins(ctx context.Context, c *pb.DispenseCoinsRequest) 
 		return nil, connect.Errorf(connect.CodeInternal, "dispense coins: %s", err).WithCause(err)
 	}
 
-	fmt.Printf("sent %.8f to %s in %s\n", amount.ToBTC(), c.Destination, txid.Msg.Txid)
+	fmt.Printf("sent %.8f to %s in %s\n", amount.ToBTC(), c.Destination, txid.Txid)
 
 	return &pb.DispenseCoinsResponse{
-		Txid: txid.Msg.Txid,
+		Txid: txid.Txid,
 	}, nil
 }
 
@@ -169,31 +166,32 @@ func (s *Server) validateDispenseArgs(req *pb.DispenseCoinsRequest) (btcutil.Amo
 
 // ListClaims implements faucetv1connect.FaucetServiceHandler.
 func (s *Server) ListClaims(ctx context.Context, req *pb.ListClaimsRequest) (*pb.ListClaimsResponse, error) {
-	txs, err := s.bitcoind.ListTransactions(ctx, &connectv1.Request[btcpb.ListTransactionsRequest]{
-		Msg: &btcpb.ListTransactionsRequest{
-			Count: 1000,
-		},
+	txs, err := s.bitcoind.ListTransactions(ctx, &btcpb.ListTransactionsRequest{
+		Count: 1000,
 	})
 	if err != nil {
 		return nil, connect.Errorf(connect.CodeInternal, "list transactions: %s", err).WithCause(err)
 	}
 
-	transactions := lo.Filter(txs.Msg.Transactions, func(tx *btcpb.GetTransactionResponse, index int) bool {
+	transactions := lo.Filter(txs.Transactions, func(tx *btcpb.GetTransactionResponse, index int) bool {
 		// we only want to show withdrawals going from our wallet
 		return tx.Amount < 0 &&
 			// and avoid txs with negative confirmations
 			tx.Confirmations >= 0
 	})
 
-	transactions = lo.Map(transactions, func(tx *btcpb.GetTransactionResponse, index int) *btcpb.GetTransactionResponse {
-		// for the user, the amounts makes most sense when positive
-		tx.Amount = math.Abs(tx.Amount)
-		tx.Fee = math.Abs(tx.Fee)
-		return tx
+	claims := lo.Map(transactions, func(tx *btcpb.GetTransactionResponse, index int) *pb.Claim {
+		return &pb.Claim{
+			// for the user, the amounts makes most sense when positive
+			Amount:        math.Abs(tx.Amount),
+			Confirmations: tx.Confirmations,
+			Txid:          tx.Txid,
+			Time:          tx.Time,
+		}
 	})
 
 	return &pb.ListClaimsResponse{
-		Transactions: transactions,
+		Transactions: claims,
 	}, nil
 }
 
@@ -203,12 +201,12 @@ func (s *Server) GetStatus(ctx context.Context, req *pb.GetStatusRequest) (*pb.G
 
 	const minHealthyBalance = 10
 
-	balances, err := s.bitcoind.GetBalances(ctx, &connectv1.Request[btcpb.GetBalancesRequest]{})
+	balances, err := s.bitcoind.GetBalances(ctx, &btcpb.GetBalancesRequest{})
 	if err != nil {
 		return nil, connect.Errorf(connect.CodeInternal, "get balances: %s", err).WithCause(err)
 	}
 
-	mine := balances.Msg.GetMine()
+	mine := balances.GetMine()
 	available := mine.GetTrusted()
 
 	return &pb.GetStatusResponse{

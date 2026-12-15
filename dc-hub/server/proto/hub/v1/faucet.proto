@@ -2,8 +2,8 @@ syntax = "proto3";
 
 package hub.v1;
 
-import "bitcoin/bitcoind/v1alpha/bitcoin.proto";
 import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
 
 service FaucetService {
   rpc DispenseCoins(DispenseCoinsRequest) returns (DispenseCoinsResponse) {}
@@ -23,7 +23,18 @@ message DispenseCoinsResponse {
 message ListClaimsRequest {}
 
 message ListClaimsResponse {
-  repeated bitcoin.bitcoind.v1alpha.GetTransactionResponse transactions = 1;
+  repeated Claim transactions = 1;
+}
+
+// Field numbers are those of btc-buf's GetTransactionResponse, which
+// ListClaims used to return, so clients built against that still decode this.
+message Claim {
+  // In BTC.
+  double amount = 1;
+  int32 confirmations = 3;
+  string txid = 10;
+  // When the faucet's wallet first saw the transaction.
+  google.protobuf.Timestamp time = 17;
 }
 
 message GetStatusRequest {}

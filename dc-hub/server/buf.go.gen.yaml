@@ -9,9 +9,6 @@ managed:
   override:
     - file_option: go_package_prefix
       value: github.com/LayerTwo-Labs/sidesail/dc-hub/server/gen
-    - file_option: go_package_prefix
-      module: buf.build/bitcoin/bitcoind
-      value: "github.com/barebitcoin/btc-buf/gen"
 
 plugins:
   # Base types for Go. Generates message and enum types.

@@ -4,7 +4,7 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
-import type { GetTransactionResponse, GetTransactionResponseJson } from "../../bitcoin/bitcoind/v1alpha/bitcoin_pb";
+import type { Timestamp, TimestampJson } from "@bufbuild/protobuf/wkt";
 
 /**
  * Describes the file hub/v1/faucet.proto.
@@ -96,9 +96,9 @@ export declare const ListClaimsRequestSchema: GenMessage<ListClaimsRequest, {jso
  */
 export declare type ListClaimsResponse = Message<"hub.v1.ListClaimsResponse"> & {
   /**
-   * @generated from field: repeated bitcoin.bitcoind.v1alpha.GetTransactionResponse transactions = 1;
+   * @generated from field: repeated hub.v1.Claim transactions = 1;
    */
-  transactions: GetTransactionResponse[];
+  transactions: Claim[];
 };
 
 /**
@@ -106,9 +106,9 @@ export declare type ListClaimsResponse = Message<"hub.v1.ListClaimsResponse"> & 
  */
 export declare type ListClaimsResponseJson = {
   /**
-   * @generated from field: repeated bitcoin.bitcoind.v1alpha.GetTransactionResponse transactions = 1;
+   * @generated from field: repeated hub.v1.Claim transactions = 1;
    */
-  transactions?: GetTransactionResponseJson[];
+  transactions?: ClaimJson[];
 };
 
 /**
@@ -116,6 +116,76 @@ export declare type ListClaimsResponseJson = {
  * Use `create(ListClaimsResponseSchema)` to create a new message.
  */
 export declare const ListClaimsResponseSchema: GenMessage<ListClaimsResponse, {jsonType: ListClaimsResponseJson}>;
+
+/**
+ * Field numbers are those of btc-buf's GetTransactionResponse, which
+ * ListClaims used to return, so clients built against that still decode this.
+ *
+ * @generated from message hub.v1.Claim
+ */
+export declare type Claim = Message<"hub.v1.Claim"> & {
+  /**
+   * In BTC.
+   *
+   * @generated from field: double amount = 1;
+   */
+  amount: number;
+
+  /**
+   * @generated from field: int32 confirmations = 3;
+   */
+  confirmations: number;
+
+  /**
+   * @generated from field: string txid = 10;
+   */
+  txid: string;
+
+  /**
+   * When the faucet's wallet first saw the transaction.
+   *
+   * @generated from field: google.protobuf.Timestamp time = 17;
+   */
+  time?: Timestamp;
+};
+
+/**
+ * Field numbers are those of btc-buf's GetTransactionResponse, which
+ * ListClaims used to return, so clients built against that still decode this.
+ *
+ * @generated from message hub.v1.Claim
+ */
+export declare type ClaimJson = {
+  /**
+   * In BTC.
+   *
+   * @generated from field: double amount = 1;
+   */
+  amount?: number | "NaN" | "Infinity" | "-Infinity";
+
+  /**
+   * @generated from field: int32 confirmations = 3;
+   */
+  confirmations?: number;
+
+  /**
+   * @generated from field: string txid = 10;
+   */
+  txid?: string;
+
+  /**
+   * When the faucet's wallet first saw the transaction.
+   *
+   * @generated from field: google.protobuf.Timestamp time = 17;
+   */
+  time?: TimestampJson;
+};
+
+/**
+ * Describes the message hub.v1.Claim.
+ * Use `create(ClaimSchema)` to create a new message.
+ */
+export declare const ClaimSchema: GenMessage<Claim, {jsonType: ClaimJson}>;
 
 /**
  * @generated from message hub.v1.GetStatusRequest

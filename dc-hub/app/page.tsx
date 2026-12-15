@@ -15,8 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import type { GetTransactionResponse } from "@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb";
-import { FaucetService } from "@/gen/hub/v1/faucet_pb";
+import { type Claim, FaucetService } from "@/gen/hub/v1/faucet_pb";
 import { timestampToDate } from "@/lib/api";
 import { clientTransport } from "@/lib/client-api";
 import { blockExplorerUrl, exampleAddress, faucetEnabled } from "@/lib/network";
@@ -35,7 +34,7 @@ export default function Home() {
   const [available, setAvailable] = useState<number | null>(null);
   const [healthy, setHealthy] = useState<boolean | null>(null);
 
-  const [claims, setClaims] = useState<GetTransactionResponse[]>([]);
+  const [claims, setClaims] = useState<Claim[]>([]);
   const [claimsLoading, setClaimsLoading] = useState(false);
   const [claimsError, setClaimsError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
