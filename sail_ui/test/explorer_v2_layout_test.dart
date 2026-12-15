@@ -392,6 +392,21 @@ void main() {
     await _capture(tester, 'withdrawals');
   });
 
+  testWidgets('a block amount stays on one line with its ticker', (tester) async {
+    await _pump(tester);
+
+    final amounts = find.descendant(of: find.byType(FittedBox), matching: find.byType(RichText));
+    expect(amounts, findsWidgets);
+    for (final amount in amounts.evaluate()) {
+      final paragraph = amount.renderObject! as RenderParagraph;
+      expect(
+        paragraph.size.height,
+        lessThan(paragraph.text.style!.fontSize! * 2),
+        reason: paragraph.text.toPlainText(),
+      );
+    }
+  });
+
   testWidgets('dark mode lays out with no errors', (tester) async {
     await _pump(tester, dark: true);
 

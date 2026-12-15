@@ -317,7 +317,11 @@ class _BlockCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 2),
-            SailText.primary20(amount, bold: true),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: SailText.primary20(amount, bold: true),
+            ),
             SailText.secondary12(transactions),
             if (deposited != null) SailText.primary12(deposited!, color: theme.colors.success),
             const Spacer(),

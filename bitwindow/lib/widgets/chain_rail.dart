@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:bitwindow/pages/sidechains/make_deposit_tab.dart';
 import 'package:bitwindow/pages/sidechains_page.dart';
@@ -243,7 +242,6 @@ class _RailBody extends StatelessWidget {
     final activeModules = hostedModules.where(active);
     final yours = activeModules.where(installed).toList();
     final available = activeModules.whereNot(installed).toList();
-    final comingSoon = hostedModules.whereNot(active).toList();
 
     Widget chainRow(SidechainModule module, {required bool muted}) {
       final binary = binaryOf(module);
@@ -337,30 +335,6 @@ class _RailBody extends StatelessWidget {
                         _RailTitle('Available Sidechains', open: open),
                         for (final module in available) chainRow(module, muted: true),
                       ],
-                      if (sidechains && comingSoon.isNotEmpty) ...[
-                        const _RailDivider(),
-                        _RailTitle('Coming Soon', open: open),
-                        for (final module in comingSoon)
-                          ChainRailRow(
-                            key: ValueKey(
-                              'chain_rail_${module.chain.registryKey}',
-                            ),
-                            icon: SailSVG.icon(
-                              chainRailIcon(module.chain.type),
-                              width: 18,
-                              height: 18,
-                              color: chainColor(module.chain.type),
-                            ),
-                            label: module.appName,
-                            detail: sidechainActivationText(
-                              module.chain.slot,
-                              activation.sidechainProposals,
-                            ),
-                            open: open,
-                            selected: false,
-                            muted: true,
-                          ),
-                      ],
                     ],
                   ),
                 ),
@@ -397,19 +371,6 @@ extension on _RailBody {
       onTap: onTap,
     );
   }
-}
-
-/// The activation state of a sidechain [slot] that is not active.
-String sidechainActivationText(int slot, List<SidechainProposal> proposals) {
-  final proposal = maxBy(
-    proposals.where((p) => p.slot == slot),
-    (p) => p.voteCount,
-  );
-  if (proposal == null) {
-    return 'Not proposed';
-  }
-  final left = max(proposal.activationThreshold - proposal.voteCount, 0);
-  return 'Activation: ${formatWithThousandSpacers(left)} ${left == 1 ? 'vote' : 'votes'} left';
 }
 
 /// The icon of [type] in the chain rail.

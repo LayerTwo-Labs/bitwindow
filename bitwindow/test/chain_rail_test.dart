@@ -523,52 +523,22 @@ void main() {
     expect(rowTop(tester, BitAssets()), greaterThan(available));
   });
 
-  testWidgets('signet lists an inactive chain under Coming Soon, below the other groups, with its votes', (
-    tester,
-  ) async {
+  testWidgets('signet leaves an inactive chain out of the rail', (tester) async {
     activation
       ..loaded = true
       ..activate(Thunder().slot)
-      ..activate(BitAssets().slot)
-      ..sidechainProposals = [
-        SidechainProposal(slot: BitNames().slot, voteCount: 812, activationThreshold: 2016),
-        SidechainProposal(slot: BitNames().slot, voteCount: 3, activationThreshold: 2016),
-      ];
+      ..activate(BitAssets().slot);
     await pumpRail(tester);
     await hover(tester);
 
     final yours = tester.getTopLeft(find.text('Your Sidechains')).dy;
     final available = tester.getTopLeft(find.text('Available Sidechains')).dy;
-    final comingSoon = tester.getTopLeft(find.text('Coming Soon')).dy;
-    expect(yours, lessThan(available));
-    expect(available, lessThan(comingSoon));
     expect(rowTop(tester, Thunder()), inInclusiveRange(yours, available));
-    expect(rowTop(tester, BitAssets()), inInclusiveRange(available, comingSoon));
+    expect(rowTop(tester, BitAssets()), greaterThan(available));
+    expect(find.text('Coming Soon'), findsNothing);
     for (final chain in [BitNames(), Truthcoin(), ZSide()]) {
-      expect(rowTop(tester, chain), greaterThan(comingSoon));
+      expect(find.byKey(ValueKey('chain_rail_${chain.registryKey}')), findsNothing);
     }
-    expect(find.text('Activation: 1 204 votes left'), findsOneWidget);
-    expect(find.text('Not proposed'), findsWidgets);
-    expect(find.byKey(ValueKey('chain_rail_run_${BitNames().registryKey}')), findsNothing);
-
-    await tester.tap(find.text('BitNames'));
-    await tester.pumpAndSettle();
-    expect(rail.chain, isNull);
-  });
-
-  test('a proposal at its threshold has no votes left', () {
-    expect(
-      sidechainActivationText(4, [SidechainProposal(slot: 4, voteCount: 2100, activationThreshold: 2016)]),
-      'Activation: 0 votes left',
-    );
-    expect(
-      sidechainActivationText(4, [SidechainProposal(slot: 4, voteCount: 2015, activationThreshold: 2016)]),
-      'Activation: 1 vote left',
-    );
-    expect(
-      sidechainActivationText(4, [SidechainProposal(slot: 5, voteCount: 1, activationThreshold: 2016)]),
-      'Not proposed',
-    );
   });
 
   test('a rail that goes out of use drops its chain, so L1 shows when it comes back', () async {
