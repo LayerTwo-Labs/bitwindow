@@ -67,7 +67,7 @@ void main() {
     );
     await tester.pumpSailPage(
       Center(
-        child: ReactionDialog(story: story, emoji: '👍'),
+        child: ReactionForm(story: story, emoji: '👍', onClose: () {}, onSent: () async {}),
       ),
     );
     await tester.pump();
@@ -95,17 +95,17 @@ void main() {
     expect(rpc.fakeMisc.reacted, isEmpty);
   });
 
-  testWidgets('the labels of the dialog show in full', (tester) async {
+  testWidgets('the labels of the form show in full', (tester) async {
     await loadBundledFonts();
     final story = CoinNews(headline: 'QA story', topic: 'a1a1a1a1', itemId: '0123456789abcdef01234567');
     await tester.pumpSailPage(
       Center(
-        child: ReactionDialog(story: story, emoji: '👍'),
+        child: ReactionForm(story: story, emoji: '👍', onClose: () {}, onSent: () async {}),
       ),
     );
     await tester.pump();
 
-    for (final label in ['Reaction:', 'Fee:']) {
+    for (final label in ['Fee']) {
       final paragraph = tester.renderObject<RenderParagraph>(
         find.descendant(of: find.text(label), matching: find.byType(RichText)),
       );

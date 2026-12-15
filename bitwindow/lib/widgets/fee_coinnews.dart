@@ -676,43 +676,46 @@ class _FeeStoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: theme.colors.divider)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: SailStyleValues.padding08,
-            vertical: SailStyleValues.padding10,
+    return MouseRegion(
+      cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: theme.colors.divider)),
           ),
-          child: SailRow(
-            spacing: SailStyleValues.padding12,
-            children: [
-              Expanded(
-                child: SailColumn(
-                  spacing: SailStyleValues.padding04,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SailText.primary13(_truncateHeadline(entry.headline), bold: true),
-                    SailText.secondary12(
-                      [
-                        storyTime(entry, (time) => formatDate(time, long: false)),
-                        ?topicLabel?.call(entry.topic),
-                      ].join(' · '),
-                    ),
-                  ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: SailStyleValues.padding08,
+              vertical: SailStyleValues.padding10,
+            ),
+            child: SailRow(
+              spacing: SailStyleValues.padding12,
+              children: [
+                Expanded(
+                  child: SailColumn(
+                    spacing: SailStyleValues.padding04,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SailText.primary13(_truncateHeadline(entry.headline), bold: true),
+                      SailText.secondary12(
+                        [
+                          storyTime(entry, (time) => formatDate(time, long: false)),
+                          ?topicLabel?.call(entry.topic),
+                        ].join(' · '),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              SailText.primary13(GetIt.I<FormatterProvider>().formatSats(entry.feeSats.toInt()), bold: true),
-              if (onTap case final open? when !SailStyleValues.phoneLayout(context))
-                SailRowMenuButton(
-                  filled: false,
-                  items: () => [SailMenuItem(onSelected: open, child: SailText.primary12('Show Details'))],
-                ),
-            ],
+                SailText.primary13(GetIt.I<FormatterProvider>().formatSats(entry.feeSats.toInt()), bold: true),
+                if (onTap case final open? when !SailStyleValues.phoneLayout(context))
+                  SailRowMenuButton(
+                    filled: false,
+                    items: () => [SailMenuItem(onSelected: open, child: SailText.primary12('Show Details'))],
+                  ),
+              ],
+            ),
           ),
         ),
       ),
