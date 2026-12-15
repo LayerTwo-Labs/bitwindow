@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sail_ui/sail_ui.dart';
 
@@ -352,12 +353,27 @@ class HomepageWidgetEntry {
   const HomepageWidgetEntry(this.info, this.size);
 }
 
-/// The ids of the widgets that another widget of [widgets] shows inside it, as [HomepageWidgetInfo.covers] gives them.
+/// Hides the homepage widgets of [ids] under it, for a page that shows them in another place.
+class HomepageHidden extends InheritedWidget {
+  final Set<String> ids;
+
+  const HomepageHidden({super.key, required this.ids, required super.child});
+
+  static Set<String> of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<HomepageHidden>()?.ids ?? const {};
+
+  @override
+  bool updateShouldNotify(HomepageHidden oldWidget) => !setEquals(ids, oldWidget.ids);
+}
+
+/// The ids of the widgets that another widget of [widgets] shows inside it, as [HomepageWidgetInfo.covers] gives them,
+/// and the ids of [HomepageHidden].
 Set<String> homepageCovered(
   BuildContext context,
   List<HomepageWidgetConfig> widgets,
   Map<String, HomepageWidgetInfo> catalog,
 ) => {
+  ...HomepageHidden.of(context),
   for (final config in widgets)
     if (catalog[config.widgetId] case final info?) ...?info.covers?.call(context, info.sizeOf(config)),
 };

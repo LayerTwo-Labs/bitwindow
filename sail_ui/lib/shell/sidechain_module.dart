@@ -99,6 +99,9 @@ abstract class SidechainModule {
   /// True puts the tables of the homepage at the left and the cards in a column at the right.
   bool get homepageCardsRight => false;
 
+  /// The homepage widgets that the parent chain header repeats, hidden under it.
+  Set<String> get headerCovers => const {'balance_card'};
+
   String get homeTabLabel => 'Overview';
 
   /// What the BMM tab shows above its controls about bidding on this chain,

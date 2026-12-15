@@ -39,6 +39,7 @@ Future<_Provider> _pump(
   List<String> ids, {
   Size size = const Size(1400, 1000),
   bool halvesRight = false,
+  Set<String> hidden = const {},
 }) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -49,7 +50,10 @@ Future<_Provider> _pump(
       home: SailTheme(
         data: SailThemeData.lightTheme(SailColorScheme.orange, true, SailFontValues.inter, SailThemeStyle.bitwindowV2),
         child: Scaffold(
-          body: HomepageView(provider: provider, sideColumns: true, halvesRight: halvesRight),
+          body: HomepageHidden(
+            ids: hidden,
+            child: HomepageView(provider: provider, sideColumns: true, halvesRight: halvesRight),
+          ),
         ),
       ),
     ),
@@ -161,6 +165,22 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('balance'), findsOneWidget);
     expect(find.byKey(const ValueKey('HomepageWidget-quote_bar')), findsNothing);
+  });
+
+  testWidgets('a hidden widget shows nowhere and the next card takes its place', (tester) async {
+    await _pump(tester, ['balance', 'receive', 'send', 'history'], halvesRight: true, hidden: {'balance'});
+
+    final history = tester.getRect(find.byKey(const ValueKey('HomepageWidget-history')));
+    final receive = tester.getRect(find.byKey(const ValueKey('HomepageWidget-receive')));
+
+    expect(find.text('balance'), findsNothing);
+    expect(receive.top, history.top);
+
+    SailStyleValues.phoneLayoutOverride = true;
+    addTearDown(() => SailStyleValues.phoneLayoutOverride = null);
+    await _pump(tester, ['balance', 'receive'], size: const Size(400, 800), hidden: {'balance'});
+    expect(find.text('balance'), findsNothing);
+    expect(find.text('receive'), findsOneWidget);
   });
 
   testWidgets('cards at the right on a short page keep the order in the scrolled rows', (tester) async {

@@ -763,6 +763,40 @@ void main() {
       expect(header, findsNothing);
     });
 
+    testWidgets('the header holds the balance, so Home hides its balance card; Classic and Parent Chain keep it', (
+      tester,
+    ) async {
+      Set<String> hidden() => tester.widget<HomepageHidden>(find.byType(HomepageHidden)).ids;
+
+      await pumpWindow(tester, style: SailThemeStyle.bitwindowV2);
+      expect(hidden(), {'balance_card'});
+
+      await tester.tap(find.text('Parent Chain'));
+      await tester.pumpAndSettle();
+      expect(hidden(), isEmpty);
+
+      await pumpWindow(tester, style: SailThemeStyle.classic);
+      expect(hidden(), isEmpty);
+    });
+
+    testWidgets('the header shows Pending only when the pending balance is not zero', (tester) async {
+      final balance = GetIt.I.get<BalanceProvider>();
+      final thunder = GetIt.I.get<ThunderRPC>();
+      balance.setBalance(thunder, 1, 0);
+      await pumpWindow(tester, style: SailThemeStyle.bitwindowV2);
+
+      final header = find.byKey(const ValueKey('parent_chain_header'));
+      expect(find.descendant(of: header, matching: find.text('Pending')), findsNothing);
+
+      balance.setBalance(thunder, 1, 0.5);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: header, matching: find.text('Pending')), findsOneWidget);
+
+      balance.setBalance(thunder, 1.5, 0);
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: header, matching: find.text('Pending')), findsNothing);
+    });
+
     testWidgets('the header shows a dash for deposits before the slot list loads', (tester) async {
       await pumpWindow(tester, style: SailThemeStyle.bitwindowV2);
 

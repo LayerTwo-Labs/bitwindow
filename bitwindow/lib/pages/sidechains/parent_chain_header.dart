@@ -37,6 +37,9 @@ class ParentChainHeader extends StatelessWidget {
   final Sidechain chain;
   final String balance;
 
+  /// The pending balance, or null to hide it.
+  final String? pending;
+
   /// The deposits figure, already worded.
   final String deposits;
   final Future<void> Function() onWithdraw;
@@ -45,6 +48,7 @@ class ParentChainHeader extends StatelessWidget {
     super.key,
     required this.chain,
     required this.balance,
+    this.pending,
     required this.deposits,
     required this.onWithdraw,
   });
@@ -98,6 +102,7 @@ class ParentChainHeader extends StatelessWidget {
                 spacing: SailStyleValues.padding32,
                 runSpacing: SailStyleValues.padding16,
                 children: [
+                  if (pending case final pending?) _Figure(label: 'Pending', value: pending),
                   _Figure(label: 'Deposits on the way', value: deposits),
                   _Figure(
                     label: 'Your withdrawals',
