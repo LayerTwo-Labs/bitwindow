@@ -205,7 +205,7 @@ class DrivechainEventIcon extends StatelessWidget {
 String drivechainEventId(DrivechainEvent e) =>
     '${e.kind.value}:${e.slot}:${e.blockHeight}:${e.m6id}:${e.txid}:${e.bmmCommitment}';
 
-String _time(DrivechainEvent e) => e.blockTime == 0 ? '—' : compactTime(Timestamp(seconds: e.blockTime));
+String _time(DrivechainEvent e) => e.blockTime == 0 ? '—' : formatTime(Timestamp(seconds: e.blockTime).toDateTime());
 
 /// The Drivechain Activity data, read on each new mainchain tip. The server reads the chain once per tip, and
 /// the BMM fees a few blocks per read, so the data is also read every 30 seconds.
@@ -607,7 +607,7 @@ class DrivechainEventPanel extends StatelessWidget {
               if (e.blockTime != 0)
                 SailDetailLine(
                   label: 'Date',
-                  value: walletDetailDate(
+                  value: formatTime(
                     DateTime.fromMillisecondsSinceEpoch(
                       e.blockTime.toInt() * 1000,
                     ),

@@ -13,7 +13,6 @@ import 'package:bitwindow/widgets/news_send.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:intl/intl.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 /// The emoji that a reaction can carry.
@@ -31,8 +30,6 @@ TextStyle _text(BuildContext context, {double size = 13, bool bold = false, Colo
     decorationColor: ink,
   );
 }
-
-String _time(DateTime time) => DateFormat('yyyy-MM-dd HH:mm').format(time.toLocal());
 
 /// The ids of the stories that the user opened.
 class ReadStoriesSetting extends SettingValue<List<String>> {
@@ -352,7 +349,7 @@ class _FeedRow extends StatelessWidget {
                   ],
                 ),
               ),
-              SailText.secondary12(storyMeta(story, topicName: null, date: storyTime(story, _time))),
+              SailText.secondary12(storyMeta(story, topicName: null, date: storyTime(story, formatTime))),
             ],
           ),
         ),
@@ -708,7 +705,7 @@ class _CoinNewsStoryPageState extends State<CoinNewsStoryPage> {
           TextSpan(
             text:
                 '${formatSatoshis(story.feeSats.toInt())} · '
-                '${storyMeta(story, topicName: widget.topicName, date: storyTime(story, _time))}',
+                '${storyMeta(story, topicName: widget.topicName, date: storyTime(story, formatTime))}',
           ),
           if (story.txid.length > 8) ...[
             const TextSpan(text: ' · txid '),
@@ -869,7 +866,7 @@ class _ModernCommentRow extends StatelessWidget {
                         text: formatSatoshis(comment.feeSats.toInt()),
                         style: _text(context, size: 12, bold: true),
                       ),
-                      TextSpan(text: ' · ${comment.pending ? 'Pending' : _time(comment.createTime.toDateTime())}'),
+                      TextSpan(text: ' · ${comment.pending ? 'Pending' : formatTime(comment.createTime.toDateTime())}'),
                     ],
                   ),
                 ),
@@ -916,7 +913,7 @@ class _CommentRow extends StatelessWidget {
                 Row(
                   spacing: 6,
                   children: [
-                    SailText.secondary12(comment.pending ? 'Pending' : _time(comment.createTime.toDateTime())),
+                    SailText.secondary12(comment.pending ? 'Pending' : formatTime(comment.createTime.toDateTime())),
                     ..._commentActions(onReply, onReact, size: 12),
                   ],
                 ),

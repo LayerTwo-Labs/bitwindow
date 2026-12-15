@@ -777,8 +777,8 @@ class _ReceiveAddressesTableState extends State<ReceiveAddressesTable> {
                   secondaryValue: entry.isChange ? 'Change' : 'Receive',
                 ),
                 SailTableCell(
-                  value: used == null ? 'Never' : walletRowDate(used),
-                  secondaryValue: used == null ? null : walletRowTime(used),
+                  value: used == null ? 'Never' : formatDay(used),
+                  secondaryValue: used == null ? null : formatClock(used),
                 ),
                 SailTableCell(
                   value: walletAmountText(entry.currentBalanceSat.toInt()),
@@ -832,7 +832,7 @@ class _ReceiveAddressesTableState extends State<ReceiveAddressesTable> {
                       SailTableCell(
                         value: utxo.lastUsedAt.seconds == 0
                             ? 'Never'
-                            : formatDate(utxo.lastUsedAt.toDateTime().toLocal()),
+                            : formatTime(utxo.lastUsedAt.toDateTime().toLocal()),
                       ),
                       SailTableCell(value: displayAddress(utxo.address), copyValue: displayAddress(utxo.address)),
                       SailTableCell(

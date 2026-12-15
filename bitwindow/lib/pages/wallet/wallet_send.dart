@@ -2525,9 +2525,7 @@ class _UTXOSelectorState extends State<UTXOSelector> {
 
   String formatUnspentOutput(UnspentOutput u, {bool long = true}) {
     final amount = formatBitcoinWithUnit(satoshiToBTC(u.valueSats.toInt()), widget.unit);
-    final receivedSuffix = long && u.hasReceivedAt()
-        ? ' received ${formatDate(u.receivedAt.toDateTime(), long: false)}'
-        : '';
+    final receivedSuffix = long && u.hasReceivedAt() ? ' received ${formatTime(u.receivedAt.toDateTime())}' : '';
     return '${u.output.substring(0, 6)}..:${u.output.split(':').last} ($amount)$receivedSuffix';
   }
 

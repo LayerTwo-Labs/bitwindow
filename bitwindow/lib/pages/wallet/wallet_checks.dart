@@ -7,7 +7,6 @@ import 'package:bitwindow/utils/explorer_url.dart';
 import 'package:bitwindow/widgets/v2_details.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:intl/intl.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
@@ -25,7 +24,7 @@ String formatChequeDate(Timestamp? timestamp) {
   if (dt.millisecondsSinceEpoch == 0) {
     return '-';
   }
-  return DateFormat('MMM d, yyyy HH:mm').format(dt);
+  return formatTime(dt);
 }
 
 class ChecksTabViewModel extends BaseViewModel {

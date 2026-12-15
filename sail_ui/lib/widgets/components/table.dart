@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart' as intl;
 import 'package:sail_ui/sail_ui.dart';
 
 const double defaultMinColumnWidth = 60;
@@ -1439,43 +1438,6 @@ class SailTableHeaderCell extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Formats a [date] according to the user's locale and time format preference.
-String formatDate(DateTime date, {bool long = true}) {
-  // Try to infer 24-hour format from locale
-  final use24Hour = _is24HourLocale(intl.Intl.getCurrentLocale());
-
-  // Choose format string based on 24-hour preference
-  var dateFormat = use24Hour ? 'yyyy MMM dd HH:mm' : 'yyyy MMM dd hh:mm a';
-  if (!long) {
-    // For short format, include year only if date is from a different year
-    final now = DateTime.now();
-    if (date.year != now.year) {
-      dateFormat = use24Hour ? "MMM dd ''yy HH:mm" : "MMM dd ''yy hh:mm a";
-    } else {
-      dateFormat = use24Hour ? 'MMM dd HH:mm' : 'MMM dd hh:mm a';
-    }
-  }
-
-  return cachedDateFormat(dateFormat, intl.Intl.getCurrentLocale()).format(date.toLocal());
-}
-
-final _dateFormats = <(String, String), intl.DateFormat>{};
-
-/// One [intl.DateFormat] per pattern and locale, built on first use.
-intl.DateFormat cachedDateFormat(String pattern, String locale) =>
-    _dateFormats.putIfAbsent((pattern, locale), () => intl.DateFormat(pattern, locale));
-
-/// Heuristic: Returns true if the locale is likely to use 24-hour time.
-/// This is not perfect, but covers common cases.
-bool _is24HourLocale(String locale) {
-  // Locales that typically use 12-hour time
-  const twelveHourLocales = [
-    'en_US', 'en_PH', 'en_CA', 'en_AU', 'en_NZ', 'en_IE', 'en_IN',
-    // Add more as needed
-  ];
-  return !twelveHourLocales.contains(locale);
 }
 
 const _inlineGap = 4.0;

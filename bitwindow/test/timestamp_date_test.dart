@@ -2,7 +2,6 @@ import 'package:bitwindow/pages/wallet/wallet_timestamps.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 
@@ -33,7 +32,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text(DateFormat('MMM d, yyyy HH:mm').format(blockTime.toLocal())), findsOneWidget);
+      expect(find.text(formatTime(blockTime)), findsOneWidget);
     });
 
     testWidgets('shows a dash before the timestamp confirms', (tester) async {

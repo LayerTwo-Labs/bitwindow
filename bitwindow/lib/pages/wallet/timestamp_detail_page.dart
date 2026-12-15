@@ -112,7 +112,7 @@ class TimestampDetailPage extends StatelessWidget {
                 ),
                 InfoRow(
                   label: 'Timestamped',
-                  value: formatConfirmedAt(ts, 'MMM d, yyyy HH:mm:ss'),
+                  value: formatConfirmedAt(ts),
                 ),
                 StatusRow(status: ts.status),
                 if (ts.status == 'confirming' || ts.status == 'confirmed')
@@ -185,7 +185,7 @@ class _PhoneTimestampDetails extends StatelessWidget {
                     value: ts.fileHash,
                     action: _CopyIcon(onCopy: () => model.copyHash(context)),
                   ),
-                  SailValueRow(label: 'Timestamped', value: formatConfirmedAt(ts, 'MMM d, yyyy HH:mm:ss')),
+                  SailValueRow(label: 'Timestamped', value: formatConfirmedAt(ts)),
                   SailValueRow(label: 'Status', value: ts.status.toUpperCase()),
                   if (ts.status == 'confirming' || ts.status == 'confirmed')
                     SailValueRow(label: 'Confirmations', value: ts.confirmations.toString()),
@@ -394,7 +394,7 @@ class _TimestampPanelBody extends StatelessWidget {
             SailStackedDetail(
               monospace: false,
               label: 'Timestamped',
-              value: formatConfirmedAt(ts, 'MMM d, yyyy HH:mm:ss'),
+              value: formatConfirmedAt(ts),
             ),
             if (ts.status == 'confirming' || ts.status == 'confirmed')
               SailStackedDetail(monospace: false, label: 'Confirmations', value: ts.confirmations.toString()),

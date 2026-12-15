@@ -14,7 +14,7 @@ void main() {
   tearDown(() => SailStyleValues.phoneLayoutOverride = null);
 
   final time = DateTime.utc(2026, 11, 1, 9, 42, 13);
-  final timeText = compactTime(Timestamp.fromDateTime(time));
+  final timeText = formatTime(time);
 
   RecentTransaction tx({int fee = 141, int? height = 1022811}) => RecentTransaction(
     txid: 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6${fee.toRadixString(16).padLeft(4, '0')}',
@@ -106,7 +106,7 @@ void main() {
     SailStyleValues.phoneLayoutOverride = true;
     await pumpGraffiti(tester, 390);
 
-    const shortTime = '2026-05-22 08:08';
+    final shortTime = formatTime(graffitiTime);
     expect(cellWidth(tester, shortTime), closeTo(140, 1));
     expect(cellWidth(tester, '1022745'), closeTo(76, 1));
     expect(find.text('TXID'), findsNothing);
@@ -121,6 +121,6 @@ void main() {
     await pumpGraffiti(tester, 1200);
 
     expect(find.text('TXID'), findsOneWidget);
-    expect(find.text(graffitiTime.format()), findsOneWidget);
+    expect(find.text(formatTime(graffitiTime)), findsOneWidget);
   });
 }

@@ -552,7 +552,7 @@ class _DraftPanelState extends State<DraftPanel> {
   String? _receivedDate(String outpoint) {
     for (final utxo in _transactions.utxos) {
       if (utxo.output == outpoint && utxo.hasReceivedAt()) {
-        return formatDate(utxo.receivedAt.toDateTime(), long: false);
+        return formatTime(utxo.receivedAt.toDateTime());
       }
     }
     return null;
@@ -730,7 +730,7 @@ class _DraftPanelState extends State<DraftPanel> {
     if (elapsed.inHours < 1) {
       return '${compactDuration(elapsed)} ago';
     }
-    return formatDate(at, long: false);
+    return formatTime(at);
   }
 }
 

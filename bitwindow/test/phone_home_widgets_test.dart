@@ -62,7 +62,7 @@ void main() {
 
       expect(find.byType(SailTable), findsNothing);
       final headline = tester.getRect(find.text(news.first.headline));
-      final timeText = tester.getRect(find.text(formatDate(time, long: false)).first);
+      final timeText = tester.getRect(find.text(formatTime(time)).first);
       final fee = tester.getRect(find.text(formatBitcoin(0.00000412)));
       expect(timeText.top, greaterThanOrEqualTo(headline.bottom));
       expect(timeText.left, headline.left);
@@ -236,7 +236,7 @@ void main() {
       await pump(tester, 390);
 
       expect(find.text('Topic'), findsNothing);
-      const shortDate = 'Oct 31';
+      final shortDate = formatDay(time);
       expect(cellWidth(tester, shortDate), closeTo(72, 1));
       expect(cellWidth(tester, '1m'), closeTo(89, 1));
       expect(cellWidth(tester, news.first.headline), closeTo(390 - 72 - 88, 2));
@@ -249,7 +249,7 @@ void main() {
       await pump(tester, 1200);
 
       expect(find.text('Topic'), findsOneWidget);
-      expect(find.text(formatDate(time)), findsNWidgets(2));
+      expect(find.text(formatTime(time)), findsNWidgets(2));
     });
   });
 

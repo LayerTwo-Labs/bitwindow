@@ -469,7 +469,7 @@ class TransactionSidePanel extends StatelessWidget {
             title: 'Details',
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             children: [
-              SailDetailLine(label: 'Date', value: walletDetailDate(time), wrap: true, gap: 16),
+              SailDetailLine(label: 'Date', value: formatTime(time), wrap: true, gap: 16),
               if (addresses.isNotEmpty)
                 SailDetailLine(
                   label: net > 0 ? 'Address' : 'To',
@@ -647,7 +647,7 @@ String signedAmount(int net, String Function(int sats) format) => '${net > 0 ? '
 List<(String, String)> walletTransactionRows(WalletTransaction tx, FormatterProvider formatter) {
   final addresses = transactionAddresses(tx);
   return [
-    ('Date', formatDate(tx.confirmationTime.timestamp.toDateTime().toLocal())),
+    ('Date', formatTime(tx.confirmationTime.timestamp.toDateTime().toLocal())),
     ('Status', transactionStatusLine(tx)),
     ('Amount', signedAmount(walletNetSats(tx), formatter.formatSats)),
     if (addresses.isNotEmpty) (addresses.length == 1 ? 'Address' : 'Addresses', addresses.join('\n')),
@@ -893,8 +893,8 @@ class _TransactionTableState extends State<TransactionTable> {
                         ),
                       ),
                     SailTableCell(
-                      value: walletRowDate(time),
-                      secondaryValue: walletRowTime(time),
+                      value: formatDay(time),
+                      secondaryValue: formatClock(time),
                       padding: _cellPadding,
                       textColor: muted,
                     ),
@@ -979,8 +979,8 @@ class _TransactionTableState extends State<TransactionTable> {
                         final time = entry.confirmationTime.timestamp.toDateTime().toLocal();
                         return [
                           SailTableCell(
-                            value: walletRowDate(time),
-                            secondaryValue: walletRowTime(time),
+                            value: formatDay(time),
+                            secondaryValue: formatClock(time),
                             textColor: muted,
                             width: _phoneDateWidth,
                             padding: _phoneCellPadding,

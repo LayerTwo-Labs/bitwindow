@@ -2,6 +2,7 @@ import 'package:bitwindow/pages/wallet/wallet_checks.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+import 'package:sidechain_core/extensions/formatting.dart';
 
 void main() {
   group('formatChequeDate', () {
@@ -19,17 +20,8 @@ void main() {
     });
 
     test('formats a real Timestamp with seconds (Int64)', () {
-      // Regression: the previous implementation cast `seconds * 1000` (Int64)
-      // to int implicitly, which threw at runtime and fell into a catch that
-      // returned "-" — so even cheques with valid CreatedAt rendered as "-".
-      // 2026-01-15 12:34:56 UTC = 1768523696
       final ts = Timestamp(seconds: Int64(1768523696));
-      final formatted = formatChequeDate(ts);
-      expect(formatted, isNot('-'));
-      // Don't pin the exact string — locale time zone varies. Just assert
-      // the date part is right and it's not an exception fallback.
-      expect(formatted, contains('2026'));
-      expect(formatted, contains('Jan'));
+      expect(formatChequeDate(ts), formatTime(ts.toDateTime()));
     });
   });
 }

@@ -299,7 +299,7 @@ class _Table extends StatelessWidget {
             SailTableCell(value: tx.feeRate.toStringAsFixed(1), monospace: true),
             SailTableCell(value: formatter.formatSats(tx.feeSats.toInt()), monospace: true),
             SailTableCell(value: tx.vsize.toString(), monospace: true),
-            SailTableCell(value: formatDate(tx.firstSeen.toDateTime())),
+            SailTableCell(value: formatTime(tx.firstSeen.toDateTime())),
             SailTableCell(value: provider.waited(tx).toString(), monospace: true),
             SailTableCell(value: provider.eligible(tx).toString(), monospace: true),
             SailTableCell(

@@ -263,7 +263,7 @@ class _TransactionRow extends StatelessWidget {
     } else if (diff.inDays < 7) {
       return '${diff.inDays}d ago';
     } else {
-      return '${time.month}/${time.day}';
+      return formatDay(time);
     }
   }
 }

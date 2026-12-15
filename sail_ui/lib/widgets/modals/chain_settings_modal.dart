@@ -603,11 +603,17 @@ class _OverviewTab extends StatelessWidget {
             if (binary.repoUrl.isNotEmpty) _FieldRow(label: 'Repository', value: binary.repoUrl, copyable: true),
             _FieldRow(
               label: 'Latest release at',
-              value: binary.metadata.remoteTimestamp?.toLocal().toString() ?? 'N/A',
+              value: switch (binary.metadata.remoteTimestamp) {
+                final time? => formatTime(time),
+                null => 'N/A',
+              },
             ),
             _FieldRow(
               label: 'Installed at',
-              value: binary.metadata.downloadedTimestamp?.toLocal().toString() ?? 'N/A',
+              value: switch (binary.metadata.downloadedTimestamp) {
+                final time? => formatTime(time),
+                null => 'N/A',
+              },
             ),
             if (downloadFile != null) _FieldRow(label: 'Download file', value: downloadFile, copyable: true),
           ],

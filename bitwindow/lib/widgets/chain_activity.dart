@@ -159,7 +159,7 @@ class ChainActivityTable extends StatelessWidget {
                 ),
               };
               return [
-                if (showTime) SailTableCell(value: compactTime(entry.time), hugContent: true),
+                if (showTime) SailTableCell(value: formatTime(entry.time.toDateTime()), hugContent: true),
                 SailTableCell(
                   value: what,
                   hugContent: true,

@@ -87,8 +87,8 @@ class ActivityTable extends StatelessWidget {
             padding: _cellPadding,
           ),
           SailTableCell(
-            value: time == null ? '—' : activityRowDate(time, clock),
-            secondaryValue: time == null ? null : walletRowTime(time),
+            value: time == null ? '—' : formatDay(time, now: clock),
+            secondaryValue: time == null ? null : formatClock(time),
             padding: _cellPadding,
           ),
           SailTableCell(
@@ -184,7 +184,7 @@ List<MoveStep> moveSteps(ActivityItem item) {
     return [
       MoveStep(
         'Requested on ${item.accountName}',
-        time == null ? '' : walletDetailDate(time),
+        time == null ? '' : formatTime(time),
         item.confirmations > 0 ? MoveStepState.done : MoveStepState.current,
       ),
       if (bundle == null)
@@ -216,7 +216,7 @@ List<MoveStep> moveSteps(ActivityItem item) {
   return [
     MoveStep(
       'Sent from ${item.accountName}',
-      time == null ? '' : walletDetailDate(time),
+      time == null ? '' : formatTime(time),
       MoveStepState.done,
     ),
     MoveStep(
@@ -290,7 +290,7 @@ class ActivityReceiptPanel extends StatelessWidget {
                     ? shortAddress(item.address ?? '')
                     : chainPlaceName(item.toAccount, item.toAccountName),
               ),
-              if (item.time != null) SailDetailLine(label: 'Date', value: walletDetailDate(item.time!)),
+              if (item.time != null) SailDetailLine(label: 'Date', value: formatTime(item.time!)),
               if (item.feeSats > 0)
                 SailDetailLine(
                   label: item.kind == ActivityKind.withdrawal ? 'Sidechain fee' : 'Deposit fee',

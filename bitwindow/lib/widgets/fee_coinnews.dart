@@ -580,7 +580,7 @@ class FeeCoinNewsTable extends StatelessWidget {
             final entry = entries[row];
             return [
               SailTableCell(value: formatter.formatSats(entry.feeSats.toInt()), hugContent: true),
-              SailTableCell(value: storyTime(entry, (time) => formatDate(time, long: false)), hugContent: true),
+              SailTableCell(value: storyTime(entry, (time) => formatTime(time)), hugContent: true),
               if (topicLabel case final label?)
                 SailTableCell(
                   value: label(entry.topic),
@@ -701,7 +701,7 @@ class _FeeStoryRow extends StatelessWidget {
                       SailText.primary13(_truncateHeadline(entry.headline), bold: true),
                       SailText.secondary12(
                         [
-                          storyTime(entry, (time) => formatDate(time, long: false)),
+                          storyTime(entry, (time) => formatTime(time)),
                           ?topicLabel?.call(entry.topic),
                         ].join(' · '),
                       ),

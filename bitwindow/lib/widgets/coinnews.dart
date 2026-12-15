@@ -12,7 +12,6 @@ import 'package:bitwindow/widgets/pagination.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:intl/intl.dart' show Intl;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 
@@ -382,7 +381,7 @@ class _LargeStoryRowState extends State<_LargeStoryRow> {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final date = storyTime(widget.entry, (time) => time.toLocal().toIso8601String().substring(0, 10));
+    final date = storyTime(widget.entry, formatDay);
     final topicName = GetIt.I.get<NewsProvider>().topicLabelOf(widget.entry.topic);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -887,11 +886,7 @@ class _CoinNewsEntryState extends State<CoinNewsEntry> {
       return compactDuration(difference);
     }
 
-    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    if (date.year != now.year) {
-      return "${months[date.month - 1]} '${date.year.toString().substring(2)}";
-    }
-    return '${date.day} ${months[date.month - 1]}';
+    return formatDay(date);
   }
 
   @override
@@ -1041,17 +1036,12 @@ class CoinNewsTable extends StatelessWidget {
 
                 return [
                   if (condensed) ...[
-                    SailTableCell(value: storyTime(entry, formatDate)),
+                    SailTableCell(value: storyTime(entry, formatTime)),
                     SailTableCell(value: formatter.formatSats(entry.feeSats.toInt())),
                     SailTableCell(value: entry.headline),
                   ] else ...[
                     SailTableCell(
-                      value: phone
-                          ? storyTime(
-                              entry,
-                              (time) => cachedDateFormat('MMM d', Intl.getCurrentLocale()).format(time.toLocal()),
-                            )
-                          : storyTime(entry, formatDate),
+                      value: storyTime(entry, phone ? formatDay : formatTime),
                       width: phone ? _phoneDateWidth : null,
                     ),
                     SailTableCell(value: topicName ?? ''),

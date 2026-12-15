@@ -21,7 +21,6 @@ import 'package:bitwindow/widgets/news_topics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:intl/intl.dart' show Intl;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/rpcs/stream_supervisor.dart';
@@ -339,7 +338,7 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
       rowBuilder: (context, row, selected) {
         final entry = entries[row];
         return [
-          SailTableCell(value: compactTime(entry.time)),
+          SailTableCell(value: formatTime(entry.time.toDateTime())),
           SailTableCell(value: entry.feeSats.toString(), hugContent: phone),
           SailTableCell(value: shortHash(entry.txid), copyValue: entry.txid),
           SailTableCell(value: entry.virtualSize.toString()),
@@ -373,22 +372,6 @@ List<T> sortedInChainOrder<T>(List<T> rows, int Function(T a, T b) compare) {
 }
 
 const _blockColumns = ['time', 'height', 'hash', 'txs', 'pool'];
-
-/// A local time such as Today 16:56, Yesterday 16:56 or 10-Dec-26 16:56.
-String compactTime(Timestamp time, {DateTime? now}) {
-  final local = time.toDateTime().toLocal();
-  final at = now ?? DateTime.now();
-  final today = DateTime(at.year, at.month, at.day);
-  final day = DateTime(local.year, local.month, local.day);
-  final clock = cachedDateFormat('H:mm', Intl.getCurrentLocale()).format(local);
-  if (day == today) {
-    return 'Today $clock';
-  }
-  if (day == DateTime(at.year, at.month, at.day - 1)) {
-    return 'Yesterday $clock';
-  }
-  return cachedDateFormat('d-MMM-yy H:mm', Intl.getCurrentLocale()).format(local);
-}
 
 /// The first and last 8 characters of [hash].
 String shortHash(String hash) =>
@@ -452,7 +435,7 @@ class _LatestBlocksTableState extends State<LatestBlocksTable> {
       rowBuilder: (context, row, selected) {
         final entry = blocks[row];
         return [
-          SailTableCell(value: compactTime(entry.blockTime)),
+          SailTableCell(value: formatTime(entry.blockTime.toDateTime())),
           SailTableCell(value: entry.height.toString()),
           SailTableCell(value: shortHash(entry.hash), copyValue: entry.hash),
           SailTableCell(value: entry.txCount.toString()),
@@ -1835,7 +1818,7 @@ class _DatePickerField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final date = value;
-    final text = date == null ? label : cachedDateFormat('yyyy-MM-dd', Intl.getCurrentLocale()).format(date);
+    final text = date == null ? label : formatDay(date);
 
     return SailTappable(
       onTap: () async {
@@ -2077,12 +2060,7 @@ class GraffitiTable extends StatelessWidget {
               final entry = entries[row];
               return [
                 SailTableCell(
-                  value: phone
-                      ? cachedDateFormat(
-                          'yyyy-MM-dd HH:mm',
-                          Intl.getCurrentLocale(),
-                        ).format(entry.createTime.toDateTime().toLocal())
-                      : entry.createTime.toDateTime().toLocal().format(),
+                  value: formatTime(entry.createTime.toDateTime()),
                   width: phone ? _phoneTimeWidth : null,
                 ),
                 SailTableCell(

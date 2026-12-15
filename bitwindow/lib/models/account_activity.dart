@@ -436,14 +436,6 @@ List<ActivityLine> groupActivity(List<ActivityItem> items, DateTime now) {
   return out;
 }
 
-/// The date line of an activity row: Today, or the day and month.
-String activityRowDate(DateTime time, DateTime now) {
-  if (time.year == now.year && time.month == now.month && time.day == now.day) {
-    return 'Today';
-  }
-  return walletRowDate(time);
-}
-
 /// True when [item] matches [query] on its txid, address, note or title.
 bool activityMatches(ActivityItem item, String query) {
   final q = query.trim().toLowerCase();

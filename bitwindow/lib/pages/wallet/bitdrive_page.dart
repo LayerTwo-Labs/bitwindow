@@ -5,7 +5,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:intl/intl.dart';
 import 'package:logger/logger.dart';
 import 'package:path/path.dart' as p;
 import 'package:sidechain_core/utils/share_file.dart';
@@ -410,7 +409,7 @@ class _MyFilesTab extends StatelessWidget {
               rowBuilder: (context, row, selected) {
                 final file = model.downloadedFiles[row];
                 return [
-                  SailTableCell(value: DateFormat('MMM d, yyyy').format(bitDriveFileDate(file))),
+                  SailTableCell(value: formatDay(bitDriveFileDate(file))),
                   SailTableCell(value: file.filename),
                   SailTableCell(value: _formatFileSize(file.sizeBytes.toInt()), alignment: Alignment.centerRight),
                 ];
@@ -502,7 +501,7 @@ class _PhoneMyFiles extends StatelessWidget {
                             },
                             child: SailListRow(
                               title: file.filename,
-                              subtitle: DateFormat('MMM d, yyyy').format(bitDriveFileDate(file)),
+                              subtitle: formatDay(bitDriveFileDate(file)),
                               trailing: SailRow(
                                 spacing: SailStyleValues.padding12,
                                 children: [

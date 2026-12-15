@@ -147,7 +147,7 @@ class _FileLogsTabState extends State<_FileLogsTab> {
                   final timestamp = line.length > 20 ? DateTime.tryParse(line.substring(0, 20)) : null;
                   final logMsg = timestamp != null ? line.substring(20) : line;
                   return _LogRow(
-                    timestamp: timestamp == null ? null : formatDate(timestamp, long: false),
+                    timestamp: timestamp == null ? null : formatTime(timestamp),
                     message: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Text.rich(
@@ -554,7 +554,7 @@ class _ProcessLogsTabState extends State<_ProcessLogsTab> {
 
                   final textColor = log.isStderr ? theme.colors.error : theme.colors.text;
                   return _LogRow(
-                    timestamp: formatDate(log.timestamp, long: false),
+                    timestamp: formatTime(log.timestamp),
                     message: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

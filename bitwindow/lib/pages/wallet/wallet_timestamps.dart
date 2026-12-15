@@ -166,7 +166,7 @@ class TimestampsTable extends StatelessWidget {
         return [
           SailTableCell(value: timestamp.filename),
           SailTableCell(value: _truncateHash(timestamp.fileHash), copyValue: timestamp.fileHash),
-          SailTableCell(value: formatConfirmedAt(timestamp, 'MMM d, yyyy HH:mm')),
+          SailTableCell(value: formatConfirmedAt(timestamp)),
           SailTableCell(
             value: status,
             leadingWidth: StatusDotLabel.leadingWidth,

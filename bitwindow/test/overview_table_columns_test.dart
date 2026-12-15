@@ -54,7 +54,7 @@ void main() {
     );
 
     for (final (header, value) in [
-      ('Time', '10-Dec-26 16:56'),
+      ('Time', 'Dec 10 16:56'),
       ('Fee', '226'),
       ('TxID', '8c1f0a3e...a2b3c4d5'),
       ('Size', '141'),
@@ -70,7 +70,7 @@ void main() {
   testWidgets('latest blocks keep each value in its own column', (tester) async {
     await pump(tester, LatestBlocksTable(blocks: [block]));
 
-    expectOwnColumn(tester, 'Time', '10-Dec-26 16:56');
+    expectOwnColumn(tester, 'Time', 'Dec 10 16:56');
     expectOwnColumn(tester, 'Height', '1022814');
     expectOwnColumn(tester, 'Block Hash', '755d0de1...1502375c');
     expectOwnColumn(tester, 'Txs', '1');

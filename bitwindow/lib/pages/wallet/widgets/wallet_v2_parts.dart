@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
-import 'package:intl/intl.dart';
 import 'package:sail_ui/sail_ui.dart';
 
 /// The space between the cards of a v2 wallet tab.
@@ -18,16 +17,6 @@ String walletUnitText() => GetIt.I<FormatterProvider>().currentUnit.symbol;
 /// "1 204 confirmations", in the singular for one.
 String confirmationsText(int confirmations) =>
     '${formatWithThousandSpacers(confirmations)} confirmation${confirmations == 1 ? '' : 's'}';
-
-/// The date line of a table row: day and month, and the year when it is not this year.
-String walletRowDate(DateTime time) =>
-    DateFormat(time.year == DateTime.now().year ? 'd MMM' : 'd MMM yyyy').format(time);
-
-/// The time line of a table row.
-String walletRowTime(DateTime time) => DateFormat('HH:mm').format(time);
-
-/// The full date of a detail row.
-String walletDetailDate(DateTime time) => DateFormat('d MMM yyyy, HH:mm').format(time);
 
 /// The start and the end of a long id, such as "7c1e…9f03".
 String walletShortId(String id, {int keep = 4}) =>
@@ -247,9 +236,7 @@ class WalletDateRangeButton extends StatelessWidget {
     if (range == null) {
       return 'All time';
     }
-    final sameYear = range.start.year == range.end.year;
-    return '${DateFormat(sameYear ? 'd MMM' : 'd MMM yyyy').format(range.start)} – '
-        '${DateFormat('d MMM yyyy').format(range.end)}';
+    return '${formatDay(range.start)} – ${formatDay(range.end)}';
   }
 
   @override

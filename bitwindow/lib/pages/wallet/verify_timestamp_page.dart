@@ -111,7 +111,7 @@ class VerifyTimestampPage extends StatelessWidget {
                                   const SizedBox(width: SailStyleValues.padding08),
                                   Expanded(
                                     child: SailText.primary15(
-                                      '${model.verificationResult!.timestamp.filename} was timestamped at ${formatConfirmedAt(model.verificationResult!.timestamp, 'MMM d, yyyy HH:mm:ss')}',
+                                      '${model.verificationResult!.timestamp.filename} was timestamped at ${formatConfirmedAt(model.verificationResult!.timestamp)}',
                                     ),
                                   ),
                                 ],
@@ -219,7 +219,7 @@ class VerifyTimestampDialog extends StatelessWidget {
                   fill: SailDetailFill.canvas,
                   children: [
                     StatusDotLabel(
-                      label: '${found.filename} was timestamped at ${formatConfirmedAt(found, 'MMM d, yyyy HH:mm:ss')}',
+                      label: '${found.filename} was timestamped at ${formatConfirmedAt(found)}',
                       tone: SailStatusTone.success,
                     ),
                     if (found.hasBlockHeight())

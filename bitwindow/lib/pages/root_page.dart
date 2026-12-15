@@ -1426,7 +1426,7 @@ class _StatusBarState extends State<StatusBar> {
 
 extension on Block {
   String toPretty() {
-    return 'Block $height\nBlockTime=${blockTime.toDateTime().toLocal().format()}\nHash=$hash';
+    return 'Block $height\nBlockTime=${formatTime(blockTime.toDateTime())}\nHash=$hash';
   }
 }
 

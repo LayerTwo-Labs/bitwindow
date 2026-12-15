@@ -631,7 +631,7 @@ String confirmationsText(CoreTransaction tx) => tx.confirmations == 0 ? 'Unconfi
 
 /// A chain that records no time for a coin reads as zero; '-' stands in for the 1970 date it never had.
 String transactionDateText(CoreTransaction tx) =>
-    tx.blocktime == 0 ? '-' : DateTime.fromMillisecondsSinceEpoch(tx.blocktime * 1000).toLocal().toString();
+    tx.blocktime == 0 ? '-' : formatTime(DateTime.fromMillisecondsSinceEpoch(tx.blocktime * 1000));
 
 /// The 380 px panel of one sidechain transaction.
 class TransactionDetailsPanel extends StatelessWidget {
@@ -664,7 +664,7 @@ class TransactionDetailsPanel extends StatelessWidget {
           SailDetailGroup(
             children: [
               SailDetailLine(label: 'Amount', value: amount),
-              SailDetailLine(label: 'Date', value: tx.time.toLocal().format()),
+              SailDetailLine(label: 'Date', value: formatTime(tx.time)),
               SailDetailLine(label: 'Confirmations', value: tx.confirmations.toString()),
             ],
           ),

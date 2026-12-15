@@ -307,7 +307,7 @@ void main() {
 
     final formatter = GetIt.I<FormatterProvider>();
     expect(find.text('In this wallet'), findsOneWidget);
-    expect(rowValue(tester, 'Date'), formatDate(time));
+    expect(rowValue(tester, 'Date'), formatTime(time));
     expect(rowValue(tester, 'Status'), 'Confirmed');
     expect(rowValue(tester, 'Amount'), '-${formatter.formatSats(150000423)}');
     expect(rowValue(tester, 'Addresses'), 'bcrt1qsecond\nbcrt1qfirst');

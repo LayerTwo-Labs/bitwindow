@@ -393,7 +393,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
               onChanged: frozen ? null : (value) => _toggle(coin.output, value),
             ),
           ),
-          SailTableCell(value: coin.hasReceivedAt() ? formatDate(coin.receivedAt.toDateTime().toLocal()) : '—'),
+          SailTableCell(value: coin.hasReceivedAt() ? formatTime(coin.receivedAt.toDateTime().toLocal()) : '—'),
           if (phone)
             SailTableCell(value: _formatter.formatSats(coin.valueSats.toInt()), monospace: true)
           else

@@ -68,8 +68,8 @@ void main() {
   tearDown(() => GetIt.I.reset());
 
   test('storyTime gives Pending for a story in the mempool and the time for a story in a block', () {
-    expect(storyTime(pending, formatDate), 'Pending');
-    expect(storyTime(confirmed, formatDate), formatDate(mined));
+    expect(storyTime(pending, formatTime), 'Pending');
+    expect(storyTime(confirmed, formatTime), formatTime(mined));
   });
 
   testWidgets('the fee table shows Pending in place of the time of a story in the mempool', (tester) async {
@@ -83,6 +83,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Pending'), findsOneWidget);
-    expect(find.text(formatDate(seen, long: false)), findsNothing);
+    expect(find.text(formatTime(seen)), findsNothing);
   });
 }

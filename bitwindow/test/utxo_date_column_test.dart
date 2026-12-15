@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+import 'package:sidechain_core/extensions/formatting.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
 import 'test_utils.dart';
@@ -79,8 +80,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text(walletRowDate(_confirmedAt.toLocal())), findsOneWidget);
-    expect(find.text(walletRowTime(_confirmedAt.toLocal())), findsOneWidget);
+    expect(find.text(formatDay(_confirmedAt.toLocal())), findsOneWidget);
+    expect(find.text(formatClock(_confirmedAt.toLocal())), findsOneWidget);
     final dateColumn = tester.getRect(find.text('Date')).left;
     final pendingDates = find
         .text('Pending')

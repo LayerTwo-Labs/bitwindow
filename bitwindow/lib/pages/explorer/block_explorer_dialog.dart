@@ -98,8 +98,7 @@ class BlockExplorerDialog extends StatelessWidget {
         model.usePanel = false;
         return SailCard(
           title: '# Blocks: ${model.blockchainProvider.syncProvider.mainchainSyncInfo?.progressCurrent.toInt()}',
-          subtitle:
-              'Last block time: ${model.blockchainProvider.syncProvider.mainchainSyncInfo?.lastBlockAt?.toDateTime().toLocal().format()}',
+          subtitle: 'Last block time: ${_lastBlockTime(model.blockchainProvider.syncProvider.mainchainSyncInfo)}',
           bottomPadding: false,
           child: Column(
             children: [
@@ -996,7 +995,7 @@ class _BlockColumn extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SailText.primary13('${block.height}', monospace: true, color: context.sailTheme.colors.info),
-                    SailText.secondary13(block.blockTime.toDateTime().toLocal().format(), monospace: true),
+                    SailText.secondary13(formatTime(block.blockTime.toDateTime()), monospace: true),
                   ],
                 ),
               ),
@@ -1073,7 +1072,7 @@ class _DesktopExplorer extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               SailText.primary13('# Blocks: ${sync?.progressCurrent.toInt()}', bold: true),
-              SailText.secondary12('Last block time: ${sync?.lastBlockAt?.toDateTime().toLocal().format()}'),
+              SailText.secondary12('Last block time: ${_lastBlockTime(sync)}'),
             ],
           ),
           stats: [
@@ -1130,7 +1129,7 @@ class _DesktopExplorer extends StatelessWidget {
                   return [
                     SailTableCell(
                       value: '${block.height}',
-                      secondaryValue: block.blockTime.toDateTime().toLocal().format(),
+                      secondaryValue: formatTime(block.blockTime.toDateTime()),
                     ),
                     SailTableCell(value: middleEllipsis(block.hash, keep: 12), copyValue: block.hash),
                     SailTableCell(
@@ -1184,7 +1183,7 @@ class _BlockDetailsPanel extends StatelessWidget {
         spacing: SailStyleValues.padding12,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          PanelHeadline(value: '${block.height}', caption: block.blockTime.toDateTime().toLocal().format()),
+          PanelHeadline(value: '${block.height}', caption: formatTime(block.blockTime.toDateTime())),
           SailButton(label: 'View Merkle Tree', onPressed: () => showMerkleTree(context, block)),
           SailDetailGroup(
             fill: SailDetailFill.canvas,
@@ -1227,3 +1226,8 @@ class _BlockDetailsPanel extends StatelessWidget {
     );
   }
 }
+
+String _lastBlockTime(SyncInfo? sync) => switch (sync?.lastBlockAt) {
+  final at? => formatTime(at.toDateTime()),
+  null => '—',
+};

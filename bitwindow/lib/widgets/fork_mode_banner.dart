@@ -365,7 +365,7 @@ class _ClaimEcashCardState extends State<_ClaimEcashCard> {
         amount: SailText.primary13(formatter.formatSats(u.valueSats.toInt()), monospace: true),
         block: SailText.secondary13(u.height > 0 ? formatWithThousandSpacers(u.height) : '—', monospace: true),
         received: SailText.secondary13(
-          receivedAt[u.output] != null ? formatDate(receivedAt[u.output]!) : '—',
+          receivedAt[u.output] != null ? formatTime(receivedAt[u.output]!) : '—',
           textAlign: TextAlign.right,
           monospace: true,
         ),

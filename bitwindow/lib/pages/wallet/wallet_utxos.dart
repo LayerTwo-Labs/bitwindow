@@ -383,7 +383,7 @@ class UtxoSidePanel extends StatelessWidget {
                 SailDetailLine(label: 'Path', value: utxo.derivationPath, wrap: true, gap: 16),
               SailDetailLine(
                 label: 'Date',
-                value: utxo.hasReceivedAt() ? walletDetailDate(utxo.receivedAt.toDateTime().toLocal()) : '—',
+                value: utxo.hasReceivedAt() ? formatTime(utxo.receivedAt.toDateTime().toLocal()) : '—',
                 wrap: true,
                 gap: 16,
               ),
@@ -783,8 +783,8 @@ class _UTXOTableState extends State<UTXOTable> {
                   copyValue: displayAddress(utxo.address),
                 ),
                 SailTableCell(
-                  value: pending ? 'Pending' : (time == null ? '—' : walletRowDate(time)),
-                  secondaryValue: pending || time == null ? null : walletRowTime(time),
+                  value: pending ? 'Pending' : (time == null ? '—' : formatDay(time)),
+                  secondaryValue: pending || time == null ? null : formatClock(time),
                   textColor: pending ? theme.colors.orange : null,
                 ),
                 SailTableCell(
@@ -870,7 +870,7 @@ class _UTXOTableState extends State<UTXOTable> {
                 SailTableCell(
                   value: utxo.confirmations == 0
                       ? 'Pending'
-                      : (utxo.hasReceivedAt() ? formatDate(utxo.receivedAt.toDateTime().toLocal()) : '—'),
+                      : (utxo.hasReceivedAt() ? formatTime(utxo.receivedAt.toDateTime().toLocal()) : '—'),
                   textColor: utxo.confirmations == 0 ? theme.colors.orange : null,
                 ),
                 SailTableCell(

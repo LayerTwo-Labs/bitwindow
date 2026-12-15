@@ -872,7 +872,7 @@ class _WalletBackupRestoreOptionsState extends State<WalletBackupRestoreOptions>
 
   String _formatBackupDate(wmpb.WalletBackup backup) {
     if (backup.hasCreatedAt()) {
-      return DateFormat('yyyy-MM-dd HH:mm').format(backup.createdAt.toDateTime().toLocal());
+      return formatTime(backup.createdAt.toDateTime());
     }
     if (backup.sourceName.isNotEmpty) {
       return backup.sourceName;
