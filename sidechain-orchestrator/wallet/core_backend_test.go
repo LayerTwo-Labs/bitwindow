@@ -2144,6 +2144,7 @@ func TestCoreBackendHidesTheCoinsOfALegacyTwin(t *testing.T) {
 	fake.handle("getbalances", func(bitcoindCall) (any, string) {
 		return map[string]any{"mine": map[string]any{"trusted": 3.0, "untrusted_pending": 0.0, "immature": 0.0}}, ""
 	})
+	fake.handle("listlockunspent", func(bitcoindCall) (any, string) { return []map[string]any{}, "" })
 	var locked []RawInput
 	fake.handle("lockunspent", func(c bitcoindCall) (any, string) {
 		var unlock bool
@@ -2168,6 +2169,70 @@ func TestCoreBackendHidesTheCoinsOfALegacyTwin(t *testing.T) {
 	require.NoError(t, err)
 	unlock()
 	assert.Equal(t, []RawInput{{TxID: strings.Repeat("22", 32), Vout: 1}}, locked, "Core selection never spends a coin of the twin")
+}
+
+// A send locks the twin's coins, and listunspent then hides them. The balance
+// still leaves them out.
+func TestCoreBackendBalanceLeavesOutALockedCoinOfALegacyTwin(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	core := backend.svc.GetWalletByID(coreID)
+	require.NotNil(t, core)
+	_, err := backend.svc.GenerateWalletWithPath("Legacy", core.Master.Mnemonic, "", 0, "", "legacy", nil)
+	require.NoError(t, err)
+	fake.stubEnsureFlow()
+	fake.handle("getaddressinfo", func(c bitcoindCall) (any, string) {
+		var address string
+		_ = json.Unmarshal(c.Params[0], &address)
+		return map[string]any{
+			"address": address, "ismine": true, "hdkeypath": "m/44h/1h/0h/0/0",
+			"parent_desc": "pkh([d34db33f/44h/1h/0h]tpub.../0/*)#aaaaaaaa",
+		}, ""
+	})
+	fake.handle("listunspent", func(bitcoindCall) (any, string) { return []map[string]any{}, "" })
+	legacyTxID := strings.Repeat("22", 32)
+	fake.handle("listlockunspent", func(bitcoindCall) (any, string) {
+		return []map[string]any{{"txid": legacyTxID, "vout": 1}}, ""
+	})
+	fake.handle("gettransaction", func(bitcoindCall) (any, string) {
+		return map[string]any{"txid": legacyTxID, "confirmations": 3, "details": []map[string]any{
+			{"address": "legacy", "category": "receive", "amount": 2.0, "vout": 1},
+		}}, ""
+	})
+	fake.handle("getbalances", func(bitcoindCall) (any, string) {
+		return map[string]any{"mine": map[string]any{"trusted": 3.0, "untrusted_pending": 0.0, "immature": 0.0}}, ""
+	})
+
+	trusted, _, _, err := backend.Balance(context.Background(), coreID)
+	require.NoError(t, err)
+	assert.InDelta(t, 1.0, trusted, 1e-9)
+}
+
+// A Core wallet that a legacy twin left without the legacy pair imports it
+// once the twin goes.
+func TestCoreBackendImportsTheLegacyPairWhenTheTwinGoes(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	core := backend.svc.GetWalletByID(coreID)
+	require.NotNil(t, core)
+	legacy, err := backend.svc.GenerateWalletWithPath("Legacy", core.Master.Mnemonic, "", 0, "", "legacy", nil)
+	require.NoError(t, err)
+	fake.stubEnsureFlow()
+	ctx := context.Background()
+
+	_, err = backend.Ensure(ctx, coreID)
+	require.NoError(t, err)
+	require.NoError(t, backend.svc.DeleteWallet(legacy.ID))
+	_, err = backend.Ensure(ctx, coreID)
+	require.NoError(t, err)
+
+	singleSig := lo.Filter(fake.callsFor("importdescriptors"), func(c bitcoindCall, _ int) bool {
+		var descs []ImportDescriptor
+		require.NoError(t, json.Unmarshal(c.Params[0], &descs))
+		return len(descs) > 1
+	})
+	require.Len(t, singleSig, 2)
+	var again []ImportDescriptor
+	require.NoError(t, json.Unmarshal(singleSig[1].Params[0], &again))
+	assert.True(t, lo.SomeBy(again, func(d ImportDescriptor) bool { return strings.Contains(d.Desc, "/44'/1'/0']") }))
 }
 
 // coreBumpFeeFixture stubs an unconfirmed wallet transaction that pays a

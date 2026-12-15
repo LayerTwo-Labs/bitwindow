@@ -591,6 +591,19 @@ func (c *CoreRPCClient) ListUnspentMinConf(ctx context.Context, walletName strin
 	return utxos, nil
 }
 
+// ListLockUnspent lists the outputs that Core holds locked.
+func (c *CoreRPCClient) ListLockUnspent(ctx context.Context, walletName string) ([]RawInput, error) {
+	result, err := c.call(ctx, walletName, "listlockunspent")
+	if err != nil {
+		return nil, err
+	}
+	var locked []RawInput
+	if err := json.Unmarshal(result, &locked); err != nil {
+		return nil, fmt.Errorf("decode listlockunspent: %w", err)
+	}
+	return locked, nil
+}
+
 // LockUnspent locks or unlocks outputs, so Core's own coin selection leaves
 // them alone. Core holds the locks in memory, and a restart drops them.
 func (c *CoreRPCClient) LockUnspent(ctx context.Context, walletName string, unlock bool, outputs []RawInput) error {

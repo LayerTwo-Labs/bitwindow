@@ -157,6 +157,8 @@ type WalletTx struct {
 	MempoolConflicts []string            `json:"mempoolconflicts"`
 	WalletConflicts  []string            `json:"walletconflicts"`
 	ReplacedByTxID   string              `json:"replaced_by_txid"`
+	// Trusted is true for an unconfirmed tx that Core counts as trusted.
+	Trusted bool `json:"trusted"`
 }
 
 // Replaced reports that a mempool transaction spends an input of this

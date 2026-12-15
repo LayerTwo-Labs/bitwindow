@@ -47,6 +47,7 @@ type CoreBackend struct {
 
 	mu          sync.Mutex
 	coreWallets map[string]string // walletID -> Core wallet name
+	coreTwins   map[string]bool   // walletID -> whether a legacy twin held its legacy chain at Ensure
 
 	// holdMu guards frozenHolds, and it is never held across an RPC.
 	holdMu      sync.Mutex
@@ -110,6 +111,7 @@ func NewCoreBackend(svc *Service, rpc *CoreRPCClient, params ParamsFunc, log zer
 		log:             log.With().Str("component", "core-backend").Logger(),
 		params:          params,
 		coreWallets:     make(map[string]string),
+		coreTwins:       make(map[string]bool),
 		bip47NotifRetry: make(map[string]time.Time),
 		bip47Importing:  make(map[string]bool),
 		bip47Waiting:    make(map[string]bool),
@@ -159,6 +161,7 @@ func (p *CoreBackend) ResetNetworkState() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.coreWallets = make(map[string]string)
+	p.coreTwins = make(map[string]bool)
 	p.bip47Importing = make(map[string]bool)
 	p.bip47Waiting = make(map[string]bool)
 	p.bip47Generation++
@@ -208,10 +211,13 @@ func (p *CoreBackend) Ensure(ctx context.Context, walletID string) (string, erro
 
 	walletName := fmt.Sprintf("wallet_%s", walletID[:8])
 
-	var err error
+	legacyTwin, err := p.svc.LegacyTwin(targetWallet)
+	if err != nil {
+		return "", err
+	}
 	switch targetWallet.WalletType {
 	case WalletTypeBitcoinCore:
-		err = p.createCoreWallet(ctx, walletName, targetWallet)
+		err = p.createCoreWallet(ctx, walletName, targetWallet, legacyTwin)
 	default:
 		return "", fmt.Errorf("wallet type %s does not use Bitcoin Core", targetWallet.WalletType)
 	}
@@ -245,6 +251,7 @@ func (p *CoreBackend) Ensure(ctx context.Context, walletID string) (string, erro
 	p.loadingUntil = time.Time{}
 	p.loadingErr = nil
 	p.coreWallets[walletID] = walletName
+	p.coreTwins[walletID] = legacyTwin
 	return walletName, nil
 }
 
@@ -2828,6 +2835,17 @@ func (p *CoreBackend) cachedWalletName(ctx context.Context, walletID string) (st
 	if !ok {
 		return "", false
 	}
+	// A legacy twin that came or went since Ensure changes the descriptors the
+	// wallet needs, so Ensure runs again.
+	w := p.svc.GetWalletByID(walletID)
+	if w == nil {
+		return "", false
+	}
+	legacyTwin, err := p.svc.LegacyTwin(w)
+	if err != nil || legacyTwin != p.coreTwins[walletID] {
+		delete(p.coreWallets, walletID)
+		return "", false
+	}
 	// A wallet call already met "not loaded", so the name is dead whatever the
 	// BIP47 retry says.
 	if p.takeStale(name) {
@@ -2879,7 +2897,7 @@ func descriptorOnlyCoreReads(w *WalletData) (string, bool) {
 
 // createCoreWallet creates a Bitcoin Core descriptor wallet that holds every
 // descriptor the wallet derives. A watch-only wallet holds no private key.
-func (p *CoreBackend) createCoreWallet(ctx context.Context, walletName string, w *WalletData) error {
+func (p *CoreBackend) createCoreWallet(ctx context.Context, walletName string, w *WalletData, legacyTwin bool) error {
 	if stored, ok := descriptorOnlyCoreReads(w); ok {
 		body, err := stripDescriptorChecksum(stored)
 		if err != nil {
@@ -2892,10 +2910,6 @@ func (p *CoreBackend) createCoreWallet(ctx context.Context, walletName string, w
 		return p.createAndImport(ctx, walletName, true, []ImportDescriptor{{
 			Desc: desc, Active: true, Timestamp: importTimestamp(w), Range: []int{0, 999},
 		}})
-	}
-	legacyTwin, err := p.svc.LegacyTwin(w)
-	if err != nil {
-		return err
 	}
 	net := p.net()
 	descriptors, err := WalletDescriptors(w, legacyTwin, net)
@@ -3059,7 +3073,8 @@ func onAccount(hdPath string, account []uint32) bool {
 	return ok && len(levels) > len(account) && slices.Equal(levels[:len(account)], account)
 }
 
-// leftCoins lists the coins Core holds for walletID that a legacy twin owns.
+// leftCoins lists the coins Core holds for walletID that a legacy twin owns,
+// the locked ones included.
 func (p *CoreBackend) leftCoins(ctx context.Context, walletID, name string) ([]UTXO, error) {
 	left, err := p.leftAccount(walletID)
 	if err != nil || left == nil {
@@ -3068,6 +3083,19 @@ func (p *CoreBackend) leftCoins(ctx context.Context, walletID, name string) ([]U
 	utxos, err := p.rpc.ListUnspentMinConf(ctx, name, 0)
 	if err != nil {
 		return nil, err
+	}
+	locked, err := p.rpc.ListLockUnspent(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	for _, in := range locked {
+		u, ok, err := p.lockedCoin(ctx, name, in)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			utxos = append(utxos, u)
+		}
 	}
 	var out []UTXO
 	for _, u := range utxos {
@@ -3080,6 +3108,27 @@ func (p *CoreBackend) leftCoins(ctx context.Context, walletID, name string) ([]U
 		}
 	}
 	return out, nil
+}
+
+// lockedCoin reads a locked output from its wallet tx. listunspent hides it.
+func (p *CoreBackend) lockedCoin(ctx context.Context, name string, in RawInput) (UTXO, bool, error) {
+	raw, err := p.rpc.GetTransaction(ctx, name, in.TxID)
+	if err != nil {
+		return UTXO{}, false, fmt.Errorf("read locked coin %s:%d: %w", in.TxID, in.Vout, err)
+	}
+	var tx WalletTx
+	if err := json.Unmarshal(raw, &tx); err != nil {
+		return UTXO{}, false, fmt.Errorf("decode gettransaction: %w", err)
+	}
+	for _, d := range tx.Details {
+		if d.Vout == in.Vout && d.Category != "send" {
+			return UTXO{
+				TxID: in.TxID, Vout: in.Vout, Address: d.Address, Amount: d.Amount,
+				Confirmations: int(tx.Confirmations), Safe: tx.Trusted,
+			}, true, nil
+		}
+	}
+	return UTXO{}, false, nil
 }
 
 // withoutCoins takes coins out of a balance. Core trusts an unconfirmed coin
