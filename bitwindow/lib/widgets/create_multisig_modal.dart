@@ -846,16 +846,9 @@ class CreateMultisigModalViewModel extends BaseViewModel {
 
       var group = MultisigGroup.fromJson(multisigData);
 
-      // Ensure the watch-only wallet exists, created server-side from the group
-      // KEYS (SyncGroup -> ensureWatchWallet). Best-effort: a hiccup here must
-      // not block group creation/broadcast — funding/address derivation re-syncs.
-      try {
-        final walletId = _walletReader.activeWalletId;
-        if (walletId != null) {
-          await _multisigLounge.syncGroup(group: multisigGroupToProto(group), walletId: walletId);
-        }
-      } catch (e) {
-        GetIt.I.get<Logger>().w('Failed to create multisig watch wallet: $e');
+      final walletId = _walletReader.activeWalletId;
+      if (walletId != null) {
+        await _multisigLounge.syncGroup(group: multisigGroupToProto(group), walletId: walletId);
       }
 
       if (!shouldNotBroadcast) {

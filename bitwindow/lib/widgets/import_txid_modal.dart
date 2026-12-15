@@ -199,38 +199,17 @@ class ImportTxidModalViewModel extends BaseViewModel {
         return;
       }
 
+      loadingStatus = 'Setting up watch wallet...';
+      notifyListeners();
+      await _multisigLounge.syncGroup(group: multisigGroupToProto(importedGroup), walletId: walletId);
+
       loadingStatus = 'Saving multisig group...';
       notifyListeners();
-
       await _saveImportedGroup(importedGroup);
 
-      try {
-        loadingStatus = 'Setting up watch wallet...';
-        notifyListeners();
-
-        final groups = await MultisigStorage.loadGroups();
-        final group = groups.firstWhere(
-          (g) => g.id == importedGroup.id,
-          orElse: () => throw Exception('Group not found after import'),
-        );
-
-        // Rebuild the watch wallet from the group's KEYS (server SyncGroup ->
-        // ensureWatchWallet uses the standard descriptors), not the descriptor
-        // baked into the OP_RETURN — a legacy group carries the old buggy
-        // single-key-ranged descriptor, which would create the wrong wallet.
-        await _multisigLounge.syncGroup(group: multisigGroupToProto(group), walletId: walletId);
-
-        loadingStatus = 'Restoring transaction history...';
-        notifyListeners();
-
-        await MultisigStorage.restoreTransactionHistory(group);
-
-        loadingStatus = 'Syncing wallet balance and addresses...';
-        notifyListeners();
-        await BalanceManager.updateGroupBalance(group);
-      } catch (e) {
-        // Failed to restore transaction history - not critical for import
-      }
+      loadingStatus = 'Restoring transaction history...';
+      notifyListeners();
+      await BalanceManager.updateGroupBalance(importedGroup);
 
       loadingStatus = null;
 
