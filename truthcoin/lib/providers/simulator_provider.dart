@@ -200,6 +200,10 @@ class SimulatorProvider extends ChangeNotifier {
           if (entry.value > 0) entry.key,
       ]..sort();
       if (addresses.isEmpty) return 'Period $periodId has no voters';
+      final held = addresses.fold<int>(0, (sum, address) => sum + holders[address]!);
+      // Exact units keep the chain's reputation; any other total shows as percent.
+      double weightOf(String address) =>
+          held == votecoinTotal ? holders[address]!.toDouble() : holders[address]! / held * 100;
 
       final votes = [
         for (final _ in addresses) [for (final _ in summaries) null as double?],
@@ -219,7 +223,7 @@ class SimulatorProvider extends ChangeNotifier {
             for (final (i, address) in addresses.indexed)
               SimVoter(
                 address.length > 10 ? '${address.substring(0, 6)}…${address.substring(address.length - 4)}' : address,
-                holders[address]!.toDouble(),
+                weightOf(address),
                 revealHeight: heights[i] ?? 1,
               ),
           ],

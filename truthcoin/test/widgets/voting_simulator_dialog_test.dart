@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/simulation.dart';
 import 'package:truthcoin/widgets/voting_simulator_dialog.dart';
 import 'package:truthcoin/providers/simulator_provider.dart';
@@ -147,6 +148,22 @@ void main() {
 
     expect(sim.scenario.voters.length, 5);
     expect(sim.scenario.votes.where((row) => row.first == 0).length, 2);
+  });
+
+  testWidgets('Set reveal blocks shows the column and edits a height', (tester) async {
+    await open(tester);
+    expect(find.text('Reveal block'), findsNothing);
+
+    await tester.tap(find.byType(SailRowMenuButton).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set reveal blocks'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reveal block'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(SailTextField, '1').first, '7');
+    await tester.pumpAndSettle();
+    expect(sim.scenario.voters.first.revealHeight, 7);
+    expect(find.text('Reveal block'), findsOneWidget);
   });
 
   testWidgets('a node without vote_simulate shows one card', (tester) async {

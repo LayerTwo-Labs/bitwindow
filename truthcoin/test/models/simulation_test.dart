@@ -111,6 +111,20 @@ void main() {
     });
   });
 
+  test('a binary decision at 0.5 marks no vote as lost', () {
+    const decision = SimDecision.binary('q');
+    const unresolved = SimOutcome(outcome: 0.5, categoricalWinner: null, hadVotes: true);
+    const yes = SimOutcome(outcome: 1, categoricalWinner: null, hadVotes: true);
+    const empty = SimOutcome(outcome: 0.5, categoricalWinner: null, hadVotes: false);
+
+    expect(decision.lostTo(1, unresolved), isFalse);
+    expect(decision.lostTo(0, unresolved), isFalse);
+    expect(decision.lostTo(0, yes), isTrue);
+    expect(decision.lostTo(0.5, yes), isTrue);
+    expect(decision.lostTo(1, yes), isFalse);
+    expect(decision.lostTo(0, empty), isFalse);
+  });
+
   test('SimResult reads the answer of vote_simulate', () {
     final result = SimResult.fromJson({
       'decisions': [

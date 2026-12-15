@@ -39,6 +39,7 @@ class VotingSimulatorDialog extends StatefulWidget {
 class _VotingSimulatorDialogState extends State<VotingSimulatorDialog> {
   final SimulatorProvider sim = GetIt.I.get<SimulatorProvider>();
   String? notice;
+  bool revealShown = false;
 
   @override
   void initState() {
@@ -123,7 +124,10 @@ class _VotingSimulatorDialogState extends State<VotingSimulatorDialog> {
                     sim: sim,
                     onEditDecision: _editDecision,
                     onLoadPeriod: _loadPeriod,
+                    showReveal: revealShown,
                     menuItems: () => [
+                      if (!revealShown && scenario.voters.every((voter) => voter.revealHeight == 1))
+                        menuItem('Set reveal blocks', () => setState(() => revealShown = true)),
                       menuItem(
                         'Copy scenario',
                         () => unawaited(Clipboard.setData(ClipboardData(text: jsonEncode(scenario.toJson())))),
@@ -150,12 +154,14 @@ class _Matrix extends StatelessWidget {
   final SimulatorProvider sim;
   final void Function([int? index]) onEditDecision;
   final Future<void> Function() onLoadPeriod;
+  final bool showReveal;
   final List<SailMenuEntity> Function() menuItems;
 
   const _Matrix({
     required this.sim,
     required this.onEditDecision,
     required this.onLoadPeriod,
+    required this.showReveal,
     required this.menuItems,
   });
 
@@ -167,7 +173,7 @@ class _Matrix extends StatelessWidget {
     final result = sim.result;
     final outcomes = result != null && result.decisions.length == scenario.decisions.length ? result.decisions : null;
     final scores = result != null && result.scores.length == scenario.voters.length ? result.scores : null;
-    final reveal = scenario.voters.any((voter) => voter.revealHeight != 1);
+    final reveal = showReveal || scenario.voters.any((voter) => voter.revealHeight != 1);
     final firstScores = result != null && result.firstScores.length == scenario.voters.length
         ? result.firstScores
         : null;
@@ -463,11 +469,9 @@ class _VoteCell extends StatelessWidget {
     required this.onChanged,
   });
 
-  /// Whether the vote lost against the outcome.
   bool get _lost {
-    final outcome = this.outcome;
-    if (value == null || outcome == null || !outcome.hadVotes) return false;
-    return value != outcome.outcome;
+    final (value, outcome) = (this.value, this.outcome);
+    return value != null && outcome != null && decision.lostTo(value, outcome);
   }
 
   @override
