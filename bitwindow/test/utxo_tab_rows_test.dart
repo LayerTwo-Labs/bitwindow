@@ -220,4 +220,24 @@ void main() {
     expect(find.textContaining('connection refused'), findsOneWidget);
     expect(find.text("m/84'/1'/0'/0/1"), findsOneWidget, reason: 'the last good rows stay');
   });
+
+  testWidgets('the address cell shows and copies the same form in each style', (tester) async {
+    const node = 'bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080';
+    const shown = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
+    final coin = _coin(0)..address = node;
+
+    for (final style in [SailThemeStyle.classic, SailThemeStyle.bitwindowV2]) {
+      await tester.pumpSailPage(
+        UTXOTable(entries: [coin], model: LatestUTXOsViewModel()),
+        style: style,
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byWidgetPredicate((w) => w is SailTableCell && w.value == shortenId(shown) && w.copyValue == shown),
+        findsOneWidget,
+        reason: '$style',
+      );
+    }
+  });
 }

@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
 
 import 'test_utils.dart';
@@ -305,18 +306,21 @@ void main() {
     final balance = tester.getRect(find.descendant(of: card, matching: find.text('Balance')));
     expect(balance.right, lessThanOrEqualTo(cardBox.right));
     expect(find.descendant(of: card, matching: find.text('Invoice 42')), findsOneWidget);
-    for (final address in [_address, _taproot]) {
+    for (final address in [_address, _taproot].map(displayAddress)) {
       final shown = find.descendant(
         of: card,
         matching: find.byWidgetPredicate((w) {
           final text = w is Text ? w.data ?? '' : '';
           final cut = text.indexOf('…');
-          return cut >= 4 && address.startsWith(text.substring(0, cut)) && address.endsWith(text.substring(cut + 1));
+          return text == address ||
+              (cut >= 4 && address.startsWith(text.substring(0, cut)) && address.endsWith(text.substring(cut + 1)));
         }),
       );
       expect(shown, findsOneWidget, reason: 'both ends of $address stay visible');
       final text = tester.widget<Text>(shown).data!;
-      expect(text.length - text.indexOf('…') - 1, greaterThanOrEqualTo(4));
+      if (text != address) {
+        expect(text.length - text.indexOf('…') - 1, greaterThanOrEqualTo(4));
+      }
       expect(tester.getRect(shown).right, lessThanOrEqualTo(balance.left));
     }
     expect(tester.takeException(), isNull);

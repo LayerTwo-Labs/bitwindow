@@ -18,12 +18,12 @@ MultisigTransaction _sent({List<TxPayee> payees = const []}) => MultisigTransact
 
 void main() {
   test('a spend to one address shows one Destination line', () {
-    expect(recipientLines(_sent()), [('Destination:', 'bcrt1qj3g6uy4q2wwyyd0ngcyka64muq3kqhuqq0ddxx')]);
+    expect(recipientLines(_sent()), [('Destination:', 'bc1qj3g6uy4q2wwyyd0ngcyka64muq3kqhuqgq0n2u')]);
     expect(
       recipientLines(
         _sent(payees: const [TxPayee(address: 'bcrt1qj3g6uy4q2wwyyd0ngcyka64muq3kqhuqq0ddxx', amountSats: 30000000)]),
       ),
-      [('Destination:', 'bcrt1qj3g6uy4q2wwyyd0ngcyka64muq3kqhuqq0ddxx')],
+      [('Destination:', 'bc1qj3g6uy4q2wwyyd0ngcyka64muq3kqhuqgq0n2u')],
     );
   });
 
@@ -38,8 +38,8 @@ void main() {
     );
 
     expect(lines, [
-      ('Pays bcrt1qj3…uqq0ddxx', '0.10000000 BTC'),
-      ('Pays bcrt1qam…7z8a0qzv', '0.20000000 BTC'),
+      ('Pays bc1qj3g6…uqgq0n2u', '0.10000000 BTC'),
+      ('Pays bc1qamsr…7z0jd7wk', '0.20000000 BTC'),
     ]);
   });
 }

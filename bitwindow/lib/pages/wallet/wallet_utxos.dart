@@ -780,7 +780,7 @@ class _UTXOTableState extends State<UTXOTable> {
                 SailTableCell(
                   value: shortenId(displayAddress(utxo.address)),
                   secondaryValue: utxo.derivationPath.isEmpty ? null : utxo.derivationPath,
-                  copyValue: utxo.address,
+                  copyValue: displayAddress(utxo.address),
                 ),
                 SailTableCell(
                   value: pending ? 'Pending' : (time == null ? '—' : walletRowDate(time)),
@@ -901,7 +901,7 @@ class _UTXOTableState extends State<UTXOTable> {
                 ),
                 SailTableCell(
                   value: shortenId(displayAddress(utxo.address)),
-                  copyValue: utxo.address,
+                  copyValue: displayAddress(utxo.address),
                   monospace: true,
                 ),
                 SailTableCell(

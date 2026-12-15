@@ -2094,7 +2094,7 @@ class SendPageViewModel extends BaseViewModel {
 
   void onAddressSelected(int index, AddressBookEntry? entry) {
     if (entry != null) {
-      recipients[index].addressController.text = entry.address;
+      recipients[index].addressController.text = displayAddress(entry.address);
       notifyListeners();
     }
   }

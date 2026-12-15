@@ -1,3 +1,5 @@
+import 'package:sidechain_core/utils/bitcoin_address.dart';
+
 import 'dart:async';
 
 import 'dart:convert';
@@ -43,12 +45,12 @@ class TransactionRow {
 /// spend to many addresses, else one Destination line.
 List<(String, String)> recipientLines(MultisigTransaction tx) {
   if (tx.payees.length < 2) {
-    return [('Destination:', tx.destination)];
+    return [('Destination:', displayAddress(tx.destination))];
   }
   return [
     for (final p in tx.payees)
       (
-        'Pays ${middleEllipsis(p.address, keep: 8)}',
+        'Pays ${middleEllipsis(displayAddress(p.address), keep: 8)}',
         '${satoshiToBTC(p.amountSats).toStringAsFixed(8)} ${activeTicker.symbol}',
       ),
   ];
