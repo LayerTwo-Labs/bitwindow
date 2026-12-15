@@ -8,6 +8,7 @@ import 'package:truthcoin/pages/tabs/channels_page.dart';
 import 'package:truthcoin/pages/tabs/markets_tab_page.dart';
 import 'package:truthcoin/pages/tabs/portfolio_page.dart';
 import 'package:truthcoin/pages/voting_dashboard_page.dart';
+import 'package:truthcoin/pages/voting_simulator_page.dart';
 import 'package:truthcoin/truthcoin_module.dart';
 
 part 'router.gr.dart';

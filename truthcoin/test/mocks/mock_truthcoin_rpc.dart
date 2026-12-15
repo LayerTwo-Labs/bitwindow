@@ -111,6 +111,11 @@ class TestTruthcoinRPC extends TruthcoinRPC {
   Map<String, dynamic>? votePeriodResponse;
   String voteSubmitResponse = 'test_submit_txid';
 
+  /// Scenarios of every vote_simulate call.
+  List<Map<String, dynamic>> voteSimulateCalls = [];
+  String? voteSimulateError;
+  Map<String, dynamic> Function(Map<String, dynamic> scenario) voteSimulateResponse = (_) => {};
+
   List<String> walletAddresses = ['tb1qtest1234567890'];
   int votecoinBalanceResponse = 250000;
 
@@ -552,6 +557,13 @@ class TestTruthcoinRPC extends TruthcoinRPC {
       throw Exception(errorMessage);
     }
     return votePeriodById[periodId] ?? votePeriodResponse;
+  }
+
+  @override
+  Future<Map<String, dynamic>> voteSimulate(Map<String, dynamic> scenario) async {
+    voteSimulateCalls.add(scenario);
+    if (voteSimulateError != null) throw Exception(voteSimulateError);
+    return voteSimulateResponse(scenario);
   }
 
   // Votecoin

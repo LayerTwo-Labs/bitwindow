@@ -11,6 +11,7 @@ import 'package:truthcoin/deeplink/scheme_registration.dart';
 import 'package:truthcoin/gen/version.dart';
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/providers/price_history_provider.dart';
+import 'package:truthcoin/providers/simulator_provider.dart';
 import 'package:truthcoin/providers/voting_provider.dart';
 import 'package:truthcoin/routing/router.dart';
 import 'package:truthcoin/widgets/homepage_widget_catalog.dart';
@@ -66,6 +67,9 @@ class TruthcoinModule extends SidechainModule {
       );
       await voting.start();
       getIt.registerSingleton<VotingProvider>(voting, dispose: (provider) => provider.dispose());
+    }
+    if (!getIt.isRegistered<SimulatorProvider>()) {
+      getIt.registerSingleton<SimulatorProvider>(SimulatorProvider(), dispose: (provider) => provider.dispose());
     }
   }
 
@@ -126,6 +130,7 @@ class TruthcoinModule extends SidechainModule {
     ShellTab(label: 'Portfolio', route: PortfolioRoute()),
     ShellTab(label: 'Voting', route: VotingDashboardRoute()),
     ShellTab(label: 'Channels', route: ChannelsRoute()),
+    ShellTab(label: 'Simulator', route: VotingSimulatorRoute()),
   ];
 
   @override
@@ -141,5 +146,6 @@ class TruthcoinModule extends SidechainModule {
     AutoRoute(page: PortfolioRoute.page),
     AutoRoute(page: VotingDashboardRoute.page),
     AutoRoute(page: ChannelsRoute.page),
+    AutoRoute(page: VotingSimulatorRoute.page),
   ];
 }
