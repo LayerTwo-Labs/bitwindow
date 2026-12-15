@@ -19,6 +19,9 @@ const _duplicate = 'an address book entry with label "savings" already exists';
 
 class _FakeAddressBook extends ChangeNotifier implements AddressBookProvider {
   @override
+  String receiveLabel(String address) => '';
+
+  @override
   List<AddressBookEntry> get receiveEntries => [];
 
   @override

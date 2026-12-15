@@ -37,6 +37,11 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
   List<AddressBookEntry> get receiveEntries =>
       _entries.where((entry) => entry.direction == Direction.DIRECTION_RECEIVE).toList();
 
+  Map<String, String> _receiveLabels = {};
+
+  /// The label the user gave the wallet address [address], or '' when it has none.
+  String receiveLabel(String address) => _receiveLabels[address] ?? '';
+
   String? error;
 
   /// The running read, which ends after each read that a [fetch] call asked for.
@@ -135,6 +140,7 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
     }
     error = null;
     _entries = entries;
+    _receiveLabels = labelsByAddress(receiveEntries);
     notifyListeners();
   }
 
@@ -142,6 +148,7 @@ class AddressBookProvider extends ChangeNotifier implements NetworkScoped {
   /// the new network's bitwindowd database.
   void clear() {
     _entries = [];
+    _receiveLabels = {};
     error = null;
     notifyListeners();
   }

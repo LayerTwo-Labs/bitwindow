@@ -34,6 +34,9 @@ class _FakeBitwindow extends ChangeNotifier implements BitwindowRPC {
 
 class _FakeAddressBook extends ChangeNotifier implements AddressBookProvider {
   @override
+  String receiveLabel(String address) => '';
+
+  @override
   List<AddressBookEntry> get receiveEntries => const [];
 
   @override

@@ -914,17 +914,14 @@ class ReceivePageViewModel extends BaseViewModel {
   bool get hideBip47 => _walletReader.activeWallet?.bip47PaymentCode.isEmpty ?? false;
 
   /// The wallet addresses, with the label from the address book where it has one.
-  List<ReceiveAddress> get receiveAddresses {
-    final labels = labelsByAddress(_addressBookProvider.receiveEntries);
-    return transactionsProvider.receiveAddresses
-        .map(
-          (address) => switch (labels[address.address]) {
-            final label? => address.deepCopy()..label = label,
-            null => address,
-          },
-        )
-        .toList();
-  }
+  List<ReceiveAddress> get receiveAddresses => transactionsProvider.receiveAddresses
+      .map(
+        (address) => switch (_addressBookProvider.receiveLabel(address.address)) {
+          '' => address,
+          final label => address.deepCopy()..label = label,
+        },
+      )
+      .toList();
 
   AddressBookEntry get matchingEntry => _addressBookProvider.receiveEntries.firstWhere(
     (e) => e.address == address,

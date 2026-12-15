@@ -31,6 +31,9 @@ class _FakeAddressBook extends ChangeNotifier implements AddressBookProvider {
       entries.where((entry) => entry.direction == Direction.DIRECTION_RECEIVE).toList();
 
   @override
+  String receiveLabel(String address) => labelsByAddress(receiveEntries)[address] ?? '';
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

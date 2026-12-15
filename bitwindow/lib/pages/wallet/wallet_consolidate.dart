@@ -2,6 +2,7 @@ import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
 import 'package:bitwindow/pages/wallet/coin_hold.dart';
 import 'package:bitwindow/pages/wallet/wallet_utxos.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
@@ -88,6 +89,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
   WalletReaderProvider get _walletReader => GetIt.I<WalletReaderProvider>();
   FormatterProvider get _formatter => GetIt.I<FormatterProvider>();
   PsbtDraftProvider get _drafts => GetIt.I<PsbtDraftProvider>();
+  AddressBookProvider get _addressBook => GetIt.I<AddressBookProvider>();
 
   /// The values the size slider steps through, in satoshis.
   static const List<int> limitSteps = [1000, 5000, 10000, 50000, 100000, 500000, 1000000, 5000000, 10000000, 100000000];
@@ -207,7 +209,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
 
   Widget _tab(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([_txProvider, _coinSelection, _consolidation, _formatter, _drafts]),
+      listenable: Listenable.merge([_txProvider, _coinSelection, _consolidation, _formatter, _drafts, _addressBook]),
       builder: (context, child) {
         _holds = CoinHolds(frozen: _coinSelection.frozenOutpoints, locked: _drafts.lockedOutpoints);
         final blocked = consolidationBlockReason(_walletReader.activeWallet);

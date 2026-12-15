@@ -4,6 +4,7 @@ import 'package:bitwindow/pages/wallet/coin_hold.dart';
 import 'package:bitwindow/pages/wallet/denability_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
 import 'package:bitwindow/pages/wallet/widgets/utxo_distribution_chart.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
@@ -171,7 +172,12 @@ class _UtxosDesktopState extends State<UtxosDesktop> {
   Widget build(BuildContext context) {
     final model = widget.model;
     return ListenableBuilder(
-      listenable: Listenable.merge([GetIt.I<FormatterProvider>(), _coinSelection, GetIt.I<PsbtDraftProvider>()]),
+      listenable: Listenable.merge([
+        GetIt.I<FormatterProvider>(),
+        _coinSelection,
+        GetIt.I<PsbtDraftProvider>(),
+        GetIt.I<AddressBookProvider>(),
+      ]),
       builder: (context, child) {
         final entries = model.entries;
         final selected = model.loading ? null : entries.firstWhereOrNull((u) => u.output == _selected);
@@ -410,10 +416,14 @@ bool utxoMatchesSearch(UnspentOutput utxo, String query) =>
     addressMatchesSearch(utxo.address, query) ||
     coinLabel(utxo).toLowerCase().contains(query);
 
-/// The label of a coin: its own label, else the label of its address.
+/// The label of a coin: its own label, else the label the user gave its address, else the label of the node.
 String coinLabel(UnspentOutput utxo) {
   final own = GetIt.I<CoinSelectionProvider>().getLabel(utxo.output);
-  return own.isNotEmpty ? own : utxo.label;
+  if (own.isNotEmpty) {
+    return own;
+  }
+  final address = GetIt.I<AddressBookProvider>().receiveLabel(utxo.address);
+  return address.isNotEmpty ? address : utxo.label;
 }
 
 /// The text of the freeze item in a coin menu.
@@ -538,6 +548,7 @@ class _UTXOTableState extends State<UTXOTable> {
 
   CoinSelectionProvider get _coinSelection => GetIt.I<CoinSelectionProvider>();
   PsbtDraftProvider get _drafts => GetIt.I<PsbtDraftProvider>();
+  AddressBookProvider get _addressBook => GetIt.I<AddressBookProvider>();
   CoinHolds _holds = CoinHolds(frozen: {}, locked: {});
 
   @override
@@ -546,6 +557,7 @@ class _UTXOTableState extends State<UTXOTable> {
     sortEntries();
     _coinSelection.addListener(_onMetadataChange);
     _drafts.addListener(_onMetadataChange);
+    _addressBook.addListener(_onMetadataChange);
     _search.addListener(_onMetadataChange);
   }
 
@@ -553,6 +565,7 @@ class _UTXOTableState extends State<UTXOTable> {
   void dispose() {
     _coinSelection.removeListener(_onMetadataChange);
     _drafts.removeListener(_onMetadataChange);
+    _addressBook.removeListener(_onMetadataChange);
     _search.dispose();
     super.dispose();
   }

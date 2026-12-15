@@ -1,4 +1,5 @@
 import 'package:bitwindow/pages/wallet/wallet_consolidate.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/psbt_draft_provider.dart';
@@ -14,6 +15,7 @@ import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 
 import 'test_utils.dart';
+import 'fake_address_book.dart';
 
 final _wallet = WalletData(
   version: 1,
@@ -151,6 +153,7 @@ void main() {
     GetIt.I.registerSingleton<ConsolidationProvider>(_FakeConsolidation());
     GetIt.I.registerSingleton<WalletReaderProvider>(_FakeWalletReader());
     GetIt.I.registerSingleton<PsbtDraftProvider>(_FakeDrafts());
+    GetIt.I.registerSingleton<AddressBookProvider>(FakeAddressBook());
   });
 
   tearDown(() async {
@@ -288,6 +291,17 @@ void main() {
     expect(find.text('Address label'), findsOneWidget);
     expect(find.text('Own label'), findsOneWidget);
     expect(find.text('Hidden address label'), findsNothing);
+  });
+
+  testWidgets('a coin shows the label the user gave its address in Receive', (tester) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final transactions = GetIt.I<TransactionProvider>() as _FakeTransactions;
+    final coin = transactions.utxos.first..label = 'Node label';
+    (GetIt.I<AddressBookProvider>() as FakeAddressBook).labels = {coin.address: 'Savings'};
+    await _pump(tester, phone: false, size: const Size(1280, 800));
+
+    expect(find.text('Savings'), findsOneWidget);
+    expect(find.text('Node label'), findsNothing);
   });
 
   testWidgets('the button is off, with the reason under it, while the last run waits', (tester) async {

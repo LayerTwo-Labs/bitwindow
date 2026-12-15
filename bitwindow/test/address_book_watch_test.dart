@@ -162,4 +162,27 @@ void main() {
 
     expect(provider.error, isNull);
   });
+
+  test('the receive label of an address follows the entries and clears on a wallet switch', () async {
+    final provider = AddressBookProvider();
+    addTearDown(provider.dispose);
+    await settle();
+
+    provider.applyWatchFrame(
+      WatchAddressBookResponse(
+        walletId: 'wallet-a',
+        entries: [
+          _entry('Savings'),
+          AddressBookEntry(id: Int64(2), label: 'Shop', address: 'bcrt1qsend', direction: Direction.DIRECTION_SEND),
+        ],
+      ),
+    );
+
+    expect(provider.receiveLabel(_address), 'Savings');
+    expect(provider.receiveLabel('bcrt1qsend'), '');
+
+    provider.clear();
+
+    expect(provider.receiveLabel(_address), '');
+  });
 }

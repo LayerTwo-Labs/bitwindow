@@ -17,6 +17,9 @@ final _addressCell = find.byWidgetPredicate((w) => w is ReceiveAddressCellText &
 
 class _FakeAddressBook extends ChangeNotifier implements AddressBookProvider {
   @override
+  String receiveLabel(String address) => '';
+
+  @override
   List<AddressBookEntry> get receiveEntries => [];
 
   @override

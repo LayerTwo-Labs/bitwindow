@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:bitwindow/pages/wallet/wallet_page.dart';
 import 'package:bitwindow/pages/wallet/wallet_send.dart';
 import 'package:bitwindow/pages/wallet/wallet_utxos.dart';
+import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:bitwindow/providers/coin_selection_provider.dart';
 import 'package:bitwindow/providers/consolidation_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
@@ -24,6 +25,7 @@ import 'package:bitwindow/widgets/draft_panel.dart';
 import 'package:sidechain_core/gen/walletpsbt/v1/walletpsbt.pb.dart';
 
 import 'fake_drafts.dart';
+import 'fake_address_book.dart';
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
   @override
@@ -97,6 +99,7 @@ Future<void> _shot(WidgetTester tester, String name) async {
 void main() {
   late _Transactions transactions;
   late FakeDrafts drafts;
+  late FakeAddressBook addressBook;
 
   setUpAll(loadBundledFonts);
 
@@ -113,6 +116,8 @@ void main() {
     GetIt.I.registerSingleton<CoinSelectionProvider>(CoinSelectionProvider());
     drafts = FakeDrafts();
     GetIt.I.registerSingleton<PsbtDraftProvider>(drafts);
+    addressBook = FakeAddressBook();
+    GetIt.I.registerSingleton<AddressBookProvider>(addressBook);
     GetIt.I.registerSingleton<WalletReaderProvider>(_Wallet());
     GetIt.I.registerSingleton<ConsolidationProvider>(_Consolidation());
   });
@@ -176,6 +181,29 @@ void main() {
     await tester.pump();
     expect(find.byType(UtxoDistributionStrip), findsOneWidget);
     expect(find.text('Exchange'), findsOneWidget);
+  });
+
+  testWidgets('a coin shows the label the user gave its address, in the rows, the panel and the search', (
+    tester,
+  ) async {
+    await pumpTab(tester);
+    expect(find.text('Savings'), findsNothing);
+
+    addressBook
+      ..labels = {'bcrt1qp0g7hx3s9vk2m4n6r8te0g2i4k7hx3': 'Savings'}
+      ..notifyListeners();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Savings'), findsNWidgets(3));
+    expect(find.text('Exchange'), findsNothing, reason: 'the user label wins over the node label');
+
+    await tester.tap(find.text('Savings').first);
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(UtxoSidePanel), matching: find.text('Savings')), findsWidgets);
+
+    await tester.enterText(find.byType(EditableText).first, 'savings');
+    await tester.pumpAndSettle();
+    expect(find.text('No UTXOs match'), findsNothing);
   });
 
   testWidgets('a click on a bar opens the bucket menu', (tester) async {
