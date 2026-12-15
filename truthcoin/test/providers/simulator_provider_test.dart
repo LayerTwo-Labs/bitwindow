@@ -161,6 +161,24 @@ void main() {
     ]);
   });
 
+  test('a period without consensus reads balances as percent', () async {
+    rpc.votePeriodById[8] = {
+      'period_id': 8,
+      'decisions': [
+        {'decision_id_hex': '80080000', 'header': 'Only', 'is_standard': true, 'decision_type': 'Binary'},
+      ],
+    };
+    rpc.voteVotersResponse = [
+      {'address': 'aaa', 'votecoin_balance': 300},
+      {'address': 'bbb', 'votecoin_balance': 100},
+    ];
+
+    expect(await sim.loadPeriod(8), isNull);
+
+    expect([for (final voter in sim.scenario.voters) voter.weight], [75, 25]);
+    expect(sim.scenario.units, [750000, 250000]);
+  });
+
   test('lists the periods that hold decisions, newest first', () async {
     rpc.slotStatusResponse = {'current_period': 3};
     rpc.votePeriodById = {

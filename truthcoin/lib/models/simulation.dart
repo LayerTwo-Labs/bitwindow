@@ -75,6 +75,13 @@ class SimDecision {
     SimDecisionKind.category => vote == vote.roundToDouble() && vote >= 0 && vote <= inconclusive,
   };
 
+  /// Whether [vote] differs from a resolved [outcome]. A binary decision at 0.5 has no side to lose.
+  bool lostTo(double vote, SimOutcome outcome) {
+    if (!outcome.hadVotes) return false;
+    if (kind == SimDecisionKind.binary && outcome.outcome == inconclusive) return false;
+    return vote != outcome.outcome;
+  }
+
   Map<String, dynamic> toJson() => {'question': question, 'type': toNodeType()};
 
   factory SimDecision.fromJson(Map<String, dynamic> json) =>
