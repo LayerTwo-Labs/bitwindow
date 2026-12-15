@@ -59,6 +59,7 @@ class VotingDashboardPage extends StatelessWidget {
               if (phone) ...[_Header(model: model), _StatTiles(model: model)] else _HeadCard(model: model),
               if (model.votingError != null) SailInlineError(model.votingError!),
               if (model.tabError case final error?) SailInlineError(error),
+              if (model.saveError case final error?) SailInlineError(error),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -82,7 +83,10 @@ class VotingDashboardPage extends StatelessWidget {
                     final side = [
                       if (model.revealPeriod != null) _RevealCard(model: model),
                       _BallotCard(model: model),
-                      SendVotecoinCard(holders: model.voters, onSent: model.loadData),
+                      if (model.votersError case final error?)
+                        SailCard(title: 'Send Votecoin', error: error, child: const SizedBox.shrink())
+                      else
+                        SendVotecoinCard(holders: model.voters, onSent: model.loadData),
                     ];
 
                     if (constraints.maxWidth < _twoColumnWidth) {
@@ -476,7 +480,7 @@ class _RevealCard extends StatelessWidget {
       title: revealed ? 'Ballot revealed' : 'Reveal your ballot',
       subtitle: revealed
           ? 'Your answers for period ${period.periodId} now count.'
-          : canReveal && model.autoReveal
+          : canReveal && model.autoReveal == true
           ? 'Period ${period.periodId} has closed. Your ballot is revealed for you shortly, or reveal it now.'
           : canReveal
           ? 'Period ${period.periodId} has closed. A sealed ballot counts only after you reveal it.'
@@ -590,7 +594,7 @@ class _BallotCard extends StatelessWidget {
             SailAlert(
               variant: SailAlertVariant.success,
               title: 'Ballot sealed',
-              description: model.autoReveal
+              description: model.autoReveal == true
                   ? 'This period has your ballot. It is revealed for you when the period ends.'
                   : 'This period has your ballot. Come back when the period ends to reveal it, or it does not count.',
             ),
@@ -619,9 +623,10 @@ class _BallotCard extends StatelessWidget {
             ),
           SailCheckbox(
             label: 'Auto reveal',
-            value: model.autoReveal,
+            value: model.autoReveal ?? false,
             onChanged: (value) => unawaited(model.setAutoReveal(value)),
           ),
+          if (model.autoRevealReadError case final error?) SailInlineError(error),
           if (model.autoRevealError != null) SailInlineError(model.autoRevealError!),
           SailText.secondary12('Reveals each sealed ballot of this wallet once its period closes.'),
           if (!model.sealed)
@@ -842,6 +847,7 @@ class VotingDashboardViewModel extends BaseViewModel {
 
   /// Wallet addresses that hold Votecoin, with their balance.
   List<(String, int)> voters = [];
+  String? votersError;
 
   /// The period before the current one, while its ballots can be revealed.
   VotingPeriodFull? revealPeriod;
@@ -854,7 +860,9 @@ class VotingDashboardViewModel extends BaseViewModel {
   bool get revealed => _votingProvider.revealedBallots.contains(_revealBallot);
   bool get isRevealing => revealPeriod != null && _votingProvider.isRevealing(revealPeriod!.periodId, voterAddress);
 
-  bool get autoReveal => _votingProvider.autoReveal;
+  bool? get autoReveal => _votingProvider.autoReveal;
+  String? get autoRevealReadError => _votingProvider.autoRevealReadError;
+  String? get saveError => _votingProvider.saveError;
   String? autoRevealError;
 
   Future<void> setAutoReveal(bool value) async {
@@ -995,12 +1003,13 @@ class VotingDashboardViewModel extends BaseViewModel {
       voters = [
         for (final holder in holders) (holder['address'] as String, ((holder['votecoin_balance'] ?? 0) as num).toInt()),
       ]..sort((a, b) => b.$2.compareTo(a.$2));
+      votersError = null;
     } catch (e) {
-      voters = [];
+      votersError = 'Failed to read the Votecoin addresses: ${extractConnectException(e)}';
     }
 
     // A picked voter stays. Else the largest holder votes, else the node default.
-    if (!voters.any((v) => v.$1 == voterAddress)) {
+    if (!voters.any((v) => v.$1 == voterAddress) && (votersError == null || voterAddress == null)) {
       try {
         voterAddress = voters.firstOrNull?.$1 ?? await _rpc.getVoterAddress();
         voterAddressError = null;
@@ -1040,7 +1049,9 @@ class VotingDashboardViewModel extends BaseViewModel {
     revealPeriod = open ? last : null;
     notifyListeners();
     final hadRevealed = _votingProvider.revealedBallots.length;
-    if (current != null) _votingProvider.forgetBefore(current - 1);
+    if (current != null) {
+      await _votingProvider.forgetBefore(current - 1);
+    }
     if (last != null) await _votingProvider.readRevealed(last.periodId, voterAddress);
     if (_votingProvider.revealedBallots.length != hadRevealed) await loadYourVotes();
   }
@@ -1125,9 +1136,9 @@ class VotingDashboardViewModel extends BaseViewModel {
     if (txid != null) {
       showSailToast(
         context,
-        _votingProvider.autoReveal
+        _votingProvider.autoReveal == true
             ? 'Ballot sealed. The app reveals it when the period ends.'
-            : 'Ballot sealed. Reveal it when the period ends.',
+            : 'Ballot sealed. Reveal it by hand when the period ends.',
         variant: SailToastVariant.success,
       );
     } else {

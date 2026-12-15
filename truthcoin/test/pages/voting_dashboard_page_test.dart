@@ -23,10 +23,10 @@ import '../test_utils.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late TestTruthcoinRPC mockRpc;
+  late _Rpc mockRpc;
 
   setUpAll(() async {
-    mockRpc = TestTruthcoinRPC();
+    mockRpc = _Rpc();
     mockRpc.slotStatusResponse = TestData.sampleSlotStatus;
     mockRpc.votePeriodResponse = TestData.sampleVotingPeriod;
     mockRpc.voteVoterResponse = TestData.sampleVoterInfo;
@@ -48,6 +48,7 @@ void main() {
   setUp(() {
     GetIt.I<VotingProvider>()
       ..autoReveal = true
+      ..saveError = null
       ..sealedBallots.clear()
       ..revealedBallots.clear();
   });
@@ -417,8 +418,7 @@ void main() {
       final first = VotingProvider.inDirectory(dir);
       await first.start();
       first.sealedBallots.addAll({(49, 'tb1qvoter'), (50, 'tb1qvoter')});
-      first.forgetBefore(50);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await first.forgetBefore(50);
       first.dispose();
 
       final second = VotingProvider.inDirectory(dir);
@@ -546,12 +546,20 @@ void main() {
       model.dispose();
     });
 
-    test('two Votecoin addresses: the ballot and the reveal name the picked voter', () async {
+    testWidgets('two Votecoin addresses: the ballot and the reveal name the picked voter', (tester) async {
       mockRpc.voterAddressesResponse = [
         {'address': 'tb1qsmall', 'votecoin_balance': 10},
         {'address': 'tb1qlarge', 'votecoin_balance': 900},
       ];
-      final provider = GetIt.I<VotingProvider>();
+      late BuildContext context;
+      await tester.pumpSailPage(
+        Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      );
       final model = VotingDashboardViewModel();
       await model.loadData();
 
@@ -559,11 +567,110 @@ void main() {
       await model.setVoter('tb1qsmall');
       model.fillInconclusive();
       expect(model.canSubmit, true);
-      await provider.submitVotes(voter: model.voterAddress);
+      await model.submitVotes(context);
       expect(mockRpc.lastVoteSubmitVoter, 'tb1qsmall');
 
+      mockRpc.lastRevealPeriod = null;
+      mockRpc.slotStatusResponse = {...TestData.sampleSlotStatus, 'current_period': 43};
+      mockRpc.votePeriodById = {
+        42: {...TestData.sampleVotingPeriod, 'status': 'Closed'},
+        43: {...TestData.sampleVotingPeriod, 'period_id': 43, 'decisions': []},
+      };
+      await model.loadData();
+      expect(model.canReveal, true);
+      await model.reveal(context);
+      expect(mockRpc.lastRevealPeriod, 42);
+      expect(mockRpc.lastRevealVoter, 'tb1qsmall');
+      await tester.pump(const Duration(seconds: 10));
+
       mockRpc.voterAddressesResponse = [];
+      mockRpc.slotStatusResponse = TestData.sampleSlotStatus;
+      mockRpc.votePeriodById = {};
       model.dispose();
+    });
+
+    testWidgets('a failed read of the Votecoin addresses shows the error', (tester) async {
+      mockRpc.voterAddressesError = Exception('node is down');
+      addTearDown(() => mockRpc.voterAddressesError = null);
+
+      await tester.pumpSailPage(const VotingDashboardPage());
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Failed to read the Votecoin addresses'), findsOneWidget);
+      expect(find.text('This wallet holds no Votecoin.'), findsNothing);
+    });
+
+    test('a failed save of a sealed ballot tells the user to reveal by hand', () async {
+      final dir = Directory.systemTemp.createTempSync('voting_state');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final provider = VotingProvider.inDirectory(Directory('${dir.path}/missing'));
+      await provider.loadCurrentPeriod();
+      provider.addPendingVote('002a0001', 1.0);
+
+      expect(await provider.submitVotes(), isNotNull);
+      expect(provider.sealedBallots, hasLength(1));
+      expect(provider.saveError, contains('Reveal each ballot by hand'));
+      provider.dispose();
+    });
+
+    testWidgets('the page shows a failed save of the sealed ballots', (tester) async {
+      GetIt.I<VotingProvider>().saveError = 'Failed to save the sealed ballots: disk full. Reveal each ballot by hand.';
+
+      await tester.pumpSailPage(const VotingDashboardPage());
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Failed to save the sealed ballots'), findsOneWidget);
+    });
+
+    test('a failed read leaves auto reveal unknown, and a submit reads it again', () async {
+      final orchestrator = _Orchestrator()
+        ..autoReveal = false
+        ..failRead = true;
+      final provider = VotingProvider(orchestrator: orchestrator);
+      expect(await provider.readAutoReveal(), false);
+      expect(provider.autoReveal, isNull);
+      expect(provider.autoRevealReadError, contains('backend is down'));
+
+      orchestrator.failRead = false;
+      provider.addPendingVote('002a0001', 1.0);
+      await provider.submitVotes();
+      expect(orchestrator.reads, 2);
+      expect(provider.autoReveal, false);
+      expect(provider.autoRevealReadError, isNull);
+      provider.dispose();
+    });
+
+    testWidgets('an unknown auto reveal switch shows the error and asks for a reveal by hand', (tester) async {
+      final original = GetIt.I<VotingProvider>();
+      final orchestrator = _Orchestrator()..failRead = true;
+      final provider = VotingProvider(orchestrator: orchestrator);
+      await provider.readAutoReveal();
+      GetIt.I.unregister<VotingProvider>();
+      GetIt.I.registerSingleton<VotingProvider>(provider);
+      addTearDown(() {
+        GetIt.I.unregister<VotingProvider>();
+        GetIt.I.registerSingleton<VotingProvider>(original);
+      });
+
+      await tester.pumpSailPage(const VotingDashboardPage());
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Failed to read auto reveal'), findsOneWidget);
+      expect(tester.widget<SailCheckbox>(find.byType(SailCheckbox)).value, false);
+
+      provider.addPendingVote('002a0001', 1.0);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Rest inconclusive'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Submit ballot').first);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Confirm submit'));
+      await tester.pumpAndSettle();
+
+      expect(orchestrator.reads, 2);
+      expect(find.text('Ballot sealed. Reveal it by hand when the period ends.'), findsOneWidget);
+      expect(find.textContaining('reveals it'), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
     });
 
     testWidgets('handles empty period gracefully', (WidgetTester tester) async {
@@ -581,12 +688,30 @@ void main() {
   });
 }
 
+class _Rpc extends TestTruthcoinRPC {
+  Object? voterAddressesError;
+
+  @override
+  Future<List<Map<String, dynamic>>> voterAddresses() async {
+    if (voterAddressesError case final error?) {
+      throw error;
+    }
+    return super.voterAddresses();
+  }
+}
+
 class _Orchestrator implements OrchestratorRPC {
   bool autoReveal = true;
   bool fail = false;
+  bool failRead = false;
+  int reads = 0;
 
   @override
-  Future<bool> getBallotAutoReveal() async => autoReveal;
+  Future<bool> getBallotAutoReveal() async {
+    reads++;
+    if (failRead) throw Exception('backend is down');
+    return autoReveal;
+  }
 
   @override
   Future<void> setBallotAutoReveal(bool enabled) async {

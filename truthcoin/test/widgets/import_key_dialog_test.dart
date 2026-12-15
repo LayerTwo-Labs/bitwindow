@@ -11,11 +11,11 @@ import '../test_utils.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final key = 'ab' * 32;
-  late TestTruthcoinRPC rpc;
+  late _Rpc rpc;
 
   setUp(() async {
     await GetIt.I.reset();
-    rpc = TestTruthcoinRPC();
+    rpc = _Rpc();
     GetIt.I.registerLazySingleton<TruthcoinRPC>(() => rpc);
   });
 
@@ -45,6 +45,19 @@ void main() {
     expect(find.text('tb1qimportedaddress'), findsOneWidget);
   });
 
+  testWidgets('a failed wallet refresh shows its error beside the address', (tester) async {
+    rpc.failRefresh = true;
+    await tester.pumpSailPage(const ImportKeyDialog());
+    await tester.enterText(find.byType(EditableText), key);
+    await tester.pump();
+    await tester.tap(find.text('Import key'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Key imported'), findsOneWidget);
+    expect(find.text('tb1qimportedaddress'), findsOneWidget);
+    expect(find.textContaining('Failed to refresh the wallet'), findsOneWidget);
+  });
+
   testWidgets('a short key cannot be sent', (tester) async {
     await tester.pumpSailPage(const ImportKeyDialog());
     await tester.enterText(find.byType(EditableText), 'abcd');
@@ -65,4 +78,15 @@ void main() {
     expect(find.textContaining('The node refused the key'), findsOneWidget);
     expect(find.text('Key imported'), findsNothing);
   });
+}
+
+class _Rpc extends TestTruthcoinRPC {
+  bool failRefresh = false;
+
+  @override
+  Future<void> refreshWallet() async {
+    if (failRefresh) {
+      throw Exception('wallet is busy');
+    }
+  }
 }

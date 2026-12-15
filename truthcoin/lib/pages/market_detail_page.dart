@@ -963,6 +963,12 @@ class _AddLiquidityForm extends StatelessWidget {
   }
 }
 
+/// The outcomes with Yes first, as on a market card.
+List<MarketOutcome> yesFirst(List<MarketOutcome> outcomes) {
+  int rank(MarketOutcome outcome) => outcome.label.toLowerCase() == 'yes' ? 0 : 1;
+  return [...outcomes]..sort((a, b) => rank(a).compareTo(rank(b)));
+}
+
 class _OutcomeSelector extends StatelessWidget {
   final MarketDetailViewModel model;
 
@@ -976,8 +982,7 @@ class _OutcomeSelector extends StatelessWidget {
       return Segments<int>(
         expand: true,
         items: [
-          // Yes leads, as it does on a market card.
-          for (final outcome in [...outcomes]..sort((a, b) => a.label.toLowerCase() == 'yes' ? -1 : 0))
+          for (final outcome in yesFirst(outcomes))
             (outcome.index, '${outcome.label} ${formatChance(outcome.currentPrice)}'),
         ],
         value: model.selectedOutcome?.index,
@@ -1191,13 +1196,20 @@ class _PriceCardState extends State<_PriceCard> {
             child: Segments<PriceRange>(
               items: [for (final range in PriceRange.values) (range, range.label)],
               value: _range,
-              onChanged: (range) => setState(() => _range = range),
+              onChanged: (range) => setState(() {
+                _range = range;
+                _hovered = null;
+              }),
             ),
           );
 
           final chart = PriceChart(
+            key: ValueKey(_range),
             points: history.seriesFor(seriesKey, range: _range),
             color: trend,
+            formatPrice: scale != null && lead.coordinates.firstOrNull == 1
+                ? (price) => formatScaleValue(scale.scaleValue(price) ?? 0)
+                : null,
             onHover: (point) => setState(() => _hovered = point),
           );
 

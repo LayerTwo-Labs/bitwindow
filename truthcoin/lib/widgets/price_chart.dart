@@ -33,12 +33,16 @@ class PriceChart extends StatefulWidget {
   /// Called with the point under the pointer, and with null when it leaves.
   final ValueChanged<PricePoint?>? onHover;
 
+  /// Writes a price for the axis and the tooltip. Null writes a percent.
+  final String Function(double price)? formatPrice;
+
   const PriceChart({
     super.key,
     required this.points,
     required this.color,
     this.height = 220,
     this.onHover,
+    this.formatPrice,
   });
 
   @override
@@ -95,6 +99,7 @@ class _PriceChartState extends State<PriceChart> {
     final span = points.last.at.difference(points.first.at);
     final timeFormat = span.inHours <= 36 ? DateFormat.Hm() : DateFormat.MMMd();
     final hovered = _hovered == null ? null : points[_hovered!];
+    final formatPrice = widget.formatPrice;
 
     return SizedBox(
       height: widget.height,
@@ -141,7 +146,11 @@ class _PriceChartState extends State<PriceChart> {
                 Positioned(
                   left: plotWidth + 8,
                   top: plotHeight * i / 4 - 8,
-                  child: SailText.secondary12('${((high - (high - low) * i / 4) * 100).round()}%'),
+                  child: SailText.secondary12(
+                    formatPrice == null
+                        ? '${((high - (high - low) * i / 4) * 100).round()}%'
+                        : formatPrice(high - (high - low) * i / 4),
+                  ),
                 ),
               for (var i = 0; i < 4; i++)
                 Positioned(
@@ -167,7 +176,7 @@ class _PriceChartState extends State<PriceChart> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           child: SailText.primary12(
-                            '${(hovered.price * 100).toStringAsFixed(1)}% · ${DateFormat.MMMd().add_Hm().format(hovered.at)}',
+                            '${formatPrice == null ? '${(hovered.price * 100).toStringAsFixed(1)}%' : formatPrice(hovered.price)} · ${DateFormat.MMMd().add_Hm().format(hovered.at)}',
                           ),
                         ),
                       ),

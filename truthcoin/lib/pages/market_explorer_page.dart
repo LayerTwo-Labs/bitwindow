@@ -25,6 +25,9 @@ const int _maxCardCharts = 24;
 /// Below this width the page stacks its head and drops the list view.
 const double _narrowWidth = 760;
 
+/// Below this width the filter bar puts its topics on a second row.
+const double _oneRowFilterWidth = 1000;
+
 @RoutePage()
 class MarketExplorerPage extends StatelessWidget {
   const MarketExplorerPage({super.key});
@@ -55,6 +58,7 @@ class _ExplorerBody extends StatelessWidget {
           spacing: SailStyleValues.padding16,
           children: [
             _HeaderSection(model: model),
+            if (model.historyError case final error?) SailInlineError(error),
             _FilterDropdown(model: model),
             Expanded(child: _MarketGrid(model: model)),
           ],
@@ -68,6 +72,10 @@ class _ExplorerBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _ExplorerHead(model: model),
+          if (model.historyError case final error?) ...[
+            const SizedBox(height: SailStyleValues.padding12),
+            SailInlineError(error),
+          ],
           const SizedBox(height: SailStyleValues.padding12),
           _FilterBar(model: model),
           const SizedBox(height: SailStyleValues.padding12),
@@ -162,50 +170,76 @@ class _FilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Segments<MarketState?>(
-          value: model.stateFilter,
-          onChanged: model.onStateFilterChanged,
-          items: [
-            (null, 'All ${model.totalMarkets}'),
-            for (final state in MarketState.values)
-              if (model.countOf(state) > 0) (state, '${state.displayName} ${model.countOf(state)}'),
-          ],
-        ),
-        const SizedBox(width: SailStyleValues.padding12),
-        Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              spacing: SailStyleValues.padding08,
-              children: [
-                for (final tag in model.availableTags)
-                  TopicChip(
-                    label: tag,
-                    selected: model.tagFilter == tag,
-                    onTap: () => model.onTagFilterChanged(model.tagFilter == tag ? null : tag),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: SailStyleValues.padding12),
-        SizedBox(width: 150, child: _SortDropdown(model: model)),
-        const SizedBox(width: SailStyleValues.padding08),
-        Segments<MarketView>(
-          value: model.view,
-          onChanged: model.setView,
-          items: const [(MarketView.cards, 'Cards'), (MarketView.list, 'List')],
-        ),
-        const SizedBox(width: SailStyleValues.padding08),
-        SailIconBoxButton(
-          icon: SailSVGAsset.refreshCw,
-          tooltip: 'Refresh',
-          size: 34,
-          onPressed: () async => model.loadMarkets(refresh: true),
-        ),
+    final states = Segments<MarketState?>(
+      value: model.stateFilter,
+      onChanged: model.onStateFilterChanged,
+      items: [
+        (null, 'All ${model.totalMarkets}'),
+        for (final state in MarketState.values)
+          if (model.countOf(state) > 0) (state, '${state.displayName} ${model.countOf(state)}'),
       ],
+    );
+    final topics = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: SailStyleValues.padding08,
+        children: [
+          for (final tag in model.availableTags)
+            TopicChip(
+              label: tag,
+              selected: model.tagFilter == tag,
+              onTap: () => model.onTagFilterChanged(model.tagFilter == tag ? null : tag),
+            ),
+        ],
+      ),
+    );
+    final controls = [
+      const SizedBox(width: SailStyleValues.padding12),
+      SizedBox(width: 150, child: _SortDropdown(model: model)),
+      const SizedBox(width: SailStyleValues.padding08),
+      Segments<MarketView>(
+        value: model.view,
+        onChanged: model.setView,
+        items: const [(MarketView.cards, 'Cards'), (MarketView.list, 'List')],
+      ),
+      const SizedBox(width: SailStyleValues.padding08),
+      SailIconBoxButton(
+        icon: SailSVGAsset.refreshCw,
+        tooltip: 'Refresh',
+        size: 34,
+        onPressed: () async => model.loadMarkets(refresh: true),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < _oneRowFilterWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: SailStyleValues.padding08,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(alignment: Alignment.centerLeft, child: states),
+                  ),
+                  ...controls,
+                ],
+              ),
+              if (model.availableTags.isNotEmpty) topics,
+            ],
+          );
+        }
+
+        return Row(
+          children: [
+            Flexible(flex: 3, child: states),
+            const SizedBox(width: SailStyleValues.padding12),
+            Expanded(child: topics),
+            ...controls,
+          ],
+        );
+      },
     );
   }
 }
@@ -796,18 +830,28 @@ class MarketExplorerViewModel extends BaseViewModel {
     await _loadHistories();
   }
 
+  /// Why the price series of some markets did not load.
+  String? historyError;
+
   /// The chain price series of the first markets on the page, for the card charts.
   Future<void> _loadHistories() async {
     final history = _history;
     if (history == null) return;
     final rpc = GetIt.I.get<TruthcoinRPC>();
+    final failed = <String>[];
+    String? firstError;
     for (final market in markets.where((m) => m.isTrading).take(_maxCardCharts)) {
       try {
         await history.loadFromNode(rpc, market.marketId);
-      } catch (_) {
-        return;
+      } catch (e) {
+        failed.add(market.marketId);
+        firstError ??= extractConnectException(e);
       }
     }
+    historyError = failed.isEmpty
+        ? null
+        : 'Failed to load the price history of ${failed.length} market${failed.length == 1 ? '' : 's'}: $firstError';
+    notifyListeners();
   }
 
   void onSearchChanged(String query) {

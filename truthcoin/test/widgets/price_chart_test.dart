@@ -33,4 +33,20 @@ void main() {
     expect(find.byType(CustomPaint), findsWidgets);
     expect(find.textContaining('fills as the price moves'), findsNothing);
   });
+
+  testWidgets('a price format writes the axis without percent', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: PriceChart(
+          points: [point(60, 0.4), point(10, 0.42)],
+          color: const Color(0xff2ab517),
+          formatPrice: (price) => 'v${(price * 100).round()}',
+        ),
+      ),
+    );
+
+    expect(find.textContaining('%'), findsNothing);
+    expect(find.textContaining(RegExp(r'^v\d+$')), findsNWidgets(5));
+  });
 }

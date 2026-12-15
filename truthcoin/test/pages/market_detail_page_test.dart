@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/widgets.dart';
+import 'package:truthcoin/widgets/price_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart' show SailButton, SailCard, SailRowMenuButton;
@@ -14,6 +17,7 @@ import 'package:sidechain_core/providers/balance_provider.dart';
 import 'package:truthcoin/pages/market_detail_page.dart';
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/providers/price_history_provider.dart';
+import 'package:truthcoin/widgets/v2_parts.dart';
 
 import '../fixtures/test_data.dart';
 import '../mocks/mock_truthcoin_rpc.dart';
@@ -94,6 +98,96 @@ void main() {
 
       expect(find.textContaining('Buy'), findsWidgets);
       expect(find.textContaining('Sell'), findsWidgets);
+    });
+
+    testWidgets('Yes leads the outcome segments when the node lists No first', (tester) async {
+      final detail = TestData.sampleMarketDetail;
+      mockRpc.marketGetResponse = {
+        ...detail,
+        'outcomes': [
+          {'index': 0, 'name': 'No', 'probability': 0.35, 'shares_outstanding': 500},
+          {'index': 1, 'name': 'Yes', 'probability': 0.65, 'shares_outstanding': 1000},
+        ],
+      };
+      addTearDown(() => mockRpc.marketGetResponse = TestData.sampleMarketDetail);
+
+      await tester.pumpSailPage(const MarketDetailPage(marketId: 'market_001'));
+      await tester.pumpAndSettle();
+
+      final selectors = tester.widgetList<Segments<int>>(
+        find.byWidgetPredicate((w) => w is Segments<int> && w.items.any((item) => item.$2.startsWith('Yes '))),
+      );
+      expect(selectors, isNotEmpty);
+      for (final selector in selectors) {
+        expect(selector.items.map((item) => item.$2.split(' ').first), ['Yes', 'No']);
+      }
+    });
+
+    testWidgets('a scaled market writes the chart axis on its scale, and a new range drops the hover', (tester) async {
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      mockRpc.marketGetResponse = {
+        ...TestData.sampleMarketDetail,
+        'dimensions': [
+          {
+            'decision_id': 'd1',
+            'name': 'Temperature',
+            'kind': {'type': 'scaled', 'min': 0, 'max': 100},
+          },
+        ],
+        'outcomes': [
+          {
+            'index': 0,
+            'name': 'Lower',
+            'probability': 0.58,
+            'coordinates': [0],
+          },
+          {
+            'index': 1,
+            'name': 'Higher',
+            'probability': 0.42,
+            'coordinates': [1],
+          },
+        ],
+      };
+      mockRpc.marketPriceHistoryById = {
+        'market_001': [
+          {
+            'timestamp': now - 3600,
+            'prices': [0.6, 0.4],
+            'height': 10,
+          },
+          {
+            'timestamp': now - 60,
+            'prices': [0.58, 0.42],
+            'height': 11,
+          },
+        ],
+      };
+      addTearDown(() {
+        mockRpc.marketGetResponse = TestData.sampleMarketDetail;
+        mockRpc.marketPriceHistoryById = {};
+      });
+
+      await tester.pumpSailPage(const MarketDetailPage(marketId: 'market_001', initialOutcomeIndex: 1));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Expected 42'), findsOneWidget);
+      final axis = find.descendant(of: find.byType(PriceChart), matching: find.byType(Text));
+      expect(axis, findsWidgets);
+      expect(find.descendant(of: find.byType(PriceChart), matching: find.textContaining('%')), findsNothing);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getTopLeft(find.byType(PriceChart)) + const Offset(4, 40));
+      addTearDown(mouse.removePointer);
+      await tester.pump();
+      await mouse.moveBy(const Offset(2, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Expected 40'), findsOneWidget);
+
+      await tester.tap(find.text('1D'));
+      await tester.pumpAndSettle();
+      expect(find.text('Expected 42'), findsOneWidget);
+      expect(find.text('Expected 40'), findsNothing);
     });
 
     testWidgets('handles market not found', (WidgetTester tester) async {

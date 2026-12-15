@@ -92,6 +92,53 @@ void main() {
       expect(find.byType(MarketCard), findsNWidgets(3));
     });
 
+    testWidgets('the filter bar fits 780 px with all four market states', (tester) async {
+      final provider = GetIt.I.get<MarketProvider>();
+      mockRpc.marketListResponse = [
+        ...TestData.sampleMarketList,
+        {...TestData.sampleMarketList[0], 'market_id': 'market_004', 'state': 'ossified'},
+        {...TestData.sampleMarketList[0], 'market_id': 'market_005', 'state': 'invalid'},
+      ];
+      addTearDown(() async {
+        mockRpc.marketListResponse = TestData.sampleMarketList;
+        provider.marketDetails = {...provider.marketDetails}
+          ..remove('market_004')
+          ..remove('market_005');
+        await provider.loadMarkets();
+      });
+
+      await tester.pumpSailPage(const MarketExplorerPage());
+      await tester.binding.setSurfaceSize(const Size(780, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpAndSettle();
+
+      for (final label in ['All 5', 'Live 2', 'Cancelled 1', 'Invalid 1', 'Resolved 1', 'Cards', 'List']) {
+        expect(find.text(label), findsWidgets, reason: label);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a failed price history shows the error and the other markets still load', (tester) async {
+      var calls = 0;
+      mockRpc.marketPriceHistoryAnswer = () async {
+        calls++;
+        if (calls == 1) {
+          throw Exception('history is down');
+        }
+        return null;
+      };
+      addTearDown(() => mockRpc.marketPriceHistoryAnswer = null);
+
+      await tester.pumpSailPage(const MarketExplorerPage());
+      await tester.pumpAndSettle();
+
+      expect(calls, 2);
+      expect(
+        find.textContaining(RegExp('Failed to load the price history of 1 market: .*history is down')),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('List swaps the cards for the table', (tester) async {
       await tester.pumpSailPage(const MarketExplorerPage());
       await tester.pumpAndSettle();
