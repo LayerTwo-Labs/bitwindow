@@ -207,23 +207,48 @@ String drivechainEventId(DrivechainEvent e) =>
 
 String _time(DrivechainEvent e) => e.blockTime == 0 ? '—' : compactTime(Timestamp(seconds: e.blockTime));
 
-/// The Drivechain Activity data, read again every 30 seconds. The server reads the chain once per tip.
+/// The Drivechain Activity data, read on each new mainchain tip. The server reads the chain once per tip, and
+/// the BMM fees a few blocks per read, so the data is also read every 30 seconds.
 class DrivechainActivityViewModel extends BaseViewModel {
   static const refreshInterval = Duration(seconds: 30);
 
   BitwindowRPC get _rpc => GetIt.I.get<BitwindowRPC>();
+  SyncProvider get _sync => GetIt.I.get<SyncProvider>();
 
   List<DrivechainEvent> events = const [];
   String? readError;
   bool loading = true;
   Timer? _timer;
+  bool _reading = false;
+  bool _readAgain = false;
 
   DrivechainActivityViewModel() {
+    _sync.onNewBlock(_onNewBlock);
     unawaited(fetch());
     _timer = Timer.periodic(refreshInterval, (_) => unawaited(fetch()));
   }
 
+  void _onNewBlock(int _) => unawaited(fetch());
+
+  /// Reads the events. A call during a read starts one more read after it, so an older answer never
+  /// replaces a newer one.
   Future<void> fetch() async {
+    if (_reading) {
+      _readAgain = true;
+      return;
+    }
+    _reading = true;
+    try {
+      do {
+        _readAgain = false;
+        await _read();
+      } while (_readAgain && !disposed);
+    } finally {
+      _reading = false;
+    }
+  }
+
+  Future<void> _read() async {
     try {
       final response = await _rpc.drivechain.listDrivechainActivity();
       events = response.events;
@@ -238,6 +263,7 @@ class DrivechainActivityViewModel extends BaseViewModel {
   @override
   void dispose() {
     _timer?.cancel();
+    _sync.offNewBlock(_onNewBlock);
     super.dispose();
   }
 }

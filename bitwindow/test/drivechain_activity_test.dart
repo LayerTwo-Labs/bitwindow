@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bitwindow/pages/wallet/widgets/wallet_v2_parts.dart';
 import 'package:bitwindow/widgets/chain_rail.dart';
 import 'package:bitwindow/widgets/drivechain_activity.dart';
@@ -258,5 +260,42 @@ void main() {
 
     expect(model.events, hasLength(_events.length));
     expect(model.readError, 'Could not read the BMM fees: index down');
+  });
+
+  test('a new mainchain block reads the events at once', () async {
+    final drivechain = GetIt.I.get<BitwindowRPC>().drivechain as MockDrivechainAPI;
+    final model = DrivechainActivityViewModel();
+    addTearDown(model.dispose);
+    await pumpEventQueue();
+    expect(model.events, isEmpty);
+
+    drivechain.activity = ListDrivechainActivityResponse(events: _events);
+    GetIt.I.get<SyncProvider>().maybeFireNewBlock(974512, hash: 'hash974512');
+    await pumpEventQueue();
+
+    expect(model.events, hasLength(_events.length));
+  });
+
+  test('an older read that ends last does not replace the events of a newer read', () async {
+    final drivechain = GetIt.I.get<BitwindowRPC>().drivechain as MockDrivechainAPI;
+    var serverEvents = <DrivechainEvent>[];
+    final open = <(Completer<ListDrivechainActivityResponse>, List<DrivechainEvent>)>[];
+    drivechain.readActivity = () {
+      final read = Completer<ListDrivechainActivityResponse>();
+      open.add((read, serverEvents));
+      return read.future;
+    };
+    final model = DrivechainActivityViewModel();
+    addTearDown(model.dispose);
+
+    serverEvents = _events;
+    unawaited(model.fetch());
+    while (open.isNotEmpty) {
+      final (read, events) = open.removeLast();
+      read.complete(ListDrivechainActivityResponse(events: events));
+      await pumpEventQueue();
+    }
+
+    expect(model.events, hasLength(_events.length));
   });
 }
