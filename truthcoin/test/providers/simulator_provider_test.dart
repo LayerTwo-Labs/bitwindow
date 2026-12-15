@@ -84,6 +84,45 @@ void main() {
     expect(sim.scenario.votes.expand((row) => row).every((vote) => vote == null), isTrue);
   });
 
+  test('fill casts a pattern on the decisions that take it and keeps reputation', () async {
+    sim.edit(sim.scenario.withDecision(const SimDecision.category('c', ['x', 'y']), 1));
+    final units = sim.scenario.units;
+
+    sim.fill([
+      for (final _ in sim.scenario.voters) [0.5],
+    ]);
+
+    expect(sim.scenario.units, units);
+    for (final row in sim.scenario.votes) {
+      expect(row, [0.5, null, 0.5, 0.5]);
+    }
+  });
+
+  test('a scaled vote outside its range is named without asking the node', () async {
+    sim.edit(sim.scenario.withDecision(const SimDecision.scaled('Price', min: 0, max: 100), 0));
+    await sim.run();
+    final calls = rpc.voteSimulateCalls.length;
+
+    sim.edit(sim.scenario.withVote(0, 0, 150));
+    await sim.run();
+
+    expect(sim.error, '${sim.scenario.voters[0].name}: "Price" takes 0 to 100');
+    expect(rpc.voteSimulateCalls.length, calls);
+  });
+
+  test('back returns to the submitted period with its votes', () async {
+    await sim.run();
+    final first = sim.scenario;
+    sim.nextPeriod();
+    expect(sim.canGoBack, isTrue);
+
+    sim.back();
+
+    expect(sim.scenario, same(first));
+    expect(sim.rounds, isEmpty);
+    expect(sim.canGoBack, isFalse);
+  });
+
   test('a period of the chain fills the scenario', () async {
     rpc.votePeriodById[7] = {
       'period_id': 7,
@@ -120,6 +159,25 @@ void main() {
       [4.0, null],
       [null, 1.0],
     ]);
+  });
+
+  test('lists the periods that hold decisions, newest first', () async {
+    rpc.slotStatusResponse = {'current_period': 3};
+    rpc.votePeriodById = {
+      1: {'period_id': 1, 'status': 'Closed', 'decisions': <dynamic>[]},
+      2: {
+        'period_id': 2,
+        'status': 'Resolved',
+        'decisions': [<String, dynamic>{}, <String, dynamic>{}],
+      },
+      3: {
+        'period_id': 3,
+        'status': 'Active',
+        'decisions': [<String, dynamic>{}],
+      },
+    };
+
+    expect(await sim.periods(), [(id: 3, status: 'Active', decisions: 1), (id: 2, status: 'Resolved', decisions: 2)]);
   });
 
   test('a missing period says so and keeps the scenario', () async {

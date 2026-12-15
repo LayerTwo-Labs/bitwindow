@@ -6,6 +6,11 @@ import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/simulation.dart';
 
 /// Holds a made-up voting period and what the node resolves it to.
+/// A voting period of the chain that can be loaded.
+typedef SimPeriod = ({int id, String status, int decisions});
+
+const _periodsListed = 50;
+
 class SimulatorProvider extends ChangeNotifier {
   TruthcoinRPC get _rpc => GetIt.I.get<TruthcoinRPC>();
 
@@ -14,7 +19,7 @@ class SimulatorProvider extends ChangeNotifier {
 
   SimulatorProvider({this.debounce = const Duration(milliseconds: 200)});
 
-  SimScenario scenario = simPresets.first.$2;
+  SimScenario scenario = simPresets.first.$2(simDefaultVoters);
   SimResult? result;
   String? error;
 
@@ -24,12 +29,26 @@ class SimulatorProvider extends ChangeNotifier {
   /// Votecoin units of each voter at the start of each round so far.
   final List<List<int>> rounds = [];
 
+  /// The submitted periods, oldest first.
+  final List<SimScenario> _history = [];
+
+  /// The votes of the period before this one, a row per voter.
+  List<List<double?>>? get lastVotes => _history.lastOrNull?.votes;
+
+  bool get canGoBack => _history.isNotEmpty;
+
+  /// True when at least one vote is cast.
+  bool get hasVotes => scenario.votes.any((row) => row.any((vote) => vote != null));
+
   Timer? _timer;
   int _asked = 0;
 
   /// Takes an edit of the scenario and resolves it after [debounce].
   void edit(SimScenario next) {
-    if (next.voters.length != scenario.voters.length) rounds.clear();
+    if (next.voters.length != scenario.voters.length) {
+      rounds.clear();
+      _history.clear();
+    }
     scenario = next;
     notifyListeners();
     _timer?.cancel();
@@ -39,6 +58,7 @@ class SimulatorProvider extends ChangeNotifier {
   /// Starts over from [next].
   void load(SimScenario next) {
     rounds.clear();
+    _history.clear();
     edit(next);
   }
 
@@ -46,6 +66,12 @@ class SimulatorProvider extends ChangeNotifier {
   Future<void> run() async {
     _timer?.cancel();
     final asked = ++_asked;
+    if (scenario.problem case final problem?) {
+      error = problem;
+      result = null;
+      notifyListeners();
+      return;
+    }
     try {
       final answer = SimResult.fromJson(await _rpc.voteSimulate(scenario.toRequest()));
       if (asked != _asked) return;
@@ -73,7 +99,12 @@ class SimulatorProvider extends ChangeNotifier {
       for (final (i, _) in scenario.voters.indexed)
         if (scores[i].$2 > 0) i,
     ];
-    if (kept.length != scenario.voters.length) rounds.clear();
+    if (kept.length != scenario.voters.length) {
+      rounds.clear();
+      _history.clear();
+    } else {
+      _history.add(scenario);
+    }
     scenario = SimScenario(
       voters: [for (final i in kept) scenario.voters[i].copyWith(weight: scores[i].$2.toDouble())],
       decisions: scenario.decisions,
@@ -83,6 +114,62 @@ class SimulatorProvider extends ChangeNotifier {
     );
     notifyListeners();
     unawaited(run());
+  }
+
+  /// Returns to the period before this one, with the votes it was submitted with.
+  void back() {
+    if (_history.isEmpty) return;
+    scenario = _history.removeLast();
+    rounds.removeLast();
+    if (rounds.length < 2) rounds.clear();
+    notifyListeners();
+    unawaited(run());
+  }
+
+  /// Starts over at period 1 with the default scenario for the voters present.
+  void startOver() => load(simPresets.first.$2([for (final voter in scenario.voters) voter.name]));
+
+  /// Removes every vote.
+  void clearVotes() => edit(
+    SimScenario(
+      voters: scenario.voters,
+      decisions: scenario.decisions,
+      votes: [
+        for (final _ in scenario.voters) [for (final _ in scenario.decisions) null],
+      ],
+    ),
+  );
+
+  /// Casts the votes of [rows], a row per voter, on every decision that takes them. A short row repeats.
+  void fill(List<List<double?>> rows) {
+    if (rows.length != scenario.voters.length) return;
+    edit(
+      SimScenario(
+        voters: scenario.voters,
+        decisions: scenario.decisions,
+        votes: [
+          for (final (i, row) in scenario.votes.indexed)
+            [
+              for (final (j, decision) in scenario.decisions.indexed)
+                rows[i].isNotEmpty && decision.takes(rows[i][j % rows[i].length])
+                    ? rows[i][j % rows[i].length]
+                    : row[j],
+            ],
+        ],
+      ),
+    );
+  }
+
+  /// The latest periods of the chain that hold decisions, newest first.
+  Future<List<SimPeriod>> periods() async {
+    final current = ((await _rpc.slotStatus())['current_period'] as num?)?.toInt() ?? 0;
+    final ids = [for (var id = current; id >= 1 && id > current - _periodsListed; id--) id];
+    final found = await Future.wait([for (final id in ids) _rpc.votePeriod(periodId: id)]);
+    return [
+      for (final (i, period) in found.indexed)
+        if ((period?['decisions'] as List?)?.isNotEmpty ?? false)
+          (id: ids[i], status: period!['status']?.toString() ?? '', decisions: (period['decisions'] as List).length),
+    ];
   }
 
   /// Fills the scenario from a voting period of the chain. Returns what went wrong, if anything.

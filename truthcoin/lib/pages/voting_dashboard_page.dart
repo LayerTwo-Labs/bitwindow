@@ -11,6 +11,7 @@ import 'package:truthcoin/providers/voting_provider.dart';
 import 'package:truthcoin/widgets/market_stat_tile.dart';
 import 'package:truthcoin/widgets/send_votecoin_card.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
+import 'package:truthcoin/widgets/voting_simulator_dialog.dart';
 
 const double _panelWidth = 360;
 
@@ -62,17 +63,29 @@ class VotingDashboardPage extends StatelessWidget {
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final tabs = Align(
-                      alignment: Alignment.centerLeft,
-                      child: Segments<VotingTab>(
-                        items: [
-                          (VotingTab.vote, model.decisionCount > 0 ? 'Vote · ${model.decisionCount}' : 'Vote'),
-                          (VotingTab.votes, 'Your votes'),
-                          (VotingTab.decisions, 'Your decisions'),
-                        ],
-                        value: model.tab,
-                        onChanged: model.setTab,
-                      ),
+                    final tabs = Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: SailStyleValues.padding08,
+                      runSpacing: SailStyleValues.padding08,
+                      children: [
+                        Segments<VotingTab>(
+                          items: [
+                            (VotingTab.vote, model.decisionCount > 0 ? 'Vote · ${model.decisionCount}' : 'Vote'),
+                            (VotingTab.votes, 'Your votes'),
+                            (VotingTab.decisions, 'Your decisions'),
+                          ],
+                          value: model.tab,
+                          onChanged: model.setTab,
+                        ),
+                        SailButton(
+                          plainLabel: true,
+                          label: 'Vote Simulator',
+                          variant: ButtonVariant.secondary,
+                          small: true,
+                          onPressed: () => showVotingSimulator(context),
+                        ),
+                      ],
                     );
                     Widget content({required bool fill}) => switch (model.tab) {
                       VotingTab.vote => _DecisionsCard(model: model, fill: fill),

@@ -175,19 +175,3 @@ class VotingDashboardRoute extends PageRouteInfo<void> {
     },
   );
 }
-
-/// generated route for
-/// [VotingSimulatorPage]
-class VotingSimulatorRoute extends PageRouteInfo<void> {
-  const VotingSimulatorRoute({List<PageRouteInfo>? children})
-    : super(VotingSimulatorRoute.name, initialChildren: children);
-
-  static const String name = 'VotingSimulatorRoute';
-
-  static PageInfo page = PageInfo(
-    name,
-    builder: (data) {
-      return const VotingSimulatorPage();
-    },
-  );
-}

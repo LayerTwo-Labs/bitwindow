@@ -130,7 +130,6 @@ class TruthcoinModule extends SidechainModule {
     ShellTab(label: 'Portfolio', route: PortfolioRoute()),
     ShellTab(label: 'Voting', route: VotingDashboardRoute()),
     ShellTab(label: 'Channels', route: ChannelsRoute()),
-    ShellTab(label: 'Simulator', route: VotingSimulatorRoute()),
   ];
 
   @override
@@ -146,6 +145,5 @@ class TruthcoinModule extends SidechainModule {
     AutoRoute(page: PortfolioRoute.page),
     AutoRoute(page: VotingDashboardRoute.page),
     AutoRoute(page: ChannelsRoute.page),
-    AutoRoute(page: VotingSimulatorRoute.page),
   ];
 }

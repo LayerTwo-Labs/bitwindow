@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 /// All Votecoin, in units. The reputations of a scenario sum to it.
 const int votecoinTotal = 1000000;
 
 enum SimDecisionKind { binary, scaled, category }
+
+String _plain(double value) => value == value.roundToDouble() ? value.toInt().toString() : value.toString();
 
 /// A decision of a made-up voting period.
 class SimDecision {
@@ -63,6 +67,14 @@ class SimDecision {
     return SimDecision.binary(question);
   }
 
+  /// Whether [vote] is an answer to this decision.
+  bool takes(double? vote) => switch (kind) {
+    _ when vote == null => false,
+    SimDecisionKind.binary => vote == 0 || vote == 0.5 || vote == 1,
+    SimDecisionKind.scaled => vote >= min && vote <= max,
+    SimDecisionKind.category => vote == vote.roundToDouble() && vote >= 0 && vote <= inconclusive,
+  };
+
   Map<String, dynamic> toJson() => {'question': question, 'type': toNodeType()};
 
   factory SimDecision.fromJson(Map<String, dynamic> json) =>
@@ -123,6 +135,20 @@ class SimScenario {
       units[i]++;
     }
     return units;
+  }
+
+  /// The first scaled vote outside its range, in words.
+  String? get problem {
+    for (final (i, row) in votes.indexed) {
+      for (final (j, vote) in row.indexed) {
+        final decision = decisions[j];
+        if (vote == null || decision.kind != SimDecisionKind.scaled) continue;
+        if (vote < decision.min || vote > decision.max) {
+          return '${voters[i].name}: "${decision.question}" takes ${_plain(decision.min)} to ${_plain(decision.max)}';
+        }
+      }
+    }
+    return null;
   }
 
   /// The request of vote_simulate.
@@ -222,7 +248,19 @@ class SimOutcome {
   final int? categoricalWinner;
   final bool hadVotes;
 
-  const SimOutcome({required this.outcome, required this.categoricalWinner, required this.hadVotes});
+  /// Reputation-weighted mean of the votes from 0 to 1, before the node rounds it. Null for a category.
+  final double? weightedMean;
+
+  /// True when the starting reputation sat between both sides, so the decision moves no reputation.
+  final bool deadlocked;
+
+  const SimOutcome({
+    required this.outcome,
+    required this.categoricalWinner,
+    required this.hadVotes,
+    this.weightedMean,
+    this.deadlocked = false,
+  });
 }
 
 /// The answer of vote_simulate.
@@ -234,11 +272,19 @@ class SimResult {
   final List<double> firstLoading;
   final double certainty;
 
+  /// Score of each voter on the main axis of disagreement. Empty from a node that sends none.
+  final List<double> firstScores;
+
+  /// Width of the band around 0.5 in which a binary decision stays unresolved.
+  final double catchTolerance;
+
   const SimResult({
     required this.decisions,
     required this.scores,
     required this.firstLoading,
     required this.certainty,
+    this.firstScores = const [],
+    this.catchTolerance = 0.2,
   });
 
   factory SimResult.fromJson(Map<String, dynamic> json) => SimResult(
@@ -248,6 +294,8 @@ class SimResult {
           outcome: (decision['outcome'] as num).toDouble(),
           categoricalWinner: (decision['categorical_winner'] as num?)?.toInt(),
           hadVotes: decision['had_votes'] as bool? ?? false,
+          weightedMean: (decision['weighted_mean'] as num?)?.toDouble(),
+          deadlocked: decision['deadlocked'] as bool? ?? false,
         ),
     ],
     scores: [
@@ -256,6 +304,11 @@ class SimResult {
     ],
     firstLoading: [for (final loading in json['first_loading'] as List? ?? const []) (loading as num).toDouble()],
     certainty: (json['certainty'] as num? ?? 0).toDouble(),
+    firstScores: [
+      for (final trace in (json['voter_traces'] as List? ?? const []).cast<Map<String, dynamic>>())
+        (trace['first_score'] as num).toDouble(),
+    ],
+    catchTolerance: (json['catch_tolerance'] as num? ?? 0.2).toDouble(),
   );
 }
 
@@ -272,72 +325,76 @@ const _questions = ['Did it rain in Paris?', 'Did the bill pass?', 'Did the team
 const _truth = <double?>[_yes, _no, _yes, _no];
 const _lie = <double?>[_no, _yes, _no, _yes];
 
-/// Scenarios to start from.
-final simPresets = <(String, SimScenario)>[
+/// The last [liars] of [names] hold [share] percent of reputation and vote against the truth.
+SimScenario _liars(List<String> names, int liars, double share, {bool late = false}) {
+  final count = liars.clamp(0, names.length - 1);
+  final honest = names.length - count;
+  return _binary(
+    [
+      for (final (i, name) in names.indexed)
+        SimVoter(
+          name,
+          i < honest ? (count == 0 ? 100 : 100 - share) / honest : share / count,
+          revealHeight: late && i.isOdd ? 5 : 1,
+        ),
+    ],
+    _questions,
+    [for (var i = 0; i < names.length; i++) i < honest ? _truth : _lie],
+  );
+}
+
+int _half(List<String> names) => math.max(1, names.length ~/ 2);
+
+/// Vote patterns to fill a period with. Each gives a row per voter that repeats over the decisions.
+final simFills = <(String, List<List<double?>> Function(int voters, math.Random random))>[
+  ('All agree', (voters, _) => [for (var i = 0; i < voters; i++) _truth]),
+  ('Last voter disagrees', (voters, _) => [for (var i = 0; i < voters; i++) i == voters - 1 ? _lie : _truth]),
+  ('Half disagree', (voters, _) => [for (var i = 0; i < voters; i++) i < (voters + 1) ~/ 2 ? _truth : _lie]),
   (
-    'Honest majority',
-    _binary(
-      const [SimVoter('Alice', 30), SimVoter('Bob', 25), SimVoter('Carol', 25), SimVoter('Mallory', 20)],
-      _questions,
-      const [_truth, _truth, _truth, _lie],
-    ),
+    'Random',
+    (voters, random) => [
+      for (var i = 0; i < voters; i++) [for (var j = 0; j < 64; j++) random.nextBool() ? _yes : _no],
+    ],
   ),
-  (
-    '51% liars',
-    _binary(
-      const [SimVoter('Alice', 25), SimVoter('Bob', 24), SimVoter('Mallory', 26), SimVoter('Trent', 25)],
-      _questions,
-      const [_truth, _truth, _lie, _lie],
-    ),
-  ),
-  (
-    'Colluding minority',
-    _binary(
-      const [SimVoter('Alice', 35), SimVoter('Bob', 30), SimVoter('Mallory', 18), SimVoter('Trent', 17)],
-      _questions,
-      const [_truth, _truth, _lie, _lie],
-    ),
-  ),
+];
+
+/// The voters a new simulation starts with.
+const simDefaultVoters = ['Alice', 'Bob', 'Carol', 'Marc'];
+
+/// Scenarios to start from, each made for the voters it is given.
+final simPresets = <(String, SimScenario Function(List<String> names))>[
+  ('Honest majority', (names) => _liars(names, math.max(1, names.length ~/ 4), 20)),
+  ('51% liars', (names) => _liars(names, _half(names), 51)),
+  ('Colluding minority', (names) => _liars(names, _half(names), 35)),
   (
     'Abstainers',
-    _binary(
-      const [SimVoter('Alice', 30), SimVoter('Bob', 30), SimVoter('Carol', 20), SimVoter('Dave', 20)],
-      _questions,
-      const [
-        _truth,
-        _truth,
-        [_yes, null, null, null],
-        [null, null, null, null],
-      ],
-    ),
+    (names) {
+      final voting = (names.length + 1) ~/ 2;
+      return _binary(
+        [for (final name in names) SimVoter(name, 100 / names.length)],
+        _questions,
+        [
+          for (var i = 0; i < names.length; i++)
+            i < voting
+                ? _truth
+                : (i - voting).isEven
+                ? const [_yes, null, null, null]
+                : const [null, null, null, null],
+        ],
+      );
+    },
   ),
   (
     'One whale',
-    _binary(
-      const [SimVoter('Whale', 60), SimVoter('Alice', 15), SimVoter('Bob', 15), SimVoter('Carol', 10)],
-      _questions,
-      const [_lie, _truth, _truth, _truth],
-    ),
-  ),
-  (
-    'Tied vote',
-    _binary(
-      const [SimVoter('Alice', 25), SimVoter('Bob', 25), SimVoter('Carol', 25), SimVoter('Dave', 25)],
-      _questions,
-      const [_truth, _truth, _lie, _lie],
-    ),
-  ),
-  (
-    'Late revealers',
-    _binary(
-      const [
-        SimVoter('Alice', 30),
-        SimVoter('Bob', 30, revealHeight: 5),
-        SimVoter('Mallory', 20),
-        SimVoter('Trent', 20, revealHeight: 5),
+    (names) => _binary(
+      [
+        for (final (i, name) in names.indexed)
+          SimVoter(name, i == 0 ? (names.length == 1 ? 100 : 60) : 40 / (names.length - 1)),
       ],
       _questions,
-      const [_truth, _truth, _lie, _lie],
+      [for (var i = 0; i < names.length; i++) i == 0 ? _lie : _truth],
     ),
   ),
+  ('Tied vote', (names) => _liars(names, _half(names), 50)),
+  ('Late revealers', (names) => _liars(names, _half(names), 40, late: true)),
 ];

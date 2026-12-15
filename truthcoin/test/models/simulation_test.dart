@@ -71,20 +71,36 @@ void main() {
     });
 
     test('JSON reads back the same scenario', () {
-      for (final (_, preset) in simPresets) {
+      for (final (_, make) in simPresets) {
+        final preset = make(simDefaultVoters);
         final copy = SimScenario.fromJson(jsonDecode(jsonEncode(preset.toJson())) as Map<String, dynamic>);
         expect(copy.toJson(), preset.toJson());
       }
     });
 
+    test('a preset fits any number of voters', () {
+      for (final count in [1, 2, 3, 7, 40]) {
+        final names = [for (var i = 0; i < count; i++) 'v$i'];
+        for (final (name, make) in simPresets) {
+          final preset = make(names);
+          expect(preset.voters.length, count, reason: name);
+          expect(preset.votes.length, count, reason: name);
+          expect(preset.units.reduce((a, b) => a + b), votecoinTotal, reason: name);
+        }
+      }
+      final liars = simPresets[1].$2(['a', 'b', 'c', 'd', 'e', 'f']);
+      expect(liars.votes.where((row) => row.first == 0).length, 3);
+      expect(liars.units.sublist(3).reduce((a, b) => a + b), 510000);
+    });
+
     test('rejects votes that do not fit the voters and decisions', () {
-      final json = simPresets.first.$2.toJson()..['votes'] = [<double?>[]];
+      final json = simPresets.first.$2(simDefaultVoters).toJson()..['votes'] = [<double?>[]];
       expect(() => SimScenario.fromJson(json), throwsFormatException);
       expect(() => SimScenario.fromJson({'voters': 3}), throwsFormatException);
     });
 
     test('a replaced decision loses its votes, a removed one its column', () {
-      final scenario = simPresets.first.$2;
+      final scenario = simPresets.first.$2(simDefaultVoters);
       final replaced = scenario.withDecision(const SimDecision.binary('new'), 1);
       expect(replaced.votes.every((row) => row[1] == null), isTrue);
       expect(replaced.votes[0][0], scenario.votes[0][0]);
