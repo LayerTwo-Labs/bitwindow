@@ -82,7 +82,8 @@ func stubStarterDescriptors(fake *fakeBitcoind, ts int64) {
 		mu.Lock()
 		defer mu.Unlock()
 		d := map[string]any{"desc": "wpkh([73c5da0a/84h/1h/0h]tpub/0/*)#x", "active": true, "timestamp": birthday}
-		return map[string]any{"descriptors": []any{d, d}}, ""
+		change := map[string]any{"desc": "wpkh([73c5da0a/84h/1h/0h]tpub/1/*)#x", "active": true, "internal": true, "timestamp": birthday}
+		return map[string]any{"descriptors": []any{d, change}}, ""
 	})
 }
 
@@ -116,7 +117,8 @@ func TestEnsureCoreWalletFromMnemonicRefusesAWalletOfAnotherSeed(t *testing.T) {
 	fake.handle("listwallets", func(bitcoindCall) (any, string) { return []string{"starter"}, "" })
 	fake.handle("listdescriptors", func(bitcoindCall) (any, string) {
 		d := map[string]any{"desc": "wpkh([0badf00d/84h/1h/0h]tpub/0/*)#x", "active": true, "timestamp": 1}
-		return map[string]any{"descriptors": []any{d, d}}, ""
+		change := map[string]any{"desc": "wpkh([0badf00d/84h/1h/0h]tpub/1/*)#x", "active": true, "internal": true, "timestamp": 1}
+		return map[string]any{"descriptors": []any{d, change}}, ""
 	})
 
 	err := EnsureCoreWalletFromMnemonic(context.Background(), fake.client(t), zerolog.Nop(), "starter", testMnemonic, &chaincfg.RegressionNetParams)

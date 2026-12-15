@@ -2939,7 +2939,7 @@ func createAndImport(
 	// skip the import. Ask the wallet instead: a restored wallet imports at
 	// timestamp 0, and Core restarts a genesis rescan on every re-import of it.
 	if !created {
-		active, err := rpc.CountActiveDescriptors(ctx, walletName)
+		held, err := rpc.ActiveDescriptors(ctx, walletName)
 		if isWalletNotLoadedErr(err) {
 			// listwallets named it, so this path skipped the load. Core does not
 			// hold it, and only a load fixes that — a retry asks the same
@@ -2948,17 +2948,22 @@ func createAndImport(
 			if loadErr := rpc.LoadWallet(ctx, walletName); loadErr != nil && !isWalletAlreadyLoadedErr(loadErr) {
 				return fmt.Errorf("load listed wallet: %w", loadErr)
 			}
-			active, err = rpc.CountActiveDescriptors(ctx, walletName)
+			held, err = rpc.ActiveDescriptors(ctx, walletName)
 		}
 		if err != nil {
 			return fmt.Errorf("list descriptors: %w", err)
 		}
-		// Every requested descriptor has to be there. A batch can land in part,
-		// and one active entry is no proof that the change branch arrived.
-		// Count rather than compare the strings: listdescriptors reports the
-		// public form, while a full wallet asks for descriptors that hold the
-		// account xprv, so the two never read as equal.
-		if len(descriptors) > 0 && active >= len(descriptors) {
+		wanted := lo.Map(descriptors, func(d ImportDescriptor, _ int) string { return FingerprintOf(d.Desc) })
+		if lo.SomeBy(held, func(h HeldDescriptor) bool { return !lo.Contains(wanted, h.Fingerprint) }) {
+			return fmt.Errorf("%s: %w", walletName, ErrCoreWalletOtherSeed)
+		}
+		// Import only the slots Core lacks. Core refuses a used descriptor
+		// again at the import range, and a re-import starts a rescan.
+		slots := lo.SliceToMap(held, func(h HeldDescriptor) (DescriptorSlot, bool) { return h.Slot, true })
+		descriptors = lo.Filter(descriptors, func(d ImportDescriptor, _ int) bool {
+			return !slots[SlotOf(d.Desc, d.Internal)]
+		})
+		if len(descriptors) == 0 {
 			return nil
 		}
 	}

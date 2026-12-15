@@ -1975,7 +1975,7 @@ func TestCoreBackendAddsSegwitToStandardTaprootPath(t *testing.T) {
 	walletName := "wallet_" + core.ID[:8]
 	fake.handle("listwallets", func(bitcoindCall) (any, string) { return []string{walletName}, "" })
 	fake.handle("listdescriptors", func(bitcoindCall) (any, string) {
-		return map[string]any{"descriptors": []map[string]any{{"active": true}, {"active": true}}}, ""
+		return heldDescriptors(t, backend, core.ID, "tr("), ""
 	})
 
 	_, err = backend.Ensure(context.Background(), core.ID)
@@ -1985,24 +1985,54 @@ func TestCoreBackendAddsSegwitToStandardTaprootPath(t *testing.T) {
 	require.NotEmpty(t, imports)
 	var singleSig []ImportDescriptor
 	require.NoError(t, json.Unmarshal(imports[0].Params[0], &singleSig))
-	require.Len(t, singleSig, 6)
-	assert.Contains(t, singleSig[0].Desc, "tr([")
-	assert.Contains(t, singleSig[0].Desc, "/86'/1'/0']")
-	assert.Contains(t, singleSig[2].Desc, "wpkh([")
-	assert.Contains(t, singleSig[2].Desc, "/84'/1'/0']")
+	require.Len(t, singleSig, 4, "the segwit and legacy pairs, not the taproot pair Core holds")
+	assert.Contains(t, singleSig[0].Desc, "wpkh([")
+	assert.Contains(t, singleSig[0].Desc, "/84'/1'/0']")
+	assert.Contains(t, singleSig[2].Desc, "pkh([")
 	assert.Equal(t, ScriptTaproot, backend.walletScriptKind(core.ID))
 }
 
+// heldDescriptors answers listdescriptors as Core does for a wallet that holds
+// the active pair of each script.
+func heldDescriptors(t *testing.T, backend *CoreBackend, walletID string, scripts ...string) map[string]any {
+	t.Helper()
+	d, err := DescriptorFor(backend.svc.GetWalletByID(walletID), ScriptNativeSegwit, &chaincfg.RegressionNetParams)
+	require.NoError(t, err)
+	fingerprint := FingerprintOf("[" + d.Keys[0].Origin)
+	var descs []map[string]any
+	for _, script := range scripts {
+		for _, internal := range []bool{false, true} {
+			descs = append(descs, map[string]any{
+				"desc": script + "[" + fingerprint + "/84h/1h/0h]tpub/0/*)#x", "active": true, "internal": internal, "range": []int{0, 1005},
+			})
+		}
+	}
+	return map[string]any{"descriptors": descs}
+}
+
+var singleSigScripts = []string{"tr(", "wpkh(", "pkh("}
+
 // A Core wallet made before legacy receive holds the segwit and taproot pairs,
-// and gets the legacy pair on the next load.
+// and gets the legacy pair on the next load. Core refuses the used pairs again.
 func TestCoreBackendAddsLegacyToAnExistingWallet(t *testing.T) {
 	backend, fake, coreID := newCoreBackendFixture(t)
 	fake.stubEnsureFlow()
 	walletName := "wallet_" + coreID[:8]
 	fake.handle("listwallets", func(bitcoindCall) (any, string) { return []string{walletName}, "" })
-	fake.handle("listdescriptors", func(bitcoindCall) (any, string) {
-		four := []map[string]any{{"active": true}, {"active": true}, {"active": true}, {"active": true}}
-		return map[string]any{"descriptors": four}, ""
+	fake.handle("listdescriptors", func(bitcoindCall) (any, string) { return heldDescriptors(t, backend, coreID, "tr(", "wpkh("), "" })
+	fake.handle("importdescriptors", func(c bitcoindCall) (any, string) {
+		var descs []ImportDescriptor
+		_ = json.Unmarshal(c.Params[0], &descs)
+		results := make([]map[string]any, len(descs))
+		for i, d := range descs {
+			results[i] = map[string]any{"success": true}
+			if !strings.HasPrefix(d.Desc, "pkh(") {
+				results[i] = map[string]any{"success": false, "error": map[string]any{
+					"code": -4, "message": "new range must include current range = [0,1005]",
+				}}
+			}
+		}
+		return results, ""
 	})
 
 	_, err := backend.Ensure(context.Background(), coreID)
@@ -2012,9 +2042,34 @@ func TestCoreBackendAddsLegacyToAnExistingWallet(t *testing.T) {
 	require.NotEmpty(t, imports)
 	var singleSig []ImportDescriptor
 	require.NoError(t, json.Unmarshal(imports[0].Params[0], &singleSig))
-	require.Len(t, singleSig, 6)
-	assert.Contains(t, singleSig[4].Desc, "pkh([")
-	assert.Contains(t, singleSig[4].Desc, "/44'/1'/0']")
+	require.Len(t, singleSig, 2, "the legacy pair alone")
+	for _, d := range singleSig {
+		assert.Contains(t, d.Desc, "pkh([")
+		assert.Contains(t, d.Desc, "/44'/1'/0']")
+	}
+	assert.False(t, singleSig[0].Internal)
+	assert.True(t, singleSig[1].Internal)
+}
+
+// A wallet that holds every pair gets no import, and so no rescan.
+func TestCoreBackendImportsNothingIntoACompleteWallet(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+	walletName := "wallet_" + coreID[:8]
+	fake.handle("listwallets", func(bitcoindCall) (any, string) { return []string{walletName}, "" })
+	fake.handle("listdescriptors", func(bitcoindCall) (any, string) { return heldDescriptors(t, backend, coreID, singleSigScripts...), "" })
+
+	_, err := backend.Ensure(context.Background(), coreID)
+	require.NoError(t, err)
+
+	for _, c := range fake.callsFor("importdescriptors") {
+		var descs []ImportDescriptor
+		require.NoError(t, json.Unmarshal(c.Params[0], &descs))
+		for _, d := range descs {
+			assert.False(t, strings.HasPrefix(d.Desc, "tr(") || strings.HasPrefix(d.Desc, "wpkh(") || strings.HasPrefix(d.Desc, "pkh("),
+				"Core holds %s already", d.Desc)
+		}
+	}
 }
 
 // coreBumpFeeFixture stubs an unconfirmed wallet transaction that pays a
@@ -3039,11 +3094,7 @@ func TestEnsureLoadsAWalletCoreListsButDoesNotHold(t *testing.T) {
 		if !held {
 			return nil, "Requested wallet does not exist or is not loaded"
 		}
-		descs := make([]map[string]any, 4)
-		for i := range descs {
-			descs[i] = map[string]any{"active": true}
-		}
-		return map[string]any{"descriptors": descs}, ""
+		return heldDescriptors(t, backend, coreID, singleSigScripts...), ""
 	})
 
 	got, err := backend.Ensure(context.Background(), coreID)
@@ -3071,11 +3122,7 @@ func TestAnAlreadyLoadedWalletIsNotAFailure(t *testing.T) {
 			first = false
 			return nil, "Requested wallet does not exist or is not loaded"
 		}
-		descs := make([]map[string]any, 4)
-		for i := range descs {
-			descs[i] = map[string]any{"active": true}
-		}
-		return map[string]any{"descriptors": descs}, ""
+		return heldDescriptors(t, backend, coreID, singleSigScripts...), ""
 	})
 
 	_, err := backend.Ensure(context.Background(), coreID)
@@ -3096,11 +3143,7 @@ func TestLoadingAWalletFromDiskDoesNotReimportIt(t *testing.T) {
 		return map[string]any{"name": name}, ""
 	})
 	fake.handle("listdescriptors", func(bitcoindCall) (any, string) {
-		descs := make([]map[string]any, 4)
-		for i := range descs {
-			descs[i] = map[string]any{"active": true}
-		}
-		return map[string]any{"descriptors": descs}, ""
+		return heldDescriptors(t, backend, coreID, singleSigScripts...), ""
 	})
 
 	got, err := backend.Ensure(context.Background(), coreID)
@@ -3149,11 +3192,7 @@ func TestCoreKeepsTheWalletAcrossItsOwnRestart(t *testing.T) {
 			if !held {
 				return nil, "Requested wallet does not exist or is not loaded"
 			}
-			descs := make([]map[string]any, 4)
-			for i := range descs {
-				descs[i] = map[string]any{"active": true}
-			}
-			return map[string]any{"descriptors": descs}, ""
+			return heldDescriptors(t, backend, coreID, singleSigScripts...), ""
 		})
 
 		_, err := backend.Ensure(context.Background(), coreID)
@@ -4230,5 +4269,27 @@ func TestCoreBackendWatchOnlySignsNothing(t *testing.T) {
 
 	for _, method := range []string{"bumpfee", "psbtbumpfee", "createrawtransaction", "signrawtransactionwithwallet", "sendrawtransaction"} {
 		assert.Empty(t, fake.callsFor(method), method)
+	}
+}
+
+// A Core wallet of the same name that another seed made gets no key of this one.
+func TestCoreBackendImportsNoKeyIntoAWalletOfAnotherSeed(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	fake.stubEnsureFlow()
+	fake.handle("listwallets", func(bitcoindCall) (any, string) { return []string{"wallet_" + coreID[:8]}, "" })
+	fake.handle("listdescriptors", func(bitcoindCall) (any, string) {
+		d := map[string]any{"desc": "wpkh([0badf00d/84h/1h/0h]tpub/0/*)#x", "active": true}
+		return map[string]any{"descriptors": []any{d}}, ""
+	})
+
+	_, err := backend.Ensure(context.Background(), coreID)
+	require.ErrorIs(t, err, ErrCoreWalletOtherSeed)
+
+	for _, c := range fake.callsFor("importdescriptors") {
+		var descs []ImportDescriptor
+		require.NoError(t, json.Unmarshal(c.Params[0], &descs))
+		for _, d := range descs {
+			assert.False(t, d.Active, "an account key went into a wallet of another seed: %s", d.Desc)
+		}
 	}
 }
