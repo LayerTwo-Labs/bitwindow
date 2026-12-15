@@ -67,6 +67,62 @@ func TestPlanCpfpReachesTargetWithAncestors(t *testing.T) {
 	assert.Equal(t, int64(2), preview.SuggestedRate)
 }
 
+func TestPlanCpfpSuggestsTheRateAMinerTakesTheParentAt(t *testing.T) {
+	chain := map[string]unconfirmedTx{
+		"parent": {FeeSats: 150, Vsize: 110, Parents: []string{"grand"}},
+		"grand":  {FeeSats: 14_100, Vsize: 141},
+	}
+	preview := &CpfpPreview{ParentValueSats: 99_999_850, ChildVsize: 110}
+	planCpfp(preview, "parent", chain, 0, false, CpfpCoins{OutputDustSats: 294})
+
+	assert.Empty(t, preview.Reason)
+	assert.Equal(t, int64(2), preview.SuggestedRate)
+	assert.Equal(t, int64(2*(110+110)-150), preview.ChildFeeSats)
+}
+
+func TestMiningRateTakesBetterPayingAncestorsFirst(t *testing.T) {
+	chain := map[string]unconfirmedTx{
+		"parent": {FeeSats: 2_820, Vsize: 141, Parents: []string{"grand"}},
+		"grand":  {FeeSats: 14_100, Vsize: 141},
+	}
+	assert.InDelta(t, 20.0, miningRate("parent", chain), 1e-9)
+}
+
+func TestMiningRateCountsLowFeeAncestors(t *testing.T) {
+	chain := map[string]unconfirmedTx{
+		"parent": {FeeSats: 5_000, Vsize: 100, Parents: []string{"grand"}},
+		"grand":  {FeeSats: 100, Vsize: 100},
+	}
+	assert.InDelta(t, 25.5, miningRate("parent", chain), 1e-9)
+}
+
+func TestMiningRateTakesAHighFeeMiddleWithItsAncestors(t *testing.T) {
+	chain := map[string]unconfirmedTx{
+		"parent": {FeeSats: 100, Vsize: 100, Parents: []string{"middle"}},
+		"middle": {FeeSats: 3_900, Vsize: 100, Parents: []string{"root"}},
+		"root":   {FeeSats: 100, Vsize: 100},
+	}
+	assert.InDelta(t, 1.0, miningRate("parent", chain), 1e-9)
+}
+
+func TestMiningRateTakesAncestorsFirstAtAnEqualRate(t *testing.T) {
+	chain := map[string]unconfirmedTx{
+		"parent": {FeeSats: 100, Vsize: 100, Parents: []string{"left", "right"}},
+		"left":   {FeeSats: 1_900, Vsize: 100, Parents: []string{"root"}},
+		"right":  {FeeSats: 1_900, Vsize: 100, Parents: []string{"root"}},
+		"root":   {FeeSats: 100, Vsize: 100},
+	}
+	for range 100 {
+		require.InDelta(t, 1.0, miningRate("parent", chain), 1e-9)
+	}
+}
+
+func TestMiningRateOfAParentWithNoAncestors(t *testing.T) {
+	chain := map[string]unconfirmedTx{"parent": {FeeSats: 150, Vsize: 150}}
+	assert.InDelta(t, 1.0, miningRate("parent", chain), 1e-9)
+	assert.Zero(t, miningRate("parent", map[string]unconfirmedTx{}))
+}
+
 func TestPlanCpfpSuggestsTheEstimate(t *testing.T) {
 	chain := map[string]unconfirmedTx{"parent": {FeeSats: 150, Vsize: 150}}
 	preview := &CpfpPreview{ParentValueSats: 100_000, ChildVsize: 110}
