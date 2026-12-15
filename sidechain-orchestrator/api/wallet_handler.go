@@ -1243,14 +1243,16 @@ func (h *WalletHandler) PreviewSend(ctx context.Context, req *pb.PreviewSendRequ
 		if req.NotificationOnly {
 			return resp, nil
 		}
-		coins, err := h.unfrozenSpendableCoins(ctx, walletID)
+		coins, err := h.sendableCoins(ctx, walletID)
 		if err != nil {
 			return nil, err
 		}
 		notificationCoinSats = int64(math.Round(coin.Amount * 1e8))
-		// A fixed-fee payment with no picked coins can spend the notification change.
-		unpinnedFixedFee := req.FixedFeeSats > 0 && len(requiredInputs) == 0
-		resp.FeeIsEstimate = len(coins) < 2 || unpinnedFixedFee
+		// A payment with no picked coins can spend the notification change: a
+		// fixed-fee one, or one whose wallet holds no other sendable coin.
+		unpinned := len(requiredInputs) == 0
+		unpinnedFixedFee := req.FixedFeeSats > 0 && unpinned
+		resp.FeeIsEstimate = unpinnedFixedFee || (unpinned && len(coins) < 2)
 		if unpinnedFixedFee {
 			if err := h.checkFixedBip47Funds(ctx, walletID, wallet.SendRequest{
 				DestinationsSats:      destinations,

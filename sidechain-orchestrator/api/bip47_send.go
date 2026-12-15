@@ -197,7 +197,7 @@ func (h *WalletHandler) resolveSendFeeRate(ctx context.Context, walletID string,
 func (h *WalletHandler) checkFixedBip47Funds(
 	ctx context.Context, walletID string, req wallet.SendRequest, notificationCostSats int64,
 ) error {
-	coins, err := h.unfrozenSpendableCoins(ctx, walletID)
+	coins, err := h.sendableCoins(ctx, walletID)
 	if err != nil {
 		return err
 	}
@@ -207,7 +207,7 @@ func (h *WalletHandler) checkFixedBip47Funds(
 		need += req.FixedFeeSats
 	}
 	if need > available {
-		return wallet.NewInsufficientFundsError(need, available)
+		return h.svc.ExplainShortfall(ctx, h.engine.Backend(), walletID, nil, wallet.NewInsufficientFundsError(need, available))
 	}
 	return nil
 }
@@ -235,7 +235,7 @@ func (h *WalletHandler) bip47NotificationCoin(
 	pinned *wallet.RequiredInput,
 	exclude []wallet.RequiredInput,
 ) (wallet.UTXO, int64, error) {
-	utxos, err := h.unfrozenSpendableCoins(ctx, walletID)
+	utxos, err := h.sendableCoins(ctx, walletID)
 	if err != nil {
 		return wallet.UTXO{}, 0, err
 	}
@@ -361,10 +361,11 @@ func keyAddressLike(like btcutil.Address, pub *btcec.PublicKey, net *chaincfg.Pa
 	}
 }
 
-// unfrozenSpendableCoins lists the wallet coins a send can spend. The
-// notification pick becomes a required input, which Core spends as it is
-// told, so a coin the user froze has to leave the list here.
-func (h *WalletHandler) unfrozenSpendableCoins(ctx context.Context, walletID string) ([]wallet.UTXO, error) {
+// sendableCoins lists the wallet coins a send can spend: the coins Core's own
+// selection takes, less the frozen ones. The notification pick becomes a
+// required input, which Core spends as it is told, so an unsafe or frozen
+// coin has to leave the list here.
+func (h *WalletHandler) sendableCoins(ctx context.Context, walletID string) ([]wallet.UTXO, error) {
 	utxos, err := h.engine.Backend().ListUnspent(ctx, walletID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("list unspent: %w", err).Error())
@@ -376,7 +377,7 @@ func (h *WalletHandler) unfrozenSpendableCoins(ctx context.Context, walletID str
 		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
 	}
 	return lo.Filter(utxos, func(u wallet.UTXO, _ int) bool {
-		return u.Spendable && !frozen[(wallet.Outpoint{TxID: u.TxID, Vout: u.Vout}).Key()]
+		return u.Spendable && u.Safe && !frozen[(wallet.Outpoint{TxID: u.TxID, Vout: u.Vout}).Key()]
 	}), nil
 }
 
