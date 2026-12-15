@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:bitwindow/providers/check_provider.dart';
+import 'package:bitwindow/utils/error_text.dart';
 import 'package:bitwindow/routing/router.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -140,7 +141,7 @@ class _CashCheckFormState extends State<_CashCheckForm> {
       }
       setState(() {
         _isChecking = false;
-        _error = 'Failed to cash check: $e';
+        _error = 'Failed to cash check: ${errorReason(e)}';
       });
     }
   }
@@ -267,7 +268,7 @@ class _CashCheckFormState extends State<_CashCheckForm> {
           setState(() => _error = 'Backend wallet not initialized. Please restart the app.');
         }
       } else {
-        setState(() => _error = 'Failed to cash check: $e');
+        setState(() => _error = 'Failed to cash check: ${errorReason(e)}');
       }
     } finally {
       if (mounted) {

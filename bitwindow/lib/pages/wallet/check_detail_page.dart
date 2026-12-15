@@ -72,7 +72,9 @@ class CheckDetailViewModel extends BaseViewModel {
       modelError = null;
     } catch (e) {
       _check = null;
-      modelError = e.toString().contains('cheque not found') ? 'Check not found' : 'Failed to load check: $e';
+      modelError = e.toString().contains('cheque not found')
+          ? 'Check not found'
+          : 'Failed to load check: ${errorReason(e)}';
     }
 
     _isLoading = false;
@@ -141,7 +143,7 @@ class CheckDetailViewModel extends BaseViewModel {
     } catch (e) {
       if (_quotedKey == key) {
         _quotedKey = null;
-        actionError = 'Failed to read the sweep: $e';
+        actionError = 'Failed to read the sweep: ${errorReason(e)}';
       }
     } finally {
       _quoting = false;
@@ -284,7 +286,7 @@ class CheckDetailViewModel extends BaseViewModel {
       } else {
         _sweepQuote = null;
         _quotedKey = null;
-        _setActionError('Failed to sweep check: $e');
+        _setActionError('Failed to sweep check: ${errorReason(e)}');
       }
     }
   }

@@ -6,6 +6,7 @@ import 'package:bitwindow/pages/wallet/create_check_page.dart';
 import 'package:bitwindow/providers/check_provider.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/routing/router.dart';
+import 'package:connectrpc/connect.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,6 +104,7 @@ class _FakeWalletAPI implements WalletAPI {
   String? previewDestination;
   (String, int)? sweep;
   int previewFailures = 0;
+  Object? previewError;
   String? sweepError;
   int sweepCalls = 0;
 
@@ -113,6 +115,9 @@ class _FakeWalletAPI implements WalletAPI {
     String destinationAddress = '',
   }) async {
     previewDestination = destinationAddress;
+    if (previewError case final error?) {
+      throw error;
+    }
     if (previewFailures > 0) {
       previewFailures--;
       throw WalletException('chain source unavailable');
@@ -289,6 +294,20 @@ void main() {
       });
     }
 
+    testWidgets('a failed key read shows the reason with no RPC code', (tester) async {
+      _registerFakes();
+      (GetIt.I.get<BitwindowRPC>() as _FakeBitwindow).wallet.previewError = ConnectException(
+        Code.unavailable,
+        'Bitcoin Core does not answer',
+      );
+      await _pump(tester, const CashCheckPage(), phone: false);
+
+      await typeKey(tester);
+
+      expect(find.text('Failed to cash check: Bitcoin Core does not answer'), findsOneWidget);
+      expect(cashOff(tester), isTrue);
+    });
+
     testWidgets('a key with no coins shows the reason and keeps Cash Check off', (tester) async {
       _registerFakes(keyAmountSats: 0);
       await _pump(tester, const CashCheckPage(), phone: false);
@@ -453,6 +472,18 @@ void main() {
       await tester.pump();
       expect(find.text('Network fee'), findsOneWidget);
       expect(wallet.sweep, isNull);
+    });
+
+    testWidgets('a failed sweep read shows the reason with no RPC code', (tester) async {
+      _registerFakes(funded: true, keyAmountSats: 1000000);
+      (GetIt.I.get<BitwindowRPC>() as _FakeBitwindow).wallet.previewError = ConnectException(
+        Code.unavailable,
+        'Bitcoin Core does not answer',
+      );
+      await _pump(tester, const CheckDetailPage(checkId: 1), phone: false);
+      await tester.pump();
+
+      expect(find.text('Failed to read the sweep: Bitcoin Core does not answer'), findsOneWidget);
     });
 
     testWidgets('a refused sweep reads the sweep again before the next sweep', (tester) async {
