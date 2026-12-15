@@ -1398,28 +1398,45 @@ func (h *WalletHandler) transactionEntries(ctx context.Context, walletID string,
 	return pbTxs, nil
 }
 
-// bidLabels names the BMM request each unconfirmed transaction carries. A
-// confirmed transaction cannot be a live bid, so a settled wallet costs no
-// Core call.
+// bidLabels names the BMM request each wallet transaction carries. A
+// confirmed transaction needs a read only when it pays no address, as a bid does.
 func (h *WalletHandler) bidLabels(
 	ctx context.Context, walletID string, entries []*pb.TransactionEntry,
 ) map[string]*pb.BmmBid {
 	if h.orch == nil {
 		return nil
 	}
+	mined := lo.FilterMap(entries, func(e *pb.TransactionEntry, _ int) (string, bool) {
+		return e.Txid, e.Confirmations > 0 && e.Category == "send" && e.Address == ""
+	})
+	bids := h.minedBidLabels(ctx, walletID, lo.Uniq(mined))
 	pending := lo.FilterMap(entries, func(e *pb.TransactionEntry, _ int) (string, bool) {
 		return e.Txid, e.Confirmations == 0
 	})
 	if len(pending) == 0 {
+		return bids
+	}
+	var live map[string]*pb.BmmBid
+	if h.orch.NodeMode() == orchestrator.NodeModeLight {
+		live = h.walletBidLabels(ctx, walletID, lo.Uniq(pending))
+	} else {
+		core := NewHandler(h.orch)
+		live = BidLabels(ctx, func(ctx context.Context, method, paramsJSON string) (json.RawMessage, error) {
+			return core.RawCoreCall(ctx, method, paramsJSON, "")
+		}, &h.bidScripts, lo.Uniq(pending))
+	}
+	return lo.Assign(bids, live)
+}
+
+// minedBidLabels names the BMM request each confirmed transaction carries. A
+// block takes a bid only when the bid wins, so no mined bid is lost.
+func (h *WalletHandler) minedBidLabels(ctx context.Context, walletID string, txids []string) map[string]*pb.BmmBid {
+	if len(txids) == 0 {
 		return nil
 	}
-	if h.orch.NodeMode() == orchestrator.NodeModeLight {
-		return h.walletBidLabels(ctx, walletID, lo.Uniq(pending))
-	}
-	core := NewHandler(h.orch)
-	return BidLabels(ctx, func(ctx context.Context, method, paramsJSON string) (json.RawMessage, error) {
-		return core.RawCoreCall(ctx, method, paramsJSON, "")
-	}, &h.bidScripts, lo.Uniq(pending))
+	return labelBids("", txids, cachedScript(&h.bidScripts, func(txid string) (string, error) {
+		return firstScript(h.readTx(ctx, walletID, txid, ""))
+	}), func(string) bool { return true })
 }
 
 // walletBidLabels reads the bids of a light install from the wallet's chain
@@ -1431,15 +1448,19 @@ func (h *WalletHandler) walletBidLabels(ctx context.Context, walletID string, tx
 	}
 	chain := h.engine.ChainForWallet(walletID)
 	return labelBids(tip, txids, cachedScript(&h.bidScripts, func(txid string) (string, error) {
-		tx, err := chain.GetRawTransaction(ctx, txid)
-		if err != nil {
-			return "", err
-		}
-		if len(tx.Vout) == 0 {
-			return "", fmt.Errorf("transaction %s has no outputs", txid)
-		}
-		return tx.Vout[0].ScriptPubKey.Hex, nil
+		return firstScript(chain.GetRawTransaction(ctx, txid))
 	}), func(string) bool { return true })
+}
+
+// firstScript gives the first output script of tx.
+func firstScript(tx *wallet.RawTransaction, err error) (string, error) {
+	if err != nil {
+		return "", err
+	}
+	if len(tx.Vout) == 0 {
+		return "", fmt.Errorf("transaction %s has no outputs", tx.TxID)
+	}
+	return tx.Vout[0].ScriptPubKey.Hex, nil
 }
 
 func (h *WalletHandler) ListUnspent(ctx context.Context, req *pb.ListUnspentRequest) (*pb.ListUnspentResponse, error) {

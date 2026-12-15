@@ -497,3 +497,23 @@ func TestBroadcastRefusesAFrozenInput(t *testing.T) {
 	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 	assert.Contains(t, err.Error(), "is frozen")
 }
+
+func TestMinedBidLabelsReadTheBidFromItsBlock(t *testing.T) {
+	bid := &wallet.RawTransaction{
+		TxID:      "bid",
+		Blockhash: "block",
+		Vout:      []wallet.RawTxOut{{ScriptPubKey: wallet.ScriptPubKey{Hex: bidScriptHex(t, 9, labelOldTip)}}},
+	}
+	fake := &detailsProvider{
+		rawTxErr: wallet.ErrTxUnreadable,
+		walletTx: &wallet.WalletTx{TxID: "bid", Confirmations: 2, Blockhash: "block", Hex: "00"},
+		blockTx:  bid,
+	}
+	h, walletID := newDetailsHandler(t, fake)
+
+	bids := h.minedBidLabels(context.Background(), walletID, []string{"bid"})
+
+	require.Len(t, bids, 1)
+	assert.Equal(t, uint32(9), bids["bid"].Slot)
+	assert.False(t, bids["bid"].Lost)
+}
