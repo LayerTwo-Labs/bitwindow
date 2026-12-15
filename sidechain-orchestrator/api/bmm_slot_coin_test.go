@@ -198,9 +198,16 @@ func (w *fakeBidWallet) ListUnspent(
 	return &wpb.ListUnspentResponse{Utxos: utxos}, nil
 }
 
+// GetNewAddress gives the first unused address again, as the electrum backend
+// does, unless the request asks for a fresh one.
 func (w *fakeBidWallet) GetNewAddress(
-	_ context.Context, _ *wpb.GetNewAddressRequest,
+	_ context.Context, req *wpb.GetNewAddressRequest,
 ) (*wpb.GetNewAddressResponse, error) {
+	if !req.Fresh {
+		return &wpb.GetNewAddressResponse{
+			Address: fmt.Sprintf("address-%d", w.addresses+1),
+		}, nil
+	}
 	w.addresses++
 	return &wpb.GetNewAddressResponse{
 		Address: fmt.Sprintf("address-%d", w.addresses),
