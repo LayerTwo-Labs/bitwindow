@@ -1,16 +1,16 @@
-import 'package:flutter/widgets.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
-import 'package:sidechain_core/providers/balance_provider.dart';
-import 'package:sidechain_core/rpcs/bitcoind_connection.dart';
-import 'package:sidechain_core/rpcs/rpc_sidechain.dart';
-import 'package:sidechain_core/rpcs/truthcoin_rpc.dart';
+import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/channel.dart';
 import 'package:truthcoin/pages/tabs/channels_page.dart';
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/providers/price_history_provider.dart';
+import 'package:truthcoin/widgets/open_channel_dialog.dart';
 
 import '../fixtures/test_data.dart';
 import '../mocks/mock_truthcoin_rpc.dart';
@@ -94,6 +94,12 @@ void main() {
     return model;
   }
 
+  /// A pressed button spins while its dialog is open, so the frames never settle.
+  Future<void> spin(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+  }
+
   void paste(ChannelsViewModel model, ChannelMessage message) {
     model.inboxController.text = message.encode();
     model.onInboxChanged();
@@ -141,10 +147,16 @@ void main() {
       expect(find.text('Propose trade'), findsNothing);
     });
 
-    testWidgets('the post of the other party can be accepted', (tester) async {
+    Future<void> tapAccept(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('Accept and pay out now'));
+      await tester.tap(find.text('Accept and pay out now'));
+      await spin(tester);
+    }
+
+    testWidgets('accept shows the posted split, and back sends nothing', (tester) async {
       rpc.channelListMineResponse = {
         'channels': [
-          channel(pending: {'number': 1, 'balances': split(15000, 0, 0, 1000), 'poster': 'One', 'height': 350}),
+          channel(pending: {'number': 1, 'balances': split(9000, 0, 6000, 1000), 'poster': 'One', 'height': 350}),
         ],
         'pending_opens': [],
       };
@@ -152,11 +164,188 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Closing'), findsWidgets);
-      await tester.ensureVisible(find.text('Accept and pay out now'));
-      await tester.tap(find.text('Accept and pay out now'));
+      await tapAccept(tester);
+      expect(find.text('9,000 sats'), findsOneWidget);
+      expect(find.textContaining('6,000 sats'), findsOneWidget);
+      expect(find.textContaining('Do not accept it'), findsNothing);
+
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(rpc.lastChannelClose, isNull);
+
+      await tapAccept(tester);
+      await tester.tap(find.text('Confirm accept'));
       await tester.pumpAndSettle();
       expect(rpc.lastChannelClose, {'channel_id': 'c1', 'closer': 'tb1qme', 'state': null, 'accept': true});
       await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('accept of an old posted state shows a warning', (tester) async {
+      rpc.channelListMineResponse = {
+        'channels': [
+          channel(
+            agreed: state(3, split(14700, 100, 300, 900)),
+            pending: {'number': 1, 'balances': split(15000, 0, 0, 1000), 'poster': 'One', 'height': 350},
+          ),
+        ],
+        'pending_opens': [],
+      };
+      await tester.pumpSailPage(const ChannelsPage());
+      await tester.pumpAndSettle();
+
+      await tapAccept(tester);
+      expect(find.textContaining('They posted an old state. Do not accept it.'), findsOneWidget);
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(rpc.lastChannelClose, isNull);
+    });
+
+    testWidgets('evidence hides the accept button', (tester) async {
+      rpc.channelListMineResponse = {
+        'channels': [
+          channel(
+            pending: {'number': 1, 'balances': split(15000, 0, 0, 1000), 'poster': 'One', 'height': 350},
+            record: {
+              'evidence': [
+                signedBy('tb1qthem', state(2, split(14700, 100, 300, 900))),
+                signedBy('tb1qthem', state(2, split(1000, 0, 14000, 1000))),
+              ],
+            },
+          ),
+        ],
+        'pending_opens': [],
+      };
+      await tester.pumpSailPage(const ChannelsPage());
+      await tester.pumpAndSettle();
+
+      expect(find.text('The other party broke the rules'), findsOneWidget);
+      expect(find.text('Accept and pay out now'), findsNothing);
+    });
+
+    Future<void> fillOpening(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(SailButton, 'Open channel').first);
+      await spin(tester);
+      await tester.tap(find.text('Pick a live market'));
+      await spin(tester);
+      await tester.tap(find.text(TestData.sampleMarketList.first['title'] as String).last);
+      await spin(tester);
+      final fields = find.descendant(of: find.byType(OpenChannelDialog), matching: find.byType(TextField));
+      await tester.enterText(fields.at(0), 'tb1qthem');
+      await tester.enterText(fields.at(1), '15000');
+      await spin(tester);
+    }
+
+    Finder openButton() =>
+        find.descendant(of: find.byType(OpenChannelDialog), matching: find.widgetWithText(SailButton, 'Open channel'));
+
+    testWidgets('open shows the amounts and the fee, and back sends nothing', (tester) async {
+      await tester.pumpSailPage(const ChannelsPage());
+      await tester.pumpAndSettle();
+      await fillOpening(tester);
+
+      await tester.tap(openButton());
+      await spin(tester);
+      expect(find.text('This wallet pays'), findsOneWidget);
+      expect(find.text('15,000 sats'), findsWidgets);
+      expect(find.text('1 sat per byte'), findsOneWidget);
+
+      await tester.tap(find.text('Back'));
+      await spin(tester);
+      expect(rpc.lastChannelOpen, isNull);
+
+      await tester.tap(openButton());
+      await spin(tester);
+      await tester.tap(find.text('Confirm open'));
+      await tester.pumpAndSettle();
+      expect(rpc.lastChannelOpen!['opening'], split(15000, 0, 0, 0));
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('their signature shows the amounts, and the send waits for a confirm', (tester) async {
+      rpc.channelOpenResponse = {
+        'channel_id': 'c9',
+        'transaction': {'inputs': []},
+        'txid': null,
+      };
+      await tester.pumpSailPage(const ChannelsPage());
+      await tester.pumpAndSettle();
+      await fillOpening(tester);
+      await tester.tap(openButton());
+      await spin(tester);
+      await tester.tap(find.text('Confirm open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OpenChannelDialog), findsNothing);
+
+      final input = find.widgetWithText(TextField, 'Paste a message from the other party');
+      await tester.enterText(
+        input,
+        ChannelMessage(ChannelMessageKind.openSigned, 'c9', {
+          'authorization': {'signature': 'actor_proof'},
+        }).encode(),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('They signed the opening'), findsOneWidget);
+      expect(find.text('This wallet pays'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Open the channel'));
+      await tester.tap(find.text('Open the channel'));
+      await spin(tester);
+      expect(find.text('Confirm open'), findsOneWidget);
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('They signed the opening'), findsOneWidget);
+
+      await tester.tap(find.text('Open the channel'));
+      await spin(tester);
+      await tester.tap(find.text('Confirm open'));
+      await tester.pumpAndSettle();
+      expect(find.text('They signed the opening'), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('propose shows the terms and the split, and back signs nothing', (tester) async {
+      rpc.channelProposeResponse = {
+        'update': state(2, split(14700, 100, 300, 900)),
+        'lock_in': state(3, split(14700, 100, 300, 900)),
+      };
+      await tester.pumpSailPage(const ChannelsPage());
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, '100'), '100');
+      await tester.enterText(find.widgetWithText(TextField, '62'), '300');
+      await tester.pumpAndSettle();
+      expect(find.text('This pays more than the shares can ever be worth.'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Propose trade'));
+      await tester.tap(find.text('Propose trade'));
+      await spin(tester);
+      expect(find.text('You then hold'), findsOneWidget);
+      expect(find.text('300 sats'), findsOneWidget);
+      expect(find.text('This pays more than the shares can ever be worth.'), findsNWidgets(2));
+
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copy message'), findsNothing);
+    });
+
+    testWidgets('a damaged paste shows the error', (tester) async {
+      await tester.pumpSailPage(const ChannelsPage());
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Paste a message from the other party'),
+        ChannelMessage(ChannelMessageKind.close, 'c1', {
+          'state': signedBy('tb1qthem', state(1, [split(15000, 0, 0, 1000).first], type: 'Close')),
+        }).encode(),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('The message is damaged. Ask for it again.'), findsOneWidget);
+    });
+
+    testWidgets('an address read error shows', (tester) async {
+      rpc.shouldThrowOnWalletAddresses = true;
+      await tester.pumpSailPage(const ChannelsPage());
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Failed to read the wallet addresses'), findsOneWidget);
     });
   });
 
@@ -173,7 +362,15 @@ void main() {
       model.dispose();
     });
 
-    test('a buy proposes the trade and writes the offer signed', () async {
+    Future<void> proposeAndConfirm(WidgetTester tester, ChannelsViewModel model) async {
+      unawaited(model.propose(tester.element(find.byType(SizedBox).first), model.selected!));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm propose'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a buy proposes the trade and writes the offer signed', (tester) async {
+      await tester.pumpSailPage(const SizedBox());
       rpc.channelProposeResponse = {
         'update': state(2, split(14700, 100, 300, 900)),
         'lock_in': state(3, split(14700, 100, 300, 900)),
@@ -181,7 +378,7 @@ void main() {
       final model = await loaded();
       model.sharesController.text = '100';
       model.satsController.text = '300';
-      await model.propose(model.selected!);
+      await proposeAndConfirm(tester, model);
 
       expect(rpc.lastChannelTrade, {'outcome_index': 0, 'shares': 100, 'sats': 300, 'fee_payer': 'tb1qme'});
       final offer = ChannelMessage.decode(model.outbox!)!;
@@ -191,13 +388,18 @@ void main() {
       model.dispose();
     });
 
-    test('a sell turns the trade around', () async {
+    testWidgets('a sell turns the trade around', (tester) async {
+      await tester.pumpSailPage(const SizedBox());
+      rpc.channelProposeResponse = {
+        'update': state(2, split(15200, 0, 0, 1050)),
+        'lock_in': state(3, split(15200, 0, 0, 1050)),
+      };
       final model = await loaded();
       model.setBuying(false);
       model.setFeeOnMe(false);
       model.sharesController.text = '50';
       model.satsController.text = '200';
-      await model.propose(model.selected!);
+      await proposeAndConfirm(tester, model);
 
       expect(rpc.lastChannelTrade, {'outcome_index': 0, 'shares': -50, 'sats': -200, 'fee_payer': 'tb1qthem'});
       model.dispose();
@@ -316,6 +518,98 @@ void main() {
       final close = ChannelMessage.decode(model.outbox!)!;
       expect(close.kind, ChannelMessageKind.close);
       expect(close.map('state')!['state'], state(1, split(15000, 0, 0, 1000), type: 'Close'));
+      model.dispose();
+    });
+
+    test('every damaged shape maps to the damaged text', () async {
+      final model = await loaded();
+      for (final balances in <Object?>[
+        'none',
+        [split(15000, 0, 0, 1000).first],
+        [
+          {
+            'sats': '15000',
+            'shares': [0, 0],
+          },
+          {
+            'sats': 0,
+            'shares': [1000, 0],
+          },
+        ],
+        [
+          {'sats': 15000, 'shares': 'none'},
+          {
+            'sats': 0,
+            'shares': [1000, 0],
+          },
+        ],
+        [
+          {
+            'sats': 15000,
+            'shares': [0],
+          },
+          {
+            'sats': 0,
+            'shares': [1000],
+          },
+        ],
+      ]) {
+        paste(
+          model,
+          ChannelMessage(ChannelMessageKind.close, 'c1', {
+            'state': signedBy('tb1qthem', {...state(1, [], type: 'Close'), 'balances': balances}),
+          }),
+        );
+        expect(model.review, isNull);
+        expect(model.inboxError, 'The message is damaged. Ask for it again.');
+      }
+
+      paste(
+        model,
+        ChannelMessage(ChannelMessageKind.open, 'c2', {
+          'transaction': {'inputs': []},
+          'party': 'tb1qme',
+          'balance': {
+            'sats': 0,
+            'shares': [-1, 0],
+          },
+        }),
+      );
+      expect(model.inboxError, 'The message is damaged. Ask for it again.');
+      model.dispose();
+    });
+
+    test('an address read error does not refuse an opening', () async {
+      rpc.shouldThrowOnWalletAddresses = true;
+      final model = await loaded();
+      expect(model.addressError, startsWith('Failed to read the wallet addresses'));
+
+      paste(
+        model,
+        ChannelMessage(ChannelMessageKind.open, 'c2', {
+          'transaction': {'inputs': []},
+          'party': 'tb1qme',
+          'balance': {
+            'sats': 0,
+            'shares': [1000, 0],
+          },
+        }),
+      );
+      expect(model.inboxError, isNull);
+      expect(model.review!.action, 'Sign the opening');
+      model.dispose();
+    });
+
+    test('a signature for an unknown opening is refused', () async {
+      final model = await loaded();
+      paste(
+        model,
+        ChannelMessage(ChannelMessageKind.openSigned, 'c9', {
+          'authorization': {'signature': 'actor_proof'},
+        }),
+      );
+      expect(model.review, isNull);
+      expect(model.inboxError, startsWith('The app does not know the amounts'));
       model.dispose();
     });
 

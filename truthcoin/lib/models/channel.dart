@@ -7,10 +7,16 @@ class ChannelBalance {
 
   const ChannelBalance({required this.sats, required this.shares});
 
-  factory ChannelBalance.fromJson(Map<String, dynamic> json) => ChannelBalance(
-    sats: ((json['sats'] ?? 0) as num).toInt(),
-    shares: [for (final count in (json['shares'] as List? ?? [])) (count as num).toInt()],
-  );
+  /// Throws a [FormatException] when [json] is no balance.
+  factory ChannelBalance.fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) throw const FormatException('no channel balance');
+    final sats = json['sats'];
+    final shares = json['shares'];
+    if (sats is! int || sats < 0 || shares is! List || shares.any((count) => count is! int || count < 0)) {
+      throw const FormatException('no channel balance');
+    }
+    return ChannelBalance(sats: sats, shares: shares.cast<int>().toList());
+  }
 
   Map<String, dynamic> toJson() => {'sats': sats, 'shares': shares};
 }
@@ -21,11 +27,26 @@ class ChannelStateData {
 
   const ChannelStateData(this.raw);
 
+  /// Throws a [FormatException] when [json] is no state with two balances of one shape.
+  static ChannelStateData parse(Object? json) {
+    if (json is! Map<String, dynamic> ||
+        json['channel_id'] is! String ||
+        json['number'] is! int ||
+        json['type'] is! String) {
+      throw const FormatException('no channel state');
+    }
+    final balances = json['balances'];
+    if (balances is! List || balances.length != 2) throw const FormatException('no channel state');
+    final [first, second] = [for (final balance in balances) ChannelBalance.fromJson(balance)];
+    if (first.shares.length != second.shares.length) throw const FormatException('no channel state');
+    return ChannelStateData(json);
+  }
+
   String get channelId => raw['channel_id'].toString();
   int get number => ((raw['number'] ?? 0) as num).toInt();
   bool get isClose => raw['type'] == 'Close';
   List<ChannelBalance> get balances => [
-    for (final balance in (raw['balances'] as List? ?? [])) ChannelBalance.fromJson(balance as Map<String, dynamic>),
+    for (final balance in (raw['balances'] as List? ?? [])) ChannelBalance.fromJson(balance),
   ];
 
   bool sameBalances(ChannelStateData other) =>
@@ -100,6 +121,12 @@ class OwnChannel {
 
   /// The number of a posted state that waits out its window.
   int? get pendingNumber => (_pending?['number'] as num?)?.toInt();
+
+  /// The split of the posted state, in the order of the parties.
+  List<ChannelBalance> get pendingBalances => [
+    for (final balance in (_pending?['balances'] as List? ?? [])) ChannelBalance.fromJson(balance),
+  ];
+
   bool get postedByMe => _pending != null && (_pending!['poster'] == 'One' ? 1 : 0) == myIndex;
 
   bool get restored => record['restored'] == true;
@@ -130,8 +157,7 @@ class OwnChannel {
   List<ChannelBalance> get balances {
     if (agreed case final state?) return state.balances;
     return [
-      for (final balance in (channel?['opening'] as List? ?? []))
-        ChannelBalance.fromJson(balance as Map<String, dynamic>),
+      for (final balance in (channel?['opening'] as List? ?? [])) ChannelBalance.fromJson(balance),
     ];
   }
 
@@ -157,6 +183,17 @@ class OwnChannel {
     'balances': [for (final balance in balances) balance.toJson()],
   };
 }
+
+/// 12000 as 12,000.
+String formatCount(int value) =>
+    value.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (match) => '${match[1]},');
+
+/// A balance in words: "12,000 sats · 400 Yes". [labels] names each share slot.
+String describeBalance(ChannelBalance balance, List<String> labels) => [
+  '${formatCount(balance.sats)} sats',
+  for (final (index, shares) in balance.shares.indexed)
+    if (shares > 0) '${formatCount(shares)} ${index < labels.length ? labels[index] : 'shares'}',
+].join(' · ');
 
 enum ChannelMessageKind {
   /// An opening that needs the signature of the party that puts shares in.
