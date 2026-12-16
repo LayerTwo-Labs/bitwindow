@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/btcsuite/btcd/blockchain"
 	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/btcutil/psbt"
 	"github.com/btcsuite/btcd/chaincfg"
@@ -59,13 +60,15 @@ type CoreBackend struct {
 	staleMu      sync.Mutex
 	staleWallets map[string]bool // Core wallet name -> Core does not hold it
 
-	// spentMu guards spentTxs, receivedAt and hdPaths, and it is never held across an RPC.
+	// spentMu guards spentTxs, receivedAt, hdPaths and coinbaseTxs, and it is never held across an RPC.
 	spentMu sync.Mutex
 	// issueMu makes a read of the issued addresses and the mint after it one step.
 	issueMu    sync.Mutex
 	spentTxs   map[string]coreSpend   // Core wallet name:txid -> what the tx spends
 	receivedAt map[string]int64       // Core wallet name:txid -> Core's timereceived
 	hdPaths    map[string]coreAddress // Core wallet name:address -> path and chain
+	// coinbaseTxs maps Core wallet name:txid to whether the tx is a coinbase.
+	coinbaseTxs map[string]bool
 
 	// previewChange holds the change address a send preview reuses, so a
 	// preview does not reserve a new change key in Core each time.
@@ -119,6 +122,7 @@ func NewCoreBackend(svc *Service, rpc *CoreRPCClient, params ParamsFunc, log zer
 		spentTxs:        make(map[string]coreSpend),
 		receivedAt:      make(map[string]int64),
 		hdPaths:         make(map[string]coreAddress),
+		coinbaseTxs:     make(map[string]bool),
 	}
 	rpc.OnWalletError = backend.markWalletStale
 	return backend
@@ -328,11 +332,11 @@ func (p *CoreBackend) Balance(ctx context.Context, walletID string) (float64, fl
 	if err != nil {
 		return 0, 0, 0, err
 	}
-	left, err := p.leftCoins(ctx, walletID, name)
+	left, immature, err := p.leftCoins(ctx, walletID, name)
 	if err != nil {
 		return 0, 0, 0, err
 	}
-	b = withoutCoins(b, left)
+	b = withoutCoins(b, left, immature)
 	return b.Trusted, b.UntrustedPending, b.Immature, nil
 }
 
@@ -3078,40 +3082,97 @@ func onAccount(hdPath string, account []uint32) bool {
 }
 
 // leftCoins lists the coins Core holds for walletID that a legacy twin owns,
-// the locked ones included.
-func (p *CoreBackend) leftCoins(ctx context.Context, walletID, name string) ([]UTXO, error) {
+// the locked ones included, and apart the coinbase coins that cannot be spent yet.
+func (p *CoreBackend) leftCoins(ctx context.Context, walletID, name string) (coins, immature []UTXO, err error) {
 	left, err := p.leftAccount(walletID)
 	if err != nil || left == nil {
-		return nil, err
+		return nil, nil, err
 	}
 	utxos, err := p.rpc.ListUnspentMinConf(ctx, name, 0)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	all, err := p.rpc.ListUnspentWithImmature(ctx, name)
+	if err != nil {
+		return nil, nil, err
+	}
+	spendable := make(map[string]bool, len(utxos))
+	for _, u := range utxos {
+		spendable[fmt.Sprintf("%s:%d", u.TxID, u.Vout)] = true
 	}
 	locked, err := p.rpc.ListLockUnspent(ctx, name)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, in := range locked {
 		u, ok, err := p.lockedCoin(ctx, name, in)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if ok {
 			utxos = append(utxos, u)
 		}
 	}
-	var out []UTXO
-	for _, u := range utxos {
+	onLeft := func(u UTXO) (bool, error) {
 		info, err := p.cachedAddress(ctx, walletID, name, u.Address)
 		if err != nil {
-			return nil, err
+			return false, err
 		}
-		if onAccount(info.path, left) {
-			out = append(out, u)
+		return onAccount(info.path, left), nil
+	}
+	for _, u := range utxos {
+		ok, err := onLeft(u)
+		if err != nil {
+			return nil, nil, err
+		}
+		if ok {
+			coins = append(coins, u)
 		}
 	}
-	return out, nil
+	decoded := make(map[string]*coreTx)
+	for _, u := range all {
+		if spendable[fmt.Sprintf("%s:%d", u.TxID, u.Vout)] || u.Confirmations == 0 {
+			continue
+		}
+		coinbase, err := p.isCoinbase(ctx, name, u.TxID, decoded)
+		if err != nil {
+			return nil, nil, err
+		}
+		if !coinbase {
+			continue
+		}
+		ok, err := onLeft(u)
+		if err != nil {
+			return nil, nil, err
+		}
+		if ok {
+			immature = append(immature, u)
+		}
+	}
+	return coins, immature, nil
+}
+
+// isCoinbase reports whether the wallet tx txid is a coinbase.
+func (p *CoreBackend) isCoinbase(ctx context.Context, name, txid string, decoded map[string]*coreTx) (bool, error) {
+	key := name + ":" + txid
+	p.spentMu.Lock()
+	cached, ok := p.coinbaseTxs[key]
+	p.spentMu.Unlock()
+	if ok {
+		return cached, nil
+	}
+	tx, err := p.decodedWalletTx(ctx, name, txid, decoded)
+	if err != nil {
+		return false, err
+	}
+	if tx == nil {
+		return false, fmt.Errorf("wallet tx %s: %w", txid, ErrTxNotFound)
+	}
+	coinbase := blockchain.IsCoinBaseTx(tx.msg)
+	p.spentMu.Lock()
+	p.coinbaseTxs[key] = coinbase
+	p.spentMu.Unlock()
+	return coinbase, nil
 }
 
 // lockedCoin reads a locked output from its wallet tx. listunspent hides it.
@@ -3137,7 +3198,10 @@ func (p *CoreBackend) lockedCoin(ctx context.Context, name string, in RawInput) 
 
 // withoutCoins takes coins out of a balance. Core trusts an unconfirmed coin
 // that it marks safe.
-func withoutCoins(b WalletBalances, coins []UTXO) WalletBalances {
+func withoutCoins(b WalletBalances, coins, immature []UTXO) WalletBalances {
+	for _, u := range immature {
+		b.Immature -= u.Amount
+	}
 	for _, u := range coins {
 		if u.Confirmations > 0 || u.Safe {
 			b.Trusted -= u.Amount

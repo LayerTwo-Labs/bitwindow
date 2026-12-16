@@ -591,6 +591,21 @@ func (c *CoreRPCClient) ListUnspentMinConf(ctx context.Context, walletName strin
 	return utxos, nil
 }
 
+// ListUnspentWithImmature lists every coin of the wallet, unconfirmed ones and
+// coinbase coins that cannot be spent yet included.
+func (c *CoreRPCClient) ListUnspentWithImmature(ctx context.Context, walletName string) ([]UTXO, error) {
+	result, err := c.call(ctx, walletName, "listunspent", 0, 9999999, []string{}, true,
+		map[string]any{"include_immature_coinbase": true})
+	if err != nil {
+		return nil, err
+	}
+	var utxos []UTXO
+	if err := json.Unmarshal(result, &utxos); err != nil {
+		return nil, fmt.Errorf("decode listunspent: %w", err)
+	}
+	return utxos, nil
+}
+
 // ListLockUnspent lists the outputs that Core holds locked.
 func (c *CoreRPCClient) ListLockUnspent(ctx context.Context, walletName string) ([]RawInput, error) {
 	result, err := c.call(ctx, walletName, "listlockunspent")

@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -2205,6 +2206,69 @@ func TestCoreBackendBalanceLeavesOutALockedCoinOfALegacyTwin(t *testing.T) {
 	trusted, _, _, err := backend.Balance(context.Background(), coreID)
 	require.NoError(t, err)
 	assert.InDelta(t, 1.0, trusted, 1e-9)
+}
+
+// The twin's coinbase coins that cannot be spent yet count in the twin only.
+func TestCoreBackendBalanceLeavesOutTheImmatureCoinsOfALegacyTwin(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	core := backend.svc.GetWalletByID(coreID)
+	require.NotNil(t, core)
+	_, err := backend.svc.GenerateWalletWithPath("Legacy", core.Master.Mnemonic, "", 0, "", "legacy", nil)
+	require.NoError(t, err)
+	fake.stubEnsureFlow()
+	paths := map[string]string{"segwit": "m/84h/1h/0h/0/0", "legacy": "m/44h/1h/0h/0/0"}
+	fake.handle("getaddressinfo", func(c bitcoindCall) (any, string) {
+		var address string
+		_ = json.Unmarshal(c.Params[0], &address)
+		return map[string]any{
+			"address": address, "ismine": true, "hdkeypath": paths[address],
+			"parent_desc": "pkh([d34db33f/44h/1h/0h]tpub.../0/*)#aaaaaaaa",
+		}, ""
+	})
+	coinbase := func(tag byte) *wire.MsgTx {
+		tx := wire.NewMsgTx(2)
+		tx.AddTxIn(wire.NewTxIn(wire.NewOutPoint(&chainhash.Hash{}, wire.MaxPrevOutIndex), []byte{tag, tag}, nil))
+		tx.AddTxOut(wire.NewTxOut(50e8, []byte{txscript.OP_TRUE}))
+		return tx
+	}
+	payment := wire.NewMsgTx(2)
+	payment.AddTxIn(wire.NewTxIn(&wire.OutPoint{Hash: chainhash.Hash{9}}, nil, nil))
+	payment.AddTxOut(wire.NewTxOut(1e8, []byte{txscript.OP_TRUE}))
+	legacyReward, segwitReward := coinbase(1), coinbase(2)
+	txs := map[string]*wire.MsgTx{}
+	for _, tx := range []*wire.MsgTx{legacyReward, segwitReward, payment} {
+		txs[tx.TxHash().String()] = tx
+	}
+	fake.handle("gettransaction", func(c bitcoindCall) (any, string) {
+		var txid string
+		_ = json.Unmarshal(c.Params[0], &txid)
+		var buf bytes.Buffer
+		require.NoError(t, txs[txid].Serialize(&buf))
+		return map[string]any{"txid": txid, "hex": hex.EncodeToString(buf.Bytes()), "time": 1000}, ""
+	})
+	spendable := []map[string]any{
+		{"txid": strings.Repeat("11", 32), "vout": 0, "address": "segwit", "amount": 1.0, "confirmations": 3, "safe": true},
+	}
+	immature := []map[string]any{
+		{"txid": legacyReward.TxHash().String(), "vout": 0, "address": "legacy", "amount": 50.0, "confirmations": 5, "safe": true},
+		{"txid": segwitReward.TxHash().String(), "vout": 0, "address": "segwit", "amount": 50.0, "confirmations": 9, "safe": true},
+		{"txid": payment.TxHash().String(), "vout": 0, "address": "legacy", "amount": 1.0, "confirmations": 1, "safe": true},
+	}
+	fake.handle("listunspent", func(c bitcoindCall) (any, string) {
+		if len(c.Params) == 5 {
+			return append(slices.Clone(spendable), immature...), ""
+		}
+		return spendable, ""
+	})
+	fake.handle("listlockunspent", func(bitcoindCall) (any, string) { return []map[string]any{}, "" })
+	fake.handle("getbalances", func(bitcoindCall) (any, string) {
+		return map[string]any{"mine": map[string]any{"trusted": 1.0, "untrusted_pending": 0.0, "immature": 100.0}}, ""
+	})
+
+	trusted, _, maturing, err := backend.Balance(context.Background(), coreID)
+	require.NoError(t, err)
+	assert.InDelta(t, 1.0, trusted, 1e-9)
+	assert.InDelta(t, 50.0, maturing, 1e-9, "a payment that came after the first list is no coinbase")
 }
 
 // A Core wallet that a legacy twin left without the legacy pair imports it
