@@ -261,7 +261,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 
 	// guard checks every endpoint below, so all endpoints are authed uniformly.
 	sessions := localauth.NewSessions(time.Now)
-	guard := localauth.Guard{Dir: authDir, Sessions: sessions}
+	guard := localauth.Guard{Dir: authDir, Sessions: sessions, Gate: webGate(walletSvc, sessions)}
 	authIC := guard.Interceptor()
 
 	// Adopt orphaned processes from previous session
@@ -707,6 +707,9 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		}
 	}
 
+	if err := checkWebClasses(rpcServer.Specs(), sidechainServer.Specs()); err != nil {
+		return err
+	}
 	connecthttp.Mount(mux, rpcServer, mountOptions()...)
 	connecthttp.Mount(mux, sidechainServer, mountOptions()...)
 	if web != nil {
