@@ -242,6 +242,8 @@ message WalletTransaction {
   bool not_in_mempool = 17;
   // True for a coinbase transaction, mature or not.
   bool coinbase = 18;
+  // The text of the first OP_RETURN of the transaction. Empty when it has none.
+  string op_return_text = 19;
 }
 
 // TransactionPayment is one output of a wallet transaction.

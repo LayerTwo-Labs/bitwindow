@@ -260,6 +260,96 @@ func (x *ListOPReturnResponse) GetOpReturns() []*OPReturn {
 	return nil
 }
 
+type ListOPReturnTextsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Txids         []string               `protobuf:"bytes,1,rep,name=txids,proto3" json:"txids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOPReturnTextsRequest) Reset() {
+	*x = ListOPReturnTextsRequest{}
+	mi := &file_misc_v1_misc_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOPReturnTextsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOPReturnTextsRequest) ProtoMessage() {}
+
+func (x *ListOPReturnTextsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_misc_v1_misc_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOPReturnTextsRequest.ProtoReflect.Descriptor instead.
+func (*ListOPReturnTextsRequest) Descriptor() ([]byte, []int) {
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListOPReturnTextsRequest) GetTxids() []string {
+	if x != nil {
+		return x.Txids
+	}
+	return nil
+}
+
+type ListOPReturnTextsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// By txid: a Coin News headline, a topic name, else the text or hex of the data.
+	// A transaction with no indexed OP_RETURN has no entry.
+	Texts         map[string]string `protobuf:"bytes,1,rep,name=texts,proto3" json:"texts,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOPReturnTextsResponse) Reset() {
+	*x = ListOPReturnTextsResponse{}
+	mi := &file_misc_v1_misc_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOPReturnTextsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOPReturnTextsResponse) ProtoMessage() {}
+
+func (x *ListOPReturnTextsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_misc_v1_misc_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOPReturnTextsResponse.ProtoReflect.Descriptor instead.
+func (*ListOPReturnTextsResponse) Descriptor() ([]byte, []int) {
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ListOPReturnTextsResponse) GetTexts() map[string]string {
+	if x != nil {
+		return x.Texts
+	}
+	return nil
+}
+
 type OPReturn struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Id         int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -276,7 +366,7 @@ type OPReturn struct {
 
 func (x *OPReturn) Reset() {
 	*x = OPReturn{}
-	mi := &file_misc_v1_misc_proto_msgTypes[2]
+	mi := &file_misc_v1_misc_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -288,7 +378,7 @@ func (x *OPReturn) String() string {
 func (*OPReturn) ProtoMessage() {}
 
 func (x *OPReturn) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[2]
+	mi := &file_misc_v1_misc_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -301,7 +391,7 @@ func (x *OPReturn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OPReturn.ProtoReflect.Descriptor instead.
 func (*OPReturn) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{2}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *OPReturn) GetId() int64 {
@@ -373,7 +463,7 @@ type BroadcastNewsRequest struct {
 
 func (x *BroadcastNewsRequest) Reset() {
 	*x = BroadcastNewsRequest{}
-	mi := &file_misc_v1_misc_proto_msgTypes[3]
+	mi := &file_misc_v1_misc_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -385,7 +475,7 @@ func (x *BroadcastNewsRequest) String() string {
 func (*BroadcastNewsRequest) ProtoMessage() {}
 
 func (x *BroadcastNewsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[3]
+	mi := &file_misc_v1_misc_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -398,7 +488,7 @@ func (x *BroadcastNewsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BroadcastNewsRequest.ProtoReflect.Descriptor instead.
 func (*BroadcastNewsRequest) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{3}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *BroadcastNewsRequest) GetTopic() string {
@@ -473,7 +563,7 @@ type BroadcastNewsResponse struct {
 
 func (x *BroadcastNewsResponse) Reset() {
 	*x = BroadcastNewsResponse{}
-	mi := &file_misc_v1_misc_proto_msgTypes[4]
+	mi := &file_misc_v1_misc_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -485,7 +575,7 @@ func (x *BroadcastNewsResponse) String() string {
 func (*BroadcastNewsResponse) ProtoMessage() {}
 
 func (x *BroadcastNewsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[4]
+	mi := &file_misc_v1_misc_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -498,7 +588,7 @@ func (x *BroadcastNewsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BroadcastNewsResponse.ProtoReflect.Descriptor instead.
 func (*BroadcastNewsResponse) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{4}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *BroadcastNewsResponse) GetTxid() string {
@@ -519,7 +609,7 @@ type CreateTopicRequest struct {
 
 func (x *CreateTopicRequest) Reset() {
 	*x = CreateTopicRequest{}
-	mi := &file_misc_v1_misc_proto_msgTypes[5]
+	mi := &file_misc_v1_misc_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -531,7 +621,7 @@ func (x *CreateTopicRequest) String() string {
 func (*CreateTopicRequest) ProtoMessage() {}
 
 func (x *CreateTopicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[5]
+	mi := &file_misc_v1_misc_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -544,7 +634,7 @@ func (x *CreateTopicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTopicRequest.ProtoReflect.Descriptor instead.
 func (*CreateTopicRequest) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{5}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateTopicRequest) GetTopic() string {
@@ -577,7 +667,7 @@ type CreateTopicResponse struct {
 
 func (x *CreateTopicResponse) Reset() {
 	*x = CreateTopicResponse{}
-	mi := &file_misc_v1_misc_proto_msgTypes[6]
+	mi := &file_misc_v1_misc_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -589,7 +679,7 @@ func (x *CreateTopicResponse) String() string {
 func (*CreateTopicResponse) ProtoMessage() {}
 
 func (x *CreateTopicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[6]
+	mi := &file_misc_v1_misc_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -602,7 +692,7 @@ func (x *CreateTopicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTopicResponse.ProtoReflect.Descriptor instead.
 func (*CreateTopicResponse) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{6}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateTopicResponse) GetTxid() string {
@@ -632,7 +722,7 @@ type Topic struct {
 
 func (x *Topic) Reset() {
 	*x = Topic{}
-	mi := &file_misc_v1_misc_proto_msgTypes[7]
+	mi := &file_misc_v1_misc_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -644,7 +734,7 @@ func (x *Topic) String() string {
 func (*Topic) ProtoMessage() {}
 
 func (x *Topic) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[7]
+	mi := &file_misc_v1_misc_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -657,7 +747,7 @@ func (x *Topic) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Topic.ProtoReflect.Descriptor instead.
 func (*Topic) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{7}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Topic) GetId() int64 {
@@ -725,7 +815,7 @@ type ListTopicsResponse struct {
 
 func (x *ListTopicsResponse) Reset() {
 	*x = ListTopicsResponse{}
-	mi := &file_misc_v1_misc_proto_msgTypes[8]
+	mi := &file_misc_v1_misc_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -737,7 +827,7 @@ func (x *ListTopicsResponse) String() string {
 func (*ListTopicsResponse) ProtoMessage() {}
 
 func (x *ListTopicsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[8]
+	mi := &file_misc_v1_misc_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -750,7 +840,7 @@ func (x *ListTopicsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopicsResponse.ProtoReflect.Descriptor instead.
 func (*ListTopicsResponse) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{8}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListTopicsResponse) GetTopics() []*Topic {
@@ -770,7 +860,7 @@ type SetTopicSubscribedRequest struct {
 
 func (x *SetTopicSubscribedRequest) Reset() {
 	*x = SetTopicSubscribedRequest{}
-	mi := &file_misc_v1_misc_proto_msgTypes[9]
+	mi := &file_misc_v1_misc_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -782,7 +872,7 @@ func (x *SetTopicSubscribedRequest) String() string {
 func (*SetTopicSubscribedRequest) ProtoMessage() {}
 
 func (x *SetTopicSubscribedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[9]
+	mi := &file_misc_v1_misc_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -795,7 +885,7 @@ func (x *SetTopicSubscribedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTopicSubscribedRequest.ProtoReflect.Descriptor instead.
 func (*SetTopicSubscribedRequest) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{9}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SetTopicSubscribedRequest) GetTopic() string {
@@ -834,7 +924,7 @@ type EstimateNewsFeeRequest struct {
 
 func (x *EstimateNewsFeeRequest) Reset() {
 	*x = EstimateNewsFeeRequest{}
-	mi := &file_misc_v1_misc_proto_msgTypes[10]
+	mi := &file_misc_v1_misc_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -846,7 +936,7 @@ func (x *EstimateNewsFeeRequest) String() string {
 func (*EstimateNewsFeeRequest) ProtoMessage() {}
 
 func (x *EstimateNewsFeeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[10]
+	mi := &file_misc_v1_misc_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -859,7 +949,7 @@ func (x *EstimateNewsFeeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EstimateNewsFeeRequest.ProtoReflect.Descriptor instead.
 func (*EstimateNewsFeeRequest) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{10}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *EstimateNewsFeeRequest) GetAction() NewsAction {
@@ -943,7 +1033,7 @@ type EstimateNewsFeeResponse struct {
 
 func (x *EstimateNewsFeeResponse) Reset() {
 	*x = EstimateNewsFeeResponse{}
-	mi := &file_misc_v1_misc_proto_msgTypes[11]
+	mi := &file_misc_v1_misc_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -955,7 +1045,7 @@ func (x *EstimateNewsFeeResponse) String() string {
 func (*EstimateNewsFeeResponse) ProtoMessage() {}
 
 func (x *EstimateNewsFeeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[11]
+	mi := &file_misc_v1_misc_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -968,7 +1058,7 @@ func (x *EstimateNewsFeeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EstimateNewsFeeResponse.ProtoReflect.Descriptor instead.
 func (*EstimateNewsFeeResponse) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{11}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *EstimateNewsFeeResponse) GetVsize() uint64 {
@@ -1002,7 +1092,7 @@ type ListCoinNewsRequest struct {
 
 func (x *ListCoinNewsRequest) Reset() {
 	*x = ListCoinNewsRequest{}
-	mi := &file_misc_v1_misc_proto_msgTypes[12]
+	mi := &file_misc_v1_misc_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1014,7 +1104,7 @@ func (x *ListCoinNewsRequest) String() string {
 func (*ListCoinNewsRequest) ProtoMessage() {}
 
 func (x *ListCoinNewsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[12]
+	mi := &file_misc_v1_misc_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1027,7 +1117,7 @@ func (x *ListCoinNewsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCoinNewsRequest.ProtoReflect.Descriptor instead.
 func (*ListCoinNewsRequest) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{12}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListCoinNewsRequest) GetTopic() string {
@@ -1071,7 +1161,7 @@ type CoinNews struct {
 
 func (x *CoinNews) Reset() {
 	*x = CoinNews{}
-	mi := &file_misc_v1_misc_proto_msgTypes[13]
+	mi := &file_misc_v1_misc_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1083,7 +1173,7 @@ func (x *CoinNews) String() string {
 func (*CoinNews) ProtoMessage() {}
 
 func (x *CoinNews) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[13]
+	mi := &file_misc_v1_misc_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1096,7 +1186,7 @@ func (x *CoinNews) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CoinNews.ProtoReflect.Descriptor instead.
 func (*CoinNews) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{13}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CoinNews) GetId() int64 {
@@ -1223,7 +1313,7 @@ type Reaction struct {
 
 func (x *Reaction) Reset() {
 	*x = Reaction{}
-	mi := &file_misc_v1_misc_proto_msgTypes[14]
+	mi := &file_misc_v1_misc_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1235,7 +1325,7 @@ func (x *Reaction) String() string {
 func (*Reaction) ProtoMessage() {}
 
 func (x *Reaction) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[14]
+	mi := &file_misc_v1_misc_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1248,7 +1338,7 @@ func (x *Reaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Reaction.ProtoReflect.Descriptor instead.
 func (*Reaction) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{14}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Reaction) GetEmoji() string {
@@ -1276,7 +1366,7 @@ type ListCoinNewsResponse struct {
 
 func (x *ListCoinNewsResponse) Reset() {
 	*x = ListCoinNewsResponse{}
-	mi := &file_misc_v1_misc_proto_msgTypes[15]
+	mi := &file_misc_v1_misc_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1288,7 +1378,7 @@ func (x *ListCoinNewsResponse) String() string {
 func (*ListCoinNewsResponse) ProtoMessage() {}
 
 func (x *ListCoinNewsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[15]
+	mi := &file_misc_v1_misc_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1301,7 +1391,7 @@ func (x *ListCoinNewsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCoinNewsResponse.ProtoReflect.Descriptor instead.
 func (*ListCoinNewsResponse) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{15}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListCoinNewsResponse) GetCoinNews() []*CoinNews {
@@ -1338,7 +1428,7 @@ type CommentNewsRequest struct {
 
 func (x *CommentNewsRequest) Reset() {
 	*x = CommentNewsRequest{}
-	mi := &file_misc_v1_misc_proto_msgTypes[16]
+	mi := &file_misc_v1_misc_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1350,7 +1440,7 @@ func (x *CommentNewsRequest) String() string {
 func (*CommentNewsRequest) ProtoMessage() {}
 
 func (x *CommentNewsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[16]
+	mi := &file_misc_v1_misc_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1363,7 +1453,7 @@ func (x *CommentNewsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommentNewsRequest.ProtoReflect.Descriptor instead.
 func (*CommentNewsRequest) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{16}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CommentNewsRequest) GetParentId() string {
@@ -1424,7 +1514,7 @@ type CommentNewsResponse struct {
 
 func (x *CommentNewsResponse) Reset() {
 	*x = CommentNewsResponse{}
-	mi := &file_misc_v1_misc_proto_msgTypes[17]
+	mi := &file_misc_v1_misc_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1436,7 +1526,7 @@ func (x *CommentNewsResponse) String() string {
 func (*CommentNewsResponse) ProtoMessage() {}
 
 func (x *CommentNewsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[17]
+	mi := &file_misc_v1_misc_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1449,7 +1539,7 @@ func (x *CommentNewsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommentNewsResponse.ProtoReflect.Descriptor instead.
 func (*CommentNewsResponse) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{17}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CommentNewsResponse) GetTxid() string {
@@ -1472,7 +1562,7 @@ type ReactNewsRequest struct {
 
 func (x *ReactNewsRequest) Reset() {
 	*x = ReactNewsRequest{}
-	mi := &file_misc_v1_misc_proto_msgTypes[18]
+	mi := &file_misc_v1_misc_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1484,7 +1574,7 @@ func (x *ReactNewsRequest) String() string {
 func (*ReactNewsRequest) ProtoMessage() {}
 
 func (x *ReactNewsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[18]
+	mi := &file_misc_v1_misc_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1497,7 +1587,7 @@ func (x *ReactNewsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactNewsRequest.ProtoReflect.Descriptor instead.
 func (*ReactNewsRequest) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{18}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ReactNewsRequest) GetParentId() string {
@@ -1530,7 +1620,7 @@ type ReactNewsResponse struct {
 
 func (x *ReactNewsResponse) Reset() {
 	*x = ReactNewsResponse{}
-	mi := &file_misc_v1_misc_proto_msgTypes[19]
+	mi := &file_misc_v1_misc_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1542,7 +1632,7 @@ func (x *ReactNewsResponse) String() string {
 func (*ReactNewsResponse) ProtoMessage() {}
 
 func (x *ReactNewsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[19]
+	mi := &file_misc_v1_misc_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1555,7 +1645,7 @@ func (x *ReactNewsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactNewsResponse.ProtoReflect.Descriptor instead.
 func (*ReactNewsResponse) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{19}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ReactNewsResponse) GetTxid() string {
@@ -1575,7 +1665,7 @@ type ListCommentsRequest struct {
 
 func (x *ListCommentsRequest) Reset() {
 	*x = ListCommentsRequest{}
-	mi := &file_misc_v1_misc_proto_msgTypes[20]
+	mi := &file_misc_v1_misc_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1587,7 +1677,7 @@ func (x *ListCommentsRequest) String() string {
 func (*ListCommentsRequest) ProtoMessage() {}
 
 func (x *ListCommentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[20]
+	mi := &file_misc_v1_misc_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1600,7 +1690,7 @@ func (x *ListCommentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommentsRequest.ProtoReflect.Descriptor instead.
 func (*ListCommentsRequest) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{20}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListCommentsRequest) GetItemId() string {
@@ -1636,7 +1726,7 @@ type Comment struct {
 
 func (x *Comment) Reset() {
 	*x = Comment{}
-	mi := &file_misc_v1_misc_proto_msgTypes[21]
+	mi := &file_misc_v1_misc_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1648,7 +1738,7 @@ func (x *Comment) String() string {
 func (*Comment) ProtoMessage() {}
 
 func (x *Comment) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[21]
+	mi := &file_misc_v1_misc_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1661,7 +1751,7 @@ func (x *Comment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Comment.ProtoReflect.Descriptor instead.
 func (*Comment) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{21}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *Comment) GetItemId() string {
@@ -1752,7 +1842,7 @@ type ListCommentsResponse struct {
 
 func (x *ListCommentsResponse) Reset() {
 	*x = ListCommentsResponse{}
-	mi := &file_misc_v1_misc_proto_msgTypes[22]
+	mi := &file_misc_v1_misc_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1764,7 +1854,7 @@ func (x *ListCommentsResponse) String() string {
 func (*ListCommentsResponse) ProtoMessage() {}
 
 func (x *ListCommentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[22]
+	mi := &file_misc_v1_misc_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1777,7 +1867,7 @@ func (x *ListCommentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommentsResponse.ProtoReflect.Descriptor instead.
 func (*ListCommentsResponse) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{22}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListCommentsResponse) GetComments() []*Comment {
@@ -1805,7 +1895,7 @@ type TimestampFileRequest struct {
 
 func (x *TimestampFileRequest) Reset() {
 	*x = TimestampFileRequest{}
-	mi := &file_misc_v1_misc_proto_msgTypes[23]
+	mi := &file_misc_v1_misc_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1817,7 +1907,7 @@ func (x *TimestampFileRequest) String() string {
 func (*TimestampFileRequest) ProtoMessage() {}
 
 func (x *TimestampFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[23]
+	mi := &file_misc_v1_misc_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1830,7 +1920,7 @@ func (x *TimestampFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimestampFileRequest.ProtoReflect.Descriptor instead.
 func (*TimestampFileRequest) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{23}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *TimestampFileRequest) GetFilename() string {
@@ -1858,7 +1948,7 @@ type TimestampFileResponse struct {
 
 func (x *TimestampFileResponse) Reset() {
 	*x = TimestampFileResponse{}
-	mi := &file_misc_v1_misc_proto_msgTypes[24]
+	mi := &file_misc_v1_misc_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1870,7 +1960,7 @@ func (x *TimestampFileResponse) String() string {
 func (*TimestampFileResponse) ProtoMessage() {}
 
 func (x *TimestampFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[24]
+	mi := &file_misc_v1_misc_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1883,7 +1973,7 @@ func (x *TimestampFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TimestampFileResponse.ProtoReflect.Descriptor instead.
 func (*TimestampFileResponse) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{24}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *TimestampFileResponse) GetId() int64 {
@@ -1924,7 +2014,7 @@ type FileTimestamp struct {
 
 func (x *FileTimestamp) Reset() {
 	*x = FileTimestamp{}
-	mi := &file_misc_v1_misc_proto_msgTypes[25]
+	mi := &file_misc_v1_misc_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1936,7 +2026,7 @@ func (x *FileTimestamp) String() string {
 func (*FileTimestamp) ProtoMessage() {}
 
 func (x *FileTimestamp) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[25]
+	mi := &file_misc_v1_misc_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1949,7 +2039,7 @@ func (x *FileTimestamp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileTimestamp.ProtoReflect.Descriptor instead.
 func (*FileTimestamp) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{25}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *FileTimestamp) GetId() int64 {
@@ -2024,7 +2114,7 @@ type ListTimestampsResponse struct {
 
 func (x *ListTimestampsResponse) Reset() {
 	*x = ListTimestampsResponse{}
-	mi := &file_misc_v1_misc_proto_msgTypes[26]
+	mi := &file_misc_v1_misc_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2036,7 +2126,7 @@ func (x *ListTimestampsResponse) String() string {
 func (*ListTimestampsResponse) ProtoMessage() {}
 
 func (x *ListTimestampsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[26]
+	mi := &file_misc_v1_misc_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2049,7 +2139,7 @@ func (x *ListTimestampsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTimestampsResponse.ProtoReflect.Descriptor instead.
 func (*ListTimestampsResponse) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{26}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListTimestampsResponse) GetTimestamps() []*FileTimestamp {
@@ -2069,7 +2159,7 @@ type VerifyTimestampRequest struct {
 
 func (x *VerifyTimestampRequest) Reset() {
 	*x = VerifyTimestampRequest{}
-	mi := &file_misc_v1_misc_proto_msgTypes[27]
+	mi := &file_misc_v1_misc_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2081,7 +2171,7 @@ func (x *VerifyTimestampRequest) String() string {
 func (*VerifyTimestampRequest) ProtoMessage() {}
 
 func (x *VerifyTimestampRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[27]
+	mi := &file_misc_v1_misc_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2094,7 +2184,7 @@ func (x *VerifyTimestampRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyTimestampRequest.ProtoReflect.Descriptor instead.
 func (*VerifyTimestampRequest) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{27}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *VerifyTimestampRequest) GetFileData() []byte {
@@ -2121,7 +2211,7 @@ type VerifyTimestampResponse struct {
 
 func (x *VerifyTimestampResponse) Reset() {
 	*x = VerifyTimestampResponse{}
-	mi := &file_misc_v1_misc_proto_msgTypes[28]
+	mi := &file_misc_v1_misc_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2133,7 +2223,7 @@ func (x *VerifyTimestampResponse) String() string {
 func (*VerifyTimestampResponse) ProtoMessage() {}
 
 func (x *VerifyTimestampResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_misc_v1_misc_proto_msgTypes[28]
+	mi := &file_misc_v1_misc_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2146,7 +2236,7 @@ func (x *VerifyTimestampResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyTimestampResponse.ProtoReflect.Descriptor instead.
 func (*VerifyTimestampResponse) Descriptor() ([]byte, []int) {
-	return file_misc_v1_misc_proto_rawDescGZIP(), []int{28}
+	return file_misc_v1_misc_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *VerifyTimestampResponse) GetTimestamp() *FileTimestamp {
@@ -2176,7 +2266,15 @@ const file_misc_v1_misc_proto_rawDesc = "" +
 	"\tascending\x18\x05 \x01(\bR\tascending\"H\n" +
 	"\x14ListOPReturnResponse\x120\n" +
 	"\n" +
-	"op_returns\x18\x01 \x03(\v2\x11.misc.v1.OPReturnR\topReturns\"\xdc\x01\n" +
+	"op_returns\x18\x01 \x03(\v2\x11.misc.v1.OPReturnR\topReturns\"0\n" +
+	"\x18ListOPReturnTextsRequest\x12\x14\n" +
+	"\x05txids\x18\x01 \x03(\tR\x05txids\"\x9a\x01\n" +
+	"\x19ListOPReturnTextsResponse\x12C\n" +
+	"\x05texts\x18\x01 \x03(\v2-.misc.v1.ListOPReturnTextsResponse.TextsEntryR\x05texts\x1a8\n" +
+	"\n" +
+	"TextsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xdc\x01\n" +
 	"\bOPReturn\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x12\n" +
@@ -2353,9 +2451,10 @@ const file_misc_v1_misc_proto_rawDesc = "" +
 	"\x13NEWS_ACTION_COMMENT\x10\x02\x12\x15\n" +
 	"\x11NEWS_ACTION_STORY\x10\x03\x12\x15\n" +
 	"\x11NEWS_ACTION_TOPIC\x10\x04\x12\x18\n" +
-	"\x14NEWS_ACTION_REACTION\x10\x05\"\x04\b\x01\x10\x01*\x10NEWS_ACTION_VOTE2\xc0\b\n" +
+	"\x14NEWS_ACTION_REACTION\x10\x05\"\x04\b\x01\x10\x01*\x10NEWS_ACTION_VOTE2\x9c\t\n" +
 	"\vMiscService\x12K\n" +
-	"\fListOPReturn\x12\x1c.misc.v1.ListOPReturnRequest\x1a\x1d.misc.v1.ListOPReturnResponse\x12N\n" +
+	"\fListOPReturn\x12\x1c.misc.v1.ListOPReturnRequest\x1a\x1d.misc.v1.ListOPReturnResponse\x12Z\n" +
+	"\x11ListOPReturnTexts\x12!.misc.v1.ListOPReturnTextsRequest\x1a\".misc.v1.ListOPReturnTextsResponse\x12N\n" +
 	"\rBroadcastNews\x12\x1d.misc.v1.BroadcastNewsRequest\x1a\x1e.misc.v1.BroadcastNewsResponse\x12H\n" +
 	"\vCreateTopic\x12\x1b.misc.v1.CreateTopicRequest\x1a\x1c.misc.v1.CreateTopicResponse\x12A\n" +
 	"\n" +
@@ -2385,94 +2484,100 @@ func file_misc_v1_misc_proto_rawDescGZIP() []byte {
 }
 
 var file_misc_v1_misc_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_misc_v1_misc_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_misc_v1_misc_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_misc_v1_misc_proto_goTypes = []any{
 	(OPReturnSort)(0),                 // 0: misc.v1.OPReturnSort
 	(NewsAction)(0),                   // 1: misc.v1.NewsAction
 	(*ListOPReturnRequest)(nil),       // 2: misc.v1.ListOPReturnRequest
 	(*ListOPReturnResponse)(nil),      // 3: misc.v1.ListOPReturnResponse
-	(*OPReturn)(nil),                  // 4: misc.v1.OPReturn
-	(*BroadcastNewsRequest)(nil),      // 5: misc.v1.BroadcastNewsRequest
-	(*BroadcastNewsResponse)(nil),     // 6: misc.v1.BroadcastNewsResponse
-	(*CreateTopicRequest)(nil),        // 7: misc.v1.CreateTopicRequest
-	(*CreateTopicResponse)(nil),       // 8: misc.v1.CreateTopicResponse
-	(*Topic)(nil),                     // 9: misc.v1.Topic
-	(*ListTopicsResponse)(nil),        // 10: misc.v1.ListTopicsResponse
-	(*SetTopicSubscribedRequest)(nil), // 11: misc.v1.SetTopicSubscribedRequest
-	(*EstimateNewsFeeRequest)(nil),    // 12: misc.v1.EstimateNewsFeeRequest
-	(*EstimateNewsFeeResponse)(nil),   // 13: misc.v1.EstimateNewsFeeResponse
-	(*ListCoinNewsRequest)(nil),       // 14: misc.v1.ListCoinNewsRequest
-	(*CoinNews)(nil),                  // 15: misc.v1.CoinNews
-	(*Reaction)(nil),                  // 16: misc.v1.Reaction
-	(*ListCoinNewsResponse)(nil),      // 17: misc.v1.ListCoinNewsResponse
-	(*CommentNewsRequest)(nil),        // 18: misc.v1.CommentNewsRequest
-	(*CommentNewsResponse)(nil),       // 19: misc.v1.CommentNewsResponse
-	(*ReactNewsRequest)(nil),          // 20: misc.v1.ReactNewsRequest
-	(*ReactNewsResponse)(nil),         // 21: misc.v1.ReactNewsResponse
-	(*ListCommentsRequest)(nil),       // 22: misc.v1.ListCommentsRequest
-	(*Comment)(nil),                   // 23: misc.v1.Comment
-	(*ListCommentsResponse)(nil),      // 24: misc.v1.ListCommentsResponse
-	(*TimestampFileRequest)(nil),      // 25: misc.v1.TimestampFileRequest
-	(*TimestampFileResponse)(nil),     // 26: misc.v1.TimestampFileResponse
-	(*FileTimestamp)(nil),             // 27: misc.v1.FileTimestamp
-	(*ListTimestampsResponse)(nil),    // 28: misc.v1.ListTimestampsResponse
-	(*VerifyTimestampRequest)(nil),    // 29: misc.v1.VerifyTimestampRequest
-	(*VerifyTimestampResponse)(nil),   // 30: misc.v1.VerifyTimestampResponse
-	(*timestamppb.Timestamp)(nil),     // 31: google.protobuf.Timestamp
-	(*emptypb.Empty)(nil),             // 32: google.protobuf.Empty
+	(*ListOPReturnTextsRequest)(nil),  // 4: misc.v1.ListOPReturnTextsRequest
+	(*ListOPReturnTextsResponse)(nil), // 5: misc.v1.ListOPReturnTextsResponse
+	(*OPReturn)(nil),                  // 6: misc.v1.OPReturn
+	(*BroadcastNewsRequest)(nil),      // 7: misc.v1.BroadcastNewsRequest
+	(*BroadcastNewsResponse)(nil),     // 8: misc.v1.BroadcastNewsResponse
+	(*CreateTopicRequest)(nil),        // 9: misc.v1.CreateTopicRequest
+	(*CreateTopicResponse)(nil),       // 10: misc.v1.CreateTopicResponse
+	(*Topic)(nil),                     // 11: misc.v1.Topic
+	(*ListTopicsResponse)(nil),        // 12: misc.v1.ListTopicsResponse
+	(*SetTopicSubscribedRequest)(nil), // 13: misc.v1.SetTopicSubscribedRequest
+	(*EstimateNewsFeeRequest)(nil),    // 14: misc.v1.EstimateNewsFeeRequest
+	(*EstimateNewsFeeResponse)(nil),   // 15: misc.v1.EstimateNewsFeeResponse
+	(*ListCoinNewsRequest)(nil),       // 16: misc.v1.ListCoinNewsRequest
+	(*CoinNews)(nil),                  // 17: misc.v1.CoinNews
+	(*Reaction)(nil),                  // 18: misc.v1.Reaction
+	(*ListCoinNewsResponse)(nil),      // 19: misc.v1.ListCoinNewsResponse
+	(*CommentNewsRequest)(nil),        // 20: misc.v1.CommentNewsRequest
+	(*CommentNewsResponse)(nil),       // 21: misc.v1.CommentNewsResponse
+	(*ReactNewsRequest)(nil),          // 22: misc.v1.ReactNewsRequest
+	(*ReactNewsResponse)(nil),         // 23: misc.v1.ReactNewsResponse
+	(*ListCommentsRequest)(nil),       // 24: misc.v1.ListCommentsRequest
+	(*Comment)(nil),                   // 25: misc.v1.Comment
+	(*ListCommentsResponse)(nil),      // 26: misc.v1.ListCommentsResponse
+	(*TimestampFileRequest)(nil),      // 27: misc.v1.TimestampFileRequest
+	(*TimestampFileResponse)(nil),     // 28: misc.v1.TimestampFileResponse
+	(*FileTimestamp)(nil),             // 29: misc.v1.FileTimestamp
+	(*ListTimestampsResponse)(nil),    // 30: misc.v1.ListTimestampsResponse
+	(*VerifyTimestampRequest)(nil),    // 31: misc.v1.VerifyTimestampRequest
+	(*VerifyTimestampResponse)(nil),   // 32: misc.v1.VerifyTimestampResponse
+	nil,                               // 33: misc.v1.ListOPReturnTextsResponse.TextsEntry
+	(*timestamppb.Timestamp)(nil),     // 34: google.protobuf.Timestamp
+	(*emptypb.Empty)(nil),             // 35: google.protobuf.Empty
 }
 var file_misc_v1_misc_proto_depIdxs = []int32{
-	31, // 0: misc.v1.ListOPReturnRequest.from:type_name -> google.protobuf.Timestamp
-	31, // 1: misc.v1.ListOPReturnRequest.to:type_name -> google.protobuf.Timestamp
+	34, // 0: misc.v1.ListOPReturnRequest.from:type_name -> google.protobuf.Timestamp
+	34, // 1: misc.v1.ListOPReturnRequest.to:type_name -> google.protobuf.Timestamp
 	0,  // 2: misc.v1.ListOPReturnRequest.sort:type_name -> misc.v1.OPReturnSort
-	4,  // 3: misc.v1.ListOPReturnResponse.op_returns:type_name -> misc.v1.OPReturn
-	31, // 4: misc.v1.OPReturn.create_time:type_name -> google.protobuf.Timestamp
-	31, // 5: misc.v1.Topic.create_time:type_name -> google.protobuf.Timestamp
-	9,  // 6: misc.v1.ListTopicsResponse.topics:type_name -> misc.v1.Topic
-	1,  // 7: misc.v1.EstimateNewsFeeRequest.action:type_name -> misc.v1.NewsAction
-	31, // 8: misc.v1.CoinNews.create_time:type_name -> google.protobuf.Timestamp
-	16, // 9: misc.v1.CoinNews.reactions:type_name -> misc.v1.Reaction
-	15, // 10: misc.v1.ListCoinNewsResponse.coin_news:type_name -> misc.v1.CoinNews
-	31, // 11: misc.v1.Comment.create_time:type_name -> google.protobuf.Timestamp
-	16, // 12: misc.v1.Comment.reactions:type_name -> misc.v1.Reaction
-	23, // 13: misc.v1.ListCommentsResponse.comments:type_name -> misc.v1.Comment
-	31, // 14: misc.v1.FileTimestamp.created_at:type_name -> google.protobuf.Timestamp
-	31, // 15: misc.v1.FileTimestamp.confirmed_at:type_name -> google.protobuf.Timestamp
-	27, // 16: misc.v1.ListTimestampsResponse.timestamps:type_name -> misc.v1.FileTimestamp
-	27, // 17: misc.v1.VerifyTimestampResponse.timestamp:type_name -> misc.v1.FileTimestamp
-	2,  // 18: misc.v1.MiscService.ListOPReturn:input_type -> misc.v1.ListOPReturnRequest
-	5,  // 19: misc.v1.MiscService.BroadcastNews:input_type -> misc.v1.BroadcastNewsRequest
-	7,  // 20: misc.v1.MiscService.CreateTopic:input_type -> misc.v1.CreateTopicRequest
-	32, // 21: misc.v1.MiscService.ListTopics:input_type -> google.protobuf.Empty
-	32, // 22: misc.v1.MiscService.ListChainTopics:input_type -> google.protobuf.Empty
-	11, // 23: misc.v1.MiscService.SetTopicSubscribed:input_type -> misc.v1.SetTopicSubscribedRequest
-	14, // 24: misc.v1.MiscService.ListCoinNews:input_type -> misc.v1.ListCoinNewsRequest
-	18, // 25: misc.v1.MiscService.CommentNews:input_type -> misc.v1.CommentNewsRequest
-	22, // 26: misc.v1.MiscService.ListComments:input_type -> misc.v1.ListCommentsRequest
-	20, // 27: misc.v1.MiscService.ReactNews:input_type -> misc.v1.ReactNewsRequest
-	12, // 28: misc.v1.MiscService.EstimateNewsFee:input_type -> misc.v1.EstimateNewsFeeRequest
-	25, // 29: misc.v1.MiscService.TimestampFile:input_type -> misc.v1.TimestampFileRequest
-	32, // 30: misc.v1.MiscService.ListTimestamps:input_type -> google.protobuf.Empty
-	29, // 31: misc.v1.MiscService.VerifyTimestamp:input_type -> misc.v1.VerifyTimestampRequest
-	3,  // 32: misc.v1.MiscService.ListOPReturn:output_type -> misc.v1.ListOPReturnResponse
-	6,  // 33: misc.v1.MiscService.BroadcastNews:output_type -> misc.v1.BroadcastNewsResponse
-	8,  // 34: misc.v1.MiscService.CreateTopic:output_type -> misc.v1.CreateTopicResponse
-	10, // 35: misc.v1.MiscService.ListTopics:output_type -> misc.v1.ListTopicsResponse
-	10, // 36: misc.v1.MiscService.ListChainTopics:output_type -> misc.v1.ListTopicsResponse
-	32, // 37: misc.v1.MiscService.SetTopicSubscribed:output_type -> google.protobuf.Empty
-	17, // 38: misc.v1.MiscService.ListCoinNews:output_type -> misc.v1.ListCoinNewsResponse
-	19, // 39: misc.v1.MiscService.CommentNews:output_type -> misc.v1.CommentNewsResponse
-	24, // 40: misc.v1.MiscService.ListComments:output_type -> misc.v1.ListCommentsResponse
-	21, // 41: misc.v1.MiscService.ReactNews:output_type -> misc.v1.ReactNewsResponse
-	13, // 42: misc.v1.MiscService.EstimateNewsFee:output_type -> misc.v1.EstimateNewsFeeResponse
-	26, // 43: misc.v1.MiscService.TimestampFile:output_type -> misc.v1.TimestampFileResponse
-	28, // 44: misc.v1.MiscService.ListTimestamps:output_type -> misc.v1.ListTimestampsResponse
-	30, // 45: misc.v1.MiscService.VerifyTimestamp:output_type -> misc.v1.VerifyTimestampResponse
-	32, // [32:46] is the sub-list for method output_type
-	18, // [18:32] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	6,  // 3: misc.v1.ListOPReturnResponse.op_returns:type_name -> misc.v1.OPReturn
+	33, // 4: misc.v1.ListOPReturnTextsResponse.texts:type_name -> misc.v1.ListOPReturnTextsResponse.TextsEntry
+	34, // 5: misc.v1.OPReturn.create_time:type_name -> google.protobuf.Timestamp
+	34, // 6: misc.v1.Topic.create_time:type_name -> google.protobuf.Timestamp
+	11, // 7: misc.v1.ListTopicsResponse.topics:type_name -> misc.v1.Topic
+	1,  // 8: misc.v1.EstimateNewsFeeRequest.action:type_name -> misc.v1.NewsAction
+	34, // 9: misc.v1.CoinNews.create_time:type_name -> google.protobuf.Timestamp
+	18, // 10: misc.v1.CoinNews.reactions:type_name -> misc.v1.Reaction
+	17, // 11: misc.v1.ListCoinNewsResponse.coin_news:type_name -> misc.v1.CoinNews
+	34, // 12: misc.v1.Comment.create_time:type_name -> google.protobuf.Timestamp
+	18, // 13: misc.v1.Comment.reactions:type_name -> misc.v1.Reaction
+	25, // 14: misc.v1.ListCommentsResponse.comments:type_name -> misc.v1.Comment
+	34, // 15: misc.v1.FileTimestamp.created_at:type_name -> google.protobuf.Timestamp
+	34, // 16: misc.v1.FileTimestamp.confirmed_at:type_name -> google.protobuf.Timestamp
+	29, // 17: misc.v1.ListTimestampsResponse.timestamps:type_name -> misc.v1.FileTimestamp
+	29, // 18: misc.v1.VerifyTimestampResponse.timestamp:type_name -> misc.v1.FileTimestamp
+	2,  // 19: misc.v1.MiscService.ListOPReturn:input_type -> misc.v1.ListOPReturnRequest
+	4,  // 20: misc.v1.MiscService.ListOPReturnTexts:input_type -> misc.v1.ListOPReturnTextsRequest
+	7,  // 21: misc.v1.MiscService.BroadcastNews:input_type -> misc.v1.BroadcastNewsRequest
+	9,  // 22: misc.v1.MiscService.CreateTopic:input_type -> misc.v1.CreateTopicRequest
+	35, // 23: misc.v1.MiscService.ListTopics:input_type -> google.protobuf.Empty
+	35, // 24: misc.v1.MiscService.ListChainTopics:input_type -> google.protobuf.Empty
+	13, // 25: misc.v1.MiscService.SetTopicSubscribed:input_type -> misc.v1.SetTopicSubscribedRequest
+	16, // 26: misc.v1.MiscService.ListCoinNews:input_type -> misc.v1.ListCoinNewsRequest
+	20, // 27: misc.v1.MiscService.CommentNews:input_type -> misc.v1.CommentNewsRequest
+	24, // 28: misc.v1.MiscService.ListComments:input_type -> misc.v1.ListCommentsRequest
+	22, // 29: misc.v1.MiscService.ReactNews:input_type -> misc.v1.ReactNewsRequest
+	14, // 30: misc.v1.MiscService.EstimateNewsFee:input_type -> misc.v1.EstimateNewsFeeRequest
+	27, // 31: misc.v1.MiscService.TimestampFile:input_type -> misc.v1.TimestampFileRequest
+	35, // 32: misc.v1.MiscService.ListTimestamps:input_type -> google.protobuf.Empty
+	31, // 33: misc.v1.MiscService.VerifyTimestamp:input_type -> misc.v1.VerifyTimestampRequest
+	3,  // 34: misc.v1.MiscService.ListOPReturn:output_type -> misc.v1.ListOPReturnResponse
+	5,  // 35: misc.v1.MiscService.ListOPReturnTexts:output_type -> misc.v1.ListOPReturnTextsResponse
+	8,  // 36: misc.v1.MiscService.BroadcastNews:output_type -> misc.v1.BroadcastNewsResponse
+	10, // 37: misc.v1.MiscService.CreateTopic:output_type -> misc.v1.CreateTopicResponse
+	12, // 38: misc.v1.MiscService.ListTopics:output_type -> misc.v1.ListTopicsResponse
+	12, // 39: misc.v1.MiscService.ListChainTopics:output_type -> misc.v1.ListTopicsResponse
+	35, // 40: misc.v1.MiscService.SetTopicSubscribed:output_type -> google.protobuf.Empty
+	19, // 41: misc.v1.MiscService.ListCoinNews:output_type -> misc.v1.ListCoinNewsResponse
+	21, // 42: misc.v1.MiscService.CommentNews:output_type -> misc.v1.CommentNewsResponse
+	26, // 43: misc.v1.MiscService.ListComments:output_type -> misc.v1.ListCommentsResponse
+	23, // 44: misc.v1.MiscService.ReactNews:output_type -> misc.v1.ReactNewsResponse
+	15, // 45: misc.v1.MiscService.EstimateNewsFee:output_type -> misc.v1.EstimateNewsFeeResponse
+	28, // 46: misc.v1.MiscService.TimestampFile:output_type -> misc.v1.TimestampFileResponse
+	30, // 47: misc.v1.MiscService.ListTimestamps:output_type -> misc.v1.ListTimestampsResponse
+	32, // 48: misc.v1.MiscService.VerifyTimestamp:output_type -> misc.v1.VerifyTimestampResponse
+	34, // [34:49] is the sub-list for method output_type
+	19, // [19:34] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_misc_v1_misc_proto_init() }
@@ -2480,17 +2585,17 @@ func file_misc_v1_misc_proto_init() {
 	if File_misc_v1_misc_proto != nil {
 		return
 	}
-	file_misc_v1_misc_proto_msgTypes[2].OneofWrappers = []any{}
-	file_misc_v1_misc_proto_msgTypes[12].OneofWrappers = []any{}
-	file_misc_v1_misc_proto_msgTypes[25].OneofWrappers = []any{}
+	file_misc_v1_misc_proto_msgTypes[4].OneofWrappers = []any{}
+	file_misc_v1_misc_proto_msgTypes[14].OneofWrappers = []any{}
 	file_misc_v1_misc_proto_msgTypes[27].OneofWrappers = []any{}
+	file_misc_v1_misc_proto_msgTypes[29].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_misc_v1_misc_proto_rawDesc), len(file_misc_v1_misc_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   29,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

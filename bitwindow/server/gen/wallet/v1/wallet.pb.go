@@ -1166,7 +1166,9 @@ type WalletTransaction struct {
 	// does not count in the balance, and cannot confirm until a node takes it again.
 	NotInMempool bool `protobuf:"varint,17,opt,name=not_in_mempool,json=notInMempool,proto3" json:"not_in_mempool,omitempty"`
 	// True for a coinbase transaction, mature or not.
-	Coinbase      bool `protobuf:"varint,18,opt,name=coinbase,proto3" json:"coinbase,omitempty"`
+	Coinbase bool `protobuf:"varint,18,opt,name=coinbase,proto3" json:"coinbase,omitempty"`
+	// The text of the first OP_RETURN of the transaction. Empty when it has none.
+	OpReturnText  string `protobuf:"bytes,19,opt,name=op_return_text,json=opReturnText,proto3" json:"op_return_text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1325,6 +1327,13 @@ func (x *WalletTransaction) GetCoinbase() bool {
 		return x.Coinbase
 	}
 	return false
+}
+
+func (x *WalletTransaction) GetOpReturnText() string {
+	if x != nil {
+		return x.OpReturnText
+	}
+	return ""
 }
 
 // TransactionPayment is one output of a wallet transaction.
@@ -4563,7 +4572,7 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	"\x0fderivation_path\x18\x06 \x01(\tR\x0ederivationPath\"`\n" +
 	"\fConfirmation\x12\x16\n" +
 	"\x06height\x18\x01 \x01(\rR\x06height\x128\n" +
-	"\ttimestamp\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\"\xd6\x05\n" +
+	"\ttimestamp\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\ttimestamp\"\xfc\x05\n" +
 	"\x11WalletTransaction\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\x12\x19\n" +
 	"\bfee_sats\x18\x02 \x01(\x04R\afeeSats\x12)\n" +
@@ -4583,7 +4592,8 @@ const file_wallet_v1_wallet_proto_rawDesc = "" +
 	"\bpayments\x18\x0f \x03(\v2\x1d.wallet.v1.TransactionPaymentR\bpayments\x125\n" +
 	"\x16maturity_confirmations\x18\x10 \x01(\rR\x15maturityConfirmations\x12$\n" +
 	"\x0enot_in_mempool\x18\x11 \x01(\bR\fnotInMempool\x12\x1a\n" +
-	"\bcoinbase\x18\x12 \x01(\bR\bcoinbase\"O\n" +
+	"\bcoinbase\x18\x12 \x01(\bR\bcoinbase\x12$\n" +
+	"\x0eop_return_text\x18\x13 \x01(\tR\fopReturnText\"O\n" +
 	"\x12TransactionPayment\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1f\n" +
 	"\vamount_sats\x18\x02 \x01(\x04R\n" +

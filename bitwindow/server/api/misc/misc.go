@@ -105,6 +105,15 @@ func (s *Server) ListOPReturn(ctx context.Context, req *miscv1.ListOPReturnReque
 	}, nil
 }
 
+// ListOPReturnTexts implements miscv1connect.MiscServiceHandler.
+func (s *Server) ListOPReturnTexts(ctx context.Context, req *miscv1.ListOPReturnTextsRequest) (*miscv1.ListOPReturnTextsResponse, error) {
+	texts, err := opreturns.TextsByTxID(ctx, s.database, req.Txids)
+	if err != nil {
+		return nil, err
+	}
+	return &miscv1.ListOPReturnTextsResponse{Texts: texts}, nil
+}
+
 func opReturnToProto(opReturn opreturns.OPReturn, _ int) *miscv1.OPReturn {
 	var height *int32
 	if opReturn.Height != nil {

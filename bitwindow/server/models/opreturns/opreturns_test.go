@@ -837,3 +837,47 @@ func TestListPendingCoinNews_ShowsTheHeadWhileAChunkIsMissing(t *testing.T) {
 	assert.Equal(t, "Head body.", stories[0].Content)
 	assert.Empty(t, stories[0].URL)
 }
+
+func TestTextsByTxIDGivesTheHistoryTextOfTheFirstOPReturn(t *testing.T) {
+	ctx := t.Context()
+	db := database.Test(t)
+	topic := codec.Topic{0xa1, 0xa1, 0xa1, 0xa1}
+	story, err := codec.EncodeStory(codec.Story{Topic: topic, Headline: "QA headline"})
+	require.NoError(t, err)
+	creation, err := codec.EncodeTopicCreation(codec.TopicCreation{Topic: topic, RetentionDays: 7, Name: "US Weekly"})
+	require.NoError(t, err)
+	now := time.Now()
+	height := uint32(102)
+
+	require.NoError(t, Persist(ctx, db, []OPReturn{
+		{TxID: "story", Vout: 1, Data: story, CreatedAt: &now},
+		{TxID: "topic", Vout: 0, Data: creation, Height: &height, CreatedAt: &now},
+		{TxID: "text", Vout: 2, Data: []byte("second"), CreatedAt: &now},
+		{TxID: "text", Vout: 0, Data: []byte("outside op_return"), CreatedAt: &now},
+		{TxID: "binary", Vout: 0, Data: []byte{0x00, 0xff}, CreatedAt: &now},
+	}))
+
+	texts, err := TextsByTxID(ctx, db, []string{"story", "topic", "text", "binary", "unknown"})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{
+		"story":  "QA headline",
+		"topic":  "US Weekly",
+		"text":   "outside op_return",
+		"binary": "00ff",
+	}, texts)
+
+	bad, err := codec.EncodeStory(codec.Story{Topic: topic, Headline: "Head\x00line \xff"})
+	require.NoError(t, err)
+	require.NoError(t, Persist(ctx, db, []OPReturn{{TxID: "bad", Vout: 0, Data: bad, CreatedAt: &now}}))
+	many := make([]string, 3*textBatchSize)
+	for i := range many {
+		many[i] = fmt.Sprintf("tx%d", i)
+	}
+	texts, err = TextsByTxID(ctx, db, append(many, "bad", "text"))
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"bad": "Head line \ufffd", "text": "outside op_return"}, texts)
+
+	empty, err := TextsByTxID(ctx, db, nil)
+	require.NoError(t, err)
+	assert.Empty(t, empty)
+}

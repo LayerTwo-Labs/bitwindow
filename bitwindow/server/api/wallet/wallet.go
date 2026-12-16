@@ -33,6 +33,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/addressbook"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/cheques"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/deniability"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/opreturns"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/preferences"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/transactions"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/utxometadata"
@@ -336,11 +337,16 @@ func (s *Server) ListTransactions(ctx context.Context, c *pb.ListTransactionsReq
 		noteMap[n.TxID] = n.Note
 	}
 
+	texts, err := opreturns.TextsByTxID(ctx, s.database, lo.Map(txs, func(tx *pb.WalletTransaction, _ int) string { return tx.Txid }))
+	if err != nil {
+		return nil, err
+	}
 	for _, tx := range txs {
 		if tx.AddressLabel == "" {
 			tx.AddressLabel = labels[tx.Address]
 		}
 		tx.Note = noteMap[tx.Txid]
+		tx.OpReturnText = texts[tx.Txid]
 	}
 	return &pb.ListTransactionsResponse{Transactions: txs}, nil
 }

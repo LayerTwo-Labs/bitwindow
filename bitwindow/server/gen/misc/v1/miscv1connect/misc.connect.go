@@ -27,6 +27,9 @@ const (
 const (
 	// MiscServiceListOPReturnProcedure is the procedure name of the MiscService's ListOPReturn RPC.
 	MiscServiceListOPReturnProcedure = "/misc.v1.MiscService/ListOPReturn"
+	// MiscServiceListOPReturnTextsProcedure is the procedure name of the MiscService's
+	// ListOPReturnTexts RPC.
+	MiscServiceListOPReturnTextsProcedure = "/misc.v1.MiscService/ListOPReturnTexts"
 	// MiscServiceBroadcastNewsProcedure is the procedure name of the MiscService's BroadcastNews RPC.
 	MiscServiceBroadcastNewsProcedure = "/misc.v1.MiscService/BroadcastNews"
 	// MiscServiceCreateTopicProcedure is the procedure name of the MiscService's CreateTopic RPC.
@@ -65,6 +68,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_misc_v1_misc_proto.Services().ByName("MiscService").Methods().ByName("ListOPReturn"),
 			Procedure:  MiscServiceListOPReturnProcedure,
+		}
+	})
+	miscServiceListOPReturnTextsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_misc_v1_misc_proto.Services().ByName("MiscService").Methods().ByName("ListOPReturnTexts"),
+			Procedure:  MiscServiceListOPReturnTextsProcedure,
 		}
 	})
 	miscServiceBroadcastNewsSpec = sync.OnceValue(func() connect.Spec {
@@ -164,6 +174,8 @@ var (
 type MiscServiceClient interface {
 	// Lists the newest 1000 OP_RETURNs that match the request, in the requested order.
 	ListOPReturn(context.Context, *v1.ListOPReturnRequest) (*v1.ListOPReturnResponse, error)
+	// Gives the text of the first OP_RETURN of each transaction that the index holds.
+	ListOPReturnTexts(context.Context, *v1.ListOPReturnTextsRequest) (*v1.ListOPReturnTextsResponse, error)
 	BroadcastNews(context.Context, *v1.BroadcastNewsRequest) (*v1.BroadcastNewsResponse, error)
 	// Broadcasts a topic creation and subscribes to the topic.
 	CreateTopic(context.Context, *v1.CreateTopicRequest) (*v1.CreateTopicResponse, error)
@@ -199,6 +211,8 @@ func NewMiscServiceClient(client *connect.Client) MiscServiceClient {
 type MiscServiceHandler interface {
 	// Lists the newest 1000 OP_RETURNs that match the request, in the requested order.
 	ListOPReturn(context.Context, *v1.ListOPReturnRequest) (*v1.ListOPReturnResponse, error)
+	// Gives the text of the first OP_RETURN of each transaction that the index holds.
+	ListOPReturnTexts(context.Context, *v1.ListOPReturnTextsRequest) (*v1.ListOPReturnTextsResponse, error)
 	BroadcastNews(context.Context, *v1.BroadcastNewsRequest) (*v1.BroadcastNewsResponse, error)
 	// Broadcasts a topic creation and subscribes to the topic.
 	CreateTopic(context.Context, *v1.CreateTopicRequest) (*v1.CreateTopicResponse, error)
@@ -229,6 +243,7 @@ func RegisterMiscServiceHandler(server *connect.Server, svc MiscServiceHandler) 
 	adapter := miscServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: miscServiceListOPReturnSpec(), Handler: adapter.listOPReturn},
+		connect.Method{Spec: miscServiceListOPReturnTextsSpec(), Handler: adapter.listOPReturnTexts},
 		connect.Method{Spec: miscServiceBroadcastNewsSpec(), Handler: adapter.broadcastNews},
 		connect.Method{Spec: miscServiceCreateTopicSpec(), Handler: adapter.createTopic},
 		connect.Method{Spec: miscServiceListTopicsSpec(), Handler: adapter.listTopics},
@@ -250,6 +265,10 @@ type UnimplementedMiscServiceHandler struct{}
 
 func (UnimplementedMiscServiceHandler) ListOPReturn(context.Context, *v1.ListOPReturnRequest) (*v1.ListOPReturnResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "misc.v1.MiscService.ListOPReturn is not implemented")
+}
+
+func (UnimplementedMiscServiceHandler) ListOPReturnTexts(context.Context, *v1.ListOPReturnTextsRequest) (*v1.ListOPReturnTextsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "misc.v1.MiscService.ListOPReturnTexts is not implemented")
 }
 
 func (UnimplementedMiscServiceHandler) BroadcastNews(context.Context, *v1.BroadcastNewsRequest) (*v1.BroadcastNewsResponse, error) {
@@ -311,6 +330,14 @@ type miscServiceClient struct {
 func (c *miscServiceClient) ListOPReturn(ctx context.Context, req *v1.ListOPReturnRequest) (*v1.ListOPReturnResponse, error) {
 	var res v1.ListOPReturnResponse
 	if err := c.client.CallUnary(ctx, miscServiceListOPReturnSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *miscServiceClient) ListOPReturnTexts(ctx context.Context, req *v1.ListOPReturnTextsRequest) (*v1.ListOPReturnTextsResponse, error) {
+	var res v1.ListOPReturnTextsResponse
+	if err := c.client.CallUnary(ctx, miscServiceListOPReturnTextsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -428,6 +455,18 @@ func (h miscServiceHandler) listOPReturn(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.ListOPReturn(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h miscServiceHandler) listOPReturnTexts(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListOPReturnTextsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListOPReturnTexts(ctx, &req)
 	if err != nil {
 		return err
 	}

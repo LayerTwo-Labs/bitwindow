@@ -151,6 +151,53 @@ func GetByTxID(ctx context.Context, db *sql.DB, txid string) (*OPReturn, error) 
 	return &opReturn, nil
 }
 
+// textBatchSize keeps each query under the SQLite limit of 32766 parameters.
+const textBatchSize = 10000
+
+// TextsByTxID gives the HistoryText of the lowest-vout OP_RETURN of each
+// transaction in txids. A transaction the index holds no OP_RETURN of has no entry.
+func TextsByTxID(ctx context.Context, db *sql.DB, txids []string) (map[string]string, error) {
+	texts := make(map[string]string)
+	for _, batch := range lo.Chunk(lo.Uniq(txids), textBatchSize) {
+		query, args, err := sq.
+			Select("id", "txid", "vout", "unhex(op_return_data) AS op_return_data", "explorer_message", "fee_sats", "height", "created_at").
+			From("op_returns").
+			Where(sq.Eq{"txid": batch}).
+			OrderBy("txid", "vout").
+			ToSql()
+		if err != nil {
+			return nil, fmt.Errorf("build op_return text query: %w", err)
+		}
+		rows, err := database.Select[OPReturn](ctx, db, query, args...)
+		if err != nil {
+			return nil, fmt.Errorf("list op_return texts: %w", err)
+		}
+		for _, row := range rows {
+			if _, ok := texts[row.TxID]; !ok {
+				texts[row.TxID] = row.HistoryText()
+			}
+		}
+	}
+	return texts, nil
+}
+
+// HistoryText is what the wallet history shows for the OP_RETURN: the
+// headline of a Coin News story, the name of a new topic, else Message.
+func (o OPReturn) HistoryText() string {
+	_, msg, err := codec.DecodeMessage(o.Data)
+	if err != nil {
+		return o.Message()
+	}
+	switch m := msg.(type) {
+	case *codec.Story:
+		return codec.Line(m.Headline)
+	case *codec.TopicCreation:
+		return codec.Line(m.Name)
+	default:
+		return o.Message()
+	}
+}
+
 // List returns the newest OP_RETURNs first, at most limit rows. A limit of 0 or less returns all rows.
 // Do not change the returned values: the cache shares them.
 func List(ctx context.Context, db *sql.DB, limit int) ([]OPReturn, error) {

@@ -12,6 +12,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/database"
 	walletv1 "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/wallet/v1"
 	walletv1connect "github.com/LayerTwo-Labs/sidesail/bitwindow/server/gen/wallet/v1/walletv1connect"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/opreturns"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/tests/apitests"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/tests/mocks"
 	orchpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
@@ -71,6 +72,37 @@ func TestHistoryPayments(t *testing.T) {
 		require.Equal(t, []payment{{"own", 50_000_000}}, paymentsOf(byTxid["self"]))
 
 		require.Equal(t, []payment{{"second", 20_000_000}, {"first", 10_000_000}}, paymentsOf(byTxid["incoming"]))
+	})
+
+	t.Run("each row gives the text of its OP_RETURN", func(t *testing.T) {
+		t.Parallel()
+
+		db := database.Test(t)
+		require.NoError(t, opreturns.Persist(t.Context(), db, []opreturns.OPReturn{
+			{TxID: "data", Vout: 0, Data: []byte("outside op_return")},
+			{TxID: "memo", Vout: 1, Data: []byte("qa memo")},
+		}))
+		mockOrch := mocks.NewMockWalletManagerServiceClient(gomock.NewController(t))
+		mockOrch.EXPECT().
+			ListTransactions(gomock.Any(), gomock.Any()).
+			Return(&orchpb.ListTransactionsResponse{
+				Transactions: []*orchpb.TransactionEntry{
+					{Txid: "data", Vout: 0, Category: "send", Fee: -0.00000441, Confirmations: 1},
+					{Txid: "memo", Vout: 0, Address: "shop", Category: "send", AmountSats: -10_000, Confirmations: 1},
+					{Txid: "memo", Vout: 1, Category: "send", Confirmations: 1},
+				},
+			}, nil)
+		apitests.ExpectOrchestratorReads(mockOrch)
+		cli := walletv1connect.NewWalletServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(mockOrch)))
+
+		resp, err := cli.ListTransactions(t.Context(), &walletv1.ListTransactionsRequest{WalletId: testWalletID})
+		require.NoError(t, err)
+		byTxid := lo.KeyBy(resp.Transactions, func(tx *walletv1.WalletTransaction) string { return tx.Txid })
+
+		require.Empty(t, byTxid["data"].Address)
+		require.Equal(t, "outside op_return", byTxid["data"].OpReturnText)
+		require.Equal(t, "shop", byTxid["memo"].Address)
+		require.Equal(t, "qa memo", byTxid["memo"].OpReturnText)
 	})
 
 	t.Run("core rows name each payment of a transaction", func(t *testing.T) {

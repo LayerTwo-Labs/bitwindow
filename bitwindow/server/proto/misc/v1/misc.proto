@@ -8,6 +8,8 @@ import "google/protobuf/timestamp.proto";
 service MiscService {
   // Lists the newest 1000 OP_RETURNs that match the request, in the requested order.
   rpc ListOPReturn(ListOPReturnRequest) returns (ListOPReturnResponse);
+  // Gives the text of the first OP_RETURN of each transaction that the index holds.
+  rpc ListOPReturnTexts(ListOPReturnTextsRequest) returns (ListOPReturnTextsResponse);
   rpc BroadcastNews(BroadcastNewsRequest) returns (BroadcastNewsResponse);
   // Broadcasts a topic creation and subscribes to the topic.
   rpc CreateTopic(CreateTopicRequest) returns (CreateTopicResponse);
@@ -56,6 +58,16 @@ message ListOPReturnRequest {
 
 message ListOPReturnResponse {
   repeated OPReturn op_returns = 1;
+}
+
+message ListOPReturnTextsRequest {
+  repeated string txids = 1;
+}
+
+message ListOPReturnTextsResponse {
+  // By txid: a Coin News headline, a topic name, else the text or hex of the data.
+  // A transaction with no indexed OP_RETURN has no entry.
+  map<string, string> texts = 1;
 }
 
 message OPReturn {
