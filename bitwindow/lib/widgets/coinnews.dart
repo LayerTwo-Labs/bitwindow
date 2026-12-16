@@ -504,7 +504,7 @@ class CoinNewsViewModel extends BaseViewModel {
 
   // Pagination state
   int _currentPage = 1;
-  int pageSize = 5;
+  int pageSize = PageSizeSetting().value;
 
   /// The selected page, kept inside the pages that the filtered entries fill.
   int get currentPage => _currentPage.clamp(1, totalPages);

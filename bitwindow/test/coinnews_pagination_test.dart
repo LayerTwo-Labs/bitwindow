@@ -252,4 +252,12 @@ void main() {
 
     expect(model.currentPage, 2);
   });
+
+  test('the table starts at the saved page size default, so it does not change size after the load', () async {
+    await registerTestDependencies();
+    final model = CoinNewsViewModel();
+    addTearDown(model.dispose);
+
+    expect(model.pageSize, PageSizeSetting().value);
+  });
 }
