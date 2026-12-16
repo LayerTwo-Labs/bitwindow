@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package localauth.v1;
+
+// AuthService starts and ends web sessions. Login takes the cookie token as
+// the bearer token; every other call of a web session sends the session token.
+service AuthService {
+  // Login returns a new session token. A session ends after 30 minutes idle,
+  // after 12 hours, or when drivechaind stops.
+  rpc Login(LoginRequest) returns (LoginResponse);
+  // Logout ends the session of the bearer token.
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+}
+
+message LoginRequest {}
+
+message LoginResponse {
+  // The bearer token of the new session: 32 random bytes, hex.
+  string session_token = 1;
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {}

@@ -137,54 +137,12 @@ func VerifyChallengeResponse(token, nonce, response string) bool {
 //
 //	ic := localauth.Interceptor(dir)
 //	connect.WithInterceptors(ic) // on NewXxxServiceClient and NewXxxServiceHandler
-func Interceptor(dir string) connect.Interceptor { return interceptor{dir: dir} }
+func Interceptor(dir string) connect.Interceptor { return Guard{Dir: dir}.Interceptor() }
 
 // Middleware applies the same bearer-token check as the server side of
 // Interceptor to a raw http.Handler (non-Connect routes). Empty dir is the
 // explicit no-op mode; a missing or mismatched token fails closed with 401.
-func Middleware(dir string, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, err := verify(r.Context(), r.Header, dir); err != nil {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
-type interceptor struct{ dir string }
-
-func (i interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
-	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		if req.Spec().IsClient {
-			attach(ctx, req.Header(), i.dir)
-			return next(ctx, req)
-		}
-		ctx, err := verify(ctx, req.Header(), i.dir)
-		if err != nil {
-			return nil, err
-		}
-		return next(ctx, req)
-	}
-}
-
-func (i interceptor) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
-	return func(ctx context.Context, spec connect.Spec) connect.StreamingClientConn {
-		conn := next(ctx, spec)
-		attach(ctx, conn.RequestHeader(), i.dir)
-		return conn
-	}
-}
-
-func (i interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
-	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
-		ctx, err := verify(ctx, conn.RequestHeader(), i.dir)
-		if err != nil {
-			return err
-		}
-		return next(ctx, conn)
-	}
-}
+func Middleware(dir string, next http.Handler) http.Handler { return Guard{Dir: dir}.Middleware(next) }
 
 // attach adds the bearer token to outgoing headers: the ctx token if set (e.g.
 // from localauthtest.AuthContext), otherwise the cookie. No token ⇒ no header.

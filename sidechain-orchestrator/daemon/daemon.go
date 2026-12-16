@@ -34,6 +34,7 @@ import (
 	cryptorpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/crypto/v1/cryptov1connect"
 	enforcerrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1/mainchainv1connect"
 	explorerrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/explorer/v1/explorerv1connect"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/localauth/v1/localauthv1connect"
 	mempoolrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/mempool/v1/mempoolv1connect"
 	multisigloungerpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/multisiglounge/v1/multisigloungev1connect"
 	rpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1/orchestratorv1connect"
@@ -206,12 +207,8 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	// written once this process owns the listener (see WriteCookie below) — it
 	// overwrites any stale one, so we never delete the cookie out from under a
 	// client. When disabled, drop any leftover cookie so nothing presents it.
-	// authIC is added to every handler below, so all endpoints are authed
-	// uniformly.
-	authIC := localauth.Interceptor("")
 	authDir := ""
 	if localAuth {
-		authIC = localauth.Interceptor(bitwindowDir)
 		authDir = bitwindowDir
 	} else if err := localauth.RemoveCookie(bitwindowDir); err != nil {
 		log.Warn().Err(err).Msg("could not clear stale local auth cookie")
@@ -262,6 +259,11 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	}
 	orch.WalletSvc = walletSvc
 
+	// guard checks every endpoint below, so all endpoints are authed uniformly.
+	sessions := localauth.NewSessions(time.Now)
+	guard := localauth.Guard{Dir: authDir, Sessions: sessions}
+	authIC := guard.Interceptor()
+
 	// Adopt orphaned processes from previous session
 	if err := orch.AdoptOrphans(ctx); err != nil {
 		log.Warn().Err(err).Msg("adopt orphans")
@@ -283,7 +285,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	// Set up gRPC/ConnectRPC server
 	handler := api.NewHandler(orch)
 	mux := http.NewServeMux()
-	rpcServer := connect.NewServer(localauth.ServerInterceptor(authDir))
+	rpcServer := connect.NewServer(guard.ServerInterceptor())
 	// Behind a proxy every peer is loopback, so these local probes go only on
 	// a loopback listener that answers no other Host name.
 	localProbes := isLoopbackAddr(listenAddr) && len(cfg.AllowedHosts) == 0
@@ -319,6 +321,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		mux.Handle(selfbuild.RunsPath, selfbuild.Handler())
 	}
 
+	localauthv1connect.RegisterAuthServiceHandler(rpcServer, localauth.AuthService{Sessions: sessions})
 	rpc.RegisterOrchestratorServiceHandler(rpcServer, handler)
 	rpc.RegisterRegtestServiceHandler(rpcServer, handler)
 
@@ -407,9 +410,9 @@ func Run(ctx context.Context, cfg Config) (err error) {
 			// that takes a BMM bid without reaching past the orchestrator.
 			enforcerrpc.MiningServiceName,
 		} {
-			mux.Handle("/"+svc+"/", localauth.Middleware(authDir, enforcerBridge))
+			mux.Handle("/"+svc+"/", guard.Middleware(enforcerBridge))
 		}
-		mux.Handle("/enforcer/jsonrpc", localauth.Middleware(authDir, enforcerproxy.JSONRPC(config.EnforcerJSONRPCAddr())))
+		mux.Handle("/enforcer/jsonrpc", guard.Middleware(enforcerproxy.JSONRPC(config.EnforcerJSONRPCAddr())))
 	}
 
 	// Electrum wallet provider — derives BIP84 keys locally and reads/broadcasts
@@ -646,7 +649,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 
 	// Per-sidechain typed RPC services (proxy to sidechain binary JSON-RPC)
 	thunderEsploraURL := cfg.ThunderEsploraURL
-	sidechainServer := connect.NewServer(localauth.ServerInterceptor(authDir), sidechain.KeepErrorText())
+	sidechainServer := connect.NewServer(guard.ServerInterceptor(), sidechain.KeepErrorText())
 	for name, cfg := range orch.Configs() {
 		proxy := nodes.Proxy(name, cfg.RPCHost(), cfg.Port, config.Network(orch.Network))
 		switch name {
