@@ -121,3 +121,12 @@ test('sign out ends the session on drivechaind', async ({ page }) => {
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
   expect((await rpc(page, 'walletmanager.v1.WalletManagerService/GetWalletStatus', session)).status()).toBe(401);
 });
+
+test('a wallet switch needs the wallet password', async ({ page }) => {
+  const session = await signIn(page);
+  const res = await page.request.post('/walletmanager.v1.WalletManagerService/SwitchWallet', {
+    headers: { Authorization: `Bearer ${session}`, 'Content-Type': 'application/json' },
+    data: { walletId: 'x', dataDir: '/tmp/x\nblocknotify=touch /tmp/x' },
+  });
+  expect(res.status()).toBe(403);
+});
