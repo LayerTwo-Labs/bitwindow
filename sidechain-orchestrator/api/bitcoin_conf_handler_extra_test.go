@@ -15,6 +15,8 @@ import (
 	orchestrator "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1"
+	walletpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 )
 
 // TestGetBitcoinConfig_ReturnsRpcCredentials guards a contract bitwindowd
@@ -107,4 +109,28 @@ func TestGetBitcoinConfigReportsCookieCredentials(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "__cookie__", resp.RpcUser)
 	assert.Equal(t, "s3cret", resp.RpcPassword)
+}
+
+func TestDataDirSettersRefuseAnUncleanPath(t *testing.T) {
+	ctx := context.Background()
+	orch := orchestrator.New(t.TempDir(), "signet", t.TempDir(), []orchestrator.BinaryConfig{}, zerolog.New(io.Discard))
+	bad := t.TempDir() + "\nblocknotify=touch /tmp/x"
+
+	_, err := NewBitcoinConfHandler(orch).SetBitcoinConfigDataDir(ctx, &pb.SetBitcoinConfigDataDirRequest{Network: "signet", DataDir: bad})
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+
+	svc := wallet.NewService(t.TempDir(), zerolog.Nop())
+	require.NoError(t, svc.Init())
+	t.Cleanup(svc.Close)
+	h := NewWalletHandler(svc)
+	h.SetOrchestrator(orch)
+	_, err = h.SwitchWallet(ctx, &walletpb.SwitchWalletRequest{DataDir: bad})
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	_, err = h.SwitchWallet(ctx, &walletpb.SwitchWalletRequest{DataDir: "relative/dir"})
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+
+	conf, err := os.ReadFile(filepath.Join(orch.BitcoinConf.BitwindowDir, "bitwindow-bitcoin.conf"))
+	if err == nil {
+		require.NotContains(t, string(conf), "blocknotify")
+	}
 }

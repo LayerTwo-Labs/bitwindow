@@ -196,7 +196,10 @@ func (h *BitcoinConfHandler) SetBitcoinConfigDataDir(ctx context.Context, req *p
 		return nil, connect.Errorf(connect.CodeInvalidArgument, "unknown network %q", networkStr)
 	}
 
-	dataDir := strings.TrimSpace(req.DataDir)
+	dataDir, err := config.CleanDataDir(req.DataDir)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
 
 	// Validate writability when setting (not clearing) a datadir.
 	if dataDir != "" {

@@ -172,6 +172,9 @@ func (m *EnforcerConfManager) SaveConfig() error {
 		return nil
 	}
 	m.Config.convertNetworkPreset()
+	if err := m.Config.CheckLines(); err != nil {
+		return err
+	}
 	confPath := m.getConfigPath()
 	if err := os.MkdirAll(filepath.Dir(confPath), 0755); err != nil {
 		return err

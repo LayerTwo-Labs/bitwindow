@@ -395,6 +395,9 @@ func (m *BitcoinConfManager) writeConfigFile() error {
 		return nil
 	}
 
+	if err := m.Config.CheckLines(); err != nil {
+		return err
+	}
 	confInfo := m.getConfigFileInfo()
 	if err := os.MkdirAll(filepath.Dir(confInfo.path), 0755); err != nil {
 		return fmt.Errorf("create dir: %w", err)
@@ -553,7 +556,10 @@ func (m *BitcoinConfManager) UpdateDataDir(dataDir string, forNetwork Network) e
 		return fmt.Errorf("bitcoin config not loaded")
 	}
 
-	cleanDataDir := strings.ReplaceAll(strings.TrimSpace(dataDir), "\\ ", " ")
+	cleanDataDir, err := CleanDataDir(dataDir)
+	if err != nil {
+		return err
+	}
 
 	group := DatadirGroupForNetwork(forNetwork)
 	m.Config.SetGroupDatadir(group, GroupDatadirForPick(group, cleanDataDir))

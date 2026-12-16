@@ -358,6 +358,9 @@ func (m *BitcoinConfManager) SaveConfig() error {
 	if m.Config == nil || m.HasPrivateConf {
 		return nil
 	}
+	if err := m.Config.CheckLines(); err != nil {
+		return err
+	}
 	confPath := m.getBitWindowConfigPath()
 	if err := os.MkdirAll(filepath.Dir(confPath), 0755); err != nil {
 		return err

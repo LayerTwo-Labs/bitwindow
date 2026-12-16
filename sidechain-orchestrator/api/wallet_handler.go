@@ -292,7 +292,11 @@ func (h *WalletHandler) SwitchWallet(ctx context.Context, req *pb.SwitchWalletRe
 	// Switching onto a Core/enforcer wallet is what makes the local chain
 	// necessary, so it goes through the same planner a network swap does.
 	if h.orch != nil {
-		if dataDir := strings.TrimSpace(req.DataDir); dataDir != "" {
+		dataDir, err := config.CleanDataDir(req.DataDir)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+		}
+		if dataDir != "" {
 			// Persisting an unusable directory would satisfy the planner and
 			// then stop prompting, with no chain to run from.
 			if err := validateDirWritable(dataDir); err != nil {

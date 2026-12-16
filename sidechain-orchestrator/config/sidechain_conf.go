@@ -501,6 +501,9 @@ func (m *SidechainConfManager) saveConfig() error {
 	if m.Config == nil {
 		return nil
 	}
+	if err := m.Config.CheckLines(); err != nil {
+		return err
+	}
 	confPath := m.getConfigPath()
 	if err := os.MkdirAll(filepath.Dir(confPath), 0755); err != nil {
 		return err
