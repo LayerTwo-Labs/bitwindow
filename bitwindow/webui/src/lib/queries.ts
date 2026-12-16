@@ -91,7 +91,7 @@ export function useBinariesStream() {
   return { binaries, error };
 }
 
-/** Holds the sync status and refreshes the L1 and Thunder reads on a new block. */
+/** Holds the sync status and refreshes the network, L1 and Thunder reads on a new block. */
 export function useSyncStream() {
   const orchestrator = useClient(OrchestratorService);
   const queryClient = useQueryClient();
@@ -107,6 +107,7 @@ export function useSyncStream() {
       const l1 = frame.status.mainchain?.blocks ?? null;
       if (lastL1.current !== null && l1 !== lastL1.current) {
         void queryClient.invalidateQueries({ queryKey: keys.l1, predicate: (q) => q.queryKey[1] !== 'balance' });
+        void queryClient.invalidateQueries({ queryKey: keys.network });
       }
       lastL1.current = l1;
       const thunder = frame.status.sidechains.find((s) => s.type === SidechainType.THUNDER)?.sync?.blocks ?? null;
