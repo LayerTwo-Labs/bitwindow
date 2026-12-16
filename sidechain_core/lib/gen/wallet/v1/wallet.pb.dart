@@ -1255,6 +1255,7 @@ class WalletTransaction extends $pb.GeneratedMessage {
     $core.int? maturityConfirmations,
     $core.bool? notInMempool,
     $core.bool? coinbase,
+    $core.String? opReturnText,
   }) {
     final result = WalletTransaction._();
     if (txid != null) result.txid = txid;
@@ -1275,6 +1276,7 @@ class WalletTransaction extends $pb.GeneratedMessage {
     if (maturityConfirmations != null) result.maturityConfirmations = maturityConfirmations;
     if (notInMempool != null) result.notInMempool = notInMempool;
     if (coinbase != null) result.coinbase = coinbase;
+    if (opReturnText != null) result.opReturnText = opReturnText;
     return result;
   }
 
@@ -1309,6 +1311,7 @@ class WalletTransaction extends $pb.GeneratedMessage {
     ..aI(16, _omitFieldNames ? '' : 'maturityConfirmations', fieldType: $pb.PbFieldType.OU3)
     ..aOB(17, _omitFieldNames ? '' : 'notInMempool')
     ..aOB(18, _omitFieldNames ? '' : 'coinbase')
+    ..aOS(19, _omitFieldNames ? '' : 'opReturnText')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1505,6 +1508,16 @@ class WalletTransaction extends $pb.GeneratedMessage {
   $core.bool hasCoinbase() => $_has(17);
   @$pb.TagNumber(18)
   void clearCoinbase() => $_clearField(18);
+
+  /// The text of the first OP_RETURN of the transaction. Empty when it has none.
+  @$pb.TagNumber(19)
+  $core.String get opReturnText => $_getSZ(18);
+  @$pb.TagNumber(19)
+  set opReturnText($core.String value) => $_setString(18, value);
+  @$pb.TagNumber(19)
+  $core.bool hasOpReturnText() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearOpReturnText() => $_clearField(19);
 }
 
 /// TransactionPayment is one output of a wallet transaction.

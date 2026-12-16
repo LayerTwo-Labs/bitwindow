@@ -252,4 +252,37 @@ void main() {
     expect(readFailure(caught!).toString(), 'Exception: connection refused');
     expect(readFailure(StateError('down')).toString(), 'Bad state: down');
   });
+
+  test('every row but a BMM bid and a deposit asks for its OP_RETURN text', () {
+    final news = 'c' * 64;
+    final bid = 'f' * 64;
+    final deposit = wmpb.SidechainDeposit(txid: _deposit, slot: 9, destination: 'QAdeposit1');
+    final entries = [
+      _entry(news, 0, 0, fee: -0.00003591)..category = 'send',
+      _entry(news, 1, -3000, fee: -0.00003591, address: 'change'),
+      _entry(bid, 0, 0)
+        ..category = 'send'
+        ..bmmBid = wmpb.BmmBid(slot: 9),
+      _entry(_deposit, 1, 0)
+        ..category = 'send'
+        ..sidechainDeposit = deposit,
+      _entry(_payment, 0, -1000, address: 'first'),
+      _entry('a' * 64, 0, 5000, address: 'mine'),
+    ];
+
+    expect(opReturnTxids(entries), [news, _payment, 'a' * 64]);
+  });
+
+  test('a new frame keeps the OP_RETURN text of a row', () {
+    final news = 'c' * 64;
+    final entries = [_entry(news, 0, 0, fee: -0.00003591, confirmations: 0)..category = 'send'];
+    final rows = walletTransactionsFromEntries(entries, {}, opReturnTexts: {news: 'QA headline'});
+    expect(rows.single.opReturnText, 'QA headline');
+    expect(rows.single.address, isEmpty);
+
+    final mined = [_entry(news, 0, 0, fee: -0.00003591)..category = 'send'];
+    final merged = mergeNewestTransactions(rows, mined)!;
+    expect(merged.single.confirmations, 1);
+    expect(merged.single.opReturnText, 'QA headline');
+  });
 }

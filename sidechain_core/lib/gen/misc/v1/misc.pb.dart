@@ -181,6 +181,108 @@ class ListOPReturnResponse extends $pb.GeneratedMessage {
   $pb.PbList<OPReturn> get opReturns => $_getList(0);
 }
 
+class ListOPReturnTextsRequest extends $pb.GeneratedMessage {
+  factory ListOPReturnTextsRequest({
+    $core.Iterable<$core.String>? txids,
+  }) {
+    final result = ListOPReturnTextsRequest._();
+    if (txids != null) result.txids.addAll(txids);
+    return result;
+  }
+
+  ListOPReturnTextsRequest._();
+
+  factory ListOPReturnTextsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListOPReturnTextsRequest()..mergeFromBuffer(data, registry);
+  factory ListOPReturnTextsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListOPReturnTextsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListOPReturnTextsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'misc.v1'),
+      createEmptyInstance: ListOPReturnTextsRequest.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'txids')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListOPReturnTextsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListOPReturnTextsRequest copyWith(void Function(ListOPReturnTextsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListOPReturnTextsRequest)) as ListOPReturnTextsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListOPReturnTextsRequest() / ListOPReturnTextsRequest.new instead')
+  static ListOPReturnTextsRequest create() => ListOPReturnTextsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListOPReturnTextsRequest._();
+  @$core.override
+  ListOPReturnTextsRequest createEmptyInstance() => ListOPReturnTextsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListOPReturnTextsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListOPReturnTextsRequest>(ListOPReturnTextsRequest.$_createMessage);
+  static ListOPReturnTextsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get txids => $_getList(0);
+}
+
+class ListOPReturnTextsResponse extends $pb.GeneratedMessage {
+  factory ListOPReturnTextsResponse({
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? texts,
+  }) {
+    final result = ListOPReturnTextsResponse._();
+    if (texts != null) result.texts.addEntries(texts);
+    return result;
+  }
+
+  ListOPReturnTextsResponse._();
+
+  factory ListOPReturnTextsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListOPReturnTextsResponse()..mergeFromBuffer(data, registry);
+  factory ListOPReturnTextsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListOPReturnTextsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListOPReturnTextsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'misc.v1'),
+      createEmptyInstance: ListOPReturnTextsResponse.$_createMessage)
+    ..m<$core.String, $core.String>(1, _omitFieldNames ? '' : 'texts',
+        entryClassName: 'ListOPReturnTextsResponse.TextsEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('misc.v1'))
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListOPReturnTextsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListOPReturnTextsResponse copyWith(void Function(ListOPReturnTextsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListOPReturnTextsResponse)) as ListOPReturnTextsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListOPReturnTextsResponse() / ListOPReturnTextsResponse.new instead')
+  static ListOPReturnTextsResponse create() => ListOPReturnTextsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListOPReturnTextsResponse._();
+  @$core.override
+  ListOPReturnTextsResponse createEmptyInstance() => ListOPReturnTextsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListOPReturnTextsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListOPReturnTextsResponse>(ListOPReturnTextsResponse.$_createMessage);
+  static ListOPReturnTextsResponse? _defaultInstance;
+
+  /// By txid: a Coin News headline, a topic name, else the text or hex of the data.
+  /// A transaction with no indexed OP_RETURN has no entry.
+  @$pb.TagNumber(1)
+  $pb.PbMap<$core.String, $core.String> get texts => $_getMap(0);
+}
+
 class OPReturn extends $pb.GeneratedMessage {
   factory OPReturn({
     $fixnum.Int64? id,
@@ -2664,6 +2766,12 @@ class MiscServiceApi {
   /// Lists the newest 1000 OP_RETURNs that match the request, in the requested order.
   $async.Future<ListOPReturnResponse> listOPReturn($pb.ClientContext? ctx, ListOPReturnRequest request) =>
       _client.invoke<ListOPReturnResponse>(ctx, 'MiscService', 'ListOPReturn', request, ListOPReturnResponse());
+
+  /// Gives the text of the first OP_RETURN of each transaction that the index holds.
+  $async.Future<ListOPReturnTextsResponse> listOPReturnTexts(
+          $pb.ClientContext? ctx, ListOPReturnTextsRequest request) =>
+      _client.invoke<ListOPReturnTextsResponse>(
+          ctx, 'MiscService', 'ListOPReturnTexts', request, ListOPReturnTextsResponse());
   $async.Future<BroadcastNewsResponse> broadcastNews($pb.ClientContext? ctx, BroadcastNewsRequest request) =>
       _client.invoke<BroadcastNewsResponse>(ctx, 'MiscService', 'BroadcastNews', request, BroadcastNewsResponse());
 

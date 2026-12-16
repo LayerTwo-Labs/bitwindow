@@ -92,6 +92,43 @@ final $typed_data.Uint8List listOPReturnResponseDescriptor =
     $convert.base64Decode('ChRMaXN0T1BSZXR1cm5SZXNwb25zZRIwCgpvcF9yZXR1cm5zGAEgAygLMhEubWlzYy52MS5PUF'
         'JldHVyblIJb3BSZXR1cm5z');
 
+@$core.Deprecated('Use listOPReturnTextsRequestDescriptor instead')
+const ListOPReturnTextsRequest$json = {
+  '1': 'ListOPReturnTextsRequest',
+  '2': [
+    {'1': 'txids', '3': 1, '4': 3, '5': 9, '10': 'txids'},
+  ],
+};
+
+/// Descriptor for `ListOPReturnTextsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listOPReturnTextsRequestDescriptor =
+    $convert.base64Decode('ChhMaXN0T1BSZXR1cm5UZXh0c1JlcXVlc3QSFAoFdHhpZHMYASADKAlSBXR4aWRz');
+
+@$core.Deprecated('Use listOPReturnTextsResponseDescriptor instead')
+const ListOPReturnTextsResponse$json = {
+  '1': 'ListOPReturnTextsResponse',
+  '2': [
+    {'1': 'texts', '3': 1, '4': 3, '5': 11, '6': '.misc.v1.ListOPReturnTextsResponse.TextsEntry', '10': 'texts'},
+  ],
+  '3': [ListOPReturnTextsResponse_TextsEntry$json],
+};
+
+@$core.Deprecated('Use listOPReturnTextsResponseDescriptor instead')
+const ListOPReturnTextsResponse_TextsEntry$json = {
+  '1': 'TextsEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
+};
+
+/// Descriptor for `ListOPReturnTextsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listOPReturnTextsResponseDescriptor =
+    $convert.base64Decode('ChlMaXN0T1BSZXR1cm5UZXh0c1Jlc3BvbnNlEkMKBXRleHRzGAEgAygLMi0ubWlzYy52MS5MaX'
+        'N0T1BSZXR1cm5UZXh0c1Jlc3BvbnNlLlRleHRzRW50cnlSBXRleHRzGjgKClRleHRzRW50cnkS'
+        'EAoDa2V5GAEgASgJUgNrZXkSFAoFdmFsdWUYAiABKAlSBXZhbHVlOgI4AQ==');
+
 @$core.Deprecated('Use oPReturnDescriptor instead')
 const OPReturn$json = {
   '1': 'OPReturn',
@@ -598,6 +635,7 @@ const $core.Map<$core.String, $core.dynamic> MiscServiceBase$json = {
   '1': 'MiscService',
   '2': [
     {'1': 'ListOPReturn', '2': '.misc.v1.ListOPReturnRequest', '3': '.misc.v1.ListOPReturnResponse'},
+    {'1': 'ListOPReturnTexts', '2': '.misc.v1.ListOPReturnTextsRequest', '3': '.misc.v1.ListOPReturnTextsResponse'},
     {'1': 'BroadcastNews', '2': '.misc.v1.BroadcastNewsRequest', '3': '.misc.v1.BroadcastNewsResponse'},
     {'1': 'CreateTopic', '2': '.misc.v1.CreateTopicRequest', '3': '.misc.v1.CreateTopicResponse'},
     {'1': 'ListTopics', '2': '.google.protobuf.Empty', '3': '.misc.v1.ListTopicsResponse'},
@@ -620,6 +658,9 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> MiscServic
   '.google.protobuf.Timestamp': $0.Timestamp$json,
   '.misc.v1.ListOPReturnResponse': ListOPReturnResponse$json,
   '.misc.v1.OPReturn': OPReturn$json,
+  '.misc.v1.ListOPReturnTextsRequest': ListOPReturnTextsRequest$json,
+  '.misc.v1.ListOPReturnTextsResponse': ListOPReturnTextsResponse$json,
+  '.misc.v1.ListOPReturnTextsResponse.TextsEntry': ListOPReturnTextsResponse_TextsEntry$json,
   '.misc.v1.BroadcastNewsRequest': BroadcastNewsRequest$json,
   '.misc.v1.BroadcastNewsResponse': BroadcastNewsResponse$json,
   '.misc.v1.CreateTopicRequest': CreateTopicRequest$json,
@@ -652,22 +693,24 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> MiscServic
 /// Descriptor for `MiscService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List miscServiceDescriptor =
     $convert.base64Decode('CgtNaXNjU2VydmljZRJLCgxMaXN0T1BSZXR1cm4SHC5taXNjLnYxLkxpc3RPUFJldHVyblJlcX'
-        'Vlc3QaHS5taXNjLnYxLkxpc3RPUFJldHVyblJlc3BvbnNlEk4KDUJyb2FkY2FzdE5ld3MSHS5t'
-        'aXNjLnYxLkJyb2FkY2FzdE5ld3NSZXF1ZXN0Gh4ubWlzYy52MS5Ccm9hZGNhc3ROZXdzUmVzcG'
-        '9uc2USSAoLQ3JlYXRlVG9waWMSGy5taXNjLnYxLkNyZWF0ZVRvcGljUmVxdWVzdBocLm1pc2Mu'
-        'djEuQ3JlYXRlVG9waWNSZXNwb25zZRJBCgpMaXN0VG9waWNzEhYuZ29vZ2xlLnByb3RvYnVmLk'
-        'VtcHR5GhsubWlzYy52MS5MaXN0VG9waWNzUmVzcG9uc2USRgoPTGlzdENoYWluVG9waWNzEhYu'
-        'Z29vZ2xlLnByb3RvYnVmLkVtcHR5GhsubWlzYy52MS5MaXN0VG9waWNzUmVzcG9uc2USUAoSU2'
-        'V0VG9waWNTdWJzY3JpYmVkEiIubWlzYy52MS5TZXRUb3BpY1N1YnNjcmliZWRSZXF1ZXN0GhYu'
-        'Z29vZ2xlLnByb3RvYnVmLkVtcHR5EksKDExpc3RDb2luTmV3cxIcLm1pc2MudjEuTGlzdENvaW'
-        '5OZXdzUmVxdWVzdBodLm1pc2MudjEuTGlzdENvaW5OZXdzUmVzcG9uc2USSAoLQ29tbWVudE5l'
-        'd3MSGy5taXNjLnYxLkNvbW1lbnROZXdzUmVxdWVzdBocLm1pc2MudjEuQ29tbWVudE5ld3NSZX'
-        'Nwb25zZRJLCgxMaXN0Q29tbWVudHMSHC5taXNjLnYxLkxpc3RDb21tZW50c1JlcXVlc3QaHS5t'
-        'aXNjLnYxLkxpc3RDb21tZW50c1Jlc3BvbnNlEkIKCVJlYWN0TmV3cxIZLm1pc2MudjEuUmVhY3'
-        'ROZXdzUmVxdWVzdBoaLm1pc2MudjEuUmVhY3ROZXdzUmVzcG9uc2USVAoPRXN0aW1hdGVOZXdz'
-        'RmVlEh8ubWlzYy52MS5Fc3RpbWF0ZU5ld3NGZWVSZXF1ZXN0GiAubWlzYy52MS5Fc3RpbWF0ZU'
-        '5ld3NGZWVSZXNwb25zZRJOCg1UaW1lc3RhbXBGaWxlEh0ubWlzYy52MS5UaW1lc3RhbXBGaWxl'
-        'UmVxdWVzdBoeLm1pc2MudjEuVGltZXN0YW1wRmlsZVJlc3BvbnNlEkkKDkxpc3RUaW1lc3RhbX'
-        'BzEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Gh8ubWlzYy52MS5MaXN0VGltZXN0YW1wc1Jlc3Bv'
-        'bnNlElQKD1ZlcmlmeVRpbWVzdGFtcBIfLm1pc2MudjEuVmVyaWZ5VGltZXN0YW1wUmVxdWVzdB'
-        'ogLm1pc2MudjEuVmVyaWZ5VGltZXN0YW1wUmVzcG9uc2U=');
+        'Vlc3QaHS5taXNjLnYxLkxpc3RPUFJldHVyblJlc3BvbnNlEloKEUxpc3RPUFJldHVyblRleHRz'
+        'EiEubWlzYy52MS5MaXN0T1BSZXR1cm5UZXh0c1JlcXVlc3QaIi5taXNjLnYxLkxpc3RPUFJldH'
+        'VyblRleHRzUmVzcG9uc2USTgoNQnJvYWRjYXN0TmV3cxIdLm1pc2MudjEuQnJvYWRjYXN0TmV3'
+        'c1JlcXVlc3QaHi5taXNjLnYxLkJyb2FkY2FzdE5ld3NSZXNwb25zZRJICgtDcmVhdGVUb3BpYx'
+        'IbLm1pc2MudjEuQ3JlYXRlVG9waWNSZXF1ZXN0GhwubWlzYy52MS5DcmVhdGVUb3BpY1Jlc3Bv'
+        'bnNlEkEKCkxpc3RUb3BpY3MSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaGy5taXNjLnYxLkxpc3'
+        'RUb3BpY3NSZXNwb25zZRJGCg9MaXN0Q2hhaW5Ub3BpY3MSFi5nb29nbGUucHJvdG9idWYuRW1w'
+        'dHkaGy5taXNjLnYxLkxpc3RUb3BpY3NSZXNwb25zZRJQChJTZXRUb3BpY1N1YnNjcmliZWQSIi'
+        '5taXNjLnYxLlNldFRvcGljU3Vic2NyaWJlZFJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1w'
+        'dHkSSwoMTGlzdENvaW5OZXdzEhwubWlzYy52MS5MaXN0Q29pbk5ld3NSZXF1ZXN0Gh0ubWlzYy'
+        '52MS5MaXN0Q29pbk5ld3NSZXNwb25zZRJICgtDb21tZW50TmV3cxIbLm1pc2MudjEuQ29tbWVu'
+        'dE5ld3NSZXF1ZXN0GhwubWlzYy52MS5Db21tZW50TmV3c1Jlc3BvbnNlEksKDExpc3RDb21tZW'
+        '50cxIcLm1pc2MudjEuTGlzdENvbW1lbnRzUmVxdWVzdBodLm1pc2MudjEuTGlzdENvbW1lbnRz'
+        'UmVzcG9uc2USQgoJUmVhY3ROZXdzEhkubWlzYy52MS5SZWFjdE5ld3NSZXF1ZXN0GhoubWlzYy'
+        '52MS5SZWFjdE5ld3NSZXNwb25zZRJUCg9Fc3RpbWF0ZU5ld3NGZWUSHy5taXNjLnYxLkVzdGlt'
+        'YXRlTmV3c0ZlZVJlcXVlc3QaIC5taXNjLnYxLkVzdGltYXRlTmV3c0ZlZVJlc3BvbnNlEk4KDV'
+        'RpbWVzdGFtcEZpbGUSHS5taXNjLnYxLlRpbWVzdGFtcEZpbGVSZXF1ZXN0Gh4ubWlzYy52MS5U'
+        'aW1lc3RhbXBGaWxlUmVzcG9uc2USSQoOTGlzdFRpbWVzdGFtcHMSFi5nb29nbGUucHJvdG9idW'
+        'YuRW1wdHkaHy5taXNjLnYxLkxpc3RUaW1lc3RhbXBzUmVzcG9uc2USVAoPVmVyaWZ5VGltZXN0'
+        'YW1wEh8ubWlzYy52MS5WZXJpZnlUaW1lc3RhbXBSZXF1ZXN0GiAubWlzYy52MS5WZXJpZnlUaW'
+        '1lc3RhbXBSZXNwb25zZQ==');

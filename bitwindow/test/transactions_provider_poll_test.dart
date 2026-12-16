@@ -126,9 +126,30 @@ class _BitwindowdAPI implements BitwindowAPI {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _BitwindowdMisc implements MiscAPI {
+  Map<String, String> texts = {};
+  final asked = <List<String>>[];
+  Object? failure;
+
+  @override
+  Future<Map<String, String>> listOPReturnTexts(List<String> txids) async {
+    asked.add(txids);
+    if (failure case final failure?) {
+      throw failure;
+    }
+    return {for (final txid in txids) txid: ?texts[txid]};
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _Bitwindowd implements BitwindowRPC {
   @override
   final WalletAPI wallet = _BitwindowdWallet();
+
+  @override
+  final _BitwindowdMisc misc = _BitwindowdMisc();
 
   @override
   final BitwindowAPI bitwindowd = _BitwindowdAPI();
@@ -186,6 +207,7 @@ void main() {
   late _Blockchain blockchain;
   late TransactionProvider provider;
   late _WalletReader reader;
+  late _BitwindowdMisc misc;
 
   setUp(() async {
     await GetIt.I.reset();
@@ -195,7 +217,9 @@ void main() {
     balance = _Balance();
     blockchain = _Blockchain();
     GetIt.I.registerSingleton<OrchestratorRPC>(orchestrator);
-    GetIt.I.registerSingleton<BitwindowRPC>(_Bitwindowd());
+    final bitwindowd = _Bitwindowd();
+    misc = bitwindowd.misc;
+    GetIt.I.registerSingleton<BitwindowRPC>(bitwindowd);
     reader = _WalletReader();
     GetIt.I.registerSingleton<WalletReaderProvider>(reader);
     GetIt.I.registerSingleton<BalanceProvider>(balance);
@@ -218,6 +242,37 @@ void main() {
       await pumpEventQueue();
     }
   }
+
+  group('OP_RETURN text', () {
+    final news = 'c' * 64;
+    final payment = 'b' * 64;
+    setUp(() {
+      wallet.entries = [
+        wmpb.TransactionEntry(txid: news, category: 'send', fee: -0.00003591, confirmations: 1),
+        wmpb.TransactionEntry(txid: payment, category: 'send', address: 'bcrt1qpaid', amountSats: Int64(-1000)),
+      ];
+      misc.texts = {news: 'QA headline'};
+    });
+
+    test('a row shows the text of its OP_RETURN', () async {
+      await provider.fetch();
+
+      expect(misc.asked, [
+        [news, payment],
+      ]);
+      final rows = {for (final tx in provider.walletTransactions) tx.txid: tx};
+      expect(rows[news]!.opReturnText, 'QA headline');
+      expect(rows[payment]!.opReturnText, isEmpty);
+      expect(provider.error, isNull);
+    });
+
+    test('a failed text read shows its error', () async {
+      misc.failure = Exception('bitwindowd is down');
+      await provider.fetch();
+
+      expect(provider.error, contains('bitwindowd is down'));
+    });
+  });
 
   test('a wallet that read cleanly skips the ticks until the fallback read', () async {
     await ticks(11);

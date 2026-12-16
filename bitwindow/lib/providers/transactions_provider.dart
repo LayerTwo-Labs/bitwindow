@@ -52,6 +52,14 @@ List<TransactionPayment> transactionPayments(List<wmpb.TransactionEntry> entries
       });
 }
 
+/// The txids in [entries] whose OP_RETURN text the history shows. A BMM bid
+/// and a deposit show their own status.
+@visibleForTesting
+List<String> opReturnTxids(List<wmpb.TransactionEntry> entries) {
+  final own = entries.where((e) => e.hasBmmBid() || e.hasSidechainDeposit()).map((e) => e.txid).toSet();
+  return entries.map((e) => e.txid).where((txid) => !own.contains(txid)).toSet().toList();
+}
+
 /// The transaction that took the place of each replaced txid in [entries].
 @visibleForTesting
 Map<String, String> replacementsFromEntries(List<wmpb.TransactionEntry> entries) => {
@@ -87,8 +95,9 @@ Map<String, String> notesThroughReplacements(
 @visibleForTesting
 List<WalletTransaction> walletTransactionsFromEntries(
   List<wmpb.TransactionEntry> entries,
-  Map<String, String> notes,
-) {
+  Map<String, String> notes, {
+  Map<String, String> opReturnTexts = const {},
+}) {
   final rowNotes = notesThroughReplacements(
     notes,
     replacementsFromEntries(entries),
@@ -100,11 +109,19 @@ List<WalletTransaction> walletTransactionsFromEntries(
     entries.where((tx) => tx.confirmations >= 0 && !tx.replacedByTxid),
     (tx) => tx.txid,
   );
-  return byTxid.values.map((group) => _walletTransaction(group, rowNotes[group.first.txid] ?? '')).toList()
+  return byTxid.values
+      .map(
+        (group) => _walletTransaction(
+          group,
+          rowNotes[group.first.txid] ?? '',
+          opReturnTexts[group.first.txid] ?? '',
+        ),
+      )
+      .toList()
     ..sort(newestTransactionFirst);
 }
 
-WalletTransaction _walletTransaction(List<wmpb.TransactionEntry> entries, String note) {
+WalletTransaction _walletTransaction(List<wmpb.TransactionEntry> entries, String note, String opReturnText) {
   final tx = entries.first;
   final payments = transactionPayments(entries);
   final address = payments.firstOrNull?.address ?? '';
@@ -129,6 +146,7 @@ WalletTransaction _walletTransaction(List<wmpb.TransactionEntry> entries, String
     addressLabel: entries.firstWhereOrNull((e) => e.address == address && e.label.isNotEmpty)?.label ?? '',
     payments: payments,
     note: note,
+    opReturnText: opReturnText,
     warningMessage: entries.firstWhereOrNull((e) => e.warningMessage.isNotEmpty)?.warningMessage ?? '',
     immature: entries.any((e) => e.category == 'immature'),
     coinbase: entries.any((e) => const {'immature', 'generate', 'orphan'}.contains(e.category)),
@@ -177,7 +195,8 @@ List<WalletTransaction>? mergeNewestTransactions(
     return null;
   }
   final notes = {for (final tx in current) tx.txid: tx.note};
-  final rows = {for (final tx in walletTransactionsFromEntries(fresh, notes)) tx.txid: tx};
+  final texts = {for (final tx in current) tx.txid: tx.opReturnText};
+  final rows = {for (final tx in walletTransactionsFromEntries(fresh, notes, opReturnTexts: texts)) tx.txid: tx};
   final byTxid = {for (final tx in current) tx.txid: tx};
   var changed = false;
   for (final txid in fresh.map((e) => e.txid).toSet()) {
@@ -444,7 +463,14 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
               bitwindowd.bitwindowd.listTransactionNotes(walletId: walletId),
             ).wait;
             final entries = fetchedTransactions.transactions;
-            return (walletTransactionsFromEntries(entries, notes), replacementsFromEntries(entries));
+            final dataTxids = opReturnTxids(entries);
+            final texts = dataTxids.isEmpty
+                ? const <String, String>{}
+                : await bitwindowd.misc.listOPReturnTexts(dataTxids);
+            return (
+              walletTransactionsFromEntries(entries, notes, opReturnTexts: texts),
+              replacementsFromEntries(entries),
+            );
           },
           (v) {
             final (rows, read) = v;

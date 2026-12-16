@@ -1,6 +1,7 @@
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart' show middleEllipsis;
 import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:bitwindow/pages/wallet/wallet_overview.dart';
+import 'package:bitwindow/utils/csv.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,9 +50,9 @@ void main() {
   test('the CSV gives the block height, not the confirmations', () {
     final csv = transactionsCsv([_tx('bcrt1qown'), _tx('bcrt1qown', confirmations: 0)]).split('\r\n');
 
-    expect(csv.first.split(',').last, 'Block Height');
-    expect(csv[1].split(',').last, '102');
-    expect(csv[2].split(',').last, '');
+    expect(csv.first.split(',')[10], 'Block Height');
+    expect(csv[1].split(',')[10], '102');
+    expect(csv[2].split(',')[10], '');
   });
 
   test('the status reads the confirmations, not the block height', () {
@@ -183,5 +184,25 @@ void main() {
       ..payments.addAll([TransactionPayment(address: 'second'), TransactionPayment(address: 'first')]);
 
     expect(transactionsCsv([tx]).split('\r\n')[1].split(',')[4], 'second; first');
+  });
+
+  test('a row with no address shows its OP_RETURN text in the cell and the CSV', () {
+    final news = _tx('')..opReturnText = 'QA headline';
+    final payment = _tx('bcrt1qpaid')..opReturnText = 'qa memo';
+
+    expect(historyAddressText(news), 'OP_RETURN \u00b7 QA headline');
+    expect(historyAddressText(payment), 'bcrt1qpaid');
+    final csv = transactionsCsv([news, _tx('bcrt1qplain')]).split('\r\n').map((line) => line.split(',')).toList();
+    expect(csv[0].last, 'OP_RETURN');
+    expect(csv[1].last, 'QA headline');
+    expect(csv[2].last, '');
+  });
+
+  test('the CSV keeps an OP_RETURN text that starts like a formula as text', () {
+    final tx = _tx('')..opReturnText = '=HYPERLINK("x")';
+
+    expect(transactionsCsv([tx]).split('\r\n')[1], endsWith(',"\'=HYPERLINK(""x"")"'));
+    expect(csvLiteral('-1'), "'-1");
+    expect(csvLiteral('qa memo'), 'qa memo');
   });
 }

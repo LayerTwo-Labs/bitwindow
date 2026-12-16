@@ -11,3 +11,6 @@ String _encodeField(String field) {
       field.endsWith(' ');
   return quote ? '"${field.replaceAll('"', '""')}"' : field;
 }
+
+/// [text] from outside the app, with a leading quote where a spreadsheet would read it as a formula.
+String csvLiteral(String text) => text.startsWith(RegExp(r'[=+\-@\t\r]')) ? "'$text" : text;

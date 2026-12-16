@@ -477,6 +477,8 @@ class TransactionSidePanel extends StatelessWidget {
                   wrap: true,
                   gap: 16,
                 ),
+              if (tx.opReturnText.isNotEmpty)
+                SailDetailLine(label: opReturnLabel, value: tx.opReturnText, wrap: true, gap: 16),
               SailDetailLine(label: 'TXID', value: walletShortId(tx.txid), wrap: true, gap: 16),
               if (tx.feeSats > 0)
                 SailDetailLine(label: 'Fee', value: formatter.formatSats(tx.feeSats.toInt()), wrap: true, gap: 16),
@@ -651,6 +653,7 @@ List<(String, String)> walletTransactionRows(WalletTransaction tx, FormatterProv
     ('Status', transactionStatusLine(tx)),
     ('Amount', signedAmount(walletNetSats(tx), formatter.formatSats)),
     if (addresses.isNotEmpty) (addresses.length == 1 ? 'Address' : 'Addresses', addresses.join('\n')),
+    if (tx.opReturnText.isNotEmpty) (opReturnLabel, tx.opReturnText),
     if (tx.note.isNotEmpty) ('Note', tx.note),
   ];
 }
@@ -669,6 +672,7 @@ String transactionsCsv(List<WalletTransaction> transactions) {
     'Fee (sats)',
     'Note',
     'Block Height',
+    opReturnLabel,
   ];
 
   final rows = <List<String>>[headers];
@@ -690,6 +694,7 @@ String transactionsCsv(List<WalletTransaction> transactions) {
       tx.feeSats.toString(),
       tx.note,
       tx.confirmations == 0 ? '' : tx.confirmationTime.height.toString(),
+      csvLiteral(tx.opReturnText),
     ]);
   }
 
@@ -699,9 +704,15 @@ String transactionsCsv(List<WalletTransaction> transactions) {
 /// What the history says when it shows no row.
 String historyEmptyText({required bool filtered}) => filtered ? 'No transactions match' : 'No transactions yet';
 
+/// The name of the data output of a transaction, as the history shows it.
+const String opReturnLabel = 'OP_RETURN';
+
 /// The address cell of a history row: a short address, the label where it has
-/// one, and the count of the other addresses.
+/// one, and the count of the other addresses. A row with no address shows its OP_RETURN text.
 String historyAddressText(WalletTransaction tx) {
+  if (tx.address.isEmpty && tx.opReturnText.isNotEmpty) {
+    return '$opReturnLabel \u00b7 ${tx.opReturnText}';
+  }
   final address = middleEllipsis(displayAddress(tx.address), keep: 10);
   final labelled = tx.addressLabel.isEmpty ? address : '$address (${tx.addressLabel})';
   final others = tx.payments.map((payment) => payment.address).toSet().length - 1;
@@ -883,7 +894,7 @@ class _TransactionTableState extends State<TransactionTable> {
                       SailTableCell(
                         value: historyAddressText(entry),
                         padding: _cellPadding,
-                        copyValue: transactionAddresses(entry).join('\n'),
+                        copyValue: entry.address.isEmpty ? entry.opReturnText : transactionAddresses(entry).join('\n'),
                         maxColumnWidth: _historyAddressWidth,
                         child: SailText.primary13(
                           historyAddressText(entry),

@@ -1363,6 +1363,9 @@ class NewsFeeEstimate {
 abstract class MiscAPI {
   /// Lists the newest 1000 OP_RETURNs that match the request.
   Future<List<OPReturn>> listOPReturns(ListOPReturnRequest request);
+
+  /// The text of the first OP_RETURN of each of [txids] that the index holds, by txid.
+  Future<Map<String, String>> listOPReturnTexts(List<String> txids);
   Future<ListCoinNewsResponse> listCoinNews();
 
   /// Lists the topics that the user subscribes to.
@@ -1435,6 +1438,16 @@ class _MiscAPILive implements MiscAPI {
     } catch (e) {
       final error = 'could not list op returns: ${extractConnectException(e)}';
       throw BitwindowException(error);
+    }
+  }
+
+  @override
+  Future<Map<String, String>> listOPReturnTexts(List<String> txids) async {
+    try {
+      final response = await _client.listOPReturnTexts(ListOPReturnTextsRequest(txids: txids));
+      return response.texts;
+    } catch (e) {
+      throw BitwindowException('could not list op return texts: ${extractConnectException(e)}');
     }
   }
 

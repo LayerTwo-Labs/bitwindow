@@ -482,6 +482,14 @@ class MockMiscAPI implements MiscAPI {
     return [];
   }
 
+  /// The OP_RETURN texts that [listOPReturnTexts] gives, by txid.
+  Map<String, String> opReturnTexts = {};
+
+  @override
+  Future<Map<String, String>> listOPReturnTexts(List<String> txids) async => {
+    for (final txid in txids) txid: ?opReturnTexts[txid],
+  };
+
   @override
   Future<BroadcastNewsResponse> broadcastNews(
     String topic,
