@@ -278,7 +278,7 @@ func (s *Server) Serve(ctx context.Context, address string) error {
 		ConnState: s.leaseConnState,
 		// A dropped HTTP/2 frame is console noise; a handler panic is not.
 		ErrorLog:  logfile.StdLogger(*log, logfile.TransportNoise),
-		Handler:   localauth.LoopbackHost(address, s.Handler()),
+		Handler:   localauth.LoopbackHost(address, nil, s.Handler()),
 		Protocols: protocols,
 		HTTP2:     &http.HTTP2Config{SendPingTimeout: 30 * time.Second},
 		// A socket that never sends a request would hold the lease forever.

@@ -118,6 +118,16 @@ func main() {
 				Usage:   "serve the browser UI from this static export directory; empty serves no UI",
 				EnvVars: []string{"ORCHESTRATOR_WEB_DIR"},
 			},
+			&cli.BoolFlag{
+				Name:    "web-plaintext",
+				Usage:   "serve the web UI in plain HTTP on a listener that is not loopback or Tailscale",
+				EnvVars: []string{"ORCHESTRATOR_WEB_PLAINTEXT"},
+			},
+			&cli.StringSliceFlag{
+				Name:    "allowed-host",
+				Usage:   "Host name the listener also answers, such as a Tailscale MagicDNS or proxy name (can be repeated)",
+				EnvVars: []string{"ORCHESTRATOR_ALLOWED_HOST"},
+			},
 		},
 		Action: run,
 	}
@@ -174,6 +184,8 @@ func run(cctx *cli.Context) error {
 		OwnerPID:     cctx.Int("owner-pid"),
 		PprofAddr:    cctx.String("pprof-addr"),
 		WebDir:       cctx.String("web-dir"),
+		WebPlaintext: cctx.Bool("web-plaintext"),
+		AllowedHosts: cctx.StringSlice("allowed-host"),
 		Log:          log,
 		Exit:         os.Exit,
 	})

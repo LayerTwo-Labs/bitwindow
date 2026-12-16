@@ -51,6 +51,7 @@ func Runs(path string) (bool, error) {
 }
 
 // Handler answers GET ?path=<file> with "yes" when [Runs] is true, else "no".
+// A failed check answers "no" with status 500.
 func Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -64,7 +65,7 @@ func Handler() http.Handler {
 		}
 		runs, err := Runs(path)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			http.Error(w, "no", http.StatusInternalServerError)
 			return
 		}
 		if runs {

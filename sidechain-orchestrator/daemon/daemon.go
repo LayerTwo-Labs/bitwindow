@@ -101,6 +101,12 @@ type Config struct {
 	AppRuns []string
 	// WebDir holds the static export of the browser UI. Empty serves no UI.
 	WebDir string
+	// WebPlaintext allows the web UI in plain HTTP on a listener that is not
+	// loopback or Tailscale.
+	WebPlaintext bool
+	// AllowedHosts are more Host names the listener answers, such as a
+	// Tailscale MagicDNS name or a proxy name.
+	AllowedHosts []string
 }
 
 // Run serves drivechaind until ctx ends or a shutdown drain completes.
@@ -121,6 +127,9 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	localAuth := cfg.LocalAuth
 
 	if err := checkListenAuth(listenAddr, localAuth); err != nil {
+		return err
+	}
+	if err := checkWebListen(listenAddr, cfg.WebDir, cfg.WebPlaintext); err != nil {
 		return err
 	}
 
@@ -279,7 +288,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		// Allows a relaunched bitwindowd to verify that an occupied RPC port is
 		// the previous drivechaind without sending the bearer cookie to an
 		// arbitrary listener.
-		mux.HandleFunc("/local-auth/challenge", func(w http.ResponseWriter, r *http.Request) {
+		mux.Handle("/local-auth/challenge", localauth.LoopbackPeer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodGet {
 				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 				return
@@ -299,11 +308,11 @@ func Run(ctx context.Context, cfg Config) (err error) {
 				return
 			}
 			_, _ = io.WriteString(w, localauth.ChallengeResponse(token, nonce))
-		})
+		})))
 	}
 
 	// A relaunched bitwindowd keeps this daemon only when it runs the same file.
-	mux.Handle(selfbuild.RunsPath, selfbuild.Handler())
+	mux.Handle(selfbuild.RunsPath, localauth.LoopbackPeer(selfbuild.Handler()))
 
 	rpc.RegisterOrchestratorServiceHandler(rpcServer, handler)
 	rpc.RegisterRegtestServiceHandler(rpcServer, handler)
@@ -713,7 +722,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	srv := &http.Server{
 		ConnState: clients.ConnState,
 		ErrorLog:  transportLog,
-		Handler:   localauth.LoopbackHost(listenAddr, mux),
+		Handler:   localauth.LoopbackHost(listenAddr, cfg.AllowedHosts, mux),
 		Protocols: protocols,
 		HTTP2:     &http.HTTP2Config{SendPingTimeout: 30 * time.Second},
 		// A socket that never sends a request would hold the lease forever.
@@ -734,7 +743,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	}
 	log.Info().Str("addr", lis.Addr().String()).Msg("serving gRPC")
 	if web != nil {
-		log.Info().Str("url", "http://"+lis.Addr().String()+"/").Str("web_dir", cfg.WebDir).Msg("serving the web UI")
+		log.Info().Str("addr", lis.Addr().String()).Str("web_dir", cfg.WebDir).Msg("serving the web UI")
 	}
 
 	errs := make(chan error, 1)
