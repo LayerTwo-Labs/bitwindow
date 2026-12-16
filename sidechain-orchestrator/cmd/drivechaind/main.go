@@ -120,7 +120,7 @@ func main() {
 			},
 			&cli.BoolFlag{
 				Name:    "web-plaintext",
-				Usage:   "serve the web UI in plain HTTP on a listener that is not loopback or Tailscale",
+				Usage:   "serve the web UI in plain HTTP on a listener that is not loopback",
 				EnvVars: []string{"ORCHESTRATOR_WEB_PLAINTEXT"},
 			},
 			&cli.StringSliceFlag{

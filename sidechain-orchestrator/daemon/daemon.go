@@ -102,7 +102,7 @@ type Config struct {
 	// WebDir holds the static export of the browser UI. Empty serves no UI.
 	WebDir string
 	// WebPlaintext allows the web UI in plain HTTP on a listener that is not
-	// loopback or Tailscale.
+	// loopback.
 	WebPlaintext bool
 	// AllowedHosts are more Host names the listener answers, such as a
 	// Tailscale MagicDNS name or a proxy name.
@@ -129,7 +129,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	if err := checkListenAuth(listenAddr, localAuth); err != nil {
 		return err
 	}
-	if err := checkWebListen(listenAddr, cfg.WebDir, cfg.WebPlaintext); err != nil {
+	if err := checkWebListen(listenAddr, cfg.WebDir, localAuth, cfg.WebPlaintext); err != nil {
 		return err
 	}
 
@@ -284,11 +284,14 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	handler := api.NewHandler(orch)
 	mux := http.NewServeMux()
 	rpcServer := connect.NewServer(localauth.ServerInterceptor(authDir))
-	if localAuth {
+	// Behind a proxy every peer is loopback, so these local probes go only on
+	// a loopback listener that answers no other Host name.
+	localProbes := isLoopbackAddr(listenAddr) && len(cfg.AllowedHosts) == 0
+	if localAuth && localProbes {
 		// Allows a relaunched bitwindowd to verify that an occupied RPC port is
 		// the previous drivechaind without sending the bearer cookie to an
 		// arbitrary listener.
-		mux.Handle("/local-auth/challenge", localauth.LoopbackPeer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mux.HandleFunc("/local-auth/challenge", func(w http.ResponseWriter, r *http.Request) {
 			if r.Method != http.MethodGet {
 				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 				return
@@ -308,11 +311,13 @@ func Run(ctx context.Context, cfg Config) (err error) {
 				return
 			}
 			_, _ = io.WriteString(w, localauth.ChallengeResponse(token, nonce))
-		})))
+		})
 	}
 
 	// A relaunched bitwindowd keeps this daemon only when it runs the same file.
-	mux.Handle(selfbuild.RunsPath, localauth.LoopbackPeer(selfbuild.Handler()))
+	if localProbes {
+		mux.Handle(selfbuild.RunsPath, selfbuild.Handler())
+	}
 
 	rpc.RegisterOrchestratorServiceHandler(rpcServer, handler)
 	rpc.RegisterRegtestServiceHandler(rpcServer, handler)

@@ -85,15 +85,19 @@ func TestLoopbackHost(t *testing.T) {
 		{"loopback ip prefix", "localhost:30400", nil, "127.0.0.1.evil.com", false},
 		{"lan ip", "localhost:30400", nil, "192.168.1.5:30400", false},
 		{"empty host", "localhost:30400", nil, "", false},
-		{"all interfaces ipv4", "0.0.0.0:30400", nil, "evil.com:30400", true},
-		{"all interfaces empty host", ":30400", nil, "evil.com:30400", true},
+		{"all interfaces foreign name", "0.0.0.0:30400", nil, "evil.com:30400", false},
+		{"all interfaces lan ip", "0.0.0.0:30400", nil, "192.168.1.5:30400", true},
+		{"all interfaces ipv6 literal", "[::]:30400", nil, "[fd7a:115c:a1e0::1]:30400", true},
+		{"all interfaces localhost", "[::]:30400", nil, "localhost:30400", true},
+		{"all interfaces empty host", ":30400", nil, "evil.com:30400", false},
+		{"all interfaces no host header", ":30400", nil, "", false},
 		{"listen ip", "192.168.1.5:30400", nil, "192.168.1.5:30400", true},
 		{"listen ip foreign name", "192.168.1.5:30400", nil, "evil.com:30400", false},
 		{"allowed name on all interfaces", "0.0.0.0:30400", []string{"box.tail1234.ts.net"}, "box.tail1234.ts.net:30400", true},
 		{"allowed name with a dot", "0.0.0.0:30400", []string{"box.tail1234.ts.net"}, "BOX.tail1234.ts.net.", true},
 		{"loopback with allowed names", "[::]:30400", []string{"box.tail1234.ts.net"}, "127.0.0.1:30400", true},
 		{"foreign name with allowed names", "0.0.0.0:30400", []string{"box.tail1234.ts.net"}, "evil.com:30400", false},
-		{"lan ip with allowed names", "0.0.0.0:30400", []string{"box.tail1234.ts.net"}, "192.168.1.5:30400", false},
+		{"lan ip with allowed names", "0.0.0.0:30400", []string{"box.tail1234.ts.net"}, "192.168.1.5:30400", true},
 		{"allowed name on a listen ip", "100.64.0.7:30400", []string{"proxy.example"}, "proxy.example", true},
 		{"listen ip with allowed names", "100.64.0.7:30400", []string{"proxy.example"}, "100.64.0.7:30400", true},
 	}
@@ -110,28 +114,5 @@ func TestLoopbackHost(t *testing.T) {
 				t.Fatalf("host %q: code %d called %v, want 403 and not called", tc.host, code, called)
 			}
 		})
-	}
-}
-
-func TestLoopbackPeer(t *testing.T) {
-	for _, tc := range []struct {
-		remote string
-		allow  bool
-	}{
-		{"127.0.0.1:5000", true},
-		{"[::1]:5000", true},
-		{"100.64.0.7:5000", false},
-		{"192.168.1.5:5000", false},
-		{"", false},
-	} {
-		called := false
-		next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { called = true })
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		req.RemoteAddr = tc.remote
-		rec := httptest.NewRecorder()
-		LoopbackPeer(next).ServeHTTP(rec, req)
-		if tc.allow != called || (!tc.allow && rec.Code != http.StatusForbidden) {
-			t.Fatalf("remote %q: code %d called %v, want called %v", tc.remote, rec.Code, called, tc.allow)
-		}
 	}
 }

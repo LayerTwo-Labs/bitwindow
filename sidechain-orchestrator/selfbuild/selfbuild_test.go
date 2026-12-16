@@ -73,6 +73,11 @@ func TestHandlerHidesAFailedCheck(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, RunsPath+"?path="+file+"/under", nil)
 	rec := httptest.NewRecorder()
 	Handler().ServeHTTP(rec, req)
-	require.Equal(t, http.StatusInternalServerError, rec.Code)
-	require.Equal(t, "no\n", rec.Body.String())
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "no", rec.Body.String())
+
+	rec = httptest.NewRecorder()
+	Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, RunsPath+"?path="+file+"-missing", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "no", rec.Body.String())
 }

@@ -227,35 +227,22 @@ func verifyToken(ctx context.Context, h http.Header, dir string) (context.Contex
 	return WithToken(ctx, want), nil
 }
 
-// LoopbackHost rejects requests whose Host is not loopback, the host of
-// listenAddr or one of allowedHosts. A listener on all interfaces with no
-// allowedHosts takes any Host.
+// LoopbackHost rejects requests whose Host is not allowed. A loopback name,
+// localhost and allowedHosts always pass. A listener on one address also takes
+// its own host; a listener on all interfaces takes any IP literal, because
+// DNS rebinding needs a host name.
 func LoopbackHost(listenAddr string, allowedHosts []string, next http.Handler) http.Handler {
 	listenHost := hostname(listenAddr)
 	wildcard := listenHost == "" || listenHost == "0.0.0.0" || listenHost == "::"
-	if wildcard && len(allowedHosts) == 0 {
-		return next
-	}
 	names := append([]string(nil), allowedHosts...)
 	if !wildcard {
 		names = append(names, listenHost)
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// A DNS-rebinding page reaches a loopback port with its own name in Host.
-		if !allowedHost(hostname(r.Host), names) {
+		host := hostname(r.Host)
+		ok := allowedHost(host, names) || (wildcard && net.ParseIP(host) != nil)
+		if !ok {
 			http.Error(w, "forbidden host", http.StatusForbidden)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
-// LoopbackPeer rejects requests that do not come from the loopback interface.
-func LoopbackPeer(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ip := net.ParseIP(hostname(r.RemoteAddr))
-		if ip == nil || !ip.IsLoopback() {
-			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
 		next.ServeHTTP(w, r)
