@@ -42,7 +42,7 @@ func testServer(handler http.Handler) *httptest.Server {
 	return server
 }
 
-func TestRemoteForwardsTLSAndTrailers(t *testing.T) {
+func TestRemoteForwardsTLSAndTrailersWithoutCallerSecrets(t *testing.T) {
 	frame := []byte{0, 0, 0, 0, 0}
 	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, "/enforcer/cusf.mainchain.v1.ValidatorService/GetChainTip", r.URL.Path)
@@ -50,6 +50,7 @@ func TestRemoteForwardsTLSAndTrailers(t *testing.T) {
 		require.NotNil(t, r.TLS)
 		require.Empty(t, r.Header.Get("Authorization"))
 		require.Empty(t, r.Header.Get("Cookie"))
+		require.Empty(t, r.Header.Get("X-Wallet-Password"))
 		body, err := io.ReadAll(r.Body)
 		require.NoError(t, err)
 		require.Equal(t, frame, body)
@@ -77,6 +78,7 @@ func TestRemoteForwardsTLSAndTrailers(t *testing.T) {
 	request.Header.Set("Content-Type", "application/grpc")
 	request.Header.Set("Authorization", "Bearer test-local-wallet-token")
 	request.Header.Set("Cookie", "session=test-local-session")
+	request.Header.Set("X-Wallet-Password", "test-wallet-password")
 	response, err := testClient(t).Do(request)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, response.Body.Close()) }()

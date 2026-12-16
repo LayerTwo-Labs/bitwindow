@@ -17,6 +17,8 @@ import (
 	"sync"
 
 	"golang.org/x/net/http2"
+
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/localauth"
 )
 
 // Connect reverse-proxies Connect/gRPC requests to the enforcer's main
@@ -44,6 +46,7 @@ func Connect(upstream string, errorLog *stdlog.Logger) (http.Handler, error) {
 			r.SetURL(u)
 			r.Out.Header.Del("Authorization")
 			r.Out.Header.Del("Cookie")
+			r.Out.Header.Del(localauth.WalletPasswordHeader)
 		},
 		Transport:     transport,
 		FlushInterval: -1,
