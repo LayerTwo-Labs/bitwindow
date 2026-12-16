@@ -98,10 +98,6 @@ type Config struct {
 	// AppRuns names the binaries that the app runs in its own process, through
 	// WatchAppRuns. Empty starts every binary as a child process.
 	AppRuns []string
-	// WebAddr is the listen address of the browser UI. Empty disables it.
-	WebAddr string
-	// WebDir is the directory of the static browser UI build.
-	WebDir string
 }
 
 // Run serves drivechaind until ctx ends or a shutdown drain completes.
@@ -725,15 +721,6 @@ func Run(ctx context.Context, cfg Config) (err error) {
 			errs <- fmt.Errorf("serve: %w", err)
 		}
 	}()
-
-	if err := listenWeb(ctx, cfg, webBackends{
-		orch:         orch,
-		orchestrator: handler,
-		wallet:       walletHandler,
-		errorLog:     transportLog,
-	}, log, errs); err != nil {
-		return errors.Join(err, shutdownServer(srv))
-	}
 
 	go clients.Run(ctx)
 
