@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AuthService } from '@/gen/localauth/v1/auth_pb';
-import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { SidechainType, type BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { BitcoinIcon, ECashIcon, GearIcon, LightningIcon, SignalIcon, TelegramIcon, WalletIcon } from '@/components/icons';
+import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
 import { Menu, StatusDot, cx } from '@/components/ui';
 import { formatCoin } from '@/lib/format';
 import {
@@ -146,25 +146,21 @@ function Rail({ chain, binaries }: { chain: Chain; binaries: BinaryStatusMsg[] |
 
 function WalletMenu() {
   const wallets = useWallets();
-  const wallet = useClient(WalletManagerService);
-  const queryClient = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
-  const items = (wallets.data?.wallets ?? []).map((w) => ({
+  const [target, setTarget] = useState<{ id: string; name: string } | null>(null);
+  const list = wallets.data?.wallets ?? [];
+  const activeId = wallets.data?.activeWalletId;
+  const active = list.find((w) => w.id === activeId);
+  const items = list.map((w) => ({
     label: w.name || w.id,
-    checked: w.id === wallets.data?.activeWalletId,
+    checked: w.id === activeId,
     onSelect: () => {
-      if (w.id === wallets.data?.activeWalletId) {
-        return;
+      if (w.id !== activeId) {
+        setTarget({ id: w.id, name: w.name || w.id });
       }
-      setError(null);
-      wallet
-        .switchWallet({ walletId: w.id })
-        .then(() => queryClient.invalidateQueries())
-        .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)));
     },
   }));
   return (
-    <div className="relative">
+    <>
       <Menu
         align="left"
         className="[&>[role=menu]]:top-0 [&>[role=menu]]:left-full [&>[role=menu]]:mt-0 [&>[role=menu]]:ml-2"
@@ -175,15 +171,10 @@ function WalletMenu() {
           </RailButton>
         )}
       />
-      {error && (
-        <div
-          role="alert"
-          className="absolute top-0 left-full z-30 ml-2 w-[240px] rounded-card border border-line bg-surface p-3 text-[13px] text-negative"
-        >
-          {error}
-        </div>
+      {target && (
+        <SwitchWalletDialog from={active ? active.name || active.id : ''} to={target} onClose={() => setTarget(null)} />
       )}
-    </div>
+    </>
   );
 }
 

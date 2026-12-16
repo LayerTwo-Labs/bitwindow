@@ -10,17 +10,19 @@ import { createAppTransport } from '@/lib/transport';
 
 const TransportContext = createContext<Transport | null>(null);
 
-export function RpcProvider({ children }: { children: ReactNode }) {
+export function RpcProvider({ children, transport: given }: { children: ReactNode; transport?: Transport }) {
   const router = useRouter();
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }),
   );
-  const [transport] = useState(() =>
-    createAppTransport(readToken, () => {
-      clearToken();
-      queryClient.clear();
-      router.replace('/login');
-    }),
+  const [transport] = useState(
+    () =>
+      given ??
+      createAppTransport(readToken, () => {
+        clearToken();
+        queryClient.clear();
+        router.replace('/login');
+      }),
   );
   return (
     <TransportContext.Provider value={transport}>

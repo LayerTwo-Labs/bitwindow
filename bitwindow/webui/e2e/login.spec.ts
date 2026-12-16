@@ -130,3 +130,45 @@ test('a wallet switch needs the wallet password', async ({ page }) => {
   });
   expect(res.status()).toBe(403);
 });
+
+test('the wallet menu switches after the password', async ({ page }) => {
+  const session = await signIn(page);
+  const listed = await (await rpc(page, 'walletmanager.v1.WalletManagerService/ListWallets', session)).json();
+  const wallets: { id: string; name: string }[] = listed.wallets;
+  test.skip(wallets.length < 2, 'The drivechaind wallet file holds one wallet');
+  const active = wallets.find((w) => w.id === listed.activeWalletId);
+  const other = wallets.find((w) => w.id !== listed.activeWalletId);
+  if (!active || !other) {
+    throw new Error('no active wallet');
+  }
+
+  await page.getByRole('button', { name: 'Wallets' }).click();
+  await page.getByRole('menuitem', { name: other.name }).click();
+  const dialog = page.getByRole('dialog', { name: 'Switch wallet' });
+  await expect(dialog).toContainText(`BitWindow uses the wallet ${other.name}`);
+  await expect(dialog.getByLabel('Wallet password')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('button', { name: 'Wallets' }).click();
+  await page.getByRole('menuitem', { name: other.name }).click();
+  await dialog.getByLabel('Wallet password').fill('wrong password');
+  await dialog.getByRole('button', { name: 'Switch wallet' }).click();
+  await expect(dialog.getByText('wrong wallet password')).toBeVisible();
+
+  await dialog.getByLabel('Wallet password').fill(walletPassword());
+  await dialog.getByRole('button', { name: 'Switch wallet' }).click();
+  await expect(dialog).toBeHidden();
+  const after = await (await rpc(page, 'walletmanager.v1.WalletManagerService/ListWallets', session)).json();
+  expect(after.activeWalletId).toBe(other.id);
+
+  const back = await page.request.post('/walletmanager.v1.WalletManagerService/SwitchWallet', {
+    headers: {
+      Authorization: `Bearer ${session}`,
+      'Content-Type': 'application/json',
+      'X-Wallet-Password': Buffer.from(walletPassword()).toString('base64'),
+    },
+    data: { walletId: active.id },
+  });
+  expect(back.status()).toBe(200);
+});

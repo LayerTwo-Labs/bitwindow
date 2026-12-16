@@ -14,13 +14,20 @@ export function withWalletPassword(password: string): { headers?: Record<string,
 }
 
 /** A wallet password field. take() returns the call options for one call and clears the field. */
-export function useWalletPassword(id: string) {
+export function useWalletPassword(id: string, autoFocus = false) {
   const [password, setPassword] = useState('');
   return {
     field: (
       <div>
         <FieldLabel htmlFor={id}>Wallet password</FieldLabel>
-        <TextInput id={id} type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <TextInput
+          id={id}
+          type="password"
+          autoComplete="off"
+          autoFocus={autoFocus}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
       </div>
     ),
     take: () => {
