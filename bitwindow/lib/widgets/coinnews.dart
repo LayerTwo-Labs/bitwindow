@@ -1106,13 +1106,18 @@ void showCoinNewsArticle(BuildContext context, CoinNews news) {
     unawaited(
       showSailDialog<void>(
         context: context,
-        builder: (context) => SailDialog(
+        builder: (context) => SailModal(
           key: const Key('coin_news_dialog'),
-          title: 'Coin News',
-          withCloseButton: true,
-          maxWidth: 960,
-          maxHeight: 760,
-          child: SizedBox(height: 640, child: CoinNewsWindow(story: storyKey(news))),
+          constraints: const BoxConstraints(maxWidth: 960),
+          // A SailDialog scrolls its body, so a short window put the composer below the edge.
+          child: SailCard(
+            title: 'Coin News',
+            withCloseButton: true,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 640),
+              child: CoinNewsWindow(story: storyKey(news)),
+            ),
+          ),
         ),
       ),
     );

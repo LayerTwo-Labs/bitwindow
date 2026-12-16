@@ -161,6 +161,49 @@ void main() {
       expect(find.descendant(of: dialog, matching: find.text('Story from the US')), findsWidgets);
     });
 
+    testWidgets('modern story dialog keeps the comment composer inside a short window', (tester) async {
+      final story = CoinNews(
+        topic: 'a1a1a1a1',
+        headline: 'Story from the US',
+        content: 'Line one.\nLine two.\nLine three.',
+        feeSats: Int64(1000),
+        itemId: 'aa',
+        txid: 'dd',
+        maxCommentChars: 40,
+        createTime: _ago(1),
+      );
+      await pumpNews(tester, SailThemeStyle.bitwindowV2, stories: [story]);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      for (final size in const [Size(1024, 668), Size(1024, 528)]) {
+        await tester.binding.setSurfaceSize(size);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Story from the US'));
+        await tester.pumpAndSettle();
+
+        final composer = tester.getRect(find.byKey(const Key('coin_news_composer')));
+        final comment = tester.getRect(find.widgetWithText(SailButton, 'Comment'));
+        expect(composer.bottom, lessThanOrEqualTo(size.height), reason: '$size');
+        expect(comment.bottom, lessThanOrEqualTo(size.height), reason: '$size');
+
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('coin_news_dialog')), findsNothing);
+      }
+    });
+
+    testWidgets('modern story dialog keeps its height in a tall window', (tester) async {
+      await pumpNews(tester, SailThemeStyle.bitwindowV2);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Story from the US'));
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(find.byType(CoinNewsWindow)).height, 640);
+    });
+
     testWidgets('modern hides a topic that the user deselects', (tester) async {
       await pumpNews(tester, SailThemeStyle.bitwindowV2);
       final model = getParentViewModel<FeeCoinNewsTopicsViewModel>(
