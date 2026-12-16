@@ -3,33 +3,35 @@
 import { Code, ConnectError, createClient } from '@connectrpc/connect';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { AuthService } from '@/gen/localauth/v1/auth_pb';
 import { Button, Card, InlineError, TextInput } from '@/components/ui';
 import { storeToken } from '@/lib/token';
 import { createAppTransport } from '@/lib/transport';
 
-/** Checks a token with one authed call. It returns the error text, or null when drivechaind takes the token. */
-export async function checkToken(token: string): Promise<string | null> {
+export type LoginResult = { sessionToken: string } | { error: string };
+
+/** Trades the cookie token for a web session token. */
+export async function login(cookieToken: string): Promise<LoginResult> {
   const client = createClient(
-    WalletManagerService,
+    AuthService,
     createAppTransport(
-      () => token,
+      () => cookieToken,
       () => {},
     ),
   );
   try {
-    await client.getWalletStatus({});
-    return null;
+    const { sessionToken } = await client.login({});
+    return { sessionToken };
   } catch (err) {
     const connectErr = ConnectError.from(err);
     if (connectErr.code === Code.Unauthenticated) {
-      return 'drivechaind refused the token.';
+      return { error: 'drivechaind refused the token.' };
     }
-    return `Could not reach drivechaind: ${connectErr.rawMessage}`;
+    return { error: `Could not reach drivechaind: ${connectErr.rawMessage}` };
   }
 }
 
-export function LoginForm({ check = checkToken }: { check?: (token: string) => Promise<string | null> }) {
+export function LoginForm({ logIn = login }: { logIn?: (cookieToken: string) => Promise<LoginResult> }) {
   const router = useRouter();
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
@@ -44,14 +46,14 @@ export function LoginForm({ check = checkToken }: { check?: (token: string) => P
     }
     setBusy(true);
     setError(null);
-    const failure = await check(value);
+    const result = await logIn(value);
     setBusy(false);
-    if (failure) {
-      setError(failure);
+    setToken('');
+    if ('error' in result) {
+      setError(result.error);
       return;
     }
-    storeToken(value);
-    setToken('');
+    storeToken(result.sessionToken);
     router.replace('/');
   };
 

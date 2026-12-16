@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { AuthService } from '@/gen/localauth/v1/auth_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { SidechainType, type BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { BitcoinIcon, ECashIcon, GearIcon, LightningIcon, SignalIcon, TelegramIcon, WalletIcon } from '@/components/icons';
@@ -220,6 +221,7 @@ function NetworkMenu() {
 function TopNav({ chain, path }: { chain: Chain; path: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const auth = useClient(AuthService);
   const tabs =
     chain === 'l1'
       ? [
@@ -248,9 +250,12 @@ function TopNav({ chain, path }: { chain: Chain; path: string }) {
           {
             label: 'Sign out',
             onSelect: () => {
-              clearToken();
-              queryClient.clear();
-              router.replace('/login');
+              const end = () => {
+                clearToken();
+                queryClient.clear();
+                router.replace('/login');
+              };
+              void auth.logout({}).then(end, end);
             },
           },
         ]}

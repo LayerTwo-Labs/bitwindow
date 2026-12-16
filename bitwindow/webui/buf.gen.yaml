@@ -7,6 +7,7 @@ inputs:
       - ../../sidechain-orchestrator/proto/orchestrator/v1/bitcoin_conf.proto
       - ../../sidechain-orchestrator/proto/thunder/v1/thunder.proto
       - ../../sidechain-orchestrator/proto/explorer/v1/explorer.proto
+      - ../../sidechain-orchestrator/proto/localauth/v1/auth.proto
   - git_repo: https://github.com/LayerTwo-Labs/bip300301_enforcer.git
     ref: da0f12473e89cc36c40d33292d5d414d9d37f153
     paths:

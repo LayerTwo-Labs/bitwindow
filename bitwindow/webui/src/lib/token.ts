@@ -1,4 +1,4 @@
-const key = 'bitwindow.token';
+const key = 'bitwindow.session';
 const listeners = new Set<() => void>();
 
 function changed(): void {

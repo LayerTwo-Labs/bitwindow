@@ -15,36 +15,38 @@ afterEach(() => {
 });
 
 describe('LoginForm', () => {
-  it('stores a token that drivechaind takes and clears the field', async () => {
-    const check = vi.fn().mockResolvedValue(null);
-    render(<LoginForm check={check} />);
+  it('stores only the session token and clears the field', async () => {
+    const logIn = vi.fn().mockResolvedValue({ sessionToken: 'session-token' });
+    render(<LoginForm logIn={logIn} />);
     const input = screen.getByLabelText('Login token') as HTMLInputElement;
     expect(input.type).toBe('password');
-    fireEvent.change(input, { target: { value: ' secret-token ' } });
+    fireEvent.change(input, { target: { value: ' cookie-token ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
-    expect(check).toHaveBeenCalledWith('secret-token');
-    expect(readToken()).toBe('secret-token');
+    expect(logIn).toHaveBeenCalledWith('cookie-token');
+    expect(readToken()).toBe('session-token');
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain('cookie-token');
     expect(localStorage.length).toBe(0);
     expect(input.value).toBe('');
-    expect(document.body.textContent).not.toContain('secret-token');
+    expect(document.body.textContent).not.toContain('cookie-token');
   });
 
   it('keeps a refused token out of storage', async () => {
-    render(<LoginForm check={vi.fn().mockResolvedValue('drivechaind refused the token.')} />);
+    render(<LoginForm logIn={vi.fn().mockResolvedValue({ error: 'drivechaind refused the token.' })} />);
     fireEvent.change(screen.getByLabelText('Login token'), { target: { value: 'wrong' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('drivechaind refused the token.')).toBeTruthy();
     expect(readToken()).toBeNull();
+    expect(sessionStorage.length).toBe(0);
     expect(replace).not.toHaveBeenCalled();
   });
 
   it('asks for a token before a call', async () => {
-    const check = vi.fn();
-    render(<LoginForm check={check} />);
+    const logIn = vi.fn();
+    render(<LoginForm logIn={logIn} />);
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('Paste the token first.')).toBeTruthy();
-    expect(check).not.toHaveBeenCalled();
+    expect(logIn).not.toHaveBeenCalled();
   });
 });
 
