@@ -117,6 +117,10 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	bitwindowDir := cfg.BitwindowDir
 	localAuth := cfg.LocalAuth
 
+	if err := checkListenAuth(listenAddr, localAuth); err != nil {
+		return err
+	}
+
 	if err := config.SetRegtestEndpoints(cfg.Regtest); err != nil {
 		return err
 	}
