@@ -38,7 +38,7 @@ func (g Guard) check(ctx context.Context, procedure string, header func(string) 
 	}
 	id, sessionCtx, ok := g.Sessions.UseContext(strings.TrimPrefix(header(authHeader), scheme))
 	if !ok {
-		return ctx, noRelease, connect.NewError(connect.CodeUnauthenticated, errors.New("unauthenticated"))
+		return ctx, noRelease, err
 	}
 	ctx, cancel := context.WithCancel(WithSession(ctx, id))
 	stop := context.AfterFunc(sessionCtx, cancel)
@@ -60,7 +60,7 @@ func (g Guard) check(ctx context.Context, procedure string, header func(string) 
 
 func noRelease() bool { return false }
 
-var errSessionEnded = errors.New("the session ended")
+var errSessionEnded = errors.New(TokenRejectedMessage)
 
 // ServerInterceptor checks each v2 call.
 func (g Guard) ServerInterceptor() connectv2.ServerInterceptor {
@@ -92,7 +92,7 @@ func (g Guard) Middleware(next http.Handler) http.Handler {
 			case connect.CodePermissionDenied, connect.CodeFailedPrecondition:
 				http.Error(w, err.Message(), http.StatusForbidden)
 			default:
-				http.Error(w, "unauthenticated", http.StatusUnauthorized)
+				http.Error(w, err.Message(), http.StatusUnauthorized)
 			}
 			return
 		}

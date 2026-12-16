@@ -46,7 +46,7 @@ func webGate(w walletPassword, sessions *localauth.Sessions) func(context.Contex
 		switch {
 		case err == nil:
 			if !sessions.Alive(id) {
-				return connect.NewError(connect.CodeUnauthenticated, errors.New("unauthenticated"))
+				return connect.NewError(connect.CodeUnauthenticated, errors.New(localauth.TokenRejectedMessage))
 			}
 			return nil
 		case errors.Is(err, wallet.ErrNotEncrypted):
