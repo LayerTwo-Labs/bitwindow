@@ -16,7 +16,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
-import 'package:sidechain_core/gen/bitcoin/bitcoind/v1alpha/bitcoin.pb.dart' show GetBlockRequest, GetBlockResponse;
+import 'package:sidechain_core/gen/bitcoin/bitcoind/v1alpha/bitcoin.pb.dart' show GetBlockRequest;
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 
@@ -80,9 +80,7 @@ class BlockExplorerDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return ViewModelBuilder<BlockExplorerViewModel>.reactive(
       viewModelBuilder: () => BlockExplorerViewModel(
-        blockViewBuilder: (block) async {
-          await _showBlockDetails(context, block);
-        },
+        blockViewBuilder: (model) => _showBlockDetails(context, model),
       ),
       onViewModelReady: (model) => model.init(initialBlockHash: initialBlockHash),
       builder: (context, model, child) {
@@ -91,7 +89,7 @@ class BlockExplorerDialog extends StatelessWidget {
           return LayoutBuilder(
             builder: (context, constraints) {
               model.usePanel = constraints.maxWidth >= panelMinWidth;
-              return _DesktopExplorer(model: model, onShowDialog: (block) => _showBlockDetails(context, block));
+              return _DesktopExplorer(model: model);
             },
           );
         }
@@ -153,7 +151,7 @@ class BlockExplorerDialog extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (index > 0) const _BlockConnector(),
-                        _BlockColumn(block: block, onDoubleTap: () => _showBlockDetails(context, block)),
+                        _BlockColumn(block: block, onDoubleTap: () => model.openBlock(block)),
                       ],
                     );
                   },
@@ -167,87 +165,104 @@ class BlockExplorerDialog extends StatelessWidget {
     );
   }
 
-  Future<void> _showBlockDetails(BuildContext context, Block block) async {
+  Future<void> _showBlockDetails(BuildContext context, BlockExplorerViewModel model) async {
     await showThemedDialog(
       context: context,
-      builder: (context) => SailModal(
-        constraints: const BoxConstraints(maxWidth: 800),
-        child: SailCard(
-          title: 'Block Details',
-          subtitle: '',
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DetailRow(label: 'Height', value: block.height.toString()),
-                DetailRow(label: 'Hash', value: block.hash),
-                DetailRow(label: 'Confirmations', value: block.confirmations.toString()),
-                DetailRow(label: 'Block Version', value: block.version.toString()),
-                SailSpacing(SailStyleValues.padding16),
-                Container(
-                  padding: const EdgeInsets.only(
-                    left: SailStyleValues.padding16,
-                    right: SailStyleValues.padding16,
-                    top: SailStyleValues.padding04,
-                    bottom: SailStyleValues.padding08,
-                  ),
-                  decoration: BoxDecoration(
-                    color: context.sailTheme.colors.backgroundSecondary,
-                    borderRadius: context.sailTheme.chrome.radius,
-                    border: Border.all(
-                      color: context.sailTheme.colors.divider,
-                      width: 1,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SailText.primary13('Block Header'),
-                      SailSpacing(SailStyleValues.padding08),
-                      DetailRow(label: 'Version', value: block.version.toString()),
-                      DetailRow(label: 'Previous Block Hash', value: block.previousBlockHash),
-                      DetailRow(label: 'Merkle Root', value: block.merkleRoot),
-                      DetailRow(label: 'Time', value: block.blockTime.seconds.toString()),
-                      DetailRow(label: 'Bits', value: '0x${block.bits}'),
-                      DetailRow(label: 'Nonce', value: block.nonce.toString()),
-                    ],
-                  ),
-                ),
-                const SailSpacing(SailStyleValues.padding16),
-                DetailRow(label: 'Next Block Hash', value: nextBlockHashText(block)),
-                DetailRow(label: 'Difficulty', value: '${block.difficulty}'),
-                const SailSpacing(SailStyleValues.padding16),
-                SizedBox(
-                  height: 300,
-                  child: TXIDTransactionTable(
-                    transactions: block.txids,
-                    count: block.txCount,
-                    onTransactionSelected: (txid) =>
-                        showLoadTransactionDialog(context, txid: txid, blockHash: block.hash),
-                  ),
-                ),
-                const SailSpacing(SailStyleValues.padding16),
-                // Merkle Tree Viewer Button
-                SailButton(
-                  label: 'View Merkle Tree',
-                  onPressed: () async {
-                    await showThemedDialog(
-                      context: context,
-                      builder: (context) => MerkleTreeDialog(
-                        initialTxids: block.txids,
-                        expectedRoot: block.merkleRoot,
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
+      builder: (context) => ListenableBuilder(
+        listenable: model,
+        builder: (context, _) => switch (model.selectedBlock) {
+          final block? => _blockDetailsDialog(context, block),
+          null => _closeWhenBuilt(context),
+        },
       ),
     );
   }
+
+  /// The block is gone, so the page shows the read error and not the dialog.
+  Widget _closeWhenBuilt(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        Navigator.of(context).pop();
+      }
+    });
+    return const SizedBox.shrink();
+  }
+
+  Widget _blockDetailsDialog(BuildContext context, Block block) => SailModal(
+    constraints: const BoxConstraints(maxWidth: 800),
+    child: SailCard(
+      title: 'Block Details',
+      subtitle: '',
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DetailRow(label: 'Height', value: block.height.toString()),
+            DetailRow(label: 'Hash', value: block.hash),
+            DetailRow(label: 'Confirmations', value: block.confirmations.toString()),
+            DetailRow(label: 'Block Version', value: block.version.toString()),
+            SailSpacing(SailStyleValues.padding16),
+            Container(
+              padding: const EdgeInsets.only(
+                left: SailStyleValues.padding16,
+                right: SailStyleValues.padding16,
+                top: SailStyleValues.padding04,
+                bottom: SailStyleValues.padding08,
+              ),
+              decoration: BoxDecoration(
+                color: context.sailTheme.colors.backgroundSecondary,
+                borderRadius: context.sailTheme.chrome.radius,
+                border: Border.all(
+                  color: context.sailTheme.colors.divider,
+                  width: 1,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SailText.primary13('Block Header'),
+                  SailSpacing(SailStyleValues.padding08),
+                  DetailRow(label: 'Version', value: block.version.toString()),
+                  DetailRow(label: 'Previous Block Hash', value: block.previousBlockHash),
+                  DetailRow(label: 'Merkle Root', value: block.merkleRoot),
+                  DetailRow(label: 'Time', value: block.blockTime.seconds.toString()),
+                  DetailRow(label: 'Bits', value: '0x${block.bits}'),
+                  DetailRow(label: 'Nonce', value: block.nonce.toString()),
+                ],
+              ),
+            ),
+            const SailSpacing(SailStyleValues.padding16),
+            DetailRow(label: 'Next Block Hash', value: nextBlockHashText(block)),
+            DetailRow(label: 'Difficulty', value: '${block.difficulty}'),
+            const SailSpacing(SailStyleValues.padding16),
+            SizedBox(
+              height: 300,
+              child: TXIDTransactionTable(
+                transactions: block.txids,
+                count: block.txCount,
+                onTransactionSelected: (txid) => showLoadTransactionDialog(context, txid: txid, blockHash: block.hash),
+              ),
+            ),
+            const SailSpacing(SailStyleValues.padding16),
+            // Merkle Tree Viewer Button
+            SailButton(
+              label: 'View Merkle Tree',
+              onPressed: () async {
+                await showThemedDialog(
+                  context: context,
+                  builder: (context) => MerkleTreeDialog(
+                    initialTxids: block.txids,
+                    expectedRoot: block.merkleRoot,
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class DetailRow extends StatelessWidget {
@@ -290,32 +305,114 @@ class BlockExplorerViewModel extends BaseViewModel {
   final OrchestratorRPC orchestrator = GetIt.I.get<OrchestratorRPC>();
   Logger get log => GetIt.I.get<Logger>();
 
-  final Future<void> Function(Block) blockViewBuilder;
+  /// Shows [selectedBlock] in a dialog.
+  final Future<void> Function(BlockExplorerViewModel model) blockViewBuilder;
 
   String? searchError;
 
   /// True when the page shows the block details in the side panel.
   bool usePanel = false;
 
-  /// The block in the side panel.
-  Block? selectedBlock;
+  String? _selectedHash;
+
+  /// The node's last answer for a selected block that the loaded list does not hold.
+  Block? _readBlock;
+
+  /// The tip at the time of [_readBlock].
+  String? _readAtTip;
+
+  /// Counts the reads of [_readBlock], so an older answer does not replace a newer one.
+  int _reads = 0;
+
+  String? get _tip => blocks.firstOrNull?.hash;
+
+  /// The selected block as the node gives it at the current tip.
+  Block? get selectedBlock {
+    final hash = _selectedHash;
+    if (hash == null) {
+      return null;
+    }
+    return blocks.firstWhereOrNull((b) => b.hash == hash) ?? (_readBlock?.hash == hash ? _readBlock : null);
+  }
 
   void selectBlock(Block? block) {
-    selectedBlock = block;
+    _selectedHash = block?.hash;
+    _readBlock = block;
+    _readAtTip = _tip;
+    _reads++;
     notifyListeners();
   }
 
   /// Shows [block] in the side panel, or in a dialog when the page has no panel.
   Future<void> openBlock(Block block) async {
+    selectBlock(block);
     if (usePanel) {
-      selectBlock(block);
       return;
     }
-    await blockViewBuilder(block);
+    await blockViewBuilder(this);
+    if (!usePanel && _selectedHash == block.hash) {
+      selectBlock(null);
+    }
+  }
+
+  void _onBlocks() {
+    notifyListeners();
+    final hash = _selectedHash;
+    final tip = _tip;
+    if (hash == null || tip == null || tip == _readAtTip || blocks.any((b) => b.hash == hash)) {
+      return;
+    }
+    // A new tip changes the confirmations and the next hash of a block outside the loaded list.
+    _readAtTip = tip;
+    unawaited(_readSelected(hash));
+  }
+
+  Future<void> _readSelected(String hash) async {
+    final read = ++_reads;
+    try {
+      final block = await _readBlockFromNode(GetBlockRequest(hash: hash));
+      if (read != _reads || _selectedHash != hash) {
+        return;
+      }
+      _readBlock = block;
+    } catch (e) {
+      log.e('read selected block $hash: $e');
+      if (read != _reads || _selectedHash != hash) {
+        return;
+      }
+      _selectedHash = null;
+      _readBlock = null;
+      searchError = blockSearchError(hash, e);
+    }
+    notifyListeners();
+  }
+
+  Future<Block> _readBlockFromNode(GetBlockRequest req) async {
+    final block = await orchestrator.bitcoind.getBlock(req);
+    // `getblock` of bitcoind gives another message than `listblocks` of bitwindowd.
+    return Block(
+      hash: block.hash,
+      height: block.height,
+      blockTime: block.time,
+      merkleRoot: block.merkleRoot,
+      version: block.version,
+      previousBlockHash: block.previousBlockHash,
+      nonce: block.nonce,
+      bits: block.bits,
+      difficulty: block.difficulty,
+      txids: block.txids,
+      txCount: block.txids.length,
+      confirmations: block.confirmations,
+      size: block.size,
+      weight: block.weight,
+      versionHex: block.versionHex,
+      nextBlockHash: block.nextBlockHash,
+      strippedSize: block.strippedSize,
+    );
   }
 
   BlockExplorerViewModel({required this.blockViewBuilder}) {
-    blockchainProvider.addListener(notifyListeners);
+    blockchainProvider.addListener(_onBlocks);
     scrollController = ScrollController();
     scrollController.addListener(() {
       if (scrollController.position.pixels >= scrollController.position.maxScrollExtent * 0.8) {
@@ -338,9 +435,9 @@ class BlockExplorerViewModel extends BaseViewModel {
       req.hash = query;
     }
 
-    final GetBlockResponse block;
+    final Block block;
     try {
-      block = await orchestrator.bitcoind.getBlock(req);
+      block = await _readBlockFromNode(req);
     } catch (e) {
       log.e('block search for $query failed: $e');
       searchError = blockSearchError(query, e);
@@ -349,29 +446,7 @@ class BlockExplorerViewModel extends BaseViewModel {
     }
 
     searchError = null;
-    notifyListeners();
-    // the bitcoind rpc `getblock` returns a slightly
-    // different data model than the bitwindowd rpc `listblocks`
-    await openBlock(
-      Block(
-        hash: block.hash,
-        height: block.height,
-        blockTime: block.time,
-        merkleRoot: block.merkleRoot,
-        version: block.version,
-        previousBlockHash: block.previousBlockHash,
-        nonce: block.nonce,
-        bits: block.bits,
-        difficulty: block.difficulty,
-        txids: block.txids,
-        confirmations: block.confirmations,
-        size: block.size,
-        weight: block.weight,
-        versionHex: block.versionHex,
-        nextBlockHash: block.nextBlockHash,
-        strippedSize: block.strippedSize,
-      ),
-    );
+    await openBlock(block);
   }
 
   List<Block> get blocks {
@@ -398,7 +473,7 @@ class BlockExplorerViewModel extends BaseViewModel {
   void dispose() {
     searchController.dispose();
     scrollController.dispose();
-    blockchainProvider.removeListener(notifyListeners);
+    blockchainProvider.removeListener(_onBlocks);
     super.dispose();
   }
 
@@ -1049,9 +1124,8 @@ class _BlockConnector extends StatelessWidget {
 /// The desktop page: a top strip with the search, the blocks table, and the block details at the right.
 class _DesktopExplorer extends StatelessWidget {
   final BlockExplorerViewModel model;
-  final Future<void> Function(Block block) onShowDialog;
 
-  const _DesktopExplorer({required this.model, required this.onShowDialog});
+  const _DesktopExplorer({required this.model});
 
   @override
   Widget build(BuildContext context) {
