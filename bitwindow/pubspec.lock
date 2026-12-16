@@ -132,14 +132,14 @@ packages:
       path: "../bitassets"
       relative: true
     source: path
-    version: "1.0.402"
+    version: "1.0.425"
   bitnames:
     dependency: "direct main"
     description:
       path: "../bitnames"
       relative: true
     source: path
-    version: "1.0.403"
+    version: "1.0.426"
   boolean_selector:
     dependency: transitive
     description:
@@ -250,7 +250,7 @@ packages:
       path: "../coinshift"
       relative: true
     source: path
-    version: "1.0.53"
+    version: "1.0.76"
   collection:
     dependency: "direct main"
     description:
@@ -533,10 +533,10 @@ packages:
     dependency: "direct main"
     description:
       name: http
-      sha256: "87721a4a50b19c7f1d49001e51409bddc46303966ce89a65af4f4e6004896412"
+      sha256: "79f17b885a65319586e991fd2a5adaf1cb5d42e2a5c284ed9eb214fb7fa0346c"
       url: "https://pub.dev"
     source: hosted
-    version: "1.6.0"
+    version: "1.7.0"
   http2:
     dependency: transitive
     description:
@@ -747,7 +747,7 @@ packages:
       path: "../photon"
       relative: true
     source: path
-    version: "1.0.273"
+    version: "1.0.297"
   platform:
     dependency: transitive
     description:
@@ -1001,7 +1001,7 @@ packages:
       path: "../thunder"
       relative: true
     source: path
-    version: "1.0.402"
+    version: "1.0.425"
   thunder_bridge:
     dependency: "direct main"
     description:
@@ -1015,7 +1015,7 @@ packages:
       path: "../truthcoin"
       relative: true
     source: path
-    version: "1.0.273"
+    version: "1.0.296"
   typed_data:
     dependency: transitive
     description:
@@ -1158,7 +1158,7 @@ packages:
       path: "../zside"
       relative: true
     source: path
-    version: "1.0.399"
+    version: "1.0.422"
 sdks:
   dart: "3.13.7"
   flutter: "3.47.9"
