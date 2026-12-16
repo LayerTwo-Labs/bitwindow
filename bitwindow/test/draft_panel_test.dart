@@ -21,6 +21,8 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
   String warningMessage = '';
   int locktime = 0;
   bool paysOwnAddress = false;
+  String paymentAddress = 'tb1qpayment';
+  String changeAddress = 'tb1qchange';
 
   /// The decode reports both inputs signed once a PSBT holds this mark.
   String signedMark = 'cHNidP8B';
@@ -61,8 +63,8 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
           walletpb.TransactionInput(index: 1, prevTxid: 'bb' * 32, prevVout: 1, valueSats: Int64(10000000)),
         ],
         outputs: [
-          walletpb.TransactionOutput(index: 0, valueSats: Int64(20000000), address: 'tb1qpayment'),
-          walletpb.TransactionOutput(index: 1, valueSats: Int64(19997800), address: 'tb1qchange'),
+          walletpb.TransactionOutput(index: 0, valueSats: Int64(20000000), address: paymentAddress),
+          walletpb.TransactionOutput(index: 1, valueSats: Int64(19997800), address: changeAddress),
         ],
         totalInputSats: Int64(40000000),
         totalOutputSats: Int64(39997800),
@@ -88,8 +90,8 @@ class _FakeWalletRPC implements OrchestratorWalletRPC {
   Future<wmpb.ListReceiveAddressesResponse> listReceiveAddresses(String walletId) async {
     return wmpb.ListReceiveAddressesResponse(
       addresses: [
-        wmpb.ReceiveAddress(address: 'tb1qchange', isChange: true),
-        if (paysOwnAddress) wmpb.ReceiveAddress(address: 'tb1qpayment'),
+        wmpb.ReceiveAddress(address: changeAddress, isChange: true),
+        if (paysOwnAddress) wmpb.ReceiveAddress(address: paymentAddress),
       ],
     );
   }
@@ -415,8 +417,13 @@ void main() {
   group('a one-key wallet', () {
     Finder button(String label) => find.byWidgetPredicate((w) => w is SailButton && w.label == label);
 
-    Future<String> pumpOneKeyPanel(WidgetTester tester, {String hardwareDeviceType = ''}) async {
+    Future<String> pumpOneKeyPanel(
+      WidgetTester tester, {
+      String hardwareDeviceType = '',
+      void Function(_FakeWalletRPC wallet)? setUp,
+    }) async {
       final draftId = await setUpPanelDeps(oneKey: true, hardwareDeviceType: hardwareDeviceType);
+      setUp?.call(orchestrator.wallet);
       if (hardwareDeviceType.isNotEmpty) {
         orchestrator.wallet.signedMark = '+signed';
       }
@@ -443,6 +450,20 @@ void main() {
       expect(find.text('Show diagram'), findsOneWidget);
       expect(find.text('Discard'), findsOneWidget);
       expect(find.text('Import a signature'), findsNothing);
+    });
+
+    testWidgets('the payment and the change show the address form of the Send fields', (tester) async {
+      await pumpOneKeyPanel(
+        tester,
+        setUp: (wallet) => wallet
+          ..paymentAddress = 'bcrt1qm8kvsshl756yx06hcq3njcmyns2eke2c9606kz'
+          ..changeAddress = 'mnoF2LocwSRnACKHjcBkQQJadSSW3xuXfB',
+      );
+
+      expect(find.text('bc1qm8kv sshl7 56yx0 6hcq3 njcmy ns2ek e2cd4 dy6c'), findsOneWidget);
+      expect(find.textContaining('18HHjH…FCkB'), findsOneWidget);
+      expect(find.textContaining('bcrt1'), findsNothing);
+      expect(find.textContaining('mnoF2L'), findsNothing);
     });
 
     testWidgets('a broadcast puts the txid where the buttons were', (tester) async {

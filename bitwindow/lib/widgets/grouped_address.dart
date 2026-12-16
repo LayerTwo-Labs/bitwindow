@@ -1,3 +1,5 @@
+import 'package:sidechain_core/utils/bitcoin_address.dart';
+
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
@@ -20,7 +22,7 @@ List<String> addressGroups(String address) {
   return groups;
 }
 
-/// The full address in groups of five, with the first and the last group in medium weight.
+/// The full address in the form shown, in groups of five, with the first and the last group in medium weight.
 class GroupedAddress extends StatelessWidget {
   final String address;
   final Color? color;
@@ -30,7 +32,7 @@ class GroupedAddress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
-    final groups = addressGroups(address);
+    final groups = addressGroups(displayAddress(address));
     final style = SailStyleValues.thirteen.copyWith(
       color: color ?? theme.colors.text,
       fontFamily: theme.chrome.fontFamily ?? SailFonts.mono,

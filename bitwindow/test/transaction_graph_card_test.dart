@@ -50,6 +50,46 @@ void main() {
     expect(find.byType(TxFlowPlot), findsOneWidget);
   });
 
+  testWidgets('each address shows in the form the Send fields show', (tester) async {
+    await tester.pumpSailPage(
+      const SizedBox(
+        width: 1000,
+        child: TransactionGraphCard(
+          walletName: 'wallet1',
+          hasSend: true,
+          unit: BitcoinUnit.btc,
+          spends: [
+            GraphLine(
+              sats: 100_000_000,
+              address: 'bcrt1p0j3gn3m5pmlyc7egywq5nl0lf0ee2jntatka38577zfk95k6h76qg0g4zf',
+              kind: FlowKind.input,
+            ),
+          ],
+          creates: [
+            GraphLine(
+              sats: 10_000_000,
+              address: 'bcrt1qm8kvsshl756yx06hcq3njcmyns2eke2c9606kz',
+              kind: FlowKind.payment,
+            ),
+            GraphLine(sats: 20_000_000, address: 'mnoF2LocwSRnACKHjcBkQQJadSSW3xuXfB', kind: FlowKind.payment),
+            GraphLine(sats: 30_000_000, address: '2NGUU9qx32ksrNoyaFpjtipBP9M4k77Ndty', kind: FlowKind.payment),
+            GraphLine(sats: 39_999_000, address: '', kind: FlowKind.change),
+            GraphLine(sats: 1000, address: '', kind: FlowKind.fee),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('bc1p0j3gn…5udu'), findsOneWidget);
+    expect(find.text('bc1qm8kvs…dy6c'), findsOneWidget);
+    expect(find.text('18HHjHie8…FCkB'), findsOneWidget);
+    expect(find.text('3QvG6721R…PzwC'), findsOneWidget);
+    expect(find.textContaining('bcrt1'), findsNothing);
+    expect(find.textContaining('mnoF2'), findsNothing);
+    expect(find.textContaining('2NGUU'), findsNothing);
+  });
+
   testWidgets('an empty send asks for an address and an amount', (tester) async {
     await tester.pumpSailPage(
       const SizedBox(
