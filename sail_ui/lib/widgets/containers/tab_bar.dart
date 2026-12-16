@@ -40,11 +40,14 @@ class InlineTabBarState extends State<InlineTabBar> {
   @override
   void didUpdateWidget(covariant InlineTabBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.selectedIndex != null && widget.selectedIndex != _selectedIndex) {
-      setState(() {
-        _selectedIndex = widget.selectedIndex!;
-        _selectedSubItem = null;
-      });
+    final selected = widget.selectedIndex;
+    if (selected != null) {
+      if (selected != _selectedIndex) {
+        setState(() {
+          _selectedIndex = selected;
+          _selectedSubItem = null;
+        });
+      }
       return;
     }
     final label = _selectedSubItem ?? oldWidget.tabs.elementAtOrNull(_selectedIndex)?.label;

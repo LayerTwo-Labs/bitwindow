@@ -64,6 +64,38 @@ void main() {
     expect(find.text('A page'), findsOneWidget);
   });
 
+  testWidgets('a parent that picks the tab keeps it open when its label changes', (tester) async {
+    Future<void> pumpControlled(String label) => tester.pumpWidget(
+      MaterialApp(
+        home: SailTheme(
+          data: SailThemeData.lightTheme(
+            SailColorScheme.orange,
+            true,
+            SailFontValues.inter,
+            SailThemeStyle.bitwindowV2,
+          ),
+          child: Scaffold(
+            body: SizedBox(
+              width: 800,
+              height: 400,
+              child: InlineTabBar(tabs: [_tab('Create'), _tab(label)], selectedIndex: 1),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await pumpControlled('Draft');
+    await tester.pumpAndSettle();
+    expect(find.text('Draft page'), findsOneWidget);
+
+    await pumpControlled('Rent');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rent page'), findsOneWidget);
+    expect(find.text('Create page'), findsNothing);
+  });
+
   test('tabSelectionForLabel finds a tab, a menu item, or the first tab', () {
     expect(tabSelectionForLabel(_short, 'A'), (index: 0, subItem: null));
     expect(tabSelectionForLabel(_short, 'E'), (index: 1, subItem: 'E'));
