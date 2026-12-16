@@ -1,0 +1,167 @@
+'use client';
+
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
+import {
+  OrchestratorService,
+  SidechainType,
+  type BinaryStatusMsg, type GetSyncStatusResponse } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { WalletManagerService, type GetBalanceResponse } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { groupTransactions } from '@/lib/l1';
+import { useClient } from '@/lib/rpc';
+import { useStream } from '@/lib/stream';
+import { tickerForNetwork } from '@/lib/ticker';
+
+export const keys = {
+  network: ['network'],
+  balance: ['l1', 'balance'],
+  l1: ['l1'],
+  txs: ['l1', 'txs'],
+  utxos: ['l1', 'utxos'],
+  depositTotals: ['l1', 'depositTotals'],
+  addresses: ['l1', 'addresses'],
+  wallets: ['wallets'],
+  sidechains: ['sidechains'],
+  sync: ['sync'],
+  thunder: ['thunder'],
+};
+
+export function useNetwork() {
+  const orchestrator = useClient(OrchestratorService);
+  const query = useQuery({
+    queryKey: keys.network,
+    queryFn: () => orchestrator.getDatadirNetwork({}),
+    staleTime: Infinity,
+  });
+  const id = query.data?.selectedId ?? '';
+  return { ...query, id, name: query.data?.selectedName ?? '', ticker: tickerForNetwork(id) };
+}
+
+/** Holds the L1 balance from WatchBalance and refreshes the reads when the wallet or its history changes. */
+export function useBalanceStream() {
+  const wallet = useClient(WalletManagerService);
+  const queryClient = useQueryClient();
+  const last = useRef<string | null>(null);
+  const lastWallet = useRef<string | null>(null);
+  return useStream(
+    (signal) => wallet.watchBalance({}, { signal }),
+    (frame) => {
+      if (frame.heartbeat) {
+        return;
+      }
+      if (frame.error) {
+        queryClient.setQueryData(keys.balance, { error: frame.error });
+        return;
+      }
+      if (frame.balance) {
+        queryClient.setQueryData(keys.balance, { balance: frame.balance });
+      }
+      const mark = `${frame.walletId}|${frame.newestTxid}|${frame.walletWrites}`;
+      if (last.current !== null && last.current !== mark) {
+        void queryClient.invalidateQueries({ queryKey: keys.l1, predicate: (q) => q.queryKey[1] !== 'balance' });
+      }
+      if (lastWallet.current !== null && lastWallet.current !== frame.walletId) {
+        void queryClient.invalidateQueries({ queryKey: keys.wallets });
+        void queryClient.invalidateQueries({ queryKey: keys.thunder });
+      }
+      last.current = mark;
+      lastWallet.current = frame.walletId;
+    },
+  );
+}
+
+export type BalanceState = { balance?: GetBalanceResponse; error?: string };
+
+export function useBalance() {
+  return useQuery<BalanceState>({ queryKey: keys.balance, enabled: false });
+}
+
+export function useBinariesStream() {
+  const orchestrator = useClient(OrchestratorService);
+  const [binaries, setBinaries] = useState<BinaryStatusMsg[] | null>(null);
+  const error = useStream(
+    (signal) => orchestrator.watchBinaries({}, { signal }),
+    (frame) => {
+      if (!frame.heartbeat) {
+        setBinaries(frame.binaries);
+      }
+    },
+  );
+  return { binaries, error };
+}
+
+/** Holds the sync status and refreshes the L1 and Thunder reads on a new block. */
+export function useSyncStream() {
+  const orchestrator = useClient(OrchestratorService);
+  const queryClient = useQueryClient();
+  const lastL1 = useRef<number | null>(null);
+  const lastThunder = useRef<number | null>(null);
+  return useStream(
+    (signal) => orchestrator.watchSyncStatus({}, { signal }),
+    (frame) => {
+      if (frame.heartbeat || !frame.status) {
+        return;
+      }
+      queryClient.setQueryData(keys.sync, frame.status);
+      const l1 = frame.status.mainchain?.blocks ?? null;
+      if (lastL1.current !== null && l1 !== lastL1.current) {
+        void queryClient.invalidateQueries({ queryKey: keys.l1, predicate: (q) => q.queryKey[1] !== 'balance' });
+      }
+      lastL1.current = l1;
+      const thunder = frame.status.sidechains.find((s) => s.type === SidechainType.THUNDER)?.sync?.blocks ?? null;
+      if (lastThunder.current !== null && thunder !== lastThunder.current) {
+        void queryClient.invalidateQueries({ queryKey: keys.thunder });
+      }
+      lastThunder.current = thunder;
+    },
+  );
+}
+
+export function useSync() {
+  return useQuery<GetSyncStatusResponse>({ queryKey: keys.sync, enabled: false });
+}
+
+// A count of 0 gives 100 rows; the history shows every row.
+const allTransactionRows = 0x7fffffff;
+
+export function useL1Transactions() {
+  const wallet = useClient(WalletManagerService);
+  return useQuery({
+    queryKey: keys.txs,
+    queryFn: async () => groupTransactions((await wallet.listTransactions({ count: allTransactionRows })).transactions),
+  });
+}
+
+export function useUtxos() {
+  const wallet = useClient(WalletManagerService);
+  return useQuery({ queryKey: keys.utxos, queryFn: async () => (await wallet.listUnspent({})).utxos });
+}
+
+export function useWallets() {
+  const wallet = useClient(WalletManagerService);
+  return useQuery({ queryKey: keys.wallets, queryFn: () => wallet.listWallets({}) });
+}
+
+/** Sidechain titles by slot, from the enforcer. */
+export function useSidechains() {
+  const validator = useClient(ValidatorService);
+  const query = useQuery({
+    queryKey: keys.sidechains,
+    queryFn: async () => {
+      const res = await validator.getSidechains({});
+      const titles = new Map<number, string>();
+      for (const s of res.sidechains) {
+        const slot = s.sidechainNumber;
+        const title = s.declaration?.sidechainDeclaration.case === 'v0' ? s.declaration.sidechainDeclaration.value.title : '';
+        if (slot !== undefined) {
+          titles.set(slot, title || `Sidechain ${slot}`);
+        }
+      }
+      return titles;
+    },
+    staleTime: 60_000,
+  });
+  const chainName = (slot: number) => query.data?.get(slot) ?? `Sidechain ${slot}`;
+  return { ...query, chainName };
+}

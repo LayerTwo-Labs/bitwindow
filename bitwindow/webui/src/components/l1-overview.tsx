@@ -1,0 +1,291 @@
+'use client';
+
+import { ConnectError } from '@connectrpc/connect';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useMemo, useState } from 'react';
+import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { TxTable, type TxRow } from '@/components/tx-table';
+import {
+  AmountBlock,
+  Button,
+  Card,
+  DetailGroup,
+  DetailLine,
+  DotsMenu,
+  FieldLabel,
+  InlineError,
+  SidePanel,
+  Stat,
+  StatusChip,
+  TextInput,
+  copyText,
+} from '@/components/ui';
+import {
+  formatCoin,
+  formatDateTime,
+  formatSignedCoin,
+  formatSubunits,
+  groupThousands,
+  shortAddress,
+  shortId,
+  timeAgo,
+} from '@/lib/format';
+import { canBumpFee, txStatus, txTitle, type L1Tx } from '@/lib/l1';
+import { keys, useBalance, useL1Transactions, useNetwork, useSidechains, useUtxos } from '@/lib/queries';
+import { useClient } from '@/lib/rpc';
+import type { Ticker } from '@/lib/ticker';
+
+export function errorText(err: unknown): string {
+  return ConnectError.from(err).rawMessage;
+}
+
+export function L1Overview() {
+  const network = useNetwork();
+  const txs = useL1Transactions();
+  const sidechains = useSidechains();
+  const [selected, setSelected] = useState<string | null>(null);
+  const ticker = network.ticker;
+
+  const rows: TxRow[] = useMemo(
+    () =>
+      (txs.data ?? []).map((tx) => {
+        const status = txStatus(tx);
+        return {
+          txid: tx.txid,
+          title: txTitle(tx, sidechains.chainName),
+          tone: status.tone,
+          status: status.label,
+          statusDetail: status.detail,
+          address: tx.address,
+          addressText:
+            tx.depositSlot !== null ? `${sidechains.chainName(tx.depositSlot)} · slot ${tx.depositSlot}` : shortAddress(tx.address),
+          time: tx.time,
+          netSats: tx.netSats,
+          search: tx.label,
+        };
+      }),
+    [txs.data, sidechains],
+  );
+  const selectedTx = txs.data?.find((tx) => tx.txid === selected) ?? null;
+
+  return (
+    <>
+      <L1Strip txs={txs.data} txsError={txs.error ? errorText(txs.error) : null} ticker={ticker} />
+      <div className="flex min-h-0 flex-1 gap-3">
+        <TxTable
+          rows={rows}
+          unit={ticker.symbol}
+          loading={txs.isPending}
+          error={txs.error ? errorText(txs.error) : null}
+          selected={selectedTx ? selected : null}
+          onSelect={setSelected}
+          csvName="bitwindow-l1-transactions.csv"
+        />
+        {selectedTx && (
+          <L1Panel
+            key={selectedTx.txid}
+            tx={selectedTx}
+            ticker={ticker}
+            title={txTitle(selectedTx, sidechains.chainName)}
+            onClose={() => setSelected(null)}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+function L1Strip({ txs, txsError, ticker }: { txs?: L1Tx[]; txsError: string | null; ticker: Ticker }) {
+  const balance = useBalance();
+  const utxos = useUtxos();
+  const wallet = useClient(WalletManagerService);
+  const [since] = useState(() => BigInt(Math.floor(Date.now() / 1000) - 30 * 86400));
+  const deposits = useQuery({
+    queryKey: [...keys.depositTotals, since.toString()],
+    queryFn: () => wallet.getSidechainDepositTotals({ sinceUnix: since }),
+  });
+  const [now] = useState(() => new Date());
+
+  const b = balance.data?.balance;
+  const balanceError = balance.data?.error;
+  const lifetimeFees = txs?.filter((tx) => tx.netSats < 0n).reduce((sum, tx) => sum + tx.feeSats, 0n) ?? 0n;
+  const addresses = new Set((utxos.data ?? []).map((u) => u.address)).size;
+  const newest = txs?.[0];
+  const money = (sats: number | bigint) => formatCoin(sats);
+
+  return (
+    <Card className="flex shrink-0 items-center gap-8 px-4 py-[14px]">
+      <AmountBlock
+        className="w-[361px]"
+        label="Balance"
+        amount={balanceError ? '-' : b ? formatCoin(b.confirmedSats, ticker.symbol) : '…'}
+        subunits={b && !balanceError ? formatSubunits(b.confirmedSats, ticker.subunit) : undefined}
+      />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-8 gap-y-2">
+        <Stat label="Unconfirmed" value={balanceError ? '-' : money(b?.unconfirmedSats ?? 0)} loading={!b && !balanceError} />
+        <Stat label="Lifetime fees" value={txsError ? '-' : money(lifetimeFees)} loading={!txs && !txsError} />
+        <Stat
+          label="UTXOs"
+          value={utxos.error ? '-' : `${utxos.data?.length ?? 0} on ${addresses} address${addresses === 1 ? '' : 'es'}`}
+          loading={utxos.isPending}
+        />
+        <Stat
+          label="Sidechain deposits, 30 days"
+          value={deposits.error ? '-' : money(deposits.data?.recentSats ?? 0n)}
+          loading={deposits.isPending}
+        />
+        <Stat
+          label="Last activity"
+          value={txsError ? '-' : newest ? timeAgo(newest.time, now) : 'None'}
+          loading={!txs && !txsError}
+        />
+      </div>
+      <div className="flex shrink-0 gap-2">
+        <Link href="/send" className="inline-flex h-9 w-[104px] items-center justify-center rounded-control bg-accent text-[14px] font-semibold text-surface hover:bg-accent/90">
+          Send
+        </Link>
+        <Link href="/receive" className="inline-flex h-9 w-[104px] items-center justify-center rounded-control bg-sunken text-[14px] font-semibold hover:bg-sunken/90">
+          Receive
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
+function L1Panel({ tx, ticker, title, onClose }: { tx: L1Tx; ticker: Ticker; title: string; onClose: () => void }) {
+  const wallet = useClient(WalletManagerService);
+  const details = useQuery({
+    queryKey: [...keys.l1, 'details', tx.txid, tx.confirmations],
+    queryFn: () => wallet.getTransactionDetails({ txid: tx.txid }),
+  });
+  const status = txStatus(tx);
+  const chip =
+    status.label === 'Unconfirmed'
+      ? 'Unconfirmed · 0 of 1 confirmation'
+      : status.detail
+        ? `${status.label} · ${status.detail}`
+        : status.label;
+  const d = details.data;
+  const abs = tx.netSats < 0n ? -tx.netSats : tx.netSats;
+
+  return (
+    <SidePanel
+      title={title}
+      onClose={onClose}
+      actions={
+        <DotsMenu
+          label="Transaction menu"
+          items={[
+            { label: 'Copy TXID', onSelect: () => void copyText(tx.txid) },
+            ...(tx.address ? [{ label: 'Copy address', onSelect: () => void copyText(tx.address) }] : []),
+          ]}
+        />
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <AmountBlock
+          amount={formatSignedCoin(tx.netSats, ticker.symbol)}
+          subunits={formatSubunits(abs, ticker.subunit)}
+          amountClassName={tx.netSats > 0n ? 'text-positive' : undefined}
+        />
+        <StatusChip tone={status.tone} label={chip} />
+        {tx.warning && <div className="text-[13px] text-accent">{tx.warning}</div>}
+      </div>
+      {canBumpFee(tx) && <BumpFee txid={tx.txid} ticker={ticker} />}
+      <DetailGroup title="Details">
+        <DetailLine label="Date" value={formatDateTime(tx.time)} />
+        {tx.address && <DetailLine label={tx.netSats > 0n ? 'Address' : 'To'} value={shortAddress(tx.address)} title={tx.address} />}
+        <DetailLine label="TXID" value={shortId(tx.txid)} title={tx.txid} />
+        {details.error ? (
+          <InlineError>{errorText(details.error)}</InlineError>
+        ) : (
+          <>
+            {(d?.hasFee ?? tx.feeSats > 0n) && (
+              <DetailLine label="Fee" value={d ? formatCoin(d.feeSats, ticker.symbol) : '…'} />
+            )}
+            {d?.hasFee && <DetailLine label="Fee rate" value={`${d.feeRateSatVb.toFixed(1)} ${ticker.subunitSingular}/vB`} />}
+            <DetailLine label="Size" value={d ? `${groupThousands(d.vsizeVbytes)} vB` : '…'} />
+            {tx.confirmations > 0 && tx.blockHeight > 0 && <DetailLine label="Block" value={groupThousands(tx.blockHeight)} />}
+          </>
+        )}
+      </DetailGroup>
+      {tx.label && (
+        <DetailGroup title="Note">
+          <DetailLine label="Address label" value={tx.label} />
+        </DetailGroup>
+      )}
+    </SidePanel>
+  );
+}
+
+function BumpFee({ txid, ticker }: { txid: string; ticker: Ticker }) {
+  const wallet = useClient(WalletManagerService);
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [rate, setRate] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const typed = rate.trim() === '' ? 0n : /^\d+$/.test(rate.trim()) ? BigInt(rate.trim()) : null;
+  const preview = useQuery({
+    queryKey: [...keys.l1, 'bump', txid, typed?.toString() ?? 'bad'],
+    queryFn: () => wallet.previewBumpFee({ txid, newFeeRate: typed ?? 0n }),
+    enabled: open && typed !== null,
+  });
+  const plan = preview.data?.plan;
+  const unit = `${ticker.subunitSingular}/vB`;
+
+  if (!open) {
+    return (
+      <Button className="w-full" onClick={() => setOpen(true)}>
+        Bump fee
+      </Button>
+    );
+  }
+
+  const confirm = async () => {
+    if (!plan || typed === null) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await wallet.bumpFee({ txid, newFeeRate: typed });
+      await queryClient.invalidateQueries({ queryKey: keys.l1 });
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div>
+        <FieldLabel htmlFor="bump-rate">New fee rate ({unit})</FieldLabel>
+        <TextInput
+          id="bump-rate"
+          inputMode="numeric"
+          value={rate}
+          placeholder={preview.data ? `${preview.data.suggestedFeeRate}` : ''}
+          onChange={(e) => setRate(e.target.value)}
+        />
+      </div>
+      {typed === null && <InlineError>Type a whole fee rate of 1 {unit} or more.</InlineError>}
+      {preview.error && <InlineError>{errorText(preview.error)}</InlineError>}
+      {preview.data && !plan && <InlineError>{preview.data.reason || 'The wallet cannot replace this transaction.'}</InlineError>}
+      {plan && (
+        <DetailGroup>
+          <DetailLine label="Old fee" value={formatCoin(plan.oldFeeSats)} />
+          <DetailLine label="New fee" value={formatCoin(plan.newFeeSats)} />
+          <DetailLine label="New fee rate" value={`${plan.newFeeRateSatVb.toFixed(1)} ${unit}`} />
+          {plan.reducesPayment && <DetailLine label="Paid from" value="The recipient's amount" />}
+        </DetailGroup>
+      )}
+      <Button className="w-full" busy={busy} disabled={!plan} onClick={confirm}>
+        Bump fee
+      </Button>
+      <InlineError>{error}</InlineError>
+    </div>
+  );
+}

@@ -1,0 +1,290 @@
+'use client';
+
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
+import { encode } from 'uqr';
+import { AddressType, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { CaretDownIcon, CopyIcon, SearchIcon } from '@/components/icons';
+import { errorText } from '@/components/l1-overview';
+import { SendReceiveTabs } from '@/components/send';
+import { Button, Card, InlineError, Menu, RowMenu, copyText, cx } from '@/components/ui';
+import { formatClock, formatCoin, formatDay, shortAddress, shortId } from '@/lib/format';
+import { keys, useNetwork, useUtxos, useWallets } from '@/lib/queries';
+import { useClient } from '@/lib/rpc';
+
+const typeNames: Partial<Record<AddressType, { menu: string; short: string }>> = {
+  [AddressType.SEGWIT]: { menu: 'Segwit (bech32)', short: 'Segwit' },
+  [AddressType.TAPROOT]: { menu: 'Taproot (bech32m)', short: 'Taproot' },
+  [AddressType.LEGACY]: { menu: 'Legacy (P2PKH)', short: 'Legacy' },
+};
+
+/** The address type of a BIP32 path, from its purpose. */
+export function pathType(path: string): string {
+  const purpose = /^m\/(\d+)'/.exec(path)?.[1];
+  return purpose === '86' ? 'Taproot' : purpose === '44' ? 'Legacy' : purpose === '84' ? 'Segwit' : '-';
+}
+
+export function QrCode({ text, size }: { text: string; size: number }) {
+  const path = useMemo(() => {
+    const qr = encode(text, { border: 0 });
+    let d = '';
+    qr.data.forEach((row, y) =>
+      row.forEach((on, x) => {
+        if (on) {
+          d += `M${x} ${y}h1v1h-1z`;
+        }
+      }),
+    );
+    return { d, size: qr.size };
+  }, [text]);
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${path.size} ${path.size}`} shapeRendering="crispEdges" aria-label="QR code" role="img">
+      <path d={path.d} fill="currentColor" />
+    </svg>
+  );
+}
+
+type TypeFilter = 'all' | 'receive' | 'change';
+
+export function ReceivePage() {
+  const wallet = useClient(WalletManagerService);
+  const queryClient = useQueryClient();
+  const network = useNetwork();
+  const wallets = useWallets();
+  const active = wallets.data?.wallets.find((w) => w.id === wallets.data?.activeWalletId);
+  const types = active?.receiveAddressTypes.length ? active.receiveAddressTypes : [AddressType.SEGWIT];
+  const [chosenType, setType] = useState<AddressType | null>(null);
+  const type = chosenType !== null && types.includes(chosenType) ? chosenType : types[0];
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const current = useQuery({
+    queryKey: [...keys.addresses, 'current', active?.id ?? '', type],
+    queryFn: () => wallet.getNewAddress({ addressType: type }),
+    enabled: !!active,
+  });
+
+  const newAddress = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await wallet.getNewAddress({ addressType: type, fresh: true });
+      queryClient.setQueryData([...keys.addresses, 'current', active?.id ?? '', type], res);
+      await queryClient.invalidateQueries({ queryKey: [...keys.addresses, 'list'] });
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copy = async () => {
+    if (!current.data) {
+      return;
+    }
+    setError(null);
+    try {
+      await copyText(current.data.address);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const address = current.data?.address ?? '';
+  const payCode = active?.bip47PaymentCode ?? '';
+
+  return (
+    <>
+      <SendReceiveTabs />
+      <Card className="flex shrink-0 items-center gap-5 px-4 py-[14px]">
+        <div className="flex h-[100px] w-[100px] shrink-0 items-center justify-center text-ink">
+          {address ? <QrCode text={address} size={96} /> : null}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <span className="text-[12px] font-semibold text-ink-2">Your address</span>
+            <Menu
+              align="left"
+              items={types.map((t) => ({ label: typeNames[t]?.menu ?? `${t}`, checked: t === type, onSelect: () => setType(t) }))}
+              trigger={(toggle) => (
+                <button
+                  type="button"
+                  onClick={toggle}
+                  className="flex h-[26px] items-center gap-1.5 rounded-control bg-sunken px-[10px] text-[13px] font-semibold"
+                >
+                  {typeNames[type]?.menu ?? 'Address'}
+                  <CaretDownIcon size={10} className="text-ink-2" />
+                </button>
+              )}
+            />
+          </div>
+          <div className="truncate text-[18px] font-semibold" title={address}>
+            {current.isPending ? '…' : address || '-'}
+          </div>
+          {current.data && (
+            <div className="text-[12px] text-ink-2">
+              {current.data.derivationPath || `Index ${current.data.index}`}
+              {' · never used'}
+            </div>
+          )}
+          {payCode && (
+            <div className="flex items-center gap-1.5 text-[12px]">
+              <span className="font-semibold text-ink-2">BIP47 payment code</span>
+              <span>{shortId(payCode, 10)}</span>
+              <button type="button" aria-label="Copy payment code" className="text-ink-2 hover:text-ink" onClick={() => void copyText(payCode)}>
+                <CopyIcon size={12} />
+              </button>
+            </div>
+          )}
+          {current.error && <InlineError>{errorText(current.error)}</InlineError>}
+          <InlineError>{error}</InlineError>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Button className="w-[104px]" onClick={copy} disabled={!address}>
+            {copied ? 'Copied' : 'Copy'}
+          </Button>
+          <Button variant="secondary" busy={busy} onClick={newAddress} disabled={!active}>
+            New address
+          </Button>
+        </div>
+      </Card>
+      <AddressTable symbol={network.ticker.symbol} walletId={active?.id ?? ''} />
+    </>
+  );
+}
+
+const columns = 'grid grid-cols-[minmax(0,1fr)_146px_106px_130px_120px_30px] items-center';
+
+function addressIndex(path: string): number {
+  const last = Number(path.split('/').pop());
+  return Number.isFinite(last) ? last : -1;
+}
+
+function AddressTable({ symbol, walletId }: { symbol: string; walletId: string }) {
+  const wallet = useClient(WalletManagerService);
+  const list = useQuery({
+    queryKey: [...keys.addresses, 'list', walletId],
+    queryFn: async () => (await wallet.listReceiveAddresses({})).addresses,
+    enabled: !!walletId,
+  });
+  const utxos = useUtxos();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<TypeFilter>('all');
+
+  const balances = useMemo(() => {
+    const out = new Map<string, bigint>();
+    for (const u of utxos.data ?? []) {
+      out.set(u.address, (out.get(u.address) ?? 0n) + u.amountSats);
+    }
+    return out;
+  }, [utxos.data]);
+
+  const needle = search.trim().toLowerCase();
+  const rows = (list.data ?? [])
+    .filter(
+      (a) =>
+        (filter === 'all' || (filter === 'change') === a.isChange) &&
+        (!needle || `${a.address} ${a.label}`.toLowerCase().includes(needle)),
+    )
+    .sort(
+      (a, b) =>
+        Number(a.isChange) - Number(b.isChange) || addressIndex(b.derivationPath) - addressIndex(a.derivationPath),
+    );
+  const filters: { value: TypeFilter; label: string }[] = [
+    { value: 'all', label: 'All types' },
+    { value: 'receive', label: 'Receive' },
+    { value: 'change', label: 'Change' },
+  ];
+
+  return (
+    <Card className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-center gap-2 px-4 pt-[14px] pb-[10px]">
+        <h2 className="flex-1 text-[16px] font-semibold">Addresses</h2>
+        <label className="flex h-8 w-[220px] items-center gap-2 rounded-control bg-sunken px-[10px] text-ink-2">
+          <SearchIcon size={14} />
+          <input
+            aria-label="Search addresses"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search address or label"
+            spellCheck={false}
+            className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none"
+          />
+        </label>
+        <Menu
+          items={filters.map((f) => ({ label: f.label, checked: f.value === filter, onSelect: () => setFilter(f.value) }))}
+          trigger={(toggle) => (
+            <button
+              type="button"
+              onClick={toggle}
+              className="flex h-8 items-center gap-1.5 rounded-control bg-sunken px-[10px] text-[13px] font-semibold"
+            >
+              {filters.find((f) => f.value === filter)?.label}
+              <CaretDownIcon size={12} className="text-ink-2" />
+            </button>
+          )}
+        />
+      </div>
+      <div role="table" className="flex min-h-0 flex-1 flex-col overflow-auto pb-2">
+        <div
+          role="row"
+          className={cx(
+            columns,
+            'sticky top-0 z-10 mx-2 h-[30px] shrink-0 border-b border-sunken bg-surface px-[10px] text-[12px] text-ink-2',
+          )}
+        >
+          <span>Address</span>
+          <span>Path</span>
+          <span>Type</span>
+          <span>Last used</span>
+          <span className="text-right">Balance</span>
+          <span />
+        </div>
+        {list.error ? (
+          <div className="px-[18px] py-4">
+            <InlineError>{errorText(list.error)}</InlineError>
+          </div>
+        ) : list.isPending ? (
+          <div className="px-[18px] py-4 text-ink-2">Loading addresses</div>
+        ) : rows.length === 0 ? (
+          <div className="px-[18px] py-4 text-ink-2">{list.data?.length ? 'No address matches' : 'No addresses yet'}</div>
+        ) : (
+          rows.map((a) => {
+            const used = a.lastUsedAt ? new Date(Number(a.lastUsedAt.seconds) * 1000) : null;
+            return (
+              <div key={a.address} role="row" className={cx(columns, 'mx-2 h-[55px] shrink-0 border-b border-sunken px-[10px]')}>
+                <div className="flex min-w-0 flex-col pr-3">
+                  <span className="truncate text-[13px] font-semibold" title={a.address}>
+                    {shortAddress(a.address, 26, 7)}
+                  </span>
+                  <span className="truncate text-[12px] text-ink-2">{a.label || 'No label'}</span>
+                </div>
+                <span className="truncate text-[13px]">{a.derivationPath || '-'}</span>
+                <div className="flex flex-col">
+                  <span className="text-[13px]">{pathType(a.derivationPath)}</span>
+                  <span className="text-[12px] text-ink-2">{a.isChange ? 'Change' : 'Receive'}</span>
+                </div>
+                {used ? (
+                  <div className="flex flex-col">
+                    <span className="text-[13px]">{formatDay(used)}</span>
+                    <span className="text-[12px] text-ink-2">{formatClock(used)}</span>
+                  </div>
+                ) : (
+                  <span className="text-[13px]">Never</span>
+                )}
+                <div className="flex flex-col items-end">
+                  <span className="text-[13px] font-semibold">{utxos.error ? '-' : formatCoin(balances.get(a.address) ?? 0n)}</span>
+                  <span className="text-[12px] text-ink-2">{symbol}</span>
+                </div>
+                <RowMenu label="Address menu" items={[{ label: 'Copy address', onSelect: () => void copyText(a.address) }]} />
+              </div>
+            );
+          })
+        )}
+      </div>
+    </Card>
+  );
+}

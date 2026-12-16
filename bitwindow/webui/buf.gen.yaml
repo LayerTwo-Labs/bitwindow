@@ -1,0 +1,18 @@
+version: v2
+inputs:
+  - directory: ../../sidechain-orchestrator/proto
+    paths:
+      - ../../sidechain-orchestrator/proto/walletmanager/v1/walletmanager.proto
+      - ../../sidechain-orchestrator/proto/orchestrator/v1/orchestrator.proto
+      - ../../sidechain-orchestrator/proto/orchestrator/v1/bitcoin_conf.proto
+      - ../../sidechain-orchestrator/proto/thunder/v1/thunder.proto
+      - ../../sidechain-orchestrator/proto/explorer/v1/explorer.proto
+  - git_repo: https://github.com/LayerTwo-Labs/bip300301_enforcer.git
+    ref: da0f12473e89cc36c40d33292d5d414d9d37f153
+    paths:
+      - proto/cusf/mainchain/v1/validator.proto
+plugins:
+  - local: ./node_modules/.bin/protoc-gen-es
+    out: src/gen
+    include_imports: true
+    opt: target=ts
