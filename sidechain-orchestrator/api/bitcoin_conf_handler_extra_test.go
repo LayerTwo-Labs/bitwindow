@@ -134,3 +134,12 @@ func TestDataDirSettersRefuseAnUncleanPath(t *testing.T) {
 		require.NotContains(t, string(conf), "blocknotify")
 	}
 }
+
+func TestSetBitcoinConfigNetworkRefusesAnUncleanDataDir(t *testing.T) {
+	orch := orchestrator.New(t.TempDir(), "signet", t.TempDir(), []orchestrator.BinaryConfig{}, zerolog.New(io.Discard))
+	h := NewBitcoinConfHandler(orch)
+	for _, dir := range []string{t.TempDir() + "\nblocknotify=touch /tmp/x", "relative/dir", t.TempDir() + "/../x"} {
+		_, err := h.SetBitcoinConfigNetwork(context.Background(), &pb.SetBitcoinConfigNetworkRequest{Network: "regtest", DataDir: dir})
+		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), dir)
+	}
+}

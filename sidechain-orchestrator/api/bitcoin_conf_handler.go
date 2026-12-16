@@ -141,7 +141,11 @@ func (h *BitcoinConfHandler) SetBitcoinConfigNetwork(ctx context.Context, req *p
 	}
 	networkStr := string(network)
 
-	if dataDir := strings.TrimSpace(req.DataDir); dataDir != "" {
+	dataDir, err := config.CleanDataDir(req.DataDir)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+	}
+	if dataDir != "" {
 		if err := validateDirWritable(dataDir); err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("directory not writable: %w", err).Error())
 		}
