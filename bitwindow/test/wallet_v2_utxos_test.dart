@@ -161,6 +161,40 @@ void main() {
     await _shot(tester, 'utxos');
   });
 
+  testWidgets('a failed coin read shows no count of the last read in the strip', (tester) async {
+    await pumpTab(tester);
+    final strip = find.byType(UtxoDistributionStrip);
+    expect(find.descendant(of: strip, matching: find.text('3')), findsOneWidget);
+
+    transactions
+      ..error = 'Bitcoin Core does not answer. Make sure it runs, then try again.'
+      ..changed();
+    await tester.pump();
+    for (final count in ['3', '1', '0']) {
+      expect(
+        find.descendant(of: strip, matching: find.text(count)),
+        findsNothing,
+        reason: count,
+      );
+    }
+    expect(
+      find.descendant(of: strip, matching: find.text('-')),
+      findsNWidgets(9),
+      reason: '6 bars and 3 stats',
+    );
+    expect(find.text('Bitcoin Core does not answer. Make sure it runs, then try again.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('utxo_bar_3')));
+    await tester.pump();
+    expect(find.text('Send This UTXO'), findsNothing, reason: 'a flat bar opens no menu');
+    await _shot(tester, 'utxos-read-failed');
+
+    transactions
+      ..error = null
+      ..changed();
+    await tester.pump();
+    expect(find.descendant(of: strip, matching: find.text('3')), findsOneWidget);
+  });
+
   testWidgets('before the coins read, the tab does not say the wallet holds no coins', (tester) async {
     final coins = transactions.utxos;
     transactions

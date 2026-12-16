@@ -324,6 +324,37 @@ void main() {
     expect(find.text(reason), findsNothing);
   });
 
+  testWidgets('the plan button is off while the coin read fails, and comes back after a good read', (tester) async {
+    (GetIt.I<ConsolidationProvider>() as _FakeConsolidation)
+      ..running = false
+      ..startBlockReason = null;
+    for (final phone in [false, true]) {
+      final transactions = GetIt.I<TransactionProvider>() as _FakeTransactions
+        ..error = null
+        ..notifyListeners();
+      await _pump(tester, phone: phone);
+      final button = find.widgetWithText(SailButton, 'Consolidate 3 coins');
+      if (phone) {
+        await tester.scrollUntilVisible(button, 200, scrollable: find.byType(Scrollable).first);
+      }
+      expect(tester.widget<SailButton>(button).disabled, isFalse, reason: 'phone=$phone');
+
+      transactions
+        ..error = 'Bitcoin Core does not answer. Make sure it runs, then try again.'
+        ..notifyListeners();
+      await tester.pump();
+      expect(tester.widget<SailButton>(button).disabled, isTrue, reason: 'phone=$phone');
+      expect(find.textContaining('Bitcoin Core does not answer'), findsOneWidget);
+
+      transactions
+        ..error = null
+        ..notifyListeners();
+      await tester.pump();
+      expect(tester.widget<SailButton>(button).disabled, isFalse, reason: 'phone=$phone');
+    }
+    await tester.binding.setSurfaceSize(null);
+  });
+
   testWidgets('the desktop plan is the side panel, and Select all, Clear, Stop and Show sit in "…" menus', (
     tester,
   ) async {

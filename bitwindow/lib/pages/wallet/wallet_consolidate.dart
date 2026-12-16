@@ -105,7 +105,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
 
   List<UnspentOutput> get _coins => _txProvider.utxos;
 
-  /// Why the coins or their freeze marks did not read. The plan then uses the last good read.
+  /// Why the coins or their freeze marks did not read. The rows then show the last good read, and the plan button is off.
   String? get _readError => _txProvider.error ?? _coinSelection.error;
 
   /// True until the coins of the active wallet read, so an empty list does not show as a wallet with no coins.
@@ -283,7 +283,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
                     ),
                     SailButton(
                       label: 'Consolidate ${plan.coinCount} coins',
-                      disabled: plan.isEmpty || running || waits != null || _coinsLoading,
+                      disabled: plan.isEmpty || running || waits != null || _coinsLoading || _readError != null,
                       loading: running,
                       onPressed: _start,
                     ),
@@ -522,7 +522,7 @@ class _ConsolidateTabState extends State<ConsolidateTab> {
             width: double.infinity,
             child: SailButton(
               label: 'Consolidate ${plan.coinCount} coins',
-              disabled: plan.isEmpty || running || waits != null || _coinsLoading,
+              disabled: plan.isEmpty || running || waits != null || _coinsLoading || _readError != null,
               loading: running,
               onPressed: _start,
             ),

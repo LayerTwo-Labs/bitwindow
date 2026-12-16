@@ -129,6 +129,7 @@ class _UTXOsTabState extends State<UTXOsTab> {
                         ),
                         child: UTXOBars(
                           utxos: model.entries,
+                          failed: model.readError != null,
                           onBucketContextMenu: (bucket, position) {
                             showBucketMenu(context, bucket, position);
                           },
@@ -185,7 +186,9 @@ class _UtxosDesktopState extends State<UtxosDesktop> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (widget.showChart) ...[
-              WalletStripScroll(child: UtxoDistributionStrip(utxos: entries)),
+              WalletStripScroll(
+                child: UtxoDistributionStrip(utxos: entries, failed: model.readError != null),
+              ),
               const SizedBox(height: walletGap),
             ],
             Expanded(
@@ -213,7 +216,10 @@ class _UtxosDesktopState extends State<UtxosDesktop> {
 class UtxoDistributionStrip extends StatelessWidget {
   final List<UnspentOutput> utxos;
 
-  const UtxoDistributionStrip({super.key, required this.utxos});
+  /// The last coin read failed, so the strip shows no count of the last good read.
+  final bool failed;
+
+  const UtxoDistributionStrip({super.key, required this.utxos, this.failed = false});
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +227,8 @@ class UtxoDistributionStrip extends StatelessWidget {
     final holds = CoinHolds.current();
     final largest = utxos.fold<int>(0, (most, u) => u.valueSats.toInt() > most ? u.valueSats.toInt() : most);
     final frozen = utxos.where((u) => holds.isHeld(u.output)).length;
-    final small = hasSmallUtxos(utxoBuckets(utxos));
+    final small = !failed && hasSmallUtxos(utxoBuckets(utxos));
+    String value(String text) => failed ? '-' : text;
 
     return SailStrip(
       lead: Column(
@@ -246,14 +253,15 @@ class UtxoDistributionStrip extends StatelessWidget {
           UTXOBars(
             utxos: utxos,
             compact: true,
+            failed: failed,
             onBucketContextMenu: (bucket, position) => showBucketMenu(context, bucket, position),
           ),
         ],
       ),
       stats: [
-        SailStat(label: 'UTXOs', value: '${utxos.length}'),
-        SailStat(label: 'Frozen', value: '$frozen'),
-        SailStat(label: 'Largest', value: utxos.isEmpty ? '-' : walletAmountText(largest)),
+        SailStat(label: 'UTXOs', value: value('${utxos.length}')),
+        SailStat(label: 'Frozen', value: value('$frozen')),
+        SailStat(label: 'Largest', value: utxos.isEmpty ? '-' : value(walletAmountText(largest))),
       ],
       actions: [
         if (small)

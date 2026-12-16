@@ -54,19 +54,23 @@ class UTXOBars extends StatelessWidget {
   /// The small bars of the v2 strip. A click on a bar also opens its menu.
   final bool compact;
 
+  /// The last coin read failed: each bar is flat, shows "-" and opens no menu.
+  final bool failed;
+
   const UTXOBars({
     super.key,
     required this.utxos,
     this.onBucketContextMenu,
     this.onConsolidate,
     this.compact = false,
+    this.failed = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = SailTheme.of(context);
     final phone = SailStyleValues.phoneLayout(context);
-    final buckets = utxoBuckets(utxos, labels: phone ? phoneUtxoBucketLabels : utxoBucketLabels);
+    final buckets = utxoBuckets(failed ? const [] : utxos, labels: phone ? phoneUtxoBucketLabels : utxoBucketLabels);
     final most = buckets.fold<int>(0, (most, b) => b.count > most ? b.count : most);
     final barWidth = compact ? 64.0 : (phone ? 38.0 : 160.0);
     final maxBarHeight = compact ? 24.0 : (phone ? 100.0 : 120.0);
@@ -101,9 +105,9 @@ class UTXOBars extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    if (buckets[i].count > 0 || compact) ...[
+                    if (buckets[i].count > 0 || compact || failed) ...[
                       SailText.primary12(
-                        '${buckets[i].count}',
+                        failed ? '-' : '${buckets[i].count}',
                         color: buckets[i].count == 0 ? theme.colors.textSecondary : null,
                       ),
                       const SizedBox(height: SailStyleValues.padding04),
@@ -123,7 +127,7 @@ class UTXOBars extends StatelessWidget {
       ),
     );
 
-    if (onConsolidate == null || !hasSmallUtxos(buckets)) {
+    if (onConsolidate == null || failed || !hasSmallUtxos(buckets)) {
       return bars;
     }
     return Column(
