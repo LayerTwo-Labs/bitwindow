@@ -2221,6 +2221,8 @@ func TestCoreBackendImportsTheLegacyPairWhenTheTwinGoes(t *testing.T) {
 	_, err = backend.Ensure(ctx, coreID)
 	require.NoError(t, err)
 	require.NoError(t, backend.svc.DeleteWallet(legacy.ID))
+	fake.handle("listwallets", func(bitcoindCall) (any, string) { return []string{"wallet_" + coreID[:8]}, "" })
+	fake.handle("listdescriptors", func(bitcoindCall) (any, string) { return heldDescriptors(t, backend, coreID, "tr(", "wpkh("), "" })
 	_, err = backend.Ensure(ctx, coreID)
 	require.NoError(t, err)
 
@@ -2232,7 +2234,11 @@ func TestCoreBackendImportsTheLegacyPairWhenTheTwinGoes(t *testing.T) {
 	require.Len(t, singleSig, 2)
 	var again []ImportDescriptor
 	require.NoError(t, json.Unmarshal(singleSig[1].Params[0], &again))
-	assert.True(t, lo.SomeBy(again, func(d ImportDescriptor) bool { return strings.Contains(d.Desc, "/44'/1'/0']") }))
+	legacyPair := lo.Filter(again, func(d ImportDescriptor, _ int) bool { return strings.Contains(d.Desc, "/44'/1'/0']") })
+	require.NotEmpty(t, legacyPair)
+	for _, d := range legacyPair {
+		assert.Equal(t, float64(RescanFrom(core)), asFloat(t, d.Timestamp), "the twin gave out legacy addresses, so Core scans for their coins")
+	}
 }
 
 // coreBumpFeeFixture stubs an unconfirmed wallet transaction that pays a

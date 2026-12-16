@@ -35,7 +35,7 @@ func EnsureCoreWalletFromMnemonic(
 	if err != nil {
 		return err
 	}
-	if err := createAndImport(ctx, rpc, log, walletName, false, true, imports); err != nil {
+	if err := createAndImport(ctx, rpc, log, walletName, false, true, false, imports); err != nil {
 		return err
 	}
 	fingerprint, _, _ := strings.Cut(d.Keys[0].Origin, "/")

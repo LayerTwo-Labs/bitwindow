@@ -215,9 +215,11 @@ func (p *CoreBackend) Ensure(ctx context.Context, walletID string) (string, erro
 	if err != nil {
 		return "", err
 	}
+	// A twin that went gave out the legacy addresses, so coins can wait there.
+	legacyUsed := p.coreTwins[walletID] && !legacyTwin
 	switch targetWallet.WalletType {
 	case WalletTypeBitcoinCore:
-		err = p.createCoreWallet(ctx, walletName, targetWallet, legacyTwin)
+		err = p.createCoreWallet(ctx, walletName, targetWallet, legacyTwin, legacyUsed)
 	default:
 		return "", fmt.Errorf("wallet type %s does not use Bitcoin Core", targetWallet.WalletType)
 	}
@@ -2897,7 +2899,7 @@ func descriptorOnlyCoreReads(w *WalletData) (string, bool) {
 
 // createCoreWallet creates a Bitcoin Core descriptor wallet that holds every
 // descriptor the wallet derives. A watch-only wallet holds no private key.
-func (p *CoreBackend) createCoreWallet(ctx context.Context, walletName string, w *WalletData, legacyTwin bool) error {
+func (p *CoreBackend) createCoreWallet(ctx context.Context, walletName string, w *WalletData, legacyTwin, legacyUsed bool) error {
 	if stored, ok := descriptorOnlyCoreReads(w); ok {
 		body, err := stripDescriptorChecksum(stored)
 		if err != nil {
@@ -2907,7 +2909,7 @@ func (p *CoreBackend) createCoreWallet(ctx context.Context, walletName string, w
 		if err != nil {
 			return err
 		}
-		return p.createAndImport(ctx, walletName, true, []ImportDescriptor{{
+		return p.createAndImport(ctx, walletName, true, false, []ImportDescriptor{{
 			Desc: desc, Active: true, Timestamp: importTimestamp(w), Range: []int{0, 999},
 		}})
 	}
@@ -2924,7 +2926,7 @@ func (p *CoreBackend) createCoreWallet(ctx context.Context, walletName string, w
 		}
 		imports = append(imports, pair...)
 	}
-	return p.createAndImport(ctx, walletName, w.IsWatchOnly(), imports)
+	return p.createAndImport(ctx, walletName, w.IsWatchOnly(), legacyUsed, imports)
 }
 
 // purposeToCoreKind maps a BIP purpose to the single-sig kind Core imports for it.
@@ -2943,16 +2945,18 @@ func purposeToCoreKind(purpose uint32) (ScriptKind, bool) {
 	}
 }
 
-// createAndImport creates a Core wallet and imports descriptors.
-func (p *CoreBackend) createAndImport(ctx context.Context, walletName string, disablePrivateKeys bool, descriptors []ImportDescriptor) error {
-	return createAndImport(ctx, p.rpc, p.log, walletName, disablePrivateKeys, false, descriptors)
+// createAndImport creates a Core wallet and imports descriptors. legacyUsed
+// tells that the wallet's legacy addresses were given out.
+func (p *CoreBackend) createAndImport(ctx context.Context, walletName string, disablePrivateKeys, legacyUsed bool, descriptors []ImportDescriptor) error {
+	return createAndImport(ctx, p.rpc, p.log, walletName, disablePrivateKeys, false, legacyUsed, descriptors)
 }
 
 // createAndImport creates a Core wallet and imports descriptors. waitForRescan
 // holds the import open until Core's rescan ends, however long it runs.
+// legacyUsed makes a missing legacy pair scan from its timestamp.
 func createAndImport(
 	ctx context.Context, rpc *CoreRPCClient, log zerolog.Logger,
-	walletName string, disablePrivateKeys, waitForRescan bool, descriptors []ImportDescriptor,
+	walletName string, disablePrivateKeys, waitForRescan, legacyUsed bool, descriptors []ImportDescriptor,
 ) error {
 	existing, err := rpc.ListWallets(ctx)
 	if err != nil {
@@ -3007,7 +3011,7 @@ func createAndImport(
 			return nil
 		}
 		// Before legacy receive the app gave out no m/44' address, so no coin waits there.
-		if len(held) > 0 && lo.EveryBy(descriptors, func(d ImportDescriptor) bool { return strings.HasPrefix(d.Desc, "pkh(") }) {
+		if !legacyUsed && len(held) > 0 && lo.EveryBy(descriptors, func(d ImportDescriptor) bool { return strings.HasPrefix(d.Desc, "pkh(") }) {
 			descriptors = lo.Map(descriptors, func(d ImportDescriptor, _ int) ImportDescriptor {
 				d.Timestamp = "now"
 				return d
