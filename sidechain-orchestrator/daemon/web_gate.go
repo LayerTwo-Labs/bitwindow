@@ -13,9 +13,6 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 )
 
-// WalletPasswordHeader carries the wallet password of a sensitive web-session call.
-const WalletPasswordHeader = "X-Wallet-Password"
-
 // webPasswordStrikes is the count of wrong passwords that ends a web session.
 const webPasswordStrikes = 5
 
@@ -36,18 +33,25 @@ func webGate(w walletPassword, sessions *localauth.Sessions) func(context.Contex
 		if !w.IsEncrypted() {
 			return noPassword
 		}
-		password := header(WalletPasswordHeader)
+		password := header(localauth.WalletPasswordHeader)
 		if password == "" {
 			return connect.NewError(connect.CodePermissionDenied, errors.New("enter the wallet password"))
 		}
-		switch err := w.CheckPassword(password); {
+		id, _ := localauth.SessionFromContext(ctx)
+		if !sessions.ReservePasswordCheck(id, webPasswordStrikes) {
+			return connect.NewError(connect.CodePermissionDenied, errors.New("too many wrong wallet passwords"))
+		}
+		err := w.CheckPassword(password)
+		sessions.PasswordCheckDone(id, err == nil, webPasswordStrikes)
+		switch {
 		case err == nil:
+			if !sessions.Alive(id) {
+				return connect.NewError(connect.CodeUnauthenticated, errors.New("unauthenticated"))
+			}
 			return nil
 		case errors.Is(err, wallet.ErrNotEncrypted):
 			return noPassword
 		case errors.Is(err, wallet.ErrIncorrectPassword):
-			id, _ := localauth.SessionFromContext(ctx)
-			sessions.Strike(id, webPasswordStrikes)
 			return connect.NewError(connect.CodePermissionDenied, errors.New("wrong wallet password"))
 		default:
 			return connect.NewError(connect.CodeInternal, fmt.Errorf("check the wallet password: %w", err))

@@ -79,15 +79,41 @@ func TestSessionEndsAfterFiveStrikes(t *testing.T) {
 	token, _ := s.Login()
 	id, _ := s.Use(token)
 	for i := 1; i < 5; i++ {
-		if s.Strike(id, 5) {
+		if !s.ReservePasswordCheck(id, 5) {
+			t.Fatalf("check %d refused", i)
+		}
+		s.PasswordCheckDone(id, false, 5)
+		if !s.Alive(id) {
 			t.Fatalf("session ended after %d strikes", i)
 		}
 	}
-	if !s.Strike(id, 5) {
-		t.Fatal("session is live after 5 strikes")
+	if !s.ReservePasswordCheck(id, 5) {
+		t.Fatal("check 5 refused")
 	}
+	s.PasswordCheckDone(id, false, 5)
 	if _, ok := s.Use(token); ok {
 		t.Fatal("token is live after 5 strikes")
+	}
+	if s.ReservePasswordCheck(id, 5) {
+		t.Fatal("an ended session got a check")
+	}
+}
+
+func TestPasswordChecksInProgressCountAsStrikes(t *testing.T) {
+	s, _ := newTestSessions()
+	token, _ := s.Login()
+	id, _ := s.Use(token)
+	for i := range 5 {
+		if !s.ReservePasswordCheck(id, 5) {
+			t.Fatalf("check %d refused", i+1)
+		}
+	}
+	if s.ReservePasswordCheck(id, 5) {
+		t.Fatal("a 6th check started while 5 are in progress")
+	}
+	s.PasswordCheckDone(id, true, 5)
+	if !s.ReservePasswordCheck(id, 5) {
+		t.Fatal("a correct password left a strike")
 	}
 }
 
@@ -141,26 +167,26 @@ func TestGuardChecksSessionCalls(t *testing.T) {
 		return http.Header{authHeader: {scheme + tok}}.Get
 	}
 
-	ctx, cerr := g.check(context.Background(), "/x.v1.S/Denied", bearer(cookie))
+	ctx, _, cerr := g.check(context.Background(), "/x.v1.S/Denied", bearer(cookie))
 	if cerr != nil {
 		t.Fatalf("cookie call: %v", cerr)
 	}
 	if _, ok := SessionFromContext(ctx); ok {
 		t.Fatal("a cookie call is marked as a web session")
 	}
-	if _, cerr := g.check(context.Background(), "/x.v1.S/Open", bearer(token)); cerr != nil {
+	if _, _, cerr := g.check(context.Background(), "/x.v1.S/Open", bearer(token)); cerr != nil {
 		t.Fatalf("session call: %v", cerr)
 	}
-	if _, cerr := g.check(context.Background(), "/x.v1.S/Denied", bearer(token)); cerr.Code() != connect.CodePermissionDenied {
+	if _, _, cerr := g.check(context.Background(), "/x.v1.S/Denied", bearer(token)); cerr.Code() != connect.CodePermissionDenied {
 		t.Fatalf("gated session call: %v", cerr)
 	}
-	if _, cerr := g.check(context.Background(), "/x.v1.S/Open", bearer("wrong")); cerr.Code() != connect.CodeUnauthenticated {
+	if _, _, cerr := g.check(context.Background(), "/x.v1.S/Open", bearer("wrong")); cerr.Code() != connect.CodeUnauthenticated {
 		t.Fatalf("unknown token: %v", cerr)
 	}
 	if len(gated) != 2 {
 		t.Fatalf("gate saw %v, want only the two session calls", gated)
 	}
-	if _, cerr := (Guard{Dir: dir, Sessions: s}).check(context.Background(), "/x.v1.S/Open", bearer(token)); cerr.Code() != connect.CodePermissionDenied {
+	if _, _, cerr := (Guard{Dir: dir, Sessions: s}).check(context.Background(), "/x.v1.S/Open", bearer(token)); cerr.Code() != connect.CodePermissionDenied {
 		t.Fatalf("no gate: %v", cerr)
 	}
 }
