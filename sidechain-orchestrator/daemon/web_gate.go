@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"iter"
@@ -33,15 +34,20 @@ func webGate(w walletPassword, sessions *localauth.Sessions) func(context.Contex
 		if !w.IsEncrypted() {
 			return noPassword
 		}
-		password := header(localauth.WalletPasswordHeader)
-		if password == "" {
+		encoded := header(localauth.WalletPasswordHeader)
+		if encoded == "" {
 			return connect.NewError(connect.CodePermissionDenied, errors.New("enter the wallet password"))
 		}
+		raw, err := base64.StdEncoding.DecodeString(encoded)
+		if err != nil {
+			return connect.NewError(connect.CodeInvalidArgument, errors.New("the wallet password header is not base64"))
+		}
+		password := string(raw)
 		id, _ := localauth.SessionFromContext(ctx)
 		if !sessions.ReservePasswordCheck(id, webPasswordStrikes) {
 			return connect.NewError(connect.CodePermissionDenied, errors.New("too many wrong wallet passwords"))
 		}
-		err := w.CheckPassword(password)
+		err = w.CheckPassword(password)
 		sessions.PasswordCheckDone(id, err == nil, webPasswordStrikes)
 		switch {
 		case err == nil:

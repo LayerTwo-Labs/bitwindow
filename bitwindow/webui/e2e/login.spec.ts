@@ -105,7 +105,7 @@ test('a send needs the wallet password', async ({ page }) => {
 test('a seed and a raw Core call need the wallet password', async ({ page }) => {
   const session = await signIn(page);
   const res = await rpc(page, 'walletmanager.v1.WalletManagerService/GetWalletSeed', session, {
-    'X-Wallet-Password': 'wrong password',
+    'X-Wallet-Password': Buffer.from('wrong password').toString('base64'),
   });
   expect(res.status()).toBe(403);
   const core = await rpc(page, 'bitcoin.bitcoind.v1alpha.BitcoinService/GetBlockchainInfo', session);

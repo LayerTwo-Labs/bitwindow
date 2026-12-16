@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"iter"
 	"net/http"
@@ -86,7 +87,7 @@ func TestWebGate(t *testing.T) {
 	headers := func(password string) func(string) string {
 		h := http.Header{}
 		if password != "" {
-			h.Set(localauth.WalletPasswordHeader, password)
+			h.Set(localauth.WalletPasswordHeader, base64.StdEncoding.EncodeToString([]byte(password)))
 		}
 		return h.Get
 	}
@@ -111,6 +112,7 @@ func TestWebGate(t *testing.T) {
 		{"send without password", encrypted, send, "", connect.CodePermissionDenied},
 		{"send with password", encrypted, send, "pass", 0},
 		{"send with wrong password", encrypted, send, "nope", connect.CodePermissionDenied},
+		{"send with a non-ASCII password", webGate(fakeWallet{encrypted: true, password: "密碼123🔑"}, sessions), send, "密碼123🔑", 0},
 		{"wallet with no password", webGate(fakeWallet{}, sessions), send, "pass", connect.CodeFailedPrecondition},
 		{"read on wallet with no password", webGate(fakeWallet{}, sessions), read, "", 0},
 		{"raw Core call", encrypted, "/bitcoin.bitcoind.v1alpha.BitcoinService/DumpPrivKey", "", connect.CodePermissionDenied},
@@ -137,7 +139,7 @@ func TestWebGateEndsTheSessionAfterFiveWrongPasswords(t *testing.T) {
 	token, _ := sessions.Login()
 	id, _ := sessions.Use(token)
 	gate := webGate(fakeWallet{encrypted: true, password: "pass"}, sessions)
-	wrong := http.Header{localauth.WalletPasswordHeader: {"nope"}}.Get
+	wrong := http.Header{localauth.WalletPasswordHeader: {base64.StdEncoding.EncodeToString([]byte("nope"))}}.Get
 	for i := range webPasswordStrikes {
 		if _, ok := sessions.Use(token); !ok {
 			t.Fatalf("session ended after %d wrong passwords", i)
@@ -296,7 +298,7 @@ func TestWebGateChecksAtMostFivePasswordsInParallel(t *testing.T) {
 	w := &slowWallet{release: make(chan struct{})}
 	gate := webGate(w, sessions)
 	ctx := localauth.WithSession(context.Background(), id)
-	wrong := http.Header{localauth.WalletPasswordHeader: {"nope"}}.Get
+	wrong := http.Header{localauth.WalletPasswordHeader: {base64.StdEncoding.EncodeToString([]byte("nope"))}}.Get
 
 	var wg sync.WaitGroup
 	for range 100 {
@@ -321,7 +323,7 @@ func TestWebGateRefusesACorrectPasswordAfterTheSessionEnds(t *testing.T) {
 	gate := webGate(w, sessions)
 	done := make(chan *connect.Error)
 	go func() {
-		done <- gate(localauth.WithSession(context.Background(), id), "/thunder.v1.ThunderService/Withdraw", http.Header{localauth.WalletPasswordHeader: {"pass"}}.Get)
+		done <- gate(localauth.WithSession(context.Background(), id), "/thunder.v1.ThunderService/Withdraw", http.Header{localauth.WalletPasswordHeader: {base64.StdEncoding.EncodeToString([]byte("pass"))}}.Get)
 	}()
 	for w.checks.Load() == 0 {
 		time.Sleep(time.Millisecond)
@@ -330,5 +332,16 @@ func TestWebGateRefusesACorrectPasswordAfterTheSessionEnds(t *testing.T) {
 	close(w.release)
 	if err := <-done; err == nil || err.Code() != connect.CodeUnauthenticated {
 		t.Fatalf("got %v, want Unauthenticated", err)
+	}
+}
+
+func TestWebGateRefusesAPasswordHeaderThatIsNotBase64(t *testing.T) {
+	sessions := localauth.NewSessions(nil)
+	token, _ := sessions.Login()
+	id, _ := sessions.Use(token)
+	gate := webGate(fakeWallet{encrypted: true, password: "pass"}, sessions)
+	err := gate(localauth.WithSession(context.Background(), id), "/thunder.v1.ThunderService/Withdraw", http.Header{localauth.WalletPasswordHeader: {"not base64!"}}.Get)
+	if err == nil || err.Code() != connect.CodeInvalidArgument {
+		t.Fatalf("got %v, want InvalidArgument", err)
 	}
 }

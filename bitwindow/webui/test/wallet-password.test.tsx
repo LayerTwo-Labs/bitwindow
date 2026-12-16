@@ -2,7 +2,12 @@ import { Code, ConnectError, createClient, createRouterTransport } from '@connec
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { useWalletPassword, walletPasswordHeader, withWalletPassword } from '@/components/wallet-password';
+import {
+  encodeWalletPassword,
+  useWalletPassword,
+  walletPasswordHeader,
+  withWalletPassword,
+} from '@/components/wallet-password';
 
 afterEach(() => {
   cleanup();
@@ -30,7 +35,7 @@ describe('useWalletPassword', () => {
     expect(input.type).toBe('password');
     fireEvent.change(input, { target: { value: 'hunter2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    expect(onCall).toHaveBeenLastCalledWith({ headers: { [walletPasswordHeader]: 'hunter2' } });
+    expect(onCall).toHaveBeenLastCalledWith({ headers: { [walletPasswordHeader]: 'aHVudGVyMg==' } });
     expect(input.value).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(onCall).toHaveBeenLastCalledWith({});
@@ -56,6 +61,14 @@ describe('withWalletPassword', () => {
     const client = createClient(WalletManagerService, transport);
     expect((await client.sendTransaction({}, withWalletPassword('pw'))).txid).toBe('tx');
     await expect(client.sendTransaction({}, withWalletPassword(''))).rejects.toThrow('enter the wallet password');
-    expect(seen).toEqual(['pw', null]);
+    expect(seen).toEqual(['cHc=', null]);
+  });
+});
+
+describe('encodeWalletPassword', () => {
+  it('sends any password as base64 of its UTF-8 bytes', async () => {
+    const encoded = encodeWalletPassword('密碼123🔑');
+    expect(encoded).toBe(Buffer.from('密碼123🔑', 'utf8').toString('base64'));
+    expect(() => new Headers({ [walletPasswordHeader]: encoded })).not.toThrow();
   });
 });

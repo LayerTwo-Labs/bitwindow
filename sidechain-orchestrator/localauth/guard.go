@@ -10,7 +10,8 @@ import (
 	connectv2 "connectrpc.com/connect/v2"
 )
 
-// WalletPasswordHeader carries the wallet password of a sensitive web-session call.
+// WalletPasswordHeader carries the wallet password of a sensitive web-session
+// call, as base64 of its UTF-8 bytes.
 const WalletPasswordHeader = "X-Wallet-Password"
 
 // Guard checks the bearer token of a call: the cookie token, or the token of

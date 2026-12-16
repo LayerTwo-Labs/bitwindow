@@ -3,9 +3,14 @@ import { FieldLabel, TextInput } from '@/components/ui';
 
 export const walletPasswordHeader = 'X-Wallet-Password';
 
+/** Base64 of the UTF-8 bytes, so any password fits in a header. */
+export function encodeWalletPassword(password: string): string {
+  return btoa(Array.from(new TextEncoder().encode(password), (b) => String.fromCharCode(b)).join(''));
+}
+
 /** Call options that send the wallet password with one call. */
 export function withWalletPassword(password: string): { headers?: Record<string, string> } {
-  return password ? { headers: { [walletPasswordHeader]: password } } : {};
+  return password ? { headers: { [walletPasswordHeader]: encodeWalletPassword(password) } } : {};
 }
 
 /** A wallet password field. take() returns the call options for one call and clears the field. */
