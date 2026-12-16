@@ -113,6 +113,11 @@ func main() {
 				Usage:   "loopback host:port for the pprof debug server; empty disables it",
 				EnvVars: []string{"ORCHESTRATOR_PPROF_ADDR"},
 			},
+			&cli.StringFlag{
+				Name:    "web-dir",
+				Usage:   "serve the browser UI from this static export directory; empty serves no UI",
+				EnvVars: []string{"ORCHESTRATOR_WEB_DIR"},
+			},
 		},
 		Action: run,
 	}
@@ -168,6 +173,7 @@ func run(cctx *cli.Context) error {
 		ForceBackend: cctx.Bool("force-backend"),
 		OwnerPID:     cctx.Int("owner-pid"),
 		PprofAddr:    cctx.String("pprof-addr"),
+		WebDir:       cctx.String("web-dir"),
 		Log:          log,
 		Exit:         os.Exit,
 	})

@@ -62,6 +62,7 @@ import (
 	zsidesvc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/sidechain/zside"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet/bip47state"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/webui"
 )
 
 // hwiWarmDelay is the wait after the listener starts before the hardware
@@ -98,6 +99,8 @@ type Config struct {
 	// AppRuns names the binaries that the app runs in its own process, through
 	// WatchAppRuns. Empty starts every binary as a child process.
 	AppRuns []string
+	// WebDir holds the static export of the browser UI. Empty serves no UI.
+	WebDir string
 }
 
 // Run serves drivechaind until ctx ends or a shutdown drain completes.
@@ -119,6 +122,14 @@ func Run(ctx context.Context, cfg Config) (err error) {
 
 	if err := checkListenAuth(listenAddr, localAuth); err != nil {
 		return err
+	}
+
+	var web *webui.Handler
+	if cfg.WebDir != "" {
+		web, err = webui.New(cfg.WebDir)
+		if err != nil {
+			return err
+		}
 	}
 
 	if err := config.SetRegtestEndpoints(cfg.Regtest); err != nil {
@@ -681,6 +692,10 @@ func Run(ctx context.Context, cfg Config) (err error) {
 
 	connecthttp.Mount(mux, rpcServer, mountOptions()...)
 	connecthttp.Mount(mux, sidechainServer, mountOptions()...)
+	if web != nil {
+		// "/" matches only paths that no other route claims.
+		mux.Handle("/", web)
+	}
 
 	// h2c (HTTP/2 cleartext) via http.Server.Protocols — the ConnectRPC-blessed
 	// replacement for h2c.NewHandler. Carries Connect, gRPC and gRPC-Web on one
@@ -718,6 +733,9 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		log.Info().Str("cookie", localauth.CookiePath(bitwindowDir)).Msg("local RPC auth enabled")
 	}
 	log.Info().Str("addr", lis.Addr().String()).Msg("serving gRPC")
+	if web != nil {
+		log.Info().Str("url", "http://"+lis.Addr().String()+"/").Str("web_dir", cfg.WebDir).Msg("serving the web UI")
+	}
 
 	errs := make(chan error, 1)
 	go func() {
