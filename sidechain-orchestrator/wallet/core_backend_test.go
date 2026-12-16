@@ -2271,6 +2271,123 @@ func TestCoreBackendBalanceLeavesOutTheImmatureCoinsOfALegacyTwin(t *testing.T) 
 	assert.InDelta(t, 50.0, maturing, 1e-9, "a payment that came after the first list is no coinbase")
 }
 
+// A send of the twin spends only coins of the legacy chain, so the wallet
+// beside it shows no row and no fee for it.
+func TestCoreBackendHistoryLeavesOutTheSendsOfALegacyTwin(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	core := backend.svc.GetWalletByID(coreID)
+	require.NotNil(t, core)
+	_, err := backend.svc.GenerateWalletWithPath("Legacy", core.Master.Mnemonic, "", 0, "", "legacy", nil)
+	require.NoError(t, err)
+	fake.stubEnsureFlow()
+	net := &chaincfg.RegressionNetParams
+	legacy, err := btcutil.NewAddressPubKeyHash(bytes.Repeat([]byte{1}, 20), net)
+	require.NoError(t, err)
+	segwit, err := btcutil.NewAddressWitnessPubKeyHash(bytes.Repeat([]byte{2}, 20), net)
+	require.NoError(t, err)
+	paths := map[string]string{legacy.EncodeAddress(): "m/44h/1h/0h/0/0", segwit.EncodeAddress(): "m/84h/1h/0h/0/0"}
+	fake.handle("getaddressinfo", func(c bitcoindCall) (any, string) {
+		var address string
+		_ = json.Unmarshal(c.Params[0], &address)
+		return map[string]any{
+			"address": address, "ismine": true, "hdkeypath": paths[address],
+			"parent_desc": "pkh([d34db33f/44h/1h/0h]tpub.../0/*)#aaaaaaaa",
+		}, ""
+	})
+
+	pay := func(to btcutil.Address) []byte {
+		script, err := txscript.PayToAddrScript(to)
+		require.NoError(t, err)
+		return script
+	}
+	parent := wire.NewMsgTx(2)
+	parent.AddTxIn(wire.NewTxIn(&wire.OutPoint{Index: 0}, nil, nil))
+	parent.AddTxOut(wire.NewTxOut(2e8, pay(legacy)))
+	parent.AddTxOut(wire.NewTxOut(3e8, pay(segwit)))
+	spend := func(vout uint32) *wire.MsgTx {
+		tx := wire.NewMsgTx(2)
+		tx.AddTxIn(wire.NewTxIn(&wire.OutPoint{Hash: parent.TxHash(), Index: vout}, nil, nil))
+		tx.AddTxOut(wire.NewTxOut(1e8, pay(segwit)))
+		return tx
+	}
+	byTwin, byWallet := spend(0), spend(1)
+	txs := map[string]*wire.MsgTx{parent.TxHash().String(): parent, byTwin.TxHash().String(): byTwin, byWallet.TxHash().String(): byWallet}
+	fake.handle("gettransaction", func(c bitcoindCall) (any, string) {
+		var txid string
+		_ = json.Unmarshal(c.Params[0], &txid)
+		tx := txs[txid]
+		var buf bytes.Buffer
+		require.NoError(t, tx.Serialize(&buf))
+		out := map[string]any{"txid": txid, "hex": hex.EncodeToString(buf.Bytes()), "time": 1000}
+		if tx != parent {
+			out["fee"] = -0.00001
+		}
+		return out, ""
+	})
+	rows := []map[string]any{
+		{"txid": byTwin.TxHash().String(), "category": "send", "address": "bcrt1qother", "amount": -1.0, "fee": -0.00001, "vout": 0, "time": 2000},
+		{"txid": byWallet.TxHash().String(), "category": "send", "address": "bcrt1qother", "amount": -1.0, "fee": -0.00001, "vout": 0, "time": 3000},
+	}
+	fake.handle("listtransactions", func(bitcoindCall) (any, string) { return rows, "" })
+	fake.handle("listsinceblock", func(bitcoindCall) (any, string) { return map[string]any{"transactions": rows}, "" })
+	fake.handle("getmempoolentry", func(bitcoindCall) (any, string) { return map[string]any{"vsize": 141}, "" })
+
+	got, err := backend.ListTransactions(context.Background(), coreID, 100)
+	require.NoError(t, err)
+	assert.Equal(t, []string{byWallet.TxHash().String()}, lo.Map(got, func(tx WalletTransaction, _ int) string { return tx.TxID }))
+}
+
+// A page of the history counts only the rows the wallet shows, so a reader
+// that pages until a short page reads every row.
+func TestCoreBackendHistoryPagesCountTheRowsALegacyTwinLeaves(t *testing.T) {
+	backend, fake, coreID := newCoreBackendFixture(t)
+	core := backend.svc.GetWalletByID(coreID)
+	require.NotNil(t, core)
+	_, err := backend.svc.GenerateWalletWithPath("Legacy", core.Master.Mnemonic, "", 0, "", "legacy", nil)
+	require.NoError(t, err)
+	fake.stubEnsureFlow()
+	fake.handle("getaddressinfo", func(c bitcoindCall) (any, string) {
+		var address string
+		_ = json.Unmarshal(c.Params[0], &address)
+		path := "m/84h/1h/0h/0/0"
+		if strings.HasPrefix(address, "legacy") {
+			path = "m/44h/1h/0h/0/0"
+		}
+		return map[string]any{
+			"address": address, "ismine": true, "hdkeypath": path,
+			"parent_desc": "pkh([d34db33f/44h/1h/0h]tpub.../0/*)#aaaaaaaa",
+		}, ""
+	})
+	// Oldest first: r0 to r5, where r1 and r4 pay the twin.
+	var history []map[string]any
+	for i := range 6 {
+		address := fmt.Sprintf("segwit%d", i)
+		if i == 1 || i == 4 {
+			address = fmt.Sprintf("legacy%d", i)
+		}
+		history = append(history, map[string]any{"txid": fmt.Sprintf("r%d", i), "category": "receive", "address": address, "amount": 1.0, "vout": 0, "time": 1000 + i})
+	}
+	fake.handle("listtransactions", func(c bitcoindCall) (any, string) {
+		var count, skip int
+		require.NoError(t, json.Unmarshal(c.Params[1], &count))
+		require.NoError(t, json.Unmarshal(c.Params[2], &skip))
+		end := max(len(history)-skip, 0)
+		return history[max(end-count, 0):end], ""
+	})
+
+	var read []string
+	for skip := 0; ; {
+		page, err := backend.ListTransactionsRange(context.Background(), coreID, 2, skip)
+		require.NoError(t, err)
+		read = append(lo.Map(page, func(tx WalletTransaction, _ int) string { return tx.TxID }), read...)
+		skip += len(page)
+		if len(page) < 2 {
+			break
+		}
+	}
+	assert.Equal(t, []string{"r0", "r2", "r3", "r5"}, read)
+}
+
 // A Core wallet that a legacy twin left without the legacy pair imports it
 // once the twin goes.
 func TestCoreBackendImportsTheLegacyPairWhenTheTwinGoes(t *testing.T) {

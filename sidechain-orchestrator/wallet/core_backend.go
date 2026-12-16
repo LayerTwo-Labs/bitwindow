@@ -541,11 +541,38 @@ func (p *CoreBackend) ListTransactionsRange(ctx context.Context, walletID string
 	if err != nil {
 		return nil, err
 	}
-	txs, err := p.rpc.ListTransactionsRange(ctx, name, count, skip)
+	left, err := p.leftAccount(walletID)
 	if err != nil {
 		return nil, err
 	}
-	return p.withoutLeftRows(ctx, walletID, name, txs)
+	if left == nil {
+		return p.rpc.ListTransactionsRange(ctx, name, count, skip)
+	}
+	if count <= 0 {
+		count = 100
+	}
+	skip = max(skip, 0)
+	// count and skip apply to the rows that stay, so a page that drops rows of
+	// the twin does not look like the end of the history.
+	batch := max(count, coreTwinHistoryBatch)
+	var kept []WalletTransaction
+	for read := 0; len(kept) < skip+count; {
+		page, err := p.rpc.ListTransactionsRange(ctx, name, batch, read)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := p.withoutLeftRows(ctx, walletID, name, page)
+		if err != nil {
+			return nil, err
+		}
+		kept = append(rows, kept...)
+		read += len(page)
+		if len(page) < batch {
+			break
+		}
+	}
+	end := max(len(kept)-skip, 0)
+	return kept[max(end-count, 0):end], nil
 }
 
 func (p *CoreBackend) ListReceivedByAddress(ctx context.Context, walletID string) ([]ReceivedByAddress, error) {
@@ -669,6 +696,10 @@ func (p *CoreBackend) ReceivedTxIDs(ctx context.Context, walletID, address strin
 	}
 	return received.TxIDs, nil
 }
+
+// coreTwinHistoryBatch is the fewest rows one history read of a wallet beside a
+// legacy twin asks Core for.
+const coreTwinHistoryBatch = 100
 
 // coreHistoryPage is large: Core walks every skipped row again for each page.
 const coreHistoryPage = 10000
@@ -3213,24 +3244,45 @@ func withoutCoins(b WalletBalances, coins, immature []UTXO) WalletBalances {
 }
 
 // withoutLeftRows drops the history rows that pay an address of the account a
-// legacy twin owns.
+// legacy twin owns, and the sends that spend only coins of that account.
 func (p *CoreBackend) withoutLeftRows(ctx context.Context, walletID, name string, rows []WalletTransaction) ([]WalletTransaction, error) {
 	left, err := p.leftAccount(walletID)
 	if err != nil || left == nil {
 		return rows, err
 	}
+	onLeft := func(address string) (bool, error) {
+		info, err := p.cachedAddress(ctx, walletID, name, address)
+		if err != nil {
+			return false, err
+		}
+		return onAccount(info.path, left), nil
+	}
+	decoded := make(map[string]*coreTx)
 	out := make([]WalletTransaction, 0, len(rows))
 	for _, row := range rows {
-		if row.Category != "send" && row.Address != "" {
-			info, err := p.cachedAddress(ctx, walletID, name, row.Address)
+		var drop bool
+		switch {
+		case row.Category == "send" && row.TxID != "":
+			spend, err := p.spentFrom(ctx, name, row.TxID, decoded)
 			if err != nil {
 				return nil, err
 			}
-			if onAccount(info.path, left) {
-				continue
+			drop = len(spend.from) > 0
+			for _, address := range spend.from {
+				ok, err := onLeft(address)
+				if err != nil {
+					return nil, err
+				}
+				drop = drop && ok
+			}
+		case row.Category != "send" && row.Address != "":
+			if drop, err = onLeft(row.Address); err != nil {
+				return nil, err
 			}
 		}
-		out = append(out, row)
+		if !drop {
+			out = append(out, row)
+		}
 	}
 	return out, nil
 }
