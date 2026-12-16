@@ -19,6 +19,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
+import 'package:sidechain_core/utils/bitcoin_address.dart';
+
+import 'test_utils.dart';
+
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' hide CoinSelectionStrategy;
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' as pb show CoinSelectionStrategy;
 import 'package:sidechain_core/gen/walletmanager/v1/walletmanager.pb.dart' as wmpb;
@@ -89,12 +93,18 @@ class _Settings extends ChangeNotifier implements SettingsProvider {
   BitcoinUnit bitcoinUnit = BitcoinUnit.btc;
 
   @override
+  BitwindowSettings bitwindowSettings = BitwindowSettings();
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _AddressBook extends ChangeNotifier implements AddressBookProvider {
   @override
   Future<void> fetch() async {}
+
+  @override
+  List<AddressBookEntry> get sendEntries => const [];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -362,6 +372,49 @@ void main() {
       expect(model.hasSend, isFalse);
       expect(await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox))), isNull);
       expect(orchestrator.wallet.psbtDestinations, isNull);
+    });
+
+    for (final (name, typed, error) in [
+      (
+        'an address of another network',
+        'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx',
+        'tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx is not a Regtest address',
+      ),
+      ('a text that is no address', 'hello', 'Invalid address'),
+      ('a text with an underscore in the classic look', 'bad_address', 'Invalid address'),
+    ]) {
+      testWidgets('$name shows a field error, and prices and builds nothing', (tester) async {
+        model.recipients.single.addressController.text = typed;
+        model.recipients.single.amountController.text = '0.001';
+        model.feeController.text = '0.00001000';
+        await tester.pumpSailPage(
+          ViewModelBuilder<SendPageViewModel>.nonReactive(
+            viewModelBuilder: () => model,
+            disposeViewModel: false,
+            builder: (context, model, child) => const PayToCard(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(error), findsOneWidget);
+        expect(model.hasSend, isFalse);
+        expect(orchestrator.wallet.previewFixedFees, isEmpty);
+
+        expect(await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(PayToCard))), isNull);
+        expect(model.sendError, error);
+        expect(orchestrator.wallet.psbtDestinations, isNull);
+      });
+    }
+
+    testWidgets('an address in the form shown is no field error', (tester) async {
+      model.recipients.single.addressController.text = displayAddress('bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69');
+      model.recipients.single.amountController.text = '0.001';
+      model.feeController.text = '0.00001000';
+      await tester.pumpWidget(const SizedBox());
+
+      expect(model.addressErrorOf(model.recipients.single), isNull);
+      expect(await model.buildUnsignedPsbtForAirgap(tester.element(find.byType(SizedBox))), 'unsigned');
+      expect(orchestrator.wallet.psbtDestinations, {'bcrt1qvx7nwqp6cpqgl33m40fmk55zhh29e849f3uv69': 100000});
     });
 
     tearDown(() async {

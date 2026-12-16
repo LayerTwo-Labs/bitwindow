@@ -389,7 +389,9 @@ class PayToCard extends ViewModelWidget<SendPageViewModel> {
                 currentUnit: viewModel.currentUnit,
                 onSaveToAddressBook: viewModel.saveToAddressBook,
                 onRemove: canRemove ? () => viewModel.removeRecipient(i) : null,
-                addressError: SendDeposit.matches(viewModel.recipients[i].address) ? depositError : null,
+                addressError: viewModel.isDepositAddress(viewModel.recipients[i])
+                    ? depositError
+                    : viewModel.addressErrorOf(viewModel.recipients[i]),
               ),
             ),
           // With more recipients, only MAX picks the recipient that pays the fee.
@@ -1176,7 +1178,10 @@ class SendPageViewModel extends BaseViewModel {
   bool get sendsNow => recipients.any((r) => isPaymentCode(r.addressController.text));
 
   /// True when a recipient is a sidechain deposit address. Only the modern look deposits from Send.
-  bool get deposits => recipients.any((r) => SendDeposit.matches(r.address)) && _modernLook;
+  bool get deposits => recipients.any(isDepositAddress);
+
+  /// True when [recipient] holds a sidechain deposit address that this look deposits to.
+  bool isDepositAddress(RecipientModel recipient) => SendDeposit.matches(recipient.address) && _modernLook;
 
   bool get _modernLook =>
       sailBundleForId(settingsProvider.bitwindowSettings.themeStyle).style == SailThemeStyle.bitwindowV2;
@@ -1734,37 +1739,13 @@ class SendPageViewModel extends BaseViewModel {
     }
     final allowReplay = plan.allowReplay;
 
-    setBusy(true);
-
-    // Check if all recipients have an address
-    final missingAddress = recipients.indexWhere((r) => r.address.isEmpty);
-    if (missingAddress != -1) {
-      setSendError('Please enter an address for all recipients.');
-      setBusy(false);
+    if (_formError case final error?) {
+      setSendError(error);
       return;
     }
-
-    // Check if all recipients have an amount
-    final missingAmount = recipients.indexWhere((r) => r.amountController.text.trim().isEmpty);
-    if (missingAmount != -1) {
-      setSendError('Please enter an amount for all recipients.');
-      setBusy(false);
-      return;
-    }
-
-    final zeroAmount = recipients.indexWhere((r) => parseAmountToSatoshis(r.amountController.text, currentUnit) <= 0);
-    if (zeroAmount != -1) {
-      setSendError('Please enter a valid amount for all recipients.');
-      setBusy(false);
-      return;
-    }
-
     final feeSats = parseAmountToSatoshis(feeController.text, currentUnit);
-    if (feeSats <= 0) {
-      setSendError('Please enter a valid fee.');
-      setBusy(false);
-      return;
-    }
+
+    setBusy(true);
     if (!await _confirmFeeIsPriced()) {
       setBusy(false);
       return;
@@ -1972,26 +1953,11 @@ class SendPageViewModel extends BaseViewModel {
   /// an external (airgap) signer. Returns base64, or null after surfacing an
   /// error toast.
   Future<String?> buildUnsignedPsbtForAirgap(BuildContext context, {bool allowReplay = false}) async {
-    final missingAddress = recipients.indexWhere((r) => r.address.isEmpty);
-    if (missingAddress != -1) {
-      setSendError('Please enter an address for all recipients.');
-      return null;
-    }
-    final missingAmount = recipients.indexWhere((r) => r.amountController.text.trim().isEmpty);
-    if (missingAmount != -1) {
-      setSendError('Please enter an amount for all recipients.');
-      return null;
-    }
-    final zeroAmount = recipients.indexWhere((r) => parseAmountToSatoshis(r.amountController.text, currentUnit) <= 0);
-    if (zeroAmount != -1) {
-      setSendError('Please enter a valid amount for all recipients.');
+    if (_formError case final error?) {
+      setSendError(error);
       return null;
     }
     final feeSats = parseAmountToSatoshis(feeController.text, currentUnit);
-    if (feeSats <= 0) {
-      setSendError('Please enter a valid fee.');
-      return null;
-    }
     if (!await _confirmFeeIsPriced()) {
       return null;
     }
@@ -2202,13 +2168,45 @@ class SendPageViewModel extends BaseViewModel {
 
   double? get _feeRateSatPerVbyte => _estimatedSatPerVByte;
 
-  Map<String, int>? _destinationsWith({int? index, int? sats}) => sendDestinations([
-    for (var i = 0; i < recipients.length; i++)
-      (
-        address: recipients[i].address,
-        sats: i == index ? sats! : parseAmountToSatoshis(recipients[i].amountController.text, currentUnit),
-      ),
-  ]);
+  Map<String, int>? _destinationsWith({int? index, int? sats}) => recipients.any((r) => addressErrorOf(r) != null)
+      ? null
+      : sendDestinations([
+          for (var i = 0; i < recipients.length; i++)
+            (
+              address: recipients[i].address,
+              sats: i == index ? sats! : parseAmountToSatoshis(recipients[i].amountController.text, currentUnit),
+            ),
+        ]);
+
+  /// Why the address of [recipient] is no address of the node network, or null.
+  /// A payment code and a deposit address have their own checks.
+  String? addressErrorOf(RecipientModel recipient) {
+    final address = recipient.address;
+    if (address.isEmpty || isPaymentCode(address) || isDepositAddress(recipient)) {
+      return null;
+    }
+    return addressError(address, GetIt.I.get<BitcoinConfProvider>().network);
+  }
+
+  /// Why the recipients or the fee of the form cannot make a send, or null.
+  String? get _formError {
+    if (recipients.any((r) => r.address.isEmpty)) {
+      return 'Please enter an address for all recipients.';
+    }
+    if (recipients.map(addressErrorOf).nonNulls.firstOrNull case final error?) {
+      return error;
+    }
+    if (recipients.any((r) => r.amountController.text.trim().isEmpty)) {
+      return 'Please enter an amount for all recipients.';
+    }
+    if (recipients.any((r) => parseAmountToSatoshis(r.amountController.text, currentUnit) <= 0)) {
+      return 'Please enter a valid amount for all recipients.';
+    }
+    if (parseAmountToSatoshis(feeController.text, currentUnit) <= 0) {
+      return 'Please enter a valid fee.';
+    }
+    return null;
+  }
 
   /// The sats MAX keeps back for a BIP47 notification when the recipient at
   /// [index] takes every coin. Null after an error the page shows.
