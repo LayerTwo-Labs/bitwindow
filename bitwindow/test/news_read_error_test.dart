@@ -1,3 +1,4 @@
+import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
 import 'package:bitwindow/widgets/fee_coinnews.dart';
@@ -288,5 +289,30 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Nothing here yet'), findsNWidgets(2));
+  });
+
+  testWidgets('Broadcast News shows why it has no topics when the topic read fails', (tester) async {
+    await loadBundledFonts();
+    rpc.misc
+      ..fail = false
+      ..failTopics = true;
+    await GetIt.I.unregister<NewsProvider>();
+    final provider = NewsProvider();
+    GetIt.I.registerSingleton<NewsProvider>(provider);
+    await tester.runAsync(provider.fetch);
+
+    await tester.pumpSailPage(const SizedBox(width: 700, height: 700, child: BroadcastNewsView()));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      find.text('Could not read the topics. Could not list topics: connection refused'),
+      findsOneWidget,
+    );
+
+    rpc.misc.failTopics = false;
+    await tester.runAsync(provider.fetch);
+    await tester.pump();
+    expect(find.textContaining('Could not read the topics.'), findsNothing);
   });
 }

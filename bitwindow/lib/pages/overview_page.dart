@@ -549,6 +549,7 @@ class BroadcastNewsView extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             leadingSpacing: true,
             children: [
+              if (viewModel.topicReadError case final error?) SailInlineError(error),
               if (viewModel.noTopics)
                 SailRow(
                   spacing: SailStyleValues.padding12,
@@ -709,6 +710,7 @@ class BroadcastNewsViewModel extends BaseViewModel {
 
   List<Topic> get topics => _newsProvider.topics;
   bool get noTopics => _newsProvider.noTopics;
+  String? get topicReadError => _newsProvider.topicReadError;
 
   String get headline => messageController.text.substring(0, headlineEndIndex(messageController.text));
 
