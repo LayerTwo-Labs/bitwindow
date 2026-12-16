@@ -1,0 +1,55 @@
+name: BitWindow web UI
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "bitwindow/webui/**"
+      - ".github/workflows/webui.yml"
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "bitwindow/webui/**"
+      - ".github/workflows/webui.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false || github.event_name == 'push'
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: bitwindow/webui
+    steps:
+      - uses: actions/checkout@v5
+      # persist-credentials: false fails here: vendors/coinshift has no .gitmodules entry.
+      - name: Remove the checkout token
+        working-directory: .
+        run: git config --local --unset-all http.https://github.com/.extraheader
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: bitwindow/webui/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+      - name: Check the static export
+        run: |
+          for f in index.html 404.html login.html send.html receive.html thunder.html; do
+            test -s "out/$f" || { echo "missing out/$f"; exit 1; }
+          done
+          if find out -name '*.map' | grep -q .; then
+            echo "source maps in the export"; exit 1
+          fi
+          if grep -rEq 'src="https?:|<link[^>]*href="https?:|url\(["'"'"']?https?:|@import' out --include='*.html' --include='*.css'; then
+            echo "third-party file in the export"; exit 1
+          fi
