@@ -64,7 +64,7 @@ function useThunder() {
   const slot = overview.data?.treasury?.slot ?? null;
   const deposits = useQuery({
     queryKey: [...keys.thunder, 'deposits', slot],
-    queryFn: async () => (await wallet.listSidechainDeposits({ slot: slot! })).deposits,
+    queryFn: async () => (await wallet.listSidechainDeposits({ slot: slot ?? 0 })).deposits,
     enabled: slot !== null,
   });
   return { balance, height, overview, bundle, txs, slot, deposits };

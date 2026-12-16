@@ -1,0 +1,19 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.3.8/schema.json",
+  "root": false,
+  "extends": "//",
+  "files": {
+    "includes": ["**", "!src/gen", "!out", "!.next", "!next-env.d.ts"]
+  },
+  "linter": {
+    "rules": {
+      "a11y": {
+        // The tables are ARIA grids of divs; RowMenu only stops the row click.
+        "useSemanticElements": "off",
+        "useFocusableInteractive": "off",
+        "noStaticElementInteractions": "off",
+        "useKeyWithClickEvents": "off"
+      }
+    }
+  }
+}

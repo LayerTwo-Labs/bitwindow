@@ -2,7 +2,9 @@ const key = 'bitwindow.token';
 const listeners = new Set<() => void>();
 
 function changed(): void {
-  listeners.forEach((l) => l());
+  for (const l of listeners) {
+    l();
+  }
 }
 
 export function readToken(): string | null {

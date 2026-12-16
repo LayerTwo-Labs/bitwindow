@@ -62,8 +62,8 @@ export function useFeeRate(target: number) {
     queryFn: () => wallet.estimateFee({ confTarget: target }),
     staleTime: 30_000,
   });
-  const estimated = (query.data?.satPerVbyte ?? 0) > 0;
-  return { ...query, rate: estimated ? query.data!.satPerVbyte : 1, estimated };
+  const rate = query.data?.satPerVbyte ?? 0;
+  return { ...query, rate: rate > 0 ? rate : 1, estimated: rate > 0 };
 }
 
 export function formatRate(rate: number): string {

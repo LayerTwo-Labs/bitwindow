@@ -12,7 +12,7 @@ export function authInterceptor(token: () => string | null, onUnauthenticated: (
     if (value) {
       req.header.set('Authorization', `Bearer ${value}`);
     }
-    let res;
+    let res: Awaited<ReturnType<typeof next>>;
     try {
       res = await next(req);
     } catch (err) {

@@ -5,7 +5,7 @@ function cell(value: string): string {
 }
 
 export function toCsv(header: string[], rows: string[][]): string {
-  return [header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
+  return `${[header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n')}\r\n`;
 }
 
 export function downloadCsv(name: string, text: string): void {
