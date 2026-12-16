@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { TxTable, type TxRow } from '@/components/tx-table';
+import { useWalletPassword } from '@/components/wallet-password';
 import {
   AmountBlock,
   Button,
@@ -225,6 +226,7 @@ function BumpFee({ txid, ticker }: { txid: string; ticker: Ticker }) {
   const [open, setOpen] = useState(false);
   const [rate, setRate] = useState('');
   const [busy, setBusy] = useState(false);
+  const walletPassword = useWalletPassword('bump-password');
   const [error, setError] = useState<string | null>(null);
   const typed = rate.trim() === '' ? 0n : /^\d+$/.test(rate.trim()) ? BigInt(rate.trim()) : null;
   const preview = useQuery({
@@ -247,10 +249,11 @@ function BumpFee({ txid, ticker }: { txid: string; ticker: Ticker }) {
     if (!plan || typed === null) {
       return;
     }
+    const passwordOptions = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
-      await wallet.bumpFee({ txid, newFeeRate: typed });
+      await wallet.bumpFee({ txid, newFeeRate: typed }, passwordOptions);
       await queryClient.invalidateQueries({ queryKey: keys.l1 });
     } catch (err) {
       setError(errorText(err));
@@ -282,6 +285,7 @@ function BumpFee({ txid, ticker }: { txid: string; ticker: Ticker }) {
           {plan.reducesPayment && <DetailLine label="Paid from" value="The recipient's amount" />}
         </DetailGroup>
       )}
+      {walletPassword.field}
       <Button className="w-full" busy={busy} disabled={!plan} onClick={confirm}>
         Bump fee
       </Button>

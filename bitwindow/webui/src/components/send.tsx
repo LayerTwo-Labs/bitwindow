@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { CaretDownIcon, CheckIcon, CloseIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
+import { useWalletPassword } from '@/components/wallet-password';
 import {
   AmountBlock,
   Button,
@@ -86,6 +87,7 @@ export function SendPage() {
   const [maxId, setMaxId] = useState<number | null>(null);
   const [target, setTarget] = useState(1);
   const [busy, setBusy] = useState(false);
+  const walletPassword = useWalletPassword('send-password');
   const [sendError, setSendError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const fee = useFeeRate(target);
@@ -192,6 +194,7 @@ export function SendPage() {
   };
 
   const send = async () => {
+    const passwordOptions = walletPassword.take();
     setBusy(true);
     setSendError(null);
     setSent(null);
@@ -201,7 +204,7 @@ export function SendPage() {
         feeRateSatPerVbyte: fee.rate,
         subtractFeeFromAmount,
         subtractFeeFromAddress: maxAddress,
-      });
+      }, passwordOptions);
       setSent(res.txid);
       clear();
       await queryClient.invalidateQueries({ queryKey: keys.l1 });
@@ -314,6 +317,7 @@ export function SendPage() {
           </DetailGroup>
           {fee.error && <InlineError>{errorText(fee.error)}</InlineError>}
           {preview.error && <InlineError>{errorText(preview.error)}</InlineError>}
+          {walletPassword.field}
           <Button className="w-full" busy={busy} disabled={!valid || !preview.data} onClick={send}>
             Create Transaction
           </Button>

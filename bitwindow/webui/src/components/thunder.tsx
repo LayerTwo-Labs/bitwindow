@@ -7,6 +7,7 @@ import { ThunderService } from '@/gen/thunder/v1/thunder_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { BookIcon, CaretDownIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
+import { useWalletPassword } from '@/components/wallet-password';
 import { feeTargetLabel, feeTargets, formatRate, useFeeRate } from '@/components/send';
 import { TxTable, type TxRow } from '@/components/tx-table';
 import {
@@ -256,6 +257,7 @@ function DepositPanel({ slot, ticker, onClose }: { slot: number | null; ticker: 
   const [amount, setAmount] = useState('');
   const [target, setTarget] = useState(1);
   const [busy, setBusy] = useState(false);
+  const walletPassword = useWalletPassword('deposit-password');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const fee = useFeeRate(target);
@@ -271,12 +273,13 @@ function DepositPanel({ slot, ticker, onClose }: { slot: number | null; ticker: 
     if (slot === null || sats === null || sats <= 0n) {
       return;
     }
+    const passwordOptions = walletPassword.take();
     setBusy(true);
     setError(null);
     setSent(null);
     try {
       const { address } = await thunder.getNewAddress({});
-      const res = await wallet.createDeposit({ slot, walletId: '', destination: address, amountSats: sats, feeSats });
+      const res = await wallet.createDeposit({ slot, walletId: '', destination: address, amountSats: sats, feeSats }, passwordOptions);
       setSent(res.txid);
       setAmount('');
       await queryClient.invalidateQueries({ queryKey: keys.l1 });
@@ -331,6 +334,7 @@ function DepositPanel({ slot, ticker, onClose }: { slot: number | null; ticker: 
       </DetailGroup>
       {fee.error && <InlineError>{errorText(fee.error)}</InlineError>}
       {slot === null && <InlineError>The Thunder slot is not known yet.</InlineError>}
+      {walletPassword.field}
       <Button className="w-full" busy={busy} disabled={slot === null || sats === null || sats <= 0n || tooMuch} onClick={deposit}>
         Deposit
       </Button>
@@ -352,6 +356,7 @@ function WithdrawPanel({ available, ticker, onClose }: { available: bigint | nul
   const [address, setAddress] = useState('');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
+  const walletPassword = useWalletPassword('withdraw-password');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const sats = parseCoin(amount);
@@ -374,6 +379,7 @@ function WithdrawPanel({ available, ticker, onClose }: { available: bigint | nul
     if (sats === null || sats <= 0n || !address.trim()) {
       return;
     }
+    const passwordOptions = walletPassword.take();
     setBusy(true);
     setError(null);
     setSent(null);
@@ -383,7 +389,7 @@ function WithdrawPanel({ available, ticker, onClose }: { available: bigint | nul
         amountSats: sats,
         sideFeeSats: thunderFeeSats,
         mainFeeSats: withdrawMainFeeSats,
-      });
+      }, passwordOptions);
       setSent(res.txid);
       setAmount('');
       await queryClient.invalidateQueries({ queryKey: keys.thunder });
@@ -444,6 +450,7 @@ function WithdrawPanel({ available, ticker, onClose }: { available: bigint | nul
         <DetailLine label="Total fees" value={formatCoin(fees)} />
         <DetailLine label="Thunder balance after" value={after !== null ? formatCoin(after) : '-'} />
       </DetailGroup>
+      {walletPassword.field}
       <Button
         className="w-full"
         busy={busy}
