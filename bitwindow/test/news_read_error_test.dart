@@ -13,6 +13,7 @@ class _MiscAPI extends MockMiscAPI {
   bool fail = true;
   bool failTopics = false;
   String indexerError = '';
+  List<Topic>? topics;
 
   @override
   Future<ListCoinNewsResponse> listCoinNews() async {
@@ -30,7 +31,7 @@ class _MiscAPI extends MockMiscAPI {
     if (failTopics) {
       throw BitwindowException('could not list topics: connection refused');
     }
-    return super.listTopics();
+    return topics ?? super.listTopics();
   }
 }
 
@@ -235,5 +236,57 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.textContaining('Could not read the news.'), findsNWidgets(2));
     expect(find.text('Loading…'), findsNothing);
+  });
+
+  Future<void> pumpHackerCard(WidgetTester tester) async {
+    await loadBundledFonts();
+    await GetIt.I.unregister<NewsProvider>();
+    final provider = NewsProvider();
+    GetIt.I.registerSingleton<NewsProvider>(provider);
+    await tester.runAsync(provider.fetch);
+
+    await tester.pumpSailPage(
+      SizedBox(
+        width: 1400,
+        child: ViewModelBuilder<CoinNewsLargeViewModel>.reactive(
+          viewModelBuilder: () => CoinNewsLargeViewModel(),
+          builder: (context, model, child) => const CoinNewsLargeView(),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('the Hacker Coin News card shows no empty feed text when the first news read fails', (tester) async {
+    rpc.misc.topics = [Topic(topic: 'b1b1b1b1', name: 'Empty topic', confirmed: true)];
+    await pumpHackerCard(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Could not read the news.'), findsNWidgets(2));
+    expect(find.text('Nothing here yet'), findsNothing);
+    expect(find.text('Broadcast a story to start the feed.'), findsNothing);
+  });
+
+  testWidgets('the Hacker Coin News card shows no empty feed text when only the first topic read fails', (
+    tester,
+  ) async {
+    rpc.misc
+      ..fail = false
+      ..failTopics = true;
+    await pumpHackerCard(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Could not read the topics.'), findsNWidgets(2));
+    expect(find.text('Nothing here yet'), findsNothing);
+  });
+
+  testWidgets('the Hacker Coin News card shows the empty feed text after a good read', (tester) async {
+    rpc.misc
+      ..fail = false
+      ..topics = [Topic(topic: 'b1b1b1b1', name: 'Empty topic', confirmed: true)];
+    await pumpHackerCard(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Nothing here yet'), findsNWidgets(2));
   });
 }

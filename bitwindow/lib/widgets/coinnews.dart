@@ -340,8 +340,12 @@ class _LargeColumn extends StatelessWidget {
     if (viewModel.noTopics) {
       return NoNewsTopics(withAction: withTopicAction);
     }
+    final emptyText = viewModel.emptyTextFor(topic);
+    if (entries.isEmpty && emptyText.isEmpty) {
+      return const SizedBox.shrink();
+    }
     if (entries.isEmpty && outdatedCount > 0) {
-      return Center(child: SailText.secondary12(viewModel.emptyTextFor(topic), textAlign: TextAlign.center));
+      return Center(child: SailText.secondary12(emptyText, textAlign: TextAlign.center));
     }
     if (entries.isEmpty) {
       return Center(
