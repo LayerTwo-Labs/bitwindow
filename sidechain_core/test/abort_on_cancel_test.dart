@@ -38,4 +38,37 @@ void main() {
 
     expect(got, [1, 'boom', 2]);
   });
+
+  test('a cancel before the response leaves no error', () async {
+    final uncaught = <Object>[];
+    await runZonedGuarded(() async {
+      Stream<int> call(connectrpc.AbortSignal signal) async* {
+        final response = Completer<Stream<int>>();
+        signal.future.then((err) => response.completeError(err)).ignore();
+        yield* await response.future;
+      }
+
+      final sub = abortOnCancel<int>(call).listen((_) {});
+      await Future<void>.delayed(Duration.zero);
+      unawaited(sub.cancel());
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }, (error, _) => uncaught.add(error));
+
+    expect(uncaught, isEmpty);
+  });
+
+  test('a cancel keeps an error that is not the abort', () async {
+    Stream<int> call(connectrpc.AbortSignal signal) async* {
+      final response = Completer<Stream<int>>();
+      signal.future
+          .then((_) => response.completeError(connectrpc.ConnectException(connectrpc.Code.internal, 'boom')))
+          .ignore();
+      yield* await response.future;
+    }
+
+    final sub = abortOnCancel<int>(call).listen((_) {});
+    await Future<void>.delayed(Duration.zero);
+
+    await expectLater(sub.cancel(), throwsA(isA<connectrpc.ConnectException>()));
+  });
 }

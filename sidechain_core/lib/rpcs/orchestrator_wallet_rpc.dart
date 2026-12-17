@@ -40,7 +40,10 @@ Stream<T> abortOnCancel<T>(Stream<T> Function(connectrpc.AbortSignal signal) ope
     onResume: () => sub?.resume(),
     onCancel: () {
       signal.cancel();
-      return sub?.cancel();
+      return sub?.cancel().catchError(
+        (_) {},
+        test: (e) => e is connectrpc.ConnectException && e.code == connectrpc.Code.canceled,
+      );
     },
   );
   return controller.stream;
