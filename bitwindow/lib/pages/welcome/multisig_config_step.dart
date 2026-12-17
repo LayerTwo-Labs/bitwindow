@@ -299,7 +299,6 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
   final TextEditingController _path = TextEditingController();
   final FocusNode _pathFocus = FocusNode();
   List<wmpb.DerivationPathOption> _pathOptions = [];
-  String _standardPath = '';
   String? _pathError;
   String? _descriptorError;
   String? _addressTypeNote;
@@ -357,7 +356,6 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
     }
     setState(() {
       _pathOptions = paths.options;
-      _standardPath = paths.defaultPath;
       final k = _keystores[index];
       if (k.derivationPath.isEmpty) {
         k.derivationPath = paths.defaultPath;
@@ -610,7 +608,7 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
                   provider: _effectiveProvider,
                   mnemonic: k.mnemonic,
                   passphrase: k.passphrase,
-                  derivationPath: _derivationPathToSubmit(k),
+                  derivationPath: k.derivationPath.isEmpty ? null : k.derivationPath,
                 )
               : SingleSigResult(
                   scriptType: _singleHotScriptType(),
@@ -890,14 +888,6 @@ class _MultisigConfigStepState extends State<MultisigConfigStep> with AutomaticK
     final sigs = _threshold == 1 ? '1 signature' : '$_threshold signatures';
     final keys = _total == 1 ? '1 key' : '$_total keys';
     return 'Require $sigs to move funds, out of $keys total';
-  }
-
-  // A stored path pins the coin type to the network the wallet was made on, so
-  // a later switch would leave the descriptor on the old coin. Both providers
-  // carry the address kind in its own field, so only a path the user typed
-  // himself travels with the wallet.
-  String? _derivationPathToSubmit(CosignerKeystore k) {
-    return k.derivationPath == _standardPath ? null : k.derivationPath;
   }
 
   Widget _labelIndent(Widget child) => Padding(
