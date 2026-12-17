@@ -541,7 +541,7 @@ func (s *Store) GetNextAccountIndex(ctx context.Context, additionalUsed []int) (
 	maxIndex := 7999
 
 	paths, err := database.Select[string](ctx, s.db, `
-		SELECT derivation_path FROM multisig_keys WHERE is_wallet = 1
+		SELECT derivation_path FROM multisig_keys
 		UNION ALL
 		SELECT derivation_path FROM multisig_solo_keys`)
 	if err != nil {

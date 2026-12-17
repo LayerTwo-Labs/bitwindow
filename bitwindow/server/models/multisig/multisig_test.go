@@ -452,6 +452,22 @@ func TestGetNextAccountIndexAdvancesAcrossSessions(t *testing.T) {
 	assert.Equal(t, 8001, second)
 }
 
+func TestGetNextAccountIndexCountsKeysOfOtherWallets(t *testing.T) {
+	ctx := t.Context()
+	store := multisig.NewStore(database.Test(t))
+
+	// Another wallet saved the group last, so is_wallet is false for these keys.
+	g := sampleGroup()
+	require.NoError(t, store.SaveGroupAtomic(ctx, multisig.SaveGroupAtomicParams{Group: g, Keys: []multisig.Key{
+		{GroupID: g.ID, Owner: "a", Xpub: "x1", DerivationPath: "m/84'/1'/8000'"},
+		{GroupID: g.ID, Owner: "b", Xpub: "x2", DerivationPath: "m/84'/1'/8001'"},
+	}}))
+
+	next, err := store.GetNextAccountIndex(ctx, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 8002, next)
+}
+
 func TestSaveGroupAtomic_UnknownPSBTXpub(t *testing.T) {
 	ctx := t.Context()
 	store := multisig.NewStore(database.Test(t))
