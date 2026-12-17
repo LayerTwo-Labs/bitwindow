@@ -105,6 +105,8 @@ type Config struct {
 	// WebPlaintext allows the web UI in plain HTTP on a listener that is not
 	// loopback.
 	WebPlaintext bool
+	// BitwindowdURL is the bitwindowd origin that the web UI calls.
+	BitwindowdURL string
 	// AllowedHosts are more Host names the listener answers, such as a
 	// Tailscale MagicDNS name or a proxy name.
 	AllowedHosts []string
@@ -136,7 +138,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 
 	var web *webui.Handler
 	if cfg.WebDir != "" {
-		web, err = webui.New(cfg.WebDir)
+		web, err = webui.New(cfg.WebDir, cfg.BitwindowdURL)
 		if err != nil {
 			return err
 		}

@@ -13,7 +13,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const inline = `self.__next_f.push([1,"a"])`
+const (
+	inline     = `self.__next_f.push([1,"a"])`
+	bitwindowd = "http://localhost:30301"
+)
 
 func writeFile(t *testing.T, path, body string) {
 	t.Helper()
@@ -49,7 +52,7 @@ func serve(t *testing.T, h http.Handler, method, target string) *httptest.Respon
 
 func newHandler(t *testing.T) *Handler {
 	t.Helper()
-	h, err := New(testDir(t))
+	h, err := New(testDir(t), bitwindowd)
 	require.NoError(t, err)
 	return h
 }
@@ -81,7 +84,7 @@ func TestServesThe404PageForAnUnknownPath(t *testing.T) {
 
 func TestServesARebuiltDir(t *testing.T) {
 	dir := testDir(t)
-	h, err := New(dir)
+	h, err := New(dir, bitwindowd)
 	require.NoError(t, err)
 	require.NoError(t, os.RemoveAll(dir))
 	writeFile(t, filepath.Join(dir, "index.html"), "new index")
@@ -121,8 +124,7 @@ func TestPageHeaders(t *testing.T) {
 	require.Contains(t, csp, "script-src 'self' "+hash+";")
 	require.NotContains(t, csp, "unsafe-inline")
 	require.NotContains(t, csp, "unsafe-eval")
-	require.NotContains(t, csp, "http")
-	for _, part := range []string{"default-src 'none'", "connect-src 'self'", "frame-ancestors 'none'", "style-src 'self'", "font-src 'self'"} {
+	for _, part := range []string{"default-src 'none'", "connect-src 'self' " + bitwindowd + ";", "frame-ancestors 'none'", "style-src 'self'", "font-src 'self'"} {
 		require.Contains(t, csp, part)
 	}
 	require.Equal(t, "nosniff", h.Get("X-Content-Type-Options"))
@@ -140,7 +142,7 @@ func TestAssetHeaders(t *testing.T) {
 	require.Equal(t, "text/javascript; charset=utf-8", rec.Header().Get("Content-Type"))
 	require.Equal(t, "public, max-age=31536000, immutable", rec.Header().Get("Cache-Control"))
 	require.Equal(t, "nosniff", rec.Header().Get("X-Content-Type-Options"))
-	require.Equal(t, ContentSecurityPolicy(nil), rec.Header().Get("Content-Security-Policy"))
+	require.Equal(t, ContentSecurityPolicy(nil, bitwindowd), rec.Header().Get("Content-Security-Policy"))
 
 	rec = serve(t, h, http.MethodGet, "/fonts/f.woff2")
 	require.Equal(t, "font/woff2", rec.Header().Get("Content-Type"))
@@ -155,11 +157,31 @@ func TestInlineScriptHashesSkipAnExternalScript(t *testing.T) {
 
 func TestNewRefusesADirWithoutTheIndex(t *testing.T) {
 	dir := t.TempDir()
-	_, err := New(dir)
+	_, err := New(dir, bitwindowd)
 	require.ErrorContains(t, err, "index.html")
 	writeFile(t, filepath.Join(dir, "index.html"), "x")
-	_, err = New(dir)
+	_, err = New(dir, bitwindowd)
 	require.ErrorContains(t, err, "404.html")
-	_, err = New(filepath.Join(dir, "missing"))
+	_, err = New(filepath.Join(dir, "missing"), bitwindowd)
 	require.Error(t, err)
+}
+
+func TestServesThePageConfig(t *testing.T) {
+	rec := serve(t, newHandler(t), http.MethodGet, ConfigPath)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.JSONEq(t, `{"bitwindowdUrl":"http://localhost:30301"}`, rec.Body.String())
+	require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+	require.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
+	require.Equal(t, ContentSecurityPolicy(nil, bitwindowd), rec.Header().Get("Content-Security-Policy"))
+}
+
+func TestNewTakesOnlyAnOrigin(t *testing.T) {
+	dir := testDir(t)
+	h, err := New(dir, "https://box.example.ts.net:8443/")
+	require.NoError(t, err)
+	require.JSONEq(t, `{"bitwindowdUrl":"https://box.example.ts.net:8443"}`, serve(t, h, http.MethodGet, ConfigPath).Body.String())
+	for _, bad := range []string{"", "localhost:30301", "ftp://localhost:30301", "http://", "http://localhost:30301/api", "http://u:p@localhost:30301", "http://localhost:30301?a=b"} {
+		_, err := New(dir, bad)
+		require.Error(t, err, bad)
+	}
 }

@@ -5,11 +5,13 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"regexp"
@@ -21,6 +23,8 @@ const (
 	indexFile    = "index.html"
 	notFoundFile = "404.html"
 	assetPrefix  = "/_next/static/"
+	// ConfigPath is the path of the page config: the bitwindowd URL.
+	ConfigPath = "/webui-config.json"
 )
 
 var contentTypes = map[string]string{
@@ -38,15 +42,28 @@ var contentTypes = map[string]string{
 	".ttf":         "font/ttf",
 }
 
-// Handler serves the files in dir. It reads no file outside dir and serves
-// only GET and HEAD.
+// Handler serves the files in dir and the page config. It reads no file
+// outside dir and serves only GET and HEAD.
 type Handler struct {
-	dir string
+	dir        string
+	bitwindowd string
+	config     []byte
 }
 
-// New returns a handler for dir. It returns an error when dir holds no
-// index.html or 404.html.
-func New(dir string) (*Handler, error) {
+// New returns a handler for dir that sends the page to the bitwindowd at
+// bitwindowdURL. It returns an error when dir holds no index.html or 404.html,
+// or when bitwindowdURL is not an http or https origin.
+func New(dir, bitwindowdURL string) (*Handler, error) {
+	origin, err := webOrigin(bitwindowdURL)
+	if err != nil {
+		return nil, fmt.Errorf("bitwindowd URL: %w", err)
+	}
+	config, err := json.Marshal(struct {
+		BitwindowdURL string `json:"bitwindowdUrl"`
+	}{origin})
+	if err != nil {
+		return nil, fmt.Errorf("encode the page config: %w", err)
+	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, fmt.Errorf("open web dir: %w", err)
@@ -61,14 +78,35 @@ func New(dir string) (*Handler, error) {
 			return nil, fmt.Errorf("web dir %s: %s is not a file", dir, name)
 		}
 	}
-	return &Handler{dir: dir}, nil
+	return &Handler{dir: dir, bitwindowd: origin, config: config}, nil
+}
+
+func webOrigin(raw string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", err
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return "", fmt.Errorf("%q is not an http or https URL", raw)
+	}
+	if u.Host == "" || u.User != nil || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
+		return "", fmt.Errorf("%q is not an origin such as http://localhost:30301", raw)
+	}
+	return u.Scheme + "://" + u.Host, nil
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
-		setSecurityHeaders(w.Header(), nil)
+		h.setSecurityHeaders(w.Header(), nil)
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if r.URL.Path == ConfigPath {
+		h.setSecurityHeaders(w.Header(), nil)
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", contentTypes[".json"])
+		http.ServeContent(w, r, ConfigPath, time.Time{}, bytes.NewReader(h.config))
 		return
 	}
 	status := http.StatusOK
@@ -79,17 +117,17 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		body, modTime, err = h.read(notFoundFile)
 	}
 	if err != nil {
-		setSecurityHeaders(w.Header(), nil)
+		h.setSecurityHeaders(w.Header(), nil)
 		http.Error(w, "read web file", http.StatusInternalServerError)
 		return
 	}
 	ext := path.Ext(name)
 	header := w.Header()
 	if ext == ".html" {
-		setSecurityHeaders(header, inlineScriptHashes(body))
+		h.setSecurityHeaders(header, inlineScriptHashes(body))
 		header.Set("Cache-Control", "no-store")
 	} else {
-		setSecurityHeaders(header, nil)
+		h.setSecurityHeaders(header, nil)
 		if strings.HasPrefix("/"+name, assetPrefix) {
 			header.Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
@@ -187,8 +225,8 @@ func inlineScriptHashes(page []byte) []string {
 }
 
 // ContentSecurityPolicy returns the policy of a page with the given inline
-// script hashes.
-func ContentSecurityPolicy(scriptHashes []string) string {
+// script hashes, which may also call the bitwindowd origin.
+func ContentSecurityPolicy(scriptHashes []string, bitwindowd string) string {
 	script := "script-src 'self'"
 	if len(scriptHashes) > 0 {
 		script += " " + strings.Join(scriptHashes, " ")
@@ -199,7 +237,7 @@ func ContentSecurityPolicy(scriptHashes []string) string {
 		"style-src 'self'",
 		"img-src 'self' data:",
 		"font-src 'self'",
-		"connect-src 'self'",
+		"connect-src 'self' " + bitwindowd,
 		"manifest-src 'self'",
 		"base-uri 'none'",
 		"form-action 'self'",
@@ -207,11 +245,11 @@ func ContentSecurityPolicy(scriptHashes []string) string {
 	}, "; ")
 }
 
-func setSecurityHeaders(h http.Header, scriptHashes []string) {
-	h.Set("Content-Security-Policy", ContentSecurityPolicy(scriptHashes))
-	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("X-Frame-Options", "DENY")
-	h.Set("Cross-Origin-Opener-Policy", "same-origin")
-	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+func (h *Handler) setSecurityHeaders(header http.Header, scriptHashes []string) {
+	header.Set("Content-Security-Policy", ContentSecurityPolicy(scriptHashes, h.bitwindowd))
+	header.Set("X-Content-Type-Options", "nosniff")
+	header.Set("Referrer-Policy", "no-referrer")
+	header.Set("X-Frame-Options", "DENY")
+	header.Set("Cross-Origin-Opener-Policy", "same-origin")
+	header.Set("Cross-Origin-Resource-Policy", "same-origin")
 }

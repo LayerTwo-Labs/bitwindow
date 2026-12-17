@@ -18,6 +18,7 @@ func webConfig(t *testing.T) Config {
 	t.Helper()
 	cfg := testConfig(t)
 	cfg.WebDir = t.TempDir()
+	cfg.BitwindowdURL = "http://localhost:30301"
 	require.NoError(t, os.WriteFile(filepath.Join(cfg.WebDir, "index.html"), []byte("web index"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(cfg.WebDir, "404.html"), []byte("web 404"), 0o644))
 	return cfg
@@ -54,6 +55,11 @@ func TestRunServesTheWebUIBesideTheRPCs(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	require.Equal(t, "web index", body)
 	require.Contains(t, resp.Header.Get("Content-Security-Policy"), "script-src 'self'")
+	require.Contains(t, resp.Header.Get("Content-Security-Policy"), "connect-src 'self' http://localhost:30301;")
+
+	resp, body = do(t, http.MethodGet, base+"/webui-config.json", nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.JSONEq(t, `{"bitwindowdUrl":"http://localhost:30301"}`, body)
 
 	resp, body = do(t, http.MethodGet, base+"/nope", nil)
 	require.Equal(t, http.StatusNotFound, resp.StatusCode)
@@ -122,5 +128,6 @@ func TestRunSendsNoCORSHeaders(t *testing.T) {
 func TestRunRefusesAWebDirWithoutTheIndex(t *testing.T) {
 	cfg := testConfig(t)
 	cfg.WebDir = t.TempDir()
+	cfg.BitwindowdURL = "http://localhost:30301"
 	require.ErrorContains(t, Run(t.Context(), cfg), "index.html")
 }
