@@ -2,16 +2,15 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useState } from 'react';
-import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useMemo, useState } from 'react';
 import { CaretDownIcon, CheckIcon, CloseIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
-import { useWalletPassword } from '@/components/wallet-password';
 import {
   AmountBlock,
   Button,
   Card,
+  cx,
   DetailGroup,
   DetailLine,
   DotsMenu,
@@ -19,12 +18,14 @@ import {
   MaxButton,
   Menu,
   TextInput,
-  cx,
 } from '@/components/ui';
+import { useWalletPassword } from '@/components/wallet-password';
+import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { coinInputText, formatCoin, formatSubunits, parseCoin, shortId } from '@/lib/format';
-import { keys, useBalance, useNetwork } from '@/lib/queries';
+import { keys, useBalance, useNetwork, useUtxos } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { bip47NotificationDustSats, notificationKeepBack, sendTotals } from '@/lib/send';
+import { payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
 
 export function SendReceiveTabs() {
   const path = usePathname();
@@ -91,6 +92,19 @@ export function SendPage() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const fee = useFeeRate(target);
+  const router = useRouter();
+  const params = useSearchParams();
+  const utxos = useUtxos();
+  const [coins, setCoins] = useState(() => params.get('coins') ?? '');
+  const picked = useMemo(() => pickCoins(coins, utxos.data ?? []), [coins, utxos.data]);
+  const requiredInputs = picked.inputs;
+  const coinsPending = coins !== '' && utxos.isPending;
+  let coinsError: string | null = null;
+  if (coins !== '' && utxos.error) {
+    coinsError = `Could not read the UTXOs: ${errorText(utxos.error)}`;
+  } else if (coins !== '' && !coinsPending && !picked.complete) {
+    coinsError = 'A selected UTXO is not in the wallet.';
+  }
 
   const parsed = recipients.map((r) => ({ ...r, sats: parseCoin(r.amount), address: r.address.trim() }));
   const filled = parsed.filter((r) => r.address || r.amount);
@@ -120,15 +134,24 @@ export function SendPage() {
   const subtractFeeFromAmount = !feeOnTop && !maxAddress;
 
   const preview = useQuery({
-    queryKey: [...keys.l1, 'previewSend', filled.map((r) => [r.address, `${r.sats}`]), fee.rate, subtractFeeFromAmount, maxAddress],
+    queryKey: [
+      ...keys.l1,
+      'previewSend',
+      filled.map((r) => [r.address, `${r.sats}`]),
+      fee.rate,
+      subtractFeeFromAmount,
+      maxAddress,
+      requiredInputs.map(utxoKey),
+    ],
     queryFn: () =>
       wallet.previewSend({
         destinations,
         feeRateSatPerVbyte: fee.rate,
         subtractFeeFromAmount,
         subtractFeeFromAddress: maxAddress,
+        requiredInputs,
       }),
-    enabled: valid && !fee.isPending,
+    enabled: valid && !fee.isPending && !coinsPending && coinsError === null,
     retry: false,
   });
 
@@ -148,7 +171,8 @@ export function SendPage() {
     setRecipients((rows) => rows.map((r) => (r.id === id ? { ...r, ...change } : r)));
 
   const setMax = async (id: number) => {
-    if (spendable === null) {
+    const available = coins !== '' ? requiredInputs.reduce((sum, u) => sum + u.amountSats, 0n) : spendable;
+    if (available === null || coinsPending || coinsError !== null) {
       return;
     }
     const row = parsed.find((r) => r.id === id);
@@ -164,6 +188,7 @@ export function SendPage() {
             [row.address]: bip47NotificationDustSats,
           },
           feeRateSatPerVbyte: fee.rate,
+          requiredInputs,
         });
         keepBack = notificationKeepBack(probe);
       } catch (err) {
@@ -171,7 +196,7 @@ export function SendPage() {
         return;
       }
     }
-    const max = spendable - othersSats - keepBack;
+    const max = available - othersSats - keepBack;
     if (keepBack > 0n && max < bip47NotificationDustSats) {
       setSendError('The wallet has no coins left for the payment after the BIP47 notification.');
       return;
@@ -191,6 +216,10 @@ export function SendPage() {
     setRecipients([newRecipient()]);
     setMaxId(null);
     setSendError(null);
+    if (coins) {
+      setCoins('');
+      router.replace('/send');
+    }
   };
 
   const send = async () => {
@@ -204,6 +233,7 @@ export function SendPage() {
         feeRateSatPerVbyte: fee.rate,
         subtractFeeFromAmount,
         subtractFeeFromAddress: maxAddress,
+        requiredInputs,
       }, passwordOptions);
       setSent(res.txid);
       clear();
@@ -293,7 +323,7 @@ export function SendPage() {
           <DetailGroup>
             <DetailLine label="Recipients" value={`${filled.length}`} />
             <DetailLine label="Amount" value={formatCoin(amountSats)} />
-            <DetailLine label="Pay from" value="Any UTXO" />
+            <DetailLine label="Pay from" value={coins !== '' && requiredInputs.length === 0 ? '-' : payFromLabel(requiredInputs, ticker.symbol)} />
             <DetailLine
               label="Fee"
               value={
@@ -316,9 +346,10 @@ export function SendPage() {
             <DetailLine label="Balance after" value={balanceAfter !== null ? formatCoin(balanceAfter) : '-'} />
           </DetailGroup>
           {fee.error && <InlineError>{errorText(fee.error)}</InlineError>}
+          {coinsError && <InlineError>{coinsError}</InlineError>}
           {preview.error && <InlineError>{errorText(preview.error)}</InlineError>}
           {walletPassword.field}
-          <Button className="w-full" busy={busy} disabled={!valid || !preview.data} onClick={send}>
+          <Button className="w-full" busy={busy} disabled={!valid || !preview.data || coinsError !== null} onClick={send}>
             Create Transaction
           </Button>
           <InlineError>{sendError}</InlineError>
