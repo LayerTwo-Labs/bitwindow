@@ -285,7 +285,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	// Set up gRPC/ConnectRPC server
 	handler := api.NewHandler(orch)
 	mux := http.NewServeMux()
-	rpcServer := connect.NewServer(guard.ServerInterceptor())
+	rpcServer := connect.NewServer(guard.ServerInterceptor(), webSetupMark(walletSvc, sessions))
 	// Behind a proxy every peer is loopback, so these local probes go only on
 	// a loopback listener that answers no other Host name.
 	localProbes := isLoopbackAddr(listenAddr) && len(cfg.AllowedHosts) == 0

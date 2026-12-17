@@ -32,6 +32,7 @@ type session struct {
 	lastUsed time.Time
 	strikes  int
 	checking int
+	setup    bool
 	ctx      context.Context
 	cancel   context.CancelFunc
 	timer    *time.Timer
@@ -161,6 +162,27 @@ func (s *Sessions) PasswordCheckDone(id string, correct bool, limit int) {
 	if sess.strikes >= limit {
 		s.endLocked(key, sess)
 	}
+}
+
+// MarkSetup notes that the session created the first wallet.
+func (s *Sessions) MarkSetup(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, sess := s.findLocked(id); sess != nil {
+		sess.setup = true
+	}
+}
+
+// TakeSetup reports whether the session holds a setup mark, and removes it.
+func (s *Sessions) TakeSetup(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, sess := s.findLocked(id)
+	if sess == nil || !sess.setup {
+		return false
+	}
+	sess.setup = false
+	return true
 }
 
 func (s *Sessions) expire(key [sha256.Size]byte) {

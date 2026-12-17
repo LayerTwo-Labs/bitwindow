@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"iter"
 	"net/http"
@@ -67,6 +68,14 @@ func TestEveryProcedureHasAClass(t *testing.T) {
 type fakeWallet struct {
 	encrypted bool
 	password  string
+	noWallet  bool
+}
+
+func (f fakeWallet) State() wallet.State {
+	if f.noWallet {
+		return wallet.StateNoWallet
+	}
+	return wallet.StateUnlocked
 }
 
 func (f fakeWallet) IsEncrypted() bool { return f.encrypted }
@@ -154,6 +163,100 @@ func TestWebGateEndsTheSessionAfterFiveWrongPasswords(t *testing.T) {
 	}
 }
 
+func TestWebGateSetup(t *testing.T) {
+	const (
+		generate = "/walletmanager.v1.WalletManagerService/GenerateWallet"
+		electrum = "/walletmanager.v1.WalletManagerService/CreateElectrumWallet"
+		encrypt  = "/walletmanager.v1.WalletManagerService/EncryptWallet"
+		send     = "/walletmanager.v1.WalletManagerService/SendTransaction"
+	)
+	none := http.Header{}.Get
+	code := func(err *connect.Error) connect.Code {
+		if err == nil {
+			return 0
+		}
+		return err.Code()
+	}
+	sessions := localauth.NewSessions(nil)
+	session := func() context.Context {
+		token, err := sessions.Login()
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, _ := sessions.Use(token)
+		return localauth.WithSession(context.Background(), id)
+	}
+	empty := webGate(fakeWallet{noWallet: true}, sessions)
+	plain := webGate(fakeWallet{}, sessions)
+	encrypted := webGate(fakeWallet{encrypted: true, password: "pass"}, sessions)
+	// create runs a create call through the gate and the setup mark, as drivechaind does.
+	create := func(ctx context.Context, w fakeWallet, procedure string, header func(string) string, result error) error {
+		if err := webGate(w, sessions)(ctx, procedure, header); err != nil {
+			return err
+		}
+		handler := func(context.Context, connectv2.Spec, connectv2.ServerStream) error { return result }
+		return webSetupMark(w, sessions)(handler)(ctx, connectv2.Spec{Procedure: procedure}, nil)
+	}
+
+	t.Run("no wallet lets a session create one and set its password one time", func(t *testing.T) {
+		ctx := session()
+		for _, p := range []string{generate, electrum} {
+			if err := create(ctx, fakeWallet{noWallet: true}, p, none, nil); err != nil {
+				t.Fatalf("%s with no wallet: %v", p, err)
+			}
+		}
+		if err := empty(ctx, send, none); code(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("send with no wallet: %v", err)
+		}
+		if err := plain(ctx, encrypt, none); err != nil {
+			t.Fatalf("first encrypt: %v", err)
+		}
+		if err := plain(ctx, encrypt, none); code(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("second encrypt: %v", err)
+		}
+	})
+
+	t.Run("a failed create gives no encrypt", func(t *testing.T) {
+		ctx := session()
+		if err := create(ctx, fakeWallet{noWallet: true}, generate, none, errors.New("bad path")); err == nil {
+			t.Fatal("create passed")
+		}
+		if err := plain(ctx, encrypt, none); code(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("encrypt: %v", err)
+		}
+	})
+
+	t.Run("a session that created no wallet cannot encrypt", func(t *testing.T) {
+		if err := plain(session(), encrypt, none); code(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("encrypt: %v", err)
+		}
+	})
+
+	t.Run("a wallet with no password stops a second create", func(t *testing.T) {
+		if err := plain(session(), generate, none); code(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("create: %v", err)
+		}
+	})
+
+	t.Run("an encrypted wallet needs the password to create or encrypt", func(t *testing.T) {
+		ctx := session()
+		pass := http.Header{localauth.WalletPasswordHeader: {base64.StdEncoding.EncodeToString([]byte("pass"))}}.Get
+		if err := encrypted(ctx, generate, none); code(err) != connect.CodePermissionDenied {
+			t.Fatalf("create without password: %v", err)
+		}
+		if err := create(ctx, fakeWallet{encrypted: true, password: "pass"}, generate, pass, nil); err != nil {
+			t.Fatalf("create with password: %v", err)
+		}
+		if err := encrypted(ctx, encrypt, none); code(err) != connect.CodePermissionDenied {
+			t.Fatalf("encrypt without password: %v", err)
+		}
+		// The owner removes the password: a create with a wallet gave no mark.
+		if err := plain(ctx, encrypt, none); code(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("encrypt after the password is gone: %v", err)
+		}
+	})
+}
+
 func TestCheckWebClassesRefusesAnUnclassifiedProcedure(t *testing.T) {
 	specs := func(procedure string) iter.Seq[connectv2.Spec] {
 		return func(yield func(connectv2.Spec) bool) { yield(connectv2.Spec{Procedure: procedure}) }
@@ -168,9 +271,11 @@ func TestCheckWebClassesRefusesAnUnclassifiedProcedure(t *testing.T) {
 
 var secretField = regexp.MustCompile(`(?i)(mnemonic|seed|xprv|xpriv|private|secret|wif|password|master_key|chain_code|entropy|config_content|cookie|^args$|^argv$|^env$|cmdline|command_line)`)
 
-// openWithSecretFields lists open calls whose handler leaves the secret fields empty.
+// openWithSecretFields lists open calls whose handler leaves the stored secret
+// fields empty. A preview returns only a seed it makes from the request.
 var openWithSecretFields = map[string]bool{
-	"/walletmanager.v1.WalletManagerService/ListWallets": true,
+	"/walletmanager.v1.WalletManagerService/ListWallets":              true,
+	"/walletmanager.v1.WalletManagerService/PreviewWalletFromEntropy": true,
 }
 
 func secretPath(md protoreflect.MessageDescriptor, seen map[protoreflect.FullName]bool) string {
@@ -279,6 +384,8 @@ type slowWallet struct {
 	checks  atomic.Int32
 	release chan struct{}
 }
+
+func (w *slowWallet) State() wallet.State { return wallet.StateUnlocked }
 
 func (w *slowWallet) IsEncrypted() bool { return true }
 

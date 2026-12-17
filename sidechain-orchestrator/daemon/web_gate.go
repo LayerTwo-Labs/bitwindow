@@ -18,9 +18,12 @@ import (
 const webPasswordStrikes = 5
 
 type walletPassword interface {
+	State() wallet.State
 	IsEncrypted() bool
 	CheckPassword(password string) error
 }
+
+const encryptWalletProcedure = "/walletmanager.v1.WalletManagerService/EncryptWallet"
 
 func webGate(w walletPassword, sessions *localauth.Sessions) func(context.Context, string, func(string) string) *connect.Error {
 	return func(ctx context.Context, procedure string, header func(string) string) *connect.Error {
@@ -29,6 +32,15 @@ func webGate(w walletPassword, sessions *localauth.Sessions) func(context.Contex
 		}
 		if !webSensitiveProcedures[procedure] {
 			return connect.NewError(connect.CodePermissionDenied, errors.New("web sessions cannot make this call"))
+		}
+		id, _ := localauth.SessionFromContext(ctx)
+		// With no wallet there is nothing to spend or replace. The session that
+		// creates the first wallet may then set its password one time.
+		if webSetupProcedures[procedure] && w.State() == wallet.StateNoWallet {
+			return nil
+		}
+		if procedure == encryptWalletProcedure && !w.IsEncrypted() && sessions.TakeSetup(id) {
+			return nil
 		}
 		noPassword := connect.NewError(connect.CodeFailedPrecondition, errors.New("set a wallet password in BitWindow to do this from the web UI"))
 		if !w.IsEncrypted() {
@@ -43,7 +55,6 @@ func webGate(w walletPassword, sessions *localauth.Sessions) func(context.Contex
 			return connect.NewError(connect.CodeInvalidArgument, errors.New("the wallet password header is not base64"))
 		}
 		password := string(raw)
-		id, _ := localauth.SessionFromContext(ctx)
 		if !sessions.ReservePasswordCheck(id, webPasswordStrikes) {
 			return connect.NewError(connect.CodePermissionDenied, errors.New("too many wrong wallet passwords"))
 		}
@@ -61,6 +72,21 @@ func webGate(w walletPassword, sessions *localauth.Sessions) func(context.Contex
 			return connect.NewError(connect.CodePermissionDenied, errors.New("wrong wallet password"))
 		default:
 			return connect.NewError(connect.CodeInternal, fmt.Errorf("check the wallet password: %w", err))
+		}
+	}
+}
+
+// webSetupMark marks a web session after it creates the first wallet.
+func webSetupMark(w walletPassword, sessions *localauth.Sessions) connectv2.ServerInterceptor {
+	return func(next connectv2.ServerFunc) connectv2.ServerFunc {
+		return func(ctx context.Context, spec connectv2.Spec, stream connectv2.ServerStream) error {
+			id, web := localauth.SessionFromContext(ctx)
+			first := web && webSetupProcedures[spec.Procedure] && w.State() == wallet.StateNoWallet
+			err := next(ctx, spec, stream)
+			if err == nil && first {
+				sessions.MarkSetup(id)
+			}
+			return err
 		}
 	}
 }

@@ -190,3 +190,27 @@ func TestGuardChecksSessionCalls(t *testing.T) {
 		t.Fatalf("no gate: %v", cerr)
 	}
 }
+
+func TestSetupMarkIsTakenOneTime(t *testing.T) {
+	s := NewSessions(nil)
+	token, err := s.Login()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := s.Use(token)
+	if s.TakeSetup(id) {
+		t.Fatal("a new session holds a setup mark")
+	}
+	s.MarkSetup(id)
+	if !s.TakeSetup(id) {
+		t.Fatal("the mark is gone before the first take")
+	}
+	if s.TakeSetup(id) {
+		t.Fatal("the mark is there after the take")
+	}
+	s.MarkSetup(id)
+	s.End(id)
+	if s.TakeSetup(id) {
+		t.Fatal("an ended session holds a mark")
+	}
+}
