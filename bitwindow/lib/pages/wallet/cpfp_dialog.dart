@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bitwindow/pages/wallet/bump_fee_choices.dart';
 import 'package:bitwindow/providers/transactions_provider.dart';
 import 'package:bitwindow/utils/fee_estimation.dart';
 import 'package:bitwindow/widgets/send_panel_parts.dart';
@@ -319,9 +320,7 @@ class _CpfpDialogState extends State<CpfpDialog> {
           ],
         )
       else if (_rateError == null)
-        SailInlineError(_reason(preview.reason)),
+        SailInlineError(reasonSentence(preview.reason)),
     ];
   }
-
-  String _reason(String reason) => '${reason[0].toUpperCase()}${reason.substring(1)}.';
 }
