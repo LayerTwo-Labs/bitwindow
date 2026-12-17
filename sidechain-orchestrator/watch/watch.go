@@ -19,6 +19,9 @@ func Changes[T any](
 	send func(T) error,
 	heartbeat func() error,
 ) error {
+	// The heartbeat must end before the handler returns.
+	var beats sync.WaitGroup
+	defer beats.Wait()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -29,7 +32,7 @@ func Changes[T any](
 		return f()
 	}
 	beatErr := make(chan error, 1)
-	go func() {
+	beats.Go(func() {
 		ticker := time.NewTicker(heartbeatEvery)
 		defer ticker.Stop()
 		for {
@@ -43,7 +46,7 @@ func Changes[T any](
 				}
 			}
 		}
-	}()
+	})
 
 	last, err := read()
 	if err != nil {
