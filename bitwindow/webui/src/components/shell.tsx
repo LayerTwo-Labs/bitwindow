@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { SidechainType, type BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
-import { BitcoinIcon, ECashIcon, GearIcon, LightningIcon, SignalIcon, TelegramIcon, WalletIcon } from '@/components/icons';
+import { BitcoinIcon, ECashIcon, GearIcon, HouseIcon, LightningIcon, SignalIcon, TelegramIcon, WalletIcon } from '@/components/icons';
 import { NoWalletCard, generateWalletPath, pasteSeedPath } from '@/components/no-wallet';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
 import {
@@ -34,9 +34,12 @@ import { hasSession, subscribeSession } from '@/lib/token';
 const telegramUrl = 'https://t.me/DcInsiders';
 const watchedBinaries = ['bitcoind', 'enforcer', 'thunder'];
 
-type Chain = 'l1' | 'thunder';
+type Chain = 'overview' | 'l1' | 'thunder';
 
 function chainOf(path: string): Chain {
+  if (path.startsWith('/overview')) {
+    return 'overview';
+  }
   return path.startsWith('/thunder') ? 'thunder' : 'l1';
 }
 
@@ -155,6 +158,10 @@ function Rail({ chain, binaries }: { chain: Chain; binaries: BinaryStatusMsg[] |
   return (
     <nav aria-label="Chains" className="flex w-[60px] shrink-0 flex-col items-center gap-3 border-r border-line py-3">
       <WalletMenu />
+      <RailDivider />
+      <RailButton label="Overview" href="/overview" selected={chain === 'overview'}>
+        <HouseIcon size={18} />
+      </RailButton>
       <RailDivider />
       <RailButton label="L1" href="/" selected={chain === 'l1'} dot={l1Up}>
         {network.ticker.symbol === 'BTC' ? (
@@ -283,7 +290,9 @@ function TopNav({ chain, path }: { chain: Chain; path: string }) {
           { label: 'Send/Receive', href: '/send', active: path === '/send' || path === '/receive' },
           { label: 'UTXOs', href: '/utxos', active: path === '/utxos' },
         ]
-      : [{ label: 'Overview', href: '/thunder', active: path.startsWith('/thunder') }];
+      : chain === 'thunder'
+        ? [{ label: 'Overview', href: '/thunder', active: path.startsWith('/thunder') }]
+        : [{ label: 'Overview', href: '/overview', active: true }];
   return (
     <header className="flex h-10 shrink-0 items-center gap-[30px] border-b border-line pr-4 pl-[17px]">
       {tabs.map((tab) => (

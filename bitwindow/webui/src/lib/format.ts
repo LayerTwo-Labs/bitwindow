@@ -100,3 +100,8 @@ export function timeAgo(date: Date, now: Date): string {
   }
   return 'just now';
 }
+
+/** "31 Oct 18:42". */
+export function formatTime(date: Date): string {
+  return `${formatDay(date)} ${formatClock(date)}`;
+}

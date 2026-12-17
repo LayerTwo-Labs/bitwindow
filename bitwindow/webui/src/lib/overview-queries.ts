@@ -1,0 +1,110 @@
+'use client';
+
+import { ConnectError } from '@connectrpc/connect';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { BitwindowdService, type GetFireplaceStatsResponse, type RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
+import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
+import { MiscService } from '@/gen/misc/v1/misc_pb';
+import { useBitwindowdClient } from '@/lib/rpc';
+import { useStream } from '@/lib/stream';
+
+export const overviewKeys = {
+  news: ['l1', 'news'],
+  topics: ['l1', 'topics'],
+  comments: ['l1', 'comments'],
+  blocks: ['l1', 'blocks'],
+  drivechain: ['l1', 'drivechain'],
+};
+
+function capitalized(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function rawError(err: unknown): string {
+  return capitalized(ConnectError.from(err).rawMessage);
+}
+
+/** The stories, the subscribed topics and each topic on the chain. A new block reads them again. */
+export function useNews() {
+  const misc = useBitwindowdClient(MiscService);
+  const news = useQuery({ queryKey: overviewKeys.news, queryFn: () => misc.listCoinNews({}) });
+  const topics = useQuery({
+    queryKey: overviewKeys.topics,
+    queryFn: async () => {
+      const [subscribed, chain] = await Promise.all([misc.listTopics({}), misc.listChainTopics({})]);
+      return { topics: subscribed.topics, chainTopics: chain.topics };
+    },
+  });
+  const indexerError = news.data?.indexerError;
+  const newsError = news.error ? rawError(news.error) : indexerError ? `Could not list coin news: ${indexerError}` : null;
+  const topicReadError = topics.error ? `Could not read the topics. ${rawError(topics.error)}` : null;
+  const readError = newsError ? `Could not read the news. ${newsError}` : topicReadError;
+  const read = news.data !== undefined && topics.data !== undefined;
+  return {
+    news: news.data?.coinNews ?? [],
+    topics: topics.data?.topics ?? [],
+    chainTopics: topics.data?.chainTopics ?? [],
+    read,
+    loading: !read && readError === null,
+    noTopics: topics.data !== undefined && topics.data.topics.length === 0,
+    readError,
+    topicReadError,
+    refetch: async () => {
+      await Promise.all([news.refetch(), topics.refetch()]);
+    },
+  };
+}
+
+export function useFireplaceStats() {
+  const bitwindowd = useBitwindowdClient(BitwindowdService);
+  const [stats, setStats] = useState<GetFireplaceStatsResponse | null>(null);
+  const error = useStream(
+    (signal) => bitwindowd.watchFireplaceStats({}, { signal }),
+    (frame) => {
+      if (!frame.heartbeat && frame.stats) {
+        setStats(frame.stats);
+      }
+    },
+  );
+  return { stats: error ? null : stats, failed: error !== null };
+}
+
+/** The latest blocks and the recent transactions. A changed transaction list reads the news again. */
+export function useChainActivity() {
+  const bitwindowd = useBitwindowdClient(BitwindowdService);
+  const queryClient = useQueryClient();
+  const blocks = useQuery({
+    queryKey: overviewKeys.blocks,
+    queryFn: async () => (await bitwindowd.listBlocks({})).recentBlocks,
+  });
+  const [txs, setTxs] = useState<RecentTransaction[] | null>(null);
+  const txError = useStream(
+    (signal) => bitwindowd.watchRecentTransactions({}, { signal }),
+    (frame) => {
+      if (frame.heartbeat) {
+        return;
+      }
+      setTxs(frame.transactions);
+      void queryClient.invalidateQueries({ queryKey: overviewKeys.news });
+    },
+  );
+  const blocksError = blocks.error ? `Could not read the latest blocks: ${rawError(blocks.error)}` : null;
+  const recentError = txError ? `Could not read the latest transactions: ${txError}` : null;
+  return { blocks: blocks.data ?? [], txs: txs ?? [], error: blocksError ?? recentError };
+}
+
+const drivechainRefresh = 30_000;
+
+/** The drivechain events of the last blocks. A new block and a 30 second timer read them again. */
+export function useDrivechainActivity() {
+  const drivechain = useBitwindowdClient(DrivechainService);
+  const query = useQuery({
+    queryKey: overviewKeys.drivechain,
+    queryFn: () => drivechain.listDrivechainActivity({}),
+    refetchInterval: drivechainRefresh,
+  });
+  const bmmError = query.data?.bmmFeeError;
+  const error = query.error ? rawError(query.error) : bmmError ? `Could not read the BMM fees: ${bmmError}` : null;
+  return { events: query.data?.events ?? [], loading: query.isPending, error };
+}

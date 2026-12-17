@@ -27,6 +27,7 @@ export const keys = {
   nodeMode: ['nodeMode'],
   sidechains: ['sidechains'],
   sync: ['sync'],
+  binaries: ['binaries'],
   thunder: ['thunder'],
 };
 
@@ -97,16 +98,23 @@ export function useBalance() {
 
 export function useBinariesStream() {
   const orchestrator = useClient(OrchestratorService);
+  const queryClient = useQueryClient();
   const [binaries, setBinaries] = useState<BinaryStatusMsg[] | null>(null);
   const error = useStream(
     (signal) => orchestrator.watchBinaries({}, { signal }),
     (frame) => {
       if (!frame.heartbeat) {
         setBinaries(frame.binaries);
+        queryClient.setQueryData(keys.binaries, frame.binaries);
       }
     },
   );
   return { binaries, error };
+}
+
+/** The binaries of the last frame of the stream that the shell holds. */
+export function useBinaries() {
+  return useQuery<BinaryStatusMsg[]>({ queryKey: keys.binaries, enabled: false });
 }
 
 /** Holds the sync status and refreshes the network, L1 and Thunder reads on a new block. */

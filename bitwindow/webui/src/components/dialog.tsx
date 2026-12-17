@@ -1,22 +1,30 @@
 'use client';
 
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
-import { CloseButton } from '@/components/ui';
+import { createPortal } from 'react-dom';
+import { CloseButton, cx } from '@/components/ui';
 
-const focusable = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+const focusable =
+  'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
 /** A modal form. It keeps the focus inside, and closes on Escape and on the backdrop. */
 export function Dialog({
   title,
+  subtitle,
+  headerEnd,
   onClose,
   onSubmit,
   closable = true,
+  className,
   children,
 }: {
   title: string;
+  subtitle?: string;
+  headerEnd?: ReactNode;
   onClose: () => void;
   onSubmit: () => void;
   closable?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -34,8 +42,8 @@ export function Dialog({
   };
 
   const keyDown = (e: KeyboardEvent) => {
+    e.stopPropagation();
     if (e.key === 'Escape') {
-      e.stopPropagation();
       close();
       return;
     }
@@ -54,7 +62,7 @@ export function Dialog({
     }
   };
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/30 py-4"
       onMouseDown={(e) => e.target === e.currentTarget && close()}
@@ -64,21 +72,30 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="m-auto flex max-h-full w-[560px] max-w-[calc(100vw-32px)] flex-col gap-4 overflow-y-auto rounded-card border border-line bg-surface p-[17px]"
+        className={cx(
+          'm-auto flex max-h-full max-w-[calc(100vw-32px)] flex-col gap-4 overflow-y-auto rounded-card border border-line bg-surface p-[17px]',
+          className ?? 'w-[560px]',
+        )}
         onKeyDown={keyDown}
         onSubmit={(e) => {
           e.preventDefault();
+          e.stopPropagation();
           onSubmit();
         }}
       >
         <div className="flex items-center gap-2">
-          <h2 id={titleId} className="min-w-0 flex-1 truncate text-[16px] font-semibold">
-            {title}
-          </h2>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h2 id={titleId} className="truncate text-[16px] font-semibold">
+              {title}
+            </h2>
+            {subtitle && <p className="text-[13px] text-ink-2">{subtitle}</p>}
+          </div>
+          {headerEnd}
           {closable && <CloseButton onClick={onClose} />}
         </div>
         {children}
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }
