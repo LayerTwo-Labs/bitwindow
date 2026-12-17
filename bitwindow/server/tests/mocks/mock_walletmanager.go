@@ -118,6 +118,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) ChangePassword(arg0, arg1 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChangePassword", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).ChangePassword), arg0, arg1)
 }
 
+// CheckWalletPassword mocks base method.
+func (m *MockWalletManagerServiceClient) CheckWalletPassword(arg0 context.Context, arg1 *walletmanagerv1.CheckWalletPasswordRequest) (*walletmanagerv1.CheckWalletPasswordResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckWalletPassword", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.CheckWalletPasswordResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckWalletPassword indicates an expected call of CheckWalletPassword.
+func (mr *MockWalletManagerServiceClientMockRecorder) CheckWalletPassword(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckWalletPassword", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).CheckWalletPassword), arg0, arg1)
+}
+
 // CloseDevice mocks base method.
 func (m *MockWalletManagerServiceClient) CloseDevice(arg0 context.Context, arg1 *walletmanagerv1.CloseDeviceRequest) (*walletmanagerv1.CloseDeviceResponse, error) {
 	m.ctrl.T.Helper()
@@ -1430,6 +1445,21 @@ func (m *MockWalletManagerServiceHandler) ChangePassword(arg0 context.Context, a
 func (mr *MockWalletManagerServiceHandlerMockRecorder) ChangePassword(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ChangePassword", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).ChangePassword), arg0, arg1)
+}
+
+// CheckWalletPassword mocks base method.
+func (m *MockWalletManagerServiceHandler) CheckWalletPassword(arg0 context.Context, arg1 *walletmanagerv1.CheckWalletPasswordRequest) (*walletmanagerv1.CheckWalletPasswordResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CheckWalletPassword", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.CheckWalletPasswordResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CheckWalletPassword indicates an expected call of CheckWalletPassword.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) CheckWalletPassword(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckWalletPassword", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).CheckWalletPassword), arg0, arg1)
 }
 
 // CloseDevice mocks base method.

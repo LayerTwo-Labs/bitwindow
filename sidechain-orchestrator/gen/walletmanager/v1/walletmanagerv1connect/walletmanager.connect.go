@@ -64,6 +64,9 @@ const (
 	// WalletManagerServiceRemoveEncryptionProcedure is the procedure name of the WalletManagerService's
 	// RemoveEncryption RPC.
 	WalletManagerServiceRemoveEncryptionProcedure = "/walletmanager.v1.WalletManagerService/RemoveEncryption"
+	// WalletManagerServiceCheckWalletPasswordProcedure is the procedure name of the
+	// WalletManagerService's CheckWalletPassword RPC.
+	WalletManagerServiceCheckWalletPasswordProcedure = "/walletmanager.v1.WalletManagerService/CheckWalletPassword"
 	// WalletManagerServiceListWalletsProcedure is the procedure name of the WalletManagerService's
 	// ListWallets RPC.
 	WalletManagerServiceListWalletsProcedure = "/walletmanager.v1.WalletManagerService/ListWallets"
@@ -375,6 +378,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("RemoveEncryption"),
 			Procedure:  WalletManagerServiceRemoveEncryptionProcedure,
+		}
+	})
+	walletManagerServiceCheckWalletPasswordSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("CheckWalletPassword"),
+			Procedure:  WalletManagerServiceCheckWalletPasswordProcedure,
 		}
 	})
 	walletManagerServiceListWalletsSpec = sync.OnceValue(func() connect.Spec {
@@ -911,6 +921,9 @@ type WalletManagerServiceClient interface {
 	EncryptWallet(context.Context, *v1.EncryptWalletRequest) (*v1.EncryptWalletResponse, error)
 	ChangePassword(context.Context, *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error)
 	RemoveEncryption(context.Context, *v1.RemoveEncryptionRequest) (*v1.RemoveEncryptionResponse, error)
+	// Checks the wallet password and changes nothing. A wallet with no password
+	// gives FailedPrecondition.
+	CheckWalletPassword(context.Context, *v1.CheckWalletPasswordRequest) (*v1.CheckWalletPasswordResponse, error)
 	ListWallets(context.Context, *v1.ListWalletsRequest) (*v1.ListWalletsResponse, error)
 	SwitchWallet(context.Context, *v1.SwitchWalletRequest) (*v1.SwitchWalletResponse, error)
 	UpdateWalletMetadata(context.Context, *v1.UpdateWalletMetadataRequest) (*v1.UpdateWalletMetadataResponse, error)
@@ -1146,6 +1159,9 @@ type WalletManagerServiceHandler interface {
 	EncryptWallet(context.Context, *v1.EncryptWalletRequest) (*v1.EncryptWalletResponse, error)
 	ChangePassword(context.Context, *v1.ChangePasswordRequest) (*v1.ChangePasswordResponse, error)
 	RemoveEncryption(context.Context, *v1.RemoveEncryptionRequest) (*v1.RemoveEncryptionResponse, error)
+	// Checks the wallet password and changes nothing. A wallet with no password
+	// gives FailedPrecondition.
+	CheckWalletPassword(context.Context, *v1.CheckWalletPasswordRequest) (*v1.CheckWalletPasswordResponse, error)
 	ListWallets(context.Context, *v1.ListWalletsRequest) (*v1.ListWalletsResponse, error)
 	SwitchWallet(context.Context, *v1.SwitchWalletRequest) (*v1.SwitchWalletResponse, error)
 	UpdateWalletMetadata(context.Context, *v1.UpdateWalletMetadataRequest) (*v1.UpdateWalletMetadataResponse, error)
@@ -1308,6 +1324,7 @@ func RegisterWalletManagerServiceHandler(server *connect.Server, svc WalletManag
 		connect.Method{Spec: walletManagerServiceEncryptWalletSpec(), Handler: adapter.encryptWallet},
 		connect.Method{Spec: walletManagerServiceChangePasswordSpec(), Handler: adapter.changePassword},
 		connect.Method{Spec: walletManagerServiceRemoveEncryptionSpec(), Handler: adapter.removeEncryption},
+		connect.Method{Spec: walletManagerServiceCheckWalletPasswordSpec(), Handler: adapter.checkWalletPassword},
 		connect.Method{Spec: walletManagerServiceListWalletsSpec(), Handler: adapter.listWallets},
 		connect.Method{Spec: walletManagerServiceSwitchWalletSpec(), Handler: adapter.switchWallet},
 		connect.Method{Spec: walletManagerServiceUpdateWalletMetadataSpec(), Handler: adapter.updateWalletMetadata},
@@ -1485,6 +1502,10 @@ func (UnimplementedWalletManagerServiceHandler) ChangePassword(context.Context, 
 
 func (UnimplementedWalletManagerServiceHandler) RemoveEncryption(context.Context, *v1.RemoveEncryptionRequest) (*v1.RemoveEncryptionResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.RemoveEncryption is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) CheckWalletPassword(context.Context, *v1.CheckWalletPasswordRequest) (*v1.CheckWalletPasswordResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.CheckWalletPassword is not implemented")
 }
 
 func (UnimplementedWalletManagerServiceHandler) ListWallets(context.Context, *v1.ListWalletsRequest) (*v1.ListWalletsResponse, error) {
@@ -1882,6 +1903,14 @@ func (c *walletManagerServiceClient) ChangePassword(ctx context.Context, req *v1
 func (c *walletManagerServiceClient) RemoveEncryption(ctx context.Context, req *v1.RemoveEncryptionRequest) (*v1.RemoveEncryptionResponse, error) {
 	var res v1.RemoveEncryptionResponse
 	if err := c.client.CallUnary(ctx, walletManagerServiceRemoveEncryptionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) CheckWalletPassword(ctx context.Context, req *v1.CheckWalletPasswordRequest) (*v1.CheckWalletPasswordResponse, error) {
+	var res v1.CheckWalletPasswordResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceCheckWalletPasswordSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2623,6 +2652,18 @@ func (h walletManagerServiceHandler) removeEncryption(ctx context.Context, _ con
 		return err
 	}
 	res, err := h.svc.RemoveEncryption(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) checkWalletPassword(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CheckWalletPasswordRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CheckWalletPassword(ctx, &req)
 	if err != nil {
 		return err
 	}

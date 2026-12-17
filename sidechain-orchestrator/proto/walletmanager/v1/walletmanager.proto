@@ -27,6 +27,9 @@ service WalletManagerService {
   rpc EncryptWallet(EncryptWalletRequest) returns (EncryptWalletResponse);
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
   rpc RemoveEncryption(RemoveEncryptionRequest) returns (RemoveEncryptionResponse);
+  // Checks the wallet password and changes nothing. A wallet with no password
+  // gives FailedPrecondition.
+  rpc CheckWalletPassword(CheckWalletPasswordRequest) returns (CheckWalletPasswordResponse);
   rpc ListWallets(ListWalletsRequest) returns (ListWalletsResponse);
   rpc SwitchWallet(SwitchWalletRequest) returns (SwitchWalletResponse);
   rpc UpdateWalletMetadata(UpdateWalletMetadataRequest) returns (UpdateWalletMetadataResponse);
@@ -342,6 +345,14 @@ message UnlockWalletRequest {
 }
 
 message UnlockWalletResponse {}
+
+message CheckWalletPasswordRequest {
+  string password = 1;
+}
+
+message CheckWalletPasswordResponse {
+  bool correct = 1;
+}
 
 message LockWalletRequest {}
 

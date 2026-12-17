@@ -179,6 +179,18 @@ func (h *WalletHandler) UnlockWallet(ctx context.Context, req *pb.UnlockWalletRe
 	return &pb.UnlockWalletResponse{}, nil
 }
 
+func (h *WalletHandler) CheckWalletPassword(ctx context.Context, req *pb.CheckWalletPasswordRequest) (*pb.CheckWalletPasswordResponse, error) {
+	err := h.svc.CheckPassword(req.Password)
+	switch {
+	case err == nil:
+		return &pb.CheckWalletPasswordResponse{Correct: true}, nil
+	case errors.Is(err, wallet.ErrIncorrectPassword):
+		return &pb.CheckWalletPasswordResponse{}, nil
+	default:
+		return nil, rpcError(err)
+	}
+}
+
 func (h *WalletHandler) LockWallet(ctx context.Context, req *pb.LockWalletRequest) (*pb.LockWalletResponse, error) {
 	if err := h.svc.LockWallet(); err != nil {
 		return nil, rpcError(err)

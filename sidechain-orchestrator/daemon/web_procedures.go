@@ -508,6 +508,7 @@ var webSensitiveProcedures = map[string]bool{
 	"/walletmanager.v1.WalletManagerService/BumpFee":                            true,
 	"/walletmanager.v1.WalletManagerService/CancelTransaction":                  true,
 	"/walletmanager.v1.WalletManagerService/ChangePassword":                     true,
+	"/walletmanager.v1.WalletManagerService/CheckWalletPassword":                true,
 	"/walletmanager.v1.WalletManagerService/CloseDevice":                        true,
 	"/walletmanager.v1.WalletManagerService/CombinePsbt":                        true,
 	"/walletmanager.v1.WalletManagerService/CreateBitcoinCoreWallet":            true,
