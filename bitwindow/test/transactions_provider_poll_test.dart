@@ -37,9 +37,14 @@ class _OrchestratorWallet implements OrchestratorWalletRPC {
   Future<void>? unspentHold;
   Future<void>? listHold;
 
+  Object? unspentFailure;
+
   @override
   Future<wmpb.ListUnspentResponse> listUnspent(String walletId) async {
     await unspentHold;
+    if (unspentFailure case final failure?) {
+      throw failure;
+    }
     return wmpb.ListUnspentResponse();
   }
 
@@ -304,6 +309,23 @@ void main() {
     await pumpEventQueue();
     await ticks(2);
     expect(wallet.addressCalls, 3);
+  });
+
+  test('a failed coin read shows its error until a coin read works', () async {
+    wallet.unspentFailure = Exception('Bitcoin Core does not answer');
+    await provider.fetch();
+    expect(provider.coinsError, contains('Bitcoin Core does not answer'));
+
+    wallet.unspentFailure = null;
+    await provider.fetch();
+    expect(provider.coinsError, isNull);
+  });
+
+  test('a failed read of another list is no coin read error', () async {
+    wallet.failList = true;
+    await provider.fetch();
+    expect(provider.error, isNotNull);
+    expect(provider.coinsError, isNull);
   });
 
   test('a failed address read shows its error until a read works', () async {

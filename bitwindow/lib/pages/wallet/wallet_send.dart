@@ -274,6 +274,10 @@ bool isPaymentCode(String address) {
 /// A sum of the send summary, or a dash while the fee of the form is unknown.
 String summarySats(int? sats, String Function(int sats) format) => sats == null ? '–' : format(sats);
 
+/// The balance after a send of [totalSats], or null while the balance or the total is unknown.
+int? balanceAfterSats(int? balanceSats, int? totalSats) =>
+    balanceSats == null || totalSats == null ? null : balanceSats - totalSats;
+
 /// A sum of the send summary, or null while the form has no send or its fee is unknown.
 int? knownSummarySats(int sats, {required bool hasSend, required bool feeFailed}) =>
     hasSend && !feeFailed ? sats : null;
@@ -763,7 +767,7 @@ class SummaryCard extends ViewModelWidget<SendPageViewModel> {
         if (notification > 0) SailDetailLine(label: 'BIP47 notification', value: fmt(notification), monospace: true),
         SailDetailLine(
           label: 'Balance after',
-          value: summarySats(total == null ? null : viewModel.balanceSats - total, fmt),
+          value: summarySats(balanceAfterSats(viewModel.balanceSats, total), fmt),
           monospace: true,
         ),
       ],
@@ -835,7 +839,7 @@ Widget _depositSummary(
       SailDetailLine(label: 'Fee amount', value: summarySats(viewModel.depositFeeSats, fmt), monospace: true),
       SailDetailLine(
         label: 'Balance after',
-        value: summarySats(amounts == null ? null : viewModel.balanceSats - amounts.total, fmt),
+        value: summarySats(balanceAfterSats(viewModel.balanceSats, amounts?.total), fmt),
         monospace: true,
       ),
     ],
@@ -1350,7 +1354,11 @@ class SendPageViewModel extends BaseViewModel {
     null => 0,
   };
 
-  int get balanceSats => btcToSatoshi(balanceProvider.balance);
+  /// The confirmed balance of the wallet. Null while its last read failed, so no old balance shows as current.
+  int? get balanceSats => balanceProvider.error == null ? btcToSatoshi(balanceProvider.balance) : null;
+
+  /// Why the last read of the coins or the balance failed, or null. The old values are not current then.
+  String? get _walletReadError => transactionsProvider.coinsError ?? balanceProvider.error;
 
   /// The rate of the fee target. Null for a fee the user types or a target with no estimate.
   double? get estimatedSatPerVByte => customFee ? null : _estimatedSatPerVByte;
@@ -1406,6 +1414,7 @@ class SendPageViewModel extends BaseViewModel {
   String _maxFormKey() => [
     recipients.map((r) => '${r.addressController.text}=${r.amountController.text}').join(','),
     transactionsProvider.coinsRead,
+    _walletReadError,
     (allUtxos.map((u) => '${u.output}:${u.safe}').toList()..sort()).join(','),
     (heldOutpoints.toList()..sort()).join(','),
     (selectedUtxos.map((u) => u.output).toList()..sort()).join(','),
@@ -1487,6 +1496,7 @@ class SendPageViewModel extends BaseViewModel {
     }
     feeController.addListener(_onFormChanged);
     addressBookProvider.addListener(notifyListeners);
+    balanceProvider.addListener(notifyListeners);
     transactionsProvider.addListener(_refreshSelectedUtxos);
     coinSelectionProvider.addListener(notifyListeners);
     settingsProvider.addListener(_onUnitChanged);
@@ -1571,6 +1581,7 @@ class SendPageViewModel extends BaseViewModel {
       recipient.removeListener(_onFormChanged);
     }
     addressBookProvider.removeListener(notifyListeners);
+    balanceProvider.removeListener(notifyListeners);
     transactionsProvider.removeListener(_refreshSelectedUtxos);
     coinSelectionProvider.removeListener(notifyListeners);
     settingsProvider.removeListener(_onUnitChanged);
@@ -1590,6 +1601,10 @@ class SendPageViewModel extends BaseViewModel {
 
   Future<void> onUseAvailableBalance(int index) async {
     _maxFailure = null;
+    if (_walletReadError case final error?) {
+      _failMax(error);
+      return;
+    }
     try {
       final selectedSats = selectedUtxos.fold<int>(0, (sum, utxo) => sum + utxo.valueSats.toInt());
       final availableSats = selectedSats > 0 && !deposits ? selectedSats : freeSats(allUtxos, heldOutpoints);
@@ -1850,7 +1865,12 @@ class SendPageViewModel extends BaseViewModel {
       setSendError(error);
       return;
     }
-    if (amounts.total > balanceSats) {
+    final balance = balanceSats;
+    if (balance == null) {
+      setSendError(_walletReadError);
+      return;
+    }
+    if (amounts.total > balance) {
       setSendError('The amount and the fee are more than the available balance');
       return;
     }
@@ -2275,6 +2295,7 @@ class SendPageViewModel extends BaseViewModel {
       requiredOutpoints: selectedUtxos.map((u) => u.output),
       frozenOutpoints: heldOutpoints,
       walletCoins: allUtxos.map((u) => '${u.output}:${u.safe}'),
+      walletRead: _walletReadError == null,
       coinOrder: coinSelectionStrategy.coinOrder,
     );
   }

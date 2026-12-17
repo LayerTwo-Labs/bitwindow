@@ -300,6 +300,9 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
 
   /// True once the coins of the active wallet were read. An empty [utxos] before it says nothing.
   bool coinsRead = false;
+
+  /// Why the last read of the coins failed, or null. [utxos] is not current then.
+  String? coinsError;
   String? error;
 
   /// The clear count of the newest read in flight, or null. A read of a cleared wallet does not hold back the next.
@@ -414,6 +417,7 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
     initialized = false;
     historyRead = false;
     coinsRead = false;
+    coinsError = null;
     error = null;
     _refetchQueued = false;
     _listsRead = false;
@@ -543,13 +547,22 @@ class TransactionProvider extends ChangeNotifier implements NetworkScoped {
           (v) => utxos = v,
           equals: const DeepCollectionEquality().equals,
           stale: stale,
-        ).then((changed) {
-          if (!coinsRead && !stale()) {
-            coinsRead = true;
-            notifyListeners();
-          }
-          return changed;
-        }),
+        ).then(
+          (changed) {
+            if ((!coinsRead || coinsError != null) && !stale()) {
+              coinsRead = true;
+              coinsError = null;
+              notifyListeners();
+            }
+            return changed;
+          },
+          onError: (Object e, StackTrace st) {
+            if (!stale()) {
+              coinsError = extractConnectException(e);
+            }
+            Error.throwWithStackTrace(e, st);
+          },
+        ),
         update<List<ReceiveAddress>>(
           receiveAddresses,
           () async {

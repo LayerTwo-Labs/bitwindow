@@ -76,6 +76,7 @@ Map<String, int>? sendDestinations(Iterable<({String address, int sats})> recipi
 
 /// Identifies the send a fee preview prices, so a form change that keeps the
 /// send the same asks for no new preview.
+/// A failed wallet read gives another key, so the form gets a new preview once a read works again.
 String feePreviewKey({
   required String walletId,
   required Map<String, int> destinations,
@@ -86,6 +87,7 @@ String feePreviewKey({
   required Iterable<String> requiredOutpoints,
   required Iterable<String> frozenOutpoints,
   required Iterable<String> walletCoins,
+  required bool walletRead,
   required CoinOrder coinOrder,
 }) {
   String sorted(Iterable<String> items) => (items.toList()..sort()).join(',');
@@ -100,6 +102,7 @@ String feePreviewKey({
     sorted(requiredOutpoints),
     sorted(frozenOutpoints),
     sorted(walletCoins),
+    walletRead,
   ].join('|');
 }
 

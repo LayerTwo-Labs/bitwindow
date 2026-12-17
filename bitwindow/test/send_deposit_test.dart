@@ -39,9 +39,12 @@ class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _Balance implements BalanceProvider {
+class _Balance extends ChangeNotifier implements BalanceProvider {
   @override
   double balance = 1.5;
+
+  @override
+  String? error;
 
   @override
   Future<void> fetch() async {}
@@ -51,6 +54,9 @@ class _Balance implements BalanceProvider {
 }
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
+  @override
+  String? coinsError;
+
   @override
   List<UnspentOutput> utxos = [UnspentOutput(output: 'aa:0', valueSats: Int64(150000000), safe: true)];
 
@@ -417,6 +423,20 @@ void main() {
       await model.depositNow();
 
       expect(model.sendError, 'The amount and the fee are more than the available balance');
+      expect(bitwindow.wallet.deposits, isEmpty);
+    });
+
+    test('a deposit while the balance read fails shows the failure and deposits nothing', () async {
+      const down = 'Bitcoin Core does not answer. Make sure it runs, then try again.';
+      (GetIt.I<BalanceProvider>() as _Balance)
+        ..balance = 100
+        ..error = down;
+      model.recipients.single.addressController.text = _address;
+      model.recipients.single.amountController.text = '1.5';
+
+      await model.depositNow();
+
+      expect(model.sendError, down);
       expect(bitwindow.wallet.deposits, isEmpty);
     });
   });

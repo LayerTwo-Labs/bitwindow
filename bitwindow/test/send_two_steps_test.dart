@@ -41,9 +41,12 @@ class _Conf extends ChangeNotifier implements BitcoinConfProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _Balance implements BalanceProvider {
+class _Balance extends ChangeNotifier implements BalanceProvider {
   @override
   double balance = 0;
+
+  @override
+  String? error;
 
   @override
   Future<void> fetch() async {}
@@ -53,6 +56,9 @@ class _Balance implements BalanceProvider {
 }
 
 class _Transactions extends ChangeNotifier implements TransactionProvider {
+  @override
+  String? coinsError;
+
   @override
   List<UnspentOutput> utxos = [];
 
@@ -729,6 +735,44 @@ void main() {
         expect(model.totalSats, 50001000);
       });
 
+      testWidgets('prices the form again once a failed wallet read works again', (tester) async {
+        const down = 'Bitcoin Core does not answer. Make sure it runs, then try again.';
+        orchestrator.wallet.fixedFeePreview = (fee) =>
+            transactions.coinsError == null ? wmpb.PreviewSendResponse(feeSats: Int64(fee)) : null;
+        fill('0.00013000');
+        await tester.pump();
+        expect(model.totalSats, 14000);
+
+        transactions
+          ..coinsError = down
+          ..notifyListeners();
+        model.recipients.single.amountController.text = '0.00020000';
+        await tester.pump(feePreviewErrorDelay * 2);
+        expect(model.shownError, contains('insufficient funds'));
+
+        transactions
+          ..coinsError = null
+          ..notifyListeners();
+        await tester.pump();
+
+        expect(model.feeFailed, isFalse);
+        expect(model.shownError, isNull);
+        expect(model.totalSats, 21000);
+      });
+
+      testWidgets('shows no balance after the send while the balance read fails', (tester) async {
+        fill('0.00013000');
+        await tester.pump();
+        expect(balanceAfterSats(model.balanceSats, model.totalSats), 136000);
+
+        balance
+          ..error = 'Bitcoin Core does not answer. Make sure it runs, then try again.'
+          ..notifyListeners();
+
+        expect(model.balanceSats, isNull);
+        expect(balanceAfterSats(model.balanceSats, model.totalSats), isNull);
+      });
+
       testWidgets('shows no failure of another wallet', (tester) async {
         final reader = GetIt.I<WalletReaderProvider>() as _WalletReader;
         orchestrator.wallet.fixedFeePreview = (fee) =>
@@ -948,6 +992,22 @@ void main() {
 
       expect(model.recipients.single.amountController.text, isEmpty);
       expect(model.shownError, coinsNotReadError);
+    });
+
+    test('MAX fills nothing from old coins while the coin read fails', () async {
+      const down = 'Bitcoin Core does not answer. Make sure it runs, then try again.';
+      transactions.coinsError = down;
+
+      await model.onUseAvailableBalance(0);
+
+      expect(model.recipients.single.amountController.text, isEmpty);
+      expect(model.shownError, down);
+
+      transactions
+        ..coinsError = null
+        ..notifyListeners();
+
+      expect(model.shownError, isNull);
     });
 
     test('MAX says why it fills nothing when only unconfirmed coins of other wallets are free', () async {
