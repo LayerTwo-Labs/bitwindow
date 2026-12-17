@@ -136,3 +136,22 @@ func TestWalletScope(t *testing.T) {
 		require.ErrorContains(t, utxometadata.Set(t.Context(), db, "", "c:0", nil, &beta), "no wallet")
 	})
 }
+
+func TestSetFrozen(t *testing.T) {
+	db := database.Test(t)
+	label := "rent"
+	require.NoError(t, utxometadata.Set(t.Context(), db, "w1", "tx:0", nil, &label))
+	require.NoError(t, utxometadata.SetFrozen(t.Context(), db, []string{"tx:0", "tx:1"}, nil))
+
+	frozen, err := utxometadata.FrozenOutpoints(t.Context(), db)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"tx:0", "tx:1"}, frozen)
+	got, err := utxometadata.Get(t.Context(), db, "w1", []string{"tx:0"})
+	require.NoError(t, err)
+	assert.Equal(t, "rent", got["tx:0"].Label)
+
+	require.NoError(t, utxometadata.SetFrozen(t.Context(), db, nil, []string{"tx:0"}))
+	frozen, err = utxometadata.FrozenOutpoints(t.Context(), db)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"tx:1"}, frozen)
+}

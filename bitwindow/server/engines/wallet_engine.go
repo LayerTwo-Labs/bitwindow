@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -88,6 +89,10 @@ type WalletEngine struct {
 	frozenCoins FrozenCoinsFunc
 	// draftCoins names the inputs of the saved transactions, so no send of ours takes one.
 	draftCoins FrozenCoinsFunc
+	// saveFrozen writes the freezes that came from drivechaind into frozenCoins.
+	saveFrozen SaveFrozenCoinsFunc
+	// lastFrozen is the set both sides held after the last sync.
+	lastFrozen map[string]bool
 	// frozenPushMu runs one hand-over at a time, newest set last.
 	frozenPushMu sync.Mutex
 
@@ -166,6 +171,12 @@ func (e *WalletEngine) PushFrozenCoins(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("read the frozen coins: %w", err)
 	}
+	if e.saveFrozen != nil {
+		outpoints, err = e.mergeFrozenCoins(ctx, outpoints)
+		if err != nil {
+			return err
+		}
+	}
 	coins, err := frozenOutpoints(outpoints)
 	if err != nil {
 		return err
@@ -175,6 +186,9 @@ func (e *WalletEngine) PushFrozenCoins(ctx context.Context) error {
 	})
 	if err != nil {
 		return fmt.Errorf("set frozen coins: %w", err)
+	}
+	if e.saveFrozen != nil {
+		e.lastFrozen = lo.SliceToMap(outpoints, func(o string) (string, bool) { return o, true })
 	}
 
 	if e.draftCoins == nil {
@@ -195,6 +209,71 @@ func (e *WalletEngine) PushFrozenCoins(ctx context.Context) error {
 		return fmt.Errorf("set draft coins: %w", err)
 	}
 	return nil
+}
+
+// SaveFrozenCoinsFunc marks the freeze outpoints frozen and the thaw outpoints not frozen.
+type SaveFrozenCoinsFunc func(ctx context.Context, freeze, thaw []string) error
+
+// SetSaveFrozenCoins makes drivechaind's frozen set a second source. Each
+// hand-over then merges the changes of both sides and writes the result to both.
+func (e *WalletEngine) SetSaveFrozenCoins(fn SaveFrozenCoinsFunc) {
+	e.frozenPushMu.Lock()
+	defer e.frozenPushMu.Unlock()
+	e.saveFrozen = fn
+}
+
+// mergeFrozenCoins applies the changes of local and of drivechaind since the
+// last sync. Each sync writes the result to local, so the first sync takes
+// local as that result. An empty drivechaind set on the first sync keeps every
+// local freeze, because a drivechaind that never saved a set starts empty.
+func (e *WalletEngine) mergeFrozenCoins(ctx context.Context, local []string) ([]string, error) {
+	resp, err := e.orchClient.ListFrozenCoins(ctx, &orchpb.ListFrozenCoinsRequest{})
+	if err != nil {
+		return nil, fmt.Errorf("list frozen coins: %w", err)
+	}
+	remote := make(map[string]bool, len(resp.Frozen))
+	for _, o := range resp.Frozen {
+		remote[fmt.Sprintf("%s:%d", o.Txid, o.Vout)] = true
+	}
+	mine := lo.SliceToMap(local, func(o string) (string, bool) { return o, true })
+	last := e.lastFrozen
+	if last == nil && len(remote) > 0 {
+		last = mine
+	}
+
+	next := make(map[string]bool)
+	for o := range last {
+		if mine[o] && remote[o] {
+			next[o] = true
+		}
+	}
+	for _, side := range []map[string]bool{mine, remote} {
+		for o := range side {
+			if !last[o] {
+				next[o] = true
+			}
+		}
+	}
+
+	var freeze, thaw []string
+	for o := range next {
+		if !mine[o] {
+			freeze = append(freeze, o)
+		}
+	}
+	for o := range mine {
+		if !next[o] {
+			thaw = append(thaw, o)
+		}
+	}
+	if len(freeze)+len(thaw) > 0 {
+		if err := e.saveFrozen(ctx, freeze, thaw); err != nil {
+			return nil, fmt.Errorf("save the frozen coins: %w", err)
+		}
+	}
+	merged := lo.Keys(next)
+	slices.Sort(merged)
+	return merged, nil
 }
 
 // SetDraftCoins wires the source that names the inputs of the saved

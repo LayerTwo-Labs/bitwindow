@@ -662,6 +662,11 @@ func expectOrchestratorReads(mock *mocks.MockWalletManagerServiceClient) {
 		Return(&orchpb.GetWalletSeedResponse{SeedHex: seedHex}, nil).
 		AnyTimes()
 
+	mock.EXPECT().
+		ListFrozenCoins(gomock.Any(), gomock.Any()).
+		Return(&orchpb.ListFrozenCoinsResponse{}, nil).
+		AnyTimes()
+
 	// Every hand-over of the frozen set carries the coins of saved transactions.
 	mock.EXPECT().
 		SetDraftCoins(gomock.Any(), gomock.Any()).

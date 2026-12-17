@@ -194,6 +194,10 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config) (*Runtime
 		},
 	)
 
+	rt.walletEngine.SetSaveFrozenCoins(func(ctx context.Context, freeze, thaw []string) error {
+		return utxometadata.SetFrozen(ctx, rt.db, freeze, thaw)
+	})
+
 	drafts := walletpsbt.NewStore(rt.db)
 	rt.walletEngine.SetDraftCoins(func(ctx context.Context) ([]string, error) {
 		wallets, err := orchClient.ListWallets(ctx, &orchpb.ListWalletsRequest{})
