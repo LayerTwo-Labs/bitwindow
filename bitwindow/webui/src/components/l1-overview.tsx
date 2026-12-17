@@ -35,6 +35,7 @@ import {
 } from '@/lib/format';
 import { canBumpFee, txStatus, txTitle, type L1Tx } from '@/lib/l1';
 import { keys, useBalance, useL1Transactions, useNetwork, useSidechains, useUtxos } from '@/lib/queries';
+import { usePhone } from '@/lib/phone';
 import { useClient } from '@/lib/rpc';
 import type { Ticker } from '@/lib/ticker';
 
@@ -48,6 +49,7 @@ export function L1Overview() {
   const sidechains = useSidechains();
   const params = useSearchParams();
   const [selected, setSelected] = useState<string | null>(() => params.get('tx'));
+  const phone = usePhone();
   const ticker = network.ticker;
 
   const rows: TxRow[] = useMemo(
@@ -76,15 +78,17 @@ export function L1Overview() {
     <>
       <L1Strip txs={txs.data} txsError={txs.error ? errorText(txs.error) : null} ticker={ticker} />
       <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-        <TxTable
-          rows={rows}
-          unit={ticker.symbol}
-          loading={txs.isPending}
-          error={txs.error ? errorText(txs.error) : null}
-          selected={selectedTx ? selected : null}
-          onSelect={setSelected}
-          csvName="bitwindow-l1-transactions.csv"
-        />
+        <div className={phone && selectedTx ? 'hidden' : 'contents'}>
+          <TxTable
+            rows={rows}
+            unit={ticker.symbol}
+            loading={txs.isPending}
+            error={txs.error ? errorText(txs.error) : null}
+            selected={selectedTx ? selected : null}
+            onSelect={setSelected}
+            csvName="bitwindow-l1-transactions.csv"
+          />
+        </div>
         {selectedTx && (
           <L1Panel
             key={selectedTx.txid}
