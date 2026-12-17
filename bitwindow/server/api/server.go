@@ -70,6 +70,10 @@ type Services struct {
 	// auth disabled.
 	BitwindowDir string
 
+	// AllowedHosts are more Host names the listener answers, such as a
+	// Tailscale MagicDNS name. A web UI page on one of them may call bitwindowd.
+	AllowedHosts []string
+
 	// Lease tracks live client connections. Tests leave it nil.
 	Lease *lease.Lease
 
@@ -109,6 +113,11 @@ type Server struct {
 	svcs       Services
 	onShutdown func(ctx context.Context)
 
+	// sessions are the web sessions. They live across network swaps.
+	sessions   *localauth.Sessions
+	webWallet  drivechaindWallet
+	webOrigins webOrigins
+
 	// Per-network runtime — atomically swapped on Recycle.
 	current atomic.Pointer[Runtime]
 
@@ -135,6 +144,10 @@ func New(
 	conf config.Config,
 	onShutdown func(ctx context.Context),
 ) (*Server, error) {
+	origins, err := newWebOrigins(svcs.OrchestratorAddr, svcs.AllowedHosts)
+	if err != nil {
+		return nil, err
+	}
 	bitcoindSvc := service.New("bitcoind", svcs.BitcoindConnector)
 	validatorSvc := service.New("enforcer", svcs.EnforcerConnector)
 	cryptoSvc := service.New("crypto", svcs.CryptoConnector)
@@ -166,6 +179,11 @@ func New(
 	targets.add(ctx, "coinshift", coinshiftSvc)
 	go followConnections(ctx, dial.Orchestrator(svcs.OrchestratorAddr, svcs.BitwindowDir), targets)
 
+	walletManager := svcs.OrchestratorClient
+	if walletManager == nil {
+		walletManager = dial.WalletManager(svcs.OrchestratorAddr, svcs.BitwindowDir)
+	}
+
 	srv := &Server{
 		topSwap:       newSwappableHandler(),
 		Enforcer:      validatorSvc,
@@ -183,6 +201,9 @@ func New(
 		onShutdown:    onShutdown,
 		conf:          conf,
 		rootCtx:       ctx,
+		sessions:      localauth.NewSessions(time.Now),
+		webWallet:     drivechaindWallet{client: walletManager},
+		webOrigins:    origins,
 	}
 
 	rt, err := srv.buildRuntime(ctx, conf)
@@ -247,6 +268,11 @@ func (s *Server) Handler() http.Handler {
 	return s.topSwap
 }
 
+// listenerHandler checks the Host and the Origin of each request on the listener at address.
+func (s *Server) listenerHandler(address string) http.Handler {
+	return localauth.LoopbackHost(address, s.svcs.AllowedHosts, webCORS(s.webOrigins, s.Handler()))
+}
+
 // Serve serves until ctx ends, and returns only after the in-flight requests drain and the runtime closes.
 func (s *Server) Serve(ctx context.Context, address string) error {
 	log := zerolog.Ctx(ctx)
@@ -278,7 +304,7 @@ func (s *Server) Serve(ctx context.Context, address string) error {
 		ConnState: s.leaseConnState,
 		// A dropped HTTP/2 frame is console noise; a handler panic is not.
 		ErrorLog:  logfile.StdLogger(*log, logfile.TransportNoise),
-		Handler:   localauth.LoopbackHost(address, nil, s.Handler()),
+		Handler:   s.listenerHandler(address),
 		Protocols: protocols,
 		HTTP2:     &http.HTTP2Config{SendPingTimeout: 30 * time.Second},
 		// A socket that never sends a request would hold the lease forever.

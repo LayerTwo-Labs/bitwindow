@@ -68,6 +68,7 @@ import (
 	cryptorpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/crypto/v1/cryptov1connect"
 	validatorpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1"
 	validatorrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1/mainchainv1connect"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/localauth/v1/localauthv1connect"
 	mempoolpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/mempool/v1"
 	orchctlpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1"
 	orchpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
@@ -255,7 +256,9 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config) (*Runtime
 		return mempool.WatchTransactions(ctx, &mempoolpb.WatchTransactionsRequest{})
 	}, rt.walletEngine.NodeMode())
 
-	rpcServer := connect.NewServer(logInterceptor(), recoverInterceptor(), localauth.ServerInterceptor(s.svcs.BitwindowDir), errorInterceptor())
+	guard := localauth.Guard{Dir: s.svcs.BitwindowDir, Sessions: s.sessions, Gate: webGate(s.webWallet, s.sessions)}
+	rpcServer := connect.NewServer(logInterceptor(), recoverInterceptor(), guard.ServerInterceptor(), errorInterceptor())
+	localauthv1connect.RegisterAuthServiceHandler(rpcServer, localauth.AuthService{Sessions: s.sessions})
 
 	// bitwindowd — UpdateNetwork captured here calls back into Server.Recycle,
 	// which builds a fresh Runtime. Method value is bound to s, late-binds
@@ -340,6 +343,9 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config) (*Runtime
 		rt.mux.Handle("/daemon/keep", localauth.Middleware(s.svcs.BitwindowDir, s.svcs.Keep))
 	}
 
+	if err := localauth.CheckClasses(webClassified, rpcServer.Specs()); err != nil {
+		return nil, err
+	}
 	connecthttp.Mount(rt.mux, rpcServer, connecthttp.WithReadMaxBytes(0))
 	var services []string
 	for spec := range rpcServer.Specs() {

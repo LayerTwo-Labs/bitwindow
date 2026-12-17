@@ -42,6 +42,8 @@ type Config struct {
 	Datadir   string `long:"datadir" env:"BITWINDOWD_DATADIR" description:"Path to the data directory"`
 	PprofAddr string `long:"pprof.addr" env:"BITWINDOWD_PPROF_ADDR" description:"host:port for the pprof debug server; empty disables it"`
 
+	AllowedHosts []string `long:"allowed-host" description:"Host name the listener also answers, such as a Tailscale MagicDNS name. A web UI page on that name may call bitwindowd (can be repeated)"`
+
 	LogPath  string `long:"log.path" description:"Path to write logs to"`
 	LogLevel string `long:"log.level" description:"Log level" default:"info" env:"LOG_LEVEL"`
 

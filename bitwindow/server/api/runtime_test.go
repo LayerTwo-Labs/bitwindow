@@ -242,6 +242,7 @@ func newRecycleServer(t *testing.T, network config.Network) *Server {
 		PhotonConnector:        refuse[*photon.Client],
 		CoinShiftConnector:     refuse[*coinshift.Client],
 		WalletDir:              t.TempDir(),
+		OrchestratorAddr:       "http://localhost:1",
 	}, conf, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { srv.Shutdown(context.WithoutCancel(t.Context())) })

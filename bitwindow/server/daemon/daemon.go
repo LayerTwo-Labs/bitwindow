@@ -244,6 +244,7 @@ func Run(ctx context.Context, args []string, opts Options) (err error) {
 		OrchestratorAddr:    conf.OrchestratorAddr,
 		EnforcerJSONRPCAddr: conf.EnforcerJSONRPCAddr,
 		BitwindowDir:        bitwindowDir,
+		AllowedHosts:        conf.AllowedHosts,
 		Lease:               clients,
 		Keep:                keepHandler(conf.OrchestratorAddr, bitwindowDir, clients),
 	}
