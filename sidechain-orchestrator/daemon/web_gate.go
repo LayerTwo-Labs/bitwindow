@@ -2,9 +2,7 @@ package daemon
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
-	"fmt"
 	"iter"
 
 	"connectrpc.com/connect"
@@ -13,9 +11,6 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/localauth"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 )
-
-// webPasswordStrikes is the count of wrong passwords that ends a web session.
-const webPasswordStrikes = 5
 
 type walletPassword interface {
 	State() wallet.State
@@ -42,37 +37,23 @@ func webGate(w walletPassword, sessions *localauth.Sessions) func(context.Contex
 		if procedure == encryptWalletProcedure && !w.IsEncrypted() && sessions.TakeSetup(id) {
 			return nil
 		}
-		noPassword := connect.NewError(connect.CodeFailedPrecondition, errors.New("set a wallet password in BitWindow to do this from the web UI"))
-		if !w.IsEncrypted() {
-			return noPassword
-		}
-		encoded := header(localauth.WalletPasswordHeader)
-		if encoded == "" {
-			return connect.NewError(connect.CodePermissionDenied, errors.New("enter the wallet password"))
-		}
-		raw, err := base64.StdEncoding.DecodeString(encoded)
-		if err != nil {
-			return connect.NewError(connect.CodeInvalidArgument, errors.New("the wallet password header is not base64"))
-		}
-		password := string(raw)
-		if !sessions.ReservePasswordCheck(id, webPasswordStrikes) {
-			return connect.NewError(connect.CodePermissionDenied, errors.New("too many wrong wallet passwords"))
-		}
-		err = w.CheckPassword(password)
-		sessions.PasswordCheckDone(id, err == nil, webPasswordStrikes)
-		switch {
-		case err == nil:
-			if !sessions.Alive(id) {
-				return connect.NewError(connect.CodeUnauthenticated, errors.New(localauth.TokenRejectedMessage))
-			}
-			return nil
-		case errors.Is(err, wallet.ErrNotEncrypted):
-			return noPassword
-		case errors.Is(err, wallet.ErrIncorrectPassword):
-			return connect.NewError(connect.CodePermissionDenied, errors.New("wrong wallet password"))
-		default:
-			return connect.NewError(connect.CodeInternal, fmt.Errorf("check the wallet password: %w", err))
-		}
+		return sessions.CheckWalletPassword(ctx, walletLock{w}, header)
+	}
+}
+
+type walletLock struct{ w walletPassword }
+
+func (l walletLock) Encrypted(context.Context) (bool, error) { return l.w.IsEncrypted(), nil }
+
+func (l walletLock) CheckPassword(_ context.Context, password string) error {
+	err := l.w.CheckPassword(password)
+	switch {
+	case errors.Is(err, wallet.ErrNotEncrypted):
+		return localauth.ErrNoWalletPassword
+	case errors.Is(err, wallet.ErrIncorrectPassword):
+		return localauth.ErrWrongWalletPassword
+	default:
+		return err
 	}
 }
 
@@ -92,12 +73,5 @@ func webSetupMark(w walletPassword, sessions *localauth.Sessions) connectv2.Serv
 }
 
 func checkWebClasses(specs ...iter.Seq[connectv2.Spec]) error {
-	for _, seq := range specs {
-		for spec := range seq {
-			if !webOpenProcedures[spec.Procedure] && !webSensitiveProcedures[spec.Procedure] {
-				return fmt.Errorf("%s has no web session class", spec.Procedure)
-			}
-		}
-	}
-	return nil
+	return localauth.CheckClasses(func(p string) bool { return webOpenProcedures[p] || webSensitiveProcedures[p] }, specs...)
 }

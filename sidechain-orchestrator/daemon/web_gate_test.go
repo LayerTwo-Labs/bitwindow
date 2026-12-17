@@ -152,7 +152,7 @@ func TestWebGateEndsTheSessionAfterFiveWrongPasswords(t *testing.T) {
 	id, _ := sessions.Use(token)
 	gate := webGate(fakeWallet{encrypted: true, password: "pass"}, sessions)
 	wrong := http.Header{localauth.WalletPasswordHeader: {base64.StdEncoding.EncodeToString([]byte("nope"))}}.Get
-	for i := range webPasswordStrikes {
+	for i := range localauth.PasswordStrikes {
 		if _, ok := sessions.Use(token); !ok {
 			t.Fatalf("session ended after %d wrong passwords", i)
 		}
@@ -417,7 +417,7 @@ func TestWebGateChecksAtMostFivePasswordsInParallel(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	close(w.release)
 	wg.Wait()
-	if n := w.checks.Load(); n > webPasswordStrikes {
+	if n := w.checks.Load(); n > localauth.PasswordStrikes {
 		t.Fatalf("checked %d passwords", n)
 	}
 	if sessions.Alive(id) {
