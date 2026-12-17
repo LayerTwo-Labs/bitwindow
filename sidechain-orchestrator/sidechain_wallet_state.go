@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -13,8 +14,13 @@ import (
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
+	commonv1 "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/common/v1"
+	enforcerpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1"
+	enforcerrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1/mainchainv1connect"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/sidechain"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/wallet"
 	"github.com/samber/lo"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 )
 
 // walletStampFile names the wallet whose wallet.mdb a sidechain datadir holds.
@@ -34,11 +40,19 @@ const seedRefusal = "seed has already been set"
 
 // lostTipRefusal is what zSide prints when wallet.mdb synced to a block that
 // data.mdb does not hold.
-var lostTipRefusal = regexp.MustCompile(`Wallet task error: .*no header with hash`)
+var lostTipRefusal = regexp.MustCompile(`Wallet task error: .*archive error: no (header with hash|height info for block hash) `)
 
 // lostTipParkKey parks a wallet.mdb whose chain is gone. The node builds a new
 // one from the starter seed and scans the chain it has.
 const lostTipParkKey = "lost-chain"
+
+// addressGapFile marks a rebuilt zSide wallet whose address scan is not done.
+// It holds the batch the scan derived and has not checked.
+const addressGapFile = ".address-gap"
+
+// addressGap is the BIP44 gap: the scan stops after this many unused
+// addresses. The wallet finds coins only at the addresses it derived.
+const addressGap = 20
 
 // walletParkKey scopes a parked wallet.mdb to its wallet and, on eCash, to the
 // eCash network, because eCash and mainnet share one datadir layout.
@@ -267,6 +281,11 @@ func (o *Orchestrator) parkRefusedWallet(cfg BinaryConfig) error {
 		return fmt.Errorf("read %s before parking it: %w", live, err)
 	}
 	if exists {
+		if key == lostTipParkKey {
+			if err := writeAddressScan(filepath.Join(dir, addressGapFile), addressScan{}); err != nil {
+				return err
+			}
+		}
 		walletAlignMu.Lock()
 		err := parkWallet(live, key)
 		walletAlignMu.Unlock()
@@ -283,6 +302,267 @@ func refusedSeed(run *ManagedProcess) bool {
 	return lo.ContainsBy(run.RecentLogs(maxLogEntries), func(entry LogEntry) bool {
 		return strings.Contains(entry.Line, seedRefusal)
 	})
+}
+
+// readySidechainWallet readies the wallet of a sidechain that answers. The
+// address scan of a rebuilt wallet waits for the chain, so it runs apart.
+func (o *Orchestrator) readySidechainWallet(ctx context.Context, cfg BinaryConfig, mon *ConnectionMonitor) error {
+	if err := o.ensureCoreSidechainWallet(ctx, cfg); err != nil {
+		return err
+	}
+	return o.startAddressScan(ctx, cfg, mon)
+}
+
+// startAddressScan runs the address scan of a rebuilt wallet in the
+// background, one at a time for each sidechain. A failure goes to the log and
+// to the startup log of the sidechain, and the next start scans again.
+func (o *Orchestrator) startAddressScan(ctx context.Context, cfg BinaryConfig, mon *ConnectionMonitor) error {
+	dir, _, ok := o.sidechainWalletDir(cfg)
+	if !ok {
+		return nil
+	}
+	pending, err := pathExists(filepath.Join(dir, addressGapFile))
+	if err != nil || !pending {
+		return err
+	}
+	scanCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	scan := &runningScan{cancel: cancel, done: make(chan struct{})}
+	if _, running := o.addressScans.LoadOrStore(cfg.Name, scan); running {
+		cancel()
+		return nil
+	}
+	mon.AddStartupLog(time.Now(), "scanning the addresses of the rebuilt wallet")
+	go func() {
+		defer close(scan.done)
+		defer o.addressScans.Delete(cfg.Name)
+		defer cancel()
+		if err := o.scanAddressGap(scanCtx, cfg); err != nil {
+			o.log.Error().Err(err).Str("binary", cfg.Name).Msg("address scan of the rebuilt wallet failed")
+			mon.AddStartupLog(time.Now(), "address scan failed: "+err.Error())
+			return
+		}
+		mon.AddStartupLog(time.Now(), "scanned the addresses of the rebuilt wallet")
+	}()
+	return nil
+}
+
+// addressScan is the state of the address scan of a rebuilt wallet.
+type addressScan struct {
+	// Batch holds the addresses derived since the last check, in order.
+	Batch []string `json:"batch"`
+}
+
+func readAddressScan(path string) (addressScan, error) {
+	var scan addressScan
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return scan, fmt.Errorf("read the address scan %s: %w", path, err)
+	}
+	if err := json.Unmarshal(raw, &scan); err != nil {
+		return scan, fmt.Errorf("read the address scan %s: %w", path, err)
+	}
+	return scan, nil
+}
+
+func writeAddressScan(path string, scan addressScan) error {
+	raw, err := json.Marshal(scan)
+	if err != nil {
+		return fmt.Errorf("encode the address scan: %w", err)
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
+		return fmt.Errorf("write the address scan %s: %w", path, err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return fmt.Errorf("write the address scan %s: %w", path, err)
+	}
+	return nil
+}
+
+// scanAddressGap derives the addresses of a wallet a lost tip rebuilt, in
+// batches of addressGap, until a batch holds no used address. The marker keeps
+// the batch, so an interrupted scan goes on at the next start.
+func (o *Orchestrator) scanAddressGap(ctx context.Context, cfg BinaryConfig) error {
+	dir, _, ok := o.sidechainWalletDir(cfg)
+	if !ok {
+		return nil
+	}
+	marker := filepath.Join(dir, addressGapFile)
+	pending, err := pathExists(marker)
+	if err != nil || !pending {
+		return err
+	}
+	node, err := o.SidechainNode(cfg, config.Network(o.CurrentNetwork()))
+	if err != nil {
+		return err
+	}
+	scan, err := readAddressScan(marker)
+	if err != nil {
+		return err
+	}
+	// An empty batch ends the scan, so the node must hold the chain first.
+	if err := o.waitForSidechainSync(ctx, cfg, node); err != nil {
+		return err
+	}
+	derived := 0
+	for {
+		for len(scan.Batch) < addressGap {
+			raw, err := node.CallRaw(ctx, "get_new_transparent_address", nil)
+			if err != nil {
+				return fmt.Errorf("derive an address of %s: %w", cfg.Name, err)
+			}
+			var address string
+			if err := json.Unmarshal(raw, &address); err != nil {
+				return fmt.Errorf("read an address of %s: %w", cfg.Name, err)
+			}
+			scan.Batch = append(scan.Batch, address)
+			derived++
+			if err := writeAddressScan(marker, scan); err != nil {
+				return err
+			}
+		}
+		used, err := addressesUsed(ctx, node, scan.Batch)
+		if err != nil {
+			return fmt.Errorf("read the coins of %s: %w", cfg.Name, err)
+		}
+		if !used {
+			break
+		}
+		scan = addressScan{}
+		if err := writeAddressScan(marker, scan); err != nil {
+			return err
+		}
+	}
+	if err := os.Remove(marker); err != nil {
+		return fmt.Errorf("record the address scan of %s: %w", cfg.Name, err)
+	}
+	o.log.Info().Str("binary", cfg.Name).Int("addresses", derived).Msg("scanned the addresses of a rebuilt wallet")
+	return nil
+}
+
+// runningScan is an address scan in the background.
+type runningScan struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+// stopAddressScans stops every address scan and waits for it. A scan keeps its
+// marker, so the next start of the sidechain goes on with it.
+func (o *Orchestrator) stopAddressScans() {
+	o.addressScans.Range(func(_, value any) bool {
+		scan := value.(*runningScan)
+		scan.cancel()
+		<-scan.done
+		return true
+	})
+}
+
+// sidechainSyncPoll is how often a scan asks whether the node caught up.
+var sidechainSyncPoll = 5 * time.Second
+
+// waitForSidechainSync waits until the node holds the newest block the
+// mainchain commits to for its slot.
+func (o *Orchestrator) waitForSidechainSync(ctx context.Context, cfg BinaryConfig, node sidechain.Node) error {
+	for {
+		newest, err := o.newestSidechainBlock(ctx, cfg.Slot)
+		if err != nil {
+			return fmt.Errorf("read the newest %s block on the mainchain: %w", cfg.Name, err)
+		}
+		if newest == "" {
+			return nil
+		}
+		raw, err := node.CallRaw(ctx, "get_block", []any{newest})
+		if err != nil {
+			return fmt.Errorf("read %s block %s: %w", cfg.Name, newest, err)
+		}
+		if string(raw) != "null" {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(sidechainSyncPoll):
+		}
+	}
+}
+
+// newestCommittedSidechainBlock reads the newest BMM commitment of slot on the
+// mainchain the enforcer validated.
+func (o *Orchestrator) newestCommittedSidechainBlock(ctx context.Context, slot int) (string, error) {
+	validator, err := o.EnforcerValidator()
+	if err != nil {
+		return "", err
+	}
+	tip, err := validator.GetChainTip(ctx, &enforcerpb.GetChainTipRequest{})
+	if err != nil {
+		return "", err
+	}
+	return newestCommitment(ctx, validator, tip.GetBlockHeaderInfo().GetBlockHash(), slot)
+}
+
+const commitmentPage = 1000
+
+// newestCommitment walks back from block, one page at a time, to the newest
+// BMM commitment of slot. It returns "" if no block holds one.
+func newestCommitment(
+	ctx context.Context, validator enforcerrpc.ValidatorServiceClient, block *commonv1.ReverseHex, slot int,
+) (string, error) {
+	for {
+		pageAncestors := uint32(commitmentPage - 1)
+		headers, err := validator.GetBlockHeaderInfo(ctx, &enforcerpb.GetBlockHeaderInfoRequest{
+			BlockHash: block, MaxAncestors: &pageAncestors,
+		})
+		if err != nil {
+			return "", err
+		}
+		infos := headers.GetHeaderInfos()
+		if len(infos) == 0 {
+			return "", fmt.Errorf("the enforcer has no header %s", block.GetHex().GetValue())
+		}
+		ancestors := uint32(len(infos) - 1)
+		resp, err := validator.GetBmmHStarCommitment(ctx, &enforcerpb.GetBmmHStarCommitmentRequest{
+			BlockHash: block, SidechainId: wrapperspb.UInt32(uint32(slot)), MaxAncestors: &ancestors,
+		})
+		if err != nil {
+			return "", err
+		}
+		if missing := resp.GetBlockNotFound(); missing != nil {
+			return "", fmt.Errorf("the enforcer has no block %s", missing.GetBlockHash().GetHex().GetValue())
+		}
+		found := resp.GetCommitment()
+		if c := found.GetCommitment(); c != nil {
+			return c.GetHex().GetValue(), nil
+		}
+		for _, ancestor := range found.GetAncestorCommitments() {
+			if c := ancestor.GetCommitment(); c != nil {
+				return c.GetHex().GetValue(), nil
+			}
+		}
+		oldest := infos[len(found.GetAncestorCommitments())]
+		if oldest.GetHeight() == 0 {
+			return "", nil
+		}
+		block = oldest.GetPrevBlockHash()
+	}
+}
+
+// addressesUsed reports whether the chain holds a coin, spent or unspent, at
+// one of addresses.
+func addressesUsed(ctx context.Context, node sidechain.Node, addresses []string) (bool, error) {
+	for _, method := range []string{"get_utxos", "get_stxos"} {
+		raw, err := node.CallRaw(ctx, method, []any{addresses})
+		if err != nil {
+			return false, err
+		}
+		var outputs []json.RawMessage
+		if err := json.Unmarshal(raw, &outputs); err != nil {
+			return false, fmt.Errorf("read %s: %w", method, err)
+		}
+		if len(outputs) > 0 {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // lostTipOnLastRun reports whether the last run of cfg exited on a wallet.mdb

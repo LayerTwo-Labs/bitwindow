@@ -63,7 +63,7 @@ func TestNetworkSwapMovesTheZSideWalletWithItsChain(t *testing.T) {
 	require.True(t, ok)
 	dir := dc.DatadirNetwork(config.NetworkSignet, "")
 	require.NoError(t, os.MkdirAll(dir, 0o755))
-	for _, name := range []string{"data.mdb", sidechainWalletFile, walletStampFile} {
+	for _, name := range []string{"data.mdb", sidechainWalletFile, walletStampFile, addressGapFile} {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("signet "+name), 0o644))
 	}
 	thunderWallet := filepath.Join(filepath.Dir(thunderChainPath(t)), sidechainWalletFile)
@@ -71,7 +71,7 @@ func TestNetworkSwapMovesTheZSideWalletWithItsChain(t *testing.T) {
 
 	require.NoError(t, o.SwapNetwork(context.Background(), config.NetworkECash))
 
-	for _, name := range []string{"data.mdb", sidechainWalletFile, walletStampFile} {
+	for _, name := range []string{"data.mdb", sidechainWalletFile, walletStampFile, addressGapFile} {
 		require.NoFileExists(t, filepath.Join(dir, name))
 		require.Equal(t, "signet "+name, readState(t, filepath.Join(dir, name+".network-signet")))
 	}
@@ -79,7 +79,7 @@ func TestNetworkSwapMovesTheZSideWalletWithItsChain(t *testing.T) {
 
 	require.NoError(t, o.SwapNetwork(context.Background(), config.NetworkSignet))
 
-	for _, name := range []string{"data.mdb", sidechainWalletFile, walletStampFile} {
+	for _, name := range []string{"data.mdb", sidechainWalletFile, walletStampFile, addressGapFile} {
 		require.Equal(t, "signet "+name, readState(t, filepath.Join(dir, name)))
 	}
 }

@@ -3,14 +3,18 @@
 package orchestrator_test
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -274,10 +278,161 @@ func TestZSideStartsAfterChainDataLoss(t *testing.T) {
 	before, err := stack.zside.GetNewTransparentAddress(ctx, &zpb.GetNewTransparentAddressRequest{})
 	require.NoError(t, err)
 
-	orch := orchestratorv1connect.NewOrchestratorServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, stack.orchURL)))
-	_, err = orch.StopBinary(ctx, &orchpb.StopBinaryRequest{Name: "zside", ForceBackend: true})
-	require.NoError(t, err, "stop zside")
+	stack.stopZSide(ctx, t)
 	zsideDir := config.ZSideDirs.DatadirNetwork(config.NetworkRegtest, "")
+	require.NoError(t, os.Rename(filepath.Join(zsideDir, "data.mdb"), filepath.Join(zsideDir, "data.mdb.lost")))
+
+	startZSideThroughDrivechaind(ctx, t, stack, os.Getenv("ZSIDE_BIN"))
+	require.NoError(t, stack.blindMergeMine(ctx), "the rebuilt wallet follows the new chain")
+	waitFor(t, time.Minute, "the address scan", func() bool {
+		_, err := os.Stat(filepath.Join(zsideDir, ".address-gap"))
+		return os.IsNotExist(err)
+	})
+	after, err := stack.zside.GetTransparentWalletAddresses(ctx, &zpb.GetTransparentWalletAddressesRequest{})
+	require.NoError(t, err)
+	require.Contains(t, after.Addresses, before.Address, "the rebuilt wallet has the same seed")
+
+	parked, err := filepath.Glob(filepath.Join(zsideDir, "wallet.mdb.network-*"))
+	require.NoError(t, err)
+	require.NotEmpty(t, parked, "the old wallet.mdb stays on disk")
+}
+
+// TestZSideRebuildFindsTransparentCoins rebuilds a zSide wallet over a chain
+// that still holds its coins. The address scan finds the transparent coins, also
+// one past the first batch of addresses.
+//
+// Run: ZSIDE_BIN=... ZSIDE_CLI_BIN=... ZSIDE_MAINCHAIN_BITCOIND=... BIP300301_ENFORCER=... \
+//
+//	go test -tags integration -run TestZSideRebuildFindsTransparentCoins -v -timeout 15m .
+func TestZSideRebuildFindsTransparentCoins(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
+	defer cancel()
+	stack := startZSideStack(ctx, t, true)
+	// The enforcer refuses a bid while it syncs the blocks the test just mined,
+	// and a bid can miss the mainchain block mined right after it.
+	blindMergeMine := func(t *testing.T) {
+		t.Helper()
+		var err error
+		waitFor(t, 3*time.Minute, "a zSide block", func() bool {
+			err = stack.blindMergeMine(ctx)
+			return err == nil || !strings.Contains(err.Error(), "still syncing") && !strings.Contains(err.Error(), "never connected")
+		})
+		require.NoError(t, err)
+	}
+	blindMergeMine(t)
+
+	var addrs []string
+	for range 31 {
+		addr, err := stack.zside.GetNewTransparentAddress(ctx, &zpb.GetNewTransparentAddressRequest{})
+		require.NoError(t, err)
+		addrs = append(addrs, addr.Address)
+	}
+	_, err := stack.wallets.CreateDeposit(ctx, &wmpb.CreateDepositRequest{
+		Slot:        zsideSlot,
+		Destination: formatDepositAddress(addrs[0], zsideSlot),
+		AmountSats:  100_000_000,
+		FeeSats:     10_000,
+	})
+	require.NoError(t, err, "create deposit")
+	mineMainchain(ctx, t, stack.enforcer, 1, stack.mainAddr)
+	blindMergeMine(t)
+	mineMainchain(ctx, t, stack.enforcer, 49, stack.mainAddr)
+	waitFor(t, time.Minute, "the mature deposit", func() bool {
+		resp, err := stack.zside.GetBalance(ctx, &zpb.GetBalanceRequest{})
+		return err == nil && resp.AvailableTransparentSats == 100_000_000
+	})
+	// The wallet spends its smallest coins first, so each transfer spends the
+	// change and leaves the coin it made.
+	coins := map[int]int64{30: 50_000_000, 3: 25_000_000, 1: 15_000_000, 0: 5_000_000}
+	for _, index := range []int{30, 3, 1, 0} {
+		_, err := stack.zside.TransparentTransfer(ctx, &zpb.TransparentTransferRequest{
+			Address: addrs[index], AmountSats: coins[index], FeeSats: 1_000,
+		})
+		require.NoError(t, err, "transfer to index %d", index)
+		blindMergeMine(t)
+	}
+	requireCoins := func(t *testing.T) {
+		t.Helper()
+		resp, err := stack.zside.GetWalletUtxos(ctx, &zpb.GetWalletUtxosRequest{})
+		require.NoError(t, err)
+		for index, sats := range coins {
+			require.Contains(t, resp.UtxosJson, fmt.Sprintf(`"address":%q,"content":{"Value":%d}`, addrs[index], sats), "the coin at index %d", index)
+		}
+	}
+	requireCoins(t)
+	before, err := stack.zside.GetBalance(ctx, &zpb.GetBalanceRequest{})
+	require.NoError(t, err)
+
+	// An older copy of the chain holds the coins but not the wallet tip.
+	stack.stopZSide(ctx, t)
+	zsideDir := config.ZSideDirs.DatadirNetwork(config.NetworkRegtest, "")
+	chain := filepath.Join(zsideDir, "data.mdb")
+	copySparseDir(t, chain, chain+".older")
+	startZSideThroughDrivechaind(ctx, t, stack, os.Getenv("ZSIDE_BIN"))
+	blindMergeMine(t)
+	stack.stopZSide(ctx, t)
+	require.NoError(t, os.RemoveAll(chain))
+	require.NoError(t, os.Rename(chain+".older", chain))
+
+	startZSideThroughDrivechaind(ctx, t, stack, os.Getenv("ZSIDE_BIN"))
+	// The newest committed block went with the newer chain copy, so the scan
+	// waits for the next one.
+	blindMergeMine(t)
+	waitFor(t, time.Minute, "the address scan", func() bool {
+		_, err := os.Stat(filepath.Join(zsideDir, ".address-gap"))
+		return os.IsNotExist(err)
+	})
+	// The wallet reads the coins of its addresses on the next block.
+	blindMergeMine(t)
+	requireCoins(t)
+	after, err := stack.zside.GetBalance(ctx, &zpb.GetBalanceRequest{})
+	require.NoError(t, err)
+	require.InDelta(t, before.TotalTransparentSats, after.TotalTransparentSats, zsideFeeSlack)
+}
+
+// copySparseDir copies the files of src into dst and keeps their holes. An LMDB
+// map file is far larger than the data it holds.
+func copySparseDir(t *testing.T, src, dst string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(dst, 0o755))
+	entries, err := os.ReadDir(src)
+	require.NoError(t, err)
+	chunk := make([]byte, 1<<20)
+	for _, entry := range entries {
+		in, err := os.Open(filepath.Join(src, entry.Name()))
+		require.NoError(t, err)
+		out, err := os.Create(filepath.Join(dst, entry.Name()))
+		require.NoError(t, err)
+		var size int64
+		for {
+			n, err := io.ReadFull(in, chunk)
+			if n > 0 {
+				if bytes.Count(chunk[:n], []byte{0}) == n {
+					_, err := out.Seek(int64(n), io.SeekCurrent)
+					require.NoError(t, err)
+				} else {
+					_, err := out.Write(chunk[:n])
+					require.NoError(t, err)
+				}
+				size += int64(n)
+			}
+			if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+				break
+			}
+			require.NoError(t, err)
+		}
+		require.NoError(t, out.Truncate(size))
+		require.NoError(t, out.Close())
+		require.NoError(t, in.Close())
+	}
+}
+
+// stopZSide stops the node through drivechaind and waits for its exit.
+func (s *zsideStack) stopZSide(ctx context.Context, t *testing.T) {
+	t.Helper()
+	orch := orchestratorv1connect.NewOrchestratorServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, s.orchURL)))
+	_, err := orch.StopBinary(ctx, &orchpb.StopBinaryRequest{Name: "zside", ForceBackend: true})
+	require.NoError(t, err, "stop zside")
 	waitFor(t, 30*time.Second, "zside to stop", func() bool {
 		resp, err := orch.ListBinaries(ctx, &orchpb.ListBinariesRequest{ForceBackend: true})
 		if err != nil {
@@ -290,17 +445,6 @@ func TestZSideStartsAfterChainDataLoss(t *testing.T) {
 		}
 		return false
 	})
-	require.NoError(t, os.Rename(filepath.Join(zsideDir, "data.mdb"), filepath.Join(zsideDir, "data.mdb.lost")))
-
-	startZSideThroughDrivechaind(ctx, t, stack, os.Getenv("ZSIDE_BIN"))
-	require.NoError(t, stack.blindMergeMine(ctx), "the rebuilt wallet follows the new chain")
-	after, err := stack.zside.GetNewTransparentAddress(ctx, &zpb.GetNewTransparentAddressRequest{})
-	require.NoError(t, err)
-	require.Equal(t, before.Address, after.Address, "the rebuilt wallet has the same seed")
-
-	parked, err := filepath.Glob(filepath.Join(zsideDir, "wallet.mdb.network-*"))
-	require.NoError(t, err)
-	require.NotEmpty(t, parked, "the old wallet.mdb stays on disk")
 }
 
 // zsideStack is a regtest mainchain, an enforcer with slot 98 active, a

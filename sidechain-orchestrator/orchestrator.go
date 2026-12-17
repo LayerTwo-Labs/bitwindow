@@ -314,6 +314,13 @@ type Orchestrator struct {
 	// Overridable so tests don't depend on what is listening on this machine.
 	coreReachable func() bool
 
+	// newestSidechainBlock names the newest block of a slot the mainchain
+	// commits to, empty for none. Tests override it.
+	newestSidechainBlock func(ctx context.Context, slot int) (string, error)
+
+	// addressScans holds the running address scan of each sidechain.
+	addressScans sync.Map
+
 	// Detached-daemon lifecycle. See shutdown.go.
 	shutdownMu    sync.Mutex
 	shutdownState int32         // shutdownState* constants
@@ -467,6 +474,7 @@ func New(dataDir, network, bitwindowDir string, configs []BinaryConfig, log zero
 	orch.process.BeforeStart = orch.beforeStart
 	orch.bootBitcoindForVariantSwap = orch.defaultBootBitcoindForVariantSwap
 	orch.coreReachable = orch.dialCoreRPC
+	orch.newestSidechainBlock = orch.newestCommittedSidechainBlock
 	orch.catalogURL = netcatalog.DefaultURL
 
 	// Wire process exit events to ConnectionMonitor state.
@@ -2222,7 +2230,7 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 		}
 
 		if !opensFrontend {
-			if err := o.ensureCoreSidechainWallet(ctx, config); err != nil {
+			if err := o.readySidechainWallet(ctx, config, targetMon); err != nil {
 				failBoot(targetMon, ch, "wallet for "+config.Name, err)
 				return
 			}
@@ -2256,7 +2264,7 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 		err := o.waitForConnectedOrExit(ctx, targetMon, o.process.Get(config.Name))
 		switch {
 		case err == nil:
-			if err := o.ensureCoreSidechainWallet(ctx, config); err != nil {
+			if err := o.readySidechainWallet(ctx, config, targetMon); err != nil {
 				failBoot(targetMon, ch, "wallet for "+config.Name, err)
 				return
 			}
@@ -2347,7 +2355,7 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 		}
 	}
 
-	if err := o.ensureCoreSidechainWallet(ctx, config); err != nil {
+	if err := o.readySidechainWallet(ctx, config, targetMon); err != nil {
 		failBoot(targetMon, ch, "wallet for "+config.Name, err)
 		return
 	}
@@ -3021,6 +3029,8 @@ func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error 
 			return err
 		}
 	}
+	// A scan reads the network the node runs, so none outlives the swap.
+	o.stopAddressScans()
 	if err := o.closeRemoteEnforcer(); err != nil {
 		return err
 	}
@@ -3260,7 +3270,7 @@ func swapStateNames(sidechain string) []string {
 	if !chainBoundWallets[sidechain] {
 		return config.SidechainChainDataNames
 	}
-	return append(slices.Clone(config.SidechainChainDataNames), sidechainWalletFile, walletStampFile)
+	return append(slices.Clone(config.SidechainChainDataNames), sidechainWalletFile, walletStampFile, addressGapFile)
 }
 
 // parkedPathsFor returns the live paths whose state n parked in dir, numbered

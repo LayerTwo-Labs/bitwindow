@@ -1,10 +1,19 @@
 package orchestrator
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	neturl "net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
@@ -171,6 +180,207 @@ func TestStartParksAWalletSyncedToALostChain(t *testing.T) {
 	writeWallet(t, dir, "new wallet")
 	require.NoError(t, o.parkRefusedWallet(cfg))
 	require.Equal(t, "new wallet", readState(t, filepath.Join(dir, sidechainWalletFile)))
+}
+
+// fakeZSide derives address "a<n>" for index n and reports a coin at each
+// index in unspent or spent. failAt stops a derive call at that index.
+type fakeZSide struct {
+	mu      sync.Mutex
+	next    int
+	failAt  int
+	unspent map[int]bool
+	spent   map[int]bool
+	// holds names the blocks get_block finds.
+	holds      map[string]bool
+	blockReads int
+}
+
+func (f *fakeZSide) serve(t *testing.T) (host string, port int) {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ID     json.RawMessage   `json:"id"`
+			Method string            `json:"method"`
+			Params []json.RawMessage `json:"params"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		reply := func(result any) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
+		}
+		switch req.Method {
+		case "get_new_transparent_address":
+			if f.next == f.failAt {
+				_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": map[string]any{"code": -1, "message": "node went away"}})
+				return
+			}
+			reply(fmt.Sprintf("a%d", f.next))
+			f.next++
+		case "get_block":
+			var hash string
+			if err := json.Unmarshal(req.Params[0], &hash); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			f.blockReads++
+			if f.holds[hash] {
+				reply(map[string]any{"hash": hash})
+				return
+			}
+			reply(nil)
+		case "get_utxos", "get_stxos":
+			var addresses []string
+			if err := json.Unmarshal(req.Params[0], &addresses); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			coins := f.unspent
+			if req.Method == "get_stxos" {
+				coins = f.spent
+			}
+			outputs := []string{}
+			for _, address := range addresses {
+				var index int
+				if _, err := fmt.Sscanf(address, "a%d", &index); err == nil && coins[index] {
+					outputs = append(outputs, address)
+				}
+			}
+			reply(outputs)
+		default:
+			http.Error(w, "unexpected "+req.Method, http.StatusBadRequest)
+		}
+	}))
+	t.Cleanup(server.Close)
+	url, err := neturl.Parse(server.URL)
+	require.NoError(t, err)
+	port, err = strconv.Atoi(url.Port())
+	require.NoError(t, err)
+	return url.Hostname(), port
+}
+
+// rebuiltZSide is a zSide whose last run lost its wallet tip, so the next
+// start parks the wallet and marks the address scan.
+func rebuiltZSide(t *testing.T, node *fakeZSide) (*Orchestrator, BinaryConfig, string) {
+	t.Helper()
+	useTempHome(t)
+	o := newTestOrchestrator(t)
+	o.WalletSvc = newSeededWalletService(t)
+	cfg, err := o.getConfig("zside")
+	require.NoError(t, err)
+	cfg.Host, cfg.Port = node.serve(t)
+	dir, _, ok := o.sidechainWalletDir(cfg)
+	require.True(t, ok)
+	writeWallet(t, dir, "synced to a lost chain")
+	o.process.mu.Lock()
+	o.process.lastExited[cfg.Name] = refusedRun("Wallet task error: node error: archive error: no height info for block hash 470405634cdd2822ff4d1e1ab9f6286aca2426306a1fa148779e7938e8d4f622")
+	o.process.mu.Unlock()
+	require.NoError(t, o.parkRefusedWallet(cfg))
+	o.newestSidechainBlock = func(context.Context, int) (string, error) { return "", nil }
+	return o, cfg, filepath.Join(dir, addressGapFile)
+}
+
+func TestAddressScanRunsOnlyForARebuiltWallet(t *testing.T) {
+	node := &fakeZSide{failAt: -1}
+	useTempHome(t)
+	o := newTestOrchestrator(t)
+	o.WalletSvc = newSeededWalletService(t)
+	cfg, err := o.getConfig("zside")
+	require.NoError(t, err)
+	cfg.Host, cfg.Port = node.serve(t)
+	require.NoError(t, o.startAddressScan(t.Context(), cfg, NewConnectionMonitor("zside", nil, nil, o.log)))
+	require.NoError(t, o.scanAddressGap(t.Context(), cfg))
+	require.Zero(t, node.next)
+}
+
+func TestAddressScanStopsAfterTheGap(t *testing.T) {
+	node := &fakeZSide{failAt: -1}
+	o, cfg, marker := rebuiltZSide(t, node)
+	require.NoError(t, o.scanAddressGap(t.Context(), cfg))
+	require.Equal(t, addressGap, node.next)
+	require.NoFileExists(t, marker)
+
+	require.NoError(t, o.scanAddressGap(t.Context(), cfg))
+	require.Equal(t, addressGap, node.next, "a finished scan never runs again")
+}
+
+// A coin past the first batch keeps the scan going, spent or not, until a full
+// gap of unused addresses follows it.
+func TestAddressScanGoesPastAUsedAddress(t *testing.T) {
+	node := &fakeZSide{failAt: -1, unspent: map[int]bool{3: true}, spent: map[int]bool{30: true}}
+	o, cfg, marker := rebuiltZSide(t, node)
+	require.NoError(t, o.scanAddressGap(t.Context(), cfg))
+	require.Equal(t, 3*addressGap, node.next)
+	require.NoFileExists(t, marker)
+}
+
+// An empty batch ends the scan, so the scan waits until the node holds the
+// newest block the mainchain commits to.
+func TestAddressScanWaitsForTheChain(t *testing.T) {
+	sidechainSyncPoll = time.Millisecond
+	t.Cleanup(func() { sidechainSyncPoll = 5 * time.Second })
+	node := &fakeZSide{failAt: -1, holds: map[string]bool{}}
+	o, cfg, marker := rebuiltZSide(t, node)
+	o.newestSidechainBlock = func(context.Context, int) (string, error) { return "b7", nil }
+
+	done := make(chan error, 1)
+	go func() { done <- o.scanAddressGap(t.Context(), cfg) }()
+	require.Eventually(t, func() bool {
+		node.mu.Lock()
+		defer node.mu.Unlock()
+		return node.blockReads >= 3
+	}, 5*time.Second, time.Millisecond)
+	node.mu.Lock()
+	require.Zero(t, node.next, "no address before the chain is there")
+	node.holds["b7"] = true
+	node.mu.Unlock()
+
+	require.NoError(t, <-done)
+	require.Equal(t, addressGap, node.next)
+	require.NoFileExists(t, marker)
+}
+
+// A network swap stops a waiting scan, and the marker stays for the next start.
+func TestNetworkSwapStopsTheAddressScan(t *testing.T) {
+	sidechainSyncPoll = time.Millisecond
+	t.Cleanup(func() { sidechainSyncPoll = 5 * time.Second })
+	node := &fakeZSide{failAt: -1, holds: map[string]bool{}}
+	o, cfg, marker := rebuiltZSide(t, node)
+	o.newestSidechainBlock = func(context.Context, int) (string, error) { return "b7", nil }
+
+	require.NoError(t, o.startAddressScan(t.Context(), cfg, NewConnectionMonitor("zside", nil, nil, o.log)))
+	require.Eventually(t, func() bool {
+		node.mu.Lock()
+		defer node.mu.Unlock()
+		return node.blockReads > 0
+	}, 5*time.Second, time.Millisecond)
+	o.stopAddressScans()
+
+	_, running := o.addressScans.Load(cfg.Name)
+	require.False(t, running)
+	require.FileExists(t, marker)
+	node.mu.Lock()
+	require.Zero(t, node.next)
+	node.mu.Unlock()
+}
+
+func TestAddressScanResumesFromTheMarker(t *testing.T) {
+	node := &fakeZSide{failAt: 25, unspent: map[int]bool{3: true, 30: true}}
+	o, cfg, marker := rebuiltZSide(t, node)
+	require.Error(t, o.scanAddressGap(t.Context(), cfg))
+	scan, err := readAddressScan(marker)
+	require.NoError(t, err)
+	require.Equal(t, []string{"a20", "a21", "a22", "a23", "a24"}, scan.Batch, "the marker keeps the batch it derived")
+
+	node.mu.Lock()
+	node.failAt = -1
+	node.mu.Unlock()
+	require.NoError(t, o.scanAddressGap(t.Context(), cfg))
+	require.Equal(t, 3*addressGap, node.next, "the scan goes on where it stopped and checks index 30")
+	require.NoFileExists(t, marker)
 }
 
 func TestStartKeepsAWalletTheNodeAccepted(t *testing.T) {
