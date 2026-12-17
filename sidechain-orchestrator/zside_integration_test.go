@@ -20,6 +20,7 @@ import (
 	bmmpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/bmm/v1"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/bmm/v1/bmmv1connect"
 	orchpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1/orchestratorv1connect"
 	wmpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1/walletmanagerv1connect"
 	zpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/zside/v1"
@@ -254,6 +255,52 @@ func TestZSideWallet(t *testing.T) {
 		require.EqualValues(t, before.TotalShieldedSats-unshieldSats-feeSats, after.TotalShieldedSats)
 		require.InDelta(t, before.TotalTransparentSats+unshieldSats, after.TotalTransparentSats, zsideFeeSlack)
 	})
+}
+
+// TestZSideStartsAfterChainDataLoss starts zSide again after its data.mdb went
+// away while wallet.mdb stayed, as a chain wipe or a network swap leaves it.
+// The wallet tip then names a block the node does not hold.
+//
+// Run: ZSIDE_BIN=... ZSIDE_CLI_BIN=... ZSIDE_MAINCHAIN_BITCOIND=... BIP300301_ENFORCER=... \
+//
+//	go test -tags integration -run TestZSideStartsAfterChainDataLoss -v -timeout 15m .
+func TestZSideStartsAfterChainDataLoss(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
+	defer cancel()
+	stack := startZSideStack(ctx, t, true)
+	for range 2 {
+		require.NoError(t, stack.blindMergeMine(ctx))
+	}
+	before, err := stack.zside.GetNewTransparentAddress(ctx, &zpb.GetNewTransparentAddressRequest{})
+	require.NoError(t, err)
+
+	orch := orchestratorv1connect.NewOrchestratorServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, stack.orchURL)))
+	_, err = orch.StopBinary(ctx, &orchpb.StopBinaryRequest{Name: "zside", ForceBackend: true})
+	require.NoError(t, err, "stop zside")
+	zsideDir := config.ZSideDirs.DatadirNetwork(config.NetworkRegtest, "")
+	waitFor(t, 30*time.Second, "zside to stop", func() bool {
+		resp, err := orch.ListBinaries(ctx, &orchpb.ListBinariesRequest{ForceBackend: true})
+		if err != nil {
+			return false
+		}
+		for _, b := range resp.Binaries {
+			if b.Name == "zside" {
+				return !b.Connected && b.GetPid() == 0
+			}
+		}
+		return false
+	})
+	require.NoError(t, os.Rename(filepath.Join(zsideDir, "data.mdb"), filepath.Join(zsideDir, "data.mdb.lost")))
+
+	startZSideThroughDrivechaind(ctx, t, stack, os.Getenv("ZSIDE_BIN"))
+	require.NoError(t, stack.blindMergeMine(ctx), "the rebuilt wallet follows the new chain")
+	after, err := stack.zside.GetNewTransparentAddress(ctx, &zpb.GetNewTransparentAddressRequest{})
+	require.NoError(t, err)
+	require.Equal(t, before.Address, after.Address, "the rebuilt wallet has the same seed")
+
+	parked, err := filepath.Glob(filepath.Join(zsideDir, "wallet.mdb.network-*"))
+	require.NoError(t, err)
+	require.NotEmpty(t, parked, "the old wallet.mdb stays on disk")
 }
 
 // zsideStack is a regtest mainchain, an enforcer with slot 98 active, a

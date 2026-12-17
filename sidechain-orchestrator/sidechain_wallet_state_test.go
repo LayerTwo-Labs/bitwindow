@@ -143,6 +143,36 @@ func TestStartParksAWalletTheNodeRefused(t *testing.T) {
 	require.Equal(t, "new wallet", readState(t, filepath.Join(dir, sidechainWalletFile)))
 }
 
+// zSide stops when wallet.mdb synced to a block data.mdb lacks. The file moves
+// aside, and the next start builds a wallet from the starter seed.
+func TestStartParksAWalletSyncedToALostChain(t *testing.T) {
+	useTempHome(t)
+	o := newTestOrchestrator(t)
+	o.WalletSvc = newSeededWalletService(t)
+	cfg, err := o.getConfig("zside")
+	require.NoError(t, err)
+	dir, _, ok := o.sidechainWalletDir(cfg)
+	require.True(t, ok)
+	writeWallet(t, dir, "synced to a lost chain")
+
+	run := refusedRun("ERROR thunder_orchard::node: Wallet task error: node error: archive error: no header with hash 2d43160b96c3581981ee9d58722829b858f214c1c3ee9c12797c3c954973ccd6")
+	run.exitCh = make(chan struct{})
+	close(run.exitCh)
+	o.process.mu.Lock()
+	o.process.lastExited[cfg.Name] = run
+	o.process.mu.Unlock()
+	require.True(t, o.lostTipOnLastRun(cfg), "the boot must start the node again")
+
+	require.NoError(t, o.parkRefusedWallet(cfg))
+	require.NoFileExists(t, filepath.Join(dir, sidechainWalletFile))
+	require.Equal(t, "synced to a lost chain", readState(t, filepath.Join(dir, "wallet.mdb.network-"+lostTipParkKey)))
+	require.False(t, o.HasExternalWallet(cfg), "the seed is the wallet's own")
+
+	writeWallet(t, dir, "new wallet")
+	require.NoError(t, o.parkRefusedWallet(cfg))
+	require.Equal(t, "new wallet", readState(t, filepath.Join(dir, sidechainWalletFile)))
+}
+
 func TestStartKeepsAWalletTheNodeAccepted(t *testing.T) {
 	useTempHome(t)
 	o := newTestOrchestrator(t)

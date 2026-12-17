@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +31,14 @@ const walletSwapExitTimeout = 30 * time.Second
 // seedRefusal is what a node prints when wallet.mdb holds another seed than
 // the one it starts with.
 const seedRefusal = "seed has already been set"
+
+// lostTipRefusal is what zSide prints when wallet.mdb synced to a block that
+// data.mdb does not hold.
+var lostTipRefusal = regexp.MustCompile(`Wallet task error: .*no header with hash`)
+
+// lostTipParkKey parks a wallet.mdb whose chain is gone. The node builds a new
+// one from the starter seed and scans the chain it has.
+const lostTipParkKey = "lost-chain"
 
 // walletParkKey scopes a parked wallet.mdb to its wallet and, on eCash, to the
 // eCash network, because eCash and mainnet share one datadir layout.
@@ -237,7 +246,16 @@ func (o *Orchestrator) parkRefusedWallet(cfg BinaryConfig) error {
 		return nil
 	}
 	last := o.process.LatestRun(cfg.Name)
-	if last == nil || !refusedSeed(last) {
+	if last == nil {
+		return nil
+	}
+	var key, msg string
+	switch {
+	case refusedSeed(last):
+		key, msg = walletParkKey(externalWalletID, ecashID), "parked a wallet.mdb that holds a seed no wallet here made"
+	case lostWalletTip(last):
+		key, msg = lostTipParkKey, "parked a wallet.mdb synced to a chain the node does not hold"
+	default:
 		return nil
 	}
 	if handled, _ := o.refusedRuns.Load(cfg.Name); handled == last {
@@ -250,13 +268,12 @@ func (o *Orchestrator) parkRefusedWallet(cfg BinaryConfig) error {
 	}
 	if exists {
 		walletAlignMu.Lock()
-		err := parkWallet(live, walletParkKey(externalWalletID, ecashID))
+		err := parkWallet(live, key)
 		walletAlignMu.Unlock()
 		if err != nil {
 			return err
 		}
-		o.log.Warn().Str("binary", cfg.Name).Str("dir", dir).
-			Msg("parked a wallet.mdb that holds a seed no wallet here made")
+		o.log.Warn().Str("binary", cfg.Name).Str("dir", dir).Msg(msg)
 	}
 	o.refusedRuns.Store(cfg.Name, last)
 	return nil
@@ -265,6 +282,19 @@ func (o *Orchestrator) parkRefusedWallet(cfg BinaryConfig) error {
 func refusedSeed(run *ManagedProcess) bool {
 	return lo.ContainsBy(run.RecentLogs(maxLogEntries), func(entry LogEntry) bool {
 		return strings.Contains(entry.Line, seedRefusal)
+	})
+}
+
+// lostTipOnLastRun reports whether the last run of cfg exited on a wallet.mdb
+// synced to a chain the node does not hold.
+func (o *Orchestrator) lostTipOnLastRun(cfg BinaryConfig) bool {
+	run := o.process.LatestRun(cfg.Name)
+	return run != nil && run.Exited() && lostWalletTip(run)
+}
+
+func lostWalletTip(run *ManagedProcess) bool {
+	return lo.ContainsBy(run.RecentLogs(maxLogEntries), func(entry LogEntry) bool {
+		return lostTipRefusal.MatchString(entry.Line)
 	})
 }
 

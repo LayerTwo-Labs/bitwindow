@@ -2312,7 +2312,7 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 		o.exitedFunc(config.Name),
 	)
 
-	// A refused old database is parked, and the binary starts again on a new one.
+	// A refused old database or wallet is parked, and the binary starts again on a new one.
 	parkedDBs := map[string]bool{}
 	for attempt := 0; ; attempt++ {
 		stage := "start " + config.Name
@@ -2339,6 +2339,8 @@ func (o *Orchestrator) startTargetOnly(ctx context.Context, config BinaryConfig,
 			failBoot(targetMon, ch, "park the old database of "+config.Name, parkErr)
 			return
 		}
+		// The next start parks the wallet in BeforeStart.
+		parked = parked || o.lostTipOnLastRun(config)
 		if !parked || attempt >= maxRefusedDBRestarts {
 			failBoot(targetMon, ch, stage, err)
 			return
