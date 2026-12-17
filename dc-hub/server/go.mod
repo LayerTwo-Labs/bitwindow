@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.6-20250425153114-8976f5be98c1.1
-	connectrpc.com/connect/v2 v2.0.2
+	connectrpc.com/connect/v2 v2.2.0
 	connectrpc.com/grpcreflect v1.3.0
 	github.com/barebitcoin/btc-buf v0.0.0-20261120114346-c6ca4300e723
 	github.com/btcsuite/btcd/btcutil v1.1.6
@@ -31,6 +31,7 @@ require (
 	github.com/btcsuite/btcd/chaincfg/v2 v2.0.0 // indirect
 	github.com/btcsuite/btcd/chainhash/v2 v2.0.0 // indirect
 	github.com/btcsuite/btcd/wire/v2 v2.0.2 // indirect
+	github.com/coder/websocket v1.8.15 // indirect
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1 // indirect
 	github.com/google/cel-go v0.25.0 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
