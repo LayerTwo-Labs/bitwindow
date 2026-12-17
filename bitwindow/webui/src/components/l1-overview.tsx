@@ -73,7 +73,7 @@ export function L1Overview() {
   return (
     <>
       <L1Strip txs={txs.data} txsError={txs.error ? errorText(txs.error) : null} ticker={ticker} />
-      <div className="flex min-h-0 flex-1 gap-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
         <TxTable
           rows={rows}
           unit={ticker.symbol}
@@ -116,14 +116,14 @@ function L1Strip({ txs, txsError, ticker }: { txs?: L1Tx[]; txsError: string | n
   const money = (sats: number | bigint) => formatCoin(sats);
 
   return (
-    <Card className="flex shrink-0 items-center gap-8 px-4 py-[14px]">
+    <Card className="flex shrink-0 flex-wrap items-center gap-x-8 gap-y-4 px-4 py-[14px]">
       <AmountBlock
-        className="w-[361px]"
+        className="w-full sm:w-[361px]"
         label="Balance"
         amount={balanceError ? '-' : b ? formatCoin(b.confirmedSats, ticker.symbol) : '…'}
         subunits={b && !balanceError ? formatSubunits(b.confirmedSats, ticker.subunit) : undefined}
       />
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-8 gap-y-2">
+      <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-8 gap-y-2 sm:basis-0">
         <Stat label="Unconfirmed" value={balanceError ? '-' : money(b?.unconfirmedSats ?? 0)} loading={!b && !balanceError} />
         <Stat label="Lifetime fees" value={txsError ? '-' : money(lifetimeFees)} loading={!txs && !txsError} />
         <Stat

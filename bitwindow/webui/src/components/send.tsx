@@ -218,15 +218,15 @@ export function SendPage() {
   return (
     <>
       <SendReceiveTabs />
-      <div className="flex min-h-0 items-start gap-3">
-        <Card className="min-w-0 flex-1 px-4 pt-[14px] pb-4">
+      <div className="flex min-h-0 flex-col gap-3 md:flex-row md:items-start">
+        <Card className="min-w-0 px-4 pt-[14px] pb-4 md:flex-1">
           <div className="flex items-center justify-between">
             <h2 className="text-[16px] font-semibold">Pay to</h2>
             <Button variant="ghost" className="h-8 px-3" onClick={() => setRecipients((rows) => [...rows, newRecipient()])}>
               Add recipient
             </Button>
           </div>
-          <div className="mt-[14px] grid grid-cols-[minmax(0,1fr)_220px_40px] gap-x-2 text-[12px] font-semibold">
+          <div className="mt-[14px] grid grid-cols-[minmax(0,1fr)_7.5rem_40px] sm:grid-cols-[minmax(0,1fr)_220px_40px] gap-x-2 text-[12px] font-semibold">
             <span>Address</span>
             <span>Amount ({ticker.symbol})</span>
           </div>
@@ -235,7 +235,7 @@ export function SendPage() {
               const error = rowError(r);
               return (
                 <div key={r.id} className="flex flex-col gap-1.5">
-                  <div className="grid grid-cols-[minmax(0,1fr)_220px_40px] gap-x-2">
+                  <div className="grid grid-cols-[minmax(0,1fr)_7.5rem_40px] sm:grid-cols-[minmax(0,1fr)_220px_40px] gap-x-2">
                     <TextInput
                       aria-label={`Address ${i + 1}`}
                       value={recipients[i].address}
@@ -280,7 +280,7 @@ export function SendPage() {
             Add fee on top of amount
           </label>
         </Card>
-        <Card className="flex w-[380px] shrink-0 flex-col gap-4 p-4">
+        <Card className="flex w-full shrink-0 flex-col gap-4 p-4 md:w-[380px]">
           <div className="flex items-center justify-between">
             <h2 className="text-[16px] font-semibold">Summary</h2>
             <DotsMenu label="Summary menu" items={[{ label: 'Clear the form', onSelect: clear }]} />

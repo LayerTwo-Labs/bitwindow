@@ -21,7 +21,7 @@ export type TxRow = {
   search?: string;
 };
 
-const columns = 'grid grid-cols-[minmax(0,1fr)_156px_166px_110px_114px_30px] items-center';
+const columns = 'grid grid-cols-[minmax(160px,1fr)_156px_166px_110px_114px_30px] items-center';
 
 export function TxTable({
   rows,
@@ -143,9 +143,9 @@ export function TxTable({
 
   return (
     <Card className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 px-4 pt-[14px] pb-[10px]">
+      <div className="flex flex-wrap items-center gap-2 px-4 pt-[14px] pb-[10px]">
         <h2 className="flex-1 text-[16px] font-semibold">Transactions</h2>
-        <label className="flex h-8 w-[240px] items-center gap-2 rounded-control bg-sunken px-[10px] text-ink-2">
+        <label className="order-last flex h-8 w-full items-center sm:order-none sm:w-[240px] gap-2 rounded-control bg-sunken px-[10px] text-ink-2">
           <SearchIcon size={14} />
           <input
             aria-label="Search transactions"
@@ -153,7 +153,7 @@ export function TxTable({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search txid, address, note"
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none"
+            className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none sm:text-[13px]"
           />
         </label>
         <Menu

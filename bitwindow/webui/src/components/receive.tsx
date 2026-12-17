@@ -99,11 +99,11 @@ export function ReceivePage() {
   return (
     <>
       <SendReceiveTabs />
-      <Card className="flex shrink-0 items-center gap-5 px-4 py-[14px]">
+      <Card className="flex shrink-0 flex-wrap items-center gap-5 px-4 py-[14px]">
         <div className="flex h-[100px] w-[100px] shrink-0 items-center justify-center text-ink">
           {address ? <QrCode text={address} size={96} /> : null}
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 basis-[200px] flex-col gap-1">
           <div className="flex items-center gap-2">
             <span className="text-[12px] font-semibold text-ink-2">Your address</span>
             <Menu
@@ -113,7 +113,7 @@ export function ReceivePage() {
                 <button
                   type="button"
                   onClick={toggle}
-                  className="flex h-[26px] items-center gap-1.5 rounded-control bg-sunken px-[10px] text-[13px] font-semibold"
+                  className="flex h-[26px] items-center gap-1.5 rounded-control bg-sunken px-[10px] text-[13px] font-semibold whitespace-nowrap"
                 >
                   {typeNames[type]?.menu ?? 'Address'}
                   <CaretDownIcon size={10} className="text-ink-2" />
@@ -132,7 +132,7 @@ export function ReceivePage() {
           )}
           {payCode && (
             <div className="flex items-center gap-1.5 text-[12px]">
-              <span className="font-semibold text-ink-2">BIP47 payment code</span>
+              <span className="font-semibold whitespace-nowrap text-ink-2">BIP47 payment code</span>
               <span>{shortId(payCode, 10)}</span>
               <button type="button" aria-label="Copy payment code" className="text-ink-2 hover:text-ink" onClick={() => void copyText(payCode)}>
                 <CopyIcon size={12} />
@@ -156,7 +156,7 @@ export function ReceivePage() {
   );
 }
 
-const columns = 'grid grid-cols-[minmax(0,1fr)_146px_106px_130px_120px_30px] items-center';
+const columns = 'grid grid-cols-[minmax(160px,1fr)_146px_106px_130px_120px_30px] items-center';
 
 function addressIndex(path: string): number {
   const last = Number(path.split('/').pop());
@@ -201,9 +201,9 @@ function AddressTable({ symbol, walletId }: { symbol: string; walletId: string }
 
   return (
     <Card className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 px-4 pt-[14px] pb-[10px]">
+      <div className="flex flex-wrap items-center gap-2 px-4 pt-[14px] pb-[10px]">
         <h2 className="flex-1 text-[16px] font-semibold">Addresses</h2>
-        <label className="flex h-8 w-[220px] items-center gap-2 rounded-control bg-sunken px-[10px] text-ink-2">
+        <label className="order-last flex h-8 w-full items-center sm:order-none sm:w-[220px] gap-2 rounded-control bg-sunken px-[10px] text-ink-2">
           <SearchIcon size={14} />
           <input
             aria-label="Search addresses"
@@ -211,7 +211,7 @@ function AddressTable({ symbol, walletId }: { symbol: string; walletId: string }
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search address or label"
             spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none"
+            className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none sm:text-[13px]"
           />
         </label>
         <Menu

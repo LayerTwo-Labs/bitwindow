@@ -156,14 +156,14 @@ export function ThunderOverview() {
 
   return (
     <>
-      <Card className="flex shrink-0 items-center gap-8 px-4 py-[14px]">
+      <Card className="flex shrink-0 flex-wrap items-center gap-x-8 gap-y-4 px-4 py-[14px]">
         <AmountBlock
-          className="w-[361px]"
+          className="w-full sm:w-[361px]"
           label="In Thunder"
           amount={data.balance.error ? '-' : data.balance.data ? formatCoin(data.balance.data.totalSats, ticker.symbol) : '…'}
           subunits={data.balance.data ? formatSubunits(data.balance.data.totalSats, ticker.subunit) : undefined}
         />
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-8 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-8 gap-y-2 sm:basis-0">
           <Stat label="Slot" value={data.overview.error ? '-' : `${data.slot ?? '-'}`} loading={data.overview.isPending} />
           <Stat
             label="Block"
@@ -198,7 +198,7 @@ export function ThunderOverview() {
       {(data.balance.error || data.overview.error) && (
         <InlineError>{errorText(data.balance.error ?? data.overview.error)}</InlineError>
       )}
-      <div className="flex min-h-0 flex-1 gap-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
         <TxTable
           rows={rows}
           unit={ticker.symbol}

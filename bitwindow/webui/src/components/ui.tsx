@@ -13,7 +13,7 @@ export function Card({ className, children }: { className?: string; children: Re
 }
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   busy?: boolean;
 };
 
@@ -27,6 +27,7 @@ export function Button({ variant = 'primary', busy = false, className, children,
         variant === 'primary' && 'bg-accent text-surface enabled:hover:bg-accent/90 disabled:bg-disabled',
         variant === 'secondary' && 'bg-sunken text-ink enabled:hover:bg-sunken/90 disabled:text-ink-2',
         variant === 'ghost' && 'text-ink enabled:hover:bg-canvas disabled:text-ink-2',
+        variant === 'danger' && 'bg-negative text-surface enabled:hover:bg-negative/90 disabled:bg-disabled',
         className,
       )}
       {...rest}
@@ -189,7 +190,7 @@ export function TextInput({
       )}
     >
       <input
-        className="h-full min-w-0 flex-1 bg-transparent px-4 text-[14px] text-ink outline-none"
+        className="h-full min-w-0 flex-1 bg-transparent px-4 text-[16px] text-ink outline-none sm:text-[14px]"
         autoComplete="off"
         spellCheck={false}
         {...rest}
@@ -256,7 +257,7 @@ export function Menu({
         <div
           role="menu"
           className={cx(
-            'absolute top-full z-30 mt-1 min-w-[160px] rounded-card border border-line bg-surface py-1 shadow-[0_4px_16px_rgba(0,0,0,0.08)]',
+            'absolute top-full z-30 mt-1 max-h-[calc(100dvh-5rem)] min-w-[160px] overflow-y-auto rounded-card border border-line bg-surface py-1 shadow-[0_4px_16px_rgba(0,0,0,0.08)]',
             align === 'right' ? 'right-0' : 'left-0',
           )}
         >
@@ -328,7 +329,7 @@ export function SidePanel({
   children: ReactNode;
 }) {
   return (
-    <Card className="flex w-[380px] shrink-0 flex-col overflow-hidden">
+    <Card className="flex w-full shrink-0 flex-col overflow-hidden md:w-[380px]">
       <div className="flex items-center gap-2 px-4 pt-4 pb-3">
         <h2 className="min-w-0 flex-1 truncate text-[16px] font-semibold">{title}</h2>
         {actions}
