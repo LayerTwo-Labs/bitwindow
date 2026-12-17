@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -868,6 +869,53 @@ func TestChequeEngineSweep(t *testing.T) {
 		assert.Equal(t, "txid", *stored.SweptTxid)
 	})
 
+	t.Run("a funding read during a sweep keeps the own sweep", func(t *testing.T) {
+		t.Parallel()
+
+		chain := &sweepRaceChain{paused: make(chan struct{}), release: make(chan struct{}), swept: make(chan struct{})}
+		engine := testChequeEngine(t, chain)
+		address, err := engine.DeriveChequeAddress(t.Context(), chequeWalletID, 0)
+		require.NoError(t, err)
+		id, err := cheques.Create(t.Context(), engine.db, chequeWalletID, 0, 100_000, address)
+		require.NoError(t, err)
+		chain.address, chain.utxos = address, testUTXOs()
+		read, err := cheques.Get(t.Context(), engine.db, chequeWalletID, id)
+		require.NoError(t, err)
+		wifStr, err := engine.DeriveChequePrivateKey(t.Context(), chequeWalletID, 0)
+		require.NoError(t, err)
+		wif, err := btcutil.DecodeWIF(wifStr)
+		require.NoError(t, err)
+
+		readDone := make(chan error, 1)
+		go func() {
+			_, err := engine.CheckFunding(t.Context(), read)
+			readDone <- err
+		}()
+		<-chain.paused
+		sweepDone := make(chan error, 1)
+		go func() {
+			_, err := engine.Sweep(t.Context(), wif, destination(t), 0)
+			sweepDone <- err
+		}()
+		select {
+		case <-chain.swept:
+		case <-time.After(time.Second):
+		}
+		close(chain.release)
+		require.NoError(t, <-readDone)
+		require.NoError(t, <-sweepDone)
+
+		next, err := cheques.Get(t.Context(), engine.db, chequeWalletID, id)
+		require.NoError(t, err)
+		_, err = engine.CheckFunding(t.Context(), next)
+		require.NoError(t, err)
+		stored, err := cheques.Get(t.Context(), engine.db, chequeWalletID, id)
+		require.NoError(t, err)
+		require.NotNil(t, stored.SweptTxid)
+		assert.Equal(t, "txid", *stored.SweptTxid)
+		assert.Equal(t, uint64(100_000), stored.CashedSats())
+	})
+
 	for _, tt := range []struct {
 		name       string
 		stored     []cheques.FundingOutput
@@ -1120,4 +1168,58 @@ func TestRecoverWalletAdoptsTheChecksOfARemovedWallet(t *testing.T) {
 	next, err := cheques.GetNextIndex(ctx, engine.db, chequeWalletID)
 	require.NoError(t, err)
 	require.Equal(t, uint32(5), next)
+}
+
+// sweepRaceChain holds the cheque address. Its first UTXO read waits for
+// release and then answers with the coins from before the wait. A broadcast
+// spends the coins.
+type sweepRaceChain struct {
+	mu      sync.Mutex
+	address string
+	utxos   []ChequeUTXO
+	spends  []ChequeSpend
+	reads   int
+	paused  chan struct{}
+	release chan struct{}
+	swept   chan struct{}
+}
+
+func (c *sweepRaceChain) AddressUnspent(_ context.Context, address string) ([]ChequeUTXO, error) {
+	c.mu.Lock()
+	if address != c.address {
+		c.mu.Unlock()
+		return nil, nil
+	}
+	c.reads++
+	first, utxos := c.reads == 1, c.utxos
+	c.mu.Unlock()
+	if first {
+		close(c.paused)
+		<-c.release
+	}
+	return utxos, nil
+}
+
+func (c *sweepRaceChain) AddressSpends(_ context.Context, address string) ([]ChequeSpend, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if address != c.address {
+		return nil, nil
+	}
+	return c.spends, nil
+}
+
+func (c *sweepRaceChain) HasTransaction(context.Context, string) (bool, error) { return true, nil }
+
+func (c *sweepRaceChain) FeeRateSatPerVByte(context.Context, int32) (float64, error) { return 1, nil }
+
+func (c *sweepRaceChain) Broadcast(context.Context, string) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.spends = lo.Map(c.utxos, func(u ChequeUTXO, _ int) ChequeSpend {
+		return ChequeSpend{TxID: u.TxID, Vout: u.Vout, ValueSats: u.ValueSats, SpentBy: "txid"}
+	})
+	c.utxos = nil
+	close(c.swept)
+	return "txid", nil
 }

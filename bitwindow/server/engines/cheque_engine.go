@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sync"
 	"time"
 
@@ -62,6 +63,40 @@ type ChequeEngine struct {
 	recoverMu    sync.Mutex
 	recovered    map[string]bool
 	scanLocks    map[string]*sync.Mutex
+	addressLocks addressLocks
+}
+
+// addressLocks holds one mutex per cheque address.
+type addressLocks struct {
+	mu    sync.Mutex
+	locks map[string]*sync.Mutex
+}
+
+// lock holds the mutex of each address until the returned func runs. It takes
+// them in sorted order, so two callers cannot wait on each other.
+func (l *addressLocks) lock(addresses ...string) func() {
+	sorted := lo.Uniq(addresses)
+	slices.Sort(sorted)
+	held := make([]*sync.Mutex, 0, len(sorted))
+	for _, address := range sorted {
+		l.mu.Lock()
+		if l.locks == nil {
+			l.locks = map[string]*sync.Mutex{}
+		}
+		mutex, ok := l.locks[address]
+		if !ok {
+			mutex = &sync.Mutex{}
+			l.locks[address] = mutex
+		}
+		l.mu.Unlock()
+		mutex.Lock()
+		held = append(held, mutex)
+	}
+	return func() {
+		for _, mutex := range slices.Backward(held) {
+			mutex.Unlock()
+		}
+	}
 }
 
 func NewChequeEngine(db *sql.DB, walletEngine *WalletEngine, chainParams *chaincfg.Params, chain ChequeChain, network string) *ChequeEngine {
@@ -353,6 +388,21 @@ const sweptExternally = "swept_externally"
 // unspent, as a replaced funding transaction does, goes away. A cheque with
 // outputs and none unspent is swept.
 func (e *ChequeEngine) CheckFunding(ctx context.Context, cheque *cheques.Cheque) (ChequeFunding, error) {
+	defer e.addressLocks.lock(cheque.Address)()
+
+	// A sweep can record its spend after the caller read the cheque.
+	current, err := cheques.Get(ctx, e.db, cheque.WalletID, cheque.ID)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return ChequeFunding{}, connect.NewError(connect.CodeNotFound, "cheque not found")
+	case err != nil:
+		return ChequeFunding{}, connect.NewError(connect.CodeInternal, fmt.Errorf("read cheque %d: %w", cheque.ID, err).Error()).WithCause(err)
+	}
+	return e.checkFunding(ctx, current)
+}
+
+// checkFunding is CheckFunding for a caller that holds the lock of the cheque address.
+func (e *ChequeEngine) checkFunding(ctx context.Context, cheque *cheques.Cheque) (ChequeFunding, error) {
 	log := zerolog.Ctx(ctx)
 
 	utxos, err := e.chain.AddressUnspent(ctx, cheque.Address)
@@ -510,6 +560,13 @@ func (e *ChequeEngine) Sweep(
 ) (ChequeSweep, error) {
 	log := zerolog.Ctx(ctx)
 
+	candidates, err := SweepCandidates(wifKey, e.chainParams)
+	if err != nil {
+		return ChequeSweep{}, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
+	// A funding read must not store the chain from before the broadcast over the sweep.
+	defer e.addressLocks.lock(lo.Map(candidates, func(c SweepCandidate, _ int) string { return c.Address })...)()
+
 	sources, err := ResolveSweepSources(ctx, e.chain, wifKey, e.chainParams)
 	if err != nil {
 		return ChequeSweep{}, connect.NewError(connect.CodeUnavailable, fmt.Errorf("query UTXOs: %w", err).Error()).WithCause(err)
@@ -536,7 +593,7 @@ func (e *ChequeEngine) Sweep(
 			return ChequeSweep{}, connect.NewError(connect.CodeInternal, fmt.Errorf("find cheque at %s: %w", source.Address, err).Error()).WithCause(err)
 		default:
 			// The stored outputs must match the chain before the sweep marks its spends.
-			if _, err := e.CheckFunding(ctx, cheque); err != nil {
+			if _, err := e.checkFunding(ctx, cheque); err != nil {
 				return ChequeSweep{}, err
 			}
 			swept = append(swept, sweptCheque{cheque: cheque, source: source})
