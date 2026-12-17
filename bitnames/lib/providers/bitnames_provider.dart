@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sidechain_core/rpcs/bitnames_rpc.dart';
 import 'package:sidechain_core/rpcs/thunder_utxo.dart';
+import 'package:sidechain_core/sidechain_core.dart' show SidechainTipWatch, SidechainType;
 import 'package:sidechain_core/settings/client_settings.dart';
 import 'package:sidechain_core/settings/hash_plaintext_settings.dart';
 import 'package:sidechain_core/utils/lock.dart';
@@ -24,8 +26,12 @@ class BitnamesProvider extends ChangeNotifier {
 
   HashNameMappingSetting hashNameMapping = HashNameMappingSetting();
 
+  /// A new name shows only after the block that confirms it.
+  late final SidechainTipWatch _tipWatch;
+
   BitnamesProvider() {
     rpc.addListener(fetch);
+    _tipWatch = SidechainTipWatch(SidechainType.SIDECHAIN_TYPE_BITNAMES, () => unawaited(fetch()));
     fetch();
   }
 
@@ -73,6 +79,7 @@ class BitnamesProvider extends ChangeNotifier {
   @override
   void dispose() {
     rpc.removeListener(fetch);
+    _tipWatch.dispose();
     super.dispose();
   }
 }
