@@ -70,6 +70,9 @@ type Service struct {
 	// broadcast, keyed txid:vout.
 	draftCoins map[string]bool
 
+	// holdWrites counts the changes of heldCoins and draftCoins.
+	holdWrites uint64
+
 	newSeeds newSeeds
 
 	// Callbacks
@@ -308,6 +311,10 @@ func (s *Service) Init() error {
 	}
 
 	if err := s.openElectrumDB(); err != nil {
+		return err
+	}
+
+	if err := s.loadHeldCoins(); err != nil {
 		return err
 	}
 

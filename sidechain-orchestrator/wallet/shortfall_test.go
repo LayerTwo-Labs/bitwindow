@@ -49,7 +49,7 @@ func TestRouterShortfallNamesTheHeldAndThePendingCoins(t *testing.T) {
 	utxos[3]["safe"] = false
 	lockingCore(t, fake, utxos)
 	backend.svc.SetDraftCoins([]Outpoint{{TxID: utxos[1]["txid"].(string), Vout: 1}})
-	backend.svc.SetHeldCoins([]Outpoint{{TxID: utxos[2]["txid"].(string), Vout: 1}})
+	require.NoError(t, backend.svc.SetHeldCoins([]Outpoint{{TxID: utxos[2]["txid"].(string), Vout: 1}}))
 	fake.handle("createrawtransaction", func(bitcoindCall) (any, string) { return "deadbeef", "" })
 	fake.handle("fundrawtransaction", func(bitcoindCall) (any, string) {
 		return &rpcError{Code: -4, Message: "Insufficient funds"}, ""
@@ -135,7 +135,7 @@ func TestExplainShortfallCountsWatchOnlyCoinsAndSkipsPinnedOnes(t *testing.T) {
 	pinned := UTXO{TxID: "bb", Vout: 1, Amount: 0.0002, Spendable: true, Solvable: true, Safe: true}
 	pending := UTXO{TxID: "cc", Vout: 2, Amount: 0.0004, Solvable: true}
 	foreign := UTXO{TxID: "dd", Vout: 3, Amount: 0.0008}
-	svc.SetHeldCoins([]Outpoint{{TxID: "aa"}, {TxID: "bb", Vout: 1}})
+	require.NoError(t, svc.SetHeldCoins([]Outpoint{{TxID: "aa"}, {TxID: "bb", Vout: 1}}))
 	backend := listOnlyBackend{utxos: []UTXO{held, pinned, pending, foreign}}
 
 	err := svc.ExplainShortfall(context.Background(), backend, "w",

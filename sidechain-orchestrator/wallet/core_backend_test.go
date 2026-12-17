@@ -1148,7 +1148,7 @@ func TestCoreBackendCreateCpfpAddsACoinForADustChild(t *testing.T) {
 	childAddr := p2wpkhAddr(t, fixedKey(0x7b), &chaincfg.RegressionNetParams)
 	walletAddr := p2wpkhAddr(t, fixedKey(0x7c), &chaincfg.RegressionNetParams)
 	const desc = "wpkh([d34db33f/84h/1h/0h/0/0]03a34b99f22c790c4e36b2b3c2c35a36db06226e41c692fc82b8b56ac1c540c5bd)"
-	backend.svc.SetHeldCoins([]Outpoint{{TxID: frozenTxid, Vout: 0}})
+	require.NoError(t, backend.svc.SetHeldCoins([]Outpoint{{TxID: frozenTxid, Vout: 0}}))
 
 	fake.handle("listunspent", func(bitcoindCall) (any, string) {
 		return []map[string]any{

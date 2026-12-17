@@ -124,6 +124,9 @@ func TestWebGate(t *testing.T) {
 		{"send with a non-ASCII password", webGate(fakeWallet{encrypted: true, password: "密碼123🔑"}, sessions), send, "密碼123🔑", 0},
 		{"wallet with no password", webGate(fakeWallet{}, sessions), send, "pass", connect.CodeFailedPrecondition},
 		{"read on wallet with no password", webGate(fakeWallet{}, sessions), read, "", 0},
+		{"frozen coins read needs no password", encrypted, "/walletmanager.v1.WalletManagerService/ListFrozenCoins", "", 0},
+		{"freeze without password", encrypted, "/walletmanager.v1.WalletManagerService/SetFrozenCoins", "", connect.CodePermissionDenied},
+		{"freeze with password", encrypted, "/walletmanager.v1.WalletManagerService/SetFrozenCoins", "pass", 0},
 		{"raw Core call", encrypted, "/bitcoin.bitcoind.v1alpha.BitcoinService/DumpPrivKey", "", connect.CodePermissionDenied},
 		{"enforcer JSON-RPC", encrypted, "/enforcer/jsonrpc", "pass", connect.CodePermissionDenied},
 	} {

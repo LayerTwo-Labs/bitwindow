@@ -703,6 +703,25 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// ListFrozenCoins names the coins the frontend froze and the inputs of the
+  /// saved transactions, as SetFrozenCoins and SetDraftCoins set them last.
+  Future<walletmanagerv1walletmanager.ListFrozenCoinsResponse> listFrozenCoins(
+    walletmanagerv1walletmanager.ListFrozenCoinsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.listFrozenCoins,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// CreateDeposit broadcasts a BIP300 deposit request to a sidechain from any wallet.
   Future<walletmanagerv1walletmanager.CreateDepositResponse> createDeposit(
     walletmanagerv1walletmanager.CreateDepositRequest input, {

@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -1061,9 +1063,37 @@ func (h *WalletHandler) SetFrozenCoins(ctx context.Context, req *pb.SetFrozenCoi
 		}
 		coins = append(coins, wallet.Outpoint{TxID: out.Txid, Vout: int(out.Vout)})
 	}
-	h.svc.SetHeldCoins(coins)
+	if err := h.svc.SetHeldCoins(coins); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
 
 	return &emptypb.Empty{}, nil
+}
+
+// ListFrozenCoins names the coins the frontend froze and the inputs of the
+// saved transactions.
+func (h *WalletHandler) ListFrozenCoins(ctx context.Context, req *pb.ListFrozenCoinsRequest) (*pb.ListFrozenCoinsResponse, error) {
+	frozen, err := frozenOutpoints(h.svc.HeldCoins())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
+	drafts, err := frozenOutpoints(h.svc.DraftCoins())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
+	return &pb.ListFrozenCoinsResponse{Frozen: frozen, Drafts: drafts}, nil
+}
+
+func frozenOutpoints(coins map[string]bool) ([]*pb.FrozenOutpoint, error) {
+	out := make([]*pb.FrozenOutpoint, 0, len(coins))
+	for _, key := range slices.Sorted(maps.Keys(coins)) {
+		coin, err := wallet.ParseOutpointKey(key)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, &pb.FrozenOutpoint{Txid: coin.TxID, Vout: int32(coin.Vout)})
+	}
+	return out, nil
 }
 
 // SetDraftCoins records the inputs of the saved transactions, so every later

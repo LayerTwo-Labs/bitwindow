@@ -6521,6 +6521,98 @@ class SetDraftCoinsRequest extends $pb.GeneratedMessage {
   $pb.PbList<FrozenOutpoint> get outpoints => $_getList(0);
 }
 
+class ListFrozenCoinsRequest extends $pb.GeneratedMessage {
+  factory ListFrozenCoinsRequest() => ListFrozenCoinsRequest._();
+
+  ListFrozenCoinsRequest._();
+
+  factory ListFrozenCoinsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListFrozenCoinsRequest()..mergeFromBuffer(data, registry);
+  factory ListFrozenCoinsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListFrozenCoinsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListFrozenCoinsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: ListFrozenCoinsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListFrozenCoinsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListFrozenCoinsRequest copyWith(void Function(ListFrozenCoinsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListFrozenCoinsRequest)) as ListFrozenCoinsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListFrozenCoinsRequest() / ListFrozenCoinsRequest.new instead')
+  static ListFrozenCoinsRequest create() => ListFrozenCoinsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListFrozenCoinsRequest._();
+  @$core.override
+  ListFrozenCoinsRequest createEmptyInstance() => ListFrozenCoinsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListFrozenCoinsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListFrozenCoinsRequest>(ListFrozenCoinsRequest.$_createMessage);
+  static ListFrozenCoinsRequest? _defaultInstance;
+}
+
+class ListFrozenCoinsResponse extends $pb.GeneratedMessage {
+  factory ListFrozenCoinsResponse({
+    $core.Iterable<FrozenOutpoint>? frozen,
+    $core.Iterable<FrozenOutpoint>? drafts,
+  }) {
+    final result = ListFrozenCoinsResponse._();
+    if (frozen != null) result.frozen.addAll(frozen);
+    if (drafts != null) result.drafts.addAll(drafts);
+    return result;
+  }
+
+  ListFrozenCoinsResponse._();
+
+  factory ListFrozenCoinsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListFrozenCoinsResponse()..mergeFromBuffer(data, registry);
+  factory ListFrozenCoinsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListFrozenCoinsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListFrozenCoinsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: ListFrozenCoinsResponse.$_createMessage)
+    ..pPM<FrozenOutpoint>(1, _omitFieldNames ? '' : 'frozen', subBuilder: FrozenOutpoint.$_createMessage)
+    ..pPM<FrozenOutpoint>(2, _omitFieldNames ? '' : 'drafts', subBuilder: FrozenOutpoint.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListFrozenCoinsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListFrozenCoinsResponse copyWith(void Function(ListFrozenCoinsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListFrozenCoinsResponse)) as ListFrozenCoinsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListFrozenCoinsResponse() / ListFrozenCoinsResponse.new instead')
+  static ListFrozenCoinsResponse create() => ListFrozenCoinsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListFrozenCoinsResponse._();
+  @$core.override
+  ListFrozenCoinsResponse createEmptyInstance() => ListFrozenCoinsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListFrozenCoinsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListFrozenCoinsResponse>(ListFrozenCoinsResponse.$_createMessage);
+  static ListFrozenCoinsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<FrozenOutpoint> get frozen => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<FrozenOutpoint> get drafts => $_getList(1);
+}
+
 class FrozenOutpoint extends $pb.GeneratedMessage {
   factory FrozenOutpoint({
     $core.String? txid,
@@ -15358,6 +15450,7 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
     $core.String? error,
     $core.String? newestTxid,
     $fixnum.Int64? walletWrites,
+    $fixnum.Int64? holdWrites,
   }) {
     final result = WatchBalanceResponse._();
     if (walletId != null) result.walletId = walletId;
@@ -15367,6 +15460,7 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
     if (error != null) result.error = error;
     if (newestTxid != null) result.newestTxid = newestTxid;
     if (walletWrites != null) result.walletWrites = walletWrites;
+    if (holdWrites != null) result.holdWrites = holdWrites;
     return result;
   }
 
@@ -15390,6 +15484,7 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'newestTxid')
     ..a<$fixnum.Int64>(7, _omitFieldNames ? '' : 'walletWrites', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
+    ..a<$fixnum.Int64>(8, _omitFieldNames ? '' : 'holdWrites', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -15479,6 +15574,17 @@ class WatchBalanceResponse extends $pb.GeneratedMessage {
   $core.bool hasWalletWrites() => $_has(6);
   @$pb.TagNumber(7)
   void clearWalletWrites() => $_clearField(7);
+
+  /// Counts the changes of the frozen coins and of the coins of saved
+  /// transactions, as ListFrozenCoins gives them.
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get holdWrites => $_getI64(7);
+  @$pb.TagNumber(8)
+  set holdWrites($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasHoldWrites() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearHoldWrites() => $_clearField(8);
 }
 
 class CreateDepositRequest extends $pb.GeneratedMessage {
@@ -15932,6 +16038,12 @@ class WalletManagerServiceApi {
   /// still spends them.
   $async.Future<$1.Empty> setDraftCoins($pb.ClientContext? ctx, SetDraftCoinsRequest request) =>
       _client.invoke<$1.Empty>(ctx, 'WalletManagerService', 'SetDraftCoins', request, $1.Empty());
+
+  /// ListFrozenCoins names the coins the frontend froze and the inputs of the
+  /// saved transactions, as SetFrozenCoins and SetDraftCoins set them last.
+  $async.Future<ListFrozenCoinsResponse> listFrozenCoins($pb.ClientContext? ctx, ListFrozenCoinsRequest request) =>
+      _client.invoke<ListFrozenCoinsResponse>(
+          ctx, 'WalletManagerService', 'ListFrozenCoins', request, ListFrozenCoinsResponse());
 
   /// CreateDeposit broadcasts a BIP300 deposit request to a sidechain from any wallet.
   $async.Future<CreateDepositResponse> createDeposit($pb.ClientContext? ctx, CreateDepositRequest request) => _client

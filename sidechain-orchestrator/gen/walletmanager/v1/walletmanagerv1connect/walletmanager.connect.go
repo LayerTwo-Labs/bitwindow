@@ -142,6 +142,9 @@ const (
 	// WalletManagerServiceSetDraftCoinsProcedure is the procedure name of the WalletManagerService's
 	// SetDraftCoins RPC.
 	WalletManagerServiceSetDraftCoinsProcedure = "/walletmanager.v1.WalletManagerService/SetDraftCoins"
+	// WalletManagerServiceListFrozenCoinsProcedure is the procedure name of the WalletManagerService's
+	// ListFrozenCoins RPC.
+	WalletManagerServiceListFrozenCoinsProcedure = "/walletmanager.v1.WalletManagerService/ListFrozenCoins"
 	// WalletManagerServiceCreateDepositProcedure is the procedure name of the WalletManagerService's
 	// CreateDeposit RPC.
 	WalletManagerServiceCreateDepositProcedure = "/walletmanager.v1.WalletManagerService/CreateDeposit"
@@ -556,6 +559,13 @@ var (
 			Procedure:  WalletManagerServiceSetDraftCoinsProcedure,
 		}
 	})
+	walletManagerServiceListFrozenCoinsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("ListFrozenCoins"),
+			Procedure:  WalletManagerServiceListFrozenCoinsProcedure,
+		}
+	})
 	walletManagerServiceCreateDepositSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -950,6 +960,9 @@ type WalletManagerServiceClient interface {
 	// broadcast. Coin selection skips them. A broadcast of that saved transaction
 	// still spends them.
 	SetDraftCoins(context.Context, *v1.SetDraftCoinsRequest) (*emptypb.Empty, error)
+	// ListFrozenCoins names the coins the frontend froze and the inputs of the
+	// saved transactions, as SetFrozenCoins and SetDraftCoins set them last.
+	ListFrozenCoins(context.Context, *v1.ListFrozenCoinsRequest) (*v1.ListFrozenCoinsResponse, error)
 	// CreateDeposit broadcasts a BIP300 deposit request to a sidechain from any wallet.
 	CreateDeposit(context.Context, *v1.CreateDepositRequest) (*v1.CreateDepositResponse, error)
 	ListTransactions(context.Context, *v1.ListTransactionsRequest) (*v1.ListTransactionsResponse, error)
@@ -1182,6 +1195,9 @@ type WalletManagerServiceHandler interface {
 	// broadcast. Coin selection skips them. A broadcast of that saved transaction
 	// still spends them.
 	SetDraftCoins(context.Context, *v1.SetDraftCoinsRequest) (*emptypb.Empty, error)
+	// ListFrozenCoins names the coins the frontend froze and the inputs of the
+	// saved transactions, as SetFrozenCoins and SetDraftCoins set them last.
+	ListFrozenCoins(context.Context, *v1.ListFrozenCoinsRequest) (*v1.ListFrozenCoinsResponse, error)
 	// CreateDeposit broadcasts a BIP300 deposit request to a sidechain from any wallet.
 	CreateDeposit(context.Context, *v1.CreateDepositRequest) (*v1.CreateDepositResponse, error)
 	ListTransactions(context.Context, *v1.ListTransactionsRequest) (*v1.ListTransactionsResponse, error)
@@ -1318,6 +1334,7 @@ func RegisterWalletManagerServiceHandler(server *connect.Server, svc WalletManag
 		connect.Method{Spec: walletManagerServicePreviewSendSpec(), Handler: adapter.previewSend},
 		connect.Method{Spec: walletManagerServiceSetFrozenCoinsSpec(), Handler: adapter.setFrozenCoins},
 		connect.Method{Spec: walletManagerServiceSetDraftCoinsSpec(), Handler: adapter.setDraftCoins},
+		connect.Method{Spec: walletManagerServiceListFrozenCoinsSpec(), Handler: adapter.listFrozenCoins},
 		connect.Method{Spec: walletManagerServiceCreateDepositSpec(), Handler: adapter.createDeposit},
 		connect.Method{Spec: walletManagerServiceListTransactionsSpec(), Handler: adapter.listTransactions},
 		connect.Method{Spec: walletManagerServiceListUnspentSpec(), Handler: adapter.listUnspent},
@@ -1572,6 +1589,10 @@ func (UnimplementedWalletManagerServiceHandler) SetFrozenCoins(context.Context, 
 
 func (UnimplementedWalletManagerServiceHandler) SetDraftCoins(context.Context, *v1.SetDraftCoinsRequest) (*emptypb.Empty, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.SetDraftCoins is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) ListFrozenCoins(context.Context, *v1.ListFrozenCoinsRequest) (*v1.ListFrozenCoinsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.ListFrozenCoins is not implemented")
 }
 
 func (UnimplementedWalletManagerServiceHandler) CreateDeposit(context.Context, *v1.CreateDepositRequest) (*v1.CreateDepositResponse, error) {
@@ -2069,6 +2090,14 @@ func (c *walletManagerServiceClient) SetFrozenCoins(ctx context.Context, req *v1
 func (c *walletManagerServiceClient) SetDraftCoins(ctx context.Context, req *v1.SetDraftCoinsRequest) (*emptypb.Empty, error) {
 	var res emptypb.Empty
 	if err := c.client.CallUnary(ctx, walletManagerServiceSetDraftCoinsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) ListFrozenCoins(ctx context.Context, req *v1.ListFrozenCoinsRequest) (*v1.ListFrozenCoinsResponse, error) {
+	var res v1.ListFrozenCoinsResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceListFrozenCoinsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2902,6 +2931,18 @@ func (h walletManagerServiceHandler) setDraftCoins(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.SetDraftCoins(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) listFrozenCoins(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListFrozenCoinsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListFrozenCoins(ctx, &req)
 	if err != nil {
 		return err
 	}

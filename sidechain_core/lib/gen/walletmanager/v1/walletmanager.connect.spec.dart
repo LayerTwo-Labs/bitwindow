@@ -315,6 +315,15 @@ abstract final class WalletManagerService {
     googleprotobufempty.Empty.new,
   );
 
+  /// ListFrozenCoins names the coins the frontend froze and the inputs of the
+  /// saved transactions, as SetFrozenCoins and SetDraftCoins set them last.
+  static const listFrozenCoins = connect.Spec(
+    '/$name/ListFrozenCoins',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.ListFrozenCoinsRequest.new,
+    walletmanagerv1walletmanager.ListFrozenCoinsResponse.new,
+  );
+
   /// CreateDeposit broadcasts a BIP300 deposit request to a sidechain from any wallet.
   static const createDeposit = connect.Spec(
     '/$name/CreateDeposit',

@@ -211,6 +211,25 @@ func TestWatchBalanceSendsAWriteThatKeepsTheBalance(t *testing.T) {
 	require.Greater(t, msg.WalletWrites, first.WalletWrites)
 }
 
+func TestWatchBalanceSendsAFreeze(t *testing.T) {
+	backend := &balanceBackend{btc: map[string]float64{}}
+	h, svc, _ := newBalanceHandler(t, backend)
+	w, err := svc.GenerateWallet("First", "", "", nil)
+	require.NoError(t, err)
+	backend.set(w.ID, 1.5)
+	next := watchBalance(t, h)
+
+	first := next()
+
+	require.NoError(t, svc.SetHeldCoins([]wallet.Outpoint{{TxID: "aa", Vout: 1}}))
+	msg := next()
+	require.Equal(t, 1.5e8, msg.Balance.ConfirmedSats)
+	require.Greater(t, msg.HoldWrites, first.HoldWrites)
+
+	svc.SetDraftCoins([]wallet.Outpoint{{TxID: "bb", Vout: 2}})
+	require.Greater(t, next().HoldWrites, msg.HoldWrites)
+}
+
 func TestWatchBalanceWaitsForAWallet(t *testing.T) {
 	backend := &balanceBackend{btc: map[string]float64{}}
 	h, svc, _ := newBalanceHandler(t, backend)

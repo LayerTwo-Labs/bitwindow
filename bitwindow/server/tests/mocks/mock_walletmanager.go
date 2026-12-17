@@ -733,6 +733,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) ListDerivationPaths(arg0, 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDerivationPaths", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).ListDerivationPaths), arg0, arg1)
 }
 
+// ListFrozenCoins mocks base method.
+func (m *MockWalletManagerServiceClient) ListFrozenCoins(arg0 context.Context, arg1 *walletmanagerv1.ListFrozenCoinsRequest) (*walletmanagerv1.ListFrozenCoinsResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListFrozenCoins", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.ListFrozenCoinsResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListFrozenCoins indicates an expected call of ListFrozenCoins.
+func (mr *MockWalletManagerServiceClientMockRecorder) ListFrozenCoins(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListFrozenCoins", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).ListFrozenCoins), arg0, arg1)
+}
+
 // ListReceiveAddresses mocks base method.
 func (m *MockWalletManagerServiceClient) ListReceiveAddresses(arg0 context.Context, arg1 *walletmanagerv1.ListReceiveAddressesRequest) (*walletmanagerv1.ListReceiveAddressesResponse, error) {
 	m.ctrl.T.Helper()
@@ -2030,6 +2045,21 @@ func (m *MockWalletManagerServiceHandler) ListDerivationPaths(arg0 context.Conte
 func (mr *MockWalletManagerServiceHandlerMockRecorder) ListDerivationPaths(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListDerivationPaths", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).ListDerivationPaths), arg0, arg1)
+}
+
+// ListFrozenCoins mocks base method.
+func (m *MockWalletManagerServiceHandler) ListFrozenCoins(arg0 context.Context, arg1 *walletmanagerv1.ListFrozenCoinsRequest) (*walletmanagerv1.ListFrozenCoinsResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListFrozenCoins", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.ListFrozenCoinsResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListFrozenCoins indicates an expected call of ListFrozenCoins.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) ListFrozenCoins(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListFrozenCoins", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).ListFrozenCoins), arg0, arg1)
 }
 
 // ListReceiveAddresses mocks base method.

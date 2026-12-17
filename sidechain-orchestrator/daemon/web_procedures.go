@@ -213,6 +213,7 @@ var webOpenProcedures = map[string]bool{
 	"/walletmanager.v1.WalletManagerService/HasElectrumTransaction":        true,
 	"/walletmanager.v1.WalletManagerService/ListCoreVariants":              true,
 	"/walletmanager.v1.WalletManagerService/ListDerivationPaths":           true,
+	"/walletmanager.v1.WalletManagerService/ListFrozenCoins":               true,
 	"/walletmanager.v1.WalletManagerService/ListReceiveAddresses":          true,
 	"/walletmanager.v1.WalletManagerService/ListSidechainDeposits":         true,
 	"/walletmanager.v1.WalletManagerService/ListTransactions":              true,

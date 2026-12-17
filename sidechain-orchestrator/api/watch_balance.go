@@ -57,12 +57,12 @@ func (h *WalletHandler) WatchBalance(ctx context.Context, req *pb.WatchBalanceRe
 				if err != nil {
 					return nil, err
 				}
-				return &pb.WatchBalanceResponse{WalletId: walletID, Balance: last.Balance, NewestTxid: last.NewestTxid, WalletWrites: last.WalletWrites, Transactions: entries}, nil
+				return &pb.WatchBalanceResponse{WalletId: walletID, Balance: last.Balance, NewestTxid: last.NewestTxid, WalletWrites: last.WalletWrites, HoldWrites: h.svc.HoldWrites(), Transactions: entries}, nil
 			}
 			writes := h.walletWrites()
 			balance, newest, err := h.readBalanceAndNewest(ctx, walletID)
 			if err == nil {
-				last = &pb.WatchBalanceResponse{WalletId: walletID, Balance: balance, NewestTxid: newest, WalletWrites: writes}
+				last = &pb.WatchBalanceResponse{WalletId: walletID, Balance: balance, NewestTxid: newest, WalletWrites: writes, HoldWrites: h.svc.HoldWrites()}
 				if fresh != nil {
 					fresh.armTurn()
 				}

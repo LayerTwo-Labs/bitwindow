@@ -78,6 +78,9 @@ service WalletManagerService {
   // broadcast. Coin selection skips them. A broadcast of that saved transaction
   // still spends them.
   rpc SetDraftCoins(SetDraftCoinsRequest) returns (google.protobuf.Empty);
+  // ListFrozenCoins names the coins the frontend froze and the inputs of the
+  // saved transactions, as SetFrozenCoins and SetDraftCoins set them last.
+  rpc ListFrozenCoins(ListFrozenCoinsRequest) returns (ListFrozenCoinsResponse);
 
   // CreateDeposit broadcasts a BIP300 deposit request to a sidechain from any wallet.
   rpc CreateDeposit(CreateDepositRequest) returns (CreateDepositResponse);
@@ -920,6 +923,13 @@ message SetFrozenCoinsRequest {
 message SetDraftCoinsRequest {
   // The inputs of every saved transaction of this install. An empty list frees all.
   repeated FrozenOutpoint outpoints = 1;
+}
+
+message ListFrozenCoinsRequest {}
+
+message ListFrozenCoinsResponse {
+  repeated FrozenOutpoint frozen = 1;
+  repeated FrozenOutpoint drafts = 2;
 }
 
 message FrozenOutpoint {
@@ -1809,6 +1819,9 @@ message WatchBalanceResponse {
   // Counts the Core calls that can change a wallet. It changes also after a
   // write that keeps the balance and the newest txid, such as a new label.
   uint64 wallet_writes = 7;
+  // Counts the changes of the frozen coins and of the coins of saved
+  // transactions, as ListFrozenCoins gives them.
+  uint64 hold_writes = 8;
 }
 
 message CreateDepositRequest {
