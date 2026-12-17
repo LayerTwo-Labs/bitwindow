@@ -2,7 +2,6 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { CoinNewsCard } from '@/components/coin-news';
 import { CaretLeftIcon, CaretRightIcon } from '@/components/icons';
 import { useMoney } from '@/components/news-parts';
 import { RemoteEnforcerDialog, useSoftForkStatuses } from '@/components/settings-soft-forks';
@@ -324,30 +323,5 @@ export function DrivechainEventPanel({ event: e, onClose }: { event: DrivechainE
       </DetailGroup>
       {copied && <div className="text-[12px] text-ink-2 break-all">{`Copied ${copied}`}</div>}
     </SidePanel>
-  );
-}
-
-/** The Overview page: quote, stats, Coin News, drivechain and chain activity, and the soft forks. */
-export function Overview() {
-  const phone = usePhone();
-  const { events } = useDrivechainActivity();
-  const [selected, setSelected] = useState<string | null>(null);
-  const event = events.find((e) => drivechainEventId(e) === selected) ?? null;
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-      <div className={cx('flex min-w-0 flex-1 flex-col gap-3', phone && event && 'hidden')}>
-        <QuoteBar />
-        <FireplaceStrip />
-        <div className="grid shrink-0 grid-cols-1 gap-3 xl:grid-cols-2">
-          <CoinNewsCard className="max-h-[440px] md:h-[440px]" />
-          <DrivechainActivityCard className="max-h-[440px] md:h-[440px]" selected={selected} onSelect={(e) => setSelected(drivechainEventId(e))} />
-        </div>
-        <div className="grid shrink-0 grid-cols-1 gap-3 xl:grid-cols-[2fr_1fr]">
-          <ChainActivityCard className="max-h-[440px] md:h-[440px]" />
-          <SoftForksCard className="self-start" />
-        </div>
-      </div>
-      {event && <DrivechainEventPanel key={selected} event={event} onClose={() => setSelected(null)} />}
-    </div>
   );
 }
