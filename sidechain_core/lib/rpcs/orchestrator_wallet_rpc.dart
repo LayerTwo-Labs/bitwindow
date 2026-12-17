@@ -888,9 +888,9 @@ class OrchestratorWalletRPC {
     return _streamClient.watchWalletData(emptypb.Empty());
   }
 
-  /// Streams the balance of the active wallet, also after a switch.
-  Stream<wmpb.WatchBalanceResponse> watchBalance() {
-    return _streamClient.watchBalance(wmpb.WatchBalanceRequest());
+  /// Streams the balance of [walletId]. Empty follows the active wallet, also after a switch.
+  Stream<wmpb.WatchBalanceResponse> watchBalance({String walletId = ''}) {
+    return _streamClient.watchBalance(wmpb.WatchBalanceRequest(walletId: walletId));
   }
 
   Future<wmpb.ListCoreVariantsResponse> listCoreVariants() {

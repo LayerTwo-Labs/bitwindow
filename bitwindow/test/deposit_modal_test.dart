@@ -69,8 +69,14 @@ class _BalanceWallet implements OrchestratorWalletRPC {
   _BalanceWallet(this.sats);
 
   @override
-  Future<wmpb.GetBalanceResponse> getBalance(String walletId) async =>
-      wmpb.GetBalanceResponse(confirmedSats: sats[walletId]!.toDouble());
+  Stream<wmpb.WatchBalanceResponse> watchBalance({String walletId = ''}) =>
+      (StreamController<wmpb.WatchBalanceResponse>()..add(
+            wmpb.WatchBalanceResponse(
+              walletId: walletId,
+              balance: wmpb.GetBalanceResponse(confirmedSats: sats[walletId]!.toDouble()),
+            ),
+          ))
+          .stream;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
