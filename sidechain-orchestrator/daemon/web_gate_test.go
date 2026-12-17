@@ -127,6 +127,9 @@ func TestWebGate(t *testing.T) {
 		{"frozen coins read needs no password", encrypted, "/walletmanager.v1.WalletManagerService/ListFrozenCoins", "", 0},
 		{"freeze without password", encrypted, "/walletmanager.v1.WalletManagerService/SetFrozenCoins", "", connect.CodePermissionDenied},
 		{"freeze with password", encrypted, "/walletmanager.v1.WalletManagerService/SetFrozenCoins", "pass", 0},
+		{"reset preview needs no password", encrypted, "/orchestrator.v1.OrchestratorService/GatherFilesToDelete", "", 0},
+		{"reset without password", encrypted, "/orchestrator.v1.OrchestratorService/DeleteFiles", "", connect.CodePermissionDenied},
+		{"reset with password", encrypted, "/orchestrator.v1.OrchestratorService/DeleteFiles", "pass", 0},
 		{"raw Core call", encrypted, "/bitcoin.bitcoind.v1alpha.BitcoinService/DumpPrivKey", "", connect.CodePermissionDenied},
 		{"enforcer JSON-RPC", encrypted, "/enforcer/jsonrpc", "pass", connect.CodePermissionDenied},
 	} {
