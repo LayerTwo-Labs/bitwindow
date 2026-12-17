@@ -13,6 +13,10 @@ on:
       - "dc-hub/**"
       - ".github/workflows/dc-hub.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 jobs:
   web-format:
     runs-on: ubuntu-latest
