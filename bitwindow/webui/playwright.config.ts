@@ -7,7 +7,7 @@ if (!url) {
 
 const chromium = process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {};
 const webkit = process.env.PW_WEBKIT ? { executablePath: process.env.PW_WEBKIT } : {};
-const phonePaths = /wallet-setup\.spec\.ts/;
+const phonePaths = /(wallet-setup|utxos)\.spec\.ts/;
 
 export default defineConfig({
   testDir: 'e2e',
