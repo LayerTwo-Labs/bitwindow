@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/gestures.dart';
-import 'package:sail_ui/sail_ui.dart' show SailRowMenuButton;
+import 'package:sail_ui/sail_ui.dart' show SailRowMenuButton, SidechainType, SyncInfo, SyncProvider;
 import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
@@ -148,6 +148,32 @@ void main() {
       expect(find.byType(MarketCard), findsNothing);
       expect(find.text('Yes 65%'), findsWidgets);
     });
+
+    testWidgets('a new Truthcoin block lists the market it confirmed', (tester) async {
+      final sync = _Sync();
+      GetIt.I.registerSingleton<SyncProvider>(sync);
+      addTearDown(() async {
+        mockRpc.marketListResponse = TestData.sampleMarketList;
+        final provider = GetIt.I.get<MarketProvider>();
+        provider.marketDetails = {...provider.marketDetails}..remove('market_new');
+        await provider.loadMarkets();
+        await GetIt.I.unregister<SyncProvider>();
+      });
+      sync.setTip(10);
+
+      await tester.pumpSailPage(const MarketExplorerPage());
+      await tester.pumpAndSettle();
+      expect(find.byType(MarketCard), findsNWidgets(3));
+
+      mockRpc.marketListResponse = [
+        ...TestData.sampleMarketList,
+        {...TestData.sampleMarketList.first, 'market_id': 'market_new', 'title': 'A market from the last block'},
+      ];
+      sync.setTip(11);
+      await tester.pumpAndSettle();
+
+      expect(find.text('A market from the last block'), findsOneWidget);
+    });
   });
 
   group('MarketExplorerPage', () {
@@ -280,4 +306,19 @@ void main() {
       expect(marketProvider.priceError, isNotNull);
     });
   });
+}
+
+class _Sync extends SyncProvider {
+  _Sync() : super(startTimer: false);
+
+  void setTip(int height) {
+    sidechains = {
+      SidechainType.SIDECHAIN_TYPE_TRUTHCOIN: SyncInfo(
+        progressCurrent: height.toDouble(),
+        progressGoal: height.toDouble(),
+        lastBlockAt: null,
+      ),
+    };
+    notifyListeners();
+  }
 }

@@ -812,9 +812,13 @@ class MarketExplorerViewModel extends BaseViewModel {
   int get totalVolumeSats => _marketProvider.markets.fold(0, (sum, m) => sum + m.volumeSats);
   double get totalVolumeBTC => _marketProvider.markets.fold(0.0, (sum, m) => sum + satoshiToBTC(m.volumeSats));
 
+  /// A new market shows only after the block that confirms it.
+  SidechainTipWatch? _tipWatch;
+
   void init() {
     _marketProvider.addListener(_onProviderChange);
     _history?.addListener(_onProviderChange);
+    _tipWatch = SidechainTipWatch(SidechainType.SIDECHAIN_TYPE_TRUTHCOIN, () => unawaited(loadMarkets(refresh: true)));
     // The load notifies the market page too, and that page still listens
     // while the back button builds this page.
     WidgetsBinding.instance.addPostFrameCallback((_) => loadMarkets());
@@ -891,6 +895,7 @@ class MarketExplorerViewModel extends BaseViewModel {
 
   @override
   void dispose() {
+    _tipWatch?.dispose();
     _marketProvider.removeListener(_onProviderChange);
     _history?.removeListener(_onProviderChange);
     searchController.dispose();
