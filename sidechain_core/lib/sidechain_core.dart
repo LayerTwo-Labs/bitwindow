@@ -179,6 +179,7 @@ export 'providers/sidechain/address_provider.dart';
 export 'providers/sidechain/sidechain_transactions_provider.dart';
 export 'providers/sidechain/withdrawal_history_provider.dart';
 export 'providers/download_provider.dart';
+export 'providers/sidechain_tip_watch.dart';
 export 'providers/sync_provider.dart';
 export 'providers/update_provider.dart';
 export 'providers/log_provider.dart';
