@@ -1182,6 +1182,7 @@ func (s *Server) recentConfirmed(ctx context.Context, bitcoind corerpc.BitcoinSe
 				Txid:             tx.Txid,
 				FeeSats:          uint64(fee),
 				ConfirmedInBlock: &blockRes.Msg.Height,
+				BlockHash:        blockRes.Msg.Hash,
 			})
 		}
 		currentHash = blockRes.Msg.PreviousBlockHash

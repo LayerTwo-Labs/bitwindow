@@ -3203,6 +3203,7 @@ class RecentTransaction extends $pb.GeneratedMessage {
     $core.String? txid,
     $fixnum.Int64? feeSats,
     $core.int? confirmedInBlock,
+    $core.String? blockHash,
   }) {
     final result = RecentTransaction._();
     if (virtualSize != null) result.virtualSize = virtualSize;
@@ -3210,6 +3211,7 @@ class RecentTransaction extends $pb.GeneratedMessage {
     if (txid != null) result.txid = txid;
     if (feeSats != null) result.feeSats = feeSats;
     if (confirmedInBlock != null) result.confirmedInBlock = confirmedInBlock;
+    if (blockHash != null) result.blockHash = blockHash;
     return result;
   }
 
@@ -3230,6 +3232,7 @@ class RecentTransaction extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'txid')
     ..a<$fixnum.Int64>(4, _omitFieldNames ? '' : 'feeSats', $pb.PbFieldType.OU6, defaultOrMaker: $fixnum.Int64.ZERO)
     ..aI(5, _omitFieldNames ? '' : 'confirmedInBlock', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(6, _omitFieldNames ? '' : 'blockHash')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3299,6 +3302,16 @@ class RecentTransaction extends $pb.GeneratedMessage {
   $core.bool hasConfirmedInBlock() => $_has(4);
   @$pb.TagNumber(5)
   void clearConfirmedInBlock() => $_clearField(5);
+
+  /// Hash of the block that holds the transaction. Empty for a mempool transaction.
+  @$pb.TagNumber(6)
+  $core.String get blockHash => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set blockHash($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasBlockHash() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearBlockHash() => $_clearField(6);
 }
 
 class ListBlocksRequest extends $pb.GeneratedMessage {

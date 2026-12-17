@@ -412,6 +412,9 @@ message RecentTransaction {
 
   // Block height of the transaction, if confirmed
   optional uint32 confirmed_in_block = 5;
+
+  // Hash of the block that holds the transaction. Empty for a mempool transaction.
+  string block_hash = 6;
 }
 
 message ListBlocksRequest {

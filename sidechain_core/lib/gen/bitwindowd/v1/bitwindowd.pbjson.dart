@@ -783,6 +783,7 @@ const RecentTransaction$json = {
     {'1': 'txid', '3': 3, '4': 1, '5': 9, '10': 'txid'},
     {'1': 'fee_sats', '3': 4, '4': 1, '5': 4, '10': 'feeSats'},
     {'1': 'confirmed_in_block', '3': 5, '4': 1, '5': 13, '9': 0, '10': 'confirmedInBlock', '17': true},
+    {'1': 'block_hash', '3': 6, '4': 1, '5': 9, '10': 'blockHash'},
   ],
   '8': [
     {'1': '_confirmed_in_block'},
@@ -794,8 +795,8 @@ final $typed_data.Uint8List recentTransactionDescriptor =
     $convert.base64Decode('ChFSZWNlbnRUcmFuc2FjdGlvbhIhCgx2aXJ0dWFsX3NpemUYASABKA1SC3ZpcnR1YWxTaXplEi'
         '4KBHRpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgR0aW1lEhIKBHR4aWQY'
         'AyABKAlSBHR4aWQSGQoIZmVlX3NhdHMYBCABKARSB2ZlZVNhdHMSMQoSY29uZmlybWVkX2luX2'
-        'Jsb2NrGAUgASgNSABSEGNvbmZpcm1lZEluQmxvY2uIAQFCFQoTX2NvbmZpcm1lZF9pbl9ibG9j'
-        'aw==');
+        'Jsb2NrGAUgASgNSABSEGNvbmZpcm1lZEluQmxvY2uIAQESHQoKYmxvY2tfaGFzaBgGIAEoCVIJ'
+        'YmxvY2tIYXNoQhUKE19jb25maXJtZWRfaW5fYmxvY2s=');
 
 @$core.Deprecated('Use listBlocksRequestDescriptor instead')
 const ListBlocksRequest$json = {

@@ -2725,8 +2725,10 @@ type RecentTransaction struct {
 	FeeSats     uint64                 `protobuf:"varint,4,opt,name=fee_sats,json=feeSats,proto3" json:"fee_sats,omitempty"`
 	// Block height of the transaction, if confirmed
 	ConfirmedInBlock *uint32 `protobuf:"varint,5,opt,name=confirmed_in_block,json=confirmedInBlock,proto3,oneof" json:"confirmed_in_block,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Hash of the block that holds the transaction. Empty for a mempool transaction.
+	BlockHash     string `protobuf:"bytes,6,opt,name=block_hash,json=blockHash,proto3" json:"block_hash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RecentTransaction) Reset() {
@@ -2792,6 +2794,13 @@ func (x *RecentTransaction) GetConfirmedInBlock() uint32 {
 		return *x.ConfirmedInBlock
 	}
 	return 0
+}
+
+func (x *RecentTransaction) GetBlockHash() string {
+	if x != nil {
+		return x.BlockHash
+	}
+	return ""
 }
 
 type ListBlocksRequest struct {
@@ -3621,13 +3630,15 @@ const file_bitwindowd_v1_bitwindowd_proto_rawDesc = "" +
 	"\ftransactions\x18\x01 \x03(\v2 .bitwindowd.v1.RecentTransactionR\ftransactions\"\x85\x01\n" +
 	"\x1fWatchRecentTransactionsResponse\x12D\n" +
 	"\ftransactions\x18\x01 \x03(\v2 .bitwindowd.v1.RecentTransactionR\ftransactions\x12\x1c\n" +
-	"\theartbeat\x18\x02 \x01(\bR\theartbeat\"\xdf\x01\n" +
+	"\theartbeat\x18\x02 \x01(\bR\theartbeat\"\xfe\x01\n" +
 	"\x11RecentTransaction\x12!\n" +
 	"\fvirtual_size\x18\x01 \x01(\rR\vvirtualSize\x12.\n" +
 	"\x04time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x12\n" +
 	"\x04txid\x18\x03 \x01(\tR\x04txid\x12\x19\n" +
 	"\bfee_sats\x18\x04 \x01(\x04R\afeeSats\x121\n" +
-	"\x12confirmed_in_block\x18\x05 \x01(\rH\x00R\x10confirmedInBlock\x88\x01\x01B\x15\n" +
+	"\x12confirmed_in_block\x18\x05 \x01(\rH\x00R\x10confirmedInBlock\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"block_hash\x18\x06 \x01(\tR\tblockHashB\x15\n" +
 	"\x13_confirmed_in_block\"S\n" +
 	"\x11ListBlocksRequest\x12!\n" +
 	"\fstart_height\x18\x01 \x01(\rR\vstartHeight\x12\x1b\n" +
