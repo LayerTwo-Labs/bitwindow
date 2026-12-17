@@ -11,6 +11,7 @@ import 'package:get_it/get_it.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' as walletpb;
+import 'package:sidechain_core/utils/bitcoin_address.dart';
 
 import 'test_utils.dart';
 
@@ -129,6 +130,20 @@ void main() {
 
     expect(find.text('could not send it again: min relay fee not met, 141 < 142'), findsOneWidget);
     expect(transactions.fetches, 0);
+    model.dispose();
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('the panel shows the address in the form the history row shows', (tester) async {
+    const address = 'bcrt1qhd4cfqjafyun28mpktu3te85pf9njwpu4v5jr5';
+    final model = OverviewViewModel();
+    await tester.pumpSailPage(
+      TransactionSidePanel(tx: _droppedSend()..address = address, model: model, onClose: () async {}),
+    );
+    await tester.pump();
+
+    expect(find.text(middleEllipsisAddress(displayAddress(address))), findsOneWidget);
+    expect(find.text(middleEllipsisAddress(address)), findsNothing);
     model.dispose();
     await tester.pump(const Duration(seconds: 10));
   });

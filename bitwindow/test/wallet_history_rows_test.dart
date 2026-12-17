@@ -2,6 +2,7 @@ import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart' show middle
 import 'package:sidechain_core/utils/bitcoin_address.dart';
 import 'package:bitwindow/pages/wallet/wallet_overview.dart';
 import 'package:bitwindow/utils/csv.dart';
+import 'package:bitwindow/utils/wallet_amount.dart';
 import 'package:bitwindow/providers/address_book_provider.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -187,6 +188,15 @@ void main() {
       ..payments.addAll([TransactionPayment(address: 'second'), TransactionPayment(address: 'first')]);
 
     expect(transactionsCsv([tx]).split('\r\n')[1].split(',')[4], 'second; first');
+  });
+
+  test('the detail rows and the CSV give an address in the form the cell shows', () {
+    const address = 'bcrt1qhd4cfqjafyun28mpktu3te85pf9njwpu4v5jr5';
+    final shown = displayAddress(address);
+    expect(shown, isNot(address));
+
+    expect(transactionsCsv([_tx(address)]).split('\r\n')[1].split(',')[4], shown);
+    expect(shownTransactionAddresses(_tx(address)), [shown]);
   });
 
   test('a row with no address shows its OP_RETURN text in the cell and the CSV', () {

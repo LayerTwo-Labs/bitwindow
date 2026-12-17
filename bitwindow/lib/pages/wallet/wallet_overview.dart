@@ -412,7 +412,7 @@ class TransactionSidePanel extends StatelessWidget {
     final primary = transactionPrimary(tx, walletSigns: model.walletSigns);
     final time = tx.confirmationTime.timestamp.toDateTime().toLocal();
     final detail = transactionStatusDetail(tx);
-    final addresses = transactionAddresses(tx);
+    final addresses = shownTransactionAddresses(tx);
 
     return SailSidePanel(
       title: transactionTitle(tx),
@@ -649,7 +649,7 @@ String signedAmount(int net, String Function(int sats) format) => '${net > 0 ? '
 
 /// What [tx] did to this wallet, as label and value rows.
 List<(String, String)> walletTransactionRows(WalletTransaction tx, FormatterProvider formatter) {
-  final addresses = transactionAddresses(tx);
+  final addresses = shownTransactionAddresses(tx);
   return [
     ('Date', formatTime(tx.confirmationTime.timestamp.toDateTime().toLocal())),
     ('Status', transactionStatusLine(tx)),
@@ -689,7 +689,7 @@ String transactionsCsv(List<WalletTransaction> transactions) {
       tx.txid,
       transactionDirection(tx),
       transactionStatusLine(tx),
-      transactionAddresses(tx).join('; '),
+      shownTransactionAddresses(tx).join('; '),
       tx.addressLabel,
       amountBTC,
       netAmount.toString(),
@@ -896,7 +896,9 @@ class _TransactionTableState extends State<TransactionTable> {
                       SailTableCell(
                         value: historyAddressText(entry),
                         padding: _cellPadding,
-                        copyValue: entry.address.isEmpty ? entry.opReturnText : transactionAddresses(entry).join('\n'),
+                        copyValue: entry.address.isEmpty
+                            ? entry.opReturnText
+                            : shownTransactionAddresses(entry).join('\n'),
                         maxColumnWidth: _historyAddressWidth,
                         child: SailText.primary13(
                           historyAddressText(entry),
