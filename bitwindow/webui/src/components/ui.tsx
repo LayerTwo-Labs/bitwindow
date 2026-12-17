@@ -169,6 +169,16 @@ export function DetailLine({ label, value, title }: { label: string; value: Reac
   );
 }
 
+/** A label over a long value, such as a txid. */
+export function StackedDetail({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-1 text-[13px] leading-4">
+      <div className="text-ink-2">{label}</div>
+      <div className="font-semibold break-all">{value}</div>
+    </div>
+  );
+}
+
 export function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: ReactNode }) {
   return (
     <label htmlFor={htmlFor} className="mb-2 block text-[12px] font-semibold">

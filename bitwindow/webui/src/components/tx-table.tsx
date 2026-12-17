@@ -19,6 +19,8 @@ export type TxRow = {
   netSats: bigint;
   /** More text the search matches, such as a label. */
   search?: string;
+  /** More row menu items after Copy TXID. */
+  menu?: { label: string; onSelect: () => void }[];
 };
 
 const columns = 'grid grid-cols-[minmax(160px,1fr)_156px_166px_110px_114px_30px] items-center';
@@ -136,7 +138,10 @@ export function TxTable({
           </span>
           <span className="text-[12px] text-ink-2">{unit}</span>
         </div>
-        <RowMenu label="Transaction menu" items={[{ label: 'Copy TXID', onSelect: () => void copyText(row.txid) }]} />
+        <RowMenu
+          label="Transaction menu"
+          items={[{ label: 'Copy TXID', onSelect: () => void copyText(row.txid) }, ...(row.menu ?? [])]}
+        />
       </div>
     ));
   }

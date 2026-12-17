@@ -4,8 +4,9 @@ import { ConnectError } from '@connectrpc/connect';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { CpfpDialog } from '@/components/cpfp-dialog';
 import { TxTable, type TxRow } from '@/components/tx-table';
 import { useWalletPassword } from '@/components/wallet-password';
 import {
@@ -33,8 +34,9 @@ import {
   shortId,
   timeAgo,
 } from '@/lib/format';
+import { bumpFeeChoices, canAccelerate, signsAlone } from '@/lib/cpfp';
 import { canBumpFee, txStatus, txTitle, type L1Tx } from '@/lib/l1';
-import { keys, useBalance, useL1Transactions, useNetwork, useSidechains, useUtxos } from '@/lib/queries';
+import { keys, useBalance, useL1Transactions, useNetwork, useSidechains, useUtxos, useWallets } from '@/lib/queries';
 import { usePhone } from '@/lib/phone';
 import { useClient } from '@/lib/rpc';
 import type { Ticker } from '@/lib/ticker';
@@ -50,6 +52,10 @@ export function L1Overview() {
   const params = useSearchParams();
   const [selected, setSelected] = useState<string | null>(() => params.get('tx'));
   const phone = usePhone();
+  const [cpfpTxid, setCpfpTxid] = useState<string | null>(null);
+  const [accelerated, setAccelerated] = useState<{ parent: string; child: string } | null>(null);
+  const wallets = useWallets();
+  const walletSigns = signsAlone(wallets.data?.wallets.find((w) => w.id === wallets.data?.activeWalletId));
   const ticker = network.ticker;
 
   const rows: TxRow[] = useMemo(
@@ -68,9 +74,10 @@ export function L1Overview() {
           time: tx.time,
           netSats: tx.netSats,
           search: tx.label,
+          menu: canAccelerate(tx, walletSigns) ? [{ label: 'Accelerate (CPFP)', onSelect: () => setCpfpTxid(tx.txid) }] : [],
         };
       }),
-    [txs.data, sidechains],
+    [txs.data, sidechains, walletSigns],
   );
   const selectedTx = txs.data?.find((tx) => tx.txid === selected) ?? null;
 
@@ -95,10 +102,25 @@ export function L1Overview() {
             tx={selectedTx}
             ticker={ticker}
             title={txTitle(selectedTx, sidechains.chainName)}
+            walletSigns={walletSigns}
+            acceleratedBy={accelerated?.parent === selectedTx.txid ? accelerated.child : null}
+            onAccelerate={() => setCpfpTxid(selectedTx.txid)}
             onClose={() => setSelected(null)}
           />
         )}
       </div>
+      {cpfpTxid && (
+        <CpfpDialog
+          txid={cpfpTxid}
+          ticker={ticker}
+          onClose={() => setCpfpTxid(null)}
+          onAccelerated={(child) => {
+            setAccelerated({ parent: cpfpTxid, child });
+            setSelected(cpfpTxid);
+            setCpfpTxid(null);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -160,8 +182,27 @@ function L1Strip({ txs, txsError, ticker }: { txs?: L1Tx[]; txsError: string | n
   );
 }
 
-function L1Panel({ tx, ticker, title, onClose }: { tx: L1Tx; ticker: Ticker; title: string; onClose: () => void }) {
+function L1Panel({
+  tx,
+  ticker,
+  title,
+  walletSigns,
+  acceleratedBy,
+  onAccelerate,
+  onClose,
+}: {
+  tx: L1Tx;
+  ticker: Ticker;
+  title: string;
+  walletSigns: boolean;
+  acceleratedBy: string | null;
+  onAccelerate: () => void;
+  onClose: () => void;
+}) {
   const wallet = useClient(WalletManagerService);
+  const [bumpOffersAccelerate, setBumpOffersAccelerate] = useState(false);
+  const bump = canBumpFee(tx);
+  const accelerate = !bump && canAccelerate(tx, walletSigns);
   const details = useQuery({
     queryKey: [...keys.l1, 'details', tx.txid, tx.confirmations],
     queryFn: () => wallet.getTransactionDetails({ txid: tx.txid }),
@@ -186,6 +227,9 @@ function L1Panel({ tx, ticker, title, onClose }: { tx: L1Tx; ticker: Ticker; tit
           items={[
             { label: 'Copy TXID', onSelect: () => void copyText(tx.txid) },
             ...(tx.address ? [{ label: 'Copy address', onSelect: () => void copyText(tx.address) }] : []),
+            ...((bump && canAccelerate(tx, walletSigns)) || (bump && bumpOffersAccelerate)
+              ? [{ label: 'Accelerate (CPFP)', onSelect: onAccelerate }]
+              : []),
           ]}
         />
       }
@@ -198,8 +242,18 @@ function L1Panel({ tx, ticker, title, onClose }: { tx: L1Tx; ticker: Ticker; tit
         />
         <StatusChip tone={status.tone} label={chip} />
         {tx.warning && <div className="text-[13px] text-accent">{tx.warning}</div>}
+        {acceleratedBy && (
+          <div className="text-[13px] text-ink-2">
+            Accelerated! Child txid: <span className="font-semibold break-all text-ink">{acceleratedBy}</span>
+          </div>
+        )}
       </div>
-      {canBumpFee(tx) && <BumpFee txid={tx.txid} ticker={ticker} />}
+      {bump && <BumpFee txid={tx.txid} ticker={ticker} onAccelerate={onAccelerate} onOffersAccelerate={setBumpOffersAccelerate} />}
+      {accelerate && (
+        <Button className="w-full" onClick={onAccelerate}>
+          Accelerate (CPFP)
+        </Button>
+      )}
       <DetailGroup title="Details">
         <DetailLine label="Date" value={formatDateTime(tx.time)} />
         {tx.address && <DetailLine label={tx.netSats > 0n ? 'Address' : 'To'} value={shortAddress(tx.address)} title={tx.address} />}
@@ -226,7 +280,17 @@ function L1Panel({ tx, ticker, title, onClose }: { tx: L1Tx; ticker: Ticker; tit
   );
 }
 
-function BumpFee({ txid, ticker }: { txid: string; ticker: Ticker }) {
+function BumpFee({
+  txid,
+  ticker,
+  onAccelerate,
+  onOffersAccelerate,
+}: {
+  txid: string;
+  ticker: Ticker;
+  onAccelerate: () => void;
+  onOffersAccelerate: (offered: boolean) => void;
+}) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -242,6 +306,10 @@ function BumpFee({ txid, ticker }: { txid: string; ticker: Ticker }) {
   });
   const plan = preview.data?.plan;
   const unit = `${ticker.subunitSingular}/vB`;
+  const choices = preview.data ? bumpFeeChoices(preview.data) : null;
+  const acceleratesInstead = !!choices?.showAccelerate && !choices.showReplace;
+  const menuOffersAccelerate = !!choices?.showAccelerate && choices.showReplace;
+  useEffect(() => onOffersAccelerate(menuOffersAccelerate), [menuOffersAccelerate, onOffersAccelerate]);
 
   if (!open) {
     return (
@@ -282,7 +350,7 @@ function BumpFee({ txid, ticker }: { txid: string; ticker: Ticker }) {
       </div>
       {typed === null && <InlineError>Type a whole fee rate of 1 {unit} or more.</InlineError>}
       {preview.error && <InlineError>{errorText(preview.error)}</InlineError>}
-      {preview.data && !plan && <InlineError>{preview.data.reason || 'The wallet cannot replace this transaction.'}</InlineError>}
+      {preview.data && !plan && <InlineError>{choices?.reason || 'The wallet cannot replace this transaction.'}</InlineError>}
       {plan && (
         <DetailGroup>
           <DetailLine label="Old fee" value={formatCoin(plan.oldFeeSats)} />
@@ -291,10 +359,18 @@ function BumpFee({ txid, ticker }: { txid: string; ticker: Ticker }) {
           {plan.reducesPayment && <DetailLine label="Paid from" value="The recipient's amount" />}
         </DetailGroup>
       )}
-      {walletPassword.field}
-      <Button className="w-full" busy={busy} disabled={!plan} onClick={confirm}>
-        Bump fee
-      </Button>
+      {acceleratesInstead ? (
+        <Button className="w-full" onClick={onAccelerate}>
+          Accelerate (CPFP)
+        </Button>
+      ) : (
+        <>
+          {walletPassword.field}
+          <Button className="w-full" busy={busy} disabled={!plan} onClick={confirm}>
+            Bump fee
+          </Button>
+        </>
+      )}
       <InlineError>{error}</InlineError>
     </div>
   );
