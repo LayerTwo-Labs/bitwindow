@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:connectrpc/connect.dart' as connectrpc;
 import 'package:connectrpc/protocol/connect.dart' as connect;
 import 'package:fixnum/fixnum.dart';
 import 'package:sidechain_core/gen/wallet/v1/wallet.pb.dart' as bwpb;
@@ -23,6 +25,25 @@ class SerialQueue {
     _tail = result.then((_) {}, onError: (_) {});
     return result;
   }
+}
+
+/// Opens the stream that [open] gives, and aborts its call when the listener cancels.
+Stream<T> abortOnCancel<T>(Stream<T> Function(connectrpc.AbortSignal signal) open) {
+  final signal = connectrpc.CancelableSignal();
+  StreamSubscription<T>? sub;
+  late final StreamController<T> controller;
+  controller = StreamController<T>(
+    onListen: () {
+      sub = open(signal).listen(controller.add, onError: controller.addError, onDone: controller.close);
+    },
+    onPause: () => sub?.pause(),
+    onResume: () => sub?.resume(),
+    onCancel: () {
+      signal.cancel();
+      return sub?.cancel();
+    },
+  );
+  return controller.stream;
 }
 
 class OrchestratorWalletRPC {
@@ -890,7 +911,9 @@ class OrchestratorWalletRPC {
 
   /// Streams the balance of [walletId]. Empty follows the active wallet, also after a switch.
   Stream<wmpb.WatchBalanceResponse> watchBalance({String walletId = ''}) {
-    return _streamClient.watchBalance(wmpb.WatchBalanceRequest(walletId: walletId));
+    return abortOnCancel(
+      (signal) => _streamClient.watchBalance(wmpb.WatchBalanceRequest(walletId: walletId), signal: signal),
+    );
   }
 
   Future<wmpb.ListCoreVariantsResponse> listCoreVariants() {
