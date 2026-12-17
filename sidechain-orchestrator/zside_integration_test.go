@@ -27,12 +27,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const (
-	zsideSlot    = 98
-	zsideRPCPort = 6098
-	zsideP2PPort = 4098
+var (
+	zsideRPCPort = 6098 + testPortOffset
+	zsideP2PPort = 4098 + testPortOffset
+)
 
-	enforcerRPCPort = 8122
+const (
+	zsideSlot = 98
 
 	// thunder-orchard spends a note only once it is this many checkpoints old.
 	zsideAnchorDepth = 3

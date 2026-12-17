@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -24,21 +25,38 @@ import (
 	orchpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1"
 	wmpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/walletmanager/v1/walletmanagerv1connect"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/instance"
 	"github.com/stretchr/testify/require"
 )
 
-// Fixed because drivechaind resolves both from chains_config.json rather than
-// from anything the test can pass in, so no stack may already be running.
-const (
-	enforcerPort = 50051
-	bbcPort      = 18743
+// testPortOffset moves every port of the test stack, and drivechaind's with
+// BITWINDOW_PORT_OFFSET, so the stack can run beside another one.
+var testPortOffset = func() int {
+	raw := os.Getenv("INTEGRATION_PORT_OFFSET")
+	if raw == "" {
+		return 0
+	}
+	offset, err := strconv.Atoi(raw)
+	if err != nil || offset < 0 || offset > instance.MaxPortOffset {
+		panic(fmt.Sprintf("INTEGRATION_PORT_OFFSET=%q: give an integer from 0 to %d", raw, instance.MaxPortOffset))
+	}
+	return offset
+}()
 
-	mainchainRPCPort = 19443
-	mainchainZMQPort = 29332
-	orchestratorPort = 30411
+// drivechaind resolves these from chains_config.json plus the offset rather
+// than from anything the test can pass in, so no stack may already be running.
+var (
+	enforcerPort    = 50051 + testPortOffset
+	enforcerRPCPort = 8122 + testPortOffset
+	bbcPort         = 18743 + testPortOffset
 
-	bbcSlot = 1
+	mainchainRPCPort = 19443 + testPortOffset
+	mainchainP2PPort = 19444 + testPortOffset
+	mainchainZMQPort = 29332 + testPortOffset
+	orchestratorPort = 30411 + testPortOffset
 )
+
+const bbcSlot = 1
 
 // TestBbcBMM blind merge mines the Bbc sidechain through
 // drivechaind, which is the path the frontends drive: CreateBid asks the
@@ -247,7 +265,7 @@ func startMainchain(
 
 	args := []string{
 		"-regtest", "-datadir=" + mainDir, "-server", "-rest", "-txindex",
-		fmt.Sprintf("-rpcport=%d", mainchainRPCPort), "-port=19444",
+		fmt.Sprintf("-rpcport=%d", mainchainRPCPort), fmt.Sprintf("-port=%d", mainchainP2PPort),
 		"-fallbackfee=0.0001",
 		fmt.Sprintf("-zmqpubsequence=tcp://127.0.0.1:%d", mainchainZMQPort),
 	}
@@ -270,6 +288,7 @@ func startMainchain(
 		"--node-rpc-user="+string(user), "--node-rpc-pass="+string(password),
 		fmt.Sprintf("--node-zmq-addr-sequence=tcp://127.0.0.1:%d", mainchainZMQPort),
 		fmt.Sprintf("--serve-grpc-addr=127.0.0.1:%d", enforcerPort),
+		fmt.Sprintf("--serve-rpc-addr=127.0.0.1:%d", enforcerRPCPort),
 		"--enable-block-template-server", "--enable-mempool",
 		// BDK syncs from an Esplora server we do not run; on regtest the ZMQ
 		// block stream is enough.
@@ -357,9 +376,13 @@ func startOrchestrator(t *testing.T, bin, home, mainchainDir string) {
 	// than at the platform default datadir.
 	bitwindowDir := filepath.Join(home, "bitwindow")
 	require.NoError(t, os.MkdirAll(bitwindowDir, 0o700))
-	conf := fmt.Sprintf("chain=regtest\n[regtest]\ndatadir=%s\nrpcport=%d\n", mainchainDir, mainchainRPCPort)
+	// drivechaind adds the port offset to a local Core's rpcport.
+	conf := fmt.Sprintf("chain=regtest\n[regtest]\ndatadir=%s\nrpcport=%d\n", mainchainDir, mainchainRPCPort-testPortOffset)
 	require.NoError(t, os.WriteFile(filepath.Join(bitwindowDir, "bitwindow-bitcoin.conf"), []byte(conf), 0o600))
 
+	if testPortOffset != 0 {
+		t.Setenv(instance.PortOffsetEnv, strconv.Itoa(testPortOffset))
+	}
 	startProcess(t, "drivechaind", bin,
 		"--network", "regtest",
 		"--bitwindow-dir", bitwindowDir,
