@@ -78,6 +78,9 @@ class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
   String? activeWalletId = 'qa';
 
   @override
+  WalletData? get activeWallet => null;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

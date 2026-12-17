@@ -62,8 +62,8 @@ void main() {
 
     expect(transactionStatus(maturing), 'Maturing (7/100)');
     expect(transactionStatus(_tx('bcrt1qown', confirmations: 0)), 'Unconfirmed');
-    expect(canBumpFee(_tx('bcrt1qown', confirmations: 0)), isTrue);
-    expect(canBumpFee(_tx('bcrt1qown')), isFalse);
+    expect(canBumpFee(_tx('bcrt1qown', confirmations: 0), walletSigns: true), isTrue);
+    expect(canBumpFee(_tx('bcrt1qown'), walletSigns: true), isFalse);
   });
 
   test('a coinbase that Core cannot spend has a block left', () {
@@ -87,12 +87,12 @@ void main() {
 
     for (final tx in [sent, received, lostBid]) {
       expect(transactionStatus(tx), 'Abandoned');
-      expect(canBumpFee(tx), isFalse);
+      expect(canBumpFee(tx, walletSigns: true), isFalse);
       expect(canCancelBid(tx), isFalse);
-      expect(canAccelerate(tx), isFalse);
+      expect(canAccelerate(tx, walletSigns: true), isFalse);
     }
-    expect(canAccelerate(_tx('bcrt1qown', confirmations: 0)), isTrue);
-    expect(canAccelerate(_tx('bcrt1qown')), isFalse);
+    expect(canAccelerate(_tx('bcrt1qown', confirmations: 0), walletSigns: true), isTrue);
+    expect(canAccelerate(_tx('bcrt1qown'), walletSigns: true), isFalse);
   });
 
   test('a tx the node dropped says so, and can go to the node again or get a higher fee', () {
@@ -107,12 +107,15 @@ void main() {
       expect(transactionStatusDetail(tx), 'Not in balance');
       expect(transactionTone(tx), SailStatusTone.error);
       expect(transactionHint(tx), notInMempoolHint);
-      expect(canBumpFee(tx), isTrue);
-      expect(canAccelerate(tx), isFalse);
-      expect(transactionPrimary(tx), TransactionPrimary.sendAgain);
+      expect(canBumpFee(tx, walletSigns: true), isTrue);
+      expect(canAccelerate(tx, walletSigns: true), isFalse);
+      expect(transactionPrimary(tx, walletSigns: true), TransactionPrimary.sendAgain);
     }
     expect(canSendAgain(dropped..abandoned = true), isFalse);
-    expect(transactionPrimary(_tx('bcrt1qext', confirmations: 0)..sentSatoshi = Int64(5)), TransactionPrimary.bumpFee);
+    expect(
+      transactionPrimary(_tx('bcrt1qext', confirmations: 0)..sentSatoshi = Int64(5), walletSigns: true),
+      TransactionPrimary.bumpFee,
+    );
   });
 
   test('the CSV gives the status that the history shows', () {

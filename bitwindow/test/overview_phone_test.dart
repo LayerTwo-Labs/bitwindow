@@ -39,6 +39,9 @@ class _Overview extends ChangeNotifier implements OverviewViewModel {
   @override
   bool get filtered => false;
 
+  @override
+  bool get walletSigns => true;
+
   final saved = <String, String>{};
   final feeDialog = Completer<void>();
 

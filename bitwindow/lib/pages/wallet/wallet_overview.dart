@@ -307,17 +307,17 @@ SailStatusTone transactionTone(WalletTransaction tx) {
 /// The one main action of a transaction panel, or null.
 enum TransactionPrimary { sendAgain, cancelBid, bumpFee, accelerate }
 
-TransactionPrimary? transactionPrimary(WalletTransaction tx) {
+TransactionPrimary? transactionPrimary(WalletTransaction tx, {required bool walletSigns}) {
   if (canSendAgain(tx)) {
     return TransactionPrimary.sendAgain;
   }
   if (canCancelBid(tx)) {
     return TransactionPrimary.cancelBid;
   }
-  if (canBumpFee(tx)) {
+  if (canBumpFee(tx, walletSigns: walletSigns)) {
     return TransactionPrimary.bumpFee;
   }
-  if (canAccelerate(tx)) {
+  if (canAccelerate(tx, walletSigns: walletSigns)) {
     return TransactionPrimary.accelerate;
   }
   return null;
@@ -376,7 +376,7 @@ List<SailMenuEntity> transactionMenuItems(
         },
         child: SailText.primary12('Cancel bid'),
       ),
-    if (canBumpFee(entry) && skip != TransactionPrimary.bumpFee)
+    if (canBumpFee(entry, walletSigns: model.walletSigns) && skip != TransactionPrimary.bumpFee)
       SailMenuItem(
         onSelected: () async {
           await model.openBumpFee(context, entry);
@@ -385,7 +385,7 @@ List<SailMenuEntity> transactionMenuItems(
       ),
     // CPFP - accelerate an unconfirmed incoming tx whose
     // output this wallet can spend (RBF can't bump it).
-    if (canAccelerate(entry) && skip != TransactionPrimary.accelerate)
+    if (canAccelerate(entry, walletSigns: model.walletSigns) && skip != TransactionPrimary.accelerate)
       SailMenuItem(
         onSelected: () async {
           await model.accelerateCpfp(context, entry);
@@ -409,7 +409,7 @@ class TransactionSidePanel extends StatelessWidget {
     final theme = SailTheme.of(context);
     final formatter = GetIt.I<FormatterProvider>();
     final net = walletNetSats(tx);
-    final primary = transactionPrimary(tx);
+    final primary = transactionPrimary(tx, walletSigns: model.walletSigns);
     final time = tx.confirmationTime.timestamp.toDateTime().toLocal();
     final detail = transactionStatusDetail(tx);
     final addresses = transactionAddresses(tx);
@@ -584,10 +584,12 @@ class OverviewLoadingSkeleton extends StatelessWidget {
   }
 }
 
-/// Only a transaction that waits for a block can carry a replacement. Whether
-/// this wallet signs its inputs comes from the backend preview, because a
-/// self-send and a consolidation both read as amount zero here.
-bool canBumpFee(WalletTransaction tx) => tx.confirmations == 0 && !tx.abandoned && !canCancelBid(tx);
+/// Only a transaction that waits for a block can carry a replacement, and only
+/// a wallet that signs alone can build one. Whether this wallet signs its
+/// inputs comes from the backend preview, because a self-send and a
+/// consolidation both read as amount zero here.
+bool canBumpFee(WalletTransaction tx, {required bool walletSigns}) =>
+    walletSigns && tx.confirmations == 0 && !tx.abandoned && !canCancelBid(tx);
 
 /// A transaction the node dropped can go to the node again, with its dropped parents.
 bool canSendAgain(WalletTransaction tx) => tx.notInMempool && !tx.abandoned;
@@ -596,9 +598,9 @@ bool canSendAgain(WalletTransaction tx) => tx.notInMempool && !tx.abandoned;
 /// can take it. A replacement is the only way back to the coins.
 bool canCancelBid(WalletTransaction tx) => tx.hasBmmBid() && tx.bmmBid.lost && !tx.abandoned;
 
-/// An unconfirmed payment to this wallet can pay for its own confirmation with a child.
-bool canAccelerate(WalletTransaction tx) =>
-    tx.confirmations == 0 && !tx.abandoned && !tx.notInMempool && tx.receivedSatoshi > tx.sentSatoshi;
+/// An unconfirmed payment to a wallet that signs alone can pay for its own confirmation with a child.
+bool canAccelerate(WalletTransaction tx, {required bool walletSigns}) =>
+    walletSigns && tx.confirmations == 0 && !tx.abandoned && !tx.notInMempool && tx.receivedSatoshi > tx.sentSatoshi;
 
 /// What the status cell of an abandoned transaction tells on hover.
 const String abandonedHint = 'The chain dropped this transaction. It does not count in your balance.';
@@ -1189,6 +1191,9 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
   /// Coinbase coins that cannot be spent yet.
   int get maturingSats => btcToSatoshi(_balanceProvider.maturingBalance);
 
+  /// The active wallet signs a replacement or a child alone. True until the wallet list loads.
+  bool get walletSigns => _walletReader.activeWallet?.signsAlone ?? true;
+
   Timer? _refreshTimer;
   String? _statsWalletId;
   int _statsRead = 0;
@@ -1221,6 +1226,7 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
     track('balanceSats', balanceSats);
     track('pendingSats', pendingSats);
     track('maturingSats', maturingSats);
+    track('walletSigns', walletSigns);
     notifyIfChanged();
   }
 
@@ -1241,6 +1247,7 @@ class OverviewViewModel extends BaseViewModel with ChangeTrackingMixin {
   void _onWalletChanged() {
     final walletId = _walletReader.activeWalletId;
     if (_statsWalletId == walletId) {
+      _onChange();
       return;
     }
     _statsWalletId = walletId;

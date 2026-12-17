@@ -78,6 +78,9 @@ class _WalletReader extends ChangeNotifier implements WalletReaderProvider {
   @override
   String? activeWalletId = 'qa';
 
+  @override
+  WalletData? get activeWallet => null;
+
   void select(String? id) {
     activeWalletId = id;
     notifyListeners();

@@ -38,6 +38,15 @@ class WalletData {
 
   bool get isMultisig => multisig != null;
 
+  /// True when this wallet holds the keys to sign a transaction alone.
+  bool get signsAlone {
+    final policy = multisig;
+    if (policy == null) {
+      return !isWatchOnly;
+    }
+    return policy.cosigners.where((c) => c.held).length >= policy.m;
+  }
+
   /// The address types this wallet derives, its own kind first. Empty until
   /// the wallet stream reports them. A wallet on an explicit derivation path,
   /// a watch-only wallet, and a multisig wallet each derive exactly one.

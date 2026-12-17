@@ -59,8 +59,8 @@ void main() {
     // A raise rebuilds the M8 for a live round. A lost bid has no round left,
     // so the row offers the cancel in its place.
     test('a lost bid offers the cancel rather than the bump', () {
-      expect(canBumpFee(_tx(bid: _bid(lost: true))), isFalse);
-      expect(canBumpFee(_tx(bid: _bid(lost: false))), isTrue);
+      expect(canBumpFee(_tx(bid: _bid(lost: true)), walletSigns: true), isFalse);
+      expect(canBumpFee(_tx(bid: _bid(lost: false)), walletSigns: true), isTrue);
     });
   });
 }
