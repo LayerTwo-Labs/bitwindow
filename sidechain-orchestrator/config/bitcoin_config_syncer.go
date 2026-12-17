@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	"github.com/fsnotify/fsnotify"
 )
 
@@ -64,7 +63,7 @@ func isForknetConfig(config *BitcoinConfig) bool {
 // renameECashUAComment writes the eCash marker over the "ecash-<catalog id>"
 // one the release before wrote. Without it an eCash install reads as mainnet.
 func renameECashUAComment(config *BitcoinConfig) bool {
-	if config.GetSetting("uacomment", "main") != "ecash-"+netcatalog.ECashID {
+	if config.GetSetting("uacomment", "main") != oldECashUAComment {
 		return false
 	}
 	config.SetSetting("uacomment", ECashUAComment, "main")

@@ -89,7 +89,29 @@ fallbackfee=0.00021
 	require.Equal(t, NetworkECash, resolved)
 	saved, err := os.ReadFile(filepath.Join(dir, bitwindowBitcoinConfFilename))
 	require.NoError(t, err)
-	require.True(t, IsECashConfig(ParseBitcoinConfig(string(saved))), "the migration writes the eCash marker back")
+	require.Equal(t, ECashUAComment, ParseBitcoinConfig(string(saved)).GetSetting("uacomment", "main"), "the migration writes the eCash marker back")
+}
+
+func TestBitwindowdReadsECashBeforeTheMigration(t *testing.T) {
+	isolateHome(t)
+	dir := t.TempDir()
+	writeBitwindowConf(t, dir, `# bitwindow-bitcoin-conf-version=15
+uacomment=BitWindow-0.2
+chain=main # current network
+
+[main]
+port=8301
+rpcport=18302
+uacomment=ecash-ecash
+drivechain=1
+`)
+
+	resolved, err := ResolveNetwork(dir)
+	require.NoError(t, err)
+	require.Equal(t, NetworkECash, resolved, "bitwindowd reads the conf before drivechaind migrates it")
+	m, err := NewBitcoinConfManager(dir, Network(DefaultNetwork), zerolog.Nop())
+	require.NoError(t, err)
+	require.Equal(t, NetworkECash, m.Network)
 }
 
 func TestSelectedNetworkStaysAfterRestart(t *testing.T) {

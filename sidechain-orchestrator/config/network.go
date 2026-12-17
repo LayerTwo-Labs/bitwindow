@@ -470,9 +470,18 @@ func SignetPeer() string {
 // port, so a user can change ports and keep the network.
 const ECashUAComment = "ecash"
 
+// oldECashUAComment is the eCash marker of the release before. Migration 16
+// rewrites it, but bitwindowd can read the file before drivechaind migrates it.
+const oldECashUAComment = "ecash-" + netcatalog.ECashID
+
 // IsECashConfig reports whether a chain=main config is an eCash config.
 func IsECashConfig(conf *BitcoinConfig) bool {
-	return conf.GetEffectiveSetting("uacomment", "main") == ECashUAComment
+	switch conf.GetEffectiveSetting("uacomment", "main") {
+	case ECashUAComment, oldECashUAComment:
+		return true
+	default:
+		return false
+	}
 }
 
 // NetworkFromConfig detects the network from a parsed BitcoinConfig. eCash runs
