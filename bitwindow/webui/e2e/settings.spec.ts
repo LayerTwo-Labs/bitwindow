@@ -99,3 +99,11 @@ test('a reset lists the files and needs the wallet password', async ({ page }) =
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('button', { name: 'Reset Selected' })).toBeVisible();
 });
+
+test('the soft forks card opens the soft forks settings', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('link', { name: 'Overview' }).first().click();
+  await page.getByRole('button', { name: 'Manage' }).click();
+  await expect(page).toHaveURL(/\/settings\?section=soft-forks$/);
+  await expect(page.getByText('BIP300301').first()).toBeVisible();
+});

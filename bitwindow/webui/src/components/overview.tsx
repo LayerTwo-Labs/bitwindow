@@ -1,13 +1,15 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { CoinNewsCard } from '@/components/coin-news';
 import { CaretLeftIcon, CaretRightIcon } from '@/components/icons';
 import { useMoney } from '@/components/news-parts';
+import { RemoteEnforcerDialog, useSoftForkStatuses } from '@/components/settings-soft-forks';
+import { SmallButton } from '@/components/settings-ui';
 import { AmountBlock, Card, copyText, cx, DetailGroup, DetailLine, InlineError, SidePanel, StatusCell, StatusChip } from '@/components/ui';
 import type { DrivechainEvent } from '@/gen/drivechain/v1/drivechain_pb';
 import { DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
-import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { formatTime, groupThousands, shortId } from '@/lib/format';
 import {
   activityDetail,
@@ -28,13 +30,12 @@ import {
   drivechainEventTitle,
   drivechainTabs,
   shortHash,
-  softForkStatus,
   softForks,
 } from '@/lib/overview';
 import { useChainActivity, useDrivechainActivity, useFireplaceStats } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
-import { useBinaries, useNodeMode, useSync } from '@/lib/queries';
 import quotes from '@/lib/quotes.json';
+import { settingsPath } from '@/lib/settings';
 
 const quoteInterval = 5 * 60_000;
 
@@ -167,19 +168,17 @@ export function ChainActivityCard({ className }: { className?: string }) {
 
 /** Each soft fork and the state of its enforcer. */
 export function SoftForksCard({ className }: { className?: string }) {
-  const nodeMode = useNodeMode();
-  const binaries = useBinaries();
-  const sync = useSync();
-  const node = {
-    full: nodeMode.data?.mode === NodeMode.FULL,
-    remoteEnforcerAvailable: nodeMode.data?.remoteEnforcerAvailable ?? false,
-  };
-  const enforcer = binaries.data?.find((b) => b.name === 'enforcer');
+  const router = useRouter();
+  const { nodeMode, status, editable } = useSoftForkStatuses();
+  const [dialog, setDialog] = useState(false);
   const columns = 'grid grid-cols-[2fr_3fr_3fr] items-center gap-x-3';
   return (
     <Card className={cx('flex min-w-0 flex-col', className)}>
-      <div className="flex h-[52px] shrink-0 items-center px-4">
+      <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 px-4">
         <CardTitle>Soft forks</CardTitle>
+        <SmallButton variant="secondary" onClick={() => router.push(settingsPath('soft-forks'))}>
+          Manage
+        </SmallButton>
       </div>
       <div className="flex flex-col px-4 pb-3">
         <div className={cx(columns, 'border-b border-sunken py-2 text-[12px] text-ink-2')}>
@@ -189,16 +188,17 @@ export function SoftForksCard({ className }: { className?: string }) {
         </div>
         {nodeMode.error && <InlineError>{`Could not read the node mode: ${nodeMode.error.message}`}</InlineError>}
         {softForks.map((fork) => {
-          const status = softForkStatus(fork, node, enforcer, sync.data?.enforcer);
+          const s = status(fork);
           return (
             <div key={fork.name} className={cx(columns, 'border-b border-sunken py-2')}>
               <span className="text-[13px]">{fork.name}</span>
-              <StatusCell tone={status.tone} label={status.label} detail={status.detail} />
+              <StatusCell tone={s.tone} label={s.label} detail={s.detail} onDetail={editable(fork) ? () => setDialog(true) : undefined} />
               <span className="truncate text-[12px]">{fork.binaryName}</span>
             </div>
           );
         })}
       </div>
+      {dialog && <RemoteEnforcerDialog onClose={() => setDialog(false)} />}
     </Card>
   );
 }
