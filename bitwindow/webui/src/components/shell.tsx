@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { AuthService } from '@/gen/localauth/v1/auth_pb';
 import { SidechainType, type BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { BitcoinIcon, ECashIcon, GearIcon, LightningIcon, SignalIcon, TelegramIcon, WalletIcon } from '@/components/icons';
 import { NoWalletCard, generateWalletPath, pasteSeedPath } from '@/components/no-wallet';
@@ -29,9 +28,8 @@ import {
   useWalletStatus,
   useWallets,
 } from '@/lib/queries';
-import { useClient } from '@/lib/rpc';
-import { clearToken, hasToken, subscribeToken } from '@/lib/token';
-import { useQueryClient } from '@tanstack/react-query';
+import { useSignOut } from '@/lib/rpc';
+import { hasSession, subscribeSession } from '@/lib/token';
 
 const telegramUrl = 'https://t.me/DcInsiders';
 const watchedBinaries = ['bitcoind', 'enforcer', 'thunder'];
@@ -48,7 +46,7 @@ function connected(binaries: BinaryStatusMsg[] | null, name: string): boolean {
 
 export function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const signedIn = useSyncExternalStore(subscribeToken, hasToken, () => null);
+  const signedIn = useSyncExternalStore(subscribeSession, hasSession, () => null);
   useEffect(() => {
     if (signedIn === false) {
       router.replace('/login');
@@ -277,9 +275,7 @@ function NetworkMenu() {
 }
 
 function TopNav({ chain, path }: { chain: Chain; path: string }) {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const auth = useClient(AuthService);
+  const signOut = useSignOut();
   const tabs =
     chain === 'l1'
       ? [
@@ -309,12 +305,7 @@ function TopNav({ chain, path }: { chain: Chain; path: string }) {
           {
             label: 'Sign out',
             onSelect: () => {
-              const end = () => {
-                clearToken();
-                queryClient.clear();
-                router.replace('/login');
-              };
-              void auth.logout({}).then(end, end);
+              void signOut().catch(() => {});
             },
           },
         ]}

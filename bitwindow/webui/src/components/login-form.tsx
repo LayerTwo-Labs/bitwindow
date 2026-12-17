@@ -1,35 +1,10 @@
 'use client';
 
-import { Code, ConnectError, createClient } from '@connectrpc/connect';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { AuthService } from '@/gen/localauth/v1/auth_pb';
 import { Button, Card, InlineError, TextInput } from '@/components/ui';
-import { storeToken } from '@/lib/token';
-import { createAppTransport } from '@/lib/transport';
-
-export type LoginResult = { sessionToken: string } | { error: string };
-
-/** Trades the cookie token for a web session token. */
-export async function login(cookieToken: string): Promise<LoginResult> {
-  const client = createClient(
-    AuthService,
-    createAppTransport(
-      () => cookieToken,
-      () => {},
-    ),
-  );
-  try {
-    const { sessionToken } = await client.login({});
-    return { sessionToken };
-  } catch (err) {
-    const connectErr = ConnectError.from(err);
-    if (connectErr.code === Code.Unauthenticated) {
-      return { error: 'drivechaind refused the token.' };
-    }
-    return { error: `Could not reach drivechaind: ${connectErr.rawMessage}` };
-  }
-}
+import { login, type LoginResult } from '@/lib/session';
+import { storeSession } from '@/lib/token';
 
 export function LoginForm({ logIn = login }: { logIn?: (cookieToken: string) => Promise<LoginResult> }) {
   const router = useRouter();
@@ -53,7 +28,7 @@ export function LoginForm({ logIn = login }: { logIn?: (cookieToken: string) => 
       setError(result.error);
       return;
     }
-    storeToken(result.sessionToken);
+    storeSession(result.session);
     router.replace('/');
   };
 

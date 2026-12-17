@@ -1,7 +1,40 @@
 import { Code, ConnectError, type Interceptor, type Transport } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 
-export function authInterceptor(token: () => string | null, onUnauthenticated: () => void): Interceptor {
+export type Listener = 'drivechaind' | 'bitwindowd';
+
+export const keepAliveGapMs = 5 * 60_000;
+
+/**
+ * Returns a hook for each finished call. A call on one listener touches the other listener when the other had no
+ * call for gapMs, so the idle timers of the two web sessions stay together.
+ */
+export function keepAlive(
+  touch: (listener: Listener) => Promise<void>,
+  now: () => number = Date.now,
+  gapMs = keepAliveGapMs,
+): (used: Listener) => void {
+  const last: Record<Listener, number> = { drivechaind: now(), bitwindowd: now() };
+  return (used) => {
+    const t = now();
+    last[used] = t;
+    const other: Listener = used === 'drivechaind' ? 'bitwindowd' : 'drivechaind';
+    if (t - last[other] < gapMs) {
+      return;
+    }
+    const before = last[other];
+    last[other] = t;
+    touch(other).catch(() => {
+      last[other] = before;
+    });
+  };
+}
+
+export function authInterceptor(
+  token: () => string | null,
+  onUnauthenticated: () => void,
+  onCall: () => void = () => {},
+): Interceptor {
   const check = (err: unknown) => {
     if (ConnectError.from(err).code === Code.Unauthenticated) {
       onUnauthenticated();
@@ -19,6 +52,7 @@ export function authInterceptor(token: () => string | null, onUnauthenticated: (
       check(err);
       throw err;
     }
+    onCall();
     if (!res.stream) {
       return res;
     }
@@ -37,11 +71,18 @@ export function authInterceptor(token: () => string | null, onUnauthenticated: (
   };
 }
 
-export function createAppTransport(token: () => string | null, onUnauthenticated: () => void): Transport {
+/** Builds a transport to one listener. origin gives the listener origin at call time; '' is the page origin. */
+export function createAppTransport(
+  origin: () => string,
+  token: () => string | null,
+  onUnauthenticated: () => void,
+  onCall?: () => void,
+): Transport {
   return createConnectTransport({
     baseUrl: '',
     useBinaryFormat: true,
-    interceptors: [authInterceptor(token, onUnauthenticated)],
-    fetch: (input, init) => fetch(input, { ...init, credentials: 'omit', referrerPolicy: 'no-referrer' }),
+    interceptors: [authInterceptor(token, onUnauthenticated, onCall)],
+    fetch: (input, init) =>
+      fetch(`${origin()}${String(input)}`, { ...init, credentials: 'omit', referrerPolicy: 'no-referrer' }),
   });
 }

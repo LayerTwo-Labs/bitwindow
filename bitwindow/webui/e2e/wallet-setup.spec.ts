@@ -18,7 +18,7 @@ async function signIn(page: Page): Promise<string> {
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText('Balance', { exact: true })).toBeVisible();
-  return (await page.evaluate(() => sessionStorage.getItem('bitwindow.session'))) ?? '';
+  return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}').drivechaind ?? '');
 }
 
 async function call<T>(page: Page, session: string, method: string, data: object, password?: string): Promise<T> {

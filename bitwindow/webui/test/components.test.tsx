@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LoginForm } from '@/components/login-form';
 import { TxTable, type TxRow } from '@/components/tx-table';
-import { readToken } from '@/lib/token';
+import { readSession } from '@/lib/token';
 
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }), usePathname: () => '/' }));
@@ -15,8 +15,9 @@ afterEach(() => {
 });
 
 describe('LoginForm', () => {
-  it('stores only the session token and clears the field', async () => {
-    const logIn = vi.fn().mockResolvedValue({ sessionToken: 'session-token' });
+  it('stores only the two session tokens and clears the field', async () => {
+    const session = { drivechaind: 'session-a', bitwindowd: 'session-b', bitwindowdUrl: 'http://localhost:30301' };
+    const logIn = vi.fn().mockResolvedValue({ session });
     render(<LoginForm logIn={logIn} />);
     const input = screen.getByLabelText('Login token') as HTMLInputElement;
     expect(input.type).toBe('password');
@@ -24,7 +25,7 @@ describe('LoginForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     expect(logIn).toHaveBeenCalledWith('cookie-token');
-    expect(readToken()).toBe('session-token');
+    expect(readSession()).toEqual(session);
     expect(JSON.stringify({ ...sessionStorage })).not.toContain('cookie-token');
     expect(localStorage.length).toBe(0);
     expect(input.value).toBe('');
@@ -36,7 +37,7 @@ describe('LoginForm', () => {
     fireEvent.change(screen.getByLabelText('Login token'), { target: { value: 'wrong' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('drivechaind refused the token.')).toBeTruthy();
-    expect(readToken()).toBeNull();
+    expect(readSession()).toBeNull();
     expect(sessionStorage.length).toBe(0);
     expect(replace).not.toHaveBeenCalled();
   });

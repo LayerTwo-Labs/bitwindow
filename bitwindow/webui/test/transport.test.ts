@@ -1,7 +1,7 @@
 import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect';
 import { describe, expect, it, vi } from 'vitest';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { authInterceptor } from '@/lib/transport';
+import { authInterceptor, keepAlive } from '@/lib/transport';
 
 function setup(token: string | null, fail: boolean) {
   const seen: (string | null)[] = [];
@@ -76,5 +76,35 @@ describe('authInterceptor', () => {
     );
     await expect(createClient(WalletManagerService, transport).getWalletStatus({})).rejects.toThrow();
     expect(onUnauth).not.toHaveBeenCalled();
+  });
+});
+
+describe('keepAlive', () => {
+  it('touches the other listener after a quiet gap', async () => {
+    let now = 0;
+    const touch = vi.fn().mockResolvedValue(undefined);
+    const used = keepAlive(touch, () => now, 100);
+    now = 50;
+    used('drivechaind');
+    expect(touch).not.toHaveBeenCalled();
+    now = 120;
+    used('drivechaind');
+    expect(touch).toHaveBeenCalledExactlyOnceWith('bitwindowd');
+    now = 150;
+    used('drivechaind');
+    expect(touch).toHaveBeenCalledOnce();
+  });
+
+  it('tries again after a failed touch', async () => {
+    let now = 0;
+    const touch = vi.fn().mockRejectedValue(new Error('down'));
+    const used = keepAlive(touch, () => now, 100);
+    now = 100;
+    used('bitwindowd');
+    await Promise.resolve();
+    await Promise.resolve();
+    now = 101;
+    used('bitwindowd');
+    expect(touch).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
 
 function cookieToken(): string {
   const path = process.env.WEBUI_COOKIE;
@@ -17,21 +17,33 @@ function walletPassword(): string {
   return password;
 }
 
-async function signIn(page: Page): Promise<string> {
+type Session = { drivechaind: string; bitwindowd: string; bitwindowdUrl: string };
+
+async function signInBoth(page: Page): Promise<Session> {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(cookieToken());
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/$/);
-  const session = await page.evaluate(() => sessionStorage.getItem('bitwindow.session'));
-  expect(session).toMatch(/^[0-9a-f]{64}$/);
-  return session ?? '';
+  const session: Session = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}'));
+  expect(session.drivechaind).toMatch(/^[0-9a-f]{64}$/);
+  expect(session.bitwindowd).toMatch(/^[0-9a-f]{64}$/);
+  expect(session.bitwindowd).not.toBe(session.drivechaind);
+  return session;
 }
 
-function rpc(page: Page, procedure: string, token: string, headers: Record<string, string> = {}) {
-  return page.request.post(`/${procedure}`, {
+async function signIn(page: Page): Promise<string> {
+  return (await signInBoth(page)).drivechaind;
+}
+
+function rpc(page: Page, procedure: string, token: string, headers: Record<string, string> = {}, base = '') {
+  return page.request.post(`${base}/${procedure}`, {
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...headers },
     data: {},
   });
+}
+
+async function bitwindowdUrl(request: APIRequestContext): Promise<string> {
+  return (await (await request.get('/webui-config.json')).json()).bitwindowdUrl;
 }
 
 test('the page sends a strict CSP', async ({ request }) => {
@@ -39,7 +51,7 @@ test('the page sends a strict CSP', async ({ request }) => {
   expect(res.status()).toBe(200);
   const csp = res.headers()['content-security-policy'];
   expect(csp).toContain("script-src 'self' 'sha256-");
-  expect(csp).toContain("connect-src 'self'");
+  expect(csp).toContain(`connect-src 'self' ${await bitwindowdUrl(request)};`);
   expect(csp).not.toContain('unsafe-inline');
   expect(res.headers()['access-control-allow-origin']).toBeUndefined();
 });
@@ -112,14 +124,49 @@ test('a seed and a raw Core call need the wallet password', async ({ page }) => 
   expect(core.status()).toBe(403);
 });
 
-test('sign out ends the session on drivechaind', async ({ page }) => {
-  const session = await signIn(page);
-  expect((await rpc(page, 'walletmanager.v1.WalletManagerService/GetWalletStatus', session)).status()).toBe(200);
+const drivechaindCall = 'walletmanager.v1.WalletManagerService/GetWalletStatus';
+const bitwindowdCall = 'bitwindowd.v1.BitwindowdService/GetSyncInfo';
+
+test('sign out ends the session on both daemons', async ({ page }) => {
+  const session = await signInBoth(page);
+  const base = session.bitwindowdUrl;
+  expect((await rpc(page, drivechaindCall, session.drivechaind)).status()).toBe(200);
+  expect((await rpc(page, bitwindowdCall, session.bitwindowd, {}, base)).status()).toBe(200);
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByText('Sign out').click();
   await expect(page).toHaveURL(/\/login$/);
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
-  expect((await rpc(page, 'walletmanager.v1.WalletManagerService/GetWalletStatus', session)).status()).toBe(401);
+  expect((await rpc(page, drivechaindCall, session.drivechaind)).status()).toBe(401);
+  expect((await rpc(page, bitwindowdCall, session.bitwindowd, {}, base)).status()).toBe(401);
+});
+
+test('bitwindowd grants CORS only to the page origin', async ({ page, baseURL }) => {
+  const session = await signInBoth(page);
+  const base = session.bitwindowdUrl;
+  const origin = new URL(baseURL ?? '').origin;
+  const own = await rpc(page, bitwindowdCall, session.bitwindowd, { Origin: origin }, base);
+  expect(own.status()).toBe(200);
+  expect(own.headers()['access-control-allow-origin']).toBe(origin);
+  const foreign = await rpc(page, bitwindowdCall, session.bitwindowd, { Origin: 'https://evil.example' }, base);
+  expect(foreign.status()).toBe(403);
+  expect(foreign.headers()['access-control-allow-origin']).toBeUndefined();
+  const preflight = await page.request.fetch(`${base}/${bitwindowdCall}`, {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' },
+  });
+  expect(preflight.headers()['access-control-allow-origin']).toBeUndefined();
+});
+
+test('bitwindowd refuses a foreign Host', async ({ page }) => {
+  const session = await signInBoth(page);
+  const res = await rpc(page, bitwindowdCall, session.bitwindowd, { Host: 'evil.example' }, session.bitwindowdUrl);
+  expect(res.status()).toBe(403);
+});
+
+test('bitwindowd keeps cusf services from web sessions', async ({ page }) => {
+  const session = await signInBoth(page);
+  const res = await rpc(page, 'cusf.mainchain.v1.ValidatorService/GetChainInfo', session.bitwindowd, {}, session.bitwindowdUrl);
+  expect(res.status()).toBe(403);
 });
 
 test('a wallet switch needs the wallet password', async ({ page }) => {

@@ -8,6 +8,11 @@ inputs:
       - ../../sidechain-orchestrator/proto/thunder/v1/thunder.proto
       - ../../sidechain-orchestrator/proto/explorer/v1/explorer.proto
       - ../../sidechain-orchestrator/proto/localauth/v1/auth.proto
+  - directory: ../server/proto
+    paths:
+      - ../server/proto/misc/v1/misc.proto
+      - ../server/proto/bitwindowd/v1/bitwindowd.proto
+      - ../server/proto/drivechain/v1/drivechain.proto
   - git_repo: https://github.com/LayerTwo-Labs/bip300301_enforcer.git
     ref: da0f12473e89cc36c40d33292d5d414d9d37f153
     paths:
