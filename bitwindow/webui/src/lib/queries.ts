@@ -4,10 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
 import {
+  type BinaryStatusMsg, type GetSyncStatusResponse, 
   OrchestratorService,
-  SidechainType,
-  type BinaryStatusMsg, type GetSyncStatusResponse } from '@/gen/orchestrator/v1/orchestrator_pb';
-import { WalletManagerService, type GetBalanceResponse } from '@/gen/walletmanager/v1/walletmanager_pb';
+  SidechainType} from '@/gen/orchestrator/v1/orchestrator_pb';
+import { type GetBalanceResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { groupTransactions } from '@/lib/l1';
 import { useClient } from '@/lib/rpc';
 import { useStream } from '@/lib/stream';
@@ -19,6 +19,7 @@ export const keys = {
   l1: ['l1'],
   txs: ['l1', 'txs'],
   utxos: ['l1', 'utxos'],
+  frozen: ['l1', 'frozen'],
   depositTotals: ['l1', 'depositTotals'],
   addresses: ['l1', 'addresses'],
   wallets: ['wallets'],
@@ -40,12 +41,16 @@ export function useNetwork() {
   return { ...query, id, name: query.data?.selectedName ?? '', ticker: tickerForNetwork(id) };
 }
 
+// A preview of a send with frozen coins locks them in Core, and that lock counts as a wallet write.
+const previewKeys = new Set(['previewSend', 'bump']);
+
 /** Holds the L1 balance from WatchBalance and refreshes the reads when the wallet or its history changes. */
 export function useBalanceStream() {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
   const last = useRef<string | null>(null);
   const lastWallet = useRef<string | null>(null);
+  const lastHolds = useRef<bigint | null>(null);
   return useStream(
     (signal) => wallet.watchBalance({}, { signal }),
     (frame) => {
@@ -63,15 +68,23 @@ export function useBalanceStream() {
       }
       const mark = `${frame.walletId}|${frame.newestTxid}|${frame.walletWrites}`;
       if (last.current !== null && last.current !== mark) {
-        void queryClient.invalidateQueries({ queryKey: keys.l1, predicate: (q) => q.queryKey[1] !== 'balance' });
+        const writesOnly = last.current.slice(0, last.current.lastIndexOf('|')) === mark.slice(0, mark.lastIndexOf('|'));
+        void queryClient.invalidateQueries({
+          queryKey: keys.l1,
+          predicate: (q) => q.queryKey[1] !== 'balance' && !(writesOnly && previewKeys.has(q.queryKey[1] as string)),
+        });
       }
       if (lastWallet.current !== null && lastWallet.current !== frame.walletId) {
         void queryClient.invalidateQueries({ queryKey: keys.wallets });
         void queryClient.invalidateQueries({ queryKey: keys.walletStatus });
         void queryClient.invalidateQueries({ queryKey: keys.thunder });
       }
+      if (lastHolds.current !== null && lastHolds.current !== frame.holdWrites) {
+        void queryClient.invalidateQueries({ queryKey: keys.frozen });
+      }
       last.current = mark;
       lastWallet.current = frame.walletId;
+      lastHolds.current = frame.holdWrites;
     },
   );
 }
@@ -142,6 +155,12 @@ export function useL1Transactions() {
 export function useUtxos() {
   const wallet = useClient(WalletManagerService);
   return useQuery({ queryKey: keys.utxos, queryFn: async () => (await wallet.listUnspent({})).utxos });
+}
+
+/** The coins the user froze, and the inputs of the saved transactions. */
+export function useFrozenCoins() {
+  const wallet = useClient(WalletManagerService);
+  return useQuery({ queryKey: keys.frozen, queryFn: () => wallet.listFrozenCoins({}) });
 }
 
 export function useWallets() {

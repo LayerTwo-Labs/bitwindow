@@ -3,6 +3,7 @@
 import { ConnectError } from '@connectrpc/connect';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { TxTable, type TxRow } from '@/components/tx-table';
@@ -45,7 +46,8 @@ export function L1Overview() {
   const network = useNetwork();
   const txs = useL1Transactions();
   const sidechains = useSidechains();
-  const [selected, setSelected] = useState<string | null>(null);
+  const params = useSearchParams();
+  const [selected, setSelected] = useState<string | null>(() => params.get('tx'));
   const ticker = network.ticker;
 
   const rows: TxRow[] = useMemo(

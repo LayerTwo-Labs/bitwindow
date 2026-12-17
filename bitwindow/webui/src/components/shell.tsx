@@ -285,6 +285,7 @@ function TopNav({ chain, path }: { chain: Chain; path: string }) {
       ? [
           { label: 'Overview', href: '/', active: path === '/' },
           { label: 'Send/Receive', href: '/send', active: path === '/send' || path === '/receive' },
+          { label: 'UTXOs', href: '/utxos', active: path === '/utxos' },
         ]
       : [{ label: 'Overview', href: '/thunder', active: path.startsWith('/thunder') }];
   return (
