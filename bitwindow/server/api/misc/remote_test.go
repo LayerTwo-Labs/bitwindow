@@ -492,3 +492,35 @@ func TestService_CommentNews_ReplyToIndexerComment(t *testing.T) {
 	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 	assert.ErrorIs(t, err, coinnews.ErrCommentFeeTooLow)
 }
+
+// TestListCoinNews_TieAcrossTopicsKeepsScanOrder proves that two stories of
+// two topics with the same fee in one block rank by their place in the block
+// (spec §13), not by the order of the topics.
+func TestListCoinNews_TieAcrossTopicsKeepsScanOrder(t *testing.T) {
+	t.Parallel()
+	db := database.Test(t)
+	ctx := t.Context()
+	height := uint32(100)
+	for i, topicHex := range []string{"a1a1a1a1", "a2a2a2a2"} {
+		topic, err := opreturns.ValidNewsTopicID(topicHex)
+		require.NoError(t, err)
+		txid := fmt.Sprintf("%064x", 3000+i)
+		require.NoError(t, cnstore.Index(ctx, db, cnstore.IndexEnv{
+			Pos:     cnstore.BlockPos{BlockHeight: height, TxIndex: uint32(i + 1), BlockTime: time.Now(), TxID: txid},
+			TypeTag: coinnews.TypeStory,
+			Msg:     &coinnews.Story{Topic: coinnews.Topic(topic), Headline: "story " + topicHex},
+		}))
+		require.NoError(t, opreturns.Persist(ctx, db, []opreturns.OPReturn{{Height: &height, TxID: txid, Data: []byte("x"), Fee: 500}}))
+	}
+
+	headlines := func(remote engines.RemoteCoinNews) []string {
+		resp, err := misc.New(db, nil, nil, fullNodeWallet(t), remote).ListCoinNews(ctx, &miscv1.ListCoinNewsRequest{})
+		require.NoError(t, err)
+		return lo.Map(resp.CoinNews, func(n *miscv1.CoinNews, _ int) string { return n.Headline })
+	}
+	assert.Equal(t, []string{"story a2a2a2a2", "story a1a1a1a1"}, headlines(noIndexer{}))
+
+	// A story that only the indexer has comes after the stories of the local index in that block.
+	remote := stubRemote{{ItemIDHex: "dd", TopicHex: "a1a1a1a1", Headline: "indexer only", FeeSats: 500, BlockHeight: height, BlockTime: time.Now(), TxID: fmt.Sprintf("%064x", 4000)}}
+	assert.Equal(t, []string{"story a2a2a2a2", "story a1a1a1a1", "indexer only"}, headlines(remote))
+}

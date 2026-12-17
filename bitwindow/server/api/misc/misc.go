@@ -500,7 +500,7 @@ func (s *Server) ListCoinNews(ctx context.Context, req *miscv1.ListCoinNewsReque
 	var indexerErr error
 	for _, topic := range topics {
 		news := lo.Map(local[topic], func(n opreturns.CoinNews, i int) rankedStory {
-			return rankedStory{story: toProto(n), height: n.BlockHeight}
+			return rankedStory{story: toProto(n), height: n.BlockHeight, scan: &scanPos{txIndex: n.TxIndex, vout: n.Vout}}
 		})
 		var items []engines.RemoteItem
 		items, indexerErr = s.indexerItems(ctx, topic, retention[topic], indexerErr)
@@ -659,11 +659,20 @@ func remoteStories(items []engines.RemoteItem, retentionDays int32) []rankedStor
 type rankedStory struct {
 	story  *miscv1.CoinNews
 	height uint32
+	// scan is the place in the block, nil when only the indexer has the story.
+	scan *scanPos
+}
+
+type scanPos struct {
+	txIndex uint32
+	vout    uint32
 }
 
 // rankCoinNews orders stories as the indexer does (spec §13): the highest fee
 // first, then the newest. A pending story is newer than each story in a block.
-// Stories of one block keep the order they come in: the last in the block first.
+// In one block the last in the block comes first. Stories that only the indexer
+// has carry no place in the block: they come after the other stories of that
+// block, in the order they come in.
 func rankCoinNews(news []rankedStory) {
 	slices.SortStableFunc(news, func(a, b rankedStory) int {
 		if c := cmp.Compare(b.story.FeeSats, a.story.FeeSats); c != 0 {
@@ -678,7 +687,18 @@ func rankCoinNews(news []rankedStory) {
 		if a.story.Pending {
 			return b.story.CreateTime.AsTime().Compare(a.story.CreateTime.AsTime())
 		}
-		return cmp.Compare(b.height, a.height)
+		if c := cmp.Compare(b.height, a.height); c != 0 {
+			return c
+		}
+		switch {
+		case a.scan == nil && b.scan == nil:
+			return 0
+		case a.scan == nil:
+			return 1
+		case b.scan == nil:
+			return -1
+		}
+		return cmp.Or(cmp.Compare(b.scan.txIndex, a.scan.txIndex), cmp.Compare(b.scan.vout, a.scan.vout))
 	})
 }
 
