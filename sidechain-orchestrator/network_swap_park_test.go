@@ -55,6 +55,35 @@ func TestNetworkSwapParksSidechainStateAndBringsItBack(t *testing.T) {
 	require.Equal(t, "signet sidechain state", string(back))
 }
 
+// A zSide wallet.mdb holds a scan tip in data.mdb, so it moves with the chain.
+// Left behind, the other network's node stops on a block it does not hold.
+func TestNetworkSwapMovesTheZSideWalletWithItsChain(t *testing.T) {
+	o := parkInstall(t)
+	dc, ok := config.DirConfigByName("zside")
+	require.True(t, ok)
+	dir := dc.DatadirNetwork(config.NetworkSignet, "")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	for _, name := range []string{"data.mdb", sidechainWalletFile, walletStampFile} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("signet "+name), 0o644))
+	}
+	thunderWallet := filepath.Join(filepath.Dir(thunderChainPath(t)), sidechainWalletFile)
+	require.NoError(t, os.WriteFile(thunderWallet, []byte("thunder wallet"), 0o644))
+
+	require.NoError(t, o.SwapNetwork(context.Background(), config.NetworkECash))
+
+	for _, name := range []string{"data.mdb", sidechainWalletFile, walletStampFile} {
+		require.NoFileExists(t, filepath.Join(dir, name))
+		require.Equal(t, "signet "+name, readState(t, filepath.Join(dir, name+".network-signet")))
+	}
+	require.Equal(t, "thunder wallet", readState(t, thunderWallet), "a wallet with no scan tip stays")
+
+	require.NoError(t, o.SwapNetwork(context.Background(), config.NetworkSignet))
+
+	for _, name := range []string{"data.mdb", sidechainWalletFile, walletStampFile} {
+		require.Equal(t, "signet "+name, readState(t, filepath.Join(dir, name)))
+	}
+}
+
 // A swap that dies between the park and the conf write leaves the state parked
 // under a network the conf no longer names. The next start brings it back.
 func TestStartRestoresStateAnInterruptedSwapParked(t *testing.T) {

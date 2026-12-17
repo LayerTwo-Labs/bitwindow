@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -3236,7 +3237,7 @@ func (o *Orchestrator) swapStatePaths(n config.Network) map[string]bool {
 		// The names, not what stat can see: GetBlockchainDataPaths omits a path
 		// it cannot read, and an omitted path never reaches the fail-closed
 		// check in parkOutgoingSwapState.
-		for _, name := range config.SidechainChainDataNames {
+		for _, name := range swapStateNames(c.Name) {
 			paths[filepath.Join(networkDir, name)] = true
 		}
 		// The list above only reports files that exist, and a parked one does
@@ -3246,6 +3247,18 @@ func (o *Orchestrator) swapStatePaths(n config.Network) map[string]bool {
 		}
 	}
 	return paths
+}
+
+// chainBoundWallets names the sidechains whose wallet.mdb holds a scan tip in
+// data.mdb, so the wallet must move with the chain.
+var chainBoundWallets = map[string]bool{"zside": true}
+
+// swapStateNames lists the entries of a sidechain datadir a swap moves.
+func swapStateNames(sidechain string) []string {
+	if !chainBoundWallets[sidechain] {
+		return config.SidechainChainDataNames
+	}
+	return append(slices.Clone(config.SidechainChainDataNames), sidechainWalletFile, walletStampFile)
 }
 
 // parkedPathsFor returns the live paths whose state n parked in dir, numbered
