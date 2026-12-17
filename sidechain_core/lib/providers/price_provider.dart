@@ -12,7 +12,7 @@ import 'package:sidechain_core/utils/compact_duration.dart';
 
 /// A USD price feed for one coin.
 class PriceSource {
-  const PriceSource._(this.url, this.parse, this.interval, [this.fallback]);
+  const PriceSource._(this.url, this.parse, this.interval);
 
   final String url;
 
@@ -22,35 +22,24 @@ class PriceSource {
   /// Minimum time between two fetches.
   final Duration interval;
 
-  /// The source to read when this one gives no price.
-  final PriceSource? fallback;
-
   static const blockchainInfo = PriceSource._(
     'https://blockchain.info/ticker',
     _parseBlockchainInfo,
     Duration(seconds: 10),
   );
 
-  /// Orca wECX/USDC pool. wECX is mainnet ECX, traded before the launch.
+  /// Orca wECX/USDC pool. wECX is mainnet ECX on Solana.
   static const wECX = PriceSource._(
     'https://api.dexscreener.com/latest/dex/pairs/solana/7T4xAj1ENEuPckhWqz6nJP9ZkvDnFpVF7nLbUAvSwm43',
     _parseDexScreener,
     Duration(seconds: 60),
-  );
-
-  /// NeoxEx ECX/USDC and ECX/USDT markets, with the wECX pool until they trade.
-  static const neoxexECX = PriceSource._(
-    'https://neoxa.exchange/api/v1/cmc/summary',
-    _parseNeoxexECX,
-    Duration(seconds: 60),
-    wECX,
   );
 }
 
 /// The USD price feed for [ticker], or null when no market trades the coin.
 PriceSource? priceSourceFor(Ticker ticker) => switch (ticker) {
   Ticker.bitcoin => PriceSource.blockchainInfo,
-  Ticker.ecash => PriceSource.neoxexECX,
+  Ticker.ecash => PriceSource.wECX,
   _ => null,
 };
 
@@ -59,17 +48,6 @@ double _parseBlockchainInfo(Object? body) {
     return last.toDouble();
   }
   throw const FormatException('blockchain.info: no USD "last" price');
-}
-
-double _parseNeoxexECX(Object? body) {
-  if (body is Map) {
-    for (final market in const ['ECX_USDC', 'ECX_USDT']) {
-      if (body[market] case {'last_price': final num last} when last > 0) {
-        return last.toDouble();
-      }
-    }
-  }
-  throw const FormatException('neoxex: no ECX trade price');
 }
 
 double _parseDexScreener(Object? body) {
@@ -147,21 +125,12 @@ class PriceProvider extends ChangeNotifier {
     }
   }
 
-  /// Reads [source], then its fallbacks in order, and returns the first price.
   Future<double> _read(PriceSource source) async {
-    try {
-      final response = await _client.get(Uri.parse(source.url));
-      if (response.statusCode != 200) {
-        throw http.ClientException('HTTP ${response.statusCode}', Uri.parse(source.url));
-      }
-      return source.parse(json.decode(response.body));
-    } catch (_) {
-      final fallback = source.fallback;
-      if (fallback == null) {
-        rethrow;
-      }
-      return _read(fallback);
+    final response = await _client.get(Uri.parse(source.url));
+    if (response.statusCode != 200) {
+      throw http.ClientException('HTTP ${response.statusCode}', Uri.parse(source.url));
     }
+    return source.parse(json.decode(response.body));
   }
 
   /// The price as a USD string. "-" when the read failed and no price is known.
