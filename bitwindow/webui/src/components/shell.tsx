@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { SidechainType, type BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { BitcoinIcon, ECashIcon, GearIcon, HouseIcon, LightningIcon, SignalIcon, TelegramIcon, WalletIcon } from '@/components/icons';
-import { NoWalletCard, generateWalletPath, pasteSeedPath } from '@/components/no-wallet';
+import { errorText } from '@/components/l1-overview';
+import { generateWalletPath, NoWalletCard, pasteSeedPath } from '@/components/no-wallet';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
+import { cx, InlineError, Menu, StatusDot } from '@/components/ui';
 import {
   ChangePasswordDialog,
   EncryptWalletDialog,
@@ -14,9 +15,8 @@ import {
   RemoveEncryptionDialog,
   UnlockWallet,
 } from '@/components/wallet-encryption';
+import { type BinaryStatusMsg, SidechainType } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { InlineError, Menu, StatusDot, cx } from '@/components/ui';
-import { errorText } from '@/components/l1-overview';
 import { formatCoin } from '@/lib/format';
 import {
   useBalance,
@@ -34,11 +34,14 @@ import { hasSession, subscribeSession } from '@/lib/token';
 const telegramUrl = 'https://t.me/DcInsiders';
 const watchedBinaries = ['bitcoind', 'enforcer', 'thunder'];
 
-type Chain = 'overview' | 'l1' | 'thunder';
+type Chain = 'overview' | 'l1' | 'thunder' | 'settings';
 
 function chainOf(path: string): Chain {
   if (path.startsWith('/overview')) {
     return 'overview';
+  }
+  if (path.startsWith('/settings')) {
+    return 'settings';
   }
   return path.startsWith('/thunder') ? 'thunder' : 'l1';
 }
@@ -283,6 +286,7 @@ function NetworkMenu() {
 
 function TopNav({ chain, path }: { chain: Chain; path: string }) {
   const signOut = useSignOut();
+  const router = useRouter();
   const tabs =
     chain === 'l1'
       ? [
@@ -292,7 +296,9 @@ function TopNav({ chain, path }: { chain: Chain; path: string }) {
         ]
       : chain === 'thunder'
         ? [{ label: 'Overview', href: '/thunder', active: path.startsWith('/thunder') }]
-        : [{ label: 'Overview', href: '/overview', active: true }];
+        : chain === 'settings'
+          ? [{ label: 'Settings', href: '/settings', active: true }]
+          : [{ label: 'Overview', href: '/overview', active: true }];
   return (
     <header className="flex h-10 shrink-0 items-center gap-[30px] border-b border-line pr-4 pl-[17px]">
       {tabs.map((tab) => (
@@ -311,6 +317,7 @@ function TopNav({ chain, path }: { chain: Chain; path: string }) {
       <Menu
         align="left"
         items={[
+          { label: 'Settings', onSelect: () => router.push('/settings') },
           {
             label: 'Sign out',
             onSelect: () => {

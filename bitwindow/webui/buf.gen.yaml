@@ -13,6 +13,7 @@ inputs:
       - ../server/proto/misc/v1/misc.proto
       - ../server/proto/bitwindowd/v1/bitwindowd.proto
       - ../server/proto/drivechain/v1/drivechain.proto
+      - ../server/proto/wallet/v1/wallet.proto
   - git_repo: https://github.com/LayerTwo-Labs/bip300301_enforcer.git
     ref: da0f12473e89cc36c40d33292d5d414d9d37f153
     paths:

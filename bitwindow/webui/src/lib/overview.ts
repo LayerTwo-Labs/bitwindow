@@ -204,12 +204,49 @@ export function drivechainEmptyText(tab: DrivechainTab): string {
   return `No ${tab === 'Overview' ? 'drivechain events' : tab} in the last blocks`;
 }
 
-export type SoftFork = { name: string; binaryName: string; comingSoon: boolean };
+export type SoftFork = {
+  name: string;
+  bips: string;
+  summary: string;
+  rules: string[];
+  binaryName: string;
+  byDefault: boolean;
+  comingSoon: boolean;
+};
 
 export const softForks: SoftFork[] = [
-  { name: 'BIP300301', binaryName: 'bip300301_enforcer', comingSoon: false },
-  { name: 'BIP360+', binaryName: 'bip360p_enforcer', comingSoon: true },
+  {
+    name: 'BIP300301',
+    bips: 'Drivechain · BIP 300, BIP 301',
+    summary: 'Sidechains: deposits, withdrawals that miners vote on, and blind merged mining.',
+    rules: ['Sidechain slots', 'Deposits', 'Withdrawal bundles', 'Blind merged mining'],
+    binaryName: 'bip300301_enforcer',
+    byDefault: true,
+    comingSoon: false,
+  },
+  {
+    name: 'BIP360+',
+    bips: 'Post-quantum and covenants · BIP 360, 347, 119, 345',
+    summary: 'Post-quantum P2QH outputs, and the CAT, CTV and VAULT opcodes in Taproot leaves.',
+    rules: [
+      'ML-DSA-65',
+      'ML-DSA-87',
+      'SLH-DSA-SHA2-192s',
+      'SLH-DSA-SHAKE-256s',
+      'OP_CAT',
+      'OP_CHECKTEMPLATEVERIFY',
+      'OP_VAULT',
+    ],
+    binaryName: 'bip360p_enforcer',
+    byDefault: false,
+    comingSoon: true,
+  },
 ];
+
+/** True when the status detail of the fork opens the remote enforcer dialog. */
+export function remoteEnforcerEditable(fork: SoftFork, full: boolean): boolean {
+  return fork.name === 'BIP300301' && !full;
+}
 
 export type ForkStatus = { label: string; detail?: string; tone: Tone };
 

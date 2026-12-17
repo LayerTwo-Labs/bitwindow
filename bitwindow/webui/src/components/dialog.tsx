@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseButton, cx } from '@/components/ui';
 
@@ -64,7 +64,7 @@ export function Dialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/30 py-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-scrim/30 py-4"
       onMouseDown={(e) => e.target === e.currentTarget && close()}
     >
       <form

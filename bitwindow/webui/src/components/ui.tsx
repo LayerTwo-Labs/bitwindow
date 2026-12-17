@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useRef, useState } from 'react';
 import { CloseIcon, DotsIcon, SwapIcon } from '@/components/icons';
 import type { Tone } from '@/lib/l1';
 
@@ -128,14 +128,36 @@ export function StatusDot({ tone, className }: { tone: Tone; className?: string 
   return <span className={cx('inline-block h-[7px] w-[7px] shrink-0 rounded-full', toneClass[tone], className)} />;
 }
 
-export function StatusCell({ tone, label, detail }: { tone: Tone; label: string; detail?: string }) {
+/** A status dot, the state and its detail. onDetail shows the detail as a link that runs it. */
+export function StatusCell({
+  tone,
+  label,
+  detail,
+  onDetail,
+}: {
+  tone: Tone;
+  label: string;
+  detail?: string;
+  onDetail?: () => void;
+}) {
   return (
     <div className="flex min-w-0 flex-col">
       <div className="flex items-center gap-1.5">
         <StatusDot tone={tone} />
         <span className="truncate text-[13px] font-semibold">{label}</span>
       </div>
-      {detail && <div className="truncate pl-[13px] text-[12px] text-ink-2">{detail}</div>}
+      {detail &&
+        (onDetail ? (
+          <button
+            type="button"
+            onClick={onDetail}
+            className="truncate pl-[13px] text-left text-[12px] text-ink-2 underline hover:text-ink"
+          >
+            {detail}
+          </button>
+        ) : (
+          <div className="truncate pl-[13px] text-[12px] text-ink-2">{detail}</div>
+        ))}
     </div>
   );
 }
