@@ -303,3 +303,44 @@ func TestAccountPathKeepsAUserPathAcrossNetworks(t *testing.T) {
 		assert.Equal(t, "m/84'/1'/0'", ap.String())
 	}
 }
+
+func TestGenerateWalletStoresStandardPathAsAccount(t *testing.T) {
+	cases := []struct {
+		name, path, scriptType string
+		wantAccount            uint32
+		wantPath, wantScript   string
+	}{
+		{"legacy", "m/44'/1'/0'", "legacy", 0, "", "legacy"},
+		{"legacy from path", "m/44'/1'/0'", "", 0, "", "legacy"},
+		{"nested account", "m/49'/1'/3'", "nested-segwit", 3, "", "nested-segwit"},
+		{"native account", "m/84'/1'/7'", "", 7, "", ""},
+		{"taproot", "m/86'/1'/2'", "taproot", 2, "", "taproot"},
+		{"coin of another network", "m/84'/0'/0'", "", 0, "m/84'/0'/0'", ""},
+		{"deeper path", "m/84'/1'/0'/5", "", 0, "m/84'/1'/0'/5", ""},
+		{"unhardened account", "m/84'/1'/0", "", 0, "m/84'/1'/0", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := newTestService(t)
+			svc.SetNetwork("regtest")
+			account, path, err := ResolveCreateDerivationPath(0, tc.path)
+			require.NoError(t, err)
+			w, err := svc.GenerateWalletWithPath("W", "", "", account, path, tc.scriptType, testSlots)
+			require.NoError(t, err)
+			assert.Equal(t, tc.wantAccount, w.AccountIndex)
+			assert.Equal(t, tc.wantPath, w.DerivationPath)
+			assert.Equal(t, tc.wantScript, w.ScriptType)
+		})
+	}
+}
+
+func TestStandardPathWalletFollowsNetwork(t *testing.T) {
+	svc := newTestService(t)
+	svc.SetNetwork("signet")
+	w, err := svc.CreateElectrumWallet("W", nil, nil, "", "", "", "legacy", 0, "m/44'/1'/4'")
+	require.NoError(t, err)
+
+	ap, err := accountPathFor(w, ScriptLegacy, &chaincfg.MainNetParams)
+	require.NoError(t, err)
+	assert.Equal(t, "m/44'/0'/4'", ap.String())
+}

@@ -1175,8 +1175,7 @@ func (s *Service) generateWalletOfType(name, customMnemonic, passphrase string, 
 		wallet.CreatedAt = birth
 	}
 	wallet.Gradient = nil
-	wallet.AccountIndex = accountIndex
-	wallet.DerivationPath = derivationPath
+	wallet.AccountIndex, wallet.DerivationPath = networkAccount(accountIndex, derivationPath, scriptType, s.keyParams())
 	wallet.ScriptType = scriptType
 	if err := s.checkNewKeys(wallet); err != nil {
 		return nil, err

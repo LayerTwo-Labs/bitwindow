@@ -273,6 +273,21 @@ func ResolveCreateDerivationPath(accountIndex uint32, derivationPath string) (ac
 	return accountIndex, "", nil
 }
 
+// networkAccount gives the account index of a path that is the standard path
+// of scriptType on net, so the wallet takes the coin type of each network.
+// Any other path stays as given.
+func networkAccount(accountIndex uint32, derivationPath, scriptType string, net *chaincfg.Params) (uint32, string) {
+	ap, err := ParseAccountPath(derivationPath)
+	if err != nil || !ap.Standard() || ap.Coin != net.HDCoinType {
+		return accountIndex, derivationPath
+	}
+	kind, ok := purposeToCoreKind(ap.Purpose)
+	if !ok || kind != HotScriptKind(scriptType) {
+		return accountIndex, derivationPath
+	}
+	return ap.Account, ""
+}
+
 // accountPathFor resolves the account path a wallet derives from for a given
 // script kind: its explicit DerivationPath override if present, else the
 // standard path for the kind and network at the wallet's AccountIndex.
