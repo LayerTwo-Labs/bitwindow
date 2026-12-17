@@ -143,7 +143,7 @@ test('the wallet menu switches after the password', async ({ page }) => {
   }
 
   await page.getByRole('button', { name: 'Wallets' }).click();
-  await page.getByRole('menuitem', { name: other.name }).click();
+  await page.getByRole('menuitem', { name: other.name, exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Switch wallet' });
   await expect(dialog).toContainText(`BitWindow uses the wallet ${other.name}`);
   await expect(dialog.getByLabel('Wallet password')).toBeFocused();
@@ -151,7 +151,7 @@ test('the wallet menu switches after the password', async ({ page }) => {
   await expect(dialog).toBeHidden();
 
   await page.getByRole('button', { name: 'Wallets' }).click();
-  await page.getByRole('menuitem', { name: other.name }).click();
+  await page.getByRole('menuitem', { name: other.name, exact: true }).click();
   await dialog.getByLabel('Wallet password').fill('wrong password');
   await dialog.getByRole('button', { name: 'Switch wallet' }).click();
   await expect(dialog.getByText('wrong wallet password')).toBeVisible();
