@@ -1025,13 +1025,13 @@ class _SubscribeTab extends StatelessWidget {
             onPressed: () async => viewModel.pasteUrl(),
           ),
         ),
-        if (viewModel.subscribeError != null)
-          SailInlineError(viewModel.subscribeError!)
+        if (viewModel.subscribeError ?? viewModel.urlError case final error?)
+          SailInlineError(error)
         else if (viewModel.listedTopic case final topic?)
           SailText.secondary12('${topic.name} (${topic.topic}) is already in Your Topics. It costs nothing.')
         else if (viewModel.chainTopic case final topic?)
           SailText.secondary12('${topic.name} (${topic.topic}) is on the chain. Add subscribes to it at no cost.')
-        else if (viewModel.urlTopic case final line? when line.creationError == null)
+        else if (viewModel.urlTopic case final line?)
           FeeQuoteText(
             quote: viewModel.subscribeFee,
             lead: 'No topic ${line.topic} is on the chain. Add creates it.  ',
@@ -1123,10 +1123,12 @@ class _CreateTopicTab extends StatelessWidget {
               onPressed: viewModel.canCreate ? () async => viewModel.createTopic(context) : null,
             ),
           ),
-          if (viewModel.createTopicError != null)
-            SailInlineError(viewModel.createTopicError!)
+          if (viewModel.createTopicError case final error?)
+            SailInlineError(error)
           else if (viewModel.existingTopicText case final text?)
             SailText.secondary12(text)
+          else if (viewModel.createInputError case final error?)
+            SailInlineError(error)
           else
             FeeQuoteText(quote: viewModel.createFee),
           if (pendingTopics.isNotEmpty) ...[
@@ -1193,10 +1195,15 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
   final TextEditingController retentionDaysController = TextEditingController(text: '7');
 
   bool get canCreate =>
-      identifierController.text.isNotEmpty &&
-      nameController.text.isNotEmpty &&
-      identifierController.text.length == 8 &&
-      existingTopic == null;
+      (identifierController.text.isNotEmpty || nameController.text.isNotEmpty) && existingTopic == null;
+
+  /// Why the Create Topic fields do not make a valid topic, or null when they do or are empty.
+  String? get createInputError {
+    if (identifierController.text.isEmpty && nameController.text.isEmpty) {
+      return null;
+    }
+    return topicError(topic: identifierController.text, name: nameController.text, retentionDays: _retentionDays);
+  }
 
   /// The topic of the Create Topic identifier when Your Topics or the chain has it.
   Topic? get existingTopic {
@@ -1236,6 +1243,17 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
 
   bool get canAdd => urlController.text.trim().isNotEmpty && listedTopic == null;
 
+  /// Why Add cannot use the URL, or null when it can or the field is empty.
+  String? get urlError {
+    if (urlController.text.trim().isEmpty) {
+      return null;
+    }
+    if (urlTopic case final line?) {
+      return listedTopic == null && chainTopic == null ? line.creationError : null;
+    }
+    return TopicLine.formatError;
+  }
+
   Topic? _listed(String? topic) => topics.firstWhereOrNull((t) => t.topic.toLowerCase() == topic);
 
   Topic? _onChain(String? topic) => chainTopics.firstWhereOrNull((t) => t.topic.toLowerCase() == topic);
@@ -1257,8 +1275,7 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
     createTopicError = null;
     final name = nameController.text;
     final days = _retentionDays;
-    final valid =
-        topicError(topic: identifierController.text, name: name, retentionDays: days) == null && existingTopic == null;
+    final valid = createInputError == null && existingTopic == null && identifierController.text.isNotEmpty;
     createFee.update(
       valid ? () => estimateTopicFee(TopicLine(retentionDays: days!, topic: '', name: name)) : null,
     );
@@ -1292,19 +1309,10 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
   }
 
   Future<void> createTopic(BuildContext context) async {
-    if (identifierController.text.isEmpty || nameController.text.isEmpty || existingTopic != null) {
+    if (!canCreate || createInputError != null) {
       return;
     }
     final retentionDays = _retentionDays;
-    final error = topicError(
-      topic: identifierController.text,
-      name: nameController.text,
-      retentionDays: retentionDays,
-    );
-    if (error != null) {
-      _setCreateTopicError(error);
-      return;
-    }
 
     createTopicError = null;
     notifyListeners();
@@ -1337,29 +1345,12 @@ class ManageNewsSubscriptionsViewModel extends BaseViewModel {
   }
 
   Future<void> addFromUrl(BuildContext context) async {
-    final url = urlController.text.trim();
-    if (url.isEmpty) {
+    final line = urlTopic;
+    if (line == null || urlError != null || listedTopic != null) {
       return;
     }
-
-    final TopicLine line;
-    try {
-      line = TopicLine.parse(url);
-    } on FormatException catch (e) {
-      subscribeError = e.message;
-      notifyListeners();
-      return;
-    }
-    if (_listed(line.topic) != null) {
-      return;
-    }
-    if (_onChain(line.topic) case final topic?) {
+    if (chainTopic case final topic?) {
       await subscribe(context, topic);
-      return;
-    }
-    if (line.creationError case final error?) {
-      subscribeError = error;
-      notifyListeners();
       return;
     }
 
