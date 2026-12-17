@@ -6,8 +6,18 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { AuthService } from '@/gen/localauth/v1/auth_pb';
 import { SidechainType, type BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { BitcoinIcon, ECashIcon, GearIcon, LightningIcon, SignalIcon, TelegramIcon, WalletIcon } from '@/components/icons';
+import { NoWalletCard, generateWalletPath, pasteSeedPath } from '@/components/no-wallet';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
-import { Menu, StatusDot, cx } from '@/components/ui';
+import {
+  ChangePasswordDialog,
+  EncryptWalletDialog,
+  LockWalletDialog,
+  RemoveEncryptionDialog,
+  UnlockWallet,
+} from '@/components/wallet-encryption';
+import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { InlineError, Menu, StatusDot, cx } from '@/components/ui';
+import { errorText } from '@/components/l1-overview';
 import { formatCoin } from '@/lib/format';
 import {
   useBalance,
@@ -16,6 +26,7 @@ import {
   useNetwork,
   useSync,
   useSyncStream,
+  useWalletStatus,
   useWallets,
 } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -61,12 +72,33 @@ function SignedInShell({ children }: { children: ReactNode }) {
         <Rail chain={chain} binaries={binaries} />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopNav chain={chain} path={path} />
-          <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3">{children}</main>
+          <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3">
+            <WalletGate path={path}>{children}</WalletGate>
+          </main>
         </div>
       </div>
       <StatusBar binaries={binaries} binariesError={binariesError} />
     </div>
   );
+}
+
+/** Shows the unlock page while the wallet is locked, and the no wallet card while drivechaind has none. */
+export function WalletGate({ path, children }: { path: string; children: ReactNode }) {
+  const status = useWalletStatus();
+  const state = status.data?.state;
+  if (status.error) {
+    return <InlineError>{errorText(status.error)}</InlineError>;
+  }
+  if (state === undefined) {
+    return null;
+  }
+  if (state === WalletState.LOCKED) {
+    return <UnlockWallet />;
+  }
+  if (state === WalletState.NO_WALLET && !path.startsWith('/wallet/')) {
+    return <NoWalletCard />;
+  }
+  return children;
 }
 
 function RailButton({
@@ -144,12 +176,19 @@ function Rail({ chain, binaries }: { chain: Chain; binaries: BinaryStatusMsg[] |
   );
 }
 
+type WalletDialog = 'encrypt' | 'change' | 'remove' | 'lock';
+
 function WalletMenu() {
+  const router = useRouter();
   const wallets = useWallets();
+  const status = useWalletStatus();
   const [target, setTarget] = useState<{ id: string; name: string } | null>(null);
+  const [dialog, setDialog] = useState<WalletDialog | null>(null);
   const list = wallets.data?.wallets ?? [];
   const activeId = wallets.data?.activeWalletId;
   const active = list.find((w) => w.id === activeId);
+  const encrypted = status.data?.encrypted === true;
+  const unlocked = status.data?.state === WalletState.UNLOCKED;
   const items = list.map((w) => ({
     label: w.name || w.id,
     checked: w.id === activeId,
@@ -159,6 +198,23 @@ function WalletMenu() {
       }
     },
   }));
+  if (unlocked && encrypted) {
+    items.push(
+      { label: 'Generate wallet', checked: false, onSelect: () => router.push(generateWalletPath) },
+      { label: 'Paste seed phrase', checked: false, onSelect: () => router.push(pasteSeedPath) },
+    );
+  }
+  if (unlocked && !encrypted) {
+    items.push({ label: 'Encrypt Wallet', checked: false, onSelect: () => setDialog('encrypt') });
+  }
+  if (unlocked && encrypted) {
+    items.push(
+      { label: 'Lock Wallet', checked: false, onSelect: () => setDialog('lock') },
+      { label: 'Change Password', checked: false, onSelect: () => setDialog('change') },
+      { label: 'Remove Encryption', checked: false, onSelect: () => setDialog('remove') },
+    );
+  }
+  const close = () => setDialog(null);
   return (
     <>
       <Menu
@@ -166,7 +222,14 @@ function WalletMenu() {
         className="[&>[role=menu]]:top-0 [&>[role=menu]]:left-full [&>[role=menu]]:mt-0 [&>[role=menu]]:ml-2"
         items={items}
         trigger={(toggle) => (
-          <RailButton label="Wallets" selected onClick={toggle}>
+          <RailButton
+            label="Wallets"
+            selected
+            onClick={() => {
+              void status.refetch();
+              toggle();
+            }}
+          >
             <WalletIcon size={18} />
           </RailButton>
         )}
@@ -174,6 +237,10 @@ function WalletMenu() {
       {target && (
         <SwitchWalletDialog from={active ? active.name || active.id : ''} to={target} onClose={() => setTarget(null)} />
       )}
+      {dialog === 'encrypt' && <EncryptWalletDialog onClose={close} />}
+      {dialog === 'change' && <ChangePasswordDialog onClose={close} />}
+      {dialog === 'remove' && <RemoveEncryptionDialog onClose={close} />}
+      {dialog === 'lock' && <LockWalletDialog onClose={close} />}
     </>
   );
 }
@@ -259,12 +326,13 @@ function TopNav({ chain, path }: { chain: Chain; path: string }) {
       <div className="flex-1" />
       <a
         href={telegramUrl}
+        aria-label="Telegram"
         target="_blank"
         rel="noopener noreferrer"
         className="flex items-center gap-2 text-[14px] text-ink-2 hover:text-ink"
       >
         <TelegramIcon size={16} />
-        Telegram
+        <span className="hidden sm:inline">Telegram</span>
       </a>
     </header>
   );
@@ -288,7 +356,7 @@ function StatusBar({ binaries, binariesError }: { binaries: BinaryStatusMsg[] | 
   return (
     <footer className="flex h-8 shrink-0 items-center gap-2 border-t border-line px-2 text-[13px] text-ink-2">
       <StatusDot tone={balance.data?.error ? 'error' : 'success'} />
-      <span>
+      <span className="truncate">
         {balance.data?.error ? 'Balance unavailable' : sats === undefined ? '…' : formatCoin(sats, network.ticker.symbol)}
       </span>
       <div className="flex-1" />

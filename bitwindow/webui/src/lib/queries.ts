@@ -22,6 +22,8 @@ export const keys = {
   depositTotals: ['l1', 'depositTotals'],
   addresses: ['l1', 'addresses'],
   wallets: ['wallets'],
+  walletStatus: ['walletStatus'],
+  nodeMode: ['nodeMode'],
   sidechains: ['sidechains'],
   sync: ['sync'],
   thunder: ['thunder'],
@@ -52,6 +54,8 @@ export function useBalanceStream() {
       }
       if (frame.error) {
         queryClient.setQueryData(keys.balance, { error: frame.error });
+        lastWallet.current = '';
+        void queryClient.invalidateQueries({ queryKey: keys.walletStatus });
         return;
       }
       if (frame.balance) {
@@ -63,6 +67,7 @@ export function useBalanceStream() {
       }
       if (lastWallet.current !== null && lastWallet.current !== frame.walletId) {
         void queryClient.invalidateQueries({ queryKey: keys.wallets });
+        void queryClient.invalidateQueries({ queryKey: keys.walletStatus });
         void queryClient.invalidateQueries({ queryKey: keys.thunder });
       }
       last.current = mark;
@@ -142,6 +147,17 @@ export function useUtxos() {
 export function useWallets() {
   const wallet = useClient(WalletManagerService);
   return useQuery({ queryKey: keys.wallets, queryFn: () => wallet.listWallets({}) });
+}
+
+/** The lock state of the wallet file. */
+export function useWalletStatus() {
+  const wallet = useClient(WalletManagerService);
+  return useQuery({ queryKey: keys.walletStatus, queryFn: () => wallet.getWalletStatus({}) });
+}
+
+export function useNodeMode() {
+  const wallet = useClient(WalletManagerService);
+  return useQuery({ queryKey: keys.nodeMode, queryFn: () => wallet.getNodeMode({}), staleTime: Infinity });
 }
 
 /** Sidechain titles by slot, from the enforcer. */
