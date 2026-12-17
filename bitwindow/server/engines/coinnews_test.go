@@ -535,11 +535,11 @@ func TestContinuationKeepsStoryFields(t *testing.T) {
 	}
 }
 
-func TestContinuationGapDropsStory(t *testing.T) {
+func TestContinuationGapKeepsStory(t *testing.T) {
 	for _, seq := range []byte{0, 1} {
-		name, count := "complete", 1
+		name, body := "complete", "Body"
 		if seq != 0 {
-			name, count = "gap", 0
+			name, body = "gap", ""
 		}
 		t.Run(name, func(t *testing.T) {
 			p := newCoinNewsParser(t)
@@ -548,7 +548,9 @@ func TestContinuationGapDropsStory(t *testing.T) {
 			require.NoError(t, p.indexCoinNewsBlocks(t.Context(), []lo.Tuple2[uint32, *wire.MsgBlock]{lo.T2(uint32(100), block)}))
 			news, err := opreturns.ListCoinNews(t.Context(), p.db)
 			require.NoError(t, err)
-			assert.Len(t, news, count)
+			require.Len(t, news, 1)
+			assert.Equal(t, "Article", news[0].Headline)
+			assert.Equal(t, body, news[0].Content)
 		})
 	}
 }

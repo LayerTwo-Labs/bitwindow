@@ -452,10 +452,10 @@ func StoriesSince(ctx context.Context, db *sql.DB, since time.Time) (StoryWindow
 	return window, nil
 }
 
-// ErrInvalidContinuation identifies a message with invalid continuation chunks.
-var ErrInvalidContinuation = errors.New("invalid continuation chunks")
-
-// ReassembleTLVs returns the complete TLV section or an error for invalid chunks.
+// ReassembleTLVs returns the TLV section of a head with its confirmed
+// continuations, as JoinChunks joins them. It uses the chunks from seq 0 up to
+// the first gap or the first chunk that is not after the chunk before it in
+// scan order: spec §9 drops such a continuation, not the story.
 func ReassembleTLVs(ctx context.Context, db *sql.DB, headID codec.ItemID, headRawTLV []byte) ([]codec.TLV, error) {
 	headTLVs, err := codec.DecodeTLVs(headRawTLV)
 	if err != nil {
@@ -477,43 +477,42 @@ func ReassembleTLVs(ctx context.Context, db *sql.DB, headID codec.ItemID, headRa
 	}
 
 	var (
-		parts    [][]byte
-		havePrev bool
-		prevPos  ItemRef
+		parts   [][]byte
+		prevPos ItemRef
 	)
 	for _, c := range chunks {
 		pos := ItemRef{TxIndex: c.TxIndex, VoutIndex: c.VoutIndex}
-		if c.Seq != len(parts) {
-			return nil, fmt.Errorf("%w: sequence gap", ErrInvalidContinuation)
-		}
-		if havePrev && !prevPos.Before(pos) {
-			return nil, fmt.Errorf("%w: position order", ErrInvalidContinuation)
+		if c.Seq != len(parts) || (len(parts) > 0 && !prevPos.Before(pos)) {
+			break
 		}
 		parts = append(parts, c.Chunk)
-		havePrev = true
 		prevPos = pos
 	}
-	return JoinChunks(headTLVs, headRawTLV, parts)
+	return JoinChunks(headTLVs, headRawTLV, parts), nil
 }
 
-// JoinChunks appends the continuation chunks, in seq order from 0, to the
-// TLV section of a head and decodes the result (spec §9).
-func JoinChunks(headTLVs []codec.TLV, headRawTLV []byte, chunks [][]byte) ([]codec.TLV, error) {
-	if len(chunks) == 0 {
-		return headTLVs, nil
-	}
-	full := append([]byte{}, headRawTLV...)
+// JoinChunks appends continuation chunks, in seq order from 0, to the TLV
+// section of a head (spec §9). It uses the most chunks that decode to TLVs
+// within MaxReassembledLen, so a chunk that anybody can add after the last
+// chunk of the author cannot hide the story. With no such chunk it returns
+// headTLVs.
+func JoinChunks(headTLVs []codec.TLV, headRawTLV []byte, chunks [][]byte) []codec.TLV {
+	full := slices.Clone(headRawTLV)
+	boundaries := make(map[int]bool, len(chunks))
 	for _, chunk := range chunks {
+		if len(full)+len(chunk) > codec.MaxReassembledLen {
+			break
+		}
 		full = append(full, chunk...)
-		if len(full) > codec.MaxReassembledLen {
-			return nil, fmt.Errorf("%w: length exceeds limit", ErrInvalidContinuation)
+		boundaries[len(full)] = true
+	}
+	tlvs, ends, _ := codec.DecodeTLVPrefix(full)
+	for i := len(ends) - 1; i >= 0; i-- {
+		if boundaries[ends[i]] {
+			return tlvs[:i+1]
 		}
 	}
-	tlvs, err := codec.DecodeTLVs(full)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidContinuation, err)
-	}
-	return tlvs, nil
+	return headTLVs
 }
 
 // ExtractStoryTLV pulls the columns we hoist out of the Story TLV blob

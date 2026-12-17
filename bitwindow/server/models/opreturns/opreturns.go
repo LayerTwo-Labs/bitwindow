@@ -878,23 +878,18 @@ func listCoinNewsNewFormat(ctx context.Context, db *sql.DB) ([]CoinNews, error) 
 		return nil, fmt.Errorf("list coin news: select continuation heads: %w", err)
 	}
 	headSet := lo.Keyify(heads)
-	invalid := make(map[int]bool)
 	for _, t := range toReassemble {
 		if _, ok := headSet[t.itemID]; !ok {
 			continue
 		}
 		tlvs, err := reassembledTLVs(ctx, db, t.itemID, t.rawTLV)
-		if errors.Is(err, cnstore.ErrInvalidContinuation) {
-			invalid[t.idx] = true
-			continue
-		}
 		if err != nil {
 			return nil, fmt.Errorf("list coin news: %w", err)
 		}
 		url, body, _, nsfw, _, subtype := cnstore.ExtractStoryTLV(tlvs)
 		out[t.idx].Content, out[t.idx].URL, out[t.idx].Subtype, out[t.idx].NSFW = body, url, int32(subtype), nsfw
 	}
-	return lo.Filter(out, func(_ CoinNews, i int) bool { return !invalid[i] }), nil
+	return out, nil
 }
 
 // ListPendingCoinNews returns the stories in the mempool, with the fee the
@@ -961,8 +956,7 @@ func ListPendingCoinNews(ctx context.Context, db *sql.DB) ([]CoinNews, error) {
 }
 
 // pendingStoryTLVs joins the mempool chunks of a pending story to its own TLVs.
-// It uses the chunks from seq 0 up to the first gap. While a chunk is still
-// missing, the joined bytes can end in a cut TLV: then the story shows its own TLVs.
+// It uses the chunks from seq 0 up to the first gap, as JoinChunks joins them.
 func pendingStoryTLVs(row OPReturn, story *codec.Story, chunks map[codec.ItemID]map[byte][]byte) ([]codec.TLV, error) {
 	id, err := cnstore.ItemIDOf(row.TxID, uint32(row.Vout))
 	if err != nil {
@@ -983,11 +977,7 @@ func pendingStoryTLVs(row OPReturn, story *codec.Story, chunks map[codec.ItemID]
 	if err != nil {
 		return nil, fmt.Errorf("serialise story tlvs: %w", err)
 	}
-	tlvs, err := cnstore.JoinChunks(story.TLVs, raw, parts)
-	if errors.Is(err, cnstore.ErrInvalidContinuation) {
-		return story.TLVs, nil
-	}
-	return tlvs, err
+	return cnstore.JoinChunks(story.TLVs, raw, parts), nil
 }
 
 // ListPendingComments returns the signed comments in the mempool, the first seen first.

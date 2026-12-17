@@ -34,24 +34,36 @@ func EncodeTLVs(w writer, tlvs []TLV) error {
 // them in wire order. Stops cleanly at the end of the slice; an
 // incomplete TLV at the tail is an error (length mismatch).
 func DecodeTLVs(b []byte) ([]TLV, error) {
-	var out []TLV
-	for len(b) > 0 {
-		tag := TLVTag(b[0])
-		b = b[1:]
-		n, consumed, err := decodeCompactSize(b)
-		if err != nil {
-			return nil, fmt.Errorf("coinnews: tlv length: %w", err)
-		}
-		b = b[consumed:]
-		if uint64(len(b)) < n {
-			return nil, fmt.Errorf("coinnews: tlv tag 0x%02x truncated: need %d, have %d", tag, n, len(b))
-		}
-		v := make([]byte, n)
-		copy(v, b[:n])
-		out = append(out, TLV{Tag: tag, Value: v})
-		b = b[n:]
+	tlvs, _, err := DecodeTLVPrefix(b)
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	return tlvs, nil
+}
+
+// DecodeTLVPrefix decodes the TLVs at the start of b, in wire order, up to
+// the first TLV that is cut or bad. ends[i] is the offset in b just after
+// tlvs[i]. err is the reason the walk stopped before the end of b.
+func DecodeTLVPrefix(b []byte) (tlvs []TLV, ends []int, err error) {
+	off := 0
+	for off < len(b) {
+		tag := TLVTag(b[off])
+		n, consumed, err := decodeCompactSize(b[off+1:])
+		if err != nil {
+			return tlvs, ends, fmt.Errorf("coinnews: tlv length: %w", err)
+		}
+		start := off + 1 + consumed
+		if uint64(len(b)-start) < n {
+			return tlvs, ends, fmt.Errorf("coinnews: tlv tag 0x%02x truncated: need %d, have %d", tag, n, len(b)-start)
+		}
+		end := start + int(n)
+		v := make([]byte, n)
+		copy(v, b[start:end])
+		tlvs = append(tlvs, TLV{Tag: tag, Value: v})
+		ends = append(ends, end)
+		off = end
+	}
+	return tlvs, ends, nil
 }
 
 // FindFirst returns the first TLV with the given tag, or nil if absent.
