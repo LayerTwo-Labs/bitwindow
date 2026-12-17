@@ -22,6 +22,23 @@ class _NewsAPI extends MockAPI {
 
 class _BroadcastAPI extends MockMiscAPI {
   final topics = <String>[];
+  final pricedLinks = <String>[];
+
+  @override
+  Future<NewsFeeEstimate> estimateNewsFee(
+    NewsAction action, {
+    String body = '',
+    String headline = '',
+    String url = '',
+    int subtype = 0,
+    bool nsfw = false,
+    String topicName = '',
+    int retentionDays = 0,
+    String emoji = '',
+  }) async {
+    pricedLinks.add(url);
+    return NewsFeeEstimate(vsize: 160, feeSatPerVbyte: 21, feeSats: 3360);
+  }
 
   @override
   Future<BroadcastNewsResponse> broadcastNews(
@@ -129,6 +146,42 @@ void main() {
     await broadcast(tester, 'QA story');
     expect(api.misc.topics, ['a2a2a2a2']);
     expect(await lastUsed(tester), 'a2a2a2a2');
+  });
+
+  testWidgets('a bad link or a zero fee shows its error before the press and gets no fee', (tester) async {
+    await loadTopics(tester, lastUsed: 'a1a1a1a1');
+    await tester.pumpSailPage(
+      const SizedBox(width: 700, height: 700, child: BroadcastNewsView(topic: 'a1a1a1a1')),
+    );
+    await settle(tester);
+    final fields = find.byType(EditableText);
+    Future<void> type(int field, String text) async {
+      tester.state<EditableTextState>(fields.at(field)).widget.controller.text = text;
+      await tester.pump(const Duration(milliseconds: 500));
+      await settle(tester);
+    }
+
+    await type(1, 'example.com');
+    await type(0, 'QA story');
+    expect(find.text('Enter a link that starts with http:// or https://.'), findsOneWidget);
+    expect(find.textContaining('Network fee'), findsNothing);
+    expect(api.misc.pricedLinks, isEmpty);
+
+    await type(1, '');
+    await type(2, '0');
+    expect(find.textContaining('Enter a fee greater than zero.'), findsOneWidget);
+
+    await tester.runAsync(
+      () => tester.widget<SailButton>(find.widgetWithText(SailButton, 'Broadcast').last).onPressed!(),
+    );
+    await settle(tester);
+    expect(api.misc.topics, isEmpty);
+
+    await type(2, '');
+    await type(1, 'https://example.com');
+    expect(find.textContaining('Enter a'), findsNothing);
+    expect(api.misc.pricedLinks.last, 'https://example.com');
+    expect(api.misc.pricedLinks, isNot(contains('example.com')));
   });
 
   testWidgets('Broadcast News on the right card of the large Coin News opens on that topic', (tester) async {

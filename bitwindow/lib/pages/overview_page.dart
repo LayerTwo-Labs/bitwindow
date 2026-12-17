@@ -623,7 +623,7 @@ class BroadcastNewsView extends StatelessWidget {
                   ),
                 ],
               ),
-              if (viewModel.broadcastError case final error?)
+              if (viewModel.broadcastError ?? viewModel.inputError case final error?)
                 SailInlineError(error)
               else
                 FeeQuoteText(quote: viewModel.fee),
@@ -699,7 +699,7 @@ class BroadcastNewsViewModel extends BaseViewModel {
   late final FeeQuote fee = FeeQuote(notifyListeners);
 
   void _estimateFeeLater() {
-    if (headline.trim().isEmpty || feeController.text.trim().isNotEmpty) {
+    if (headline.trim().isEmpty || feeController.text.trim().isNotEmpty || inputError != null) {
       fee.update(null);
       return;
     }
@@ -735,6 +735,20 @@ class BroadcastNewsViewModel extends BaseViewModel {
   bool get canBroadcast => headline.trim().isNotEmpty && topic != null;
 
   String? broadcastError;
+
+  /// Why the fee or the link field is not valid, or null when both are valid.
+  String? get inputError {
+    if (feeController.text.isNotEmpty && parseAmountToSatoshis(feeController.text, feeUnit) <= 0) {
+      return feeUnit == BitcoinUnit.btc
+          ? 'Enter a fee greater than zero. Use up to 8 decimal places.'
+          : 'Enter a fee greater than zero.';
+    }
+    final link = urlController.text.trim();
+    if (link.isNotEmpty && webLink(link) == null) {
+      return 'Enter a link that starts with http:// or https://.';
+    }
+    return null;
+  }
 
   /// The topic of the last broadcast, until the dialog has a topic.
   String? _lastUsedTopicId;
@@ -800,27 +814,15 @@ class BroadcastNewsViewModel extends BaseViewModel {
       return;
     }
 
+    if (inputError != null) {
+      return;
+    }
+
     broadcastError = null;
     notifyListeners();
     try {
-      // Parse fee in user's preferred unit and convert to sats
-      final unit = feeUnit;
-      final feeSats = feeController.text.isNotEmpty ? parseAmountToSatoshis(feeController.text, unit) : null;
-      if (feeSats != null && feeSats <= 0) {
-        broadcastError = unit == BitcoinUnit.btc
-            ? 'Enter a fee greater than zero. Use up to 8 decimal places.'
-            : 'Enter a fee greater than zero.';
-        notifyListeners();
-        return;
-      }
-
+      final feeSats = feeController.text.isNotEmpty ? parseAmountToSatoshis(feeController.text, feeUnit) : null;
       final link = urlController.text.trim();
-      if (link.isNotEmpty && webLink(link) == null) {
-        broadcastError = 'Enter a link that starts with http:// or https://.';
-        notifyListeners();
-        return;
-      }
-
       await sendNews(
         () => _api.misc.broadcastNews(
           topicId,
