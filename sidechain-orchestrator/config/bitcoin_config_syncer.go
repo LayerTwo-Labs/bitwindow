@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	"github.com/fsnotify/fsnotify"
 )
 
@@ -58,6 +59,16 @@ func isForknetConfig(config *BitcoinConfig) bool {
 		return false
 	}
 	return config.GetEffectiveSetting("drivechain", "main") == "1"
+}
+
+// renameECashUAComment writes the eCash marker over the "ecash-<catalog id>"
+// one the release before wrote. Without it an eCash install reads as mainnet.
+func renameECashUAComment(config *BitcoinConfig) bool {
+	if config.GetSetting("uacomment", "main") != "ecash-"+netcatalog.ECashID {
+		return false
+	}
+	config.SetSetting("uacomment", ECashUAComment, "main")
+	return true
 }
 
 const generatedRawBlockPublisher = "tcp://127.0.0.1:29003"
@@ -250,10 +261,14 @@ var bitcoinConfMigrations = []BitcoinConfMigration{
 		Apply:         applySignetCatalogValues,
 		WipeChainData: []Network{NetworkSignet},
 	},
+	{
+		Version: 16,
+		Apply:   renameECashUAComment,
+	},
 }
 
 // BitcoinConfMigrationsVersion is the highest migration version.
-var BitcoinConfMigrationsVersion = 15
+var BitcoinConfMigrationsVersion = 16
 
 // RunBitcoinConfMigrations applies pending migrations to a BitcoinConfig.
 // Returns whether any migration was applied, plus the networks whose chain
