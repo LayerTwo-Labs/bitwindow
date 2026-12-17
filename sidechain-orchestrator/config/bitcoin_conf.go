@@ -44,7 +44,7 @@ type BitcoinConfManager struct {
 // chain= setting drives the manager and the seed is ignored.
 func NewBitcoinConfManager(bitwindowDir string, defaultNetwork Network, log zerolog.Logger) (*BitcoinConfManager, error) {
 	if defaultNetwork == "" {
-		defaultNetwork = NetworkSignet
+		defaultNetwork = Network(DefaultNetwork)
 	}
 	m := &BitcoinConfManager{
 		BitwindowDir: bitwindowDir,
@@ -68,7 +68,7 @@ func (m *BitcoinConfManager) LoadConfig(isFirst bool) error {
 		return err
 	}
 
-	m.parseAndApplyConfig(content, NetworkSignet)
+	m.parseAndApplyConfig(content, Network(DefaultNetwork))
 
 	if m.tryLoadPrivateConfig() {
 		return nil // Private config loaded, we're done, just use that
@@ -507,7 +507,7 @@ func (m *BitcoinConfManager) wipeStaleChainData(config *BitcoinConfig, networks 
 	}
 	// m.Network is still the CLI/build seed here, so the live network comes from
 	// the config being migrated.
-	activeNetwork := NetworkFromConfig(config, NetworkSignet)
+	activeNetwork := NetworkFromConfig(config, Network(DefaultNetwork))
 	activeGroup := DatadirGroupForNetwork(activeNetwork)
 
 	for _, n := range networks {
@@ -580,7 +580,7 @@ func (m *BitcoinConfManager) getBitWindowConfigPath() string {
 func ResolveNetwork(bitwindowDir string) (Network, error) {
 	m := &BitcoinConfManager{
 		BitwindowDir: bitwindowDir,
-		Network:      NetworkSignet,
+		Network:      Network(DefaultNetwork),
 		log:          zerolog.Nop(),
 	}
 
@@ -588,7 +588,7 @@ func ResolveNetwork(bitwindowDir string) (Network, error) {
 	if err != nil {
 		return "", fmt.Errorf("read %s: %w", bitwindowBitcoinConfFilename, err)
 	}
-	m.parseAndApplyConfig(string(content), NetworkSignet)
+	m.parseAndApplyConfig(string(content), Network(DefaultNetwork))
 
 	// A user's own bitcoin.conf overrides ours, same as on the load path.
 	m.tryLoadPrivateConfig()

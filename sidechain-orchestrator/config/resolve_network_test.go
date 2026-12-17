@@ -35,7 +35,7 @@ func TestResolveNetworkReadsEachNetwork(t *testing.T) {
 		{"testnet=1\n", NetworkTestnet},
 		{"chain=main\n", NetworkMainnet},
 		// Same default the orchestrator derives, so the two cannot disagree.
-		{"", NetworkSignet},
+		{"", Network(DefaultNetwork)},
 	} {
 		dir := t.TempDir()
 		writeConf(t, dir, "bitwindow-bitcoin.conf", tt.conf)

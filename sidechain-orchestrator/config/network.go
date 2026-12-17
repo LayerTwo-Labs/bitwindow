@@ -477,9 +477,9 @@ func IsECashConfig(conf *BitcoinConfig) bool {
 
 // NetworkFromConfig detects the network from a parsed BitcoinConfig. eCash runs
 // on chain=main, and the eCash uacomment in [main] tells it apart from mainnet.
-// fallback is returned when the config carries no chain=/testnet=/signet=/
-// regtest= selector at all — signet for our own managed conf, but the network
-// the file was found under for a user's private bitcoin.conf.
+// fallback is returned when the config names no network it knows: the default
+// network for our own managed conf, but the network the file was found under
+// for a user's private bitcoin.conf.
 func NetworkFromConfig(conf *BitcoinConfig, fallback Network) Network {
 	chainSetting := conf.GetSetting("chain")
 	if chainSetting != "" {
@@ -496,7 +496,7 @@ func NetworkFromConfig(conf *BitcoinConfig, fallback Network) Network {
 		case "regtest":
 			return NetworkRegtest
 		default:
-			return NetworkSignet
+			return fallback
 		}
 	}
 

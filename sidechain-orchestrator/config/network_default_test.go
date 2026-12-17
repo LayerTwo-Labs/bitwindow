@@ -31,6 +31,38 @@ func bootNetwork(t *testing.T, dir string) (Network, Network) {
 	return m.Network, resolved
 }
 
+func TestBootWithNoConfSelectsECash(t *testing.T) {
+	isolateHome(t)
+	dir := t.TempDir()
+
+	booted, resolved := bootNetwork(t, dir)
+
+	require.Equal(t, NetworkECash, booted)
+	require.Equal(t, NetworkECash, resolved)
+}
+
+func TestBootWithNoStoredNetworkSelectsECash(t *testing.T) {
+	isolateHome(t)
+	dir := t.TempDir()
+	writeBitwindowConf(t, dir, "# bitwindow-bitcoin-conf-version=15\nserver=1\n")
+
+	booted, resolved := bootNetwork(t, dir)
+
+	require.Equal(t, NetworkECash, booted)
+	require.Equal(t, NetworkECash, resolved)
+}
+
+func TestBootWithUnreadableStoredNetworkSelectsECash(t *testing.T) {
+	isolateHome(t)
+	dir := t.TempDir()
+	writeBitwindowConf(t, dir, "# bitwindow-bitcoin-conf-version=15\nchain=nosuchchain\n")
+
+	booted, resolved := bootNetwork(t, dir)
+
+	require.Equal(t, NetworkECash, booted)
+	require.Equal(t, NetworkECash, resolved)
+}
+
 // The release before the catalog id switch marked an eCash conf with
 // "ecash-<catalog id>" in [main].
 func TestBootKeepsECashFromThePreviousRelease(t *testing.T) {
