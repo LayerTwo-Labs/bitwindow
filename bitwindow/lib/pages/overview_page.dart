@@ -7,6 +7,7 @@ import 'package:fixnum/fixnum.dart';
 import 'package:bitwindow/env.dart';
 import 'package:bitwindow/main.dart' show SubWindowTypes;
 import 'package:bitwindow/pages/explorer/block_explorer_dialog.dart';
+import 'package:bitwindow/pages/explorer/load_transaction_dialog.dart';
 import 'package:bitwindow/providers/blockchain_provider.dart';
 import 'package:bitwindow/providers/news_provider.dart';
 import 'package:bitwindow/routing/router.dart';
@@ -306,6 +307,11 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
     return sortAscending ? result : -result;
   }
 
+  void _show(List<RecentTransaction> entries, String txid) {
+    final blockHash = entries.firstWhereOrNull((tx) => tx.txid == txid)?.blockHash ?? '';
+    unawaited(showLoadTransactionDialog(context, txid: txid, blockHash: blockHash));
+  }
+
   @override
   Widget build(BuildContext context) {
     final entries = sortedInChainOrder(widget.entries, compare);
@@ -348,6 +354,14 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
           ),
         ];
       },
+      onDoubleTap: (txid) => _show(entries, txid),
+      rowMenuButton: false,
+      contextMenuItems: (txid) => [
+        SailMenuItem(
+          onSelected: () => _show(entries, txid),
+          child: SailText.primary12('Show Transaction'),
+        ),
+      ],
       rowCount: entries.length,
       emptyPlaceholder: widget.readFailed ? null : 'No transactions yet',
       sortColumnIndex: _transactionColumns.indexOf(sortColumn),
