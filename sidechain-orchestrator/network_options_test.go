@@ -67,6 +67,22 @@ func TestListNetworksMarksTheRunningNetwork(t *testing.T) {
 	require.False(t, current["bitcoin"])
 }
 
+func TestListNetworksNamesTheExplorerHost(t *testing.T) {
+	keepNetworkGlobals(t)
+	o := newTestOrchestrator(t)
+	o.adoptCatalog(netcatalog.Catalog{Networks: []netcatalog.Network{
+		{ID: "bitcoin", Family: "bitcoin", DisplayName: "Bitcoin"},
+		{ID: netcatalog.ECashID, Family: "ecash", DisplayName: "eCash", ExplorerTxTemplate: "https://explorer.example/tx/{txid}"},
+	}})
+
+	hosts := map[string]string{}
+	for _, opt := range o.ListNetworks() {
+		hosts[opt.ID] = opt.ExplorerHost
+	}
+	require.Equal(t, "explorer.example", hosts[netcatalog.ECashID])
+	require.Empty(t, hosts["bitcoin"])
+}
+
 func TestNewIDsReportsWhatTheRefreshAdded(t *testing.T) {
 	before := netcatalog.Catalog{Networks: []netcatalog.Network{
 		{ID: "bitcoin", Family: "bitcoin"},
