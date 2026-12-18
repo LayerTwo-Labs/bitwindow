@@ -404,6 +404,21 @@ func TestWalletStxosIsOpenOnEverySidechain(t *testing.T) {
 	}
 }
 
+func TestExplorerReadsAreOpen(t *testing.T) {
+	gate := webGate(fakeWallet{encrypted: true, password: "pass"}, localauth.NewSessions(nil))
+	for _, p := range []string{
+		"/bitcoin.bitcoind.v1alpha.BitcoinService/GetBlock",
+		"/bitcoin.bitcoind.v1alpha.BitcoinService/EstimateSmartFee",
+		"/mempool.v1.MempoolService/GetStats",
+		"/mempool.v1.MempoolService/WatchStats",
+		"/walletmanager.v1.WalletManagerService/DecodeTransaction",
+	} {
+		if err := gate(context.Background(), p, http.Header{}.Get); err != nil {
+			t.Errorf("%s needs a password: %v", p, err)
+		}
+	}
+}
+
 type slowWallet struct {
 	checks  atomic.Int32
 	release chan struct{}
