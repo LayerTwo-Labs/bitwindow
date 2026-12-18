@@ -46,14 +46,8 @@ test('creates, funds, cashes and deletes a check', async ({ page }) => {
   await page.getByRole('link', { name: 'Send/Receive' }).click();
   await page.getByRole('link', { name: 'Checks', exact: true }).click();
   await expect(page).toHaveURL(/\/checks$/);
-
-  await page.getByLabel('Wallet password').fill('wrong password');
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByText('wrong wallet password')).toBeVisible();
-  await page.getByLabel('Wallet password').fill(walletPassword());
-  await page.getByRole('button', { name: 'Continue' }).click();
   const create = page.getByRole('button', { name: /^Create (New Check|Your First Check)$/ });
-  await expect(create).toBeVisible();
+  await expect(create).toBeVisible({ timeout: 30_000 });
 
   await create.click();
   const createDialog = page.getByRole('dialog', { name: 'Create Check' });
@@ -81,7 +75,10 @@ test('creates, funds, cashes and deletes a check', async ({ page }) => {
     await expect(rows.first().getByText('Funded', { exact: true })).toBeVisible({ timeout: 30_000 });
     await rows.first().click();
   }
-  await expect(check.getByText('Private Key (WIF)')).toBeVisible({ timeout: 30_000 });
+  await expect(check.getByRole('button', { name: 'Show Private Key' })).toBeVisible({ timeout: 30_000 });
+  await expect(check.getByText('Private Key (WIF)')).toBeHidden();
+  await withPassword(check, 'Show Private Key', 'Failed to read the private key: wrong wallet password');
+  await expect(check.getByText('Private Key (WIF)')).toBeVisible();
   const key = (await check.locator('.font-mono').innerText()).trim();
   expect(key).toMatch(/^[cKL5][1-9A-HJ-NP-Za-km-z]{50,51}$/);
   await expect(check.getByText('You receive')).toBeVisible();
@@ -121,16 +118,14 @@ test('creates, funds, cashes and deletes a check', async ({ page }) => {
   await expect(page).toHaveURL(/\/receive$/);
   await noKeyLeft(page, key);
   await page.goBack();
-  await expect(page.getByLabel('Wallet password')).toBeVisible();
+  await expect(create).toBeVisible({ timeout: 30_000 });
   await noKeyLeft(page, key);
 });
 
-test('Write a Check opens Create Check after the password', async ({ page }) => {
+test('Write a Check opens Create Check', async ({ page }) => {
   await signIn(page);
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('menuitem', { name: 'Write a Check' }).click();
-  await page.getByLabel('Wallet password').fill(walletPassword());
-  await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('dialog', { name: 'Create Check' })).toBeVisible();
   await expect(page).toHaveURL(/\/checks$/);
 });

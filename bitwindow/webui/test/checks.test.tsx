@@ -50,13 +50,17 @@ function fakeDaemons(start: Cheque[]) {
   };
   const transport = createRouterTransport(({ service }) => {
     service(WalletService, {
-      listCheques: (req, ctx) => {
-        gate('listCheques', req, ctx.requestHeader.get(walletPasswordHeader));
-        return { cheques };
+      listChequeStates: (req, ctx) => {
+        calls.push({
+          method: 'listChequeStates',
+          request: { ...req },
+          header: ctx.requestHeader.get(walletPasswordHeader),
+        });
+        return { cheques: cheques.map((c) => create(ChequeSchema, { ...c, privateKeyWif: undefined })) };
       },
-      checkChequeFunding: (req, ctx) => {
-        gate('checkChequeFunding', req, ctx.requestHeader.get(walletPasswordHeader));
-        return { cheque: cheques.find((c) => c.id === req.id) };
+      getChequePrivateKey: (req, ctx) => {
+        gate('getChequePrivateKey', req, ctx.requestHeader.get(walletPasswordHeader));
+        return { privateKeyWif: req.id === funded.id ? checkKey : '' };
       },
       createCheque: (req, ctx) => {
         gate('createCheque', req, ctx.requestHeader.get(walletPasswordHeader));
@@ -72,12 +76,12 @@ function fakeDaemons(start: Cheque[]) {
         ];
         return { id, address: `bcrt1qnew${id}` };
       },
-      getCheque: (req, ctx) => {
-        gate('getCheque', req, ctx.requestHeader.get(walletPasswordHeader));
-        return { cheque: cheques.find((c) => c.id === req.id) };
-      },
       previewSweep: (req, ctx) => {
-        gate('previewSweep', req, ctx.requestHeader.get(walletPasswordHeader));
+        calls.push({
+          method: 'previewSweep',
+          request: { ...req },
+          header: ctx.requestHeader.get(walletPasswordHeader),
+        });
         const holds = !swept.has(req.privateKeyWif);
         return {
           address: 'bcrt1qsource',
@@ -116,10 +120,12 @@ function fakeDaemons(start: Cheque[]) {
       },
     });
     service(BitcoinConfService, {
-      getBitcoinConfig: (req, ctx) => {
-        gate('getBitcoinConfig', req, ctx.requestHeader.get(walletPasswordHeader));
-        return { network: 'regtest' };
-      },
+      listNetworks: () => ({
+        networks: [
+          { id: 'ecash', network: 'ecash', explorerHost: 'explorer.ecash.example' },
+          { id: 'regtest', network: 'regtest', isCurrent: true },
+        ],
+      }),
     });
     service(OrchestratorService, {
       getDatadirNetwork: () => ({ selectedId: 'regtest', selectedName: 'Regtest' }),
@@ -142,7 +148,6 @@ const funded = create(ChequeSchema, {
   fundedTxids: ['ee'.repeat(32)],
   actualAmountSats: 50_000n,
   onCheckSats: 50_000n,
-  privateKeyWif: checkKey,
   createdAt: time,
 });
 
@@ -176,14 +181,19 @@ function renderPage(start: Cheque[]) {
   return fake;
 }
 
-async function signIn(text = password) {
-  fireEvent.change(await screen.findByLabelText('Wallet password'), { target: { value: text } });
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+function openChecks() {
+  return screen.findByRole('table', { name: 'Your Checks' });
 }
 
-async function openChecks() {
-  await signIn();
-  return screen.findByRole('table', { name: 'Your Checks' });
+function panel() {
+  return screen.getByRole('heading', { name: /Check for/ }).closest('section') as HTMLElement;
+}
+
+async function revealKey() {
+  fireEvent.click(screen.getByText('Funded'));
+  typePassword(await waitFor(() => panel()), password);
+  fireEvent.click(within(panel()).getByRole('button', { name: 'Show Private Key' }));
+  await screen.findByText(checkKey);
 }
 
 function dialog() {
@@ -195,23 +205,18 @@ function typePassword(scope: HTMLElement, text: string) {
 }
 
 describe('Checks', () => {
-  it('asks for the wallet password and refuses a wrong one', async () => {
-    const fake = renderPage([awaiting]);
-    await signIn('wrong');
-    expect(await screen.findByText('wrong wallet password')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+  it('lists the checks with no wallet password', async () => {
+    const fake = renderPage([awaiting, funded]);
     await openChecks();
-    expect(fake.calls.filter((c) => c.method === 'listCheques').map((c) => c.header)).toEqual([
-      encodeWalletPassword('wrong'),
-      good,
-    ]);
-    expect(screen.getByText('Your Checks')).toBeTruthy();
     expect(screen.getByText('Unfunded')).toBeTruthy();
+    expect(screen.queryByLabelText('Wallet password')).toBeNull();
+    const lists = fake.calls.filter((c) => c.method === 'listChequeStates');
+    expect(lists[0].request.scan).toBe(true);
+    expect(fake.calls.every((c) => c.header === null)).toBe(true);
   });
 
   it('shows how checks work when the wallet has none', async () => {
     renderPage([]);
-    await signIn();
     expect(await screen.findByText('Send coins without Internet')).toBeTruthy();
     expect(screen.getByText('How It Works')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create Your First Check' })).toBeTruthy();
@@ -220,7 +225,6 @@ describe('Checks', () => {
 
   it('creates a check with the password and shows its address to fund', async () => {
     const fake = renderPage([]);
-    await signIn();
     fireEvent.click(await screen.findByRole('button', { name: 'Create Your First Check' }));
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Create' }));
     expect(await within(dialog()).findByText('Please enter an amount')).toBeTruthy();
@@ -252,14 +256,13 @@ describe('Checks', () => {
     await openChecks();
     fireEvent.click(screen.getByText('Unfunded'));
     await screen.findByText('From your wallet');
-    const panel = screen.getByRole('heading', { name: /Check for/ }).closest('section') as HTMLElement;
-    typePassword(panel, 'wrong');
-    fireEvent.click(within(panel).getByRole('button', { name: 'Fund with Wallet' }));
-    expect(await within(panel).findByText('Failed to fund check: wrong wallet password')).toBeTruthy();
-    await within(panel).findByText('From your wallet');
-    expect(within(panel).getByText('Failed to fund check: wrong wallet password')).toBeTruthy();
-    typePassword(panel, password);
-    fireEvent.click(within(panel).getByRole('button', { name: 'Fund with Wallet' }));
+    typePassword(panel(), 'wrong');
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Fund with Wallet' }));
+    expect(await within(panel()).findByText('Failed to fund check: wrong wallet password')).toBeTruthy();
+    await within(panel()).findByText('From your wallet');
+    expect(within(panel()).getByText('Failed to fund check: wrong wallet password')).toBeTruthy();
+    typePassword(panel(), password);
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Fund with Wallet' }));
     expect(await screen.findByText(/Transaction sent\. TXID/)).toBeTruthy();
     const sent = fake.calls.filter((c) => c.method === 'sendTransaction').at(-1);
     expect(sent?.header).toBe(good);
@@ -268,12 +271,23 @@ describe('Checks', () => {
     expect((sent?.request.requiredInputs as { txid: string }[])[0].txid).toBe('cc'.repeat(32));
   });
 
-  it('shows the key of a funded check and forgets it when the page closes', async () => {
-    renderPage([funded]);
+  it('shows the key of a funded check after the password and forgets it when the page closes', async () => {
+    const fake = renderPage([funded]);
     await openChecks();
     fireEvent.click(screen.getByText('Funded'));
+    await waitFor(() => panel());
+    expect(document.body.textContent).not.toContain(checkKey);
+    typePassword(panel(), 'wrong');
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Show Private Key' }));
+    expect(await within(panel()).findByText('Failed to read the private key: wrong wallet password')).toBeTruthy();
+    typePassword(panel(), password);
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Show Private Key' }));
     expect(await screen.findByText(checkKey)).toBeTruthy();
     expect(await screen.findByText('You receive')).toBeTruthy();
+    expect(fake.calls.filter((c) => c.method === 'getChequePrivateKey').map((c) => c.header)).toEqual([
+      encodeWalletPassword('wrong'),
+      good,
+    ]);
     fireEvent.click(screen.getByRole('button', { name: 'Toggle page' }));
     expect(document.body.textContent).not.toContain(checkKey);
     expect(JSON.stringify(sessionStorage)).not.toContain(checkKey);
@@ -286,19 +300,22 @@ describe('Checks', () => {
         .map((q) => q.state.data) ?? [];
     expect(JSON.stringify(cached, (_k, v) => (typeof v === 'bigint' ? `${v}` : v))).not.toContain(checkKey);
     fireEvent.click(screen.getByRole('button', { name: 'Toggle page' }));
-    expect(await screen.findByLabelText('Wallet password')).toBeTruthy();
+    await openChecks();
+    fireEvent.click(screen.getByText('Funded'));
+    expect(await within(panel()).findByRole('button', { name: 'Show Private Key' })).toBeTruthy();
+    expect(document.body.textContent).not.toContain(checkKey);
   });
 
   it('sweeps an own check to the wallet', async () => {
     const fake = renderPage([funded]);
     await openChecks();
-    fireEvent.click(screen.getByText('Funded'));
+    await revealKey();
     await screen.findByText('You receive');
-    const panel = screen.getByRole('heading', { name: /Check for/ }).closest('section') as HTMLElement;
-    typePassword(panel, password);
-    fireEvent.click(within(panel).getByRole('button', { name: 'Sweep Check to Wallet' }));
+    typePassword(panel(), password);
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Sweep Check to Wallet' }));
     expect(await screen.findByText(`Check swept! TXID: ${'ab'.repeat(5)}...`)).toBeTruthy();
     const sweep = fake.calls.find((c) => c.method === 'sweepCheque');
+    expect(sweep?.header).toBe(good);
     expect(sweep?.request).toMatchObject({
       privateKeyWif: checkKey,
       destinationAddress: 'bcrt1qmine',
@@ -356,19 +373,24 @@ describe('Checks', () => {
   it('opens Create Check from the Write a Check link and drops the flag', async () => {
     search = new URLSearchParams('create=1');
     renderPage([awaiting]);
-    await signIn('wrong');
-    expect(await screen.findByText('wrong wallet password')).toBeTruthy();
-    expect(replace).not.toHaveBeenCalled();
-    await openChecks();
     expect(await screen.findByRole('dialog', { name: 'Create Check' })).toBeTruthy();
     expect(replace).toHaveBeenCalledWith('/checks');
   });
 
-  it('sends each read with the page password, one at a time', async () => {
-    const fake = renderPage([awaiting, funded]);
-    await openChecks();
-    await waitFor(() => expect(fake.calls.filter((c) => c.method === 'checkChequeFunding')).toHaveLength(2));
-    await waitFor(() => expect(fake.calls.some((c) => c.method === 'getBitcoinConfig')).toBe(true));
-    expect(fake.calls.filter((c) => c.method !== 'previewSend').every((c) => c.header === good)).toBe(true);
+  it('polls the open list with no password while a check is open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const fake = renderPage([awaiting]);
+      await openChecks();
+      await vi.advanceTimersByTimeAsync(5000);
+      await waitFor(() => expect(fake.calls.filter((c) => c.method === 'listChequeStates')).toHaveLength(2));
+      expect(fake.calls.filter((c) => c.method === 'listChequeStates').map((c) => c.request.scan)).toEqual([
+        true,
+        false,
+      ]);
+      expect(fake.calls.every((c) => c.header === null)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
