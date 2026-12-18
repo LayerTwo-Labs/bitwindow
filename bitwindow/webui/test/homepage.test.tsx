@@ -33,6 +33,7 @@ vi.mock('@/components/mempool-card', () => ({ MempoolCard: () => <div>mempool wi
 vi.mock('@/components/block-explorer', () => ({ BlockExplorer: () => <div>explorer widget</div> }));
 vi.mock('@/components/graffiti', () => ({ GraffitiExplorer: () => <div>graffiti widget</div> }));
 vi.mock('@/components/deniability', () => ({ DeniabilityPage: () => <div>deniability widget</div> }));
+vi.mock('@/components/sidechains', () => ({ SidechainsCompact: () => <div>sidechains widget</div> }));
 vi.mock('@/components/network', () => ({
   NetworkTrafficCard: () => <div>traffic widget</div>,
   NetworkStatsCard: () => <div>network stats widget</div>,
@@ -155,6 +156,11 @@ describe('homepage', () => {
 
   it('groups the catalog for the library', () => {
     expect(widgetGroups().map((g) => g.group)).toEqual(['News', 'Chain', 'Network', 'Wallet and sidechains']);
+    expect(widgetGroups().find((g) => g.group === 'Wallet and sidechains')?.widgets.map((w) => w.id)).toEqual([
+      'sidechains_compact',
+      'deniability',
+    ]);
+    expect(info('sidechains_compact').sizes).toEqual(['half', 'full']);
   });
 
   it('reads the app JSON form and falls back to the default', () => {

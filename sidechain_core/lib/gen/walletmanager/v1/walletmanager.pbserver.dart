@@ -40,10 +40,14 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
   $async.Future<$3.ChangePasswordResponse> changePassword($pb.ServerContext ctx, $3.ChangePasswordRequest request);
   $async.Future<$3.RemoveEncryptionResponse> removeEncryption(
       $pb.ServerContext ctx, $3.RemoveEncryptionRequest request);
+  $async.Future<$3.CheckWalletPasswordResponse> checkWalletPassword(
+      $pb.ServerContext ctx, $3.CheckWalletPasswordRequest request);
   $async.Future<$3.ListWalletsResponse> listWallets($pb.ServerContext ctx, $3.ListWalletsRequest request);
   $async.Future<$3.SwitchWalletResponse> switchWallet($pb.ServerContext ctx, $3.SwitchWalletRequest request);
   $async.Future<$3.UpdateWalletMetadataResponse> updateWalletMetadata(
       $pb.ServerContext ctx, $3.UpdateWalletMetadataRequest request);
+  $async.Future<$3.GetWalletPictureResponse> getWalletPicture(
+      $pb.ServerContext ctx, $3.GetWalletPictureRequest request);
   $async.Future<$3.DeleteWalletResponse> deleteWallet($pb.ServerContext ctx, $3.DeleteWalletRequest request);
   $async.Future<$3.DeleteAllWalletsResponse> deleteAllWallets(
       $pb.ServerContext ctx, $3.DeleteAllWalletsRequest request);
@@ -178,12 +182,16 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return $3.ChangePasswordRequest();
       case 'RemoveEncryption':
         return $3.RemoveEncryptionRequest();
+      case 'CheckWalletPassword':
+        return $3.CheckWalletPasswordRequest();
       case 'ListWallets':
         return $3.ListWalletsRequest();
       case 'SwitchWallet':
         return $3.SwitchWalletRequest();
       case 'UpdateWalletMetadata':
         return $3.UpdateWalletMetadataRequest();
+      case 'GetWalletPicture':
+        return $3.GetWalletPictureRequest();
       case 'DeleteWallet':
         return $3.DeleteWalletRequest();
       case 'DeleteAllWallets':
@@ -358,12 +366,16 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return changePassword(ctx, request as $3.ChangePasswordRequest);
       case 'RemoveEncryption':
         return removeEncryption(ctx, request as $3.RemoveEncryptionRequest);
+      case 'CheckWalletPassword':
+        return checkWalletPassword(ctx, request as $3.CheckWalletPasswordRequest);
       case 'ListWallets':
         return listWallets(ctx, request as $3.ListWalletsRequest);
       case 'SwitchWallet':
         return switchWallet(ctx, request as $3.SwitchWalletRequest);
       case 'UpdateWalletMetadata':
         return updateWalletMetadata(ctx, request as $3.UpdateWalletMetadataRequest);
+      case 'GetWalletPicture':
+        return getWalletPicture(ctx, request as $3.GetWalletPictureRequest);
       case 'DeleteWallet':
         return deleteWallet(ctx, request as $3.DeleteWalletRequest);
       case 'DeleteAllWallets':

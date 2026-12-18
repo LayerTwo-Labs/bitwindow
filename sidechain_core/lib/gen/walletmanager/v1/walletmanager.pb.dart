@@ -1333,6 +1333,114 @@ class UnlockWalletResponse extends $pb.GeneratedMessage {
   static UnlockWalletResponse? _defaultInstance;
 }
 
+class CheckWalletPasswordRequest extends $pb.GeneratedMessage {
+  factory CheckWalletPasswordRequest({
+    $core.String? password,
+  }) {
+    final result = CheckWalletPasswordRequest._();
+    if (password != null) result.password = password;
+    return result;
+  }
+
+  CheckWalletPasswordRequest._();
+
+  factory CheckWalletPasswordRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckWalletPasswordRequest()..mergeFromBuffer(data, registry);
+  factory CheckWalletPasswordRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckWalletPasswordRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'CheckWalletPasswordRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: CheckWalletPasswordRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'password')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckWalletPasswordRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckWalletPasswordRequest copyWith(void Function(CheckWalletPasswordRequest) updates) =>
+      super.copyWith((message) => updates(message as CheckWalletPasswordRequest)) as CheckWalletPasswordRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CheckWalletPasswordRequest() / CheckWalletPasswordRequest.new instead')
+  static CheckWalletPasswordRequest create() => CheckWalletPasswordRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CheckWalletPasswordRequest._();
+  @$core.override
+  CheckWalletPasswordRequest createEmptyInstance() => CheckWalletPasswordRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CheckWalletPasswordRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CheckWalletPasswordRequest>(CheckWalletPasswordRequest.$_createMessage);
+  static CheckWalletPasswordRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get password => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set password($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPassword() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPassword() => $_clearField(1);
+}
+
+class CheckWalletPasswordResponse extends $pb.GeneratedMessage {
+  factory CheckWalletPasswordResponse({
+    $core.bool? correct,
+  }) {
+    final result = CheckWalletPasswordResponse._();
+    if (correct != null) result.correct = correct;
+    return result;
+  }
+
+  CheckWalletPasswordResponse._();
+
+  factory CheckWalletPasswordResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckWalletPasswordResponse()..mergeFromBuffer(data, registry);
+  factory CheckWalletPasswordResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CheckWalletPasswordResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'CheckWalletPasswordResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: CheckWalletPasswordResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'correct')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckWalletPasswordResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CheckWalletPasswordResponse copyWith(void Function(CheckWalletPasswordResponse) updates) =>
+      super.copyWith((message) => updates(message as CheckWalletPasswordResponse)) as CheckWalletPasswordResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use CheckWalletPasswordResponse() / CheckWalletPasswordResponse.new instead')
+  static CheckWalletPasswordResponse create() => CheckWalletPasswordResponse._();
+  static $pb.GeneratedMessage $_createMessage() => CheckWalletPasswordResponse._();
+  @$core.override
+  CheckWalletPasswordResponse createEmptyInstance() => CheckWalletPasswordResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CheckWalletPasswordResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CheckWalletPasswordResponse>(CheckWalletPasswordResponse.$_createMessage);
+  static CheckWalletPasswordResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get correct => $_getBF(0);
+  @$pb.TagNumber(1)
+  set correct($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCorrect() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCorrect() => $_clearField(1);
+}
+
 class LockWalletRequest extends $pb.GeneratedMessage {
   factory LockWalletRequest() => LockWalletRequest._();
 
@@ -2450,11 +2558,15 @@ class UpdateWalletMetadataRequest extends $pb.GeneratedMessage {
     $core.String? walletId,
     $core.String? name,
     $core.String? gradientJson,
+    $core.List<$core.int>? picturePng,
+    $core.bool? removePicture,
   }) {
     final result = UpdateWalletMetadataRequest._();
     if (walletId != null) result.walletId = walletId;
     if (name != null) result.name = name;
     if (gradientJson != null) result.gradientJson = gradientJson;
+    if (picturePng != null) result.picturePng = picturePng;
+    if (removePicture != null) result.removePicture = removePicture;
     return result;
   }
 
@@ -2473,6 +2585,8 @@ class UpdateWalletMetadataRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'walletId')
     ..aOS(2, _omitFieldNames ? '' : 'name')
     ..aOS(3, _omitFieldNames ? '' : 'gradientJson')
+    ..a<$core.List<$core.int>>(4, _omitFieldNames ? '' : 'picturePng', $pb.PbFieldType.OY)
+    ..aOB(5, _omitFieldNames ? '' : 'removePicture')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2521,6 +2635,26 @@ class UpdateWalletMetadataRequest extends $pb.GeneratedMessage {
   $core.bool hasGradientJson() => $_has(2);
   @$pb.TagNumber(3)
   void clearGradientJson() => $_clearField(3);
+
+  /// A new wallet picture as PNG. The server stores it and sets its path.
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get picturePng => $_getN(3);
+  @$pb.TagNumber(4)
+  set picturePng($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPicturePng() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPicturePng() => $_clearField(4);
+
+  /// Drops the wallet picture, so the generated avatar shows again.
+  @$pb.TagNumber(5)
+  $core.bool get removePicture => $_getBF(4);
+  @$pb.TagNumber(5)
+  set removePicture($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRemovePicture() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRemovePicture() => $_clearField(5);
 }
 
 class UpdateWalletMetadataResponse extends $pb.GeneratedMessage {
@@ -2559,6 +2693,114 @@ class UpdateWalletMetadataResponse extends $pb.GeneratedMessage {
   static UpdateWalletMetadataResponse getDefault() => _defaultInstance ??=
       $pb.GeneratedMessage.$_defaultFor<UpdateWalletMetadataResponse>(UpdateWalletMetadataResponse.$_createMessage);
   static UpdateWalletMetadataResponse? _defaultInstance;
+}
+
+class GetWalletPictureRequest extends $pb.GeneratedMessage {
+  factory GetWalletPictureRequest({
+    $core.String? walletId,
+  }) {
+    final result = GetWalletPictureRequest._();
+    if (walletId != null) result.walletId = walletId;
+    return result;
+  }
+
+  GetWalletPictureRequest._();
+
+  factory GetWalletPictureRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWalletPictureRequest()..mergeFromBuffer(data, registry);
+  factory GetWalletPictureRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWalletPictureRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetWalletPictureRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetWalletPictureRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'walletId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWalletPictureRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWalletPictureRequest copyWith(void Function(GetWalletPictureRequest) updates) =>
+      super.copyWith((message) => updates(message as GetWalletPictureRequest)) as GetWalletPictureRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetWalletPictureRequest() / GetWalletPictureRequest.new instead')
+  static GetWalletPictureRequest create() => GetWalletPictureRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetWalletPictureRequest._();
+  @$core.override
+  GetWalletPictureRequest createEmptyInstance() => GetWalletPictureRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetWalletPictureRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetWalletPictureRequest>(GetWalletPictureRequest.$_createMessage);
+  static GetWalletPictureRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get walletId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set walletId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasWalletId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearWalletId() => $_clearField(1);
+}
+
+class GetWalletPictureResponse extends $pb.GeneratedMessage {
+  factory GetWalletPictureResponse({
+    $core.List<$core.int>? png,
+  }) {
+    final result = GetWalletPictureResponse._();
+    if (png != null) result.png = png;
+    return result;
+  }
+
+  GetWalletPictureResponse._();
+
+  factory GetWalletPictureResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWalletPictureResponse()..mergeFromBuffer(data, registry);
+  factory GetWalletPictureResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetWalletPictureResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetWalletPictureResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetWalletPictureResponse.$_createMessage)
+    ..a<$core.List<$core.int>>(1, _omitFieldNames ? '' : 'png', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWalletPictureResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetWalletPictureResponse copyWith(void Function(GetWalletPictureResponse) updates) =>
+      super.copyWith((message) => updates(message as GetWalletPictureResponse)) as GetWalletPictureResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetWalletPictureResponse() / GetWalletPictureResponse.new instead')
+  static GetWalletPictureResponse create() => GetWalletPictureResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetWalletPictureResponse._();
+  @$core.override
+  GetWalletPictureResponse createEmptyInstance() => GetWalletPictureResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetWalletPictureResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetWalletPictureResponse>(GetWalletPictureResponse.$_createMessage);
+  static GetWalletPictureResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.List<$core.int> get png => $_getN(0);
+  @$pb.TagNumber(1)
+  set png($core.List<$core.int> value) => $_setBytes(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPng() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPng() => $_clearField(1);
 }
 
 class DeleteWalletRequest extends $pb.GeneratedMessage {
@@ -15922,6 +16164,13 @@ class WalletManagerServiceApi {
   $async.Future<RemoveEncryptionResponse> removeEncryption($pb.ClientContext? ctx, RemoveEncryptionRequest request) =>
       _client.invoke<RemoveEncryptionResponse>(
           ctx, 'WalletManagerService', 'RemoveEncryption', request, RemoveEncryptionResponse());
+
+  /// Checks the wallet password and changes nothing. A wallet with no password
+  /// gives FailedPrecondition.
+  $async.Future<CheckWalletPasswordResponse> checkWalletPassword(
+          $pb.ClientContext? ctx, CheckWalletPasswordRequest request) =>
+      _client.invoke<CheckWalletPasswordResponse>(
+          ctx, 'WalletManagerService', 'CheckWalletPassword', request, CheckWalletPasswordResponse());
   $async.Future<ListWalletsResponse> listWallets($pb.ClientContext? ctx, ListWalletsRequest request) =>
       _client.invoke<ListWalletsResponse>(ctx, 'WalletManagerService', 'ListWallets', request, ListWalletsResponse());
   $async.Future<SwitchWalletResponse> switchWallet($pb.ClientContext? ctx, SwitchWalletRequest request) => _client
@@ -15930,6 +16179,12 @@ class WalletManagerServiceApi {
           $pb.ClientContext? ctx, UpdateWalletMetadataRequest request) =>
       _client.invoke<UpdateWalletMetadataResponse>(
           ctx, 'WalletManagerService', 'UpdateWalletMetadata', request, UpdateWalletMetadataResponse());
+
+  /// GetWalletPicture returns the picture the user chose for a wallet, as PNG.
+  /// Empty when the wallet has none.
+  $async.Future<GetWalletPictureResponse> getWalletPicture($pb.ClientContext? ctx, GetWalletPictureRequest request) =>
+      _client.invoke<GetWalletPictureResponse>(
+          ctx, 'WalletManagerService', 'GetWalletPicture', request, GetWalletPictureResponse());
   $async.Future<DeleteWalletResponse> deleteWallet($pb.ClientContext? ctx, DeleteWalletRequest request) => _client
       .invoke<DeleteWalletResponse>(ctx, 'WalletManagerService', 'DeleteWallet', request, DeleteWalletResponse());
   $async.Future<DeleteAllWalletsResponse> deleteAllWallets($pb.ClientContext? ctx, DeleteAllWalletsRequest request) =>

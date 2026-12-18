@@ -7,6 +7,10 @@ import { appearanceKey, nextTheme, parseAppearance, readAppearance, storeAppeara
 import { remoteEnforcerEditable, softForks } from '@/lib/overview';
 import {
   activeWalletNeedsCore,
+  dataDirDescription,
+  restartSubtitle,
+  restartTitle,
+  showsDataDir,
   deleteBlockedReason,
   deleteWalletSubtitle,
   firstBootMode,
@@ -35,7 +39,7 @@ const wallet = (id: string, extra: Partial<{ isStarter: boolean; walletType: Wal
 describe('settings sections', () => {
   it('reads a known section from the query and builds its path', () => {
     expect(sectionFromQuery('network')).toBe('network');
-    expect(sectionFromQuery('advanced')).toBeNull();
+    expect(sectionFromQuery('about')).toBeNull();
     expect(sectionFromQuery(null)).toBeNull();
     expect(settingsPath('soft-forks')).toBe('/settings?section=soft-forks');
   });
@@ -179,5 +183,26 @@ describe('appearance', () => {
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(document.documentElement.dataset.font).toBe('mono');
     expect(readAppearance()).toEqual({ theme: 'dark', font: 'mono' });
+  });
+});
+
+describe('data directory', () => {
+  it('shows the row on mainnet and eCash, or when a directory is set', () => {
+    expect(showsDataDir('mainnet', '')).toBe(true);
+    expect(showsDataDir('ecash', '')).toBe(true);
+    expect(showsDataDir('regtest', '')).toBe(false);
+    expect(showsDataDir('signet', '/data')).toBe(true);
+    expect(dataDirDescription(true)).toBe('Your own bitcoin.conf file controls the data directory');
+    expect(dataDirDescription(false)).toBe('Where Bitcoin Core writes chain data (2.5TB+ on mainnet)');
+  });
+
+  it('names each state of the restart page', () => {
+    expect(restartTitle('ready')).toBe('Apply Changes');
+    expect(restartTitle('done')).toBe('Restart Complete');
+    expect(restartTitle('failed')).toBe('Restart Failed');
+    expect(restartSubtitle('ready', 'why', null)).toBe('why');
+    expect(restartSubtitle('running', 'why', null)).toContain('Stopping Enforcer and Bitcoin Core');
+    expect(restartSubtitle('failed', 'why', 'boom')).toBe('boom');
+    expect(restartSubtitle('done', 'why', null)).toBe('Bitcoin Core and Enforcer have been restarted.');
   });
 });

@@ -14,6 +14,7 @@ export const settingsSections = [
   { id: 'soft-forks', label: 'Soft forks' },
   { id: 'wallet', label: 'Wallet' },
   { id: 'appearance', label: 'Appearance' },
+  { id: 'advanced', label: 'Advanced' },
   { id: 'reset', label: 'Reset' },
 ] as const;
 
@@ -88,6 +89,47 @@ export function fullModeNeedsDataDir(config: GetBitcoinConfigResponse): boolean 
 
 export function dataDirPrompt(networkName: string): string {
   return `${networkName} requires a data directory to store blockchain data.\nThis will require significant disk space (700GB+ for mainnet).`;
+}
+
+export const paranoidModeText =
+  'Lock chains_config.json. Edit the file by hand to change download URLs or versions. Takes effect on next launch.';
+
+/** True when the network settings show the data directory row. */
+export function showsDataDir(network: string, dataDir: string): boolean {
+  return usesMainnetDatadir(network) || dataDir !== '';
+}
+
+export function dataDirDescription(privateConf: boolean): string {
+  return privateConf
+    ? 'Your own bitcoin.conf file controls the data directory'
+    : 'Where Bitcoin Core writes chain data (2.5TB+ on mainnet)';
+}
+
+export const dataDirRestartReason =
+  'Bitcoin Core needs to restart for the new data directory to take effect. The new chain data will be written to the path you just chose.';
+
+export function restartTitle(state: StepState): string {
+  switch (state) {
+    case 'done':
+      return 'Restart Complete';
+    case 'failed':
+      return 'Restart Failed';
+    default:
+      return 'Apply Changes';
+  }
+}
+
+export function restartSubtitle(state: StepState, reason: string, error: string | null): string {
+  switch (state) {
+    case 'done':
+      return 'Bitcoin Core and Enforcer have been restarted.';
+    case 'failed':
+      return error ?? '';
+    case 'running':
+      return 'Stopping Enforcer and Bitcoin Core, then starting them on the new configuration...';
+    default:
+      return reason;
+  }
 }
 
 export const privateConfText =

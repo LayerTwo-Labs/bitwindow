@@ -367,6 +367,7 @@ function SlotList({
   actions,
   onSelect,
   onAddRemove,
+  className,
 }: {
   active: Map<number, ListSidechainsResponse_Sidechain>;
   showInactive: boolean;
@@ -374,8 +375,9 @@ function SlotList({
   loading: boolean;
   nodes: ReturnType<typeof useNodeStatus>;
   actions: SlotActions;
-  onSelect: (slot: number) => void;
-  onAddRemove: () => void;
+  onSelect?: (slot: number) => void;
+  onAddRemove?: () => void;
+  className?: string;
 }) {
   const network = useNetwork();
   const slots = showInactive
@@ -406,18 +408,22 @@ function SlotList({
         <div
           key={slot}
           role="row"
-          aria-selected={slot === selected}
-          tabIndex={0}
-          onClick={() => onSelect(slot)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onSelect(slot);
-            }
-          }}
+          aria-selected={onSelect ? slot === selected : undefined}
+          tabIndex={onSelect ? 0 : undefined}
+          onClick={onSelect && (() => onSelect(slot))}
+          onKeyDown={
+            onSelect &&
+            ((e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onSelect(slot);
+              }
+            })
+          }
           className={cx(
-            'flex h-11 shrink-0 cursor-pointer items-center gap-2 px-3 font-mono text-[12px] outline-none md:h-8',
-            slot === selected ? 'bg-sunken' : 'hover:bg-canvas focus-visible:bg-canvas',
+            'flex h-11 shrink-0 items-center gap-2 px-3 font-mono text-[12px] outline-none md:h-8',
+            onSelect && 'cursor-pointer',
+            slot === selected ? 'bg-sunken' : onSelect && 'hover:bg-canvas focus-visible:bg-canvas',
           )}
         >
           <span title={status ? [status.label, status.detail].filter(Boolean).join(' ') : undefined} className="flex w-[7px]">
@@ -442,7 +448,7 @@ function SlotList({
     });
   }
   return (
-    <Card className="flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:w-[320px]">
+    <Card className={cx('flex min-h-0 w-full shrink-0 flex-col overflow-hidden', className ?? 'md:w-[320px]')}>
       <div className="flex items-center gap-2 px-4 pt-[14px] pb-[10px]">
         <h2 className="flex-1 text-[16px] font-semibold">Sidechains</h2>
         <span className="text-[12px] text-ink-2">{network.ticker.symbol}</span>
@@ -450,11 +456,13 @@ function SlotList({
       <div role="table" aria-label="Sidechain slots" className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-2">
         {body}
       </div>
-      <div className="shrink-0 border-t border-line p-2">
-        <Button variant="secondary" className="w-full" onClick={onAddRemove}>
-          Add / Remove
-        </Button>
-      </div>
+      {onAddRemove && (
+        <div className="shrink-0 border-t border-line p-2">
+          <Button variant="secondary" className="w-full" onClick={onAddRemove}>
+            Add / Remove
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }
@@ -592,3 +600,55 @@ function NodeDialog({ binary, stop, onClose }: { binary: BinaryStatusMsg; stop: 
   );
 }
 
+/** The active sidechain slots, for the homepage. */
+export function SidechainsCompact() {
+  const slots = useSlots();
+  const nodes = useNodeStatus();
+  const router = useRouter();
+  const [deposit, setDeposit] = useState<number | null>(null);
+  const [withdrawals, setWithdrawals] = useState<number | null>(null);
+  const [details, setDetails] = useState<ListSidechainsResponse_Sidechain | null>(null);
+  const [nodeAction, setNodeAction] = useState<{ binary: BinaryStatusMsg; stop: boolean } | null>(null);
+  const active = slots.data ?? new Map<number, ListSidechainsResponse_Sidechain>();
+  const depositInfo = deposit !== null ? active.get(deposit) : undefined;
+  const withdrawalsInfo = withdrawals !== null ? active.get(withdrawals) : undefined;
+  const ack = (slot: number) => router.push(`/sidechains/withdrawal-admin?slot=${slot}`);
+  return (
+    <>
+      <SlotList
+        active={active}
+        showInactive={false}
+        selected={null}
+        loading={slots.isPending}
+        nodes={nodes}
+        actions={{
+          deposit: setDeposit,
+          withdrawals: setWithdrawals,
+          ack,
+          details: setDetails,
+          node: (binary, stop) => setNodeAction({ binary, stop }),
+        }}
+        className="h-[300px]"
+      />
+      {slots.error && <InlineError>{errorText(slots.error)}</InlineError>}
+      {depositInfo && (
+        <Dialog title={`Deposit to ${depositInfo.title}`} subtitle={`Slot ${depositInfo.slot}`} onClose={() => setDeposit(null)} onSubmit={() => {}}>
+          <DepositForm slot={depositInfo.slot} name={depositInfo.title} binary={nodes.bySlot.get(depositInfo.slot)} compact />
+        </Dialog>
+      )}
+      {withdrawalsInfo && (
+        <Dialog
+          title={`${withdrawalsInfo.slot}: ${withdrawalsInfo.title}`}
+          subtitle="See Withdrawals"
+          className="h-[min(640px,calc(100dvh-32px))] w-[900px]"
+          onClose={() => setWithdrawals(null)}
+          onSubmit={() => {}}
+        >
+          <SidechainWithdrawals slot={withdrawalsInfo.slot} name={withdrawalsInfo.title} highlight={null} onAck={() => ack(withdrawalsInfo.slot)} />
+        </Dialog>
+      )}
+      {details && <DetailsDialog info={details} onClose={() => setDetails(null)} />}
+      {nodeAction && <NodeDialog binary={nodeAction.binary} stop={nodeAction.stop} onClose={() => setNodeAction(null)} />}
+    </>
+  );
+}

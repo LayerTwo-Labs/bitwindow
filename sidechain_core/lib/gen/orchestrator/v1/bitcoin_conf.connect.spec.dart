@@ -72,6 +72,14 @@ abstract final class BitcoinConfService {
     orchestratorv1bitcoin_conf.SetBitcoinConfigDataDirResponse.new,
   );
 
+  /// The Bitcoin Core data directory of the current network. Holds no secret.
+  static const getBitcoinDataDir = connect.Spec(
+    '/$name/GetBitcoinDataDir',
+    connect.StreamType.unary,
+    orchestratorv1bitcoin_conf.GetBitcoinDataDirRequest.new,
+    orchestratorv1bitcoin_conf.GetBitcoinDataDirResponse.new,
+  );
+
   /// Write raw Bitcoin Core configuration content.
   static const writeBitcoinConfig = connect.Spec(
     '/$name/WriteBitcoinConfig',

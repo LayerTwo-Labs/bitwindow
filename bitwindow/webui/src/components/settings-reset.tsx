@@ -149,7 +149,7 @@ export function ResetConfirmationPage({ choice }: { choice: ResetChoice }) {
     <StepPage
       state={!complete ? 'warning' : errors === 0 ? 'done' : 'partial'}
       title={resetTitle(complete, errors)}
-      subtitle={resetStatusText(shown, deleting, complete, current)}
+      subtitle={sent && !deleting ? 'Stopping binaries...' : resetStatusText(shown, deleting, complete, current)}
       onBack={back}
       backDisabled={sent && !complete}
       buttons={

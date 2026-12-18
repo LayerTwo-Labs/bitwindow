@@ -29,6 +29,9 @@ service BitcoinConfService {
   // Set the Bitcoin Core datadir for a specific network.
   rpc SetBitcoinConfigDataDir(SetBitcoinConfigDataDirRequest) returns (SetBitcoinConfigDataDirResponse);
 
+  // The Bitcoin Core data directory of the current network. Holds no secret.
+  rpc GetBitcoinDataDir(GetBitcoinDataDirRequest) returns (GetBitcoinDataDirResponse);
+
   // Write raw Bitcoin Core configuration content.
   rpc WriteBitcoinConfig(WriteBitcoinConfigRequest) returns (WriteBitcoinConfigResponse);
 }
@@ -154,6 +157,17 @@ message SetBitcoinConfigNetworkRequest {
 
 message SetBitcoinConfigNetworkResponse {
   NetworkChangePlan applied = 1;
+}
+
+// GetBitcoinDataDir
+
+message GetBitcoinDataDirRequest {}
+
+message GetBitcoinDataDirResponse {
+  string network = 1; // signet, mainnet, ecash, testnet, regtest
+  string data_dir = 2; // the data directory of the network, empty for the default
+  bool has_private_conf = 3; // true if the user's own bitcoin.conf sets it
+  string picked_dir = 4; // the folder SetBitcoinConfigDataDir takes to give data_dir
 }
 
 // SetBitcoinConfigDataDir

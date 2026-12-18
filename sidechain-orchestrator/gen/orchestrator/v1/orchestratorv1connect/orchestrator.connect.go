@@ -159,6 +159,12 @@ const (
 	// OrchestratorServiceSetBallotAutoRevealProcedure is the procedure name of the
 	// OrchestratorService's SetBallotAutoReveal RPC.
 	OrchestratorServiceSetBallotAutoRevealProcedure = "/orchestrator.v1.OrchestratorService/SetBallotAutoReveal"
+	// OrchestratorServiceGetParanoidModeProcedure is the procedure name of the OrchestratorService's
+	// GetParanoidMode RPC.
+	OrchestratorServiceGetParanoidModeProcedure = "/orchestrator.v1.OrchestratorService/GetParanoidMode"
+	// OrchestratorServiceSetParanoidModeProcedure is the procedure name of the OrchestratorService's
+	// SetParanoidMode RPC.
+	OrchestratorServiceSetParanoidModeProcedure = "/orchestrator.v1.OrchestratorService/SetParanoidMode"
 )
 
 var (
@@ -477,6 +483,20 @@ var (
 			Procedure:  OrchestratorServiceSetBallotAutoRevealProcedure,
 		}
 	})
+	orchestratorServiceGetParanoidModeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("GetParanoidMode"),
+			Procedure:  OrchestratorServiceGetParanoidModeProcedure,
+		}
+	})
+	orchestratorServiceSetParanoidModeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("SetParanoidMode"),
+			Procedure:  OrchestratorServiceSetParanoidModeProcedure,
+		}
+	})
 )
 
 // OrchestratorServiceClient is a client for the orchestrator.v1.OrchestratorService service.
@@ -634,6 +654,10 @@ type OrchestratorServiceClient interface {
 	GetBallotAutoReveal(context.Context, *v1.GetBallotAutoRevealRequest) (*v1.GetBallotAutoRevealResponse, error)
 	// Turn the reveal of sealed truthcoin ballots on or off.
 	SetBallotAutoReveal(context.Context, *v1.SetBallotAutoRevealRequest) (*v1.SetBallotAutoRevealResponse, error)
+	// Read whether the apps lock chains_config.json against updates.
+	GetParanoidMode(context.Context, *v1.GetParanoidModeRequest) (*v1.GetParanoidModeResponse, error)
+	// Turn paranoid mode on or off. The apps read it at their next launch.
+	SetParanoidMode(context.Context, *v1.SetParanoidModeRequest) (*v1.SetParanoidModeResponse, error)
 }
 
 // NewOrchestratorServiceClient constructs a client for the orchestrator.v1.OrchestratorService
@@ -1029,6 +1053,10 @@ type OrchestratorServiceHandler interface {
 	GetBallotAutoReveal(context.Context, *v1.GetBallotAutoRevealRequest) (*v1.GetBallotAutoRevealResponse, error)
 	// Turn the reveal of sealed truthcoin ballots on or off.
 	SetBallotAutoReveal(context.Context, *v1.SetBallotAutoRevealRequest) (*v1.SetBallotAutoRevealResponse, error)
+	// Read whether the apps lock chains_config.json against updates.
+	GetParanoidMode(context.Context, *v1.GetParanoidModeRequest) (*v1.GetParanoidModeResponse, error)
+	// Turn paranoid mode on or off. The apps read it at their next launch.
+	SetParanoidMode(context.Context, *v1.SetParanoidModeRequest) (*v1.SetParanoidModeResponse, error)
 }
 
 // RegisterOrchestratorServiceHandler registers svc as the orchestrator.v1.OrchestratorService
@@ -1081,6 +1109,8 @@ func RegisterOrchestratorServiceHandler(server *connect.Server, svc Orchestrator
 		connect.Method{Spec: orchestratorServiceSetSidechainAutoStartSpec(), Handler: adapter.setSidechainAutoStart},
 		connect.Method{Spec: orchestratorServiceGetBallotAutoRevealSpec(), Handler: adapter.getBallotAutoReveal},
 		connect.Method{Spec: orchestratorServiceSetBallotAutoRevealSpec(), Handler: adapter.setBallotAutoReveal},
+		connect.Method{Spec: orchestratorServiceGetParanoidModeSpec(), Handler: adapter.getParanoidMode},
+		connect.Method{Spec: orchestratorServiceSetParanoidModeSpec(), Handler: adapter.setParanoidMode},
 	)
 }
 
@@ -1443,6 +1473,14 @@ func (UnimplementedOrchestratorServiceHandler) SetBallotAutoReveal(context.Conte
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.SetBallotAutoReveal is not implemented")
 }
 
+func (UnimplementedOrchestratorServiceHandler) GetParanoidMode(context.Context, *v1.GetParanoidModeRequest) (*v1.GetParanoidModeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.GetParanoidMode is not implemented")
+}
+
+func (UnimplementedOrchestratorServiceHandler) SetParanoidMode(context.Context, *v1.SetParanoidModeRequest) (*v1.SetParanoidModeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.SetParanoidMode is not implemented")
+}
+
 type orchestratorServiceClient struct {
 	client *connect.Client
 }
@@ -1802,6 +1840,22 @@ func (c *orchestratorServiceClient) GetBallotAutoReveal(ctx context.Context, req
 func (c *orchestratorServiceClient) SetBallotAutoReveal(ctx context.Context, req *v1.SetBallotAutoRevealRequest) (*v1.SetBallotAutoRevealResponse, error) {
 	var res v1.SetBallotAutoRevealResponse
 	if err := c.client.CallUnary(ctx, orchestratorServiceSetBallotAutoRevealSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orchestratorServiceClient) GetParanoidMode(ctx context.Context, req *v1.GetParanoidModeRequest) (*v1.GetParanoidModeResponse, error) {
+	var res v1.GetParanoidModeResponse
+	if err := c.client.CallUnary(ctx, orchestratorServiceGetParanoidModeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orchestratorServiceClient) SetParanoidMode(ctx context.Context, req *v1.SetParanoidModeRequest) (*v1.SetParanoidModeResponse, error) {
+	var res v1.SetParanoidModeResponse
+	if err := c.client.CallUnary(ctx, orchestratorServiceSetParanoidModeSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2299,6 +2353,30 @@ func (h orchestratorServiceHandler) setBallotAutoReveal(ctx context.Context, _ c
 		return err
 	}
 	res, err := h.svc.SetBallotAutoReveal(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orchestratorServiceHandler) getParanoidMode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetParanoidModeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetParanoidMode(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orchestratorServiceHandler) setParanoidMode(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetParanoidModeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetParanoidMode(ctx, &req)
 	if err != nil {
 		return err
 	}

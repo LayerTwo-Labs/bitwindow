@@ -53,6 +53,8 @@ type Options = {
   privateConf?: boolean;
   network?: string;
   deleteGate?: Promise<void>;
+  dataDir?: string;
+  picture?: boolean;
 };
 
 function setup(ui: ReactNode, o: Options = {}) {
@@ -60,8 +62,16 @@ function setup(ui: ReactNode, o: Options = {}) {
   const check = gate(calls);
   const h = (ctx: { requestHeader: Headers }) => ctx.requestHeader.get(walletPasswordHeader);
   let mode = o.mode ?? NodeMode.FULL;
+  let paranoid = false;
+  let dataDir = o.dataDir ?? '';
   const wallets = [
-    { id: 'w1', name: 'Main', walletType: o.walletType ?? WalletType.ENFORCER, isStarter: true, gradientJson: '' },
+    {
+      id: 'w1',
+      name: 'Main',
+      walletType: o.walletType ?? WalletType.ENFORCER,
+      isStarter: true,
+      gradientJson: o.picture ? '{"picture_path":"/bw/wallet_pictures/w1-1.png"}' : '',
+    },
   ];
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
@@ -75,7 +85,17 @@ function setup(ui: ReactNode, o: Options = {}) {
       getWalletStatus: () => ({ state: WalletState.UNLOCKED, encrypted: true }),
       getRemoteEnforcer: () => ({ url: 'https://default:1', isOverride: false }),
       setRemoteEnforcer: (req, ctx) => check('setRemoteEnforcer', { url: req.url }, h(ctx), {}),
-      updateWalletMetadata: (req, ctx) => check('updateWalletMetadata', { id: req.walletId, name: req.name }, h(ctx), {}),
+      updateWalletMetadata: (req, ctx) =>
+        check(
+          'updateWalletMetadata',
+          { id: req.walletId, name: req.name, ...(req.removePicture ? { removePicture: true } : {}) },
+          h(ctx),
+          {},
+        ),
+      getWalletPicture: (req) => {
+        calls.push({ method: 'getWalletPicture', body: { id: req.walletId }, header: null });
+        return { png: new Uint8Array([137, 80, 78, 71]) };
+      },
       getBalance: () => ({ confirmedSats: 100000000, unconfirmedSats: 0, immatureSats: 0 }),
       deleteWallet: (req, ctx) => check('deleteWallet', { id: req.walletId }, h(ctx), {}),
       listCoreVariants: () => ({ variants: [] }),
@@ -88,6 +108,17 @@ function setup(ui: ReactNode, o: Options = {}) {
           defaultDatadir: '/data',
         }),
       prepareNetworkChange: (req, ctx) => check('prepareNetworkChange', { network: req.network }, h(ctx), {}),
+      getBitcoinDataDir: () => ({
+        network: o.network ?? 'regtest',
+        dataDir,
+        pickedDir: dataDir.replace(/\/ecash$/, ''),
+        hasPrivateConf: o.privateConf ?? false,
+      }),
+      setBitcoinConfigDataDir: (req, ctx) => {
+        check('setBitcoinConfigDataDir', { dataDir: req.dataDir, network: req.network }, h(ctx), {});
+        dataDir = req.dataDir;
+        return {};
+      },
       listNetworks: () => ({
         networks: [
           { id: 'regtest', network: 'regtest', displayName: 'Regtest', isCurrent: true },
@@ -96,6 +127,13 @@ function setup(ui: ReactNode, o: Options = {}) {
       }),
     });
     service(OrchestratorService, {
+      getParanoidMode: () => ({ enabled: paranoid }),
+      setParanoidMode: (req, ctx) => {
+        check('setParanoidMode', { enabled: req.enabled }, h(ctx), {});
+        paranoid = req.enabled;
+        return {};
+      },
+      restartL1: (_, ctx) => check('restartL1', {}, h(ctx), {}),
       startWithL1: (req, ctx) => check('startWithL1', { target: req.target }, h(ctx), {}),
       getDatadirNetwork: () => ({}),
       getSnapshotStatus: () => ({}),
@@ -141,7 +179,9 @@ describe('Settings', () => {
     setup(<Settings />);
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Node mode' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.queryByRole('button', { name: 'Advanced' })).toBeNull();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(
+      expect.arrayContaining(['Appearance', 'Advanced', 'Reset']),
+    );
     press('Reset');
     expect(replaced).toEqual(['/settings?section=reset']);
   });
@@ -215,6 +255,108 @@ describe('Network', () => {
   });
 });
 
+describe('Data directory', () => {
+  it('hides the row on regtest with no data directory', async () => {
+    nav.section = 'network';
+    setup(<Settings />);
+    await screen.findByRole('combobox', { name: 'Network' });
+    await waitFor(() => expect(screen.queryByText('Data directory')).toBeNull());
+  });
+
+  it('shows the default directory on mainnet', async () => {
+    nav.section = 'network';
+    setup(<Settings />, { network: 'mainnet' });
+    const path = (await screen.findByRole('textbox', { name: 'Data directory path' })) as HTMLInputElement;
+    expect(path.value).toBe('Default directory');
+    expect(screen.queryByRole('button', { name: 'Data directory actions' })).toBeNull();
+  });
+
+  it('changes the directory with the password, then restarts Bitcoin Core', async () => {
+    nav.section = 'network';
+    const calls = setup(<Settings />, { dataDir: '/old' });
+    const path = (await screen.findByRole('textbox', { name: 'Data directory path' })) as HTMLInputElement;
+    expect(path.value).toBe('/old');
+    expect(screen.getByText('Where Bitcoin Core writes chain data (2.5TB+ on mainnet)')).toBeTruthy();
+    press('Change');
+    type('Data directory', '/new');
+    type('Wallet password', 'nope');
+    press('Save');
+    expect(await screen.findByText('Incorrect password')).toBeTruthy();
+    type('Wallet password', password);
+    press('Save');
+    expect(await screen.findByText('Apply Changes')).toBeTruthy();
+    expect(screen.getByText(/Bitcoin Core needs to restart for the new data directory/)).toBeTruthy();
+    type('Wallet password', password);
+    press('Restart Now');
+    expect(await screen.findByText('Restart Complete')).toBeTruthy();
+    expect(signed(calls, 'setBitcoinConfigDataDir').map((c) => [c.body, c.header])).toEqual([
+      [{ dataDir: '/new', network: 'regtest' }, btoa('nope')],
+      [{ dataDir: '/new', network: 'regtest' }, btoa(password)],
+    ]);
+    expect(signed(calls, 'restartL1')).toEqual([{ method: 'restartL1', body: {}, header: btoa(password) }]);
+  });
+
+  it('starts from the picked eCash folder and saves nothing when it stays the same', async () => {
+    nav.section = 'network';
+    const calls = setup(<Settings />, { network: 'ecash', dataDir: '/data/ecash' });
+    const path = (await screen.findByRole('textbox', { name: 'Data directory path' })) as HTMLInputElement;
+    expect(path.value).toBe('/data/ecash');
+    press('Change');
+    expect((screen.getByLabelText('Data directory', { selector: 'input' }) as HTMLInputElement).value).toBe('/data');
+    type('Wallet password', password);
+    press('Save');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(signed(calls, 'setBitcoinConfigDataDir')).toEqual([]);
+    expect(screen.queryByText('Apply Changes')).toBeNull();
+  });
+
+  it('clears the directory with the password and no restart', async () => {
+    nav.section = 'network';
+    const calls = setup(<Settings />, { network: 'mainnet', dataDir: '/old' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Data directory actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Clear' }));
+    type('Wallet password', password);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(signed(calls, 'setBitcoinConfigDataDir')).toEqual([
+      { method: 'setBitcoinConfigDataDir', body: { dataDir: '', network: 'mainnet' }, header: btoa(password) },
+    ]);
+    expect(signed(calls, 'restartL1')).toEqual([]);
+    const path = (await screen.findByRole('textbox', { name: 'Data directory path' })) as HTMLInputElement;
+    await waitFor(() => expect(path.value).toBe('Default directory'));
+  });
+
+  it('shows a private bitcoin.conf with no Change button', async () => {
+    nav.section = 'network';
+    setup(<Settings />, { network: 'mainnet', dataDir: '/mine', privateConf: true });
+    expect(await screen.findByText('Your own bitcoin.conf file controls the data directory')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+  });
+});
+
+describe('Advanced', () => {
+  it('turns paranoid mode on with the password', async () => {
+    nav.section = 'advanced';
+    const calls = setup(<Settings />);
+    const toggle = await screen.findByRole('switch', { name: 'Paranoid mode' });
+    await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText(/Lock chains_config.json/)).toBeTruthy();
+    fireEvent.click(toggle);
+    type('Wallet password', 'nope');
+    press('Turn on');
+    expect(await screen.findByText('Incorrect password')).toBeTruthy();
+    type('Wallet password', password);
+    press('Turn on');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Paranoid mode' }).getAttribute('aria-checked')).toBe('true'));
+    expect(signed(calls, 'setParanoidMode').map((c) => [c.body, c.header])).toEqual([
+      [{ enabled: true }, btoa('nope')],
+      [{ enabled: true }, btoa(password)],
+    ]);
+  });
+});
+
 describe('RemoteEnforcerDialog', () => {
   it('shows the endpoint and saves a new URL with the password', async () => {
     const onClose = vi.fn();
@@ -245,6 +387,33 @@ describe('Wallet', () => {
     expect(signed(calls, 'updateWalletMetadata')).toEqual([
       { method: 'updateWalletMetadata', body: { id: 'w1', name: 'Savings' }, header: btoa(password) },
     ]);
+  });
+
+  it('shows the saved picture and removes it with the password', async () => {
+    nav.section = 'wallet';
+    const calls = setup(<Settings />, { picture: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Main' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit wallet' });
+    expect(within(dialog).getByText('Set your own picture avatar to remember this wallet by.')).toBeTruthy();
+    await waitFor(() => expect(signed(calls, 'getWalletPicture')).not.toHaveLength(0));
+    await waitFor(() => expect(dialog.innerHTML).toContain('data:image/png;base64,iVBORw=='));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    expect(within(dialog).queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(dialog.innerHTML).not.toContain('data:image/png');
+    type('Wallet password', password);
+    press('Save');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(signed(calls, 'updateWalletMetadata')).toEqual([
+      { method: 'updateWalletMetadata', body: { id: 'w1', name: 'Main', removePicture: true }, header: btoa(password) },
+    ]);
+  });
+
+  it('reads no picture for a wallet with none', async () => {
+    nav.section = 'wallet';
+    const calls = setup(<Settings />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Main' }));
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(signed(calls, 'getWalletPicture')).toEqual([]);
   });
 
   it('names the balance before a delete', async () => {
@@ -317,6 +486,7 @@ describe('Reset', () => {
     await act(async () => press('Reset 2 items'));
     expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Back' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Stopping binaries...')).toBeTruthy();
     release();
     expect(await screen.findByText('Reset Complete')).toBeTruthy();
     expect(screen.getByText('Reset 2 items')).toBeTruthy();

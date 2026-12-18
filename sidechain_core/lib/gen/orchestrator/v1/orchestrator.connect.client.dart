@@ -881,4 +881,40 @@ extension type OrchestratorServiceClient(connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Read whether the apps lock chains_config.json against updates.
+  Future<orchestratorv1orchestrator.GetParanoidModeResponse> getParanoidMode(
+    orchestratorv1orchestrator.GetParanoidModeRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.OrchestratorService.getParanoidMode,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Turn paranoid mode on or off. The apps read it at their next launch.
+  Future<orchestratorv1orchestrator.SetParanoidModeResponse> setParanoidMode(
+    orchestratorv1orchestrator.SetParanoidModeRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.OrchestratorService.setParanoidMode,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

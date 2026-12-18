@@ -50,24 +50,11 @@ func (h *BitcoinConfHandler) GetBitcoinConfig(ctx context.Context, req *pb.GetBi
 		rpcUser, rpcPassword = "", ""
 	}
 
-	var configContent, defaultDatadir, ecashDatadir string
+	var configContent string
 	if h.conf.Config != nil {
 		configContent = h.conf.Config.Serialize()
-		defaultDatadir = h.conf.Config.GetGroupDatadir(config.DatadirGroupDefault)
-		ecashDatadir = h.conf.Config.GetGroupDatadir(config.DatadirGroupECash)
-		// If the active group has a live datadir but no slot recorded yet
-		// (fresh install or hand-edited conf), surface the live value as
-		// the active slot so the UI doesn't claim "no datadir set".
-		activeGroup := config.DatadirGroupForNetwork(h.conf.Network)
-		if liveDatadir := h.conf.Config.GetSetting("datadir"); liveDatadir != "" {
-			if activeGroup == config.DatadirGroupDefault && defaultDatadir == "" {
-				defaultDatadir = liveDatadir
-			}
-			if activeGroup == config.DatadirGroupECash && ecashDatadir == "" {
-				ecashDatadir = liveDatadir
-			}
-		}
 	}
+	defaultDatadir, ecashDatadir := h.groupDatadirs()
 
 	return &pb.GetBitcoinConfigResponse{
 		Network:                   string(network),
@@ -86,6 +73,52 @@ func (h *BitcoinConfHandler) GetBitcoinConfig(ctx context.Context, req *pb.GetBi
 		EcashExplorerHost:         config.ECashExplorerHost(),
 		EsploraUrl:                config.EsploraURLForNetwork(network),
 		MustSelectDatadir:         h.orch.PlanNetworkChange(orchestrator.NetworkChangeRequest{}).MustSelectDatadir,
+	}, nil
+}
+
+// groupDatadirs returns the datadir slot of each group.
+func (h *BitcoinConfHandler) groupDatadirs() (defaultDatadir, ecashDatadir string) {
+	if h.conf.Config == nil {
+		return "", ""
+	}
+	defaultDatadir = h.conf.Config.GetGroupDatadir(config.DatadirGroupDefault)
+	ecashDatadir = h.conf.Config.GetGroupDatadir(config.DatadirGroupECash)
+	// If the active group has a live datadir but no slot recorded yet
+	// (fresh install or hand-edited conf), surface the live value as
+	// the active slot so the UI doesn't claim "no datadir set".
+	activeGroup := config.DatadirGroupForNetwork(h.conf.Network)
+	if liveDatadir := h.conf.Config.GetSetting("datadir"); liveDatadir != "" {
+		if activeGroup == config.DatadirGroupDefault && defaultDatadir == "" {
+			defaultDatadir = liveDatadir
+		}
+		if activeGroup == config.DatadirGroupECash && ecashDatadir == "" {
+			ecashDatadir = liveDatadir
+		}
+	}
+	return defaultDatadir, ecashDatadir
+}
+
+func (h *BitcoinConfHandler) GetBitcoinDataDir(ctx context.Context, req *pb.GetBitcoinDataDirRequest) (*pb.GetBitcoinDataDirResponse, error) {
+	if h.conf == nil {
+		return nil, connect.Errorf(connect.CodeFailedPrecondition, "bitcoin config manager not initialized")
+	}
+	if err := h.conf.LoadConfig(false); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("reload config: %w", err).Error())
+	}
+	defaultDatadir, ecashDatadir := h.groupDatadirs()
+	group := config.DatadirGroupForNetwork(h.conf.Network)
+	dataDir, pickedDir := defaultDatadir, defaultDatadir
+	if group == config.DatadirGroupECash {
+		dataDir, pickedDir = ecashDatadir, ecashDatadir
+		if filepath.Base(ecashDatadir) == string(group) {
+			pickedDir = filepath.Dir(ecashDatadir)
+		}
+	}
+	return &pb.GetBitcoinDataDirResponse{
+		Network:        string(h.conf.Network),
+		DataDir:        dataDir,
+		HasPrivateConf: h.conf.HasPrivateConf,
+		PickedDir:      pickedDir,
 	}, nil
 }
 

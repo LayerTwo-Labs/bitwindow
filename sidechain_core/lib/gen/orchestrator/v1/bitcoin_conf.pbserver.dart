@@ -33,6 +33,8 @@ abstract class BitcoinConfServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.SetBitcoinConfigNetworkRequest request);
   $async.Future<$0.SetBitcoinConfigDataDirResponse> setBitcoinConfigDataDir(
       $pb.ServerContext ctx, $0.SetBitcoinConfigDataDirRequest request);
+  $async.Future<$0.GetBitcoinDataDirResponse> getBitcoinDataDir(
+      $pb.ServerContext ctx, $0.GetBitcoinDataDirRequest request);
   $async.Future<$0.WriteBitcoinConfigResponse> writeBitcoinConfig(
       $pb.ServerContext ctx, $0.WriteBitcoinConfigRequest request);
 
@@ -52,6 +54,8 @@ abstract class BitcoinConfServiceBase extends $pb.GeneratedService {
         return $0.SetBitcoinConfigNetworkRequest();
       case 'SetBitcoinConfigDataDir':
         return $0.SetBitcoinConfigDataDirRequest();
+      case 'GetBitcoinDataDir':
+        return $0.GetBitcoinDataDirRequest();
       case 'WriteBitcoinConfig':
         return $0.WriteBitcoinConfigRequest();
       default:
@@ -76,6 +80,8 @@ abstract class BitcoinConfServiceBase extends $pb.GeneratedService {
         return setBitcoinConfigNetwork(ctx, request as $0.SetBitcoinConfigNetworkRequest);
       case 'SetBitcoinConfigDataDir':
         return setBitcoinConfigDataDir(ctx, request as $0.SetBitcoinConfigDataDirRequest);
+      case 'GetBitcoinDataDir':
+        return getBitcoinDataDir(ctx, request as $0.GetBitcoinDataDirRequest);
       case 'WriteBitcoinConfig':
         return writeBitcoinConfig(ctx, request as $0.WriteBitcoinConfigRequest);
       default:

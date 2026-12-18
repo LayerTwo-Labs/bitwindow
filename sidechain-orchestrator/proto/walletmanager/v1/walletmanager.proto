@@ -33,6 +33,9 @@ service WalletManagerService {
   rpc ListWallets(ListWalletsRequest) returns (ListWalletsResponse);
   rpc SwitchWallet(SwitchWalletRequest) returns (SwitchWalletResponse);
   rpc UpdateWalletMetadata(UpdateWalletMetadataRequest) returns (UpdateWalletMetadataResponse);
+  // GetWalletPicture returns the picture the user chose for a wallet, as PNG.
+  // Empty when the wallet has none.
+  rpc GetWalletPicture(GetWalletPictureRequest) returns (GetWalletPictureResponse);
   rpc DeleteWallet(DeleteWalletRequest) returns (DeleteWalletResponse);
   rpc DeleteAllWallets(DeleteAllWalletsRequest) returns (DeleteAllWalletsResponse);
   rpc ListWalletBackups(ListWalletBackupsRequest) returns (ListWalletBackupsResponse);
@@ -495,9 +498,21 @@ message UpdateWalletMetadataRequest {
   string wallet_id = 1;
   string name = 2;
   string gradient_json = 3;
+  // A new wallet picture as PNG. The server stores it and sets its path.
+  bytes picture_png = 4;
+  // Drops the wallet picture, so the generated avatar shows again.
+  bool remove_picture = 5;
 }
 
 message UpdateWalletMetadataResponse {}
+
+message GetWalletPictureRequest {
+  string wallet_id = 1;
+}
+
+message GetWalletPictureResponse {
+  bytes png = 1;
+}
 
 message DeleteWalletRequest {
   string wallet_id = 1;

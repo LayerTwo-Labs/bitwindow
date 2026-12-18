@@ -433,4 +433,20 @@ abstract final class OrchestratorService {
     orchestratorv1orchestrator.SetBallotAutoRevealRequest.new,
     orchestratorv1orchestrator.SetBallotAutoRevealResponse.new,
   );
+
+  /// Read whether the apps lock chains_config.json against updates.
+  static const getParanoidMode = connect.Spec(
+    '/$name/GetParanoidMode',
+    connect.StreamType.unary,
+    orchestratorv1orchestrator.GetParanoidModeRequest.new,
+    orchestratorv1orchestrator.GetParanoidModeResponse.new,
+  );
+
+  /// Turn paranoid mode on or off. The apps read it at their next launch.
+  static const setParanoidMode = connect.Spec(
+    '/$name/SetParanoidMode',
+    connect.StreamType.unary,
+    orchestratorv1orchestrator.SetParanoidModeRequest.new,
+    orchestratorv1orchestrator.SetParanoidModeResponse.new,
+  );
 }
