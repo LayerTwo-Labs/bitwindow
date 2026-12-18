@@ -37,6 +37,7 @@ import {
 } from '@/components/wallet-encryption';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { checksPath, writeCheckPath } from '@/lib/checks';
 import { explorerPath } from '@/lib/explorer';
 import { formatCoin } from '@/lib/format';
 import { useMiningKind } from '@/lib/mining-queries';
@@ -359,7 +360,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
     chain === 'l1'
       ? [
           { label: 'Overview', href: '/', active: path === '/' },
-          { label: 'Send/Receive', href: '/send', active: path === '/send' || path === '/receive' },
+          { label: 'Send/Receive', href: '/send', active: ['/send', '/receive', checksPath].includes(path) },
           { label: 'UTXOs', href: '/utxos', active: path === '/utxos' },
           ...(sidechainsOnNetwork(network.id)
             ? [{ label: 'Sidechains', href: '/sidechains', active: path.startsWith('/sidechains') }]
@@ -403,6 +404,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           { label: 'PSBT Signer', onSelect: () => router.push('/psbt-signer') },
           { label: 'Sign / Verify Message', onSelect: () => router.push('/message-signer') },
           { label: 'Transaction Censorship', onSelect: () => router.push('/censorship') },
+          { label: 'Write a Check', onSelect: () => router.push(writeCheckPath) },
           {
             label: 'Sign out',
             onSelect: () => {
