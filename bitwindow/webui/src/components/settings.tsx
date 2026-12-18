@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createContext, type ReactNode, useContext, useState } from 'react';
 import { CaretLeftIcon, CaretRightIcon } from '@/components/icons';
+import { SettingsAdvanced } from '@/components/settings-advanced';
 import { SettingsAppearance } from '@/components/settings-appearance';
 import { SettingsNetwork } from '@/components/settings-network';
 import { SettingsNodeMode } from '@/components/settings-node-mode';
@@ -45,6 +46,8 @@ function SectionBody({ id }: { id: SettingsSectionId }) {
       return <SettingsWallet />;
     case 'appearance':
       return <SettingsAppearance />;
+    case 'advanced':
+      return <SettingsAdvanced />;
     case 'reset':
       return <SettingsReset />;
   }

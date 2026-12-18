@@ -238,6 +238,25 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Checks the wallet password and changes nothing. A wallet with no password
+  /// gives FailedPrecondition.
+  Future<walletmanagerv1walletmanager.CheckWalletPasswordResponse> checkWalletPassword(
+    walletmanagerv1walletmanager.CheckWalletPasswordRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.checkWalletPassword,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   Future<walletmanagerv1walletmanager.ListWalletsResponse> listWallets(
     walletmanagerv1walletmanager.ListWalletsRequest input, {
     connect.Headers? headers,
@@ -281,6 +300,25 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.WalletManagerService.updateWalletMetadata,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// GetWalletPicture returns the picture the user chose for a wallet, as PNG.
+  /// Empty when the wallet has none.
+  Future<walletmanagerv1walletmanager.GetWalletPictureResponse> getWalletPicture(
+    walletmanagerv1walletmanager.GetWalletPictureRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.getWalletPicture,
       input,
       signal: signal,
       headers: headers,

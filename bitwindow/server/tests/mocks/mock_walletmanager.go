@@ -658,6 +658,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) GetTransactionDetails(arg0
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTransactionDetails", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetTransactionDetails), arg0, arg1)
 }
 
+// GetWalletPicture mocks base method.
+func (m *MockWalletManagerServiceClient) GetWalletPicture(arg0 context.Context, arg1 *walletmanagerv1.GetWalletPictureRequest) (*walletmanagerv1.GetWalletPictureResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetWalletPicture", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetWalletPictureResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetWalletPicture indicates an expected call of GetWalletPicture.
+func (mr *MockWalletManagerServiceClientMockRecorder) GetWalletPicture(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWalletPicture", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetWalletPicture), arg0, arg1)
+}
+
 // GetWalletSeed mocks base method.
 func (m *MockWalletManagerServiceClient) GetWalletSeed(arg0 context.Context, arg1 *walletmanagerv1.GetWalletSeedRequest) (*walletmanagerv1.GetWalletSeedResponse, error) {
 	m.ctrl.T.Helper()
@@ -1985,6 +2000,21 @@ func (m *MockWalletManagerServiceHandler) GetTransactionDetails(arg0 context.Con
 func (mr *MockWalletManagerServiceHandlerMockRecorder) GetTransactionDetails(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetTransactionDetails", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetTransactionDetails), arg0, arg1)
+}
+
+// GetWalletPicture mocks base method.
+func (m *MockWalletManagerServiceHandler) GetWalletPicture(arg0 context.Context, arg1 *walletmanagerv1.GetWalletPictureRequest) (*walletmanagerv1.GetWalletPictureResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetWalletPicture", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetWalletPictureResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetWalletPicture indicates an expected call of GetWalletPicture.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) GetWalletPicture(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWalletPicture", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetWalletPicture), arg0, arg1)
 }
 
 // GetWalletSeed mocks base method.

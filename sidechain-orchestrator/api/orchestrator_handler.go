@@ -171,6 +171,21 @@ func (h *Handler) SetSidechainAutoStart(ctx context.Context, req *pb.SetSidechai
 	return &pb.SetSidechainAutoStartResponse{}, nil
 }
 
+func (h *Handler) GetParanoidMode(ctx context.Context, req *pb.GetParanoidModeRequest) (*pb.GetParanoidModeResponse, error) {
+	enabled, err := orchestrator.ParanoidMode(h.orch.BitwindowDir)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
+	return &pb.GetParanoidModeResponse{Enabled: enabled}, nil
+}
+
+func (h *Handler) SetParanoidMode(ctx context.Context, req *pb.SetParanoidModeRequest) (*pb.SetParanoidModeResponse, error) {
+	if err := orchestrator.SetParanoidMode(h.orch.BitwindowDir, req.Enabled); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
+	return &pb.SetParanoidModeResponse{}, nil
+}
+
 func (h *Handler) GetBallotAutoReveal(ctx context.Context, req *pb.GetBallotAutoRevealRequest) (*pb.GetBallotAutoRevealResponse, error) {
 	return &pb.GetBallotAutoRevealResponse{Enabled: h.orch.Settings.BallotAutoReveal()}, nil
 }

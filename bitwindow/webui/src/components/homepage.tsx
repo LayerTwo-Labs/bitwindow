@@ -19,6 +19,7 @@ import {
   SoftForksCard,
 } from '@/components/overview';
 import { SmallButton } from '@/components/settings-ui';
+import { SidechainsCompact } from '@/components/sidechains';
 import { Button, cx, InlineError } from '@/components/ui';
 import type { DrivechainEvent } from '@/gen/drivechain/v1/drivechain_pb';
 import {
@@ -70,6 +71,8 @@ function HomepageWidget({ id, drivechain }: { id: string; drivechain: Drivechain
       return <MempoolCard />;
     case 'deniability':
       return <DeniabilityPage className="h-[300px] flex-none" />;
+    case 'sidechains_compact':
+      return <SidechainsCompact />;
     case 'network_traffic':
       return <NetworkTrafficCard />;
     case 'network_stats':

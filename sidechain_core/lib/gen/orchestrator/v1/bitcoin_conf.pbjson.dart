@@ -244,6 +244,32 @@ final $typed_data.Uint8List setBitcoinConfigNetworkResponseDescriptor =
     $convert.base64Decode('Ch9TZXRCaXRjb2luQ29uZmlnTmV0d29ya1Jlc3BvbnNlEjwKB2FwcGxpZWQYASABKAsyIi5vcm'
         'NoZXN0cmF0b3IudjEuTmV0d29ya0NoYW5nZVBsYW5SB2FwcGxpZWQ=');
 
+@$core.Deprecated('Use getBitcoinDataDirRequestDescriptor instead')
+const GetBitcoinDataDirRequest$json = {
+  '1': 'GetBitcoinDataDirRequest',
+};
+
+/// Descriptor for `GetBitcoinDataDirRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBitcoinDataDirRequestDescriptor =
+    $convert.base64Decode('ChhHZXRCaXRjb2luRGF0YURpclJlcXVlc3Q=');
+
+@$core.Deprecated('Use getBitcoinDataDirResponseDescriptor instead')
+const GetBitcoinDataDirResponse$json = {
+  '1': 'GetBitcoinDataDirResponse',
+  '2': [
+    {'1': 'network', '3': 1, '4': 1, '5': 9, '10': 'network'},
+    {'1': 'data_dir', '3': 2, '4': 1, '5': 9, '10': 'dataDir'},
+    {'1': 'has_private_conf', '3': 3, '4': 1, '5': 8, '10': 'hasPrivateConf'},
+    {'1': 'picked_dir', '3': 4, '4': 1, '5': 9, '10': 'pickedDir'},
+  ],
+};
+
+/// Descriptor for `GetBitcoinDataDirResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBitcoinDataDirResponseDescriptor =
+    $convert.base64Decode('ChlHZXRCaXRjb2luRGF0YURpclJlc3BvbnNlEhgKB25ldHdvcmsYASABKAlSB25ldHdvcmsSGQ'
+        'oIZGF0YV9kaXIYAiABKAlSB2RhdGFEaXISKAoQaGFzX3ByaXZhdGVfY29uZhgDIAEoCFIOaGFz'
+        'UHJpdmF0ZUNvbmYSHQoKcGlja2VkX2RpchgEIAEoCVIJcGlja2VkRGly');
+
 @$core.Deprecated('Use setBitcoinConfigDataDirRequestDescriptor instead')
 const SetBitcoinConfigDataDirRequest$json = {
   '1': 'SetBitcoinConfigDataDirRequest',
@@ -325,6 +351,11 @@ const $core.Map<$core.String, $core.dynamic> BitcoinConfServiceBase$json = {
       '3': '.orchestrator.v1.SetBitcoinConfigDataDirResponse'
     },
     {
+      '1': 'GetBitcoinDataDir',
+      '2': '.orchestrator.v1.GetBitcoinDataDirRequest',
+      '3': '.orchestrator.v1.GetBitcoinDataDirResponse'
+    },
+    {
       '1': 'WriteBitcoinConfig',
       '2': '.orchestrator.v1.WriteBitcoinConfigRequest',
       '3': '.orchestrator.v1.WriteBitcoinConfigResponse'
@@ -349,6 +380,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> BitcoinCon
   '.orchestrator.v1.SetBitcoinConfigNetworkResponse': SetBitcoinConfigNetworkResponse$json,
   '.orchestrator.v1.SetBitcoinConfigDataDirRequest': SetBitcoinConfigDataDirRequest$json,
   '.orchestrator.v1.SetBitcoinConfigDataDirResponse': SetBitcoinConfigDataDirResponse$json,
+  '.orchestrator.v1.GetBitcoinDataDirRequest': GetBitcoinDataDirRequest$json,
+  '.orchestrator.v1.GetBitcoinDataDirResponse': GetBitcoinDataDirResponse$json,
   '.orchestrator.v1.WriteBitcoinConfigRequest': WriteBitcoinConfigRequest$json,
   '.orchestrator.v1.WriteBitcoinConfigResponse': WriteBitcoinConfigResponse$json,
 };
@@ -369,6 +402,8 @@ final $typed_data.Uint8List bitcoinConfServiceDescriptor =
         'F1ZXN0GjAub3JjaGVzdHJhdG9yLnYxLlNldEJpdGNvaW5Db25maWdOZXR3b3JrUmVzcG9uc2US'
         'fAoXU2V0Qml0Y29pbkNvbmZpZ0RhdGFEaXISLy5vcmNoZXN0cmF0b3IudjEuU2V0Qml0Y29pbk'
         'NvbmZpZ0RhdGFEaXJSZXF1ZXN0GjAub3JjaGVzdHJhdG9yLnYxLlNldEJpdGNvaW5Db25maWdE'
-        'YXRhRGlyUmVzcG9uc2USbQoSV3JpdGVCaXRjb2luQ29uZmlnEioub3JjaGVzdHJhdG9yLnYxLl'
-        'dyaXRlQml0Y29pbkNvbmZpZ1JlcXVlc3QaKy5vcmNoZXN0cmF0b3IudjEuV3JpdGVCaXRjb2lu'
-        'Q29uZmlnUmVzcG9uc2U=');
+        'YXRhRGlyUmVzcG9uc2USagoRR2V0Qml0Y29pbkRhdGFEaXISKS5vcmNoZXN0cmF0b3IudjEuR2'
+        'V0Qml0Y29pbkRhdGFEaXJSZXF1ZXN0Gioub3JjaGVzdHJhdG9yLnYxLkdldEJpdGNvaW5EYXRh'
+        'RGlyUmVzcG9uc2USbQoSV3JpdGVCaXRjb2luQ29uZmlnEioub3JjaGVzdHJhdG9yLnYxLldyaX'
+        'RlQml0Y29pbkNvbmZpZ1JlcXVlc3QaKy5vcmNoZXN0cmF0b3IudjEuV3JpdGVCaXRjb2luQ29u'
+        'ZmlnUmVzcG9uc2U=');

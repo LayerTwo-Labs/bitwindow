@@ -1062,6 +1062,134 @@ class SetBitcoinConfigNetworkResponse extends $pb.GeneratedMessage {
   NetworkChangePlan ensureApplied() => $_ensure(0);
 }
 
+class GetBitcoinDataDirRequest extends $pb.GeneratedMessage {
+  factory GetBitcoinDataDirRequest() => GetBitcoinDataDirRequest._();
+
+  GetBitcoinDataDirRequest._();
+
+  factory GetBitcoinDataDirRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBitcoinDataDirRequest()..mergeFromBuffer(data, registry);
+  factory GetBitcoinDataDirRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBitcoinDataDirRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetBitcoinDataDirRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: GetBitcoinDataDirRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBitcoinDataDirRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBitcoinDataDirRequest copyWith(void Function(GetBitcoinDataDirRequest) updates) =>
+      super.copyWith((message) => updates(message as GetBitcoinDataDirRequest)) as GetBitcoinDataDirRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetBitcoinDataDirRequest() / GetBitcoinDataDirRequest.new instead')
+  static GetBitcoinDataDirRequest create() => GetBitcoinDataDirRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetBitcoinDataDirRequest._();
+  @$core.override
+  GetBitcoinDataDirRequest createEmptyInstance() => GetBitcoinDataDirRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetBitcoinDataDirRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetBitcoinDataDirRequest>(GetBitcoinDataDirRequest.$_createMessage);
+  static GetBitcoinDataDirRequest? _defaultInstance;
+}
+
+class GetBitcoinDataDirResponse extends $pb.GeneratedMessage {
+  factory GetBitcoinDataDirResponse({
+    $core.String? network,
+    $core.String? dataDir,
+    $core.bool? hasPrivateConf,
+    $core.String? pickedDir,
+  }) {
+    final result = GetBitcoinDataDirResponse._();
+    if (network != null) result.network = network;
+    if (dataDir != null) result.dataDir = dataDir;
+    if (hasPrivateConf != null) result.hasPrivateConf = hasPrivateConf;
+    if (pickedDir != null) result.pickedDir = pickedDir;
+    return result;
+  }
+
+  GetBitcoinDataDirResponse._();
+
+  factory GetBitcoinDataDirResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBitcoinDataDirResponse()..mergeFromBuffer(data, registry);
+  factory GetBitcoinDataDirResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBitcoinDataDirResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetBitcoinDataDirResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: GetBitcoinDataDirResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'network')
+    ..aOS(2, _omitFieldNames ? '' : 'dataDir')
+    ..aOB(3, _omitFieldNames ? '' : 'hasPrivateConf')
+    ..aOS(4, _omitFieldNames ? '' : 'pickedDir')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBitcoinDataDirResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBitcoinDataDirResponse copyWith(void Function(GetBitcoinDataDirResponse) updates) =>
+      super.copyWith((message) => updates(message as GetBitcoinDataDirResponse)) as GetBitcoinDataDirResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetBitcoinDataDirResponse() / GetBitcoinDataDirResponse.new instead')
+  static GetBitcoinDataDirResponse create() => GetBitcoinDataDirResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetBitcoinDataDirResponse._();
+  @$core.override
+  GetBitcoinDataDirResponse createEmptyInstance() => GetBitcoinDataDirResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetBitcoinDataDirResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetBitcoinDataDirResponse>(GetBitcoinDataDirResponse.$_createMessage);
+  static GetBitcoinDataDirResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get network => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set network($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNetwork() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNetwork() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get dataDir => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set dataDir($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDataDir() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDataDir() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get hasPrivateConf => $_getBF(2);
+  @$pb.TagNumber(3)
+  set hasPrivateConf($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHasPrivateConf() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearHasPrivateConf() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get pickedDir => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set pickedDir($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPickedDir() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPickedDir() => $_clearField(4);
+}
+
 class SetBitcoinConfigDataDirRequest extends $pb.GeneratedMessage {
   factory SetBitcoinConfigDataDirRequest({
     $core.String? dataDir,
@@ -1306,6 +1434,12 @@ class BitcoinConfServiceApi {
           $pb.ClientContext? ctx, SetBitcoinConfigDataDirRequest request) =>
       _client.invoke<SetBitcoinConfigDataDirResponse>(
           ctx, 'BitcoinConfService', 'SetBitcoinConfigDataDir', request, SetBitcoinConfigDataDirResponse());
+
+  /// The Bitcoin Core data directory of the current network. Holds no secret.
+  $async.Future<GetBitcoinDataDirResponse> getBitcoinDataDir(
+          $pb.ClientContext? ctx, GetBitcoinDataDirRequest request) =>
+      _client.invoke<GetBitcoinDataDirResponse>(
+          ctx, 'BitcoinConfService', 'GetBitcoinDataDir', request, GetBitcoinDataDirResponse());
 
   /// Write raw Bitcoin Core configuration content.
   $async.Future<WriteBitcoinConfigResponse> writeBitcoinConfig(

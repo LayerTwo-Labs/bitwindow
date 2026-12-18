@@ -373,10 +373,55 @@ func (h *WalletHandler) UpdateWalletMetadata(ctx context.Context, req *pb.Update
 	if err != nil {
 		return nil, err
 	}
-	if err := h.svc.UpdateWalletMetadata(req.WalletId, req.Name, gradient); err != nil {
+	newPicture := len(req.PicturePng) > 0
+	if !newPicture && !req.RemovePicture {
+		if err := h.svc.UpdateWalletMetadata(req.WalletId, req.Name, gradient); err != nil {
+			return nil, rpcError(err)
+		}
+		return &pb.UpdateWalletMetadataResponse{}, nil
+	}
+
+	saved, err := h.svc.WalletGradient(req.WalletId)
+	if err != nil {
 		return nil, rpcError(err)
 	}
+	if len(gradient) == 0 {
+		gradient = saved
+	}
+	var written string
+	if newPicture {
+		if err := wallet.CheckPicture(req.PicturePng); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error()).WithCause(err)
+		}
+		if written, err = h.svc.SaveWalletPicture(req.WalletId, req.PicturePng); err != nil {
+			return nil, rpcError(err)
+		}
+	}
+	gradient, err = wallet.WithPicturePath(req.WalletId, gradient, written)
+	if err == nil {
+		err = h.svc.UpdateWalletMetadata(req.WalletId, req.Name, gradient)
+	}
+	if err != nil {
+		// Nothing points at the new file, so it does not stay on the disk.
+		if removeErr := h.svc.RemoveWalletPicture(written); removeErr != nil {
+			return nil, rpcError(errors.Join(err, removeErr))
+		}
+		return nil, rpcError(err)
+	}
+	if old := wallet.PicturePath(saved); old != written {
+		if err := h.svc.RemoveWalletPicture(old); err != nil {
+			return nil, connect.Errorf(connect.CodeInternal, "wallet saved, but the old picture stayed: %v", err)
+		}
+	}
 	return &pb.UpdateWalletMetadataResponse{}, nil
+}
+
+func (h *WalletHandler) GetWalletPicture(ctx context.Context, req *pb.GetWalletPictureRequest) (*pb.GetWalletPictureResponse, error) {
+	data, err := h.svc.WalletPicture(req.WalletId)
+	if err != nil {
+		return nil, rpcError(err)
+	}
+	return &pb.GetWalletPictureResponse{Png: data}, nil
 }
 
 func (h *WalletHandler) DeleteWallet(ctx context.Context, req *pb.DeleteWalletRequest) (*pb.DeleteWalletResponse, error) {
@@ -386,8 +431,15 @@ func (h *WalletHandler) DeleteWallet(ctx context.Context, req *pb.DeleteWalletRe
 	if err := h.svc.CheckDeletable(req.WalletId); err != nil {
 		return nil, rpcError(err)
 	}
+	gradient, err := h.svc.WalletGradient(req.WalletId)
+	if err != nil {
+		return nil, rpcError(err)
+	}
 	if err := h.engine.DeleteWallet(ctx, req.WalletId); err != nil {
 		return nil, rpcError(err)
+	}
+	if err := h.svc.RemoveWalletPicture(wallet.PicturePath(gradient)); err != nil {
+		return nil, connect.Errorf(connect.CodeInternal, "wallet deleted, but its picture stayed: %v", err)
 	}
 	return &pb.DeleteWalletResponse{}, nil
 }

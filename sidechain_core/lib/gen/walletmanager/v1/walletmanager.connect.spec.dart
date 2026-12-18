@@ -110,6 +110,15 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.RemoveEncryptionResponse.new,
   );
 
+  /// Checks the wallet password and changes nothing. A wallet with no password
+  /// gives FailedPrecondition.
+  static const checkWalletPassword = connect.Spec(
+    '/$name/CheckWalletPassword',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.CheckWalletPasswordRequest.new,
+    walletmanagerv1walletmanager.CheckWalletPasswordResponse.new,
+  );
+
   static const listWallets = connect.Spec(
     '/$name/ListWallets',
     connect.StreamType.unary,
@@ -129,6 +138,15 @@ abstract final class WalletManagerService {
     connect.StreamType.unary,
     walletmanagerv1walletmanager.UpdateWalletMetadataRequest.new,
     walletmanagerv1walletmanager.UpdateWalletMetadataResponse.new,
+  );
+
+  /// GetWalletPicture returns the picture the user chose for a wallet, as PNG.
+  /// Empty when the wallet has none.
+  static const getWalletPicture = connect.Spec(
+    '/$name/GetWalletPicture',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.GetWalletPictureRequest.new,
+    walletmanagerv1walletmanager.GetWalletPictureResponse.new,
   );
 
   static const deleteWallet = connect.Spec(

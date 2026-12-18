@@ -40,6 +40,7 @@ export const widgetCatalog: WidgetInfo[] = [
   { id: 'peers_table', name: 'Connected Peers', sizes: ['full'], group: 'Network', weight: 1 },
   { id: 'soft_forks', name: 'Soft forks', sizes: ['half', 'full'], group: 'Chain', weight: 1 },
   { id: 'drivechain_activity', name: 'Drivechain Activity', sizes: ['half', 'full'], group: 'Chain', weight: 1 },
+  { id: 'sidechains_compact', name: 'Sidechains', sizes: ['half', 'full'], group: 'Wallet and sidechains', weight: 1 },
   { id: 'deniability', name: 'Deniability', sizes: ['full'], group: 'Wallet and sidechains', weight: 1 },
 ];
 

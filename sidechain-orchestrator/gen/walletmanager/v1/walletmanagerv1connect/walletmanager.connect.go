@@ -76,6 +76,9 @@ const (
 	// WalletManagerServiceUpdateWalletMetadataProcedure is the procedure name of the
 	// WalletManagerService's UpdateWalletMetadata RPC.
 	WalletManagerServiceUpdateWalletMetadataProcedure = "/walletmanager.v1.WalletManagerService/UpdateWalletMetadata"
+	// WalletManagerServiceGetWalletPictureProcedure is the procedure name of the WalletManagerService's
+	// GetWalletPicture RPC.
+	WalletManagerServiceGetWalletPictureProcedure = "/walletmanager.v1.WalletManagerService/GetWalletPicture"
 	// WalletManagerServiceDeleteWalletProcedure is the procedure name of the WalletManagerService's
 	// DeleteWallet RPC.
 	WalletManagerServiceDeleteWalletProcedure = "/walletmanager.v1.WalletManagerService/DeleteWallet"
@@ -406,6 +409,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("UpdateWalletMetadata"),
 			Procedure:  WalletManagerServiceUpdateWalletMetadataProcedure,
+		}
+	})
+	walletManagerServiceGetWalletPictureSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("GetWalletPicture"),
+			Procedure:  WalletManagerServiceGetWalletPictureProcedure,
 		}
 	})
 	walletManagerServiceDeleteWalletSpec = sync.OnceValue(func() connect.Spec {
@@ -927,6 +937,9 @@ type WalletManagerServiceClient interface {
 	ListWallets(context.Context, *v1.ListWalletsRequest) (*v1.ListWalletsResponse, error)
 	SwitchWallet(context.Context, *v1.SwitchWalletRequest) (*v1.SwitchWalletResponse, error)
 	UpdateWalletMetadata(context.Context, *v1.UpdateWalletMetadataRequest) (*v1.UpdateWalletMetadataResponse, error)
+	// GetWalletPicture returns the picture the user chose for a wallet, as PNG.
+	// Empty when the wallet has none.
+	GetWalletPicture(context.Context, *v1.GetWalletPictureRequest) (*v1.GetWalletPictureResponse, error)
 	DeleteWallet(context.Context, *v1.DeleteWalletRequest) (*v1.DeleteWalletResponse, error)
 	DeleteAllWallets(context.Context, *v1.DeleteAllWalletsRequest) (*v1.DeleteAllWalletsResponse, error)
 	ListWalletBackups(context.Context, *v1.ListWalletBackupsRequest) (*v1.ListWalletBackupsResponse, error)
@@ -1165,6 +1178,9 @@ type WalletManagerServiceHandler interface {
 	ListWallets(context.Context, *v1.ListWalletsRequest) (*v1.ListWalletsResponse, error)
 	SwitchWallet(context.Context, *v1.SwitchWalletRequest) (*v1.SwitchWalletResponse, error)
 	UpdateWalletMetadata(context.Context, *v1.UpdateWalletMetadataRequest) (*v1.UpdateWalletMetadataResponse, error)
+	// GetWalletPicture returns the picture the user chose for a wallet, as PNG.
+	// Empty when the wallet has none.
+	GetWalletPicture(context.Context, *v1.GetWalletPictureRequest) (*v1.GetWalletPictureResponse, error)
 	DeleteWallet(context.Context, *v1.DeleteWalletRequest) (*v1.DeleteWalletResponse, error)
 	DeleteAllWallets(context.Context, *v1.DeleteAllWalletsRequest) (*v1.DeleteAllWalletsResponse, error)
 	ListWalletBackups(context.Context, *v1.ListWalletBackupsRequest) (*v1.ListWalletBackupsResponse, error)
@@ -1328,6 +1344,7 @@ func RegisterWalletManagerServiceHandler(server *connect.Server, svc WalletManag
 		connect.Method{Spec: walletManagerServiceListWalletsSpec(), Handler: adapter.listWallets},
 		connect.Method{Spec: walletManagerServiceSwitchWalletSpec(), Handler: adapter.switchWallet},
 		connect.Method{Spec: walletManagerServiceUpdateWalletMetadataSpec(), Handler: adapter.updateWalletMetadata},
+		connect.Method{Spec: walletManagerServiceGetWalletPictureSpec(), Handler: adapter.getWalletPicture},
 		connect.Method{Spec: walletManagerServiceDeleteWalletSpec(), Handler: adapter.deleteWallet},
 		connect.Method{Spec: walletManagerServiceDeleteAllWalletsSpec(), Handler: adapter.deleteAllWallets},
 		connect.Method{Spec: walletManagerServiceListWalletBackupsSpec(), Handler: adapter.listWalletBackups},
@@ -1518,6 +1535,10 @@ func (UnimplementedWalletManagerServiceHandler) SwitchWallet(context.Context, *v
 
 func (UnimplementedWalletManagerServiceHandler) UpdateWalletMetadata(context.Context, *v1.UpdateWalletMetadataRequest) (*v1.UpdateWalletMetadataResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.UpdateWalletMetadata is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) GetWalletPicture(context.Context, *v1.GetWalletPictureRequest) (*v1.GetWalletPictureResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.GetWalletPicture is not implemented")
 }
 
 func (UnimplementedWalletManagerServiceHandler) DeleteWallet(context.Context, *v1.DeleteWalletRequest) (*v1.DeleteWalletResponse, error) {
@@ -1935,6 +1956,14 @@ func (c *walletManagerServiceClient) SwitchWallet(ctx context.Context, req *v1.S
 func (c *walletManagerServiceClient) UpdateWalletMetadata(ctx context.Context, req *v1.UpdateWalletMetadataRequest) (*v1.UpdateWalletMetadataResponse, error) {
 	var res v1.UpdateWalletMetadataResponse
 	if err := c.client.CallUnary(ctx, walletManagerServiceUpdateWalletMetadataSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) GetWalletPicture(ctx context.Context, req *v1.GetWalletPictureRequest) (*v1.GetWalletPictureResponse, error) {
+	var res v1.GetWalletPictureResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceGetWalletPictureSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2700,6 +2729,18 @@ func (h walletManagerServiceHandler) updateWalletMetadata(ctx context.Context, _
 		return err
 	}
 	res, err := h.svc.UpdateWalletMetadata(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) getWalletPicture(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetWalletPictureRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetWalletPicture(ctx, &req)
 	if err != nil {
 		return err
 	}

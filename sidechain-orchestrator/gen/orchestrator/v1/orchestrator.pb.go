@@ -6614,6 +6614,166 @@ func (x *AdoptOwnerResponse) GetCanceledExit() bool {
 	return false
 }
 
+type GetParanoidModeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetParanoidModeRequest) Reset() {
+	*x = GetParanoidModeRequest{}
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[103]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetParanoidModeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetParanoidModeRequest) ProtoMessage() {}
+
+func (x *GetParanoidModeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[103]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetParanoidModeRequest.ProtoReflect.Descriptor instead.
+func (*GetParanoidModeRequest) Descriptor() ([]byte, []int) {
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{103}
+}
+
+type GetParanoidModeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetParanoidModeResponse) Reset() {
+	*x = GetParanoidModeResponse{}
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[104]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetParanoidModeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetParanoidModeResponse) ProtoMessage() {}
+
+func (x *GetParanoidModeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[104]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetParanoidModeResponse.ProtoReflect.Descriptor instead.
+func (*GetParanoidModeResponse) Descriptor() ([]byte, []int) {
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{104}
+}
+
+func (x *GetParanoidModeResponse) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type SetParanoidModeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetParanoidModeRequest) Reset() {
+	*x = SetParanoidModeRequest{}
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[105]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetParanoidModeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetParanoidModeRequest) ProtoMessage() {}
+
+func (x *SetParanoidModeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[105]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetParanoidModeRequest.ProtoReflect.Descriptor instead.
+func (*SetParanoidModeRequest) Descriptor() ([]byte, []int) {
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{105}
+}
+
+func (x *SetParanoidModeRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type SetParanoidModeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetParanoidModeResponse) Reset() {
+	*x = SetParanoidModeResponse{}
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[106]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetParanoidModeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetParanoidModeResponse) ProtoMessage() {}
+
+func (x *SetParanoidModeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_orchestrator_v1_orchestrator_proto_msgTypes[106]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetParanoidModeResponse.ProtoReflect.Descriptor instead.
+func (*SetParanoidModeResponse) Descriptor() ([]byte, []int) {
+	return file_orchestrator_v1_orchestrator_proto_rawDescGZIP(), []int{106}
+}
+
 var File_orchestrator_v1_orchestrator_proto protoreflect.FileDescriptor
 
 const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
@@ -7065,7 +7225,13 @@ const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
 	"\x11AdoptOwnerRequest\x12\x1b\n" +
 	"\towner_pid\x18\x01 \x01(\x05R\bownerPid\"9\n" +
 	"\x12AdoptOwnerResponse\x12#\n" +
-	"\rcanceled_exit\x18\x01 \x01(\bR\fcanceledExit*\xb2\x02\n" +
+	"\rcanceled_exit\x18\x01 \x01(\bR\fcanceledExit\"\x18\n" +
+	"\x16GetParanoidModeRequest\"3\n" +
+	"\x17GetParanoidModeResponse\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\"2\n" +
+	"\x16SetParanoidModeRequest\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\"\x19\n" +
+	"\x17SetParanoidModeResponse*\xb2\x02\n" +
 	"\rSidechainType\x12\x1e\n" +
 	"\x1aSIDECHAIN_TYPE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16SIDECHAIN_TYPE_THUNDER\x10\x01\x12\x18\n" +
@@ -7121,7 +7287,7 @@ const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
 	"\x15RESET_PHASE_MOVE_BACK\x10\x02\x12\x1c\n" +
 	"\x18RESET_PHASE_SYNC_FORWARD\x10\x03\x12\x18\n" +
 	"\x14RESET_PHASE_ENFORCER\x10\x04\x12\x14\n" +
-	"\x10RESET_PHASE_DONE\x10\x052\x8f$\n" +
+	"\x10RESET_PHASE_DONE\x10\x052\xdb%\n" +
 	"\x13OrchestratorService\x12[\n" +
 	"\fListBinaries\x12$.orchestrator.v1.ListBinariesRequest\x1a%.orchestrator.v1.ListBinariesResponse\x12`\n" +
 	"\rWatchBinaries\x12%.orchestrator.v1.WatchBinariesRequest\x1a&.orchestrator.v1.WatchBinariesResponse0\x01\x12i\n" +
@@ -7170,7 +7336,9 @@ const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
 	"\x15GetSidechainAutoStart\x12-.orchestrator.v1.GetSidechainAutoStartRequest\x1a..orchestrator.v1.GetSidechainAutoStartResponse\x12v\n" +
 	"\x15SetSidechainAutoStart\x12-.orchestrator.v1.SetSidechainAutoStartRequest\x1a..orchestrator.v1.SetSidechainAutoStartResponse\x12p\n" +
 	"\x13GetBallotAutoReveal\x12+.orchestrator.v1.GetBallotAutoRevealRequest\x1a,.orchestrator.v1.GetBallotAutoRevealResponse\x12p\n" +
-	"\x13SetBallotAutoReveal\x12+.orchestrator.v1.SetBallotAutoRevealRequest\x1a,.orchestrator.v1.SetBallotAutoRevealResponseB\xe2\x01\n" +
+	"\x13SetBallotAutoReveal\x12+.orchestrator.v1.SetBallotAutoRevealRequest\x1a,.orchestrator.v1.SetBallotAutoRevealResponse\x12d\n" +
+	"\x0fGetParanoidMode\x12'.orchestrator.v1.GetParanoidModeRequest\x1a(.orchestrator.v1.GetParanoidModeResponse\x12d\n" +
+	"\x0fSetParanoidMode\x12'.orchestrator.v1.SetParanoidModeRequest\x1a(.orchestrator.v1.SetParanoidModeResponseB\xe2\x01\n" +
 	"\x13com.orchestrator.v1B\x11OrchestratorProtoP\x01Z[github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/orchestrator/v1;orchestratorv1\xa2\x02\x03OXX\xaa\x02\x0fOrchestrator.V1\xca\x02\x0fOrchestrator\\V1\xe2\x02\x1bOrchestrator\\V1\\GPBMetadata\xea\x02\x10Orchestrator::V1b\x06proto3"
 
 var (
@@ -7186,7 +7354,7 @@ func file_orchestrator_v1_orchestrator_proto_rawDescGZIP() []byte {
 }
 
 var file_orchestrator_v1_orchestrator_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_orchestrator_v1_orchestrator_proto_msgTypes = make([]protoimpl.MessageInfo, 106)
+var file_orchestrator_v1_orchestrator_proto_msgTypes = make([]protoimpl.MessageInfo, 110)
 var file_orchestrator_v1_orchestrator_proto_goTypes = []any{
 	(SidechainType)(0),                         // 0: orchestrator.v1.SidechainType
 	(BinaryType)(0),                            // 1: orchestrator.v1.BinaryType
@@ -7297,20 +7465,24 @@ var file_orchestrator_v1_orchestrator_proto_goTypes = []any{
 	(*ShutdownResponse)(nil),                   // 106: orchestrator.v1.ShutdownResponse
 	(*AdoptOwnerRequest)(nil),                  // 107: orchestrator.v1.AdoptOwnerRequest
 	(*AdoptOwnerResponse)(nil),                 // 108: orchestrator.v1.AdoptOwnerResponse
-	nil,                                        // 109: orchestrator.v1.AppRun.EnvEntry
-	nil,                                        // 110: orchestrator.v1.StartBinaryRequest.EnvEntry
-	nil,                                        // 111: orchestrator.v1.StartWithL1Request.TargetEnvEntry
+	(*GetParanoidModeRequest)(nil),             // 109: orchestrator.v1.GetParanoidModeRequest
+	(*GetParanoidModeResponse)(nil),            // 110: orchestrator.v1.GetParanoidModeResponse
+	(*SetParanoidModeRequest)(nil),             // 111: orchestrator.v1.SetParanoidModeRequest
+	(*SetParanoidModeResponse)(nil),            // 112: orchestrator.v1.SetParanoidModeResponse
+	nil,                                        // 113: orchestrator.v1.AppRun.EnvEntry
+	nil,                                        // 114: orchestrator.v1.StartBinaryRequest.EnvEntry
+	nil,                                        // 115: orchestrator.v1.StartWithL1Request.TargetEnvEntry
 }
 var file_orchestrator_v1_orchestrator_proto_depIdxs = []int32{
 	8,   // 0: orchestrator.v1.WatchAppRunsResponse.runs:type_name -> orchestrator.v1.AppRun
-	109, // 1: orchestrator.v1.AppRun.env:type_name -> orchestrator.v1.AppRun.EnvEntry
+	113, // 1: orchestrator.v1.AppRun.env:type_name -> orchestrator.v1.AppRun.EnvEntry
 	14,  // 2: orchestrator.v1.BinaryStatusMsg.startup_logs:type_name -> orchestrator.v1.StartupLogEntryMsg
 	13,  // 3: orchestrator.v1.ListBinariesResponse.binaries:type_name -> orchestrator.v1.BinaryStatusMsg
 	13,  // 4: orchestrator.v1.WatchBinariesResponse.binaries:type_name -> orchestrator.v1.BinaryStatusMsg
 	20,  // 5: orchestrator.v1.WatchConnectionsResponse.connections:type_name -> orchestrator.v1.BinaryConnection
 	13,  // 6: orchestrator.v1.GetBinaryStatusResponse.status:type_name -> orchestrator.v1.BinaryStatusMsg
-	110, // 7: orchestrator.v1.StartBinaryRequest.env:type_name -> orchestrator.v1.StartBinaryRequest.EnvEntry
-	111, // 8: orchestrator.v1.StartWithL1Request.target_env:type_name -> orchestrator.v1.StartWithL1Request.TargetEnvEntry
+	114, // 7: orchestrator.v1.StartBinaryRequest.env:type_name -> orchestrator.v1.StartBinaryRequest.EnvEntry
+	115, // 8: orchestrator.v1.StartWithL1Request.target_env:type_name -> orchestrator.v1.StartWithL1Request.TargetEnvEntry
 	61,  // 9: orchestrator.v1.ListHostedChainActivityResponse.blocks:type_name -> orchestrator.v1.HostedBlock
 	62,  // 10: orchestrator.v1.ListHostedChainActivityResponse.transactions:type_name -> orchestrator.v1.HostedTransaction
 	69,  // 11: orchestrator.v1.WatchSyncStatusResponse.status:type_name -> orchestrator.v1.GetSyncStatusResponse
@@ -7381,53 +7553,57 @@ var file_orchestrator_v1_orchestrator_proto_depIdxs = []int32{
 	34,  // 76: orchestrator.v1.OrchestratorService.SetSidechainAutoStart:input_type -> orchestrator.v1.SetSidechainAutoStartRequest
 	36,  // 77: orchestrator.v1.OrchestratorService.GetBallotAutoReveal:input_type -> orchestrator.v1.GetBallotAutoRevealRequest
 	38,  // 78: orchestrator.v1.OrchestratorService.SetBallotAutoReveal:input_type -> orchestrator.v1.SetBallotAutoRevealRequest
-	16,  // 79: orchestrator.v1.OrchestratorService.ListBinaries:output_type -> orchestrator.v1.ListBinariesResponse
-	18,  // 80: orchestrator.v1.OrchestratorService.WatchBinaries:output_type -> orchestrator.v1.WatchBinariesResponse
-	21,  // 81: orchestrator.v1.OrchestratorService.WatchConnections:output_type -> orchestrator.v1.WatchConnectionsResponse
-	23,  // 82: orchestrator.v1.OrchestratorService.GetBinaryStatus:output_type -> orchestrator.v1.GetBinaryStatusResponse
-	25,  // 83: orchestrator.v1.OrchestratorService.GetBinaryVersion:output_type -> orchestrator.v1.GetBinaryVersionResponse
-	27,  // 84: orchestrator.v1.OrchestratorService.DownloadBinary:output_type -> orchestrator.v1.DownloadBinaryResponse
-	29,  // 85: orchestrator.v1.OrchestratorService.StartBinary:output_type -> orchestrator.v1.StartBinaryResponse
-	31,  // 86: orchestrator.v1.OrchestratorService.StopBinary:output_type -> orchestrator.v1.StopBinaryResponse
-	41,  // 87: orchestrator.v1.OrchestratorService.StreamLogs:output_type -> orchestrator.v1.StreamLogsResponse
-	43,  // 88: orchestrator.v1.OrchestratorService.StreamLogFile:output_type -> orchestrator.v1.StreamLogFileResponse
-	45,  // 89: orchestrator.v1.OrchestratorService.StartWithL1:output_type -> orchestrator.v1.StartWithL1Response
-	47,  // 90: orchestrator.v1.OrchestratorService.RestartDaemon:output_type -> orchestrator.v1.RestartDaemonResponse
-	49,  // 91: orchestrator.v1.OrchestratorService.RestartL1:output_type -> orchestrator.v1.RestartL1Response
-	51,  // 92: orchestrator.v1.OrchestratorService.ApplyUTXOSnapshot:output_type -> orchestrator.v1.ApplyUTXOSnapshotResponse
-	53,  // 93: orchestrator.v1.OrchestratorService.GetSnapshotStatus:output_type -> orchestrator.v1.GetSnapshotStatusResponse
-	55,  // 94: orchestrator.v1.OrchestratorService.ShutdownAll:output_type -> orchestrator.v1.ShutdownAllResponse
-	106, // 95: orchestrator.v1.OrchestratorService.Shutdown:output_type -> orchestrator.v1.ShutdownResponse
-	108, // 96: orchestrator.v1.OrchestratorService.AdoptOwner:output_type -> orchestrator.v1.AdoptOwnerResponse
-	57,  // 97: orchestrator.v1.OrchestratorService.GetBTCPrice:output_type -> orchestrator.v1.GetBTCPriceResponse
-	59,  // 98: orchestrator.v1.OrchestratorService.GetMainchainBlockchainInfo:output_type -> orchestrator.v1.GetMainchainBlockchainInfoResponse
-	63,  // 99: orchestrator.v1.OrchestratorService.ListHostedChainActivity:output_type -> orchestrator.v1.ListHostedChainActivityResponse
-	65,  // 100: orchestrator.v1.OrchestratorService.GetEnforcerBlockchainInfo:output_type -> orchestrator.v1.GetEnforcerBlockchainInfoResponse
-	69,  // 101: orchestrator.v1.OrchestratorService.GetSyncStatus:output_type -> orchestrator.v1.GetSyncStatusResponse
-	68,  // 102: orchestrator.v1.OrchestratorService.WatchSyncStatus:output_type -> orchestrator.v1.WatchSyncStatusResponse
-	73,  // 103: orchestrator.v1.OrchestratorService.GetDownloadStatus:output_type -> orchestrator.v1.GetDownloadStatusResponse
-	75,  // 104: orchestrator.v1.OrchestratorService.WatchDownloadStatus:output_type -> orchestrator.v1.WatchDownloadStatusResponse
-	78,  // 105: orchestrator.v1.OrchestratorService.GetMainchainBalance:output_type -> orchestrator.v1.GetMainchainBalanceResponse
-	80,  // 106: orchestrator.v1.OrchestratorService.GetSidechainBalance:output_type -> orchestrator.v1.GetSidechainBalanceResponse
-	83,  // 107: orchestrator.v1.OrchestratorService.GatherFilesToDelete:output_type -> orchestrator.v1.GatherFilesToDeleteResponse
-	86,  // 108: orchestrator.v1.OrchestratorService.DeleteFiles:output_type -> orchestrator.v1.DeleteFilesResponse
-	88,  // 109: orchestrator.v1.OrchestratorService.RejectBlock:output_type -> orchestrator.v1.RejectBlockResponse
-	90,  // 110: orchestrator.v1.OrchestratorService.AcceptBlock:output_type -> orchestrator.v1.AcceptBlockResponse
-	92,  // 111: orchestrator.v1.OrchestratorService.ResetToBlock:output_type -> orchestrator.v1.ResetToBlockResponse
-	94,  // 112: orchestrator.v1.OrchestratorService.GetCoreMempoolInfo:output_type -> orchestrator.v1.GetCoreMempoolInfoResponse
-	96,  // 113: orchestrator.v1.OrchestratorService.GetBmmContext:output_type -> orchestrator.v1.GetBmmContextResponse
-	98,  // 114: orchestrator.v1.OrchestratorService.CoreRawCall:output_type -> orchestrator.v1.CoreRawCallResponse
-	100, // 115: orchestrator.v1.OrchestratorService.ReportCoreCall:output_type -> orchestrator.v1.ReportCoreCallResponse
-	102, // 116: orchestrator.v1.OrchestratorService.GetForkStatus:output_type -> orchestrator.v1.GetForkStatusResponse
-	12,  // 117: orchestrator.v1.OrchestratorService.GetDatadirNetwork:output_type -> orchestrator.v1.GetDatadirNetworkResponse
-	7,   // 118: orchestrator.v1.OrchestratorService.WatchAppRuns:output_type -> orchestrator.v1.WatchAppRunsResponse
-	10,  // 119: orchestrator.v1.OrchestratorService.ReportAppRunExit:output_type -> orchestrator.v1.ReportAppRunExitResponse
-	33,  // 120: orchestrator.v1.OrchestratorService.GetSidechainAutoStart:output_type -> orchestrator.v1.GetSidechainAutoStartResponse
-	35,  // 121: orchestrator.v1.OrchestratorService.SetSidechainAutoStart:output_type -> orchestrator.v1.SetSidechainAutoStartResponse
-	37,  // 122: orchestrator.v1.OrchestratorService.GetBallotAutoReveal:output_type -> orchestrator.v1.GetBallotAutoRevealResponse
-	39,  // 123: orchestrator.v1.OrchestratorService.SetBallotAutoReveal:output_type -> orchestrator.v1.SetBallotAutoRevealResponse
-	79,  // [79:124] is the sub-list for method output_type
-	34,  // [34:79] is the sub-list for method input_type
+	109, // 79: orchestrator.v1.OrchestratorService.GetParanoidMode:input_type -> orchestrator.v1.GetParanoidModeRequest
+	111, // 80: orchestrator.v1.OrchestratorService.SetParanoidMode:input_type -> orchestrator.v1.SetParanoidModeRequest
+	16,  // 81: orchestrator.v1.OrchestratorService.ListBinaries:output_type -> orchestrator.v1.ListBinariesResponse
+	18,  // 82: orchestrator.v1.OrchestratorService.WatchBinaries:output_type -> orchestrator.v1.WatchBinariesResponse
+	21,  // 83: orchestrator.v1.OrchestratorService.WatchConnections:output_type -> orchestrator.v1.WatchConnectionsResponse
+	23,  // 84: orchestrator.v1.OrchestratorService.GetBinaryStatus:output_type -> orchestrator.v1.GetBinaryStatusResponse
+	25,  // 85: orchestrator.v1.OrchestratorService.GetBinaryVersion:output_type -> orchestrator.v1.GetBinaryVersionResponse
+	27,  // 86: orchestrator.v1.OrchestratorService.DownloadBinary:output_type -> orchestrator.v1.DownloadBinaryResponse
+	29,  // 87: orchestrator.v1.OrchestratorService.StartBinary:output_type -> orchestrator.v1.StartBinaryResponse
+	31,  // 88: orchestrator.v1.OrchestratorService.StopBinary:output_type -> orchestrator.v1.StopBinaryResponse
+	41,  // 89: orchestrator.v1.OrchestratorService.StreamLogs:output_type -> orchestrator.v1.StreamLogsResponse
+	43,  // 90: orchestrator.v1.OrchestratorService.StreamLogFile:output_type -> orchestrator.v1.StreamLogFileResponse
+	45,  // 91: orchestrator.v1.OrchestratorService.StartWithL1:output_type -> orchestrator.v1.StartWithL1Response
+	47,  // 92: orchestrator.v1.OrchestratorService.RestartDaemon:output_type -> orchestrator.v1.RestartDaemonResponse
+	49,  // 93: orchestrator.v1.OrchestratorService.RestartL1:output_type -> orchestrator.v1.RestartL1Response
+	51,  // 94: orchestrator.v1.OrchestratorService.ApplyUTXOSnapshot:output_type -> orchestrator.v1.ApplyUTXOSnapshotResponse
+	53,  // 95: orchestrator.v1.OrchestratorService.GetSnapshotStatus:output_type -> orchestrator.v1.GetSnapshotStatusResponse
+	55,  // 96: orchestrator.v1.OrchestratorService.ShutdownAll:output_type -> orchestrator.v1.ShutdownAllResponse
+	106, // 97: orchestrator.v1.OrchestratorService.Shutdown:output_type -> orchestrator.v1.ShutdownResponse
+	108, // 98: orchestrator.v1.OrchestratorService.AdoptOwner:output_type -> orchestrator.v1.AdoptOwnerResponse
+	57,  // 99: orchestrator.v1.OrchestratorService.GetBTCPrice:output_type -> orchestrator.v1.GetBTCPriceResponse
+	59,  // 100: orchestrator.v1.OrchestratorService.GetMainchainBlockchainInfo:output_type -> orchestrator.v1.GetMainchainBlockchainInfoResponse
+	63,  // 101: orchestrator.v1.OrchestratorService.ListHostedChainActivity:output_type -> orchestrator.v1.ListHostedChainActivityResponse
+	65,  // 102: orchestrator.v1.OrchestratorService.GetEnforcerBlockchainInfo:output_type -> orchestrator.v1.GetEnforcerBlockchainInfoResponse
+	69,  // 103: orchestrator.v1.OrchestratorService.GetSyncStatus:output_type -> orchestrator.v1.GetSyncStatusResponse
+	68,  // 104: orchestrator.v1.OrchestratorService.WatchSyncStatus:output_type -> orchestrator.v1.WatchSyncStatusResponse
+	73,  // 105: orchestrator.v1.OrchestratorService.GetDownloadStatus:output_type -> orchestrator.v1.GetDownloadStatusResponse
+	75,  // 106: orchestrator.v1.OrchestratorService.WatchDownloadStatus:output_type -> orchestrator.v1.WatchDownloadStatusResponse
+	78,  // 107: orchestrator.v1.OrchestratorService.GetMainchainBalance:output_type -> orchestrator.v1.GetMainchainBalanceResponse
+	80,  // 108: orchestrator.v1.OrchestratorService.GetSidechainBalance:output_type -> orchestrator.v1.GetSidechainBalanceResponse
+	83,  // 109: orchestrator.v1.OrchestratorService.GatherFilesToDelete:output_type -> orchestrator.v1.GatherFilesToDeleteResponse
+	86,  // 110: orchestrator.v1.OrchestratorService.DeleteFiles:output_type -> orchestrator.v1.DeleteFilesResponse
+	88,  // 111: orchestrator.v1.OrchestratorService.RejectBlock:output_type -> orchestrator.v1.RejectBlockResponse
+	90,  // 112: orchestrator.v1.OrchestratorService.AcceptBlock:output_type -> orchestrator.v1.AcceptBlockResponse
+	92,  // 113: orchestrator.v1.OrchestratorService.ResetToBlock:output_type -> orchestrator.v1.ResetToBlockResponse
+	94,  // 114: orchestrator.v1.OrchestratorService.GetCoreMempoolInfo:output_type -> orchestrator.v1.GetCoreMempoolInfoResponse
+	96,  // 115: orchestrator.v1.OrchestratorService.GetBmmContext:output_type -> orchestrator.v1.GetBmmContextResponse
+	98,  // 116: orchestrator.v1.OrchestratorService.CoreRawCall:output_type -> orchestrator.v1.CoreRawCallResponse
+	100, // 117: orchestrator.v1.OrchestratorService.ReportCoreCall:output_type -> orchestrator.v1.ReportCoreCallResponse
+	102, // 118: orchestrator.v1.OrchestratorService.GetForkStatus:output_type -> orchestrator.v1.GetForkStatusResponse
+	12,  // 119: orchestrator.v1.OrchestratorService.GetDatadirNetwork:output_type -> orchestrator.v1.GetDatadirNetworkResponse
+	7,   // 120: orchestrator.v1.OrchestratorService.WatchAppRuns:output_type -> orchestrator.v1.WatchAppRunsResponse
+	10,  // 121: orchestrator.v1.OrchestratorService.ReportAppRunExit:output_type -> orchestrator.v1.ReportAppRunExitResponse
+	33,  // 122: orchestrator.v1.OrchestratorService.GetSidechainAutoStart:output_type -> orchestrator.v1.GetSidechainAutoStartResponse
+	35,  // 123: orchestrator.v1.OrchestratorService.SetSidechainAutoStart:output_type -> orchestrator.v1.SetSidechainAutoStartResponse
+	37,  // 124: orchestrator.v1.OrchestratorService.GetBallotAutoReveal:output_type -> orchestrator.v1.GetBallotAutoRevealResponse
+	39,  // 125: orchestrator.v1.OrchestratorService.SetBallotAutoReveal:output_type -> orchestrator.v1.SetBallotAutoRevealResponse
+	110, // 126: orchestrator.v1.OrchestratorService.GetParanoidMode:output_type -> orchestrator.v1.GetParanoidModeResponse
+	112, // 127: orchestrator.v1.OrchestratorService.SetParanoidMode:output_type -> orchestrator.v1.SetParanoidModeResponse
+	81,  // [81:128] is the sub-list for method output_type
+	34,  // [34:81] is the sub-list for method input_type
 	34,  // [34:34] is the sub-list for extension type_name
 	34,  // [34:34] is the sub-list for extension extendee
 	0,   // [0:34] is the sub-list for field type_name
@@ -7445,7 +7621,7 @@ func file_orchestrator_v1_orchestrator_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_orchestrator_v1_orchestrator_proto_rawDesc), len(file_orchestrator_v1_orchestrator_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   106,
+			NumMessages:   110,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

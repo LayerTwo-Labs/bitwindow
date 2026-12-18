@@ -206,6 +206,12 @@ service OrchestratorService {
 
   // Turn the reveal of sealed truthcoin ballots on or off.
   rpc SetBallotAutoReveal(SetBallotAutoRevealRequest) returns (SetBallotAutoRevealResponse);
+
+  // Read whether the apps lock chains_config.json against updates.
+  rpc GetParanoidMode(GetParanoidModeRequest) returns (GetParanoidModeResponse);
+
+  // Turn paranoid mode on or off. The apps read it at their next launch.
+  rpc SetParanoidMode(SetParanoidModeRequest) returns (SetParanoidModeResponse);
 }
 
 message WatchAppRunsRequest {}
@@ -1155,3 +1161,17 @@ message AdoptOwnerResponse {
   // True when the daemon was on its way out and this call stopped the exit.
   bool canceled_exit = 1;
 }
+
+// ParanoidMode
+
+message GetParanoidModeRequest {}
+
+message GetParanoidModeResponse {
+  bool enabled = 1;
+}
+
+message SetParanoidModeRequest {
+  bool enabled = 1;
+}
+
+message SetParanoidModeResponse {}

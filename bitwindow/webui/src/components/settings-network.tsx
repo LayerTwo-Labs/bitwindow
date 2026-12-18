@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { useSettingsPage } from '@/components/settings';
 import { DataDirFields } from '@/components/settings-node-mode';
+import { Dialog } from '@/components/dialog';
 import {
   PasswordConfirmDialog,
   Select,
@@ -15,7 +16,7 @@ import {
   StepPage,
   Toggle,
 } from '@/components/settings-ui';
-import { Button, InlineError, TextInput } from '@/components/ui';
+import { Button, DotsMenu, FieldLabel, InlineError, TextInput } from '@/components/ui';
 import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { BitcoinConfService, type NetworkOption } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
@@ -26,7 +27,12 @@ import { confPath } from '@/lib/conf';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import {
   activeWalletIsElectrum,
+  dataDirDescription,
+  dataDirRestartReason,
   privateConfText,
+  restartSubtitle,
+  restartTitle,
+  showsDataDir,
   type StepState,
   snapshotSource,
   snapshotStatusText,
@@ -43,6 +49,7 @@ const settingsKeys = {
   snapshot: ['settings', 'snapshot'],
   electrum: ['settings', 'electrum'],
   tor: ['settings', 'tor'],
+  dataDir: ['settings', 'dataDir'],
 };
 
 type Timing = { start: number; end: number | null };
@@ -156,6 +163,211 @@ export function NetworkSwapPage({ from, to }: { from: string; to: NetworkOption 
         </form>
       )}
     </StepPage>
+  );
+}
+
+/** Restarts Bitcoin Core and the enforcer, so a new data directory takes effect. */
+export function L1RestartPage({ reason }: { reason: string }) {
+  const page = useSettingsPage();
+  const orchestrator = useClient(OrchestratorService);
+  const [password, setPassword] = useState('');
+  const [state, setState] = useState<StepState>('ready');
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const timing = useTiming();
+
+  const start = async () => {
+    const opts = withWalletPassword(password);
+    setPassword('');
+    setNotice(null);
+    setState('running');
+    timing.start();
+    try {
+      await orchestrator.restartL1({}, opts);
+    } catch (err) {
+      timing.end();
+      if (isWrongPassword(err)) {
+        setState('ready');
+        setNotice('Incorrect password');
+        return;
+      }
+      setError(errorText(err));
+      setState('failed');
+      return;
+    }
+    timing.end();
+    setState('done');
+  };
+
+  return (
+    <StepPage
+      state={state}
+      title={restartTitle(state)}
+      subtitle={restartSubtitle(state, reason, error)}
+      step={
+        state === 'ready'
+          ? undefined
+          : { name: 'Restarting Bitcoin Core and Enforcer', active: state === 'running', done: state === 'done', ms: timing.ms }
+      }
+      onBack={page.close}
+      backDisabled={state === 'running'}
+      buttons={
+        state === 'ready' ? (
+          <>
+            <Button variant="secondary" onClick={page.close}>
+              Cancel
+            </Button>
+            <Button type="submit" form="l1-restart">
+              Restart Now
+            </Button>
+          </>
+        ) : state === 'done' ? (
+          <Button onClick={page.close}>Continue</Button>
+        ) : state === 'failed' ? (
+          <Button variant="secondary" onClick={page.close}>
+            Close
+          </Button>
+        ) : null
+      }
+    >
+      {state === 'ready' && (
+        <form
+          id="l1-restart"
+          className="w-full max-w-[400px]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void start();
+          }}
+        >
+          <WalletPasswordField id="restart-password" value={password} onChange={setPassword} autoFocus />
+          <InlineError>{notice}</InlineError>
+        </form>
+      )}
+    </StepPage>
+  );
+}
+
+/** Asks for a new data directory path and the wallet password, then saves the path. */
+function DataDirDialog({
+  network,
+  current,
+  onClose,
+  onSaved,
+}: {
+  network: string;
+  current: string;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const conf = useClient(BitcoinConfService);
+  const queryClient = useQueryClient();
+  const [path, setPath] = useState(current);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async () => {
+    if (busy || path.trim() === '') {
+      return;
+    }
+    if (path.trim() === current) {
+      onClose();
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await conf.setBitcoinConfigDataDir({ dataDir: path.trim(), network }, withWalletPassword(password));
+    } catch (err) {
+      setBusy(false);
+      setPassword('');
+      setError(isWrongPassword(err) ? 'Incorrect password' : `Error selecting directory: ${errorText(err)}`);
+      return;
+    }
+    await queryClient.invalidateQueries({ queryKey: settingsKeys.dataDir });
+    onSaved();
+  };
+  return (
+    <Dialog title="Change data directory" onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[480px]">
+      <p className="text-[13px] text-ink-2">The folder on the node where Bitcoin Core writes chain data. It must exist and be writable.</p>
+      <div>
+        <FieldLabel htmlFor="data-dir-path">Data directory</FieldLabel>
+        <TextInput
+          id="data-dir-path"
+          placeholder="/path/to/bitcoin-data"
+          value={path}
+          readOnly={busy}
+          onChange={(e) => setPath(e.target.value)}
+        />
+      </div>
+      <WalletPasswordField id="data-dir-password" value={password} onChange={setPassword} readOnly={busy} />
+      <InlineError>{error}</InlineError>
+      <Button type="submit" busy={busy} disabled={path.trim() === ''} className="h-[52px] w-full rounded-full text-[16px]">
+        Save
+      </Button>
+    </Dialog>
+  );
+}
+
+function DataDirRow() {
+  const conf = useClient(BitcoinConfService);
+  const page = useSettingsPage();
+  const queryClient = useQueryClient();
+  const dir = useQuery({ queryKey: settingsKeys.dataDir, queryFn: () => conf.getBitcoinDataDir({}) });
+  const [dialog, setDialog] = useState<'change' | 'clear' | null>(null);
+  if (!dir.data) {
+    return dir.error ? (
+      <SettingsRow label="Data directory">
+        <InlineError>{errorText(dir.error)}</InlineError>
+      </SettingsRow>
+    ) : null;
+  }
+  const { network, dataDir, hasPrivateConf, pickedDir } = dir.data;
+  if (!showsDataDir(network, dataDir)) {
+    return null;
+  }
+  return (
+    <SettingsRow label="Data directory" description={dataDirDescription(hasPrivateConf)}>
+      <div className="flex items-center gap-2">
+        <TextInput
+          aria-label="Data directory path"
+          readOnly
+          className="min-w-0 flex-1 font-mono text-ink-2"
+          value={dataDir || 'Default directory'}
+          title={dataDir || 'Default directory'}
+        />
+        {!hasPrivateConf && (
+          <>
+            <Button variant="secondary" className="h-10" onClick={() => setDialog('change')}>
+              Change
+            </Button>
+            {dataDir !== '' && <DotsMenu label="Data directory actions" items={[{ label: 'Clear', onSelect: () => setDialog('clear') }]} />}
+          </>
+        )}
+      </div>
+      {dialog === 'change' && (
+        <DataDirDialog
+          network={network}
+          current={pickedDir}
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            page.open(<L1RestartPage reason={dataDirRestartReason} />);
+          }}
+        />
+      )}
+      {dialog === 'clear' && (
+        <PasswordConfirmDialog
+          title="Clear data directory"
+          text="Bitcoin Core goes back to its default data directory."
+          action="Clear"
+          onConfirm={async (opts) => {
+            await conf.setBitcoinConfigDataDir({ dataDir: '', network }, opts);
+            await queryClient.invalidateQueries({ queryKey: settingsKeys.dataDir });
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </SettingsRow>
   );
 }
 
@@ -516,6 +728,7 @@ export function SettingsNetwork() {
     <div className="flex flex-col gap-4">
       <SettingsGroup title="Bitcoin network">
         <NetworkRow />
+        <DataDirRow />
         <ConfRow label="bitcoin.conf" description="Edit the Bitcoin Core configuration file" file="bitcoin" />
         <ConfRow label="Enforcer conf" description="Edit the settings the enforcer starts with" file="enforcer" />
       </SettingsGroup>

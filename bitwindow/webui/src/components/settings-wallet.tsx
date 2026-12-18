@@ -2,14 +2,14 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { useMoney } from '@/components/news-parts';
 import { generateWalletPath } from '@/components/no-wallet';
 import { useSettingsPage } from '@/components/settings';
 import { SettingsGroup, SettingsRow, SmallButton, StepPage } from '@/components/settings-ui';
-import { Button, FieldLabel, InlineError, TextInput } from '@/components/ui';
+import { Button, cx, FieldLabel, InlineError, TextInput } from '@/components/ui';
 import {
   ChangePasswordDialog,
   EncryptWalletDialog,
@@ -17,23 +17,34 @@ import {
   RemoveEncryptionDialog,
 } from '@/components/wallet-encryption';
 import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
+import { PlacePictureDialog, useWalletPicture } from '@/components/wallet-picture';
 import { RestorePage } from '@/components/wallet-restore';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService, type WalletMetadata, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { keys, useWalletStatus, useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import { deleteBlockedReason, deleteWalletSubtitle, walletAvatarBackground } from '@/lib/settings';
+import { picturePathOf } from '@/lib/wallet-picture';
 import { isWrongPassword } from '@/lib/wallet-setup';
 
-export function WalletAvatar({ wallet, size }: { wallet: WalletMetadata; size: number }) {
-  const background = walletAvatarBackground(wallet.gradientJson, size);
+function AvatarCircle({ gradientJson, picture, size }: { gradientJson: string; picture: string | null; size: number }) {
+  const background = picture ? null : walletAvatarBackground(gradientJson, size);
   return (
     <span
       aria-hidden="true"
-      className="inline-block shrink-0 rounded-full bg-sunken"
-      style={{ width: size, height: size, ...(background ? { backgroundImage: background } : {}) }}
+      className={cx('inline-block shrink-0 rounded-full bg-sunken', picture && 'bg-cover bg-center')}
+      style={{
+        width: size,
+        height: size,
+        ...(picture ? { backgroundImage: `url("${picture}")` } : background ? { backgroundImage: background } : {}),
+      }}
     />
   );
+}
+
+/** The picture the user chose for the wallet, or its generated avatar. */
+export function WalletAvatar({ wallet, size }: { wallet: WalletMetadata; size: number }) {
+  return <AvatarCircle gradientJson={wallet.gradientJson} picture={useWalletPicture(wallet)} size={size} />;
 }
 
 /** Asks for the wallet password, then deletes the wallet. Delete stays off until the balance shows. */
@@ -88,16 +99,25 @@ function DeleteWalletDialog({ wallet, onClose, onDeleted }: { wallet: WalletMeta
   );
 }
 
-/** Edits the name of a wallet, and offers to delete it. */
+type NewPicture = { png: Uint8Array; url: string };
+
+/** Edits the name and the picture of a wallet, and offers to delete it. */
 function EditWalletDialog({ wallet, wallets, onClose }: { wallet: WalletMetadata; wallets: WalletMetadata[]; onClose: () => void }) {
   const manager = useClient(WalletManagerService);
   const queryClient = useQueryClient();
+  const saved = useWalletPicture(wallet);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(wallet.name);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [placing, setPlacing] = useState<File | null>(null);
+  const [picture, setPicture] = useState<NewPicture | null>(null);
+  const [removePicture, setRemovePicture] = useState(false);
   const blocked = deleteBlockedReason(wallets, wallet);
+  const hasPicture = picturePathOf(wallet.gradientJson) !== '';
+  const showsPicture = picture !== null || (hasPicture && !removePicture);
   const submit = async () => {
     const next = name.trim();
     if (next === '' || busy) {
@@ -107,7 +127,13 @@ function EditWalletDialog({ wallet, wallets, onClose }: { wallet: WalletMetadata
     setError(null);
     try {
       await manager.updateWalletMetadata(
-        { walletId: wallet.id, name: next, gradientJson: wallet.gradientJson },
+        {
+          walletId: wallet.id,
+          name: next,
+          gradientJson: wallet.gradientJson,
+          picturePng: picture?.png,
+          removePicture: picture === null && removePicture,
+        },
         withWalletPassword(password),
       );
     } catch (err) {
@@ -122,10 +148,61 @@ function EditWalletDialog({ wallet, wallets, onClose }: { wallet: WalletMetadata
   if (deleting) {
     return <DeleteWalletDialog wallet={wallet} onClose={() => setDeleting(false)} onDeleted={onClose} />;
   }
+  if (placing) {
+    return (
+      <PlacePictureDialog
+        file={placing}
+        onClose={() => setPlacing(null)}
+        onUse={(png, url) => {
+          setPicture({ png, url });
+          setRemovePicture(false);
+          setPlacing(null);
+        }}
+      />
+    );
+  }
   return (
     <Dialog title="Edit wallet" onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[440px]">
-      <div className="flex items-center gap-4">
-        <WalletAvatar wallet={wallet} size={56} />
+      <div className="flex items-start gap-4">
+        <AvatarCircle
+          gradientJson={wallet.gradientJson}
+          picture={picture?.url ?? (removePicture ? null : saved)}
+          size={48}
+        />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex flex-wrap gap-2">
+            <SmallButton variant="secondary" disabled={busy} onClick={() => fileInput.current?.click()}>
+              Change picture
+            </SmallButton>
+            {showsPicture && (
+              <SmallButton
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  setPicture(null);
+                  setRemovePicture(true);
+                }}
+              >
+                Remove
+              </SmallButton>
+            )}
+          </div>
+          <p className="text-[12px] text-ink-2">Set your own picture avatar to remember this wallet by.</p>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            aria-label="Wallet picture file"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) {
+                setPlacing(file);
+              }
+            }}
+          />
+        </div>
       </div>
       <div>
         <FieldLabel htmlFor="wallet-name">Wallet name</FieldLabel>

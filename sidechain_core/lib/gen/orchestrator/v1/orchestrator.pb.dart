@@ -7714,6 +7714,190 @@ class AdoptOwnerResponse extends $pb.GeneratedMessage {
   void clearCanceledExit() => $_clearField(1);
 }
 
+class GetParanoidModeRequest extends $pb.GeneratedMessage {
+  factory GetParanoidModeRequest() => GetParanoidModeRequest._();
+
+  GetParanoidModeRequest._();
+
+  factory GetParanoidModeRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetParanoidModeRequest()..mergeFromBuffer(data, registry);
+  factory GetParanoidModeRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetParanoidModeRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetParanoidModeRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: GetParanoidModeRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetParanoidModeRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetParanoidModeRequest copyWith(void Function(GetParanoidModeRequest) updates) =>
+      super.copyWith((message) => updates(message as GetParanoidModeRequest)) as GetParanoidModeRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetParanoidModeRequest() / GetParanoidModeRequest.new instead')
+  static GetParanoidModeRequest create() => GetParanoidModeRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetParanoidModeRequest._();
+  @$core.override
+  GetParanoidModeRequest createEmptyInstance() => GetParanoidModeRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetParanoidModeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetParanoidModeRequest>(GetParanoidModeRequest.$_createMessage);
+  static GetParanoidModeRequest? _defaultInstance;
+}
+
+class GetParanoidModeResponse extends $pb.GeneratedMessage {
+  factory GetParanoidModeResponse({
+    $core.bool? enabled,
+  }) {
+    final result = GetParanoidModeResponse._();
+    if (enabled != null) result.enabled = enabled;
+    return result;
+  }
+
+  GetParanoidModeResponse._();
+
+  factory GetParanoidModeResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetParanoidModeResponse()..mergeFromBuffer(data, registry);
+  factory GetParanoidModeResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetParanoidModeResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetParanoidModeResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: GetParanoidModeResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetParanoidModeResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetParanoidModeResponse copyWith(void Function(GetParanoidModeResponse) updates) =>
+      super.copyWith((message) => updates(message as GetParanoidModeResponse)) as GetParanoidModeResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetParanoidModeResponse() / GetParanoidModeResponse.new instead')
+  static GetParanoidModeResponse create() => GetParanoidModeResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetParanoidModeResponse._();
+  @$core.override
+  GetParanoidModeResponse createEmptyInstance() => GetParanoidModeResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetParanoidModeResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetParanoidModeResponse>(GetParanoidModeResponse.$_createMessage);
+  static GetParanoidModeResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+}
+
+class SetParanoidModeRequest extends $pb.GeneratedMessage {
+  factory SetParanoidModeRequest({
+    $core.bool? enabled,
+  }) {
+    final result = SetParanoidModeRequest._();
+    if (enabled != null) result.enabled = enabled;
+    return result;
+  }
+
+  SetParanoidModeRequest._();
+
+  factory SetParanoidModeRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetParanoidModeRequest()..mergeFromBuffer(data, registry);
+  factory SetParanoidModeRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetParanoidModeRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetParanoidModeRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: SetParanoidModeRequest.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetParanoidModeRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetParanoidModeRequest copyWith(void Function(SetParanoidModeRequest) updates) =>
+      super.copyWith((message) => updates(message as SetParanoidModeRequest)) as SetParanoidModeRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetParanoidModeRequest() / SetParanoidModeRequest.new instead')
+  static SetParanoidModeRequest create() => SetParanoidModeRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetParanoidModeRequest._();
+  @$core.override
+  SetParanoidModeRequest createEmptyInstance() => SetParanoidModeRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetParanoidModeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetParanoidModeRequest>(SetParanoidModeRequest.$_createMessage);
+  static SetParanoidModeRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+}
+
+class SetParanoidModeResponse extends $pb.GeneratedMessage {
+  factory SetParanoidModeResponse() => SetParanoidModeResponse._();
+
+  SetParanoidModeResponse._();
+
+  factory SetParanoidModeResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetParanoidModeResponse()..mergeFromBuffer(data, registry);
+  factory SetParanoidModeResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetParanoidModeResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetParanoidModeResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: SetParanoidModeResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetParanoidModeResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetParanoidModeResponse copyWith(void Function(SetParanoidModeResponse) updates) =>
+      super.copyWith((message) => updates(message as SetParanoidModeResponse)) as SetParanoidModeResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetParanoidModeResponse() / SetParanoidModeResponse.new instead')
+  static SetParanoidModeResponse create() => SetParanoidModeResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetParanoidModeResponse._();
+  @$core.override
+  SetParanoidModeResponse createEmptyInstance() => SetParanoidModeResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetParanoidModeResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetParanoidModeResponse>(SetParanoidModeResponse.$_createMessage);
+  static SetParanoidModeResponse? _defaultInstance;
+}
+
 class OrchestratorServiceApi {
   final $pb.RpcClient _client;
 
@@ -7998,6 +8182,16 @@ class OrchestratorServiceApi {
           $pb.ClientContext? ctx, SetBallotAutoRevealRequest request) =>
       _client.invoke<SetBallotAutoRevealResponse>(
           ctx, 'OrchestratorService', 'SetBallotAutoReveal', request, SetBallotAutoRevealResponse());
+
+  /// Read whether the apps lock chains_config.json against updates.
+  $async.Future<GetParanoidModeResponse> getParanoidMode($pb.ClientContext? ctx, GetParanoidModeRequest request) =>
+      _client.invoke<GetParanoidModeResponse>(
+          ctx, 'OrchestratorService', 'GetParanoidMode', request, GetParanoidModeResponse());
+
+  /// Turn paranoid mode on or off. The apps read it at their next launch.
+  $async.Future<SetParanoidModeResponse> setParanoidMode($pb.ClientContext? ctx, SetParanoidModeRequest request) =>
+      _client.invoke<SetParanoidModeResponse>(
+          ctx, 'OrchestratorService', 'SetParanoidMode', request, SetParanoidModeResponse());
 }
 
 const $core.bool _omitFieldNames = $core.bool.fromEnvironment('protobuf.omit_field_names');

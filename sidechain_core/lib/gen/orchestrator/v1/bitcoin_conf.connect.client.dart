@@ -140,6 +140,24 @@ extension type BitcoinConfServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// The Bitcoin Core data directory of the current network. Holds no secret.
+  Future<orchestratorv1bitcoin_conf.GetBitcoinDataDirResponse> getBitcoinDataDir(
+    orchestratorv1bitcoin_conf.GetBitcoinDataDirRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.BitcoinConfService.getBitcoinDataDir,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Write raw Bitcoin Core configuration content.
   Future<orchestratorv1bitcoin_conf.WriteBitcoinConfigResponse> writeBitcoinConfig(
     orchestratorv1bitcoin_conf.WriteBitcoinConfigRequest input, {

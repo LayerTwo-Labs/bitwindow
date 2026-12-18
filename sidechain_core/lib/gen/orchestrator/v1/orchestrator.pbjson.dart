@@ -1754,6 +1754,48 @@ final $typed_data.Uint8List adoptOwnerResponseDescriptor =
     $convert.base64Decode('ChJBZG9wdE93bmVyUmVzcG9uc2USIwoNY2FuY2VsZWRfZXhpdBgBIAEoCFIMY2FuY2VsZWRFeG'
         'l0');
 
+@$core.Deprecated('Use getParanoidModeRequestDescriptor instead')
+const GetParanoidModeRequest$json = {
+  '1': 'GetParanoidModeRequest',
+};
+
+/// Descriptor for `GetParanoidModeRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getParanoidModeRequestDescriptor =
+    $convert.base64Decode('ChZHZXRQYXJhbm9pZE1vZGVSZXF1ZXN0');
+
+@$core.Deprecated('Use getParanoidModeResponseDescriptor instead')
+const GetParanoidModeResponse$json = {
+  '1': 'GetParanoidModeResponse',
+  '2': [
+    {'1': 'enabled', '3': 1, '4': 1, '5': 8, '10': 'enabled'},
+  ],
+};
+
+/// Descriptor for `GetParanoidModeResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getParanoidModeResponseDescriptor =
+    $convert.base64Decode('ChdHZXRQYXJhbm9pZE1vZGVSZXNwb25zZRIYCgdlbmFibGVkGAEgASgIUgdlbmFibGVk');
+
+@$core.Deprecated('Use setParanoidModeRequestDescriptor instead')
+const SetParanoidModeRequest$json = {
+  '1': 'SetParanoidModeRequest',
+  '2': [
+    {'1': 'enabled', '3': 1, '4': 1, '5': 8, '10': 'enabled'},
+  ],
+};
+
+/// Descriptor for `SetParanoidModeRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setParanoidModeRequestDescriptor =
+    $convert.base64Decode('ChZTZXRQYXJhbm9pZE1vZGVSZXF1ZXN0EhgKB2VuYWJsZWQYASABKAhSB2VuYWJsZWQ=');
+
+@$core.Deprecated('Use setParanoidModeResponseDescriptor instead')
+const SetParanoidModeResponse$json = {
+  '1': 'SetParanoidModeResponse',
+};
+
+/// Descriptor for `SetParanoidModeResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setParanoidModeResponseDescriptor =
+    $convert.base64Decode('ChdTZXRQYXJhbm9pZE1vZGVSZXNwb25zZQ==');
+
 const $core.Map<$core.String, $core.dynamic> OrchestratorServiceBase$json = {
   '1': 'OrchestratorService',
   '2': [
@@ -1933,6 +1975,16 @@ const $core.Map<$core.String, $core.dynamic> OrchestratorServiceBase$json = {
       '2': '.orchestrator.v1.SetBallotAutoRevealRequest',
       '3': '.orchestrator.v1.SetBallotAutoRevealResponse'
     },
+    {
+      '1': 'GetParanoidMode',
+      '2': '.orchestrator.v1.GetParanoidModeRequest',
+      '3': '.orchestrator.v1.GetParanoidModeResponse'
+    },
+    {
+      '1': 'SetParanoidMode',
+      '2': '.orchestrator.v1.SetParanoidModeRequest',
+      '3': '.orchestrator.v1.SetParanoidModeResponse'
+    },
   ],
 };
 
@@ -2044,6 +2096,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> Orchestrat
   '.orchestrator.v1.GetBallotAutoRevealResponse': GetBallotAutoRevealResponse$json,
   '.orchestrator.v1.SetBallotAutoRevealRequest': SetBallotAutoRevealRequest$json,
   '.orchestrator.v1.SetBallotAutoRevealResponse': SetBallotAutoRevealResponse$json,
+  '.orchestrator.v1.GetParanoidModeRequest': GetParanoidModeRequest$json,
+  '.orchestrator.v1.GetParanoidModeResponse': GetParanoidModeResponse$json,
+  '.orchestrator.v1.SetParanoidModeRequest': SetParanoidModeRequest$json,
+  '.orchestrator.v1.SetParanoidModeResponse': SetParanoidModeResponse$json,
 };
 
 /// Descriptor for `OrchestratorService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -2131,4 +2187,7 @@ final $typed_data.Uint8List orchestratorServiceDescriptor =
         'QmFsbG90QXV0b1JldmVhbFJlcXVlc3QaLC5vcmNoZXN0cmF0b3IudjEuR2V0QmFsbG90QXV0b1'
         'JldmVhbFJlc3BvbnNlEnAKE1NldEJhbGxvdEF1dG9SZXZlYWwSKy5vcmNoZXN0cmF0b3IudjEu'
         'U2V0QmFsbG90QXV0b1JldmVhbFJlcXVlc3QaLC5vcmNoZXN0cmF0b3IudjEuU2V0QmFsbG90QX'
-        'V0b1JldmVhbFJlc3BvbnNl');
+        'V0b1JldmVhbFJlc3BvbnNlEmQKD0dldFBhcmFub2lkTW9kZRInLm9yY2hlc3RyYXRvci52MS5H'
+        'ZXRQYXJhbm9pZE1vZGVSZXF1ZXN0Gigub3JjaGVzdHJhdG9yLnYxLkdldFBhcmFub2lkTW9kZV'
+        'Jlc3BvbnNlEmQKD1NldFBhcmFub2lkTW9kZRInLm9yY2hlc3RyYXRvci52MS5TZXRQYXJhbm9p'
+        'ZE1vZGVSZXF1ZXN0Gigub3JjaGVzdHJhdG9yLnYxLlNldFBhcmFub2lkTW9kZVJlc3BvbnNl');

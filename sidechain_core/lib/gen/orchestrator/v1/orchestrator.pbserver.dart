@@ -85,6 +85,8 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.GetBallotAutoRevealRequest request);
   $async.Future<$0.SetBallotAutoRevealResponse> setBallotAutoReveal(
       $pb.ServerContext ctx, $0.SetBallotAutoRevealRequest request);
+  $async.Future<$0.GetParanoidModeResponse> getParanoidMode($pb.ServerContext ctx, $0.GetParanoidModeRequest request);
+  $async.Future<$0.SetParanoidModeResponse> setParanoidMode($pb.ServerContext ctx, $0.SetParanoidModeRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -178,6 +180,10 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return $0.GetBallotAutoRevealRequest();
       case 'SetBallotAutoReveal':
         return $0.SetBallotAutoRevealRequest();
+      case 'GetParanoidMode':
+        return $0.GetParanoidModeRequest();
+      case 'SetParanoidMode':
+        return $0.SetParanoidModeRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -276,6 +282,10 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return getBallotAutoReveal(ctx, request as $0.GetBallotAutoRevealRequest);
       case 'SetBallotAutoReveal':
         return setBallotAutoReveal(ctx, request as $0.SetBallotAutoRevealRequest);
+      case 'GetParanoidMode':
+        return getParanoidMode(ctx, request as $0.GetParanoidModeRequest);
+      case 'SetParanoidMode':
+        return setParanoidMode(ctx, request as $0.SetParanoidModeRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
