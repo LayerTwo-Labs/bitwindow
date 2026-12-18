@@ -36,6 +36,8 @@ export type ChainApi = {
   ) => Promise<string>;
   withdrawFee: WithdrawFee;
   pendingBundleJson?: () => Promise<string>;
+  walletUtxosJson?: () => Promise<string>;
+  walletStxosJson?: () => Promise<string>;
   walletTransactions?: () => Promise<{ transactions: ChainWalletTx[]; tipHeight: number }>;
 };
 
@@ -63,6 +65,8 @@ function thunderFamily(
       ).txid,
     withdrawFee: fixedSideFee,
     pendingBundleJson: async () => (await client.getPendingWithdrawalBundle({})).bundleJson,
+    walletUtxosJson: async () => (await client.getWalletUtxos({})).utxosJson,
+    walletStxosJson: async () => (await client.getWalletStxos({})).stxosJson,
   };
   if (service === ThunderService) {
     api.walletTransactions = async () => {
@@ -73,7 +77,8 @@ function thunderFamily(
   return api;
 }
 
-function buildChainApi(name: string, transport: Transport): ChainApi | null {
+/** The node calls of the sidechain binary name on a transport, or null when the web has no client for it. */
+export function buildChainApi(name: string, transport: Transport): ChainApi | null {
   switch (name) {
     case 'thunder':
       return thunderFamily(ThunderService, transport);
@@ -95,6 +100,8 @@ function buildChainApi(name: string, transport: Transport): ChainApi | null {
           (await client.withdraw({ address, amountSats, mainFeeSats }, options)).txid,
         withdrawFee: { kind: 'rate', satPerByte: 1, reserveSats: 1000n },
         pendingBundleJson: async () => (await client.getPendingWithdrawalBundle({})).bundleJson,
+        walletUtxosJson: async () => (await client.getWalletUtxos({})).utxosJson,
+        walletStxosJson: async () => (await client.getWalletStxos({})).stxosJson,
       };
     }
     case 'zside': {
@@ -105,6 +112,8 @@ function buildChainApi(name: string, transport: Transport): ChainApi | null {
           (await client.withdraw({ address, amountSats, sideFeeSats, mainFeeSats }, options)).txid,
         withdrawFee: fixedSideFee,
         pendingBundleJson: async () => (await client.getPendingWithdrawalBundle({})).bundleJson,
+        walletUtxosJson: async () => (await client.getWalletUtxos({})).utxosJson,
+        walletStxosJson: async () => (await client.getWalletStxos({})).stxosJson,
         walletTransactions: async () => ({
           transactions: (await client.listWalletTransactions({})).transactions.map((tx) => ({
             txid: tx.txid,

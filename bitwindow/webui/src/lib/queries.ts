@@ -29,6 +29,11 @@ export const keys = {
   chains: ['chain'],
   chain: (name: string) => ['chain', name],
   slots: ['l1', 'slots'],
+  proposals: ['l1', 'proposals'],
+  bundles: (slot: number) => ['l1', 'bundles', slot],
+  votes: ['l1', 'votes'],
+  m4History: ['l1', 'm4History'],
+  bundleVotes: (slot: number) => ['l1', 'bundleVotes', slot],
   slotDeposits: (walletId: string, slot: number) => ['l1', 'slotDeposits', walletId, slot],
 };
 
