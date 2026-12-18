@@ -399,6 +399,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           { label: 'Settings', onSelect: () => router.push('/settings') },
           { label: 'Address Book', onSelect: () => router.push('/address-book') },
           { label: 'Consolidate', onSelect: () => router.push('/consolidate') },
+          { label: 'Deniability', onSelect: () => router.push('/deniability') },
           { label: 'Multisig Lounge', onSelect: () => router.push('/multisig') },
           { label: 'HD Wallet Explorer', onSelect: () => router.push('/hd-wallet') },
           { label: 'PSBT Signer', onSelect: () => router.push('/psbt-signer') },
