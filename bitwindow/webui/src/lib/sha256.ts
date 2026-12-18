@@ -10,9 +10,8 @@ const k = new Uint32Array([
 
 const rotr = (x: number, n: number) => (x >>> n) | (x << (32 - n));
 
-/** Lowercase hex SHA-256 of the UTF-8 bytes of text. It needs no secure context. */
-export function sha256Hex(text: string): string {
-  const data = new TextEncoder().encode(text);
+/** SHA-256 of bytes. It needs no secure context. */
+export function sha256(data: Uint8Array): Uint8Array {
   const length = Math.ceil((data.length + 9) / 64) * 64;
   const bytes = new Uint8Array(length);
   bytes.set(data);
@@ -57,5 +56,19 @@ export function sha256Hex(text: string): string {
     h[6] += g;
     h[7] += hh;
   }
-  return Array.from(h, (x) => x.toString(16).padStart(8, '0')).join('');
+  const out = new Uint8Array(32);
+  const outView = new DataView(out.buffer);
+  for (const [i, x] of h.entries()) {
+    outView.setUint32(i * 4, x);
+  }
+  return out;
+}
+
+export function toHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Lowercase hex SHA-256 of the UTF-8 bytes of text. */
+export function sha256Hex(text: string): string {
+  return toHex(sha256(new TextEncoder().encode(text)));
 }
