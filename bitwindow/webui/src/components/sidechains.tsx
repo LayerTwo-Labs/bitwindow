@@ -7,6 +7,10 @@ import { type ReactNode, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { DepositForm } from '@/components/sidechain-deposit';
+import { SidechainActivity } from '@/components/sidechain-activity';
+import { ActivationDialog } from '@/components/sidechain-proposals';
+import { SidechainWithdrawals } from '@/components/sidechain-withdrawals';
+import { Starters } from '@/components/starters';
 import { Button, Card, DetailGroup, DetailLine, InlineError, RowMenu, StatusCell, StatusDot, copyText, cx } from '@/components/ui';
 import { useWalletPassword } from '@/components/wallet-password';
 import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
@@ -28,7 +32,8 @@ import {
 
 const slotCount = 256;
 
-function useSlots() {
+/** The active sidechains by slot. */
+export function useSlots() {
   const drivechain = useBitwindowdClient(DrivechainService);
   return useQuery({
     queryKey: keys.slots,
@@ -68,6 +73,7 @@ export function SidechainsPage() {
   const network = useNetwork();
   const binaries = useBinaries();
   const sync = useSync();
+  const [reachedTip, setReachedTip] = useState(false);
   if (network.isPending) {
     return null;
   }
@@ -88,7 +94,12 @@ export function SidechainsPage() {
       />
     );
   }
-  if (enforcerSync && enforcerSync.headers > 0 && enforcerSync.blocks < enforcerSync.headers) {
+  const behind = enforcerSync !== undefined && enforcerSync.headers > 0 && enforcerSync.blocks < enforcerSync.headers;
+  if (!behind && enforcerSync !== undefined && !reachedTip) {
+    setReachedTip(true);
+  }
+  // Each new block puts the enforcer one block behind for a moment. Only the first sync closes the page.
+  if (behind && !reachedTip) {
     return (
       <GateCard
         title="The enforcer sync is not complete"
@@ -144,25 +155,111 @@ function NetworkUnavailable() {
   );
 }
 
+const subtabs = ['Make Deposits', 'See Withdrawals', 'Activity', 'Starters'] as const;
+type Subtab = (typeof subtabs)[number];
+
 function SidechainsBody() {
   const slots = useSlots();
   const phone = usePhone();
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const [tab, setTab] = useState<Subtab>('Make Deposits');
   const [picked, setPicked] = useState<number | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
   const [depositSlot, setDepositSlot] = useState<number | null>(null);
+  const [withdrawalsSlot, setWithdrawalsSlot] = useState<number | null>(null);
+  const [activation, setActivation] = useState(false);
   const [details, setDetails] = useState<ListSidechainsResponse_Sidechain | null>(null);
   const [nodeAction, setNodeAction] = useState<{ binary: BinaryStatusMsg; stop: boolean } | null>(null);
   const nodes = useNodeStatus();
   const active = slots.data ?? new Map<number, ListSidechainsResponse_Sidechain>();
-  const firstActive = [...active.keys()].sort((a, b) => a - b)[0] ?? null;
+  const sorted = [...active.values()].sort((a, b) => a.slot - b.slot);
+  const firstActive = sorted[0]?.slot ?? null;
   const selected = picked !== null && active.has(picked) ? picked : firstActive;
   const deposit = depositSlot !== null ? active.get(depositSlot) : undefined;
+  const withdrawals = withdrawalsSlot !== null ? active.get(withdrawalsSlot) : undefined;
+  const ack = (slot: number) => router.push(`/sidechains/withdrawal-admin?slot=${slot}`);
+  const showWithdrawals = (slot: number, m6id: string | null = null) => {
+    setHighlight(m6id);
+    if (phone) {
+      setWithdrawalsSlot(slot);
+      return;
+    }
+    setPicked(slot);
+    setTab('See Withdrawals');
+  };
 
   const actions: SlotActions = {
-    deposit: (slot) => (phone ? setDepositSlot(slot) : setPicked(slot)),
+    deposit: (slot) => {
+      if (phone) {
+        setDepositSlot(slot);
+        return;
+      }
+      setPicked(slot);
+      setTab('Make Deposits');
+    },
+    withdrawals: (slot) => showWithdrawals(slot),
+    ack,
     details: setDetails,
     node: (binary, stop) => setNodeAction({ binary, stop }),
   };
+
+  const slotList = (
+    <SlotList
+      active={active}
+      showInactive={!phone}
+      selected={phone ? null : selected}
+      loading={slots.isPending}
+      nodes={nodes}
+      actions={actions}
+      onSelect={(slot) => {
+        if (!phone) {
+          setPicked(slot);
+        } else if (tab === 'See Withdrawals') {
+          showWithdrawals(slot);
+        } else {
+          setDepositSlot(slot);
+        }
+      }}
+      onAddRemove={() => setActivation(true)}
+    />
+  );
+  const info = selected !== null ? active.get(selected) : undefined;
+  let slotBody: ReactNode = (
+    <div className="m-auto text-[13px] text-ink-2">
+      {slots.isSuccess ? 'No sidechains are active yet. Use Add / Remove to vote one in.' : 'Reading the sidechain slots...'}
+    </div>
+  );
+  if (info) {
+    slotBody = (
+      <>
+        <SidechainHeader info={info} binary={nodes.bySlot.get(info.slot)} status={nodes.status} onNode={actions.node} />
+        {tab === 'Make Deposits' ? (
+          <div className="max-w-[760px]">
+            <DepositForm key={info.slot} slot={info.slot} name={info.title} binary={nodes.bySlot.get(info.slot)} />
+          </div>
+        ) : (
+          <SidechainWithdrawals
+            key={`${info.slot}:${highlight}`}
+            slot={info.slot}
+            name={info.title}
+            highlight={highlight}
+            onAck={() => ack(info.slot)}
+          />
+        )}
+      </>
+    );
+  }
+  let content: ReactNode;
+  if (tab === 'Activity') {
+    content = <SidechainActivity active={sorted} onBundle={(slot, m6id) => showWithdrawals(slot, m6id)} />;
+  } else if (tab === 'Starters') {
+    content = <Starters />;
+  } else if (phone) {
+    content = slotList;
+  } else {
+    content = <Card className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-4">{slotBody}</Card>;
+  }
 
   return (
     <>
@@ -175,39 +272,28 @@ function SidechainsBody() {
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
-        <SlotList
-          active={active}
-          showInactive={!phone}
-          selected={phone ? null : selected}
-          loading={slots.isPending}
-          nodes={nodes}
-          actions={actions}
-          onSelect={(slot) => (phone ? setDepositSlot(slot) : setPicked(slot))}
-        />
-        {!phone && (
-          <Card className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4">
-            {selected !== null && active.get(selected) ? (
-              <div className="flex max-w-[760px] flex-col gap-4">
-                <SidechainHeader
-                  info={active.get(selected) as ListSidechainsResponse_Sidechain}
-                  binary={nodes.bySlot.get(selected)}
-                  status={nodes.status}
-                  onNode={actions.node}
-                />
-                <DepositForm
-                  key={selected}
-                  slot={selected}
-                  name={(active.get(selected) as ListSidechainsResponse_Sidechain).title}
-                  binary={nodes.bySlot.get(selected)}
-                />
-              </div>
-            ) : (
-              <div className="m-auto text-[13px] text-ink-2">
-                {slots.isSuccess ? 'No sidechains are active yet. Use Add / Remove to vote one in.' : 'Reading the sidechain slots...'}
-              </div>
-            )}
-          </Card>
-        )}
+        {!phone && slotList}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+          <div role="tablist" aria-label="Sidechain subtabs" className="flex shrink-0 gap-[22px] overflow-x-auto border-b border-line px-1 [scrollbar-width:none]">
+            {subtabs.map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={t === tab}
+                onClick={() => {
+                  setTab(t);
+                  setHighlight(null);
+                }}
+                className={cx('relative h-9 shrink-0 text-[13px] whitespace-nowrap', t === tab ? 'text-ink' : 'text-ink-2 hover:text-ink')}
+              >
+                {t}
+                {t === tab && <span className="absolute right-0 bottom-0 left-0 h-[2px] rounded-full bg-accent/60" />}
+              </button>
+            ))}
+          </div>
+          {content}
+        </div>
       </div>
       {deposit && (
         <Dialog
@@ -216,14 +302,26 @@ function SidechainsBody() {
           onClose={() => setDepositSlot(null)}
           onSubmit={() => {}}
         >
-          <DepositForm
-            slot={deposit.slot}
-            name={deposit.title}
-            binary={nodes.bySlot.get(deposit.slot)}
-            compact
+          <DepositForm slot={deposit.slot} name={deposit.title} binary={nodes.bySlot.get(deposit.slot)} compact />
+        </Dialog>
+      )}
+      {withdrawals && (
+        <Dialog
+          title={`${withdrawals.slot}: ${withdrawals.title}`}
+          subtitle="See Withdrawals"
+          className="h-[min(640px,calc(100dvh-32px))] w-[900px]"
+          onClose={() => setWithdrawalsSlot(null)}
+          onSubmit={() => {}}
+        >
+          <SidechainWithdrawals
+            slot={withdrawals.slot}
+            name={withdrawals.title}
+            highlight={highlight}
+            onAck={() => ack(withdrawals.slot)}
           />
         </Dialog>
       )}
+      {activation && <ActivationDialog active={sorted} onClose={() => setActivation(false)} />}
       {details && <DetailsDialog info={details} onClose={() => setDetails(null)} />}
       {nodeAction && (
         <NodeDialog binary={nodeAction.binary} stop={nodeAction.stop} onClose={() => setNodeAction(null)} />
@@ -234,6 +332,8 @@ function SidechainsBody() {
 
 type SlotActions = {
   deposit: (slot: number) => void;
+  withdrawals: (slot: number) => void;
+  ack: (slot: number) => void;
   details: (info: ListSidechainsResponse_Sidechain) => void;
   node: (binary: BinaryStatusMsg, stop: boolean) => void;
 };
@@ -265,6 +365,7 @@ function SlotList({
   nodes,
   actions,
   onSelect,
+  onAddRemove,
 }: {
   active: Map<number, ListSidechainsResponse_Sidechain>;
   showInactive: boolean;
@@ -273,6 +374,7 @@ function SlotList({
   nodes: ReturnType<typeof useNodeStatus>;
   actions: SlotActions;
   onSelect: (slot: number) => void;
+  onAddRemove: () => void;
 }) {
   const network = useNetwork();
   const slots = showInactive
@@ -328,6 +430,8 @@ function SlotList({
             items={[
               ...nodeMenu(binary, actions, open),
               { label: 'Make deposit', onSelect: () => actions.deposit(slot) },
+              { label: 'See withdrawals', onSelect: () => actions.withdrawals(slot) },
+              { label: 'ACK withdrawals…', onSelect: () => actions.ack(slot) },
               { label: 'Details', onSelect: () => actions.details(info) },
             ]}
           />
@@ -343,6 +447,11 @@ function SlotList({
       </div>
       <div role="table" aria-label="Sidechain slots" className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-2">
         {body}
+      </div>
+      <div className="shrink-0 border-t border-line p-2">
+        <Button variant="secondary" className="w-full" onClick={onAddRemove}>
+          Add / Remove
+        </Button>
       </div>
     </Card>
   );
