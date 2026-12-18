@@ -419,6 +419,10 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           { label: 'Timestamp File(s)', onSelect: () => router.push(timestampFilePath) },
           { label: 'Debug Window', onSelect: () => router.push(debugPath) },
           { label: 'BitDrive', onSelect: () => router.push(bitdrivePath) },
+          { label: 'OP_RETURN Graffiti', onSelect: () => router.push('/graffiti') },
+          { label: 'Chain Merchants', onSelect: () => router.push('/merchants') },
+          { label: 'Hash Calculator', onSelect: () => router.push('/hash-calculator') },
+          { label: 'Converter', onSelect: () => router.push('/converter') },
           {
             label: 'Sign out',
             onSelect: () => {

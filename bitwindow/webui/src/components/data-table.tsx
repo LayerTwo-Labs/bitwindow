@@ -23,6 +23,8 @@ export function DataTable<T>({
   rowId,
   empty,
   initialSort,
+  sort: sortProp,
+  onSort,
   selected,
   onSelect,
   menu,
@@ -37,6 +39,9 @@ export function DataTable<T>({
   rowId: (row: T) => string;
   empty: ReactNode;
   initialSort?: Sort<string>;
+  /** The sort of rows that the caller already sorted. With it, a header click calls onSort. */
+  sort?: Sort<string>;
+  onSort?: (column: string) => void;
   selected?: string | null;
   onSelect?: (row: T) => void;
   menu?: (row: T) => { label: string; onSelect: () => void }[];
@@ -47,11 +52,12 @@ export function DataTable<T>({
   fit?: boolean;
   className?: string;
 }) {
-  const [sort, setSort] = useState<Sort<string> | null>(initialSort ?? null);
+  const [localSort, setSort] = useState<Sort<string> | null>(initialSort ?? null);
+  const sort = onSort ? (sortProp ?? null) : localSort;
   const tracks = [...columns.map((c) => c.width), ...(menu ? ['30px'] : [])].join(' ');
   const grid = 'grid items-center gap-x-3';
   const byColumn = (row: T, key: string) => columns.find((c) => c.key === key)?.sort?.(row) ?? '';
-  const shown = sort ? sortRows(rows, sort, byColumn) : rows;
+  const shown = sort && !onSort ? sortRows(rows, sort, byColumn) : rows;
   return (
     <div
       role="table"
@@ -75,13 +81,13 @@ export function DataTable<T>({
           className={cx(grid, 'sticky top-0 z-10 h-[30px] border-b border-sunken bg-surface px-[10px] text-[12px] text-ink-2')}
         >
           {columns.map((c) =>
-            c.sort ? (
+            c.sort || onSort ? (
               <button
                 key={c.key}
                 type="button"
                 role="columnheader"
                 aria-sort={sort?.column === c.key ? (sort.ascending ? 'ascending' : 'descending') : 'none'}
-                onClick={() => setSort(nextSort(sort ?? { column: c.key, ascending: false }, c.key))}
+                onClick={() => (onSort ? onSort(c.key) : setSort(nextSort(sort ?? { column: c.key, ascending: false }, c.key)))}
                 className={cx('truncate text-left hover:text-ink', c.right && 'text-right')}
               >
                 {c.label}

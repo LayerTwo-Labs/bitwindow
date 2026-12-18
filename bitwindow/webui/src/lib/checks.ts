@@ -126,6 +126,11 @@ export function explorerAddressUrl(address: string, network: string, ecashHost: 
   return `https://${explorerHost(network, ecashHost)}/address/${address}`;
 }
 
+/** The explorer page of a transaction on the network that drivechaind runs. */
+export function explorerTxUrl(txid: string, network: string, ecashHost: string): string {
+  return `https://${explorerHost(network, ecashHost)}/tx/${txid}`;
+}
+
 /** Runs each task after the task before it ends. */
 export function serialQueue(): <T>(task: () => Promise<T>) => Promise<T> {
   let tail: Promise<unknown> = Promise.resolve();

@@ -1,7 +1,7 @@
 'use client';
 
 import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
-import { CloseIcon, DotsIcon, SwapIcon } from '@/components/icons';
+import { CheckIcon, CloseIcon, DotsIcon, SwapIcon } from '@/components/icons';
 import type { Tone } from '@/lib/l1';
 
 export function cx(...names: (string | false | null | undefined)[]): string {
@@ -392,4 +392,27 @@ export async function copyText(text: string): Promise<void> {
   if (!copied) {
     throw new Error('The browser refused to copy.');
   }
+}
+
+/** A checkbox with its label at the right. */
+export function LabeledCheckbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex min-h-9 shrink-0 items-center gap-2 text-left text-[13px]"
+    >
+      <span
+        className={cx(
+          'flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-small border',
+          checked ? 'border-accent bg-accent text-surface' : 'border-disabled bg-surface',
+        )}
+      >
+        {checked && <CheckIcon size={12} />}
+      </span>
+      {label}
+    </button>
+  );
 }

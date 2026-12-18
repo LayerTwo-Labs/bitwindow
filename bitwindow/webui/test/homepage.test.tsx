@@ -31,6 +31,7 @@ vi.mock('@/components/latest-chain', () => ({
 }));
 vi.mock('@/components/mempool-card', () => ({ MempoolCard: () => <div>mempool widget</div> }));
 vi.mock('@/components/block-explorer', () => ({ BlockExplorer: () => <div>explorer widget</div> }));
+vi.mock('@/components/graffiti', () => ({ GraffitiExplorer: () => <div>graffiti widget</div> }));
 vi.mock('@/components/deniability', () => ({ DeniabilityPage: () => <div>deniability widget</div> }));
 vi.mock('@/components/network', () => ({
   NetworkTrafficCard: () => <div>traffic widget</div>,
@@ -75,10 +76,10 @@ describe('HomepageView', () => {
   });
 
   it('shows the mempool, explorer and latest chain widgets', () => {
-    const widgets = ['mempool', 'latest_blocks', 'latest_transactions', 'block_explorer'].map((widgetId) => ({ widgetId }));
+    const widgets = ['mempool', 'latest_blocks', 'latest_transactions', 'block_explorer', 'graffiti_explorer'].map((widgetId) => ({ widgetId }));
     window.localStorage.setItem(homepageKey, JSON.stringify({ widgets }));
     view();
-    for (const text of ['mempool widget', 'latest blocks widget', 'latest transactions widget', 'explorer widget']) {
+    for (const text of ['mempool widget', 'latest blocks widget', 'latest transactions widget', 'explorer widget', 'graffiti widget']) {
       expect(screen.getByText(text)).toBeTruthy();
     }
   });
@@ -132,7 +133,7 @@ describe('homepage', () => {
     const rows = homepageRows(defaultHomepage, false).map((r) => r.map((e) => e.info.id));
     expect(rows).toEqual([['quote_bar'], ['fireplace_stats'], ['coin_news', 'drivechain_activity'], ['chain_activity', 'soft_forks']]);
     expect(homepageRows(defaultHomepage, true)).toHaveLength(6);
-    expect(homepageRows([{ widgetId: 'graffiti_explorer' }, { widgetId: 'coin_news', size: 'full' }], false)).toEqual([
+    expect(homepageRows([{ widgetId: 'gone_widget' }, { widgetId: 'coin_news', size: 'full' }], false)).toEqual([
       [{ info: info('coin_news'), size: 'full' }],
     ]);
   });
