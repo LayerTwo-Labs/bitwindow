@@ -589,6 +589,7 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
     $core.bool? hasExternalWallet,
     $core.String? sha256,
     $core.String? unavailable,
+    $core.int? slot,
   }) {
     final result = BinaryStatusMsg._();
     if (name != null) result.name = name;
@@ -622,6 +623,7 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
     if (hasExternalWallet != null) result.hasExternalWallet = hasExternalWallet;
     if (sha256 != null) result.sha256 = sha256;
     if (unavailable != null) result.unavailable = unavailable;
+    if (slot != null) result.slot = slot;
     return result;
   }
 
@@ -667,6 +669,7 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
     ..aOB(30, _omitFieldNames ? '' : 'hasExternalWallet')
     ..aOS(31, _omitFieldNames ? '' : 'sha256')
     ..aOS(32, _omitFieldNames ? '' : 'unavailable')
+    ..aI(33, _omitFieldNames ? '' : 'slot')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -978,6 +981,16 @@ class BinaryStatusMsg extends $pb.GeneratedMessage {
   $core.bool hasUnavailable() => $_has(30);
   @$pb.TagNumber(32)
   void clearUnavailable() => $_clearField(32);
+
+  /// BIP300 slot of a sidechain. 0 for a binary that is not a sidechain.
+  @$pb.TagNumber(33)
+  $core.int get slot => $_getIZ(31);
+  @$pb.TagNumber(33)
+  set slot($core.int value) => $_setSignedInt32(31, value);
+  @$pb.TagNumber(33)
+  $core.bool hasSlot() => $_has(31);
+  @$pb.TagNumber(33)
+  void clearSlot() => $_clearField(33);
 }
 
 class StartupLogEntryMsg extends $pb.GeneratedMessage {

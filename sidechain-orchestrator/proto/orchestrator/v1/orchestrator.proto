@@ -312,6 +312,8 @@ message BinaryStatusMsg {
   // Why the build on disk cannot run on the network the node runs. Empty when
   // it can, or when the build does not list its networks.
   string unavailable = 32;
+  // BIP300 slot of a sidechain. 0 for a binary that is not a sidechain.
+  int32 slot = 33;
 }
 
 message StartupLogEntryMsg {

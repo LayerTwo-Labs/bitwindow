@@ -87,6 +87,8 @@ type BinaryStatus struct {
 	LoadedWalletID string
 	// HasExternalWallet says a wallet.mdb that no wallet here made is parked.
 	HasExternalWallet bool
+	// Slot is the BIP300 slot of a sidechain, 0 for other binaries.
+	Slot int
 }
 
 // StartupProgress reports progress during StartWithL1. Download fields
@@ -847,6 +849,7 @@ func (o *Orchestrator) status(name string, opts DownloadOptions, dialPort bool) 
 		Name:         config.Name,
 		DisplayName:  config.DisplayName,
 		ChainLayer:   config.ChainLayer,
+		Slot:         config.Slot,
 		Port:         config.Port,
 		Downloadable: config.Downloadable() && !inApp,
 		Description:  config.Description,

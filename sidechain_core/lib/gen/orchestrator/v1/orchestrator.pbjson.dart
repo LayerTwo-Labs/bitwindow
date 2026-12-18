@@ -310,6 +310,7 @@ const BinaryStatusMsg$json = {
     {'1': 'has_external_wallet', '3': 30, '4': 1, '5': 8, '10': 'hasExternalWallet'},
     {'1': 'sha256', '3': 31, '4': 1, '5': 9, '10': 'sha256'},
     {'1': 'unavailable', '3': 32, '4': 1, '5': 9, '10': 'unavailable'},
+    {'1': 'slot', '3': 33, '4': 1, '5': 5, '10': 'slot'},
   ],
   '9': [
     {'1': 28, '2': 29},
@@ -338,8 +339,8 @@ final $typed_data.Uint8List binaryStatusMsgDescriptor =
         'aXgYGiABKANSF2Rvd25sb2FkZWRUaW1lc3RhbXBVbml4Eh8KC3dpbmRvd19vcGVuGBsgASgIUg'
         'p3aW5kb3dPcGVuEigKEGxvYWRlZF93YWxsZXRfaWQYHSABKAlSDmxvYWRlZFdhbGxldElkEi4K'
         'E2hhc19leHRlcm5hbF93YWxsZXQYHiABKAhSEWhhc0V4dGVybmFsV2FsbGV0EhYKBnNoYTI1Nh'
-        'gfIAEoCVIGc2hhMjU2EiAKC3VuYXZhaWxhYmxlGCAgASgJUgt1bmF2YWlsYWJsZUoECBwQHVIT'
-        'c2VydmVzX2xpZ2h0X3dhbGxldA==');
+        'gfIAEoCVIGc2hhMjU2EiAKC3VuYXZhaWxhYmxlGCAgASgJUgt1bmF2YWlsYWJsZRISCgRzbG90'
+        'GCEgASgFUgRzbG90SgQIHBAdUhNzZXJ2ZXNfbGlnaHRfd2FsbGV0');
 
 @$core.Deprecated('Use startupLogEntryMsgDescriptor instead')
 const StartupLogEntryMsg$json = {

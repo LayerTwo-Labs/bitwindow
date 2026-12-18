@@ -1230,6 +1230,7 @@ func statusToProto(s orchestrator.BinaryStatus) *pb.BinaryStatusMsg {
 		Pid:                     int32(s.Pid),
 		UptimeSeconds:           int64(s.Uptime.Seconds()),
 		ChainLayer:              int32(s.ChainLayer),
+		Slot:                    int32(s.Slot),
 		Port:                    int32(s.Port),
 		Error:                   s.Error,
 		Connected:               s.Connected,

@@ -913,7 +913,9 @@ type BinaryStatusMsg struct {
 	Sha256 string `protobuf:"bytes,31,opt,name=sha256,proto3" json:"sha256,omitempty"`
 	// Why the build on disk cannot run on the network the node runs. Empty when
 	// it can, or when the build does not list its networks.
-	Unavailable   string `protobuf:"bytes,32,opt,name=unavailable,proto3" json:"unavailable,omitempty"`
+	Unavailable string `protobuf:"bytes,32,opt,name=unavailable,proto3" json:"unavailable,omitempty"`
+	// BIP300 slot of a sidechain. 0 for a binary that is not a sidechain.
+	Slot          int32 `protobuf:"varint,33,opt,name=slot,proto3" json:"slot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1163,6 +1165,13 @@ func (x *BinaryStatusMsg) GetUnavailable() string {
 		return x.Unavailable
 	}
 	return ""
+}
+
+func (x *BinaryStatusMsg) GetSlot() int32 {
+	if x != nil {
+		return x.Slot
+	}
+	return 0
 }
 
 type StartupLogEntryMsg struct {
@@ -6538,7 +6547,7 @@ const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
 	"\n" +
 	"first_name\x18\n" +
 	" \x01(\tR\tfirstName\x12\x14\n" +
-	"\x05mixed\x18\v \x01(\bR\x05mixed\"\xe9\b\n" +
+	"\x05mixed\x18\v \x01(\bR\x05mixed\"\xfd\b\n" +
 	"\x0fBinaryStatusMsg\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x18\n" +
@@ -6576,7 +6585,8 @@ const file_orchestrator_v1_orchestrator_proto_rawDesc = "" +
 	"\x10loaded_wallet_id\x18\x1d \x01(\tR\x0eloadedWalletId\x12.\n" +
 	"\x13has_external_wallet\x18\x1e \x01(\bR\x11hasExternalWallet\x12\x16\n" +
 	"\x06sha256\x18\x1f \x01(\tR\x06sha256\x12 \n" +
-	"\vunavailable\x18  \x01(\tR\vunavailableJ\x04\b\x1c\x10\x1dR\x13serves_light_wallet\"U\n" +
+	"\vunavailable\x18  \x01(\tR\vunavailable\x12\x12\n" +
+	"\x04slot\x18! \x01(\x05R\x04slotJ\x04\b\x1c\x10\x1dR\x13serves_light_wallet\"U\n" +
 	"\x12StartupLogEntryMsg\x12%\n" +
 	"\x0etimestamp_unix\x18\x01 \x01(\x03R\rtimestampUnix\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\":\n" +
