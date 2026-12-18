@@ -19,6 +19,8 @@ export type TxRow = {
   netSats: bigint;
   /** More text the search matches, such as a label. */
   search?: string;
+  /** The address label and the note. Rows with them add Label and Note columns to the CSV. */
+  notes?: { label: string; note: string };
   /** More row menu items after Copy TXID. */
   menu?: { label: string; onSelect: () => void }[];
 };
@@ -30,6 +32,7 @@ export function TxTable({
   unit,
   loading,
   error,
+  warning = null,
   selected,
   onSelect,
   csvName,
@@ -38,6 +41,8 @@ export function TxTable({
   unit: string;
   loading: boolean;
   error: string | null;
+  /** A failed read that leaves the rows in place. */
+  warning?: string | null;
   selected: string | null;
   onSelect: (txid: string | null) => void;
   csvName: string;
@@ -63,10 +68,11 @@ export function TxTable({
   }, [rows, search, period, now]);
 
   const exportCsv = () => {
+    const withNotes = shown.some((row) => row.notes);
     downloadCsv(
       csvName,
       toCsv(
-        ['Date', 'Transaction', 'Status', 'Address', `Amount (${unit})`, 'TXID'],
+        ['Date', 'Transaction', 'Status', 'Address', `Amount (${unit})`, 'TXID', ...(withNotes ? ['Label', 'Note'] : [])],
         shown.map((row) => [
           row.time ? row.time.toISOString() : '',
           row.title,
@@ -74,6 +80,7 @@ export function TxTable({
           row.address,
           formatSignedCoin(row.netSats),
           row.txid,
+          ...(withNotes ? [row.notes?.label ?? '', row.notes?.note ?? ''] : []),
         ]),
       ),
     );
@@ -178,6 +185,11 @@ export function TxTable({
           Export CSV
         </Button>
       </div>
+      {warning && (
+        <div className="px-4 pb-2">
+          <InlineError>{warning}</InlineError>
+        </div>
+      )}
       <div role="table" className="flex min-h-0 flex-1 flex-col overflow-auto pb-2">
         <div
           role="row"

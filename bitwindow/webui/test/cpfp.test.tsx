@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CpfpDialog } from '@/components/cpfp-dialog';
 import { L1Overview } from '@/components/l1-overview';
 import { walletPasswordHeader } from '@/components/wallet-password';
+import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import {
   PreviewBumpFeeResponseSchema,
@@ -18,6 +19,7 @@ import { bumpFeeChoices, canAccelerate, reasonSentence, signsAlone, typedFeeRate
 import { groupTransactions } from '@/lib/l1';
 import { RpcProvider } from '@/lib/rpc';
 import { bitcoin } from '@/lib/ticker';
+import { notesAndBook } from './label-services';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -253,9 +255,10 @@ function setupOverview(entries: ReturnType<typeof incoming>[], watchOnly = false
       createCpfp: () => ({ childTxid: child }),
     });
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'mainnet' }) });
+    service(BitwindowdService, notesAndBook());
   });
   render(
-    <RpcProvider transport={transport}>
+    <RpcProvider transport={transport} bitwindowdTransport={transport}>
       <L1Overview />
     </RpcProvider>,
   );
