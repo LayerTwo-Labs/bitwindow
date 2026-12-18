@@ -24,6 +24,8 @@ import {
 } from '@/components/ui';
 import { useWalletPassword } from '@/components/wallet-password';
 import { type UnspentOutput, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { denialCoin, denialStatus, denialStatusWithHops } from '@/lib/deniability';
+import { useDenials } from '@/lib/deniability-queries';
 import {
   confirmationsText,
   formatClock,
@@ -61,6 +63,9 @@ import {
 
 type MenuItem = { label: string; onSelect: () => void };
 
+/** The denial state of each coin with a denial, such as "Active (1/3)", by "txid:vout". */
+type DenialTexts = Map<string, string>;
+
 /** The short output of a coin, such as "7c1e…9f03:1". */
 function shortOutput(utxo: UnspentOutput): string {
   return `${shortId(utxo.txid)}:${utxo.vout}`;
@@ -71,6 +76,7 @@ export function UtxosPage() {
   const network = useNetwork();
   const utxos = useUtxos();
   const frozen = useFrozenCoins();
+  const denials = useDenials();
   const phone = usePhone();
   const [selected, setSelected] = useState<string | null>(null);
   const [freezing, setFreezing] = useState<UnspentOutput | null>(null);
@@ -78,8 +84,19 @@ export function UtxosPage() {
   const ticker = network.ticker;
   const list = utxos.data ?? [];
   const holds = useMemo(() => coinHolds(frozen.data?.frozen ?? [], frozen.data?.drafts ?? []), [frozen.data]);
-  const readError = utxos.error ? errorText(utxos.error) : frozen.error ? errorText(frozen.error) : null;
-  const loading = utxos.isPending || frozen.isPending;
+  const readFailure = utxos.error ?? frozen.error ?? denials.error;
+  const readError = readFailure ? errorText(readFailure) : null;
+  const loading = utxos.isPending || frozen.isPending || denials.isPending;
+  const denialTexts = useMemo(() => {
+    const texts: DenialTexts = new Map();
+    for (const u of list) {
+      const coin = denialCoin(u, denials.data ?? new Map());
+      if (denialStatus(coin) !== 'none') {
+        texts.set(coin.output, denialStatusWithHops(coin));
+      }
+    }
+    return texts;
+  }, [list, denials.data]);
   const selectedUtxo = loading ? null : (list.find((u) => utxoKey(u) === selected) ?? null);
 
   const userFrozen = (key: string) => holds.frozen.has(key);
@@ -126,6 +143,7 @@ export function UtxosPage() {
           <UtxoTable
           utxos={list}
           holds={holds}
+          denials={denialTexts}
           ticker={ticker}
           loading={loading}
           error={readError}
@@ -139,6 +157,7 @@ export function UtxosPage() {
             key={utxoKey(selectedUtxo)}
             utxo={selectedUtxo}
             holds={holds}
+            denial={denialTexts.get(utxoKey(selectedUtxo)) ?? null}
             ticker={ticker}
             menu={coinMenu(selectedUtxo)}
             onSend={() => sendCoins([utxoKey(selectedUtxo)])}
@@ -310,6 +329,7 @@ function SortHeader({
 export function UtxoTable({
   utxos,
   holds,
+  denials,
   ticker,
   loading,
   error,
@@ -319,6 +339,7 @@ export function UtxoTable({
 }: {
   utxos: UnspentOutput[];
   holds: CoinHolds;
+  denials: DenialTexts;
   ticker: Ticker;
   loading: boolean;
   error: string | null;
@@ -405,7 +426,7 @@ export function UtxoTable({
           {!phone && (
             <>
               <div className="flex min-w-0 items-start gap-1">
-                <StatusCell tone={utxoTone(status)} label={status} detail={utxoStatusDetail(utxo)} />
+                <StatusCell tone={utxoTone(status)} label={status} detail={utxoStatusDetail(utxo, denials.get(key) ?? null)} />
                 {holds.frozen.has(key) && <SnowflakeIcon size={12} className="mt-0.5 shrink-0 text-info" />}
               </div>
               <div className="flex min-w-0 flex-col pr-3" title={utxo.address}>
@@ -512,6 +533,7 @@ export function UtxoTable({
 export function UtxoPanel({
   utxo,
   holds,
+  denial,
   ticker,
   menu,
   onSend,
@@ -519,6 +541,7 @@ export function UtxoPanel({
 }: {
   utxo: UnspentOutput;
   holds: CoinHolds;
+  denial: string | null;
   ticker: Ticker;
   menu: MenuItem[];
   onSend: () => void;
@@ -544,9 +567,10 @@ export function UtxoPanel({
         {utxo.isChange && <DetailLine label="Change" value="Yes" />}
         {utxo.label && <DetailLine label="Label" value={utxo.label} />}
       </DetailGroup>
-      {split !== null && (
+      {(denial !== null || split !== null) && (
         <DetailGroup title="Privacy">
-          <DetailLine label="Split" value={split} />
+          {denial !== null && <DetailLine label="Deniability" value={denial} />}
+          {split !== null && <DetailLine label="Split" value={split} />}
         </DetailGroup>
       )}
     </SidePanel>
