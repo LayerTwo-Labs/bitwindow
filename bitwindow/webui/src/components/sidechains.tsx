@@ -1,0 +1,483 @@
+'use client';
+
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { type ReactNode, useState } from 'react';
+import { Dialog } from '@/components/dialog';
+import { errorText } from '@/components/l1-overview';
+import { DepositForm } from '@/components/sidechain-deposit';
+import { Button, Card, DetailGroup, DetailLine, InlineError, RowMenu, StatusCell, StatusDot, copyText, cx } from '@/components/ui';
+import { useWalletPassword } from '@/components/wallet-password';
+import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
+import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { formatCoin } from '@/lib/format';
+import { usePhone } from '@/lib/phone';
+import { keys, useBinaries, useNetwork, useSync } from '@/lib/queries';
+import { useBitwindowdClient, useClient } from '@/lib/rpc';
+import {
+  binaryTypeOf,
+  chainPath,
+  chainTitle,
+  type NodeStatus,
+  nodeStatus,
+  sidechainBinaries,
+  sidechainName,
+  sidechainsOnNetwork,
+} from '@/lib/sidechains';
+
+const slotCount = 256;
+
+function useSlots() {
+  const drivechain = useBitwindowdClient(DrivechainService);
+  return useQuery({
+    queryKey: keys.slots,
+    queryFn: async () => {
+      const out = new Map<number, ListSidechainsResponse_Sidechain>();
+      for (const s of (await drivechain.listSidechains({})).sidechains) {
+        out.set(s.slot, s);
+      }
+      return out;
+    },
+  });
+}
+
+function useNodeStatus() {
+  const binaries = useBinaries();
+  const sync = useSync();
+  const chains = sidechainBinaries(binaries.data ?? []);
+  const bySlot = new Map(chains.map((b) => [b.slot, b]));
+  const status = (binary: BinaryStatusMsg): NodeStatus =>
+    nodeStatus(binary, sync.data?.sidechains.find((s) => sidechainName(s.type) === binary.name)?.sync);
+  return { bySlot, status };
+}
+
+/** The balance of the wallet on a running sidechain. */
+function useChainBalance(binary: BinaryStatusMsg | undefined) {
+  const orchestrator = useClient(OrchestratorService);
+  const type = binary ? binaryTypeOf(binary.name) : null;
+  return useQuery({
+    queryKey: [...keys.chain(binary?.name ?? ''), 'balance'],
+    queryFn: () => orchestrator.getSidechainBalance({ sidechain: type ?? undefined }),
+    enabled: binary?.connected === true && type !== null,
+  });
+}
+
+/** The Sidechains tab: the slot list and the deposit form of the selected slot. */
+export function SidechainsPage() {
+  const network = useNetwork();
+  const binaries = useBinaries();
+  const sync = useSync();
+  if (network.isPending) {
+    return null;
+  }
+  if (!sidechainsOnNetwork(network.id)) {
+    return <NetworkUnavailable />;
+  }
+  const enforcer = binaries.data?.find((b) => b.name === 'enforcer');
+  const enforcerSync = sync.data?.enforcer;
+  if (enforcer && !enforcer.connected) {
+    return (
+      <GateCard
+        title={enforcer.initializing ? 'The enforcer connection starts' : 'The enforcer connection is not ready'}
+        text={
+          enforcer.initializing
+            ? 'The slot list and balances stay empty until the enforcer reaches the chain tip.'
+            : 'The enforcer must connect and complete its sync before this tab can show sidechain data.'
+        }
+      />
+    );
+  }
+  if (enforcerSync && enforcerSync.headers > 0 && enforcerSync.blocks < enforcerSync.headers) {
+    return (
+      <GateCard
+        title="The enforcer sync is not complete"
+        text="The slot list and balances stay empty until the enforcer reaches the chain tip."
+      />
+    );
+  }
+  return <SidechainsBody />;
+}
+
+function GateCard({ title, text }: { title: string; text: string }) {
+  return (
+    <Card className="flex shrink-0 flex-col gap-2 p-4">
+      <h2 className="text-[16px] font-semibold">{title}</h2>
+      <p className="text-[13px] text-ink-2">{text}</p>
+    </Card>
+  );
+}
+
+function NetworkUnavailable() {
+  const sections: [string, string][] = [
+    [
+      'What are Sidechains?',
+      'Sidechains allow you to move your Bitcoin to separate blockchains with different features, while maintaining the security and scarcity of Bitcoin. Think of them as Bitcoin-backed altcoins that you can freely move between.',
+    ],
+    [
+      'How to Enable Sidechains',
+      '1. Go to Settings\n2. Switch to "eCash" or "Signet" network\n3. Restart BitWindow\n4. Return to this tab to activate sidechains',
+    ],
+    [
+      'Learn More',
+      'BIP300 (Hashrate Escrows) and BIP301 (Blind Merged Mining) enable true sidechain functionality. Visit drivechain.info to learn more about how Drivechain works and why it matters for Bitcoin.',
+    ],
+  ];
+  return (
+    <Card className="flex shrink-0 flex-col gap-4 p-4">
+      <div>
+        <h2 className="text-[16px] font-semibold">Sidechains</h2>
+        <p className="text-[13px] text-ink-2">Not available on this network</p>
+      </div>
+      <h3 className="text-[14px] font-semibold">Unlock Sidechains with BIP300</h3>
+      <p className="text-[13px] text-ink-2">
+        Sidechains are only available on Drivechain-enabled networks (eCash and Signet). These networks implement BIP300,
+        which enables trustless two-way pegged sidechains.
+      </p>
+      {sections.map(([heading, text]) => (
+        <div key={heading} className="flex flex-col gap-1">
+          <h3 className="text-[13px] font-semibold">{heading}</h3>
+          <p className="text-[13px] whitespace-pre-line text-ink-2">{text}</p>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+function SidechainsBody() {
+  const slots = useSlots();
+  const phone = usePhone();
+  const queryClient = useQueryClient();
+  const [picked, setPicked] = useState<number | null>(null);
+  const [depositSlot, setDepositSlot] = useState<number | null>(null);
+  const [details, setDetails] = useState<ListSidechainsResponse_Sidechain | null>(null);
+  const [nodeAction, setNodeAction] = useState<{ binary: BinaryStatusMsg; stop: boolean } | null>(null);
+  const nodes = useNodeStatus();
+  const active = slots.data ?? new Map<number, ListSidechainsResponse_Sidechain>();
+  const firstActive = [...active.keys()].sort((a, b) => a - b)[0] ?? null;
+  const selected = picked !== null && active.has(picked) ? picked : firstActive;
+  const deposit = depositSlot !== null ? active.get(depositSlot) : undefined;
+
+  const actions: SlotActions = {
+    deposit: (slot) => (phone ? setDepositSlot(slot) : setPicked(slot)),
+    details: setDetails,
+    node: (binary, stop) => setNodeAction({ binary, stop }),
+  };
+
+  return (
+    <>
+      {slots.error && (
+        <div className="flex shrink-0 flex-col items-start gap-2">
+          <InlineError>{errorText(slots.error)}</InlineError>
+          <Button variant="secondary" onClick={() => void queryClient.invalidateQueries({ queryKey: keys.slots })}>
+            Retry connection
+          </Button>
+        </div>
+      )}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
+        <SlotList
+          active={active}
+          showInactive={!phone}
+          selected={phone ? null : selected}
+          loading={slots.isPending}
+          nodes={nodes}
+          actions={actions}
+          onSelect={(slot) => (phone ? setDepositSlot(slot) : setPicked(slot))}
+        />
+        {!phone && (
+          <Card className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-4">
+            {selected !== null && active.get(selected) ? (
+              <div className="flex max-w-[760px] flex-col gap-4">
+                <SidechainHeader
+                  info={active.get(selected) as ListSidechainsResponse_Sidechain}
+                  binary={nodes.bySlot.get(selected)}
+                  status={nodes.status}
+                  onNode={actions.node}
+                />
+                <DepositForm
+                  key={selected}
+                  slot={selected}
+                  name={(active.get(selected) as ListSidechainsResponse_Sidechain).title}
+                  binary={nodes.bySlot.get(selected)}
+                />
+              </div>
+            ) : (
+              <div className="m-auto text-[13px] text-ink-2">
+                {slots.isSuccess ? 'No sidechains are active yet. Use Add / Remove to vote one in.' : 'Reading the sidechain slots...'}
+              </div>
+            )}
+          </Card>
+        )}
+      </div>
+      {deposit && (
+        <Dialog
+          title={`Deposit to ${deposit.title}`}
+          subtitle={`Slot ${deposit.slot}`}
+          onClose={() => setDepositSlot(null)}
+          onSubmit={() => {}}
+        >
+          <DepositForm
+            slot={deposit.slot}
+            name={deposit.title}
+            binary={nodes.bySlot.get(deposit.slot)}
+            compact
+          />
+        </Dialog>
+      )}
+      {details && <DetailsDialog info={details} onClose={() => setDetails(null)} />}
+      {nodeAction && (
+        <NodeDialog binary={nodeAction.binary} stop={nodeAction.stop} onClose={() => setNodeAction(null)} />
+      )}
+    </>
+  );
+}
+
+type SlotActions = {
+  deposit: (slot: number) => void;
+  details: (info: ListSidechainsResponse_Sidechain) => void;
+  node: (binary: BinaryStatusMsg, stop: boolean) => void;
+};
+
+function nodeMenu(binary: BinaryStatusMsg | undefined, actions: SlotActions, open: (path: string) => void) {
+  if (!binary) {
+    return [];
+  }
+  const name = chainTitle(binary);
+  const items = [{ label: `Open ${name}`, onSelect: () => open(chainPath(binary.name)) }];
+  if (binary.stopping || binary.initializing) {
+    return items;
+  }
+  if (binary.connected) {
+    return [...items, { label: `Stop ${name}`, onSelect: () => actions.node(binary, true) }];
+  }
+  if (!binary.downloaded || binary.unavailable) {
+    return items;
+  }
+  return [...items, { label: `Start ${name}`, onSelect: () => actions.node(binary, false) }];
+}
+
+/** Every sidechain slot, one row each: state, number, name and escrow balance. */
+function SlotList({
+  active,
+  showInactive,
+  selected,
+  loading,
+  nodes,
+  actions,
+  onSelect,
+}: {
+  active: Map<number, ListSidechainsResponse_Sidechain>;
+  showInactive: boolean;
+  selected: number | null;
+  loading: boolean;
+  nodes: ReturnType<typeof useNodeStatus>;
+  actions: SlotActions;
+  onSelect: (slot: number) => void;
+}) {
+  const network = useNetwork();
+  const slots = showInactive
+    ? Array.from({ length: slotCount }, (_, i) => i)
+    : [...active.keys()].sort((a, b) => a - b);
+  const router = useRouter();
+  const open = (path: string) => router.push(path);
+  let body: ReactNode;
+  if (loading) {
+    body = <div className="px-4 py-3 text-[13px] text-ink-2">Waiting for enforcer to become available..</div>;
+  } else if (slots.length === 0) {
+    body = <div className="m-auto py-6 text-[13px] text-ink-2">No active sidechains</div>;
+  } else {
+    body = slots.map((slot) => {
+      const info = active.get(slot);
+      if (!info) {
+        return (
+          <div key={slot} role="row" className="flex h-8 shrink-0 items-center gap-2 px-3 font-mono text-[12px] text-ink-2/60">
+            <span className="w-[7px]" />
+            <span className="w-9">{slot}:</span>
+            <span>Inactive</span>
+          </div>
+        );
+      }
+      const binary = nodes.bySlot.get(slot);
+      const status = binary ? nodes.status(binary) : null;
+      return (
+        <div
+          key={slot}
+          role="row"
+          aria-selected={slot === selected}
+          tabIndex={0}
+          onClick={() => onSelect(slot)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onSelect(slot);
+            }
+          }}
+          className={cx(
+            'flex h-11 shrink-0 cursor-pointer items-center gap-2 px-3 font-mono text-[12px] outline-none md:h-8',
+            slot === selected ? 'bg-sunken' : 'hover:bg-canvas focus-visible:bg-canvas',
+          )}
+        >
+          <span title={status ? [status.label, status.detail].filter(Boolean).join(' ') : undefined} className="flex w-[7px]">
+            {status && <StatusDot tone={status.tone} />}
+          </span>
+          <span className="w-9 shrink-0">{slot}:</span>
+          <span className="min-w-0 flex-1 truncate">{info.title}</span>
+          <span className="shrink-0">{formatCoin(info.balanceSatoshi)}</span>
+          <RowMenu
+            label={`${info.title} menu`}
+            items={[
+              ...nodeMenu(binary, actions, open),
+              { label: 'Make deposit', onSelect: () => actions.deposit(slot) },
+              { label: 'Details', onSelect: () => actions.details(info) },
+            ]}
+          />
+        </div>
+      );
+    });
+  }
+  return (
+    <Card className="flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:w-[320px]">
+      <div className="flex items-center gap-2 px-4 pt-[14px] pb-[10px]">
+        <h2 className="flex-1 text-[16px] font-semibold">Sidechains</h2>
+        <span className="text-[12px] text-ink-2">{network.ticker.symbol}</span>
+      </div>
+      <div role="table" aria-label="Sidechain slots" className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-2">
+        {body}
+      </div>
+    </Card>
+  );
+}
+
+/** One line about the selected slot: its name, node state, balance and node buttons. */
+function SidechainHeader({
+  info,
+  binary,
+  status,
+  onNode,
+}: {
+  info: ListSidechainsResponse_Sidechain;
+  binary: BinaryStatusMsg | undefined;
+  status: (binary: BinaryStatusMsg) => NodeStatus;
+  onNode: (binary: BinaryStatusMsg, stop: boolean) => void;
+}) {
+  const network = useNetwork();
+  const balance = useChainBalance(binary);
+  const state = binary ? status(binary) : null;
+  const version = binary && /^\d/.test(binary.version) ? `v${binary.version}` : null;
+  let action: ReactNode = null;
+  if (binary?.stopping) {
+    action = (
+      <Button variant="secondary" disabled>
+        Stopping...
+      </Button>
+    );
+  } else if (binary?.connected) {
+    action = (
+      <Button variant="secondary" onClick={() => onNode(binary, true)}>
+        Stop
+      </Button>
+    );
+  } else if (binary?.initializing) {
+    action = (
+      <Button variant="secondary" disabled>
+        Launching...
+      </Button>
+    );
+  } else if (binary?.downloaded && !binary.unavailable) {
+    action = (
+      <Button variant="secondary" onClick={() => onNode(binary, false)}>
+        Start
+      </Button>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-[13px] font-semibold">
+          {info.slot}: {info.title}
+        </span>
+        {version && <span className="text-[12px] text-ink-2">{version}</span>}
+        {state && <StatusCell tone={state.tone} label={state.label} detail={state.detail} />}
+        {balance.data && (
+          <span className="text-[12px] text-ink-2">
+            Your balance {formatCoin(balance.data.confirmedSats, network.ticker.symbol)}
+          </span>
+        )}
+      </div>
+      {action}
+      {binary?.connected && (
+        <Link
+          href={chainPath(binary.name)}
+          className="inline-flex h-9 items-center justify-center rounded-control bg-sunken px-4 text-[14px] font-semibold hover:bg-sunken/90"
+        >
+          Open
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** The fields of a sidechain as its proposal declared them. */
+function DetailsDialog({ info, onClose }: { info: ListSidechainsResponse_Sidechain; onClose: () => void }) {
+  const hash = (label: string, value: string) => (
+    <DetailLine
+      label={label}
+      title={value}
+      value={
+        <button type="button" className="font-mono break-all hover:text-accent" onClick={() => void copyText(value)}>
+          {value}
+        </button>
+      }
+    />
+  );
+  return (
+    <Dialog title="Sidechain Details" className="w-[640px]" onClose={onClose} onSubmit={onClose}>
+      <DetailGroup>
+        <DetailLine label="Number" value={`${info.slot}`} />
+        <DetailLine label="Title" value={info.title} />
+        <DetailLine label="Description" value={info.description} />
+        <DetailLine label="Version" value={`${info.nversion}`} />
+        {hash('Hash ID 1', info.hashid1)}
+        {hash('Hash ID 2', info.hashid2)}
+      </DetailGroup>
+    </Dialog>
+  );
+}
+
+/** Starts or stops the node of a sidechain with the wallet password. */
+function NodeDialog({ binary, stop, onClose }: { binary: BinaryStatusMsg; stop: boolean; onClose: () => void }) {
+  const orchestrator = useClient(OrchestratorService);
+  const walletPassword = useWalletPassword('node-password', true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const name = chainTitle(binary);
+  const label = stop ? `Stop ${name}` : `Start ${name}`;
+
+  const submit = async () => {
+    const passwordOptions = walletPassword.take();
+    setBusy(true);
+    setError(null);
+    try {
+      if (stop) {
+        await orchestrator.stopBinary({ name: binary.name }, passwordOptions);
+      } else {
+        await orchestrator.startBinary({ name: binary.name }, passwordOptions);
+      }
+      onClose();
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog title={label} onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[420px]">
+      {walletPassword.field}
+      <InlineError>{error}</InlineError>
+      <Button type="submit" busy={busy} className="w-full">
+        {stop ? 'Stop' : 'Start'}
+      </Button>
+    </Dialog>
+  );
+}
+

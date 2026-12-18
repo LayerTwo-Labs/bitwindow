@@ -1,9 +1,26 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
-import { BitcoinIcon, ECashIcon, GearIcon, HouseIcon, LightningIcon, SignalIcon, TelegramIcon, WalletIcon } from '@/components/icons';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { type ComponentType, Fragment, type ReactNode, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  ArrowsLeftRightIcon,
+  AtIcon,
+  BitcoinIcon,
+  CubeIcon,
+  DiamondIcon,
+  ECashIcon,
+  GearIcon,
+  HouseIcon,
+  LightningIcon,
+  ScalesIcon,
+  ShieldIcon,
+  SignalIcon,
+  SpadeIcon,
+  StackIcon,
+  TelegramIcon,
+  WalletIcon,
+} from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { generateWalletPath, NoWalletCard, pasteSeedPath } from '@/components/no-wallet';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
@@ -15,12 +32,13 @@ import {
   RemoveEncryptionDialog,
   UnlockWallet,
 } from '@/components/wallet-encryption';
-import { type BinaryStatusMsg, SidechainType } from '@/gen/orchestrator/v1/orchestrator_pb';
+import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { formatCoin } from '@/lib/format';
 import {
   useBalance,
   useBalanceStream,
+  useBinaries,
   useBinariesStream,
   useNetwork,
   useSync,
@@ -28,13 +46,26 @@ import {
   useWalletStatus,
   useWallets,
 } from '@/lib/queries';
+import { usePhone } from '@/lib/phone';
 import { useSignOut } from '@/lib/rpc';
+import { chainPath, chainTitle, sidechainBinaries, sidechainName, sidechainsOnNetwork } from '@/lib/sidechains';
 import { hasSession, subscribeSession } from '@/lib/token';
 
 const telegramUrl = 'https://t.me/DcInsiders';
-const watchedBinaries = ['bitcoind', 'enforcer', 'thunder'];
+const l1Binaries = ['bitcoind', 'enforcer'];
 
-type Chain = 'overview' | 'l1' | 'thunder' | 'settings';
+const chainIcons: Record<string, ComponentType<{ size?: number }>> = {
+  thunder: LightningIcon,
+  bitnames: AtIcon,
+  bitassets: DiamondIcon,
+  truthcoin: ScalesIcon,
+  zside: ShieldIcon,
+  photon: StackIcon,
+  coinshift: ArrowsLeftRightIcon,
+  sidepot: SpadeIcon,
+};
+
+type Chain = 'overview' | 'l1' | 'chain' | 'settings';
 
 function chainOf(path: string): Chain {
   if (path.startsWith('/overview')) {
@@ -43,7 +74,7 @@ function chainOf(path: string): Chain {
   if (path.startsWith('/settings')) {
     return 'settings';
   }
-  return path.startsWith('/thunder') ? 'thunder' : 'l1';
+  return path.startsWith('/chain') ? 'chain' : 'l1';
 }
 
 function connected(binaries: BinaryStatusMsg[] | null, name: string): boolean {
@@ -61,21 +92,27 @@ export function Shell({ children }: { children: ReactNode }) {
   if (!signedIn) {
     return <div className="h-screen bg-canvas" />;
   }
-  return <SignedInShell>{children}</SignedInShell>;
+  return (
+    <Suspense>
+      <SignedInShell>{children}</SignedInShell>
+    </Suspense>
+  );
 }
 
 function SignedInShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const chain = chainOf(path);
+  const params = useSearchParams();
+  const chainName = chain === 'chain' ? (params.get('name') ?? '') : '';
   useBalanceStream();
   useSyncStream();
   const { binaries, error: binariesError } = useBinariesStream();
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-canvas">
       <div className="flex min-h-0 flex-1">
-        <Rail chain={chain} binaries={binaries} />
+        <Rail chain={chain} chainName={chainName} binaries={binaries} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <TopNav chain={chain} path={path} />
+          <TopNav chain={chain} chainName={chainName} path={path} />
           <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3">
             <WalletGate path={path}>{children}</WalletGate>
           </main>
@@ -155,9 +192,12 @@ function RailDivider() {
   return <div className="h-px w-6 bg-line" />;
 }
 
-function Rail({ chain, binaries }: { chain: Chain; binaries: BinaryStatusMsg[] | null }) {
+function Rail({ chain, chainName, binaries }: { chain: Chain; chainName: string; binaries: BinaryStatusMsg[] | null }) {
   const network = useNetwork();
   const l1Up = connected(binaries, 'bitcoind') && connected(binaries, 'enforcer');
+  const chains = sidechainBinaries(binaries ?? []).filter(
+    (b) => b.connected || b.initializing || b.running || b.name === chainName,
+  );
   return (
     <nav aria-label="Chains" className="flex w-[60px] shrink-0 flex-col items-center gap-3 border-r border-line py-3">
       <WalletMenu />
@@ -173,10 +213,21 @@ function Rail({ chain, binaries }: { chain: Chain; binaries: BinaryStatusMsg[] |
           <ECashIcon size={20} className="text-ecash" />
         )}
       </RailButton>
-      <RailDivider />
-      <RailButton label="Thunder" href="/thunder" selected={chain === 'thunder'} dot={connected(binaries, 'thunder')}>
-        <LightningIcon size={18} />
-      </RailButton>
+      {chains.length > 0 && <RailDivider />}
+      {chains.map((b) => {
+        const Icon = chainIcons[b.name] ?? CubeIcon;
+        return (
+          <RailButton
+            key={b.name}
+            label={chainTitle(b)}
+            href={chainPath(b.name)}
+            selected={chain === 'chain' && chainName === b.name}
+            dot={b.connected}
+          >
+            <Icon size={18} />
+          </RailButton>
+        );
+      })}
       <div className="flex-1" />
       <RailDivider />
       <NetworkMenu />
@@ -258,7 +309,7 @@ function NetworkMenu() {
   const sync = useSync();
   const [open, setOpen] = useState(false);
   const status = sync.data;
-  const thunder = status?.sidechains.find((s) => s.type === SidechainType.THUNDER)?.sync;
+  const running = sidechainBinaries(useBinaries().data ?? []).filter((b) => b.connected);
   const line = (label: string, value: string) => (
     <div className="flex justify-between gap-6">
       <span className="text-ink-2">{label}</span>
@@ -277,45 +328,57 @@ function NetworkMenu() {
           {line('Network', network.name || '…')}
           {line('L1 blocks', height(status?.mainchain))}
           {line('Enforcer blocks', height(status?.enforcer))}
-          {line('Thunder blocks', thunder ? (thunder.error ? thunder.error : `${thunder.blocks}`) : '…')}
+          {running.map((b) => {
+            const s = status?.sidechains.find((c) => sidechainName(c.type) === b.name)?.sync;
+            return (
+              <Fragment key={b.name}>{line(`${chainTitle(b)} blocks`, s ? (s.error ? s.error : `${s.blocks}`) : '…')}</Fragment>
+            );
+          })}
         </div>
       )}
     </div>
   );
 }
 
-function TopNav({ chain, path }: { chain: Chain; path: string }) {
+function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; path: string }) {
   const signOut = useSignOut();
   const router = useRouter();
+  const network = useNetwork();
+  const phone = usePhone();
   const tabs =
     chain === 'l1'
       ? [
           { label: 'Overview', href: '/', active: path === '/' },
           { label: 'Send/Receive', href: '/send', active: path === '/send' || path === '/receive' },
           { label: 'UTXOs', href: '/utxos', active: path === '/utxos' },
+          ...(sidechainsOnNetwork(network.id)
+            ? [{ label: 'Sidechains', href: '/sidechains', active: path.startsWith('/sidechains') }]
+            : []),
         ]
-      : chain === 'thunder'
-        ? [{ label: 'Overview', href: '/thunder', active: path.startsWith('/thunder') }]
+      : chain === 'chain'
+        ? [{ label: 'Overview', href: chainPath(chainName), active: true }]
         : chain === 'settings'
           ? [{ label: 'Settings', href: '/settings', active: true }]
           : [{ label: 'Overview', href: '/overview', active: true }];
   return (
     <header className="flex h-10 shrink-0 items-center gap-[30px] border-b border-line pr-4 pl-[17px]">
-      {tabs.map((tab) => (
-        <Link
-          key={tab.href}
-          href={tab.href}
-          className={cx(
-            'relative flex h-full items-center text-[14px]',
-            tab.active ? 'text-ink' : 'text-ink-2 hover:text-ink',
-          )}
-        >
-          {tab.label}
-          {tab.active && <span className="absolute right-0 bottom-[9px] left-0 h-[2px] rounded-full bg-accent/60" />}
-        </Link>
-      ))}
+      <div className="flex h-full min-w-0 items-center gap-[30px] overflow-x-auto [scrollbar-width:none]">
+        {tabs.map((tab) => (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            className={cx(
+              'relative flex h-full shrink-0 items-center text-[14px] whitespace-nowrap',
+              tab.active ? 'text-ink' : 'text-ink-2 hover:text-ink',
+            )}
+          >
+            {tab.label}
+            {tab.active && <span className="absolute right-0 bottom-[9px] left-0 h-[2px] rounded-full bg-accent/60" />}
+          </Link>
+        ))}
+      </div>
       <Menu
-        align="left"
+        align={phone ? 'right' : 'left'}
         items={[
           { label: 'Settings', onSelect: () => router.push('/settings') },
           {
@@ -326,7 +389,7 @@ function TopNav({ chain, path }: { chain: Chain; path: string }) {
           },
         ]}
         trigger={(toggle) => (
-          <button type="button" aria-label="Settings" className="flex text-ink-2 hover:text-ink" onClick={toggle}>
+          <button type="button" aria-label="Settings" className="flex shrink-0 text-ink-2 hover:text-ink" onClick={toggle}>
             <GearIcon size={18} />
           </button>
         )}
@@ -337,7 +400,7 @@ function TopNav({ chain, path }: { chain: Chain; path: string }) {
         aria-label="Telegram"
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center gap-2 text-[14px] text-ink-2 hover:text-ink"
+        className="flex shrink-0 items-center gap-2 text-[14px] text-ink-2 hover:text-ink"
       >
         <TelegramIcon size={16} />
         <span className="hidden sm:inline">Telegram</span>
@@ -349,7 +412,9 @@ function TopNav({ chain, path }: { chain: Chain; path: string }) {
 function StatusBar({ binaries, binariesError }: { binaries: BinaryStatusMsg[] | null; binariesError: string | null }) {
   const network = useNetwork();
   const balance = useBalance();
-  const down = (binaries ?? []).filter((b) => watchedBinaries.includes(b.name) && !b.connected);
+  const watched = (b: BinaryStatusMsg) =>
+    l1Binaries.includes(b.name) || (b.chainLayer === 2 && (b.running || b.initializing));
+  const down = (binaries ?? []).filter((b) => watched(b) && !b.connected);
   let status: { tone: 'success' | 'warning' | 'error'; text: string };
   if (binariesError) {
     status = { tone: 'error', text: binariesError };
