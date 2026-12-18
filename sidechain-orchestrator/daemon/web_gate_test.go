@@ -124,6 +124,10 @@ func TestWebGate(t *testing.T) {
 		{"send with a non-ASCII password", webGate(fakeWallet{encrypted: true, password: "密碼123🔑"}, sessions), send, "密碼123🔑", 0},
 		{"wallet with no password", webGate(fakeWallet{}, sessions), send, "pass", connect.CodeFailedPrecondition},
 		{"read on wallet with no password", webGate(fakeWallet{}, sessions), read, "", 0},
+		{"stratum status needs no password", encrypted, "/stratum.v1.StratumService/GetStratumStatus", "", 0},
+		{"stratum start without password", encrypted, "/stratum.v1.StratumService/StartStratum", "", connect.CodePermissionDenied},
+		{"stratum start with password", encrypted, "/stratum.v1.StratumService/StartStratum", "pass", 0},
+		{"regtest block without password", encrypted, "/cusf.mainchain.v1.MiningService/GenerateToAddress", "", connect.CodePermissionDenied},
 		{"frozen coins read needs no password", encrypted, "/walletmanager.v1.WalletManagerService/ListFrozenCoins", "", 0},
 		{"freeze without password", encrypted, "/walletmanager.v1.WalletManagerService/SetFrozenCoins", "", connect.CodePermissionDenied},
 		{"freeze with password", encrypted, "/walletmanager.v1.WalletManagerService/SetFrozenCoins", "pass", 0},
@@ -285,6 +289,8 @@ var openWithSecretFields = map[string]bool{
 	// Both give back only the keys of the text in the request.
 	"/walletmanager.v1.WalletManagerService/ParseMultisigConfig": true,
 	"/walletmanager.v1.WalletManagerService/ValidateDescriptor":  true,
+	// Leaves the custom pool password empty for a web session.
+	"/stratum.v1.StratumService/GetStratumStatus": true,
 }
 
 func secretPath(md protoreflect.MessageDescriptor, seen map[protoreflect.FullName]bool) string {

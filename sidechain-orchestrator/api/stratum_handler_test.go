@@ -26,6 +26,7 @@ import (
 	orchestrator "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/stratum/v1"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/localauth"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/stratum"
 )
 
@@ -238,6 +239,23 @@ func TestStratumHandlerTargets(t *testing.T) {
 			assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 		}
 		assert.Equal(t, 1, settings.saves)
+	})
+
+	t.Run("a web session reads no custom pool password", func(t *testing.T) {
+		h, _ := newTestStratumHandler(t, network, &fakeStratumSettings{})
+		custom := &pb.Target{Kind: pb.TargetKind_TARGET_KIND_CUSTOM, Url: "stratum+tcp://pool.example.com:3333", Worker: "bc1qme.rig", Password: "hunter2"}
+		_, err := h.SetTarget(context.Background(), &pb.SetTargetRequest{Target: custom})
+		require.NoError(t, err)
+
+		app, err := h.GetStratumStatus(context.Background(), &pb.GetStratumStatusRequest{})
+		require.NoError(t, err)
+		assert.Equal(t, "hunter2", app.Target.Password)
+
+		web, err := h.GetStratumStatus(localauth.WithSession(context.Background(), "web"), &pb.GetStratumStatusRequest{})
+		require.NoError(t, err)
+		assert.Empty(t, web.Target.Password)
+		assert.Equal(t, "bc1qme.rig", web.Target.Worker)
+		assert.Equal(t, custom.Url, web.Target.Url)
 	})
 }
 
