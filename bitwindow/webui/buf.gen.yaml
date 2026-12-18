@@ -5,7 +5,15 @@ inputs:
       - ../../sidechain-orchestrator/proto/walletmanager/v1/walletmanager.proto
       - ../../sidechain-orchestrator/proto/orchestrator/v1/orchestrator.proto
       - ../../sidechain-orchestrator/proto/orchestrator/v1/bitcoin_conf.proto
+      - ../../sidechain-orchestrator/proto/bbc/v1/bbc.proto
+      - ../../sidechain-orchestrator/proto/bitassets/v1/bitassets.proto
+      - ../../sidechain-orchestrator/proto/bitnames/v1/bitnames.proto
+      - ../../sidechain-orchestrator/proto/coinshift/v1/coinshift.proto
+      - ../../sidechain-orchestrator/proto/photon/v1/photon.proto
+      - ../../sidechain-orchestrator/proto/sidepot/v1/sidepot.proto
       - ../../sidechain-orchestrator/proto/thunder/v1/thunder.proto
+      - ../../sidechain-orchestrator/proto/truthcoin/v1/truthcoin.proto
+      - ../../sidechain-orchestrator/proto/zside/v1/zside.proto
       - ../../sidechain-orchestrator/proto/explorer/v1/explorer.proto
       - ../../sidechain-orchestrator/proto/localauth/v1/auth.proto
   - directory: ../server/proto
