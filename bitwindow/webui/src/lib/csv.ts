@@ -12,9 +12,9 @@ export function downloadCsv(name: string, text: string): void {
   downloadFile(name, text, 'text/csv;charset=utf-8');
 }
 
-/** Saves text as a file through the browser download. */
-export function downloadFile(name: string, text: string | Uint8Array<ArrayBuffer>, type: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+/** Saves text or bytes as a file through the browser download. */
+export function downloadFile(name: string, data: string | Uint8Array<ArrayBuffer>, type: string): void {
+  const url = URL.createObjectURL(new Blob([data], { type }));
   const link = document.createElement('a');
   link.href = url;
   link.download = name;
