@@ -1,8 +1,9 @@
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SendPage } from '@/components/send';
+import { AddressBookEntrySchema, BitwindowdService, Direction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { UnspentOutputSchema, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
@@ -29,8 +30,21 @@ function renderSend(utxos: () => { utxos: ReturnType<typeof coin>[] }, previews:
     });
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
   });
+  const bitwindowd = createRouterTransport(({ service }) => {
+    service(BitwindowdService, {
+      listAddressBook: () => ({
+        entries: [
+          create(AddressBookEntrySchema, { id: 1n, label: 'Bob', address: 'bcrt1qbob', direction: Direction.SEND }),
+          create(AddressBookEntrySchema, { id: 2n, label: 'Mine', address: 'bcrt1qmine', direction: Direction.RECEIVE }),
+        ],
+      }),
+      async *watchAddressBook(_req, ctx) {
+        await new Promise((resolve) => ctx.signal.addEventListener('abort', resolve));
+      },
+    });
+  });
   render(
-    <RpcProvider transport={transport}>
+    <RpcProvider transport={transport} bitwindowdTransport={bitwindowd}>
       <SendPage />
     </RpcProvider>,
   );
@@ -83,5 +97,21 @@ describe('SendPage with coins from the UTXOs tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'MAX' }));
     await waitFor(() => expect((screen.getByLabelText('Amount 1') as HTMLInputElement).value).toBe('0.7'));
     expect(previews[0]).toEqual([`${txid}:3`]);
+  });
+
+  it('fills an address from the address book and saves a new one', async () => {
+    renderSend(() => ({ utxos: [coin(3)] }), []);
+    fireEvent.click(screen.getByRole('button', { name: 'Address book' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pick from address book' }));
+    const menu = screen.getByRole('menu', { name: 'Address Book' });
+    fireEvent.click(await within(menu).findByRole('menuitem', { name: /Bob/ }));
+    expect(screen.queryByText('Mine')).toBeNull();
+    expect((screen.getByLabelText('Address 1') as HTMLInputElement).value).toBe('bcrt1qbob');
+
+    fireEvent.change(screen.getByLabelText('Address 1'), { target: { value: 'bcrt1qnew' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Address book' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Save to address book' }));
+    const dialog = screen.getByRole('dialog', { name: 'Save to Address Book' });
+    expect((within(dialog).getByLabelText('Address') as HTMLInputElement).value).toBe('bcrt1qnew');
   });
 });
