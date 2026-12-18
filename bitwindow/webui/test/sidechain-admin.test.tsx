@@ -162,7 +162,18 @@ describe('WithdrawalAdminPage', () => {
       service(M4Service, {
         getVotes: () => ({ policy: VotePolicy.UPVOTE_KNOWN, upvotes: [] }),
         getM4History: () => ({
-          history: [{ blockHash: 'h1', blockHeight: 306, votes: [{ sidechainSlot: 9, voteType: 'upvote', bundleHash: m6id }] }],
+          history: [
+            {
+              blockHash: 'h1',
+              blockHeight: 306,
+              votes: [
+                { sidechainSlot: 9, voteType: 'upvote', bundleHash: m6id },
+                { sidechainSlot: 9, voteType: 'alarm' },
+                { sidechainSlot: 9, voteType: 'abstain' },
+                { sidechainSlot: 10, voteType: 'upvote', bundleHash: consensus },
+              ],
+            },
+          ],
         }),
         setVotePolicy: (req, ctx) => {
           checkPassword(ctx.requestHeader.get(walletPasswordHeader));
@@ -210,6 +221,17 @@ describe('WithdrawalAdminPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Block #306/ }));
     expect(await screen.findByText('Upvote')).toBeTruthy();
+  });
+
+  it('shows the votes of the selected sidechain in their colors', async () => {
+    renderAdmin();
+    const block = await screen.findByRole('button', { name: /Block #306/ });
+    expect(block.textContent).toContain('3 vote(s)');
+    fireEvent.click(block);
+    expect((await screen.findByText('Upvote')).className).toContain('text-positive');
+    expect(screen.getByText('Alarm').className).toContain('text-negative');
+    expect(screen.getByText('Abstain').className).toContain('text-ink-2');
+    expect(screen.getAllByText(/^Bundle: /).map((e) => e.textContent)).toEqual([`Bundle: ${m6id.slice(0, 16)}...`]);
   });
 });
 

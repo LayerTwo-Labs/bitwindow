@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { CaretDownIcon } from '@/components/icons';
+import { ArrowUpIcon, CaretDownIcon, MinusIcon, WarningIcon } from '@/components/icons';
 import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { useSlots } from '@/components/sidechains';
@@ -12,6 +12,7 @@ import { Button, Card, InlineError, Menu, RowMenu, StatusDot, copyText, cx } fro
 import { useWalletPassword } from '@/components/wallet-password';
 import type { WithdrawalBundle } from '@/gen/drivechain/v1/drivechain_pb';
 import { type M4HistoryEntry, M4Service, type VotePolicy } from '@/gen/m4/v1/m4_pb';
+import type { Tone } from '@/lib/l1';
 import { usePhone } from '@/lib/phone';
 import { keys, useNetwork } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
@@ -316,12 +317,15 @@ function HistoryEntry({ entry, slot }: { entry: M4HistoryEntry; slot: number }) 
         ) : (
           votes.map((vote, i) => {
             const { label, tone } = voteLabel(vote.voteType);
+            const look = voteLook(tone);
             const hash = vote.bundleHash;
             return (
               <div key={`${vote.voteType}:${hash ?? i}`} className="flex items-center gap-3 px-4 py-1">
-                <StatusDot tone={tone} />
+                <span className={cx('flex shrink-0 rounded-control p-2', look.color, look.box)}>
+                  <look.Icon size={16} />
+                </span>
                 <div className="flex min-w-0 flex-col">
-                  <span className="text-[13px]">{label}</span>
+                  <span className={cx('text-[13px]', look.color)}>{label}</span>
                   {hash !== undefined && (
                     <span className="truncate text-[12px] text-ink-2">
                       Bundle: {hash.length > 16 ? `${hash.slice(0, 16)}...` : hash}
@@ -334,6 +338,16 @@ function HistoryEntry({ entry, slot }: { entry: M4HistoryEntry; slot: number }) 
         ))}
     </div>
   );
+}
+
+const voteLooks = {
+  success: { Icon: ArrowUpIcon, color: 'text-positive', box: 'bg-positive/10' },
+  error: { Icon: WarningIcon, color: 'text-negative', box: 'bg-negative/10' },
+  neutral: { Icon: MinusIcon, color: 'text-ink-2', box: 'bg-ink-2/10' },
+};
+
+function voteLook(tone: Tone) {
+  return tone === 'success' || tone === 'error' ? voteLooks[tone] : voteLooks.neutral;
 }
 
 /** Sends one vote change with the wallet password. */
