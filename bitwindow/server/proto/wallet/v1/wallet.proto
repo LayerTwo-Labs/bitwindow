@@ -35,6 +35,8 @@ service WalletService {
   rpc GetCheque(GetChequeRequest) returns (GetChequeResponse);
   rpc GetChequePrivateKey(GetChequePrivateKeyRequest) returns (GetChequePrivateKeyResponse);
   rpc ListCheques(ListChequesRequest) returns (ListChequesResponse);
+  // Lists the cheques of a wallet with their funding, and no private keys.
+  rpc ListChequeStates(ListChequeStatesRequest) returns (ListChequesResponse);
   rpc CheckChequeFunding(CheckChequeFundingRequest) returns (CheckChequeFundingResponse);
   rpc PreviewSweep(PreviewSweepRequest) returns (PreviewSweepResponse);
   rpc SweepCheque(SweepChequeRequest) returns (SweepChequeResponse);
@@ -404,6 +406,12 @@ message Cheque {
 
 message ListChequesRequest {
   string wallet_id = 1;
+}
+
+message ListChequeStatesRequest {
+  string wallet_id = 1;
+  // Also find the cheques of the wallet seed on the chain.
+  bool scan = 2;
 }
 
 message ListChequesResponse {

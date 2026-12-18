@@ -143,6 +143,14 @@ abstract final class WalletService {
     walletv1wallet.ListChequesResponse.new,
   );
 
+  /// Lists the cheques of a wallet with their funding, and no private keys.
+  static const listChequeStates = connect.Spec(
+    '/$name/ListChequeStates',
+    connect.StreamType.unary,
+    walletv1wallet.ListChequeStatesRequest.new,
+    walletv1wallet.ListChequesResponse.new,
+  );
+
   static const checkChequeFunding = connect.Spec(
     '/$name/CheckChequeFunding',
     connect.StreamType.unary,
