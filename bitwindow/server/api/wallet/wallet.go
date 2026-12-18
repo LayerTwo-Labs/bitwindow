@@ -1287,6 +1287,57 @@ func (s *Server) ListCheques(ctx context.Context, c *pb.ListChequesRequest) (*pb
 	}, nil
 }
 
+// ListChequeStates implements walletv1connect.WalletServiceHandler.
+func (s *Server) ListChequeStates(ctx context.Context, c *pb.ListChequeStatesRequest) (*pb.ListChequesResponse, error) {
+	walletID := c.WalletId
+
+	if _, err := s.walletEngine.GetWalletBackendType(ctx, walletID); err != nil {
+		return nil, fmt.Errorf("get wallet type: %w", err)
+	}
+
+	var scanError string
+	if c.Scan {
+		unlocked, err := s.walletEngine.IsUnlocked(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if unlocked {
+			if _, err := s.chequeEngine.RecoverWallet(ctx, walletID); err != nil {
+				scanError = fmt.Sprintf("find the checks of this wallet on the chain: %s", err)
+			}
+		}
+	}
+
+	stored, err := cheques.List(ctx, s.database, walletID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Sprintf("list cheques: %s", err)).WithCause(err)
+	}
+	for i := range stored {
+		if stored[i].SweepConfirmed() {
+			continue
+		}
+		if _, err := s.chequeEngine.CheckFunding(ctx, &stored[i]); err != nil {
+			return nil, err
+		}
+	}
+
+	chequeList, err := cheques.List(ctx, s.database, walletID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Sprintf("list cheques: %s", err)).WithCause(err)
+	}
+	pbCheques := make([]*pb.Cheque, len(chequeList))
+	for i := range chequeList {
+		if pbCheques[i], err = s.chequeToPb(ctx, &chequeList[i], false); err != nil {
+			return nil, keepConnectCode(err)
+		}
+	}
+
+	return &pb.ListChequesResponse{
+		Cheques:   pbCheques,
+		ScanError: scanError,
+	}, nil
+}
+
 // CheckChequeFunding implements walletv1connect.WalletServiceHandler.
 func (s *Server) CheckChequeFunding(ctx context.Context, c *pb.CheckChequeFundingRequest) (*pb.CheckChequeFundingResponse, error) {
 	cheque, err := s.getCheque(ctx, c.WalletId, c.Id)

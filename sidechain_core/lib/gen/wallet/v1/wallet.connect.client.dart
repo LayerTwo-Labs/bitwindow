@@ -321,6 +321,24 @@ extension type WalletServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Lists the cheques of a wallet with their funding, and no private keys.
+  Future<walletv1wallet.ListChequesResponse> listChequeStates(
+    walletv1wallet.ListChequeStatesRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletService.listChequeStates,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   Future<walletv1wallet.CheckChequeFundingResponse> checkChequeFunding(
     walletv1wallet.CheckChequeFundingRequest input, {
     connect.Headers? headers,

@@ -776,6 +776,20 @@ const ListChequesRequest$json = {
 final $typed_data.Uint8List listChequesRequestDescriptor =
     $convert.base64Decode('ChJMaXN0Q2hlcXVlc1JlcXVlc3QSGwoJd2FsbGV0X2lkGAEgASgJUgh3YWxsZXRJZA==');
 
+@$core.Deprecated('Use listChequeStatesRequestDescriptor instead')
+const ListChequeStatesRequest$json = {
+  '1': 'ListChequeStatesRequest',
+  '2': [
+    {'1': 'wallet_id', '3': 1, '4': 1, '5': 9, '10': 'walletId'},
+    {'1': 'scan', '3': 2, '4': 1, '5': 8, '10': 'scan'},
+  ],
+};
+
+/// Descriptor for `ListChequeStatesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listChequeStatesRequestDescriptor =
+    $convert.base64Decode('ChdMaXN0Q2hlcXVlU3RhdGVzUmVxdWVzdBIbCgl3YWxsZXRfaWQYASABKAlSCHdhbGxldElkEh'
+        'IKBHNjYW4YAiABKAhSBHNjYW4=');
+
 @$core.Deprecated('Use listChequesResponseDescriptor instead')
 const ListChequesResponse$json = {
   '1': 'ListChequesResponse',
@@ -1288,6 +1302,7 @@ const $core.Map<$core.String, $core.dynamic> WalletServiceBase$json = {
       '3': '.wallet.v1.GetChequePrivateKeyResponse'
     },
     {'1': 'ListCheques', '2': '.wallet.v1.ListChequesRequest', '3': '.wallet.v1.ListChequesResponse'},
+    {'1': 'ListChequeStates', '2': '.wallet.v1.ListChequeStatesRequest', '3': '.wallet.v1.ListChequesResponse'},
     {
       '1': 'CheckChequeFunding',
       '2': '.wallet.v1.CheckChequeFundingRequest',
@@ -1364,6 +1379,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> WalletServ
   '.wallet.v1.GetChequePrivateKeyResponse': GetChequePrivateKeyResponse$json,
   '.wallet.v1.ListChequesRequest': ListChequesRequest$json,
   '.wallet.v1.ListChequesResponse': ListChequesResponse$json,
+  '.wallet.v1.ListChequeStatesRequest': ListChequeStatesRequest$json,
   '.wallet.v1.CheckChequeFundingRequest': CheckChequeFundingRequest$json,
   '.wallet.v1.CheckChequeFundingResponse': CheckChequeFundingResponse$json,
   '.wallet.v1.PreviewSweepRequest': PreviewSweepRequest$json,
@@ -1421,25 +1437,27 @@ final $typed_data.Uint8List walletServiceDescriptor =
         'aGVxdWVSZXNwb25zZRJkChNHZXRDaGVxdWVQcml2YXRlS2V5EiUud2FsbGV0LnYxLkdldENoZX'
         'F1ZVByaXZhdGVLZXlSZXF1ZXN0GiYud2FsbGV0LnYxLkdldENoZXF1ZVByaXZhdGVLZXlSZXNw'
         'b25zZRJMCgtMaXN0Q2hlcXVlcxIdLndhbGxldC52MS5MaXN0Q2hlcXVlc1JlcXVlc3QaHi53YW'
-        'xsZXQudjEuTGlzdENoZXF1ZXNSZXNwb25zZRJhChJDaGVja0NoZXF1ZUZ1bmRpbmcSJC53YWxs'
-        'ZXQudjEuQ2hlY2tDaGVxdWVGdW5kaW5nUmVxdWVzdBolLndhbGxldC52MS5DaGVja0NoZXF1ZU'
-        'Z1bmRpbmdSZXNwb25zZRJPCgxQcmV2aWV3U3dlZXASHi53YWxsZXQudjEuUHJldmlld1N3ZWVw'
-        'UmVxdWVzdBofLndhbGxldC52MS5QcmV2aWV3U3dlZXBSZXNwb25zZRJMCgtTd2VlcENoZXF1ZR'
-        'IdLndhbGxldC52MS5Td2VlcENoZXF1ZVJlcXVlc3QaHi53YWxsZXQudjEuU3dlZXBDaGVxdWVS'
-        'ZXNwb25zZRJGCgxEZWxldGVDaGVxdWUSHi53YWxsZXQudjEuRGVsZXRlQ2hlcXVlUmVxdWVzdB'
-        'oWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRJMCg9TZXRVVFhPTWV0YWRhdGESIS53YWxsZXQudjEu'
-        'U2V0VVRYT01ldGFkYXRhUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRJYCg9HZXRVVF'
-        'hPTWV0YWRhdGESIS53YWxsZXQudjEuR2V0VVRYT01ldGFkYXRhUmVxdWVzdBoiLndhbGxldC52'
-        'MS5HZXRVVFhPTWV0YWRhdGFSZXNwb25zZRJeChhTZXRDb2luU2VsZWN0aW9uU3RyYXRlZ3kSKi'
-        '53YWxsZXQudjEuU2V0Q29pblNlbGVjdGlvblN0cmF0ZWd5UmVxdWVzdBoWLmdvb2dsZS5wcm90'
-        'b2J1Zi5FbXB0eRJfChhHZXRDb2luU2VsZWN0aW9uU3RyYXRlZ3kSFi5nb29nbGUucHJvdG9idW'
-        'YuRW1wdHkaKy53YWxsZXQudjEuR2V0Q29pblNlbGVjdGlvblN0cmF0ZWd5UmVzcG9uc2USagoV'
-        'R2V0VHJhbnNhY3Rpb25EZXRhaWxzEicud2FsbGV0LnYxLkdldFRyYW5zYWN0aW9uRGV0YWlsc1'
-        'JlcXVlc3QaKC53YWxsZXQudjEuR2V0VHJhbnNhY3Rpb25EZXRhaWxzUmVzcG9uc2USQAoHQnVt'
-        'cEZlZRIZLndhbGxldC52MS5CdW1wRmVlUmVxdWVzdBoaLndhbGxldC52MS5CdW1wRmVlUmVzcG'
-        '9uc2USTAoLU2VsZWN0Q29pbnMSHS53YWxsZXQudjEuU2VsZWN0Q29pbnNSZXF1ZXN0Gh4ud2Fs'
-        'bGV0LnYxLlNlbGVjdENvaW5zUmVzcG9uc2USRwoMQ3JlYXRlQmFja3VwEhYuZ29vZ2xlLnByb3'
-        'RvYnVmLkVtcHR5Gh8ud2FsbGV0LnYxLkNyZWF0ZUJhY2t1cFJlc3BvbnNlEkgKDVJlc3RvcmVC'
-        'YWNrdXASHy53YWxsZXQudjEuUmVzdG9yZUJhY2t1cFJlcXVlc3QaFi5nb29nbGUucHJvdG9idW'
-        'YuRW1wdHkSVQoOVmFsaWRhdGVCYWNrdXASIC53YWxsZXQudjEuVmFsaWRhdGVCYWNrdXBSZXF1'
-        'ZXN0GiEud2FsbGV0LnYxLlZhbGlkYXRlQmFja3VwUmVzcG9uc2U=');
+        'xsZXQudjEuTGlzdENoZXF1ZXNSZXNwb25zZRJWChBMaXN0Q2hlcXVlU3RhdGVzEiIud2FsbGV0'
+        'LnYxLkxpc3RDaGVxdWVTdGF0ZXNSZXF1ZXN0Gh4ud2FsbGV0LnYxLkxpc3RDaGVxdWVzUmVzcG'
+        '9uc2USYQoSQ2hlY2tDaGVxdWVGdW5kaW5nEiQud2FsbGV0LnYxLkNoZWNrQ2hlcXVlRnVuZGlu'
+        'Z1JlcXVlc3QaJS53YWxsZXQudjEuQ2hlY2tDaGVxdWVGdW5kaW5nUmVzcG9uc2USTwoMUHJldm'
+        'lld1N3ZWVwEh4ud2FsbGV0LnYxLlByZXZpZXdTd2VlcFJlcXVlc3QaHy53YWxsZXQudjEuUHJl'
+        'dmlld1N3ZWVwUmVzcG9uc2USTAoLU3dlZXBDaGVxdWUSHS53YWxsZXQudjEuU3dlZXBDaGVxdW'
+        'VSZXF1ZXN0Gh4ud2FsbGV0LnYxLlN3ZWVwQ2hlcXVlUmVzcG9uc2USRgoMRGVsZXRlQ2hlcXVl'
+        'Eh4ud2FsbGV0LnYxLkRlbGV0ZUNoZXF1ZVJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdH'
+        'kSTAoPU2V0VVRYT01ldGFkYXRhEiEud2FsbGV0LnYxLlNldFVUWE9NZXRhZGF0YVJlcXVlc3Qa'
+        'Fi5nb29nbGUucHJvdG9idWYuRW1wdHkSWAoPR2V0VVRYT01ldGFkYXRhEiEud2FsbGV0LnYxLk'
+        'dldFVUWE9NZXRhZGF0YVJlcXVlc3QaIi53YWxsZXQudjEuR2V0VVRYT01ldGFkYXRhUmVzcG9u'
+        'c2USXgoYU2V0Q29pblNlbGVjdGlvblN0cmF0ZWd5Eioud2FsbGV0LnYxLlNldENvaW5TZWxlY3'
+        'Rpb25TdHJhdGVneVJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkSXwoYR2V0Q29pblNl'
+        'bGVjdGlvblN0cmF0ZWd5EhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5Gisud2FsbGV0LnYxLkdldE'
+        'NvaW5TZWxlY3Rpb25TdHJhdGVneVJlc3BvbnNlEmoKFUdldFRyYW5zYWN0aW9uRGV0YWlscxIn'
+        'LndhbGxldC52MS5HZXRUcmFuc2FjdGlvbkRldGFpbHNSZXF1ZXN0Gigud2FsbGV0LnYxLkdldF'
+        'RyYW5zYWN0aW9uRGV0YWlsc1Jlc3BvbnNlEkAKB0J1bXBGZWUSGS53YWxsZXQudjEuQnVtcEZl'
+        'ZVJlcXVlc3QaGi53YWxsZXQudjEuQnVtcEZlZVJlc3BvbnNlEkwKC1NlbGVjdENvaW5zEh0ud2'
+        'FsbGV0LnYxLlNlbGVjdENvaW5zUmVxdWVzdBoeLndhbGxldC52MS5TZWxlY3RDb2luc1Jlc3Bv'
+        'bnNlEkcKDENyZWF0ZUJhY2t1cBIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRofLndhbGxldC52MS'
+        '5DcmVhdGVCYWNrdXBSZXNwb25zZRJICg1SZXN0b3JlQmFja3VwEh8ud2FsbGV0LnYxLlJlc3Rv'
+        'cmVCYWNrdXBSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5ElUKDlZhbGlkYXRlQmFja3'
+        'VwEiAud2FsbGV0LnYxLlZhbGlkYXRlQmFja3VwUmVxdWVzdBohLndhbGxldC52MS5WYWxpZGF0'
+        'ZUJhY2t1cFJlc3BvbnNl');

@@ -65,6 +65,7 @@ var webOpenProcedures = map[string]bool{
 	"/wallet.v1.WalletService/GetTransactionDetails":           true,
 	"/wallet.v1.WalletService/GetUTXOMetadata":                 true,
 	"/wallet.v1.WalletService/IsWalletUnlocked":                true,
+	"/wallet.v1.WalletService/ListChequeStates":                true,
 	"/wallet.v1.WalletService/ListReceiveAddresses":            true,
 	"/wallet.v1.WalletService/ListSidechainDeposits":           true,
 	"/wallet.v1.WalletService/ListTransactions":                true,
