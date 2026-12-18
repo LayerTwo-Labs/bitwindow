@@ -111,21 +111,25 @@ export function utxoTime(utxo: UnspentOutput): Date | null {
   return utxo.receivedAt ? new Date(Number(utxo.receivedAt.seconds) * 1000 + Math.floor(utxo.receivedAt.nanos / 1e6)) : null;
 }
 
-export function utxoMatchesSearch(utxo: UnspentOutput, query: string): boolean {
-  return (
-    utxoKey(utxo).includes(query) || utxo.address.toLowerCase().includes(query) || utxo.label.toLowerCase().includes(query)
-  );
+export function utxoMatchesSearch(utxo: UnspentOutput, query: string, label = utxo.label): boolean {
+  return utxoKey(utxo).includes(query) || utxo.address.toLowerCase().includes(query) || label.toLowerCase().includes(query);
 }
 
 export type UtxoSort = 'label' | 'frozen' | 'address' | 'date' | 'value';
 
 const holdRank: Record<CoinHold, number> = { none: 0, frozen: 1, locked: 2 };
 
-export function sortUtxos(utxos: UnspentOutput[], column: UtxoSort, ascending: boolean, holds: CoinHolds): UnspentOutput[] {
+export function sortUtxos(
+  utxos: UnspentOutput[],
+  column: UtxoSort,
+  ascending: boolean,
+  holds: CoinHolds,
+  labelOf: (utxo: UnspentOutput) => string = (utxo) => utxo.label,
+): UnspentOutput[] {
   const compare = (a: UnspentOutput, b: UnspentOutput): number => {
     switch (column) {
       case 'label':
-        return a.label.localeCompare(b.label);
+        return labelOf(a).localeCompare(labelOf(b));
       case 'frozen':
         return holdRank[holdOf(holds, utxoKey(a))] - holdRank[holdOf(holds, utxoKey(b))];
       case 'address':

@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useId, useMemo, useState } from 'react';
 import { useConsolidationRuns } from '@/components/consolidation-store';
 import { Dialog } from '@/components/dialog';
 import { CaretDownIcon, CheckIcon, QuestionIcon, SearchIcon, SnowflakeIcon } from '@/components/icons';
@@ -16,6 +16,7 @@ import {
   DetailLine,
   DotsMenu,
   InlineError,
+  TextInput,
   Menu,
   RowMenu,
   SidePanel,
@@ -24,7 +25,9 @@ import {
   StatusChip,
 } from '@/components/ui';
 import { useWalletPassword } from '@/components/wallet-password';
+import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { type UnspentOutput, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { receiveLabels, useAddressBook } from '@/lib/address-book';
 import {
   confirmationsText,
   formatClock,
@@ -38,13 +41,15 @@ import {
 import { inPeriod, type Period, periods } from '@/lib/l1';
 import { usePhone } from '@/lib/phone';
 import { keys, useFrozenCoins, useNetwork, useUtxos } from '@/lib/queries';
-import { useClient } from '@/lib/rpc';
+import { coinLabel, labelKeys, lockingDraftName, useCoinLabels, useDrafts } from '@/lib/labels';
+import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import type { Ticker } from '@/lib/ticker';
 import {
   bucketLabels,
   type CoinHolds,
   coinHolds,
   hasSmallUtxos,
+  holdOf,
   isHeld,
   phoneBucketLabels,
   sortUtxos,
@@ -77,11 +82,22 @@ export function UtxosPage() {
   const consolidation = useConsolidationRuns();
   const [selected, setSelected] = useState<string | null>(null);
   const [freezing, setFreezing] = useState<UnspentOutput | null>(null);
+  const [labeling, setLabeling] = useState<UnspentOutput | null>(null);
+  const coinLabels = useCoinLabels();
+  const drafts = useDrafts();
+  const book = useAddressBook();
   const [help, setHelp] = useState(false);
   const ticker = network.ticker;
   const list = utxos.data ?? [];
   const holds = useMemo(() => coinHolds(frozen.data?.frozen ?? [], frozen.data?.drafts ?? []), [frozen.data]);
-  const readError = utxos.error ? errorText(utxos.error) : frozen.error ? errorText(frozen.error) : null;
+  const receive = useMemo(() => receiveLabels(book.data ?? []), [book.data]);
+  const own = coinLabels.data;
+  const labelOf = useMemo(() => {
+    const labels = own ?? new Map<string, string>();
+    return (utxo: UnspentOutput) => coinLabel(utxo, labels, receive);
+  }, [own, receive]);
+  const failed = [utxos.error, frozen.error, coinLabels.error, drafts.error, book.error].find((e) => e);
+  const readError = failed ? errorText(failed) : null;
   const loading = utxos.isPending || frozen.isPending;
   const selectedUtxo = loading ? null : (list.find((u) => utxoKey(u) === selected) ?? null);
 
@@ -98,6 +114,7 @@ export function UtxosPage() {
   const showTransaction = (txid: string) => router.push(`/?tx=${txid}`);
   const coinMenu = (utxo: UnspentOutput): MenuItem[] => [
     { label: freezeLabel(utxoKey(utxo)), onSelect: () => setFreezing(utxo) },
+    ...(coinLabels.isSuccess && book.isSuccess ? [{ label: 'Edit Label', onSelect: () => setLabeling(utxo) }] : []),
     { label: 'Show Details', onSelect: () => showTransaction(utxo.txid) },
   ];
   const bucketMenu = (bucket: UtxoBucket): MenuItem[] => {
@@ -136,14 +153,15 @@ export function UtxosPage() {
       <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
         {!(phone && selectedUtxo) && (
           <UtxoTable
-          utxos={list}
-          holds={holds}
-          ticker={ticker}
-          loading={loading}
-          error={readError}
-          selected={selectedUtxo ? selected : null}
-          onSelect={setSelected}
-          menu={coinMenu}
+            utxos={list}
+            holds={holds}
+            ticker={ticker}
+            loading={loading}
+            error={readError}
+            selected={selectedUtxo ? selected : null}
+            onSelect={setSelected}
+            menu={coinMenu}
+            labelOf={labelOf}
           />
         )}
         {selectedUtxo && (
@@ -152,6 +170,8 @@ export function UtxosPage() {
             utxo={selectedUtxo}
             holds={holds}
             ticker={ticker}
+            label={labelOf(selectedUtxo)}
+            lockedBy={lockingDraftName(drafts.data ?? [], utxoKey(selectedUtxo))}
             menu={coinMenu(selectedUtxo)}
             onSend={() => sendCoins([utxoKey(selectedUtxo)])}
             onClose={() => setSelected(null)}
@@ -167,6 +187,7 @@ export function UtxosPage() {
           onClose={() => setFreezing(null)}
         />
       )}
+      {labeling && <UtxoLabelDialog utxo={labeling} label={labelOf(labeling)} onClose={() => setLabeling(null)} />}
       {help && <DistributionHelp phone={phone} onClose={() => setHelp(false)} />}
     </>
   );
@@ -336,6 +357,7 @@ export function UtxoTable({
   selected,
   onSelect,
   menu,
+  labelOf,
 }: {
   utxos: UnspentOutput[];
   holds: CoinHolds;
@@ -345,6 +367,7 @@ export function UtxoTable({
   selected: string | null;
   onSelect: (key: string | null) => void;
   menu: (utxo: UnspentOutput) => MenuItem[];
+  labelOf: (utxo: UnspentOutput) => string;
 }) {
   const phone = usePhone();
   const [search, setSearch] = useState('');
@@ -365,10 +388,10 @@ export function UtxoTable({
       if (hideFrozen && isHeld(holds, utxoKey(u))) {
         return false;
       }
-      return !query || utxoMatchesSearch(u, query);
+      return !query || utxoMatchesSearch(u, query, labelOf(u));
     });
-    return sortUtxos(kept, sort, ascending, holds);
-  }, [utxos, period, now, hideFrozen, holds, query, sort, ascending]);
+    return sortUtxos(kept, sort, ascending, holds, labelOf);
+  }, [utxos, period, now, hideFrozen, holds, query, sort, ascending, labelOf]);
 
   const onSort = (column: UtxoSort) => {
     if (column === sort) {
@@ -393,6 +416,7 @@ export function UtxoTable({
       const time = utxoTime(utxo);
       const pending = utxo.confirmations === 0;
       const status = utxoStatus(utxo, holds);
+      const label = labelOf(utxo);
       const toggle = () => onSelect(key === selected ? null : key);
       return (
         <div
@@ -416,8 +440,8 @@ export function UtxoTable({
           <div className="flex min-w-0 flex-col pr-3">
             <span className="flex min-w-0 items-center gap-1.5">
               {phone && holds.frozen.has(key) && <SnowflakeIcon size={12} className="shrink-0 text-info" />}
-              <span className={cx('truncate text-[13px] font-semibold', !utxo.label && 'text-ink-2')}>
-                {utxo.label || 'No label'}
+              <span className={cx('truncate text-[13px] font-semibold', !label && 'text-ink-2')} title={label || undefined}>
+                {label || 'No label'}
               </span>
             </span>
             <span className="truncate text-[12px] text-ink-2">{shortOutput(utxo)}</span>
@@ -533,6 +557,8 @@ export function UtxoPanel({
   utxo,
   holds,
   ticker,
+  label,
+  lockedBy,
   menu,
   onSend,
   onClose,
@@ -540,6 +566,8 @@ export function UtxoPanel({
   utxo: UnspentOutput;
   holds: CoinHolds;
   ticker: Ticker;
+  label: string;
+  lockedBy: string | null;
   menu: MenuItem[];
   onSend: () => void;
   onClose: () => void;
@@ -548,7 +576,7 @@ export function UtxoPanel({
   const time = utxoTime(utxo);
   const split = utxoSplitText(utxo);
   return (
-    <SidePanel title={utxo.label || 'No label'} onClose={onClose} actions={<DotsMenu label="UTXO menu" items={menu} />}>
+    <SidePanel title={label || 'No label'} onClose={onClose} actions={<DotsMenu label="UTXO menu" items={menu} />}>
       <div className="flex flex-col gap-3">
         <AmountBlock amount={formatCoin(utxo.amountSats, ticker.symbol)} subunits={formatSubunits(utxo.amountSats, ticker.subunit)} />
         <StatusChip tone={utxoTone(status)} label={`${status} · ${confirmationsText(utxo.confirmations)}`} />
@@ -562,7 +590,8 @@ export function UtxoPanel({
         {utxo.derivationPath && <DetailLine label="Path" value={utxo.derivationPath} />}
         <DetailLine label="Date" value={time ? formatDateTime(time) : '—'} />
         {utxo.isChange && <DetailLine label="Change" value="Yes" />}
-        {utxo.label && <DetailLine label="Label" value={utxo.label} />}
+        {holdOf(holds, utxoKey(utxo)) === 'locked' && lockedBy && <DetailLine label="Locked by" value={lockedBy} />}
+        {label && <DetailLine label="Label" value={label} />}
       </DetailGroup>
       {split !== null && (
         <DetailGroup title="Privacy">
@@ -624,6 +653,54 @@ export function FreezeDialog({
       </div>
       <Button type="submit" busy={busy} disabled={reserved} className="w-full">
         {title}
+      </Button>
+    </Dialog>
+  );
+}
+
+/** Asks for a new label of a coin and the wallet password, then saves the label. */
+export function UtxoLabelDialog({ utxo, label, onClose }: { utxo: UnspentOutput; label: string; onClose: () => void }) {
+  const wallet = useBitwindowdClient(WalletService);
+  const queryClient = useQueryClient();
+  const walletPassword = useWalletPassword(useId());
+  const [value, setValue] = useState(label);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    const options = walletPassword.take();
+    setBusy(true);
+    setError(null);
+    try {
+      await wallet.setUTXOMetadata({ outpoint: utxoKey(utxo), label: value }, options);
+      await queryClient.invalidateQueries({ queryKey: labelKeys.allCoinLabels });
+      onClose();
+    } catch (err) {
+      setError(`BitWindow could not save the label: ${errorText(err)}`);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      title="Edit UTXO Label"
+      subtitle="Add a label to help identify this UTXO"
+      onClose={onClose}
+      onSubmit={() => void submit()}
+      closable={!busy}
+      className="w-[440px]"
+    >
+      <TextInput
+        aria-label="Label"
+        autoFocus
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="e.g., Cold storage, Exchange deposit"
+      />
+      {walletPassword.field}
+      <InlineError>{error}</InlineError>
+      <Button type="submit" busy={busy} className="w-full">
+        Save
       </Button>
     </Dialog>
   );
