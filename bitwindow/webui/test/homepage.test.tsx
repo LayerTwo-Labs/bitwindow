@@ -31,6 +31,7 @@ vi.mock('@/components/latest-chain', () => ({
 }));
 vi.mock('@/components/mempool-card', () => ({ MempoolCard: () => <div>mempool widget</div> }));
 vi.mock('@/components/block-explorer', () => ({ BlockExplorer: () => <div>explorer widget</div> }));
+vi.mock('@/components/deniability', () => ({ DeniabilityPage: () => <div>deniability widget</div> }));
 
 afterEach(() => {
   cleanup();
@@ -93,6 +94,13 @@ describe('HomepageView', () => {
     expect(saved()).toEqual([{ widgetId: 'quote_bar' }, { widgetId: 'soft_forks', size: 'full' }]);
   });
 
+  it('shows the Deniability widget at full width', () => {
+    window.localStorage.setItem(homepageKey, JSON.stringify({ widgets: [{ widgetId: 'deniability' }] }));
+    view();
+    expect(screen.getByText('deniability widget')).toBeTruthy();
+    expect(homepageRows([{ widgetId: 'deniability' }], false)[0][0].size).toBe('full');
+  });
+
   it('moves a dragged widget into the place of the target', () => {
     window.localStorage.setItem(
       homepageKey,
@@ -140,7 +148,7 @@ describe('homepage', () => {
   });
 
   it('groups the catalog for the library', () => {
-    expect(widgetGroups().map((g) => g.group)).toEqual(['News', 'Chain']);
+    expect(widgetGroups().map((g) => g.group)).toEqual(['News', 'Chain', 'Wallet and sidechains']);
   });
 
   it('reads the app JSON form and falls back to the default', () => {

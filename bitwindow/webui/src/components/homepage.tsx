@@ -3,6 +3,7 @@
 import { type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BlockExplorer } from '@/components/block-explorer';
 import { CoinNewsCard } from '@/components/coin-news';
+import { DeniabilityPage } from '@/components/deniability';
 import { Dialog } from '@/components/dialog';
 import { CheckIcon, MinusIcon, PlusIcon } from '@/components/icons';
 import { LatestBlocksCard, LatestTransactionsCard } from '@/components/latest-chain';
@@ -65,6 +66,8 @@ function HomepageWidget({ id, drivechain }: { id: string; drivechain: Drivechain
       return <LatestBlocksCard />;
     case 'mempool':
       return <MempoolCard />;
+    case 'deniability':
+      return <DeniabilityPage className="h-[300px] flex-none" />;
     case 'block_explorer':
       return <BlockExplorer embedded className="h-[500px] shrink-0" />;
     default:
