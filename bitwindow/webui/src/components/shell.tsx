@@ -387,6 +387,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           { label: 'Settings', onSelect: () => router.push('/settings') },
           { label: 'Multisig Lounge', onSelect: () => router.push('/multisig') },
           { label: 'HD Wallet Explorer', onSelect: () => router.push('/hd-wallet') },
+          { label: 'PSBT Signer', onSelect: () => router.push('/psbt-signer') },
           { label: 'Transaction Censorship', onSelect: () => router.push('/censorship') },
           {
             label: 'Sign out',
