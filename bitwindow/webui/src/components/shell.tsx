@@ -383,6 +383,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
         align={phone ? 'right' : 'left'}
         items={[
           { label: 'Settings', onSelect: () => router.push('/settings') },
+          { label: 'Transaction Censorship', onSelect: () => router.push('/censorship') },
           {
             label: 'Sign out',
             onSelect: () => {
