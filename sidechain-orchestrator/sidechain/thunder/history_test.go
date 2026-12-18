@@ -49,7 +49,7 @@ func TestLocalHistoryFromTheNode(t *testing.T) {
 			          "inpoint":{"Regular":{"txid":"cc","vin":0}}}}]`,
 	})
 
-	h := NewHandlerWithIndex(proxy, "")
+	h := NewHandlerWithIndex(proxy, "", nil)
 	resp, err := h.ListWalletTransactions(context.Background(),
 		&pb.ListWalletTransactionsRequest{})
 	if err != nil {
@@ -89,7 +89,7 @@ func TestLocalHistoryCountsAWithdrawalAsMoneyLeaving(t *testing.T) {
 			          "inpoint":{"Regular":{"txid":"wd","vin":0}}}}]`,
 	})
 
-	h := NewHandlerWithIndex(proxy, "")
+	h := NewHandlerWithIndex(proxy, "", nil)
 	resp, err := h.ListWalletTransactions(context.Background(),
 		&pb.ListWalletTransactionsRequest{})
 	if err != nil {
@@ -120,7 +120,7 @@ func TestLocalHistoryRecordsABundleSpend(t *testing.T) {
 			          "inpoint":{"Withdrawal":{"m6id":"m6"}}}}]`,
 	})
 
-	h := NewHandlerWithIndex(proxy, "")
+	h := NewHandlerWithIndex(proxy, "", nil)
 	resp, err := h.ListWalletTransactions(context.Background(),
 		&pb.ListWalletTransactionsRequest{})
 	if err != nil {
@@ -138,7 +138,7 @@ func TestLocalHistoryRecordsABundleSpend(t *testing.T) {
 // An empty wallet asks the node nothing more.
 func TestLocalHistoryWithNoAddresses(t *testing.T) {
 	proxy := nodeWith(t, map[string]string{"get_wallet_addresses": `[]`})
-	h := NewHandlerWithIndex(proxy, "")
+	h := NewHandlerWithIndex(proxy, "", nil)
 	resp, err := h.ListWalletTransactions(context.Background(),
 		&pb.ListWalletTransactionsRequest{})
 	if err != nil {
@@ -160,7 +160,7 @@ func TestLocalHistorySplitsADepositOutpoint(t *testing.T) {
 		"get_stxos": `[]`,
 	})
 
-	h := NewHandlerWithIndex(proxy, "")
+	h := NewHandlerWithIndex(proxy, "", nil)
 	resp, err := h.ListWalletTransactions(context.Background(),
 		&pb.ListWalletTransactionsRequest{})
 	if err != nil {
@@ -188,7 +188,7 @@ func TestLocalHistoryKeepsTheOutputIndex(t *testing.T) {
 		"get_stxos": `[]`,
 	})
 
-	h := NewHandlerWithIndex(proxy, "")
+	h := NewHandlerWithIndex(proxy, "", nil)
 	resp, err := h.ListWalletTransactions(context.Background(),
 		&pb.ListWalletTransactionsRequest{})
 	if err != nil {
@@ -217,7 +217,7 @@ func TestLocalHistoryNamesACoinbaseOutpoint(t *testing.T) {
 				"get_stxos": `[]`,
 			})
 
-			h := NewHandlerWithIndex(proxy, "")
+			h := NewHandlerWithIndex(proxy, "", nil)
 			resp, err := h.ListWalletTransactions(context.Background(),
 				&pb.ListWalletTransactionsRequest{})
 			if err != nil {
@@ -239,7 +239,7 @@ func TestLocalHistoryNamesACoinbaseOutpoint(t *testing.T) {
 
 func historyOf(t *testing.T, results map[string]string) map[string]*pb.SidechainWalletTransaction {
 	t.Helper()
-	h := NewHandlerWithIndex(nodeWith(t, results), "")
+	h := NewHandlerWithIndex(nodeWith(t, results), "", nil)
 	resp, err := h.ListWalletTransactions(context.Background(),
 		&pb.ListWalletTransactionsRequest{})
 	if err != nil {

@@ -20,17 +20,31 @@ var _ svc.BitnamesServiceHandler = (*Handler)(nil)
 // Common methods delegate to the proxy field; BitNames-specific methods are
 // implemented directly using the proxy's Client.
 type Handler struct {
-	proxy *sidechain.JSONRPCProxy
+	proxy    *sidechain.JSONRPCProxy
+	deposits *sidechain.DepositMaturity
 }
 
-func NewHandler(proxy *sidechain.JSONRPCProxy) *Handler {
-	return &Handler{proxy: proxy}
+func NewHandler(proxy *sidechain.JSONRPCProxy, deposits *sidechain.DepositMaturity) *Handler {
+	return &Handler{proxy: proxy, deposits: deposits}
 }
 
-// WalletBalance reads the wallet balance in sats. Another service answers the
-// same number from here.
+// WalletBalance reads the wallet balance in sats. available leaves out
+// immature deposits. Another service answers the same number from here.
 func (h *Handler) WalletBalance(ctx context.Context) (total, available int64, err error) {
-	return h.proxy.GetBalance(ctx)
+	total, available, err = h.proxy.GetBalance(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	coins, err := h.proxy.GetWalletUtxos(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	spendable, _, err := h.deposits.WalletCoins(ctx, coins)
+	if err != nil {
+		return 0, 0, err
+	}
+	// A newer node already leaves immature coins out of available.
+	return total, min(available, spendable), nil
 }
 
 // --- Common Node methods ---

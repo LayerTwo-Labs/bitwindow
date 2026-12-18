@@ -16,14 +16,25 @@ var _ svc.TruthcoinServiceHandler = (*Handler)(nil)
 // Common methods delegate to the embedded JSONRPCProxy; Truthcoin-specific methods are
 // implemented directly using the proxy's Client.
 type Handler struct {
-	proxy *sidechain.JSONRPCProxy
+	proxy    *sidechain.JSONRPCProxy
+	deposits *sidechain.DepositMaturity
 }
 
-func NewHandler(proxy *sidechain.JSONRPCProxy) *Handler {
-	return &Handler{proxy: proxy}
+func NewHandler(proxy *sidechain.JSONRPCProxy, deposits *sidechain.DepositMaturity) *Handler {
+	return &Handler{proxy: proxy, deposits: deposits}
 }
 
-// WalletBalance returns the local wallet balance, in sats.
+// DepositMaturityBlocks gives the mainchain blocks a deposit waits for the
+// node --network value.
+func DepositMaturityBlocks(network string) uint32 {
+	if network == "signet" {
+		return 1
+	}
+	return sidechain.DepositMaturityBlocks
+}
+
+// WalletBalance returns the local wallet balance, in sats. available leaves
+// out immature deposits.
 func (h *Handler) WalletBalance(ctx context.Context) (total, available int64, err error) {
 	var result struct {
 		TotalSats     int64 `json:"total_sats"`
@@ -32,7 +43,16 @@ func (h *Handler) WalletBalance(ctx context.Context) (total, available int64, er
 	if err := h.proxy.Client.Call(ctx, "balance", nil, &result); err != nil {
 		return 0, 0, err
 	}
-	return result.TotalSats, result.AvailableSats, nil
+	coins, err := h.proxy.GetWalletUtxos(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	_, immature, err := h.deposits.WalletCoins(ctx, coins)
+	if err != nil {
+		return 0, 0, err
+	}
+	// available also counts mempool coins, so a sum of the wallet coins cannot replace it.
+	return result.TotalSats, result.AvailableSats - immature, nil
 }
 
 // --- Common Node methods ---

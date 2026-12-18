@@ -83,7 +83,7 @@ func TestGetBitNameOwnerDistinguishesLookupErrors(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			proxy, _ := sendMethodNode(t, map[string]string{"list_utxos": test.utxos})
-			_, err := NewHandler(proxy).GetBitNameOwner(context.Background(), &pb.GetBitNameOwnerRequest{Bitname: "unknown"})
+			_, err := NewHandler(proxy, nil).GetBitNameOwner(context.Background(), &pb.GetBitNameOwnerRequest{Bitname: "unknown"})
 			require.Error(t, err)
 			assert.Equal(t, test.code, connect.CodeOf(err))
 		})

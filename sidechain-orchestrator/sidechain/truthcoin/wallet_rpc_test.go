@@ -52,7 +52,7 @@ func callRecorder(t *testing.T, result string) (string, int, *[]recordedCall) {
 func recordingHandler(t *testing.T, result string) (*Handler, *[]recordedCall) {
 	t.Helper()
 	host, port, calls := callRecorder(t, result)
-	return NewHandler(&sidechain.JSONRPCProxy{Client: rpc.New(host, port)}), calls
+	return NewHandler(&sidechain.JSONRPCProxy{Client: rpc.New(host, port)}, nil), calls
 }
 
 // create_transfer and create_withdrawal take a fee rate in sat/byte. A null

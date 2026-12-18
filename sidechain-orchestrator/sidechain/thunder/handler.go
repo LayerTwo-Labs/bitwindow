@@ -22,14 +22,15 @@ type Handler struct {
 	backend   *nodeBackend
 	history   HistorySource
 	addresses AddressSource
+	deposits  *sidechain.DepositMaturity
 }
 
-func NewHandler(proxy *sidechain.JSONRPCProxy) *Handler {
-	return NewHandlerWithIndex(proxy, "")
+func NewHandler(proxy *sidechain.JSONRPCProxy, deposits *sidechain.DepositMaturity) *Handler {
+	return NewHandlerWithIndex(proxy, "", deposits)
 }
 
 // NewHandlerWithIndex uses an optional Esplora URL for history and the local node for wallet RPCs.
-func NewHandlerWithIndex(proxy *sidechain.JSONRPCProxy, indexURL string) *Handler {
+func NewHandlerWithIndex(proxy *sidechain.JSONRPCProxy, indexURL string, deposits *sidechain.DepositMaturity) *Handler {
 	var history HistorySource = newNodeHistory(proxy)
 	if indexURL != "" {
 		history = sidechainesplora.NewWallet(sidechainesplora.New(indexURL))
@@ -39,18 +40,33 @@ func NewHandlerWithIndex(proxy *sidechain.JSONRPCProxy, indexURL string) *Handle
 		backend:   newNodeBackend(proxy),
 		history:   history,
 		addresses: newNodeAddresses(proxy),
+		deposits:  deposits,
 	}
 }
 
-// WalletBalance returns the local wallet balance.
+// WalletBalance returns the local wallet balance. available leaves out
+// immature deposits.
 func (h *Handler) WalletBalance(ctx context.Context) (int64, int64, error) {
-	return h.backend.Balance(ctx)
+	total, available, err := h.backend.Balance(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	coins, err := h.backend.UTXOs(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	spendable, _, err := h.deposits.WalletCoins(ctx, coins)
+	if err != nil {
+		return 0, 0, err
+	}
+	// A newer node already leaves immature coins out of available.
+	return total, min(available, spendable), nil
 }
 
 // --- Common Node methods ---
 
 func (h *Handler) GetBalance(ctx context.Context, req *pb.GetBalanceRequest) (*pb.GetBalanceResponse, error) {
-	total, available, err := h.backend.Balance(ctx)
+	total, available, err := h.WalletBalance(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -650,16 +650,20 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	// Per-sidechain typed RPC services (proxy to sidechain binary JSON-RPC)
 	thunderEsploraURL := cfg.ThunderEsploraURL
 	sidechainServer := connect.NewServer(guard.ServerInterceptor(), sidechain.KeepErrorText())
+	depositMaturityBlocks := func() uint32 { return sidechain.DepositMaturityBlocks }
 	for name, cfg := range orch.Configs() {
 		proxy := nodes.Proxy(name, cfg.RPCHost(), cfg.Port, config.Network(orch.Network))
+		deposits := func(blocks func() uint32) *sidechain.DepositMaturity {
+			return sidechain.NewDepositMaturity(orch.EnforcerValidator, uint32(cfg.Slot), blocks)
+		}
 		switch name {
 		case "thunder":
-			h := thundersvc.NewHandlerWithIndex(proxy, thunderEsploraURL)
+			h := thundersvc.NewHandlerWithIndex(proxy, thunderEsploraURL, deposits(depositMaturityBlocks))
 			thunderrpc.RegisterThunderServiceHandler(sidechainServer, h)
 			handler.SetSidechainBalance(name, h.WalletBalance)
 			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")
 		case "bitnames":
-			h := bitnamessvc.NewHandler(proxy)
+			h := bitnamessvc.NewHandler(proxy, deposits(depositMaturityBlocks))
 			handler.SetSidechainBalance(name, h.WalletBalance)
 			bitnamesrpc.RegisterBitnamesServiceHandler(sidechainServer, h)
 			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")
@@ -674,7 +678,9 @@ func Run(ctx context.Context, cfg Config) (err error) {
 			photonrpc.RegisterPhotonServiceHandler(sidechainServer, h)
 			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")
 		case "truthcoin":
-			h := truthcoinsvc.NewHandler(proxy)
+			h := truthcoinsvc.NewHandler(proxy, deposits(func() uint32 {
+				return truthcoinsvc.DepositMaturityBlocks(config.CusfNetworkName(config.Network(orch.CurrentNetwork())))
+			}))
 			handler.SetSidechainBalance(name, h.WalletBalance)
 			truthcoinrpc.RegisterTruthcoinServiceHandler(sidechainServer, h)
 			log.Info().Str("sidechain", name).Int("port", cfg.Port).Msg("registered sidechain RPC service")

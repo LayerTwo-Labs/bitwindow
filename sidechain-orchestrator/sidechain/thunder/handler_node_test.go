@@ -29,11 +29,13 @@ func TestWalletCallsUseNodeWithIndex(t *testing.T) {
 		request string
 		want    any
 		call    func(*Handler) (any, error)
+		coins   string
 	}{
 		{
 			name: "balance", method: "balance",
 			result: `{"total_sats":7000,"available_sats":6000}`, request: "balance",
-			want: [2]int64{7000, 6000},
+			want:  [2]int64{7000, 6000},
+			coins: `[{"outpoint":{"Regular":{"txid":"old","vout":0}},"output":{"address":"mine","content":{"Value":6000}}}]`,
 			call: func(h *Handler) (any, error) {
 				resp, err := h.GetBalance(ctx, &pb.GetBalanceRequest{})
 				if err != nil {
@@ -45,7 +47,8 @@ func TestWalletCallsUseNodeWithIndex(t *testing.T) {
 		{
 			name: "shared balance", method: "balance",
 			result: `{"total_sats":7000,"available_sats":6000}`, request: "balance",
-			want: [2]int64{7000, 6000},
+			want:  [2]int64{7000, 6000},
+			coins: `[{"outpoint":{"Regular":{"txid":"old","vout":0}},"output":{"address":"mine","content":{"Value":6000}}}]`,
 			call: func(h *Handler) (any, error) {
 				total, available, err := h.WalletBalance(ctx)
 				return [2]int64{total, available}, err
@@ -103,21 +106,26 @@ func TestWalletCallsUseNodeWithIndex(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Run("success", func(t *testing.T) {
-				proxy, seen := sendMethodNode(t, map[string]string{
-					test.method: test.result, "get_wallet_addresses": `[]`,
-				})
-				got, err := test.call(NewHandlerWithIndex(proxy, index.URL))
+				results := map[string]string{test.method: test.result, "get_wallet_addresses": `[]`}
+				if test.coins != "" {
+					results["get_wallet_utxos"] = test.coins
+				}
+				proxy, seen := sendMethodNode(t, results)
+				got, err := test.call(NewHandlerWithIndex(proxy, index.URL, nil))
 				require.NoError(t, err)
 				assert.Equal(t, test.want, got)
 				wantCalls := []string{test.request}
 				if test.method == "get_wallet_utxos" {
 					wantCalls = append(wantCalls, "get_wallet_addresses")
 				}
+				if test.coins != "" {
+					wantCalls = append(wantCalls, "get_wallet_utxos")
+				}
 				assert.Equal(t, wantCalls, *seen)
 			})
 			t.Run("node error", func(t *testing.T) {
 				proxy, seen := sendMethodNode(t, nil)
-				_, err := test.call(NewHandlerWithIndex(proxy, index.URL))
+				_, err := test.call(NewHandlerWithIndex(proxy, index.URL, nil))
 				require.ErrorContains(t, err, "Method not found: "+test.method)
 				assert.Equal(t, []string{test.request}, *seen)
 			})
@@ -136,7 +144,7 @@ func TestWalletUTXOsKeepMempoolWithIndex(t *testing.T) {
 			{"address":"theirs","content":{"Value":500}}
 		]}}]`,
 	})
-	h := NewHandlerWithIndex(proxy, "http://127.0.0.1:1")
+	h := NewHandlerWithIndex(proxy, "http://127.0.0.1:1", nil)
 	resp, err := h.GetWalletUtxos(context.Background(), &pb.GetWalletUtxosRequest{})
 	require.NoError(t, err)
 	assert.JSONEq(t, `[
@@ -155,7 +163,7 @@ func TestWalletUTXOsAskNoBlockTemplate(t *testing.T) {
 		"get_wallet_utxos":     confirmed,
 		"get_wallet_addresses": `["mine"]`,
 	})
-	resp, err := NewHandler(proxy).GetWalletUtxos(context.Background(), &pb.GetWalletUtxosRequest{})
+	resp, err := NewHandler(proxy, nil).GetWalletUtxos(context.Background(), &pb.GetWalletUtxosRequest{})
 	require.NoError(t, err)
 	assert.JSONEq(t, confirmed, resp.UtxosJson)
 	assert.Equal(t, []string{"get_wallet_utxos", "get_wallet_addresses", "list_mempool"}, *seen)
@@ -167,7 +175,7 @@ func TestListTransactionsReportsIndexError(t *testing.T) {
 		http.Error(w, "index unavailable", http.StatusServiceUnavailable)
 	}))
 	defer index.Close()
-	_, err := NewHandlerWithIndex(proxy, index.URL).ListWalletTransactions(context.Background(),
+	_, err := NewHandlerWithIndex(proxy, index.URL, nil).ListWalletTransactions(context.Background(),
 		&pb.ListWalletTransactionsRequest{})
 	require.ErrorContains(t, err, "503")
 	assert.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
@@ -189,7 +197,7 @@ func TestListTransactionsReadsEmptyIndex(t *testing.T) {
 		assert.NoError(t, err)
 	}))
 	defer index.Close()
-	resp, err := NewHandlerWithIndex(proxy, index.URL).ListWalletTransactions(context.Background(),
+	resp, err := NewHandlerWithIndex(proxy, index.URL, nil).ListWalletTransactions(context.Background(),
 		&pb.ListWalletTransactionsRequest{})
 	require.NoError(t, err)
 	assert.Zero(t, resp.TipHeight)
@@ -203,7 +211,7 @@ func TestListTransactionsReadsEmptyIndex(t *testing.T) {
 // The node answers a list of mainchain blocks, so the handler passes the JSON on.
 func TestGetBmmInclusionsReadsTheList(t *testing.T) {
 	proxy, seen := sendMethodNode(t, map[string]string{"get_bmm_inclusions": `["main-a","main-b"]`})
-	resp, err := NewHandler(proxy).GetBmmInclusions(context.Background(),
+	resp, err := NewHandler(proxy, nil).GetBmmInclusions(context.Background(),
 		&pb.GetBmmInclusionsRequest{BlockHash: "side"})
 	require.NoError(t, err)
 	assert.JSONEq(t, `["main-a","main-b"]`, resp.Inclusions)

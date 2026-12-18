@@ -16,7 +16,7 @@ func TestHandlerSendsTheMessage(t *testing.T) {
 	require.NoError(t, err)
 	portNum, err := strconv.Atoi(port)
 	require.NoError(t, err)
-	h := NewHandler(sidechain.NewJSONRPCProxy(host, portNum))
+	h := NewHandler(sidechain.NewJSONRPCProxy(host, portNum), nil)
 	_, err = h.EncryptMsg(t.Context(), &pb.EncryptMsgRequest{EncryptionPubkey: "key", Msg: "the message"})
 	require.NoError(t, err)
 	require.JSONEq(t, `["key","the message"]`, string(*params))

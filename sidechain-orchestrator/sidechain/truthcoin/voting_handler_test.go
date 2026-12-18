@@ -41,7 +41,7 @@ func votingStubNode(t *testing.T, result string, method, params *string) *Handle
 	require.NoError(t, err)
 	portNum, err := strconv.Atoi(port)
 	require.NoError(t, err)
-	return NewHandler(&sidechain.JSONRPCProxy{Client: rpc.New(host, portNum)})
+	return NewHandler(&sidechain.JSONRPCProxy{Client: rpc.New(host, portNum)}, nil)
 }
 
 func TestVotingHandlersCallNodeMethods(t *testing.T) {

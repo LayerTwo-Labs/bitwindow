@@ -51,7 +51,7 @@ func sendMethodNode(t *testing.T, answers map[string]string) (*sidechain.JSONRPC
 func TestTransferCallsCreateTransfer(t *testing.T) {
 	proxy, seen := sendMethodNode(t, map[string]string{"create_transfer": `"txid1"`})
 
-	resp, err := NewHandler(proxy).Transfer(context.Background(),
+	resp, err := NewHandler(proxy, nil).Transfer(context.Background(),
 		&pb.TransferRequest{
 			Address: "sidechain-address", AmountSats: 50_000_000, FeeSats: 1000,
 		})
@@ -63,7 +63,7 @@ func TestTransferCallsCreateTransfer(t *testing.T) {
 func TestWithdrawCallsCreateWithdrawal(t *testing.T) {
 	proxy, seen := sendMethodNode(t, map[string]string{"create_withdrawal": `"txid2"`})
 
-	resp, err := NewHandler(proxy).Withdraw(context.Background(),
+	resp, err := NewHandler(proxy, nil).Withdraw(context.Background(),
 		&pb.WithdrawRequest{
 			Address: "bc1qexample", AmountSats: 10_000, SideFeeSats: 1000, MainFeeSats: 2000,
 		})
@@ -75,7 +75,7 @@ func TestWithdrawCallsCreateWithdrawal(t *testing.T) {
 func TestSidechainWealthCallsSidechainWealth(t *testing.T) {
 	proxy, seen := sendMethodNode(t, map[string]string{"sidechain_wealth": `10603007000`})
 
-	resp, err := NewHandler(proxy).GetSidechainWealth(context.Background(),
+	resp, err := NewHandler(proxy, nil).GetSidechainWealth(context.Background(),
 		&pb.GetSidechainWealthRequest{})
 	require.NoError(t, err)
 	assert.Equal(t, int64(10603007000), resp.Sats)
