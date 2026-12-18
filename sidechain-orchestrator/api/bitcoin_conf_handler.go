@@ -112,10 +112,11 @@ func networkOptionsToProto(options []orchestrator.NetworkOption) []*pb.NetworkOp
 	rows := make([]*pb.NetworkOption, 0, len(options))
 	for _, o := range options {
 		rows = append(rows, &pb.NetworkOption{
-			Id:          o.ID,
-			DisplayName: o.DisplayName,
-			Network:     string(o.Network),
-			IsCurrent:   o.IsCurrent,
+			Id:           o.ID,
+			DisplayName:  o.DisplayName,
+			Network:      string(o.Network),
+			IsCurrent:    o.IsCurrent,
+			ExplorerHost: o.ExplorerHost,
 		})
 	}
 	return rows
