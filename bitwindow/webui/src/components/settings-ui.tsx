@@ -183,6 +183,34 @@ export function stepDuration(ms: number): string {
   return ms < 60_000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`;
 }
 
+/** One step of a long action, with a dot for its state and the time it took. */
+export function StepRow({
+  name,
+  active,
+  done,
+  failed = false,
+  ms,
+}: {
+  name: string;
+  active: boolean;
+  done: boolean;
+  failed?: boolean;
+  ms: number | null;
+}) {
+  return (
+    <div className="flex w-full items-center gap-3 rounded-small bg-surface p-3 text-[13px]">
+      <span
+        className={cx(
+          'inline-block h-2 w-2 shrink-0 rounded-full',
+          failed ? 'bg-negative' : done ? 'bg-positive' : active ? 'animate-pulse bg-accent' : 'bg-disabled',
+        )}
+      />
+      <span className={cx('min-w-0 flex-1 break-words', failed && 'text-negative')}>{name}</span>
+      {ms !== null && <span className="shrink-0 text-ink-2">{stepDuration(ms)}</span>}
+    </div>
+  );
+}
+
 /** A full-width page for one long action: an icon state, a title, a text, a step line and the buttons. */
 export function StepPage({
   state,
@@ -234,18 +262,7 @@ export function StepPage({
         </div>
         {subtitle && <p className="text-center text-[13px] break-words whitespace-pre-line text-ink-2">{subtitle}</p>}
         {detail && <p className="text-center text-[12px] break-all text-ink-2">{detail}</p>}
-        {step && (
-          <div className="flex w-full items-center gap-3 rounded-small bg-surface p-3 text-[13px]">
-            <span
-              className={cx(
-                'inline-block h-2 w-2 shrink-0 rounded-full',
-                step.done ? 'bg-positive' : step.active ? 'animate-pulse bg-accent' : 'bg-disabled',
-              )}
-            />
-            <span className="flex-1">{step.name}</span>
-            {step.ms !== null && <span className="text-ink-2">{stepDuration(step.ms)}</span>}
-          </div>
-        )}
+        {step && <StepRow {...step} />}
         {children}
         <div className="flex w-full flex-wrap justify-end gap-3 pt-2">{buttons}</div>
       </div>
