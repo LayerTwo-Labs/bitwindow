@@ -55,6 +55,7 @@ import {
   useWalletStatus,
   useWallets,
 } from '@/lib/queries';
+import { bitdrivePath } from '@/lib/bitdrive';
 import { useSignOut } from '@/lib/rpc';
 import { chainPath, chainTitle, sidechainBinaries, sidechainName, sidechainsOnNetwork } from '@/lib/sidechains';
 import { timestampFilePath, timestampsPath } from '@/lib/timestamps';
@@ -417,6 +418,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           { label: 'Write a Check', onSelect: () => router.push(writeCheckPath) },
           { label: 'Timestamp File(s)', onSelect: () => router.push(timestampFilePath) },
           { label: 'Debug Window', onSelect: () => router.push(debugPath) },
+          { label: 'BitDrive', onSelect: () => router.push(bitdrivePath) },
           {
             label: 'Sign out',
             onSelect: () => {
