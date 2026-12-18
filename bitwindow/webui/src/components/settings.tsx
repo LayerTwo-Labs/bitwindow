@@ -10,6 +10,7 @@ import { SettingsReset } from '@/components/settings-reset';
 import { SettingsSoftForks } from '@/components/settings-soft-forks';
 import { SettingsWallet } from '@/components/settings-wallet';
 import { cx } from '@/components/ui';
+import { RestorePage } from '@/components/wallet-restore';
 import { usePhone } from '@/lib/phone';
 import {
   type SettingsSectionId,
@@ -56,7 +57,7 @@ export function Settings() {
   const params = useSearchParams();
   const fromQuery = sectionFromQuery(params.get('section'));
   const selected = fromQuery ?? 'node-mode';
-  const [page, setPage] = useState<ReactNode>(null);
+  const [page, setPage] = useState<ReactNode>(() => (params.get('page') === 'restore' ? <RestorePage /> : null));
   const control: PageControl = { open: setPage, close: () => setPage(null) };
   const label = settingsSections.find((s) => s.id === selected)?.label ?? '';
   const select = (id: SettingsSectionId) => router.replace(settingsPath(id));

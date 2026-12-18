@@ -175,10 +175,13 @@ func TestWebGateEndsTheSessionAfterFiveWrongPasswords(t *testing.T) {
 
 func TestWebGateSetup(t *testing.T) {
 	const (
-		generate = "/walletmanager.v1.WalletManagerService/GenerateWallet"
-		electrum = "/walletmanager.v1.WalletManagerService/CreateElectrumWallet"
-		encrypt  = "/walletmanager.v1.WalletManagerService/EncryptWallet"
-		send     = "/walletmanager.v1.WalletManagerService/SendTransaction"
+		generate  = "/walletmanager.v1.WalletManagerService/GenerateWallet"
+		electrum  = "/walletmanager.v1.WalletManagerService/CreateElectrumWallet"
+		encrypt   = "/walletmanager.v1.WalletManagerService/EncryptWallet"
+		send      = "/walletmanager.v1.WalletManagerService/SendTransaction"
+		validate  = "/walletmanager.v1.WalletManagerService/ValidateDescriptor"
+		watchOnly = "/walletmanager.v1.WalletManagerService/CreateWatchOnlyWallet"
+		multisig  = "/walletmanager.v1.WalletManagerService/CreateMultisigWallet"
 	)
 	none := http.Header{}.Get
 	code := func(err *connect.Error) connect.Code {
@@ -223,6 +226,32 @@ func TestWebGateSetup(t *testing.T) {
 		}
 		if err := plain(ctx, encrypt, none); code(err) != connect.CodeFailedPrecondition {
 			t.Fatalf("second encrypt: %v", err)
+		}
+	})
+
+	t.Run("no wallet lets a session import a descriptor, and the read gives no mark", func(t *testing.T) {
+		ctx := session()
+		if err := create(ctx, fakeWallet{noWallet: true}, validate, none, nil); err != nil {
+			t.Fatalf("validate with no wallet: %v", err)
+		}
+		if err := plain(ctx, encrypt, none); code(err) != connect.CodeFailedPrecondition {
+			t.Fatalf("encrypt after a validate: %v", err)
+		}
+		for _, p := range []string{watchOnly, multisig} {
+			if err := create(session(), fakeWallet{noWallet: true}, p, none, nil); err != nil {
+				t.Fatalf("%s with no wallet: %v", p, err)
+			}
+		}
+	})
+
+	t.Run("an encrypted wallet needs the password to read a descriptor", func(t *testing.T) {
+		ctx := session()
+		if err := encrypted(ctx, validate, none); code(err) != connect.CodePermissionDenied {
+			t.Fatalf("validate without password: %v", err)
+		}
+		pass := http.Header{localauth.WalletPasswordHeader: {base64.StdEncoding.EncodeToString([]byte("pass"))}}.Get
+		if err := encrypted(ctx, validate, pass); err != nil {
+			t.Fatalf("validate with password: %v", err)
 		}
 	})
 
@@ -286,9 +315,8 @@ var secretField = regexp.MustCompile(`(?i)(mnemonic|seed|xprv|xpriv|private|secr
 var openWithSecretFields = map[string]bool{
 	"/walletmanager.v1.WalletManagerService/ListWallets":              true,
 	"/walletmanager.v1.WalletManagerService/PreviewWalletFromEntropy": true,
-	// Both give back only the keys of the text in the request.
+	// Gives back only the keys of the text in the request.
 	"/walletmanager.v1.WalletManagerService/ParseMultisigConfig": true,
-	"/walletmanager.v1.WalletManagerService/ValidateDescriptor":  true,
 	// Leaves the custom pool password empty for a web session.
 	"/stratum.v1.StratumService/GetStratumStatus": true,
 }
@@ -579,14 +607,25 @@ func TestMultisigLoungeClasses(t *testing.T) {
 			t.Errorf("%s is not sensitive", p)
 		}
 	}
-	for _, m := range []string{"ParseMultisigConfig", "ValidateDescriptor", "ListDerivationPaths", "ValidateDerivationPath"} {
+	for _, m := range []string{"ParseMultisigConfig", "ListDerivationPaths", "ValidateDerivationPath"} {
 		if p := "/walletmanager.v1.WalletManagerService/" + m; !webOpenProcedures[p] {
 			t.Errorf("%s is not open", p)
 		}
 	}
-	for _, m := range []string{"DeriveKeystore", "CreateMultisigWallet", "CreateWatchOnlyWallet", "CreateBitcoinCoreWallet", "CreateElectrumWallet"} {
+	// A descriptor can hold private keys.
+	for _, m := range []string{"DeriveKeystore", "CreateMultisigWallet", "CreateWatchOnlyWallet", "CreateBitcoinCoreWallet", "CreateElectrumWallet", "ValidateDescriptor"} {
 		if p := "/walletmanager.v1.WalletManagerService/" + m; !webSensitiveProcedures[p] {
 			t.Errorf("%s is not sensitive", p)
+		}
+	}
+}
+
+func TestSetupCallsAreSensitive(t *testing.T) {
+	for _, set := range []map[string]bool{webSetupProcedures, webSetupReads} {
+		for p := range set {
+			if !webSensitiveProcedures[p] || webOpenProcedures[p] {
+				t.Errorf("%s is a setup call but not sensitive", p)
+			}
 		}
 	}
 }

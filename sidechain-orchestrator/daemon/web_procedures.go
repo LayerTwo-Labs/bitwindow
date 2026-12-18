@@ -245,7 +245,6 @@ var webOpenProcedures = map[string]bool{
 	"/walletmanager.v1.WalletManagerService/PreviewSend":                   true,
 	"/walletmanager.v1.WalletManagerService/PreviewWalletFromEntropy":      true,
 	"/walletmanager.v1.WalletManagerService/ValidateDerivationPath":        true,
-	"/walletmanager.v1.WalletManagerService/ValidateDescriptor":            true,
 	"/walletmanager.v1.WalletManagerService/ValidateMnemonic":              true,
 	"/walletmanager.v1.WalletManagerService/WatchBalance":                  true,
 	"/zside.v1.ZSideService/GetBalance":                                    true,
@@ -567,6 +566,7 @@ var webSensitiveProcedures = map[string]bool{
 	"/walletmanager.v1.WalletManagerService/SwitchWallet":                       true,
 	"/walletmanager.v1.WalletManagerService/UnlockWallet":                       true,
 	"/walletmanager.v1.WalletManagerService/UpdateWalletMetadata":               true,
+	"/walletmanager.v1.WalletManagerService/ValidateDescriptor":                 true,
 	"/walletmanager.v1.WalletManagerService/WatchWalletData":                    true,
 	"/zside.v1.ZSideService/CallRaw":                                            true,
 	"/zside.v1.ZSideService/ConnectPeer":                                        true,
@@ -589,6 +589,15 @@ var webSensitiveProcedures = map[string]bool{
 // webSetupProcedures holds the sensitive calls that create a wallet. With no
 // wallet, a web session makes them with no wallet password.
 var webSetupProcedures = map[string]bool{
-	"/walletmanager.v1.WalletManagerService/CreateElectrumWallet": true,
-	"/walletmanager.v1.WalletManagerService/GenerateWallet":       true,
+	"/walletmanager.v1.WalletManagerService/CreateElectrumWallet":  true,
+	"/walletmanager.v1.WalletManagerService/CreateMultisigWallet":  true,
+	"/walletmanager.v1.WalletManagerService/CreateWatchOnlyWallet": true,
+	"/walletmanager.v1.WalletManagerService/GenerateWallet":        true,
+}
+
+// webSetupReads holds the sensitive calls that read a secret of the request
+// before a create. With no wallet, a web session makes them with no wallet
+// password, and they give no setup mark.
+var webSetupReads = map[string]bool{
+	"/walletmanager.v1.WalletManagerService/ValidateDescriptor": true,
 }

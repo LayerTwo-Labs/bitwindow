@@ -31,7 +31,7 @@ func webGate(w walletPassword, sessions *localauth.Sessions) func(context.Contex
 		id, _ := localauth.SessionFromContext(ctx)
 		// With no wallet there is nothing to spend or replace. The session that
 		// creates the first wallet may then set its password one time.
-		if webSetupProcedures[procedure] && w.State() == wallet.StateNoWallet {
+		if (webSetupProcedures[procedure] || webSetupReads[procedure]) && w.State() == wallet.StateNoWallet {
 			return nil
 		}
 		if procedure == encryptWalletProcedure && !w.IsEncrypted() && sessions.TakeSetup(id) {

@@ -135,7 +135,16 @@ function Legend() {
  * with each key the pointer types, then asks the user to type the words back.
  * In import mode the user types or pastes the words of a seed.
  */
-export function WalletBackupPage({ mode }: { mode: SeedEntryMode }) {
+export function WalletBackupPage({
+  mode,
+  onSeed,
+  onBack,
+}: {
+  mode: SeedEntryMode;
+  /** Takes the seed instead of a new wallet. It throws to show an error. */
+  onSeed?: (seed: SeedBackup, callOptions: { headers?: Record<string, string> }) => Promise<void>;
+  onBack?: () => void;
+}) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -263,6 +272,7 @@ export function WalletBackupPage({ mode }: { mode: SeedEntryMode }) {
     enabled: stage === 'import' && complete,
     retry: false,
     staleTime: Infinity,
+    gcTime: 0,
   });
   const importKind = complete ? check.data?.kind : undefined;
   const importValid = importKind === MnemonicKind.BIP39;
@@ -274,6 +284,15 @@ export function WalletBackupPage({ mode }: { mode: SeedEntryMode }) {
     const callOptions = walletPassword.take();
     setBusy(true);
     setError(null);
+    if (onSeed) {
+      try {
+        await onSeed(seed, callOptions);
+      } catch (err) {
+        setError(errorText(err));
+      }
+      setBusy(false);
+      return;
+    }
     try {
       await createWalletFromSeed(wallet, seed, {
         mode: nodeMode.data?.mode ?? NodeMode.UNSPECIFIED,
@@ -294,6 +313,10 @@ export function WalletBackupPage({ mode }: { mode: SeedEntryMode }) {
   const back = () => {
     if (stage === 'reenter') {
       setStage('entropy');
+      return;
+    }
+    if (onBack) {
+      onBack();
       return;
     }
     router.push('/');

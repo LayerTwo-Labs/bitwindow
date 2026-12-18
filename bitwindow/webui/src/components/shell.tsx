@@ -27,6 +27,8 @@ import {
 import { debugPath } from '@/components/debug-window';
 import { errorText } from '@/components/l1-overview';
 import { networkPath, PeerCount } from '@/components/network';
+import { createWalletPath } from '@/components/create-wallet';
+import { ImportDescriptorDialog } from '@/components/import-descriptor-dialog';
 import { generateWalletPath, NoWalletCard, pasteSeedPath } from '@/components/no-wallet';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
 import { cx, InlineError, Menu, StatusDot } from '@/components/ui';
@@ -150,7 +152,7 @@ export function WalletGate({ path, children }: { path: string; children: ReactNo
   if (state === WalletState.LOCKED) {
     return <UnlockWallet />;
   }
-  if (state === WalletState.NO_WALLET && !path.startsWith('/wallet/')) {
+  if (state === WalletState.NO_WALLET && (!path.startsWith('/wallet/') || path.startsWith(createWalletPath))) {
     return <NoWalletCard />;
   }
   return children;
@@ -249,7 +251,7 @@ function Rail({ chain, chainName, binaries }: { chain: Chain; chainName: string;
   );
 }
 
-type WalletDialog = 'encrypt' | 'change' | 'remove' | 'lock';
+type WalletDialog = 'encrypt' | 'change' | 'remove' | 'lock' | 'import';
 
 function WalletMenu() {
   const router = useRouter();
@@ -273,8 +275,10 @@ function WalletMenu() {
   }));
   if (unlocked && encrypted) {
     items.push(
+      { label: 'Create new wallet', checked: false, onSelect: () => router.push(createWalletPath) },
       { label: 'Generate wallet', checked: false, onSelect: () => router.push(generateWalletPath) },
       { label: 'Paste seed phrase', checked: false, onSelect: () => router.push(pasteSeedPath) },
+      { label: 'Import descriptor', checked: false, onSelect: () => setDialog('import') },
     );
   }
   if (unlocked && !encrypted) {
@@ -314,6 +318,7 @@ function WalletMenu() {
       {dialog === 'change' && <ChangePasswordDialog onClose={close} />}
       {dialog === 'remove' && <RemoveEncryptionDialog onClose={close} />}
       {dialog === 'lock' && <LockWalletDialog onClose={close} />}
+      {dialog === 'import' && <ImportDescriptorDialog onClose={close} />}
     </>
   );
 }
