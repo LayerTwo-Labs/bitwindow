@@ -30,6 +30,7 @@ inputs:
       - ../server/proto/multisig/v1/multisig.proto
       - ../server/proto/consolidation/v1/consolidation.proto
       - ../server/proto/walletpsbt/v1/walletpsbt.proto
+      - ../server/proto/bitdrive/v1/bitdrive.proto
   - git_repo: https://github.com/LayerTwo-Labs/bip300301_enforcer.git
     ref: da0f12473e89cc36c40d33292d5d414d9d37f153
     paths:
