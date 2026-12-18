@@ -388,6 +388,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           { label: 'Multisig Lounge', onSelect: () => router.push('/multisig') },
           { label: 'HD Wallet Explorer', onSelect: () => router.push('/hd-wallet') },
           { label: 'Transaction Censorship', onSelect: () => router.push('/censorship') },
+          { label: 'M4 Explorer', onSelect: () => router.push('/sidechains/withdrawal-admin') },
           {
             label: 'Sign out',
             onSelect: () => {
@@ -396,7 +397,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           },
         ]}
         trigger={(toggle) => (
-          <button type="button" aria-label="Settings" className="flex shrink-0 text-ink-2 hover:text-ink" onClick={toggle}>
+          <button type="button" aria-label="Settings" className="-m-2 flex shrink-0 p-2 text-ink-2 hover:text-ink" onClick={toggle}>
             <GearIcon size={18} />
           </button>
         )}
@@ -407,7 +408,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
         aria-label="Telegram"
         target="_blank"
         rel="noopener noreferrer"
-        className="flex shrink-0 items-center gap-2 text-[14px] text-ink-2 hover:text-ink"
+        className="-m-2 flex shrink-0 items-center gap-2 p-2 text-[14px] text-ink-2 hover:text-ink"
       >
         <TelegramIcon size={16} />
         <span className="hidden sm:inline">Telegram</span>

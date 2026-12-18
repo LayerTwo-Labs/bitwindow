@@ -83,6 +83,27 @@ test('See Withdrawals lists the bundles of Thunder', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Pending Withdrawals' })).toBeVisible();
 });
 
+test('the M4 Explorer opens from the menu and shows the votes of a block', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('menuitem', { name: 'M4 Explorer' }).click();
+  await expect(page).toHaveURL(/\/sidechains\/withdrawal-admin$/);
+  await expect(page.getByText('Select a sidechain from the list')).toBeVisible();
+  await noOverflow(page);
+
+  await page.getByRole('table', { name: 'Active sidechains' }).getByRole('row', { name: /Thunder/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/sidechains/withdrawal-admin\\?slot=${thunderSlot}$`));
+  await expect(page.getByRole('heading', { name: 'Pending Withdrawals' })).toBeVisible();
+  const block = page.getByRole('button', { name: /^Block #\d+/ }).first();
+  await expect(block).toContainText(/vote\(s\)|No votes for this sidechain/);
+  await block.click();
+  await expect(block).toHaveAttribute('aria-expanded', 'true');
+  await expect(
+    block.locator('xpath=..').getByText(/^(Upvote|Alarm|Abstain|No withdrawal votes recorded in this block)$/).first(),
+  ).toBeVisible();
+  await noOverflow(page);
+});
+
 test('the default vote needs the wallet password', async ({ page }) => {
   await signIn(page);
   await page.goto(`/sidechains/withdrawal-admin?slot=${thunderSlot}`);
