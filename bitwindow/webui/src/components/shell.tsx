@@ -356,6 +356,8 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
             ? [{ label: 'Sidechains', href: '/sidechains', active: path.startsWith('/sidechains') }]
             : []),
           { label: 'Block Explorer', href: explorerPath, active: path === explorerPath },
+          { label: 'Console', href: '/console', active: path === '/console' },
+          { label: 'Logs', href: '/logs', active: path === '/logs' },
         ]
       : chain === 'chain'
         ? [{ label: 'Overview', href: chainPath(chainName), active: true }]

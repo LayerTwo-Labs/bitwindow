@@ -29,6 +29,7 @@ import {
   sidechainName,
   sidechainsOnNetwork,
 } from '@/lib/sidechains';
+import { logsPath } from '@/lib/logs';
 
 const slotCount = 256;
 
@@ -433,6 +434,7 @@ function SlotList({
               { label: 'See withdrawals', onSelect: () => actions.withdrawals(slot) },
               { label: 'ACK withdrawals…', onSelect: () => actions.ack(slot) },
               { label: 'Details', onSelect: () => actions.details(info) },
+              ...(binary ? [{ label: 'View logs', onSelect: () => open(logsPath(binary.name)) }] : []),
             ]}
           />
         </div>

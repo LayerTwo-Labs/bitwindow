@@ -1,6 +1,6 @@
 'use client';
 
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 import { CloseIcon, DotsIcon, SwapIcon } from '@/components/icons';
 import type { Tone } from '@/lib/l1';
 
@@ -211,9 +211,10 @@ export function FieldLabel({ htmlFor, children }: { htmlFor?: string; children: 
 
 export function TextInput({
   className,
+  leading,
   trailing,
   ...rest
-}: InputHTMLAttributes<HTMLInputElement> & { trailing?: ReactNode }) {
+}: InputHTMLAttributes<HTMLInputElement> & { leading?: ReactNode; trailing?: ReactNode; ref?: Ref<HTMLInputElement> }) {
   return (
     <div
       className={cx(
@@ -221,6 +222,7 @@ export function TextInput({
         className,
       )}
     >
+      {leading}
       <input
         className="h-full min-w-0 flex-1 bg-transparent px-4 text-[16px] text-ink outline-none sm:text-[14px]"
         autoComplete="off"
