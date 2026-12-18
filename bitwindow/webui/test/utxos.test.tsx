@@ -6,11 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConsolidationProvider } from '@/components/consolidation-store';
 import { UtxosPage } from '@/components/utxos';
 import { walletPasswordHeader } from '@/components/wallet-password';
-import { AddressBookEntrySchema, BitwindowdService, Direction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
+import { AddressBookEntrySchema, BitwindowdService, DenialInfoSchema, Direction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { ConsolidationService } from '@/gen/consolidation/v1/consolidation_pb';
-import { WalletService } from '@/gen/wallet/v1/wallet_pb';
-import { WalletPsbtService } from '@/gen/walletpsbt/v1/walletpsbt_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import {
   type FrozenOutpoint,
   FrozenOutpointSchema,
@@ -18,8 +17,8 @@ import {
   UnspentOutputSchema,
   WalletManagerService,
 } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { WalletPsbtService } from '@/gen/walletpsbt/v1/walletpsbt_pb';
 import { RpcProvider } from '@/lib/rpc';
-import { notesAndBook } from './label-services';
 import {
   coinHolds,
   parseOutpoints,
@@ -30,6 +29,7 @@ import {
   utxoStatusDetail,
   withFrozen,
 } from '@/lib/utxos';
+import { notesAndBook } from './label-services';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -82,6 +82,8 @@ describe('utxo logic', () => {
     expect(utxoStatusDetail(utxo(txA, 0, 1n, { confirmations: 0 }))).toBe('0 conf.');
     expect(utxoStatusDetail(utxo(txA, 0, 1n, { splittable: true }))).toBe('Split: yes');
     expect(utxoStatusDetail(utxo(txA, 0, 1n))).toBe('');
+    expect(utxoStatusDetail(utxo(txA, 0, 1n, { splittable: true }), 'Paused (1/3)')).toBe('Deniability Paused (1/3)');
+    expect(utxoStatusDetail(utxo(txA, 0, 1n, { confirmations: 0 }), 'Paused (1/3)')).toBe('0 conf.');
   });
 
   it('adds and removes one coin and keeps the others', () => {
@@ -134,7 +136,15 @@ type Labels = {
   fail?: boolean;
 };
 
-function setup(utxos: UnspentOutput[], frozen: FrozenOutpoint[] = [], password = 'pass', labels: Labels = {}) {
+const walletId = 'w';
+
+function setup(
+  utxos: UnspentOutput[],
+  frozen: FrozenOutpoint[] = [],
+  password = 'pass',
+  labels: Labels = {},
+  denials: { output: string; denialInfo: ReturnType<typeof denial> }[] = [],
+) {
   const state = { frozen, own: { ...labels.own } };
   const labelWrites: { outpoint: string; label?: string; header: string | null }[] = [];
   const sets: { outpoints: string[]; header: string | null }[] = [];
@@ -147,7 +157,7 @@ function setup(utxos: UnspentOutput[], frozen: FrozenOutpoint[] = [], password =
           d.inputs.map((i) => outpoint(i.split(':')[0], Number(i.split(':')[1]))),
         ),
       }),
-      listWallets: () => ({ wallets: [{ id: 'w' }], activeWalletId: 'w' }),
+      listWallets: () => ({ wallets: [{ id: walletId }], activeWalletId: walletId }),
       setFrozenCoins: (req, ctx) => {
         const header = ctx.requestHeader.get(walletPasswordHeader);
         sets.push({ outpoints: req.outpoints.map((o) => `${o.txid}:${o.vout}`), header });
@@ -168,6 +178,10 @@ function setup(utxos: UnspentOutput[], frozen: FrozenOutpoint[] = [], password =
     service(BitwindowdService, notesAndBook([], [named]));
     service(WalletPsbtService, { listDrafts: () => ({ drafts: labels.drafts ?? [] }) });
     service(WalletService, {
+      listUnspent: (req) => {
+        expect(req.walletId).toBe(walletId);
+        return { utxos: denials };
+      },
       getUTXOMetadata: () => {
         if (labels.fail) {
           throw new ConnectError('bitwindowd is down', Code.Unavailable);
@@ -199,6 +213,14 @@ function setup(utxos: UnspentOutput[], frozen: FrozenOutpoint[] = [], password =
 }
 
 const rows = () => screen.getAllByRole('row').slice(1);
+
+const denial = (hopsCompleted: number, numHops: number) =>
+  create(DenialInfoSchema, {
+    id: 4n,
+    numHops,
+    hopsCompleted,
+    nextExecutionTime: timestampFromDate(new Date(Date.now() + 60_000)),
+  });
 
 describe('UtxosPage', () => {
   const coins = [utxo(txA, 0, 50_000n, { label: 'first' }), utxo(txB, 1, 200_000_000n), utxo(txC, 2, 2_000n)];
@@ -268,6 +290,16 @@ describe('UtxosPage', () => {
     setup([coins[0], coins[1]]);
     await waitFor(() => expect(rows()).toHaveLength(2));
     expect(screen.queryByRole('button', { name: 'Consolidate Small UTXOs' })).toBeNull();
+  });
+
+  it('shows the deniability of a coin in the row and the panel', async () => {
+    setup(coins, [], 'pass', {}, [{ output: `${txB.toUpperCase()}:1`, denialInfo: denial(1, 3) }]);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    expect(rows()[1].textContent).toContain('Deniability Active (1/3)');
+    fireEvent.click(rows()[1]);
+    const panel = (await screen.findByRole('heading', { name: 'Book name' })).closest('section') as HTMLElement;
+    expect(within(panel).getByText('Privacy')).toBeTruthy();
+    expect(within(panel).getByText('Deniability').nextSibling?.textContent).toBe('Active (1/3)');
   });
 
   it('opens the bucket menu of a bar', async () => {

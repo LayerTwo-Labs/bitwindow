@@ -98,10 +98,13 @@ export function utxoSplitText(utxo: UnspentOutput): string | null {
   return utxo.splittable === undefined ? null : utxo.splittable ? 'Yes' : 'No';
 }
 
-/** The second line of the status of a coin row. */
-export function utxoStatusDetail(utxo: UnspentOutput): string {
+/** The second line of the status of a coin row. [denial] is the denial state of the coin, such as "Active (1/3)". */
+export function utxoStatusDetail(utxo: UnspentOutput, denial: string | null = null): string {
   if (utxo.confirmations === 0) {
     return utxo.isChange ? 'Change, 0 conf.' : '0 conf.';
+  }
+  if (denial !== null) {
+    return `Deniability ${denial}`;
   }
   const split = utxoSplitText(utxo);
   return split === null ? '' : `Split: ${split.toLowerCase()}`;
