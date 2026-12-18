@@ -55,6 +55,7 @@ import {
 } from '@/lib/queries';
 import { useSignOut } from '@/lib/rpc';
 import { chainPath, chainTitle, sidechainBinaries, sidechainName, sidechainsOnNetwork } from '@/lib/sidechains';
+import { timestampFilePath, timestampsPath } from '@/lib/timestamps';
 import { hasSession, subscribeSession } from '@/lib/token';
 
 const telegramUrl = 'https://t.me/DcInsiders';
@@ -360,7 +361,11 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
     chain === 'l1'
       ? [
           { label: 'Overview', href: '/', active: path === '/' },
-          { label: 'Send/Receive', href: '/send', active: ['/send', '/receive', checksPath].includes(path) },
+          {
+            label: 'Send/Receive',
+            href: '/send',
+            active: ['/send', '/receive', checksPath, timestampsPath].includes(path),
+          },
           { label: 'UTXOs', href: '/utxos', active: path === '/utxos' },
           ...(sidechainsOnNetwork(network.id)
             ? [{ label: 'Sidechains', href: '/sidechains', active: path.startsWith('/sidechains') }]
@@ -407,6 +412,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           { label: 'Transaction Censorship', onSelect: () => router.push('/censorship') },
           { label: 'M4 Explorer', onSelect: () => router.push('/sidechains/withdrawal-admin') },
           { label: 'Write a Check', onSelect: () => router.push(writeCheckPath) },
+          { label: 'Timestamp File(s)', onSelect: () => router.push(timestampFilePath) },
           {
             label: 'Sign out',
             onSelect: () => {

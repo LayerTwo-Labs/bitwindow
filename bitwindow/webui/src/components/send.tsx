@@ -30,6 +30,7 @@ import { sendInputs, useCoinSelectionStrategy } from '@/lib/coin-selection';
 import { keys, useBalance, useFrozenCoins, useNetwork, useUtxos } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { checksPath } from '@/lib/checks';
+import { timestampsPath } from '@/lib/timestamps';
 import { bip47NotificationDustSats, notificationKeepBack, sendTotals } from '@/lib/send';
 import { coinHolds, isHeld, payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
 
@@ -41,6 +42,7 @@ export function SendReceiveTabs() {
         { label: 'Send', href: '/send' },
         { label: 'Receive', href: '/receive' },
         { label: 'Checks', href: checksPath },
+        { label: 'Timestamps', href: timestampsPath },
       ].map((tab) => (
         <Link
           key={tab.href}
