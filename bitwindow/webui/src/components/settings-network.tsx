@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { useSettingsPage } from '@/components/settings';
@@ -10,6 +11,7 @@ import {
   Select,
   SettingsGroup,
   SettingsRow,
+  SmallButton,
   StepPage,
   Toggle,
 } from '@/components/settings-ui';
@@ -20,6 +22,7 @@ import { BitcoinConfService, type NetworkOption } from '@/gen/orchestrator/v1/bi
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useWallets } from '@/lib/queries';
+import { confPath } from '@/lib/conf';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import {
   activeWalletIsElectrum,
@@ -491,6 +494,21 @@ function TorRow() {
   );
 }
 
+function ConfRow({ label, description, file }: { label: string; description: string; file: string }) {
+  const router = useRouter();
+  return (
+    <SettingsRow
+      label={label}
+      description={description}
+      trailing={
+        <SmallButton variant="secondary" aria-label={`Edit ${label}`} onClick={() => router.push(confPath(file))}>
+          Edit
+        </SmallButton>
+      }
+    />
+  );
+}
+
 export function SettingsNetwork() {
   const wallets = useWallets();
   const electrum = activeWalletIsElectrum(wallets.data?.wallets ?? [], wallets.data?.activeWalletId);
@@ -498,6 +516,8 @@ export function SettingsNetwork() {
     <div className="flex flex-col gap-4">
       <SettingsGroup title="Bitcoin network">
         <NetworkRow />
+        <ConfRow label="bitcoin.conf" description="Edit the Bitcoin Core configuration file" file="bitcoin" />
+        <ConfRow label="Enforcer conf" description="Edit the settings the enforcer starts with" file="enforcer" />
       </SettingsGroup>
       <SettingsGroup title="Bitcoin Core">
         <CoreVariantRow />

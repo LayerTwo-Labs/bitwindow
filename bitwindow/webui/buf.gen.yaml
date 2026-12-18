@@ -5,6 +5,8 @@ inputs:
       - ../../sidechain-orchestrator/proto/walletmanager/v1/walletmanager.proto
       - ../../sidechain-orchestrator/proto/orchestrator/v1/orchestrator.proto
       - ../../sidechain-orchestrator/proto/orchestrator/v1/bitcoin_conf.proto
+      - ../../sidechain-orchestrator/proto/orchestrator/v1/enforcer_conf.proto
+      - ../../sidechain-orchestrator/proto/orchestrator/v1/sidechain_conf.proto
       - ../../sidechain-orchestrator/proto/bbc/v1/bbc.proto
       - ../../sidechain-orchestrator/proto/bitassets/v1/bitassets.proto
       - ../../sidechain-orchestrator/proto/bitnames/v1/bitnames.proto
