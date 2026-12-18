@@ -68,6 +68,12 @@ func (f *fakeOrchestrator) SetFrozenCoins(
 	return &emptypb.Empty{}, nil
 }
 
+func (f *fakeOrchestrator) ListFrozenCoins(
+	context.Context, *orchpb.ListFrozenCoinsRequest,
+) (*orchpb.ListFrozenCoinsResponse, error) {
+	return &orchpb.ListFrozenCoinsResponse{}, nil
+}
+
 func (f *fakeOrchestrator) SetDraftCoins(
 	context.Context, *orchpb.SetDraftCoinsRequest,
 ) (*emptypb.Empty, error) {
