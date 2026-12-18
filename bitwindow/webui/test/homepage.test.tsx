@@ -25,6 +25,12 @@ vi.mock('@/components/overview', () => ({
   DrivechainEventPanel: () => null,
 }));
 vi.mock('@/components/coin-news', () => ({ CoinNewsCard: () => <div>news widget</div> }));
+vi.mock('@/components/latest-chain', () => ({
+  LatestBlocksCard: () => <div>latest blocks widget</div>,
+  LatestTransactionsCard: () => <div>latest transactions widget</div>,
+}));
+vi.mock('@/components/mempool-card', () => ({ MempoolCard: () => <div>mempool widget</div> }));
+vi.mock('@/components/block-explorer', () => ({ BlockExplorer: () => <div>explorer widget</div> }));
 
 afterEach(() => {
   cleanup();
@@ -60,6 +66,15 @@ describe('HomepageView', () => {
       'chain_activity',
     ]);
     expect(screen.getByRole('button', { name: 'Edit homepage' })).toBeTruthy();
+  });
+
+  it('shows the mempool, explorer and latest chain widgets', () => {
+    const widgets = ['mempool', 'latest_blocks', 'latest_transactions', 'block_explorer'].map((widgetId) => ({ widgetId }));
+    window.localStorage.setItem(homepageKey, JSON.stringify({ widgets }));
+    view();
+    for (const text of ['mempool widget', 'latest blocks widget', 'latest transactions widget', 'explorer widget']) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
   });
 
   it('adds a widget in the size the user picks', () => {
@@ -104,7 +119,7 @@ describe('homepage', () => {
     const rows = homepageRows(defaultHomepage, false).map((r) => r.map((e) => e.info.id));
     expect(rows).toEqual([['quote_bar'], ['fireplace_stats'], ['coin_news', 'drivechain_activity'], ['chain_activity', 'soft_forks']]);
     expect(homepageRows(defaultHomepage, true)).toHaveLength(6);
-    expect(homepageRows([{ widgetId: 'mempool' }, { widgetId: 'coin_news', size: 'full' }], false)).toEqual([
+    expect(homepageRows([{ widgetId: 'graffiti_explorer' }, { widgetId: 'coin_news', size: 'full' }], false)).toEqual([
       [{ info: info('coin_news'), size: 'full' }],
     ]);
   });

@@ -23,6 +23,10 @@ export const widgetCatalog: WidgetInfo[] = [
   { id: 'coin_news', name: 'Coin News', sizes: ['half', 'full'], group: 'News', weight: 1 },
   { id: 'fireplace_stats', name: 'Dashboard Stats', sizes: ['full'], group: 'Chain', weight: 1 },
   { id: 'chain_activity', name: 'Latest Chain Activity', sizes: ['half', 'full'], group: 'Chain', weight: 2 },
+  { id: 'latest_transactions', name: 'Latest Transactions', sizes: ['half', 'full'], group: 'Chain', weight: 1 },
+  { id: 'latest_blocks', name: 'Latest Blocks', sizes: ['half', 'full'], group: 'Chain', weight: 1 },
+  { id: 'mempool', name: 'Mempool', sizes: ['full'], group: 'Chain', weight: 1 },
+  { id: 'block_explorer', name: 'Block Explorer', sizes: ['full'], group: 'Chain', weight: 1 },
   { id: 'soft_forks', name: 'Soft forks', sizes: ['half', 'full'], group: 'Chain', weight: 1 },
   { id: 'drivechain_activity', name: 'Drivechain Activity', sizes: ['half', 'full'], group: 'Chain', weight: 1 },
 ];

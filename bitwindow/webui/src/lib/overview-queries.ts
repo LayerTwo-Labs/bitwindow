@@ -91,7 +91,7 @@ export function useChainActivity() {
   );
   const blocksError = blocks.error ? `Could not read the latest blocks: ${rawError(blocks.error)}` : null;
   const recentError = txError ? `Could not read the latest transactions: ${txError}` : null;
-  return { blocks: blocks.data ?? [], txs: txs ?? [], error: blocksError ?? recentError };
+  return { blocks: blocks.data ?? [], txs: txs ?? [], error: blocksError ?? recentError, blocksError, txError: recentError };
 }
 
 const drivechainRefresh = 30_000;

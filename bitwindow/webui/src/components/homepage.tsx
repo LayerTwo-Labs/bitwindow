@@ -1,9 +1,12 @@
 'use client';
 
 import { type CSSProperties, type ReactNode, type PointerEvent as ReactPointerEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { BlockExplorer } from '@/components/block-explorer';
 import { CoinNewsCard } from '@/components/coin-news';
 import { Dialog } from '@/components/dialog';
 import { CheckIcon, MinusIcon, PlusIcon } from '@/components/icons';
+import { LatestBlocksCard, LatestTransactionsCard } from '@/components/latest-chain';
+import { MempoolCard } from '@/components/mempool-card';
 import {
   ChainActivityCard,
   DrivechainActivityCard,
@@ -56,6 +59,14 @@ function HomepageWidget({ id, drivechain }: { id: string; drivechain: Drivechain
       return <ChainActivityCard className={tableHeight} />;
     case 'soft_forks':
       return <SoftForksCard className="self-start" />;
+    case 'latest_transactions':
+      return <LatestTransactionsCard />;
+    case 'latest_blocks':
+      return <LatestBlocksCard />;
+    case 'mempool':
+      return <MempoolCard />;
+    case 'block_explorer':
+      return <BlockExplorer embedded className="h-[500px] shrink-0" />;
     default:
       return null;
   }
