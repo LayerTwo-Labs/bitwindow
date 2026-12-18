@@ -36,7 +36,7 @@ async function call<T>(page: Page, session: string, path: string, data: object, 
   return res.json();
 }
 
-type Wallets = { activeWalletId: string; wallets: { id: string; name: string }[] };
+type Wallets = { activeWalletId: string; wallets: { id: string; name: string; watchOnly?: boolean; multisig?: object }[] };
 
 async function openLounge(page: Page) {
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -67,7 +67,7 @@ test('a 2-of-3 group signs with two wallets and broadcasts', async ({ page }, in
   const session = await signIn(page);
   const wallets = await call<Wallets>(page, session, 'walletmanager.v1.WalletManagerService/ListWallets', {});
   const first = wallets.activeWalletId;
-  const others = wallets.wallets.filter((w) => w.id !== first).slice(0, 2);
+  const others = wallets.wallets.filter((w) => w.id !== first && !w.watchOnly && !w.multisig).slice(0, 2);
   expect(others).toHaveLength(2);
   const keys = await Promise.all(
     others.map((w) =>

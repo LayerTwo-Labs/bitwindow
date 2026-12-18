@@ -12,7 +12,7 @@ export function cameraScanSupported(): boolean {
 }
 
 /** What one scanned frame does to the capture. */
-export type ScanStep = { decoder: UrDecoder; done: string | null; note: string | null };
+export type ScanStep<T = string> = { decoder: UrDecoder; done: T | null; note: string | null };
 
 /** Feeds one QR text to the decoder. A frame of another PSBT starts a new capture. */
 export function scanFrame(decoder: UrDecoder, raw: string): ScanStep {
@@ -43,10 +43,20 @@ export function scanFrame(decoder: UrDecoder, raw: string): ScanStep {
   }
 }
 
-/** A live camera view that puts an animated `ur:crypto-psbt` QR back together. */
-export function UrScanner({ onComplete }: { onComplete: (psbtBase64: string) => void }) {
+/** A live camera view that puts an animated UR QR back together. With no scan it reads a `ur:crypto-psbt`. */
+export function UrScanner<T = string>({
+  onComplete,
+  scan = scanFrame as unknown as (decoder: UrDecoder, raw: string) => ScanStep<T>,
+  newDecoder = () => new UrDecoder(),
+}: {
+  onComplete: (result: T) => void;
+  scan?: (decoder: UrDecoder, raw: string) => ScanStep<T>;
+  newDecoder?: () => UrDecoder;
+}) {
   const video = useRef<HTMLVideoElement>(null);
-  const decoder = useRef(new UrDecoder());
+  const decoder = useRef(newDecoder());
+  const read = useRef(scan);
+  read.current = scan;
   const done = useRef(false);
   const finish = useRef(onComplete);
   finish.current = onComplete;
@@ -75,7 +85,7 @@ export function UrScanner({ onComplete }: { onComplete: (psbtBase64: string) => 
         const image = context.getImageData(0, 0, canvas.width, canvas.height);
         const code = jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' });
         if (code?.data) {
-          const step = scanFrame(decoder.current, code.data);
+          const step = read.current(decoder.current, code.data);
           decoder.current = step.decoder;
           setProgress({ received: step.decoder.received, expected: step.decoder.expected });
           setNote(step.note);

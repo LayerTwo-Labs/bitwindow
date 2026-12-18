@@ -82,17 +82,19 @@ async function readFile(e: ChangeEvent<HTMLInputElement>): Promise<{ name: strin
 }
 
 /** A button that opens the browser file picker. */
-function FileButton({
+export function FileButton({
   label,
   accept,
   variant = 'secondary',
   disabled,
+  className,
   onFile,
 }: {
   label: string;
   accept: string;
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'ghost';
   disabled?: boolean;
+  className?: string;
   onFile: (file: { name: string; text: string }) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -112,7 +114,7 @@ function FileButton({
           })
         }
       />
-      <Button variant={variant} disabled={disabled} onClick={() => input.current?.click()}>
+      <Button variant={variant} disabled={disabled} className={className} onClick={() => input.current?.click()}>
         {label}
       </Button>
     </>

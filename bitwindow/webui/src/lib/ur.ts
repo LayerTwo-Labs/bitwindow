@@ -180,13 +180,17 @@ export function encodePsbtFrames(psbt: Uint8Array, maxFragmentLen = 200): string
   });
 }
 
-/** Puts the scanned `ur:crypto-psbt` frames back together. */
+/** Puts the scanned UR frames back together. With no type it takes any UR type. */
 export class UrDecoder {
+  /** The UR type of the frames, once a frame came in. */
+  type: string | null = null;
   private seqLen: number | null = null;
   private messageLen = 0;
   private checksum = 0;
   private readonly parts = new Map<number, Uint8Array>();
   private single: Uint8Array | null = null;
+
+  constructor(private readonly want: string | null = urType) {}
 
   get received(): number {
     return this.single ? 1 : this.parts.size;
@@ -212,9 +216,10 @@ export class UrDecoder {
       throw new Error('ur frame has no body');
     }
     const type = lower.slice(3, typeEnd);
-    if (type !== urType) {
+    if ((this.want !== null && type !== this.want) || (this.type !== null && type !== this.type)) {
       throw new Error(`unexpected ur type "${type}"`);
     }
+    this.type = type;
     const body = trimmed.slice(typeEnd + 1);
     const slash = body.indexOf('/');
     if (slash === -1) {
@@ -258,8 +263,13 @@ export class UrDecoder {
 
   /** The PSBT bytes. Throws before the last part or on a bad checksum. */
   result(): Uint8Array {
+    return new CborReader(this.message()).bytes();
+  }
+
+  /** The assembled CBOR message. Throws before the last part or on a bad checksum. */
+  message(): Uint8Array {
     if (this.single) {
-      return new CborReader(this.single).bytes();
+      return this.single;
     }
     if (!this.complete || this.seqLen === null) {
       throw new Error('UR not complete');
@@ -272,6 +282,6 @@ export class UrDecoder {
     if (crc32(message) !== this.checksum) {
       throw new Error('checksum mismatch');
     }
-    return new CborReader(message).bytes();
+    return message;
   }
 }
