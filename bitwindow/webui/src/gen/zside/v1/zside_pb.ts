@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file zside/v1/zside.proto.
  */
 export const file_zside_v1_zside: GenFile = /*@__PURE__*/
-  fileDesc("ChR6c2lkZS92MS96c2lkZS5wcm90bxIIenNpZGUudjEiEwoRR2V0QmFsYW5jZVJlcXVlc3QilgEKEkdldEJhbGFuY2VSZXNwb25zZRIbChN0b3RhbF9zaGllbGRlZF9zYXRzGAEgASgDEh4KFnRvdGFsX3RyYW5zcGFyZW50X3NhdHMYAiABKAMSHwoXYXZhaWxhYmxlX3NoaWVsZGVkX3NhdHMYAyABKAMSIgoaYXZhaWxhYmxlX3RyYW5zcGFyZW50X3NhdHMYBCABKAMiFgoUR2V0QmxvY2tDb3VudFJlcXVlc3QiJgoVR2V0QmxvY2tDb3VudFJlc3BvbnNlEg0KBWNvdW50GAEgASgDIg0KC1N0b3BSZXF1ZXN0Ig4KDFN0b3BSZXNwb25zZSJlCg9XaXRoZHJhd1JlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCRITCgthbW91bnRfc2F0cxgCIAEoAxIVCg1zaWRlX2ZlZV9zYXRzGAMgASgDEhUKDW1haW5fZmVlX3NhdHMYBCABKAMiIAoQV2l0aGRyYXdSZXNwb25zZRIMCgR0eGlkGAEgASgJIkkKD1RyYW5zZmVyUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJEhMKC2Ftb3VudF9zYXRzGAIgASgDEhAKCGZlZV9zYXRzGAMgASgDIiAKEFRyYW5zZmVyUmVzcG9uc2USDAoEdHhpZBgBIAEoCSIbChlHZXRTaWRlY2hhaW5XZWFsdGhSZXF1ZXN0IioKGkdldFNpZGVjaGFpbldlYWx0aFJlc3BvbnNlEgwKBHNhdHMYASABKAMiTQoUQ3JlYXRlRGVwb3NpdFJlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCRISCgp2YWx1ZV9zYXRzGAIgASgDEhAKCGZlZV9zYXRzGAMgASgDIiUKFUNyZWF0ZURlcG9zaXRSZXNwb25zZRIMCgR0eGlkGAEgASgJIiMKIUdldFBlbmRpbmdXaXRoZHJhd2FsQnVuZGxlUmVxdWVzdCI5CiJHZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZVJlc3BvbnNlEhMKC2J1bmRsZV9qc29uGAEgASgJIiUKEkNvbm5lY3RQZWVyUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJIhUKE0Nvbm5lY3RQZWVyUmVzcG9uc2UiEgoQTGlzdFBlZXJzUmVxdWVzdCInChFMaXN0UGVlcnNSZXNwb25zZRISCgpwZWVyc19qc29uGAEgASgJIh8KC01pbmVSZXF1ZXN0EhAKCGZlZV9zYXRzGAEgASgDIicKDE1pbmVSZXNwb25zZRIXCg9ibW1fcmVzdWx0X2pzb24YASABKAkiHwoPR2V0QmxvY2tSZXF1ZXN0EgwKBGhhc2gYASABKAkiJgoQR2V0QmxvY2tSZXNwb25zZRISCgpibG9ja19qc29uGAEgASgJIiIKIEdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXF1ZXN0IjEKIUdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXNwb25zZRIMCgRoYXNoGAEgASgJIiIKIEdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXF1ZXN0IjEKIUdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXNwb25zZRIMCgRoYXNoGAEgASgJIi0KF0dldEJtbUluY2x1c2lvbnNSZXF1ZXN0EhIKCmJsb2NrX2hhc2gYASABKAkiLgoYR2V0Qm1tSW5jbHVzaW9uc1Jlc3BvbnNlEhIKCmluY2x1c2lvbnMYASABKAkiFwoVR2V0V2FsbGV0VXR4b3NSZXF1ZXN0IiwKFkdldFdhbGxldFV0eG9zUmVzcG9uc2USEgoKdXR4b3NfanNvbhgBIAEoCSISChBMaXN0VXR4b3NSZXF1ZXN0IicKEUxpc3RVdHhvc1Jlc3BvbnNlEhIKCnV0eG9zX2pzb24YASABKAkiKAoYUmVtb3ZlRnJvbU1lbXBvb2xSZXF1ZXN0EgwKBHR4aWQYASABKAkiGwoZUmVtb3ZlRnJvbU1lbXBvb2xSZXNwb25zZSIuCixHZXRMYXRlc3RGYWlsZWRXaXRoZHJhd2FsQnVuZGxlSGVpZ2h0UmVxdWVzdCI/Ci1HZXRMYXRlc3RGYWlsZWRXaXRoZHJhd2FsQnVuZGxlSGVpZ2h0UmVzcG9uc2USDgoGaGVpZ2h0GAEgASgDIhkKF0dlbmVyYXRlTW5lbW9uaWNSZXF1ZXN0IiwKGEdlbmVyYXRlTW5lbW9uaWNSZXNwb25zZRIQCghtbmVtb25pYxgBIAEoCSIuChpTZXRTZWVkRnJvbU1uZW1vbmljUmVxdWVzdBIQCghtbmVtb25pYxgBIAEoCSIdChtTZXRTZWVkRnJvbU1uZW1vbmljUmVzcG9uc2UiNQoOQ2FsbFJhd1JlcXVlc3QSDgoGbWV0aG9kGAEgASgJEhMKC3BhcmFtc19qc29uGAIgASgJIiYKD0NhbGxSYXdSZXNwb25zZRITCgtyZXN1bHRfanNvbhgBIAEoCSIeChxHZXROZXdTaGllbGRlZEFkZHJlc3NSZXF1ZXN0IjAKHUdldE5ld1NoaWVsZGVkQWRkcmVzc1Jlc3BvbnNlEg8KB2FkZHJlc3MYASABKAkiIQofR2V0TmV3VHJhbnNwYXJlbnRBZGRyZXNzUmVxdWVzdCIzCiBHZXROZXdUcmFuc3BhcmVudEFkZHJlc3NSZXNwb25zZRIPCgdhZGRyZXNzGAEgASgJIiMKIUdldFNoaWVsZGVkV2FsbGV0QWRkcmVzc2VzUmVxdWVzdCI3CiJHZXRTaGllbGRlZFdhbGxldEFkZHJlc3Nlc1Jlc3BvbnNlEhEKCWFkZHJlc3NlcxgBIAMoCSImCiRHZXRUcmFuc3BhcmVudFdhbGxldEFkZHJlc3Nlc1JlcXVlc3QiOgolR2V0VHJhbnNwYXJlbnRXYWxsZXRBZGRyZXNzZXNSZXNwb25zZRIRCglhZGRyZXNzZXMYASADKAkiNgoNU2hpZWxkUmVxdWVzdBITCgthbW91bnRfc2F0cxgBIAEoAxIQCghmZWVfc2F0cxgCIAEoAyIeCg5TaGllbGRSZXNwb25zZRIMCgR0eGlkGAEgASgJIjgKD1Vuc2hpZWxkUmVxdWVzdBITCgthbW91bnRfc2F0cxgBIAEoAxIQCghmZWVfc2F0cxgCIAEoAyIgChBVbnNoaWVsZFJlc3BvbnNlEgwKBHR4aWQYASABKAkiUQoXU2hpZWxkZWRUcmFuc2ZlclJlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCRITCgthbW91bnRfc2F0cxgCIAEoAxIQCghmZWVfc2F0cxgDIAEoAyIoChhTaGllbGRlZFRyYW5zZmVyUmVzcG9uc2USDAoEdHhpZBgBIAEoCSJUChpUcmFuc3BhcmVudFRyYW5zZmVyUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJEhMKC2Ftb3VudF9zYXRzGAIgASgDEhAKCGZlZV9zYXRzGAMgASgDIisKG1RyYW5zcGFyZW50VHJhbnNmZXJSZXNwb25zZRIMCgR0eGlkGAEgASgJIh8KHUxpc3RXYWxsZXRUcmFuc2FjdGlvbnNSZXF1ZXN0IlMKHkxpc3RXYWxsZXRUcmFuc2FjdGlvbnNSZXNwb25zZRIxCgx0cmFuc2FjdGlvbnMYASADKAsyGy56c2lkZS52MS5XYWxsZXRUcmFuc2FjdGlvbiJWChFXYWxsZXRUcmFuc2FjdGlvbhIMCgR0eGlkGAEgASgJEhIKCnZhbHVlX3NhdHMYAiABKAMSEQoJY29uZmlybWVkGAMgASgIEgwKBHZvdXQYBCABKA0y/RUKDFpTaWRlU2VydmljZRJHCgpHZXRCYWxhbmNlEhsuenNpZGUudjEuR2V0QmFsYW5jZVJlcXVlc3QaHC56c2lkZS52MS5HZXRCYWxhbmNlUmVzcG9uc2USUAoNR2V0QmxvY2tDb3VudBIeLnpzaWRlLnYxLkdldEJsb2NrQ291bnRSZXF1ZXN0Gh8uenNpZGUudjEuR2V0QmxvY2tDb3VudFJlc3BvbnNlEjUKBFN0b3ASFS56c2lkZS52MS5TdG9wUmVxdWVzdBoWLnpzaWRlLnYxLlN0b3BSZXNwb25zZRJBCghXaXRoZHJhdxIZLnpzaWRlLnYxLldpdGhkcmF3UmVxdWVzdBoaLnpzaWRlLnYxLldpdGhkcmF3UmVzcG9uc2USQQoIVHJhbnNmZXISGS56c2lkZS52MS5UcmFuc2ZlclJlcXVlc3QaGi56c2lkZS52MS5UcmFuc2ZlclJlc3BvbnNlEl8KEkdldFNpZGVjaGFpbldlYWx0aBIjLnpzaWRlLnYxLkdldFNpZGVjaGFpbldlYWx0aFJlcXVlc3QaJC56c2lkZS52MS5HZXRTaWRlY2hhaW5XZWFsdGhSZXNwb25zZRJQCg1DcmVhdGVEZXBvc2l0Eh4uenNpZGUudjEuQ3JlYXRlRGVwb3NpdFJlcXVlc3QaHy56c2lkZS52MS5DcmVhdGVEZXBvc2l0UmVzcG9uc2USdwoaR2V0UGVuZGluZ1dpdGhkcmF3YWxCdW5kbGUSKy56c2lkZS52MS5HZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZVJlcXVlc3QaLC56c2lkZS52MS5HZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZVJlc3BvbnNlEkoKC0Nvbm5lY3RQZWVyEhwuenNpZGUudjEuQ29ubmVjdFBlZXJSZXF1ZXN0Gh0uenNpZGUudjEuQ29ubmVjdFBlZXJSZXNwb25zZRJECglMaXN0UGVlcnMSGi56c2lkZS52MS5MaXN0UGVlcnNSZXF1ZXN0GhsuenNpZGUudjEuTGlzdFBlZXJzUmVzcG9uc2USNQoETWluZRIVLnpzaWRlLnYxLk1pbmVSZXF1ZXN0GhYuenNpZGUudjEuTWluZVJlc3BvbnNlEkEKCEdldEJsb2NrEhkuenNpZGUudjEuR2V0QmxvY2tSZXF1ZXN0GhouenNpZGUudjEuR2V0QmxvY2tSZXNwb25zZRJ0ChlHZXRCZXN0TWFpbmNoYWluQmxvY2tIYXNoEiouenNpZGUudjEuR2V0QmVzdE1haW5jaGFpbkJsb2NrSGFzaFJlcXVlc3QaKy56c2lkZS52MS5HZXRCZXN0TWFpbmNoYWluQmxvY2tIYXNoUmVzcG9uc2USdAoZR2V0QmVzdFNpZGVjaGFpbkJsb2NrSGFzaBIqLnpzaWRlLnYxLkdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXF1ZXN0GisuenNpZGUudjEuR2V0QmVzdFNpZGVjaGFpbkJsb2NrSGFzaFJlc3BvbnNlElkKEEdldEJtbUluY2x1c2lvbnMSIS56c2lkZS52MS5HZXRCbW1JbmNsdXNpb25zUmVxdWVzdBoiLnpzaWRlLnYxLkdldEJtbUluY2x1c2lvbnNSZXNwb25zZRJTCg5HZXRXYWxsZXRVdHhvcxIfLnpzaWRlLnYxLkdldFdhbGxldFV0eG9zUmVxdWVzdBogLnpzaWRlLnYxLkdldFdhbGxldFV0eG9zUmVzcG9uc2USRAoJTGlzdFV0eG9zEhouenNpZGUudjEuTGlzdFV0eG9zUmVxdWVzdBobLnpzaWRlLnYxLkxpc3RVdHhvc1Jlc3BvbnNlElwKEVJlbW92ZUZyb21NZW1wb29sEiIuenNpZGUudjEuUmVtb3ZlRnJvbU1lbXBvb2xSZXF1ZXN0GiMuenNpZGUudjEuUmVtb3ZlRnJvbU1lbXBvb2xSZXNwb25zZRKYAQolR2V0TGF0ZXN0RmFpbGVkV2l0aGRyYXdhbEJ1bmRsZUhlaWdodBI2LnpzaWRlLnYxLkdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXF1ZXN0GjcuenNpZGUudjEuR2V0TGF0ZXN0RmFpbGVkV2l0aGRyYXdhbEJ1bmRsZUhlaWdodFJlc3BvbnNlElkKEEdlbmVyYXRlTW5lbW9uaWMSIS56c2lkZS52MS5HZW5lcmF0ZU1uZW1vbmljUmVxdWVzdBoiLnpzaWRlLnYxLkdlbmVyYXRlTW5lbW9uaWNSZXNwb25zZRJiChNTZXRTZWVkRnJvbU1uZW1vbmljEiQuenNpZGUudjEuU2V0U2VlZEZyb21NbmVtb25pY1JlcXVlc3QaJS56c2lkZS52MS5TZXRTZWVkRnJvbU1uZW1vbmljUmVzcG9uc2USPgoHQ2FsbFJhdxIYLnpzaWRlLnYxLkNhbGxSYXdSZXF1ZXN0GhkuenNpZGUudjEuQ2FsbFJhd1Jlc3BvbnNlEmgKFUdldE5ld1NoaWVsZGVkQWRkcmVzcxImLnpzaWRlLnYxLkdldE5ld1NoaWVsZGVkQWRkcmVzc1JlcXVlc3QaJy56c2lkZS52MS5HZXROZXdTaGllbGRlZEFkZHJlc3NSZXNwb25zZRJxChhHZXROZXdUcmFuc3BhcmVudEFkZHJlc3MSKS56c2lkZS52MS5HZXROZXdUcmFuc3BhcmVudEFkZHJlc3NSZXF1ZXN0GiouenNpZGUudjEuR2V0TmV3VHJhbnNwYXJlbnRBZGRyZXNzUmVzcG9uc2USdwoaR2V0U2hpZWxkZWRXYWxsZXRBZGRyZXNzZXMSKy56c2lkZS52MS5HZXRTaGllbGRlZFdhbGxldEFkZHJlc3Nlc1JlcXVlc3QaLC56c2lkZS52MS5HZXRTaGllbGRlZFdhbGxldEFkZHJlc3Nlc1Jlc3BvbnNlEoABCh1HZXRUcmFuc3BhcmVudFdhbGxldEFkZHJlc3NlcxIuLnpzaWRlLnYxLkdldFRyYW5zcGFyZW50V2FsbGV0QWRkcmVzc2VzUmVxdWVzdBovLnpzaWRlLnYxLkdldFRyYW5zcGFyZW50V2FsbGV0QWRkcmVzc2VzUmVzcG9uc2USOwoGU2hpZWxkEhcuenNpZGUudjEuU2hpZWxkUmVxdWVzdBoYLnpzaWRlLnYxLlNoaWVsZFJlc3BvbnNlEkEKCFVuc2hpZWxkEhkuenNpZGUudjEuVW5zaGllbGRSZXF1ZXN0GhouenNpZGUudjEuVW5zaGllbGRSZXNwb25zZRJZChBTaGllbGRlZFRyYW5zZmVyEiEuenNpZGUudjEuU2hpZWxkZWRUcmFuc2ZlclJlcXVlc3QaIi56c2lkZS52MS5TaGllbGRlZFRyYW5zZmVyUmVzcG9uc2USYgoTVHJhbnNwYXJlbnRUcmFuc2ZlchIkLnpzaWRlLnYxLlRyYW5zcGFyZW50VHJhbnNmZXJSZXF1ZXN0GiUuenNpZGUudjEuVHJhbnNwYXJlbnRUcmFuc2ZlclJlc3BvbnNlEmsKFkxpc3RXYWxsZXRUcmFuc2FjdGlvbnMSJy56c2lkZS52MS5MaXN0V2FsbGV0VHJhbnNhY3Rpb25zUmVxdWVzdBooLnpzaWRlLnYxLkxpc3RXYWxsZXRUcmFuc2FjdGlvbnNSZXNwb25zZWIGcHJvdG8z");
+  fileDesc("ChR6c2lkZS92MS96c2lkZS5wcm90bxIIenNpZGUudjEiEwoRR2V0QmFsYW5jZVJlcXVlc3QilgEKEkdldEJhbGFuY2VSZXNwb25zZRIbChN0b3RhbF9zaGllbGRlZF9zYXRzGAEgASgDEh4KFnRvdGFsX3RyYW5zcGFyZW50X3NhdHMYAiABKAMSHwoXYXZhaWxhYmxlX3NoaWVsZGVkX3NhdHMYAyABKAMSIgoaYXZhaWxhYmxlX3RyYW5zcGFyZW50X3NhdHMYBCABKAMiFgoUR2V0QmxvY2tDb3VudFJlcXVlc3QiJgoVR2V0QmxvY2tDb3VudFJlc3BvbnNlEg0KBWNvdW50GAEgASgDIg0KC1N0b3BSZXF1ZXN0Ig4KDFN0b3BSZXNwb25zZSJlCg9XaXRoZHJhd1JlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCRITCgthbW91bnRfc2F0cxgCIAEoAxIVCg1zaWRlX2ZlZV9zYXRzGAMgASgDEhUKDW1haW5fZmVlX3NhdHMYBCABKAMiIAoQV2l0aGRyYXdSZXNwb25zZRIMCgR0eGlkGAEgASgJIkkKD1RyYW5zZmVyUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJEhMKC2Ftb3VudF9zYXRzGAIgASgDEhAKCGZlZV9zYXRzGAMgASgDIiAKEFRyYW5zZmVyUmVzcG9uc2USDAoEdHhpZBgBIAEoCSIbChlHZXRTaWRlY2hhaW5XZWFsdGhSZXF1ZXN0IioKGkdldFNpZGVjaGFpbldlYWx0aFJlc3BvbnNlEgwKBHNhdHMYASABKAMiTQoUQ3JlYXRlRGVwb3NpdFJlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCRISCgp2YWx1ZV9zYXRzGAIgASgDEhAKCGZlZV9zYXRzGAMgASgDIiUKFUNyZWF0ZURlcG9zaXRSZXNwb25zZRIMCgR0eGlkGAEgASgJIiMKIUdldFBlbmRpbmdXaXRoZHJhd2FsQnVuZGxlUmVxdWVzdCI5CiJHZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZVJlc3BvbnNlEhMKC2J1bmRsZV9qc29uGAEgASgJIiUKEkNvbm5lY3RQZWVyUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJIhUKE0Nvbm5lY3RQZWVyUmVzcG9uc2UiEgoQTGlzdFBlZXJzUmVxdWVzdCInChFMaXN0UGVlcnNSZXNwb25zZRISCgpwZWVyc19qc29uGAEgASgJIh8KC01pbmVSZXF1ZXN0EhAKCGZlZV9zYXRzGAEgASgDIicKDE1pbmVSZXNwb25zZRIXCg9ibW1fcmVzdWx0X2pzb24YASABKAkiHwoPR2V0QmxvY2tSZXF1ZXN0EgwKBGhhc2gYASABKAkiJgoQR2V0QmxvY2tSZXNwb25zZRISCgpibG9ja19qc29uGAEgASgJIiIKIEdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXF1ZXN0IjEKIUdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXNwb25zZRIMCgRoYXNoGAEgASgJIiIKIEdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXF1ZXN0IjEKIUdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXNwb25zZRIMCgRoYXNoGAEgASgJIi0KF0dldEJtbUluY2x1c2lvbnNSZXF1ZXN0EhIKCmJsb2NrX2hhc2gYASABKAkiLgoYR2V0Qm1tSW5jbHVzaW9uc1Jlc3BvbnNlEhIKCmluY2x1c2lvbnMYASABKAkiFwoVR2V0V2FsbGV0VXR4b3NSZXF1ZXN0IiwKFkdldFdhbGxldFV0eG9zUmVzcG9uc2USEgoKdXR4b3NfanNvbhgBIAEoCSIXChVHZXRXYWxsZXRTdHhvc1JlcXVlc3QiLAoWR2V0V2FsbGV0U3R4b3NSZXNwb25zZRISCgpzdHhvc19qc29uGAEgASgJIhIKEExpc3RVdHhvc1JlcXVlc3QiJwoRTGlzdFV0eG9zUmVzcG9uc2USEgoKdXR4b3NfanNvbhgBIAEoCSIoChhSZW1vdmVGcm9tTWVtcG9vbFJlcXVlc3QSDAoEdHhpZBgBIAEoCSIbChlSZW1vdmVGcm9tTWVtcG9vbFJlc3BvbnNlIi4KLEdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXF1ZXN0Ij8KLUdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXNwb25zZRIOCgZoZWlnaHQYASABKAMiGQoXR2VuZXJhdGVNbmVtb25pY1JlcXVlc3QiLAoYR2VuZXJhdGVNbmVtb25pY1Jlc3BvbnNlEhAKCG1uZW1vbmljGAEgASgJIi4KGlNldFNlZWRGcm9tTW5lbW9uaWNSZXF1ZXN0EhAKCG1uZW1vbmljGAEgASgJIh0KG1NldFNlZWRGcm9tTW5lbW9uaWNSZXNwb25zZSI1Cg5DYWxsUmF3UmVxdWVzdBIOCgZtZXRob2QYASABKAkSEwoLcGFyYW1zX2pzb24YAiABKAkiJgoPQ2FsbFJhd1Jlc3BvbnNlEhMKC3Jlc3VsdF9qc29uGAEgASgJIh4KHEdldE5ld1NoaWVsZGVkQWRkcmVzc1JlcXVlc3QiMAodR2V0TmV3U2hpZWxkZWRBZGRyZXNzUmVzcG9uc2USDwoHYWRkcmVzcxgBIAEoCSIhCh9HZXROZXdUcmFuc3BhcmVudEFkZHJlc3NSZXF1ZXN0IjMKIEdldE5ld1RyYW5zcGFyZW50QWRkcmVzc1Jlc3BvbnNlEg8KB2FkZHJlc3MYASABKAkiIwohR2V0U2hpZWxkZWRXYWxsZXRBZGRyZXNzZXNSZXF1ZXN0IjcKIkdldFNoaWVsZGVkV2FsbGV0QWRkcmVzc2VzUmVzcG9uc2USEQoJYWRkcmVzc2VzGAEgAygJIiYKJEdldFRyYW5zcGFyZW50V2FsbGV0QWRkcmVzc2VzUmVxdWVzdCI6CiVHZXRUcmFuc3BhcmVudFdhbGxldEFkZHJlc3Nlc1Jlc3BvbnNlEhEKCWFkZHJlc3NlcxgBIAMoCSI2Cg1TaGllbGRSZXF1ZXN0EhMKC2Ftb3VudF9zYXRzGAEgASgDEhAKCGZlZV9zYXRzGAIgASgDIh4KDlNoaWVsZFJlc3BvbnNlEgwKBHR4aWQYASABKAkiOAoPVW5zaGllbGRSZXF1ZXN0EhMKC2Ftb3VudF9zYXRzGAEgASgDEhAKCGZlZV9zYXRzGAIgASgDIiAKEFVuc2hpZWxkUmVzcG9uc2USDAoEdHhpZBgBIAEoCSJRChdTaGllbGRlZFRyYW5zZmVyUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJEhMKC2Ftb3VudF9zYXRzGAIgASgDEhAKCGZlZV9zYXRzGAMgASgDIigKGFNoaWVsZGVkVHJhbnNmZXJSZXNwb25zZRIMCgR0eGlkGAEgASgJIlQKGlRyYW5zcGFyZW50VHJhbnNmZXJSZXF1ZXN0Eg8KB2FkZHJlc3MYASABKAkSEwoLYW1vdW50X3NhdHMYAiABKAMSEAoIZmVlX3NhdHMYAyABKAMiKwobVHJhbnNwYXJlbnRUcmFuc2ZlclJlc3BvbnNlEgwKBHR4aWQYASABKAkiHwodTGlzdFdhbGxldFRyYW5zYWN0aW9uc1JlcXVlc3QiUwoeTGlzdFdhbGxldFRyYW5zYWN0aW9uc1Jlc3BvbnNlEjEKDHRyYW5zYWN0aW9ucxgBIAMoCzIbLnpzaWRlLnYxLldhbGxldFRyYW5zYWN0aW9uIlYKEVdhbGxldFRyYW5zYWN0aW9uEgwKBHR4aWQYASABKAkSEgoKdmFsdWVfc2F0cxgCIAEoAxIRCgljb25maXJtZWQYAyABKAgSDAoEdm91dBgEIAEoDTLSFgoMWlNpZGVTZXJ2aWNlEkcKCkdldEJhbGFuY2USGy56c2lkZS52MS5HZXRCYWxhbmNlUmVxdWVzdBocLnpzaWRlLnYxLkdldEJhbGFuY2VSZXNwb25zZRJQCg1HZXRCbG9ja0NvdW50Eh4uenNpZGUudjEuR2V0QmxvY2tDb3VudFJlcXVlc3QaHy56c2lkZS52MS5HZXRCbG9ja0NvdW50UmVzcG9uc2USNQoEU3RvcBIVLnpzaWRlLnYxLlN0b3BSZXF1ZXN0GhYuenNpZGUudjEuU3RvcFJlc3BvbnNlEkEKCFdpdGhkcmF3EhkuenNpZGUudjEuV2l0aGRyYXdSZXF1ZXN0GhouenNpZGUudjEuV2l0aGRyYXdSZXNwb25zZRJBCghUcmFuc2ZlchIZLnpzaWRlLnYxLlRyYW5zZmVyUmVxdWVzdBoaLnpzaWRlLnYxLlRyYW5zZmVyUmVzcG9uc2USXwoSR2V0U2lkZWNoYWluV2VhbHRoEiMuenNpZGUudjEuR2V0U2lkZWNoYWluV2VhbHRoUmVxdWVzdBokLnpzaWRlLnYxLkdldFNpZGVjaGFpbldlYWx0aFJlc3BvbnNlElAKDUNyZWF0ZURlcG9zaXQSHi56c2lkZS52MS5DcmVhdGVEZXBvc2l0UmVxdWVzdBofLnpzaWRlLnYxLkNyZWF0ZURlcG9zaXRSZXNwb25zZRJ3ChpHZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZRIrLnpzaWRlLnYxLkdldFBlbmRpbmdXaXRoZHJhd2FsQnVuZGxlUmVxdWVzdBosLnpzaWRlLnYxLkdldFBlbmRpbmdXaXRoZHJhd2FsQnVuZGxlUmVzcG9uc2USSgoLQ29ubmVjdFBlZXISHC56c2lkZS52MS5Db25uZWN0UGVlclJlcXVlc3QaHS56c2lkZS52MS5Db25uZWN0UGVlclJlc3BvbnNlEkQKCUxpc3RQZWVycxIaLnpzaWRlLnYxLkxpc3RQZWVyc1JlcXVlc3QaGy56c2lkZS52MS5MaXN0UGVlcnNSZXNwb25zZRI1CgRNaW5lEhUuenNpZGUudjEuTWluZVJlcXVlc3QaFi56c2lkZS52MS5NaW5lUmVzcG9uc2USQQoIR2V0QmxvY2sSGS56c2lkZS52MS5HZXRCbG9ja1JlcXVlc3QaGi56c2lkZS52MS5HZXRCbG9ja1Jlc3BvbnNlEnQKGUdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2gSKi56c2lkZS52MS5HZXRCZXN0TWFpbmNoYWluQmxvY2tIYXNoUmVxdWVzdBorLnpzaWRlLnYxLkdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXNwb25zZRJ0ChlHZXRCZXN0U2lkZWNoYWluQmxvY2tIYXNoEiouenNpZGUudjEuR2V0QmVzdFNpZGVjaGFpbkJsb2NrSGFzaFJlcXVlc3QaKy56c2lkZS52MS5HZXRCZXN0U2lkZWNoYWluQmxvY2tIYXNoUmVzcG9uc2USWQoQR2V0Qm1tSW5jbHVzaW9ucxIhLnpzaWRlLnYxLkdldEJtbUluY2x1c2lvbnNSZXF1ZXN0GiIuenNpZGUudjEuR2V0Qm1tSW5jbHVzaW9uc1Jlc3BvbnNlElMKDkdldFdhbGxldFV0eG9zEh8uenNpZGUudjEuR2V0V2FsbGV0VXR4b3NSZXF1ZXN0GiAuenNpZGUudjEuR2V0V2FsbGV0VXR4b3NSZXNwb25zZRJTCg5HZXRXYWxsZXRTdHhvcxIfLnpzaWRlLnYxLkdldFdhbGxldFN0eG9zUmVxdWVzdBogLnpzaWRlLnYxLkdldFdhbGxldFN0eG9zUmVzcG9uc2USRAoJTGlzdFV0eG9zEhouenNpZGUudjEuTGlzdFV0eG9zUmVxdWVzdBobLnpzaWRlLnYxLkxpc3RVdHhvc1Jlc3BvbnNlElwKEVJlbW92ZUZyb21NZW1wb29sEiIuenNpZGUudjEuUmVtb3ZlRnJvbU1lbXBvb2xSZXF1ZXN0GiMuenNpZGUudjEuUmVtb3ZlRnJvbU1lbXBvb2xSZXNwb25zZRKYAQolR2V0TGF0ZXN0RmFpbGVkV2l0aGRyYXdhbEJ1bmRsZUhlaWdodBI2LnpzaWRlLnYxLkdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXF1ZXN0GjcuenNpZGUudjEuR2V0TGF0ZXN0RmFpbGVkV2l0aGRyYXdhbEJ1bmRsZUhlaWdodFJlc3BvbnNlElkKEEdlbmVyYXRlTW5lbW9uaWMSIS56c2lkZS52MS5HZW5lcmF0ZU1uZW1vbmljUmVxdWVzdBoiLnpzaWRlLnYxLkdlbmVyYXRlTW5lbW9uaWNSZXNwb25zZRJiChNTZXRTZWVkRnJvbU1uZW1vbmljEiQuenNpZGUudjEuU2V0U2VlZEZyb21NbmVtb25pY1JlcXVlc3QaJS56c2lkZS52MS5TZXRTZWVkRnJvbU1uZW1vbmljUmVzcG9uc2USPgoHQ2FsbFJhdxIYLnpzaWRlLnYxLkNhbGxSYXdSZXF1ZXN0GhkuenNpZGUudjEuQ2FsbFJhd1Jlc3BvbnNlEmgKFUdldE5ld1NoaWVsZGVkQWRkcmVzcxImLnpzaWRlLnYxLkdldE5ld1NoaWVsZGVkQWRkcmVzc1JlcXVlc3QaJy56c2lkZS52MS5HZXROZXdTaGllbGRlZEFkZHJlc3NSZXNwb25zZRJxChhHZXROZXdUcmFuc3BhcmVudEFkZHJlc3MSKS56c2lkZS52MS5HZXROZXdUcmFuc3BhcmVudEFkZHJlc3NSZXF1ZXN0GiouenNpZGUudjEuR2V0TmV3VHJhbnNwYXJlbnRBZGRyZXNzUmVzcG9uc2USdwoaR2V0U2hpZWxkZWRXYWxsZXRBZGRyZXNzZXMSKy56c2lkZS52MS5HZXRTaGllbGRlZFdhbGxldEFkZHJlc3Nlc1JlcXVlc3QaLC56c2lkZS52MS5HZXRTaGllbGRlZFdhbGxldEFkZHJlc3Nlc1Jlc3BvbnNlEoABCh1HZXRUcmFuc3BhcmVudFdhbGxldEFkZHJlc3NlcxIuLnpzaWRlLnYxLkdldFRyYW5zcGFyZW50V2FsbGV0QWRkcmVzc2VzUmVxdWVzdBovLnpzaWRlLnYxLkdldFRyYW5zcGFyZW50V2FsbGV0QWRkcmVzc2VzUmVzcG9uc2USOwoGU2hpZWxkEhcuenNpZGUudjEuU2hpZWxkUmVxdWVzdBoYLnpzaWRlLnYxLlNoaWVsZFJlc3BvbnNlEkEKCFVuc2hpZWxkEhkuenNpZGUudjEuVW5zaGllbGRSZXF1ZXN0GhouenNpZGUudjEuVW5zaGllbGRSZXNwb25zZRJZChBTaGllbGRlZFRyYW5zZmVyEiEuenNpZGUudjEuU2hpZWxkZWRUcmFuc2ZlclJlcXVlc3QaIi56c2lkZS52MS5TaGllbGRlZFRyYW5zZmVyUmVzcG9uc2USYgoTVHJhbnNwYXJlbnRUcmFuc2ZlchIkLnpzaWRlLnYxLlRyYW5zcGFyZW50VHJhbnNmZXJSZXF1ZXN0GiUuenNpZGUudjEuVHJhbnNwYXJlbnRUcmFuc2ZlclJlc3BvbnNlEmsKFkxpc3RXYWxsZXRUcmFuc2FjdGlvbnMSJy56c2lkZS52MS5MaXN0V2FsbGV0VHJhbnNhY3Rpb25zUmVxdWVzdBooLnpzaWRlLnYxLkxpc3RXYWxsZXRUcmFuc2FjdGlvbnNSZXNwb25zZWIGcHJvdG8z");
 
 /**
  * @generated from message zside.v1.GetBalanceRequest
@@ -565,6 +565,36 @@ export const GetWalletUtxosResponseSchema: GenMessage<GetWalletUtxosResponse> = 
   messageDesc(file_zside_v1_zside, 31);
 
 /**
+ * @generated from message zside.v1.GetWalletStxosRequest
+ */
+export type GetWalletStxosRequest = Message<"zside.v1.GetWalletStxosRequest"> & {
+};
+
+/**
+ * Describes the message zside.v1.GetWalletStxosRequest.
+ * Use `create(GetWalletStxosRequestSchema)` to create a new message.
+ */
+export const GetWalletStxosRequestSchema: GenMessage<GetWalletStxosRequest> = /*@__PURE__*/
+  messageDesc(file_zside_v1_zside, 32);
+
+/**
+ * @generated from message zside.v1.GetWalletStxosResponse
+ */
+export type GetWalletStxosResponse = Message<"zside.v1.GetWalletStxosResponse"> & {
+  /**
+   * @generated from field: string stxos_json = 1;
+   */
+  stxosJson: string;
+};
+
+/**
+ * Describes the message zside.v1.GetWalletStxosResponse.
+ * Use `create(GetWalletStxosResponseSchema)` to create a new message.
+ */
+export const GetWalletStxosResponseSchema: GenMessage<GetWalletStxosResponse> = /*@__PURE__*/
+  messageDesc(file_zside_v1_zside, 33);
+
+/**
  * @generated from message zside.v1.ListUtxosRequest
  */
 export type ListUtxosRequest = Message<"zside.v1.ListUtxosRequest"> & {
@@ -575,7 +605,7 @@ export type ListUtxosRequest = Message<"zside.v1.ListUtxosRequest"> & {
  * Use `create(ListUtxosRequestSchema)` to create a new message.
  */
 export const ListUtxosRequestSchema: GenMessage<ListUtxosRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 32);
+  messageDesc(file_zside_v1_zside, 34);
 
 /**
  * @generated from message zside.v1.ListUtxosResponse
@@ -592,7 +622,7 @@ export type ListUtxosResponse = Message<"zside.v1.ListUtxosResponse"> & {
  * Use `create(ListUtxosResponseSchema)` to create a new message.
  */
 export const ListUtxosResponseSchema: GenMessage<ListUtxosResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 33);
+  messageDesc(file_zside_v1_zside, 35);
 
 /**
  * @generated from message zside.v1.RemoveFromMempoolRequest
@@ -609,7 +639,7 @@ export type RemoveFromMempoolRequest = Message<"zside.v1.RemoveFromMempoolReques
  * Use `create(RemoveFromMempoolRequestSchema)` to create a new message.
  */
 export const RemoveFromMempoolRequestSchema: GenMessage<RemoveFromMempoolRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 34);
+  messageDesc(file_zside_v1_zside, 36);
 
 /**
  * @generated from message zside.v1.RemoveFromMempoolResponse
@@ -622,7 +652,7 @@ export type RemoveFromMempoolResponse = Message<"zside.v1.RemoveFromMempoolRespo
  * Use `create(RemoveFromMempoolResponseSchema)` to create a new message.
  */
 export const RemoveFromMempoolResponseSchema: GenMessage<RemoveFromMempoolResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 35);
+  messageDesc(file_zside_v1_zside, 37);
 
 /**
  * @generated from message zside.v1.GetLatestFailedWithdrawalBundleHeightRequest
@@ -635,7 +665,7 @@ export type GetLatestFailedWithdrawalBundleHeightRequest = Message<"zside.v1.Get
  * Use `create(GetLatestFailedWithdrawalBundleHeightRequestSchema)` to create a new message.
  */
 export const GetLatestFailedWithdrawalBundleHeightRequestSchema: GenMessage<GetLatestFailedWithdrawalBundleHeightRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 36);
+  messageDesc(file_zside_v1_zside, 38);
 
 /**
  * @generated from message zside.v1.GetLatestFailedWithdrawalBundleHeightResponse
@@ -654,7 +684,7 @@ export type GetLatestFailedWithdrawalBundleHeightResponse = Message<"zside.v1.Ge
  * Use `create(GetLatestFailedWithdrawalBundleHeightResponseSchema)` to create a new message.
  */
 export const GetLatestFailedWithdrawalBundleHeightResponseSchema: GenMessage<GetLatestFailedWithdrawalBundleHeightResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 37);
+  messageDesc(file_zside_v1_zside, 39);
 
 /**
  * @generated from message zside.v1.GenerateMnemonicRequest
@@ -667,7 +697,7 @@ export type GenerateMnemonicRequest = Message<"zside.v1.GenerateMnemonicRequest"
  * Use `create(GenerateMnemonicRequestSchema)` to create a new message.
  */
 export const GenerateMnemonicRequestSchema: GenMessage<GenerateMnemonicRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 38);
+  messageDesc(file_zside_v1_zside, 40);
 
 /**
  * @generated from message zside.v1.GenerateMnemonicResponse
@@ -684,7 +714,7 @@ export type GenerateMnemonicResponse = Message<"zside.v1.GenerateMnemonicRespons
  * Use `create(GenerateMnemonicResponseSchema)` to create a new message.
  */
 export const GenerateMnemonicResponseSchema: GenMessage<GenerateMnemonicResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 39);
+  messageDesc(file_zside_v1_zside, 41);
 
 /**
  * @generated from message zside.v1.SetSeedFromMnemonicRequest
@@ -701,7 +731,7 @@ export type SetSeedFromMnemonicRequest = Message<"zside.v1.SetSeedFromMnemonicRe
  * Use `create(SetSeedFromMnemonicRequestSchema)` to create a new message.
  */
 export const SetSeedFromMnemonicRequestSchema: GenMessage<SetSeedFromMnemonicRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 40);
+  messageDesc(file_zside_v1_zside, 42);
 
 /**
  * @generated from message zside.v1.SetSeedFromMnemonicResponse
@@ -714,7 +744,7 @@ export type SetSeedFromMnemonicResponse = Message<"zside.v1.SetSeedFromMnemonicR
  * Use `create(SetSeedFromMnemonicResponseSchema)` to create a new message.
  */
 export const SetSeedFromMnemonicResponseSchema: GenMessage<SetSeedFromMnemonicResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 41);
+  messageDesc(file_zside_v1_zside, 43);
 
 /**
  * @generated from message zside.v1.CallRawRequest
@@ -736,7 +766,7 @@ export type CallRawRequest = Message<"zside.v1.CallRawRequest"> & {
  * Use `create(CallRawRequestSchema)` to create a new message.
  */
 export const CallRawRequestSchema: GenMessage<CallRawRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 42);
+  messageDesc(file_zside_v1_zside, 44);
 
 /**
  * @generated from message zside.v1.CallRawResponse
@@ -753,7 +783,7 @@ export type CallRawResponse = Message<"zside.v1.CallRawResponse"> & {
  * Use `create(CallRawResponseSchema)` to create a new message.
  */
 export const CallRawResponseSchema: GenMessage<CallRawResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 43);
+  messageDesc(file_zside_v1_zside, 45);
 
 /**
  * @generated from message zside.v1.GetNewShieldedAddressRequest
@@ -766,7 +796,7 @@ export type GetNewShieldedAddressRequest = Message<"zside.v1.GetNewShieldedAddre
  * Use `create(GetNewShieldedAddressRequestSchema)` to create a new message.
  */
 export const GetNewShieldedAddressRequestSchema: GenMessage<GetNewShieldedAddressRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 44);
+  messageDesc(file_zside_v1_zside, 46);
 
 /**
  * @generated from message zside.v1.GetNewShieldedAddressResponse
@@ -783,7 +813,7 @@ export type GetNewShieldedAddressResponse = Message<"zside.v1.GetNewShieldedAddr
  * Use `create(GetNewShieldedAddressResponseSchema)` to create a new message.
  */
 export const GetNewShieldedAddressResponseSchema: GenMessage<GetNewShieldedAddressResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 45);
+  messageDesc(file_zside_v1_zside, 47);
 
 /**
  * @generated from message zside.v1.GetNewTransparentAddressRequest
@@ -796,7 +826,7 @@ export type GetNewTransparentAddressRequest = Message<"zside.v1.GetNewTransparen
  * Use `create(GetNewTransparentAddressRequestSchema)` to create a new message.
  */
 export const GetNewTransparentAddressRequestSchema: GenMessage<GetNewTransparentAddressRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 46);
+  messageDesc(file_zside_v1_zside, 48);
 
 /**
  * @generated from message zside.v1.GetNewTransparentAddressResponse
@@ -813,7 +843,7 @@ export type GetNewTransparentAddressResponse = Message<"zside.v1.GetNewTranspare
  * Use `create(GetNewTransparentAddressResponseSchema)` to create a new message.
  */
 export const GetNewTransparentAddressResponseSchema: GenMessage<GetNewTransparentAddressResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 47);
+  messageDesc(file_zside_v1_zside, 49);
 
 /**
  * @generated from message zside.v1.GetShieldedWalletAddressesRequest
@@ -826,7 +856,7 @@ export type GetShieldedWalletAddressesRequest = Message<"zside.v1.GetShieldedWal
  * Use `create(GetShieldedWalletAddressesRequestSchema)` to create a new message.
  */
 export const GetShieldedWalletAddressesRequestSchema: GenMessage<GetShieldedWalletAddressesRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 48);
+  messageDesc(file_zside_v1_zside, 50);
 
 /**
  * @generated from message zside.v1.GetShieldedWalletAddressesResponse
@@ -843,7 +873,7 @@ export type GetShieldedWalletAddressesResponse = Message<"zside.v1.GetShieldedWa
  * Use `create(GetShieldedWalletAddressesResponseSchema)` to create a new message.
  */
 export const GetShieldedWalletAddressesResponseSchema: GenMessage<GetShieldedWalletAddressesResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 49);
+  messageDesc(file_zside_v1_zside, 51);
 
 /**
  * @generated from message zside.v1.GetTransparentWalletAddressesRequest
@@ -856,7 +886,7 @@ export type GetTransparentWalletAddressesRequest = Message<"zside.v1.GetTranspar
  * Use `create(GetTransparentWalletAddressesRequestSchema)` to create a new message.
  */
 export const GetTransparentWalletAddressesRequestSchema: GenMessage<GetTransparentWalletAddressesRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 50);
+  messageDesc(file_zside_v1_zside, 52);
 
 /**
  * @generated from message zside.v1.GetTransparentWalletAddressesResponse
@@ -873,7 +903,7 @@ export type GetTransparentWalletAddressesResponse = Message<"zside.v1.GetTranspa
  * Use `create(GetTransparentWalletAddressesResponseSchema)` to create a new message.
  */
 export const GetTransparentWalletAddressesResponseSchema: GenMessage<GetTransparentWalletAddressesResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 51);
+  messageDesc(file_zside_v1_zside, 53);
 
 /**
  * @generated from message zside.v1.ShieldRequest
@@ -895,7 +925,7 @@ export type ShieldRequest = Message<"zside.v1.ShieldRequest"> & {
  * Use `create(ShieldRequestSchema)` to create a new message.
  */
 export const ShieldRequestSchema: GenMessage<ShieldRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 52);
+  messageDesc(file_zside_v1_zside, 54);
 
 /**
  * @generated from message zside.v1.ShieldResponse
@@ -912,7 +942,7 @@ export type ShieldResponse = Message<"zside.v1.ShieldResponse"> & {
  * Use `create(ShieldResponseSchema)` to create a new message.
  */
 export const ShieldResponseSchema: GenMessage<ShieldResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 53);
+  messageDesc(file_zside_v1_zside, 55);
 
 /**
  * @generated from message zside.v1.UnshieldRequest
@@ -934,7 +964,7 @@ export type UnshieldRequest = Message<"zside.v1.UnshieldRequest"> & {
  * Use `create(UnshieldRequestSchema)` to create a new message.
  */
 export const UnshieldRequestSchema: GenMessage<UnshieldRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 54);
+  messageDesc(file_zside_v1_zside, 56);
 
 /**
  * @generated from message zside.v1.UnshieldResponse
@@ -951,7 +981,7 @@ export type UnshieldResponse = Message<"zside.v1.UnshieldResponse"> & {
  * Use `create(UnshieldResponseSchema)` to create a new message.
  */
 export const UnshieldResponseSchema: GenMessage<UnshieldResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 55);
+  messageDesc(file_zside_v1_zside, 57);
 
 /**
  * @generated from message zside.v1.ShieldedTransferRequest
@@ -978,7 +1008,7 @@ export type ShieldedTransferRequest = Message<"zside.v1.ShieldedTransferRequest"
  * Use `create(ShieldedTransferRequestSchema)` to create a new message.
  */
 export const ShieldedTransferRequestSchema: GenMessage<ShieldedTransferRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 56);
+  messageDesc(file_zside_v1_zside, 58);
 
 /**
  * @generated from message zside.v1.ShieldedTransferResponse
@@ -995,7 +1025,7 @@ export type ShieldedTransferResponse = Message<"zside.v1.ShieldedTransferRespons
  * Use `create(ShieldedTransferResponseSchema)` to create a new message.
  */
 export const ShieldedTransferResponseSchema: GenMessage<ShieldedTransferResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 57);
+  messageDesc(file_zside_v1_zside, 59);
 
 /**
  * @generated from message zside.v1.TransparentTransferRequest
@@ -1022,7 +1052,7 @@ export type TransparentTransferRequest = Message<"zside.v1.TransparentTransferRe
  * Use `create(TransparentTransferRequestSchema)` to create a new message.
  */
 export const TransparentTransferRequestSchema: GenMessage<TransparentTransferRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 58);
+  messageDesc(file_zside_v1_zside, 60);
 
 /**
  * @generated from message zside.v1.TransparentTransferResponse
@@ -1039,7 +1069,7 @@ export type TransparentTransferResponse = Message<"zside.v1.TransparentTransferR
  * Use `create(TransparentTransferResponseSchema)` to create a new message.
  */
 export const TransparentTransferResponseSchema: GenMessage<TransparentTransferResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 59);
+  messageDesc(file_zside_v1_zside, 61);
 
 /**
  * @generated from message zside.v1.ListWalletTransactionsRequest
@@ -1052,7 +1082,7 @@ export type ListWalletTransactionsRequest = Message<"zside.v1.ListWalletTransact
  * Use `create(ListWalletTransactionsRequestSchema)` to create a new message.
  */
 export const ListWalletTransactionsRequestSchema: GenMessage<ListWalletTransactionsRequest> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 60);
+  messageDesc(file_zside_v1_zside, 62);
 
 /**
  * @generated from message zside.v1.ListWalletTransactionsResponse
@@ -1071,7 +1101,7 @@ export type ListWalletTransactionsResponse = Message<"zside.v1.ListWalletTransac
  * Use `create(ListWalletTransactionsResponseSchema)` to create a new message.
  */
 export const ListWalletTransactionsResponseSchema: GenMessage<ListWalletTransactionsResponse> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 61);
+  messageDesc(file_zside_v1_zside, 63);
 
 /**
  * @generated from message zside.v1.WalletTransaction
@@ -1110,7 +1140,7 @@ export type WalletTransaction = Message<"zside.v1.WalletTransaction"> & {
  * Use `create(WalletTransactionSchema)` to create a new message.
  */
 export const WalletTransactionSchema: GenMessage<WalletTransaction> = /*@__PURE__*/
-  messageDesc(file_zside_v1_zside, 62);
+  messageDesc(file_zside_v1_zside, 64);
 
 /**
  * @generated from service zside.v1.ZSideService
@@ -1275,6 +1305,16 @@ export const ZSideService: GenService<{
     methodKind: "unary";
     input: typeof GetWalletUtxosRequestSchema;
     output: typeof GetWalletUtxosResponseSchema;
+  },
+  /**
+   * Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+   *
+   * @generated from rpc zside.v1.ZSideService.GetWalletStxos
+   */
+  getWalletStxos: {
+    methodKind: "unary";
+    input: typeof GetWalletStxosRequestSchema;
+    output: typeof GetWalletStxosResponseSchema;
   },
   /**
    * List all UTXOs.

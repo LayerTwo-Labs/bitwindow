@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file bitnames/v1/bitnames.proto.
  */
 export const file_bitnames_v1_bitnames: GenFile = /*@__PURE__*/
-  fileDesc("ChpiaXRuYW1lcy92MS9iaXRuYW1lcy5wcm90bxILYml0bmFtZXMudjEiEwoRR2V0QmFsYW5jZVJlcXVlc3QiQAoSR2V0QmFsYW5jZVJlc3BvbnNlEhIKCnRvdGFsX3NhdHMYASABKAMSFgoOYXZhaWxhYmxlX3NhdHMYAiABKAMiFgoUR2V0QmxvY2tDb3VudFJlcXVlc3QiJgoVR2V0QmxvY2tDb3VudFJlc3BvbnNlEg0KBWNvdW50GAEgASgDIg0KC1N0b3BSZXF1ZXN0Ig4KDFN0b3BSZXNwb25zZSIWChRHZXROZXdBZGRyZXNzUmVxdWVzdCIoChVHZXROZXdBZGRyZXNzUmVzcG9uc2USDwoHYWRkcmVzcxgBIAEoCSJlCg9XaXRoZHJhd1JlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCRITCgthbW91bnRfc2F0cxgCIAEoAxIVCg1zaWRlX2ZlZV9zYXRzGAMgASgDEhUKDW1haW5fZmVlX3NhdHMYBCABKAMiIAoQV2l0aGRyYXdSZXNwb25zZRIMCgR0eGlkGAEgASgJImUKD1RyYW5zZmVyUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJEhMKC2Ftb3VudF9zYXRzGAIgASgDEhAKCGZlZV9zYXRzGAMgASgDEhEKBG1lbW8YBCABKAlIAIgBAUIHCgVfbWVtbyIgChBUcmFuc2ZlclJlc3BvbnNlEgwKBHR4aWQYASABKAkiGwoZR2V0U2lkZWNoYWluV2VhbHRoUmVxdWVzdCIqChpHZXRTaWRlY2hhaW5XZWFsdGhSZXNwb25zZRIMCgRzYXRzGAEgASgDIk0KFENyZWF0ZURlcG9zaXRSZXF1ZXN0Eg8KB2FkZHJlc3MYASABKAkSEgoKdmFsdWVfc2F0cxgCIAEoAxIQCghmZWVfc2F0cxgDIAEoAyIlChVDcmVhdGVEZXBvc2l0UmVzcG9uc2USDAoEdHhpZBgBIAEoCSIjCiFHZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZVJlcXVlc3QiOQoiR2V0UGVuZGluZ1dpdGhkcmF3YWxCdW5kbGVSZXNwb25zZRITCgtidW5kbGVfanNvbhgBIAEoCSIlChJDb25uZWN0UGVlclJlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCSIVChNDb25uZWN0UGVlclJlc3BvbnNlIhIKEExpc3RQZWVyc1JlcXVlc3QiJwoRTGlzdFBlZXJzUmVzcG9uc2USEgoKcGVlcnNfanNvbhgBIAEoCSIfCgtNaW5lUmVxdWVzdBIQCghmZWVfc2F0cxgBIAEoAyInCgxNaW5lUmVzcG9uc2USFwoPYm1tX3Jlc3VsdF9qc29uGAEgASgJIh8KD0dldEJsb2NrUmVxdWVzdBIMCgRoYXNoGAEgASgJIiYKEEdldEJsb2NrUmVzcG9uc2USEgoKYmxvY2tfanNvbhgBIAEoCSIiCiBHZXRCZXN0TWFpbmNoYWluQmxvY2tIYXNoUmVxdWVzdCIxCiFHZXRCZXN0TWFpbmNoYWluQmxvY2tIYXNoUmVzcG9uc2USDAoEaGFzaBgBIAEoCSIiCiBHZXRCZXN0U2lkZWNoYWluQmxvY2tIYXNoUmVxdWVzdCIxCiFHZXRCZXN0U2lkZWNoYWluQmxvY2tIYXNoUmVzcG9uc2USDAoEaGFzaBgBIAEoCSItChdHZXRCbW1JbmNsdXNpb25zUmVxdWVzdBISCgpibG9ja19oYXNoGAEgASgJIi4KGEdldEJtbUluY2x1c2lvbnNSZXNwb25zZRISCgppbmNsdXNpb25zGAEgASgJIhcKFUdldFdhbGxldFV0eG9zUmVxdWVzdCIsChZHZXRXYWxsZXRVdHhvc1Jlc3BvbnNlEhIKCnV0eG9zX2pzb24YASABKAkiEgoQTGlzdFV0eG9zUmVxdWVzdCInChFMaXN0VXR4b3NSZXNwb25zZRISCgp1dHhvc19qc29uGAEgASgJIi4KLEdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXF1ZXN0Ij8KLUdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXNwb25zZRIOCgZoZWlnaHQYASABKAMiGQoXR2VuZXJhdGVNbmVtb25pY1JlcXVlc3QiLAoYR2VuZXJhdGVNbmVtb25pY1Jlc3BvbnNlEhAKCG1uZW1vbmljGAEgASgJIi4KGlNldFNlZWRGcm9tTW5lbW9uaWNSZXF1ZXN0EhAKCG1uZW1vbmljGAEgASgJIh0KG1NldFNlZWRGcm9tTW5lbW9uaWNSZXNwb25zZSI1Cg5DYWxsUmF3UmVxdWVzdBIOCgZtZXRob2QYASABKAkSEwoLcGFyYW1zX2pzb24YAiABKAkiJgoPQ2FsbFJhd1Jlc3BvbnNlEhMKC3Jlc3VsdF9qc29uGAEgASgJIiUKFUdldEJpdE5hbWVEYXRhUmVxdWVzdBIMCgRuYW1lGAEgASgJIisKFkdldEJpdE5hbWVEYXRhUmVzcG9uc2USEQoJZGF0YV9qc29uGAEgASgJIhUKE0xpc3RCaXROYW1lc1JlcXVlc3QiLQoUTGlzdEJpdE5hbWVzUmVzcG9uc2USFQoNYml0bmFtZXNfanNvbhgBIAEoCSI/ChZSZWdpc3RlckJpdE5hbWVSZXF1ZXN0EhIKCnBsYWluX25hbWUYASABKAkSEQoJZGF0YV9qc29uGAIgASgJIicKF1JlZ2lzdGVyQml0TmFtZVJlc3BvbnNlEgwKBHR4aWQYASABKAkiJQoVUmVzZXJ2ZUJpdE5hbWVSZXF1ZXN0EgwKBG5hbWUYASABKAkiJgoWUmVzZXJ2ZUJpdE5hbWVSZXNwb25zZRIMCgR0eGlkGAEgASgJIhwKGkdldE5ld0VuY3J5cHRpb25LZXlSZXF1ZXN0IioKG0dldE5ld0VuY3J5cHRpb25LZXlSZXNwb25zZRILCgNrZXkYASABKAkiGwoZR2V0TmV3VmVyaWZ5aW5nS2V5UmVxdWVzdCIpChpHZXROZXdWZXJpZnlpbmdLZXlSZXNwb25zZRILCgNrZXkYASABKAkiQgoRRGVjcnlwdE1zZ1JlcXVlc3QSEgoKY2lwaGVydGV4dBgBIAEoCRIZChFlbmNyeXB0aW9uX3B1YmtleRgCIAEoCSInChJEZWNyeXB0TXNnUmVzcG9uc2USEQoJcGxhaW50ZXh0GAEgASgJIjsKEUVuY3J5cHRNc2dSZXF1ZXN0EgsKA21zZxgBIAEoCRIZChFlbmNyeXB0aW9uX3B1YmtleRgCIAEoCSIoChJFbmNyeXB0TXNnUmVzcG9uc2USEgoKY2lwaGVydGV4dBgBIAEoCSIpChZHZXRCaXROYW1lT3duZXJSZXF1ZXN0Eg8KB2JpdG5hbWUYASABKAkiKgoXR2V0Qml0TmFtZU93bmVyUmVzcG9uc2USDwoHYWRkcmVzcxgBIAEoCSIaChhHZXRQZW5kaW5nUGF5bWFpbFJlcXVlc3QiSAoZR2V0UGVuZGluZ1BheW1haWxSZXNwb25zZRIUCgxwYXltYWlsX2pzb24YASABKAkSFQoNbWVtcG9vbF90eGlkcxgCIAMoCSITChFHZXRQYXltYWlsUmVxdWVzdCIqChJHZXRQYXltYWlsUmVzcG9uc2USFAoMcGF5bWFpbF9qc29uGAEgASgJIicKFFJlc29sdmVDb21taXRSZXF1ZXN0Eg8KB2JpdG5hbWUYASABKAkiTwoVUmVzb2x2ZUNvbW1pdFJlc3BvbnNlEhIKCmNvbW1pdG1lbnQYASABKAkSEQoJZGF0YV9qc29uGAIgASgJEg8KB21hdGNoZXMYAyABKAgiKAoVUmVhZENvbW1pdG1lbnRSZXF1ZXN0Eg8KB2FkZHJlc3MYASABKAkibwoWUmVhZENvbW1pdG1lbnRSZXNwb25zZRIRCglkYXRhX2pzb24YASABKAkSEgoKY29tbWl0bWVudBgCIAEoCRIWCg5zb2NrZXRfYWRkcl92NBgDIAEoCRIWCg5zb2NrZXRfYWRkcl92NhgEIAEoCSI9ChdTaWduQXJiaXRyYXJ5TXNnUmVxdWVzdBILCgNtc2cYASABKAkSFQoNdmVyaWZ5aW5nX2tleRgCIAEoCSItChhTaWduQXJiaXRyYXJ5TXNnUmVzcG9uc2USEQoJc2lnbmF0dXJlGAEgASgJIj0KHVNpZ25BcmJpdHJhcnlNc2dBc0FkZHJSZXF1ZXN0EgsKA21zZxgBIAEoCRIPCgdhZGRyZXNzGAIgASgJIkoKHlNpZ25BcmJpdHJhcnlNc2dBc0FkZHJSZXNwb25zZRIVCg12ZXJpZnlpbmdfa2V5GAEgASgJEhEKCXNpZ25hdHVyZRgCIAEoCSIbChlHZXRXYWxsZXRBZGRyZXNzZXNSZXF1ZXN0Ii8KGkdldFdhbGxldEFkZHJlc3Nlc1Jlc3BvbnNlEhEKCWFkZHJlc3NlcxgBIAMoCSIQCg5NeVV0eG9zUmVxdWVzdCIlCg9NeVV0eG9zUmVzcG9uc2USEgoKdXR4b3NfanNvbhgBIAEoCSIWChRPcGVuYXBpU2NoZW1hUmVxdWVzdCIsChVPcGVuYXBpU2NoZW1hUmVzcG9uc2USEwoLc2NoZW1hX2pzb24YASABKAky6BwKD0JpdG5hbWVzU2VydmljZRJNCgpHZXRCYWxhbmNlEh4uYml0bmFtZXMudjEuR2V0QmFsYW5jZVJlcXVlc3QaHy5iaXRuYW1lcy52MS5HZXRCYWxhbmNlUmVzcG9uc2USVgoNR2V0QmxvY2tDb3VudBIhLmJpdG5hbWVzLnYxLkdldEJsb2NrQ291bnRSZXF1ZXN0GiIuYml0bmFtZXMudjEuR2V0QmxvY2tDb3VudFJlc3BvbnNlEjsKBFN0b3ASGC5iaXRuYW1lcy52MS5TdG9wUmVxdWVzdBoZLmJpdG5hbWVzLnYxLlN0b3BSZXNwb25zZRJWCg1HZXROZXdBZGRyZXNzEiEuYml0bmFtZXMudjEuR2V0TmV3QWRkcmVzc1JlcXVlc3QaIi5iaXRuYW1lcy52MS5HZXROZXdBZGRyZXNzUmVzcG9uc2USRwoIV2l0aGRyYXcSHC5iaXRuYW1lcy52MS5XaXRoZHJhd1JlcXVlc3QaHS5iaXRuYW1lcy52MS5XaXRoZHJhd1Jlc3BvbnNlEkcKCFRyYW5zZmVyEhwuYml0bmFtZXMudjEuVHJhbnNmZXJSZXF1ZXN0Gh0uYml0bmFtZXMudjEuVHJhbnNmZXJSZXNwb25zZRJlChJHZXRTaWRlY2hhaW5XZWFsdGgSJi5iaXRuYW1lcy52MS5HZXRTaWRlY2hhaW5XZWFsdGhSZXF1ZXN0GicuYml0bmFtZXMudjEuR2V0U2lkZWNoYWluV2VhbHRoUmVzcG9uc2USVgoNQ3JlYXRlRGVwb3NpdBIhLmJpdG5hbWVzLnYxLkNyZWF0ZURlcG9zaXRSZXF1ZXN0GiIuYml0bmFtZXMudjEuQ3JlYXRlRGVwb3NpdFJlc3BvbnNlEn0KGkdldFBlbmRpbmdXaXRoZHJhd2FsQnVuZGxlEi4uYml0bmFtZXMudjEuR2V0UGVuZGluZ1dpdGhkcmF3YWxCdW5kbGVSZXF1ZXN0Gi8uYml0bmFtZXMudjEuR2V0UGVuZGluZ1dpdGhkcmF3YWxCdW5kbGVSZXNwb25zZRJQCgtDb25uZWN0UGVlchIfLmJpdG5hbWVzLnYxLkNvbm5lY3RQZWVyUmVxdWVzdBogLmJpdG5hbWVzLnYxLkNvbm5lY3RQZWVyUmVzcG9uc2USSgoJTGlzdFBlZXJzEh0uYml0bmFtZXMudjEuTGlzdFBlZXJzUmVxdWVzdBoeLmJpdG5hbWVzLnYxLkxpc3RQZWVyc1Jlc3BvbnNlEjsKBE1pbmUSGC5iaXRuYW1lcy52MS5NaW5lUmVxdWVzdBoZLmJpdG5hbWVzLnYxLk1pbmVSZXNwb25zZRJHCghHZXRCbG9jaxIcLmJpdG5hbWVzLnYxLkdldEJsb2NrUmVxdWVzdBodLmJpdG5hbWVzLnYxLkdldEJsb2NrUmVzcG9uc2USegoZR2V0QmVzdE1haW5jaGFpbkJsb2NrSGFzaBItLmJpdG5hbWVzLnYxLkdldEJlc3RNYWluY2hhaW5CbG9ja0hhc2hSZXF1ZXN0Gi4uYml0bmFtZXMudjEuR2V0QmVzdE1haW5jaGFpbkJsb2NrSGFzaFJlc3BvbnNlEnoKGUdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2gSLS5iaXRuYW1lcy52MS5HZXRCZXN0U2lkZWNoYWluQmxvY2tIYXNoUmVxdWVzdBouLmJpdG5hbWVzLnYxLkdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXNwb25zZRJfChBHZXRCbW1JbmNsdXNpb25zEiQuYml0bmFtZXMudjEuR2V0Qm1tSW5jbHVzaW9uc1JlcXVlc3QaJS5iaXRuYW1lcy52MS5HZXRCbW1JbmNsdXNpb25zUmVzcG9uc2USWQoOR2V0V2FsbGV0VXR4b3MSIi5iaXRuYW1lcy52MS5HZXRXYWxsZXRVdHhvc1JlcXVlc3QaIy5iaXRuYW1lcy52MS5HZXRXYWxsZXRVdHhvc1Jlc3BvbnNlEkoKCUxpc3RVdHhvcxIdLmJpdG5hbWVzLnYxLkxpc3RVdHhvc1JlcXVlc3QaHi5iaXRuYW1lcy52MS5MaXN0VXR4b3NSZXNwb25zZRKeAQolR2V0TGF0ZXN0RmFpbGVkV2l0aGRyYXdhbEJ1bmRsZUhlaWdodBI5LmJpdG5hbWVzLnYxLkdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXF1ZXN0GjouYml0bmFtZXMudjEuR2V0TGF0ZXN0RmFpbGVkV2l0aGRyYXdhbEJ1bmRsZUhlaWdodFJlc3BvbnNlEl8KEEdlbmVyYXRlTW5lbW9uaWMSJC5iaXRuYW1lcy52MS5HZW5lcmF0ZU1uZW1vbmljUmVxdWVzdBolLmJpdG5hbWVzLnYxLkdlbmVyYXRlTW5lbW9uaWNSZXNwb25zZRJoChNTZXRTZWVkRnJvbU1uZW1vbmljEicuYml0bmFtZXMudjEuU2V0U2VlZEZyb21NbmVtb25pY1JlcXVlc3QaKC5iaXRuYW1lcy52MS5TZXRTZWVkRnJvbU1uZW1vbmljUmVzcG9uc2USRAoHQ2FsbFJhdxIbLmJpdG5hbWVzLnYxLkNhbGxSYXdSZXF1ZXN0GhwuYml0bmFtZXMudjEuQ2FsbFJhd1Jlc3BvbnNlElkKDkdldEJpdE5hbWVEYXRhEiIuYml0bmFtZXMudjEuR2V0Qml0TmFtZURhdGFSZXF1ZXN0GiMuYml0bmFtZXMudjEuR2V0Qml0TmFtZURhdGFSZXNwb25zZRJTCgxMaXN0Qml0TmFtZXMSIC5iaXRuYW1lcy52MS5MaXN0Qml0TmFtZXNSZXF1ZXN0GiEuYml0bmFtZXMudjEuTGlzdEJpdE5hbWVzUmVzcG9uc2USXAoPUmVnaXN0ZXJCaXROYW1lEiMuYml0bmFtZXMudjEuUmVnaXN0ZXJCaXROYW1lUmVxdWVzdBokLmJpdG5hbWVzLnYxLlJlZ2lzdGVyQml0TmFtZVJlc3BvbnNlElkKDlJlc2VydmVCaXROYW1lEiIuYml0bmFtZXMudjEuUmVzZXJ2ZUJpdE5hbWVSZXF1ZXN0GiMuYml0bmFtZXMudjEuUmVzZXJ2ZUJpdE5hbWVSZXNwb25zZRJoChNHZXROZXdFbmNyeXB0aW9uS2V5EicuYml0bmFtZXMudjEuR2V0TmV3RW5jcnlwdGlvbktleVJlcXVlc3QaKC5iaXRuYW1lcy52MS5HZXROZXdFbmNyeXB0aW9uS2V5UmVzcG9uc2USZQoSR2V0TmV3VmVyaWZ5aW5nS2V5EiYuYml0bmFtZXMudjEuR2V0TmV3VmVyaWZ5aW5nS2V5UmVxdWVzdBonLmJpdG5hbWVzLnYxLkdldE5ld1ZlcmlmeWluZ0tleVJlc3BvbnNlEk0KCkRlY3J5cHRNc2cSHi5iaXRuYW1lcy52MS5EZWNyeXB0TXNnUmVxdWVzdBofLmJpdG5hbWVzLnYxLkRlY3J5cHRNc2dSZXNwb25zZRJNCgpFbmNyeXB0TXNnEh4uYml0bmFtZXMudjEuRW5jcnlwdE1zZ1JlcXVlc3QaHy5iaXRuYW1lcy52MS5FbmNyeXB0TXNnUmVzcG9uc2USTQoKR2V0UGF5bWFpbBIeLmJpdG5hbWVzLnYxLkdldFBheW1haWxSZXF1ZXN0Gh8uYml0bmFtZXMudjEuR2V0UGF5bWFpbFJlc3BvbnNlEmIKEUdldFBlbmRpbmdQYXltYWlsEiUuYml0bmFtZXMudjEuR2V0UGVuZGluZ1BheW1haWxSZXF1ZXN0GiYuYml0bmFtZXMudjEuR2V0UGVuZGluZ1BheW1haWxSZXNwb25zZRJcCg9HZXRCaXROYW1lT3duZXISIy5iaXRuYW1lcy52MS5HZXRCaXROYW1lT3duZXJSZXF1ZXN0GiQuYml0bmFtZXMudjEuR2V0Qml0TmFtZU93bmVyUmVzcG9uc2USVgoNUmVzb2x2ZUNvbW1pdBIhLmJpdG5hbWVzLnYxLlJlc29sdmVDb21taXRSZXF1ZXN0GiIuYml0bmFtZXMudjEuUmVzb2x2ZUNvbW1pdFJlc3BvbnNlElkKDlJlYWRDb21taXRtZW50EiIuYml0bmFtZXMudjEuUmVhZENvbW1pdG1lbnRSZXF1ZXN0GiMuYml0bmFtZXMudjEuUmVhZENvbW1pdG1lbnRSZXNwb25zZRJfChBTaWduQXJiaXRyYXJ5TXNnEiQuYml0bmFtZXMudjEuU2lnbkFyYml0cmFyeU1zZ1JlcXVlc3QaJS5iaXRuYW1lcy52MS5TaWduQXJiaXRyYXJ5TXNnUmVzcG9uc2UScQoWU2lnbkFyYml0cmFyeU1zZ0FzQWRkchIqLmJpdG5hbWVzLnYxLlNpZ25BcmJpdHJhcnlNc2dBc0FkZHJSZXF1ZXN0GisuYml0bmFtZXMudjEuU2lnbkFyYml0cmFyeU1zZ0FzQWRkclJlc3BvbnNlEmUKEkdldFdhbGxldEFkZHJlc3NlcxImLmJpdG5hbWVzLnYxLkdldFdhbGxldEFkZHJlc3Nlc1JlcXVlc3QaJy5iaXRuYW1lcy52MS5HZXRXYWxsZXRBZGRyZXNzZXNSZXNwb25zZRJECgdNeVV0eG9zEhsuYml0bmFtZXMudjEuTXlVdHhvc1JlcXVlc3QaHC5iaXRuYW1lcy52MS5NeVV0eG9zUmVzcG9uc2USVgoNT3BlbmFwaVNjaGVtYRIhLmJpdG5hbWVzLnYxLk9wZW5hcGlTY2hlbWFSZXF1ZXN0GiIuYml0bmFtZXMudjEuT3BlbmFwaVNjaGVtYVJlc3BvbnNlYgZwcm90bzM");
+  fileDesc("ChpiaXRuYW1lcy92MS9iaXRuYW1lcy5wcm90bxILYml0bmFtZXMudjEiEwoRR2V0QmFsYW5jZVJlcXVlc3QiQAoSR2V0QmFsYW5jZVJlc3BvbnNlEhIKCnRvdGFsX3NhdHMYASABKAMSFgoOYXZhaWxhYmxlX3NhdHMYAiABKAMiFgoUR2V0QmxvY2tDb3VudFJlcXVlc3QiJgoVR2V0QmxvY2tDb3VudFJlc3BvbnNlEg0KBWNvdW50GAEgASgDIg0KC1N0b3BSZXF1ZXN0Ig4KDFN0b3BSZXNwb25zZSIWChRHZXROZXdBZGRyZXNzUmVxdWVzdCIoChVHZXROZXdBZGRyZXNzUmVzcG9uc2USDwoHYWRkcmVzcxgBIAEoCSJlCg9XaXRoZHJhd1JlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCRITCgthbW91bnRfc2F0cxgCIAEoAxIVCg1zaWRlX2ZlZV9zYXRzGAMgASgDEhUKDW1haW5fZmVlX3NhdHMYBCABKAMiIAoQV2l0aGRyYXdSZXNwb25zZRIMCgR0eGlkGAEgASgJImUKD1RyYW5zZmVyUmVxdWVzdBIPCgdhZGRyZXNzGAEgASgJEhMKC2Ftb3VudF9zYXRzGAIgASgDEhAKCGZlZV9zYXRzGAMgASgDEhEKBG1lbW8YBCABKAlIAIgBAUIHCgVfbWVtbyIgChBUcmFuc2ZlclJlc3BvbnNlEgwKBHR4aWQYASABKAkiGwoZR2V0U2lkZWNoYWluV2VhbHRoUmVxdWVzdCIqChpHZXRTaWRlY2hhaW5XZWFsdGhSZXNwb25zZRIMCgRzYXRzGAEgASgDIk0KFENyZWF0ZURlcG9zaXRSZXF1ZXN0Eg8KB2FkZHJlc3MYASABKAkSEgoKdmFsdWVfc2F0cxgCIAEoAxIQCghmZWVfc2F0cxgDIAEoAyIlChVDcmVhdGVEZXBvc2l0UmVzcG9uc2USDAoEdHhpZBgBIAEoCSIjCiFHZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZVJlcXVlc3QiOQoiR2V0UGVuZGluZ1dpdGhkcmF3YWxCdW5kbGVSZXNwb25zZRITCgtidW5kbGVfanNvbhgBIAEoCSIlChJDb25uZWN0UGVlclJlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCSIVChNDb25uZWN0UGVlclJlc3BvbnNlIhIKEExpc3RQZWVyc1JlcXVlc3QiJwoRTGlzdFBlZXJzUmVzcG9uc2USEgoKcGVlcnNfanNvbhgBIAEoCSIfCgtNaW5lUmVxdWVzdBIQCghmZWVfc2F0cxgBIAEoAyInCgxNaW5lUmVzcG9uc2USFwoPYm1tX3Jlc3VsdF9qc29uGAEgASgJIh8KD0dldEJsb2NrUmVxdWVzdBIMCgRoYXNoGAEgASgJIiYKEEdldEJsb2NrUmVzcG9uc2USEgoKYmxvY2tfanNvbhgBIAEoCSIiCiBHZXRCZXN0TWFpbmNoYWluQmxvY2tIYXNoUmVxdWVzdCIxCiFHZXRCZXN0TWFpbmNoYWluQmxvY2tIYXNoUmVzcG9uc2USDAoEaGFzaBgBIAEoCSIiCiBHZXRCZXN0U2lkZWNoYWluQmxvY2tIYXNoUmVxdWVzdCIxCiFHZXRCZXN0U2lkZWNoYWluQmxvY2tIYXNoUmVzcG9uc2USDAoEaGFzaBgBIAEoCSItChdHZXRCbW1JbmNsdXNpb25zUmVxdWVzdBISCgpibG9ja19oYXNoGAEgASgJIi4KGEdldEJtbUluY2x1c2lvbnNSZXNwb25zZRISCgppbmNsdXNpb25zGAEgASgJIhcKFUdldFdhbGxldFV0eG9zUmVxdWVzdCIsChZHZXRXYWxsZXRVdHhvc1Jlc3BvbnNlEhIKCnV0eG9zX2pzb24YASABKAkiFwoVR2V0V2FsbGV0U3R4b3NSZXF1ZXN0IiwKFkdldFdhbGxldFN0eG9zUmVzcG9uc2USEgoKc3R4b3NfanNvbhgBIAEoCSISChBMaXN0VXR4b3NSZXF1ZXN0IicKEUxpc3RVdHhvc1Jlc3BvbnNlEhIKCnV0eG9zX2pzb24YASABKAkiLgosR2V0TGF0ZXN0RmFpbGVkV2l0aGRyYXdhbEJ1bmRsZUhlaWdodFJlcXVlc3QiPwotR2V0TGF0ZXN0RmFpbGVkV2l0aGRyYXdhbEJ1bmRsZUhlaWdodFJlc3BvbnNlEg4KBmhlaWdodBgBIAEoAyIZChdHZW5lcmF0ZU1uZW1vbmljUmVxdWVzdCIsChhHZW5lcmF0ZU1uZW1vbmljUmVzcG9uc2USEAoIbW5lbW9uaWMYASABKAkiLgoaU2V0U2VlZEZyb21NbmVtb25pY1JlcXVlc3QSEAoIbW5lbW9uaWMYASABKAkiHQobU2V0U2VlZEZyb21NbmVtb25pY1Jlc3BvbnNlIjUKDkNhbGxSYXdSZXF1ZXN0Eg4KBm1ldGhvZBgBIAEoCRITCgtwYXJhbXNfanNvbhgCIAEoCSImCg9DYWxsUmF3UmVzcG9uc2USEwoLcmVzdWx0X2pzb24YASABKAkiJQoVR2V0Qml0TmFtZURhdGFSZXF1ZXN0EgwKBG5hbWUYASABKAkiKwoWR2V0Qml0TmFtZURhdGFSZXNwb25zZRIRCglkYXRhX2pzb24YASABKAkiFQoTTGlzdEJpdE5hbWVzUmVxdWVzdCItChRMaXN0Qml0TmFtZXNSZXNwb25zZRIVCg1iaXRuYW1lc19qc29uGAEgASgJIj8KFlJlZ2lzdGVyQml0TmFtZVJlcXVlc3QSEgoKcGxhaW5fbmFtZRgBIAEoCRIRCglkYXRhX2pzb24YAiABKAkiJwoXUmVnaXN0ZXJCaXROYW1lUmVzcG9uc2USDAoEdHhpZBgBIAEoCSIlChVSZXNlcnZlQml0TmFtZVJlcXVlc3QSDAoEbmFtZRgBIAEoCSImChZSZXNlcnZlQml0TmFtZVJlc3BvbnNlEgwKBHR4aWQYASABKAkiHAoaR2V0TmV3RW5jcnlwdGlvbktleVJlcXVlc3QiKgobR2V0TmV3RW5jcnlwdGlvbktleVJlc3BvbnNlEgsKA2tleRgBIAEoCSIbChlHZXROZXdWZXJpZnlpbmdLZXlSZXF1ZXN0IikKGkdldE5ld1ZlcmlmeWluZ0tleVJlc3BvbnNlEgsKA2tleRgBIAEoCSJCChFEZWNyeXB0TXNnUmVxdWVzdBISCgpjaXBoZXJ0ZXh0GAEgASgJEhkKEWVuY3J5cHRpb25fcHVia2V5GAIgASgJIicKEkRlY3J5cHRNc2dSZXNwb25zZRIRCglwbGFpbnRleHQYASABKAkiOwoRRW5jcnlwdE1zZ1JlcXVlc3QSCwoDbXNnGAEgASgJEhkKEWVuY3J5cHRpb25fcHVia2V5GAIgASgJIigKEkVuY3J5cHRNc2dSZXNwb25zZRISCgpjaXBoZXJ0ZXh0GAEgASgJIikKFkdldEJpdE5hbWVPd25lclJlcXVlc3QSDwoHYml0bmFtZRgBIAEoCSIqChdHZXRCaXROYW1lT3duZXJSZXNwb25zZRIPCgdhZGRyZXNzGAEgASgJIhoKGEdldFBlbmRpbmdQYXltYWlsUmVxdWVzdCJIChlHZXRQZW5kaW5nUGF5bWFpbFJlc3BvbnNlEhQKDHBheW1haWxfanNvbhgBIAEoCRIVCg1tZW1wb29sX3R4aWRzGAIgAygJIhMKEUdldFBheW1haWxSZXF1ZXN0IioKEkdldFBheW1haWxSZXNwb25zZRIUCgxwYXltYWlsX2pzb24YASABKAkiJwoUUmVzb2x2ZUNvbW1pdFJlcXVlc3QSDwoHYml0bmFtZRgBIAEoCSJPChVSZXNvbHZlQ29tbWl0UmVzcG9uc2USEgoKY29tbWl0bWVudBgBIAEoCRIRCglkYXRhX2pzb24YAiABKAkSDwoHbWF0Y2hlcxgDIAEoCCIoChVSZWFkQ29tbWl0bWVudFJlcXVlc3QSDwoHYWRkcmVzcxgBIAEoCSJvChZSZWFkQ29tbWl0bWVudFJlc3BvbnNlEhEKCWRhdGFfanNvbhgBIAEoCRISCgpjb21taXRtZW50GAIgASgJEhYKDnNvY2tldF9hZGRyX3Y0GAMgASgJEhYKDnNvY2tldF9hZGRyX3Y2GAQgASgJIj0KF1NpZ25BcmJpdHJhcnlNc2dSZXF1ZXN0EgsKA21zZxgBIAEoCRIVCg12ZXJpZnlpbmdfa2V5GAIgASgJIi0KGFNpZ25BcmJpdHJhcnlNc2dSZXNwb25zZRIRCglzaWduYXR1cmUYASABKAkiPQodU2lnbkFyYml0cmFyeU1zZ0FzQWRkclJlcXVlc3QSCwoDbXNnGAEgASgJEg8KB2FkZHJlc3MYAiABKAkiSgoeU2lnbkFyYml0cmFyeU1zZ0FzQWRkclJlc3BvbnNlEhUKDXZlcmlmeWluZ19rZXkYASABKAkSEQoJc2lnbmF0dXJlGAIgASgJIhsKGUdldFdhbGxldEFkZHJlc3Nlc1JlcXVlc3QiLwoaR2V0V2FsbGV0QWRkcmVzc2VzUmVzcG9uc2USEQoJYWRkcmVzc2VzGAEgAygJIhAKDk15VXR4b3NSZXF1ZXN0IiUKD015VXR4b3NSZXNwb25zZRISCgp1dHhvc19qc29uGAEgASgJIhYKFE9wZW5hcGlTY2hlbWFSZXF1ZXN0IiwKFU9wZW5hcGlTY2hlbWFSZXNwb25zZRITCgtzY2hlbWFfanNvbhgBIAEoCTLDHQoPQml0bmFtZXNTZXJ2aWNlEk0KCkdldEJhbGFuY2USHi5iaXRuYW1lcy52MS5HZXRCYWxhbmNlUmVxdWVzdBofLmJpdG5hbWVzLnYxLkdldEJhbGFuY2VSZXNwb25zZRJWCg1HZXRCbG9ja0NvdW50EiEuYml0bmFtZXMudjEuR2V0QmxvY2tDb3VudFJlcXVlc3QaIi5iaXRuYW1lcy52MS5HZXRCbG9ja0NvdW50UmVzcG9uc2USOwoEU3RvcBIYLmJpdG5hbWVzLnYxLlN0b3BSZXF1ZXN0GhkuYml0bmFtZXMudjEuU3RvcFJlc3BvbnNlElYKDUdldE5ld0FkZHJlc3MSIS5iaXRuYW1lcy52MS5HZXROZXdBZGRyZXNzUmVxdWVzdBoiLmJpdG5hbWVzLnYxLkdldE5ld0FkZHJlc3NSZXNwb25zZRJHCghXaXRoZHJhdxIcLmJpdG5hbWVzLnYxLldpdGhkcmF3UmVxdWVzdBodLmJpdG5hbWVzLnYxLldpdGhkcmF3UmVzcG9uc2USRwoIVHJhbnNmZXISHC5iaXRuYW1lcy52MS5UcmFuc2ZlclJlcXVlc3QaHS5iaXRuYW1lcy52MS5UcmFuc2ZlclJlc3BvbnNlEmUKEkdldFNpZGVjaGFpbldlYWx0aBImLmJpdG5hbWVzLnYxLkdldFNpZGVjaGFpbldlYWx0aFJlcXVlc3QaJy5iaXRuYW1lcy52MS5HZXRTaWRlY2hhaW5XZWFsdGhSZXNwb25zZRJWCg1DcmVhdGVEZXBvc2l0EiEuYml0bmFtZXMudjEuQ3JlYXRlRGVwb3NpdFJlcXVlc3QaIi5iaXRuYW1lcy52MS5DcmVhdGVEZXBvc2l0UmVzcG9uc2USfQoaR2V0UGVuZGluZ1dpdGhkcmF3YWxCdW5kbGUSLi5iaXRuYW1lcy52MS5HZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZVJlcXVlc3QaLy5iaXRuYW1lcy52MS5HZXRQZW5kaW5nV2l0aGRyYXdhbEJ1bmRsZVJlc3BvbnNlElAKC0Nvbm5lY3RQZWVyEh8uYml0bmFtZXMudjEuQ29ubmVjdFBlZXJSZXF1ZXN0GiAuYml0bmFtZXMudjEuQ29ubmVjdFBlZXJSZXNwb25zZRJKCglMaXN0UGVlcnMSHS5iaXRuYW1lcy52MS5MaXN0UGVlcnNSZXF1ZXN0Gh4uYml0bmFtZXMudjEuTGlzdFBlZXJzUmVzcG9uc2USOwoETWluZRIYLmJpdG5hbWVzLnYxLk1pbmVSZXF1ZXN0GhkuYml0bmFtZXMudjEuTWluZVJlc3BvbnNlEkcKCEdldEJsb2NrEhwuYml0bmFtZXMudjEuR2V0QmxvY2tSZXF1ZXN0Gh0uYml0bmFtZXMudjEuR2V0QmxvY2tSZXNwb25zZRJ6ChlHZXRCZXN0TWFpbmNoYWluQmxvY2tIYXNoEi0uYml0bmFtZXMudjEuR2V0QmVzdE1haW5jaGFpbkJsb2NrSGFzaFJlcXVlc3QaLi5iaXRuYW1lcy52MS5HZXRCZXN0TWFpbmNoYWluQmxvY2tIYXNoUmVzcG9uc2USegoZR2V0QmVzdFNpZGVjaGFpbkJsb2NrSGFzaBItLmJpdG5hbWVzLnYxLkdldEJlc3RTaWRlY2hhaW5CbG9ja0hhc2hSZXF1ZXN0Gi4uYml0bmFtZXMudjEuR2V0QmVzdFNpZGVjaGFpbkJsb2NrSGFzaFJlc3BvbnNlEl8KEEdldEJtbUluY2x1c2lvbnMSJC5iaXRuYW1lcy52MS5HZXRCbW1JbmNsdXNpb25zUmVxdWVzdBolLmJpdG5hbWVzLnYxLkdldEJtbUluY2x1c2lvbnNSZXNwb25zZRJZCg5HZXRXYWxsZXRVdHhvcxIiLmJpdG5hbWVzLnYxLkdldFdhbGxldFV0eG9zUmVxdWVzdBojLmJpdG5hbWVzLnYxLkdldFdhbGxldFV0eG9zUmVzcG9uc2USWQoOR2V0V2FsbGV0U3R4b3MSIi5iaXRuYW1lcy52MS5HZXRXYWxsZXRTdHhvc1JlcXVlc3QaIy5iaXRuYW1lcy52MS5HZXRXYWxsZXRTdHhvc1Jlc3BvbnNlEkoKCUxpc3RVdHhvcxIdLmJpdG5hbWVzLnYxLkxpc3RVdHhvc1JlcXVlc3QaHi5iaXRuYW1lcy52MS5MaXN0VXR4b3NSZXNwb25zZRKeAQolR2V0TGF0ZXN0RmFpbGVkV2l0aGRyYXdhbEJ1bmRsZUhlaWdodBI5LmJpdG5hbWVzLnYxLkdldExhdGVzdEZhaWxlZFdpdGhkcmF3YWxCdW5kbGVIZWlnaHRSZXF1ZXN0GjouYml0bmFtZXMudjEuR2V0TGF0ZXN0RmFpbGVkV2l0aGRyYXdhbEJ1bmRsZUhlaWdodFJlc3BvbnNlEl8KEEdlbmVyYXRlTW5lbW9uaWMSJC5iaXRuYW1lcy52MS5HZW5lcmF0ZU1uZW1vbmljUmVxdWVzdBolLmJpdG5hbWVzLnYxLkdlbmVyYXRlTW5lbW9uaWNSZXNwb25zZRJoChNTZXRTZWVkRnJvbU1uZW1vbmljEicuYml0bmFtZXMudjEuU2V0U2VlZEZyb21NbmVtb25pY1JlcXVlc3QaKC5iaXRuYW1lcy52MS5TZXRTZWVkRnJvbU1uZW1vbmljUmVzcG9uc2USRAoHQ2FsbFJhdxIbLmJpdG5hbWVzLnYxLkNhbGxSYXdSZXF1ZXN0GhwuYml0bmFtZXMudjEuQ2FsbFJhd1Jlc3BvbnNlElkKDkdldEJpdE5hbWVEYXRhEiIuYml0bmFtZXMudjEuR2V0Qml0TmFtZURhdGFSZXF1ZXN0GiMuYml0bmFtZXMudjEuR2V0Qml0TmFtZURhdGFSZXNwb25zZRJTCgxMaXN0Qml0TmFtZXMSIC5iaXRuYW1lcy52MS5MaXN0Qml0TmFtZXNSZXF1ZXN0GiEuYml0bmFtZXMudjEuTGlzdEJpdE5hbWVzUmVzcG9uc2USXAoPUmVnaXN0ZXJCaXROYW1lEiMuYml0bmFtZXMudjEuUmVnaXN0ZXJCaXROYW1lUmVxdWVzdBokLmJpdG5hbWVzLnYxLlJlZ2lzdGVyQml0TmFtZVJlc3BvbnNlElkKDlJlc2VydmVCaXROYW1lEiIuYml0bmFtZXMudjEuUmVzZXJ2ZUJpdE5hbWVSZXF1ZXN0GiMuYml0bmFtZXMudjEuUmVzZXJ2ZUJpdE5hbWVSZXNwb25zZRJoChNHZXROZXdFbmNyeXB0aW9uS2V5EicuYml0bmFtZXMudjEuR2V0TmV3RW5jcnlwdGlvbktleVJlcXVlc3QaKC5iaXRuYW1lcy52MS5HZXROZXdFbmNyeXB0aW9uS2V5UmVzcG9uc2USZQoSR2V0TmV3VmVyaWZ5aW5nS2V5EiYuYml0bmFtZXMudjEuR2V0TmV3VmVyaWZ5aW5nS2V5UmVxdWVzdBonLmJpdG5hbWVzLnYxLkdldE5ld1ZlcmlmeWluZ0tleVJlc3BvbnNlEk0KCkRlY3J5cHRNc2cSHi5iaXRuYW1lcy52MS5EZWNyeXB0TXNnUmVxdWVzdBofLmJpdG5hbWVzLnYxLkRlY3J5cHRNc2dSZXNwb25zZRJNCgpFbmNyeXB0TXNnEh4uYml0bmFtZXMudjEuRW5jcnlwdE1zZ1JlcXVlc3QaHy5iaXRuYW1lcy52MS5FbmNyeXB0TXNnUmVzcG9uc2USTQoKR2V0UGF5bWFpbBIeLmJpdG5hbWVzLnYxLkdldFBheW1haWxSZXF1ZXN0Gh8uYml0bmFtZXMudjEuR2V0UGF5bWFpbFJlc3BvbnNlEmIKEUdldFBlbmRpbmdQYXltYWlsEiUuYml0bmFtZXMudjEuR2V0UGVuZGluZ1BheW1haWxSZXF1ZXN0GiYuYml0bmFtZXMudjEuR2V0UGVuZGluZ1BheW1haWxSZXNwb25zZRJcCg9HZXRCaXROYW1lT3duZXISIy5iaXRuYW1lcy52MS5HZXRCaXROYW1lT3duZXJSZXF1ZXN0GiQuYml0bmFtZXMudjEuR2V0Qml0TmFtZU93bmVyUmVzcG9uc2USVgoNUmVzb2x2ZUNvbW1pdBIhLmJpdG5hbWVzLnYxLlJlc29sdmVDb21taXRSZXF1ZXN0GiIuYml0bmFtZXMudjEuUmVzb2x2ZUNvbW1pdFJlc3BvbnNlElkKDlJlYWRDb21taXRtZW50EiIuYml0bmFtZXMudjEuUmVhZENvbW1pdG1lbnRSZXF1ZXN0GiMuYml0bmFtZXMudjEuUmVhZENvbW1pdG1lbnRSZXNwb25zZRJfChBTaWduQXJiaXRyYXJ5TXNnEiQuYml0bmFtZXMudjEuU2lnbkFyYml0cmFyeU1zZ1JlcXVlc3QaJS5iaXRuYW1lcy52MS5TaWduQXJiaXRyYXJ5TXNnUmVzcG9uc2UScQoWU2lnbkFyYml0cmFyeU1zZ0FzQWRkchIqLmJpdG5hbWVzLnYxLlNpZ25BcmJpdHJhcnlNc2dBc0FkZHJSZXF1ZXN0GisuYml0bmFtZXMudjEuU2lnbkFyYml0cmFyeU1zZ0FzQWRkclJlc3BvbnNlEmUKEkdldFdhbGxldEFkZHJlc3NlcxImLmJpdG5hbWVzLnYxLkdldFdhbGxldEFkZHJlc3Nlc1JlcXVlc3QaJy5iaXRuYW1lcy52MS5HZXRXYWxsZXRBZGRyZXNzZXNSZXNwb25zZRJECgdNeVV0eG9zEhsuYml0bmFtZXMudjEuTXlVdHhvc1JlcXVlc3QaHC5iaXRuYW1lcy52MS5NeVV0eG9zUmVzcG9uc2USVgoNT3BlbmFwaVNjaGVtYRIhLmJpdG5hbWVzLnYxLk9wZW5hcGlTY2hlbWFSZXF1ZXN0GiIuYml0bmFtZXMudjEuT3BlbmFwaVNjaGVtYVJlc3BvbnNlYgZwcm90bzM");
 
 /**
  * @generated from message bitnames.v1.GetBalanceRequest
@@ -590,6 +590,36 @@ export const GetWalletUtxosResponseSchema: GenMessage<GetWalletUtxosResponse> = 
   messageDesc(file_bitnames_v1_bitnames, 33);
 
 /**
+ * @generated from message bitnames.v1.GetWalletStxosRequest
+ */
+export type GetWalletStxosRequest = Message<"bitnames.v1.GetWalletStxosRequest"> & {
+};
+
+/**
+ * Describes the message bitnames.v1.GetWalletStxosRequest.
+ * Use `create(GetWalletStxosRequestSchema)` to create a new message.
+ */
+export const GetWalletStxosRequestSchema: GenMessage<GetWalletStxosRequest> = /*@__PURE__*/
+  messageDesc(file_bitnames_v1_bitnames, 34);
+
+/**
+ * @generated from message bitnames.v1.GetWalletStxosResponse
+ */
+export type GetWalletStxosResponse = Message<"bitnames.v1.GetWalletStxosResponse"> & {
+  /**
+   * @generated from field: string stxos_json = 1;
+   */
+  stxosJson: string;
+};
+
+/**
+ * Describes the message bitnames.v1.GetWalletStxosResponse.
+ * Use `create(GetWalletStxosResponseSchema)` to create a new message.
+ */
+export const GetWalletStxosResponseSchema: GenMessage<GetWalletStxosResponse> = /*@__PURE__*/
+  messageDesc(file_bitnames_v1_bitnames, 35);
+
+/**
  * @generated from message bitnames.v1.ListUtxosRequest
  */
 export type ListUtxosRequest = Message<"bitnames.v1.ListUtxosRequest"> & {
@@ -600,7 +630,7 @@ export type ListUtxosRequest = Message<"bitnames.v1.ListUtxosRequest"> & {
  * Use `create(ListUtxosRequestSchema)` to create a new message.
  */
 export const ListUtxosRequestSchema: GenMessage<ListUtxosRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 34);
+  messageDesc(file_bitnames_v1_bitnames, 36);
 
 /**
  * @generated from message bitnames.v1.ListUtxosResponse
@@ -617,7 +647,7 @@ export type ListUtxosResponse = Message<"bitnames.v1.ListUtxosResponse"> & {
  * Use `create(ListUtxosResponseSchema)` to create a new message.
  */
 export const ListUtxosResponseSchema: GenMessage<ListUtxosResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 35);
+  messageDesc(file_bitnames_v1_bitnames, 37);
 
 /**
  * @generated from message bitnames.v1.GetLatestFailedWithdrawalBundleHeightRequest
@@ -630,7 +660,7 @@ export type GetLatestFailedWithdrawalBundleHeightRequest = Message<"bitnames.v1.
  * Use `create(GetLatestFailedWithdrawalBundleHeightRequestSchema)` to create a new message.
  */
 export const GetLatestFailedWithdrawalBundleHeightRequestSchema: GenMessage<GetLatestFailedWithdrawalBundleHeightRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 36);
+  messageDesc(file_bitnames_v1_bitnames, 38);
 
 /**
  * @generated from message bitnames.v1.GetLatestFailedWithdrawalBundleHeightResponse
@@ -649,7 +679,7 @@ export type GetLatestFailedWithdrawalBundleHeightResponse = Message<"bitnames.v1
  * Use `create(GetLatestFailedWithdrawalBundleHeightResponseSchema)` to create a new message.
  */
 export const GetLatestFailedWithdrawalBundleHeightResponseSchema: GenMessage<GetLatestFailedWithdrawalBundleHeightResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 37);
+  messageDesc(file_bitnames_v1_bitnames, 39);
 
 /**
  * @generated from message bitnames.v1.GenerateMnemonicRequest
@@ -662,7 +692,7 @@ export type GenerateMnemonicRequest = Message<"bitnames.v1.GenerateMnemonicReque
  * Use `create(GenerateMnemonicRequestSchema)` to create a new message.
  */
 export const GenerateMnemonicRequestSchema: GenMessage<GenerateMnemonicRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 38);
+  messageDesc(file_bitnames_v1_bitnames, 40);
 
 /**
  * @generated from message bitnames.v1.GenerateMnemonicResponse
@@ -679,7 +709,7 @@ export type GenerateMnemonicResponse = Message<"bitnames.v1.GenerateMnemonicResp
  * Use `create(GenerateMnemonicResponseSchema)` to create a new message.
  */
 export const GenerateMnemonicResponseSchema: GenMessage<GenerateMnemonicResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 39);
+  messageDesc(file_bitnames_v1_bitnames, 41);
 
 /**
  * @generated from message bitnames.v1.SetSeedFromMnemonicRequest
@@ -696,7 +726,7 @@ export type SetSeedFromMnemonicRequest = Message<"bitnames.v1.SetSeedFromMnemoni
  * Use `create(SetSeedFromMnemonicRequestSchema)` to create a new message.
  */
 export const SetSeedFromMnemonicRequestSchema: GenMessage<SetSeedFromMnemonicRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 40);
+  messageDesc(file_bitnames_v1_bitnames, 42);
 
 /**
  * @generated from message bitnames.v1.SetSeedFromMnemonicResponse
@@ -709,7 +739,7 @@ export type SetSeedFromMnemonicResponse = Message<"bitnames.v1.SetSeedFromMnemon
  * Use `create(SetSeedFromMnemonicResponseSchema)` to create a new message.
  */
 export const SetSeedFromMnemonicResponseSchema: GenMessage<SetSeedFromMnemonicResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 41);
+  messageDesc(file_bitnames_v1_bitnames, 43);
 
 /**
  * @generated from message bitnames.v1.CallRawRequest
@@ -731,7 +761,7 @@ export type CallRawRequest = Message<"bitnames.v1.CallRawRequest"> & {
  * Use `create(CallRawRequestSchema)` to create a new message.
  */
 export const CallRawRequestSchema: GenMessage<CallRawRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 42);
+  messageDesc(file_bitnames_v1_bitnames, 44);
 
 /**
  * @generated from message bitnames.v1.CallRawResponse
@@ -748,7 +778,7 @@ export type CallRawResponse = Message<"bitnames.v1.CallRawResponse"> & {
  * Use `create(CallRawResponseSchema)` to create a new message.
  */
 export const CallRawResponseSchema: GenMessage<CallRawResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 43);
+  messageDesc(file_bitnames_v1_bitnames, 45);
 
 /**
  * @generated from message bitnames.v1.GetBitNameDataRequest
@@ -765,7 +795,7 @@ export type GetBitNameDataRequest = Message<"bitnames.v1.GetBitNameDataRequest">
  * Use `create(GetBitNameDataRequestSchema)` to create a new message.
  */
 export const GetBitNameDataRequestSchema: GenMessage<GetBitNameDataRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 44);
+  messageDesc(file_bitnames_v1_bitnames, 46);
 
 /**
  * @generated from message bitnames.v1.GetBitNameDataResponse
@@ -782,7 +812,7 @@ export type GetBitNameDataResponse = Message<"bitnames.v1.GetBitNameDataResponse
  * Use `create(GetBitNameDataResponseSchema)` to create a new message.
  */
 export const GetBitNameDataResponseSchema: GenMessage<GetBitNameDataResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 45);
+  messageDesc(file_bitnames_v1_bitnames, 47);
 
 /**
  * @generated from message bitnames.v1.ListBitNamesRequest
@@ -795,7 +825,7 @@ export type ListBitNamesRequest = Message<"bitnames.v1.ListBitNamesRequest"> & {
  * Use `create(ListBitNamesRequestSchema)` to create a new message.
  */
 export const ListBitNamesRequestSchema: GenMessage<ListBitNamesRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 46);
+  messageDesc(file_bitnames_v1_bitnames, 48);
 
 /**
  * @generated from message bitnames.v1.ListBitNamesResponse
@@ -812,7 +842,7 @@ export type ListBitNamesResponse = Message<"bitnames.v1.ListBitNamesResponse"> &
  * Use `create(ListBitNamesResponseSchema)` to create a new message.
  */
 export const ListBitNamesResponseSchema: GenMessage<ListBitNamesResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 47);
+  messageDesc(file_bitnames_v1_bitnames, 49);
 
 /**
  * @generated from message bitnames.v1.RegisterBitNameRequest
@@ -834,7 +864,7 @@ export type RegisterBitNameRequest = Message<"bitnames.v1.RegisterBitNameRequest
  * Use `create(RegisterBitNameRequestSchema)` to create a new message.
  */
 export const RegisterBitNameRequestSchema: GenMessage<RegisterBitNameRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 48);
+  messageDesc(file_bitnames_v1_bitnames, 50);
 
 /**
  * @generated from message bitnames.v1.RegisterBitNameResponse
@@ -851,7 +881,7 @@ export type RegisterBitNameResponse = Message<"bitnames.v1.RegisterBitNameRespon
  * Use `create(RegisterBitNameResponseSchema)` to create a new message.
  */
 export const RegisterBitNameResponseSchema: GenMessage<RegisterBitNameResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 49);
+  messageDesc(file_bitnames_v1_bitnames, 51);
 
 /**
  * @generated from message bitnames.v1.ReserveBitNameRequest
@@ -868,7 +898,7 @@ export type ReserveBitNameRequest = Message<"bitnames.v1.ReserveBitNameRequest">
  * Use `create(ReserveBitNameRequestSchema)` to create a new message.
  */
 export const ReserveBitNameRequestSchema: GenMessage<ReserveBitNameRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 50);
+  messageDesc(file_bitnames_v1_bitnames, 52);
 
 /**
  * @generated from message bitnames.v1.ReserveBitNameResponse
@@ -885,7 +915,7 @@ export type ReserveBitNameResponse = Message<"bitnames.v1.ReserveBitNameResponse
  * Use `create(ReserveBitNameResponseSchema)` to create a new message.
  */
 export const ReserveBitNameResponseSchema: GenMessage<ReserveBitNameResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 51);
+  messageDesc(file_bitnames_v1_bitnames, 53);
 
 /**
  * @generated from message bitnames.v1.GetNewEncryptionKeyRequest
@@ -898,7 +928,7 @@ export type GetNewEncryptionKeyRequest = Message<"bitnames.v1.GetNewEncryptionKe
  * Use `create(GetNewEncryptionKeyRequestSchema)` to create a new message.
  */
 export const GetNewEncryptionKeyRequestSchema: GenMessage<GetNewEncryptionKeyRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 52);
+  messageDesc(file_bitnames_v1_bitnames, 54);
 
 /**
  * @generated from message bitnames.v1.GetNewEncryptionKeyResponse
@@ -915,7 +945,7 @@ export type GetNewEncryptionKeyResponse = Message<"bitnames.v1.GetNewEncryptionK
  * Use `create(GetNewEncryptionKeyResponseSchema)` to create a new message.
  */
 export const GetNewEncryptionKeyResponseSchema: GenMessage<GetNewEncryptionKeyResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 53);
+  messageDesc(file_bitnames_v1_bitnames, 55);
 
 /**
  * @generated from message bitnames.v1.GetNewVerifyingKeyRequest
@@ -928,7 +958,7 @@ export type GetNewVerifyingKeyRequest = Message<"bitnames.v1.GetNewVerifyingKeyR
  * Use `create(GetNewVerifyingKeyRequestSchema)` to create a new message.
  */
 export const GetNewVerifyingKeyRequestSchema: GenMessage<GetNewVerifyingKeyRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 54);
+  messageDesc(file_bitnames_v1_bitnames, 56);
 
 /**
  * @generated from message bitnames.v1.GetNewVerifyingKeyResponse
@@ -945,7 +975,7 @@ export type GetNewVerifyingKeyResponse = Message<"bitnames.v1.GetNewVerifyingKey
  * Use `create(GetNewVerifyingKeyResponseSchema)` to create a new message.
  */
 export const GetNewVerifyingKeyResponseSchema: GenMessage<GetNewVerifyingKeyResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 55);
+  messageDesc(file_bitnames_v1_bitnames, 57);
 
 /**
  * @generated from message bitnames.v1.DecryptMsgRequest
@@ -967,7 +997,7 @@ export type DecryptMsgRequest = Message<"bitnames.v1.DecryptMsgRequest"> & {
  * Use `create(DecryptMsgRequestSchema)` to create a new message.
  */
 export const DecryptMsgRequestSchema: GenMessage<DecryptMsgRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 56);
+  messageDesc(file_bitnames_v1_bitnames, 58);
 
 /**
  * @generated from message bitnames.v1.DecryptMsgResponse
@@ -984,7 +1014,7 @@ export type DecryptMsgResponse = Message<"bitnames.v1.DecryptMsgResponse"> & {
  * Use `create(DecryptMsgResponseSchema)` to create a new message.
  */
 export const DecryptMsgResponseSchema: GenMessage<DecryptMsgResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 57);
+  messageDesc(file_bitnames_v1_bitnames, 59);
 
 /**
  * @generated from message bitnames.v1.EncryptMsgRequest
@@ -1006,7 +1036,7 @@ export type EncryptMsgRequest = Message<"bitnames.v1.EncryptMsgRequest"> & {
  * Use `create(EncryptMsgRequestSchema)` to create a new message.
  */
 export const EncryptMsgRequestSchema: GenMessage<EncryptMsgRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 58);
+  messageDesc(file_bitnames_v1_bitnames, 60);
 
 /**
  * @generated from message bitnames.v1.EncryptMsgResponse
@@ -1023,7 +1053,7 @@ export type EncryptMsgResponse = Message<"bitnames.v1.EncryptMsgResponse"> & {
  * Use `create(EncryptMsgResponseSchema)` to create a new message.
  */
 export const EncryptMsgResponseSchema: GenMessage<EncryptMsgResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 59);
+  messageDesc(file_bitnames_v1_bitnames, 61);
 
 /**
  * @generated from message bitnames.v1.GetBitNameOwnerRequest
@@ -1042,7 +1072,7 @@ export type GetBitNameOwnerRequest = Message<"bitnames.v1.GetBitNameOwnerRequest
  * Use `create(GetBitNameOwnerRequestSchema)` to create a new message.
  */
 export const GetBitNameOwnerRequestSchema: GenMessage<GetBitNameOwnerRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 60);
+  messageDesc(file_bitnames_v1_bitnames, 62);
 
 /**
  * @generated from message bitnames.v1.GetBitNameOwnerResponse
@@ -1061,7 +1091,7 @@ export type GetBitNameOwnerResponse = Message<"bitnames.v1.GetBitNameOwnerRespon
  * Use `create(GetBitNameOwnerResponseSchema)` to create a new message.
  */
 export const GetBitNameOwnerResponseSchema: GenMessage<GetBitNameOwnerResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 61);
+  messageDesc(file_bitnames_v1_bitnames, 63);
 
 /**
  * @generated from message bitnames.v1.GetPendingPaymailRequest
@@ -1074,7 +1104,7 @@ export type GetPendingPaymailRequest = Message<"bitnames.v1.GetPendingPaymailReq
  * Use `create(GetPendingPaymailRequestSchema)` to create a new message.
  */
 export const GetPendingPaymailRequestSchema: GenMessage<GetPendingPaymailRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 62);
+  messageDesc(file_bitnames_v1_bitnames, 64);
 
 /**
  * @generated from message bitnames.v1.GetPendingPaymailResponse
@@ -1102,7 +1132,7 @@ export type GetPendingPaymailResponse = Message<"bitnames.v1.GetPendingPaymailRe
  * Use `create(GetPendingPaymailResponseSchema)` to create a new message.
  */
 export const GetPendingPaymailResponseSchema: GenMessage<GetPendingPaymailResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 63);
+  messageDesc(file_bitnames_v1_bitnames, 65);
 
 /**
  * @generated from message bitnames.v1.GetPaymailRequest
@@ -1115,7 +1145,7 @@ export type GetPaymailRequest = Message<"bitnames.v1.GetPaymailRequest"> & {
  * Use `create(GetPaymailRequestSchema)` to create a new message.
  */
 export const GetPaymailRequestSchema: GenMessage<GetPaymailRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 64);
+  messageDesc(file_bitnames_v1_bitnames, 66);
 
 /**
  * @generated from message bitnames.v1.GetPaymailResponse
@@ -1132,7 +1162,7 @@ export type GetPaymailResponse = Message<"bitnames.v1.GetPaymailResponse"> & {
  * Use `create(GetPaymailResponseSchema)` to create a new message.
  */
 export const GetPaymailResponseSchema: GenMessage<GetPaymailResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 65);
+  messageDesc(file_bitnames_v1_bitnames, 67);
 
 /**
  * @generated from message bitnames.v1.ResolveCommitRequest
@@ -1149,7 +1179,7 @@ export type ResolveCommitRequest = Message<"bitnames.v1.ResolveCommitRequest"> &
  * Use `create(ResolveCommitRequestSchema)` to create a new message.
  */
 export const ResolveCommitRequestSchema: GenMessage<ResolveCommitRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 66);
+  messageDesc(file_bitnames_v1_bitnames, 68);
 
 /**
  * @generated from message bitnames.v1.ResolveCommitResponse
@@ -1182,7 +1212,7 @@ export type ResolveCommitResponse = Message<"bitnames.v1.ResolveCommitResponse">
  * Use `create(ResolveCommitResponseSchema)` to create a new message.
  */
 export const ResolveCommitResponseSchema: GenMessage<ResolveCommitResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 67);
+  messageDesc(file_bitnames_v1_bitnames, 69);
 
 /**
  * @generated from message bitnames.v1.ReadCommitmentRequest
@@ -1201,7 +1231,7 @@ export type ReadCommitmentRequest = Message<"bitnames.v1.ReadCommitmentRequest">
  * Use `create(ReadCommitmentRequestSchema)` to create a new message.
  */
 export const ReadCommitmentRequestSchema: GenMessage<ReadCommitmentRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 68);
+  messageDesc(file_bitnames_v1_bitnames, 70);
 
 /**
  * @generated from message bitnames.v1.ReadCommitmentResponse
@@ -1243,7 +1273,7 @@ export type ReadCommitmentResponse = Message<"bitnames.v1.ReadCommitmentResponse
  * Use `create(ReadCommitmentResponseSchema)` to create a new message.
  */
 export const ReadCommitmentResponseSchema: GenMessage<ReadCommitmentResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 69);
+  messageDesc(file_bitnames_v1_bitnames, 71);
 
 /**
  * @generated from message bitnames.v1.SignArbitraryMsgRequest
@@ -1265,7 +1295,7 @@ export type SignArbitraryMsgRequest = Message<"bitnames.v1.SignArbitraryMsgReque
  * Use `create(SignArbitraryMsgRequestSchema)` to create a new message.
  */
 export const SignArbitraryMsgRequestSchema: GenMessage<SignArbitraryMsgRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 70);
+  messageDesc(file_bitnames_v1_bitnames, 72);
 
 /**
  * @generated from message bitnames.v1.SignArbitraryMsgResponse
@@ -1282,7 +1312,7 @@ export type SignArbitraryMsgResponse = Message<"bitnames.v1.SignArbitraryMsgResp
  * Use `create(SignArbitraryMsgResponseSchema)` to create a new message.
  */
 export const SignArbitraryMsgResponseSchema: GenMessage<SignArbitraryMsgResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 71);
+  messageDesc(file_bitnames_v1_bitnames, 73);
 
 /**
  * @generated from message bitnames.v1.SignArbitraryMsgAsAddrRequest
@@ -1304,7 +1334,7 @@ export type SignArbitraryMsgAsAddrRequest = Message<"bitnames.v1.SignArbitraryMs
  * Use `create(SignArbitraryMsgAsAddrRequestSchema)` to create a new message.
  */
 export const SignArbitraryMsgAsAddrRequestSchema: GenMessage<SignArbitraryMsgAsAddrRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 72);
+  messageDesc(file_bitnames_v1_bitnames, 74);
 
 /**
  * @generated from message bitnames.v1.SignArbitraryMsgAsAddrResponse
@@ -1326,7 +1356,7 @@ export type SignArbitraryMsgAsAddrResponse = Message<"bitnames.v1.SignArbitraryM
  * Use `create(SignArbitraryMsgAsAddrResponseSchema)` to create a new message.
  */
 export const SignArbitraryMsgAsAddrResponseSchema: GenMessage<SignArbitraryMsgAsAddrResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 73);
+  messageDesc(file_bitnames_v1_bitnames, 75);
 
 /**
  * @generated from message bitnames.v1.GetWalletAddressesRequest
@@ -1339,7 +1369,7 @@ export type GetWalletAddressesRequest = Message<"bitnames.v1.GetWalletAddressesR
  * Use `create(GetWalletAddressesRequestSchema)` to create a new message.
  */
 export const GetWalletAddressesRequestSchema: GenMessage<GetWalletAddressesRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 74);
+  messageDesc(file_bitnames_v1_bitnames, 76);
 
 /**
  * @generated from message bitnames.v1.GetWalletAddressesResponse
@@ -1356,7 +1386,7 @@ export type GetWalletAddressesResponse = Message<"bitnames.v1.GetWalletAddresses
  * Use `create(GetWalletAddressesResponseSchema)` to create a new message.
  */
 export const GetWalletAddressesResponseSchema: GenMessage<GetWalletAddressesResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 75);
+  messageDesc(file_bitnames_v1_bitnames, 77);
 
 /**
  * @generated from message bitnames.v1.MyUtxosRequest
@@ -1369,7 +1399,7 @@ export type MyUtxosRequest = Message<"bitnames.v1.MyUtxosRequest"> & {
  * Use `create(MyUtxosRequestSchema)` to create a new message.
  */
 export const MyUtxosRequestSchema: GenMessage<MyUtxosRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 76);
+  messageDesc(file_bitnames_v1_bitnames, 78);
 
 /**
  * @generated from message bitnames.v1.MyUtxosResponse
@@ -1386,7 +1416,7 @@ export type MyUtxosResponse = Message<"bitnames.v1.MyUtxosResponse"> & {
  * Use `create(MyUtxosResponseSchema)` to create a new message.
  */
 export const MyUtxosResponseSchema: GenMessage<MyUtxosResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 77);
+  messageDesc(file_bitnames_v1_bitnames, 79);
 
 /**
  * @generated from message bitnames.v1.OpenapiSchemaRequest
@@ -1399,7 +1429,7 @@ export type OpenapiSchemaRequest = Message<"bitnames.v1.OpenapiSchemaRequest"> &
  * Use `create(OpenapiSchemaRequestSchema)` to create a new message.
  */
 export const OpenapiSchemaRequestSchema: GenMessage<OpenapiSchemaRequest> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 78);
+  messageDesc(file_bitnames_v1_bitnames, 80);
 
 /**
  * @generated from message bitnames.v1.OpenapiSchemaResponse
@@ -1416,7 +1446,7 @@ export type OpenapiSchemaResponse = Message<"bitnames.v1.OpenapiSchemaResponse">
  * Use `create(OpenapiSchemaResponseSchema)` to create a new message.
  */
 export const OpenapiSchemaResponseSchema: GenMessage<OpenapiSchemaResponse> = /*@__PURE__*/
-  messageDesc(file_bitnames_v1_bitnames, 79);
+  messageDesc(file_bitnames_v1_bitnames, 81);
 
 /**
  * @generated from service bitnames.v1.BitnamesService
@@ -1591,6 +1621,16 @@ export const BitnamesService: GenService<{
     methodKind: "unary";
     input: typeof GetWalletUtxosRequestSchema;
     output: typeof GetWalletUtxosResponseSchema;
+  },
+  /**
+   * Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+   *
+   * @generated from rpc bitnames.v1.BitnamesService.GetWalletStxos
+   */
+  getWalletStxos: {
+    methodKind: "unary";
+    input: typeof GetWalletStxosRequestSchema;
+    output: typeof GetWalletStxosResponseSchema;
   },
   /**
    * List all UTXOs.
