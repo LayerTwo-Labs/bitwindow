@@ -24,7 +24,9 @@ import {
   TelegramIcon,
   WalletIcon,
 } from '@/components/icons';
+import { debugPath } from '@/components/debug-window';
 import { errorText } from '@/components/l1-overview';
+import { networkPath, PeerCount } from '@/components/network';
 import { generateWalletPath, NoWalletCard, pasteSeedPath } from '@/components/no-wallet';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
 import { cx, InlineError, Menu, StatusDot } from '@/components/ui';
@@ -370,6 +372,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           ...(sidechainsOnNetwork(network.id)
             ? [{ label: 'Sidechains', href: '/sidechains', active: path.startsWith('/sidechains') }]
             : []),
+          { label: 'Network', href: networkPath, active: path === networkPath },
           { label: 'Block Explorer', href: explorerPath, active: path === explorerPath },
           ...(mining ? [{ label: 'Mining', href: '/mining', active: path === '/mining' }] : []),
           { label: 'Pools', href: '/pools', active: path === '/pools' },
@@ -413,6 +416,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           { label: 'M4 Explorer', onSelect: () => router.push('/sidechains/withdrawal-admin') },
           { label: 'Write a Check', onSelect: () => router.push(writeCheckPath) },
           { label: 'Timestamp File(s)', onSelect: () => router.push(timestampFilePath) },
+          { label: 'Debug Window', onSelect: () => router.push(debugPath) },
           {
             label: 'Sign out',
             onSelect: () => {
@@ -466,6 +470,7 @@ function StatusBar({ binaries, binariesError }: { binaries: BinaryStatusMsg[] | 
       </span>
       <div className="flex-1" />
       <NewBlockButton />
+      <PeerCount />
       <StatusDot tone={status.tone} />
       <span className="truncate">{status.text}</span>
     </footer>
