@@ -72,11 +72,13 @@ func TestEveryProcedureHasAClass(t *testing.T) {
 
 func TestChequeKeysNeedTheWalletPassword(t *testing.T) {
 	require.True(t, webOpenProcedures["/wallet.v1.WalletService/ListChequeStates"])
+	require.True(t, webOpenProcedures["/wallet.v1.WalletService/PreviewSweep"])
 	for _, p := range []string{
 		"/wallet.v1.WalletService/CheckChequeFunding",
 		"/wallet.v1.WalletService/GetCheque",
 		"/wallet.v1.WalletService/GetChequePrivateKey",
 		"/wallet.v1.WalletService/ListCheques",
+		"/wallet.v1.WalletService/SweepCheque",
 	} {
 		require.True(t, webSensitiveProcedures[p], p)
 	}
