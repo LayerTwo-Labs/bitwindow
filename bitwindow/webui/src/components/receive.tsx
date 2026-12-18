@@ -4,10 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { encode } from 'uqr';
 import { AddressType, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { ReceiveLabelDialog } from '@/components/address-book';
 import { CaretDownIcon, CopyIcon, SearchIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { SendReceiveTabs } from '@/components/send';
 import { Button, Card, InlineError, Menu, RowMenu, copyText, cx } from '@/components/ui';
+import { receiveLabels, useAddressBook } from '@/lib/address-book';
 import { formatClock, formatCoin, formatDay, shortAddress, shortId } from '@/lib/format';
 import { keys, useNetwork, useUtxos, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -171,8 +173,11 @@ function AddressTable({ symbol, walletId }: { symbol: string; walletId: string }
     enabled: !!walletId,
   });
   const utxos = useUtxos();
+  const book = useAddressBook();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<TypeFilter>('all');
+  const [labeling, setLabeling] = useState<{ address: string; label: string } | null>(null);
+  const labels = useMemo(() => receiveLabels(book.data ?? []), [book.data]);
 
   const balances = useMemo(() => {
     const out = new Map<string, bigint>();
@@ -184,6 +189,10 @@ function AddressTable({ symbol, walletId }: { symbol: string; walletId: string }
 
   const needle = search.trim().toLowerCase();
   const rows = (list.data ?? [])
+    .map((a) => {
+      const label = labels.get(a.address);
+      return label ? { ...a, label } : a;
+    })
     .filter(
       (a) =>
         (filter === 'all' || (filter === 'change') === a.isChange) &&
@@ -279,12 +288,22 @@ function AddressTable({ symbol, walletId }: { symbol: string; walletId: string }
                   <span className="text-[13px] font-semibold">{utxos.error ? '-' : formatCoin(balances.get(a.address) ?? 0n)}</span>
                   <span className="text-[12px] text-ink-2">{symbol}</span>
                 </div>
-                <RowMenu label="Address menu" items={[{ label: 'Copy address', onSelect: () => void copyText(a.address) }]} />
+                <RowMenu
+                  label="Address menu"
+                  items={[
+                    {
+                      label: a.label ? 'Update Label' : 'Add Label',
+                      onSelect: () => setLabeling({ address: a.address, label: a.label }),
+                    },
+                    { label: 'Copy address', onSelect: () => void copyText(a.address) },
+                  ]}
+                />
               </div>
             );
           })
         )}
       </div>
+      {labeling && <ReceiveLabelDialog address={labeling.address} label={labeling.label} onClose={() => setLabeling(null)} />}
     </Card>
   );
 }
