@@ -21,14 +21,13 @@ var _ svc.ZSideServiceHandler = (*Handler)(nil)
 // implemented directly using the proxy's Client.
 type Handler struct {
 	proxy      *sidechain.JSONRPCProxy
-	validator  func() (enforcerrpc.ValidatorServiceClient, error)
+	deposits   *sidechain.DepositMaturity
 	maturityMu sync.Mutex
-	deposits   maturityCache
 	coinbases  maturityCache
 }
 
 func NewHandler(proxy *sidechain.JSONRPCProxy, validator func() (enforcerrpc.ValidatorServiceClient, error)) *Handler {
-	return &Handler{proxy: proxy, validator: validator}
+	return &Handler{proxy: proxy, deposits: sidechain.NewDepositMaturity(validator, 98, func() uint32 { return sidechain.DepositMaturityBlocks })}
 }
 
 // --- Common Node methods ---
