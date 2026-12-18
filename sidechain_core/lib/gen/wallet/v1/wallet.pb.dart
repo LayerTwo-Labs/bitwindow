@@ -3325,6 +3325,73 @@ class ListChequesRequest extends $pb.GeneratedMessage {
   void clearWalletId() => $_clearField(1);
 }
 
+class ListChequeStatesRequest extends $pb.GeneratedMessage {
+  factory ListChequeStatesRequest({
+    $core.String? walletId,
+    $core.bool? scan,
+  }) {
+    final result = ListChequeStatesRequest._();
+    if (walletId != null) result.walletId = walletId;
+    if (scan != null) result.scan = scan;
+    return result;
+  }
+
+  ListChequeStatesRequest._();
+
+  factory ListChequeStatesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListChequeStatesRequest()..mergeFromBuffer(data, registry);
+  factory ListChequeStatesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListChequeStatesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListChequeStatesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'wallet.v1'),
+      createEmptyInstance: ListChequeStatesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'walletId')
+    ..aOB(2, _omitFieldNames ? '' : 'scan')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListChequeStatesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListChequeStatesRequest copyWith(void Function(ListChequeStatesRequest) updates) =>
+      super.copyWith((message) => updates(message as ListChequeStatesRequest)) as ListChequeStatesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListChequeStatesRequest() / ListChequeStatesRequest.new instead')
+  static ListChequeStatesRequest create() => ListChequeStatesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListChequeStatesRequest._();
+  @$core.override
+  ListChequeStatesRequest createEmptyInstance() => ListChequeStatesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListChequeStatesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListChequeStatesRequest>(ListChequeStatesRequest.$_createMessage);
+  static ListChequeStatesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get walletId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set walletId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasWalletId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearWalletId() => $_clearField(1);
+
+  /// Also find the cheques of the wallet seed on the chain.
+  @$pb.TagNumber(2)
+  $core.bool get scan => $_getBF(1);
+  @$pb.TagNumber(2)
+  set scan($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasScan() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearScan() => $_clearField(2);
+}
+
 class ListChequesResponse extends $pb.GeneratedMessage {
   factory ListChequesResponse({
     $core.Iterable<Cheque>? cheques,
@@ -5671,6 +5738,10 @@ class WalletServiceApi {
           ctx, 'WalletService', 'GetChequePrivateKey', request, GetChequePrivateKeyResponse());
   $async.Future<ListChequesResponse> listCheques($pb.ClientContext? ctx, ListChequesRequest request) =>
       _client.invoke<ListChequesResponse>(ctx, 'WalletService', 'ListCheques', request, ListChequesResponse());
+
+  /// Lists the cheques of a wallet with their funding, and no private keys.
+  $async.Future<ListChequesResponse> listChequeStates($pb.ClientContext? ctx, ListChequeStatesRequest request) =>
+      _client.invoke<ListChequesResponse>(ctx, 'WalletService', 'ListChequeStates', request, ListChequesResponse());
   $async.Future<CheckChequeFundingResponse> checkChequeFunding(
           $pb.ClientContext? ctx, CheckChequeFundingRequest request) =>
       _client.invoke<CheckChequeFundingResponse>(

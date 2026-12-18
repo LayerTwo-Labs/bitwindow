@@ -70,6 +70,9 @@ const (
 	WalletServiceGetChequePrivateKeyProcedure = "/wallet.v1.WalletService/GetChequePrivateKey"
 	// WalletServiceListChequesProcedure is the procedure name of the WalletService's ListCheques RPC.
 	WalletServiceListChequesProcedure = "/wallet.v1.WalletService/ListCheques"
+	// WalletServiceListChequeStatesProcedure is the procedure name of the WalletService's
+	// ListChequeStates RPC.
+	WalletServiceListChequeStatesProcedure = "/wallet.v1.WalletService/ListChequeStates"
 	// WalletServiceCheckChequeFundingProcedure is the procedure name of the WalletService's
 	// CheckChequeFunding RPC.
 	WalletServiceCheckChequeFundingProcedure = "/wallet.v1.WalletService/CheckChequeFunding"
@@ -235,6 +238,13 @@ var (
 			Procedure:  WalletServiceListChequesProcedure,
 		}
 	})
+	walletServiceListChequeStatesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_wallet_v1_wallet_proto.Services().ByName("WalletService").Methods().ByName("ListChequeStates"),
+			Procedure:  WalletServiceListChequeStatesProcedure,
+		}
+	})
 	walletServiceCheckChequeFundingSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -359,6 +369,8 @@ type WalletServiceClient interface {
 	GetCheque(context.Context, *v1.GetChequeRequest) (*v1.GetChequeResponse, error)
 	GetChequePrivateKey(context.Context, *v1.GetChequePrivateKeyRequest) (*v1.GetChequePrivateKeyResponse, error)
 	ListCheques(context.Context, *v1.ListChequesRequest) (*v1.ListChequesResponse, error)
+	// Lists the cheques of a wallet with their funding, and no private keys.
+	ListChequeStates(context.Context, *v1.ListChequeStatesRequest) (*v1.ListChequesResponse, error)
 	CheckChequeFunding(context.Context, *v1.CheckChequeFundingRequest) (*v1.CheckChequeFundingResponse, error)
 	PreviewSweep(context.Context, *v1.PreviewSweepRequest) (*v1.PreviewSweepResponse, error)
 	SweepCheque(context.Context, *v1.SweepChequeRequest) (*v1.SweepChequeResponse, error)
@@ -413,6 +425,8 @@ type WalletServiceHandler interface {
 	GetCheque(context.Context, *v1.GetChequeRequest) (*v1.GetChequeResponse, error)
 	GetChequePrivateKey(context.Context, *v1.GetChequePrivateKeyRequest) (*v1.GetChequePrivateKeyResponse, error)
 	ListCheques(context.Context, *v1.ListChequesRequest) (*v1.ListChequesResponse, error)
+	// Lists the cheques of a wallet with their funding, and no private keys.
+	ListChequeStates(context.Context, *v1.ListChequeStatesRequest) (*v1.ListChequesResponse, error)
 	CheckChequeFunding(context.Context, *v1.CheckChequeFundingRequest) (*v1.CheckChequeFundingResponse, error)
 	PreviewSweep(context.Context, *v1.PreviewSweepRequest) (*v1.PreviewSweepResponse, error)
 	SweepCheque(context.Context, *v1.SweepChequeRequest) (*v1.SweepChequeResponse, error)
@@ -460,6 +474,7 @@ func RegisterWalletServiceHandler(server *connect.Server, svc WalletServiceHandl
 		connect.Method{Spec: walletServiceGetChequeSpec(), Handler: adapter.getCheque},
 		connect.Method{Spec: walletServiceGetChequePrivateKeySpec(), Handler: adapter.getChequePrivateKey},
 		connect.Method{Spec: walletServiceListChequesSpec(), Handler: adapter.listCheques},
+		connect.Method{Spec: walletServiceListChequeStatesSpec(), Handler: adapter.listChequeStates},
 		connect.Method{Spec: walletServiceCheckChequeFundingSpec(), Handler: adapter.checkChequeFunding},
 		connect.Method{Spec: walletServicePreviewSweepSpec(), Handler: adapter.previewSweep},
 		connect.Method{Spec: walletServiceSweepChequeSpec(), Handler: adapter.sweepCheque},
@@ -550,6 +565,10 @@ func (UnimplementedWalletServiceHandler) GetChequePrivateKey(context.Context, *v
 
 func (UnimplementedWalletServiceHandler) ListCheques(context.Context, *v1.ListChequesRequest) (*v1.ListChequesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "wallet.v1.WalletService.ListCheques is not implemented")
+}
+
+func (UnimplementedWalletServiceHandler) ListChequeStates(context.Context, *v1.ListChequeStatesRequest) (*v1.ListChequesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "wallet.v1.WalletService.ListChequeStates is not implemented")
 }
 
 func (UnimplementedWalletServiceHandler) CheckChequeFunding(context.Context, *v1.CheckChequeFundingRequest) (*v1.CheckChequeFundingResponse, error) {
@@ -751,6 +770,14 @@ func (c *walletServiceClient) GetChequePrivateKey(ctx context.Context, req *v1.G
 func (c *walletServiceClient) ListCheques(ctx context.Context, req *v1.ListChequesRequest) (*v1.ListChequesResponse, error) {
 	var res v1.ListChequesResponse
 	if err := c.client.CallUnary(ctx, walletServiceListChequesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletServiceClient) ListChequeStates(ctx context.Context, req *v1.ListChequeStatesRequest) (*v1.ListChequesResponse, error) {
+	var res v1.ListChequesResponse
+	if err := c.client.CallUnary(ctx, walletServiceListChequeStatesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1080,6 +1107,18 @@ func (h walletServiceHandler) listCheques(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.ListCheques(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletServiceHandler) listChequeStates(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListChequeStatesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListChequeStates(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -743,3 +743,47 @@ func TestListCheques_ReportsAFailedScanWithTheStoredCheques(t *testing.T) {
 	require.Equal(t, chequeID, resp.Cheques[0].Id)
 	require.Contains(t, resp.ScanError, "esplora down")
 }
+
+func TestListChequeStates_HoldsNoKeys(t *testing.T) {
+	t.Parallel()
+	db := database.Test(t)
+
+	orch := &fakeOrchestrator{seedHex: strings.Repeat("ab", 64), utxos: []*orchpb.AddressUnspentOutput{
+		{Txid: "5ca1e0005ca1e0005ca1e0005ca1e0005ca1e0005ca1e0005ca1e0005ca1e000", ValueSats: 1000, Confirmations: 1},
+	}}
+	cli := walletv1connect.NewWalletServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(orch)))
+
+	created, err := cli.CreateCheque(t.Context(), &walletv1.CreateChequeRequest{WalletId: testWalletID, ExpectedAmountSats: 1000})
+	require.NoError(t, err)
+	orch.address = created.Address
+
+	for _, scan := range []bool{false, true} {
+		resp, err := cli.ListChequeStates(t.Context(), &walletv1.ListChequeStatesRequest{WalletId: testWalletID, Scan: scan})
+		require.NoError(t, err)
+		require.Empty(t, resp.ScanError)
+		require.Len(t, resp.Cheques, 1)
+		require.Equal(t, created.Address, resp.Cheques[0].Address)
+		require.True(t, resp.Cheques[0].Funded)
+		require.Equal(t, uint64(1000), resp.Cheques[0].GetActualAmountSats())
+		require.Nil(t, resp.Cheques[0].PrivateKeyWif)
+	}
+
+	withKey, err := cli.ListCheques(t.Context(), &walletv1.ListChequesRequest{WalletId: testWalletID})
+	require.NoError(t, err)
+	require.NotEmpty(t, withKey.Cheques[0].GetPrivateKeyWif())
+}
+
+func TestListChequeStates_ReturnsAFailedFundingRead(t *testing.T) {
+	t.Parallel()
+	db := database.Test(t)
+
+	chequeAddr := "tb1qstoredcheque0000000000000000000000000"
+	orch := &downOrchestrator{&fakeOrchestrator{address: chequeAddr}}
+	cli := walletv1connect.NewWalletServiceClient(apitests.RPC(t, db, apitests.WithOrchestrator(orch)))
+
+	_, err := cheques.Create(t.Context(), db, testWalletID, 0, 100_000, chequeAddr)
+	require.NoError(t, err)
+
+	_, err = cli.ListChequeStates(t.Context(), &walletv1.ListChequeStatesRequest{WalletId: testWalletID})
+	require.ErrorContains(t, err, chequeAddr)
+}
