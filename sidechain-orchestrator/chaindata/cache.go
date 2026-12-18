@@ -46,6 +46,8 @@ func readOnly(method string) bool {
 	switch method {
 	case "getnewaddress", "getrawchangeaddress":
 		return false
+	case "converttopsbt", "walletprocesspsbt":
+		return true
 	}
 	for _, prefix := range []string{"get", "list", "estimate", "decode", "test", "validate", "verify", "waitfor", "uptime", "help"} {
 		if strings.HasPrefix(method, prefix) {
