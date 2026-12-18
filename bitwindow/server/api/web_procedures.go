@@ -4,6 +4,7 @@ package api
 var webOpenProcedures = map[string]bool{
 	"/bitdrive.v1.BitDriveService/GetBitdriveDir":              true,
 	"/bitdrive.v1.BitDriveService/ListFiles":                   true,
+	"/bitdrive.v1.BitDriveService/ScanForFiles":                true,
 	"/bitwindowd.v1.BitwindowdService/ExportLabels":            true,
 	"/bitwindowd.v1.BitwindowdService/GetFireplaceStats":       true,
 	"/bitwindowd.v1.BitwindowdService/GetMempoolWatchStatus":   true,
@@ -83,7 +84,6 @@ var webSensitiveProcedures = map[string]bool{
 	"/bitdrive.v1.BitDriveService/GetFile":                             true,
 	"/bitdrive.v1.BitDriveService/OpenBitdriveDir":                     true,
 	"/bitdrive.v1.BitDriveService/RetrieveContent":                     true,
-	"/bitdrive.v1.BitDriveService/ScanForFiles":                        true,
 	"/bitdrive.v1.BitDriveService/StoreFile":                           true,
 	"/bitdrive.v1.BitDriveService/StoreMultisigData":                   true,
 	"/bitdrive.v1.BitDriveService/WipeData":                            true,

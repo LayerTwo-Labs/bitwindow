@@ -271,6 +271,15 @@ func TestWebSessionGate(t *testing.T) {
 	require.Equal(t, "set a wallet password in BitWindow to do this from the web UI", r.msg)
 }
 
+func TestBitDriveClasses(t *testing.T) {
+	for _, p := range []string{"ListFiles", "ScanForFiles", "GetBitdriveDir"} {
+		require.True(t, webOpenProcedures["/bitdrive.v1.BitDriveService/"+p], "%s is not open", p)
+	}
+	for _, p := range []string{"StoreFile", "DownloadPendingFiles", "GetFile", "RetrieveContent", "DeleteFile", "WipeData", "OpenBitdriveDir"} {
+		require.True(t, webSensitiveProcedures["/bitdrive.v1.BitDriveService/"+p], "%s is not sensitive", p)
+	}
+}
+
 func TestCookieCallsSkipTheGate(t *testing.T) {
 	k := newWebKit(t)
 	r := k.call(t, sensitiveCall, k.cookie, nil)
