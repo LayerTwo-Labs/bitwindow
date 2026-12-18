@@ -3,8 +3,10 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ConsolidationProvider } from '@/components/consolidation-store';
 import { UtxosPage } from '@/components/utxos';
 import { walletPasswordHeader } from '@/components/wallet-password';
+import { ConsolidationService } from '@/gen/consolidation/v1/consolidation_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import {
   type FrozenOutpoint,
@@ -139,11 +141,14 @@ function setup(utxos: UnspentOutput[], frozen: FrozenOutpoint[] = [], password =
         return {};
       },
     });
+    service(ConsolidationService, { listRuns: () => ({ runs: [] }) });
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
   });
   render(
-    <RpcProvider transport={transport}>
-      <UtxosPage />
+    <RpcProvider transport={transport} bitwindowdTransport={transport}>
+      <ConsolidationProvider>
+        <UtxosPage />
+      </ConsolidationProvider>
     </RpcProvider>,
   );
   return sets;
@@ -209,6 +214,16 @@ describe('UtxosPage', () => {
     fireEvent.click(rows()[1]);
     fireEvent.click(await screen.findByRole('button', { name: 'Send this UTXO' }));
     expect(push).toHaveBeenCalledWith(`/send?coins=${txB}:1`);
+  });
+
+  it('opens Consolidate when many coins are small', async () => {
+    setup(coins);
+    fireEvent.click(await screen.findByRole('button', { name: 'Consolidate Small UTXOs' }));
+    expect(push).toHaveBeenCalledWith('/consolidate');
+    cleanup();
+    setup([coins[0], coins[1]]);
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(screen.queryByRole('button', { name: 'Consolidate Small UTXOs' })).toBeNull();
   });
 
   it('opens the bucket menu of a bar', async () => {
