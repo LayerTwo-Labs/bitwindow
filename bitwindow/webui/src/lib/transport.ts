@@ -30,13 +30,17 @@ export function keepAlive(
   };
 }
 
+/** The message of a wrong backup password. It comes back as Unauthenticated, but the session stays. */
+export const wrongPasswordMessage = 'incorrect password';
+
 export function authInterceptor(
   token: () => string | null,
   onUnauthenticated: () => void,
   onCall: () => void = () => {},
 ): Interceptor {
   const check = (err: unknown) => {
-    if (ConnectError.from(err).code === Code.Unauthenticated) {
+    const e = ConnectError.from(err);
+    if (e.code === Code.Unauthenticated && e.rawMessage !== wrongPasswordMessage) {
       onUnauthenticated();
     }
   };
