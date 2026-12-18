@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SendPage } from '@/components/send';
 import { AddressBookEntrySchema, BitwindowdService, Direction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
-import { UnspentOutputSchema, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { walletPasswordHeader } from '@/components/wallet-password';
+import { CoinSelectionStrategy, WalletService } from '@/gen/wallet/v1/wallet_pb';
+import { CoinOrder, UnspentOutputSchema, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
 
 const replace = vi.fn();
@@ -18,14 +20,28 @@ vi.mock('next/navigation', () => ({
 
 afterEach(cleanup);
 
-function renderSend(utxos: () => { utxos: ReturnType<typeof coin>[] }, previews: string[][]) {
+type Calls = { orders: CoinOrder[]; sends: string[][]; strategies: { strategy: CoinSelectionStrategy; header: string | null }[] };
+
+function renderSend(
+  utxos: () => { utxos: ReturnType<typeof coin>[] },
+  previews: string[][],
+  calls: Calls = { orders: [], sends: [], strategies: [] },
+) {
+  let stored = CoinSelectionStrategy.UNSPECIFIED;
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
       listUnspent: utxos,
+      listFrozenCoins: () => ({ frozen: [], drafts: [] }),
       estimateFee: () => ({ satPerVbyte: 2 }),
       previewSend: (req) => {
         previews.push(req.requiredInputs.map((u) => `${u.txid}:${u.vout}`));
-        return { feeSats: 300n };
+        calls.orders.push(req.coinOrder);
+        const order = req.coinOrder === CoinOrder.SMALLEST_FIRST ? [5, 3] : [3, 5];
+        return { feeSats: 300n, inputs: req.requiredInputs.length > 0 ? req.requiredInputs : [coin(order[0])] };
+      },
+      sendTransaction: (req) => {
+        calls.sends.push(req.requiredInputs.map((u) => `${u.txid}:${u.vout}`));
+        return { txid: 'f'.repeat(64) };
       },
     });
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
@@ -42,6 +58,18 @@ function renderSend(utxos: () => { utxos: ReturnType<typeof coin>[] }, previews:
         await new Promise((resolve) => ctx.signal.addEventListener('abort', resolve));
       },
     });
+    service(WalletService, {
+      getCoinSelectionStrategy: () => ({ strategy: stored }),
+      setCoinSelectionStrategy: (req, ctx) => {
+        const header = ctx.requestHeader.get(walletPasswordHeader);
+        calls.strategies.push({ strategy: req.strategy, header });
+        if (header !== btoa('pass')) {
+          throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+        }
+        stored = req.strategy;
+        return {};
+      },
+    });
   });
   render(
     <RpcProvider transport={transport} bitwindowdTransport={bitwindowd}>
@@ -50,8 +78,8 @@ function renderSend(utxos: () => { utxos: ReturnType<typeof coin>[] }, previews:
   );
 }
 
-function coin(vout: number) {
-  return create(UnspentOutputSchema, { txid, vout, amountSats: 70_000_000n, confirmations: 2 });
+function coin(vout: number, sats = 70_000_000n) {
+  return create(UnspentOutputSchema, { txid, vout, amountSats: sats, confirmations: 2 });
 }
 
 describe('SendPage with coins from the UTXOs tab', () => {
@@ -65,7 +93,7 @@ describe('SendPage with coins from the UTXOs tab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Summary menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Clear the form' }));
-    expect(await screen.findByText('Any UTXO')).toBeTruthy();
+    expect(await screen.findByText('Largest First')).toBeTruthy();
     expect(replace).toHaveBeenCalledWith('/send');
   });
 
@@ -73,7 +101,7 @@ describe('SendPage with coins from the UTXOs tab', () => {
     const previews: string[][] = [];
     renderSend(() => ({ utxos: [coin(4)] }), previews);
     expect(await screen.findByText('A selected UTXO is not in the wallet.')).toBeTruthy();
-    expect(screen.queryByText('Any UTXO')).toBeNull();
+    expect(screen.queryByText('Largest First')).toBeNull();
     fireEvent.change(screen.getByLabelText('Address 1'), { target: { value: 'bcrt1qpay' } });
     fireEvent.change(screen.getByLabelText('Amount 1'), { target: { value: '0.1' } });
     await new Promise((r) => setTimeout(r, 50));
@@ -113,5 +141,65 @@ describe('SendPage with coins from the UTXOs tab', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Save to address book' }));
     const dialog = screen.getByRole('dialog', { name: 'Save to Address Book' });
     expect((within(dialog).getByLabelText('Address') as HTMLInputElement).value).toBe('bcrt1qnew');
+  });
+});
+
+describe('SendPage coin selection', () => {
+  const fill = () => {
+    fireEvent.change(screen.getByLabelText('Address 1'), { target: { value: 'bcrt1qpay' } });
+    fireEvent.change(screen.getByLabelText('Amount 1'), { target: { value: '0.1' } });
+  };
+
+  it('saves a strategy with the wallet password and sends the coins of its preview', async () => {
+    const calls: Calls = { orders: [], sends: [], strategies: [] };
+    renderSend(() => ({ utxos: [coin(3), coin(5, 20_000_000n)] }), [], calls);
+    fireEvent.click(screen.getByRole('button', { name: 'Summary menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Clear the form' }));
+    fill();
+    await waitFor(() => expect(calls.orders.at(-1)).toBe(CoinOrder.LARGEST_FIRST));
+
+    fireEvent.click(await screen.findByRole('button', { name: /Largest First/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Pay from' });
+    expect(within(dialog).getByText('Minimizes number of inputs for lower fees now')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Coin selection' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Smallest First' }));
+    expect(within(dialog).getByText('Cleans up small UTXOs over time')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'nope' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('wrong wallet password')).toBeTruthy();
+
+    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'pass' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull());
+    expect(calls.strategies.map((c) => [c.strategy, c.header])).toEqual([
+      [CoinSelectionStrategy.SMALLEST_FIRST, btoa('nope')],
+      [CoinSelectionStrategy.SMALLEST_FIRST, btoa('pass')],
+    ]);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(await screen.findByText('Smallest First')).toBeTruthy();
+    await waitFor(() => expect(calls.orders.at(-1)).toBe(CoinOrder.SMALLEST_FIRST));
+
+    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pass' } });
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Create Transaction' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Create Transaction' }));
+    await waitFor(() => expect(calls.sends).toEqual([[`${txid}:5`]]));
+  });
+
+  it('picks and drops coins in Pay from', async () => {
+    const previews: string[][] = [];
+    renderSend(() => ({ utxos: [coin(3), coin(5, 20_000_000n)] }), previews);
+    fireEvent.click(await screen.findByRole('button', { name: /1 UTXO/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Pay from' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Select UTXO(s)' }));
+    const options = within(dialog).getAllByRole('option');
+    expect(options.map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false']);
+    fireEvent.click(options[1]);
+    expect(await within(dialog).findByText(/dddddd\.\.:3 .*dddddd\.\.:5/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Search UTXOs'), { target: { value: '..:5' } });
+    expect(within(dialog).getAllByRole('option')).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(await screen.findByText('2 UTXOs · 0.9000,0000 ECX')).toBeTruthy();
+    fill();
+    await waitFor(() => expect(previews.at(-1)).toEqual([`${txid}:3`, `${txid}:5`]));
   });
 });
