@@ -28,6 +28,7 @@ export function DataTable<T>({
   menu,
   onNearEnd,
   footer,
+  fit,
   className,
 }: {
   label: string;
@@ -42,6 +43,8 @@ export function DataTable<T>({
   /** Runs when the user scrolls past 80% of the rows. */
   onNearEnd?: () => void;
   footer?: ReactNode;
+  /** Shrinks the 1fr columns to the width of the table, in place of a scroll. */
+  fit?: boolean;
   className?: string;
 }) {
   const [sort, setSort] = useState<Sort<string> | null>(initialSort ?? null);
@@ -65,7 +68,7 @@ export function DataTable<T>({
           : undefined
       }
     >
-      <div className="flex min-w-max flex-col">
+      <div className={cx('flex flex-col', fit ? 'min-w-0' : 'min-w-max')}>
         <div
           role="row"
           style={{ gridTemplateColumns: tracks }}
