@@ -130,7 +130,7 @@ export function DataTable<T>({
                     {c.cell(row)}
                   </div>
                 ))}
-                {menu && <RowMenu label="Row menu" items={menu(row)} />}
+                {menu && <RowCellMenu items={menu(row)} />}
               </div>
             );
           })
@@ -139,4 +139,8 @@ export function DataTable<T>({
       </div>
     </div>
   );
+}
+
+function RowCellMenu({ items }: { items: { label: string; onSelect: () => void }[] }) {
+  return items.length === 0 ? <span /> : <RowMenu label="Row menu" items={items} />;
 }

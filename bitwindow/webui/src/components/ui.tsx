@@ -180,7 +180,7 @@ export function DetailGroup({ title, children }: { title?: string; children: Rea
   );
 }
 
-export function DetailLine({ label, value, title }: { label: string; value: ReactNode; title?: string }) {
+export function DetailLine({ label, value, title }: { label: ReactNode; value: ReactNode; title?: string }) {
   return (
     <div className="flex items-start gap-4 text-[13px] leading-4">
       <div className="shrink-0 text-ink-2">{label}</div>
