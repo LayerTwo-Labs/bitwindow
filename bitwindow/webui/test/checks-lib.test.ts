@@ -10,8 +10,8 @@ import {
   explorerAddressUrl,
   formatCheckDate,
   fundProblem,
+  holdsCoins,
   serialQueue,
-  shownKey,
   sweepProblem,
 } from '@/lib/checks';
 
@@ -51,10 +51,10 @@ describe('check status', () => {
     expect(checkMissingSats(funded)).toBe(0n);
   });
 
-  it('shows the key only while the check holds coins', () => {
-    expect(shownKey(cheque({ onCheckSats: 5n, privateKeyWif: 'cKey' }))).toBe('cKey');
-    expect(shownKey(cheque({ onCheckSats: 0n, privateKeyWif: 'cKey' }))).toBe('');
-    expect(shownKey(cheque({ onCheckSats: 5n, privateKeyWif: 'cKey', sweptTxid: 'b' }))).toBe('');
+  it('holds coins only while the check is not swept', () => {
+    expect(holdsCoins(cheque({ onCheckSats: 5n }))).toBe(true);
+    expect(holdsCoins(cheque({ onCheckSats: 0n }))).toBe(false);
+    expect(holdsCoins(cheque({ onCheckSats: 5n, sweptTxid: 'b' }))).toBe(false);
   });
 });
 
