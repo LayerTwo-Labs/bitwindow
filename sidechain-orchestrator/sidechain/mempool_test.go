@@ -323,6 +323,31 @@ func TestSpentCoinsReportsAFault(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestWalletStxosReadsTheWalletAddresses(t *testing.T) {
+	node := &fakeNode{addresses: `["mine"]`, stxos: `[{"outpoint":{"Regular":{"txid":"aa","vout":0}}}]`}
+
+	raw, err := WalletStxos(context.Background(), node)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{"outpoint":{"Regular":{"txid":"aa","vout":0}}}]`, string(raw))
+	assert.Equal(t, []string{"get_wallet_addresses", "get_stxos"}, node.called)
+}
+
+func TestWalletStxosIsEmptyOnANodeWithNoStxos(t *testing.T) {
+	node := &fakeNode{addresses: `["mine"]`, missing: methodNotFound(t)}
+
+	raw, err := WalletStxos(context.Background(), node)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[]`, string(raw))
+}
+
+func TestWalletStxosReportsAFault(t *testing.T) {
+	_, err := WalletStxos(context.Background(), &fakeNode{addresses: `["mine"]`})
+	require.Error(t, err)
+
+	_, err = WalletStxos(context.Background(), &fakeNode{})
+	require.Error(t, err, "no wallet addresses")
+}
+
 // A child spends a coin its parent made, and that coin never reached the
 // confirmed listing. Without it the child's change counts on top of money the
 // wallet never held.

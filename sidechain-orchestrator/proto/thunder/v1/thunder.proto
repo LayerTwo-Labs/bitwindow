@@ -54,6 +54,9 @@ service ThunderService {
   // Get wallet UTXOs.
   rpc GetWalletUtxos(GetWalletUtxosRequest) returns (GetWalletUtxosResponse);
 
+  // Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+  rpc GetWalletStxos(GetWalletStxosRequest) returns (GetWalletStxosResponse);
+
   // List all UTXOs.
   rpc ListUtxos(ListUtxosRequest) returns (ListUtxosResponse);
 
@@ -230,6 +233,12 @@ message GetWalletUtxosRequest {}
 
 message GetWalletUtxosResponse {
   string utxos_json = 1;
+}
+
+message GetWalletStxosRequest {}
+
+message GetWalletStxosResponse {
+  string stxos_json = 1;
 }
 
 // ListUtxos

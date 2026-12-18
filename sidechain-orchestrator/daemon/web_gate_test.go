@@ -386,6 +386,24 @@ func TestOpenProceduresChangeNoState(t *testing.T) {
 	}
 }
 
+func TestWalletStxosIsOpenOnEverySidechain(t *testing.T) {
+	for _, service := range []string{
+		"bitassets.v1.BitAssetsService",
+		"bitnames.v1.BitnamesService",
+		"coinshift.v1.CoinShiftService",
+		"photon.v1.PhotonService",
+		"sidepot.v1.SidepotService",
+		"thunder.v1.ThunderService",
+		"truthcoin.v1.TruthcoinService",
+		"zside.v1.ZSideService",
+	} {
+		p := "/" + service + "/GetWalletStxos"
+		if !webOpenProcedures[p] || webSensitiveProcedures[p] {
+			t.Errorf("%s is not open", p)
+		}
+	}
+}
+
 type slowWallet struct {
 	checks  atomic.Int32
 	release chan struct{}

@@ -72,6 +72,9 @@ const (
 	// CoinShiftServiceGetWalletUtxosProcedure is the procedure name of the CoinShiftService's
 	// GetWalletUtxos RPC.
 	CoinShiftServiceGetWalletUtxosProcedure = "/coinshift.v1.CoinShiftService/GetWalletUtxos"
+	// CoinShiftServiceGetWalletStxosProcedure is the procedure name of the CoinShiftService's
+	// GetWalletStxos RPC.
+	CoinShiftServiceGetWalletStxosProcedure = "/coinshift.v1.CoinShiftService/GetWalletStxos"
 	// CoinShiftServiceListUtxosProcedure is the procedure name of the CoinShiftService's ListUtxos RPC.
 	CoinShiftServiceListUtxosProcedure = "/coinshift.v1.CoinShiftService/ListUtxos"
 	// CoinShiftServiceRemoveFromMempoolProcedure is the procedure name of the CoinShiftService's
@@ -223,6 +226,13 @@ var (
 			Procedure:  CoinShiftServiceGetWalletUtxosProcedure,
 		}
 	})
+	coinShiftServiceGetWalletStxosSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_coinshift_v1_coinshift_proto.Services().ByName("CoinShiftService").Methods().ByName("GetWalletStxos"),
+			Procedure:  CoinShiftServiceGetWalletStxosProcedure,
+		}
+	})
 	coinShiftServiceListUtxosSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -319,6 +329,8 @@ type CoinShiftServiceClient interface {
 	GetBmmInclusions(context.Context, *v1.GetBmmInclusionsRequest) (*v1.GetBmmInclusionsResponse, error)
 	// Get wallet UTXOs.
 	GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error)
+	// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+	GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error)
 	// List all UTXOs.
 	ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error)
 	// Remove transaction from mempool.
@@ -381,6 +393,8 @@ type CoinShiftServiceHandler interface {
 	GetBmmInclusions(context.Context, *v1.GetBmmInclusionsRequest) (*v1.GetBmmInclusionsResponse, error)
 	// Get wallet UTXOs.
 	GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error)
+	// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+	GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error)
 	// List all UTXOs.
 	ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error)
 	// Remove transaction from mempool.
@@ -422,6 +436,7 @@ func RegisterCoinShiftServiceHandler(server *connect.Server, svc CoinShiftServic
 		connect.Method{Spec: coinShiftServiceGetBestSidechainBlockHashSpec(), Handler: adapter.getBestSidechainBlockHash},
 		connect.Method{Spec: coinShiftServiceGetBmmInclusionsSpec(), Handler: adapter.getBmmInclusions},
 		connect.Method{Spec: coinShiftServiceGetWalletUtxosSpec(), Handler: adapter.getWalletUtxos},
+		connect.Method{Spec: coinShiftServiceGetWalletStxosSpec(), Handler: adapter.getWalletStxos},
 		connect.Method{Spec: coinShiftServiceListUtxosSpec(), Handler: adapter.listUtxos},
 		connect.Method{Spec: coinShiftServiceRemoveFromMempoolSpec(), Handler: adapter.removeFromMempool},
 		connect.Method{Spec: coinShiftServiceGetLatestFailedWithdrawalBundleHeightSpec(), Handler: adapter.getLatestFailedWithdrawalBundleHeight},
@@ -506,6 +521,10 @@ func (UnimplementedCoinShiftServiceHandler) GetBmmInclusions(context.Context, *v
 
 func (UnimplementedCoinShiftServiceHandler) GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "coinshift.v1.CoinShiftService.GetWalletUtxos is not implemented")
+}
+
+func (UnimplementedCoinShiftServiceHandler) GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "coinshift.v1.CoinShiftService.GetWalletStxos is not implemented")
 }
 
 func (UnimplementedCoinShiftServiceHandler) ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error) {
@@ -683,6 +702,14 @@ func (c *coinShiftServiceClient) GetBmmInclusions(ctx context.Context, req *v1.G
 func (c *coinShiftServiceClient) GetWalletUtxos(ctx context.Context, req *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error) {
 	var res v1.GetWalletUtxosResponse
 	if err := c.client.CallUnary(ctx, coinShiftServiceGetWalletUtxosSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *coinShiftServiceClient) GetWalletStxos(ctx context.Context, req *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error) {
+	var res v1.GetWalletStxosResponse
+	if err := c.client.CallUnary(ctx, coinShiftServiceGetWalletStxosSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -964,6 +991,18 @@ func (h coinShiftServiceHandler) getWalletUtxos(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.GetWalletUtxos(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h coinShiftServiceHandler) getWalletStxos(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetWalletStxosRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetWalletStxos(ctx, &req)
 	if err != nil {
 		return err
 	}

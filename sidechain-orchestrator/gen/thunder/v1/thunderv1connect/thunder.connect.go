@@ -67,6 +67,9 @@ const (
 	// ThunderServiceGetWalletUtxosProcedure is the procedure name of the ThunderService's
 	// GetWalletUtxos RPC.
 	ThunderServiceGetWalletUtxosProcedure = "/thunder.v1.ThunderService/GetWalletUtxos"
+	// ThunderServiceGetWalletStxosProcedure is the procedure name of the ThunderService's
+	// GetWalletStxos RPC.
+	ThunderServiceGetWalletStxosProcedure = "/thunder.v1.ThunderService/GetWalletStxos"
 	// ThunderServiceListUtxosProcedure is the procedure name of the ThunderService's ListUtxos RPC.
 	ThunderServiceListUtxosProcedure = "/thunder.v1.ThunderService/ListUtxos"
 	// ThunderServiceRemoveFromMempoolProcedure is the procedure name of the ThunderService's
@@ -208,6 +211,13 @@ var (
 			Procedure:  ThunderServiceGetWalletUtxosProcedure,
 		}
 	})
+	thunderServiceGetWalletStxosSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_thunder_v1_thunder_proto.Services().ByName("ThunderService").Methods().ByName("GetWalletStxos"),
+			Procedure:  ThunderServiceGetWalletStxosProcedure,
+		}
+	})
 	thunderServiceListUtxosSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -295,6 +305,8 @@ type ThunderServiceClient interface {
 	GetBmmInclusions(context.Context, *v1.GetBmmInclusionsRequest) (*v1.GetBmmInclusionsResponse, error)
 	// Get wallet UTXOs.
 	GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error)
+	// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+	GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error)
 	// List all UTXOs.
 	ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error)
 	// Remove transaction from mempool.
@@ -354,6 +366,8 @@ type ThunderServiceHandler interface {
 	GetBmmInclusions(context.Context, *v1.GetBmmInclusionsRequest) (*v1.GetBmmInclusionsResponse, error)
 	// Get wallet UTXOs.
 	GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error)
+	// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+	GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error)
 	// List all UTXOs.
 	ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error)
 	// Remove transaction from mempool.
@@ -393,6 +407,7 @@ func RegisterThunderServiceHandler(server *connect.Server, svc ThunderServiceHan
 		connect.Method{Spec: thunderServiceGetBestSidechainBlockHashSpec(), Handler: adapter.getBestSidechainBlockHash},
 		connect.Method{Spec: thunderServiceGetBmmInclusionsSpec(), Handler: adapter.getBmmInclusions},
 		connect.Method{Spec: thunderServiceGetWalletUtxosSpec(), Handler: adapter.getWalletUtxos},
+		connect.Method{Spec: thunderServiceGetWalletStxosSpec(), Handler: adapter.getWalletStxos},
 		connect.Method{Spec: thunderServiceListUtxosSpec(), Handler: adapter.listUtxos},
 		connect.Method{Spec: thunderServiceRemoveFromMempoolSpec(), Handler: adapter.removeFromMempool},
 		connect.Method{Spec: thunderServiceGetLatestFailedWithdrawalBundleHeightSpec(), Handler: adapter.getLatestFailedWithdrawalBundleHeight},
@@ -472,6 +487,10 @@ func (UnimplementedThunderServiceHandler) GetBmmInclusions(context.Context, *v1.
 
 func (UnimplementedThunderServiceHandler) GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "thunder.v1.ThunderService.GetWalletUtxos is not implemented")
+}
+
+func (UnimplementedThunderServiceHandler) GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "thunder.v1.ThunderService.GetWalletStxos is not implemented")
 }
 
 func (UnimplementedThunderServiceHandler) ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error) {
@@ -637,6 +656,14 @@ func (c *thunderServiceClient) GetBmmInclusions(ctx context.Context, req *v1.Get
 func (c *thunderServiceClient) GetWalletUtxos(ctx context.Context, req *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error) {
 	var res v1.GetWalletUtxosResponse
 	if err := c.client.CallUnary(ctx, thunderServiceGetWalletUtxosSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *thunderServiceClient) GetWalletStxos(ctx context.Context, req *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error) {
+	var res v1.GetWalletStxosResponse
+	if err := c.client.CallUnary(ctx, thunderServiceGetWalletStxosSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -898,6 +925,18 @@ func (h thunderServiceHandler) getWalletUtxos(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.GetWalletUtxos(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h thunderServiceHandler) getWalletStxos(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetWalletStxosRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetWalletStxos(ctx, &req)
 	if err != nil {
 		return err
 	}

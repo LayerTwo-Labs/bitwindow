@@ -174,3 +174,16 @@ func TestHandlerDropsASpentRecreatedWithdrawal(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Equal(t, "t-one", got[0]["output"].(map[string]any)["address"])
 }
+
+func TestGetWalletStxosAsksForBothKindsOfAddress(t *testing.T) {
+	h, calls := recordingHandler(t, []any{"addr"})
+
+	res, err := h.GetWalletStxos(context.Background(), &pb.GetWalletStxosRequest{})
+	require.NoError(t, err)
+	assert.JSONEq(t, `["addr"]`, res.StxosJson)
+	assert.Equal(t, []recordedCall{
+		{Method: "get_transparent_wallet_addresses"},
+		{Method: "get_shielded_wallet_addresses"},
+		{Method: "get_stxos", Params: []any{[]any{"addr", "addr"}}},
+	}, *calls)
+}

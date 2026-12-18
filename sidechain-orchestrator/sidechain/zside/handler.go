@@ -179,6 +179,14 @@ func (h *Handler) GetWalletUtxos(ctx context.Context, req *pb.GetWalletUtxosRequ
 	return &pb.GetWalletUtxosResponse{UtxosJson: string(raw)}, nil
 }
 
+func (h *Handler) GetWalletStxos(ctx context.Context, req *pb.GetWalletStxosRequest) (*pb.GetWalletStxosResponse, error) {
+	raw, err := sidechain.WalletStxos(ctx, &Node{JSONRPCProxy: h.proxy})
+	if err != nil {
+		return nil, err
+	}
+	return &pb.GetWalletStxosResponse{StxosJson: string(raw)}, nil
+}
+
 // outpointKey is the compact JSON of an outpoint, the same for each listing of
 // one coin.
 func outpointKey(outpoint json.RawMessage) (string, error) {

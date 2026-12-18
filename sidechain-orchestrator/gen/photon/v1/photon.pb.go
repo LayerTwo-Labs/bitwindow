@@ -1566,6 +1566,86 @@ func (x *GetWalletUtxosResponse) GetUtxosJson() string {
 	return ""
 }
 
+type GetWalletStxosRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWalletStxosRequest) Reset() {
+	*x = GetWalletStxosRequest{}
+	mi := &file_photon_v1_photon_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWalletStxosRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWalletStxosRequest) ProtoMessage() {}
+
+func (x *GetWalletStxosRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_photon_v1_photon_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWalletStxosRequest.ProtoReflect.Descriptor instead.
+func (*GetWalletStxosRequest) Descriptor() ([]byte, []int) {
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{36}
+}
+
+type GetWalletStxosResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	StxosJson     string                 `protobuf:"bytes,1,opt,name=stxos_json,json=stxosJson,proto3" json:"stxos_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWalletStxosResponse) Reset() {
+	*x = GetWalletStxosResponse{}
+	mi := &file_photon_v1_photon_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWalletStxosResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWalletStxosResponse) ProtoMessage() {}
+
+func (x *GetWalletStxosResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_photon_v1_photon_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWalletStxosResponse.ProtoReflect.Descriptor instead.
+func (*GetWalletStxosResponse) Descriptor() ([]byte, []int) {
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *GetWalletStxosResponse) GetStxosJson() string {
+	if x != nil {
+		return x.StxosJson
+	}
+	return ""
+}
+
 type ListUtxosRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1574,7 +1654,7 @@ type ListUtxosRequest struct {
 
 func (x *ListUtxosRequest) Reset() {
 	*x = ListUtxosRequest{}
-	mi := &file_photon_v1_photon_proto_msgTypes[36]
+	mi := &file_photon_v1_photon_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1586,7 +1666,7 @@ func (x *ListUtxosRequest) String() string {
 func (*ListUtxosRequest) ProtoMessage() {}
 
 func (x *ListUtxosRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[36]
+	mi := &file_photon_v1_photon_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1599,7 +1679,7 @@ func (x *ListUtxosRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUtxosRequest.ProtoReflect.Descriptor instead.
 func (*ListUtxosRequest) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{36}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{38}
 }
 
 type ListUtxosResponse struct {
@@ -1611,7 +1691,7 @@ type ListUtxosResponse struct {
 
 func (x *ListUtxosResponse) Reset() {
 	*x = ListUtxosResponse{}
-	mi := &file_photon_v1_photon_proto_msgTypes[37]
+	mi := &file_photon_v1_photon_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1623,7 +1703,7 @@ func (x *ListUtxosResponse) String() string {
 func (*ListUtxosResponse) ProtoMessage() {}
 
 func (x *ListUtxosResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[37]
+	mi := &file_photon_v1_photon_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1636,7 +1716,7 @@ func (x *ListUtxosResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListUtxosResponse.ProtoReflect.Descriptor instead.
 func (*ListUtxosResponse) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{37}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListUtxosResponse) GetUtxosJson() string {
@@ -1655,7 +1735,7 @@ type RemoveFromMempoolRequest struct {
 
 func (x *RemoveFromMempoolRequest) Reset() {
 	*x = RemoveFromMempoolRequest{}
-	mi := &file_photon_v1_photon_proto_msgTypes[38]
+	mi := &file_photon_v1_photon_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1667,7 +1747,7 @@ func (x *RemoveFromMempoolRequest) String() string {
 func (*RemoveFromMempoolRequest) ProtoMessage() {}
 
 func (x *RemoveFromMempoolRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[38]
+	mi := &file_photon_v1_photon_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1680,7 +1760,7 @@ func (x *RemoveFromMempoolRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveFromMempoolRequest.ProtoReflect.Descriptor instead.
 func (*RemoveFromMempoolRequest) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{38}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *RemoveFromMempoolRequest) GetTxid() string {
@@ -1698,7 +1778,7 @@ type RemoveFromMempoolResponse struct {
 
 func (x *RemoveFromMempoolResponse) Reset() {
 	*x = RemoveFromMempoolResponse{}
-	mi := &file_photon_v1_photon_proto_msgTypes[39]
+	mi := &file_photon_v1_photon_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1710,7 +1790,7 @@ func (x *RemoveFromMempoolResponse) String() string {
 func (*RemoveFromMempoolResponse) ProtoMessage() {}
 
 func (x *RemoveFromMempoolResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[39]
+	mi := &file_photon_v1_photon_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1723,7 +1803,7 @@ func (x *RemoveFromMempoolResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveFromMempoolResponse.ProtoReflect.Descriptor instead.
 func (*RemoveFromMempoolResponse) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{39}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{41}
 }
 
 type GetLatestFailedWithdrawalBundleHeightRequest struct {
@@ -1734,7 +1814,7 @@ type GetLatestFailedWithdrawalBundleHeightRequest struct {
 
 func (x *GetLatestFailedWithdrawalBundleHeightRequest) Reset() {
 	*x = GetLatestFailedWithdrawalBundleHeightRequest{}
-	mi := &file_photon_v1_photon_proto_msgTypes[40]
+	mi := &file_photon_v1_photon_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1746,7 +1826,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightRequest) String() string {
 func (*GetLatestFailedWithdrawalBundleHeightRequest) ProtoMessage() {}
 
 func (x *GetLatestFailedWithdrawalBundleHeightRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[40]
+	mi := &file_photon_v1_photon_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1759,7 +1839,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightRequest) ProtoReflect() protorefle
 
 // Deprecated: Use GetLatestFailedWithdrawalBundleHeightRequest.ProtoReflect.Descriptor instead.
 func (*GetLatestFailedWithdrawalBundleHeightRequest) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{40}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{42}
 }
 
 type GetLatestFailedWithdrawalBundleHeightResponse struct {
@@ -1772,7 +1852,7 @@ type GetLatestFailedWithdrawalBundleHeightResponse struct {
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) Reset() {
 	*x = GetLatestFailedWithdrawalBundleHeightResponse{}
-	mi := &file_photon_v1_photon_proto_msgTypes[41]
+	mi := &file_photon_v1_photon_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1784,7 +1864,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightResponse) String() string {
 func (*GetLatestFailedWithdrawalBundleHeightResponse) ProtoMessage() {}
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[41]
+	mi := &file_photon_v1_photon_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1797,7 +1877,7 @@ func (x *GetLatestFailedWithdrawalBundleHeightResponse) ProtoReflect() protorefl
 
 // Deprecated: Use GetLatestFailedWithdrawalBundleHeightResponse.ProtoReflect.Descriptor instead.
 func (*GetLatestFailedWithdrawalBundleHeightResponse) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{41}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GetLatestFailedWithdrawalBundleHeightResponse) GetHeight() int64 {
@@ -1815,7 +1895,7 @@ type GenerateMnemonicRequest struct {
 
 func (x *GenerateMnemonicRequest) Reset() {
 	*x = GenerateMnemonicRequest{}
-	mi := &file_photon_v1_photon_proto_msgTypes[42]
+	mi := &file_photon_v1_photon_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1827,7 +1907,7 @@ func (x *GenerateMnemonicRequest) String() string {
 func (*GenerateMnemonicRequest) ProtoMessage() {}
 
 func (x *GenerateMnemonicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[42]
+	mi := &file_photon_v1_photon_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1840,7 +1920,7 @@ func (x *GenerateMnemonicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateMnemonicRequest.ProtoReflect.Descriptor instead.
 func (*GenerateMnemonicRequest) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{42}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{44}
 }
 
 type GenerateMnemonicResponse struct {
@@ -1852,7 +1932,7 @@ type GenerateMnemonicResponse struct {
 
 func (x *GenerateMnemonicResponse) Reset() {
 	*x = GenerateMnemonicResponse{}
-	mi := &file_photon_v1_photon_proto_msgTypes[43]
+	mi := &file_photon_v1_photon_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1864,7 +1944,7 @@ func (x *GenerateMnemonicResponse) String() string {
 func (*GenerateMnemonicResponse) ProtoMessage() {}
 
 func (x *GenerateMnemonicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[43]
+	mi := &file_photon_v1_photon_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1877,7 +1957,7 @@ func (x *GenerateMnemonicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateMnemonicResponse.ProtoReflect.Descriptor instead.
 func (*GenerateMnemonicResponse) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{43}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GenerateMnemonicResponse) GetMnemonic() string {
@@ -1896,7 +1976,7 @@ type SetSeedFromMnemonicRequest struct {
 
 func (x *SetSeedFromMnemonicRequest) Reset() {
 	*x = SetSeedFromMnemonicRequest{}
-	mi := &file_photon_v1_photon_proto_msgTypes[44]
+	mi := &file_photon_v1_photon_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1908,7 +1988,7 @@ func (x *SetSeedFromMnemonicRequest) String() string {
 func (*SetSeedFromMnemonicRequest) ProtoMessage() {}
 
 func (x *SetSeedFromMnemonicRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[44]
+	mi := &file_photon_v1_photon_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1921,7 +2001,7 @@ func (x *SetSeedFromMnemonicRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSeedFromMnemonicRequest.ProtoReflect.Descriptor instead.
 func (*SetSeedFromMnemonicRequest) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{44}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SetSeedFromMnemonicRequest) GetMnemonic() string {
@@ -1939,7 +2019,7 @@ type SetSeedFromMnemonicResponse struct {
 
 func (x *SetSeedFromMnemonicResponse) Reset() {
 	*x = SetSeedFromMnemonicResponse{}
-	mi := &file_photon_v1_photon_proto_msgTypes[45]
+	mi := &file_photon_v1_photon_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1951,7 +2031,7 @@ func (x *SetSeedFromMnemonicResponse) String() string {
 func (*SetSeedFromMnemonicResponse) ProtoMessage() {}
 
 func (x *SetSeedFromMnemonicResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[45]
+	mi := &file_photon_v1_photon_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1964,7 +2044,7 @@ func (x *SetSeedFromMnemonicResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSeedFromMnemonicResponse.ProtoReflect.Descriptor instead.
 func (*SetSeedFromMnemonicResponse) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{45}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{47}
 }
 
 type CallRawRequest struct {
@@ -1977,7 +2057,7 @@ type CallRawRequest struct {
 
 func (x *CallRawRequest) Reset() {
 	*x = CallRawRequest{}
-	mi := &file_photon_v1_photon_proto_msgTypes[46]
+	mi := &file_photon_v1_photon_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1989,7 +2069,7 @@ func (x *CallRawRequest) String() string {
 func (*CallRawRequest) ProtoMessage() {}
 
 func (x *CallRawRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[46]
+	mi := &file_photon_v1_photon_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2002,7 +2082,7 @@ func (x *CallRawRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRawRequest.ProtoReflect.Descriptor instead.
 func (*CallRawRequest) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{46}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CallRawRequest) GetMethod() string {
@@ -2028,7 +2108,7 @@ type CallRawResponse struct {
 
 func (x *CallRawResponse) Reset() {
 	*x = CallRawResponse{}
-	mi := &file_photon_v1_photon_proto_msgTypes[47]
+	mi := &file_photon_v1_photon_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2040,7 +2120,7 @@ func (x *CallRawResponse) String() string {
 func (*CallRawResponse) ProtoMessage() {}
 
 func (x *CallRawResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[47]
+	mi := &file_photon_v1_photon_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2053,7 +2133,7 @@ func (x *CallRawResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRawResponse.ProtoReflect.Descriptor instead.
 func (*CallRawResponse) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{47}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *CallRawResponse) GetResultJson() string {
@@ -2071,7 +2151,7 @@ type GetWalletAddressesRequest struct {
 
 func (x *GetWalletAddressesRequest) Reset() {
 	*x = GetWalletAddressesRequest{}
-	mi := &file_photon_v1_photon_proto_msgTypes[48]
+	mi := &file_photon_v1_photon_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2083,7 +2163,7 @@ func (x *GetWalletAddressesRequest) String() string {
 func (*GetWalletAddressesRequest) ProtoMessage() {}
 
 func (x *GetWalletAddressesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[48]
+	mi := &file_photon_v1_photon_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2096,7 +2176,7 @@ func (x *GetWalletAddressesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWalletAddressesRequest.ProtoReflect.Descriptor instead.
 func (*GetWalletAddressesRequest) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{48}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{50}
 }
 
 type GetWalletAddressesResponse struct {
@@ -2108,7 +2188,7 @@ type GetWalletAddressesResponse struct {
 
 func (x *GetWalletAddressesResponse) Reset() {
 	*x = GetWalletAddressesResponse{}
-	mi := &file_photon_v1_photon_proto_msgTypes[49]
+	mi := &file_photon_v1_photon_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2120,7 +2200,7 @@ func (x *GetWalletAddressesResponse) String() string {
 func (*GetWalletAddressesResponse) ProtoMessage() {}
 
 func (x *GetWalletAddressesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_photon_v1_photon_proto_msgTypes[49]
+	mi := &file_photon_v1_photon_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2133,7 +2213,7 @@ func (x *GetWalletAddressesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWalletAddressesResponse.ProtoReflect.Descriptor instead.
 func (*GetWalletAddressesResponse) Descriptor() ([]byte, []int) {
-	return file_photon_v1_photon_proto_rawDescGZIP(), []int{49}
+	return file_photon_v1_photon_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *GetWalletAddressesResponse) GetAddresses() []string {
@@ -2225,7 +2305,11 @@ const file_photon_v1_photon_proto_rawDesc = "" +
 	"\x15GetWalletUtxosRequest\"7\n" +
 	"\x16GetWalletUtxosResponse\x12\x1d\n" +
 	"\n" +
-	"utxos_json\x18\x01 \x01(\tR\tutxosJson\"\x12\n" +
+	"utxos_json\x18\x01 \x01(\tR\tutxosJson\"\x17\n" +
+	"\x15GetWalletStxosRequest\"7\n" +
+	"\x16GetWalletStxosResponse\x12\x1d\n" +
+	"\n" +
+	"stxos_json\x18\x01 \x01(\tR\tstxosJson\"\x12\n" +
 	"\x10ListUtxosRequest\"2\n" +
 	"\x11ListUtxosResponse\x12\x1d\n" +
 	"\n" +
@@ -2251,7 +2335,7 @@ const file_photon_v1_photon_proto_rawDesc = "" +
 	"resultJson\"\x1b\n" +
 	"\x19GetWalletAddressesRequest\":\n" +
 	"\x1aGetWalletAddressesResponse\x12\x1c\n" +
-	"\taddresses\x18\x01 \x03(\tR\taddresses2\xa7\x11\n" +
+	"\taddresses\x18\x01 \x03(\tR\taddresses2\xfe\x11\n" +
 	"\rPhotonService\x12I\n" +
 	"\n" +
 	"GetBalance\x12\x1c.photon.v1.GetBalanceRequest\x1a\x1d.photon.v1.GetBalanceResponse\x12R\n" +
@@ -2272,7 +2356,8 @@ const file_photon_v1_photon_proto_rawDesc = "" +
 	"\x19GetBestMainchainBlockHash\x12+.photon.v1.GetBestMainchainBlockHashRequest\x1a,.photon.v1.GetBestMainchainBlockHashResponse\x12v\n" +
 	"\x19GetBestSidechainBlockHash\x12+.photon.v1.GetBestSidechainBlockHashRequest\x1a,.photon.v1.GetBestSidechainBlockHashResponse\x12[\n" +
 	"\x10GetBmmInclusions\x12\".photon.v1.GetBmmInclusionsRequest\x1a#.photon.v1.GetBmmInclusionsResponse\x12U\n" +
-	"\x0eGetWalletUtxos\x12 .photon.v1.GetWalletUtxosRequest\x1a!.photon.v1.GetWalletUtxosResponse\x12F\n" +
+	"\x0eGetWalletUtxos\x12 .photon.v1.GetWalletUtxosRequest\x1a!.photon.v1.GetWalletUtxosResponse\x12U\n" +
+	"\x0eGetWalletStxos\x12 .photon.v1.GetWalletStxosRequest\x1a!.photon.v1.GetWalletStxosResponse\x12F\n" +
 	"\tListUtxos\x12\x1b.photon.v1.ListUtxosRequest\x1a\x1c.photon.v1.ListUtxosResponse\x12^\n" +
 	"\x11RemoveFromMempool\x12#.photon.v1.RemoveFromMempoolRequest\x1a$.photon.v1.RemoveFromMempoolResponse\x12\x9a\x01\n" +
 	"%GetLatestFailedWithdrawalBundleHeight\x127.photon.v1.GetLatestFailedWithdrawalBundleHeightRequest\x1a8.photon.v1.GetLatestFailedWithdrawalBundleHeightResponse\x12[\n" +
@@ -2295,7 +2380,7 @@ func file_photon_v1_photon_proto_rawDescGZIP() []byte {
 	return file_photon_v1_photon_proto_rawDescData
 }
 
-var file_photon_v1_photon_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_photon_v1_photon_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
 var file_photon_v1_photon_proto_goTypes = []any{
 	(*GetBalanceRequest)(nil),                             // 0: photon.v1.GetBalanceRequest
 	(*GetBalanceResponse)(nil),                            // 1: photon.v1.GetBalanceResponse
@@ -2333,20 +2418,22 @@ var file_photon_v1_photon_proto_goTypes = []any{
 	(*GetBmmInclusionsResponse)(nil),                      // 33: photon.v1.GetBmmInclusionsResponse
 	(*GetWalletUtxosRequest)(nil),                         // 34: photon.v1.GetWalletUtxosRequest
 	(*GetWalletUtxosResponse)(nil),                        // 35: photon.v1.GetWalletUtxosResponse
-	(*ListUtxosRequest)(nil),                              // 36: photon.v1.ListUtxosRequest
-	(*ListUtxosResponse)(nil),                             // 37: photon.v1.ListUtxosResponse
-	(*RemoveFromMempoolRequest)(nil),                      // 38: photon.v1.RemoveFromMempoolRequest
-	(*RemoveFromMempoolResponse)(nil),                     // 39: photon.v1.RemoveFromMempoolResponse
-	(*GetLatestFailedWithdrawalBundleHeightRequest)(nil),  // 40: photon.v1.GetLatestFailedWithdrawalBundleHeightRequest
-	(*GetLatestFailedWithdrawalBundleHeightResponse)(nil), // 41: photon.v1.GetLatestFailedWithdrawalBundleHeightResponse
-	(*GenerateMnemonicRequest)(nil),                       // 42: photon.v1.GenerateMnemonicRequest
-	(*GenerateMnemonicResponse)(nil),                      // 43: photon.v1.GenerateMnemonicResponse
-	(*SetSeedFromMnemonicRequest)(nil),                    // 44: photon.v1.SetSeedFromMnemonicRequest
-	(*SetSeedFromMnemonicResponse)(nil),                   // 45: photon.v1.SetSeedFromMnemonicResponse
-	(*CallRawRequest)(nil),                                // 46: photon.v1.CallRawRequest
-	(*CallRawResponse)(nil),                               // 47: photon.v1.CallRawResponse
-	(*GetWalletAddressesRequest)(nil),                     // 48: photon.v1.GetWalletAddressesRequest
-	(*GetWalletAddressesResponse)(nil),                    // 49: photon.v1.GetWalletAddressesResponse
+	(*GetWalletStxosRequest)(nil),                         // 36: photon.v1.GetWalletStxosRequest
+	(*GetWalletStxosResponse)(nil),                        // 37: photon.v1.GetWalletStxosResponse
+	(*ListUtxosRequest)(nil),                              // 38: photon.v1.ListUtxosRequest
+	(*ListUtxosResponse)(nil),                             // 39: photon.v1.ListUtxosResponse
+	(*RemoveFromMempoolRequest)(nil),                      // 40: photon.v1.RemoveFromMempoolRequest
+	(*RemoveFromMempoolResponse)(nil),                     // 41: photon.v1.RemoveFromMempoolResponse
+	(*GetLatestFailedWithdrawalBundleHeightRequest)(nil),  // 42: photon.v1.GetLatestFailedWithdrawalBundleHeightRequest
+	(*GetLatestFailedWithdrawalBundleHeightResponse)(nil), // 43: photon.v1.GetLatestFailedWithdrawalBundleHeightResponse
+	(*GenerateMnemonicRequest)(nil),                       // 44: photon.v1.GenerateMnemonicRequest
+	(*GenerateMnemonicResponse)(nil),                      // 45: photon.v1.GenerateMnemonicResponse
+	(*SetSeedFromMnemonicRequest)(nil),                    // 46: photon.v1.SetSeedFromMnemonicRequest
+	(*SetSeedFromMnemonicResponse)(nil),                   // 47: photon.v1.SetSeedFromMnemonicResponse
+	(*CallRawRequest)(nil),                                // 48: photon.v1.CallRawRequest
+	(*CallRawResponse)(nil),                               // 49: photon.v1.CallRawResponse
+	(*GetWalletAddressesRequest)(nil),                     // 50: photon.v1.GetWalletAddressesRequest
+	(*GetWalletAddressesResponse)(nil),                    // 51: photon.v1.GetWalletAddressesResponse
 }
 var file_photon_v1_photon_proto_depIdxs = []int32{
 	0,  // 0: photon.v1.PhotonService.GetBalance:input_type -> photon.v1.GetBalanceRequest
@@ -2367,40 +2454,42 @@ var file_photon_v1_photon_proto_depIdxs = []int32{
 	30, // 15: photon.v1.PhotonService.GetBestSidechainBlockHash:input_type -> photon.v1.GetBestSidechainBlockHashRequest
 	32, // 16: photon.v1.PhotonService.GetBmmInclusions:input_type -> photon.v1.GetBmmInclusionsRequest
 	34, // 17: photon.v1.PhotonService.GetWalletUtxos:input_type -> photon.v1.GetWalletUtxosRequest
-	36, // 18: photon.v1.PhotonService.ListUtxos:input_type -> photon.v1.ListUtxosRequest
-	38, // 19: photon.v1.PhotonService.RemoveFromMempool:input_type -> photon.v1.RemoveFromMempoolRequest
-	40, // 20: photon.v1.PhotonService.GetLatestFailedWithdrawalBundleHeight:input_type -> photon.v1.GetLatestFailedWithdrawalBundleHeightRequest
-	42, // 21: photon.v1.PhotonService.GenerateMnemonic:input_type -> photon.v1.GenerateMnemonicRequest
-	44, // 22: photon.v1.PhotonService.SetSeedFromMnemonic:input_type -> photon.v1.SetSeedFromMnemonicRequest
-	46, // 23: photon.v1.PhotonService.CallRaw:input_type -> photon.v1.CallRawRequest
-	48, // 24: photon.v1.PhotonService.GetWalletAddresses:input_type -> photon.v1.GetWalletAddressesRequest
-	1,  // 25: photon.v1.PhotonService.GetBalance:output_type -> photon.v1.GetBalanceResponse
-	3,  // 26: photon.v1.PhotonService.GetBlockCount:output_type -> photon.v1.GetBlockCountResponse
-	5,  // 27: photon.v1.PhotonService.Stop:output_type -> photon.v1.StopResponse
-	7,  // 28: photon.v1.PhotonService.GetNewAddress:output_type -> photon.v1.GetNewAddressResponse
-	9,  // 29: photon.v1.PhotonService.Withdraw:output_type -> photon.v1.WithdrawResponse
-	11, // 30: photon.v1.PhotonService.Transfer:output_type -> photon.v1.TransferResponse
-	13, // 31: photon.v1.PhotonService.GetSidechainWealth:output_type -> photon.v1.GetSidechainWealthResponse
-	15, // 32: photon.v1.PhotonService.CreateDeposit:output_type -> photon.v1.CreateDepositResponse
-	17, // 33: photon.v1.PhotonService.GetPendingWithdrawalBundle:output_type -> photon.v1.GetPendingWithdrawalBundleResponse
-	19, // 34: photon.v1.PhotonService.ConnectPeer:output_type -> photon.v1.ConnectPeerResponse
-	21, // 35: photon.v1.PhotonService.ForgetPeer:output_type -> photon.v1.ForgetPeerResponse
-	23, // 36: photon.v1.PhotonService.ListPeers:output_type -> photon.v1.ListPeersResponse
-	25, // 37: photon.v1.PhotonService.Mine:output_type -> photon.v1.MineResponse
-	27, // 38: photon.v1.PhotonService.GetBlock:output_type -> photon.v1.GetBlockResponse
-	29, // 39: photon.v1.PhotonService.GetBestMainchainBlockHash:output_type -> photon.v1.GetBestMainchainBlockHashResponse
-	31, // 40: photon.v1.PhotonService.GetBestSidechainBlockHash:output_type -> photon.v1.GetBestSidechainBlockHashResponse
-	33, // 41: photon.v1.PhotonService.GetBmmInclusions:output_type -> photon.v1.GetBmmInclusionsResponse
-	35, // 42: photon.v1.PhotonService.GetWalletUtxos:output_type -> photon.v1.GetWalletUtxosResponse
-	37, // 43: photon.v1.PhotonService.ListUtxos:output_type -> photon.v1.ListUtxosResponse
-	39, // 44: photon.v1.PhotonService.RemoveFromMempool:output_type -> photon.v1.RemoveFromMempoolResponse
-	41, // 45: photon.v1.PhotonService.GetLatestFailedWithdrawalBundleHeight:output_type -> photon.v1.GetLatestFailedWithdrawalBundleHeightResponse
-	43, // 46: photon.v1.PhotonService.GenerateMnemonic:output_type -> photon.v1.GenerateMnemonicResponse
-	45, // 47: photon.v1.PhotonService.SetSeedFromMnemonic:output_type -> photon.v1.SetSeedFromMnemonicResponse
-	47, // 48: photon.v1.PhotonService.CallRaw:output_type -> photon.v1.CallRawResponse
-	49, // 49: photon.v1.PhotonService.GetWalletAddresses:output_type -> photon.v1.GetWalletAddressesResponse
-	25, // [25:50] is the sub-list for method output_type
-	0,  // [0:25] is the sub-list for method input_type
+	36, // 18: photon.v1.PhotonService.GetWalletStxos:input_type -> photon.v1.GetWalletStxosRequest
+	38, // 19: photon.v1.PhotonService.ListUtxos:input_type -> photon.v1.ListUtxosRequest
+	40, // 20: photon.v1.PhotonService.RemoveFromMempool:input_type -> photon.v1.RemoveFromMempoolRequest
+	42, // 21: photon.v1.PhotonService.GetLatestFailedWithdrawalBundleHeight:input_type -> photon.v1.GetLatestFailedWithdrawalBundleHeightRequest
+	44, // 22: photon.v1.PhotonService.GenerateMnemonic:input_type -> photon.v1.GenerateMnemonicRequest
+	46, // 23: photon.v1.PhotonService.SetSeedFromMnemonic:input_type -> photon.v1.SetSeedFromMnemonicRequest
+	48, // 24: photon.v1.PhotonService.CallRaw:input_type -> photon.v1.CallRawRequest
+	50, // 25: photon.v1.PhotonService.GetWalletAddresses:input_type -> photon.v1.GetWalletAddressesRequest
+	1,  // 26: photon.v1.PhotonService.GetBalance:output_type -> photon.v1.GetBalanceResponse
+	3,  // 27: photon.v1.PhotonService.GetBlockCount:output_type -> photon.v1.GetBlockCountResponse
+	5,  // 28: photon.v1.PhotonService.Stop:output_type -> photon.v1.StopResponse
+	7,  // 29: photon.v1.PhotonService.GetNewAddress:output_type -> photon.v1.GetNewAddressResponse
+	9,  // 30: photon.v1.PhotonService.Withdraw:output_type -> photon.v1.WithdrawResponse
+	11, // 31: photon.v1.PhotonService.Transfer:output_type -> photon.v1.TransferResponse
+	13, // 32: photon.v1.PhotonService.GetSidechainWealth:output_type -> photon.v1.GetSidechainWealthResponse
+	15, // 33: photon.v1.PhotonService.CreateDeposit:output_type -> photon.v1.CreateDepositResponse
+	17, // 34: photon.v1.PhotonService.GetPendingWithdrawalBundle:output_type -> photon.v1.GetPendingWithdrawalBundleResponse
+	19, // 35: photon.v1.PhotonService.ConnectPeer:output_type -> photon.v1.ConnectPeerResponse
+	21, // 36: photon.v1.PhotonService.ForgetPeer:output_type -> photon.v1.ForgetPeerResponse
+	23, // 37: photon.v1.PhotonService.ListPeers:output_type -> photon.v1.ListPeersResponse
+	25, // 38: photon.v1.PhotonService.Mine:output_type -> photon.v1.MineResponse
+	27, // 39: photon.v1.PhotonService.GetBlock:output_type -> photon.v1.GetBlockResponse
+	29, // 40: photon.v1.PhotonService.GetBestMainchainBlockHash:output_type -> photon.v1.GetBestMainchainBlockHashResponse
+	31, // 41: photon.v1.PhotonService.GetBestSidechainBlockHash:output_type -> photon.v1.GetBestSidechainBlockHashResponse
+	33, // 42: photon.v1.PhotonService.GetBmmInclusions:output_type -> photon.v1.GetBmmInclusionsResponse
+	35, // 43: photon.v1.PhotonService.GetWalletUtxos:output_type -> photon.v1.GetWalletUtxosResponse
+	37, // 44: photon.v1.PhotonService.GetWalletStxos:output_type -> photon.v1.GetWalletStxosResponse
+	39, // 45: photon.v1.PhotonService.ListUtxos:output_type -> photon.v1.ListUtxosResponse
+	41, // 46: photon.v1.PhotonService.RemoveFromMempool:output_type -> photon.v1.RemoveFromMempoolResponse
+	43, // 47: photon.v1.PhotonService.GetLatestFailedWithdrawalBundleHeight:output_type -> photon.v1.GetLatestFailedWithdrawalBundleHeightResponse
+	45, // 48: photon.v1.PhotonService.GenerateMnemonic:output_type -> photon.v1.GenerateMnemonicResponse
+	47, // 49: photon.v1.PhotonService.SetSeedFromMnemonic:output_type -> photon.v1.SetSeedFromMnemonicResponse
+	49, // 50: photon.v1.PhotonService.CallRaw:output_type -> photon.v1.CallRawResponse
+	51, // 51: photon.v1.PhotonService.GetWalletAddresses:output_type -> photon.v1.GetWalletAddressesResponse
+	26, // [26:52] is the sub-list for method output_type
+	0,  // [0:26] is the sub-list for method input_type
 	0,  // [0:0] is the sub-list for extension type_name
 	0,  // [0:0] is the sub-list for extension extendee
 	0,  // [0:0] is the sub-list for field type_name
@@ -2417,7 +2506,7 @@ func file_photon_v1_photon_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_photon_v1_photon_proto_rawDesc), len(file_photon_v1_photon_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   50,
+			NumMessages:   52,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -69,6 +69,9 @@ const (
 	// TruthcoinServiceGetWalletUtxosProcedure is the procedure name of the TruthcoinService's
 	// GetWalletUtxos RPC.
 	TruthcoinServiceGetWalletUtxosProcedure = "/truthcoin.v1.TruthcoinService/GetWalletUtxos"
+	// TruthcoinServiceGetWalletStxosProcedure is the procedure name of the TruthcoinService's
+	// GetWalletStxos RPC.
+	TruthcoinServiceGetWalletStxosProcedure = "/truthcoin.v1.TruthcoinService/GetWalletStxos"
 	// TruthcoinServiceListUtxosProcedure is the procedure name of the TruthcoinService's ListUtxos RPC.
 	TruthcoinServiceListUtxosProcedure = "/truthcoin.v1.TruthcoinService/ListUtxos"
 	// TruthcoinServiceRemoveFromMempoolProcedure is the procedure name of the TruthcoinService's
@@ -302,6 +305,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("GetWalletUtxos"),
 			Procedure:  TruthcoinServiceGetWalletUtxosProcedure,
+		}
+	})
+	truthcoinServiceGetWalletStxosSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("GetWalletStxos"),
+			Procedure:  TruthcoinServiceGetWalletStxosProcedure,
 		}
 	})
 	truthcoinServiceListUtxosSpec = sync.OnceValue(func() connect.Spec {
@@ -629,6 +639,8 @@ type TruthcoinServiceClient interface {
 	GetBmmInclusions(context.Context, *v1.GetBmmInclusionsRequest) (*v1.GetBmmInclusionsResponse, error)
 	// Get wallet UTXOs.
 	GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error)
+	// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+	GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error)
 	// List all UTXOs.
 	ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error)
 	// Remove transaction from mempool.
@@ -755,6 +767,8 @@ type TruthcoinServiceHandler interface {
 	GetBmmInclusions(context.Context, *v1.GetBmmInclusionsRequest) (*v1.GetBmmInclusionsResponse, error)
 	// Get wallet UTXOs.
 	GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error)
+	// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+	GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error)
 	// List all UTXOs.
 	ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error)
 	// Remove transaction from mempool.
@@ -861,6 +875,7 @@ func RegisterTruthcoinServiceHandler(server *connect.Server, svc TruthcoinServic
 		connect.Method{Spec: truthcoinServiceGetBestSidechainBlockHashSpec(), Handler: adapter.getBestSidechainBlockHash},
 		connect.Method{Spec: truthcoinServiceGetBmmInclusionsSpec(), Handler: adapter.getBmmInclusions},
 		connect.Method{Spec: truthcoinServiceGetWalletUtxosSpec(), Handler: adapter.getWalletUtxos},
+		connect.Method{Spec: truthcoinServiceGetWalletStxosSpec(), Handler: adapter.getWalletStxos},
 		connect.Method{Spec: truthcoinServiceListUtxosSpec(), Handler: adapter.listUtxos},
 		connect.Method{Spec: truthcoinServiceRemoveFromMempoolSpec(), Handler: adapter.removeFromMempool},
 		connect.Method{Spec: truthcoinServiceGetLatestFailedWithdrawalBundleHeightSpec(), Handler: adapter.getLatestFailedWithdrawalBundleHeight},
@@ -974,6 +989,10 @@ func (UnimplementedTruthcoinServiceHandler) GetBmmInclusions(context.Context, *v
 
 func (UnimplementedTruthcoinServiceHandler) GetWalletUtxos(context.Context, *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.GetWalletUtxos is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) GetWalletStxos(context.Context, *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.GetWalletStxos is not implemented")
 }
 
 func (UnimplementedTruthcoinServiceHandler) ListUtxos(context.Context, *v1.ListUtxosRequest) (*v1.ListUtxosResponse, error) {
@@ -1275,6 +1294,14 @@ func (c *truthcoinServiceClient) GetBmmInclusions(ctx context.Context, req *v1.G
 func (c *truthcoinServiceClient) GetWalletUtxos(ctx context.Context, req *v1.GetWalletUtxosRequest) (*v1.GetWalletUtxosResponse, error) {
 	var res v1.GetWalletUtxosResponse
 	if err := c.client.CallUnary(ctx, truthcoinServiceGetWalletUtxosSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) GetWalletStxos(ctx context.Context, req *v1.GetWalletStxosRequest) (*v1.GetWalletStxosResponse, error) {
+	var res v1.GetWalletStxosResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceGetWalletStxosSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1808,6 +1835,18 @@ func (h truthcoinServiceHandler) getWalletUtxos(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.GetWalletUtxos(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) getWalletStxos(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetWalletStxosRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetWalletStxos(ctx, &req)
 	if err != nil {
 		return err
 	}
