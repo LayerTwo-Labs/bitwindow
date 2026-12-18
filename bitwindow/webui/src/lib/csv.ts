@@ -13,7 +13,7 @@ export function downloadCsv(name: string, text: string): void {
 }
 
 /** Saves text as a file through the browser download. */
-export function downloadFile(name: string, text: string, type: string): void {
+export function downloadFile(name: string, text: string | Uint8Array<ArrayBuffer>, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement('a');
   link.href = url;
