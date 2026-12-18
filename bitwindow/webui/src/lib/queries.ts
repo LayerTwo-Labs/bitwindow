@@ -3,13 +3,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
-import {
-  type BinaryStatusMsg, type GetSyncStatusResponse, 
-  OrchestratorService,
-  SidechainType} from '@/gen/orchestrator/v1/orchestrator_pb';
+import { type BinaryStatusMsg, type GetSyncStatusResponse, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { type GetBalanceResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { groupTransactions } from '@/lib/l1';
 import { useClient } from '@/lib/rpc';
+import { sidechainName } from '@/lib/sidechains';
 import { useStream } from '@/lib/stream';
 import { tickerForNetwork } from '@/lib/ticker';
 
@@ -28,7 +26,10 @@ export const keys = {
   sidechains: ['sidechains'],
   sync: ['sync'],
   binaries: ['binaries'],
-  thunder: ['thunder'],
+  chains: ['chain'],
+  chain: (name: string) => ['chain', name],
+  slots: ['l1', 'slots'],
+  slotDeposits: (walletId: string, slot: number) => ['l1', 'slotDeposits', walletId, slot],
 };
 
 export function useNetwork() {
@@ -78,7 +79,7 @@ export function useBalanceStream() {
       if (lastWallet.current !== null && lastWallet.current !== frame.walletId) {
         void queryClient.invalidateQueries({ queryKey: keys.wallets });
         void queryClient.invalidateQueries({ queryKey: keys.walletStatus });
-        void queryClient.invalidateQueries({ queryKey: keys.thunder });
+        void queryClient.invalidateQueries({ queryKey: keys.chains });
       }
       if (lastHolds.current !== null && lastHolds.current !== frame.holdWrites) {
         void queryClient.invalidateQueries({ queryKey: keys.frozen });
@@ -117,12 +118,12 @@ export function useBinaries() {
   return useQuery<BinaryStatusMsg[]>({ queryKey: keys.binaries, enabled: false });
 }
 
-/** Holds the sync status and refreshes the network, L1 and Thunder reads on a new block. */
+/** Holds the sync status and refreshes the network, L1 and sidechain reads on a new block. */
 export function useSyncStream() {
   const orchestrator = useClient(OrchestratorService);
   const queryClient = useQueryClient();
   const lastL1 = useRef<number | null>(null);
-  const lastThunder = useRef<number | null>(null);
+  const lastChains = useRef(new Map<string, number>());
   return useStream(
     (signal) => orchestrator.watchSyncStatus({}, { signal }),
     (frame) => {
@@ -136,11 +137,15 @@ export function useSyncStream() {
         void queryClient.invalidateQueries({ queryKey: keys.network });
       }
       lastL1.current = l1;
-      const thunder = frame.status.sidechains.find((s) => s.type === SidechainType.THUNDER)?.sync?.blocks ?? null;
-      if (lastThunder.current !== null && thunder !== lastThunder.current) {
-        void queryClient.invalidateQueries({ queryKey: keys.thunder });
+      for (const chain of frame.status.sidechains) {
+        const name = sidechainName(chain.type);
+        const blocks = chain.sync?.blocks ?? 0;
+        const last = lastChains.current.get(name);
+        if (last !== undefined && last !== blocks) {
+          void queryClient.invalidateQueries({ queryKey: keys.chain(name) });
+        }
+        lastChains.current.set(name, blocks);
       }
-      lastThunder.current = thunder;
     },
   );
 }

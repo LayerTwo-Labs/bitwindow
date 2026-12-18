@@ -89,6 +89,11 @@ function useTransports(): Transports {
   return transports;
 }
 
+/** The transport of the drivechaind listener. */
+export function useDrivechaindTransport(): Transport {
+  return useTransports().drivechaind;
+}
+
 /** A client for a drivechaind service. */
 export function useClient<T extends DescService>(service: T): Client<T> {
   const { drivechaind } = useTransports();

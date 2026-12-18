@@ -1,0 +1,215 @@
+import {
+  type BinaryStatusMsg,
+  BinaryType,
+  type ChainSync,
+  MainchainSyncPhase,
+  SidechainType,
+} from '@/gen/orchestrator/v1/orchestrator_pb';
+import { groupThousands } from '@/lib/format';
+import type { Tone } from '@/lib/l1';
+import { sha256Hex } from '@/lib/sha256';
+
+/** The fee a sidechain takes from a deposit, in sats. */
+export const sidechainDepositFeeSats = 1000n;
+
+const dustSats = 546n;
+
+/** The characters and length a deposit address can have. */
+export const depositAddressPattern = /^[A-Za-z0-9_]{1,80}$/;
+
+/** "s9_<address>_<checksum>": the slot, the address and the first 6 hex of the SHA-256 of the rest. */
+export function formatDepositAddress(address: string, slot: number): string {
+  const head = `s${slot}_${address}_`;
+  return head + sha256Hex(head).slice(0, 6);
+}
+
+/** Splits "s<slot>_<address>_<checksum>" or "s<slot>_<address>". A bare address has no slot. Null when malformed. */
+export function parseDepositAddress(text: string): { slot: number | null; address: string } | null {
+  const parts = text.split('_');
+  if (parts.length === 1) {
+    return text === '' ? null : { slot: null, address: text };
+  }
+  if (parts.length > 3 || !parts[0].startsWith('s')) {
+    return null;
+  }
+  const slotText = parts[0].slice(1);
+  const slot = /^\d+$/.test(slotText) ? Number(slotText) : Number.NaN;
+  const address = parts[1];
+  if (!Number.isInteger(slot) || slot > 255 || `${slot}` !== slotText || address === '') {
+    return null;
+  }
+  if (parts.length === 3 && formatDepositAddress(address, slot) !== text) {
+    return null;
+  }
+  return { slot, address };
+}
+
+/** The error of a deposit address for the slot of a chain, or null when it is fine. */
+export function depositAddressError({ address, slot, name }: { address: string; slot: number; name: string }): string | null {
+  if (address === '') {
+    return 'Enter a deposit address';
+  }
+  if (!depositAddressPattern.test(address)) {
+    return 'Invalid deposit address, use only letters, digits and _ (80 characters max)';
+  }
+  const parsed = parseDepositAddress(address);
+  if (!parsed) {
+    return 'Invalid sidechain deposit address';
+  }
+  if (parsed.slot !== null && parsed.slot !== slot) {
+    return `This address is for sidechain ${parsed.slot}, not ${name} (slot ${slot})`;
+  }
+  return null;
+}
+
+/** The error of a deposit amount and fee, or null when they are fine. */
+export function depositAmountError({
+  amountSats,
+  feeSats,
+  symbol,
+}: {
+  amountSats: bigint | null;
+  feeSats: bigint | null;
+  symbol: string;
+}): string | null {
+  if (amountSats === null || amountSats - sidechainDepositFeeSats < dustSats) {
+    return `Deposit must be more than 0.00001 ${symbol}, and not dust after that sidechain fee`;
+  }
+  if (feeSats === null || feeSats <= 0n) {
+    return 'Fee must be greater than 0';
+  }
+  return null;
+}
+
+/** The text of the "Visible on sidechain?" column of a deposit. */
+export function depositVisibleText(deposit: { dropped: boolean; confirmations: number }): string {
+  if (deposit.dropped) {
+    return 'Dropped — deposit again';
+  }
+  return deposit.confirmations < 2 ? 'Not yet. Waiting for confirmations.' : 'Ready for sidechain processing';
+}
+
+export type PendingBundle = { totalSats: bigint; count: number; txids: Set<string> };
+
+type Outpoint = { Regular?: { txid?: string } };
+type Payout = { value?: number; value_sats?: number };
+type Output = { content?: { Withdrawal?: Payout; BitcoinWithdrawal?: Payout } };
+
+/** Reads the withdrawals in the bundle JSON of GetPendingWithdrawalBundle. Empty JSON is no bundle. */
+export function parsePendingBundle(json: string): PendingBundle {
+  const out: PendingBundle = { totalSats: 0n, count: 0, txids: new Set() };
+  if (!json.trim()) {
+    return out;
+  }
+  const bundle = JSON.parse(json) as { spend_utxos?: [Outpoint, Output][] } | null;
+  for (const [outpoint, output] of bundle?.spend_utxos ?? []) {
+    const withdrawal = output?.content?.Withdrawal ?? output?.content?.BitcoinWithdrawal;
+    const value = withdrawal?.value_sats ?? withdrawal?.value;
+    if (value === undefined) {
+      continue;
+    }
+    out.totalSats += BigInt(value);
+    out.count += 1;
+    if (outpoint?.Regular?.txid) {
+      out.txids.add(outpoint.Regular.txid);
+    }
+  }
+  return out;
+}
+
+/** Default sidechain fee of a withdrawal, in sats. */
+export const sideFeeSats = 1000n;
+
+/** Default mainchain fee of a withdrawal, in sats. */
+export const withdrawMainFeeSats = 10_000n;
+
+/** The binary type of a binary name, such as THUNDER for "thunder". */
+export function binaryTypeOf(name: string): BinaryType | null {
+  const type = BinaryType[name.toUpperCase() as keyof typeof BinaryType];
+  return typeof type === 'number' && type !== BinaryType.UNSPECIFIED ? type : null;
+}
+
+/** The binary name of a sidechain type, such as "thunder" for THUNDER. */
+export function sidechainName(type: SidechainType): string {
+  return (SidechainType[type] ?? '').toLowerCase();
+}
+
+/** The sidechain binaries, by slot. */
+export function sidechainBinaries(binaries: BinaryStatusMsg[]): BinaryStatusMsg[] {
+  return binaries.filter((b) => b.chainLayer === 2 && b.slot > 0).sort((a, b) => a.slot - b.slot);
+}
+
+/** The path of the page of a sidechain binary. */
+export function chainPath(name: string): string {
+  return `/chain?name=${encodeURIComponent(name)}`;
+}
+
+/** The name a sidechain binary shows. */
+export function chainTitle(binary: BinaryStatusMsg): string {
+  return binary.displayName || binary.name;
+}
+
+/** True when the network runs BIP300 sidechains. */
+export function sidechainsOnNetwork(id: string): boolean {
+  return id !== '' && id !== 'mainnet' && id !== 'bitcoin' && id !== 'testnet';
+}
+
+export type NodeStatus = { label: string; detail?: string; tone: Tone };
+
+/** Whole percent done, never 100% before the goal; a dash when the goal is unknown. */
+export function progressPercent(current: number, goal: number): string {
+  if (goal <= 0) {
+    return '—';
+  }
+  const percent = Math.min(Math.floor((current * 100) / goal), 100);
+  return current < goal ? `${Math.min(percent, 99)}%` : `${percent}%`;
+}
+
+function mainchainSyncLabel(phase: MainchainSyncPhase): string {
+  switch (phase) {
+    case MainchainSyncPhase.HEADERS:
+      return 'Fetching mainchain headers';
+    case MainchainSyncPhase.WRITING:
+      return 'Writing mainchain headers';
+    case MainchainSyncPhase.STATE:
+      return 'Syncing mainchain state';
+    default:
+      return 'Syncing mainchain';
+  }
+}
+
+/** The state of a sidechain node: stop, start, sync or run. */
+export function nodeStatus(binary: BinaryStatusMsg, sync?: ChainSync): NodeStatus {
+  if (binary.stopping) {
+    return { label: 'Stopping', tone: 'warning' };
+  }
+  if (binary.connected) {
+    if (sync && sync.mainchainSyncPhase !== MainchainSyncPhase.UNSPECIFIED) {
+      const fraction = sync.headers > 0 ? Math.min(Math.max(sync.blocks / sync.headers, 0), 1) : 0;
+      const percent = sync.blocks < sync.headers ? Math.min(fraction * 100, 99.9) : fraction * 100;
+      return { label: mainchainSyncLabel(sync.mainchainSyncPhase), detail: `${percent.toFixed(1)}%`, tone: 'warning' };
+    }
+    if (sync && sync.headers > 0 && sync.blocks < sync.headers) {
+      return { label: 'Syncing', detail: progressPercent(sync.blocks, sync.headers), tone: 'warning' };
+    }
+    return {
+      label: 'Running',
+      detail: sync && sync.blocks > 0 ? `block ${groupThousands(sync.blocks)}` : undefined,
+      tone: 'success',
+    };
+  }
+  if (binary.initializing) {
+    return { label: 'Starting', tone: 'warning' };
+  }
+  if (binary.unavailable) {
+    return { label: 'Not available', detail: binary.unavailable, tone: 'neutral' };
+  }
+  const error = binary.connectionError || binary.startupError;
+  if (error) {
+    return { label: 'Not running', detail: error, tone: 'error' };
+  }
+  if (!binary.downloaded) {
+    return { label: 'Not downloaded', tone: 'neutral' };
+  }
+  return { label: 'Not running', detail: 'Downloaded', tone: 'neutral' };
+}
