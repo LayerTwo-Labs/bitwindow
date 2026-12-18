@@ -5,7 +5,7 @@ import { DataTable, type Column } from '@/components/data-table';
 import { CopyIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { Button, Card, DotsMenu, FieldLabel, IconButton, InlineError, TextInput, copyText, cx } from '@/components/ui';
-import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
+import { PasswordStep, withWalletPassword } from '@/components/wallet-password';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { formatCoin } from '@/lib/format';
 import {
@@ -46,6 +46,8 @@ export function HdWalletPage() {
   if (key === null) {
     return (
       <PasswordStep
+        title="HD Wallet Explorer"
+        id="hd-password"
         error={refused}
         onOpen={async (p) => {
           setRefused(null);
@@ -67,33 +69,6 @@ export function HdWalletPage() {
         setRefused(message);
       }}
     />
-  );
-}
-
-function PasswordStep({ error, onOpen }: { error: string | null; onOpen: (password: string) => Promise<void> }) {
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  return (
-    <Card className="flex flex-col gap-3 p-4 sm:w-[340px]">
-      <h2 className="text-[16px] font-semibold">HD Wallet Explorer</h2>
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setBusy(true);
-          void onOpen(password).finally(() => {
-            setPassword('');
-            setBusy(false);
-          });
-        }}
-      >
-        <WalletPasswordField id="hd-password" value={password} onChange={setPassword} autoFocus readOnly={busy} />
-        <InlineError>{error}</InlineError>
-        <Button type="submit" busy={busy} disabled={password === ''}>
-          Continue
-        </Button>
-      </form>
-    </Card>
   );
 }
 
