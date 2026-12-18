@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
-import { Button, FieldLabel, InlineError, TextInput } from '@/components/ui';
+import { Button, FieldLabel, InlineError, SecretInput, TextInput } from '@/components/ui';
 import { useWalletPassword, withWalletPassword } from '@/components/wallet-password';
 import { keys } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -18,6 +18,7 @@ function PasswordField({
   label,
   value,
   onChange,
+  autoComplete,
   autoFocus,
   readOnly,
 }: {
@@ -25,15 +26,16 @@ function PasswordField({
   label: string;
   value: string;
   onChange: (value: string) => void;
+  autoComplete: 'current-password' | 'new-password';
   autoFocus?: boolean;
   readOnly?: boolean;
 }) {
   return (
     <div>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <TextInput
+      <SecretInput
         id={id}
-        type="password"
+        autoComplete={autoComplete}
         autoFocus={autoFocus}
         readOnly={readOnly}
         value={value}
@@ -100,6 +102,7 @@ export function EncryptWalletDialog({ onClose }: { onClose: () => void }) {
       </div>
       <PasswordField
         id="encrypt-password"
+        autoComplete="new-password"
         label="Password"
         value={password}
         onChange={setPassword}
@@ -108,6 +111,7 @@ export function EncryptWalletDialog({ onClose }: { onClose: () => void }) {
       />
       <PasswordField
         id="encrypt-confirm"
+        autoComplete="new-password"
         label="Confirm Password"
         value={confirm}
         onChange={setConfirm}
@@ -158,6 +162,7 @@ export function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
       </p>
       <PasswordField
         id="change-old"
+        autoComplete="current-password"
         label="Current Encryption Password"
         value={oldPassword}
         onChange={setOldPassword}
@@ -166,6 +171,7 @@ export function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
       />
       <PasswordField
         id="change-new"
+        autoComplete="new-password"
         label="New Encryption Password"
         value={newPassword}
         onChange={setNewPassword}
@@ -173,6 +179,7 @@ export function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
       />
       <PasswordField
         id="change-confirm"
+        autoComplete="new-password"
         label="Confirm New Encryption Password"
         value={confirm}
         onChange={setConfirm}
@@ -206,6 +213,7 @@ export function RemoveEncryptionDialog({ onClose }: { onClose: () => void }) {
     <Dialog title="Remove Encryption" onClose={onClose} onSubmit={submit} closable={!action.busy}>
       <PasswordField
         id="remove-password"
+        autoComplete="current-password"
         label="Current Password"
         value={password}
         onChange={setPassword}
@@ -285,7 +293,17 @@ export function UnlockWallet() {
         Your wallet is encrypted. Please enter your password to unlock it.
       </p>
       <div className="mt-10 flex w-[400px] max-w-full flex-col gap-2">
-        <PasswordField id="unlock-password" label="Password" value={password} onChange={setPassword} autoFocus readOnly={busy} />
+        <div>
+          <FieldLabel htmlFor="unlock-password">Password</FieldLabel>
+          <TextInput
+            id="unlock-password"
+            type="password"
+            autoFocus
+            readOnly={busy}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
         <InlineError>{error}</InlineError>
       </div>
       <Button type="submit" busy={busy} className="mt-8 h-[52px] w-[400px] max-w-full rounded-full text-[16px]">

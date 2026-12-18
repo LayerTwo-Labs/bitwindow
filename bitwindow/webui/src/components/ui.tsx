@@ -1,7 +1,7 @@
 'use client';
 
-import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
-import { CheckIcon, CloseIcon, DotsIcon, SwapIcon } from '@/components/icons';
+import { type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CheckIcon, CloseIcon, DotsIcon, EyeIcon, EyeSlashIcon, SwapIcon } from '@/components/icons';
 import type { Tone } from '@/lib/l1';
 
 export function cx(...names: (string | false | null | undefined)[]): string {
@@ -231,6 +231,49 @@ export function TextInput({
       />
       {trailing}
     </div>
+  );
+}
+
+/**
+ * A password field with a button that shows or hides the text. It starts hidden.
+ * The value goes only to the DOM property, so the secret never shows in an attribute.
+ */
+export function SecretInput({
+  value,
+  autoComplete,
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'autoComplete' | 'value' | 'defaultValue'> & {
+  value: string;
+  autoComplete: 'current-password' | 'new-password' | 'off';
+}) {
+  const [shown, setShown] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    if (input.current && input.current.value !== value) {
+      input.current.value = value;
+    }
+  }, [value]);
+  const Icon = shown ? EyeSlashIcon : EyeIcon;
+  return (
+    <TextInput
+      {...rest}
+      ref={input}
+      type={shown ? 'text' : 'password'}
+      autoComplete={autoComplete}
+      autoCapitalize="none"
+      autoCorrect="off"
+      trailing={
+        <button
+          type="button"
+          aria-label={shown ? 'Hide password' : 'Show password'}
+          aria-pressed={shown}
+          className="-mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-control text-ink hover:bg-canvas"
+          onClick={() => setShown(!shown)}
+        >
+          <Icon size={20} />
+        </button>
+      }
+    />
   );
 }
 

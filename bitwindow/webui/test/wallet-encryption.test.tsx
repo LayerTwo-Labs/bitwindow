@@ -179,3 +179,24 @@ describe('useBalanceStream', () => {
     await waitFor(() => expect(screen.getByText('Decrypt Your Wallet')).toBeTruthy());
   });
 });
+
+describe('password toggles', () => {
+  it.each([
+    ['Encrypt Wallet', <EncryptWalletDialog key="e" onClose={vi.fn()} />, 2],
+    ['Change Encryption Password', <ChangePasswordDialog key="c" onClose={vi.fn()} />, 3],
+    ['Remove Encryption', <RemoveEncryptionDialog key="r" onClose={vi.fn()} />, 1],
+  ])('%s has a hidden field with a toggle for each password', (_, ui, count) => {
+    setup(ui);
+    expect(screen.getAllByRole('button', { name: 'Show password' })).toHaveLength(count);
+  });
+
+  it('the unlock page and the lock dialog have no toggle, as in BitWindow', () => {
+    setup(
+      <>
+        <UnlockWallet />
+        <LockWalletDialog onClose={vi.fn()} />
+      </>,
+    );
+    expect(screen.queryByRole('button', { name: 'Show password' })).toBeNull();
+  });
+});
