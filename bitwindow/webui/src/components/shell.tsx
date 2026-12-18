@@ -47,6 +47,7 @@ import {
   useWalletStatus,
   useWallets,
 } from '@/lib/queries';
+import { bitdrivePath } from '@/lib/bitdrive';
 import { usePhone } from '@/lib/phone';
 import { useSignOut } from '@/lib/rpc';
 import { chainPath, chainTitle, sidechainBinaries, sidechainName, sidechainsOnNetwork } from '@/lib/sidechains';
@@ -388,6 +389,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           { label: 'Multisig Lounge', onSelect: () => router.push('/multisig') },
           { label: 'HD Wallet Explorer', onSelect: () => router.push('/hd-wallet') },
           { label: 'Transaction Censorship', onSelect: () => router.push('/censorship') },
+          { label: 'BitDrive', onSelect: () => router.push(bitdrivePath) },
           {
             label: 'Sign out',
             onSelect: () => {
