@@ -123,8 +123,8 @@ describe('utxo logic', () => {
       { txid: txA, vout: 0 },
       { txid: txB, vout: 1 },
     ]);
-    expect(payFromLabel([], 'ECX')).toBe('Any UTXO');
-    expect(payFromLabel([coins[0], coins[2]], 'ECX')).toBe('2 UTXOs · 0.0005,2000 ECX');
+    expect(payFromLabel([], 'ECX', 'Largest First')).toBe('Largest First');
+    expect(payFromLabel([coins[0], coins[2]], 'ECX', 'Largest First')).toBe('2 UTXOs · 0.0005,2000 ECX');
   });
 });
 

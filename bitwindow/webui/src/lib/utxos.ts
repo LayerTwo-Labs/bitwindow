@@ -179,10 +179,10 @@ export function hasSmallUtxos(buckets: UtxoBucket[]): boolean {
   return small.reduce((sum, b) => sum + b.count, 0) > 1;
 }
 
-/** What "Pay from" shows: any coin, or the coins the user picked by hand. */
-export function payFromLabel(selected: UnspentOutput[], unit: string): string {
+/** What "Pay from" shows: the coin selection strategy, or the coins the user picked by hand. */
+export function payFromLabel(selected: UnspentOutput[], unit: string, strategy: string): string {
   if (selected.length === 0) {
-    return 'Any UTXO';
+    return strategy;
   }
   const total = selected.reduce((sum, u) => sum + u.amountSats, 0n);
   return `${selected.length} ${selected.length === 1 ? 'UTXO' : 'UTXOs'} · ${formatCoin(total, unit)}`;
