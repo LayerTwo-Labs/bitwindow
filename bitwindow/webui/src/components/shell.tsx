@@ -21,7 +21,9 @@ import {
   TelegramIcon,
   WalletIcon,
 } from '@/components/icons';
+import { debugPath } from '@/components/debug-window';
 import { errorText } from '@/components/l1-overview';
+import { networkPath, PeerCount } from '@/components/network';
 import { generateWalletPath, NoWalletCard, pasteSeedPath } from '@/components/no-wallet';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
 import { cx, InlineError, Menu, StatusDot } from '@/components/ui';
@@ -355,6 +357,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           ...(sidechainsOnNetwork(network.id)
             ? [{ label: 'Sidechains', href: '/sidechains', active: path.startsWith('/sidechains') }]
             : []),
+          { label: 'Network', href: networkPath, active: path === networkPath },
           { label: 'Block Explorer', href: explorerPath, active: path === explorerPath },
           { label: 'Console', href: '/console', active: path === '/console' },
           { label: 'Logs', href: '/logs', active: path === '/logs' },
@@ -388,6 +391,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           { label: 'Multisig Lounge', onSelect: () => router.push('/multisig') },
           { label: 'HD Wallet Explorer', onSelect: () => router.push('/hd-wallet') },
           { label: 'Transaction Censorship', onSelect: () => router.push('/censorship') },
+          { label: 'Debug Window', onSelect: () => router.push(debugPath) },
           {
             label: 'Sign out',
             onSelect: () => {
@@ -440,6 +444,7 @@ function StatusBar({ binaries, binariesError }: { binaries: BinaryStatusMsg[] | 
         {balance.data?.error ? 'Balance unavailable' : sats === undefined ? '…' : formatCoin(sats, network.ticker.symbol)}
       </span>
       <div className="flex-1" />
+      <PeerCount />
       <StatusDot tone={status.tone} />
       <span className="truncate">{status.text}</span>
     </footer>

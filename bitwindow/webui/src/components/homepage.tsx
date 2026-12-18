@@ -7,6 +7,7 @@ import { Dialog } from '@/components/dialog';
 import { CheckIcon, MinusIcon, PlusIcon } from '@/components/icons';
 import { LatestBlocksCard, LatestTransactionsCard } from '@/components/latest-chain';
 import { MempoolCard } from '@/components/mempool-card';
+import { NetworkStatsCard, NetworkTrafficCard, PeersCard } from '@/components/network';
 import {
   ChainActivityCard,
   DrivechainActivityCard,
@@ -65,6 +66,12 @@ function HomepageWidget({ id, drivechain }: { id: string; drivechain: Drivechain
       return <LatestBlocksCard />;
     case 'mempool':
       return <MempoolCard />;
+    case 'network_traffic':
+      return <NetworkTrafficCard />;
+    case 'network_stats':
+      return <NetworkStatsCard />;
+    case 'peers_table':
+      return <PeersCard />;
     case 'block_explorer':
       return <BlockExplorer embedded className="h-[500px] shrink-0" />;
     default:
