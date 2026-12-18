@@ -1,7 +1,7 @@
 import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect';
 import { describe, expect, it, vi } from 'vitest';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { authInterceptor, keepAlive } from '@/lib/transport';
+import { authInterceptor, keepAlive, wrongPasswordMessage } from '@/lib/transport';
 
 function setup(token: string | null, fail: boolean) {
   const seen: (string | null)[] = [];
@@ -75,6 +75,33 @@ describe('authInterceptor', () => {
       { transport: { interceptors: [authInterceptor(() => 'abc', onUnauth)] } },
     );
     await expect(createClient(WalletManagerService, transport).getWalletStatus({})).rejects.toThrow();
+    expect(onUnauth).not.toHaveBeenCalled();
+  });
+
+  it('keeps the session on a wrong backup password, in a call and in a stream', async () => {
+    const onUnauth = vi.fn();
+    const transport = createRouterTransport(
+      ({ service }) => {
+        service(WalletManagerService, {
+          getWalletStatus() {
+            throw new ConnectError(wrongPasswordMessage, Code.Unauthenticated);
+          },
+          async *restoreWalletBackupStream() {
+            yield {};
+            throw new ConnectError(wrongPasswordMessage, Code.Unauthenticated);
+          },
+        });
+      },
+      { transport: { interceptors: [authInterceptor(() => 'abc', onUnauth)] } },
+    );
+    const client = createClient(WalletManagerService, transport);
+    await expect(client.getWalletStatus({})).rejects.toThrow(wrongPasswordMessage);
+    const read = async () => {
+      for await (const msg of client.restoreWalletBackupStream({})) {
+        void msg;
+      }
+    };
+    await expect(read()).rejects.toThrow(wrongPasswordMessage);
     expect(onUnauth).not.toHaveBeenCalled();
   });
 });
