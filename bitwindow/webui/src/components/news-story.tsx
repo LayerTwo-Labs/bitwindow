@@ -9,7 +9,9 @@ import { LinkButton, LinkOrText, StoryLink, TextArea, useMoney } from '@/compone
 import { Button, cx, InlineError, TextInput } from '@/components/ui';
 import { useWalletPassword } from '@/components/wallet-password';
 import { type CoinNews, type Comment, MiscService, NewsAction, type Reaction } from '@/gen/misc/v1/misc_pb';
+import { explorerTxUrl } from '@/lib/checks';
 import { formatTime, groupThousands } from '@/lib/format';
+import { useExplorer } from '@/lib/network-queries';
 import { commentThread, parseSats, reactionEmoji, storyKey, storyMeta, storyTime, topicLabel, webLink } from '@/lib/news';
 import { overviewKeys, useNews } from '@/lib/overview-queries';
 import { useBitwindowdClient } from '@/lib/rpc';
@@ -66,6 +68,7 @@ function StoryPage({ story, topicName }: { story: CoinNews; topicName: string | 
   const reloadComments = () => queryClient.invalidateQueries({ queryKey: [...overviewKeys.comments, story.itemId] });
   const takes = (c: Comment) => !c.pending && c.itemId !== '';
   const link = webLink(story.url);
+  const explorer = useExplorer();
 
   return (
     <div className="flex max-h-[640px] min-h-0 flex-col">
@@ -74,7 +77,23 @@ function StoryPage({ story, topicName }: { story: CoinNews; topicName: string | 
           <div className="text-[22px] leading-[28px] font-semibold break-words select-text">{story.headline}</div>
           <div className="text-[13px] text-ink-2">
             {`${subunits(story.feeSats)} · ${storyMeta(story, topicName, storyTime(story, formatTime))}`}
-            {story.txid.length > 8 && ` · txid ${story.txid.slice(0, 4)}…${story.txid.slice(-4)}`}
+            {story.txid.length > 8 && (
+              <>
+                {' · txid '}
+                {explorer ? (
+                  <a
+                    href={explorerTxUrl(story.txid, explorer.network, explorer.host)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent hover:underline"
+                  >
+                    {`${story.txid.slice(0, 4)}…${story.txid.slice(-4)}`}
+                  </a>
+                ) : (
+                  `${story.txid.slice(0, 4)}…${story.txid.slice(-4)}`
+                )}
+              </>
+            )}
           </div>
           {link ? (
             <div className="flex min-w-0 items-center gap-1.5 text-[14px]">

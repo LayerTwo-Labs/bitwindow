@@ -5,10 +5,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import { BitwindowdService, type GetNetworkStatsResponse } from '@/gen/bitwindowd/v1/bitwindowd_pb';
+import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { addSample, type BandwidthSample, peersLightModeError, sampleMs, statsLightModeError } from '@/lib/network';
-import { useNodeMode } from '@/lib/queries';
+import { useNetwork, useNodeMode } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 
 export const networkKeys = {
@@ -129,4 +130,22 @@ export function useNow(ms = 1000): number {
     return () => clearInterval(timer);
   }, [ms]);
   return now;
+}
+
+export type Explorer = { network: string; host: string };
+
+/** The slot and the explorer host of the running network, from the network list. Null while it loads. */
+export function useExplorer(): Explorer | null {
+  const conf = useClient(BitcoinConfService);
+  const network = useNetwork();
+  const query = useQuery({
+    queryKey: ['explorer-host', network.id],
+    queryFn: async (): Promise<Explorer | null> => {
+      const current = (await conf.listNetworks({})).networks.find((n) => n.isCurrent);
+      return current ? { network: current.network, host: current.explorerHost } : null;
+    },
+    enabled: network.id !== '',
+    staleTime: Infinity,
+  });
+  return query.data ?? null;
 }

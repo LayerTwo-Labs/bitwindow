@@ -10,6 +10,8 @@ import {
 import { sha256Hex } from '@/lib/sha256';
 import {
   binaryTypeOf,
+  chainColor,
+  chainOfSlot,
   chainPath,
   depositAddressError,
   depositAmountError,
@@ -145,5 +147,23 @@ describe('nodeStatus', () => {
     expect(
       nodeStatus(on, create(ChainSyncSchema, { blocks: 999, headers: 1000, mainchainSyncPhase: MainchainSyncPhase.HEADERS })),
     ).toMatchObject({ label: 'Fetching mainchain headers', detail: '99.9%' });
+  });
+});
+
+describe('chainOfSlot', () => {
+  it('names the sidechain of each known slot', () => {
+    expect(chainOfSlot(9)).toBe('thunder');
+    expect(chainOfSlot(2)).toBe('bitnames');
+    expect(chainOfSlot(98)).toBe('zside');
+    expect(chainOfSlot(99)).toBe('photon');
+    expect(chainOfSlot(15)).toBe('coinshift');
+    expect(chainOfSlot(7)).toBe('');
+  });
+});
+
+describe('chainColor', () => {
+  it('tints a known chain and keeps the ink colours for the rest', () => {
+    expect(chainColor('thunder')).toEqual({ icon: 'text-[#5c25ab]', badge: 'bg-[#5c25ab]/12 text-[#5c25ab]' });
+    expect(chainColor('bbc')).toEqual({ icon: '', badge: 'bg-sunken text-ink-2' });
   });
 });

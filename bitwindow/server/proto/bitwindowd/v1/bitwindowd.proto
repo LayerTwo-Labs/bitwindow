@@ -48,6 +48,10 @@ service BitwindowdService {
   // block or a story that leaves its window.
   rpc WatchFireplaceStats(google.protobuf.Empty) returns (stream WatchFireplaceStatsResponse);
 
+  // The USD price of the coin of the active network, from a cache that
+  // bitwindowd refreshes in the background.
+  rpc GetPrice(google.protobuf.Empty) returns (GetPriceResponse);
+
   // Non-stock Bitcoin Core RPCs
 
   // Lists the most recent transactions, both confirmed and unconfirmed.
@@ -281,6 +285,17 @@ message GetFireplaceStatsResponse {
   int64 transaction_count_24h = 1;
   int64 coinnews_count_7d = 2;
   int64 block_count_24h = 3;
+}
+
+message GetPriceResponse {
+  // USD price of one whole coin. Zero before the first good read.
+  double usd = 1;
+  // Unit symbol of the coin, "BTC" or "ECX".
+  string symbol = 2;
+  // Time of the last good read. Unset before it.
+  google.protobuf.Timestamp updated_at = 3;
+  // Error of the last read. Empty when it went well.
+  string error = 4;
 }
 
 message WatchFireplaceStatsResponse {

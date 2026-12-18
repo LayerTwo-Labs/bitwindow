@@ -23,6 +23,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/dial"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/engines"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/miningpools"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/price"
 	service "github.com/LayerTwo-Labs/sidesail/bitwindow/server/service"
 	cryptorpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/crypto/v1/cryptov1connect"
 	validatorrpc "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/cusf/mainchain/v1/mainchainv1connect"
@@ -41,6 +42,8 @@ import (
 type Services struct {
 	// MiningPoolFetch downloads the pool registry. A nil value uses DefaultFetch.
 	MiningPoolFetch miningpools.Fetch
+	// PriceFetch downloads the coin price. A nil value uses price.DefaultFetch.
+	PriceFetch price.Fetch
 
 	BitcoindConnector      service.Connector[corerpc.BitcoinServiceClient]
 	EnforcerConnector      service.Connector[validatorrpc.ValidatorServiceClient]

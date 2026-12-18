@@ -78,6 +78,8 @@ const (
 	// BitwindowdServiceWatchFireplaceStatsProcedure is the procedure name of the BitwindowdService's
 	// WatchFireplaceStats RPC.
 	BitwindowdServiceWatchFireplaceStatsProcedure = "/bitwindowd.v1.BitwindowdService/WatchFireplaceStats"
+	// BitwindowdServiceGetPriceProcedure is the procedure name of the BitwindowdService's GetPrice RPC.
+	BitwindowdServiceGetPriceProcedure = "/bitwindowd.v1.BitwindowdService/GetPrice"
 	// BitwindowdServiceListRecentTransactionsProcedure is the procedure name of the BitwindowdService's
 	// ListRecentTransactions RPC.
 	BitwindowdServiceListRecentTransactionsProcedure = "/bitwindowd.v1.BitwindowdService/ListRecentTransactions"
@@ -240,6 +242,13 @@ var (
 			Procedure:  BitwindowdServiceWatchFireplaceStatsProcedure,
 		}
 	})
+	bitwindowdServiceGetPriceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_bitwindowd_v1_bitwindowd_proto.Services().ByName("BitwindowdService").Methods().ByName("GetPrice"),
+			Procedure:  BitwindowdServiceGetPriceProcedure,
+		}
+	})
 	bitwindowdServiceListRecentTransactionsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -356,6 +365,9 @@ type BitwindowdServiceClient interface {
 	// Sends the stats, then the stats again on each change: a new block, or a
 	// block or a story that leaves its window.
 	WatchFireplaceStats(context.Context, *emptypb.Empty) (BitwindowdServiceWatchFireplaceStatsClientStream, error)
+	// The USD price of the coin of the active network, from a cache that
+	// bitwindowd refreshes in the background.
+	GetPrice(context.Context, *emptypb.Empty) (*v1.GetPriceResponse, error)
 	// Lists the most recent transactions, both confirmed and unconfirmed.
 	ListRecentTransactions(context.Context, *v1.ListRecentTransactionsRequest) (*v1.ListRecentTransactionsResponse, error)
 	// Sends the ListRecentTransactions list, then the list again on each change.
@@ -510,6 +522,9 @@ type BitwindowdServiceHandler interface {
 	// Sends the stats, then the stats again on each change: a new block, or a
 	// block or a story that leaves its window.
 	WatchFireplaceStats(context.Context, *emptypb.Empty, BitwindowdServiceWatchFireplaceStatsServerStream) error
+	// The USD price of the coin of the active network, from a cache that
+	// bitwindowd refreshes in the background.
+	GetPrice(context.Context, *emptypb.Empty) (*v1.GetPriceResponse, error)
 	// Lists the most recent transactions, both confirmed and unconfirmed.
 	ListRecentTransactions(context.Context, *v1.ListRecentTransactionsRequest) (*v1.ListRecentTransactionsResponse, error)
 	// Sends the ListRecentTransactions list, then the list again on each change.
@@ -560,6 +575,7 @@ func RegisterBitwindowdServiceHandler(server *connect.Server, svc BitwindowdServ
 		connect.Method{Spec: bitwindowdServiceImportLabelsSpec(), Handler: adapter.importLabels},
 		connect.Method{Spec: bitwindowdServiceGetFireplaceStatsSpec(), Handler: adapter.getFireplaceStats},
 		connect.Method{Spec: bitwindowdServiceWatchFireplaceStatsSpec(), Handler: adapter.watchFireplaceStats},
+		connect.Method{Spec: bitwindowdServiceGetPriceSpec(), Handler: adapter.getPrice},
 		connect.Method{Spec: bitwindowdServiceListRecentTransactionsSpec(), Handler: adapter.listRecentTransactions},
 		connect.Method{Spec: bitwindowdServiceWatchRecentTransactionsSpec(), Handler: adapter.watchRecentTransactions},
 		connect.Method{Spec: bitwindowdServiceListBlocksSpec(), Handler: adapter.listBlocks},
@@ -711,6 +727,10 @@ func (UnimplementedBitwindowdServiceHandler) GetFireplaceStats(context.Context, 
 
 func (UnimplementedBitwindowdServiceHandler) WatchFireplaceStats(context.Context, *emptypb.Empty, BitwindowdServiceWatchFireplaceStatsServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "bitwindowd.v1.BitwindowdService.WatchFireplaceStats is not implemented")
+}
+
+func (UnimplementedBitwindowdServiceHandler) GetPrice(context.Context, *emptypb.Empty) (*v1.GetPriceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "bitwindowd.v1.BitwindowdService.GetPrice is not implemented")
 }
 
 func (UnimplementedBitwindowdServiceHandler) ListRecentTransactions(context.Context, *v1.ListRecentTransactionsRequest) (*v1.ListRecentTransactionsResponse, error) {
@@ -903,6 +923,14 @@ func (c *bitwindowdServiceClient) WatchFireplaceStats(ctx context.Context, req *
 		return BitwindowdServiceWatchFireplaceStatsClientStream{}, err
 	}
 	return BitwindowdServiceWatchFireplaceStatsClientStream{stream: stream}, nil
+}
+
+func (c *bitwindowdServiceClient) GetPrice(ctx context.Context, req *emptypb.Empty) (*v1.GetPriceResponse, error) {
+	var res v1.GetPriceResponse
+	if err := c.client.CallUnary(ctx, bitwindowdServiceGetPriceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *bitwindowdServiceClient) ListRecentTransactions(ctx context.Context, req *v1.ListRecentTransactionsRequest) (*v1.ListRecentTransactionsResponse, error) {
@@ -1197,6 +1225,18 @@ func (h bitwindowdServiceHandler) watchFireplaceStats(ctx context.Context, _ con
 		return err
 	}
 	return h.svc.WatchFireplaceStats(ctx, &req, BitwindowdServiceWatchFireplaceStatsServerStream{stream: stream})
+}
+
+func (h bitwindowdServiceHandler) getPrice(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req emptypb.Empty
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetPrice(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }
 
 func (h bitwindowdServiceHandler) listRecentTransactions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

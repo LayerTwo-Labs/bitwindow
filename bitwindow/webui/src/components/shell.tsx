@@ -2,28 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { type ComponentType, Fragment, type ReactNode, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { Fragment, type ReactNode, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { ConsolidationProvider } from '@/components/consolidation-store';
 import { NewBlockButton } from '@/components/mining-regtest';
 import { MiningProvider } from '@/components/mining-store';
-import {
-  ArrowsLeftRightIcon,
-  AtIcon,
-  BitcoinIcon,
-  CubeIcon,
-  DiamondIcon,
-  ECashIcon,
-  GearIcon,
-  HouseIcon,
-  LightningIcon,
-  ScalesIcon,
-  ShieldIcon,
-  SignalIcon,
-  SpadeIcon,
-  StackIcon,
-  TelegramIcon,
-  WalletIcon,
-} from '@/components/icons';
+import { ChainIcon } from '@/components/chain-icon';
+import { BitcoinIcon, ECashIcon, GearIcon, HouseIcon, SignalIcon, TelegramIcon, WalletIcon } from '@/components/icons';
 import { debugPath } from '@/components/debug-window';
 import { errorText } from '@/components/l1-overview';
 import { networkPath, PeerCount } from '@/components/network';
@@ -45,6 +29,8 @@ import { checksPath, writeCheckPath } from '@/lib/checks';
 import { explorerPath } from '@/lib/explorer';
 import { formatCoin } from '@/lib/format';
 import { useMiningKind } from '@/lib/mining-queries';
+import { usePrice } from '@/lib/overview-queries';
+import { barPrice } from '@/lib/price';
 import { usePhone } from '@/lib/phone';
 import {
   useBalance,
@@ -66,17 +52,6 @@ import { hasSession, subscribeSession } from '@/lib/token';
 
 const telegramUrl = 'https://t.me/DcInsiders';
 const l1Binaries = ['bitcoind', 'enforcer'];
-
-const chainIcons: Record<string, ComponentType<{ size?: number }>> = {
-  thunder: LightningIcon,
-  bitnames: AtIcon,
-  bitassets: DiamondIcon,
-  truthcoin: ScalesIcon,
-  zside: ShieldIcon,
-  photon: StackIcon,
-  coinshift: ArrowsLeftRightIcon,
-  sidepot: SpadeIcon,
-};
 
 type Chain = 'overview' | 'l1' | 'chain' | 'settings';
 
@@ -231,20 +206,17 @@ function Rail({ chain, chainName, binaries }: { chain: Chain; chainName: string;
         )}
       </RailButton>
       {chains.length > 0 && <RailDivider />}
-      {chains.map((b) => {
-        const Icon = chainIcons[b.name] ?? CubeIcon;
-        return (
-          <RailButton
-            key={b.name}
-            label={chainTitle(b)}
-            href={chainPath(b.name)}
-            selected={chain === 'chain' && chainName === b.name}
-            dot={b.connected}
-          >
-            <Icon size={18} />
-          </RailButton>
-        );
-      })}
+      {chains.map((b) => (
+        <RailButton
+          key={b.name}
+          label={chainTitle(b)}
+          href={chainPath(b.name)}
+          selected={chain === 'chain' && chainName === b.name}
+          dot={b.connected}
+        >
+          <ChainIcon name={b.name} />
+        </RailButton>
+      ))}
       <div className="flex-1" />
       <RailDivider />
       <NetworkMenu />
@@ -383,8 +355,8 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           { label: 'Block Explorer', href: explorerPath, active: path === explorerPath },
           ...(mining ? [{ label: 'Mining', href: '/mining', active: path === '/mining' }] : []),
           { label: 'Pools', href: '/pools', active: path === '/pools' },
-          { label: 'Console', href: '/console', active: path === '/console' },
           { label: 'Logs', href: '/logs', active: path === '/logs' },
+          { label: 'Console', href: '/console', active: path === '/console' },
         ]
       : chain === 'chain'
         ? [{ label: 'Overview', href: chainPath(chainName), active: true }]
@@ -411,25 +383,25 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
       <Menu
         align={phone ? 'right' : 'left'}
         items={[
-          { label: 'Settings', onSelect: () => router.push('/settings') },
           { label: 'Address Book', onSelect: () => router.push('/address-book') },
-          { label: 'Consolidate', onSelect: () => router.push('/consolidate') },
           { label: 'Deniability', onSelect: () => router.push('/deniability') },
           { label: 'Multisig Lounge', onSelect: () => router.push('/multisig') },
-          { label: 'HD Wallet Explorer', onSelect: () => router.push('/hd-wallet') },
-          { label: 'PSBT Signer', onSelect: () => router.push('/psbt-signer') },
-          { label: 'Sign / Verify Message', onSelect: () => router.push('/message-signer') },
           { label: 'Transaction Censorship', onSelect: () => router.push('/censorship') },
-          { label: 'M4 Explorer', onSelect: () => router.push('/sidechains/withdrawal-admin') },
           { label: 'Write a Check', onSelect: () => router.push(writeCheckPath) },
+          { label: 'Consolidate', onSelect: () => router.push('/consolidate') },
+          { label: 'PSBT Signer', onSelect: () => router.push('/psbt-signer') },
+          { label: 'M4 Explorer', onSelect: () => router.push('/sidechains/withdrawal-admin') },
           { label: 'Timestamp File(s)', onSelect: () => router.push(timestampFilePath) },
-          { label: 'Debug Window', onSelect: () => router.push(debugPath) },
-          { label: 'BitDrive', onSelect: () => router.push(bitdrivePath) },
           { label: 'OP_RETURN Graffiti', onSelect: () => router.push('/graffiti') },
+          { label: 'BitDrive', onSelect: () => router.push(bitdrivePath) },
+          { label: 'Sign / Verify Message', onSelect: () => router.push('/message-signer') },
           { label: 'Chain Merchants', onSelect: () => router.push('/merchants') },
           { label: 'Hash Calculator', onSelect: () => router.push('/hash-calculator') },
           { label: 'Converter', onSelect: () => router.push('/converter') },
           { label: 'Learn', onSelect: () => router.push(learnPath) },
+          { label: 'HD Wallet Explorer', onSelect: () => router.push('/hd-wallet') },
+          { label: 'Debug Window', onSelect: () => router.push(debugPath) },
+          { label: 'Settings', onSelect: () => router.push('/settings') },
           {
             label: 'Sign out',
             onSelect: () => {
@@ -458,6 +430,13 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
   );
 }
 
+/** The USD price of the coin, such as "ECX $18.21". Hidden while no price is known. */
+function BarPrice() {
+  const { price, symbol } = usePrice();
+  const text = barPrice(price, symbol);
+  return text === null ? null : <span className="hidden shrink-0 whitespace-nowrap sm:inline">{text}</span>;
+}
+
 function StatusBar({ binaries, binariesError }: { binaries: BinaryStatusMsg[] | null; binariesError: string | null }) {
   const network = useNetwork();
   const balance = useBalance();
@@ -482,6 +461,7 @@ function StatusBar({ binaries, binariesError }: { binaries: BinaryStatusMsg[] | 
         {balance.data?.error ? 'Balance unavailable' : sats === undefined ? '…' : formatCoin(sats, network.ticker.symbol)}
       </span>
       <div className="flex-1" />
+      <BarPrice />
       <NewBlockButton />
       <PeerCount />
       <StatusDot tone={status.tone} />

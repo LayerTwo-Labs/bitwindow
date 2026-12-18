@@ -156,6 +156,15 @@ abstract final class BitwindowdService {
     bitwindowdv1bitwindowd.WatchFireplaceStatsResponse.new,
   );
 
+  /// The USD price of the coin of the active network, from a cache that
+  /// bitwindowd refreshes in the background.
+  static const getPrice = connect.Spec(
+    '/$name/GetPrice',
+    connect.StreamType.unary,
+    googleprotobufempty.Empty.new,
+    bitwindowdv1bitwindowd.GetPriceResponse.new,
+  );
+
   /// Lists the most recent transactions, both confirmed and unconfirmed.
   static const listRecentTransactions = connect.Spec(
     '/$name/ListRecentTransactions',

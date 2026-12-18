@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CoinNewsCard } from '@/components/coin-news';
 import { walletPasswordHeader } from '@/components/wallet-password';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
+import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { RpcProvider } from '@/lib/rpc';
 
@@ -49,6 +50,9 @@ function setup() {
   });
   const drivechaind = createRouterTransport(({ service }) => {
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
+    service(BitcoinConfService, {
+      listNetworks: () => ({ networks: [{ id: 'regtest', network: 'regtest', isCurrent: true, explorerHost: 'explorer.example' }] }),
+    });
   });
   render(
     <RpcProvider transport={drivechaind} bitwindowdTransport={bitwindowd}>
@@ -63,6 +67,16 @@ describe('CoinNewsCard', () => {
     setup();
     expect(await screen.findByText('A story on chain')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Your Topics' }).textContent).toContain('1 topic');
+  });
+
+  it('links the txid of a story to the explorer of the network in a new tab', async () => {
+    setup();
+    fireEvent.click(await screen.findByText('A story on chain'));
+    const dialog = await screen.findByRole('dialog', { name: 'Coin News' });
+    const link = await within(dialog).findByRole('link', { name: 'abab…abab' });
+    expect(link.getAttribute('href')).toBe(`https://explorer.example/tx/${'ab'.repeat(32)}`);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
   it('broadcasts the headline and the body with the wallet password', async () => {

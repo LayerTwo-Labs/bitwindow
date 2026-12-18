@@ -62,6 +62,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/opreturns"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/utxometadata"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/walletpsbt"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/price"
 	service "github.com/LayerTwo-Labs/sidesail/bitwindow/server/service"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/enforcerproxy"
@@ -268,6 +269,7 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config) (*Runtime
 		bwSvc := api_bitwindowd.New(s.onShutdown, rt.db, s.Bitcoind, rt.walletEngine, rt.mempoolWatcher, pools, conf, s.Recycle)
 		bwSvc.SetTipSource(rt.bitcoinEngine.SubscribeTip)
 		bwSvc.SetMempool(mempool)
+		bwSvc.SetPrice(price.New(ctx, conf.BitcoinCoreNetwork, s.svcs.PriceFetch))
 		bitwindowdv1connect.RegisterBitwindowdServiceHandler(rpcServer, bwSvc)
 	}
 	{

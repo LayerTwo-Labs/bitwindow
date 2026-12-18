@@ -230,6 +230,7 @@ func newRecycleServer(t *testing.T, network config.Network) *Server {
 	require.NoError(t, conf.Finalize(network))
 	srv, err := New(t.Context(), Services{
 		MiningPoolFetch:        func(context.Context, string) ([]byte, error) { return nil, errors.New("no pool registry in tests") },
+		PriceFetch:             func(context.Context, string) ([]byte, error) { return nil, errors.New("no price in tests") },
 		BitcoindConnector:      refuse[corerpc.BitcoinServiceClient],
 		EnforcerConnector:      refuse[validatorrpc.ValidatorServiceClient],
 		BlockProducerConnector: refuse[validatorrpc.BlockProducerServiceClient],

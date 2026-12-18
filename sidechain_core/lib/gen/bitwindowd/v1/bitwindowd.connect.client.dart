@@ -333,6 +333,25 @@ extension type BitwindowdServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// The USD price of the coin of the active network, from a cache that
+  /// bitwindowd refreshes in the background.
+  Future<bitwindowdv1bitwindowd.GetPriceResponse> getPrice(
+    googleprotobufempty.Empty input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.BitwindowdService.getPrice,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Lists the most recent transactions, both confirmed and unconfirmed.
   Future<bitwindowdv1bitwindowd.ListRecentTransactionsResponse> listRecentTransactions(
     bitwindowdv1bitwindowd.ListRecentTransactionsRequest input, {

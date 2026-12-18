@@ -213,3 +213,36 @@ export function nodeStatus(binary: BinaryStatusMsg, sync?: ChainSync): NodeStatu
   }
   return { label: 'Not running', detail: 'Downloaded', tone: 'neutral' };
 }
+
+const chainsBySlot: Record<number, string> = {
+  1: 'bbc',
+  2: 'bitnames',
+  4: 'bitassets',
+  9: 'thunder',
+  13: 'truthcoin',
+  15: 'coinshift',
+  88: 'sidepot',
+  98: 'zside',
+  99: 'photon',
+};
+
+/** The binary name of the sidechain in a slot, or "" for a slot that BitWindow does not know. */
+export function chainOfSlot(slot: number): string {
+  return chainsBySlot[slot] ?? '';
+}
+
+const chainColors: Record<string, { icon: string; badge: string }> = {
+  thunder: { icon: 'text-[#5c25ab]', badge: 'bg-[#5c25ab]/12 text-[#5c25ab]' },
+  bitnames: { icon: 'text-[#ba9131]', badge: 'bg-[#ba9131]/12 text-[#ba9131]' },
+  bitassets: { icon: 'text-[#a52201]', badge: 'bg-[#a52201]/12 text-[#a52201]' },
+  truthcoin: { icon: 'text-[#6d7d8c]', badge: 'bg-[#6d7d8c]/12 text-[#6d7d8c]' },
+  zside: { icon: 'text-[#3dbcaf]', badge: 'bg-[#3dbcaf]/12 text-[#3dbcaf]' },
+  photon: { icon: 'text-[#64c6f1]', badge: 'bg-[#64c6f1]/12 text-[#64c6f1]' },
+  coinshift: { icon: 'text-[#e11d48]', badge: 'bg-[#e11d48]/12 text-[#e11d48]' },
+  sidepot: { icon: 'text-[#16a34a]', badge: 'bg-[#16a34a]/12 text-[#16a34a]' },
+};
+
+/** The colour classes of a sidechain icon and of its badge. A chain with no colour uses the ink colours. */
+export function chainColor(name: string): { icon: string; badge: string } {
+  return chainColors[name] ?? { icon: '', badge: 'bg-sunken text-ink-2' };
+}

@@ -121,6 +121,7 @@ func (f *fakeWalletManager) CheckWalletPassword(_ context.Context, req *orchpb.C
 func webServices(t *testing.T, orchestratorAddr, cookieDir string) Services {
 	return Services{
 		MiningPoolFetch:        func(context.Context, string) ([]byte, error) { return nil, errors.New("no pool registry in tests") },
+		PriceFetch:             func(context.Context, string) ([]byte, error) { return nil, errors.New("no price in tests") },
 		BitcoindConnector:      refuse[corerpc.BitcoinServiceClient],
 		EnforcerConnector:      refuse[validatorrpc.ValidatorServiceClient],
 		BlockProducerConnector: refuse[validatorrpc.BlockProducerServiceClient],

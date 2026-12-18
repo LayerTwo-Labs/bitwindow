@@ -8,6 +8,8 @@ import {
   checkStatusTone,
   checkTableStatus,
   explorerAddressUrl,
+  explorerBlockUrl,
+  explorerTxUrl,
   formatCheckDate,
   fundProblem,
   holdsCoins,
@@ -89,6 +91,12 @@ describe('explorerAddressUrl', () => {
     expect(explorerAddressUrl('a', 'ecash', 'explorer.ecash.example')).toBe('https://explorer.ecash.example/address/a');
     expect(explorerAddressUrl('a', 'testnet', '')).toBe('https://explorer.testnet.drivechain.info/address/a');
     expect(explorerAddressUrl('a', 'regtest', '')).toBe('https://explorer.signet.drivechain.info/address/a');
+  });
+
+  it('uses the host of the network list first', () => {
+    expect(explorerTxUrl('t', 'mainnet', 'mempool.example')).toBe('https://mempool.example/tx/t');
+    expect(explorerBlockUrl('h', 'signet', 'explorer.example')).toBe('https://explorer.example/block/h');
+    expect(explorerBlockUrl('h', 'regtest', '')).toBe('https://explorer.signet.drivechain.info/block/h');
   });
 });
 
