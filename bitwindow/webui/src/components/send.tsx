@@ -27,6 +27,7 @@ import { coinInputText, formatCoin, formatSubunits, parseCoin, shortId } from '@
 import { usePhone } from '@/lib/phone';
 import { keys, useBalance, useNetwork, useUtxos } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
+import { checksPath } from '@/lib/checks';
 import { bip47NotificationDustSats, notificationKeepBack, sendTotals } from '@/lib/send';
 import { payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
 
@@ -37,6 +38,7 @@ export function SendReceiveTabs() {
       {[
         { label: 'Send', href: '/send' },
         { label: 'Receive', href: '/receive' },
+        { label: 'Checks', href: checksPath },
       ].map((tab) => (
         <Link
           key={tab.href}
