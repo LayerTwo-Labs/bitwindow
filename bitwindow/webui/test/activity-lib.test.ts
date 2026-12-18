@@ -39,6 +39,7 @@ function l1(over: Partial<L1Tx>): L1Tx {
     blockHeight: 100,
     address: '',
     label: '',
+    note: '',
     depositSlot: null,
     depositAddress: '',
     bmmSlot: null,

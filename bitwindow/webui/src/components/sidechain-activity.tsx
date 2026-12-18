@@ -50,7 +50,8 @@ import { downloadCsv, toCsv } from '@/lib/csv';
 import { formatClock, formatCoin, formatDay, formatTime, groupThousands, shortId } from '@/lib/format';
 import { type Period, periods } from '@/lib/l1';
 import { usePhone } from '@/lib/phone';
-import { keys, useBinaries, useL1Transactions, useNetwork, useSidechains } from '@/lib/queries';
+import { useL1History } from '@/lib/labels';
+import { keys, useBinaries, useNetwork, useSidechains } from '@/lib/queries';
 import { useBitwindowdClient, useClient, useDrivechaindTransport } from '@/lib/rpc';
 import { chainTitle, sidechainBinaries } from '@/lib/sidechains';
 import { votesOf } from '@/components/sidechain-withdrawals';
@@ -115,7 +116,7 @@ function useSidechainHistories(chains: BinaryStatusMsg[]) {
 
 /** The deposits and withdrawals of every sidechain. */
 export function useActivity() {
-  const l1 = useL1Transactions();
+  const l1 = useL1History();
   const binaries = useBinaries();
   const sidechains = useSidechains();
   const wallet = useClient(WalletManagerService);
@@ -127,6 +128,7 @@ export function useActivity() {
   });
   const errors = [
     l1.error ? errorText(l1.error) : null,
+    l1.labelsError ? `Could not read the notes and labels: ${errorText(l1.labelsError)}` : null,
     own.error ? `Could not read the wallet addresses: ${errorText(own.error)}` : null,
     ...histories.map((h, i) => (h.error ? `${chainTitle(chains[i])} withdrawals: ${errorText(h.error)}` : null)),
   ].filter((e): e is string => e !== null);
