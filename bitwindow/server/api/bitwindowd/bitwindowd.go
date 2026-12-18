@@ -41,6 +41,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/opreturns"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/transactions"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/models/utxometadata"
+	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/price"
 	service "github.com/LayerTwo-Labs/sidesail/bitwindow/server/service"
 	"github.com/LayerTwo-Labs/sidesail/bitwindow/server/utils/bandwidth"
 	mempoolpb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/mempool/v1"
@@ -90,6 +91,7 @@ type Server struct {
 	recycle          func(ctx context.Context, network config.Network) error
 	tipChanged       func(ctx context.Context) <-chan struct{}
 	mempool          mempoolrpc.MempoolServiceClient
+	price            *price.Feed
 
 	config config.Config
 

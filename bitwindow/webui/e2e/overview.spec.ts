@@ -29,6 +29,8 @@ async function openOverview(page: Page) {
 
 test('the overview shows the stats, the news and the chain', async ({ page }) => {
   await openOverview(page);
+  await expect(page.getByText('ECX Price')).toBeVisible();
+  await expect(page.getByText(/^(Last updated .+ ago|Could not read.*|Never updated)$/)).toBeVisible();
   await expect(page.getByText('New transactions')).toBeVisible();
   await expect(page.getByText('Number of blocks')).toBeVisible();
   await expect(page.getByText(/^\d+$/).first()).toBeVisible();
@@ -39,6 +41,40 @@ test('the overview shows the stats, the news and the chain', async ({ page }) =>
   await expect(page.getByRole('table', { name: 'Latest Chain Activity' }).getByText(/^Block \d+$/).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Soft forks' })).toBeVisible();
   await expect(page.getByText('BIP300301', { exact: true })).toBeVisible();
+});
+
+test('the top nav and the menu are in the order of BitWindow', async ({ page }) => {
+  await openOverview(page);
+  await page.getByRole('link', { name: 'L1' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  const tabs = await page.locator('header a').allTextContents();
+  const order = ['Overview', 'Send/Receive', 'UTXOs', 'Sidechains', 'Network', 'Block Explorer', 'Mining', 'Pools', 'Logs', 'Console'];
+  expect(tabs.filter((t) => order.includes(t))).toEqual(order.filter((t) => tabs.includes(t)));
+  expect(tabs.indexOf('Logs')).toBeLessThan(tabs.indexOf('Console'));
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('menuitem').first()).toBeVisible();
+  expect(await page.getByRole('menuitem').allTextContents()).toEqual([
+    'Address Book',
+    'Deniability',
+    'Multisig Lounge',
+    'Transaction Censorship',
+    'Write a Check',
+    'Consolidate',
+    'PSBT Signer',
+    'M4 Explorer',
+    'Timestamp File(s)',
+    'OP_RETURN Graffiti',
+    'BitDrive',
+    'Sign / Verify Message',
+    'Chain Merchants',
+    'Hash Calculator',
+    'Converter',
+    'HD Wallet Explorer',
+    'Debug Window',
+    'Settings',
+    'Sign out',
+  ]);
 });
 
 test('a story and a comment need the wallet password', async ({ page }) => {

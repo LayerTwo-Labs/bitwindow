@@ -1928,6 +1928,102 @@ class GetFireplaceStatsResponse extends $pb.GeneratedMessage {
   void clearBlockCount24h() => $_clearField(3);
 }
 
+class GetPriceResponse extends $pb.GeneratedMessage {
+  factory GetPriceResponse({
+    $core.double? usd,
+    $core.String? symbol,
+    $0.Timestamp? updatedAt,
+    $core.String? error,
+  }) {
+    final result = GetPriceResponse._();
+    if (usd != null) result.usd = usd;
+    if (symbol != null) result.symbol = symbol;
+    if (updatedAt != null) result.updatedAt = updatedAt;
+    if (error != null) result.error = error;
+    return result;
+  }
+
+  GetPriceResponse._();
+
+  factory GetPriceResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetPriceResponse()..mergeFromBuffer(data, registry);
+  factory GetPriceResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetPriceResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetPriceResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'bitwindowd.v1'),
+      createEmptyInstance: GetPriceResponse.$_createMessage)
+    ..aD(1, _omitFieldNames ? '' : 'usd')
+    ..aOS(2, _omitFieldNames ? '' : 'symbol')
+    ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'updatedAt', subBuilder: $0.Timestamp.$_createMessage)
+    ..aOS(4, _omitFieldNames ? '' : 'error')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetPriceResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetPriceResponse copyWith(void Function(GetPriceResponse) updates) =>
+      super.copyWith((message) => updates(message as GetPriceResponse)) as GetPriceResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetPriceResponse() / GetPriceResponse.new instead')
+  static GetPriceResponse create() => GetPriceResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetPriceResponse._();
+  @$core.override
+  GetPriceResponse createEmptyInstance() => GetPriceResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetPriceResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetPriceResponse>(GetPriceResponse.$_createMessage);
+  static GetPriceResponse? _defaultInstance;
+
+  /// USD price of one whole coin. Zero before the first good read.
+  @$pb.TagNumber(1)
+  $core.double get usd => $_getN(0);
+  @$pb.TagNumber(1)
+  set usd($core.double value) => $_setDouble(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUsd() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUsd() => $_clearField(1);
+
+  /// Unit symbol of the coin, "BTC" or "ECX".
+  @$pb.TagNumber(2)
+  $core.String get symbol => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set symbol($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSymbol() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSymbol() => $_clearField(2);
+
+  /// Time of the last good read. Unset before it.
+  @$pb.TagNumber(3)
+  $0.Timestamp get updatedAt => $_getN(2);
+  @$pb.TagNumber(3)
+  set updatedAt($0.Timestamp value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasUpdatedAt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearUpdatedAt() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $0.Timestamp ensureUpdatedAt() => $_ensure(2);
+
+  /// Error of the last read. Empty when it went well.
+  @$pb.TagNumber(4)
+  $core.String get error => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set error($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasError() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearError() => $_clearField(4);
+}
+
 class WatchFireplaceStatsResponse extends $pb.GeneratedMessage {
   factory WatchFireplaceStatsResponse({
     GetFireplaceStatsResponse? stats,
@@ -4237,6 +4333,11 @@ class BitwindowdServiceApi {
   $async.Future<WatchFireplaceStatsResponse> watchFireplaceStats($pb.ClientContext? ctx, $1.Empty request) =>
       _client.invoke<WatchFireplaceStatsResponse>(
           ctx, 'BitwindowdService', 'WatchFireplaceStats', request, WatchFireplaceStatsResponse());
+
+  /// The USD price of the coin of the active network, from a cache that
+  /// bitwindowd refreshes in the background.
+  $async.Future<GetPriceResponse> getPrice($pb.ClientContext? ctx, $1.Empty request) =>
+      _client.invoke<GetPriceResponse>(ctx, 'BitwindowdService', 'GetPrice', request, GetPriceResponse());
 
   /// Lists the most recent transactions, both confirmed and unconfirmed.
   $async.Future<ListRecentTransactionsResponse> listRecentTransactions(

@@ -1,12 +1,16 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import { CaretLeftIcon, CaretRightIcon } from '@/components/icons';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { ChainBadge } from '@/components/chain-icon';
+import { ArrowsLeftRightIcon, CaretLeftIcon, CaretRightIcon, StackIcon } from '@/components/icons';
 import { useMoney } from '@/components/news-parts';
 import { RemoteEnforcerDialog, useSoftForkStatuses } from '@/components/settings-soft-forks';
 import { SmallButton } from '@/components/settings-ui';
+import { TransactionDialog } from '@/components/transaction-dialog';
 import { AmountBlock, Card, copyText, cx, DetailGroup, DetailLine, InlineError, SidePanel, StatusCell, StatusChip } from '@/components/ui';
+import type { RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import type { DrivechainEvent } from '@/gen/drivechain/v1/drivechain_pb';
 import { DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
 import { blockPath } from '@/lib/explorer';
@@ -32,10 +36,13 @@ import {
   shortHash,
   softForks,
 } from '@/lib/overview';
-import { useChainActivity, useDrivechainActivity, useFireplaceStats } from '@/lib/overview-queries';
+import { useNow } from '@/lib/network-queries';
+import { useChainActivity, useDrivechainActivity, useFireplaceStats, usePrice } from '@/lib/overview-queries';
 import { usePhone } from '@/lib/phone';
+import { priceStatus, priceText, priceTitle } from '@/lib/price';
 import quotes from '@/lib/quotes.json';
 import { settingsPath } from '@/lib/settings';
+import { chainOfSlot } from '@/lib/sidechains';
 
 const quoteInterval = 5 * 60_000;
 
@@ -65,13 +72,22 @@ export function QuoteBar() {
   );
 }
 
-/** The counts of the last day and week. */
+/** The age of the price, read each second so only this line renders again. */
+function PriceStatus() {
+  const { price, error } = usePrice();
+  const now = useNow();
+  return <>{priceStatus(price, error, now)}</>;
+}
+
+/** The price of the coin and the counts of the last day and week. */
 export function FireplaceStrip() {
   const phone = usePhone();
   const { stats, failed } = useFireplaceStats();
+  const { price, error, symbol } = usePrice();
   const value = (read: (s: NonNullable<typeof stats>) => bigint) => (stats ? `${read(stats)}` : '-');
   const subtitle = (period: string) => (failed ? 'Could not read the stats' : period);
-  const tiles = [
+  const tiles: { title: string; value: string; subtitle: ReactNode }[] = [
+    { title: priceTitle(symbol), value: priceText(price, error), subtitle: <PriceStatus /> },
     { title: 'New transactions', value: value((s) => s.transactionCount24h), subtitle: subtitle('Last 24 hours') },
     { title: 'New coinnews', value: value((s) => s.coinnewsCount7d), subtitle: subtitle('Last 7 days') },
     { title: 'Number of blocks', value: value((s) => s.blockCount24h), subtitle: subtitle('Last 24 hours') },
@@ -92,9 +108,9 @@ export function FireplaceStrip() {
     );
   }
   return (
-    <Card className="grid shrink-0 grid-cols-3 gap-3 p-4">
+    <Card className="grid shrink-0 grid-cols-4 gap-3 p-4">
       {tiles.map((t) => (
-        <div key={t.title} className="flex flex-col gap-1">
+        <div key={t.title} className="flex min-w-0 flex-col gap-1">
           <div className="text-[12px] text-ink-2">{t.title}</div>
           <div className="text-[22px] leading-[28px] font-semibold">{t.value}</div>
           <div className="text-[12px] text-ink-2">{t.subtitle}</div>
@@ -115,6 +131,7 @@ export function ChainActivityCard({ className }: { className?: string }) {
   const router = useRouter();
   const { blocks, txs, error } = useChainActivity();
   const rows = chainActivity(blocks, txs);
+  const [shown, setShown] = useState<RecentTransaction | null>(null);
   const table = useRef<HTMLDivElement>(null);
   const [wide, setWide] = useState(true);
   useEffect(() => {
@@ -156,31 +173,34 @@ export function ChainActivityCard({ className }: { className?: string }) {
           const cells = (
             <>
               {wide && <span className="whitespace-nowrap">{formatTime(activityTime(row))}</span>}
-              <span className="whitespace-nowrap">{activityWhat(row)}</span>
+              <span className="flex items-center gap-2 whitespace-nowrap">
+                {row.kind === 'block' ? (
+                  <StackIcon size={14} className="shrink-0 text-ink-2" />
+                ) : (
+                  <ArrowsLeftRightIcon size={14} className="shrink-0 text-ink-2" />
+                )}
+                {activityWhat(row)}
+              </span>
               <span className="truncate" title={activityHash(row)}>
                 {shortHash(activityHash(row))}
               </span>
               <span className="text-right whitespace-nowrap">{activityDetail(row)}</span>
             </>
           );
-          const rowClass = cx(columns, 'h-[36px] shrink-0 border-b border-sunken px-[10px] text-[13px]');
-          return row.kind === 'block' ? (
+          return (
             <button
               key={activityId(row)}
               type="button"
               role="row"
-              onClick={() => router.push(blockPath(row.block.hash))}
-              className={cx(rowClass, 'text-left hover:bg-canvas')}
+              onClick={() => (row.kind === 'block' ? router.push(blockPath(row.block.hash)) : setShown(row.tx))}
+              className={cx(columns, 'h-[36px] shrink-0 border-b border-sunken px-[10px] text-left text-[13px] hover:bg-canvas')}
             >
               {cells}
             </button>
-          ) : (
-            <div key={activityId(row)} role="row" className={rowClass}>
-              {cells}
-            </div>
           );
         })}
       </div>
+      {shown && <TransactionDialog txid={shown.txid} blockHash={shown.blockHash} onClose={() => setShown(null)} />}
     </Card>
   );
 }
@@ -240,7 +260,7 @@ export function DrivechainActivityCard({
   const { coin } = useMoney();
   const [tab, setTab] = useState<DrivechainTab>('Overview');
   const shown = drivechainEventsOf(events, tab);
-  const columns = 'grid grid-cols-[130px_minmax(0,1fr)_70px] items-center gap-x-4';
+  const columns = 'grid grid-cols-[162px_minmax(0,1fr)_70px] items-center gap-x-4';
   return (
     <Card className={cx('flex min-h-0 min-w-0 flex-col', className)}>
       <div className="flex h-[52px] shrink-0 items-center px-4">
@@ -280,9 +300,12 @@ export function DrivechainActivityCard({
               onClick={() => onSelect(e)}
               className={cx(columns, 'min-h-[44px] shrink-0 border-b border-sunken px-[10px] py-1 text-left hover:bg-canvas', selected === id && 'bg-canvas')}
             >
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate text-[13px]">{drivechainEventTitle(e.kind)}</span>
-                <span className="truncate text-[12px] text-ink-2">{eventTime(e)}</span>
+              <span className="flex min-w-0 items-center gap-2">
+                <ChainBadge name={chainOfSlot(e.slot)} />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-[13px]">{drivechainEventTitle(e.kind)}</span>
+                  <span className="truncate text-[12px] text-ink-2">{eventTime(e)}</span>
+                </span>
               </span>
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-[13px]">{main}</span>
@@ -339,7 +362,18 @@ export function DrivechainEventPanel({ event: e, onClose }: { event: DrivechainE
         {e.bmmCommitment !== '' && copyLine('h*', e.bmmCommitment)}
         {fee && <DetailLine label="Fee" value={fee} />}
         {e.txid !== '' && copyLine('TXID', e.txid)}
-        <DetailLine label="Block" value={groupThousands(e.blockHeight)} />
+        <DetailLine
+          label="Block"
+          value={
+            e.blockHash === '' ? (
+              groupThousands(e.blockHeight)
+            ) : (
+              <Link href={blockPath(e.blockHash)} className="hover:text-accent">
+                {groupThousands(e.blockHeight)}
+              </Link>
+            )
+          }
+        />
       </DetailGroup>
       {copied && <div className="text-[12px] text-ink-2 break-all">{`Copied ${copied}`}</div>}
     </SidePanel>

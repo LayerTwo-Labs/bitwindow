@@ -42,6 +42,7 @@ abstract class BitwindowdServiceBase extends $pb.GeneratedService {
   $async.Future<$2.ImportLabelsResponse> importLabels($pb.ServerContext ctx, $2.ImportLabelsRequest request);
   $async.Future<$2.GetFireplaceStatsResponse> getFireplaceStats($pb.ServerContext ctx, $1.Empty request);
   $async.Future<$2.WatchFireplaceStatsResponse> watchFireplaceStats($pb.ServerContext ctx, $1.Empty request);
+  $async.Future<$2.GetPriceResponse> getPrice($pb.ServerContext ctx, $1.Empty request);
   $async.Future<$2.ListRecentTransactionsResponse> listRecentTransactions(
       $pb.ServerContext ctx, $2.ListRecentTransactionsRequest request);
   $async.Future<$2.WatchRecentTransactionsResponse> watchRecentTransactions(
@@ -94,6 +95,8 @@ abstract class BitwindowdServiceBase extends $pb.GeneratedService {
       case 'GetFireplaceStats':
         return $1.Empty();
       case 'WatchFireplaceStats':
+        return $1.Empty();
+      case 'GetPrice':
         return $1.Empty();
       case 'ListRecentTransactions':
         return $2.ListRecentTransactionsRequest();
@@ -161,6 +164,8 @@ abstract class BitwindowdServiceBase extends $pb.GeneratedService {
         return getFireplaceStats(ctx, request as $1.Empty);
       case 'WatchFireplaceStats':
         return watchFireplaceStats(ctx, request as $1.Empty);
+      case 'GetPrice':
+        return getPrice(ctx, request as $1.Empty);
       case 'ListRecentTransactions':
         return listRecentTransactions(ctx, request as $2.ListRecentTransactionsRequest);
       case 'WatchRecentTransactions':

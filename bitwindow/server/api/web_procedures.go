@@ -9,6 +9,7 @@ var webOpenProcedures = map[string]bool{
 	"/bitwindowd.v1.BitwindowdService/GetFireplaceStats":       true,
 	"/bitwindowd.v1.BitwindowdService/GetMempoolWatchStatus":   true,
 	"/bitwindowd.v1.BitwindowdService/GetNetworkStats":         true,
+	"/bitwindowd.v1.BitwindowdService/GetPrice":                true,
 	"/bitwindowd.v1.BitwindowdService/GetSyncInfo":             true,
 	"/bitwindowd.v1.BitwindowdService/ListAddressBook":         true,
 	"/bitwindowd.v1.BitwindowdService/ListBlockStats":          true,

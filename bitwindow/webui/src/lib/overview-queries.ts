@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { BitwindowdService, type GetFireplaceStatsResponse, type RecentTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
+import { useNetwork } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { useStream } from '@/lib/stream';
 
@@ -107,4 +108,20 @@ export function useDrivechainActivity() {
   const bmmError = query.data?.bmmFeeError;
   const error = query.error ? rawError(query.error) : bmmError ? `Could not read the BMM fees: ${bmmError}` : null;
   return { events: query.data?.events ?? [], loading: query.isPending, error };
+}
+
+const pricePollMs = 10_000;
+
+/** The USD price of the coin of the network, read every 10 seconds. */
+export function usePrice() {
+  const bitwindowd = useBitwindowdClient(BitwindowdService);
+  const network = useNetwork();
+  const query = useQuery({
+    queryKey: ['coin-price', network.id],
+    queryFn: () => bitwindowd.getPrice({}),
+    enabled: network.id !== '',
+    refetchInterval: pricePollMs,
+    retry: false,
+  });
+  return { price: query.data, error: query.error ? rawError(query.error) : null, symbol: network.ticker.symbol };
 }

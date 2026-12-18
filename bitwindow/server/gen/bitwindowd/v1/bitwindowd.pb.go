@@ -1725,6 +1725,78 @@ func (x *GetFireplaceStatsResponse) GetBlockCount_24H() int64 {
 	return 0
 }
 
+type GetPriceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// USD price of one whole coin. Zero before the first good read.
+	Usd float64 `protobuf:"fixed64,1,opt,name=usd,proto3" json:"usd,omitempty"`
+	// Unit symbol of the coin, "BTC" or "ECX".
+	Symbol string `protobuf:"bytes,2,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	// Time of the last good read. Unset before it.
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Error of the last read. Empty when it went well.
+	Error         string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPriceResponse) Reset() {
+	*x = GetPriceResponse{}
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPriceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPriceResponse) ProtoMessage() {}
+
+func (x *GetPriceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPriceResponse.ProtoReflect.Descriptor instead.
+func (*GetPriceResponse) Descriptor() ([]byte, []int) {
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *GetPriceResponse) GetUsd() float64 {
+	if x != nil {
+		return x.Usd
+	}
+	return 0
+}
+
+func (x *GetPriceResponse) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
+func (x *GetPriceResponse) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *GetPriceResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 type WatchFireplaceStatsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unset in a heartbeat frame.
@@ -1737,7 +1809,7 @@ type WatchFireplaceStatsResponse struct {
 
 func (x *WatchFireplaceStatsResponse) Reset() {
 	*x = WatchFireplaceStatsResponse{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[24]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1749,7 +1821,7 @@ func (x *WatchFireplaceStatsResponse) String() string {
 func (*WatchFireplaceStatsResponse) ProtoMessage() {}
 
 func (x *WatchFireplaceStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[24]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1762,7 +1834,7 @@ func (x *WatchFireplaceStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchFireplaceStatsResponse.ProtoReflect.Descriptor instead.
 func (*WatchFireplaceStatsResponse) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{24}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *WatchFireplaceStatsResponse) GetStats() *GetFireplaceStatsResponse {
@@ -1788,7 +1860,7 @@ type SetMempoolWatchRequest struct {
 
 func (x *SetMempoolWatchRequest) Reset() {
 	*x = SetMempoolWatchRequest{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[25]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1800,7 +1872,7 @@ func (x *SetMempoolWatchRequest) String() string {
 func (*SetMempoolWatchRequest) ProtoMessage() {}
 
 func (x *SetMempoolWatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[25]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1813,7 +1885,7 @@ func (x *SetMempoolWatchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMempoolWatchRequest.ProtoReflect.Descriptor instead.
 func (*SetMempoolWatchRequest) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{25}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SetMempoolWatchRequest) GetEnabled() bool {
@@ -1836,7 +1908,7 @@ type GetMempoolWatchStatusResponse struct {
 
 func (x *GetMempoolWatchStatusResponse) Reset() {
 	*x = GetMempoolWatchStatusResponse{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[26]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1848,7 +1920,7 @@ func (x *GetMempoolWatchStatusResponse) String() string {
 func (*GetMempoolWatchStatusResponse) ProtoMessage() {}
 
 func (x *GetMempoolWatchStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[26]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1861,7 +1933,7 @@ func (x *GetMempoolWatchStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMempoolWatchStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetMempoolWatchStatusResponse) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{26}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetMempoolWatchStatusResponse) GetEnabled() bool {
@@ -1912,7 +1984,7 @@ type ListMempoolTransactionsRequest struct {
 
 func (x *ListMempoolTransactionsRequest) Reset() {
 	*x = ListMempoolTransactionsRequest{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[27]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1924,7 +1996,7 @@ func (x *ListMempoolTransactionsRequest) String() string {
 func (*ListMempoolTransactionsRequest) ProtoMessage() {}
 
 func (x *ListMempoolTransactionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[27]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1937,7 +2009,7 @@ func (x *ListMempoolTransactionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMempoolTransactionsRequest.ProtoReflect.Descriptor instead.
 func (*ListMempoolTransactionsRequest) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{27}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListMempoolTransactionsRequest) GetTxid() string {
@@ -1977,7 +2049,7 @@ type MempoolTransaction struct {
 
 func (x *MempoolTransaction) Reset() {
 	*x = MempoolTransaction{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[28]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1989,7 +2061,7 @@ func (x *MempoolTransaction) String() string {
 func (*MempoolTransaction) ProtoMessage() {}
 
 func (x *MempoolTransaction) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[28]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2002,7 +2074,7 @@ func (x *MempoolTransaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MempoolTransaction.ProtoReflect.Descriptor instead.
 func (*MempoolTransaction) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{28}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *MempoolTransaction) GetTxid() string {
@@ -2057,7 +2129,7 @@ type ListMempoolTransactionsResponse struct {
 
 func (x *ListMempoolTransactionsResponse) Reset() {
 	*x = ListMempoolTransactionsResponse{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[29]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2069,7 +2141,7 @@ func (x *ListMempoolTransactionsResponse) String() string {
 func (*ListMempoolTransactionsResponse) ProtoMessage() {}
 
 func (x *ListMempoolTransactionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[29]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2082,7 +2154,7 @@ func (x *ListMempoolTransactionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMempoolTransactionsResponse.ProtoReflect.Descriptor instead.
 func (*ListMempoolTransactionsResponse) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{29}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListMempoolTransactionsResponse) GetTransactions() []*MempoolTransaction {
@@ -2109,7 +2181,7 @@ type ListBlockStatsRequest struct {
 
 func (x *ListBlockStatsRequest) Reset() {
 	*x = ListBlockStatsRequest{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[30]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2121,7 +2193,7 @@ func (x *ListBlockStatsRequest) String() string {
 func (*ListBlockStatsRequest) ProtoMessage() {}
 
 func (x *ListBlockStatsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[30]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2134,7 +2206,7 @@ func (x *ListBlockStatsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlockStatsRequest.ProtoReflect.Descriptor instead.
 func (*ListBlockStatsRequest) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{30}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListBlockStatsRequest) GetFromHeight() uint32 {
@@ -2164,7 +2236,7 @@ type BlockStats struct {
 
 func (x *BlockStats) Reset() {
 	*x = BlockStats{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[31]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2176,7 +2248,7 @@ func (x *BlockStats) String() string {
 func (*BlockStats) ProtoMessage() {}
 
 func (x *BlockStats) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[31]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2189,7 +2261,7 @@ func (x *BlockStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockStats.ProtoReflect.Descriptor instead.
 func (*BlockStats) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{31}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *BlockStats) GetHeight() uint32 {
@@ -2222,7 +2294,7 @@ type ListBlockStatsResponse struct {
 
 func (x *ListBlockStatsResponse) Reset() {
 	*x = ListBlockStatsResponse{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[32]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2234,7 +2306,7 @@ func (x *ListBlockStatsResponse) String() string {
 func (*ListBlockStatsResponse) ProtoMessage() {}
 
 func (x *ListBlockStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[32]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2247,7 +2319,7 @@ func (x *ListBlockStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlockStatsResponse.ProtoReflect.Descriptor instead.
 func (*ListBlockStatsResponse) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{32}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListBlockStatsResponse) GetBlocks() []*BlockStats {
@@ -2275,7 +2347,7 @@ type MiningPool struct {
 
 func (x *MiningPool) Reset() {
 	*x = MiningPool{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[33]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2287,7 +2359,7 @@ func (x *MiningPool) String() string {
 func (*MiningPool) ProtoMessage() {}
 
 func (x *MiningPool) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[33]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2300,7 +2372,7 @@ func (x *MiningPool) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MiningPool.ProtoReflect.Descriptor instead.
 func (*MiningPool) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{33}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *MiningPool) GetName() string {
@@ -2373,7 +2445,7 @@ type MiningPoolShare struct {
 
 func (x *MiningPoolShare) Reset() {
 	*x = MiningPoolShare{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[34]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2385,7 +2457,7 @@ func (x *MiningPoolShare) String() string {
 func (*MiningPoolShare) ProtoMessage() {}
 
 func (x *MiningPoolShare) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[34]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2398,7 +2470,7 @@ func (x *MiningPoolShare) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MiningPoolShare.ProtoReflect.Descriptor instead.
 func (*MiningPoolShare) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{34}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *MiningPoolShare) GetPool() *MiningPool {
@@ -2446,7 +2518,7 @@ type ListMiningPoolsRequest struct {
 
 func (x *ListMiningPoolsRequest) Reset() {
 	*x = ListMiningPoolsRequest{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[35]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2458,7 +2530,7 @@ func (x *ListMiningPoolsRequest) String() string {
 func (*ListMiningPoolsRequest) ProtoMessage() {}
 
 func (x *ListMiningPoolsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[35]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2471,7 +2543,7 @@ func (x *ListMiningPoolsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMiningPoolsRequest.ProtoReflect.Descriptor instead.
 func (*ListMiningPoolsRequest) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{35}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListMiningPoolsRequest) GetWindow() MiningPoolWindow {
@@ -2499,7 +2571,7 @@ type ListMiningPoolsResponse struct {
 
 func (x *ListMiningPoolsResponse) Reset() {
 	*x = ListMiningPoolsResponse{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[36]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2511,7 +2583,7 @@ func (x *ListMiningPoolsResponse) String() string {
 func (*ListMiningPoolsResponse) ProtoMessage() {}
 
 func (x *ListMiningPoolsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[36]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2524,7 +2596,7 @@ func (x *ListMiningPoolsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMiningPoolsResponse.ProtoReflect.Descriptor instead.
 func (*ListMiningPoolsResponse) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{36}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListMiningPoolsResponse) GetPools() []*MiningPoolShare {
@@ -2585,7 +2657,7 @@ type ListRecentTransactionsRequest struct {
 
 func (x *ListRecentTransactionsRequest) Reset() {
 	*x = ListRecentTransactionsRequest{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[37]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2597,7 +2669,7 @@ func (x *ListRecentTransactionsRequest) String() string {
 func (*ListRecentTransactionsRequest) ProtoMessage() {}
 
 func (x *ListRecentTransactionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[37]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2610,7 +2682,7 @@ func (x *ListRecentTransactionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRecentTransactionsRequest.ProtoReflect.Descriptor instead.
 func (*ListRecentTransactionsRequest) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{37}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListRecentTransactionsRequest) GetCount() int64 {
@@ -2629,7 +2701,7 @@ type ListRecentTransactionsResponse struct {
 
 func (x *ListRecentTransactionsResponse) Reset() {
 	*x = ListRecentTransactionsResponse{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[38]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2641,7 +2713,7 @@ func (x *ListRecentTransactionsResponse) String() string {
 func (*ListRecentTransactionsResponse) ProtoMessage() {}
 
 func (x *ListRecentTransactionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[38]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2654,7 +2726,7 @@ func (x *ListRecentTransactionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRecentTransactionsResponse.ProtoReflect.Descriptor instead.
 func (*ListRecentTransactionsResponse) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{38}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListRecentTransactionsResponse) GetTransactions() []*RecentTransaction {
@@ -2675,7 +2747,7 @@ type WatchRecentTransactionsResponse struct {
 
 func (x *WatchRecentTransactionsResponse) Reset() {
 	*x = WatchRecentTransactionsResponse{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[39]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2687,7 +2759,7 @@ func (x *WatchRecentTransactionsResponse) String() string {
 func (*WatchRecentTransactionsResponse) ProtoMessage() {}
 
 func (x *WatchRecentTransactionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[39]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2700,7 +2772,7 @@ func (x *WatchRecentTransactionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchRecentTransactionsResponse.ProtoReflect.Descriptor instead.
 func (*WatchRecentTransactionsResponse) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{39}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *WatchRecentTransactionsResponse) GetTransactions() []*RecentTransaction {
@@ -2733,7 +2805,7 @@ type RecentTransaction struct {
 
 func (x *RecentTransaction) Reset() {
 	*x = RecentTransaction{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[40]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2745,7 +2817,7 @@ func (x *RecentTransaction) String() string {
 func (*RecentTransaction) ProtoMessage() {}
 
 func (x *RecentTransaction) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[40]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2758,7 +2830,7 @@ func (x *RecentTransaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecentTransaction.ProtoReflect.Descriptor instead.
 func (*RecentTransaction) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{40}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *RecentTransaction) GetVirtualSize() uint32 {
@@ -2813,7 +2885,7 @@ type ListBlocksRequest struct {
 
 func (x *ListBlocksRequest) Reset() {
 	*x = ListBlocksRequest{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[41]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2825,7 +2897,7 @@ func (x *ListBlocksRequest) String() string {
 func (*ListBlocksRequest) ProtoMessage() {}
 
 func (x *ListBlocksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[41]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2838,7 +2910,7 @@ func (x *ListBlocksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlocksRequest.ProtoReflect.Descriptor instead.
 func (*ListBlocksRequest) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{41}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListBlocksRequest) GetStartHeight() uint32 {
@@ -2883,7 +2955,7 @@ type Block struct {
 
 func (x *Block) Reset() {
 	*x = Block{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[42]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2895,7 +2967,7 @@ func (x *Block) String() string {
 func (*Block) ProtoMessage() {}
 
 func (x *Block) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[42]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2908,7 +2980,7 @@ func (x *Block) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Block.ProtoReflect.Descriptor instead.
 func (*Block) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{42}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *Block) GetBlockTime() *timestamppb.Timestamp {
@@ -3047,7 +3119,7 @@ type ListBlocksResponse struct {
 
 func (x *ListBlocksResponse) Reset() {
 	*x = ListBlocksResponse{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[43]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3059,7 +3131,7 @@ func (x *ListBlocksResponse) String() string {
 func (*ListBlocksResponse) ProtoMessage() {}
 
 func (x *ListBlocksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[43]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3072,7 +3144,7 @@ func (x *ListBlocksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlocksResponse.ProtoReflect.Descriptor instead.
 func (*ListBlocksResponse) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{43}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ListBlocksResponse) GetRecentBlocks() []*Block {
@@ -3121,7 +3193,7 @@ type GetNetworkStatsResponse struct {
 
 func (x *GetNetworkStatsResponse) Reset() {
 	*x = GetNetworkStatsResponse{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[44]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3133,7 +3205,7 @@ func (x *GetNetworkStatsResponse) String() string {
 func (*GetNetworkStatsResponse) ProtoMessage() {}
 
 func (x *GetNetworkStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[44]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3146,7 +3218,7 @@ func (x *GetNetworkStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNetworkStatsResponse.ProtoReflect.Descriptor instead.
 func (*GetNetworkStatsResponse) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{44}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GetNetworkStatsResponse) GetNetworkHashrate() float64 {
@@ -3262,7 +3334,7 @@ type ProcessBandwidth struct {
 
 func (x *ProcessBandwidth) Reset() {
 	*x = ProcessBandwidth{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[45]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3274,7 +3346,7 @@ func (x *ProcessBandwidth) String() string {
 func (*ProcessBandwidth) ProtoMessage() {}
 
 func (x *ProcessBandwidth) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[45]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3287,7 +3359,7 @@ func (x *ProcessBandwidth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessBandwidth.ProtoReflect.Descriptor instead.
 func (*ProcessBandwidth) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{45}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ProcessBandwidth) GetProcessName() string {
@@ -3353,7 +3425,7 @@ type UpdateNetworkRequest struct {
 
 func (x *UpdateNetworkRequest) Reset() {
 	*x = UpdateNetworkRequest{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[46]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3365,7 +3437,7 @@ func (x *UpdateNetworkRequest) String() string {
 func (*UpdateNetworkRequest) ProtoMessage() {}
 
 func (x *UpdateNetworkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[46]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3378,7 +3450,7 @@ func (x *UpdateNetworkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNetworkRequest.ProtoReflect.Descriptor instead.
 func (*UpdateNetworkRequest) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{46}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *UpdateNetworkRequest) GetNetwork() string {
@@ -3410,7 +3482,7 @@ type UpdateNetworkResponse struct {
 
 func (x *UpdateNetworkResponse) Reset() {
 	*x = UpdateNetworkResponse{}
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[47]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3422,7 +3494,7 @@ func (x *UpdateNetworkResponse) String() string {
 func (*UpdateNetworkResponse) ProtoMessage() {}
 
 func (x *UpdateNetworkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[47]
+	mi := &file_bitwindowd_v1_bitwindowd_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3435,7 +3507,7 @@ func (x *UpdateNetworkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNetworkResponse.ProtoReflect.Descriptor instead.
 func (*UpdateNetworkResponse) Descriptor() ([]byte, []int) {
-	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{47}
+	return file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP(), []int{48}
 }
 
 var File_bitwindowd_v1_bitwindowd_proto protoreflect.FileDescriptor
@@ -3554,7 +3626,13 @@ const file_bitwindowd_v1_bitwindowd_proto_rawDesc = "" +
 	"\x19GetFireplaceStatsResponse\x122\n" +
 	"\x15transaction_count_24h\x18\x01 \x01(\x03R\x13transactionCount24h\x12*\n" +
 	"\x11coinnews_count_7d\x18\x02 \x01(\x03R\x0fcoinnewsCount7d\x12&\n" +
-	"\x0fblock_count_24h\x18\x03 \x01(\x03R\rblockCount24h\"{\n" +
+	"\x0fblock_count_24h\x18\x03 \x01(\x03R\rblockCount24h\"\x8d\x01\n" +
+	"\x10GetPriceResponse\x12\x10\n" +
+	"\x03usd\x18\x01 \x01(\x01R\x03usd\x12\x16\n" +
+	"\x06symbol\x18\x02 \x01(\tR\x06symbol\x129\n" +
+	"\n" +
+	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x14\n" +
+	"\x05error\x18\x04 \x01(\tR\x05error\"{\n" +
 	"\x1bWatchFireplaceStatsResponse\x12>\n" +
 	"\x05stats\x18\x01 \x01(\v2(.bitwindowd.v1.GetFireplaceStatsResponseR\x05stats\x12\x1c\n" +
 	"\theartbeat\x18\x02 \x01(\bR\theartbeat\"2\n" +
@@ -3727,7 +3805,7 @@ const file_bitwindowd_v1_bitwindowd_proto_rawDesc = "" +
 	"\x1eMINING_POOL_WINDOW_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16MINING_POOL_WINDOW_24H\x10\x01\x12\x19\n" +
 	"\x15MINING_POOL_WINDOW_3D\x10\x02\x12\x19\n" +
-	"\x15MINING_POOL_WINDOW_1W\x10\x032\xd3\x14\n" +
+	"\x15MINING_POOL_WINDOW_1W\x10\x032\x98\x15\n" +
 	"\x11BitwindowdService\x12K\n" +
 	"\x04Stop\x12+.bitwindowd.v1.BitwindowdServiceStopRequest\x1a\x16.google.protobuf.Empty\x12J\n" +
 	"\fCreateDenial\x12\".bitwindowd.v1.CreateDenialRequest\x1a\x16.google.protobuf.Empty\x12J\n" +
@@ -3746,7 +3824,8 @@ const file_bitwindowd_v1_bitwindowd_proto_rawDesc = "" +
 	"\fExportLabels\x12\x16.google.protobuf.Empty\x1a#.bitwindowd.v1.ExportLabelsResponse\x12W\n" +
 	"\fImportLabels\x12\".bitwindowd.v1.ImportLabelsRequest\x1a#.bitwindowd.v1.ImportLabelsResponse\x12U\n" +
 	"\x11GetFireplaceStats\x12\x16.google.protobuf.Empty\x1a(.bitwindowd.v1.GetFireplaceStatsResponse\x12[\n" +
-	"\x13WatchFireplaceStats\x12\x16.google.protobuf.Empty\x1a*.bitwindowd.v1.WatchFireplaceStatsResponse0\x01\x12u\n" +
+	"\x13WatchFireplaceStats\x12\x16.google.protobuf.Empty\x1a*.bitwindowd.v1.WatchFireplaceStatsResponse0\x01\x12C\n" +
+	"\bGetPrice\x12\x16.google.protobuf.Empty\x1a\x1f.bitwindowd.v1.GetPriceResponse\x12u\n" +
 	"\x16ListRecentTransactions\x12,.bitwindowd.v1.ListRecentTransactionsRequest\x1a-.bitwindowd.v1.ListRecentTransactionsResponse\x12y\n" +
 	"\x17WatchRecentTransactions\x12,.bitwindowd.v1.ListRecentTransactionsRequest\x1a..bitwindowd.v1.WatchRecentTransactionsResponse0\x01\x12Q\n" +
 	"\n" +
@@ -3774,7 +3853,7 @@ func file_bitwindowd_v1_bitwindowd_proto_rawDescGZIP() []byte {
 }
 
 var file_bitwindowd_v1_bitwindowd_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_bitwindowd_v1_bitwindowd_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
+var file_bitwindowd_v1_bitwindowd_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_bitwindowd_v1_bitwindowd_proto_goTypes = []any{
 	(Direction)(0),                          // 0: bitwindowd.v1.Direction
 	(BitcoinNetwork)(0),                     // 1: bitwindowd.v1.BitcoinNetwork
@@ -3804,128 +3883,132 @@ var file_bitwindowd_v1_bitwindowd_proto_goTypes = []any{
 	(*ImportLabelsRequest)(nil),             // 25: bitwindowd.v1.ImportLabelsRequest
 	(*ImportLabelsResponse)(nil),            // 26: bitwindowd.v1.ImportLabelsResponse
 	(*GetFireplaceStatsResponse)(nil),       // 27: bitwindowd.v1.GetFireplaceStatsResponse
-	(*WatchFireplaceStatsResponse)(nil),     // 28: bitwindowd.v1.WatchFireplaceStatsResponse
-	(*SetMempoolWatchRequest)(nil),          // 29: bitwindowd.v1.SetMempoolWatchRequest
-	(*GetMempoolWatchStatusResponse)(nil),   // 30: bitwindowd.v1.GetMempoolWatchStatusResponse
-	(*ListMempoolTransactionsRequest)(nil),  // 31: bitwindowd.v1.ListMempoolTransactionsRequest
-	(*MempoolTransaction)(nil),              // 32: bitwindowd.v1.MempoolTransaction
-	(*ListMempoolTransactionsResponse)(nil), // 33: bitwindowd.v1.ListMempoolTransactionsResponse
-	(*ListBlockStatsRequest)(nil),           // 34: bitwindowd.v1.ListBlockStatsRequest
-	(*BlockStats)(nil),                      // 35: bitwindowd.v1.BlockStats
-	(*ListBlockStatsResponse)(nil),          // 36: bitwindowd.v1.ListBlockStatsResponse
-	(*MiningPool)(nil),                      // 37: bitwindowd.v1.MiningPool
-	(*MiningPoolShare)(nil),                 // 38: bitwindowd.v1.MiningPoolShare
-	(*ListMiningPoolsRequest)(nil),          // 39: bitwindowd.v1.ListMiningPoolsRequest
-	(*ListMiningPoolsResponse)(nil),         // 40: bitwindowd.v1.ListMiningPoolsResponse
-	(*ListRecentTransactionsRequest)(nil),   // 41: bitwindowd.v1.ListRecentTransactionsRequest
-	(*ListRecentTransactionsResponse)(nil),  // 42: bitwindowd.v1.ListRecentTransactionsResponse
-	(*WatchRecentTransactionsResponse)(nil), // 43: bitwindowd.v1.WatchRecentTransactionsResponse
-	(*RecentTransaction)(nil),               // 44: bitwindowd.v1.RecentTransaction
-	(*ListBlocksRequest)(nil),               // 45: bitwindowd.v1.ListBlocksRequest
-	(*Block)(nil),                           // 46: bitwindowd.v1.Block
-	(*ListBlocksResponse)(nil),              // 47: bitwindowd.v1.ListBlocksResponse
-	(*GetNetworkStatsResponse)(nil),         // 48: bitwindowd.v1.GetNetworkStatsResponse
-	(*ProcessBandwidth)(nil),                // 49: bitwindowd.v1.ProcessBandwidth
-	(*UpdateNetworkRequest)(nil),            // 50: bitwindowd.v1.UpdateNetworkRequest
-	(*UpdateNetworkResponse)(nil),           // 51: bitwindowd.v1.UpdateNetworkResponse
-	(*timestamppb.Timestamp)(nil),           // 52: google.protobuf.Timestamp
-	(*emptypb.Empty)(nil),                   // 53: google.protobuf.Empty
+	(*GetPriceResponse)(nil),                // 28: bitwindowd.v1.GetPriceResponse
+	(*WatchFireplaceStatsResponse)(nil),     // 29: bitwindowd.v1.WatchFireplaceStatsResponse
+	(*SetMempoolWatchRequest)(nil),          // 30: bitwindowd.v1.SetMempoolWatchRequest
+	(*GetMempoolWatchStatusResponse)(nil),   // 31: bitwindowd.v1.GetMempoolWatchStatusResponse
+	(*ListMempoolTransactionsRequest)(nil),  // 32: bitwindowd.v1.ListMempoolTransactionsRequest
+	(*MempoolTransaction)(nil),              // 33: bitwindowd.v1.MempoolTransaction
+	(*ListMempoolTransactionsResponse)(nil), // 34: bitwindowd.v1.ListMempoolTransactionsResponse
+	(*ListBlockStatsRequest)(nil),           // 35: bitwindowd.v1.ListBlockStatsRequest
+	(*BlockStats)(nil),                      // 36: bitwindowd.v1.BlockStats
+	(*ListBlockStatsResponse)(nil),          // 37: bitwindowd.v1.ListBlockStatsResponse
+	(*MiningPool)(nil),                      // 38: bitwindowd.v1.MiningPool
+	(*MiningPoolShare)(nil),                 // 39: bitwindowd.v1.MiningPoolShare
+	(*ListMiningPoolsRequest)(nil),          // 40: bitwindowd.v1.ListMiningPoolsRequest
+	(*ListMiningPoolsResponse)(nil),         // 41: bitwindowd.v1.ListMiningPoolsResponse
+	(*ListRecentTransactionsRequest)(nil),   // 42: bitwindowd.v1.ListRecentTransactionsRequest
+	(*ListRecentTransactionsResponse)(nil),  // 43: bitwindowd.v1.ListRecentTransactionsResponse
+	(*WatchRecentTransactionsResponse)(nil), // 44: bitwindowd.v1.WatchRecentTransactionsResponse
+	(*RecentTransaction)(nil),               // 45: bitwindowd.v1.RecentTransaction
+	(*ListBlocksRequest)(nil),               // 46: bitwindowd.v1.ListBlocksRequest
+	(*Block)(nil),                           // 47: bitwindowd.v1.Block
+	(*ListBlocksResponse)(nil),              // 48: bitwindowd.v1.ListBlocksResponse
+	(*GetNetworkStatsResponse)(nil),         // 49: bitwindowd.v1.GetNetworkStatsResponse
+	(*ProcessBandwidth)(nil),                // 50: bitwindowd.v1.ProcessBandwidth
+	(*UpdateNetworkRequest)(nil),            // 51: bitwindowd.v1.UpdateNetworkRequest
+	(*UpdateNetworkResponse)(nil),           // 52: bitwindowd.v1.UpdateNetworkResponse
+	(*timestamppb.Timestamp)(nil),           // 53: google.protobuf.Timestamp
+	(*emptypb.Empty)(nil),                   // 54: google.protobuf.Empty
 }
 var file_bitwindowd_v1_bitwindowd_proto_depIdxs = []int32{
-	52, // 0: bitwindowd.v1.DenialInfo.create_time:type_name -> google.protobuf.Timestamp
-	52, // 1: bitwindowd.v1.DenialInfo.cancel_time:type_name -> google.protobuf.Timestamp
-	52, // 2: bitwindowd.v1.DenialInfo.next_execution_time:type_name -> google.protobuf.Timestamp
+	53, // 0: bitwindowd.v1.DenialInfo.create_time:type_name -> google.protobuf.Timestamp
+	53, // 1: bitwindowd.v1.DenialInfo.cancel_time:type_name -> google.protobuf.Timestamp
+	53, // 2: bitwindowd.v1.DenialInfo.next_execution_time:type_name -> google.protobuf.Timestamp
 	7,  // 3: bitwindowd.v1.DenialInfo.executions:type_name -> bitwindowd.v1.ExecutedDenial
-	52, // 4: bitwindowd.v1.DenialInfo.paused_at:type_name -> google.protobuf.Timestamp
-	52, // 5: bitwindowd.v1.ExecutedDenial.create_time:type_name -> google.protobuf.Timestamp
+	53, // 4: bitwindowd.v1.DenialInfo.paused_at:type_name -> google.protobuf.Timestamp
+	53, // 5: bitwindowd.v1.ExecutedDenial.create_time:type_name -> google.protobuf.Timestamp
 	0,  // 6: bitwindowd.v1.CreateAddressBookEntryRequest.direction:type_name -> bitwindowd.v1.Direction
 	13, // 7: bitwindowd.v1.CreateAddressBookEntryResponse.entry:type_name -> bitwindowd.v1.AddressBookEntry
 	0,  // 8: bitwindowd.v1.AddressBookEntry.direction:type_name -> bitwindowd.v1.Direction
-	52, // 9: bitwindowd.v1.AddressBookEntry.create_time:type_name -> google.protobuf.Timestamp
+	53, // 9: bitwindowd.v1.AddressBookEntry.create_time:type_name -> google.protobuf.Timestamp
 	2,  // 10: bitwindowd.v1.AddressBookEntry.type:type_name -> bitwindowd.v1.AddressType
 	13, // 11: bitwindowd.v1.ListAddressBookResponse.entries:type_name -> bitwindowd.v1.AddressBookEntry
 	13, // 12: bitwindowd.v1.WatchAddressBookResponse.entries:type_name -> bitwindowd.v1.AddressBookEntry
-	52, // 13: bitwindowd.v1.GetSyncInfoResponse.tip_block_processed_at:type_name -> google.protobuf.Timestamp
+	53, // 13: bitwindowd.v1.GetSyncInfoResponse.tip_block_processed_at:type_name -> google.protobuf.Timestamp
 	18, // 14: bitwindowd.v1.WatchSyncInfoResponse.info:type_name -> bitwindowd.v1.GetSyncInfoResponse
 	22, // 15: bitwindowd.v1.ListTransactionNotesResponse.notes:type_name -> bitwindowd.v1.TransactionNote
-	27, // 16: bitwindowd.v1.WatchFireplaceStatsResponse.stats:type_name -> bitwindowd.v1.GetFireplaceStatsResponse
-	52, // 17: bitwindowd.v1.MempoolTransaction.first_seen:type_name -> google.protobuf.Timestamp
-	32, // 18: bitwindowd.v1.ListMempoolTransactionsResponse.transactions:type_name -> bitwindowd.v1.MempoolTransaction
-	35, // 19: bitwindowd.v1.ListBlockStatsResponse.blocks:type_name -> bitwindowd.v1.BlockStats
-	37, // 20: bitwindowd.v1.MiningPoolShare.pool:type_name -> bitwindowd.v1.MiningPool
-	3,  // 21: bitwindowd.v1.ListMiningPoolsRequest.window:type_name -> bitwindowd.v1.MiningPoolWindow
-	38, // 22: bitwindowd.v1.ListMiningPoolsResponse.pools:type_name -> bitwindowd.v1.MiningPoolShare
-	44, // 23: bitwindowd.v1.ListRecentTransactionsResponse.transactions:type_name -> bitwindowd.v1.RecentTransaction
-	44, // 24: bitwindowd.v1.WatchRecentTransactionsResponse.transactions:type_name -> bitwindowd.v1.RecentTransaction
-	52, // 25: bitwindowd.v1.RecentTransaction.time:type_name -> google.protobuf.Timestamp
-	52, // 26: bitwindowd.v1.Block.block_time:type_name -> google.protobuf.Timestamp
-	37, // 27: bitwindowd.v1.Block.pool:type_name -> bitwindowd.v1.MiningPool
-	46, // 28: bitwindowd.v1.ListBlocksResponse.recent_blocks:type_name -> bitwindowd.v1.Block
-	49, // 29: bitwindowd.v1.GetNetworkStatsResponse.bitcoind_bandwidth:type_name -> bitwindowd.v1.ProcessBandwidth
-	49, // 30: bitwindowd.v1.GetNetworkStatsResponse.enforcer_bandwidth:type_name -> bitwindowd.v1.ProcessBandwidth
-	4,  // 31: bitwindowd.v1.BitwindowdService.Stop:input_type -> bitwindowd.v1.BitwindowdServiceStopRequest
-	5,  // 32: bitwindowd.v1.BitwindowdService.CreateDenial:input_type -> bitwindowd.v1.CreateDenialRequest
-	8,  // 33: bitwindowd.v1.BitwindowdService.CancelDenial:input_type -> bitwindowd.v1.CancelDenialRequest
-	9,  // 34: bitwindowd.v1.BitwindowdService.PauseDenial:input_type -> bitwindowd.v1.PauseDenialRequest
-	10, // 35: bitwindowd.v1.BitwindowdService.ResumeDenial:input_type -> bitwindowd.v1.ResumeDenialRequest
-	11, // 36: bitwindowd.v1.BitwindowdService.CreateAddressBookEntry:input_type -> bitwindowd.v1.CreateAddressBookEntryRequest
-	53, // 37: bitwindowd.v1.BitwindowdService.ListAddressBook:input_type -> google.protobuf.Empty
-	53, // 38: bitwindowd.v1.BitwindowdService.WatchAddressBook:input_type -> google.protobuf.Empty
-	16, // 39: bitwindowd.v1.BitwindowdService.UpdateAddressBookEntry:input_type -> bitwindowd.v1.UpdateAddressBookEntryRequest
-	17, // 40: bitwindowd.v1.BitwindowdService.DeleteAddressBookEntry:input_type -> bitwindowd.v1.DeleteAddressBookEntryRequest
-	53, // 41: bitwindowd.v1.BitwindowdService.GetSyncInfo:input_type -> google.protobuf.Empty
-	53, // 42: bitwindowd.v1.BitwindowdService.WatchSyncInfo:input_type -> google.protobuf.Empty
-	20, // 43: bitwindowd.v1.BitwindowdService.SetTransactionNote:input_type -> bitwindowd.v1.SetTransactionNoteRequest
-	21, // 44: bitwindowd.v1.BitwindowdService.ListTransactionNotes:input_type -> bitwindowd.v1.ListTransactionNotesRequest
-	53, // 45: bitwindowd.v1.BitwindowdService.ExportLabels:input_type -> google.protobuf.Empty
-	25, // 46: bitwindowd.v1.BitwindowdService.ImportLabels:input_type -> bitwindowd.v1.ImportLabelsRequest
-	53, // 47: bitwindowd.v1.BitwindowdService.GetFireplaceStats:input_type -> google.protobuf.Empty
-	53, // 48: bitwindowd.v1.BitwindowdService.WatchFireplaceStats:input_type -> google.protobuf.Empty
-	41, // 49: bitwindowd.v1.BitwindowdService.ListRecentTransactions:input_type -> bitwindowd.v1.ListRecentTransactionsRequest
-	41, // 50: bitwindowd.v1.BitwindowdService.WatchRecentTransactions:input_type -> bitwindowd.v1.ListRecentTransactionsRequest
-	45, // 51: bitwindowd.v1.BitwindowdService.ListBlocks:input_type -> bitwindowd.v1.ListBlocksRequest
-	53, // 52: bitwindowd.v1.BitwindowdService.GetNetworkStats:input_type -> google.protobuf.Empty
-	29, // 53: bitwindowd.v1.BitwindowdService.SetMempoolWatch:input_type -> bitwindowd.v1.SetMempoolWatchRequest
-	53, // 54: bitwindowd.v1.BitwindowdService.ResetMempoolWatch:input_type -> google.protobuf.Empty
-	53, // 55: bitwindowd.v1.BitwindowdService.GetMempoolWatchStatus:input_type -> google.protobuf.Empty
-	31, // 56: bitwindowd.v1.BitwindowdService.ListMempoolTransactions:input_type -> bitwindowd.v1.ListMempoolTransactionsRequest
-	34, // 57: bitwindowd.v1.BitwindowdService.ListBlockStats:input_type -> bitwindowd.v1.ListBlockStatsRequest
-	39, // 58: bitwindowd.v1.BitwindowdService.ListMiningPools:input_type -> bitwindowd.v1.ListMiningPoolsRequest
-	50, // 59: bitwindowd.v1.BitwindowdService.UpdateNetwork:input_type -> bitwindowd.v1.UpdateNetworkRequest
-	53, // 60: bitwindowd.v1.BitwindowdService.Stop:output_type -> google.protobuf.Empty
-	53, // 61: bitwindowd.v1.BitwindowdService.CreateDenial:output_type -> google.protobuf.Empty
-	53, // 62: bitwindowd.v1.BitwindowdService.CancelDenial:output_type -> google.protobuf.Empty
-	53, // 63: bitwindowd.v1.BitwindowdService.PauseDenial:output_type -> google.protobuf.Empty
-	53, // 64: bitwindowd.v1.BitwindowdService.ResumeDenial:output_type -> google.protobuf.Empty
-	12, // 65: bitwindowd.v1.BitwindowdService.CreateAddressBookEntry:output_type -> bitwindowd.v1.CreateAddressBookEntryResponse
-	14, // 66: bitwindowd.v1.BitwindowdService.ListAddressBook:output_type -> bitwindowd.v1.ListAddressBookResponse
-	15, // 67: bitwindowd.v1.BitwindowdService.WatchAddressBook:output_type -> bitwindowd.v1.WatchAddressBookResponse
-	53, // 68: bitwindowd.v1.BitwindowdService.UpdateAddressBookEntry:output_type -> google.protobuf.Empty
-	53, // 69: bitwindowd.v1.BitwindowdService.DeleteAddressBookEntry:output_type -> google.protobuf.Empty
-	18, // 70: bitwindowd.v1.BitwindowdService.GetSyncInfo:output_type -> bitwindowd.v1.GetSyncInfoResponse
-	19, // 71: bitwindowd.v1.BitwindowdService.WatchSyncInfo:output_type -> bitwindowd.v1.WatchSyncInfoResponse
-	53, // 72: bitwindowd.v1.BitwindowdService.SetTransactionNote:output_type -> google.protobuf.Empty
-	23, // 73: bitwindowd.v1.BitwindowdService.ListTransactionNotes:output_type -> bitwindowd.v1.ListTransactionNotesResponse
-	24, // 74: bitwindowd.v1.BitwindowdService.ExportLabels:output_type -> bitwindowd.v1.ExportLabelsResponse
-	26, // 75: bitwindowd.v1.BitwindowdService.ImportLabels:output_type -> bitwindowd.v1.ImportLabelsResponse
-	27, // 76: bitwindowd.v1.BitwindowdService.GetFireplaceStats:output_type -> bitwindowd.v1.GetFireplaceStatsResponse
-	28, // 77: bitwindowd.v1.BitwindowdService.WatchFireplaceStats:output_type -> bitwindowd.v1.WatchFireplaceStatsResponse
-	42, // 78: bitwindowd.v1.BitwindowdService.ListRecentTransactions:output_type -> bitwindowd.v1.ListRecentTransactionsResponse
-	43, // 79: bitwindowd.v1.BitwindowdService.WatchRecentTransactions:output_type -> bitwindowd.v1.WatchRecentTransactionsResponse
-	47, // 80: bitwindowd.v1.BitwindowdService.ListBlocks:output_type -> bitwindowd.v1.ListBlocksResponse
-	48, // 81: bitwindowd.v1.BitwindowdService.GetNetworkStats:output_type -> bitwindowd.v1.GetNetworkStatsResponse
-	53, // 82: bitwindowd.v1.BitwindowdService.SetMempoolWatch:output_type -> google.protobuf.Empty
-	53, // 83: bitwindowd.v1.BitwindowdService.ResetMempoolWatch:output_type -> google.protobuf.Empty
-	30, // 84: bitwindowd.v1.BitwindowdService.GetMempoolWatchStatus:output_type -> bitwindowd.v1.GetMempoolWatchStatusResponse
-	33, // 85: bitwindowd.v1.BitwindowdService.ListMempoolTransactions:output_type -> bitwindowd.v1.ListMempoolTransactionsResponse
-	36, // 86: bitwindowd.v1.BitwindowdService.ListBlockStats:output_type -> bitwindowd.v1.ListBlockStatsResponse
-	40, // 87: bitwindowd.v1.BitwindowdService.ListMiningPools:output_type -> bitwindowd.v1.ListMiningPoolsResponse
-	51, // 88: bitwindowd.v1.BitwindowdService.UpdateNetwork:output_type -> bitwindowd.v1.UpdateNetworkResponse
-	60, // [60:89] is the sub-list for method output_type
-	31, // [31:60] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	53, // 16: bitwindowd.v1.GetPriceResponse.updated_at:type_name -> google.protobuf.Timestamp
+	27, // 17: bitwindowd.v1.WatchFireplaceStatsResponse.stats:type_name -> bitwindowd.v1.GetFireplaceStatsResponse
+	53, // 18: bitwindowd.v1.MempoolTransaction.first_seen:type_name -> google.protobuf.Timestamp
+	33, // 19: bitwindowd.v1.ListMempoolTransactionsResponse.transactions:type_name -> bitwindowd.v1.MempoolTransaction
+	36, // 20: bitwindowd.v1.ListBlockStatsResponse.blocks:type_name -> bitwindowd.v1.BlockStats
+	38, // 21: bitwindowd.v1.MiningPoolShare.pool:type_name -> bitwindowd.v1.MiningPool
+	3,  // 22: bitwindowd.v1.ListMiningPoolsRequest.window:type_name -> bitwindowd.v1.MiningPoolWindow
+	39, // 23: bitwindowd.v1.ListMiningPoolsResponse.pools:type_name -> bitwindowd.v1.MiningPoolShare
+	45, // 24: bitwindowd.v1.ListRecentTransactionsResponse.transactions:type_name -> bitwindowd.v1.RecentTransaction
+	45, // 25: bitwindowd.v1.WatchRecentTransactionsResponse.transactions:type_name -> bitwindowd.v1.RecentTransaction
+	53, // 26: bitwindowd.v1.RecentTransaction.time:type_name -> google.protobuf.Timestamp
+	53, // 27: bitwindowd.v1.Block.block_time:type_name -> google.protobuf.Timestamp
+	38, // 28: bitwindowd.v1.Block.pool:type_name -> bitwindowd.v1.MiningPool
+	47, // 29: bitwindowd.v1.ListBlocksResponse.recent_blocks:type_name -> bitwindowd.v1.Block
+	50, // 30: bitwindowd.v1.GetNetworkStatsResponse.bitcoind_bandwidth:type_name -> bitwindowd.v1.ProcessBandwidth
+	50, // 31: bitwindowd.v1.GetNetworkStatsResponse.enforcer_bandwidth:type_name -> bitwindowd.v1.ProcessBandwidth
+	4,  // 32: bitwindowd.v1.BitwindowdService.Stop:input_type -> bitwindowd.v1.BitwindowdServiceStopRequest
+	5,  // 33: bitwindowd.v1.BitwindowdService.CreateDenial:input_type -> bitwindowd.v1.CreateDenialRequest
+	8,  // 34: bitwindowd.v1.BitwindowdService.CancelDenial:input_type -> bitwindowd.v1.CancelDenialRequest
+	9,  // 35: bitwindowd.v1.BitwindowdService.PauseDenial:input_type -> bitwindowd.v1.PauseDenialRequest
+	10, // 36: bitwindowd.v1.BitwindowdService.ResumeDenial:input_type -> bitwindowd.v1.ResumeDenialRequest
+	11, // 37: bitwindowd.v1.BitwindowdService.CreateAddressBookEntry:input_type -> bitwindowd.v1.CreateAddressBookEntryRequest
+	54, // 38: bitwindowd.v1.BitwindowdService.ListAddressBook:input_type -> google.protobuf.Empty
+	54, // 39: bitwindowd.v1.BitwindowdService.WatchAddressBook:input_type -> google.protobuf.Empty
+	16, // 40: bitwindowd.v1.BitwindowdService.UpdateAddressBookEntry:input_type -> bitwindowd.v1.UpdateAddressBookEntryRequest
+	17, // 41: bitwindowd.v1.BitwindowdService.DeleteAddressBookEntry:input_type -> bitwindowd.v1.DeleteAddressBookEntryRequest
+	54, // 42: bitwindowd.v1.BitwindowdService.GetSyncInfo:input_type -> google.protobuf.Empty
+	54, // 43: bitwindowd.v1.BitwindowdService.WatchSyncInfo:input_type -> google.protobuf.Empty
+	20, // 44: bitwindowd.v1.BitwindowdService.SetTransactionNote:input_type -> bitwindowd.v1.SetTransactionNoteRequest
+	21, // 45: bitwindowd.v1.BitwindowdService.ListTransactionNotes:input_type -> bitwindowd.v1.ListTransactionNotesRequest
+	54, // 46: bitwindowd.v1.BitwindowdService.ExportLabels:input_type -> google.protobuf.Empty
+	25, // 47: bitwindowd.v1.BitwindowdService.ImportLabels:input_type -> bitwindowd.v1.ImportLabelsRequest
+	54, // 48: bitwindowd.v1.BitwindowdService.GetFireplaceStats:input_type -> google.protobuf.Empty
+	54, // 49: bitwindowd.v1.BitwindowdService.WatchFireplaceStats:input_type -> google.protobuf.Empty
+	54, // 50: bitwindowd.v1.BitwindowdService.GetPrice:input_type -> google.protobuf.Empty
+	42, // 51: bitwindowd.v1.BitwindowdService.ListRecentTransactions:input_type -> bitwindowd.v1.ListRecentTransactionsRequest
+	42, // 52: bitwindowd.v1.BitwindowdService.WatchRecentTransactions:input_type -> bitwindowd.v1.ListRecentTransactionsRequest
+	46, // 53: bitwindowd.v1.BitwindowdService.ListBlocks:input_type -> bitwindowd.v1.ListBlocksRequest
+	54, // 54: bitwindowd.v1.BitwindowdService.GetNetworkStats:input_type -> google.protobuf.Empty
+	30, // 55: bitwindowd.v1.BitwindowdService.SetMempoolWatch:input_type -> bitwindowd.v1.SetMempoolWatchRequest
+	54, // 56: bitwindowd.v1.BitwindowdService.ResetMempoolWatch:input_type -> google.protobuf.Empty
+	54, // 57: bitwindowd.v1.BitwindowdService.GetMempoolWatchStatus:input_type -> google.protobuf.Empty
+	32, // 58: bitwindowd.v1.BitwindowdService.ListMempoolTransactions:input_type -> bitwindowd.v1.ListMempoolTransactionsRequest
+	35, // 59: bitwindowd.v1.BitwindowdService.ListBlockStats:input_type -> bitwindowd.v1.ListBlockStatsRequest
+	40, // 60: bitwindowd.v1.BitwindowdService.ListMiningPools:input_type -> bitwindowd.v1.ListMiningPoolsRequest
+	51, // 61: bitwindowd.v1.BitwindowdService.UpdateNetwork:input_type -> bitwindowd.v1.UpdateNetworkRequest
+	54, // 62: bitwindowd.v1.BitwindowdService.Stop:output_type -> google.protobuf.Empty
+	54, // 63: bitwindowd.v1.BitwindowdService.CreateDenial:output_type -> google.protobuf.Empty
+	54, // 64: bitwindowd.v1.BitwindowdService.CancelDenial:output_type -> google.protobuf.Empty
+	54, // 65: bitwindowd.v1.BitwindowdService.PauseDenial:output_type -> google.protobuf.Empty
+	54, // 66: bitwindowd.v1.BitwindowdService.ResumeDenial:output_type -> google.protobuf.Empty
+	12, // 67: bitwindowd.v1.BitwindowdService.CreateAddressBookEntry:output_type -> bitwindowd.v1.CreateAddressBookEntryResponse
+	14, // 68: bitwindowd.v1.BitwindowdService.ListAddressBook:output_type -> bitwindowd.v1.ListAddressBookResponse
+	15, // 69: bitwindowd.v1.BitwindowdService.WatchAddressBook:output_type -> bitwindowd.v1.WatchAddressBookResponse
+	54, // 70: bitwindowd.v1.BitwindowdService.UpdateAddressBookEntry:output_type -> google.protobuf.Empty
+	54, // 71: bitwindowd.v1.BitwindowdService.DeleteAddressBookEntry:output_type -> google.protobuf.Empty
+	18, // 72: bitwindowd.v1.BitwindowdService.GetSyncInfo:output_type -> bitwindowd.v1.GetSyncInfoResponse
+	19, // 73: bitwindowd.v1.BitwindowdService.WatchSyncInfo:output_type -> bitwindowd.v1.WatchSyncInfoResponse
+	54, // 74: bitwindowd.v1.BitwindowdService.SetTransactionNote:output_type -> google.protobuf.Empty
+	23, // 75: bitwindowd.v1.BitwindowdService.ListTransactionNotes:output_type -> bitwindowd.v1.ListTransactionNotesResponse
+	24, // 76: bitwindowd.v1.BitwindowdService.ExportLabels:output_type -> bitwindowd.v1.ExportLabelsResponse
+	26, // 77: bitwindowd.v1.BitwindowdService.ImportLabels:output_type -> bitwindowd.v1.ImportLabelsResponse
+	27, // 78: bitwindowd.v1.BitwindowdService.GetFireplaceStats:output_type -> bitwindowd.v1.GetFireplaceStatsResponse
+	29, // 79: bitwindowd.v1.BitwindowdService.WatchFireplaceStats:output_type -> bitwindowd.v1.WatchFireplaceStatsResponse
+	28, // 80: bitwindowd.v1.BitwindowdService.GetPrice:output_type -> bitwindowd.v1.GetPriceResponse
+	43, // 81: bitwindowd.v1.BitwindowdService.ListRecentTransactions:output_type -> bitwindowd.v1.ListRecentTransactionsResponse
+	44, // 82: bitwindowd.v1.BitwindowdService.WatchRecentTransactions:output_type -> bitwindowd.v1.WatchRecentTransactionsResponse
+	48, // 83: bitwindowd.v1.BitwindowdService.ListBlocks:output_type -> bitwindowd.v1.ListBlocksResponse
+	49, // 84: bitwindowd.v1.BitwindowdService.GetNetworkStats:output_type -> bitwindowd.v1.GetNetworkStatsResponse
+	54, // 85: bitwindowd.v1.BitwindowdService.SetMempoolWatch:output_type -> google.protobuf.Empty
+	54, // 86: bitwindowd.v1.BitwindowdService.ResetMempoolWatch:output_type -> google.protobuf.Empty
+	31, // 87: bitwindowd.v1.BitwindowdService.GetMempoolWatchStatus:output_type -> bitwindowd.v1.GetMempoolWatchStatusResponse
+	34, // 88: bitwindowd.v1.BitwindowdService.ListMempoolTransactions:output_type -> bitwindowd.v1.ListMempoolTransactionsResponse
+	37, // 89: bitwindowd.v1.BitwindowdService.ListBlockStats:output_type -> bitwindowd.v1.ListBlockStatsResponse
+	41, // 90: bitwindowd.v1.BitwindowdService.ListMiningPools:output_type -> bitwindowd.v1.ListMiningPoolsResponse
+	52, // 91: bitwindowd.v1.BitwindowdService.UpdateNetwork:output_type -> bitwindowd.v1.UpdateNetworkResponse
+	62, // [62:92] is the sub-list for method output_type
+	32, // [32:62] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_bitwindowd_v1_bitwindowd_proto_init() }
@@ -3934,14 +4017,14 @@ func file_bitwindowd_v1_bitwindowd_proto_init() {
 		return
 	}
 	file_bitwindowd_v1_bitwindowd_proto_msgTypes[2].OneofWrappers = []any{}
-	file_bitwindowd_v1_bitwindowd_proto_msgTypes[40].OneofWrappers = []any{}
+	file_bitwindowd_v1_bitwindowd_proto_msgTypes[41].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bitwindowd_v1_bitwindowd_proto_rawDesc), len(file_bitwindowd_v1_bitwindowd_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   48,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

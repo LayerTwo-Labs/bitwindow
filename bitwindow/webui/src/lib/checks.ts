@@ -108,12 +108,14 @@ export function fundProblem(missing: bigint): string | null {
   return null;
 }
 
-function explorerHost(network: string, ecashHost: string): string {
+/** The explorer host that the network list gives, else the host that BitWindow uses for the network slot. */
+function explorerHost(network: string, host: string): string {
+  if (host !== '') {
+    return host;
+  }
   switch (network) {
     case 'mainnet':
       return 'mempool.space';
-    case 'ecash':
-      return ecashHost;
     case 'testnet':
       return 'explorer.testnet.drivechain.info';
     default:
@@ -122,13 +124,18 @@ function explorerHost(network: string, ecashHost: string): string {
 }
 
 /** The explorer page of an address on the network that drivechaind runs. */
-export function explorerAddressUrl(address: string, network: string, ecashHost: string): string {
-  return `https://${explorerHost(network, ecashHost)}/address/${address}`;
+export function explorerAddressUrl(address: string, network: string, host: string): string {
+  return `https://${explorerHost(network, host)}/address/${address}`;
 }
 
 /** The explorer page of a transaction on the network that drivechaind runs. */
-export function explorerTxUrl(txid: string, network: string, ecashHost: string): string {
-  return `https://${explorerHost(network, ecashHost)}/tx/${txid}`;
+export function explorerTxUrl(txid: string, network: string, host: string): string {
+  return `https://${explorerHost(network, host)}/tx/${txid}`;
+}
+
+/** The explorer page of a block on the network that drivechaind runs. */
+export function explorerBlockUrl(hash: string, network: string, host: string): string {
+  return `https://${explorerHost(network, host)}/block/${hash}`;
 }
 
 /** Runs each task after the task before it ends. */
