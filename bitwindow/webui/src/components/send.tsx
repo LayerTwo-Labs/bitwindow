@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { AddressBookButton, SaveToBookDialog } from '@/components/address-book';
+import { PayFromDialog } from '@/components/pay-from';
 import { CaretDownIcon, CheckIcon, CloseIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import {
@@ -25,11 +26,12 @@ import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { sendEntries, useAddressBook } from '@/lib/address-book';
 import { coinInputText, formatCoin, formatSubunits, parseCoin, shortId } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
-import { keys, useBalance, useNetwork, useUtxos } from '@/lib/queries';
+import { sendInputs, useCoinSelectionStrategy } from '@/lib/coin-selection';
+import { keys, useBalance, useFrozenCoins, useNetwork, useUtxos } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { checksPath } from '@/lib/checks';
 import { bip47NotificationDustSats, notificationKeepBack, sendTotals } from '@/lib/send';
-import { payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
+import { coinHolds, isHeld, payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
 
 export function SendReceiveTabs() {
   const path = usePathname();
@@ -113,6 +115,20 @@ export function SendPage() {
   const params = useSearchParams();
   const utxos = useUtxos();
   const [coins, setCoins] = useState(() => params.get('coins') ?? '');
+  const [payFromOpen, setPayFromOpen] = useState(false);
+  const strategy = useCoinSelectionStrategy();
+  const frozen = useFrozenCoins();
+  const holds = useMemo(() => coinHolds(frozen.data?.frozen ?? [], frozen.data?.drafts ?? []), [frozen.data]);
+  const freeCoins = useMemo(
+    () =>
+      [...(utxos.data ?? [])]
+        .filter((u) => !isHeld(holds, utxoKey(u)))
+        .sort(
+          (a, b) =>
+            Number((b.receivedAt?.seconds ?? 0n) - (a.receivedAt?.seconds ?? 0n)) || utxoKey(a).localeCompare(utxoKey(b)),
+        ),
+    [utxos.data, holds],
+  );
   const picked = useMemo(() => pickCoins(coins, utxos.data ?? []), [coins, utxos.data]);
   const requiredInputs = picked.inputs;
   const coinsPending = coins !== '' && utxos.isPending;
@@ -159,6 +175,8 @@ export function SendPage() {
       subtractFeeFromAmount,
       maxAddress,
       requiredInputs.map(utxoKey),
+      strategy.data?.order,
+      [...holds.frozen, ...holds.locked].sort(),
     ],
     queryFn: () =>
       wallet.previewSend({
@@ -167,8 +185,10 @@ export function SendPage() {
         subtractFeeFromAmount,
         subtractFeeFromAddress: maxAddress,
         requiredInputs,
+        coinOrder: strategy.data?.order,
       }),
-    enabled: valid && !fee.isPending && !coinsPending && coinsError === null,
+    enabled:
+      valid && !fee.isPending && !coinsPending && coinsError === null && strategy.data !== undefined && frozen.isSuccess,
     retry: false,
   });
 
@@ -245,13 +265,16 @@ export function SendPage() {
     setSendError(null);
     setSent(null);
     try {
-      const res = await wallet.sendTransaction({
-        destinations,
-        feeRateSatPerVbyte: fee.rate,
-        subtractFeeFromAmount,
-        subtractFeeFromAddress: maxAddress,
-        requiredInputs,
-      }, passwordOptions);
+      const res = await wallet.sendTransaction(
+        {
+          destinations,
+          feeRateSatPerVbyte: fee.rate,
+          subtractFeeFromAmount,
+          subtractFeeFromAddress: maxAddress,
+          requiredInputs: sendInputs(requiredInputs, preview.data?.inputs),
+        },
+        passwordOptions,
+      );
       setSent(res.txid);
       clear();
       await queryClient.invalidateQueries({ queryKey: keys.l1 });
@@ -342,7 +365,17 @@ export function SendPage() {
           <DetailGroup>
             <DetailLine label="Recipients" value={`${filled.length}`} />
             <DetailLine label="Amount" value={formatCoin(amountSats)} />
-            <DetailLine label="Pay from" value={coins !== '' && requiredInputs.length === 0 ? '-' : payFromLabel(requiredInputs, ticker.symbol)} />
+            <DetailLine
+              label="Pay from"
+              value={
+                <button type="button" onClick={() => setPayFromOpen(true)} className="inline-flex items-center gap-1 text-right font-semibold">
+                  {coins !== '' && requiredInputs.length === 0
+                    ? '-'
+                    : payFromLabel(requiredInputs, ticker.symbol, strategy.data?.name ?? (strategy.error ? '-' : '…'))}
+                  <CaretDownIcon size={10} className="shrink-0 text-ink-2" />
+                </button>
+              }
+            />
             <DetailLine
               label="Fee"
               value={
@@ -366,6 +399,8 @@ export function SendPage() {
           </DetailGroup>
           {fee.error && <InlineError>{errorText(fee.error)}</InlineError>}
           {coinsError && <InlineError>{coinsError}</InlineError>}
+          {strategy.error && <InlineError>{`Could not read the coin selection strategy: ${errorText(strategy.error)}`}</InlineError>}
+          {frozen.error && <InlineError>{`Could not read the frozen coins: ${errorText(frozen.error)}`}</InlineError>}
           {preview.error && <InlineError>{errorText(preview.error)}</InlineError>}
           {walletPassword.field}
           <Button className="w-full" busy={busy} disabled={!valid || !preview.data || coinsError !== null} onClick={send}>
@@ -379,6 +414,16 @@ export function SendPage() {
           )}
         </Card>
       </div>
+      {payFromOpen && strategy.data && (
+        <PayFromDialog
+          coins={freeCoins}
+          selected={requiredInputs}
+          strategy={strategy.data.value}
+          unit={ticker.symbol}
+          onSelect={(picked) => setCoins(picked.join(','))}
+          onClose={() => setPayFromOpen(false)}
+        />
+      )}
       {saveAddress !== null && <SaveToBookDialog address={saveAddress} onClose={() => setSaveAddress(null)} />}
     </>
   );
