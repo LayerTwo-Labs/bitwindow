@@ -3,6 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useMemo, useState } from 'react';
+import { useConsolidationRuns } from '@/components/consolidation-store';
 import { Dialog } from '@/components/dialog';
 import { CaretDownIcon, CheckIcon, QuestionIcon, SearchIcon, SnowflakeIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
@@ -43,6 +44,7 @@ import {
   bucketLabels,
   type CoinHolds,
   coinHolds,
+  hasSmallUtxos,
   isHeld,
   phoneBucketLabels,
   sortUtxos,
@@ -72,6 +74,7 @@ export function UtxosPage() {
   const utxos = useUtxos();
   const frozen = useFrozenCoins();
   const phone = usePhone();
+  const consolidation = useConsolidationRuns();
   const [selected, setSelected] = useState<string | null>(null);
   const [freezing, setFreezing] = useState<UnspentOutput | null>(null);
   const [help, setHelp] = useState(false);
@@ -83,7 +86,9 @@ export function UtxosPage() {
   const selectedUtxo = loading ? null : (list.find((u) => utxoKey(u) === selected) ?? null);
 
   const userFrozen = (key: string) => holds.frozen.has(key);
-  const freezeLabel = (key: string) => (userFrozen(key) ? 'Unfreeze UTXO' : 'Freeze UTXO');
+  const reserved = consolidation.reservedOutpoints;
+  const freezeLabel = (key: string) =>
+    reserved.has(key) ? 'Held by a consolidation' : userFrozen(key) ? 'Unfreeze UTXO' : 'Freeze UTXO';
   const sendCoins = (outpoints: string[]) => {
     const free = outpoints.filter((key) => !isHeld(holds, key));
     if (free.length > 0) {
@@ -119,7 +124,14 @@ export function UtxosPage() {
   return (
     <>
       {!loading && (
-        <UtxoStrip utxos={list} holds={holds} failed={readError !== null} bucketMenu={bucketMenu} onHelp={() => setHelp(true)} />
+        <UtxoStrip
+          utxos={list}
+          holds={holds}
+          failed={readError !== null}
+          bucketMenu={bucketMenu}
+          onHelp={() => setHelp(true)}
+          onConsolidate={() => router.push('/consolidate')}
+        />
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
         {!(phone && selectedUtxo) && (
@@ -149,6 +161,7 @@ export function UtxosPage() {
       {freezing && (
         <FreezeDialog
           utxo={freezing}
+          reserved={reserved.has(utxoKey(freezing))}
           freeze={!userFrozen(utxoKey(freezing))}
           ticker={ticker}
           onClose={() => setFreezing(null)}
@@ -165,12 +178,14 @@ function UtxoStrip({
   failed,
   bucketMenu,
   onHelp,
+  onConsolidate,
 }: {
   utxos: UnspentOutput[];
   holds: CoinHolds;
   failed: boolean;
   bucketMenu: (bucket: UtxoBucket) => MenuItem[];
   onHelp: () => void;
+  onConsolidate: () => void;
 }) {
   const phone = usePhone();
   const largest = utxos.reduce((most, u) => (u.amountSats > most ? u.amountSats : most), 0n);
@@ -198,6 +213,11 @@ function UtxoStrip({
         <Stat label="Frozen" value={value(`${frozen}`)} />
         <Stat label="Largest" value={utxos.length === 0 ? '-' : value(formatCoin(largest))} />
       </div>
+      {!failed && hasSmallUtxos(utxoBuckets(utxos)) && (
+        <Button variant="secondary" onClick={onConsolidate}>
+          Consolidate Small UTXOs
+        </Button>
+      )}
     </Card>
   );
 }
@@ -556,11 +576,13 @@ export function UtxoPanel({
 /** Asks for the wallet password, then freezes or unfreezes one coin. */
 export function FreezeDialog({
   utxo,
+  reserved = false,
   freeze,
   ticker,
   onClose,
 }: {
   utxo: UnspentOutput;
+  reserved?: boolean;
   freeze: boolean;
   ticker: Ticker;
   onClose: () => void;
@@ -569,7 +591,9 @@ export function FreezeDialog({
   const queryClient = useQueryClient();
   const walletPassword = useWalletPassword('freeze-password', true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    reserved ? 'A consolidation holds this coin. Stop it from the Consolidate tab first.' : null,
+  );
   const title = freeze ? 'Freeze UTXO' : 'Unfreeze UTXO';
 
   const submit = async () => {
@@ -598,7 +622,7 @@ export function FreezeDialog({
         {walletPassword.field}
         <InlineError>{error}</InlineError>
       </div>
-      <Button type="submit" busy={busy} className="w-full">
+      <Button type="submit" busy={busy} disabled={reserved} className="w-full">
         {title}
       </Button>
     </Dialog>
