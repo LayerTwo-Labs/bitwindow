@@ -11,6 +11,7 @@ const focusable =
 export function Dialog({
   title,
   subtitle,
+  headerStart,
   headerEnd,
   onClose,
   onSubmit,
@@ -20,6 +21,7 @@ export function Dialog({
 }: {
   title: string;
   subtitle?: string;
+  headerStart?: ReactNode;
   headerEnd?: ReactNode;
   onClose: () => void;
   onSubmit: () => void;
@@ -84,6 +86,7 @@ export function Dialog({
         }}
       >
         <div className="flex items-center gap-2">
+          {headerStart}
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h2 id={titleId} className="truncate text-[16px] font-semibold">
               {title}
