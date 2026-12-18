@@ -29,6 +29,7 @@ export const widgetCatalog: WidgetInfo[] = [
   { id: 'block_explorer', name: 'Block Explorer', sizes: ['full'], group: 'Chain', weight: 1 },
   { id: 'soft_forks', name: 'Soft forks', sizes: ['half', 'full'], group: 'Chain', weight: 1 },
   { id: 'drivechain_activity', name: 'Drivechain Activity', sizes: ['half', 'full'], group: 'Chain', weight: 1 },
+  { id: 'deniability', name: 'Deniability', sizes: ['full'], group: 'Wallet and sidechains', weight: 1 },
 ];
 
 const catalog = new Map(widgetCatalog.map((w) => [w.id, w]));
