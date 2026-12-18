@@ -6,7 +6,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConsolidationProvider } from '@/components/consolidation-store';
 import { UtxosPage } from '@/components/utxos';
 import { walletPasswordHeader } from '@/components/wallet-password';
+import { AddressBookEntrySchema, BitwindowdService, Direction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { ConsolidationService } from '@/gen/consolidation/v1/consolidation_pb';
+import { WalletService } from '@/gen/wallet/v1/wallet_pb';
+import { WalletPsbtService } from '@/gen/walletpsbt/v1/walletpsbt_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import {
   type FrozenOutpoint,
@@ -16,6 +19,7 @@ import {
   WalletManagerService,
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
+import { notesAndBook } from './label-services';
 import {
   coinHolds,
   parseOutpoints,
@@ -124,13 +128,26 @@ describe('utxo logic', () => {
   });
 });
 
-function setup(utxos: UnspentOutput[], frozen: FrozenOutpoint[] = [], password = 'pass') {
-  const state = { frozen };
+type Labels = {
+  own?: Record<string, string>;
+  drafts?: { id: string; label: string; inputs: string[] }[];
+  fail?: boolean;
+};
+
+function setup(utxos: UnspentOutput[], frozen: FrozenOutpoint[] = [], password = 'pass', labels: Labels = {}) {
+  const state = { frozen, own: { ...labels.own } };
+  const labelWrites: { outpoint: string; label?: string; header: string | null }[] = [];
   const sets: { outpoints: string[]; header: string | null }[] = [];
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
       listUnspent: () => ({ utxos }),
-      listFrozenCoins: () => ({ frozen: state.frozen, drafts: [] }),
+      listFrozenCoins: () => ({
+        frozen: state.frozen,
+        drafts: (labels.drafts ?? []).flatMap((d) =>
+          d.inputs.map((i) => outpoint(i.split(':')[0], Number(i.split(':')[1]))),
+        ),
+      }),
+      listWallets: () => ({ wallets: [{ id: 'w' }], activeWalletId: 'w' }),
       setFrozenCoins: (req, ctx) => {
         const header = ctx.requestHeader.get(walletPasswordHeader);
         sets.push({ outpoints: req.outpoints.map((o) => `${o.txid}:${o.vout}`), header });
@@ -142,6 +159,33 @@ function setup(utxos: UnspentOutput[], frozen: FrozenOutpoint[] = [], password =
       },
     });
     service(ConsolidationService, { listRuns: () => ({ runs: [] }) });
+    const named = create(AddressBookEntrySchema, {
+      id: 1n,
+      label: 'Book name',
+      address: utxos[1]?.address ?? '',
+      direction: Direction.RECEIVE,
+    });
+    service(BitwindowdService, notesAndBook([], [named]));
+    service(WalletPsbtService, { listDrafts: () => ({ drafts: labels.drafts ?? [] }) });
+    service(WalletService, {
+      getUTXOMetadata: () => {
+        if (labels.fail) {
+          throw new ConnectError('bitwindowd is down', Code.Unavailable);
+        }
+        return {
+          metadata: Object.fromEntries(Object.entries(state.own).map(([o, label]) => [o, { outpoint: o, label }])),
+        };
+      },
+      setUTXOMetadata: (req, ctx) => {
+        const header = ctx.requestHeader.get(walletPasswordHeader);
+        labelWrites.push({ outpoint: req.outpoint, label: req.label, header });
+        if (header !== btoa(password)) {
+          throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+        }
+        state.own[req.outpoint] = req.label ?? '';
+        return {};
+      },
+    });
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
   });
   render(
@@ -151,7 +195,7 @@ function setup(utxos: UnspentOutput[], frozen: FrozenOutpoint[] = [], password =
       </ConsolidationProvider>
     </RpcProvider>,
   );
-  return sets;
+  return Object.assign(sets, { labelWrites });
 }
 
 const rows = () => screen.getAllByRole('row').slice(1);
@@ -242,4 +286,62 @@ describe('UtxosPage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Show Transaction' }));
     expect(push).toHaveBeenCalledWith(`/?tx=${txB}`);
   });
+});
+
+describe('UtxosPage labels', () => {
+  const coins = [utxo(txA, 0, 50_000n, { label: 'node' }), utxo(txB, 1, 200_000_000n), utxo(txC, 2, 2_000n)];
+
+  it('shows own, book and node labels and the saved transaction that locks a coin', async () => {
+    setup(coins, [], 'pass', {
+      own: { [`${txC}:2`]: 'Cold storage' },
+      drafts: [{ id: 'abcd99', label: '', inputs: [`${txB}:1`] }],
+    });
+    await waitFor(() =>
+      expect(rows().map((r) => r.textContent)).toEqual([
+        expect.stringContaining('node'),
+        expect.stringContaining('Book name'),
+        expect.stringContaining('Cold storage'),
+      ]),
+    );
+    fireEvent.change(screen.getByLabelText('Search UTXOs'), { target: { value: 'book' } });
+    expect(rows()).toHaveLength(1);
+    fireEvent.click(rows()[0]);
+    const panel = (await screen.findByRole('heading', { name: 'Book name' })).closest('section') as HTMLElement;
+    expect(within(panel).getByText('Locked by').nextSibling?.textContent).toBe('Transaction abcd');
+    expect(within(panel).getByText('Label').nextSibling?.textContent).toBe('Book name');
+  });
+
+  it('edits the label of a coin with the wallet password', async () => {
+    const calls = setup(coins);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    fireEvent.click(within(rows()[0]).getByRole('button', { name: 'UTXO menu' }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
+      'Freeze UTXO',
+      'Edit Label',
+      'Show Details',
+    ]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit Label' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit UTXO Label' });
+    expect(within(dialog).getByText('Add a label to help identify this UTXO')).toBeTruthy();
+    expect((within(dialog).getByLabelText('Label') as HTMLInputElement).value).toBe('node');
+    fireEvent.change(within(dialog).getByLabelText('Label'), { target: { value: 'Exchange deposit' } });
+    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'nope' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByText('BitWindow could not save the label: wrong wallet password')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'pass' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls.labelWrites.map((w) => [w.outpoint, w.label, w.header])).toEqual([
+      [`${txA}:0`, 'Exchange deposit', btoa('nope')],
+      [`${txA}:0`, 'Exchange deposit', btoa('pass')],
+    ]);
+    await waitFor(() => expect(rows()[0].textContent).toContain('Exchange deposit'));
+  });
+
+  it('offers no Edit Label while the labels cannot be read', async () => {
+    setup(coins, [], 'pass', { fail: true });
+    expect(await screen.findByText(/bitwindowd is down/, undefined, { timeout: 5_000 })).toBeTruthy();
+    fireEvent.click(within(rows()[0]).getByRole('button', { name: 'UTXO menu' }));
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Freeze UTXO', 'Show Details']);
+  }, 10_000);
 });
