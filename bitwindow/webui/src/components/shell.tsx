@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { type ComponentType, Fragment, type ReactNode, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { ConsolidationProvider } from '@/components/consolidation-store';
 import {
   ArrowsLeftRightIcon,
   AtIcon,
@@ -36,6 +37,7 @@ import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { explorerPath } from '@/lib/explorer';
 import { formatCoin } from '@/lib/format';
+import { usePhone } from '@/lib/phone';
 import {
   useBalance,
   useBalanceStream,
@@ -47,7 +49,6 @@ import {
   useWalletStatus,
   useWallets,
 } from '@/lib/queries';
-import { usePhone } from '@/lib/phone';
 import { useSignOut } from '@/lib/rpc';
 import { chainPath, chainTitle, sidechainBinaries, sidechainName, sidechainsOnNetwork } from '@/lib/sidechains';
 import { hasSession, subscribeSession } from '@/lib/token';
@@ -115,7 +116,9 @@ function SignedInShell({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <TopNav chain={chain} chainName={chainName} path={path} />
           <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3">
-            <WalletGate path={path}>{children}</WalletGate>
+            <ConsolidationProvider>
+              <WalletGate path={path}>{children}</WalletGate>
+            </ConsolidationProvider>
           </main>
         </div>
       </div>
@@ -385,6 +388,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
         align={phone ? 'right' : 'left'}
         items={[
           { label: 'Settings', onSelect: () => router.push('/settings') },
+          { label: 'Consolidate', onSelect: () => router.push('/consolidate') },
           { label: 'Multisig Lounge', onSelect: () => router.push('/multisig') },
           { label: 'HD Wallet Explorer', onSelect: () => router.push('/hd-wallet') },
           { label: 'PSBT Signer', onSelect: () => router.push('/psbt-signer') },
