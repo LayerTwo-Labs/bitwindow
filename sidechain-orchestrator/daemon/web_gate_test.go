@@ -437,6 +437,18 @@ func TestExplorerReadsAreOpen(t *testing.T) {
 	}
 }
 
+func TestPeerAndNetworkReadsAreOpen(t *testing.T) {
+	gate := webGate(fakeWallet{encrypted: true, password: "pass"}, localauth.NewSessions(nil))
+	for _, p := range []string{
+		"/bitcoin.bitcoind.v1alpha.BitcoinService/GetPeerInfo",
+		"/bitcoin.bitcoind.v1alpha.BitcoinService/GetNetworkInfo",
+	} {
+		if err := gate(context.Background(), p, http.Header{}.Get); err != nil {
+			t.Errorf("%s needs a password: %v", p, err)
+		}
+	}
+}
+
 type slowWallet struct {
 	checks  atomic.Int32
 	release chan struct{}
