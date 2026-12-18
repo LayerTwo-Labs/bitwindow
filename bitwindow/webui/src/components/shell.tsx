@@ -34,6 +34,7 @@ import {
 } from '@/components/wallet-encryption';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { explorerPath } from '@/lib/explorer';
 import { formatCoin } from '@/lib/format';
 import {
   useBalance,
@@ -354,6 +355,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           ...(sidechainsOnNetwork(network.id)
             ? [{ label: 'Sidechains', href: '/sidechains', active: path.startsWith('/sidechains') }]
             : []),
+          { label: 'Block Explorer', href: explorerPath, active: path === explorerPath },
         ]
       : chain === 'chain'
         ? [{ label: 'Overview', href: chainPath(chainName), active: true }]

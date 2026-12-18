@@ -26,6 +26,8 @@ export function DataTable<T>({
   selected,
   onSelect,
   menu,
+  onNearEnd,
+  footer,
   className,
 }: {
   label: string;
@@ -37,6 +39,9 @@ export function DataTable<T>({
   selected?: string | null;
   onSelect?: (row: T) => void;
   menu?: (row: T) => { label: string; onSelect: () => void }[];
+  /** Runs when the user scrolls past 80% of the rows. */
+  onNearEnd?: () => void;
+  footer?: ReactNode;
   className?: string;
 }) {
   const [sort, setSort] = useState<Sort<string> | null>(initialSort ?? null);
@@ -45,7 +50,21 @@ export function DataTable<T>({
   const byColumn = (row: T, key: string) => columns.find((c) => c.key === key)?.sort?.(row) ?? '';
   const shown = sort ? sortRows(rows, sort, byColumn) : rows;
   return (
-    <div role="table" aria-label={label} className={cx('flex min-h-0 flex-1 flex-col overflow-auto', className)}>
+    <div
+      role="table"
+      aria-label={label}
+      className={cx('flex min-h-0 flex-1 flex-col overflow-auto', className)}
+      onScroll={
+        onNearEnd
+          ? (e) => {
+              const el = e.currentTarget;
+              if (el.scrollTop + el.clientHeight >= el.scrollHeight * 0.8) {
+                onNearEnd();
+              }
+            }
+          : undefined
+      }
+    >
       <div className="flex min-w-max flex-col">
         <div
           role="row"
@@ -113,6 +132,7 @@ export function DataTable<T>({
             );
           })
         )}
+        {footer}
       </div>
     </div>
   );

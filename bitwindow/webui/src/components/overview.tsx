@@ -9,6 +9,7 @@ import { SmallButton } from '@/components/settings-ui';
 import { AmountBlock, Card, copyText, cx, DetailGroup, DetailLine, InlineError, SidePanel, StatusCell, StatusChip } from '@/components/ui';
 import type { DrivechainEvent } from '@/gen/drivechain/v1/drivechain_pb';
 import { DrivechainEventKind } from '@/gen/drivechain/v1/drivechain_pb';
+import { blockPath } from '@/lib/explorer';
 import { formatTime, groupThousands, shortId } from '@/lib/format';
 import {
   activityDetail,
@@ -111,6 +112,7 @@ const timeColumnMinWidth = 520;
 
 /** The latest blocks and transactions in one table. */
 export function ChainActivityCard({ className }: { className?: string }) {
+  const router = useRouter();
   const { blocks, txs, error } = useChainActivity();
   const rows = chainActivity(blocks, txs);
   const table = useRef<HTMLDivElement>(null);
@@ -150,16 +152,34 @@ export function ChainActivityCard({ className }: { className?: string }) {
           <span className="text-right">Detail</span>
         </div>
         {rows.length === 0 && !error && <div className="py-4 text-center text-[13px] text-ink-2">No blocks or transactions yet</div>}
-        {rows.map((row) => (
-          <div key={activityId(row)} role="row" className={cx(columns, 'h-[36px] shrink-0 border-b border-sunken px-[10px] text-[13px]')}>
-            {wide && <span className="whitespace-nowrap">{formatTime(activityTime(row))}</span>}
-            <span className="whitespace-nowrap">{activityWhat(row)}</span>
-            <span className="truncate" title={activityHash(row)}>
-              {shortHash(activityHash(row))}
-            </span>
-            <span className="text-right whitespace-nowrap">{activityDetail(row)}</span>
-          </div>
-        ))}
+        {rows.map((row) => {
+          const cells = (
+            <>
+              {wide && <span className="whitespace-nowrap">{formatTime(activityTime(row))}</span>}
+              <span className="whitespace-nowrap">{activityWhat(row)}</span>
+              <span className="truncate" title={activityHash(row)}>
+                {shortHash(activityHash(row))}
+              </span>
+              <span className="text-right whitespace-nowrap">{activityDetail(row)}</span>
+            </>
+          );
+          const rowClass = cx(columns, 'h-[36px] shrink-0 border-b border-sunken px-[10px] text-[13px]');
+          return row.kind === 'block' ? (
+            <button
+              key={activityId(row)}
+              type="button"
+              role="row"
+              onClick={() => router.push(blockPath(row.block.hash))}
+              className={cx(rowClass, 'text-left hover:bg-canvas')}
+            >
+              {cells}
+            </button>
+          ) : (
+            <div key={activityId(row)} role="row" className={rowClass}>
+              {cells}
+            </div>
+          );
+        })}
       </div>
     </Card>
   );
