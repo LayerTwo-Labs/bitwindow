@@ -44,7 +44,7 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
       - name: Check the static export
         run: |
-          for f in index.html 404.html login.html send.html receive.html chain.html sidechains.html; do
+          for f in index.html 404.html login.html send.html receive.html chain.html sidechains.html deniability.html; do
             test -s "out/$f" || { echo "missing out/$f"; exit 1; }
           done
           if find out -name '*.map' | grep -q .; then
