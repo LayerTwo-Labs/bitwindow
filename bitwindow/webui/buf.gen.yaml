@@ -18,6 +18,7 @@ inputs:
       - ../../sidechain-orchestrator/proto/localauth/v1/auth.proto
       - ../../sidechain-orchestrator/proto/mempool/v1/mempool.proto
       - ../../sidechain-orchestrator/proto/multisiglounge/v1/multisiglounge.proto
+      - ../../sidechain-orchestrator/proto/stratum/v1/stratum.proto
   - directory: ../server/proto
     paths:
       - ../server/proto/misc/v1/misc.proto
@@ -31,6 +32,7 @@ inputs:
   - git_repo: https://github.com/LayerTwo-Labs/bip300301_enforcer.git
     ref: da0f12473e89cc36c40d33292d5d414d9d37f153
     paths:
+      - proto/cusf/mainchain/v1/mining.proto
       - proto/cusf/mainchain/v1/validator.proto
   - git_repo: https://github.com/barebitcoin/btc-buf.git
     ref: 0c92ce12f8f0
