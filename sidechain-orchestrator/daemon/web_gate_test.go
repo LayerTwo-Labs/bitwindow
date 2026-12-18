@@ -282,6 +282,9 @@ var secretField = regexp.MustCompile(`(?i)(mnemonic|seed|xprv|xpriv|private|secr
 var openWithSecretFields = map[string]bool{
 	"/walletmanager.v1.WalletManagerService/ListWallets":              true,
 	"/walletmanager.v1.WalletManagerService/PreviewWalletFromEntropy": true,
+	// Both give back only the keys of the text in the request.
+	"/walletmanager.v1.WalletManagerService/ParseMultisigConfig": true,
+	"/walletmanager.v1.WalletManagerService/ValidateDescriptor":  true,
 }
 
 func secretPath(md protoreflect.MessageDescriptor, seen map[protoreflect.FullName]bool) string {
@@ -361,10 +364,19 @@ func TestNoOpenProcedureReturnsASecret(t *testing.T) {
 
 var writeVerb = regexp.MustCompile(`^(Set|Start|Stop|Shutdown|Restart|Reset|Create|Delete|Remove|Switch|Write|Download|Import|Restore|Update|Encrypt|Generate|Broadcast|Rebroadcast|Send|Sign|Mine|Connect|Forget|Transfer|Withdraw|Accept|Reject|Apply|Adopt|Report|Prepare|Take|Sync|Lock|Unlock|Change|Cancel|Clear|Register|Reserve|Submit|Propose|Prompt|Close|Rescan|Ensure|Explore|Derive|Combine|Finalize|Publish)`)
 
+// openDespiteName lists open calls whose name starts with a write verb but
+// that change no state.
+var openDespiteName = map[string]bool{
+	// Derives a public key of the wallet seed, as FindWalletKeys does.
+	"/multisiglounge.v1.MultisigLoungeService/DeriveWalletKey": true,
+	// Reads a group from an OP_RETURN and saves nothing.
+	"/multisiglounge.v1.MultisigLoungeService/ImportGroupFromTxid": true,
+}
+
 func TestOpenProceduresChangeNoState(t *testing.T) {
 	for p := range webOpenProcedures {
 		method := p[strings.LastIndex(p, "/")+1:]
-		if strings.HasPrefix(p, "/localauth.v1.AuthService/") {
+		if strings.HasPrefix(p, "/localauth.v1.AuthService/") || openDespiteName[p] {
 			continue
 		}
 		if writeVerb.MatchString(method) {
@@ -530,5 +542,33 @@ func TestConsoleAndLogCallsNeedThePassword(t *testing.T) {
 	}
 	if err := gate(ctx, "/orchestrator.v1.OrchestratorService/StreamLogFile", password("nope")); err == nil || err.Code() != connect.CodePermissionDenied {
 		t.Errorf("log file with a wrong password: got %v, want permission denied", err)
+	}
+}
+
+func TestMultisigLoungeClasses(t *testing.T) {
+	for _, m := range []string{
+		"BuildDescriptors", "DeriveWalletKey", "FindWalletKeys", "GetGroupBalance",
+		"GetGroupHistory", "ImportGroupFromTxid", "ValidatePsbt",
+	} {
+		if p := "/multisiglounge.v1.MultisigLoungeService/" + m; !webOpenProcedures[p] {
+			t.Errorf("%s is not open", p)
+		}
+	}
+	for _, m := range []string{
+		"CombineAndBroadcast", "CreateSpendPsbt", "PublishGroup", "RestoreHistory", "SignTransaction", "SyncGroup",
+	} {
+		if p := "/multisiglounge.v1.MultisigLoungeService/" + m; !webSensitiveProcedures[p] {
+			t.Errorf("%s is not sensitive", p)
+		}
+	}
+	for _, m := range []string{"ParseMultisigConfig", "ValidateDescriptor", "ListDerivationPaths", "ValidateDerivationPath"} {
+		if p := "/walletmanager.v1.WalletManagerService/" + m; !webOpenProcedures[p] {
+			t.Errorf("%s is not open", p)
+		}
+	}
+	for _, m := range []string{"DeriveKeystore", "CreateMultisigWallet", "CreateWatchOnlyWallet", "CreateBitcoinCoreWallet", "CreateElectrumWallet"} {
+		if p := "/walletmanager.v1.WalletManagerService/" + m; !webSensitiveProcedures[p] {
+			t.Errorf("%s is not sensitive", p)
+		}
 	}
 }
