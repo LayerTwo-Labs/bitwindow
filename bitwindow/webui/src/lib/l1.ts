@@ -13,6 +13,7 @@ export type L1Tx = {
   blockHeight: number;
   address: string;
   label: string;
+  note: string;
   depositSlot: number | null;
   depositAddress: string;
   bmmSlot: number | null;
@@ -42,6 +43,7 @@ export function groupTransactions(entries: TransactionEntry[]): L1Tx[] {
           blockHeight: entry.blockHeight,
           address: '',
           label: '',
+          note: '',
           depositSlot: null,
           depositAddress: '',
           bmmSlot: null,
@@ -101,6 +103,9 @@ export function isImmature(tx: L1Tx): boolean {
 }
 
 export function txTitle(tx: L1Tx, chainName: (slot: number) => string): string {
+  if (tx.note) {
+    return tx.note;
+  }
   if (tx.depositSlot !== null) {
     return `Deposit to ${chainName(tx.depositSlot)}`;
   }

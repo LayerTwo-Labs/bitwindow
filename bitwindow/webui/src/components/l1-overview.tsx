@@ -5,14 +5,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { CpfpDialog } from '@/components/cpfp-dialog';
-import { TxTable, type TxRow } from '@/components/tx-table';
-import { useWalletPassword } from '@/components/wallet-password';
+import { TransactionNoteDialog } from '@/components/transaction-note';
+import { type TxRow, TxTable } from '@/components/tx-table';
 import {
   AmountBlock,
   Button,
   Card,
+  copyText,
   DetailGroup,
   DetailLine,
   DotsMenu,
@@ -22,8 +22,10 @@ import {
   Stat,
   StatusChip,
   TextInput,
-  copyText,
 } from '@/components/ui';
+import { useWalletPassword } from '@/components/wallet-password';
+import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { bumpFeeChoices, canAccelerate, signsAlone } from '@/lib/cpfp';
 import {
   formatCoin,
   formatDateTime,
@@ -34,10 +36,10 @@ import {
   shortId,
   timeAgo,
 } from '@/lib/format';
-import { bumpFeeChoices, canAccelerate, signsAlone } from '@/lib/cpfp';
-import { canBumpFee, txStatus, txTitle, type L1Tx } from '@/lib/l1';
-import { keys, useBalance, useL1Transactions, useNetwork, useSidechains, useUtxos, useWallets } from '@/lib/queries';
+import { canBumpFee, type L1Tx, txStatus, txTitle } from '@/lib/l1';
+import { noteMenuLabel, useL1History } from '@/lib/labels';
 import { usePhone } from '@/lib/phone';
+import { keys, useBalance, useNetwork, useSidechains, useUtxos, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import type { Ticker } from '@/lib/ticker';
 
@@ -45,14 +47,25 @@ export function errorText(err: unknown): string {
   return ConnectError.from(err).rawMessage;
 }
 
+/** The address cell of a history row: a short address, with the label where it has one. */
+export function historyAddressText(tx: L1Tx): string {
+  if (!tx.address) {
+    return '';
+  }
+  const address = shortAddress(tx.address);
+  return tx.label ? `${address} (${tx.label})` : address;
+}
+
 export function L1Overview() {
   const network = useNetwork();
-  const txs = useL1Transactions();
+  const txs = useL1History();
+  const walletId = txs.walletId;
   const sidechains = useSidechains();
   const params = useSearchParams();
   const [selected, setSelected] = useState<string | null>(() => params.get('tx'));
   const phone = usePhone();
   const [cpfpTxid, setCpfpTxid] = useState<string | null>(null);
+  const [noteTx, setNoteTx] = useState<{ tx: L1Tx; walletId: string } | null>(null);
   const [accelerated, setAccelerated] = useState<{ parent: string; child: string } | null>(null);
   const wallets = useWallets();
   const walletSigns = signsAlone(wallets.data?.wallets.find((w) => w.id === wallets.data?.activeWalletId));
@@ -70,14 +83,18 @@ export function L1Overview() {
           statusDetail: status.detail,
           address: tx.address,
           addressText:
-            tx.depositSlot !== null ? `${sidechains.chainName(tx.depositSlot)} · slot ${tx.depositSlot}` : shortAddress(tx.address),
+            tx.depositSlot !== null ? `${sidechains.chainName(tx.depositSlot)} · slot ${tx.depositSlot}` : historyAddressText(tx),
           time: tx.time,
           netSats: tx.netSats,
-          search: tx.label,
-          menu: canAccelerate(tx, walletSigns) ? [{ label: 'Accelerate (CPFP)', onSelect: () => setCpfpTxid(tx.txid) }] : [],
+          search: `${tx.label} ${tx.note}`,
+          notes: { label: tx.label, note: tx.note },
+          menu: [
+            ...(walletId !== undefined ? [{ label: noteMenuLabel(tx.note), onSelect: () => setNoteTx({ tx, walletId }) }] : []),
+            ...(canAccelerate(tx, walletSigns) ? [{ label: 'Accelerate (CPFP)', onSelect: () => setCpfpTxid(tx.txid) }] : []),
+          ],
         };
       }),
-    [txs.data, sidechains, walletSigns],
+    [txs.data, walletId, sidechains, walletSigns],
   );
   const selectedTx = txs.data?.find((tx) => tx.txid === selected) ?? null;
 
@@ -91,6 +108,7 @@ export function L1Overview() {
             unit={ticker.symbol}
             loading={txs.isPending}
             error={txs.error ? errorText(txs.error) : null}
+            warning={txs.labelsError ? `Could not read the notes and labels: ${errorText(txs.labelsError)}` : null}
             selected={selectedTx ? selected : null}
             onSelect={setSelected}
             csvName="bitwindow-l1-transactions.csv"
@@ -105,10 +123,19 @@ export function L1Overview() {
             walletSigns={walletSigns}
             acceleratedBy={accelerated?.parent === selectedTx.txid ? accelerated.child : null}
             onAccelerate={() => setCpfpTxid(selectedTx.txid)}
+            onNote={walletId !== undefined ? () => setNoteTx({ tx: selectedTx, walletId }) : null}
             onClose={() => setSelected(null)}
           />
         )}
       </div>
+      {noteTx && (
+        <TransactionNoteDialog
+          txid={noteTx.tx.txid}
+          note={noteTx.tx.note}
+          walletId={noteTx.walletId}
+          onClose={() => setNoteTx(null)}
+        />
+      )}
       {cpfpTxid && (
         <CpfpDialog
           txid={cpfpTxid}
@@ -189,6 +216,7 @@ function L1Panel({
   walletSigns,
   acceleratedBy,
   onAccelerate,
+  onNote,
   onClose,
 }: {
   tx: L1Tx;
@@ -197,6 +225,7 @@ function L1Panel({
   walletSigns: boolean;
   acceleratedBy: string | null;
   onAccelerate: () => void;
+  onNote: (() => void) | null;
   onClose: () => void;
 }) {
   const wallet = useClient(WalletManagerService);
@@ -227,6 +256,7 @@ function L1Panel({
           items={[
             { label: 'Copy TXID', onSelect: () => void copyText(tx.txid) },
             ...(tx.address ? [{ label: 'Copy address', onSelect: () => void copyText(tx.address) }] : []),
+            ...(onNote ? [{ label: noteMenuLabel(tx.note), onSelect: onNote }] : []),
             ...((bump && canAccelerate(tx, walletSigns)) || (bump && bumpOffersAccelerate)
               ? [{ label: 'Accelerate (CPFP)', onSelect: onAccelerate }]
               : []),
@@ -271,9 +301,10 @@ function L1Panel({
           </>
         )}
       </DetailGroup>
-      {tx.label && (
+      {(tx.note || tx.label) && (
         <DetailGroup title="Note">
-          <DetailLine label="Address label" value={tx.label} />
+          {tx.note && <DetailLine label="Note" value={tx.note} />}
+          {tx.label && <DetailLine label="Address label" value={tx.label} />}
         </DetailGroup>
       )}
     </SidePanel>

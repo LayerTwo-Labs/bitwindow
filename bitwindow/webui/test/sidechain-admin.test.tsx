@@ -12,6 +12,7 @@ import { Starters } from '@/components/starters';
 import { walletPasswordHeader } from '@/components/wallet-password';
 import { WithdrawalAdminPage } from '@/components/withdrawal-admin';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
+import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { DrivechainService, ListSidechainsResponse_SidechainSchema } from '@/gen/drivechain/v1/drivechain_pb';
 import { ExplorerService } from '@/gen/explorer/v1/explorer_pb';
 import { M4Service, VotePolicy } from '@/gen/m4/v1/m4_pb';
@@ -21,6 +22,7 @@ import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { shortId } from '@/lib/format';
 import { keys } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
+import { notesAndBook } from './label-services';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -315,6 +317,7 @@ describe('SidechainActivity', () => {
           ],
         }),
         listReceiveAddresses: () => ({ addresses: [{ address: 'bc1own' }] }),
+        listWallets: () => ({ wallets: [{ id: 'w' }], activeWalletId: 'w' }),
       });
       service(ValidatorService, {
         getSidechains: () => ({ sidechains: [{ sidechainNumber: 9 }] }),
@@ -360,6 +363,7 @@ describe('SidechainActivity', () => {
           ],
         }),
       });
+      service(BitwindowdService, notesAndBook());
     });
     const binaries = [create(BinaryStatusMsgSchema, { name: 'thunder', displayName: 'Thunder', chainLayer: 2, slot: 9, connected: true })];
     function SeedChains({ children }: { children: ReactNode }) {

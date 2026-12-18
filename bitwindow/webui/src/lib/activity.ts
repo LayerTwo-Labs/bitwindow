@@ -290,7 +290,7 @@ function deposit(tx: L1Tx, chain: SidechainHistory | undefined, slot: number, ch
     status,
     statusDetail: detail,
     tone,
-    note: tx.label,
+    note: tx.note,
     address: tx.depositAddress || null,
     feeSats: tx.feeSats,
     mainchainFeeSats: 0n,
