@@ -44,11 +44,6 @@ export function holdsCoins(check: Cheque): boolean {
   return !isSwept(check) && check.onCheckSats > 0n;
 }
 
-/** The key of a check that holds coins, or an empty text. */
-export function shownKey(check: Cheque): string {
-  return holdsCoins(check) ? (check.privateKeyWif ?? '') : '';
-}
-
 export function checkStatusLabel(check: Cheque): string {
   if (isSwept(check)) {
     return 'Swept';

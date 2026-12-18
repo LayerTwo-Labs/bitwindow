@@ -1,6 +1,6 @@
 'use client';
 
-import { Code, ConnectError } from '@connectrpc/connect';
+import { ConnectError } from '@connectrpc/connect';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DataTable, type Column } from '@/components/data-table';
@@ -26,7 +26,7 @@ import {
   copyText,
   cx,
 } from '@/components/ui';
-import { PasswordStep, useWalletPassword, withWalletPassword } from '@/components/wallet-password';
+import { useWalletPassword } from '@/components/wallet-password';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { type Cheque, type PreviewSweepResponse, WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { type PreviewSendResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -47,78 +47,41 @@ import {
   serialQueue,
   shortCashedTxid,
   shortSweepTxid,
-  shownKey,
   sweepProblem,
   sweptOutsideTxid,
 } from '@/lib/checks';
 import { formatCoin, shortAddress, shortId } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
-import { useNetwork, useSync, useWalletStatus, useWallets } from '@/lib/queries';
+import { useNetwork, useSync, useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import type { Ticker } from '@/lib/ticker';
 
 const pollMs = 5000;
 const cashDebounceMs = 400;
 
-type CallOptions = { headers?: Record<string, string> };
 type Run = <T>(task: () => Promise<T>) => Promise<T>;
-
-function isRefusal(err: unknown): boolean {
-  return ConnectError.from(err).code === Code.PermissionDenied;
-}
 
 function coinName(ticker: Ticker): string {
   return ticker.symbol === 'BTC' ? 'Bitcoin' : 'eCash';
 }
 
-/** The Checks tab. It asks for the wallet password first, and forgets every check key when it closes. */
+/** The Checks tab. A check key shows only after the wallet password, and the page forgets it when it closes. */
 export function ChecksPage() {
-  const status = useWalletStatus();
   const wallets = useWallets();
-  const [password, setPassword] = useState<string | null>(null);
-  const [refused, setRefused] = useState<string | null>(null);
-  const encrypted = status.data?.encrypted;
   const walletId = wallets.data?.activeWalletId;
 
-  if (status.error || wallets.error) {
+  if (wallets.error) {
     return (
       <>
         <SendReceiveTabs />
-        <InlineError>{errorText(status.error ?? wallets.error)}</InlineError>
+        <InlineError>{errorText(wallets.error)}</InlineError>
       </>
     );
   }
-  if (encrypted === undefined || walletId === undefined) {
+  if (walletId === undefined) {
     return <SendReceiveTabs />;
   }
-  const key = encrypted ? password : '';
-  if (key === null) {
-    return (
-      <>
-        <SendReceiveTabs />
-        <PasswordStep
-          title="Checks"
-          id="checks-password"
-          error={refused}
-          onOpen={async (p) => {
-            setRefused(null);
-            setPassword(p);
-          }}
-        />
-      </>
-    );
-  }
-  return (
-    <ChecksView
-      key={walletId}
-      walletId={walletId}
-      password={key}
-      onRefused={(message) => {
-        setPassword(null);
-        setRefused(message);
-      }}
-    />
-  );
+  return <ChecksView key={walletId} walletId={walletId} />;
 }
 
 type DialogState =
@@ -127,15 +90,7 @@ type DialogState =
   | { kind: 'cashed'; txid: string; sats: bigint }
   | { kind: 'delete'; check: Cheque };
 
-function ChecksView({
-  walletId,
-  password,
-  onRefused,
-}: {
-  walletId: string;
-  password: string;
-  onRefused: (message: string) => void;
-}) {
+function ChecksView({ walletId }: { walletId: string }) {
   const wallet = useBitwindowdClient(WalletService);
   const conf = useClient(BitcoinConfService);
   const router = useRouter();
@@ -146,7 +101,6 @@ function ChecksView({
   const phone = usePhone();
   const ticker = network.ticker;
   const run = useMemo<Run>(() => serialQueue(), []);
-  const options = useMemo(() => withWalletPassword(password), [password]);
   const [loaded, setLoaded] = useState<Cheque[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<ReactNode>(null);
@@ -154,55 +108,37 @@ function ChecksView({
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [explorer, setExplorer] = useState<{ network: string; host: string } | null>(null);
   const checks = loaded ?? [];
-  const live = useRef({ checks, error, onRefused });
-  live.current = { checks, error, onRefused };
+  const live = useRef({ checks, error });
+  live.current = { checks, error };
 
-  const fail = useCallback((err: unknown) => {
-    if (isRefusal(err)) {
-      live.current.onRefused(errorText(err));
-      return;
-    }
-    setError(errorText(err));
-  }, []);
-
-  const readFunding = useCallback(
-    async (list: Cheque[]) => {
-      const read = new Map<bigint, Cheque>();
-      for (const check of list) {
-        const res = await run(() => wallet.checkChequeFunding({ walletId, id: check.id }, options));
-        if (res.cheque) {
-          read.set(res.cheque.id, res.cheque);
-        }
+  const fetchChecks = useCallback(
+    async (scan: boolean) => {
+      try {
+        const list = await run(() => wallet.listChequeStates({ walletId, scan }));
+        setLoaded(list.cheques);
+        setError(list.scanError || null);
+      } catch (err) {
+        setError(errorText(err));
       }
-      setLoaded((shown) => shown?.map((c) => read.get(c.id) ?? c) ?? null);
     },
-    [run, wallet, walletId, options],
+    [run, wallet, walletId],
   );
 
-  const fetchChecks = useCallback(async () => {
-    try {
-      const list = await run(() => wallet.listCheques({ walletId }, options));
-      setLoaded(list.cheques);
-      await readFunding(list.cheques);
-      setError(list.scanError || null);
-    } catch (err) {
-      fail(err);
-    }
-  }, [run, wallet, walletId, options, readFunding, fail]);
-
   useEffect(() => {
-    void fetchChecks();
+    void fetchChecks(true);
   }, [fetchChecks]);
 
-  const listed = loaded !== null;
   useEffect(() => {
-    if (!listed) {
-      return;
-    }
-    run(() => conf.getBitcoinConfig({}, options))
-      .then((c) => setExplorer({ network: c.network, host: c.ecashExplorerHost }))
-      .catch(fail);
-  }, [listed, run, conf, options, fail]);
+    conf
+      .listNetworks({})
+      .then((res) => {
+        const current = res.networks.find((n) => n.isCurrent);
+        if (current) {
+          setExplorer({ network: current.network, host: current.explorerHost });
+        }
+      })
+      .catch((err) => setError(errorText(err)));
+  }, [conf]);
 
   const blocks = sync.data?.mainchain?.blocks;
   const seenBlocks = useRef(blocks);
@@ -213,26 +149,26 @@ function ChecksView({
     const first = seenBlocks.current === undefined;
     seenBlocks.current = blocks;
     if (!first) {
-      void fetchChecks();
+      void fetchChecks(true);
     }
   }, [blocks, fetchChecks]);
 
   useEffect(() => {
     let busy = false;
     const timer = setInterval(() => {
-      if (busy) {
+      const failed = live.current.error !== null;
+      if (busy || (!failed && !live.current.checks.some((c) => !c.sweepConfirmed))) {
         return;
       }
       busy = true;
-      const open = live.current.checks.filter((c) => !c.sweepConfirmed);
-      const read = live.current.error !== null ? fetchChecks() : open.length > 0 ? readFunding(open).catch(fail) : null;
-      void Promise.resolve(read).finally(() => {
+      void fetchChecks(failed).finally(() => {
         busy = false;
       });
     }, pollMs);
     return () => clearInterval(timer);
-  }, [fetchChecks, readFunding, fail]);
+  }, [fetchChecks]);
 
+  const listed = loaded !== null;
   const createAsked = params.get('create') === '1';
   const leaveCreate = useRef(() => router.replace(path));
   leaveCreate.current = () => router.replace(path);
@@ -339,14 +275,12 @@ function ChecksView({
             walletId={walletId}
             ticker={ticker}
             run={run}
-            readOptions={options}
-            onRefused={onRefused}
             menu={[
               ...(explorer ? [{ label: 'View on mempool.space', onSelect: () => openExplorer(selected) }] : []),
               { label: 'Delete', onSelect: () => askDelete(selected) },
             ]}
             onDone={done}
-            onRefresh={fetchChecks}
+            onRefresh={() => fetchChecks(false)}
             onClose={() => setSelectedId(null)}
           />
         )}
@@ -355,9 +289,9 @@ function ChecksView({
         <CreateCheckDialog
           walletId={walletId}
           ticker={ticker}
-          onCreated={(check) => {
-            setLoaded((shown) => [check, ...(shown ?? []).filter((c) => c.id !== check.id)]);
-            setSelectedId(check.id);
+          onCreated={async (id) => {
+            await fetchChecks(false);
+            setSelectedId(id);
             setDialog(null);
           }}
           onClose={() => setDialog(null)}
@@ -367,13 +301,11 @@ function ChecksView({
         <CashCheckDialog
           walletId={walletId}
           ticker={ticker}
-          run={run}
-          readOptions={options}
           onCashed={(txid, sats) => {
             setDialog({ kind: 'cashed', txid, sats });
-            void fetchChecks();
+            void fetchChecks(false);
           }}
-          onFailed={() => void fetchChecks()}
+          onFailed={() => void fetchChecks(false)}
           onClose={() => setDialog(null)}
         />
       )}
@@ -393,7 +325,7 @@ function ChecksView({
             setDialog(null);
             setNotice('Check deleted successfully');
           }}
-          onFailed={() => void fetchChecks()}
+          onFailed={() => void fetchChecks(false)}
           onClose={() => setDialog(null)}
         />
       )}
@@ -556,8 +488,6 @@ function CheckPanel({
   walletId,
   ticker,
   run,
-  readOptions,
-  onRefused,
   menu,
   onDone,
   onRefresh,
@@ -567,8 +497,6 @@ function CheckPanel({
   walletId: string;
   ticker: Ticker;
   run: Run;
-  readOptions: CallOptions;
-  onRefused: (message: string) => void;
   menu: { label: string; onSelect: () => void }[];
   onDone: (message: ReactNode) => void;
   onRefresh: () => Promise<void>;
@@ -582,7 +510,6 @@ function CheckPanel({
   const partly = isPartlyFunded(check);
   const holding = holdsCoins(check);
   const missing = checkMissingSats(check);
-  const key = shownKey(check);
   const coin = (sats: bigint) => formatCoin(sats, ticker.symbol);
 
   const [fundQuote, setFundQuote] = useState<FundQuote | null>(null);
@@ -597,6 +524,10 @@ function CheckPanel({
   const [sweepReadError, setSweepReadError] = useState<string | null>(null);
   const [sweeping, setSweeping] = useState(false);
   const [sweepRound, setSweepRound] = useState(0);
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const [revealing, setRevealing] = useState(false);
+  const [keyError, setKeyError] = useState<string | null>(null);
+  const key = holding ? (revealed ?? '') : '';
 
   const fundData = !swept && missing > 0n ? `${check.address}:${missing}:${check.fundedTxids.join(',')}` : null;
   const fundKey = fundData === null ? null : `${fundData}:${fundRound}`;
@@ -655,22 +586,15 @@ function CheckPanel({
     let current = true;
     (async () => {
       const destination = (await manager.getNewAddress({ walletId })).address;
-      const preview = await run(() =>
-        wallet.previewSweep({ privateKeyWif: key, destinationAddress: destination }, readOptions),
-      );
+      const preview = await wallet.previewSweep({ privateKeyWif: key, destinationAddress: destination });
       if (current) {
         setSweepQuote({ wif: key, destination, preview });
       }
     })()
       .catch((err) => {
-        if (!current) {
-          return;
+        if (current) {
+          setSweepReadError(`Failed to read the sweep: ${errorText(err)}`);
         }
-        if (isRefusal(err)) {
-          onRefused(errorText(err));
-          return;
-        }
-        setSweepReadError(`Failed to read the sweep: ${errorText(err)}`);
       })
       .finally(() => {
         if (current) {
@@ -680,7 +604,24 @@ function CheckPanel({
     return () => {
       current = false;
     };
-  }, [sweepKey, manager, wallet, walletId, key, run, readOptions, onRefused]);
+  }, [sweepKey, manager, wallet, walletId, key]);
+
+  const reveal = async () => {
+    if (revealing) {
+      return;
+    }
+    const passwordOptions = walletPassword.take();
+    setRevealing(true);
+    setKeyError(null);
+    try {
+      const res = await run(() => wallet.getChequePrivateKey({ walletId, id: check.id }, passwordOptions));
+      setRevealed(res.privateKeyWif);
+    } catch (err) {
+      setKeyError(`Failed to read the private key: ${errorText(err)}`);
+    } finally {
+      setRevealing(false);
+    }
+  };
 
   const canFund = !funding && !fundQuoting;
   const canSweep = !sweeping && !sweepQuoting;
@@ -793,7 +734,13 @@ function CheckPanel({
           </DetailGroup>
         )}
         {holding && !fundable && walletPassword.field}
-        {holding && (
+        {holding && key === '' && (
+          <Button variant={fundable ? 'secondary' : 'primary'} className="w-full" busy={revealing} onClick={reveal}>
+            Show Private Key
+          </Button>
+        )}
+        {holding && key === '' && <InlineError>{keyError}</InlineError>}
+        {key !== '' && (
           <Button className="w-full" busy={sweepQuoting || sweeping} disabled={!canSweep} onClick={sweep}>
             Sweep Check to Wallet
           </Button>
@@ -871,7 +818,7 @@ function CreateCheckDialog({
 }: {
   walletId: string;
   ticker: Ticker;
-  onCreated: (check: Cheque) => void;
+  onCreated: (id: bigint) => Promise<void>;
   onClose: () => void;
 }) {
   const wallet = useBitwindowdClient(WalletService);
@@ -894,13 +841,9 @@ function CreateCheckDialog({
     setError(null);
     try {
       const created = await wallet.createCheque({ walletId, expectedAmountSats: parsed.sats }, passwordOptions);
-      const read = await wallet.getCheque({ walletId, id: created.id }, passwordOptions);
-      if (!read.cheque) {
-        throw new Error('the backend returned no check');
-      }
-      onCreated(read.cheque);
+      await onCreated(created.id);
     } catch (err) {
-      setError(err instanceof ConnectError || !(err instanceof Error) ? errorText(err) : err.message);
+      setError(errorText(err));
       setBusy(false);
     }
   };
@@ -941,16 +884,12 @@ function CreateCheckDialog({
 function CashCheckDialog({
   walletId,
   ticker,
-  run,
-  readOptions,
   onCashed,
   onFailed,
   onClose,
 }: {
   walletId: string;
   ticker: Ticker;
-  run: Run;
-  readOptions: CallOptions;
   onCashed: (txid: string, sats: bigint) => void;
   onFailed: () => void;
   onClose: () => void;
@@ -977,9 +916,7 @@ function CashCheckDialog({
     const timer = setTimeout(() => {
       (async () => {
         const destination = (await manager.getNewAddress({ walletId })).address;
-        const preview = await run(() =>
-          wallet.previewSweep({ privateKeyWif: wif, destinationAddress: destination }, readOptions),
-        );
+        const preview = await wallet.previewSweep({ privateKeyWif: wif, destinationAddress: destination });
         if (current) {
           setQuote({ wif, destination, preview });
           setError(sweepProblem(preview));
@@ -1000,7 +937,7 @@ function CashCheckDialog({
       current = false;
       clearTimeout(timer);
     };
-  }, [wif, manager, wallet, walletId, run, readOptions]);
+  }, [wif, manager, wallet, walletId]);
 
   const canCash = quote !== null && sweepProblem(quote.preview) === null;
 
