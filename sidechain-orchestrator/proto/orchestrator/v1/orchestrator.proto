@@ -39,6 +39,9 @@ service OrchestratorService {
   // Stream stdout/stderr from a binary.
   rpc StreamLogs(StreamLogsRequest) returns (stream StreamLogsResponse);
 
+  // Stream the log file of a binary: the last lines first, then each new line.
+  rpc StreamLogFile(StreamLogFileRequest) returns (stream StreamLogFileResponse);
+
   // Start a binary and its L1 dependencies. The call returns at once unless wait is true.
   rpc StartWithL1(StartWithL1Request) returns (StartWithL1Response);
 
@@ -466,6 +469,21 @@ message StreamLogsResponse {
   int64 timestamp_unix = 3;
   string run_id = 4;
   uint64 sequence = 5;
+}
+
+// StreamLogFile
+
+message StreamLogFileRequest {
+  // The binary name, such as "bitcoind", "enforcer", "thunder" or "bitwindowd".
+  string name = 1;
+  // The count of last lines to send first.
+  int32 tail = 2;
+}
+
+message StreamLogFileResponse {
+  // True when the file got shorter. The lines before this message are gone.
+  bool shrank = 1;
+  repeated string lines = 2;
 }
 
 // StartWithL1

@@ -2637,6 +2637,135 @@ class StreamLogsResponse extends $pb.GeneratedMessage {
   void clearSequence() => $_clearField(5);
 }
 
+class StreamLogFileRequest extends $pb.GeneratedMessage {
+  factory StreamLogFileRequest({
+    $core.String? name,
+    $core.int? tail,
+  }) {
+    final result = StreamLogFileRequest._();
+    if (name != null) result.name = name;
+    if (tail != null) result.tail = tail;
+    return result;
+  }
+
+  StreamLogFileRequest._();
+
+  factory StreamLogFileRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StreamLogFileRequest()..mergeFromBuffer(data, registry);
+  factory StreamLogFileRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StreamLogFileRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'StreamLogFileRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: StreamLogFileRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aI(2, _omitFieldNames ? '' : 'tail')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StreamLogFileRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StreamLogFileRequest copyWith(void Function(StreamLogFileRequest) updates) =>
+      super.copyWith((message) => updates(message as StreamLogFileRequest)) as StreamLogFileRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use StreamLogFileRequest() / StreamLogFileRequest.new instead')
+  static StreamLogFileRequest create() => StreamLogFileRequest._();
+  static $pb.GeneratedMessage $_createMessage() => StreamLogFileRequest._();
+  @$core.override
+  StreamLogFileRequest createEmptyInstance() => StreamLogFileRequest._();
+  @$core.pragma('dart2js:noInline')
+  static StreamLogFileRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StreamLogFileRequest>(StreamLogFileRequest.$_createMessage);
+  static StreamLogFileRequest? _defaultInstance;
+
+  /// The binary name, such as "bitcoind", "enforcer", "thunder" or "bitwindowd".
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+
+  /// The count of last lines to send first.
+  @$pb.TagNumber(2)
+  $core.int get tail => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set tail($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTail() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTail() => $_clearField(2);
+}
+
+class StreamLogFileResponse extends $pb.GeneratedMessage {
+  factory StreamLogFileResponse({
+    $core.bool? shrank,
+    $core.Iterable<$core.String>? lines,
+  }) {
+    final result = StreamLogFileResponse._();
+    if (shrank != null) result.shrank = shrank;
+    if (lines != null) result.lines.addAll(lines);
+    return result;
+  }
+
+  StreamLogFileResponse._();
+
+  factory StreamLogFileResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StreamLogFileResponse()..mergeFromBuffer(data, registry);
+  factory StreamLogFileResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StreamLogFileResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'StreamLogFileResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: StreamLogFileResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'shrank')
+    ..pPS(2, _omitFieldNames ? '' : 'lines')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StreamLogFileResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StreamLogFileResponse copyWith(void Function(StreamLogFileResponse) updates) =>
+      super.copyWith((message) => updates(message as StreamLogFileResponse)) as StreamLogFileResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use StreamLogFileResponse() / StreamLogFileResponse.new instead')
+  static StreamLogFileResponse create() => StreamLogFileResponse._();
+  static $pb.GeneratedMessage $_createMessage() => StreamLogFileResponse._();
+  @$core.override
+  StreamLogFileResponse createEmptyInstance() => StreamLogFileResponse._();
+  @$core.pragma('dart2js:noInline')
+  static StreamLogFileResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StreamLogFileResponse>(StreamLogFileResponse.$_createMessage);
+  static StreamLogFileResponse? _defaultInstance;
+
+  /// True when the file got shorter. The lines before this message are gone.
+  @$pb.TagNumber(1)
+  $core.bool get shrank => $_getBF(0);
+  @$pb.TagNumber(1)
+  set shrank($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasShrank() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearShrank() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get lines => $_getList(1);
+}
+
 class StartWithL1Request extends $pb.GeneratedMessage {
   factory StartWithL1Request({
     $core.String? target,
@@ -7637,6 +7766,10 @@ class OrchestratorServiceApi {
   /// Stream stdout/stderr from a binary.
   $async.Future<StreamLogsResponse> streamLogs($pb.ClientContext? ctx, StreamLogsRequest request) =>
       _client.invoke<StreamLogsResponse>(ctx, 'OrchestratorService', 'StreamLogs', request, StreamLogsResponse());
+
+  /// Stream the log file of a binary: the last lines first, then each new line.
+  $async.Future<StreamLogFileResponse> streamLogFile($pb.ClientContext? ctx, StreamLogFileRequest request) => _client
+      .invoke<StreamLogFileResponse>(ctx, 'OrchestratorService', 'StreamLogFile', request, StreamLogFileResponse());
 
   /// Start a binary and its L1 dependencies. The call returns at once unless wait is true.
   $async.Future<StartWithL1Response> startWithL1($pb.ClientContext? ctx, StartWithL1Request request) =>

@@ -180,6 +180,24 @@ extension type OrchestratorServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// Stream the log file of a binary: the last lines first, then each new line.
+  Stream<orchestratorv1orchestrator.StreamLogFileResponse> streamLogFile(
+    orchestratorv1orchestrator.StreamLogFileRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).server(
+      specs.OrchestratorService.streamLogFile,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Start a binary and its L1 dependencies. The call returns at once unless wait is true.
   Future<orchestratorv1orchestrator.StartWithL1Response> startWithL1(
     orchestratorv1orchestrator.StartWithL1Request input, {

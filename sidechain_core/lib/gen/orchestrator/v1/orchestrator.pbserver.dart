@@ -32,6 +32,7 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
   $async.Future<$0.StartBinaryResponse> startBinary($pb.ServerContext ctx, $0.StartBinaryRequest request);
   $async.Future<$0.StopBinaryResponse> stopBinary($pb.ServerContext ctx, $0.StopBinaryRequest request);
   $async.Future<$0.StreamLogsResponse> streamLogs($pb.ServerContext ctx, $0.StreamLogsRequest request);
+  $async.Future<$0.StreamLogFileResponse> streamLogFile($pb.ServerContext ctx, $0.StreamLogFileRequest request);
   $async.Future<$0.StartWithL1Response> startWithL1($pb.ServerContext ctx, $0.StartWithL1Request request);
   $async.Future<$0.RestartDaemonResponse> restartDaemon($pb.ServerContext ctx, $0.RestartDaemonRequest request);
   $async.Future<$0.RestartL1Response> restartL1($pb.ServerContext ctx, $0.RestartL1Request request);
@@ -105,6 +106,8 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return $0.StopBinaryRequest();
       case 'StreamLogs':
         return $0.StreamLogsRequest();
+      case 'StreamLogFile':
+        return $0.StreamLogFileRequest();
       case 'StartWithL1':
         return $0.StartWithL1Request();
       case 'RestartDaemon':
@@ -201,6 +204,8 @@ abstract class OrchestratorServiceBase extends $pb.GeneratedService {
         return stopBinary(ctx, request as $0.StopBinaryRequest);
       case 'StreamLogs':
         return streamLogs(ctx, request as $0.StreamLogsRequest);
+      case 'StreamLogFile':
+        return streamLogFile(ctx, request as $0.StreamLogFileRequest);
       case 'StartWithL1':
         return startWithL1(ctx, request as $0.StartWithL1Request);
       case 'RestartDaemon':

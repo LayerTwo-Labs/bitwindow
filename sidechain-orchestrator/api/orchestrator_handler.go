@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -222,6 +223,23 @@ func (h *Handler) StreamLogs(ctx context.Context, req *pb.StreamLogsRequest, str
 			}
 		}
 	}
+}
+
+func (h *Handler) StreamLogFile(ctx context.Context, req *pb.StreamLogFileRequest, stream rpc.OrchestratorServiceStreamLogFileServerStream) error {
+	if req.Tail < 0 {
+		return connect.NewError(connect.CodeInvalidArgument, "tail must not be negative")
+	}
+	if _, err := h.orch.LogFilePath(req.Name); errors.Is(err, orchestrator.ErrNoLogFile) {
+		return connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	path := func() (string, error) { return h.orch.LogFilePath(req.Name) }
+	err := orchestrator.FollowLogFile(ctx, path, int(req.Tail), func(shrank bool, lines []string) error {
+		return stream.Send(&pb.StreamLogFileResponse{Shrank: shrank, Lines: lines})
+	})
+	if errors.Is(err, os.ErrNotExist) {
+		return connect.NewError(connect.CodeNotFound, "log file not found")
+	}
+	return err
 }
 
 // RestartDaemon stops + starts a single binary. Same fire-and-forget shape

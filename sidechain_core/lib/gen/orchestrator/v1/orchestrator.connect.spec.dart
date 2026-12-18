@@ -92,6 +92,14 @@ abstract final class OrchestratorService {
     orchestratorv1orchestrator.StreamLogsResponse.new,
   );
 
+  /// Stream the log file of a binary: the last lines first, then each new line.
+  static const streamLogFile = connect.Spec(
+    '/$name/StreamLogFile',
+    connect.StreamType.server,
+    orchestratorv1orchestrator.StreamLogFileRequest.new,
+    orchestratorv1orchestrator.StreamLogFileResponse.new,
+  );
+
   /// Start a binary and its L1 dependencies. The call returns at once unless wait is true.
   static const startWithL1 = connect.Spec(
     '/$name/StartWithL1',

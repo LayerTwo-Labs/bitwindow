@@ -51,6 +51,9 @@ const (
 	// OrchestratorServiceStreamLogsProcedure is the procedure name of the OrchestratorService's
 	// StreamLogs RPC.
 	OrchestratorServiceStreamLogsProcedure = "/orchestrator.v1.OrchestratorService/StreamLogs"
+	// OrchestratorServiceStreamLogFileProcedure is the procedure name of the OrchestratorService's
+	// StreamLogFile RPC.
+	OrchestratorServiceStreamLogFileProcedure = "/orchestrator.v1.OrchestratorService/StreamLogFile"
 	// OrchestratorServiceStartWithL1Procedure is the procedure name of the OrchestratorService's
 	// StartWithL1 RPC.
 	OrchestratorServiceStartWithL1Procedure = "/orchestrator.v1.OrchestratorService/StartWithL1"
@@ -220,6 +223,13 @@ var (
 			StreamType: connect.StreamTypeServer,
 			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("StreamLogs"),
 			Procedure:  OrchestratorServiceStreamLogsProcedure,
+		}
+	})
+	orchestratorServiceStreamLogFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_orchestrator_v1_orchestrator_proto.Services().ByName("OrchestratorService").Methods().ByName("StreamLogFile"),
+			Procedure:  OrchestratorServiceStreamLogFileProcedure,
 		}
 	})
 	orchestratorServiceStartWithL1Spec = sync.OnceValue(func() connect.Spec {
@@ -498,6 +508,8 @@ type OrchestratorServiceClient interface {
 	StopBinary(context.Context, *v1.StopBinaryRequest) (*v1.StopBinaryResponse, error)
 	// Stream stdout/stderr from a binary.
 	StreamLogs(context.Context, *v1.StreamLogsRequest) (OrchestratorServiceStreamLogsClientStream, error)
+	// Stream the log file of a binary: the last lines first, then each new line.
+	StreamLogFile(context.Context, *v1.StreamLogFileRequest) (OrchestratorServiceStreamLogFileClientStream, error)
 	// Start a binary and its L1 dependencies. The call returns at once unless wait is true.
 	StartWithL1(context.Context, *v1.StartWithL1Request) (*v1.StartWithL1Response, error)
 	// Stop the named binary and start it again, single-daemon scope. Never
@@ -693,6 +705,27 @@ func (s OrchestratorServiceStreamLogsClientStream) Close() error {
 	return s.stream.Close()
 }
 
+// OrchestratorServiceStreamLogFileClientStream is the client stream for the OrchestratorService's
+// StreamLogFile RPC.
+type OrchestratorServiceStreamLogFileClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s OrchestratorServiceStreamLogFileClientStream) Receive() (*v1.StreamLogFileResponse, error) {
+	var res v1.StreamLogFileResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s OrchestratorServiceStreamLogFileClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // OrchestratorServiceApplyUTXOSnapshotClientStream is the client stream for the
 // OrchestratorService's ApplyUTXOSnapshot RPC.
 type OrchestratorServiceApplyUTXOSnapshotClientStream struct {
@@ -870,6 +903,8 @@ type OrchestratorServiceHandler interface {
 	StopBinary(context.Context, *v1.StopBinaryRequest) (*v1.StopBinaryResponse, error)
 	// Stream stdout/stderr from a binary.
 	StreamLogs(context.Context, *v1.StreamLogsRequest, OrchestratorServiceStreamLogsServerStream) error
+	// Stream the log file of a binary: the last lines first, then each new line.
+	StreamLogFile(context.Context, *v1.StreamLogFileRequest, OrchestratorServiceStreamLogFileServerStream) error
 	// Start a binary and its L1 dependencies. The call returns at once unless wait is true.
 	StartWithL1(context.Context, *v1.StartWithL1Request) (*v1.StartWithL1Response, error)
 	// Stop the named binary and start it again, single-daemon scope. Never
@@ -1010,6 +1045,7 @@ func RegisterOrchestratorServiceHandler(server *connect.Server, svc Orchestrator
 		connect.Method{Spec: orchestratorServiceStartBinarySpec(), Handler: adapter.startBinary},
 		connect.Method{Spec: orchestratorServiceStopBinarySpec(), Handler: adapter.stopBinary},
 		connect.Method{Spec: orchestratorServiceStreamLogsSpec(), Handler: adapter.streamLogs},
+		connect.Method{Spec: orchestratorServiceStreamLogFileSpec(), Handler: adapter.streamLogFile},
 		connect.Method{Spec: orchestratorServiceStartWithL1Spec(), Handler: adapter.startWithL1},
 		connect.Method{Spec: orchestratorServiceRestartDaemonSpec(), Handler: adapter.restartDaemon},
 		connect.Method{Spec: orchestratorServiceRestartL1Spec(), Handler: adapter.restartL1},
@@ -1093,6 +1129,22 @@ func (s OrchestratorServiceStreamLogsServerStream) SendHeaders() error {
 
 // Send sends a response message to the client.
 func (s OrchestratorServiceStreamLogsServerStream) Send(res *v1.StreamLogsResponse) error {
+	return s.stream.Send(res)
+}
+
+// OrchestratorServiceStreamLogFileServerStream is the server stream for the OrchestratorService's
+// StreamLogFile RPC.
+type OrchestratorServiceStreamLogFileServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s OrchestratorServiceStreamLogFileServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s OrchestratorServiceStreamLogFileServerStream) Send(res *v1.StreamLogFileResponse) error {
 	return s.stream.Send(res)
 }
 
@@ -1245,6 +1297,10 @@ func (UnimplementedOrchestratorServiceHandler) StopBinary(context.Context, *v1.S
 
 func (UnimplementedOrchestratorServiceHandler) StreamLogs(context.Context, *v1.StreamLogsRequest, OrchestratorServiceStreamLogsServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.StreamLogs is not implemented")
+}
+
+func (UnimplementedOrchestratorServiceHandler) StreamLogFile(context.Context, *v1.StreamLogFileRequest, OrchestratorServiceStreamLogFileServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.OrchestratorService.StreamLogFile is not implemented")
 }
 
 func (UnimplementedOrchestratorServiceHandler) StartWithL1(context.Context, *v1.StartWithL1Request) (*v1.StartWithL1Response, error) {
@@ -1461,6 +1517,14 @@ func (c *orchestratorServiceClient) StreamLogs(ctx context.Context, req *v1.Stre
 		return OrchestratorServiceStreamLogsClientStream{}, err
 	}
 	return OrchestratorServiceStreamLogsClientStream{stream: stream}, nil
+}
+
+func (c *orchestratorServiceClient) StreamLogFile(ctx context.Context, req *v1.StreamLogFileRequest) (OrchestratorServiceStreamLogFileClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, orchestratorServiceStreamLogFileSpec(), req)
+	if err != nil {
+		return OrchestratorServiceStreamLogFileClientStream{}, err
+	}
+	return OrchestratorServiceStreamLogFileClientStream{stream: stream}, nil
 }
 
 func (c *orchestratorServiceClient) StartWithL1(ctx context.Context, req *v1.StartWithL1Request) (*v1.StartWithL1Response, error) {
@@ -1839,6 +1903,14 @@ func (h orchestratorServiceHandler) streamLogs(ctx context.Context, _ connect.Sp
 		return err
 	}
 	return h.svc.StreamLogs(ctx, &req, OrchestratorServiceStreamLogsServerStream{stream: stream})
+}
+
+func (h orchestratorServiceHandler) streamLogFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StreamLogFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.StreamLogFile(ctx, &req, OrchestratorServiceStreamLogFileServerStream{stream: stream})
 }
 
 func (h orchestratorServiceHandler) startWithL1(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

@@ -429,6 +429,7 @@ var webSensitiveProcedures = map[string]bool{
 	"/orchestrator.v1.OrchestratorService/StartBinary":                          true,
 	"/orchestrator.v1.OrchestratorService/StartWithL1":                          true,
 	"/orchestrator.v1.OrchestratorService/StopBinary":                           true,
+	"/orchestrator.v1.OrchestratorService/StreamLogFile":                        true,
 	"/orchestrator.v1.OrchestratorService/StreamLogs":                           true,
 	"/orchestrator.v1.OrchestratorService/WatchAppRuns":                         true,
 	"/orchestrator.v1.RegtestService/MineBtcGuest":                              true,

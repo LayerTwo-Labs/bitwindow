@@ -491,3 +491,44 @@ func TestWebGateRefusesAPasswordHeaderThatIsNotBase64(t *testing.T) {
 		t.Fatalf("got %v, want InvalidArgument", err)
 	}
 }
+
+func TestConsoleAndLogCallsNeedThePassword(t *testing.T) {
+	sessions := localauth.NewSessions(nil)
+	token, err := sessions.Login()
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := sessions.Use(token)
+	ctx := localauth.WithSession(context.Background(), id)
+	gate := webGate(fakeWallet{encrypted: true, password: "pass"}, sessions)
+	password := func(p string) func(string) string {
+		return http.Header{localauth.WalletPasswordHeader: {base64.StdEncoding.EncodeToString([]byte(p))}}.Get
+	}
+	procedures := []string{
+		"/orchestrator.v1.OrchestratorService/CoreRawCall",
+		"/orchestrator.v1.OrchestratorService/StreamLogs",
+		"/orchestrator.v1.OrchestratorService/StreamLogFile",
+	}
+	for _, service := range []string{
+		"bitassets.v1.BitAssetsService",
+		"bitnames.v1.BitnamesService",
+		"coinshift.v1.CoinShiftService",
+		"photon.v1.PhotonService",
+		"thunder.v1.ThunderService",
+		"truthcoin.v1.TruthcoinService",
+		"zside.v1.ZSideService",
+	} {
+		procedures = append(procedures, "/"+service+"/CallRaw")
+	}
+	for _, p := range procedures {
+		if err := gate(ctx, p, http.Header{}.Get); err == nil || err.Code() != connect.CodePermissionDenied {
+			t.Errorf("%s without a password: got %v, want permission denied", p, err)
+		}
+		if err := gate(ctx, p, password("pass")); err != nil {
+			t.Errorf("%s with the password: %v", p, err)
+		}
+	}
+	if err := gate(ctx, "/orchestrator.v1.OrchestratorService/StreamLogFile", password("nope")); err == nil || err.Code() != connect.CodePermissionDenied {
+		t.Errorf("log file with a wrong password: got %v, want permission denied", err)
+	}
+}
