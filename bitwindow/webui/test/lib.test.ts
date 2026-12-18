@@ -7,7 +7,7 @@ import { toCsv } from '@/lib/csv';
 import { depositFeeSats } from '@/lib/deposit';
 import { canBumpFee, groupTransactions, txStatus, txTitle } from '@/lib/l1';
 import { notificationKeepBack, sendTotals } from '@/lib/send';
-import { parsePendingBundle } from '@/lib/thunder';
+import { parsePendingBundle } from '@/lib/sidechains';
 
 describe('groupTransactions', () => {
   it('nets a send with change and counts the fee one time', () => {
@@ -64,12 +64,13 @@ describe('parsePendingBundle', () => {
         [{ Regular: { txid: 't1', vout: 0 } }, { content: { Withdrawal: { value: 9_000_000 } } }],
         [{ Regular: { txid: 't2', vout: 1 } }, { content: { Withdrawal: { value_sats: 1_000, main_fee_sats: 800 } } }],
         [{ Regular: { txid: 't3', vout: 0 } }, { content: { Value: 5 } }],
+        [{ Regular: { txid: 't4', vout: 2 } }, { content: { BitcoinWithdrawal: { value_sats: 500, main_fee_sats: 900 } } }],
       ],
     });
     const bundle = parsePendingBundle(json);
-    expect(bundle.totalSats).toBe(9_001_000n);
-    expect(bundle.count).toBe(2);
-    expect([...bundle.txids]).toEqual(['t1', 't2']);
+    expect(bundle.totalSats).toBe(9_001_500n);
+    expect(bundle.count).toBe(3);
+    expect([...bundle.txids]).toEqual(['t1', 't2', 't4']);
   });
 
   it('reads the bundle fixture of the BitWindow server', () => {
