@@ -396,6 +396,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
         align={phone ? 'right' : 'left'}
         items={[
           { label: 'Settings', onSelect: () => router.push('/settings') },
+          { label: 'Address Book', onSelect: () => router.push('/address-book') },
           { label: 'Consolidate', onSelect: () => router.push('/consolidate') },
           { label: 'Multisig Lounge', onSelect: () => router.push('/multisig') },
           { label: 'HD Wallet Explorer', onSelect: () => router.push('/hd-wallet') },
