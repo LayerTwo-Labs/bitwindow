@@ -146,6 +146,14 @@ abstract final class BitnamesService {
     bitnamesv1bitnames.GetWalletUtxosResponse.new,
   );
 
+  /// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+  static const getWalletStxos = connect.Spec(
+    '/$name/GetWalletStxos',
+    connect.StreamType.unary,
+    bitnamesv1bitnames.GetWalletStxosRequest.new,
+    bitnamesv1bitnames.GetWalletStxosResponse.new,
+  );
+
   /// List all UTXOs.
   static const listUtxos = connect.Spec(
     '/$name/ListUtxos',

@@ -146,6 +146,14 @@ abstract final class ThunderService {
     thunderv1thunder.GetWalletUtxosResponse.new,
   );
 
+  /// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+  static const getWalletStxos = connect.Spec(
+    '/$name/GetWalletStxos',
+    connect.StreamType.unary,
+    thunderv1thunder.GetWalletStxosRequest.new,
+    thunderv1thunder.GetWalletStxosResponse.new,
+  );
+
   /// List all UTXOs.
   static const listUtxos = connect.Spec(
     '/$name/ListUtxos',

@@ -314,6 +314,24 @@ extension type SidepotServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+  Future<sidepotv1sidepot.GetWalletStxosResponse> getWalletStxos(
+    sidepotv1sidepot.GetWalletStxosRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.SidepotService.getWalletStxos,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// List all UTXOs.
   Future<sidepotv1sidepot.ListUtxosResponse> listUtxos(
     sidepotv1sidepot.ListUtxosRequest input, {

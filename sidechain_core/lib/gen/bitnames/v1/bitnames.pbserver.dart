@@ -43,6 +43,7 @@ abstract class BitnamesServiceBase extends $pb.GeneratedService {
   $async.Future<$0.GetBmmInclusionsResponse> getBmmInclusions(
       $pb.ServerContext ctx, $0.GetBmmInclusionsRequest request);
   $async.Future<$0.GetWalletUtxosResponse> getWalletUtxos($pb.ServerContext ctx, $0.GetWalletUtxosRequest request);
+  $async.Future<$0.GetWalletStxosResponse> getWalletStxos($pb.ServerContext ctx, $0.GetWalletStxosRequest request);
   $async.Future<$0.ListUtxosResponse> listUtxos($pb.ServerContext ctx, $0.ListUtxosRequest request);
   $async.Future<$0.GetLatestFailedWithdrawalBundleHeightResponse> getLatestFailedWithdrawalBundleHeight(
       $pb.ServerContext ctx, $0.GetLatestFailedWithdrawalBundleHeightRequest request);
@@ -112,6 +113,8 @@ abstract class BitnamesServiceBase extends $pb.GeneratedService {
         return $0.GetBmmInclusionsRequest();
       case 'GetWalletUtxos':
         return $0.GetWalletUtxosRequest();
+      case 'GetWalletStxos':
+        return $0.GetWalletStxosRequest();
       case 'ListUtxos':
         return $0.ListUtxosRequest();
       case 'GetLatestFailedWithdrawalBundleHeight':
@@ -200,6 +203,8 @@ abstract class BitnamesServiceBase extends $pb.GeneratedService {
         return getBmmInclusions(ctx, request as $0.GetBmmInclusionsRequest);
       case 'GetWalletUtxos':
         return getWalletUtxos(ctx, request as $0.GetWalletUtxosRequest);
+      case 'GetWalletStxos':
+        return getWalletStxos(ctx, request as $0.GetWalletStxosRequest);
       case 'ListUtxos':
         return listUtxos(ctx, request as $0.ListUtxosRequest);
       case 'GetLatestFailedWithdrawalBundleHeight':

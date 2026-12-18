@@ -332,6 +332,24 @@ extension type BitAssetsServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+  Future<bitassetsv1bitassets.GetWalletStxosResponse> getWalletStxos(
+    bitassetsv1bitassets.GetWalletStxosRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.BitAssetsService.getWalletStxos,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// List all UTXOs.
   Future<bitassetsv1bitassets.ListUtxosResponse> listUtxos(
     bitassetsv1bitassets.ListUtxosRequest input, {

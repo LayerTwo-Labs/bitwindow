@@ -332,6 +332,24 @@ extension type CoinShiftServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+  Future<coinshiftv1coinshift.GetWalletStxosResponse> getWalletStxos(
+    coinshiftv1coinshift.GetWalletStxosRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.CoinShiftService.getWalletStxos,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// List all UTXOs.
   Future<coinshiftv1coinshift.ListUtxosResponse> listUtxos(
     coinshiftv1coinshift.ListUtxosRequest input, {

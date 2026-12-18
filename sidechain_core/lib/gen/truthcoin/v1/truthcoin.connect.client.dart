@@ -314,6 +314,24 @@ extension type TruthcoinServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+  Future<truthcoinv1truthcoin.GetWalletStxosResponse> getWalletStxos(
+    truthcoinv1truthcoin.GetWalletStxosRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.getWalletStxos,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// List all UTXOs.
   Future<truthcoinv1truthcoin.ListUtxosResponse> listUtxos(
     truthcoinv1truthcoin.ListUtxosRequest input, {

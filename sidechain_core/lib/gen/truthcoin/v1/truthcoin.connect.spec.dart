@@ -146,6 +146,14 @@ abstract final class TruthcoinService {
     truthcoinv1truthcoin.GetWalletUtxosResponse.new,
   );
 
+  /// Get the spent outputs of the wallet addresses. Empty when the node keeps no spent outputs.
+  static const getWalletStxos = connect.Spec(
+    '/$name/GetWalletStxos',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.GetWalletStxosRequest.new,
+    truthcoinv1truthcoin.GetWalletStxosResponse.new,
+  );
+
   /// List all UTXOs.
   static const listUtxos = connect.Spec(
     '/$name/ListUtxos',
