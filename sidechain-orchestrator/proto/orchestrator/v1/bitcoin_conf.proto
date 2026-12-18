@@ -86,6 +86,8 @@ message NetworkOption {
   string network = 3;
   // True for the network this install runs right now.
   bool is_current = 4;
+  // Host of the block explorer of this network, empty when the catalog names none.
+  string explorer_host = 5;
 }
 
 message ListNetworksResponse {

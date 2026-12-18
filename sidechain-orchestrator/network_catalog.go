@@ -169,10 +169,11 @@ func (o *Orchestrator) dialCoreRPC() bool {
 
 // NetworkOption is one row of the network picker.
 type NetworkOption struct {
-	ID          string
-	DisplayName string
-	Network     config.Network
-	IsCurrent   bool
+	ID           string
+	DisplayName  string
+	Network      config.Network
+	IsCurrent    bool
+	ExplorerHost string
 }
 
 // regtestOption is the local-only row. The published catalog never lists
@@ -198,10 +199,11 @@ func (o *Orchestrator) ListNetworks() []NetworkOption {
 			continue
 		}
 		options = append(options, NetworkOption{
-			ID:          n.ID,
-			DisplayName: n.DisplayName,
-			Network:     slot,
-			IsCurrent:   slot == active,
+			ID:           n.ID,
+			DisplayName:  n.DisplayName,
+			Network:      slot,
+			IsCurrent:    slot == active,
+			ExplorerHost: n.ExplorerHost(),
 		})
 	}
 	regtest := regtestOption

@@ -352,12 +352,14 @@ class NetworkOption extends $pb.GeneratedMessage {
     $core.String? displayName,
     $core.String? network,
     $core.bool? isCurrent,
+    $core.String? explorerHost,
   }) {
     final result = NetworkOption._();
     if (id != null) result.id = id;
     if (displayName != null) result.displayName = displayName;
     if (network != null) result.network = network;
     if (isCurrent != null) result.isCurrent = isCurrent;
+    if (explorerHost != null) result.explorerHost = explorerHost;
     return result;
   }
 
@@ -376,6 +378,7 @@ class NetworkOption extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'displayName')
     ..aOS(3, _omitFieldNames ? '' : 'network')
     ..aOB(4, _omitFieldNames ? '' : 'isCurrent')
+    ..aOS(5, _omitFieldNames ? '' : 'explorerHost')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -437,6 +440,16 @@ class NetworkOption extends $pb.GeneratedMessage {
   $core.bool hasIsCurrent() => $_has(3);
   @$pb.TagNumber(4)
   void clearIsCurrent() => $_clearField(4);
+
+  /// Host of the block explorer of this network, empty when the catalog names none.
+  @$pb.TagNumber(5)
+  $core.String get explorerHost => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set explorerHost($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasExplorerHost() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearExplorerHost() => $_clearField(5);
 }
 
 class ListNetworksResponse extends $pb.GeneratedMessage {
