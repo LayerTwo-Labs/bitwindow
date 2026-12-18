@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { type ComponentType, Fragment, type ReactNode, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { ConsolidationProvider } from '@/components/consolidation-store';
+import { NewBlockButton } from '@/components/mining-regtest';
+import { MiningProvider } from '@/components/mining-store';
 import {
   ArrowsLeftRightIcon,
   AtIcon,
@@ -37,6 +39,7 @@ import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { explorerPath } from '@/lib/explorer';
 import { formatCoin } from '@/lib/format';
+import { useMiningKind } from '@/lib/mining-queries';
 import { usePhone } from '@/lib/phone';
 import {
   useBalance,
@@ -110,20 +113,22 @@ function SignedInShell({ children }: { children: ReactNode }) {
   useSyncStream();
   const { binaries, error: binariesError } = useBinariesStream();
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-canvas">
-      <div className="flex min-h-0 flex-1">
-        <Rail chain={chain} chainName={chainName} binaries={binaries} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <TopNav chain={chain} chainName={chainName} path={path} />
-          <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3">
-            <ConsolidationProvider>
-              <WalletGate path={path}>{children}</WalletGate>
-            </ConsolidationProvider>
-          </main>
+    <MiningProvider>
+      <div className="flex h-screen flex-col overflow-hidden bg-canvas">
+        <div className="flex min-h-0 flex-1">
+          <Rail chain={chain} chainName={chainName} binaries={binaries} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <TopNav chain={chain} chainName={chainName} path={path} />
+            <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3">
+              <ConsolidationProvider>
+                <WalletGate path={path}>{children}</WalletGate>
+              </ConsolidationProvider>
+            </main>
+          </div>
         </div>
+        <StatusBar binaries={binaries} binariesError={binariesError} />
       </div>
-      <StatusBar binaries={binaries} binariesError={binariesError} />
-    </div>
+    </MiningProvider>
   );
 }
 
@@ -349,6 +354,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
   const router = useRouter();
   const network = useNetwork();
   const phone = usePhone();
+  const mining = useMiningKind() != null;
   const tabs =
     chain === 'l1'
       ? [
@@ -359,6 +365,8 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
             ? [{ label: 'Sidechains', href: '/sidechains', active: path.startsWith('/sidechains') }]
             : []),
           { label: 'Block Explorer', href: explorerPath, active: path === explorerPath },
+          ...(mining ? [{ label: 'Mining', href: '/mining', active: path === '/mining' }] : []),
+          { label: 'Pools', href: '/pools', active: path === '/pools' },
           { label: 'Console', href: '/console', active: path === '/console' },
           { label: 'Logs', href: '/logs', active: path === '/logs' },
         ]
@@ -445,9 +453,9 @@ function StatusBar({ binaries, binariesError }: { binaries: BinaryStatusMsg[] | 
         {balance.data?.error ? 'Balance unavailable' : sats === undefined ? '…' : formatCoin(sats, network.ticker.symbol)}
       </span>
       <div className="flex-1" />
+      <NewBlockButton />
       <StatusDot tone={status.tone} />
       <span className="truncate">{status.text}</span>
     </footer>
   );
 }
-
