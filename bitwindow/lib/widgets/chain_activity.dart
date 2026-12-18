@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:bitwindow/pages/overview_page.dart';
 import 'package:bitwindow/widgets/coinnews.dart';
 import 'package:flutter/widgets.dart';
@@ -125,6 +126,8 @@ class ChainActivityTable extends StatelessWidget {
   /// The narrowest table that shows the Time column next to a full short hash.
   static const double timeColumnMinWidth = 520;
 
+  ChainActivity? _entry(String id) => entries.firstWhereOrNull((e) => e.id == id);
+
   @override
   Widget build(BuildContext context) {
     final formatter = GetIt.I<FormatterProvider>();
@@ -181,10 +184,17 @@ class ChainActivityTable extends StatelessWidget {
                 SailTableCell(value: detail, hugContent: true),
               ];
             },
-            onDoubleTap: (id) {
-              if (id.startsWith('block:')) {
-                openBlockInExplorer(id.substring('block:'.length));
-              }
+            onDoubleTap: (id) => switch (_entry(id)) {
+              BlockActivity(:final block) => openBlockInExplorer(block.hash),
+              TransactionActivity(:final transaction) => showRecentTransaction(context, transaction),
+              null => null,
+            },
+            contextMenuItems: (id) => switch (_entry(id)) {
+              BlockActivity(:final block) => [viewBlockMenuItem(block.hash)],
+              TransactionActivity(:final transaction) => [
+                showTransactionMenuItem(() => showRecentTransaction(context, transaction)),
+              ],
+              null => [],
             },
             rowMenuButton: false,
             rowCount: entries.length,

@@ -308,8 +308,10 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
   }
 
   void _show(List<RecentTransaction> entries, String txid) {
-    final blockHash = entries.firstWhereOrNull((tx) => tx.txid == txid)?.blockHash ?? '';
-    unawaited(showLoadTransactionDialog(context, txid: txid, blockHash: blockHash));
+    final tx = entries.firstWhereOrNull((tx) => tx.txid == txid);
+    if (tx != null) {
+      showRecentTransaction(context, tx);
+    }
   }
 
   @override
@@ -356,12 +358,7 @@ class _LatestTransactionTableState extends State<LatestTransactionTable> {
       },
       onDoubleTap: (txid) => _show(entries, txid),
       rowMenuButton: false,
-      contextMenuItems: (txid) => [
-        SailMenuItem(
-          onSelected: () => _show(entries, txid),
-          child: SailText.primary12('Show Transaction'),
-        ),
-      ],
+      contextMenuItems: (txid) => [showTransactionMenuItem(() => _show(entries, txid))],
       rowCount: entries.length,
       emptyPlaceholder: widget.readFailed ? null : 'No transactions yet',
       sortColumnIndex: _transactionColumns.indexOf(sortColumn),
@@ -394,6 +391,16 @@ String shortHash(String hash) =>
 /// Opens the Block Explorer window at the block [hash].
 void openBlockInExplorer(String hash) =>
     unawaited(GetIt.I.get<WindowProvider>().open(SubWindowTypes.blockExplorer, arguments: {'block_hash': hash}));
+
+/// Opens the transaction view of [tx], read from its block when it is confirmed.
+void showRecentTransaction(BuildContext context, RecentTransaction tx) =>
+    unawaited(showLoadTransactionDialog(context, txid: tx.txid, blockHash: tx.blockHash));
+
+SailMenuItem showTransactionMenuItem(VoidCallback onSelected) =>
+    SailMenuItem(onSelected: onSelected, child: SailText.primary12('Show Transaction'));
+
+SailMenuItem viewBlockMenuItem(String hash) =>
+    SailMenuItem(onSelected: () => openBlockInExplorer(hash), child: SailText.primary12('View on Block Explorer'));
 
 class LatestBlocksTable extends StatefulWidget {
   final List<Block> blocks;
@@ -458,12 +465,7 @@ class _LatestBlocksTableState extends State<LatestBlocksTable> {
       },
       onDoubleTap: openBlockInExplorer,
       rowMenuButton: false,
-      contextMenuItems: (hash) => [
-        SailMenuItem(
-          onSelected: () => openBlockInExplorer(hash),
-          child: SailText.primary12('View on Block Explorer'),
-        ),
-      ],
+      contextMenuItems: (hash) => [viewBlockMenuItem(hash)],
       rowCount: blocks.length,
       emptyPlaceholder: widget.readFailed ? null : 'No blocks yet',
       sortColumnIndex: _blockColumns.indexOf(sortColumn),
