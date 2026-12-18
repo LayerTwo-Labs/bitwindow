@@ -26,6 +26,7 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config/netcatalog"
 	pb "github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/stratum/v1"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/gen/stratum/v1/stratumv1connect"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/localauth"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/stratum"
 )
 
@@ -531,7 +532,13 @@ func (h *StratumHandler) SetTarget(
 		if target.GetWorker() == "" {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "a custom pool needs a worker name")
 		}
-		next.Target, next.URL, next.Worker, next.Password = targetCustom, target.GetUrl(), target.GetWorker(), target.GetPassword()
+		password := target.GetPassword()
+		// A web session never reads the saved password, so an empty one keeps it for the same pool.
+		if _, web := localauth.SessionFromContext(ctx); web && password == "" &&
+			next.Target == targetCustom && next.URL == target.GetUrl() {
+			password = next.Password
+		}
+		next.Target, next.URL, next.Worker, next.Password = targetCustom, target.GetUrl(), target.GetWorker(), password
 	default:
 		return nil, connect.Errorf(connect.CodeInvalidArgument, "unknown target kind %s", target.GetKind())
 	}
@@ -590,6 +597,10 @@ func (h *StratumHandler) GetStratumStatus(
 		Error:    lastErr,
 		Target:   targetToProto(settings),
 		Settings: settingsToProto(settings),
+	}
+	// A web session reads the status with no wallet password.
+	if _, web := localauth.SessionFromContext(ctx); web {
+		resp.Target.Password = ""
 	}
 	if address, err := h.payoutAddress(ctx); err != nil {
 		h.log.Debug().Err(err).Msg("stratum: no payout address yet")
