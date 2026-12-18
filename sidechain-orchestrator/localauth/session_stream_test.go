@@ -3,6 +3,7 @@ package localauth_test
 import (
 	"bufio"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -165,6 +166,29 @@ func TestMiddlewareSendsAFixedAuthError(t *testing.T) {
 			require.NotContains(t, rec.Body.String(), dir)
 		})
 	}
+}
+
+func TestMiddlewareSendsAConnectErrorToAConnectCall(t *testing.T) {
+	dir := t.TempDir()
+	_, err := localauth.WriteCookie(dir)
+	require.NoError(t, err)
+	refuse := func(context.Context, string, func(string) string) *connectv1.Error {
+		return connectv1.NewError(connectv1.CodePermissionDenied, errors.New("wrong wallet password"))
+	}
+	sessions := localauth.NewSessions(nil)
+	session, _ := newSession(t, sessions)
+	guard := localauth.Guard{Dir: dir, Sessions: sessions, Gate: refuse}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/cusf.mainchain.v1.MiningService/GenerateToAddress", strings.NewReader(""))
+	req.Header.Set("Authorization", "Bearer "+session)
+	req.Header.Set("Content-Type", "application/proto")
+	req.Header.Set("Connect-Protocol-Version", "1")
+	guard.Middleware(http.NotFoundHandler()).ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusForbidden, rec.Code)
+	require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+	require.JSONEq(t, `{"code":"permission_denied","message":"wrong wallet password"}`, rec.Body.String())
 }
 
 func TestStaleTokensGetTokenInvalid(t *testing.T) {

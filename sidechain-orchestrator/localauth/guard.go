@@ -84,10 +84,17 @@ func (g Guard) ServerInterceptor() connectv2.ServerInterceptor {
 // Interceptor checks each v1 call on a handler, and attaches the cookie on a client.
 func (g Guard) Interceptor() connect.Interceptor { return guardInterceptor{g} }
 
-// Middleware checks each request of a raw http.Handler. The procedure is the URL path.
+var connectErrors = connect.NewErrorWriter()
+
+// Middleware checks each request of a raw http.Handler. The procedure is the URL
+// path. A Connect request gets its refusal as a Connect error.
 func (g Guard) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx, release, err := g.check(r.Context(), r.URL.Path, r.Header.Get)
+		if err != nil && connectErrors.IsSupported(r) {
+			_ = connectErrors.Write(w, r, err)
+			return
+		}
 		if err != nil {
 			switch err.Code() {
 			case connect.CodePermissionDenied, connect.CodeFailedPrecondition:
