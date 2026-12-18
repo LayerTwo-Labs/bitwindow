@@ -740,7 +740,65 @@ func (h *MultisigLoungeHandler) SyncGroup(
 	ctx context.Context,
 	req *pb.SyncGroupRequest,
 ) (*pb.SyncGroupResponse, error) {
-	group := req.GetGroup()
+	return h.groupBalance(ctx, req.GetGroup(), h.ensureWatchWallet)
+}
+
+func (h *MultisigLoungeHandler) GetGroupBalance(
+	ctx context.Context,
+	req *pb.SyncGroupRequest,
+) (*pb.SyncGroupResponse, error) {
+	return h.groupBalance(ctx, req.GetGroup(), h.openWatchWallet)
+}
+
+// watchWalletOpener gives the name of the group's loaded watch-only wallet.
+type watchWalletOpener func(ctx context.Context, g *pb.GroupData) (string, error)
+
+// errWatchWalletMissing tells that Core has no watch-only wallet for the group.
+var errWatchWalletMissing = errors.New("the watch-only wallet of the group does not exist")
+
+func watchWalletError(err error) error {
+	if errors.Is(err, errWatchWalletMissing) {
+		return connect.NewError(connect.CodeNotFound, err.Error()).WithCause(err)
+	}
+	return connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+}
+
+// openWatchWallet loads the group's watch-only wallet. It does not create it.
+func (h *MultisigLoungeHandler) openWatchWallet(ctx context.Context, g *pb.GroupData) (string, error) {
+	name := watchWalletName(g)
+	var loaded []string
+	if err := h.coreCall(ctx, "listwallets", nil, &loaded); err != nil {
+		return "", fmt.Errorf("listwallets: %w", err)
+	}
+	for _, w := range loaded {
+		if w == name {
+			return name, nil
+		}
+	}
+	var dir struct {
+		Wallets []struct {
+			Name string `json:"name"`
+		} `json:"wallets"`
+	}
+	if err := h.coreCall(ctx, "listwalletdir", nil, &dir); err != nil {
+		return "", fmt.Errorf("listwalletdir: %w", err)
+	}
+	for _, w := range dir.Wallets {
+		if w.Name == name {
+			if err := h.coreCall(ctx, "loadwallet", []interface{}{name}, nil); err != nil && !strings.Contains(err.Error(), "already loaded") {
+				return "", fmt.Errorf("loadwallet: %w", err)
+			}
+			return name, nil
+		}
+	}
+	return "", fmt.Errorf("%w: %s", errWatchWalletMissing, name)
+}
+
+func (h *MultisigLoungeHandler) groupBalance(
+	ctx context.Context,
+	group *pb.GroupData,
+	open watchWalletOpener,
+) (*pb.SyncGroupResponse, error) {
 	if group == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errMissingGroup.Error()).WithCause(errMissingGroup)
 	}
@@ -748,9 +806,9 @@ func (h *MultisigLoungeHandler) SyncGroup(
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 	}
 
-	name, err := h.ensureWatchWallet(ctx, group)
+	name, err := open(ctx, group)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, watchWalletError(err)
 	}
 
 	var reply wallet.CoreBalances
@@ -810,7 +868,21 @@ func (h *MultisigLoungeHandler) RestoreHistory(
 	ctx context.Context,
 	req *pb.RestoreHistoryRequest,
 ) (*pb.RestoreHistoryResponse, error) {
-	group := req.GetGroup()
+	return h.groupHistory(ctx, req.GetGroup(), h.ensureWatchWallet)
+}
+
+func (h *MultisigLoungeHandler) GetGroupHistory(
+	ctx context.Context,
+	req *pb.RestoreHistoryRequest,
+) (*pb.RestoreHistoryResponse, error) {
+	return h.groupHistory(ctx, req.GetGroup(), h.openWatchWallet)
+}
+
+func (h *MultisigLoungeHandler) groupHistory(
+	ctx context.Context,
+	group *pb.GroupData,
+	open watchWalletOpener,
+) (*pb.RestoreHistoryResponse, error) {
 	if group == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errMissingGroup.Error()).WithCause(errMissingGroup)
 	}
@@ -818,9 +890,9 @@ func (h *MultisigLoungeHandler) RestoreHistory(
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err.Error()).WithCause(err)
 	}
 
-	name, err := h.ensureWatchWallet(ctx, group)
+	name, err := open(ctx, group)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+		return nil, watchWalletError(err)
 	}
 
 	// listtransactions("*", 1000, 0, include_watchonly=true)

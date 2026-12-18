@@ -2656,6 +2656,17 @@ class MultisigLoungeServiceApi {
   $async.Future<CreateSpendPsbtResponse> createSpendPsbt($pb.ClientContext? ctx, CreateSpendPsbtRequest request) =>
       _client.invoke<CreateSpendPsbtResponse>(
           ctx, 'MultisigLoungeService', 'CreateSpendPsbt', request, CreateSpendPsbtResponse());
+
+  /// GetGroupBalance returns the balance and UTXOs of the group's watch-only
+  /// wallet. It does not create the wallet: a missing wallet gives NotFound.
+  $async.Future<SyncGroupResponse> getGroupBalance($pb.ClientContext? ctx, SyncGroupRequest request) =>
+      _client.invoke<SyncGroupResponse>(ctx, 'MultisigLoungeService', 'GetGroupBalance', request, SyncGroupResponse());
+
+  /// GetGroupHistory returns the history that RestoreHistory returns. It does
+  /// not create the wallet: a missing wallet gives NotFound.
+  $async.Future<RestoreHistoryResponse> getGroupHistory($pb.ClientContext? ctx, RestoreHistoryRequest request) =>
+      _client.invoke<RestoreHistoryResponse>(
+          ctx, 'MultisigLoungeService', 'GetGroupHistory', request, RestoreHistoryResponse());
 }
 
 const $core.bool _omitFieldNames = $core.bool.fromEnvironment('protobuf.omit_field_names');

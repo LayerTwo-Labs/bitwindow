@@ -587,6 +587,12 @@ const $core.Map<$core.String, $core.dynamic> MultisigLoungeServiceBase$json = {
       '2': '.multisiglounge.v1.CreateSpendPsbtRequest',
       '3': '.multisiglounge.v1.CreateSpendPsbtResponse'
     },
+    {'1': 'GetGroupBalance', '2': '.multisiglounge.v1.SyncGroupRequest', '3': '.multisiglounge.v1.SyncGroupResponse'},
+    {
+      '1': 'GetGroupHistory',
+      '2': '.multisiglounge.v1.RestoreHistoryRequest',
+      '3': '.multisiglounge.v1.RestoreHistoryResponse'
+    },
   ],
 };
 
@@ -648,4 +654,7 @@ final $typed_data.Uint8List multisigLoungeServiceDescriptor =
         'ZS52MS5SZXN0b3JlSGlzdG9yeVJlcXVlc3QaKS5tdWx0aXNpZ2xvdW5nZS52MS5SZXN0b3JlSG'
         'lzdG9yeVJlc3BvbnNlEmgKD0NyZWF0ZVNwZW5kUHNidBIpLm11bHRpc2lnbG91bmdlLnYxLkNy'
         'ZWF0ZVNwZW5kUHNidFJlcXVlc3QaKi5tdWx0aXNpZ2xvdW5nZS52MS5DcmVhdGVTcGVuZFBzYn'
-        'RSZXNwb25zZQ==');
+        'RSZXNwb25zZRJcCg9HZXRHcm91cEJhbGFuY2USIy5tdWx0aXNpZ2xvdW5nZS52MS5TeW5jR3Jv'
+        'dXBSZXF1ZXN0GiQubXVsdGlzaWdsb3VuZ2UudjEuU3luY0dyb3VwUmVzcG9uc2USZgoPR2V0R3'
+        'JvdXBIaXN0b3J5EigubXVsdGlzaWdsb3VuZ2UudjEuUmVzdG9yZUhpc3RvcnlSZXF1ZXN0Giku'
+        'bXVsdGlzaWdsb3VuZ2UudjEuUmVzdG9yZUhpc3RvcnlSZXNwb25zZQ==');

@@ -51,6 +51,14 @@ service MultisigLoungeService {
   // CreateSpendPsbt builds an unsigned funded PSBT spending from the group's
   // watch-only wallet to the given destinations (ensuring the wallet exists).
   rpc CreateSpendPsbt(CreateSpendPsbtRequest) returns (CreateSpendPsbtResponse);
+
+  // GetGroupBalance returns the balance and UTXOs of the group's watch-only
+  // wallet. It does not create the wallet: a missing wallet gives NotFound.
+  rpc GetGroupBalance(SyncGroupRequest) returns (SyncGroupResponse);
+
+  // GetGroupHistory returns the history that RestoreHistory returns. It does
+  // not create the wallet: a missing wallet gives NotFound.
+  rpc GetGroupHistory(RestoreHistoryRequest) returns (RestoreHistoryResponse);
 }
 
 // SpendDestination is one output of a spend: an address and an amount in sats.

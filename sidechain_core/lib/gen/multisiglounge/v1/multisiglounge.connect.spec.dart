@@ -114,4 +114,22 @@ abstract final class MultisigLoungeService {
     multisigloungev1multisiglounge.CreateSpendPsbtRequest.new,
     multisigloungev1multisiglounge.CreateSpendPsbtResponse.new,
   );
+
+  /// GetGroupBalance returns the balance and UTXOs of the group's watch-only
+  /// wallet. It does not create the wallet: a missing wallet gives NotFound.
+  static const getGroupBalance = connect.Spec(
+    '/$name/GetGroupBalance',
+    connect.StreamType.unary,
+    multisigloungev1multisiglounge.SyncGroupRequest.new,
+    multisigloungev1multisiglounge.SyncGroupResponse.new,
+  );
+
+  /// GetGroupHistory returns the history that RestoreHistory returns. It does
+  /// not create the wallet: a missing wallet gives NotFound.
+  static const getGroupHistory = connect.Spec(
+    '/$name/GetGroupHistory',
+    connect.StreamType.unary,
+    multisigloungev1multisiglounge.RestoreHistoryRequest.new,
+    multisigloungev1multisiglounge.RestoreHistoryResponse.new,
+  );
 }

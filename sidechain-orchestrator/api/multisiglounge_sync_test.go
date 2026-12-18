@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/btcsuite/btcd/btcutil"
 	"github.com/btcsuite/btcd/btcutil/hdkeychain"
 	"github.com/btcsuite/btcd/btcutil/psbt"
@@ -883,4 +884,49 @@ func TestBtcPerKvbToSatPerVb(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, tc.want, string(got), "Core rejects a rate with more than 3 decimals")
 	}
+}
+
+func TestGetGroupBalanceReadsWithoutCreatingTheWallet(t *testing.T) {
+	rt := newLoungeRegtest(t)
+	h := newSyncHandler(rt)
+	group := loungeSyncTestGroup(t)
+	ctx := t.Context()
+
+	var writes []string
+	caller := rt.coreCaller()
+	h.SetCoreCaller(func(ctx context.Context, method, params, name string) (json.RawMessage, error) {
+		if method == "createwallet" || method == "importdescriptors" {
+			writes = append(writes, method)
+		}
+		return caller(ctx, method, params, name)
+	})
+
+	_, err := h.GetGroupBalance(ctx, &pb.SyncGroupRequest{Group: group})
+	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "%v", err)
+	_, err = h.GetGroupHistory(ctx, &pb.RestoreHistoryRequest{Group: group})
+	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "%v", err)
+	require.Empty(t, writes)
+
+	_, err = h.SyncGroup(ctx, &pb.SyncGroupRequest{Group: group})
+	require.NoError(t, err)
+	writes = nil
+
+	rt.rpcInto(t, "", "createwallet", `["fund"]`, nil)
+	var fundAddr, msAddr string
+	rt.rpcInto(t, "fund", "getnewaddress", "", &fundAddr)
+	rt.rpcInto(t, "", "generatetoaddress", fmt.Sprintf(`[101,%q]`, fundAddr), nil)
+	rt.rpcInto(t, "ms_sync", "getnewaddress", "", &msAddr)
+	rt.rpcInto(t, "fund", "sendtoaddress", fmt.Sprintf(`[%q,"0.5"]`, msAddr), nil)
+	rt.rpcInto(t, "", "generatetoaddress", fmt.Sprintf(`[1,%q]`, fundAddr), nil)
+	rt.rpcInto(t, "", "unloadwallet", `["ms_sync"]`, nil)
+
+	balance, err := h.GetGroupBalance(ctx, &pb.SyncGroupRequest{Group: group})
+	require.NoError(t, err)
+	require.Equal(t, int64(50_000_000), balance.ConfirmedSats)
+	require.Equal(t, uint32(1), balance.UtxoCount)
+	history, err := h.GetGroupHistory(ctx, &pb.RestoreHistoryRequest{Group: group})
+	require.NoError(t, err)
+	require.Len(t, history.Transactions, 1)
+	require.True(t, history.Transactions[0].IsDeposit)
+	require.Empty(t, writes)
 }
