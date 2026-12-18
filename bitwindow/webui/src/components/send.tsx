@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { AddressBookButton, SaveToBookDialog } from '@/components/address-book';
 import { CaretDownIcon, CheckIcon, CloseIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import {
@@ -21,7 +22,9 @@ import {
 } from '@/components/ui';
 import { useWalletPassword } from '@/components/wallet-password';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { sendEntries, useAddressBook } from '@/lib/address-book';
 import { coinInputText, formatCoin, formatSubunits, parseCoin, shortId } from '@/lib/format';
+import { usePhone } from '@/lib/phone';
 import { keys, useBalance, useNetwork, useUtxos } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { bip47NotificationDustSats, notificationKeepBack, sendTotals } from '@/lib/send';
@@ -91,6 +94,18 @@ export function SendPage() {
   const walletPassword = useWalletPassword('send-password');
   const [sendError, setSendError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
+  const [saveAddress, setSaveAddress] = useState<string | null>(null);
+  const book = useAddressBook();
+  const bookEntries = sendEntries(book.data ?? []);
+  const phone = usePhone();
+  const bookButton = (r: { id: number; address: string }) => (
+    <AddressBookButton
+      entries={bookEntries}
+      address={r.address}
+      onPick={(entry) => update(r.id, { address: entry.address })}
+      onSave={() => setSaveAddress(r.address)}
+    />
+  );
   const fee = useFeeRate(target);
   const router = useRouter();
   const params = useSearchParams();
@@ -270,6 +285,7 @@ export function SendPage() {
                       aria-label={`Address ${i + 1}`}
                       value={recipients[i].address}
                       onChange={(e) => update(r.id, { address: e.target.value })}
+                      trailing={phone ? undefined : bookButton(r)}
                     />
                     <TextInput
                       aria-label={`Amount ${i + 1}`}
@@ -292,6 +308,7 @@ export function SendPage() {
                       <CloseIcon size={14} />
                     </button>
                   </div>
+                  {phone && <div className="flex">{bookButton(r)}</div>}
                   <InlineError>{error}</InlineError>
                 </div>
               );
@@ -360,6 +377,7 @@ export function SendPage() {
           )}
         </Card>
       </div>
+      {saveAddress !== null && <SaveToBookDialog address={saveAddress} onClose={() => setSaveAddress(null)} />}
     </>
   );
 }
