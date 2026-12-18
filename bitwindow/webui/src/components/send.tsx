@@ -24,6 +24,7 @@ import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { coinInputText, formatCoin, formatSubunits, parseCoin, shortId } from '@/lib/format';
 import { keys, useBalance, useNetwork, useUtxos } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
+import { timestampsPath } from '@/lib/timestamps';
 import { bip47NotificationDustSats, notificationKeepBack, sendTotals } from '@/lib/send';
 import { payFromLabel, pickCoins, utxoKey } from '@/lib/utxos';
 
@@ -34,6 +35,7 @@ export function SendReceiveTabs() {
       {[
         { label: 'Send', href: '/send' },
         { label: 'Receive', href: '/receive' },
+        { label: 'Timestamps', href: timestampsPath },
       ].map((tab) => (
         <Link
           key={tab.href}
