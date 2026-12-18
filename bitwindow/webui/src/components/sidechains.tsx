@@ -15,6 +15,7 @@ import { Button, Card, DetailGroup, DetailLine, InlineError, RowMenu, StatusCell
 import { useWalletPassword } from '@/components/wallet-password';
 import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
 import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { confPath, hasSidechainConf } from '@/lib/conf';
 import { formatCoin } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
 import { keys, useBinaries, useNetwork, useSync } from '@/lib/queries';
@@ -434,6 +435,9 @@ function SlotList({
               { label: 'See withdrawals', onSelect: () => actions.withdrawals(slot) },
               { label: 'ACK withdrawals…', onSelect: () => actions.ack(slot) },
               { label: 'Details', onSelect: () => actions.details(info) },
+              ...(binary && hasSidechainConf(binary.name)
+                ? [{ label: 'Edit configuration', onSelect: () => open(confPath(binary.name)) }]
+                : []),
               ...(binary ? [{ label: 'View logs', onSelect: () => open(logsPath(binary.name)) }] : []),
             ]}
           />
