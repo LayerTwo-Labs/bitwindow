@@ -16,6 +16,7 @@ inputs:
       - ../../sidechain-orchestrator/proto/zside/v1/zside.proto
       - ../../sidechain-orchestrator/proto/explorer/v1/explorer.proto
       - ../../sidechain-orchestrator/proto/localauth/v1/auth.proto
+      - ../../sidechain-orchestrator/proto/mempool/v1/mempool.proto
   - directory: ../server/proto
     paths:
       - ../server/proto/misc/v1/misc.proto
@@ -23,10 +24,15 @@ inputs:
       - ../server/proto/drivechain/v1/drivechain.proto
       - ../server/proto/m4/v1/m4.proto
       - ../server/proto/wallet/v1/wallet.proto
+      - ../server/proto/utils/v1/utils.proto
   - git_repo: https://github.com/LayerTwo-Labs/bip300301_enforcer.git
     ref: da0f12473e89cc36c40d33292d5d414d9d37f153
     paths:
       - proto/cusf/mainchain/v1/validator.proto
+  - git_repo: https://github.com/barebitcoin/btc-buf.git
+    ref: 0c92ce12f8f0
+    paths:
+      - proto/bitcoin/bitcoind/v1alpha/bitcoin.proto
 plugins:
   - local: ./node_modules/.bin/protoc-gen-es
     out: src/gen
