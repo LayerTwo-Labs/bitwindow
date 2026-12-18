@@ -165,6 +165,16 @@ export function utxoBuckets(utxos: UnspentOutput[], labels = bucketLabels): Utxo
   return buckets;
 }
 
+/** True when more than one coin sits in buckets that each hold less than 5% of the value. */
+export function hasSmallUtxos(buckets: UtxoBucket[]): boolean {
+  const total = buckets.reduce((sum, b) => sum + b.valueSats, 0n);
+  if (total === 0n) {
+    return false;
+  }
+  const small = buckets.filter((b) => b.count > 0 && b.valueSats * 100n < total * 5n);
+  return small.reduce((sum, b) => sum + b.count, 0) > 1;
+}
+
 /** What "Pay from" shows: any coin, or the coins the user picked by hand. */
 export function payFromLabel(selected: UnspentOutput[], unit: string): string {
   if (selected.length === 0) {
