@@ -7,7 +7,7 @@ if (!url) {
 
 const chromium = process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {};
 const webkit = process.env.PW_WEBKIT ? { executablePath: process.env.PW_WEBKIT } : {};
-const phonePaths = /(wallet-setup|multisig|utxos|cpfp|overview|settings|sidechains|sidechain-admin|explorer|console|hd-wallet|psbt-signer|consolidate|mining|address-book|message-signer|checks)\.spec\.ts/;
+const phonePaths = /(wallet-setup|multisig|utxos|cpfp|overview|settings|sidechains|sidechain-admin|explorer|console|hd-wallet|psbt-signer|consolidate|mining|address-book|message-signer|checks|notes)\.spec\.ts/;
 
 export default defineConfig({
   testDir: 'e2e',
