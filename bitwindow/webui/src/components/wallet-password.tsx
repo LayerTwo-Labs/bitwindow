@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FieldLabel, TextInput } from '@/components/ui';
+import { Button, Card, FieldLabel, InlineError, TextInput } from '@/components/ui';
 
 export const walletPasswordHeader = 'X-Wallet-Password';
 
@@ -53,4 +53,42 @@ export function useWalletPassword(id: string, autoFocus = false) {
       return withWalletPassword(password);
     },
   };
+}
+
+/** A card that asks for the wallet password before a page shows its secrets. */
+export function PasswordStep({
+  title,
+  id,
+  error,
+  onOpen,
+}: {
+  title: string;
+  id: string;
+  error: string | null;
+  onOpen: (password: string) => Promise<void>;
+}) {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <Card className="flex flex-col gap-3 p-4 sm:w-[340px]">
+      <h2 className="text-[16px] font-semibold">{title}</h2>
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setBusy(true);
+          void onOpen(password).finally(() => {
+            setPassword('');
+            setBusy(false);
+          });
+        }}
+      >
+        <WalletPasswordField id={id} value={password} onChange={setPassword} autoFocus readOnly={busy} />
+        <InlineError>{error}</InlineError>
+        <Button type="submit" busy={busy} disabled={password === ''}>
+          Continue
+        </Button>
+      </form>
+    </Card>
+  );
 }
