@@ -56,6 +56,7 @@ import {
   useWallets,
 } from '@/lib/queries';
 import { bitdrivePath } from '@/lib/bitdrive';
+import { learnPath } from '@/lib/learn';
 import { useSignOut } from '@/lib/rpc';
 import { chainPath, chainTitle, sidechainBinaries, sidechainName, sidechainsOnNetwork } from '@/lib/sidechains';
 import { timestampFilePath, timestampsPath } from '@/lib/timestamps';
@@ -423,6 +424,7 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           { label: 'Chain Merchants', onSelect: () => router.push('/merchants') },
           { label: 'Hash Calculator', onSelect: () => router.push('/hash-calculator') },
           { label: 'Converter', onSelect: () => router.push('/converter') },
+          { label: 'Learn', onSelect: () => router.push(learnPath) },
           {
             label: 'Sign out',
             onSelect: () => {
