@@ -17,6 +17,7 @@ import {
   RemoveEncryptionDialog,
 } from '@/components/wallet-encryption';
 import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
+import { RestorePage } from '@/components/wallet-restore';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService, type WalletMetadata, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { keys, useWalletStatus, useWallets } from '@/lib/queries';
@@ -335,6 +336,15 @@ export function SettingsWallet() {
           label="Create backup"
           description="Writes a ZIP of all wallet files and multisig data"
           trailing={<SmallButton onClick={() => page.open(<BackupPage />)}>Back up</SmallButton>}
+        />
+        <SettingsRow
+          label="Restore from backup"
+          description="Reads a local backup file back into this node"
+          trailing={
+            <SmallButton variant="secondary" onClick={() => page.open(<RestorePage />)}>
+              Restore
+            </SmallButton>
+          }
         />
       </SettingsGroup>
       {editing && <EditWalletDialog wallet={editing} wallets={list} onClose={() => setEditing(null)} />}
