@@ -70,6 +70,18 @@ func TestEveryProcedureHasAClass(t *testing.T) {
 	}
 }
 
+func TestChequeKeysNeedTheWalletPassword(t *testing.T) {
+	require.True(t, webOpenProcedures["/wallet.v1.WalletService/ListChequeStates"])
+	for _, p := range []string{
+		"/wallet.v1.WalletService/CheckChequeFunding",
+		"/wallet.v1.WalletService/GetCheque",
+		"/wallet.v1.WalletService/GetChequePrivateKey",
+		"/wallet.v1.WalletService/ListCheques",
+	} {
+		require.True(t, webSensitiveProcedures[p], p)
+	}
+}
+
 var bitwindowdPackages = map[string]struct{}{
 	"bitdrive": {}, "bitwindowd": {}, "consolidation": {}, "drivechain": {}, "fast_withdrawal": {},
 	"health": {}, "m4": {}, "misc": {}, "multisig": {}, "notification": {}, "sidechain": {},
