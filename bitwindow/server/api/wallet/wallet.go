@@ -835,13 +835,18 @@ func (s *Server) listUnspentElectrum(ctx context.Context, walletID string, label
 	if err != nil {
 		return nil, err
 	}
+	denials, err := deniability.List(ctx, s.database)
+	if err != nil {
+		return nil, fmt.Errorf("electrum: list denials: %w", err)
+	}
 	utxos := make([]*pb.UnspentOutput, 0, len(raw))
 	for _, u := range raw {
 		utxos = append(utxos, &pb.UnspentOutput{
-			Output:    fmt.Sprintf("%s:%d", u.Txid, u.Vout),
-			Address:   u.Address,
-			Label:     labels[u.Address],
-			ValueSats: uint64(u.AmountSats),
+			Output:     fmt.Sprintf("%s:%d", u.Txid, u.Vout),
+			Address:    u.Address,
+			Label:      labels[u.Address],
+			ValueSats:  uint64(u.AmountSats),
+			DenialInfo: s.addDenialInfo(u.Txid, u.Vout, denials),
 		})
 	}
 	return utxos, nil
@@ -884,14 +889,14 @@ func (s *Server) listUnspentBitcoinCore(ctx context.Context, walletID string, la
 			Label:      labels[utxo.Address],
 			ValueSats:  valueSats,
 			IsChange:   false,
-			DenialInfo: s.addDenialInfoForCore(utxo.Txid, int32(utxo.Vout), denials),
+			DenialInfo: s.addDenialInfo(utxo.Txid, int32(utxo.Vout), denials),
 		})
 	}
 
 	return utxosWithInfo, nil
 }
 
-func (s *Server) addDenialInfoForCore(txid string, vout int32, denials []deniability.Denial) *bitwindowdv1.DenialInfo {
+func (s *Server) addDenialInfo(txid string, vout int32, denials []deniability.Denial) *bitwindowdv1.DenialInfo {
 	sort.Slice(denials, func(i, j int) bool {
 		return denials[i].UpdatedAt.Before(denials[j].UpdatedAt)
 	})
