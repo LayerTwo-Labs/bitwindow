@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -60,8 +61,7 @@ test('the web signs a message that Core checks, and checks a message that Core s
   const address = await legacyAddress(page, session);
   const message = `BitWindow web e2e ${Date.now()}\nline two`;
 
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitem', { name: 'Sign / Verify Message' }).click();
+  await openMenuItem(page, 'Sign / Verify Message');
   await expect(page).toHaveURL(/\/message-signer$/);
 
   const sign = page.getByRole('heading', { name: 'Sign Message' }).locator('xpath=../..');

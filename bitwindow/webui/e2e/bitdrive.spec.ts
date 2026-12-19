@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -25,8 +26,7 @@ async function signIn(page: Page) {
 }
 
 async function openBitDrive(page: Page) {
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitem', { name: 'BitDrive' }).click();
+  await openMenuItem(page, 'BitDrive');
   await expect(page).toHaveURL(/\/bitdrive$/);
   await expect(page.getByRole('heading', { name: /^Store Data on .* Forever$/ })).toBeVisible();
 }

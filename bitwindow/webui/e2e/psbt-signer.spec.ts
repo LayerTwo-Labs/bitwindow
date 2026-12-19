@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -44,8 +45,7 @@ test('an external signer signs a PSBT and the wallet broadcasts it', async ({ pa
   const phone = info.project.name !== 'desktop';
   const session = await signIn(page);
   const { unsigned, signed } = makePsbt();
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitem', { name: 'PSBT Signer' }).click();
+  await openMenuItem(page, 'PSBT Signer');
   await expect(page).toHaveURL(/\/psbt-signer$/);
 
   await page.getByLabel('base64 PSBT').fill(unsigned);

@@ -501,7 +501,7 @@ export function UtxoTable({
   }
 
   return (
-    <Card className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <Card className="flex min-h-0 min-w-0 flex-1 flex-col max-sm:min-h-[440px]">
       <div className="flex flex-wrap items-center gap-2 px-4 pt-[14px] pb-[10px]">
         <h2 className="flex-1 text-[16px] font-semibold">Your UTXOs</h2>
         <label className="order-last flex h-8 w-full items-center gap-2 rounded-control bg-sunken px-[10px] text-ink-2 sm:order-none sm:w-[240px]">

@@ -32,7 +32,7 @@ async function signIn(page: Page) {
 
 async function openSidechains(page: Page) {
   await signIn(page);
-  await page.getByRole('link', { name: 'Sidechains' }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Sidechains' }).click();
   await expect(page).toHaveURL(/\/sidechains$/);
 }
 
