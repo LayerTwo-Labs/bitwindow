@@ -1,5 +1,6 @@
 'use client';
 
+import { Code, ConnectError } from '@connectrpc/connect';
 import { useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { type Column, DataTable } from '@/components/data-table';
@@ -255,17 +256,33 @@ export function SaveToBookDialog({ address, onClose }: { address: string; onClos
 }
 
 /** The dialog that sets the label of a wallet address. */
+export const paymentCodeLabel = 'BIP47 Payment Code';
+
+/** The payment code when the book has no receive entry for it yet, else an empty string. */
+export function missingPaymentCode(entries: AddressBookEntry[], paymentCode: string): string {
+  return paymentCode && !entries.some((e) => e.direction === Direction.RECEIVE && e.address === paymentCode)
+    ? paymentCode
+    : '';
+}
+
+/** Saves the label of a receive address. A paymentCode gets its book entry with the same wallet password. */
 export function ReceiveLabelDialog({
   address,
   label: current,
+  initial = current,
+  paymentCode = '',
+  onSaved,
   onClose,
 }: {
   address: string;
   label: string;
+  initial?: string;
+  paymentCode?: string;
+  onSaved?: (label: string) => void;
   onClose: () => void;
 }) {
   const bitwindowd = useBitwindowdClient(BitwindowdService);
-  const [label, setLabel] = useState(current);
+  const [label, setLabel] = useState(initial);
   return (
     <BookDialog
       title={current ? 'Edit Label' : 'Add Label'}
@@ -273,6 +290,20 @@ export function ReceiveLabelDialog({
       button="Save"
       run={async (options) => {
         await bitwindowd.createAddressBookEntry({ label, address, direction: Direction.RECEIVE }, options);
+        onSaved?.(label);
+        if (paymentCode) {
+          try {
+            await bitwindowd.createAddressBookEntry(
+              { label: paymentCodeLabel, address: paymentCode, direction: Direction.RECEIVE },
+              options,
+            );
+          } catch (err) {
+            // A same-seed wallet already holds the payment code.
+            if (ConnectError.from(err).code !== Code.FailedPrecondition) {
+              throw err;
+            }
+          }
+        }
       }}
       onClose={onClose}
     >
