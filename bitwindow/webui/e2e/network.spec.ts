@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -30,8 +31,7 @@ function detail(scope: Locator, label: string): Locator {
 const phone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 640;
 
 async function openDebugWindow(page: Page) {
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitem', { name: 'Debug Window' }).click();
+  await openMenuItem(page, 'Debug Window');
   await expect(page).toHaveURL(/\/debug$/);
 }
 

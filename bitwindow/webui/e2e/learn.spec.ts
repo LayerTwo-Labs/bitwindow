@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -33,8 +34,7 @@ async function fits(page: Page, scope: string) {
 
 test('the learn page shows the articles and opens one', async ({ page, isMobile }) => {
   await signIn(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitem', { name: 'Learn' }).click();
+  await openMenuItem(page, 'Learn');
   await expect(page).toHaveURL(/\/learn$/);
   await expect(page.getByRole('heading', { name: 'Getting Started' })).toBeVisible();
   const list = page.getByRole('list', { name: 'Getting Started' });

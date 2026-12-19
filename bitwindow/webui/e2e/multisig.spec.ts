@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -39,8 +40,7 @@ async function call<T>(page: Page, session: string, path: string, data: object, 
 type Wallets = { activeWalletId: string; wallets: { id: string; name: string; watchOnly?: boolean; multisig?: object }[] };
 
 async function openLounge(page: Page) {
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitem', { name: 'Multisig Lounge' }).click();
+  await openMenuItem(page, 'Multisig Lounge');
   await expect(page.getByRole('heading', { name: 'Multisig Groups' })).toBeVisible();
 }
 

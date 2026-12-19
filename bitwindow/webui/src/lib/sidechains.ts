@@ -139,6 +139,22 @@ export function sidechainBinaries(binaries: BinaryStatusMsg[]): BinaryStatusMsg[
   return binaries.filter((b) => b.chainLayer === 2 && b.slot > 0).sort((a, b) => a.slot - b.slot);
 }
 
+/** True when bitcoind and the enforcer are connected. */
+export function l1Connected(binaries: BinaryStatusMsg[] | null): boolean {
+  const up = (name: string) => binaries?.find((b) => b.name === name)?.connected ?? false;
+  return up('bitcoind') && up('enforcer');
+}
+
+/** The sidechains in the rail: the ones that run or start, and the open one. The rest are the other sidechains. Both by slot. */
+export function railChains(
+  binaries: BinaryStatusMsg[] | null,
+  open: string,
+): { yours: BinaryStatusMsg[]; others: BinaryStatusMsg[] } {
+  const all = sidechainBinaries(binaries ?? []);
+  const yours = all.filter((b) => b.connected || b.initializing || b.running || b.name === open);
+  return { yours, others: all.filter((b) => !yours.includes(b)) };
+}
+
 /** The path of the page of a sidechain binary. */
 export function chainPath(name: string): string {
   return `/chain?name=${encodeURIComponent(name)}`;

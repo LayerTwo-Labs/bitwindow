@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import { expect, type Page, test } from '@playwright/test';
+import { openMenuItem, openTab } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -26,8 +27,7 @@ const phone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 640;
 
 /** Opens a settings section from the gear menu, through the section list on a phone. */
 async function openSection(page: Page, label: string) {
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await openMenuItem(page, 'Settings');
   await expect(page).toHaveURL(/\/settings/);
   const nav = page.getByRole('navigation', { name: 'Settings sections' });
   await nav.getByRole('button', { name: label, exact: true }).click();
@@ -105,7 +105,7 @@ test('a reset lists the files and needs the wallet password', async ({ page }) =
 
 test('the soft forks card opens the soft forks settings', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('link', { name: 'Overview' }).first().click();
+  await openTab(page, 'Overview');
   await page.getByRole('button', { name: 'Manage' }).click();
   await expect(page).toHaveURL(/\/settings\?section=soft-forks$/);
   await expect(page.getByText('BIP300301').first()).toBeVisible();
@@ -113,7 +113,7 @@ test('the soft forks card opens the soft forks settings', async ({ page }) => {
 
 test('the homepage edit removes a widget and stays after a reload', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('link', { name: 'Overview' }).first().click();
+  await openTab(page, 'Overview');
   await expect(page.getByRole('heading', { name: 'Soft forks' })).toBeVisible();
   await page.getByRole('button', { name: 'Edit homepage' }).click();
   await page.getByRole('button', { name: 'Remove Soft forks' }).click();
@@ -285,7 +285,7 @@ test('a wallet picture is placed, saved and removed with the wallet password', a
 
 test('the homepage adds the sidechains widget', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('link', { name: 'Overview' }).first().click();
+  await openTab(page, 'Overview');
   await page.getByRole('button', { name: 'Edit homepage' }).click();
   await page.getByRole('button', { name: 'Add Widget' }).click();
   await page.getByRole('dialog', { name: 'Add Widget' }).getByRole('button', { name: 'Sidechains' }).click();

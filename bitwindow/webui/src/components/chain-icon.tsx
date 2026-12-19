@@ -1,7 +1,9 @@
 import type { ComponentType } from 'react';
 import {
   AtIcon,
+  BitcoinIcon,
   DiamondIcon,
+  ECashIcon,
   LightningIcon,
   ScalesIcon,
   ShieldIcon,
@@ -40,5 +42,14 @@ export function ChainBadge({ name }: { name: string }) {
     >
       <Icon size={14} />
     </span>
+  );
+}
+
+/** The logo of the L1 coin: Bitcoin for BTC, else eCash. */
+export function L1Icon({ symbol, size = 20 }: { symbol: string; size?: number }) {
+  return symbol === 'BTC' ? (
+    <BitcoinIcon size={size} className="text-accent" />
+  ) : (
+    <ECashIcon size={size} className="text-ecash" />
   );
 }

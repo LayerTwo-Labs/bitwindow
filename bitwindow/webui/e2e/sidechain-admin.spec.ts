@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -23,7 +24,7 @@ async function signIn(page: Page) {
 
 async function openSidechains(page: Page) {
   await signIn(page);
-  await page.getByRole('link', { name: 'Sidechains' }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Sidechains' }).click();
   await expect(page).toHaveURL(/\/sidechains$/);
 }
 
@@ -85,8 +86,7 @@ test('See Withdrawals lists the bundles of Thunder', async ({ page }) => {
 
 test('the M4 Explorer opens from the menu and shows the votes of a block', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitem', { name: 'M4 Explorer' }).click();
+  await openMenuItem(page, 'M4 Explorer');
   await expect(page).toHaveURL(/\/sidechains\/withdrawal-admin$/);
   await expect(page.getByText('Select a sidechain from the list')).toBeVisible();
   await noOverflow(page);

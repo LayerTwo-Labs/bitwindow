@@ -2,18 +2,19 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Fragment, type ReactNode, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { ConsolidationProvider } from '@/components/consolidation-store';
 import { NewBlockButton } from '@/components/mining-regtest';
 import { MiningProvider } from '@/components/mining-store';
-import { ChainIcon } from '@/components/chain-icon';
-import { BitcoinIcon, ECashIcon, GearIcon, HouseIcon, SignalIcon, TelegramIcon, WalletIcon } from '@/components/icons';
-import { debugPath } from '@/components/debug-window';
+import { ChainIcon, L1Icon } from '@/components/chain-icon';
+import { CaretDownIcon, GearIcon, HouseIcon, SignalIcon, TelegramIcon, WalletIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { networkPath, PeerCount } from '@/components/network';
 import { NotificationBell, NotificationToasts, useNotificationStream } from '@/components/notifications';
 import { createWalletPath } from '@/components/create-wallet';
 import { ImportDescriptorDialog } from '@/components/import-descriptor-dialog';
+import { menuEntries, telegramUrl, useNetworkFacts } from '@/components/more';
+import { BackBar, PhoneTabBar, pageTitle, useHistoryDepth } from '@/components/phone-shell';
 import { generateWalletPath, NoWalletCard, pasteSeedPath } from '@/components/no-wallet';
 import { SwitchWalletDialog } from '@/components/switch-wallet-dialog';
 import { cx, InlineError, Menu, StatusDot } from '@/components/ui';
@@ -26,32 +27,28 @@ import {
 } from '@/components/wallet-encryption';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { checksPath, writeCheckPath } from '@/lib/checks';
+import { checksPath } from '@/lib/checks';
 import { explorerPath } from '@/lib/explorer';
 import { formatCoin } from '@/lib/format';
 import { useMiningKind } from '@/lib/mining-queries';
 import { usePrice } from '@/lib/overview-queries';
 import { barPrice } from '@/lib/price';
 import { usePhone } from '@/lib/phone';
+import { morePath, type PhoneTab, phoneTab } from '@/lib/phone-shell';
 import {
   useBalance,
   useBalanceStream,
-  useBinaries,
   useBinariesStream,
   useNetwork,
-  useSync,
   useSyncStream,
   useWalletStatus,
   useWallets,
 } from '@/lib/queries';
-import { bitdrivePath } from '@/lib/bitdrive';
-import { learnPath } from '@/lib/learn';
 import { useSignOut } from '@/lib/rpc';
-import { chainPath, chainTitle, sidechainBinaries, sidechainName, sidechainsOnNetwork } from '@/lib/sidechains';
-import { timestampFilePath, timestampsPath } from '@/lib/timestamps';
+import { chainPath, chainTitle, l1Connected, railChains, sidechainsOnNetwork } from '@/lib/sidechains';
+import { timestampsPath } from '@/lib/timestamps';
 import { hasSession, subscribeSession } from '@/lib/token';
 
-const telegramUrl = 'https://t.me/DcInsiders';
 const l1Binaries = ['bitcoind', 'enforcer'];
 
 type Chain = 'overview' | 'l1' | 'chain' | 'settings';
@@ -64,10 +61,6 @@ function chainOf(path: string): Chain {
     return 'settings';
   }
   return path.startsWith('/chain') ? 'chain' : 'l1';
-}
-
-function connected(binaries: BinaryStatusMsg[] | null, name: string): boolean {
-  return binaries?.find((b) => b.name === name)?.connected ?? false;
 }
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -93,28 +86,69 @@ function SignedInShell({ children }: { children: ReactNode }) {
   const chain = chainOf(path);
   const params = useSearchParams();
   const chainName = chain === 'chain' ? (params.get('name') ?? '') : '';
+  const phone = usePhone();
+  const depth = useHistoryDepth(path);
   useBalanceStream();
   useSyncStream();
   const { binaries, error: binariesError } = useBinariesStream();
   useNotificationStream();
+  const content = (
+    <ConsolidationProvider>
+      <WalletGate path={path}>{children}</WalletGate>
+    </ConsolidationProvider>
+  );
+  const tab = phone ? phoneTab(path) : null;
+  const chainBinary = binaries?.find((b) => b.name === chainName);
+  const title = path === '/chain' ? (chainBinary ? chainTitle(chainBinary) : chainName) : pageTitle(path);
   return (
     <MiningProvider>
       <div className="flex h-screen flex-col overflow-hidden bg-canvas">
         <div className="flex min-h-0 flex-1">
-          <Rail chain={chain} chainName={chainName} binaries={binaries} />
+          {!phone && <Rail chain={chain} chainName={chainName} binaries={binaries} />}
           <div className="flex min-w-0 flex-1 flex-col">
-            <TopNav chain={chain} chainName={chainName} path={path} />
-            <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3">
-              <ConsolidationProvider>
-                <WalletGate path={path}>{children}</WalletGate>
-              </ConsolidationProvider>
-            </main>
+            {phone && (tab === null ? <BackBar path={path} title={title} depth={depth} /> : <PhoneTop tab={tab} />)}
+            {phone ? (
+              tab === 'wallet' && <TopNav chain="l1" chainName="" path={path} />
+            ) : (
+              <TopNav chain={chain} chainName={chainName} path={path} />
+            )}
+            <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3">{content}</main>
+            {tab !== null && <PhoneTabBar tab={tab} chain={chainName} binaries={binaries} />}
           </div>
         </div>
         <StatusBar binaries={binaries} binariesError={binariesError} />
       </div>
       <NotificationToasts />
     </MiningProvider>
+  );
+}
+
+function PhoneTop({ tab }: { tab: PhoneTab }) {
+  if (tab === 'more') {
+    return null;
+  }
+  return (
+    <header className={cx('flex h-12 shrink-0 items-center justify-between gap-2 px-3', tab !== 'wallet' && 'border-b border-line')}>
+      <WalletMenu phone />
+      <div className="flex shrink-0 items-center gap-3">
+        <NetworkMenu phone />
+        <NotificationBell />
+      </div>
+    </header>
+  );
+}
+
+function PickerChip({ label, text, onClick }: { label: string; text: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className="flex h-8 min-w-0 items-center gap-1.5 rounded-card border border-line bg-surface px-2.5 text-[13px] text-ink"
+      onClick={onClick}
+    >
+      <span className="truncate">{text}</span>
+      <CaretDownIcon size={12} className="shrink-0 text-ink-2" />
+    </button>
   );
 }
 
@@ -127,6 +161,9 @@ export function WalletGate({ path, children }: { path: string; children: ReactNo
   }
   if (state === undefined) {
     return null;
+  }
+  if (path === morePath) {
+    return children;
   }
   if (state === WalletState.LOCKED) {
     return <UnlockWallet />;
@@ -189,24 +226,17 @@ function RailDivider() {
 
 function Rail({ chain, chainName, binaries }: { chain: Chain; chainName: string; binaries: BinaryStatusMsg[] | null }) {
   const network = useNetwork();
-  const l1Up = connected(binaries, 'bitcoind') && connected(binaries, 'enforcer');
-  const chains = sidechainBinaries(binaries ?? []).filter(
-    (b) => b.connected || b.initializing || b.running || b.name === chainName,
-  );
+  const chains = railChains(binaries, chainName).yours;
   return (
     <nav aria-label="Chains" className="flex w-[60px] shrink-0 flex-col items-center gap-3 border-r border-line py-3">
-      <WalletMenu />
+      <WalletMenu phone={false} />
       <RailDivider />
       <RailButton label="Overview" href="/overview" selected={chain === 'overview'}>
         <HouseIcon size={18} />
       </RailButton>
       <RailDivider />
-      <RailButton label="L1" href="/" selected={chain === 'l1'} dot={l1Up}>
-        {network.ticker.symbol === 'BTC' ? (
-          <BitcoinIcon size={20} className="text-accent" />
-        ) : (
-          <ECashIcon size={20} className="text-ecash" />
-        )}
+      <RailButton label="L1" href="/" selected={chain === 'l1'} dot={l1Connected(binaries)}>
+        <L1Icon symbol={network.ticker.symbol} />
       </RailButton>
       {chains.length > 0 && <RailDivider />}
       {chains.map((b) => (
@@ -222,14 +252,14 @@ function Rail({ chain, chainName, binaries }: { chain: Chain; chainName: string;
       ))}
       <div className="flex-1" />
       <RailDivider />
-      <NetworkMenu />
+      <NetworkMenu phone={false} />
     </nav>
   );
 }
 
 type WalletDialog = 'encrypt' | 'change' | 'remove' | 'lock' | 'import';
 
-function WalletMenu() {
+function WalletMenu({ phone }: { phone: boolean }) {
   const router = useRouter();
   const wallets = useWallets();
   const status = useWalletStatus();
@@ -272,20 +302,33 @@ function WalletMenu() {
     <>
       <Menu
         align="left"
-        className="[&>[role=menu]]:top-0 [&>[role=menu]]:left-full [&>[role=menu]]:mt-0 [&>[role=menu]]:ml-2"
+        className={
+          phone ? 'min-w-0' : '[&>[role=menu]]:top-0 [&>[role=menu]]:left-full [&>[role=menu]]:mt-0 [&>[role=menu]]:ml-2'
+        }
         items={items}
-        trigger={(toggle) => (
-          <RailButton
-            label="Wallets"
-            selected
-            onClick={() => {
-              void status.refetch();
-              toggle();
-            }}
-          >
-            <WalletIcon size={18} />
-          </RailButton>
-        )}
+        trigger={(toggle) =>
+          phone ? (
+            <PickerChip
+              label="Wallets"
+              text={active ? active.name || active.id : '…'}
+              onClick={() => {
+                void status.refetch();
+                toggle();
+              }}
+            />
+          ) : (
+            <RailButton
+              label="Wallets"
+              selected
+              onClick={() => {
+                void status.refetch();
+                toggle();
+              }}
+            >
+              <WalletIcon size={18} />
+            </RailButton>
+          )
+        }
       />
       {target && (
         <SwitchWalletDialog from={active ? active.name || active.id : ''} to={target} onClose={() => setTarget(null)} />
@@ -299,36 +342,38 @@ function WalletMenu() {
   );
 }
 
-function NetworkMenu() {
-  const network = useNetwork();
-  const sync = useSync();
+function NetworkMenu({ phone }: { phone: boolean }) {
+  const facts = useNetworkFacts();
   const [open, setOpen] = useState(false);
-  const status = sync.data;
-  const running = sidechainBinaries(useBinaries().data ?? []).filter((b) => b.connected);
-  const line = (label: string, value: string) => (
-    <div className="flex justify-between gap-6">
-      <span className="text-ink-2">{label}</span>
-      <span className="font-semibold">{value}</span>
-    </div>
-  );
-  const height = (s?: { blocks: number; headers: number; error: string }) =>
-    !s ? '…' : s.error ? s.error : s.headers > s.blocks ? `${s.blocks} of ${s.headers}` : `${s.blocks}`;
   return (
-    <div className="relative">
-      <RailButton label="Network" selected onClick={() => setOpen(!open)}>
-        <SignalIcon size={16} />
-      </RailButton>
+    <div className="relative min-w-0">
+      {phone ? (
+        <button
+          type="button"
+          aria-label="Network"
+          className="flex h-[30px] w-[30px] items-center justify-center rounded-card border border-line bg-surface text-ink"
+          onClick={() => setOpen(!open)}
+        >
+          <SignalIcon size={16} />
+        </button>
+      ) : (
+        <RailButton label="Network" selected onClick={() => setOpen(!open)}>
+          <SignalIcon size={16} />
+        </RailButton>
+      )}
       {open && (
-        <div className="absolute bottom-0 left-full z-30 ml-2 flex w-[240px] flex-col gap-2 rounded-card border border-line bg-surface p-3 text-[13px] shadow-[0_4px_16px_rgba(0,0,0,0.08)]">
-          {line('Network', network.name || '…')}
-          {line('L1 blocks', height(status?.mainchain))}
-          {line('Enforcer blocks', height(status?.enforcer))}
-          {running.map((b) => {
-            const s = status?.sidechains.find((c) => sidechainName(c.type) === b.name)?.sync;
-            return (
-              <Fragment key={b.name}>{line(`${chainTitle(b)} blocks`, s ? (s.error ? s.error : `${s.blocks}`) : '…')}</Fragment>
-            );
-          })}
+        <div
+          className={cx(
+            'absolute z-30 flex w-[240px] flex-col gap-2 rounded-card border border-line bg-surface p-3 text-[13px] shadow-[0_4px_16px_rgba(0,0,0,0.08)]',
+            phone ? 'top-full right-0 mt-1' : 'bottom-0 left-full ml-2',
+          )}
+        >
+          {facts.map((f) => (
+            <div key={f.label} className="flex justify-between gap-6">
+              <span className="text-ink-2">{f.label}</span>
+              <span className="font-semibold">{f.value}</span>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -383,55 +428,44 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           </Link>
         ))}
       </div>
-      <Menu
-        align={phone ? 'right' : 'left'}
-        items={[
-          { label: 'Address Book', onSelect: () => router.push('/address-book') },
-          { label: 'Deniability', onSelect: () => router.push('/deniability') },
-          { label: 'Multisig Lounge', onSelect: () => router.push('/multisig') },
-          { label: 'Transaction Censorship', onSelect: () => router.push('/censorship') },
-          { label: 'Write a Check', onSelect: () => router.push(writeCheckPath) },
-          { label: 'Consolidate', onSelect: () => router.push('/consolidate') },
-          { label: 'PSBT Signer', onSelect: () => router.push('/psbt-signer') },
-          { label: 'M4 Explorer', onSelect: () => router.push('/sidechains/withdrawal-admin') },
-          { label: 'Timestamp File(s)', onSelect: () => router.push(timestampFilePath) },
-          { label: 'OP_RETURN Graffiti', onSelect: () => router.push('/graffiti') },
-          { label: 'BitDrive', onSelect: () => router.push(bitdrivePath) },
-          { label: 'Sign / Verify Message', onSelect: () => router.push('/message-signer') },
-          { label: 'Chain Merchants', onSelect: () => router.push('/merchants') },
-          { label: 'Hash Calculator', onSelect: () => router.push('/hash-calculator') },
-          { label: 'Converter', onSelect: () => router.push('/converter') },
-          { label: 'Learn', onSelect: () => router.push(learnPath) },
-          { label: 'HD Wallet Explorer', onSelect: () => router.push('/hd-wallet') },
-          { label: 'Debug Window', onSelect: () => router.push(debugPath) },
-          { label: 'Settings', onSelect: () => router.push('/settings') },
-          {
-            label: 'Sign out',
-            onSelect: () => {
-              void signOut().catch(() => {});
-            },
-          },
-        ]}
-        trigger={(toggle) => (
-          <button type="button" aria-label="Settings" className="-m-2 flex shrink-0 p-2 text-ink-2 hover:text-ink" onClick={toggle}>
-            <GearIcon size={18} />
-          </button>
-        )}
-      />
-      <div className="flex-1" />
-      <div className="flex shrink-0 items-center gap-5">
-        <a
-          href={telegramUrl}
-          aria-label="Telegram"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="-m-2 flex shrink-0 items-center gap-2 p-2 text-[14px] text-ink-2 hover:text-ink"
-        >
-          <TelegramIcon size={16} />
-          <span className="hidden sm:inline">Telegram</span>
-        </a>
-        <NotificationBell />
-      </div>
+      {!phone && (
+        <>
+          <Menu
+            align="left"
+            items={menuEntries
+              .filter((e) => !e.external)
+              .map((e) => ({
+                label: e.label,
+                onSelect: () => {
+                  if (e.href) {
+                    router.push(e.href);
+                  } else {
+                    void signOut().catch(() => {});
+                  }
+                },
+              }))}
+            trigger={(toggle) => (
+              <button type="button" aria-label="Settings" className="-m-2 flex shrink-0 p-2 text-ink-2 hover:text-ink" onClick={toggle}>
+                <GearIcon size={18} />
+              </button>
+            )}
+          />
+          <div className="flex-1" />
+          <div className="flex shrink-0 items-center gap-5">
+            <a
+              href={telegramUrl}
+              aria-label="Telegram"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="-m-2 flex shrink-0 items-center gap-2 p-2 text-[14px] text-ink-2 hover:text-ink"
+            >
+              <TelegramIcon size={16} />
+              <span className="hidden sm:inline">Telegram</span>
+            </a>
+            <NotificationBell />
+          </div>
+        </>
+      )}
     </header>
   );
 }
@@ -446,6 +480,7 @@ function BarPrice() {
 function StatusBar({ binaries, binariesError }: { binaries: BinaryStatusMsg[] | null; binariesError: string | null }) {
   const network = useNetwork();
   const balance = useBalance();
+  const phone = usePhone();
   const watched = (b: BinaryStatusMsg) =>
     l1Binaries.includes(b.name) || (b.chainLayer === 2 && (b.running || b.initializing));
   const down = (binaries ?? []).filter((b) => watched(b) && !b.connected);
@@ -461,7 +496,12 @@ function StatusBar({ binaries, binariesError }: { binaries: BinaryStatusMsg[] | 
   }
   const sats = balance.data?.balance?.confirmedSats;
   return (
-    <footer className="flex h-8 shrink-0 items-center gap-2 border-t border-line px-2 text-[13px] text-ink-2">
+    <footer
+      className={cx(
+        'flex shrink-0 items-center gap-2 border-t border-line px-2 text-[13px] text-ink-2',
+        phone ? 'h-[calc(2rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]' : 'h-8',
+      )}
+    >
       <StatusDot tone={balance.data?.error ? 'error' : 'success'} />
       <span className="truncate">
         {balance.data?.error ? 'Balance unavailable' : sats === undefined ? '…' : formatCoin(sats, network.ticker.symbol)}
