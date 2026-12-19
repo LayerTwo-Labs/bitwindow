@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -75,8 +76,7 @@ async function submitWithPassword(dialog: Locator, button: string, wrongText = '
 }
 
 async function openBook(page: Page) {
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitem', { name: 'Address Book' }).click();
+  await openMenuItem(page, 'Address Book');
   await expect(page).toHaveURL(/\/address-book$/);
 }
 

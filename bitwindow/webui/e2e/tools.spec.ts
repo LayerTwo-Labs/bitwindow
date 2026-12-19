@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -21,8 +22,7 @@ async function signIn(page: Page) {
 }
 
 async function open(page: Page, item: string, path: RegExp) {
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitem', { name: item }).click();
+  await openMenuItem(page, item);
   await expect(page).toHaveURL(path);
 }
 

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -124,8 +125,7 @@ test('creates, funds, cashes and deletes a check', async ({ page }) => {
 
 test('Write a Check opens Create Check', async ({ page }) => {
   await signIn(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitem', { name: 'Write a Check' }).click();
+  await openMenuItem(page, 'Write a Check');
   await expect(page.getByRole('dialog', { name: 'Create Check' })).toBeVisible();
   await expect(page).toHaveURL(/\/checks$/);
 });

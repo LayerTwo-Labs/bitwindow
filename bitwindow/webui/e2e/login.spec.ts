@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { openMenuItem } from './shell';
 
 function cookieToken(): string {
   const path = process.env.WEBUI_COOKIE;
@@ -132,8 +133,7 @@ test('sign out ends the session on both daemons', async ({ page }) => {
   const base = session.bitwindowdUrl;
   expect((await rpc(page, drivechaindCall, session.drivechaind)).status()).toBe(200);
   expect((await rpc(page, bitwindowdCall, session.bitwindowd, {}, base)).status()).toBe(200);
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByText('Sign out').click();
+  await openMenuItem(page, 'Sign out');
   await expect(page).toHaveURL(/\/login$/);
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
   expect((await rpc(page, drivechaindCall, session.drivechaind)).status()).toBe(401);

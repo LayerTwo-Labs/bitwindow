@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { isPhone, openTab } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -23,7 +24,7 @@ async function openOverview(page: Page) {
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText('Balance', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Overview' }).first().click();
+  await openTab(page, 'Overview');
   await expect(page).toHaveURL(/\/overview$/);
 }
 
@@ -43,38 +44,47 @@ test('the overview shows the stats, the news and the chain', async ({ page }) =>
   await expect(page.getByText('BIP300301', { exact: true })).toBeVisible();
 });
 
+const menuOrder = [
+  'Address Book',
+  'Deniability',
+  'Multisig Lounge',
+  'Transaction Censorship',
+  'Write a Check',
+  'Consolidate',
+  'PSBT Signer',
+  'M4 Explorer',
+  'Timestamp File(s)',
+  'OP_RETURN Graffiti',
+  'BitDrive',
+  'Sign / Verify Message',
+  'Chain Merchants',
+  'Hash Calculator',
+  'Converter',
+  'Learn',
+  'HD Wallet Explorer',
+  'Debug Window',
+  'Settings',
+  'Sign out',
+];
+
 test('the top nav and the menu are in the order of BitWindow', async ({ page }) => {
   await openOverview(page);
-  await page.getByRole('link', { name: 'L1' }).click();
+  await openTab(page, 'Wallet');
   await expect(page).toHaveURL(/\/$/);
   const tabs = await page.locator('header a').allTextContents();
   const order = ['Overview', 'Send/Receive', 'UTXOs', 'Sidechains', 'Network', 'Block Explorer', 'Mining', 'Pools', 'Logs', 'Console'];
   expect(tabs.filter((t) => order.includes(t))).toEqual(order.filter((t) => tabs.includes(t)));
   expect(tabs.indexOf('Logs')).toBeLessThan(tabs.indexOf('Console'));
 
+  if (isPhone(page)) {
+    await openTab(page, 'More');
+    const rows = await page.getByRole('main').locator('section a, section button').allTextContents();
+    expect([...rows].sort()).toEqual([...menuOrder, 'Telegram'].sort());
+    return;
+  }
   await page.getByRole('button', { name: 'Settings' }).click();
   await expect(page.getByRole('menuitem').first()).toBeVisible();
-  expect(await page.getByRole('menuitem').allTextContents()).toEqual([
-    'Address Book',
-    'Deniability',
-    'Multisig Lounge',
-    'Transaction Censorship',
-    'Write a Check',
-    'Consolidate',
-    'PSBT Signer',
-    'M4 Explorer',
-    'Timestamp File(s)',
-    'OP_RETURN Graffiti',
-    'BitDrive',
-    'Sign / Verify Message',
-    'Chain Merchants',
-    'Hash Calculator',
-    'Converter',
-    'HD Wallet Explorer',
-    'Debug Window',
-    'Settings',
-    'Sign out',
-  ]);
+  expect(await page.getByRole('menuitem').allTextContents()).toEqual(menuOrder);
 });
 
 test('a story and a comment need the wallet password', async ({ page }) => {

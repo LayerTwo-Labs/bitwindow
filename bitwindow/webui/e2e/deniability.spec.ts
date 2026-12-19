@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openMenuItem } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -32,8 +33,7 @@ async function signIn(page: Page) {
 }
 
 async function openDeniability(page: Page) {
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitem', { name: 'Deniability' }).click();
+  await openMenuItem(page, 'Deniability');
   await expect(page).toHaveURL(/\/deniability$/);
   await expect(page.getByText('Your UTXOs with denial info')).toBeVisible();
 }

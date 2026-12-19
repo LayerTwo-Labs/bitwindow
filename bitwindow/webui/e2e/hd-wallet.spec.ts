@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { openMenuItem, openTab } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -77,8 +78,7 @@ test('the HD wallet explorer derives the keys that Core derives', async ({ page 
   test.setTimeout(180_000);
   const phone = info.project.name !== 'desktop';
   const session = await signIn(page);
-  await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('menuitem', { name: 'HD Wallet Explorer' }).click();
+  await openMenuItem(page, 'HD Wallet Explorer');
   await expect(page).toHaveURL(/\/hd-wallet$/);
 
   await page.getByLabel('Wallet password').fill('wrong password');
@@ -130,10 +130,18 @@ test('the HD wallet explorer derives the keys that Core derives', async ({ page 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 
-  await page.getByRole('link', { name: 'Overview' }).first().click();
+  if (phone) {
+    await page.getByRole('button', { name: 'Back' }).click();
+  } else {
+    await openTab(page, 'Overview');
+  }
   await expect(page).not.toHaveURL(/hd-wallet/);
   await noSecretsStored(page, [walletMnemonic, testMnemonic, walletXprv, testXprv, wif, walletPassword()]);
-  await page.goBack();
+  if (phone) {
+    await page.goForward();
+  } else {
+    await page.goBack();
+  }
   await expect(page.getByLabel('Wallet password')).toBeVisible();
   await expect(table(page)).toHaveCount(0);
   await noSecretsStored(page, [walletMnemonic, testMnemonic, walletXprv, testXprv, wif]);
