@@ -1,15 +1,16 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { encode } from 'uqr';
 import { AddressType, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { ReceiveLabelDialog } from '@/components/address-book';
+import { missingPaymentCode, ReceiveLabelDialog } from '@/components/address-book';
 import { CaretDownIcon, CopyIcon, SearchIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { SendReceiveTabs } from '@/components/send';
-import { Button, Card, InlineError, Menu, RowMenu, copyText, cx } from '@/components/ui';
+import { Button, Card, FieldLabel, InlineError, Menu, RowMenu, TextInput, copyText, cx } from '@/components/ui';
 import { receiveLabels, useAddressBook } from '@/lib/address-book';
+import { paymentRequest, type RequestFields } from '@/lib/bip21';
 import { formatClock, formatCoin, formatDay, shortAddress, shortId } from '@/lib/format';
 import { keys, useNetwork, useUtxos, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -60,6 +61,8 @@ export function ReceivePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const book = useAddressBook();
+  const labels = useMemo(() => receiveLabels(book.data ?? []), [book.data]);
 
   const current = useQuery({
     queryKey: [...keys.addresses, 'current', active?.id ?? '', type],
@@ -87,7 +90,7 @@ export function ReceivePage() {
     }
     setError(null);
     try {
-      await copyText(current.data.address);
+      await copyText(request.request);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch (err) {
@@ -97,13 +100,22 @@ export function ReceivePage() {
 
   const address = current.data?.address ?? '';
   const payCode = active?.bip47PaymentCode ?? '';
+  const saved = labels.get(address) ?? '';
+  const [form, setForm] = useState({ address: '', saved: '', amount: '', label: '', message: '' });
+  if (form.address !== address) {
+    setForm({ address, saved, amount: '', label: saved, message: '' });
+  } else if (form.saved !== saved) {
+    setForm({ ...form, saved, label: form.label === form.saved ? saved : form.label });
+  }
+  const request = paymentRequest(address, form, network.ticker.symbol);
+  const [savingLabel, setSavingLabel] = useState<{ address: string; saved: string; label: string } | null>(null);
 
   return (
     <>
       <SendReceiveTabs />
       <Card className="flex shrink-0 flex-wrap items-center gap-5 px-4 py-[14px]">
         <div className="flex h-[100px] w-[100px] shrink-0 items-center justify-center text-ink">
-          {address ? <QrCode text={address} size={96} /> : null}
+          {address ? <QrCode text={request.request} size={96} /> : null}
         </div>
         <div className="flex min-w-0 flex-1 basis-[200px] flex-col gap-1">
           <div className="flex items-center gap-2">
@@ -143,6 +155,18 @@ export function ReceivePage() {
           )}
           {current.error && <InlineError>{errorText(current.error)}</InlineError>}
           <InlineError>{error}</InlineError>
+          {address && (
+            <RequestFieldsBlock
+              fields={form}
+              onChange={(change) => setForm({ ...form, ...change })}
+              symbol={network.ticker.symbol}
+              labelChanged={form.label.trim() !== saved}
+              onSaveLabel={() => setSavingLabel({ address, saved, label: form.label.trim() })}
+              address={address}
+              request={request.request}
+              errors={[request.amountError, request.requestError]}
+            />
+          )}
         </div>
         <div className="flex shrink-0 gap-2">
           <Button className="w-[104px]" onClick={copy} disabled={!address}>
@@ -153,8 +177,128 @@ export function ReceivePage() {
           </Button>
         </div>
       </Card>
-      <AddressTable symbol={network.ticker.symbol} walletId={active?.id ?? ''} />
+      <AddressTable
+        symbol={network.ticker.symbol}
+        walletId={active?.id ?? ''}
+        labels={labels}
+        paymentCode={book.isSuccess ? missingPaymentCode(book.data, payCode) : ''}
+      />
+      {savingLabel && (
+        <ReceiveLabelDialog
+          address={savingLabel.address}
+          label={savingLabel.saved}
+          initial={savingLabel.label}
+          paymentCode={book.isSuccess ? missingPaymentCode(book.data, payCode) : ''}
+          onSaved={(label) => setForm((f) => (f.address === savingLabel.address ? { ...f, label } : f))}
+          onClose={() => setSavingLabel(null)}
+        />
+      )}
     </>
+  );
+}
+
+/** Amount, label and message of a payment request, and the request with a copy button. */
+export function RequestFieldsBlock({
+  fields,
+  onChange,
+  symbol,
+  labelChanged,
+  onSaveLabel,
+  address,
+  request,
+  errors,
+}: {
+  fields: RequestFields;
+  onChange: (change: Partial<RequestFields>) => void;
+  symbol: string;
+  labelChanged: boolean;
+  onSaveLabel: () => void;
+  address: string;
+  request: string;
+  errors: (string | null)[];
+}) {
+  const id = useId();
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const copy = async () => {
+    setCopyError(null);
+    try {
+      await copyText(request);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (err) {
+      setCopyError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  return (
+    <div className="mt-2 flex max-w-[640px] flex-col gap-2">
+      <div className="grid gap-2 sm:grid-cols-3">
+        <div className="min-w-0">
+          <FieldLabel htmlFor={`${id}-amount`}>Amount</FieldLabel>
+          <TextInput
+            id={`${id}-amount`}
+            inputMode="decimal"
+            placeholder="Optional"
+            value={fields.amount}
+            onChange={(e) => onChange({ amount: e.target.value })}
+            trailing={<span className="text-[12px] font-semibold text-ink-2">{symbol}</span>}
+          />
+        </div>
+        <div className="min-w-0">
+          <FieldLabel htmlFor={`${id}-label`}>Label</FieldLabel>
+          <TextInput
+            id={`${id}-label`}
+            placeholder="Optional"
+            value={fields.label}
+            onChange={(e) => onChange({ label: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && labelChanged) {
+                onSaveLabel();
+              }
+            }}
+            trailing={
+              labelChanged ? (
+                <button
+                  type="button"
+                  className="-mr-2 flex h-8 items-center px-2 text-[12px] font-semibold hover:text-accent"
+                  onClick={onSaveLabel}
+                >
+                  Save
+                </button>
+              ) : undefined
+            }
+          />
+        </div>
+        <div className="min-w-0">
+          <FieldLabel htmlFor={`${id}-message`}>Message</FieldLabel>
+          <TextInput
+            id={`${id}-message`}
+            placeholder="Optional"
+            value={fields.message}
+            onChange={(e) => onChange({ message: e.target.value })}
+          />
+        </div>
+      </div>
+      {[...errors, copyError].map((e) => e && <InlineError key={e}>{e}</InlineError>)}
+      {request !== address && (
+        <div>
+          <FieldLabel>Payment request</FieldLabel>
+          <div className="flex items-start gap-2 rounded-control bg-sunken px-4 py-[10px]">
+            <span data-testid="payment-request" className="min-w-0 flex-1 text-[13px] break-all select-all">
+              {request}
+            </span>
+            <button
+              type="button"
+              aria-label="Copy payment request"
+              className="-m-1.5 flex min-h-[26px] min-w-[26px] items-center justify-center p-1.5 text-ink-2 hover:text-ink"
+              onClick={() => void copy()}
+            >
+              {copied ? <span className="text-[12px] font-semibold">Copied</span> : <CopyIcon size={14} />}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -165,7 +309,17 @@ function addressIndex(path: string): number {
   return Number.isFinite(last) ? last : -1;
 }
 
-function AddressTable({ symbol, walletId }: { symbol: string; walletId: string }) {
+function AddressTable({
+  symbol,
+  walletId,
+  labels,
+  paymentCode,
+}: {
+  symbol: string;
+  walletId: string;
+  labels: Map<string, string>;
+  paymentCode: string;
+}) {
   const wallet = useClient(WalletManagerService);
   const list = useQuery({
     queryKey: [...keys.addresses, 'list', walletId],
@@ -173,11 +327,9 @@ function AddressTable({ symbol, walletId }: { symbol: string; walletId: string }
     enabled: !!walletId,
   });
   const utxos = useUtxos();
-  const book = useAddressBook();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<TypeFilter>('all');
   const [labeling, setLabeling] = useState<{ address: string; label: string } | null>(null);
-  const labels = useMemo(() => receiveLabels(book.data ?? []), [book.data]);
 
   const balances = useMemo(() => {
     const out = new Map<string, bigint>();
@@ -303,7 +455,14 @@ function AddressTable({ symbol, walletId }: { symbol: string; walletId: string }
           })
         )}
       </div>
-      {labeling && <ReceiveLabelDialog address={labeling.address} label={labeling.label} onClose={() => setLabeling(null)} />}
+      {labeling && (
+        <ReceiveLabelDialog
+          address={labeling.address}
+          label={labeling.label}
+          paymentCode={paymentCode}
+          onClose={() => setLabeling(null)}
+        />
+      )}
     </Card>
   );
 }
