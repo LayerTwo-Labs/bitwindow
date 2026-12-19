@@ -8,21 +8,23 @@ import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { DepositForm } from '@/components/sidechain-deposit';
 import { SidechainActivity } from '@/components/sidechain-activity';
+import { DownloadBar, type NodeActionKind, NodeDialog, NodeSettingsDialog } from '@/components/sidechain-node';
 import { ActivationDialog } from '@/components/sidechain-proposals';
 import { SidechainWithdrawals } from '@/components/sidechain-withdrawals';
 import { Starters } from '@/components/starters';
+import { TransactionDialog } from '@/components/transaction-dialog';
 import { Button, Card, DetailGroup, DetailLine, InlineError, RowMenu, StatusCell, StatusDot, copyText, cx } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
 import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { formatCoin } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
-import { keys, useBinaries, useNetwork, useSync } from '@/lib/queries';
+import { keys, useBinaries, useDownloadsStream, useNetwork, useSync } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import {
   binaryTypeOf,
   chainPath,
   chainTitle,
+  type DownloadProgress,
   type NodeStatus,
   nodeStatus,
   sidechainBinaries,
@@ -51,11 +53,17 @@ export function useSlots() {
 function useNodeStatus() {
   const binaries = useBinaries();
   const sync = useSync();
+  const downloads = useDownloadsStream();
   const chains = sidechainBinaries(binaries.data ?? []);
   const bySlot = new Map(chains.map((b) => [b.slot, b]));
+  const byName = new Map(chains.map((b) => [b.name, b]));
+  const progress = (binary: BinaryStatusMsg): DownloadProgress | undefined => {
+    const type = binaryTypeOf(binary.name);
+    return type !== null ? downloads.get(type) : undefined;
+  };
   const status = (binary: BinaryStatusMsg): NodeStatus =>
-    nodeStatus(binary, sync.data?.sidechains.find((s) => sidechainName(s.type) === binary.name)?.sync);
-  return { bySlot, status };
+    nodeStatus(binary, sync.data?.sidechains.find((s) => sidechainName(s.type) === binary.name)?.sync, progress(binary));
+  return { bySlot, byName, downloads, progress, status };
 }
 
 /** The balance of the wallet on a running sidechain. */
@@ -171,7 +179,9 @@ function SidechainsBody() {
   const [withdrawalsSlot, setWithdrawalsSlot] = useState<number | null>(null);
   const [activation, setActivation] = useState(false);
   const [details, setDetails] = useState<ListSidechainsResponse_Sidechain | null>(null);
-  const [nodeAction, setNodeAction] = useState<{ binary: BinaryStatusMsg; stop: boolean } | null>(null);
+  const [nodeAction, setNodeAction] = useState<{ name: string; kind: NodeActionKind } | null>(null);
+  const [settings, setSettings] = useState<string | null>(null);
+  const [chaintip, setChaintip] = useState<string | null>(null);
   const nodes = useNodeStatus();
   const active = slots.data ?? new Map<number, ListSidechainsResponse_Sidechain>();
   const sorted = [...active.values()].sort((a, b) => a.slot - b.slot);
@@ -202,7 +212,9 @@ function SidechainsBody() {
     withdrawals: (slot) => showWithdrawals(slot),
     ack,
     details: setDetails,
-    node: (binary, stop) => setNodeAction({ binary, stop }),
+    node: (binary, kind) => setNodeAction({ name: binary.name, kind }),
+    settings: (binary) => setSettings(binary.name),
+    chaintip: setChaintip,
   };
 
   const slotList = (
@@ -234,7 +246,7 @@ function SidechainsBody() {
   if (info) {
     slotBody = (
       <>
-        <SidechainHeader info={info} binary={nodes.bySlot.get(info.slot)} status={nodes.status} onNode={actions.node} />
+        <SidechainHeader info={info} binary={nodes.bySlot.get(info.slot)} nodes={nodes} onNode={actions.node} />
         {tab === 'Make Deposits' ? (
           <div className="max-w-[760px]">
             <DepositForm key={info.slot} slot={info.slot} name={info.title} binary={nodes.bySlot.get(info.slot)} />
@@ -324,9 +336,26 @@ function SidechainsBody() {
       )}
       {activation && <ActivationDialog active={sorted} onClose={() => setActivation(false)} />}
       {details && <DetailsDialog info={details} onClose={() => setDetails(null)} />}
-      {nodeAction && (
-        <NodeDialog binary={nodeAction.binary} stop={nodeAction.stop} onClose={() => setNodeAction(null)} />
+      {nodeAction && nodes.byName.get(nodeAction.name) && (
+        <NodeDialog
+          binary={nodes.byName.get(nodeAction.name) as BinaryStatusMsg}
+          kind={nodeAction.kind}
+          downloads={nodes.downloads}
+          onClose={() => setNodeAction(null)}
+        />
       )}
+      {settings && nodes.byName.get(settings) && (
+        <NodeSettingsDialog
+          binary={nodes.byName.get(settings) as BinaryStatusMsg}
+          progress={nodes.progress(nodes.byName.get(settings) as BinaryStatusMsg)}
+          onUpdate={() => {
+            setSettings(null);
+            setNodeAction({ name: settings, kind: 'update' });
+          }}
+          onClose={() => setSettings(null)}
+        />
+      )}
+      {chaintip && <TransactionDialog txid={chaintip} onClose={() => setChaintip(null)} />}
     </>
   );
 }
@@ -336,25 +365,38 @@ type SlotActions = {
   withdrawals: (slot: number) => void;
   ack: (slot: number) => void;
   details: (info: ListSidechainsResponse_Sidechain) => void;
-  node: (binary: BinaryStatusMsg, stop: boolean) => void;
+  node: (binary: BinaryStatusMsg, kind: NodeActionKind) => void;
+  settings: (binary: BinaryStatusMsg) => void;
+  chaintip: (txid: string) => void;
 };
 
-function nodeMenu(binary: BinaryStatusMsg | undefined, actions: SlotActions, open: (path: string) => void) {
+/** The open, start, download, stop and update items of the node of a slot, whichever apply. */
+export function nodeMenu(
+  binary: BinaryStatusMsg | undefined,
+  downloading: boolean,
+  node: (binary: BinaryStatusMsg, kind: NodeActionKind) => void,
+  open: (path: string) => void,
+) {
   if (!binary) {
     return [];
   }
   const name = chainTitle(binary);
-  const items = [{ label: `Open ${name}`, onSelect: () => open(chainPath(binary.name)) }];
-  if (binary.stopping || binary.initializing) {
-    return items;
+  const item = (label: string, run: () => void) => ({ label, onSelect: run });
+  const openItem = item(`Open ${name}`, () => open(chainPath(binary.name)));
+  const update = binary.updateAvailable && !downloading ? [item(`Update ${name}`, () => node(binary, 'update'))] : [];
+  if (downloading || binary.stopping || binary.initializing) {
+    return [openItem, ...update];
   }
   if (binary.connected) {
-    return [...items, { label: `Stop ${name}`, onSelect: () => actions.node(binary, true) }];
+    return [openItem, item(`Stop ${name}`, () => node(binary, 'stop')), ...update];
   }
-  if (!binary.downloaded || binary.unavailable) {
-    return items;
+  if (!binary.downloaded) {
+    return binary.downloadable ? [item(`Download ${name}`, () => node(binary, 'download'))] : [openItem];
   }
-  return [...items, { label: `Start ${name}`, onSelect: () => actions.node(binary, false) }];
+  if (binary.unavailable) {
+    return [openItem, ...update];
+  }
+  return [openItem, item(`Start ${name}`, () => node(binary, 'start')), ...update];
 }
 
 /** Every sidechain slot, one row each: state, number, name and escrow balance. */
@@ -429,12 +471,20 @@ function SlotList({
           <RowMenu
             label={`${info.title} menu`}
             items={[
-              ...nodeMenu(binary, actions, open),
+              ...nodeMenu(binary, binary ? nodes.progress(binary) !== undefined : false, actions.node, open),
               { label: 'Make deposit', onSelect: () => actions.deposit(slot) },
               { label: 'See withdrawals', onSelect: () => actions.withdrawals(slot) },
               { label: 'ACK withdrawals…', onSelect: () => actions.ack(slot) },
               { label: 'Details', onSelect: () => actions.details(info) },
-              ...(binary ? [{ label: 'View logs', onSelect: () => open(logsPath(binary.name)) }] : []),
+              ...(info.chaintipTxid !== ''
+                ? [{ label: 'Show chaintip transaction', onSelect: () => actions.chaintip(info.chaintipTxid) }]
+                : []),
+              ...(binary
+                ? [
+                    { label: 'View logs', onSelect: () => open(logsPath(binary.name)) },
+                    { label: 'Node settings', onSelect: () => actions.settings(binary) },
+                  ]
+                : []),
             ]}
           />
         </div>
@@ -463,20 +513,23 @@ function SlotList({
 function SidechainHeader({
   info,
   binary,
-  status,
+  nodes,
   onNode,
 }: {
   info: ListSidechainsResponse_Sidechain;
   binary: BinaryStatusMsg | undefined;
-  status: (binary: BinaryStatusMsg) => NodeStatus;
-  onNode: (binary: BinaryStatusMsg, stop: boolean) => void;
+  nodes: ReturnType<typeof useNodeStatus>;
+  onNode: (binary: BinaryStatusMsg, kind: NodeActionKind) => void;
 }) {
   const network = useNetwork();
   const balance = useChainBalance(binary);
-  const state = binary ? status(binary) : null;
+  const state = binary ? nodes.status(binary) : null;
+  const progress = binary ? nodes.progress(binary) : undefined;
   const version = binary && /^\d/.test(binary.version) ? `v${binary.version}` : null;
   let action: ReactNode = null;
-  if (binary?.stopping) {
+  if (progress) {
+    action = null;
+  } else if (binary?.stopping) {
     action = (
       <Button variant="secondary" disabled>
         Stopping...
@@ -484,7 +537,7 @@ function SidechainHeader({
     );
   } else if (binary?.connected) {
     action = (
-      <Button variant="secondary" onClick={() => onNode(binary, true)}>
+      <Button variant="secondary" onClick={() => onNode(binary, 'stop')}>
         Stop
       </Button>
     );
@@ -494,9 +547,15 @@ function SidechainHeader({
         Launching...
       </Button>
     );
+  } else if (binary && !binary.downloaded && binary.downloadable) {
+    action = (
+      <Button variant="secondary" onClick={() => onNode(binary, 'download')}>
+        Download
+      </Button>
+    );
   } else if (binary?.downloaded && !binary.unavailable) {
     action = (
-      <Button variant="secondary" onClick={() => onNode(binary, false)}>
+      <Button variant="secondary" onClick={() => onNode(binary, 'start')}>
         Start
       </Button>
     );
@@ -508,7 +567,16 @@ function SidechainHeader({
           {info.slot}: {info.title}
         </span>
         {version && <span className="text-[12px] text-ink-2">{version}</span>}
-        {state && <StatusCell tone={state.tone} label={state.label} detail={state.detail} />}
+        {binary && progress ? (
+          <DownloadBar label={binary.downloaded ? 'Updating' : 'Downloading'} progress={progress} />
+        ) : (
+          state && <StatusCell tone={state.tone} label={state.label} detail={state.detail} />
+        )}
+        {binary?.updateAvailable && !progress && (
+          <button type="button" className="text-[12px] text-ink-2 hover:text-ink" onClick={() => onNode(binary, 'update')}>
+            Update available
+          </button>
+        )}
         {balance.data && (
           <span className="text-[12px] text-ink-2">
             Your balance {formatCoin(balance.data.confirmedSats, network.ticker.symbol)}
@@ -554,41 +622,3 @@ function DetailsDialog({ info, onClose }: { info: ListSidechainsResponse_Sidecha
     </Dialog>
   );
 }
-
-/** Starts or stops the node of a sidechain with the wallet password. */
-function NodeDialog({ binary, stop, onClose }: { binary: BinaryStatusMsg; stop: boolean; onClose: () => void }) {
-  const orchestrator = useClient(OrchestratorService);
-  const walletPassword = useWalletPassword('node-password', true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const name = chainTitle(binary);
-  const label = stop ? `Stop ${name}` : `Start ${name}`;
-
-  const submit = async () => {
-    const passwordOptions = walletPassword.take();
-    setBusy(true);
-    setError(null);
-    try {
-      if (stop) {
-        await orchestrator.stopBinary({ name: binary.name }, passwordOptions);
-      } else {
-        await orchestrator.startBinary({ name: binary.name }, passwordOptions);
-      }
-      onClose();
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Dialog title={label} onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[420px]">
-      {walletPassword.field}
-      <InlineError>{error}</InlineError>
-      <Button type="submit" busy={busy} className="w-full">
-        {stop ? 'Stop' : 'Start'}
-      </Button>
-    </Dialog>
-  );
-}
-

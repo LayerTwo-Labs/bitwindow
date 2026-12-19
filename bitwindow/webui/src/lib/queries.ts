@@ -7,7 +7,7 @@ import { type BinaryStatusMsg, type GetSyncStatusResponse, OrchestratorService }
 import { type GetBalanceResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { groupTransactions } from '@/lib/l1';
 import { useClient } from '@/lib/rpc';
-import { sidechainName } from '@/lib/sidechains';
+import { type DownloadProgress, sidechainName } from '@/lib/sidechains';
 import { useStream } from '@/lib/stream';
 import { tickerForNetwork } from '@/lib/ticker';
 
@@ -116,6 +116,23 @@ export function useBinariesStream() {
     },
   );
   return { binaries, error };
+}
+
+/** The binary downloads that run, by binary type, while the component lives. */
+export function useDownloadsStream(): Map<number, DownloadProgress> {
+  const orchestrator = useClient(OrchestratorService);
+  const [downloads, setDownloads] = useState(() => new Map<number, DownloadProgress>());
+  useStream(
+    (signal) => orchestrator.watchDownloadStatus({}, { signal }),
+    (frame) => {
+      if (!frame.heartbeat) {
+        setDownloads(
+          new Map(frame.downloads.map((d) => [d.binary, { mbDownloaded: Number(d.mbDownloaded), mbTotal: Number(d.mbTotal) }])),
+        );
+      }
+    },
+  );
+  return downloads;
 }
 
 /** The binaries of the last frame of the stream that the shell holds. */

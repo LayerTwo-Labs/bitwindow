@@ -140,3 +140,45 @@ for (const chain of chains) {
     expect(after).toBeLessThan(balance - 0.0019);
   });
 }
+
+test('Node settings shows the Thunder binary', async ({ page }) => {
+  await openSidechains(page);
+  await page.getByRole('button', { name: 'Thunder menu' }).click();
+  await page.getByRole('menuitem', { name: 'Node settings' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/^Layer 2 · 127\.0\.0\.1:\d+ · version /)).toBeVisible();
+  await expect(dialog.getByText('HASH VERIFICATION')).toBeVisible();
+  await dialog.getByRole('tab', { name: 'Paths' }).click();
+  await expect(dialog.getByText('Binary asset path')).toBeVisible();
+  await noOverflow(page);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test('the chaintip transaction of Thunder opens from the menu', async ({ page }) => {
+  await openSidechains(page);
+  await page.getByRole('button', { name: 'Thunder menu' }).click();
+  await page.getByRole('menuitem', { name: 'Show chaintip transaction' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Transaction Info')).toBeVisible();
+  await noOverflow(page);
+});
+
+test('a download of a sidechain from another publisher shows the risk first', async ({ page }) => {
+  await openSidechains(page);
+  await expect(page.getByRole('button', { name: 'Thunder menu' })).toBeVisible();
+  const menu = page.getByRole('button', { name: 'Sidepot menu' });
+  test.skip((await menu.count()) === 0, 'Sidepot is not active on this kit');
+  await menu.click();
+  await expect(page.getByRole('menuitem').first()).toBeVisible();
+  const download = page.getByRole('menuitem', { name: 'Download Sidepot' });
+  test.skip((await download.count()) === 0, 'Sidepot is already downloaded');
+  await download.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/was not developed by Layer Two Labs/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Download anyway' })).toBeVisible();
+  await expect(dialog.getByLabel('Wallet password')).toBeVisible();
+  await noOverflow(page);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
+});

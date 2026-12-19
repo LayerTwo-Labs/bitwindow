@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { CaretDownIcon, QuestionIcon } from '@/components/icons';
@@ -18,20 +18,24 @@ import {
   copyText,
   cx,
 } from '@/components/ui';
+import { WalletAvatar } from '@/components/settings-wallet';
 import { useWalletPassword } from '@/components/wallet-password';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
+import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { useChainApi } from '@/lib/chain-api';
 import { depositFeeSats, depositTxVBytes } from '@/lib/deposit';
 import { coinInputText, formatCoin, parseCoin, shortId } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
 import { keys, useBalance, useNetwork, useWallets } from '@/lib/queries';
-import { useBitwindowdClient } from '@/lib/rpc';
+import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import {
   depositAddressError,
   depositAmountError,
   depositVisibleText,
   formatDepositAddress,
+  fundingWalletId,
+  fundingWallets,
 } from '@/lib/sidechains';
 
 const satsPerCoin = 100_000_000;
@@ -65,13 +69,25 @@ export function DepositForm({
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const fee = useFeeRate(target);
+  const manager = useClient(WalletManagerService);
+  const [pickedWallet, setPickedWallet] = useState<string | null>(null);
 
-  const walletId = wallets.data?.activeWalletId ?? '';
+  const activeId = wallets.data?.activeWalletId ?? '';
+  const funding = fundingWallets(wallets.data?.wallets ?? []);
+  const walletId = fundingWalletId(funding, pickedWallet, activeId);
+  const fundingBalances = useQueries({
+    queries: funding.map((w) => ({
+      queryKey: [...keys.l1, 'fundingBalance', w.id],
+      queryFn: async () => BigInt(Math.round((await manager.getBalance({ walletId: w.id })).confirmedSats)),
+    })),
+  });
+  const balanceOf = (id: string) => fundingBalances[funding.findIndex((w) => w.id === id)]?.data ?? null;
+  const activeBalance = balance.data?.balance ? BigInt(Math.round(balance.data.balance.confirmedSats)) : null;
   const connected = binary?.connected === true && api !== null;
   const estimateSats = depositFeeSats(fee.rate);
   const feeText = feeEdit ?? (fee.isPending ? '' : coinInputText(estimateSats));
   const feeSats = parseCoin(feeText);
-  const available = balance.data?.balance ? BigInt(Math.round(balance.data.balance.confirmedSats)) : null;
+  const available = walletId === activeId ? activeBalance : balanceOf(walletId);
   const maxSats = available !== null && feeSats !== null && available > feeSats ? available - feeSats : null;
   const amountText = followMax && maxSats !== null ? coinInputText(maxSats) : amount;
   const amountSats = parseCoin(amountText);
@@ -181,8 +197,42 @@ export function DepositForm({
           }
         />
       </div>
+      {funding.length > 0 && (
+        <div>
+          <FieldLabel>From Wallet</FieldLabel>
+          <Menu
+            align="left"
+            items={funding.map((w) => {
+              const sats = w.id === activeId ? activeBalance : balanceOf(w.id);
+              return {
+                label: sats !== null ? `${w.name} · ${formatCoin(sats, symbol)}` : w.name,
+                checked: w.id === walletId,
+                onSelect: () => {
+                  setPickedWallet(w.id);
+                  setFollowMax(false);
+                  setError(null);
+                },
+              };
+            })}
+            trigger={(toggle) => {
+              const from = funding.find((w) => w.id === walletId);
+              return (
+                <button
+                  type="button"
+                  aria-label="From Wallet"
+                  onClick={toggle}
+                  className="flex h-10 w-full items-center gap-2 rounded-control bg-sunken px-4 text-[14px]"
+                >
+                  {from && <WalletAvatar wallet={from} size={20} />}
+                  <span className="min-w-0 flex-1 truncate text-left">{from?.name ?? 'Select a wallet'}</span>
+                  <CaretDownIcon size={12} className="shrink-0 text-ink-2" />
+                </button>
+              );
+            }}
+          />
+        </div>
+      )}
       <DetailGroup>
-        <DetailLine label="From" value={wallets.data?.wallets.find((w) => w.id === walletId)?.name || '-'} />
         <DetailLine label="Available" value={available !== null ? formatCoin(available, symbol) : '-'} />
       </DetailGroup>
       {overBalance && <InlineError>The amount and the fee are more than the available balance</InlineError>}
@@ -245,7 +295,7 @@ export function DepositForm({
         </div>
       )}
       <div className="h-px bg-line" />
-      <RecentDeposits slot={slot} walletId={walletId} compact={compact} />
+      <RecentDeposits slot={slot} walletId={activeId} compact={compact} />
     </div>
   );
 }

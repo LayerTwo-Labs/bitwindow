@@ -30,12 +30,27 @@ function Balance({ children }: { children: ReactNode }) {
   return children;
 }
 
-function renderDeposit({ connected, addressCalls }: { connected: boolean; addressCalls: (string | null)[] }) {
+const twoWallets = [
+  { id: 'w1', name: 'Main' },
+  { id: 'w2', name: 'Savings' },
+  { id: 'w3', name: 'Watch', watchOnly: true },
+];
+
+function renderDeposit({
+  connected,
+  addressCalls,
+  wallets = [{ id: 'w1', name: 'Main' }],
+}: {
+  connected: boolean;
+  addressCalls: (string | null)[];
+  wallets?: { id: string; name: string; watchOnly?: boolean }[];
+}) {
   const deposits: Deposit[] = [];
   const drivechaind = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
-      listWallets: () => ({ activeWalletId: 'w1', wallets: [{ id: 'w1', name: 'Main' }] }),
+      listWallets: () => ({ activeWalletId: 'w1', wallets }),
       estimateFee: () => ({ satPerVbyte: 2 }),
+      getBalance: (req) => ({ confirmedSats: req.walletId === 'w2' ? 30_000_000 : 100_000_000 }),
     });
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
     service(BitnamesService, {
@@ -117,4 +132,19 @@ describe('DepositForm', () => {
     expect(await screen.findByText('The amount and the fee are more than the available balance')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Deposit' }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it('funds the deposit from the picked wallet', async () => {
+    const deposits = renderDeposit({ connected: true, addressCalls: [], wallets: twoWallets });
+    const picker = await screen.findByRole('button', { name: 'From Wallet' });
+    fireEvent.click(picker);
+    const items = (await screen.findAllByRole('menuitem')).map((i) => i.textContent);
+    expect(items).toEqual(['Main · 1.0000,0000 ECX', 'Savings · 0.3000,0000 ECX']);
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Savings/ }));
+    await waitFor(() => expect(picker.textContent).toContain('Savings'));
+    fireEvent.change(screen.getByLabelText(/^Deposit Amount/), { target: { value: '0.5' } });
+    expect(await screen.findByText('The amount and the fee are more than the available balance')).toBeTruthy();
+    await fill('0.1');
+    await waitFor(() => expect(deposits.map((d) => d.walletId)).toEqual(['w2']));
+  });
 });
+
