@@ -27,6 +27,9 @@ const (
 	// BitcoinConfServiceGetBitcoinConfigProcedure is the procedure name of the BitcoinConfService's
 	// GetBitcoinConfig RPC.
 	BitcoinConfServiceGetBitcoinConfigProcedure = "/orchestrator.v1.BitcoinConfService/GetBitcoinConfig"
+	// BitcoinConfServiceGetBitcoinNetworkInfoProcedure is the procedure name of the
+	// BitcoinConfService's GetBitcoinNetworkInfo RPC.
+	BitcoinConfServiceGetBitcoinNetworkInfoProcedure = "/orchestrator.v1.BitcoinConfService/GetBitcoinNetworkInfo"
 	// BitcoinConfServiceWatchBitcoinConfigProcedure is the procedure name of the BitcoinConfService's
 	// WatchBitcoinConfig RPC.
 	BitcoinConfServiceWatchBitcoinConfigProcedure = "/orchestrator.v1.BitcoinConfService/WatchBitcoinConfig"
@@ -56,6 +59,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_orchestrator_v1_bitcoin_conf_proto.Services().ByName("BitcoinConfService").Methods().ByName("GetBitcoinConfig"),
 			Procedure:  BitcoinConfServiceGetBitcoinConfigProcedure,
+		}
+	})
+	bitcoinConfServiceGetBitcoinNetworkInfoSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_orchestrator_v1_bitcoin_conf_proto.Services().ByName("BitcoinConfService").Methods().ByName("GetBitcoinNetworkInfo"),
+			Procedure:  BitcoinConfServiceGetBitcoinNetworkInfoProcedure,
 		}
 	})
 	bitcoinConfServiceWatchBitcoinConfigSpec = sync.OnceValue(func() connect.Spec {
@@ -113,6 +123,8 @@ var (
 type BitcoinConfServiceClient interface {
 	// Get current Bitcoin Core configuration state.
 	GetBitcoinConfig(context.Context, *v1.GetBitcoinConfigRequest) (*v1.GetBitcoinConfigResponse, error)
+	// The Core settings of the active network that hold no secret.
+	GetBitcoinNetworkInfo(context.Context, *v1.GetBitcoinNetworkInfoRequest) (*v1.GetBitcoinNetworkInfoResponse, error)
 	// Stream GetBitcoinConfig and ListNetworks. The first frame holds both,
 	// later frames only a changed state or a heartbeat.
 	WatchBitcoinConfig(context.Context, *v1.WatchBitcoinConfigRequest) (BitcoinConfServiceWatchBitcoinConfigClientStream, error)
@@ -165,6 +177,8 @@ func (s BitcoinConfServiceWatchBitcoinConfigClientStream) Close() error {
 type BitcoinConfServiceHandler interface {
 	// Get current Bitcoin Core configuration state.
 	GetBitcoinConfig(context.Context, *v1.GetBitcoinConfigRequest) (*v1.GetBitcoinConfigResponse, error)
+	// The Core settings of the active network that hold no secret.
+	GetBitcoinNetworkInfo(context.Context, *v1.GetBitcoinNetworkInfoRequest) (*v1.GetBitcoinNetworkInfoResponse, error)
 	// Stream GetBitcoinConfig and ListNetworks. The first frame holds both,
 	// later frames only a changed state or a heartbeat.
 	WatchBitcoinConfig(context.Context, *v1.WatchBitcoinConfigRequest, BitcoinConfServiceWatchBitcoinConfigServerStream) error
@@ -192,6 +206,7 @@ func RegisterBitcoinConfServiceHandler(server *connect.Server, svc BitcoinConfSe
 	adapter := bitcoinConfServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: bitcoinConfServiceGetBitcoinConfigSpec(), Handler: adapter.getBitcoinConfig},
+		connect.Method{Spec: bitcoinConfServiceGetBitcoinNetworkInfoSpec(), Handler: adapter.getBitcoinNetworkInfo},
 		connect.Method{Spec: bitcoinConfServiceWatchBitcoinConfigSpec(), Handler: adapter.watchBitcoinConfig},
 		connect.Method{Spec: bitcoinConfServicePrepareNetworkChangeSpec(), Handler: adapter.prepareNetworkChange},
 		connect.Method{Spec: bitcoinConfServiceListNetworksSpec(), Handler: adapter.listNetworks},
@@ -223,6 +238,10 @@ type UnimplementedBitcoinConfServiceHandler struct{}
 
 func (UnimplementedBitcoinConfServiceHandler) GetBitcoinConfig(context.Context, *v1.GetBitcoinConfigRequest) (*v1.GetBitcoinConfigResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.BitcoinConfService.GetBitcoinConfig is not implemented")
+}
+
+func (UnimplementedBitcoinConfServiceHandler) GetBitcoinNetworkInfo(context.Context, *v1.GetBitcoinNetworkInfoRequest) (*v1.GetBitcoinNetworkInfoResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "orchestrator.v1.BitcoinConfService.GetBitcoinNetworkInfo is not implemented")
 }
 
 func (UnimplementedBitcoinConfServiceHandler) WatchBitcoinConfig(context.Context, *v1.WatchBitcoinConfigRequest, BitcoinConfServiceWatchBitcoinConfigServerStream) error {
@@ -260,6 +279,14 @@ type bitcoinConfServiceClient struct {
 func (c *bitcoinConfServiceClient) GetBitcoinConfig(ctx context.Context, req *v1.GetBitcoinConfigRequest) (*v1.GetBitcoinConfigResponse, error) {
 	var res v1.GetBitcoinConfigResponse
 	if err := c.client.CallUnary(ctx, bitcoinConfServiceGetBitcoinConfigSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *bitcoinConfServiceClient) GetBitcoinNetworkInfo(ctx context.Context, req *v1.GetBitcoinNetworkInfoRequest) (*v1.GetBitcoinNetworkInfoResponse, error) {
+	var res v1.GetBitcoinNetworkInfoResponse
+	if err := c.client.CallUnary(ctx, bitcoinConfServiceGetBitcoinNetworkInfoSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -329,6 +356,18 @@ func (h bitcoinConfServiceHandler) getBitcoinConfig(ctx context.Context, _ conne
 		return err
 	}
 	res, err := h.svc.GetBitcoinConfig(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h bitcoinConfServiceHandler) getBitcoinNetworkInfo(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetBitcoinNetworkInfoRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetBitcoinNetworkInfo(ctx, &req)
 	if err != nil {
 		return err
 	}

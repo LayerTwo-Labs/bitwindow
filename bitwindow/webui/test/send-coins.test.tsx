@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SendPage } from '@/components/send';
 import { AddressBookEntrySchema, BitwindowdService, Direction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
+import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { walletPasswordHeader } from '@/components/wallet-password';
 import { CoinSelectionStrategy, WalletService } from '@/gen/wallet/v1/wallet_pb';
@@ -45,6 +46,9 @@ function renderSend(
       },
     });
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
+    service(BitcoinConfService, {
+      listNetworks: () => ({ networks: [{ id: 'regtest', network: 'regtest', isCurrent: true }] }),
+    });
   });
   const bitwindowd = createRouterTransport(({ service }) => {
     service(BitwindowdService, {
@@ -183,6 +187,8 @@ describe('SendPage coin selection', () => {
     await waitFor(() => expect((screen.getByRole('button', { name: 'Create Transaction' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Create Transaction' }));
     await waitFor(() => expect(calls.sends).toEqual([[`${txid}:5`]]));
+    const link = await screen.findByRole('link', { name: 'View transaction' });
+    expect(link.getAttribute('href')).toBe(`https://explorer.signet.drivechain.info/tx/${'f'.repeat(64)}`);
   });
 
   it('picks and drops coins in Pay from', async () => {

@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { RegtestMiningTab } from '@/components/mining-regtest';
+import { SignetMiningTab } from '@/components/mining-signet';
 import { StratumMiningTab } from '@/components/mining-stratum';
 import { useMiningKind } from '@/lib/mining-queries';
 
@@ -18,6 +19,9 @@ export function MiningPage() {
   }, [kind, router]);
   if (kind === 'stratum') {
     return <StratumMiningTab requestedPool={params.get('pool')} />;
+  }
+  if (kind === 'signet') {
+    return <SignetMiningTab />;
   }
   return kind === 'regtest' ? <RegtestMiningTab /> : null;
 }

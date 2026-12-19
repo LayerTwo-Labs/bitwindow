@@ -307,6 +307,134 @@ class GetBitcoinConfigResponse extends $pb.GeneratedMessage {
   void clearEsploraUrl() => $_clearField(18);
 }
 
+class GetBitcoinNetworkInfoRequest extends $pb.GeneratedMessage {
+  factory GetBitcoinNetworkInfoRequest() => GetBitcoinNetworkInfoRequest._();
+
+  GetBitcoinNetworkInfoRequest._();
+
+  factory GetBitcoinNetworkInfoRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBitcoinNetworkInfoRequest()..mergeFromBuffer(data, registry);
+  factory GetBitcoinNetworkInfoRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBitcoinNetworkInfoRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetBitcoinNetworkInfoRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: GetBitcoinNetworkInfoRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBitcoinNetworkInfoRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBitcoinNetworkInfoRequest copyWith(void Function(GetBitcoinNetworkInfoRequest) updates) =>
+      super.copyWith((message) => updates(message as GetBitcoinNetworkInfoRequest)) as GetBitcoinNetworkInfoRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetBitcoinNetworkInfoRequest() / GetBitcoinNetworkInfoRequest.new instead')
+  static GetBitcoinNetworkInfoRequest create() => GetBitcoinNetworkInfoRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetBitcoinNetworkInfoRequest._();
+  @$core.override
+  GetBitcoinNetworkInfoRequest createEmptyInstance() => GetBitcoinNetworkInfoRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetBitcoinNetworkInfoRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetBitcoinNetworkInfoRequest>(GetBitcoinNetworkInfoRequest.$_createMessage);
+  static GetBitcoinNetworkInfoRequest? _defaultInstance;
+}
+
+class GetBitcoinNetworkInfoResponse extends $pb.GeneratedMessage {
+  factory GetBitcoinNetworkInfoResponse({
+    $core.String? network,
+    $core.bool? hasPrivateConf,
+    $core.String? signetChallenge,
+    $core.Iterable<$core.String>? addnodes,
+    $core.Iterable<$core.String>? connectPeers,
+  }) {
+    final result = GetBitcoinNetworkInfoResponse._();
+    if (network != null) result.network = network;
+    if (hasPrivateConf != null) result.hasPrivateConf = hasPrivateConf;
+    if (signetChallenge != null) result.signetChallenge = signetChallenge;
+    if (addnodes != null) result.addnodes.addAll(addnodes);
+    if (connectPeers != null) result.connectPeers.addAll(connectPeers);
+    return result;
+  }
+
+  GetBitcoinNetworkInfoResponse._();
+
+  factory GetBitcoinNetworkInfoResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBitcoinNetworkInfoResponse()..mergeFromBuffer(data, registry);
+  factory GetBitcoinNetworkInfoResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetBitcoinNetworkInfoResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetBitcoinNetworkInfoResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'orchestrator.v1'),
+      createEmptyInstance: GetBitcoinNetworkInfoResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'network')
+    ..aOB(2, _omitFieldNames ? '' : 'hasPrivateConf')
+    ..aOS(3, _omitFieldNames ? '' : 'signetChallenge')
+    ..pPS(4, _omitFieldNames ? '' : 'addnodes')
+    ..pPS(5, _omitFieldNames ? '' : 'connectPeers')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBitcoinNetworkInfoResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetBitcoinNetworkInfoResponse copyWith(void Function(GetBitcoinNetworkInfoResponse) updates) =>
+      super.copyWith((message) => updates(message as GetBitcoinNetworkInfoResponse)) as GetBitcoinNetworkInfoResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetBitcoinNetworkInfoResponse() / GetBitcoinNetworkInfoResponse.new instead')
+  static GetBitcoinNetworkInfoResponse create() => GetBitcoinNetworkInfoResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetBitcoinNetworkInfoResponse._();
+  @$core.override
+  GetBitcoinNetworkInfoResponse createEmptyInstance() => GetBitcoinNetworkInfoResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetBitcoinNetworkInfoResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetBitcoinNetworkInfoResponse>(GetBitcoinNetworkInfoResponse.$_createMessage);
+  static GetBitcoinNetworkInfoResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get network => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set network($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNetwork() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNetwork() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get hasPrivateConf => $_getBF(1);
+  @$pb.TagNumber(2)
+  set hasPrivateConf($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasHasPrivateConf() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearHasPrivateConf() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get signetChallenge => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set signetChallenge($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSignetChallenge() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSignetChallenge() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbList<$core.String> get addnodes => $_getList(3);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.String> get connectPeers => $_getList(4);
+}
+
 class ListNetworksRequest extends $pb.GeneratedMessage {
   factory ListNetworksRequest() => ListNetworksRequest._();
 
@@ -1269,6 +1397,12 @@ class BitcoinConfServiceApi {
   $async.Future<GetBitcoinConfigResponse> getBitcoinConfig($pb.ClientContext? ctx, GetBitcoinConfigRequest request) =>
       _client.invoke<GetBitcoinConfigResponse>(
           ctx, 'BitcoinConfService', 'GetBitcoinConfig', request, GetBitcoinConfigResponse());
+
+  /// The Core settings of the active network that hold no secret.
+  $async.Future<GetBitcoinNetworkInfoResponse> getBitcoinNetworkInfo(
+          $pb.ClientContext? ctx, GetBitcoinNetworkInfoRequest request) =>
+      _client.invoke<GetBitcoinNetworkInfoResponse>(
+          ctx, 'BitcoinConfService', 'GetBitcoinNetworkInfo', request, GetBitcoinNetworkInfoResponse());
 
   /// Stream GetBitcoinConfig and ListNetworks. The first frame holds both,
   /// later frames only a changed state or a heartbeat.

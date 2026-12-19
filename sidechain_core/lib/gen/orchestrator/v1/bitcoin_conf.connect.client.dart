@@ -27,6 +27,24 @@ extension type BitcoinConfServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// The Core settings of the active network that hold no secret.
+  Future<orchestratorv1bitcoin_conf.GetBitcoinNetworkInfoResponse> getBitcoinNetworkInfo(
+    orchestratorv1bitcoin_conf.GetBitcoinNetworkInfoRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.BitcoinConfService.getBitcoinNetworkInfo,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Stream GetBitcoinConfig and ListNetworks. The first frame holds both,
   /// later frames only a changed state or a heartbeat.
   Stream<orchestratorv1bitcoin_conf.WatchBitcoinConfigResponse> watchBitcoinConfig(

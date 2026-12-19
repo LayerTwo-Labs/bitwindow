@@ -51,7 +51,7 @@ describe('miningKind', () => {
   it('gives Stratum on eCash, block generation on regtest and nothing elsewhere', () => {
     expect(miningKind('ecash')).toBe('stratum');
     expect(miningKind('regtest')).toBe('regtest');
-    expect(miningKind('signet')).toBeNull();
+    expect(miningKind('signet')).toBe('signet');
     expect(miningKind('mainnet')).toBeNull();
   });
 });

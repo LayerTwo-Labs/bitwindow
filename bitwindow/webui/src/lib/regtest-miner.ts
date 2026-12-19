@@ -2,6 +2,15 @@ import { Code, ConnectError } from '@connectrpc/connect';
 
 export type CallOptions = { headers?: Record<string, string> };
 
+/** Blocks a coinbase needs on top of it before the wallet can spend it. */
+export const coinbaseMaturity = 101;
+const bootstrapChunk = 20;
+
+/** The tip height of a sync snapshot. A snapshot with no answer gives coinbase maturity, so it starts no bootstrap. */
+export function chainHeight(sync: { blocks: number; error: string } | undefined): number {
+  return sync && sync.error === '' ? sync.blocks : coinbaseMaturity;
+}
+
 export type RegtestMinerDeps = {
   /** Mines blocks to an address and returns when they connect. */
   mine: (address: string, blocks: number, options: CallOptions) => Promise<void>;
@@ -9,6 +18,8 @@ export type RegtestMinerDeps = {
   address: () => Promise<string>;
   /** Runs after each mined block. */
   mined?: () => void;
+  /** The height of the chain tip. */
+  height?: () => Promise<number>;
 };
 
 export type RegtestMinerState = {
@@ -48,20 +59,32 @@ export class RegtestMiner {
     }
   }
 
-  /** Mines one block with the wallet password. Throws when the block fails; a call while a block is in flight does nothing. */
+  /**
+   * Mines one block with the wallet password. Below coinbase maturity, it first mines the missing blocks.
+   * Throws when a block fails; a call while a block is in flight does nothing.
+   */
   async mineOne(options: CallOptions): Promise<void> {
     if (this.state.mining) {
       return;
     }
     this.set({ mining: true, error: null });
     try {
-      await this.deps.mine(await this.deps.address(), 1, options);
-      this.set({ mining: false, blocksFound: this.state.blocksFound + 1 });
-      this.deps.mined?.();
-    } catch (err) {
+      const address = await this.deps.address();
+      const height = this.deps.height ? await this.deps.height() : coinbaseMaturity;
+      // Small calls stay inside the response timeout of the daemon.
+      for (let left = coinbaseMaturity - height; left > 0; left -= bootstrapChunk) {
+        await this.mineBlocks(address, Math.min(bootstrapChunk, left), options);
+      }
+      await this.mineBlocks(address, 1, options);
+    } finally {
       this.set({ mining: false });
-      throw err;
     }
+  }
+
+  private async mineBlocks(address: string, blocks: number, options: CallOptions) {
+    await this.deps.mine(address, blocks, options);
+    this.set({ blocksFound: this.state.blocksFound + blocks });
+    this.deps.mined?.();
   }
 
   /** Starts the timer with the wallet password. Each tick mines one block. */

@@ -36,14 +36,20 @@ export const workModes: [WorkMode, string][] = [
   [WorkMode.HIGH, 'High'],
 ];
 
-/** The Mining tab of a network slot: Stratum on eCash, block generation on regtest, none elsewhere. */
-export type MiningKind = 'stratum' | 'regtest' | null;
+/** The Mining tab of a network slot: Stratum on eCash, block generation on regtest, the signing server on signet, none elsewhere. */
+export type MiningKind = 'stratum' | 'regtest' | 'signet' | null;
 
 export function miningKind(slot: string): MiningKind {
-  if (slot === 'ecash') {
-    return 'stratum';
+  switch (slot) {
+    case 'ecash':
+      return 'stratum';
+    case 'regtest':
+      return 'regtest';
+    case 'signet':
+      return 'signet';
+    default:
+      return null;
   }
-  return slot === 'regtest' ? 'regtest' : null;
 }
 
 /** The picker key of a target that the server holds. */

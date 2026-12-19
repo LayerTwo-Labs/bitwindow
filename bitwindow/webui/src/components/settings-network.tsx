@@ -71,8 +71,8 @@ export function NetworkSwapPage({ from, to }: { from: string; to: NetworkOption 
     const opts = withWalletPassword(password);
     setNotice(null);
     try {
-      const config = await conf.getBitcoinConfig({}, opts);
-      if (config.hasPrivateConf) {
+      const info = await conf.getBitcoinNetworkInfo({});
+      if (info.hasPrivateConf) {
         setNotice(privateConfText);
         return;
       }

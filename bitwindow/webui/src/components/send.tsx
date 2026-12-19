@@ -25,6 +25,7 @@ import { useWalletPassword } from '@/components/wallet-password';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { sendEntries, useAddressBook } from '@/lib/address-book';
 import { coinInputText, formatCoin, formatSubunits, parseCoin, shortId } from '@/lib/format';
+import { useExplorer } from '@/lib/core-network';
 import { usePhone } from '@/lib/phone';
 import { sendInputs, useCoinSelectionStrategy } from '@/lib/coin-selection';
 import { keys, useBalance, useFrozenCoins, useNetwork, useUtxos } from '@/lib/queries';
@@ -100,6 +101,7 @@ export function SendPage() {
   const walletPassword = useWalletPassword('send-password');
   const [sendError, setSendError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
+  const explorer = useExplorer();
   const [saveAddress, setSaveAddress] = useState<string | null>(null);
   const book = useAddressBook();
   const bookEntries = sendEntries(book.data ?? []);
@@ -410,8 +412,15 @@ export function SendPage() {
           </Button>
           <InlineError>{sendError}</InlineError>
           {sent && (
-            <div className="text-[13px] text-ink-2">
-              Sent. TXID <span className="font-semibold text-ink">{shortId(sent, 8)}</span>
+            <div className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2">
+              <span>
+                Sent. TXID <span className="font-semibold text-ink">{shortId(sent, 8)}</span>
+              </span>
+              {explorer && (
+                <a href={explorer.tx(sent)} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+                  View transaction
+                </a>
+              )}
             </div>
           )}
         </Card>

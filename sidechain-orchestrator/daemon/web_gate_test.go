@@ -442,9 +442,25 @@ func TestPeerAndNetworkReadsAreOpen(t *testing.T) {
 	for _, p := range []string{
 		"/bitcoin.bitcoind.v1alpha.BitcoinService/GetPeerInfo",
 		"/bitcoin.bitcoind.v1alpha.BitcoinService/GetNetworkInfo",
+		"/orchestrator.v1.BitcoinConfService/GetBitcoinNetworkInfo",
 	} {
 		if err := gate(context.Background(), p, http.Header{}.Get); err != nil {
 			t.Errorf("%s needs a password: %v", p, err)
+		}
+	}
+}
+
+func TestBitcoinConfigWithSecretsNeedsThePassword(t *testing.T) {
+	sessions := localauth.NewSessions(nil)
+	token, _ := sessions.Login()
+	id, _ := sessions.Use(token)
+	gate := webGate(fakeWallet{encrypted: true, password: "pass"}, sessions)
+	for _, p := range []string{
+		"/orchestrator.v1.BitcoinConfService/GetBitcoinConfig",
+		"/orchestrator.v1.BitcoinConfService/WatchBitcoinConfig",
+	} {
+		if err := gate(localauth.WithSession(context.Background(), id), p, http.Header{}.Get); err == nil || err.Code() != connect.CodePermissionDenied {
+			t.Errorf("%s: got %v, want PermissionDenied", p, err)
 		}
 	}
 }
