@@ -12,16 +12,24 @@ import {
   binaryTypeOf,
   chainColor,
   chainOfSlot,
+  chainLayerText,
   chainPath,
   depositAddressError,
   depositAmountError,
   depositVisibleText,
+  downloadFraction,
+  downloadProgressText,
+  formatDataSizeFromMB,
   formatDepositAddress,
+  fundingWalletId,
+  fundingWallets,
+  madeByLayerTwoLabs,
   nodeStatus,
   parseDepositAddress,
   progressPercent,
   sidechainBinaries,
   sidechainName,
+  shortHash,
   sidechainsOnNetwork,
 } from '@/lib/sidechains';
 
@@ -165,5 +173,67 @@ describe('chainColor', () => {
   it('tints a known chain and keeps the ink colours for the rest', () => {
     expect(chainColor('thunder')).toEqual({ icon: 'text-[#5c25ab]', badge: 'bg-[#5c25ab]/12 text-[#5c25ab]' });
     expect(chainColor('bbc')).toEqual({ icon: '', badge: 'bg-sunken text-ink-2' });
+  });
+});
+
+describe('node downloads', () => {
+  const binary = (fields: Parameters<typeof create<typeof BinaryStatusMsgSchema>>[1]) => create(BinaryStatusMsgSchema, fields);
+
+  it('shows a download before any other state', () => {
+    expect(nodeStatus(binary({ connected: true }), undefined, { mbDownloaded: 5, mbTotal: 10 })).toEqual({
+      label: 'Downloading',
+      detail: '50%',
+      tone: 'warning',
+    });
+    expect(nodeStatus(binary({ downloaded: true }), undefined, { mbDownloaded: 5, mbTotal: -1 })).toMatchObject({
+      label: 'Updating',
+      detail: '—',
+    });
+  });
+
+  it('formats sizes and progress as Flutter does', () => {
+    expect(formatDataSizeFromMB(-1)).toBe('');
+    expect(formatDataSizeFromMB(0.5)).toBe('512 KB');
+    expect(formatDataSizeFromMB(7.25)).toBe('7.3 MB');
+    expect(formatDataSizeFromMB(120.4)).toBe('120 MB');
+    expect(formatDataSizeFromMB(2048)).toBe('2.00 GB');
+    expect(downloadProgressText({ mbDownloaded: 3, mbTotal: 12 })).toBe('3.0 MB of 12 MB');
+    expect(downloadProgressText({ mbDownloaded: 3, mbTotal: -1 })).toBe('3.0 MB so far (size unknown)');
+    expect(downloadFraction({ mbDownloaded: 3, mbTotal: 12 })).toBe(0.25);
+    expect(downloadFraction({ mbDownloaded: 3, mbTotal: -1 })).toBe(0);
+  });
+
+  it('marks the chains that Layer Two Labs did not make', () => {
+    expect(madeByLayerTwoLabs('thunder')).toBe(true);
+    expect(madeByLayerTwoLabs('bitnames')).toBe(true);
+    expect(madeByLayerTwoLabs('bbc')).toBe(false);
+    expect(madeByLayerTwoLabs('sidepot')).toBe(false);
+  });
+
+  it('shortens hashes and names layers', () => {
+    expect(shortHash('a'.repeat(32) + 'b'.repeat(32))).toBe(`${'a'.repeat(16)}...${'b'.repeat(16)}`);
+    expect([0, 1, 2].map(chainLayerText)).toEqual(['Utility', 'Layer 1', 'Layer 2']);
+  });
+});
+
+describe('funding wallet', () => {
+  const wallets = [
+    { id: 'hot', watchOnly: false },
+    { id: 'watch', watchOnly: true },
+    { id: 'multi', watchOnly: false, multisig: {} },
+    { id: 'other', watchOnly: false },
+  ];
+
+  it('keeps the wallets that sign alone', () => {
+    expect(fundingWallets(wallets).map((w) => w.id)).toEqual(['hot', 'other']);
+  });
+
+  it('takes the picked wallet, else the active one, else the first', () => {
+    const funding = fundingWallets(wallets);
+    expect(fundingWalletId(funding, 'other', 'hot')).toBe('other');
+    expect(fundingWalletId(funding, 'watch', 'hot')).toBe('hot');
+    expect(fundingWalletId(funding, null, 'watch')).toBe('hot');
+    expect(fundingWalletId(funding, null, 'other')).toBe('other');
+    expect(fundingWalletId([], null, 'watch')).toBe('');
   });
 });

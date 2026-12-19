@@ -178,8 +178,15 @@ function mainchainSyncLabel(phase: MainchainSyncPhase): string {
   }
 }
 
-/** The state of a sidechain node: stop, start, sync or run. */
-export function nodeStatus(binary: BinaryStatusMsg, sync?: ChainSync): NodeStatus {
+/** The state of a sidechain node: download, stop, start, sync or run. */
+export function nodeStatus(binary: BinaryStatusMsg, sync?: ChainSync, download?: DownloadProgress): NodeStatus {
+  if (download) {
+    return {
+      label: binary.downloaded ? 'Updating' : 'Downloading',
+      detail: progressPercent(download.mbDownloaded, download.mbTotal > 0 ? download.mbTotal : 0),
+      tone: 'warning',
+    };
+  }
   if (binary.stopping) {
     return { label: 'Stopping', tone: 'warning' };
   }
@@ -245,4 +252,67 @@ const chainColors: Record<string, { icon: string; badge: string }> = {
 /** The colour classes of a sidechain icon and of its badge. A chain with no colour uses the ink colours. */
 export function chainColor(name: string): { icon: string; badge: string } {
   return chainColors[name] ?? { icon: '', badge: 'bg-sunken text-ink-2' };
+}
+
+// The binary catalog has no publisher field, so this copies the list in the Flutter app.
+const thirdPartyChains = new Set(['bbc', 'sidepot']);
+
+/** True when Layer Two Labs made the chain of a binary. */
+export function madeByLayerTwoLabs(name: string): boolean {
+  return !thirdPartyChains.has(name);
+}
+
+/** The progress of a binary download, in megabytes. A total of 0 or less is unknown. */
+export type DownloadProgress = { mbDownloaded: number; mbTotal: number };
+
+/** "512 KB", "7.5 MB", "120 MB" or "1.20 GB". */
+export function formatDataSizeFromMB(mb: number): string {
+  if (mb < 0) {
+    return '';
+  }
+  if (mb < 1) {
+    return `${(mb * 1024).toFixed(0)} KB`;
+  }
+  if (mb < 1024) {
+    return `${mb < 10 ? mb.toFixed(1) : mb.toFixed(0)} MB`;
+  }
+  return `${(mb / 1024).toFixed(2)} GB`;
+}
+
+/** The tooltip of a download progress bar. */
+export function downloadProgressText(progress: DownloadProgress): string {
+  return progress.mbTotal > 0
+    ? `${formatDataSizeFromMB(progress.mbDownloaded)} of ${formatDataSizeFromMB(progress.mbTotal)}`
+    : `${formatDataSizeFromMB(progress.mbDownloaded)} so far (size unknown)`;
+}
+
+/** The part of a download that is done, from 0 to 1. */
+export function downloadFraction(progress: DownloadProgress): number {
+  return progress.mbTotal > 0 ? Math.min(Math.max(progress.mbDownloaded / progress.mbTotal, 0), 1) : 0;
+}
+
+/** The first and last 16 characters of a hash. */
+export function shortHash(hash: string): string {
+  return `${hash.slice(0, 16)}...${hash.slice(-16)}`;
+}
+
+/** "Utility", "Layer 1" or "Layer 2". */
+export function chainLayerText(layer: number): string {
+  if (layer === 0) {
+    return 'Utility';
+  }
+  return layer === 1 ? 'Layer 1' : 'Layer 2';
+}
+
+/** The wallets that can fund a deposit alone: not watch-only and not multisig. */
+export function fundingWallets<T extends { watchOnly: boolean; multisig?: unknown }>(wallets: T[]): T[] {
+  return wallets.filter((w) => !w.watchOnly && !w.multisig);
+}
+
+/** The wallet that funds a deposit: the picked one while it can spend, else the active one, else any. */
+export function fundingWalletId(funding: { id: string }[], picked: string | null, activeId: string): string {
+  if (picked !== null && funding.some((w) => w.id === picked)) {
+    return picked;
+  }
+  return (funding.find((w) => w.id === activeId) ?? funding[0])?.id ?? '';
 }
