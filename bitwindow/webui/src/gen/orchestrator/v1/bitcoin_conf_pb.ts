@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file orchestrator/v1/bitcoin_conf.proto.
  */
 export const file_orchestrator_v1_bitcoin_conf: GenFile = /*@__PURE__*/
-  fileDesc("CiJvcmNoZXN0cmF0b3IvdjEvYml0Y29pbl9jb25mLnByb3RvEg9vcmNoZXN0cmF0b3IudjEiGQoXR2V0Qml0Y29pbkNvbmZpZ1JlcXVlc3QiogMKGEdldEJpdGNvaW5Db25maWdSZXNwb25zZRIPCgduZXR3b3JrGAEgASgJEhAKCHJwY19wb3J0GAIgASgFEhgKEGhhc19wcml2YXRlX2NvbmYYAyABKAgSEwoLY29uZmlnX3BhdGgYBCABKAkSGQoRZGV0ZWN0ZWRfZGF0YV9kaXIYBSABKAkSFgoOY29uZmlnX2NvbnRlbnQYBiABKAkSIwobbmV0d29ya19zdXBwb3J0c19zaWRlY2hhaW5zGAcgASgIEhQKDGlzX2RlbW9fbW9kZRgIIAEoCBIQCghycGNfdXNlchgJIAEoCRIUCgxycGNfcGFzc3dvcmQYCiABKAkSFwoPZGVmYXVsdF9kYXRhZGlyGAsgASgJEhUKDWVjYXNoX2RhdGFkaXIYDSABKAkSGwoTbXVzdF9zZWxlY3RfZGF0YWRpchgPIAEoCBIZChFlY2FzaF9lc3Bsb3JhX3VybBgQIAEoCRIbChNlY2FzaF9leHBsb3Jlcl9ob3N0GBEgASgJEhMKC2VzcGxvcmFfdXJsGBIgASgJSgQIDBANIhUKE0xpc3ROZXR3b3Jrc1JlcXVlc3QibQoNTmV0d29ya09wdGlvbhIKCgJpZBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSDwoHbmV0d29yaxgDIAEoCRISCgppc19jdXJyZW50GAQgASgIEhUKDWV4cGxvcmVyX2hvc3QYBSABKAkiSAoUTGlzdE5ldHdvcmtzUmVzcG9uc2USMAoIbmV0d29ya3MYASADKAsyHi5vcmNoZXN0cmF0b3IudjEuTmV0d29ya09wdGlvbiIbChlXYXRjaEJpdGNvaW5Db25maWdSZXF1ZXN0IpwBChpXYXRjaEJpdGNvaW5Db25maWdSZXNwb25zZRI5CgZjb25maWcYASABKAsyKS5vcmNoZXN0cmF0b3IudjEuR2V0Qml0Y29pbkNvbmZpZ1Jlc3BvbnNlEjAKCG5ldHdvcmtzGAIgAygLMh4ub3JjaGVzdHJhdG9yLnYxLk5ldHdvcmtPcHRpb24SEQoJaGVhcnRiZWF0GAMgASgIIhgKFlRha2VOZXdOZXR3b3Jrc1JlcXVlc3QiSwoXVGFrZU5ld05ldHdvcmtzUmVzcG9uc2USMAoIbmV0d29ya3MYASADKAsyHi5vcmNoZXN0cmF0b3IudjEuTmV0d29ya09wdGlvbiJ5ChtQcmVwYXJlTmV0d29ya0NoYW5nZVJlcXVlc3QSDwoHbmV0d29yaxgBIAEoCRI2Cg53YWxsZXRfYmFja2VuZBgCIAEoDjIeLm9yY2hlc3RyYXRvci52MS5XYWxsZXRCYWNrZW5kEhEKCXdhbGxldF9pZBgDIAEoCSKnAgoRTmV0d29ya0NoYW5nZVBsYW4SDwoHbmV0d29yaxgBIAEoCRI2Cg53YWxsZXRfYmFja2VuZBgCIAEoDjIeLm9yY2hlc3RyYXRvci52MS5XYWxsZXRCYWNrZW5kEhsKE211c3Rfc2VsZWN0X2RhdGFkaXIYAyABKAgSDwoHZGF0YWRpchgEIAEoCRIVCg1kYXRhZGlyX2dyb3VwGAUgASgJEhwKFG5lZWRzX2xvY2FsX2JhY2tlbmRzGAYgASgIEh4KFmltcGxpZXNfY2hhaW5fZG93bmxvYWQYByABKAgSGAoQbWlzc2luZ19iaW5hcmllcxgIIAMoCRIdChVuZWVkc19iaW5hcnlfZG93bmxvYWQYCSABKAgSDQoFbm9fb3AYCiABKAgiQwoeU2V0Qml0Y29pbkNvbmZpZ05ldHdvcmtSZXF1ZXN0Eg8KB25ldHdvcmsYASABKAkSEAoIZGF0YV9kaXIYAiABKAkiVgofU2V0Qml0Y29pbkNvbmZpZ05ldHdvcmtSZXNwb25zZRIzCgdhcHBsaWVkGAEgASgLMiIub3JjaGVzdHJhdG9yLnYxLk5ldHdvcmtDaGFuZ2VQbGFuIhoKGEdldEJpdGNvaW5EYXRhRGlyUmVxdWVzdCJsChlHZXRCaXRjb2luRGF0YURpclJlc3BvbnNlEg8KB25ldHdvcmsYASABKAkSEAoIZGF0YV9kaXIYAiABKAkSGAoQaGFzX3ByaXZhdGVfY29uZhgDIAEoCBISCgpwaWNrZWRfZGlyGAQgASgJIkMKHlNldEJpdGNvaW5Db25maWdEYXRhRGlyUmVxdWVzdBIQCghkYXRhX2RpchgBIAEoCRIPCgduZXR3b3JrGAIgASgJIiEKH1NldEJpdGNvaW5Db25maWdEYXRhRGlyUmVzcG9uc2UiMwoZV3JpdGVCaXRjb2luQ29uZmlnUmVxdWVzdBIWCg5jb25maWdfY29udGVudBgBIAEoCSIcChpXcml0ZUJpdGNvaW5Db25maWdSZXNwb25zZSqEAQoNV2FsbGV0QmFja2VuZBIeChpXQUxMRVRfQkFDS0VORF9VTlNQRUNJRklFRBAAEhsKF1dBTExFVF9CQUNLRU5EX0VMRUNUUlVNEAESFwoTV0FMTEVUX0JBQ0tFTkRfQ09SRRACIgQIAxADKhdXQUxMRVRfQkFDS0VORF9FTkZPUkNFUjLyBwoSQml0Y29pbkNvbmZTZXJ2aWNlEmcKEEdldEJpdGNvaW5Db25maWcSKC5vcmNoZXN0cmF0b3IudjEuR2V0Qml0Y29pbkNvbmZpZ1JlcXVlc3QaKS5vcmNoZXN0cmF0b3IudjEuR2V0Qml0Y29pbkNvbmZpZ1Jlc3BvbnNlEm8KEldhdGNoQml0Y29pbkNvbmZpZxIqLm9yY2hlc3RyYXRvci52MS5XYXRjaEJpdGNvaW5Db25maWdSZXF1ZXN0Gisub3JjaGVzdHJhdG9yLnYxLldhdGNoQml0Y29pbkNvbmZpZ1Jlc3BvbnNlMAESaAoUUHJlcGFyZU5ldHdvcmtDaGFuZ2USLC5vcmNoZXN0cmF0b3IudjEuUHJlcGFyZU5ldHdvcmtDaGFuZ2VSZXF1ZXN0GiIub3JjaGVzdHJhdG9yLnYxLk5ldHdvcmtDaGFuZ2VQbGFuElsKDExpc3ROZXR3b3JrcxIkLm9yY2hlc3RyYXRvci52MS5MaXN0TmV0d29ya3NSZXF1ZXN0GiUub3JjaGVzdHJhdG9yLnYxLkxpc3ROZXR3b3Jrc1Jlc3BvbnNlEmQKD1Rha2VOZXdOZXR3b3JrcxInLm9yY2hlc3RyYXRvci52MS5UYWtlTmV3TmV0d29ya3NSZXF1ZXN0Gigub3JjaGVzdHJhdG9yLnYxLlRha2VOZXdOZXR3b3Jrc1Jlc3BvbnNlEnwKF1NldEJpdGNvaW5Db25maWdOZXR3b3JrEi8ub3JjaGVzdHJhdG9yLnYxLlNldEJpdGNvaW5Db25maWdOZXR3b3JrUmVxdWVzdBowLm9yY2hlc3RyYXRvci52MS5TZXRCaXRjb2luQ29uZmlnTmV0d29ya1Jlc3BvbnNlEnwKF1NldEJpdGNvaW5Db25maWdEYXRhRGlyEi8ub3JjaGVzdHJhdG9yLnYxLlNldEJpdGNvaW5Db25maWdEYXRhRGlyUmVxdWVzdBowLm9yY2hlc3RyYXRvci52MS5TZXRCaXRjb2luQ29uZmlnRGF0YURpclJlc3BvbnNlEmoKEUdldEJpdGNvaW5EYXRhRGlyEikub3JjaGVzdHJhdG9yLnYxLkdldEJpdGNvaW5EYXRhRGlyUmVxdWVzdBoqLm9yY2hlc3RyYXRvci52MS5HZXRCaXRjb2luRGF0YURpclJlc3BvbnNlEm0KEldyaXRlQml0Y29pbkNvbmZpZxIqLm9yY2hlc3RyYXRvci52MS5Xcml0ZUJpdGNvaW5Db25maWdSZXF1ZXN0Gisub3JjaGVzdHJhdG9yLnYxLldyaXRlQml0Y29pbkNvbmZpZ1Jlc3BvbnNlYgZwcm90bzM");
+  fileDesc("CiJvcmNoZXN0cmF0b3IvdjEvYml0Y29pbl9jb25mLnByb3RvEg9vcmNoZXN0cmF0b3IudjEiGQoXR2V0Qml0Y29pbkNvbmZpZ1JlcXVlc3QiogMKGEdldEJpdGNvaW5Db25maWdSZXNwb25zZRIPCgduZXR3b3JrGAEgASgJEhAKCHJwY19wb3J0GAIgASgFEhgKEGhhc19wcml2YXRlX2NvbmYYAyABKAgSEwoLY29uZmlnX3BhdGgYBCABKAkSGQoRZGV0ZWN0ZWRfZGF0YV9kaXIYBSABKAkSFgoOY29uZmlnX2NvbnRlbnQYBiABKAkSIwobbmV0d29ya19zdXBwb3J0c19zaWRlY2hhaW5zGAcgASgIEhQKDGlzX2RlbW9fbW9kZRgIIAEoCBIQCghycGNfdXNlchgJIAEoCRIUCgxycGNfcGFzc3dvcmQYCiABKAkSFwoPZGVmYXVsdF9kYXRhZGlyGAsgASgJEhUKDWVjYXNoX2RhdGFkaXIYDSABKAkSGwoTbXVzdF9zZWxlY3RfZGF0YWRpchgPIAEoCBIZChFlY2FzaF9lc3Bsb3JhX3VybBgQIAEoCRIbChNlY2FzaF9leHBsb3Jlcl9ob3N0GBEgASgJEhMKC2VzcGxvcmFfdXJsGBIgASgJSgQIDBANIh4KHEdldEJpdGNvaW5OZXR3b3JrSW5mb1JlcXVlc3QijQEKHUdldEJpdGNvaW5OZXR3b3JrSW5mb1Jlc3BvbnNlEg8KB25ldHdvcmsYASABKAkSGAoQaGFzX3ByaXZhdGVfY29uZhgCIAEoCBIYChBzaWduZXRfY2hhbGxlbmdlGAMgASgJEhAKCGFkZG5vZGVzGAQgAygJEhUKDWNvbm5lY3RfcGVlcnMYBSADKAkiFQoTTGlzdE5ldHdvcmtzUmVxdWVzdCJtCg1OZXR3b3JrT3B0aW9uEgoKAmlkGAEgASgJEhQKDGRpc3BsYXlfbmFtZRgCIAEoCRIPCgduZXR3b3JrGAMgASgJEhIKCmlzX2N1cnJlbnQYBCABKAgSFQoNZXhwbG9yZXJfaG9zdBgFIAEoCSJIChRMaXN0TmV0d29ya3NSZXNwb25zZRIwCghuZXR3b3JrcxgBIAMoCzIeLm9yY2hlc3RyYXRvci52MS5OZXR3b3JrT3B0aW9uIhsKGVdhdGNoQml0Y29pbkNvbmZpZ1JlcXVlc3QinAEKGldhdGNoQml0Y29pbkNvbmZpZ1Jlc3BvbnNlEjkKBmNvbmZpZxgBIAEoCzIpLm9yY2hlc3RyYXRvci52MS5HZXRCaXRjb2luQ29uZmlnUmVzcG9uc2USMAoIbmV0d29ya3MYAiADKAsyHi5vcmNoZXN0cmF0b3IudjEuTmV0d29ya09wdGlvbhIRCgloZWFydGJlYXQYAyABKAgiGAoWVGFrZU5ld05ldHdvcmtzUmVxdWVzdCJLChdUYWtlTmV3TmV0d29ya3NSZXNwb25zZRIwCghuZXR3b3JrcxgBIAMoCzIeLm9yY2hlc3RyYXRvci52MS5OZXR3b3JrT3B0aW9uInkKG1ByZXBhcmVOZXR3b3JrQ2hhbmdlUmVxdWVzdBIPCgduZXR3b3JrGAEgASgJEjYKDndhbGxldF9iYWNrZW5kGAIgASgOMh4ub3JjaGVzdHJhdG9yLnYxLldhbGxldEJhY2tlbmQSEQoJd2FsbGV0X2lkGAMgASgJIqcCChFOZXR3b3JrQ2hhbmdlUGxhbhIPCgduZXR3b3JrGAEgASgJEjYKDndhbGxldF9iYWNrZW5kGAIgASgOMh4ub3JjaGVzdHJhdG9yLnYxLldhbGxldEJhY2tlbmQSGwoTbXVzdF9zZWxlY3RfZGF0YWRpchgDIAEoCBIPCgdkYXRhZGlyGAQgASgJEhUKDWRhdGFkaXJfZ3JvdXAYBSABKAkSHAoUbmVlZHNfbG9jYWxfYmFja2VuZHMYBiABKAgSHgoWaW1wbGllc19jaGFpbl9kb3dubG9hZBgHIAEoCBIYChBtaXNzaW5nX2JpbmFyaWVzGAggAygJEh0KFW5lZWRzX2JpbmFyeV9kb3dubG9hZBgJIAEoCBINCgVub19vcBgKIAEoCCJDCh5TZXRCaXRjb2luQ29uZmlnTmV0d29ya1JlcXVlc3QSDwoHbmV0d29yaxgBIAEoCRIQCghkYXRhX2RpchgCIAEoCSJWCh9TZXRCaXRjb2luQ29uZmlnTmV0d29ya1Jlc3BvbnNlEjMKB2FwcGxpZWQYASABKAsyIi5vcmNoZXN0cmF0b3IudjEuTmV0d29ya0NoYW5nZVBsYW4iGgoYR2V0Qml0Y29pbkRhdGFEaXJSZXF1ZXN0ImwKGUdldEJpdGNvaW5EYXRhRGlyUmVzcG9uc2USDwoHbmV0d29yaxgBIAEoCRIQCghkYXRhX2RpchgCIAEoCRIYChBoYXNfcHJpdmF0ZV9jb25mGAMgASgIEhIKCnBpY2tlZF9kaXIYBCABKAkiQwoeU2V0Qml0Y29pbkNvbmZpZ0RhdGFEaXJSZXF1ZXN0EhAKCGRhdGFfZGlyGAEgASgJEg8KB25ldHdvcmsYAiABKAkiIQofU2V0Qml0Y29pbkNvbmZpZ0RhdGFEaXJSZXNwb25zZSIzChlXcml0ZUJpdGNvaW5Db25maWdSZXF1ZXN0EhYKDmNvbmZpZ19jb250ZW50GAEgASgJIhwKGldyaXRlQml0Y29pbkNvbmZpZ1Jlc3BvbnNlKoQBCg1XYWxsZXRCYWNrZW5kEh4KGldBTExFVF9CQUNLRU5EX1VOU1BFQ0lGSUVEEAASGwoXV0FMTEVUX0JBQ0tFTkRfRUxFQ1RSVU0QARIXChNXQUxMRVRfQkFDS0VORF9DT1JFEAIiBAgDEAMqF1dBTExFVF9CQUNLRU5EX0VORk9SQ0VSMuoIChJCaXRjb2luQ29uZlNlcnZpY2USZwoQR2V0Qml0Y29pbkNvbmZpZxIoLm9yY2hlc3RyYXRvci52MS5HZXRCaXRjb2luQ29uZmlnUmVxdWVzdBopLm9yY2hlc3RyYXRvci52MS5HZXRCaXRjb2luQ29uZmlnUmVzcG9uc2USdgoVR2V0Qml0Y29pbk5ldHdvcmtJbmZvEi0ub3JjaGVzdHJhdG9yLnYxLkdldEJpdGNvaW5OZXR3b3JrSW5mb1JlcXVlc3QaLi5vcmNoZXN0cmF0b3IudjEuR2V0Qml0Y29pbk5ldHdvcmtJbmZvUmVzcG9uc2USbwoSV2F0Y2hCaXRjb2luQ29uZmlnEioub3JjaGVzdHJhdG9yLnYxLldhdGNoQml0Y29pbkNvbmZpZ1JlcXVlc3QaKy5vcmNoZXN0cmF0b3IudjEuV2F0Y2hCaXRjb2luQ29uZmlnUmVzcG9uc2UwARJoChRQcmVwYXJlTmV0d29ya0NoYW5nZRIsLm9yY2hlc3RyYXRvci52MS5QcmVwYXJlTmV0d29ya0NoYW5nZVJlcXVlc3QaIi5vcmNoZXN0cmF0b3IudjEuTmV0d29ya0NoYW5nZVBsYW4SWwoMTGlzdE5ldHdvcmtzEiQub3JjaGVzdHJhdG9yLnYxLkxpc3ROZXR3b3Jrc1JlcXVlc3QaJS5vcmNoZXN0cmF0b3IudjEuTGlzdE5ldHdvcmtzUmVzcG9uc2USZAoPVGFrZU5ld05ldHdvcmtzEicub3JjaGVzdHJhdG9yLnYxLlRha2VOZXdOZXR3b3Jrc1JlcXVlc3QaKC5vcmNoZXN0cmF0b3IudjEuVGFrZU5ld05ldHdvcmtzUmVzcG9uc2USfAoXU2V0Qml0Y29pbkNvbmZpZ05ldHdvcmsSLy5vcmNoZXN0cmF0b3IudjEuU2V0Qml0Y29pbkNvbmZpZ05ldHdvcmtSZXF1ZXN0GjAub3JjaGVzdHJhdG9yLnYxLlNldEJpdGNvaW5Db25maWdOZXR3b3JrUmVzcG9uc2USfAoXU2V0Qml0Y29pbkNvbmZpZ0RhdGFEaXISLy5vcmNoZXN0cmF0b3IudjEuU2V0Qml0Y29pbkNvbmZpZ0RhdGFEaXJSZXF1ZXN0GjAub3JjaGVzdHJhdG9yLnYxLlNldEJpdGNvaW5Db25maWdEYXRhRGlyUmVzcG9uc2USagoRR2V0Qml0Y29pbkRhdGFEaXISKS5vcmNoZXN0cmF0b3IudjEuR2V0Qml0Y29pbkRhdGFEaXJSZXF1ZXN0Gioub3JjaGVzdHJhdG9yLnYxLkdldEJpdGNvaW5EYXRhRGlyUmVzcG9uc2USbQoSV3JpdGVCaXRjb2luQ29uZmlnEioub3JjaGVzdHJhdG9yLnYxLldyaXRlQml0Y29pbkNvbmZpZ1JlcXVlc3QaKy5vcmNoZXN0cmF0b3IudjEuV3JpdGVCaXRjb2luQ29uZmlnUmVzcG9uc2ViBnByb3RvMw");
 
 /**
  * @generated from message orchestrator.v1.GetBitcoinConfigRequest
@@ -150,6 +150,66 @@ export const GetBitcoinConfigResponseSchema: GenMessage<GetBitcoinConfigResponse
   messageDesc(file_orchestrator_v1_bitcoin_conf, 1);
 
 /**
+ * @generated from message orchestrator.v1.GetBitcoinNetworkInfoRequest
+ */
+export type GetBitcoinNetworkInfoRequest = Message<"orchestrator.v1.GetBitcoinNetworkInfoRequest"> & {
+};
+
+/**
+ * Describes the message orchestrator.v1.GetBitcoinNetworkInfoRequest.
+ * Use `create(GetBitcoinNetworkInfoRequestSchema)` to create a new message.
+ */
+export const GetBitcoinNetworkInfoRequestSchema: GenMessage<GetBitcoinNetworkInfoRequest> = /*@__PURE__*/
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 2);
+
+/**
+ * @generated from message orchestrator.v1.GetBitcoinNetworkInfoResponse
+ */
+export type GetBitcoinNetworkInfoResponse = Message<"orchestrator.v1.GetBitcoinNetworkInfoResponse"> & {
+  /**
+   * signet, mainnet, ecash, testnet, regtest
+   *
+   * @generated from field: string network = 1;
+   */
+  network: string;
+
+  /**
+   * true if user has their own bitcoin.conf
+   *
+   * @generated from field: bool has_private_conf = 2;
+   */
+  hasPrivateConf: boolean;
+
+  /**
+   * empty off signet or when the conf sets none
+   *
+   * @generated from field: string signet_challenge = 3;
+   */
+  signetChallenge: string;
+
+  /**
+   * addnode peers, in file order
+   *
+   * @generated from field: repeated string addnodes = 4;
+   */
+  addnodes: string[];
+
+  /**
+   * connect peers, in file order
+   *
+   * @generated from field: repeated string connect_peers = 5;
+   */
+  connectPeers: string[];
+};
+
+/**
+ * Describes the message orchestrator.v1.GetBitcoinNetworkInfoResponse.
+ * Use `create(GetBitcoinNetworkInfoResponseSchema)` to create a new message.
+ */
+export const GetBitcoinNetworkInfoResponseSchema: GenMessage<GetBitcoinNetworkInfoResponse> = /*@__PURE__*/
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 3);
+
+/**
  * @generated from message orchestrator.v1.ListNetworksRequest
  */
 export type ListNetworksRequest = Message<"orchestrator.v1.ListNetworksRequest"> & {
@@ -160,7 +220,7 @@ export type ListNetworksRequest = Message<"orchestrator.v1.ListNetworksRequest">
  * Use `create(ListNetworksRequestSchema)` to create a new message.
  */
 export const ListNetworksRequestSchema: GenMessage<ListNetworksRequest> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 2);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 4);
 
 /**
  * NetworkOption is one row of the network picker.
@@ -209,7 +269,7 @@ export type NetworkOption = Message<"orchestrator.v1.NetworkOption"> & {
  * Use `create(NetworkOptionSchema)` to create a new message.
  */
 export const NetworkOptionSchema: GenMessage<NetworkOption> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 3);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 5);
 
 /**
  * @generated from message orchestrator.v1.ListNetworksResponse
@@ -226,7 +286,7 @@ export type ListNetworksResponse = Message<"orchestrator.v1.ListNetworksResponse
  * Use `create(ListNetworksResponseSchema)` to create a new message.
  */
 export const ListNetworksResponseSchema: GenMessage<ListNetworksResponse> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 4);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 6);
 
 /**
  * @generated from message orchestrator.v1.WatchBitcoinConfigRequest
@@ -239,7 +299,7 @@ export type WatchBitcoinConfigRequest = Message<"orchestrator.v1.WatchBitcoinCon
  * Use `create(WatchBitcoinConfigRequestSchema)` to create a new message.
  */
 export const WatchBitcoinConfigRequestSchema: GenMessage<WatchBitcoinConfigRequest> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 5);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 7);
 
 /**
  * @generated from message orchestrator.v1.WatchBitcoinConfigResponse
@@ -272,7 +332,7 @@ export type WatchBitcoinConfigResponse = Message<"orchestrator.v1.WatchBitcoinCo
  * Use `create(WatchBitcoinConfigResponseSchema)` to create a new message.
  */
 export const WatchBitcoinConfigResponseSchema: GenMessage<WatchBitcoinConfigResponse> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 6);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 8);
 
 /**
  * @generated from message orchestrator.v1.TakeNewNetworksRequest
@@ -285,7 +345,7 @@ export type TakeNewNetworksRequest = Message<"orchestrator.v1.TakeNewNetworksReq
  * Use `create(TakeNewNetworksRequestSchema)` to create a new message.
  */
 export const TakeNewNetworksRequestSchema: GenMessage<TakeNewNetworksRequest> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 7);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 9);
 
 /**
  * @generated from message orchestrator.v1.TakeNewNetworksResponse
@@ -302,7 +362,7 @@ export type TakeNewNetworksResponse = Message<"orchestrator.v1.TakeNewNetworksRe
  * Use `create(TakeNewNetworksResponseSchema)` to create a new message.
  */
 export const TakeNewNetworksResponseSchema: GenMessage<TakeNewNetworksResponse> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 8);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 10);
 
 /**
  * @generated from message orchestrator.v1.PrepareNetworkChangeRequest
@@ -335,7 +395,7 @@ export type PrepareNetworkChangeRequest = Message<"orchestrator.v1.PrepareNetwor
  * Use `create(PrepareNetworkChangeRequestSchema)` to create a new message.
  */
 export const PrepareNetworkChangeRequestSchema: GenMessage<PrepareNetworkChangeRequest> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 9);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 11);
 
 /**
  * NetworkChangePlan is what the change would require. Prepare returns it for
@@ -408,7 +468,7 @@ export type NetworkChangePlan = Message<"orchestrator.v1.NetworkChangePlan"> & {
  * Use `create(NetworkChangePlanSchema)` to create a new message.
  */
 export const NetworkChangePlanSchema: GenMessage<NetworkChangePlan> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 10);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 12);
 
 /**
  * @generated from message orchestrator.v1.SetBitcoinConfigNetworkRequest
@@ -434,7 +494,7 @@ export type SetBitcoinConfigNetworkRequest = Message<"orchestrator.v1.SetBitcoin
  * Use `create(SetBitcoinConfigNetworkRequestSchema)` to create a new message.
  */
 export const SetBitcoinConfigNetworkRequestSchema: GenMessage<SetBitcoinConfigNetworkRequest> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 11);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 13);
 
 /**
  * @generated from message orchestrator.v1.SetBitcoinConfigNetworkResponse
@@ -451,7 +511,7 @@ export type SetBitcoinConfigNetworkResponse = Message<"orchestrator.v1.SetBitcoi
  * Use `create(SetBitcoinConfigNetworkResponseSchema)` to create a new message.
  */
 export const SetBitcoinConfigNetworkResponseSchema: GenMessage<SetBitcoinConfigNetworkResponse> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 12);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 14);
 
 /**
  * @generated from message orchestrator.v1.GetBitcoinDataDirRequest
@@ -464,7 +524,7 @@ export type GetBitcoinDataDirRequest = Message<"orchestrator.v1.GetBitcoinDataDi
  * Use `create(GetBitcoinDataDirRequestSchema)` to create a new message.
  */
 export const GetBitcoinDataDirRequestSchema: GenMessage<GetBitcoinDataDirRequest> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 13);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 15);
 
 /**
  * @generated from message orchestrator.v1.GetBitcoinDataDirResponse
@@ -504,7 +564,7 @@ export type GetBitcoinDataDirResponse = Message<"orchestrator.v1.GetBitcoinDataD
  * Use `create(GetBitcoinDataDirResponseSchema)` to create a new message.
  */
 export const GetBitcoinDataDirResponseSchema: GenMessage<GetBitcoinDataDirResponse> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 14);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 16);
 
 /**
  * @generated from message orchestrator.v1.SetBitcoinConfigDataDirRequest
@@ -530,7 +590,7 @@ export type SetBitcoinConfigDataDirRequest = Message<"orchestrator.v1.SetBitcoin
  * Use `create(SetBitcoinConfigDataDirRequestSchema)` to create a new message.
  */
 export const SetBitcoinConfigDataDirRequestSchema: GenMessage<SetBitcoinConfigDataDirRequest> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 15);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 17);
 
 /**
  * @generated from message orchestrator.v1.SetBitcoinConfigDataDirResponse
@@ -543,7 +603,7 @@ export type SetBitcoinConfigDataDirResponse = Message<"orchestrator.v1.SetBitcoi
  * Use `create(SetBitcoinConfigDataDirResponseSchema)` to create a new message.
  */
 export const SetBitcoinConfigDataDirResponseSchema: GenMessage<SetBitcoinConfigDataDirResponse> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 16);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 18);
 
 /**
  * @generated from message orchestrator.v1.WriteBitcoinConfigRequest
@@ -560,7 +620,7 @@ export type WriteBitcoinConfigRequest = Message<"orchestrator.v1.WriteBitcoinCon
  * Use `create(WriteBitcoinConfigRequestSchema)` to create a new message.
  */
 export const WriteBitcoinConfigRequestSchema: GenMessage<WriteBitcoinConfigRequest> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 17);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 19);
 
 /**
  * @generated from message orchestrator.v1.WriteBitcoinConfigResponse
@@ -573,7 +633,7 @@ export type WriteBitcoinConfigResponse = Message<"orchestrator.v1.WriteBitcoinCo
  * Use `create(WriteBitcoinConfigResponseSchema)` to create a new message.
  */
 export const WriteBitcoinConfigResponseSchema: GenMessage<WriteBitcoinConfigResponse> = /*@__PURE__*/
-  messageDesc(file_orchestrator_v1_bitcoin_conf, 18);
+  messageDesc(file_orchestrator_v1_bitcoin_conf, 20);
 
 /**
  * WalletBackend is what serves the wallet's chain data.
@@ -618,6 +678,16 @@ export const BitcoinConfService: GenService<{
     methodKind: "unary";
     input: typeof GetBitcoinConfigRequestSchema;
     output: typeof GetBitcoinConfigResponseSchema;
+  },
+  /**
+   * The Core settings of the active network that hold no secret.
+   *
+   * @generated from rpc orchestrator.v1.BitcoinConfService.GetBitcoinNetworkInfo
+   */
+  getBitcoinNetworkInfo: {
+    methodKind: "unary";
+    input: typeof GetBitcoinNetworkInfoRequestSchema;
+    output: typeof GetBitcoinNetworkInfoResponseSchema;
   },
   /**
    * Stream GetBitcoinConfig and ListNetworks. The first frame holds both,

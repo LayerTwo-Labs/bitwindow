@@ -50,15 +50,30 @@ type Setup = {
   target?: Target | { kind: TargetKind; poolId?: string; url?: string; worker?: string };
   running?: boolean;
   light?: boolean;
+  height?: number;
+  syncError?: string;
 };
 
 function transports(setup: Setup, calls: Calls) {
   let running = setup.running ?? false;
   let target = setup.target ?? { kind: TargetKind.SOLO };
   const drivechaind = createRouterTransport(({ service }) => {
-    service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: setup.network }) });
+    service(OrchestratorService, {
+      getDatadirNetwork: () => ({ selectedId: setup.network }),
+      getSyncStatus: () => ({ mainchain: { blocks: setup.height ?? 200, error: setup.syncError ?? '' } }),
+    });
     service(BitcoinConfService, {
       listNetworks: () => ({ networks: [{ id: setup.network, network: setup.network, isCurrent: true }] }),
+      getBitcoinNetworkInfo: (_req, ctx) => {
+        if (ctx.requestHeader.has(walletPasswordHeader)) {
+          throw new Error('an open read got the wallet password');
+        }
+        return {
+          network: setup.network,
+          addnodes: ['old.example:1', 'signet.example:38333'],
+          signetChallenge: '00140123456789abcdef0123456789abcdef01234567',
+        };
+      },
     });
     service(WalletManagerService, {
       listWallets: () => ({
@@ -246,8 +261,46 @@ describe('regtest mining', () => {
   });
 
   it('sends a network with no Mining tab back to the overview', async () => {
-    renderWith(<MiningPage />, { network: 'signet' });
+    renderWith(<MiningPage />, { network: 'mainnet' });
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    expect(screen.queryByRole('button', { name: 'New Block' })).toBeNull();
+  });
+});
+
+describe('regtest bootstrap', () => {
+  it('mines a fresh chain to coinbase maturity with one password', async () => {
+    const calls = renderWith(<MiningPage />, { network: 'regtest', height: 95 });
+    const find = await screen.findByRole('button', { name: 'Find next block' });
+    await waitFor(() => expect((find as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(find);
+    const dialog = await screen.findByRole('dialog');
+    await submitPassword(dialog, password, 'Find next block');
+    await waitFor(() => expect(calls.mined.map((c) => c.blocks)).toEqual([6, 1]));
+    expect(await screen.findByText('7')).toBeTruthy();
+  });
+});
+
+describe('regtest bootstrap with a failed sync probe', () => {
+  it('mines one block', async () => {
+    const calls = renderWith(<MiningPage />, { network: 'regtest', height: 0, syncError: 'Bitcoin Core does not answer' });
+    const find = await screen.findByRole('button', { name: 'Find next block' });
+    await waitFor(() => expect((find as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(find);
+    await submitPassword(await screen.findByRole('dialog'), password, 'Find next block');
+    await waitFor(() => expect(calls.mined.map((c) => c.blocks)).toEqual([1]));
+  });
+});
+
+describe('signet mining', () => {
+  it('names the signing server and its key from the open read', async () => {
+    renderWith(<MiningPage />, { network: 'signet' });
+    expect(
+      await screen.findByText(
+        'On Signet, you cannot mine. Mining is done by a server located at signet.example:38333, which signs blocks using key 01234567…4567.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Signet' })).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'New Block' })).toBeNull();
   });
 });

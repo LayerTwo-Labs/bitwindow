@@ -107,6 +107,8 @@ function setup(ui: ReactNode, o: Options = {}) {
           hasPrivateConf: o.privateConf ?? false,
           defaultDatadir: '/data',
         }),
+      getBitcoinNetworkInfo: (_, ctx) =>
+        check('getBitcoinNetworkInfo', {}, h(ctx), { network: o.network ?? 'regtest', hasPrivateConf: o.privateConf ?? false }),
       prepareNetworkChange: (req, ctx) => check('prepareNetworkChange', { network: req.network }, h(ctx), {}),
       getBitcoinDataDir: () => ({
         network: o.network ?? 'regtest',
@@ -241,6 +243,8 @@ describe('Network', () => {
     expect(signed(calls, 'updateNetwork')).toEqual([
       { method: 'updateNetwork', body: { network: 'signet', networkId: 'signet' }, header: btoa(password) },
     ]);
+    expect(signed(calls, 'getBitcoinConfig')).toEqual([]);
+    expect(signed(calls, 'getBitcoinNetworkInfo').every((c) => c.header === null)).toBe(true);
   });
 
   it('stops at a private bitcoin.conf', async () => {
@@ -252,6 +256,7 @@ describe('Network', () => {
     expect(await screen.findByText(/Network is controlled by your bitcoin.conf file/)).toBeTruthy();
     expect(signed(calls, 'prepareNetworkChange')).toEqual([]);
     expect(signed(calls, 'updateNetwork')).toEqual([]);
+    expect(signed(calls, 'getBitcoinNetworkInfo')).toEqual([{ method: 'getBitcoinNetworkInfo', body: {}, header: null }]);
   });
 });
 

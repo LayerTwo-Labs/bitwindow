@@ -270,6 +270,14 @@ func (c *BitcoinConfig) GetEffectiveSetting(key, network string) string {
 	return c.GlobalSettings[key]
 }
 
+// GetEffectiveValues returns every value of key for a network, in file order. A network section that sets key overrides the global values.
+func (c *BitcoinConfig) GetEffectiveValues(key, network string) []string {
+	if values := c.values(key, network); len(values) > 0 {
+		return values
+	}
+	return c.values(key, "")
+}
+
 func (c *BitcoinConfig) SetSetting(key, value string, section ...string) {
 	if len(section) > 0 && section[0] != "" {
 		s := section[0]

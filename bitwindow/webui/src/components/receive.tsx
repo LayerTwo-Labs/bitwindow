@@ -11,6 +11,7 @@ import { SendReceiveTabs } from '@/components/send';
 import { Button, Card, FieldLabel, InlineError, Menu, RowMenu, TextInput, copyText, cx } from '@/components/ui';
 import { receiveLabels, useAddressBook } from '@/lib/address-book';
 import { paymentRequest, type RequestFields } from '@/lib/bip21';
+import { useExplorer } from '@/lib/core-network';
 import { formatClock, formatCoin, formatDay, shortAddress, shortId } from '@/lib/format';
 import { keys, useNetwork, useUtxos, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
@@ -330,6 +331,7 @@ function AddressTable({
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<TypeFilter>('all');
   const [labeling, setLabeling] = useState<{ address: string; label: string } | null>(null);
+  const explorer = useExplorer();
 
   const balances = useMemo(() => {
     const out = new Map<string, bigint>();
@@ -448,6 +450,14 @@ function AddressTable({
                       onSelect: () => setLabeling({ address: a.address, label: a.label }),
                     },
                     { label: 'Copy address', onSelect: () => void copyText(a.address) },
+                    ...(explorer
+                      ? [
+                          {
+                            label: 'View on mempool.space',
+                            onSelect: () => window.open(explorer.address(a.address), '_blank', 'noopener,noreferrer'),
+                          },
+                        ]
+                      : []),
                   ]}
                 />
               </div>

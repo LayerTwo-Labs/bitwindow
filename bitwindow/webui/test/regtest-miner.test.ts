@@ -1,6 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type CallOptions, RegtestMiner } from '@/lib/regtest-miner';
+import { type CallOptions, chainHeight, coinbaseMaturity, RegtestMiner } from '@/lib/regtest-miner';
 
 const withPassword: CallOptions = { headers: { 'X-Wallet-Password': 'cGFzcw==' } };
 
@@ -28,7 +28,37 @@ describe('RegtestMiner', () => {
     expect(mine).toHaveBeenCalledWith('bcrt1q0', 1, withPassword);
     expect(mined).toHaveBeenCalledTimes(1);
     expect(m.snapshot().blocksFound).toBe(1);
-    expect(seen).toEqual([true, false]);
+    expect(seen.at(0)).toBe(true);
+    expect(seen.at(-1)).toBe(false);
+  });
+
+  it('mines to coinbase maturity in chunks before the next block, like the app bootstrap', async () => {
+    const mine = vi.fn(async (_address: string, _blocks: number, _options: CallOptions) => {});
+    const mined = vi.fn();
+    const m = new RegtestMiner({ mine, address: async () => 'bcrt1qme', mined, height: async () => 40 });
+    await m.mineOne(withPassword);
+    expect(mine.mock.calls.map(([, blocks]) => blocks)).toEqual([20, 20, 20, 1, 1]);
+    expect(mine.mock.calls.every(([address, , options]) => address === 'bcrt1qme' && options === withPassword)).toBe(true);
+    expect(m.snapshot()).toMatchObject({ mining: false, blocksFound: 62 });
+    expect(mined).toHaveBeenCalledTimes(5);
+  });
+
+  it('mines one block at or above coinbase maturity', async () => {
+    const mine = vi.fn(async (_address: string, _blocks: number, _options: CallOptions) => {});
+    const m = new RegtestMiner({ mine, address: async () => 'a', height: async () => coinbaseMaturity });
+    await m.mineOne(withPassword);
+    expect(mine.mock.calls.map(([, blocks]) => blocks)).toEqual([1]);
+  });
+
+  it('stops the bootstrap at the first failed chunk', async () => {
+    const mine = vi.fn(async (_address: string, blocks: number, _options: CallOptions) => {
+      if (mine.mock.calls.length === 2) {
+        throw new Error(`could not mine ${blocks}`);
+      }
+    });
+    const m = new RegtestMiner({ mine, address: async () => 'a', height: async () => 0 });
+    await expect(m.mineOne(withPassword)).rejects.toThrow('could not mine 20');
+    expect(m.snapshot()).toMatchObject({ mining: false, blocksFound: 20 });
   });
 
   it('throws the error of a failed block and counts no block', async () => {
@@ -107,5 +137,14 @@ describe('RegtestMiner', () => {
     m.dispose();
     await vi.advanceTimersByTimeAsync(3000);
     expect(mine).not.toHaveBeenCalled();
+  });
+});
+
+describe('chainHeight', () => {
+  it('takes the tip of a good snapshot and no bootstrap from a failed or absent one', () => {
+    expect(chainHeight({ blocks: 40, error: '' })).toBe(40);
+    expect(chainHeight({ blocks: 0, error: '' })).toBe(0);
+    expect(chainHeight({ blocks: 0, error: 'Bitcoin Core does not answer' })).toBe(coinbaseMaturity);
+    expect(chainHeight(undefined)).toBe(coinbaseMaturity);
   });
 });

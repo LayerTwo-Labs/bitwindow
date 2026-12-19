@@ -85,6 +85,34 @@ final $typed_data.Uint8List getBitcoinConfigResponseDescriptor =
         'c2hFc3Bsb3JhVXJsEi4KE2VjYXNoX2V4cGxvcmVyX2hvc3QYESABKAlSEWVjYXNoRXhwbG9yZX'
         'JIb3N0Eh8KC2VzcGxvcmFfdXJsGBIgASgJUgplc3Bsb3JhVXJsSgQIDBAN');
 
+@$core.Deprecated('Use getBitcoinNetworkInfoRequestDescriptor instead')
+const GetBitcoinNetworkInfoRequest$json = {
+  '1': 'GetBitcoinNetworkInfoRequest',
+};
+
+/// Descriptor for `GetBitcoinNetworkInfoRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBitcoinNetworkInfoRequestDescriptor =
+    $convert.base64Decode('ChxHZXRCaXRjb2luTmV0d29ya0luZm9SZXF1ZXN0');
+
+@$core.Deprecated('Use getBitcoinNetworkInfoResponseDescriptor instead')
+const GetBitcoinNetworkInfoResponse$json = {
+  '1': 'GetBitcoinNetworkInfoResponse',
+  '2': [
+    {'1': 'network', '3': 1, '4': 1, '5': 9, '10': 'network'},
+    {'1': 'has_private_conf', '3': 2, '4': 1, '5': 8, '10': 'hasPrivateConf'},
+    {'1': 'signet_challenge', '3': 3, '4': 1, '5': 9, '10': 'signetChallenge'},
+    {'1': 'addnodes', '3': 4, '4': 3, '5': 9, '10': 'addnodes'},
+    {'1': 'connect_peers', '3': 5, '4': 3, '5': 9, '10': 'connectPeers'},
+  ],
+};
+
+/// Descriptor for `GetBitcoinNetworkInfoResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getBitcoinNetworkInfoResponseDescriptor =
+    $convert.base64Decode('Ch1HZXRCaXRjb2luTmV0d29ya0luZm9SZXNwb25zZRIYCgduZXR3b3JrGAEgASgJUgduZXR3b3'
+        'JrEigKEGhhc19wcml2YXRlX2NvbmYYAiABKAhSDmhhc1ByaXZhdGVDb25mEikKEHNpZ25ldF9j'
+        'aGFsbGVuZ2UYAyABKAlSD3NpZ25ldENoYWxsZW5nZRIaCghhZGRub2RlcxgEIAMoCVIIYWRkbm'
+        '9kZXMSIwoNY29ubmVjdF9wZWVycxgFIAMoCVIMY29ubmVjdFBlZXJz');
+
 @$core.Deprecated('Use listNetworksRequestDescriptor instead')
 const ListNetworksRequest$json = {
   '1': 'ListNetworksRequest',
@@ -324,6 +352,11 @@ const $core.Map<$core.String, $core.dynamic> BitcoinConfServiceBase$json = {
       '3': '.orchestrator.v1.GetBitcoinConfigResponse'
     },
     {
+      '1': 'GetBitcoinNetworkInfo',
+      '2': '.orchestrator.v1.GetBitcoinNetworkInfoRequest',
+      '3': '.orchestrator.v1.GetBitcoinNetworkInfoResponse'
+    },
+    {
       '1': 'WatchBitcoinConfig',
       '2': '.orchestrator.v1.WatchBitcoinConfigRequest',
       '3': '.orchestrator.v1.WatchBitcoinConfigResponse',
@@ -367,6 +400,8 @@ const $core.Map<$core.String, $core.dynamic> BitcoinConfServiceBase$json = {
 const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> BitcoinConfServiceBase$messageJson = {
   '.orchestrator.v1.GetBitcoinConfigRequest': GetBitcoinConfigRequest$json,
   '.orchestrator.v1.GetBitcoinConfigResponse': GetBitcoinConfigResponse$json,
+  '.orchestrator.v1.GetBitcoinNetworkInfoRequest': GetBitcoinNetworkInfoRequest$json,
+  '.orchestrator.v1.GetBitcoinNetworkInfoResponse': GetBitcoinNetworkInfoResponse$json,
   '.orchestrator.v1.WatchBitcoinConfigRequest': WatchBitcoinConfigRequest$json,
   '.orchestrator.v1.WatchBitcoinConfigResponse': WatchBitcoinConfigResponse$json,
   '.orchestrator.v1.NetworkOption': NetworkOption$json,
@@ -390,20 +425,22 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>> BitcoinCon
 final $typed_data.Uint8List bitcoinConfServiceDescriptor =
     $convert.base64Decode('ChJCaXRjb2luQ29uZlNlcnZpY2USZwoQR2V0Qml0Y29pbkNvbmZpZxIoLm9yY2hlc3RyYXRvci'
         '52MS5HZXRCaXRjb2luQ29uZmlnUmVxdWVzdBopLm9yY2hlc3RyYXRvci52MS5HZXRCaXRjb2lu'
-        'Q29uZmlnUmVzcG9uc2USbwoSV2F0Y2hCaXRjb2luQ29uZmlnEioub3JjaGVzdHJhdG9yLnYxLl'
-        'dhdGNoQml0Y29pbkNvbmZpZ1JlcXVlc3QaKy5vcmNoZXN0cmF0b3IudjEuV2F0Y2hCaXRjb2lu'
-        'Q29uZmlnUmVzcG9uc2UwARJoChRQcmVwYXJlTmV0d29ya0NoYW5nZRIsLm9yY2hlc3RyYXRvci'
-        '52MS5QcmVwYXJlTmV0d29ya0NoYW5nZVJlcXVlc3QaIi5vcmNoZXN0cmF0b3IudjEuTmV0d29y'
-        'a0NoYW5nZVBsYW4SWwoMTGlzdE5ldHdvcmtzEiQub3JjaGVzdHJhdG9yLnYxLkxpc3ROZXR3b3'
-        'Jrc1JlcXVlc3QaJS5vcmNoZXN0cmF0b3IudjEuTGlzdE5ldHdvcmtzUmVzcG9uc2USZAoPVGFr'
-        'ZU5ld05ldHdvcmtzEicub3JjaGVzdHJhdG9yLnYxLlRha2VOZXdOZXR3b3Jrc1JlcXVlc3QaKC'
-        '5vcmNoZXN0cmF0b3IudjEuVGFrZU5ld05ldHdvcmtzUmVzcG9uc2USfAoXU2V0Qml0Y29pbkNv'
-        'bmZpZ05ldHdvcmsSLy5vcmNoZXN0cmF0b3IudjEuU2V0Qml0Y29pbkNvbmZpZ05ldHdvcmtSZX'
-        'F1ZXN0GjAub3JjaGVzdHJhdG9yLnYxLlNldEJpdGNvaW5Db25maWdOZXR3b3JrUmVzcG9uc2US'
-        'fAoXU2V0Qml0Y29pbkNvbmZpZ0RhdGFEaXISLy5vcmNoZXN0cmF0b3IudjEuU2V0Qml0Y29pbk'
-        'NvbmZpZ0RhdGFEaXJSZXF1ZXN0GjAub3JjaGVzdHJhdG9yLnYxLlNldEJpdGNvaW5Db25maWdE'
-        'YXRhRGlyUmVzcG9uc2USagoRR2V0Qml0Y29pbkRhdGFEaXISKS5vcmNoZXN0cmF0b3IudjEuR2'
-        'V0Qml0Y29pbkRhdGFEaXJSZXF1ZXN0Gioub3JjaGVzdHJhdG9yLnYxLkdldEJpdGNvaW5EYXRh'
-        'RGlyUmVzcG9uc2USbQoSV3JpdGVCaXRjb2luQ29uZmlnEioub3JjaGVzdHJhdG9yLnYxLldyaX'
-        'RlQml0Y29pbkNvbmZpZ1JlcXVlc3QaKy5vcmNoZXN0cmF0b3IudjEuV3JpdGVCaXRjb2luQ29u'
-        'ZmlnUmVzcG9uc2U=');
+        'Q29uZmlnUmVzcG9uc2USdgoVR2V0Qml0Y29pbk5ldHdvcmtJbmZvEi0ub3JjaGVzdHJhdG9yLn'
+        'YxLkdldEJpdGNvaW5OZXR3b3JrSW5mb1JlcXVlc3QaLi5vcmNoZXN0cmF0b3IudjEuR2V0Qml0'
+        'Y29pbk5ldHdvcmtJbmZvUmVzcG9uc2USbwoSV2F0Y2hCaXRjb2luQ29uZmlnEioub3JjaGVzdH'
+        'JhdG9yLnYxLldhdGNoQml0Y29pbkNvbmZpZ1JlcXVlc3QaKy5vcmNoZXN0cmF0b3IudjEuV2F0'
+        'Y2hCaXRjb2luQ29uZmlnUmVzcG9uc2UwARJoChRQcmVwYXJlTmV0d29ya0NoYW5nZRIsLm9yY2'
+        'hlc3RyYXRvci52MS5QcmVwYXJlTmV0d29ya0NoYW5nZVJlcXVlc3QaIi5vcmNoZXN0cmF0b3Iu'
+        'djEuTmV0d29ya0NoYW5nZVBsYW4SWwoMTGlzdE5ldHdvcmtzEiQub3JjaGVzdHJhdG9yLnYxLk'
+        'xpc3ROZXR3b3Jrc1JlcXVlc3QaJS5vcmNoZXN0cmF0b3IudjEuTGlzdE5ldHdvcmtzUmVzcG9u'
+        'c2USZAoPVGFrZU5ld05ldHdvcmtzEicub3JjaGVzdHJhdG9yLnYxLlRha2VOZXdOZXR3b3Jrc1'
+        'JlcXVlc3QaKC5vcmNoZXN0cmF0b3IudjEuVGFrZU5ld05ldHdvcmtzUmVzcG9uc2USfAoXU2V0'
+        'Qml0Y29pbkNvbmZpZ05ldHdvcmsSLy5vcmNoZXN0cmF0b3IudjEuU2V0Qml0Y29pbkNvbmZpZ0'
+        '5ldHdvcmtSZXF1ZXN0GjAub3JjaGVzdHJhdG9yLnYxLlNldEJpdGNvaW5Db25maWdOZXR3b3Jr'
+        'UmVzcG9uc2USfAoXU2V0Qml0Y29pbkNvbmZpZ0RhdGFEaXISLy5vcmNoZXN0cmF0b3IudjEuU2'
+        'V0Qml0Y29pbkNvbmZpZ0RhdGFEaXJSZXF1ZXN0GjAub3JjaGVzdHJhdG9yLnYxLlNldEJpdGNv'
+        'aW5Db25maWdEYXRhRGlyUmVzcG9uc2USagoRR2V0Qml0Y29pbkRhdGFEaXISKS5vcmNoZXN0cm'
+        'F0b3IudjEuR2V0Qml0Y29pbkRhdGFEaXJSZXF1ZXN0Gioub3JjaGVzdHJhdG9yLnYxLkdldEJp'
+        'dGNvaW5EYXRhRGlyUmVzcG9uc2USbQoSV3JpdGVCaXRjb2luQ29uZmlnEioub3JjaGVzdHJhdG'
+        '9yLnYxLldyaXRlQml0Y29pbkNvbmZpZ1JlcXVlc3QaKy5vcmNoZXN0cmF0b3IudjEuV3JpdGVC'
+        'aXRjb2luQ29uZmlnUmVzcG9uc2U=');

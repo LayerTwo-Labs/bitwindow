@@ -4,10 +4,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { PasswordActionDialog } from '@/components/mining-parts';
 import { MiningService } from '@/gen/cusf/mainchain/v1/mining_pb';
+import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { receiveAddress, useMiningKind } from '@/lib/mining-queries';
 import { keys, useBinaries } from '@/lib/queries';
-import { RegtestMiner, type RegtestMinerState } from '@/lib/regtest-miner';
+import { chainHeight, RegtestMiner, type RegtestMinerState } from '@/lib/regtest-miner';
 import { useClient } from '@/lib/rpc';
 
 type MiningStore = {
@@ -27,6 +28,7 @@ const StoreContext = createContext<MiningStore | null>(null);
 export function MiningProvider({ children }: { children: ReactNode }) {
   const mining = useClient(MiningService);
   const wallet = useClient(WalletManagerService);
+  const orchestrator = useClient(OrchestratorService);
   const queryClient = useQueryClient();
   const kind = useMiningKind();
   const binaries = useBinaries();
@@ -38,6 +40,7 @@ export function MiningProvider({ children }: { children: ReactNode }) {
         },
         address: () => receiveAddress(wallet),
         mined: () => void queryClient.invalidateQueries({ queryKey: keys.l1 }),
+        height: async () => chainHeight((await orchestrator.getSyncStatus({})).mainchain),
       }),
   );
   const state = useSyncExternalStore(miner.subscribe, miner.snapshot, miner.snapshot);

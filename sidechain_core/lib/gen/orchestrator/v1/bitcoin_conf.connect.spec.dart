@@ -19,6 +19,14 @@ abstract final class BitcoinConfService {
     orchestratorv1bitcoin_conf.GetBitcoinConfigResponse.new,
   );
 
+  /// The Core settings of the active network that hold no secret.
+  static const getBitcoinNetworkInfo = connect.Spec(
+    '/$name/GetBitcoinNetworkInfo',
+    connect.StreamType.unary,
+    orchestratorv1bitcoin_conf.GetBitcoinNetworkInfoRequest.new,
+    orchestratorv1bitcoin_conf.GetBitcoinNetworkInfoResponse.new,
+  );
+
   /// Stream GetBitcoinConfig and ListNetworks. The first frame holds both,
   /// later frames only a changed state or a heartbeat.
   static const watchBitcoinConfig = connect.Spec(

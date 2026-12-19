@@ -23,6 +23,8 @@ export 'bitcoin_conf.pb.dart';
 abstract class BitcoinConfServiceBase extends $pb.GeneratedService {
   $async.Future<$0.GetBitcoinConfigResponse> getBitcoinConfig(
       $pb.ServerContext ctx, $0.GetBitcoinConfigRequest request);
+  $async.Future<$0.GetBitcoinNetworkInfoResponse> getBitcoinNetworkInfo(
+      $pb.ServerContext ctx, $0.GetBitcoinNetworkInfoRequest request);
   $async.Future<$0.WatchBitcoinConfigResponse> watchBitcoinConfig(
       $pb.ServerContext ctx, $0.WatchBitcoinConfigRequest request);
   $async.Future<$0.NetworkChangePlan> prepareNetworkChange(
@@ -42,6 +44,8 @@ abstract class BitcoinConfServiceBase extends $pb.GeneratedService {
     switch (methodName) {
       case 'GetBitcoinConfig':
         return $0.GetBitcoinConfigRequest();
+      case 'GetBitcoinNetworkInfo':
+        return $0.GetBitcoinNetworkInfoRequest();
       case 'WatchBitcoinConfig':
         return $0.WatchBitcoinConfigRequest();
       case 'PrepareNetworkChange':
@@ -68,6 +72,8 @@ abstract class BitcoinConfServiceBase extends $pb.GeneratedService {
     switch (methodName) {
       case 'GetBitcoinConfig':
         return getBitcoinConfig(ctx, request as $0.GetBitcoinConfigRequest);
+      case 'GetBitcoinNetworkInfo':
+        return getBitcoinNetworkInfo(ctx, request as $0.GetBitcoinNetworkInfoRequest);
       case 'WatchBitcoinConfig':
         return watchBitcoinConfig(ctx, request as $0.WatchBitcoinConfigRequest);
       case 'PrepareNetworkChange':

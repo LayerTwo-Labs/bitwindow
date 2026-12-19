@@ -6,6 +6,9 @@ service BitcoinConfService {
   // Get current Bitcoin Core configuration state.
   rpc GetBitcoinConfig(GetBitcoinConfigRequest) returns (GetBitcoinConfigResponse);
 
+  // The Core settings of the active network that hold no secret.
+  rpc GetBitcoinNetworkInfo(GetBitcoinNetworkInfoRequest) returns (GetBitcoinNetworkInfoResponse);
+
   // Stream GetBitcoinConfig and ListNetworks. The first frame holds both,
   // later frames only a changed state or a heartbeat.
   rpc WatchBitcoinConfig(WatchBitcoinConfigRequest) returns (stream WatchBitcoinConfigResponse);
@@ -73,6 +76,18 @@ message GetBitcoinConfigResponse {
   // Esplora base URL the catalog publishes for the active network, empty when
   // it publishes none.
   string esplora_url = 18;
+}
+
+// GetBitcoinNetworkInfo
+
+message GetBitcoinNetworkInfoRequest {}
+
+message GetBitcoinNetworkInfoResponse {
+  string network = 1; // signet, mainnet, ecash, testnet, regtest
+  bool has_private_conf = 2; // true if user has their own bitcoin.conf
+  string signet_challenge = 3; // empty off signet or when the conf sets none
+  repeated string addnodes = 4; // addnode peers, in file order
+  repeated string connect_peers = 5; // connect peers, in file order
 }
 
 // ListNetworks

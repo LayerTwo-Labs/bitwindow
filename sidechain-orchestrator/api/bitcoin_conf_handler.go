@@ -122,6 +122,28 @@ func (h *BitcoinConfHandler) GetBitcoinDataDir(ctx context.Context, req *pb.GetB
 	}, nil
 }
 
+func (h *BitcoinConfHandler) GetBitcoinNetworkInfo(ctx context.Context, req *pb.GetBitcoinNetworkInfoRequest) (*pb.GetBitcoinNetworkInfoResponse, error) {
+	if h.conf == nil {
+		return nil, connect.Errorf(connect.CodeFailedPrecondition, "bitcoin config manager not initialized")
+	}
+	return bitcoinNetworkInfo(h.conf.Network, h.conf.HasPrivateConf, h.conf.Config), nil
+}
+
+// bitcoinNetworkInfo copies only the named non-secret keys, so a new secret key in the conf never reaches a web session.
+func bitcoinNetworkInfo(network config.Network, hasPrivateConf bool, conf *config.BitcoinConfig) *pb.GetBitcoinNetworkInfoResponse {
+	res := &pb.GetBitcoinNetworkInfoResponse{Network: string(network), HasPrivateConf: hasPrivateConf}
+	if conf == nil {
+		return res
+	}
+	section := config.CoreSectionForNetwork(network)
+	if network == config.NetworkSignet {
+		res.SignetChallenge = conf.GetEffectiveSetting("signetchallenge", section)
+	}
+	res.Addnodes = conf.GetEffectiveValues("addnode", section)
+	res.ConnectPeers = conf.GetEffectiveValues("connect", section)
+	return res
+}
+
 func (h *BitcoinConfHandler) PrepareNetworkChange(ctx context.Context, req *pb.PrepareNetworkChangeRequest) (*pb.NetworkChangePlan, error) {
 	network := strings.TrimSpace(req.Network)
 	if _, known := h.orch.NetworkForOption(network); !known {

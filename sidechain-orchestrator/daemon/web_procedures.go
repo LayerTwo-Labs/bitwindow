@@ -111,6 +111,7 @@ var webOpenProcedures = map[string]bool{
 	"/multisiglounge.v1.MultisigLoungeService/ImportGroupFromTxid":         true,
 	"/multisiglounge.v1.MultisigLoungeService/ValidatePsbt":                true,
 	"/orchestrator.v1.BitcoinConfService/GetBitcoinDataDir":                true,
+	"/orchestrator.v1.BitcoinConfService/GetBitcoinNetworkInfo":            true,
 	"/orchestrator.v1.BitcoinConfService/ListNetworks":                     true,
 	"/orchestrator.v1.OrchestratorService/GatherFilesToDelete":             true,
 	"/orchestrator.v1.OrchestratorService/GetBTCPrice":                     true,
