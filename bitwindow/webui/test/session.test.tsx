@@ -6,7 +6,7 @@ import { BitwindowdService, GetSyncInfoResponseSchema } from '@/gen/bitwindowd/v
 import { LoginResponseSchema, LogoutResponseSchema } from '@/gen/localauth/v1/auth_pb';
 import { RpcProvider, useBitwindowdClient } from '@/lib/rpc';
 import { login, logout } from '@/lib/session';
-import { readSession, storeSession } from '@/lib/token';
+import { readSession, storeSession, subscribeSession } from '@/lib/token';
 
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
@@ -16,7 +16,7 @@ const bitwindowdUrl = 'http://localhost:30301';
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  sessionStorage.clear();
+  localStorage.clear();
   replace.mockReset();
 });
 
@@ -153,10 +153,35 @@ describe('RpcProvider', () => {
     );
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/login'));
     expect(readSession()).toBeNull();
+    expect(localStorage.getItem('bitwindow.session')).toBeNull();
     expect(calls).toContainEqual({ url: '/localauth.v1.AuthService/Logout', auth: 'Bearer session-a' });
     expect(calls).toContainEqual({
       url: `${bitwindowdUrl}/localauth.v1.AuthService/Logout`,
       auth: 'Bearer session-b',
     });
+  });
+});
+
+describe('session storage', () => {
+  it('keeps the session in localStorage for new tabs', () => {
+    const session = { drivechaind: 'session-a', bitwindowd: 'session-b', bitwindowdUrl };
+    storeSession(session);
+    expect(JSON.parse(localStorage.getItem('bitwindow.session') ?? 'null')).toEqual(session);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('follows a sign-out in another tab', () => {
+    storeSession({ drivechaind: 'session-a', bitwindowd: 'session-b', bitwindowdUrl });
+    const changed = vi.fn();
+    const unsubscribe = subscribeSession(changed);
+    localStorage.removeItem('bitwindow.session');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'bitwindow.session' }));
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(readSession()).toBeNull();
+    window.dispatchEvent(new StorageEvent('storage', { key: 'other' }));
+    expect(changed).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    window.dispatchEvent(new StorageEvent('storage', { key: 'bitwindow.session' }));
+    expect(changed).toHaveBeenCalledTimes(1);
   });
 });

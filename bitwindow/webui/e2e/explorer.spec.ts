@@ -20,7 +20,7 @@ async function signIn(page: Page): Promise<string> {
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
-  return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}').drivechaind ?? '');
+  return page.evaluate(() => JSON.parse(localStorage.getItem('bitwindow.session') ?? '{}').drivechaind ?? '');
 }
 
 type NodeBlock = { hash: string; height: number; txids: string[]; merkleRoot: string };

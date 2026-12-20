@@ -31,6 +31,8 @@ func (a AuthService) Logout(ctx context.Context, _ *pb.LogoutRequest) (*pb.Logou
 	if !ok {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "the call has no web session")
 	}
-	a.Sessions.End(id)
+	if err := a.Sessions.End(id); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err.Error()).WithCause(err)
+	}
 	return &pb.LogoutResponse{}, nil
 }

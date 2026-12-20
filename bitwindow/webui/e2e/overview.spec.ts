@@ -153,7 +153,7 @@ test('manage topics lists the topics on the chain', async ({ page }) => {
 
 test('a session that bitwindowd ends ends on drivechaind too', async ({ page }) => {
   await openOverview(page);
-  const session = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}'));
+  const session = await page.evaluate(() => JSON.parse(localStorage.getItem('bitwindow.session') ?? '{}'));
   const post = (url: string, token: string) =>
     page.request.post(url, { headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, data: {} });
   await post(`${session.bitwindowdUrl}/localauth.v1.AuthService/Logout`, session.bitwindowd);

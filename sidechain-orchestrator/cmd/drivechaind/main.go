@@ -69,7 +69,7 @@ func main() {
 			},
 			&cli.BoolFlag{
 				Name:    "local-auth",
-				Usage:   "write a per-session cookie token to <bitwindow-dir>/.auth.cookie and require it on every RPC (bitcoind-style local auth)",
+				Usage:   "keep a cookie token in <bitwindow-dir>/.auth.cookie and require it on every RPC (bitcoind-style local auth)",
 				Value:   true,
 				EnvVars: []string{"ORCHESTRATOR_LOCAL_AUTH"},
 			},

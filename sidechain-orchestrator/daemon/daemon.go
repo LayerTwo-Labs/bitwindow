@@ -205,10 +205,9 @@ func Run(ctx context.Context, cfg Config) (err error) {
 
 	orch.StartReleaseChecks(ctx)
 
-	// Local RPC auth (bitcoind-style cookie). When enabled, a fresh token is
-	// written once this process owns the listener (see WriteCookie below) — it
-	// overwrites any stale one, so we never delete the cookie out from under a
-	// client. When disabled, drop any leftover cookie so nothing presents it.
+	// Local RPC auth (bitcoind-style cookie). When enabled, the token is kept
+	// or written once this process owns the listener (see KeepCookie below).
+	// When disabled, drop any leftover cookie so nothing presents it.
 	authDir := ""
 	if localAuth {
 		authDir = bitwindowDir
@@ -263,6 +262,12 @@ func Run(ctx context.Context, cfg Config) (err error) {
 
 	// guard checks every endpoint below, so all endpoints are authed uniformly.
 	sessions := localauth.NewSessions(time.Now)
+	if localAuth {
+		sessions, err = localauth.LoadSessions(localauth.SessionsPath(bitwindowDir, "drivechaind"), time.Now)
+		if err != nil {
+			return err
+		}
+	}
 	guard := localauth.Guard{Dir: authDir, Sessions: sessions, Gate: webGate}
 	authIC := guard.Interceptor()
 
@@ -754,7 +759,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 		return fmt.Errorf("listen %s: %w", listenAddr, err)
 	}
 	if localAuth {
-		if _, err := localauth.WriteCookie(bitwindowDir); err != nil {
+		if _, err := localauth.KeepCookie(bitwindowDir); err != nil {
 			_ = lis.Close()
 			return fmt.Errorf("write local auth cookie: %w", err)
 		}

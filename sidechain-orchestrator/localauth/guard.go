@@ -33,7 +33,10 @@ func (g Guard) check(ctx context.Context, procedure string, header func(string) 
 	if g.Sessions == nil {
 		return ctx, noRelease, err
 	}
-	id, sessionCtx, ok := g.Sessions.UseContext(strings.TrimPrefix(header(authHeader), scheme))
+	id, sessionCtx, ok, useErr := g.Sessions.UseContext(strings.TrimPrefix(header(authHeader), scheme))
+	if useErr != nil {
+		return ctx, noRelease, connect.NewError(connect.CodeInternal, useErr)
+	}
 	if !ok {
 		return ctx, noRelease, err
 	}

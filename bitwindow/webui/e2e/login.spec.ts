@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import { openMenuItem } from './shell';
+import { openMenuItem, openTab } from './shell';
 
 function cookieToken(): string {
   const path = process.env.WEBUI_COOKIE;
@@ -17,7 +17,7 @@ async function signInBoth(page: Page): Promise<Session> {
   await page.getByLabel('Login token').fill(cookieToken());
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/$/);
-  const session: Session = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}'));
+  const session: Session = await page.evaluate(() => JSON.parse(localStorage.getItem('bitwindow.session') ?? '{}'));
   expect(session.drivechaind).toMatch(/^[0-9a-f]{64}$/);
   expect(session.bitwindowd).toMatch(/^[0-9a-f]{64}$/);
   expect(session.bitwindowd).not.toBe(session.drivechaind);
@@ -72,18 +72,18 @@ test('the cookie token signs in to the news and the wallet shows the balance', a
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
-  await page.getByRole('link', { name: 'Send/Receive' }).click();
+  await openTab(page, 'Wallet');
   await expect(page).toHaveURL(/\/wallet$/);
   await expect(page.getByText('Balance', { exact: true })).toBeVisible();
   await expect(page.getByText(/^\d+\.\d{4},\d{4} (ECX|BTC)$/).first()).toBeVisible();
   expect(await page.content()).not.toContain(token);
-  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain(token);
   expect(console.join('\n')).not.toContain(token);
 });
 
 test('the browser keeps only the session token', async ({ page }) => {
   const session = await signIn(page);
-  const stored = await page.evaluate(() => JSON.stringify({ ...sessionStorage }));
+  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
   expect(stored).not.toContain(cookieToken());
   expect(session).not.toBe(cookieToken());
 });
@@ -131,7 +131,7 @@ test('sign out ends the session on both daemons', async ({ page }) => {
   expect((await rpc(page, bitwindowdCall, session.bitwindowd, {}, base)).status()).toBe(200);
   await openMenuItem(page, 'Sign out');
   await expect(page).toHaveURL(/\/login$/);
-  expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  expect(await page.evaluate(() => localStorage.getItem('bitwindow.session'))).toBeNull();
   expect((await rpc(page, drivechaindCall, session.drivechaind)).status()).toBe(401);
   expect((await rpc(page, bitwindowdCall, session.bitwindowd, {}, base)).status()).toBe(401);
 });
@@ -198,4 +198,23 @@ test('the wallet menu switches after the confirm', async ({ page }) => {
     data: { walletId: active.id },
   });
   expect(back.status()).toBe(200);
+});
+
+test('a new tab stays signed in', async ({ page, context }) => {
+  const session = await signInBoth(page);
+  await page.close();
+  const next = await context.newPage();
+  await next.goto('/');
+  await expect(next.getByRole('heading', { name: 'Coin News' })).toBeVisible();
+  await expect(next).not.toHaveURL(/\/login$/);
+  expect(await next.evaluate(() => JSON.parse(localStorage.getItem('bitwindow.session') ?? '{}'))).toEqual(session);
+});
+
+test('a session removed in one tab signs out the other', async ({ page, context }) => {
+  await signInBoth(page);
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.getByRole('heading', { name: 'Coin News' })).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem('bitwindow.session'));
+  await expect(other).toHaveURL(/\/login$/);
 });

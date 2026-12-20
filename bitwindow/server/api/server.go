@@ -181,6 +181,14 @@ func New(
 	targets.add(ctx, "coinshift", coinshiftSvc)
 	go followConnections(ctx, dial.Orchestrator(svcs.OrchestratorAddr, svcs.BitwindowDir), targets)
 
+	sessions := localauth.NewSessions(time.Now)
+	if svcs.BitwindowDir != "" {
+		sessions, err = localauth.LoadSessions(localauth.SessionsPath(svcs.BitwindowDir, "bitwindowd"), time.Now)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	srv := &Server{
 		topSwap:       newSwappableHandler(),
 		Enforcer:      validatorSvc,
@@ -198,7 +206,7 @@ func New(
 		onShutdown:    onShutdown,
 		conf:          conf,
 		rootCtx:       ctx,
-		sessions:      localauth.NewSessions(time.Now),
+		sessions:      sessions,
 		webOrigins:    origins,
 	}
 

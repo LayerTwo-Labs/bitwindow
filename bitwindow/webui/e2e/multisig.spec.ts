@@ -23,7 +23,7 @@ async function signIn(page: Page): Promise<string> {
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
-  return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}').drivechaind ?? '');
+  return page.evaluate(() => JSON.parse(localStorage.getItem('bitwindow.session') ?? '{}').drivechaind ?? '');
 }
 
 async function call<T>(page: Page, session: string, path: string, data: object): Promise<T> {
@@ -113,7 +113,7 @@ test('a 2-of-3 group signs with two wallets and broadcasts', async ({ page }, in
     await expect(dialog).toBeHidden({ timeout: 30_000 });
 
     await expect(page.getByRole('table', { name: 'Multisig Groups' }).getByRole('row').filter({ hasText: name })).toBeVisible();
-    const session2 = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}'));
+    const session2 = await page.evaluate(() => JSON.parse(localStorage.getItem('bitwindow.session') ?? '{}'));
     const listed = await page.request.post(`${session2.bitwindowdUrl}/multisig.v1.MultisigService/ListGroups`, {
       headers: { Authorization: `Bearer ${session2.bitwindowd}`, 'Content-Type': 'application/json' },
       data: {},
@@ -228,7 +228,7 @@ test('a group imports from its txid and a key saves to a file', async ({ page },
     }
   };
   const session = await signIn(page);
-  const bitwindowd = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}'));
+  const bitwindowd = await page.evaluate(() => JSON.parse(localStorage.getItem('bitwindow.session') ?? '{}'));
   const res = await page.request.post(`${bitwindowd.bitwindowdUrl}/multisig.v1.MultisigService/ListGroups`, {
     headers: { Authorization: `Bearer ${bitwindowd.bitwindowd}`, 'Content-Type': 'application/json' },
     data: {},

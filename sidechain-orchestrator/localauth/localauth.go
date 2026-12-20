@@ -1,5 +1,5 @@
 // Package localauth is a bitcoin-cookie-style local auth shared by drivechaind
-// and bitwindowd. The orchestrator writes a random token to
+// and bitwindowd. The orchestrator keeps a random token in
 // <bitwindowDir>/.auth.cookie (0600) — beside wallet.json — and every RPC must
 // carry it. A process that can read that file (same OS user) is trusted; a
 // browser doing DNS-rebinding, a remote client, or another user cannot read it
@@ -50,8 +50,7 @@ const (
 func CookiePath(dir string) string { return filepath.Join(dir, CookieFile) }
 
 // WriteCookie generates a fresh 32-byte random token and atomically writes it
-// 0600 to dir/.auth.cookie, returning the token. The orchestrator calls this
-// once at startup when local auth is enabled.
+// 0600 to dir/.auth.cookie, returning the token.
 func WriteCookie(dir string) (string, error) {
 	buf := make([]byte, 32)
 	if _, err := rand.Read(buf); err != nil {
@@ -70,6 +69,36 @@ func WriteCookie(dir string) (string, error) {
 		return "", fmt.Errorf("install auth cookie: %w", err)
 	}
 	return token, nil
+}
+
+// KeepCookie returns the token in dir/.auth.cookie when the file is a valid
+// cookie of this user. Else it writes a new one with WriteCookie.
+func KeepCookie(dir string) (string, error) {
+	path := CookiePath(dir)
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return WriteCookie(dir)
+	}
+	if err != nil {
+		return "", fmt.Errorf("stat auth cookie: %w", err)
+	}
+	if !privateFile(info) {
+		return WriteCookie(dir)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read auth cookie: %w", err)
+	}
+	token := strings.TrimSpace(string(b))
+	if !validToken(token) {
+		return WriteCookie(dir)
+	}
+	return token, nil
+}
+
+func validToken(token string) bool {
+	b, err := hex.DecodeString(token)
+	return err == nil && len(b) == 32 && token == hex.EncodeToString(b)
 }
 
 // RemoveCookie deletes the cookie. Absent file is not an error.

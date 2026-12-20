@@ -21,6 +21,15 @@ func newTestSessions() (*Sessions, *clock) {
 	return NewSessions(c.now), c
 }
 
+func use(t *testing.T, s *Sessions, token string) (string, bool) {
+	t.Helper()
+	id, ok, err := s.Use(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id, ok
+}
+
 func TestSessionLogin(t *testing.T) {
 	s, _ := newTestSessions()
 	a, err := s.Login()
@@ -34,14 +43,14 @@ func TestSessionLogin(t *testing.T) {
 	if len(a) != 64 || a == b {
 		t.Fatalf("tokens %q %q: want two different 32-byte hex tokens", a, b)
 	}
-	idA, ok := s.Use(a)
+	idA, ok := use(t, s, a)
 	if !ok {
 		t.Fatal("a new token is not live")
 	}
-	if idB, _ := s.Use(b); idA == idB {
+	if idB, _ := use(t, s, b); idA == idB {
 		t.Fatal("two sessions share an id")
 	}
-	if _, ok := s.Use("not-a-token"); ok {
+	if _, ok := use(t, s, "not-a-token"); ok {
 		t.Fatal("an unknown token is live")
 	}
 }
@@ -50,11 +59,11 @@ func TestSessionEndsWhenIdle(t *testing.T) {
 	s, c := newTestSessions()
 	token, _ := s.Login()
 	c.t = c.t.Add(SessionIdleTimeout - time.Second)
-	if _, ok := s.Use(token); !ok {
+	if _, ok := use(t, s, token); !ok {
 		t.Fatal("session ended before the idle timeout")
 	}
 	c.t = c.t.Add(SessionIdleTimeout)
-	if _, ok := s.Use(token); ok {
+	if _, ok := use(t, s, token); ok {
 		t.Fatal("session is live after the idle timeout")
 	}
 }
@@ -64,12 +73,12 @@ func TestSessionEndsAtMaxAge(t *testing.T) {
 	token, _ := s.Login()
 	for c.t.Add(SessionIdleTimeout/2).Sub(time.Unix(1_700_000_000, 0)) < SessionMaxAge {
 		c.t = c.t.Add(SessionIdleTimeout / 2)
-		if _, ok := s.Use(token); !ok {
+		if _, ok := use(t, s, token); !ok {
 			t.Fatalf("session ended at %s", c.t.Sub(time.Unix(1_700_000_000, 0)))
 		}
 	}
 	c.t = time.Unix(1_700_000_000, 0).Add(SessionMaxAge)
-	if _, ok := s.Use(token); ok {
+	if _, ok := use(t, s, token); ok {
 		t.Fatal("session is live at the max age")
 	}
 }
@@ -81,14 +90,14 @@ func TestLogoutEndsTheSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, _ := s.Use(login.SessionToken)
+	id, _ := use(t, s, login.SessionToken)
 	if _, err := svc.Logout(context.Background(), &pb.LogoutRequest{}); connectv2.CodeOf(err) != connectv2.CodeFailedPrecondition {
 		t.Fatalf("logout with no session: got %v", err)
 	}
 	if _, err := svc.Logout(WithSession(context.Background(), id), &pb.LogoutRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := s.Use(login.SessionToken); ok {
+	if _, ok := use(t, s, login.SessionToken); ok {
 		t.Fatal("token is live after logout")
 	}
 }

@@ -38,7 +38,7 @@ async function openDeniability(page: Page) {
 
 /** The UTXOs with their denials, as bitwindowd lists them to the web session. */
 async function denialUtxos(page: Page): Promise<Utxo[]> {
-  const session = await page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}'));
+  const session = await page.evaluate(() => JSON.parse(localStorage.getItem('bitwindow.session') ?? '{}'));
   const auth = { Authorization: `Bearer ${session.drivechaind}`, 'Content-Type': 'application/json' };
   const wallets = await page.request.post('/walletmanager.v1.WalletManagerService/ListWallets', {
     headers: auth,

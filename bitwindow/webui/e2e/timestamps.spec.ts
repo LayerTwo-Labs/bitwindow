@@ -24,7 +24,7 @@ async function signIn(page: Page): Promise<Session> {
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
-  return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}'));
+  return page.evaluate(() => JSON.parse(localStorage.getItem('bitwindow.session') ?? '{}'));
 }
 
 async function pickFile(page: Page, button: Locator, name: string, content: Buffer) {

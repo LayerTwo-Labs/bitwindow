@@ -74,7 +74,8 @@ func newSession(t *testing.T, sessions *localauth.Sessions) (string, string) {
 	t.Helper()
 	token, err := sessions.Login()
 	require.NoError(t, err)
-	id, ok := sessions.Use(token)
+	id, ok, err := sessions.Use(token)
+	require.NoError(t, err)
 	require.True(t, ok)
 	return token, id
 }
@@ -129,7 +130,7 @@ func streamEnds(t *testing.T, sessions *localauth.Sessions, end func(id string))
 
 func TestSessionStreamEndsAtLogout(t *testing.T) {
 	sessions := localauth.NewSessions(nil)
-	streamEnds(t, sessions, sessions.End)
+	streamEnds(t, sessions, func(id string) { require.NoError(t, sessions.End(id)) })
 }
 
 func TestSessionStreamEndsWhenTheSessionExpires(t *testing.T) {
@@ -199,7 +200,7 @@ func TestStaleTokensGetTokenInvalid(t *testing.T) {
 	require.NoError(t, err)
 	sessions := localauth.NewSessions(nil)
 	endedSession, id := newSession(t, sessions)
-	sessions.End(id)
+	require.NoError(t, sessions.End(id))
 	guard := localauth.Guard{Dir: dir, Sessions: sessions, Gate: openGate}
 
 	v2Server := tickServer(t, guard)

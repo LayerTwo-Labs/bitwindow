@@ -26,8 +26,7 @@ describe('LoginForm', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     expect(logIn).toHaveBeenCalledWith('cookie-token');
     expect(readSession()).toEqual(session);
-    expect(JSON.stringify({ ...sessionStorage })).not.toContain('cookie-token');
-    expect(localStorage.length).toBe(0);
+    expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain('cookie-token');
     expect(input.value).toBe('');
     expect(document.body.textContent).not.toContain('cookie-token');
   });
@@ -38,7 +37,7 @@ describe('LoginForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('drivechaind refused the token.')).toBeTruthy();
     expect(readSession()).toBeNull();
-    expect(sessionStorage.length).toBe(0);
+    expect(sessionStorage.length + localStorage.length).toBe(0);
     expect(replace).not.toHaveBeenCalled();
   });
 
