@@ -18,7 +18,6 @@ import {
 import { errorText } from '@/components/l1-overview';
 import { TextArea } from '@/components/news-parts';
 import { Button, Card, DotsMenu, FieldLabel, IconButton, InlineError, TextInput, cx } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { type BitDriveFile, BitDriveService, type PendingFile } from '@/gen/bitdrive/v1/bitdrive_pb';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import {
@@ -219,7 +218,6 @@ function FilePickButton({ onFile, children }: { onFile: (file: File) => void; ch
 
 function StoreForm({ coin, fullWidthStore = false }: { coin: string; fullWidthStore?: boolean }) {
   const bitdrive = useBitwindowdClient(BitDriveService);
-  const walletPassword = useWalletPassword('bitdrive-password');
   const [text, setText] = useState('');
   const [file, setFile] = useState<PickedFile | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -264,14 +262,12 @@ function StoreForm({ coin, fullWidthStore = false }: { coin: string; fullWidthSt
     if (busy || !ready) {
       return;
     }
-    const options = walletPassword.take();
     setBusy(true);
     setStoreError(null);
     setStored(null);
     try {
       const res = await bitdrive.storeFile(
         { ...storeContent(text, file), encrypt, feeSatPerVbyte: BigInt(feeRate.trim()) },
-        options,
       );
       setText('');
       setFile(null);
@@ -345,7 +341,6 @@ function StoreForm({ coin, fullWidthStore = false }: { coin: string; fullWidthSt
         )}
       </div>
       <InlineError>{fileError}</InlineError>
-      {!fullWidthStore && walletPassword.field}
       {fullWidthStore ? (
         toggle
       ) : (
@@ -399,7 +394,6 @@ function StoreForm({ coin, fullWidthStore = false }: { coin: string; fullWidthSt
       )}
       {fullWidthStore && (
         <>
-          {walletPassword.field}
           {storeButton}
           {errors}
         </>
@@ -567,7 +561,6 @@ function PhoneList({ files, onSave }: { files: BitDriveFile[]; onSave: (file: Bi
 
 function SaveFileDialog({ file, onClose }: { file: BitDriveFile; onClose: () => void }) {
   const bitdrive = useBitwindowdClient(BitDriveService);
-  const walletPassword = useWalletPassword('bitdrive-save-password', true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -575,11 +568,10 @@ function SaveFileDialog({ file, onClose }: { file: BitDriveFile; onClose: () => 
     if (busy) {
       return;
     }
-    const options = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
-      const res = await bitdrive.getFile({ id: file.id }, options);
+      const res = await bitdrive.getFile({ id: file.id });
       downloadFile(file.filename, new Uint8Array(res.content), 'application/octet-stream');
       onClose();
     } catch (err) {
@@ -597,7 +589,6 @@ function SaveFileDialog({ file, onClose }: { file: BitDriveFile; onClose: () => 
           {file.encrypted ? ' · Encrypted on chain' : ''}
         </span>
       </div>
-      {walletPassword.field}
       <InlineError>{error}</InlineError>
       <Button type="submit" busy={busy} className="w-full">
         Save File
@@ -616,7 +607,6 @@ function DownloadAllDialog({
   onClose: () => void;
 }) {
   const bitdrive = useBitwindowdClient(BitDriveService);
-  const walletPassword = useWalletPassword('bitdrive-download-password', true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -624,11 +614,10 @@ function DownloadAllDialog({
     if (busy) {
       return;
     }
-    const options = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
-      const res = await bitdrive.downloadPendingFiles({}, options);
+      const res = await bitdrive.downloadPendingFiles({});
       await onDone();
       if (res.failedCount > 0) {
         setError(`${res.downloadedCount} files downloaded, ${res.failedCount} failed`);
@@ -651,7 +640,6 @@ function DownloadAllDialog({
       closable={!busy}
       className="w-[480px]"
     >
-      {walletPassword.field}
       <InlineError>{error}</InlineError>
       <Button type="submit" busy={busy} className="w-full">
         Download all

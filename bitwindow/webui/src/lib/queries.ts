@@ -3,10 +3,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
+import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
 import { type BinaryStatusMsg, type GetSyncStatusResponse, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { type GetBalanceResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { groupTransactions } from '@/lib/l1';
-import { useClient } from '@/lib/rpc';
+import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import { type DownloadProgress, sidechainName } from '@/lib/sidechains';
 import { useStream } from '@/lib/stream';
 import { tickerForNetwork } from '@/lib/ticker';
@@ -215,6 +216,21 @@ export function useNodeMode() {
 }
 
 /** Sidechain titles by slot, from the enforcer. */
+/** The active sidechains by slot. */
+export function useSlots() {
+  const drivechain = useBitwindowdClient(DrivechainService);
+  return useQuery({
+    queryKey: keys.slots,
+    queryFn: async () => {
+      const out = new Map<number, ListSidechainsResponse_Sidechain>();
+      for (const s of (await drivechain.listSidechains({})).sidechains) {
+        out.set(s.slot, s);
+      }
+      return out;
+    },
+  });
+}
+
 export function useSidechains() {
   const validator = useClient(ValidatorService);
   const query = useQuery({

@@ -10,7 +10,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
 const mine = () => execFileSync(env('WEBUI_MINE', 'a command that mines one block'));
 
 type Session = { drivechaind: string; bitwindowd: string; bitwindowdUrl: string };
@@ -25,20 +24,17 @@ async function signIn(page: Page): Promise<Session> {
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}'));
 }
 
-async function call<T>(page: Page, url: string, token: string, data: object, sensitive = false): Promise<T> {
+async function call<T>(page: Page, url: string, token: string, data: object): Promise<T> {
   const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-  if (sensitive) {
-    headers['X-Wallet-Password'] = Buffer.from(walletPassword()).toString('base64');
-  }
   const res = await page.request.post(url, { headers, data });
   expect(res.status(), `${url}: ${await res.text()}`).toBe(200);
   return res.json();
 }
 
-const book = (page: Page, s: Session, method: string, data: object = {}, sensitive = false) =>
-  call<{ entries?: Entry[] }>(page, `${s.bitwindowdUrl}/bitwindowd.v1.BitwindowdService/${method}`, s.bitwindowd, data, sensitive);
-const wallet = <T>(page: Page, s: Session, method: string, data: object = {}, sensitive = false) =>
-  call<T>(page, `/walletmanager.v1.WalletManagerService/${method}`, s.drivechaind, data, sensitive);
+const book = (page: Page, s: Session, method: string, data: object = {}) =>
+  call<{ entries?: Entry[] }>(page, `${s.bitwindowdUrl}/bitwindowd.v1.BitwindowdService/${method}`, s.bitwindowd, data);
+const wallet = <T>(page: Page, s: Session, method: string, data: object = {}) =>
+  call<T>(page, `/walletmanager.v1.WalletManagerService/${method}`, s.drivechaind, data);
 
 async function entries(page: Page, s: Session): Promise<Entry[]> {
   return (await book(page, s, 'ListAddressBook')).entries ?? [];
@@ -46,7 +42,7 @@ async function entries(page: Page, s: Session): Promise<Entry[]> {
 
 async function deleteEntries(page: Page, s: Session, match: (e: Entry) => boolean) {
   for (const e of (await entries(page, s)).filter(match)) {
-    await book(page, s, 'DeleteAddressBookEntry', { id: e.id }, true);
+    await book(page, s, 'DeleteAddressBookEntry', { id: e.id });
   }
 }
 
@@ -95,10 +91,6 @@ test('a payment request saves its label and the BIP47 entry, and the paid row sh
     await page.getByLabel('Label', { exact: true }).press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Add Label' });
     await expect(dialog.getByLabel('Label', { exact: true })).toHaveValue(label);
-    await dialog.getByLabel('Wallet password').fill('wrong password');
-    await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog.getByText('wrong wallet password')).toBeVisible();
-    await dialog.getByLabel('Wallet password').fill(walletPassword());
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
@@ -116,7 +108,6 @@ test('a payment request saves its label and the BIP47 entry, and the paid row sh
       session,
       'SendTransaction',
       { destinations: { [address]: '150000' }, feeRateSatPerVbyte: '2' },
-      true,
     );
     mine();
     await expect(

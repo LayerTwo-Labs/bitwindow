@@ -28,7 +28,6 @@ import {
   TextInput,
   copyText,
 } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { ExplorerService, Kind } from '@/gen/explorer/v1/explorer_pb';
 import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -371,7 +370,6 @@ function WithdrawPanel({
   const [address, setAddress] = useState('');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
-  const walletPassword = useWalletPassword('withdraw-password');
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const title = chainTitle(binary);
@@ -396,12 +394,11 @@ function WithdrawPanel({
     if (sats === null || sats <= 0n || !address.trim() || !api.withdraw) {
       return;
     }
-    const passwordOptions = walletPassword.take();
     setBusy(true);
     setError(null);
     setSent(null);
     try {
-      setSent(await api.withdraw({ address: address.trim(), amountSats: sats, mainFeeSats: withdrawMainFeeSats }, passwordOptions));
+      setSent(await api.withdraw({ address: address.trim(), amountSats: sats, mainFeeSats: withdrawMainFeeSats }));
       setAmount('');
       await queryClient.invalidateQueries({ queryKey: keys.chain(binary.name) });
     } catch (err) {
@@ -465,7 +462,6 @@ function WithdrawPanel({
         {api.withdrawFee.kind === 'fixed' && <DetailLine label="Total fees" value={formatCoin(fees)} />}
         <DetailLine label={`${title} balance after`} value={after !== null ? formatCoin(after) : '-'} />
       </DetailGroup>
-      {walletPassword.field}
       <Button
         className="w-full"
         busy={busy}

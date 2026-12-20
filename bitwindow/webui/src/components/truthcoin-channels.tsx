@@ -30,10 +30,8 @@ import {
 } from '@/lib/truthcoin-channels';
 import { truthcoinKey, useMarketDetails, useMarkets, useTruthcoin, useWalletAddresses } from '@/lib/truthcoin-queries';
 
-type CallOptions = { headers?: Record<string, string> };
-
-/** A step that asks the wallet password, then runs its calls with it. */
-type Confirm = { title: string; action: string; rows: [string, string][]; warning?: string | null; extra?: ReactNode; run: (options: CallOptions) => Promise<void> };
+/** A step that asks to confirm, then runs its calls. */
+type Confirm = { title: string; action: string; rows: [string, string][]; warning?: string | null; extra?: ReactNode; run: () => Promise<void> };
 
 type Outbox = { text: string; hint: string; rows?: [string, string][] };
 
@@ -135,8 +133,8 @@ export function Channels() {
     setNotice(null);
     setConfirm({
       ...step,
-      run: async (options) => {
-        await step.run(options);
+      run: async () => {
+        await step.run();
         await refresh();
       },
     });
@@ -152,7 +150,7 @@ export function Channels() {
       action: review.action,
       rows: review.rows,
       warning: review.warning,
-      run: async (options) => {
+      run: async () => {
         let done: string | null = null;
         switch (message.kind) {
           case 'open': {
@@ -162,7 +160,6 @@ export function Channels() {
                 party: String(message.body.party),
                 balanceJson: JSON.stringify(messageMap(message, 'balance')),
               },
-              options,
             );
             send(
               { kind: 'openSigned', channelId: message.channelId, body: { authorization: JSON.parse(proof.proofJson) } },
@@ -171,7 +168,7 @@ export function Channels() {
             break;
           }
           case 'openSigned':
-            await client.channelSendOpen({ channelId: message.channelId, proofJson: JSON.stringify(message.body.authorization) }, options);
+            await client.channelSendOpen({ channelId: message.channelId, proofJson: JSON.stringify(message.body.authorization) });
             setOpenings((all) => {
               const next = new Map(all);
               next.delete(message.channelId);
@@ -181,14 +178,12 @@ export function Channels() {
             break;
           case 'propose': {
             const channel = channelOf(message, list);
-            await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'update')) }, options);
+            await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'update')) });
             const update = await client.channelSign(
               { stateJson: JSON.stringify(messageState(message, 'update').raw), signer: channel.party },
-              options,
             );
             const lockIn = await client.channelSign(
               { stateJson: JSON.stringify(messageState(message, 'lock_in', false).raw), signer: channel.party },
-              options,
             );
             send(
               {
@@ -202,11 +197,10 @@ export function Channels() {
           }
           case 'accept': {
             const channel = channelOf(message, list);
-            await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'update')) }, options);
-            await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'lock_in')) }, options);
+            await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'update')) });
+            await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'lock_in')) });
             const lockIn = await client.channelSign(
               { stateJson: JSON.stringify(messageState(message, 'lock_in').raw), signer: channel.party },
-              options,
             );
             send(
               { kind: 'finish', channelId: message.channelId, body: { lock_in: JSON.parse(lockIn.signedJson) } },
@@ -215,14 +209,13 @@ export function Channels() {
             break;
           }
           case 'finish':
-            await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'lock_in')) }, options);
+            await client.channelStore({ signedStateJson: JSON.stringify(messageMap(message, 'lock_in')) });
             done = 'Trade final';
             break;
           case 'close': {
             const channel = channelOf(message, list);
             await client.channelClose(
               { channelId: message.channelId, closer: channel.party, stateJson: JSON.stringify(messageMap(message, 'state')) },
-              options,
             );
             done = 'Channel closed';
             break;
@@ -240,8 +233,8 @@ export function Channels() {
       action: 'Copy',
       rows: [],
       extra: <p className="text-[13px] text-ink-2">The wallet copies every channel record as text. Keep it somewhere safe.</p>,
-      run: async (options) => {
-        const { recordsJson } = await client.channelExport({}, options);
+      run: async () => {
+        const { recordsJson } = await client.channelExport({});
         await copyText(recordsJson);
         const count = Array.isArray(JSON.parse(recordsJson)) ? JSON.parse(recordsJson).length : 0;
         setNotice(`Copied ${count} channel records. Keep them somewhere safe.`);
@@ -253,8 +246,8 @@ export function Channels() {
       title: 'Forget this opening',
       action: 'Forget',
       rows: [['Market', marketTitle(c)]],
-      run: async (options) => {
-        await client.channelForget({ channelId: c.channelId }, options);
+      run: async () => {
+        await client.channelForget({ channelId: c.channelId });
       },
     });
 
@@ -266,8 +259,8 @@ export function Channels() {
         ['You get', c.mine ? describe(c, c.mine) : '-'],
         ['They get', c.theirs ? describe(c, c.theirs) : '-'],
       ],
-      run: async (options) => {
-        const close = await client.channelSign({ stateJson: JSON.stringify(c.closeState), signer: c.party }, options);
+      run: async () => {
+        const close = await client.channelSign({ stateJson: JSON.stringify(c.closeState), signer: c.party });
         send(
           { kind: 'close', channelId: c.channelId, body: { state: JSON.parse(close.signedJson) } },
           'Signed close ready. The channel pays out when they accept it.',
@@ -289,8 +282,8 @@ export function Channels() {
         ['They get', c.postableBalances.length === 2 ? describe(c, c.postableBalances[1 - c.myIndex]) : '-'],
         ['Pays out after', `${c.window + 6} blocks`],
       ],
-      run: async (options) => {
-        await client.channelClose({ channelId: c.channelId, closer: c.party, stateJson: state ? JSON.stringify(state) : undefined }, options);
+      run: async () => {
+        await client.channelClose({ channelId: c.channelId, closer: c.party, stateJson: state ? JSON.stringify(state) : undefined });
         setNotice('Close posted');
       },
     });
@@ -313,8 +306,8 @@ export function Channels() {
       ],
       warning:
         number < c.stateNumber ? 'They posted an old state. Do not accept it. The node answers with your later state while it runs.' : null,
-      run: async (options) => {
-        await client.channelClose({ channelId: c.channelId, closer: c.party, accept: true }, options);
+      run: async () => {
+        await client.channelClose({ channelId: c.channelId, closer: c.party, accept: true });
         setNotice('Channel paid out');
       },
     });
@@ -336,7 +329,7 @@ export function Channels() {
         ['Fee', `${formatCount(c.stepFeeSats * 2)} sats, paid by ${trade.feeOnMe ? 'you' : 'them'}`],
       ],
       warning: trade.sats > trade.shares ? 'This pays more than the shares can ever be worth.' : null,
-      run: async (options) => {
+      run: async () => {
         const proposal = JSON.parse(
           (
             await client.channelPropose(
@@ -350,12 +343,11 @@ export function Channels() {
                   fee_payer: trade.feeOnMe ? c.party : other,
                 }),
               },
-              options,
             )
           ).resultJson,
         );
         const update = parseState(proposal.update);
-        const signed = await client.channelSign({ stateJson: JSON.stringify(update.raw), signer: c.party }, options);
+        const signed = await client.channelSign({ stateJson: JSON.stringify(update.raw), signer: c.party });
         send(
           { kind: 'propose', channelId: c.channelId, body: { update: JSON.parse(signed.signedJson), lock_in: proposal.lock_in } },
           'Trade offer ready. Send it, then paste their answer below.',
@@ -885,7 +877,7 @@ function OpenChannelDialog({
           ...openingRows([mine, theirs], labels),
         ]}
         onClose={() => setConfirming(false)}
-        run={async (options) => {
+        run={async () => {
           const response = JSON.parse(
             (
               await client.channelOpen(
@@ -896,7 +888,6 @@ function OpenChannelDialog({
                   window,
                   feeRate: BigInt(channelFeeRate),
                 },
-                options,
               )
             ).resultJson,
           );
@@ -1034,7 +1025,7 @@ function RestoreDialog({ onClose, onRestored }: { onClose: () => void; onRestore
       action="Restore"
       rows={[]}
       onClose={onClose}
-      run={async (options) => {
+      run={async () => {
         let records: unknown;
         try {
           records = JSON.parse(text);
@@ -1044,7 +1035,7 @@ function RestoreDialog({ onClose, onRestored }: { onClose: () => void; onRestore
         if (!Array.isArray(records)) {
           throw new Error('Copy the backup text first, then restore.');
         }
-        const { imported } = await client.channelImport({ recordsJson: JSON.stringify(records) }, options);
+        const { imported } = await client.channelImport({ recordsJson: JSON.stringify(records) });
         onRestored(Number(imported));
         await queryClient.invalidateQueries({ queryKey: truthcoinKey() });
       }}

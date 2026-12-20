@@ -4,7 +4,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HdWalletPage } from '@/components/hd-wallet';
-import { encodeWalletPassword, walletPasswordHeader } from '@/components/wallet-password';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { type ExploreSeedRequest, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
@@ -21,7 +20,6 @@ afterEach(() => {
   localStorage.clear();
 });
 
-const good = encodeWalletPassword('secret');
 const walletWords = 'wallet words one two three four five six seven eight nine ten';
 const pastedWords = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 const seedHex = '5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc1';
@@ -29,14 +27,13 @@ const xprv = `tprv8ZgxMBicQKsPe5YMU9gHen4Ez3ApihUfykaqUorj9t6FDqy3nP6eoXiAo2ssvp
 const wif = (i: number) => `cVPXTF2TnozE1PenpP3x9huctiATZmp27T9Ka1d2BETBx9${String(i).padStart(6, 'W')}`;
 
 type Fake = {
-  explores: (ExploreSeedRequest & { header: string | null })[];
-  checks: (string | null)[];
+  explores: ExploreSeedRequest[];
   active: string;
   randomGate: Promise<void> | null;
 };
 
 function fakeDaemons({ refuseExplore = false } = {}) {
-  const fake: Fake = { explores: [], checks: [], active: 'w1', randomGate: null };
+  const fake: Fake = { explores: [], active: 'w1', randomGate: null };
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
       getWalletStatus: () => ({ state: WalletState.UNLOCKED, encrypted: true }),
@@ -47,26 +44,14 @@ function fakeDaemons({ refuseExplore = false } = {}) {
           { id: 'w2', name: 'Other' },
         ],
       }),
-      checkWalletPassword: (_req, ctx) => {
-        const header = ctx.requestHeader.get(walletPasswordHeader);
-        fake.checks.push(header);
-        if (header !== good) {
-          throw new ConnectError('wrong wallet password', Code.PermissionDenied);
-        }
-        return { correct: true };
-      },
-      generateMnemonic: async (_req, ctx) => {
+      generateMnemonic: async () => {
         await fake.randomGate;
-        if (ctx.requestHeader.get(walletPasswordHeader) !== good) {
-          throw new ConnectError('wrong wallet password', Code.PermissionDenied);
-        }
         return { mnemonic: pastedWords };
       },
-      exploreSeed: (req, ctx) => {
-        const header = ctx.requestHeader.get(walletPasswordHeader);
-        fake.explores.push({ ...req, header });
-        if (refuseExplore || header !== good) {
-          throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+      exploreSeed: (req) => {
+        fake.explores.push(req);
+        if (refuseExplore) {
+          throw new ConnectError('wallet is locked', Code.FailedPrecondition);
         }
         const wallet = req.walletId !== '';
         const basePath = req.basePath || "m/84'/1'/0'/0";
@@ -131,13 +116,7 @@ function renderPage(opts: { refuseExplore?: boolean } = {}) {
   return fake;
 }
 
-async function enterPassword(password: string) {
-  fireEvent.change(await screen.findByLabelText('Wallet password'), { target: { value: password } });
-  fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-}
-
-async function openExplorer() {
-  await enterPassword('secret');
+function openExplorer() {
   return screen.findByRole('table', { name: 'Derived Addresses' });
 }
 
@@ -155,13 +134,9 @@ function bodyRows() {
 }
 
 describe('HD Wallet Explorer', () => {
-  it('asks for the wallet password and refuses a wrong one', async () => {
-    const fake = renderPage();
-    await enterPassword('wrong');
-    expect(await screen.findByText('wrong wallet password')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+  it('opens with the default path and no keys', async () => {
+    renderPage();
     await openExplorer();
-    expect(fake.checks).toEqual([encodeWalletPassword('wrong'), good]);
     expect(pathInput().value).toBe("m/84'/1'/0'/0");
     expect(screen.getByText('Enter a mnemonic and derivation path to derive addresses')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Derive Addresses' })).toHaveProperty('disabled', true);
@@ -173,11 +148,11 @@ describe('HD Wallet Explorer', () => {
     await pick('Use Wallet');
     await waitFor(() => expect(mnemonicInput().value).toBe(walletWords));
     expect(mnemonicInput().type).toBe('password');
-    expect(fake.explores[0]).toMatchObject({ walletId: 'w1', basePath: '', count: 0, mnemonic: '', header: good });
+    expect(fake.explores[0]).toMatchObject({ walletId: 'w1', basePath: '', count: 0, mnemonic: '' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Derive Addresses' }));
     await waitFor(() => expect(bodyRows()).toHaveLength(20));
-    expect(fake.explores[1]).toMatchObject({ walletId: 'w1', mnemonic: '', basePath: "m/84'/1'/0'/0", startIndex: 0, count: 20, header: good });
+    expect(fake.explores[1]).toMatchObject({ walletId: 'w1', mnemonic: '', basePath: "m/84'/1'/0'/0", startIndex: 0, count: 20 });
     expect(screen.getByText('20 address(es)')).toBeTruthy();
     const first = bodyRows()[0];
     expect(within(first).getByText("m/84'/1'/0'/0/0")).toBeTruthy();
@@ -271,14 +246,13 @@ describe('HD Wallet Explorer', () => {
     expect(pathInput().value).toBe("m/84'/1'/5'/0");
   });
 
-  it('asks for the password again when the gate refuses a call', async () => {
+  it('shows the error of a failed derive', async () => {
     renderPage({ refuseExplore: true });
     await openExplorer();
     fireEvent.change(mnemonicInput(), { target: { value: pastedWords } });
     fireEvent.click(screen.getByRole('button', { name: 'Derive Addresses' }));
-    expect(await screen.findByText('wrong wallet password')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
-    expect(screen.queryByDisplayValue(pastedWords)).toBeNull();
+    expect(await screen.findByText('Error deriving keys: wallet is locked')).toBeTruthy();
+    expect(screen.queryAllByRole('row')).toHaveLength(1);
   });
 
   it('forgets the seed and the keys when the user leaves', async () => {
@@ -298,13 +272,14 @@ describe('HD Wallet Explorer', () => {
       JSON.stringify(client?.getQueryCache().getAll().map((q) => q.state.data), (_k, v) => (typeof v === 'bigint' ? String(v) : v)),
       window.location.href,
     ].join('\n');
-    for (const secret of ['abandon', seedHex, xprv, wif(0), 'secret', good]) {
+    for (const secret of ['abandon', seedHex, xprv, wif(0)]) {
       expect(stored).not.toContain(secret);
     }
 
     fireEvent.click(screen.getByRole('button', { name: 'Toggle page' }));
-    expect(await screen.findByLabelText('Wallet password')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+    await openExplorer();
+    expect(mnemonicInput().value).toBe('');
+    expect(screen.queryByText(seedHex)).toBeNull();
   });
 
   it('clears the wallet seed when the active wallet changes', async () => {

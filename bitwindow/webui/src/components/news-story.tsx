@@ -7,7 +7,6 @@ import { ExternalLinkIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { LinkButton, LinkOrText, StoryLink, TextArea, useMoney } from '@/components/news-parts';
 import { Button, cx, InlineError, TextInput } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { type CoinNews, type Comment, MiscService, NewsAction, type Reaction } from '@/gen/misc/v1/misc_pb';
 import { explorerTxUrl } from '@/lib/checks';
 import { formatTime, groupThousands } from '@/lib/format';
@@ -244,7 +243,6 @@ function Composer({
 }) {
   const misc = useBitwindowdClient(MiscService);
   const { ticker, subunits } = useMoney();
-  const walletPassword = useWalletPassword('comment-password');
   const [body, setBody] = useState('');
   const [fee, setFee] = useState(() => groupThousands(story.feeSats));
   const [posting, setPosting] = useState(false);
@@ -274,7 +272,6 @@ function Composer({
           feeSats: BigInt(feeSats),
           rootId: replyTo ? story.itemId : '',
         },
-        walletPassword.take(),
       );
       setBody('');
       await onPosted();
@@ -314,7 +311,6 @@ function Composer({
           Comment
         </Button>
       </div>
-      {walletPassword.field}
       {shownRefusal && <InlineError>{shownRefusal}</InlineError>}
       {postError && <InlineError>{postError}</InlineError>}
     </div>
@@ -337,7 +333,6 @@ function ReactionForm({
 }) {
   const misc = useBitwindowdClient(MiscService);
   const { ticker, subunits } = useMoney();
-  const walletPassword = useWalletPassword(`reaction-password-${itemId}`);
   const [emoji, setEmoji] = useState(firstEmoji);
   const [fee, setFee] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -372,7 +367,7 @@ function ReactionForm({
     }
     setSending(true);
     try {
-      await misc.reactNews({ parentId: itemId, emoji, feeSats: BigInt(sats) }, walletPassword.take());
+      await misc.reactNews({ parentId: itemId, emoji, feeSats: BigInt(sats) });
       await onSent();
     } catch (err) {
       setError(errorText(err));
@@ -416,7 +411,6 @@ function ReactionForm({
           Cancel
         </Button>
       </div>
-      {walletPassword.field}
       {error && <InlineError>{error}</InlineError>}
     </div>
   );

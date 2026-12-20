@@ -1,14 +1,21 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { type ReactNode, useCallback, useState } from 'react';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { debugPath } from '@/components/debug-window';
-import { CaretRightIcon } from '@/components/icons';
+import { CaretRightIcon, CheckIcon } from '@/components/icons';
+import { errorText } from '@/components/l1-overview';
+import { InlineError } from '@/components/ui';
+import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { bitdrivePath } from '@/lib/bitdrive';
 import { writeCheckPath } from '@/lib/checks';
 import { learnPath } from '@/lib/learn';
 import { useBinaries, useNetwork, useSync } from '@/lib/queries';
-import { useSignOut } from '@/lib/rpc';
+import { useClient, useSignOut } from '@/lib/rpc';
+import { networkSwapPath } from '@/lib/settings';
 import { chainTitle, sidechainBinaries, sidechainName } from '@/lib/sidechains';
 import { timestampFilePath } from '@/lib/timestamps';
 
@@ -45,7 +52,9 @@ export const menuEntries: MenuEntry[] = [
 
 const groups: MenuGroup[] = ['Wallet', 'Tools', 'BitWindow'];
 
-function height(s?: { blocks: number; headers: number; error: string }): string {
+type Sync = { blocks: number; headers: number; error: string };
+
+function height(s?: Sync): string {
   if (!s) {
     return '…';
   }
@@ -53,6 +62,14 @@ function height(s?: { blocks: number; headers: number; error: string }): string 
     return s.error;
   }
   return s.headers > s.blocks ? `${s.blocks} of ${s.headers}` : `${s.blocks}`;
+}
+
+/** The enforcer height. Its headers are the L1 blocks, which the L1 row shows. */
+export function enforcerHeight(s?: Sync): string {
+  if (!s) {
+    return '…';
+  }
+  return s.error ? s.error : `${s.blocks}`;
 }
 
 /** The network name and the block heights of L1, the enforcer and each running sidechain. */
@@ -63,7 +80,7 @@ export function useNetworkFacts(): { label: string; value: string }[] {
   return [
     { label: 'Network', value: network.name || '…' },
     { label: 'L1 blocks', value: height(status?.mainchain) },
-    { label: 'Enforcer blocks', value: height(status?.enforcer) },
+    { label: 'Enforcer blocks', value: enforcerHeight(status?.enforcer) },
     ...running.map((b) => {
       const s = status?.sidechains.find((c) => sidechainName(c.type) === b.name)?.sync;
       return { label: `${chainTitle(b)} blocks`, value: s ? (s.error ? s.error : `${s.blocks}`) : '…' };
@@ -111,21 +128,62 @@ function EntryRow({ entry, signOut }: { entry: MenuEntry; signOut: () => void })
   );
 }
 
-/** Every item of the gear menu and the network facts, as a list. */
+function NetworkSheet({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const conf = useClient(BitcoinConfService);
+  const networks = useQuery({ queryKey: ['settings', 'networks'], queryFn: () => conf.listNetworks({}) });
+  return (
+    <BottomSheet title="Network" onClose={onClose}>
+      {(close) => (
+        <>
+          {networks.error && <InlineError>{errorText(networks.error)}</InlineError>}
+          {networks.data?.networks.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              aria-current={n.isCurrent ? 'true' : undefined}
+              className="flex min-h-[52px] items-center gap-3 rounded-card px-3 text-left text-[15px] font-medium hover:bg-canvas"
+              onClick={() => {
+                close();
+                if (!n.isCurrent) {
+                  router.push(networkSwapPath(n.id));
+                }
+              }}
+            >
+              <span className="min-w-0 flex-1 truncate">{n.displayName}</span>
+              {n.isCurrent && <CheckIcon size={16} className="shrink-0 text-accent" />}
+            </button>
+          ))}
+        </>
+      )}
+    </BottomSheet>
+  );
+}
+
+/** Every item of the gear menu and the network facts, as a list. The network row opens the network choice. */
 export function MorePage() {
-  const facts = useNetworkFacts();
+  const facts = useNetworkFacts().filter((f) => f.label !== 'Network');
+  const network = useNetwork();
   const signOut = useSignOut();
+  const [sheet, setSheet] = useState(false);
+  const closeSheet = useCallback(() => setSheet(false), []);
   return (
     <div className="flex flex-col gap-5 px-2 pt-2">
       <h1 className="text-[28px] font-semibold">More</h1>
       <Group title="Network">
+        <button type="button" className={rowClass} onClick={() => setSheet(true)}>
+          Network
+          <span className="ml-auto truncate font-normal text-ink-2">{network.name || '…'}</span>
+          <CaretRightIcon size={14} className="shrink-0 text-ink-2" />
+        </button>
         {facts.map((f) => (
           <div key={f.label} className={rowClass}>
             {f.label}
-            <span className="ml-auto truncate font-normal text-ink-2">{f.value}</span>
+            <span className="ml-auto min-w-0 font-normal [overflow-wrap:anywhere] text-ink-2">{f.value}</span>
           </div>
         ))}
       </Group>
+      {sheet && <NetworkSheet onClose={closeSheet} />}
       {groups.map((g) => (
         <Group key={g} title={g}>
           {menuEntries

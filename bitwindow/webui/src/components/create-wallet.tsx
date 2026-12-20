@@ -13,10 +13,9 @@ import { Select } from '@/components/news-parts';
 import { cameraScanSupported, UrScanner } from '@/components/ur-scanner';
 import { Button, Card, FieldLabel, IconButton, InlineError, RowMenu, StatusChip, TextInput, copyText, cx } from '@/components/ui';
 import { type SeedEntryMode, WalletBackupPage } from '@/components/wallet-backup';
-import { useWalletPassword } from '@/components/wallet-password';
 import { downloadFile } from '@/lib/csv';
 import { holdsPrivateKey, parseDescriptor } from '@/lib/descriptor';
-import { useNodeMode, useWalletStatus, useWallets } from '@/lib/queries';
+import { useNodeMode, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { UrDecoder } from '@/lib/ur';
 import { scanKeyFrame, type UrKey } from '@/lib/ur-key';
@@ -70,10 +69,8 @@ export function CreateWalletPage() {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
   const router = useRouter();
-  const status = useWalletStatus();
   const wallets = useWallets();
   const nodeMode = useNodeMode();
-  const walletPassword = useWalletPassword('create-wallet-password');
 
   const [q, setQ] = useState<Quorum>({ m: 1, n: 1, scriptType: 'wpkh', keystores: [emptyKeystore(0)], selected: 0 });
   const qRef = useRef(q);
@@ -130,7 +127,7 @@ export function CreateWalletPage() {
     setPathError(null);
   };
 
-  const derive = (k: Keystore, index: number, cur: Quorum, callOptions: { headers?: Record<string, string> }) =>
+  const derive = (k: Keystore, index: number, cur: Quorum) =>
     wallet.deriveKeystore(
       {
         mnemonic: k.mnemonic ?? '',
@@ -140,7 +137,6 @@ export function CreateWalletPage() {
         account: index,
         derivationPath: k.derivationPath,
       },
-      callOptions,
     );
 
   const onPathChanged = async (index: number, raw: string) => {
@@ -245,7 +241,6 @@ export function CreateWalletPage() {
       setError(keyErr);
       return;
     }
-    const callOptions = walletPassword.take();
     setBusy(true);
     const cur = q;
     const keystores = cur.keystores.slice();
@@ -255,7 +250,7 @@ export function CreateWalletPage() {
         if (!isHeld(k) || !k.stale) {
           continue;
         }
-        const d = await derive(k, i, cur, callOptions);
+        const d = await derive(k, i, cur);
         keystores[i] = {
           ...k,
           xpub: d.xpub,
@@ -272,7 +267,7 @@ export function CreateWalletPage() {
       return;
     }
     setQ((c) => ({ ...c, keystores }));
-    const opts = { taken: (wallets.data?.wallets ?? []).map((w) => w.name), provider, callOptions };
+    const opts = { taken: (wallets.data?.wallets ?? []).map((w) => w.name), provider };
     try {
       const err = keysError(keystores);
       if (err) {
@@ -312,10 +307,10 @@ export function CreateWalletPage() {
       <WalletBackupPage
         mode={mode}
         onBack={() => setSeedEntry(null)}
-        onSeed={async (seed, callOptions) => {
+        onSeed={async (seed) => {
           const cur = qRef.current;
           const slot = cur.keystores[index];
-          const d = await derive({ ...slot, mnemonic: seed.mnemonic, passphrase: seed.passphrase }, index, cur, callOptions);
+          const d = await derive({ ...slot, mnemonic: seed.mnemonic, passphrase: seed.passphrase }, index, cur);
           setKeystore(index, {
             owner: slot.owner,
             xpub: d.xpub,
@@ -379,7 +374,6 @@ export function CreateWalletPage() {
     </div>
   );
 
-  const needsPassword = status.data?.encrypted === true;
   const descriptorValue = descText ?? descriptorPreview(q);
 
   return (
@@ -586,16 +580,15 @@ export function CreateWalletPage() {
             </div>
           )}
 
-          {needsPassword && <div className="w-full sm:w-[300px]">{walletPassword.field}</div>}
           <InlineError>{error ?? (paths.error ? `Failed to load derivation paths: ${errorText(paths.error)}` : null)}</InlineError>
         </div>
       </div>
       <div className="shrink-0 border-t border-line px-4 py-3 sm:px-8">
         <div className="mx-auto flex max-w-[900px] items-center justify-between gap-3">
-          <Button variant="secondary" onClick={() => router.push('/')}>
+          <Button variant="secondary" className="max-sm:hidden" onClick={() => router.push('/')}>
             ← Back
           </Button>
-          <Button busy={busy} disabled={!allFilled || descError !== null} onClick={() => void next()}>
+          <Button className="ml-auto" busy={busy} disabled={!allFilled || descError !== null} onClick={() => void next()}>
             Next
           </Button>
         </div>

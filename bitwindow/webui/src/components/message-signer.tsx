@@ -4,7 +4,6 @@ import { type ReactNode, useRef, useState } from 'react';
 import { CopyIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { Button, Card, copyText, cx, FieldLabel, InlineError, StatusChip, TextInput } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { useWallets } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
@@ -79,7 +78,6 @@ function AddressField({ id, value, onChange }: { id: string; value: string; onCh
 
 function SignMessageTab({ walletId }: { walletId: string | null | undefined }) {
   const wallet = useBitwindowdClient(WalletService);
-  const walletPassword = useWalletPassword('sign-message-password');
   const [address, setAddress] = useState('');
   const [message, setMessage] = useState('');
   const [signed, setSigned] = useState<{ address: string; message: string; signature: string } | null>(null);
@@ -111,7 +109,6 @@ function SignMessageTab({ walletId }: { walletId: string | null | undefined }) {
     try {
       const res = await wallet.signMessage(
         { walletId, message: sent.message, address: sent.address.trim() },
-        walletPassword.take(),
       );
       if (latest.current.address !== sent.address || latest.current.message !== sent.message) {
         return;
@@ -168,7 +165,6 @@ function SignMessageTab({ walletId }: { walletId: string | null | undefined }) {
           )
         }
       />
-      {walletPassword.field}
       <Button className="w-full" busy={busy} disabled={walletId === undefined} onClick={() => void sign()}>
         Sign Message
       </Button>

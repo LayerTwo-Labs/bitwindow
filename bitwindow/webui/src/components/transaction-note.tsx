@@ -5,12 +5,11 @@ import { useId, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { Button, FieldLabel, InlineError, TextInput } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { labelKeys } from '@/lib/labels';
 import { useBitwindowdClient } from '@/lib/rpc';
 
-/** Asks for the note of a transaction and the wallet password, then saves the note. */
+/** Asks for the note of a transaction, then saves the note. */
 export function TransactionNoteDialog({
   txid,
   note,
@@ -25,17 +24,15 @@ export function TransactionNoteDialog({
   const bitwindowd = useBitwindowdClient(BitwindowdService);
   const queryClient = useQueryClient();
   const fieldId = useId();
-  const walletPassword = useWalletPassword(useId());
   const [value, setValue] = useState(note);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
-    const options = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
-      await bitwindowd.setTransactionNote({ txid, note: value, walletId }, options);
+      await bitwindowd.setTransactionNote({ txid, note: value, walletId });
       await queryClient.invalidateQueries({ queryKey: labelKeys.notes(walletId) });
       onClose();
     } catch (err) {
@@ -57,7 +54,6 @@ export function TransactionNoteDialog({
         <FieldLabel htmlFor={fieldId}>Note</FieldLabel>
         <TextInput id={fieldId} autoFocus value={value} onChange={(e) => setValue(e.target.value)} />
       </div>
-      {walletPassword.field}
       <InlineError>{error}</InlineError>
       <Button type="submit" busy={busy} className="w-full">
         Save

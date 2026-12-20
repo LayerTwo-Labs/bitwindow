@@ -21,11 +21,8 @@ async function signIn(page: Page): Promise<string> {
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}').drivechaind ?? '');
 }
 
-async function call<T>(page: Page, session: string, method: string, data: object, password?: string): Promise<T> {
+async function call<T>(page: Page, session: string, method: string, data: object): Promise<T> {
   const headers: Record<string, string> = { Authorization: `Bearer ${session}`, 'Content-Type': 'application/json' };
-  if (password) {
-    headers['X-Wallet-Password'] = Buffer.from(password).toString('base64');
-  }
   const res = await page.request.post(`/walletmanager.v1.WalletManagerService/${method}`, { headers, data });
   expect(res.status(), `${method}: ${await res.text()}`).toBe(200);
   return res.json();
@@ -41,12 +38,11 @@ async function activeWallet(page: Page, session: string): Promise<string> {
 }
 
 async function createAndSwitchBack(page: Page, session: string, before: string) {
-  await page.getByLabel('Wallet password').fill(walletPassword());
   await page.getByRole('button', { name: 'Create Wallet' }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   expect(await activeWallet(page, session)).not.toBe(before);
-  await call(page, session, 'SwitchWallet', { walletId: before }, walletPassword());
+  await call(page, session, 'SwitchWallet', { walletId: before });
 }
 
 test('the wallet password changes, locks and unlocks the wallet', async ({ page }) => {
@@ -69,7 +65,6 @@ test('the wallet password changes, locks and unlocks the wallet', async ({ page 
 
     await pick(page, 'Lock Wallet');
     dialog = page.getByRole('dialog', { name: 'Lock Wallet' });
-    await dialog.getByLabel('Wallet password').fill(current);
     await dialog.getByRole('button', { name: 'Lock' }).click();
     await expect(page.getByText('Decrypt Your Wallet')).toBeVisible();
     locked = true;
@@ -83,10 +78,10 @@ test('the wallet password changes, locks and unlocks the wallet', async ({ page 
     locked = false;
   } finally {
     if (locked) {
-      await call(page, session, 'UnlockWallet', { password: current }, current);
+      await call(page, session, 'UnlockWallet', { password: current });
     }
     if (current !== walletPassword()) {
-      await call(page, session, 'ChangePassword', { oldPassword: current, newPassword: walletPassword() }, current);
+      await call(page, session, 'ChangePassword', { oldPassword: current, newPassword: walletPassword() });
     }
   }
 });

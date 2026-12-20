@@ -1,19 +1,18 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { CaretDownIcon, CheckIcon, SearchIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { Button, cx, InlineError, Menu } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { type CoinSelectionStrategy, WalletService } from '@/gen/wallet/v1/wallet_pb';
 import type { UnspentOutput } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { coinPickText, strategies, strategyKey, strategyOf } from '@/lib/coin-selection';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { utxoKey } from '@/lib/utxos';
 
-/** The coins a send may spend and the coin selection strategy. A new strategy asks for the wallet password. */
+/** The coins a send may spend and the coin selection strategy. */
 export function PayFromDialog({
   coins,
   selected,
@@ -31,7 +30,6 @@ export function PayFromDialog({
 }) {
   const wallet = useBitwindowdClient(WalletService);
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword(useId());
   const [picking, setPicking] = useState(false);
   const [search, setSearch] = useState('');
   const [choice, setChoice] = useState(strategy);
@@ -49,11 +47,10 @@ export function PayFromDialog({
   };
 
   const save = async () => {
-    const options = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
-      await wallet.setCoinSelectionStrategy({ strategy: choice }, options);
+      await wallet.setCoinSelectionStrategy({ strategy: choice });
       await queryClient.invalidateQueries({ queryKey: strategyKey });
     } catch (err) {
       setError(errorText(err));
@@ -155,7 +152,6 @@ export function PayFromDialog({
       </div>
       {changed && (
         <>
-          {walletPassword.field}
           <InlineError>{error}</InlineError>
           <Button type="submit" busy={busy} className="w-full">
             Save

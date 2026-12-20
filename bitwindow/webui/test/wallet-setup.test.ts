@@ -73,24 +73,25 @@ describe('re-enter checks', () => {
 });
 
 describe('isWrongPassword', () => {
-  it('matches only the refusal of the gate', () => {
-    expect(isWrongPassword(new ConnectError('wrong wallet password', Code.PermissionDenied))).toBe(true);
-    expect(isWrongPassword(new ConnectError('enter the wallet password', Code.PermissionDenied))).toBe(false);
-    expect(isWrongPassword(new Error('wrong wallet password'))).toBe(false);
+  it('matches only a refused password in the request', () => {
+    expect(isWrongPassword(new ConnectError('incorrect password', Code.Unauthenticated))).toBe(true);
+    expect(isWrongPassword(new ConnectError('missing token', Code.Unauthenticated))).toBe(false);
+    expect(isWrongPassword(new ConnectError('incorrect password', Code.PermissionDenied))).toBe(false);
+    expect(isWrongPassword(new Error('incorrect password'))).toBe(false);
   });
 });
 
 describe('createWalletFromSeed', () => {
   function setup() {
-    const calls: { method: string; name: string; mnemonic: string; passphrase: string; scriptType: string; header: string | null }[] = [];
+    const calls: { method: string; name: string; mnemonic: string; passphrase: string; scriptType: string }[] = [];
     const transport = createRouterTransport(({ service }) => {
       service(WalletManagerService, {
-        generateWallet(req, ctx) {
-          calls.push({ method: 'core', name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase, scriptType: req.scriptType, header: ctx.requestHeader.get('X-Wallet-Password') });
+        generateWallet(req) {
+          calls.push({ method: 'core', name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase, scriptType: req.scriptType });
           return { walletId: 'w' };
         },
-        createElectrumWallet(req, ctx) {
-          calls.push({ method: 'electrum', name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase, scriptType: req.scriptType, header: ctx.requestHeader.get('X-Wallet-Password') });
+        createElectrumWallet(req) {
+          calls.push({ method: 'electrum', name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase, scriptType: req.scriptType });
           return { walletId: 'w' };
         },
       });
@@ -101,17 +102,13 @@ describe('createWalletFromSeed', () => {
   it('puts a light node seed in Electrum and other modes in Core', async () => {
     const { calls, client } = setup();
     const seed = { mnemonic: twelve, passphrase: 'p' };
-    await createWalletFromSeed(client, seed, { mode: NodeMode.LIGHT, taken: ['wallet1'], callOptions: {} });
-    await createWalletFromSeed(client, seed, {
-      mode: NodeMode.FULL,
-      taken: [],
-      callOptions: { headers: { 'X-Wallet-Password': 'cGFzcw==' } },
-    });
-    await createWalletFromSeed(client, seed, { mode: NodeMode.UNSPECIFIED, taken: [], callOptions: {} });
+    await createWalletFromSeed(client, seed, { mode: NodeMode.LIGHT, taken: ['wallet1'] });
+    await createWalletFromSeed(client, seed, { mode: NodeMode.FULL, taken: [] });
+    await createWalletFromSeed(client, seed, { mode: NodeMode.UNSPECIFIED, taken: [] });
     expect(calls).toEqual([
-      { method: 'electrum', name: 'wallet2', mnemonic: twelve, passphrase: 'p', scriptType: 'native-segwit', header: null },
-      { method: 'core', name: 'wallet1', mnemonic: twelve, passphrase: 'p', scriptType: 'native-segwit', header: 'cGFzcw==' },
-      { method: 'core', name: 'wallet1', mnemonic: twelve, passphrase: 'p', scriptType: 'native-segwit', header: null },
+      { method: 'electrum', name: 'wallet2', mnemonic: twelve, passphrase: 'p', scriptType: 'native-segwit' },
+      { method: 'core', name: 'wallet1', mnemonic: twelve, passphrase: 'p', scriptType: 'native-segwit' },
+      { method: 'core', name: 'wallet1', mnemonic: twelve, passphrase: 'p', scriptType: 'native-segwit' },
     ]);
   });
 });

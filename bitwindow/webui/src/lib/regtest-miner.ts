@@ -1,6 +1,4 @@
-import { Code, ConnectError } from '@connectrpc/connect';
-
-export type CallOptions = { headers?: Record<string, string> };
+import { ConnectError } from '@connectrpc/connect';
 
 /** Blocks a coinbase needs on top of it before the wallet can spend it. */
 export const coinbaseMaturity = 101;
@@ -13,7 +11,7 @@ export function chainHeight(sync: { blocks: number; error: string } | undefined)
 
 export type RegtestMinerDeps = {
   /** Mines blocks to an address and returns when they connect. */
-  mine: (address: string, blocks: number, options: CallOptions) => Promise<void>;
+  mine: (address: string, blocks: number) => Promise<void>;
   /** The current receive address of the wallet. */
   address: () => Promise<string>;
   /** Runs after each mined block. */
@@ -41,7 +39,6 @@ export class RegtestMiner {
   };
   private listeners = new Set<() => void>();
   private timer: ReturnType<typeof setInterval> | null = null;
-  private autoOptions: CallOptions | null = null;
 
   constructor(private readonly deps: RegtestMinerDeps) {}
 
@@ -60,10 +57,10 @@ export class RegtestMiner {
   }
 
   /**
-   * Mines one block with the wallet password. Below coinbase maturity, it first mines the missing blocks.
+   * Mines one block. Below coinbase maturity, it first mines the missing blocks.
    * Throws when a block fails; a call while a block is in flight does nothing.
    */
-  async mineOne(options: CallOptions): Promise<void> {
+  async mineOne(): Promise<void> {
     if (this.state.mining) {
       return;
     }
@@ -73,29 +70,27 @@ export class RegtestMiner {
       const height = this.deps.height ? await this.deps.height() : coinbaseMaturity;
       // Small calls stay inside the response timeout of the daemon.
       for (let left = coinbaseMaturity - height; left > 0; left -= bootstrapChunk) {
-        await this.mineBlocks(address, Math.min(bootstrapChunk, left), options);
+        await this.mineBlocks(address, Math.min(bootstrapChunk, left));
       }
-      await this.mineBlocks(address, 1, options);
+      await this.mineBlocks(address, 1);
     } finally {
       this.set({ mining: false });
     }
   }
 
-  private async mineBlocks(address: string, blocks: number, options: CallOptions) {
-    await this.deps.mine(address, blocks, options);
+  private async mineBlocks(address: string, blocks: number) {
+    await this.deps.mine(address, blocks);
     this.set({ blocksFound: this.state.blocksFound + blocks });
     this.deps.mined?.();
   }
 
-  /** Starts the timer with the wallet password. Each tick mines one block. */
-  startAutoMine(options: CallOptions) {
-    this.autoOptions = options;
+  /** Starts the timer. Each tick mines one block. */
+  startAutoMine() {
     this.set({ autoMine: true, error: null });
     this.restart();
   }
 
   stopAutoMine() {
-    this.autoOptions = null;
     this.set({ autoMine: false });
     this.restart();
   }
@@ -109,9 +104,8 @@ export class RegtestMiner {
     this.restart();
   }
 
-  /** Stops the timer and forgets the password. */
+  /** Stops the timer. */
   dispose() {
-    this.autoOptions = null;
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
@@ -129,20 +123,19 @@ export class RegtestMiner {
     this.timer = setInterval(() => void this.tick(), this.state.intervalSeconds * 1000);
   }
 
+  /** Mines one block, as mineOne does, and puts a failure in the state. */
+  async mineNow(): Promise<void> {
+    try {
+      await this.mineOne();
+    } catch (err) {
+      this.set({ error: `Could not mine a block: ${ConnectError.from(err).rawMessage}` });
+    }
+  }
+
   private async tick() {
-    const options = this.autoOptions;
-    if (!options || this.state.mining) {
+    if (!this.state.autoMine || this.state.mining) {
       return;
     }
-    try {
-      await this.mineOne(options);
-    } catch (err) {
-      const e = ConnectError.from(err);
-      this.set({ error: `Could not mine a block: ${e.rawMessage}` });
-      // Each wrong password is a strike against the web session.
-      if (e.code === Code.PermissionDenied) {
-        this.stopAutoMine();
-      }
-    }
+    await this.mineNow();
   }
 }

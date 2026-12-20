@@ -10,7 +10,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
 const marketId = () => env('WEBUI_TRUTHCOIN_MARKET', 'the id of a live binary Truthcoin market');
 
 async function mineBlock(page: Page) {
@@ -31,12 +30,8 @@ async function noOverflow(page: Page) {
   expect(wide).toBeLessThanOrEqual(0);
 }
 
-async function confirmWithPassword(page: Page, txidText: string) {
+async function confirm(page: Page, txidText: string) {
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await dialog.getByRole('button', { name: /^Confirm/ }).click();
-  await expect(dialog.getByRole('alert')).toBeVisible();
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: /^Confirm/ }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: txidText })).toBeVisible();
@@ -69,7 +64,7 @@ test('a phone shows the Truthcoin tabs in the tab bar', async ({ page, isMobile 
   await noOverflow(page);
 });
 
-test('a buy and a sell need the wallet password', async ({ page }) => {
+test('a buy and a sell go out after the confirm', async ({ page }) => {
   test.setTimeout(180_000);
   await signIn(page);
   await page.goto('/chain?name=truthcoin&tab=markets');
@@ -81,7 +76,7 @@ test('a buy and a sell need the wallet password', async ({ page }) => {
   await page.getByLabel('Shares to buy').fill('10000');
   await expect(page.getByText('Total cost')).toBeVisible();
   await page.getByRole('button', { name: /^Buy / }).last().click();
-  await confirmWithPassword(page, 'Bought shares.');
+  await confirm(page, 'Bought shares.');
   await page.getByRole('tab', { name: 'Sell' }).click();
   await expect(async () => {
     await mineBlock(page);
@@ -90,7 +85,7 @@ test('a buy and a sell need the wallet password', async ({ page }) => {
   await page.getByRole('button', { name: 'Max' }).click();
   await expect(page.getByText('You receive')).toBeVisible();
   await page.getByRole('button', { name: /^Sell / }).last().click();
-  await confirmWithPassword(page, 'Sold shares.');
+  await confirm(page, 'Sold shares.');
   await noOverflow(page);
 });
 
@@ -102,17 +97,16 @@ test('the portfolio lists the open positions', async ({ page }) => {
   await noOverflow(page);
 });
 
-test('a new Truthcoin address needs the wallet password', async ({ page }) => {
+test('a new Truthcoin address shows at once', async ({ page }) => {
   await signIn(page);
   await page.goto('/chain?name=truthcoin');
   await page.getByRole('button', { name: 'Receive' }).click();
-  await page.getByLabel('Wallet password').fill(walletPassword());
   await page.getByRole('button', { name: 'Get address' }).click();
   await expect(page.getByRole('img', { name: 'QR code' })).toBeVisible();
   await noOverflow(page);
 });
 
-test('a Votecoin send needs the wallet password', async ({ page }) => {
+test('a Votecoin send goes out after the confirm', async ({ page }) => {
   test.setTimeout(90_000);
   await signIn(page);
   await page.goto('/chain?name=truthcoin&tab=voting');
@@ -120,13 +114,12 @@ test('a Votecoin send needs the wallet password', async ({ page }) => {
   test.skip(await page.getByText('This wallet holds no Votecoin.').isVisible(), 'the wallet holds no Votecoin');
   await page.goto('/chain?name=truthcoin');
   await page.getByRole('button', { name: 'Receive' }).click();
-  await page.getByLabel('Wallet password').fill(walletPassword());
   await page.getByRole('button', { name: 'Get address' }).click();
   const address = (await page.locator('p.font-mono').innerText()).trim();
   await page.goto('/chain?name=truthcoin&tab=voting');
   await page.getByLabel('To address').fill(address);
   await page.getByLabel('Amount (Votecoin)').fill('1');
   await page.getByRole('button', { name: 'Send Votecoin' }).click();
-  await confirmWithPassword(page, 'Votecoin sent.');
+  await confirm(page, 'Votecoin sent.');
   await noOverflow(page);
 });

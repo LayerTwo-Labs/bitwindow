@@ -598,7 +598,7 @@ func (h *StratumHandler) GetStratumStatus(
 		Target:   targetToProto(settings),
 		Settings: settingsToProto(settings),
 	}
-	// A web session reads the status with no wallet password.
+	// A web session never sees the saved pool password.
 	if _, web := localauth.SessionFromContext(ctx); web {
 		resp.Target.Password = ""
 	}

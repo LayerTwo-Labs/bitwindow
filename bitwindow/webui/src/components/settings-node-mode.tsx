@@ -6,7 +6,6 @@ import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { SettingsGroup, SettingsRow, Toggle } from '@/components/settings-ui';
 import { Button, FieldLabel, InlineError, TextInput } from '@/components/ui';
-import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { NodeMode, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -21,7 +20,6 @@ import {
   nodeModeDescription,
   usesEnforcer,
 } from '@/lib/settings';
-import { isWrongPassword } from '@/lib/wallet-setup';
 
 const submitClass = 'h-[52px] w-full rounded-full text-[16px]';
 
@@ -64,28 +62,27 @@ function SwitchModeDialog({
   const orchestrator = useClient(OrchestratorService);
   const queryClient = useQueryClient();
   const network = useNetwork();
-  const [password, setPassword] = useState('');
   const [dataDir, setDataDir] = useState<{ network: string; path: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const confirm = nodeModeConfirm(toFull, remoteEnforcerAvailable);
   const next = toFull ? NodeMode.FULL : NodeMode.LIGHT;
 
-  const run = async (opts: { headers?: Record<string, string> }, chosenDir: { network: string; path: string } | null) => {
+  const run = async (chosenDir: { network: string; path: string } | null) => {
     if (toFull) {
       if (chosenDir) {
-        await conf.setBitcoinConfigDataDir({ dataDir: chosenDir.path.trim(), network: chosenDir.network }, opts);
+        await conf.setBitcoinConfigDataDir({ dataDir: chosenDir.path.trim(), network: chosenDir.network });
       }
-      const config = await conf.getBitcoinConfig({}, opts);
+      const config = await conf.getBitcoinConfig({});
       if (fullModeNeedsDataDir(config)) {
         return { network: config.network, path: '' };
       }
     }
-    await wallet.setNodeMode({ mode: next }, opts);
+    await wallet.setNodeMode({ mode: next });
     if (usesEnforcer(next, remoteEnforcerAvailable)) {
-      const config = toFull ? await conf.getBitcoinConfig({}, opts) : null;
+      const config = toFull ? await conf.getBitcoinConfig({}) : null;
       if (!config?.mustSelectDatadir) {
-        await orchestrator.startWithL1({ target: 'enforcer' }, opts);
+        await orchestrator.startWithL1({ target: 'enforcer' });
       }
     }
     return null;
@@ -95,11 +92,10 @@ function SwitchModeDialog({
     if (busy) {
       return;
     }
-    const opts = withWalletPassword(password);
     setBusy(true);
     setError(null);
     try {
-      const needDir = await run(opts, dataDir);
+      const needDir = await run(dataDir);
       if (needDir) {
         setDataDir(needDir);
         setBusy(false);
@@ -107,12 +103,6 @@ function SwitchModeDialog({
       }
     } catch (err) {
       setBusy(false);
-      if (isWrongPassword(err)) {
-        setPassword('');
-        setDataDir(null);
-        setError('Incorrect password');
-        return;
-      }
       if (dataDir) {
         setError(errorText(err));
         return;
@@ -141,7 +131,6 @@ function SwitchModeDialog({
     <Dialog title={confirm.title} onClose={onClose} onSubmit={() => void submit()} closable={!busy}>
       <p className="text-[13px] text-ink-2">{confirm.text}</p>
       <p className="text-[13px] text-ink-2">No wallet and no key is deleted.</p>
-      <WalletPasswordField id="node-mode-password" value={password} onChange={setPassword} autoFocus readOnly={busy} />
       <InlineError>{error}</InlineError>
       <Button type="submit" busy={busy} className={submitClass}>
         Switch

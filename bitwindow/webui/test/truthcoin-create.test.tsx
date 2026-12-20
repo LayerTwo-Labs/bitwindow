@@ -2,7 +2,6 @@ import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarketCreate } from '@/components/truthcoin-create';
-import { encodeWalletPassword, walletPasswordHeader } from '@/components/wallet-password';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { RpcProvider } from '@/lib/rpc';
 
@@ -14,7 +13,7 @@ vi.mock('next/navigation', () => ({
 
 afterEach(cleanup);
 
-const goodPassword = encodeWalletPassword('kitpass');
+let failNext = false;
 
 type Created = { dimensions: unknown; initialLiquidity?: bigint; beta?: number; tradingFee?: number; maxListingFeeSats?: bigint };
 
@@ -23,24 +22,23 @@ function renderCreate() {
   const transport = createRouterTransport(({ service }) => {
     service(TruthcoinService, {
       slotList: () => ({ slotsJson: '[]' }),
-      listOpenPeriods: (_req, ctx) => {
-        expect(ctx.requestHeader.get(walletPasswordHeader)).toBeNull();
+      listOpenPeriods: () => {
         return {
           periodsJson: JSON.stringify([
             { period_index: 5, cheapest_available_slot_sats: 1000, cheapest_available_tier: 0, slots_available_by_tier: [3, 4, 4, 4, 4] },
           ]),
         };
       },
-      calculateInitialLiquidity: (req, ctx) => {
-        expect(ctx.requestHeader.get(walletPasswordHeader)).toBeNull();
+      calculateInitialLiquidity: (req) => {
         calls.calculations++;
         return {
           resultJson: JSON.stringify({ beta: req.beta, num_outcomes: req.numOutcomes, initial_liquidity_sats: 4852, min_treasury_sats: 4852 }),
         };
       },
-      marketCreate: (req, ctx) => {
-        if (ctx.requestHeader.get(walletPasswordHeader) !== goodPassword) {
-          throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+      marketCreate: (req) => {
+        if (failNext) {
+          failNext = false;
+          throw new ConnectError('wallet is locked', Code.FailedPrecondition);
         }
         calls.created.push({
           dimensions: JSON.parse(req.dimensions),
@@ -68,27 +66,27 @@ async function fillQuestion() {
   fireEvent.change(screen.getByLabelText('Header'), { target: { value: 'Rain' } });
 }
 
-async function confirm(password: string) {
+async function confirm(fail = false) {
   const dialog = await screen.findByRole('dialog');
-  fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: password } });
+  failNext = fail;
   fireEvent.click(within(dialog).getByRole('button', { name: /^Confirm/ }));
   return dialog;
 }
 
 describe('MarketCreate', () => {
-  it('creates a binary market after the password, and keeps the dialog open on a wrong one', async () => {
+  it('creates a binary market, and keeps the dialog open on a failed try', async () => {
     const calls = renderCreate();
     await fillQuestion();
     const create = screen.getByRole('button', { name: 'Create market' }) as HTMLButtonElement;
     expect(create.disabled).toBe(false);
     fireEvent.click(create);
 
-    const dialog = await confirm('nope');
-    expect(await within(dialog).findByText('wrong wallet password')).toBeTruthy();
+    const dialog = await confirm(true);
+    expect(await within(dialog).findByText('wallet is locked')).toBeTruthy();
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(calls.created).toEqual([]);
 
-    await confirm('kitpass');
+    await confirm();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.created).toEqual([
       {

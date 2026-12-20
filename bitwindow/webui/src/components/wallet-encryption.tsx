@@ -6,7 +6,6 @@ import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { Button, FieldLabel, InlineError, SecretInput, TextInput } from '@/components/ui';
-import { useWalletPassword, withWalletPassword } from '@/components/wallet-password';
 import { keys } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { isWrongPassword } from '@/lib/wallet-setup';
@@ -150,7 +149,7 @@ export function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
       return;
     }
     void action.run(
-      () => wallet.changePassword({ oldPassword, newPassword }, withWalletPassword(oldPassword)),
+      () => wallet.changePassword({ oldPassword, newPassword }),
       (err) => (isWrongPassword(err) ? 'Incorrect current password' : `Error changing password: ${errorText(err)}`),
     );
   };
@@ -204,7 +203,7 @@ export function RemoveEncryptionDialog({ onClose }: { onClose: () => void }) {
       return;
     }
     void action.run(
-      () => wallet.removeEncryption({ password }, withWalletPassword(password)),
+      () => wallet.removeEncryption({ password }),
       (err) => (isWrongPassword(err) ? 'Incorrect password' : `Error removing encryption: ${errorText(err)}`),
     );
   };
@@ -230,13 +229,11 @@ export function RemoveEncryptionDialog({ onClose }: { onClose: () => void }) {
 
 export function LockWalletDialog({ onClose }: { onClose: () => void }) {
   const wallet = useClient(WalletManagerService);
-  const walletPassword = useWalletPassword('lock-password', true);
   const action = useWalletAction(onClose);
 
   const submit = () => {
-    const passwordOptions = walletPassword.take();
     void action.run(
-      () => wallet.lockWallet({}, passwordOptions),
+      () => wallet.lockWallet({}),
       (err) => `Could not lock the wallet: ${errorText(err)}`,
     );
   };
@@ -244,7 +241,6 @@ export function LockWalletDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Lock Wallet" onClose={onClose} onSubmit={submit} closable={!action.busy}>
       <p className="text-[14px] leading-5 text-ink-2">Close the wallet until you type the password</p>
-      {walletPassword.field}
       <InlineError>{action.error}</InlineError>
       <Button type="submit" busy={action.busy} className={submitClass}>
         Lock
@@ -269,7 +265,7 @@ export function UnlockWallet() {
     setBusy(true);
     setError(null);
     try {
-      await wallet.unlockWallet({ password }, withWalletPassword(password));
+      await wallet.unlockWallet({ password });
     } catch (err) {
       setPassword('');
       setError(isWrongPassword(err) ? 'Incorrect password. Please try again.' : `Error unlocking wallet: ${errorText(err)}`);

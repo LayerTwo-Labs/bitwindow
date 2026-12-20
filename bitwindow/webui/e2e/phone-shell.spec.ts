@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { create, toBinary } from '@bufbuild/protobuf';
 import { expect, type Page, test } from '@playwright/test';
+import { ListSidechainsResponseSchema } from '../src/gen/drivechain/v1/drivechain_pb';
 import { isPhone } from './shell';
 
 function env(name: string, hint: string): string {
@@ -144,6 +146,15 @@ test('a phone opens a chain from the chain sheet', async ({ page }) => {
   await expect(tabBar(page).getByRole('link')).toHaveText(['Overview', 'Wallet', 'Sidechains', 'More']);
 });
 
+async function everySlotActive(page: Page) {
+  const all = create(ListSidechainsResponseSchema, {
+    sidechains: Array.from({ length: 255 }, (_, i) => ({ slot: i + 1, title: `Slot ${i + 1}` })),
+  });
+  await page.route('**/drivechain.v1.DrivechainService/ListSidechains', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/proto', body: Buffer.from(toBinary(ListSidechainsResponseSchema, all)) }),
+  );
+}
+
 async function openSheet(page: Page) {
   await page.getByRole('button', { name: 'Chains' }).click();
   const sheet = page.getByRole('dialog', { name: 'Chains' });
@@ -169,6 +180,7 @@ async function mouseDrag(page: Page, from: { x: number; y: number }, dy: number,
 
 test('a phone chain sheet follows a drag down and closes past half its height or on a flick', async ({ page }) => {
   test.skip(!isPhone(page), 'phone layout');
+  await everySlotActive(page);
   await signIn(page);
   let sheet = await openSheet(page);
   const box = await sheet.boundingBox();
@@ -213,6 +225,7 @@ test('a phone chain sheet follows a drag down and closes past half its height or
 
 test('a phone chain sheet closes on a touch swipe down, with no page scroll', async ({ page, browserName }) => {
   test.skip(!isPhone(page) || browserName !== 'chromium', 'touch input through CDP');
+  await everySlotActive(page);
   await signIn(page);
   const cdp = await page.context().newCDPSession(page);
   const swipe = async (x: number, y: number, dy: number, steps: number) => {
@@ -248,6 +261,7 @@ test('a phone chain sheet closes on a touch swipe down, with no page scroll', as
 
 test('a phone chain sheet downloads and starts a sidechain from its row', async ({ page }) => {
   test.skip(!isPhone(page), 'phone layout');
+  await everySlotActive(page);
   const calls: string[] = [];
   for (const method of ['DownloadBinary', 'StartBinary']) {
     await page.route(`**/orchestrator.v1.OrchestratorService/${method}`, async (route) => {
@@ -278,6 +292,19 @@ test('a phone chain sheet downloads and starts a sidechain from its row', async 
   await running.click();
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`${href.replace('?', '\\?')}$`));
+});
+
+test('the chain sheet lists no sidechain without an active slot', async ({ page }) => {
+  test.skip(!isPhone(page), 'phone layout');
+  const none = toBinary(ListSidechainsResponseSchema, create(ListSidechainsResponseSchema, { sidechains: [] }));
+  await page.route('**/drivechain.v1.DrivechainService/ListSidechains', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/proto', body: Buffer.from(none) }),
+  );
+  await signIn(page);
+  await page.getByRole('button', { name: 'Chains' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Chains' });
+  await expect(sheet.getByRole('link').first()).toContainText(/^(eCash|Bitcoin)L1/);
+  await expect(sheet.getByText('Other sidechains')).toHaveCount(0);
 });
 
 test('a desktop keeps the rail, the top tabs and the gear menu', async ({ page }) => {

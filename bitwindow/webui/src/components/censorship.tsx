@@ -2,13 +2,11 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { Dialog } from '@/components/dialog';
 import { CaretDownIcon, QuestionIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { useMoney } from '@/components/news-parts';
 import { TransactionDialog } from '@/components/transaction-dialog';
 import { Button, Card, cx, DotsMenu, InlineError, StatusDot, TextInput } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { BitwindowdService, type MempoolTransaction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { NodeMode } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { formatTime } from '@/lib/format';
@@ -89,10 +87,10 @@ export function CensorshipPage() {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<{ by: WatchSort; descending: boolean }>({ by: 'score', descending: true });
-  const [action, setAction] = useState<'enable' | 'disable' | 'reset' | null>(null);
   const [txid, setTxid] = useState<string | null>(null);
   const [info, setInfo] = useState(false);
   const watch = useMempoolWatch(query);
+  const change = useWatchChange();
   const { coin } = useMoney();
 
   useEffect(() => {
@@ -102,8 +100,8 @@ export function CensorshipPage() {
 
   const data = watch.data;
   const status = data?.status;
-  const loading = data === undefined;
-  const readError = watch.error ? errorText(watch.error) : null;
+  const loading = data === undefined || change.busy;
+  const readError = watch.error ? errorText(watch.error) : change.error;
   const ctx = useMemo(
     () => ({ fstar: data?.fstar ?? null, eligible: data?.eligible ?? new Map<string, number>(), tip: data?.tip ?? 0, now: new Date() }),
     [data],
@@ -206,11 +204,11 @@ export function CensorshipPage() {
             <Button
               variant={status?.enabled ? 'secondary' : 'primary'}
               disabled={loading}
-              onClick={() => setAction(status?.enabled ? 'disable' : 'enable')}
+              onClick={() => void change.run(status?.enabled ? 'disable' : 'enable')}
             >
               {status?.enabled ? 'Stop watching' : 'Start watching'}
             </Button>
-            <Button variant="secondary" disabled={loading} onClick={() => setAction('reset')}>
+            <Button variant="secondary" disabled={loading} onClick={() => void change.run('reset')}>
               Reset tracker
             </Button>
           </div>
@@ -229,10 +227,10 @@ export function CensorshipPage() {
         <Card className="flex shrink-0 items-center gap-3 px-4 py-3">
           <StatusDot tone={status?.enabled ? 'success' : 'neutral'} />
           <span className="min-w-0 flex-1 truncate text-[13px]">{watchStatusText(status)}</span>
-          <Button variant="secondary" disabled={loading} onClick={() => setAction(status?.enabled ? 'disable' : 'enable')}>
+          <Button variant="secondary" disabled={loading} onClick={() => void change.run(status?.enabled ? 'disable' : 'enable')}>
             {status?.enabled ? 'Stop watching' : 'Start watching'}
           </Button>
-          {!loading && <DotsMenu label="Watch menu" items={[{ label: 'Reset tracker', onSelect: () => setAction('reset') }]} />}
+          {!loading && <DotsMenu label="Watch menu" items={[{ label: 'Reset tracker', onSelect: () => void change.run('reset') }]} />}
         </Card>
         {alarm}
         <Card className="flex min-h-0 flex-1 flex-col gap-3 p-4 pb-2">
@@ -251,12 +249,11 @@ export function CensorshipPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-col gap-0.5">
-        <h1 className="text-[20px] font-semibold">Transaction Censorship</h1>
+        <h1 className="text-[20px] font-semibold max-sm:sr-only">Transaction Censorship</h1>
         <p className="text-[13px] text-ink-2">Every transaction in the mempool and how long it has waited to be mined.</p>
         <InlineError>{readError}</InlineError>
       </div>
       {body}
-      {action && <WatchDialog action={action} onClose={() => setAction(null)} />}
       {txid && <TransactionDialog txid={txid} onClose={() => setTxid(null)} />}
     </div>
   );
@@ -311,44 +308,33 @@ function WatchRow({
   );
 }
 
-const actionText = {
-  enable: { title: 'Start watching', button: 'Start watching', failed: 'Could not start the watcher' },
-  disable: { title: 'Stop watching', button: 'Stop watching', failed: 'Could not stop the watcher' },
-  reset: { title: 'Reset tracker', button: 'Reset tracker', failed: 'Could not reset the tracker' },
+const failedText = {
+  enable: 'Could not start the watcher',
+  disable: 'Could not stop the watcher',
+  reset: 'Could not reset the tracker',
 };
 
-/** Sends one change of the watcher with the wallet password. */
-function WatchDialog({ action, onClose }: { action: 'enable' | 'disable' | 'reset'; onClose: () => void }) {
+/** Sends one change of the watcher. */
+function useWatchChange() {
   const bitwindowd = useBitwindowdClient(BitwindowdService);
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword('watch-password', true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const text = actionText[action];
-  const submit = async () => {
-    const options = walletPassword.take();
+  const run = async (action: 'enable' | 'disable' | 'reset') => {
     setBusy(true);
     setError(null);
     try {
       if (action === 'reset') {
-        await bitwindowd.resetMempoolWatch({}, options);
+        await bitwindowd.resetMempoolWatch({});
       } else {
-        await bitwindowd.setMempoolWatch({ enabled: action === 'enable' }, options);
+        await bitwindowd.setMempoolWatch({ enabled: action === 'enable' });
       }
       await queryClient.invalidateQueries({ queryKey: watchKey });
-      onClose();
     } catch (err) {
-      setError(`${text.failed}: ${errorText(err)}`);
+      setError(`${failedText[action]}: ${errorText(err)}`);
+    } finally {
       setBusy(false);
     }
   };
-  return (
-    <Dialog title={text.title} onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[420px]">
-      {walletPassword.field}
-      <InlineError>{error}</InlineError>
-      <Button type="submit" busy={busy} className="w-full">
-        {text.button}
-      </Button>
-    </Dialog>
-  );
+  return { run, busy, error };
 }

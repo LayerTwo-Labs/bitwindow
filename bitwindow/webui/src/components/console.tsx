@@ -2,11 +2,10 @@
 
 import { Code, ConnectError, createClient } from '@connectrpc/connect';
 import { errorFromJson } from '@connectrpc/connect/protocol-connect';
-import { type KeyboardEvent, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { CaretRightIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
-import { Card, cx, FieldLabel, TextInput } from '@/components/ui';
-import { encodeWalletPassword, walletPasswordHeader, withWalletPassword } from '@/components/wallet-password';
+import { Card, cx, TextInput } from '@/components/ui';
 import { BitAssetsService } from '@/gen/bitassets/v1/bitassets_pb';
 import { BitnamesService } from '@/gen/bitnames/v1/bitnames_pb';
 import { CoinShiftService } from '@/gen/coinshift/v1/coinshift_pb';
@@ -37,7 +36,7 @@ import {
   splitCommand,
 } from '@/lib/console';
 import { usePhone } from '@/lib/phone';
-import { useBinaries, useWalletStatus } from '@/lib/queries';
+import { useBinaries } from '@/lib/queries';
 import { useClient, useDrivechaindTransport, useSignOut } from '@/lib/rpc';
 import { readSession } from '@/lib/token';
 
@@ -53,21 +52,12 @@ const sidechainServices = {
 
 type SidechainBinary = keyof typeof sidechainServices;
 
-/** True when the gate refused the call for its wallet password or session. */
-function refusedByGate(err: unknown): boolean {
-  const code = ConnectError.from(err).code;
-  return code === Code.PermissionDenied || code === Code.FailedPrecondition || code === Code.Unauthenticated;
-}
-
 /** Posts an enforcer call to the enforcer bridge of drivechaind as Connect JSON. */
-async function callEnforcer(method: string, body: string, password: string, onUnauthenticated: () => void): Promise<string> {
+async function callEnforcer(method: string, body: string, onUnauthenticated: () => void): Promise<string> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json', 'Connect-Protocol-Version': '1' };
   const token = readSession()?.drivechaind;
   if (token) {
     headers.Authorization = `Bearer ${token}`;
-  }
-  if (password) {
-    headers[walletPasswordHeader] = encodeWalletPassword(password);
   }
   const res = await fetch(`/${method}`, { method: 'POST', headers, body, credentials: 'omit', referrerPolicy: 'no-referrer' });
   const text = await res.text();
@@ -86,7 +76,7 @@ async function callEnforcer(method: string, body: string, password: string, onUn
 }
 
 /** The CLIs of the console: bitcoin-cli, one per downloaded sidechain, and enforcer-cli. */
-function useConsoleServices(password: RefObject<string>) {
+function useConsoleServices() {
   const orchestrator = useClient(OrchestratorService);
   const transport = useDrivechaindTransport();
   const signOut = useSignOut();
@@ -102,13 +92,12 @@ function useConsoleServices(password: RefObject<string>) {
   );
 
   const services = useMemo<ConsoleService[]>(() => {
-    const options = () => withWalletPassword(password.current);
     const bitcoin: ConsoleService = {
       name: 'bitcoin-cli',
       commands: ['bitcoin-cli', ...(commands['bitcoin-cli'] ?? [])],
       execute: async (command, args) => {
         const call = coreCall(command === 'bitcoin-cli' ? args : [command, ...args]);
-        return resultText((await orchestrator.coreRawCall(call, options())).resultJson);
+        return resultText((await orchestrator.coreRawCall(call)).resultJson);
       },
     };
     const chains = downloaded.map<ConsoleService>(({ binary, cli }) => {
@@ -121,7 +110,7 @@ function useConsoleServices(password: RefObject<string>) {
           if (argv.length === 0) {
             throw new Error(`usage: ${cli} <method> [params]`);
           }
-          const res = await client.callRaw({ method: argv[0], paramsJson: paramsJson(argv.slice(1)) }, options());
+          const res = await client.callRaw({ method: argv[0], paramsJson: paramsJson(argv.slice(1)) });
           return resultText(res.resultJson);
         },
       };
@@ -134,17 +123,17 @@ function useConsoleServices(password: RefObject<string>) {
         if (!call) {
           return enforcerUsage;
         }
-        const text = await callEnforcer(call.method, call.body, password.current, () => {
+        const text = await callEnforcer(call.method, call.body, () => {
           void signOut().catch(() => {});
         });
         return text.trim() === '' ? '' : indentJson(text);
       },
     };
     return [bitcoin, ...chains, enforcer];
-  }, [commands, downloaded, orchestrator, password, signOut, transport]);
+  }, [commands, downloaded, orchestrator, signOut, transport]);
 
   const loading = useRef(false);
-  const loadCommands = async (key: string) => {
+  const loadCommands = async () => {
     const missing = [
       ...(commands['bitcoin-cli'] ? [] : [{ name: 'bitcoin-cli', binary: null }]),
       ...downloaded.filter(({ cli }) => !commands[cli]).map(({ binary, cli }) => ({ name: cli, binary })),
@@ -153,13 +142,12 @@ function useConsoleServices(password: RefObject<string>) {
       return;
     }
     loading.current = true;
-    const options = withWalletPassword(key);
     const lists = await Promise.all(
       missing.map(({ name, binary }) =>
         (binary === null
-          ? orchestrator.coreRawCall({ method: 'help', paramsJson: '' }, options).then((res) => parseHelp(resultText(res.resultJson)))
+          ? orchestrator.coreRawCall({ method: 'help', paramsJson: '' }).then((res) => parseHelp(resultText(res.resultJson)))
           : createClient(sidechainServices[binary] as typeof ThunderService, transport)
-              .callRaw({ method: 'openapi_schema', paramsJson: '' }, options)
+              .callRaw({ method: 'openapi_schema', paramsJson: '' })
               .then((res) => schemaMethods(res.resultJson))
         ).then(
           (list) => [[name, list] as const],
@@ -186,11 +174,7 @@ export function ConsolePage() {
 let nextEntryId = 0;
 
 export function ConsoleView() {
-  const encrypted = useWalletStatus().data?.encrypted === true;
-  const [password, setPassword] = useState('');
-  const passwordRef = useRef(password);
-  passwordRef.current = password;
-  const { services, loadCommands } = useConsoleServices(passwordRef);
+  const { services, loadCommands } = useConsoleServices();
   const phone = usePhone();
   const [text, setText] = useState('');
   const [entries, setEntries] = useState<ConsoleEntry[]>([]);
@@ -225,7 +209,6 @@ export function ConsoleView() {
     const { command, args } = splitCommand(line);
     const service = determineService(services, stickyService, command);
     const requestId = String(nextEntryId++);
-    const key = passwordRef.current;
     setEntries((all) => [...all, { id: nextEntryId++, timestamp: new Date(), content: line, type: 'command', requestId }]);
     setHistory((all) => [...all, line]);
     setHistoryIndex(-1);
@@ -238,14 +221,11 @@ export function ConsoleView() {
     try {
       const response = await service.execute(command, args);
       entry = { timestamp: new Date(), content: response, type: 'response', requestId };
-      void loadCommands(key);
     } catch (err) {
       const message = err instanceof ConnectError ? errorText(err) : err instanceof Error ? err.message : String(err);
       entry = { timestamp: new Date(), content: `Error: ${message}`, type: 'error', requestId };
-      if (!refusedByGate(err)) {
-        void loadCommands(key);
-      }
     }
+    void loadCommands();
     setEntries((all) => {
       const at = all.findIndex((e) => e.requestId === requestId && e.type === 'command');
       const next = [...all];
@@ -372,18 +352,6 @@ export function ConsoleView() {
           </div>
         )}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          {encrypted && (
-            <div className="sm:w-[220px]">
-              <FieldLabel htmlFor="console-password">Wallet password</FieldLabel>
-              <TextInput
-                id="console-password"
-                type="password"
-                autoComplete="off"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-          )}
           <TextInput
             ref={input}
             aria-label="Command"

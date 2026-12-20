@@ -2,7 +2,6 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext, useEffect, useState, useSyncExternalStore } from 'react';
-import { PasswordActionDialog } from '@/components/mining-parts';
 import { MiningService } from '@/gen/cusf/mainchain/v1/mining_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -18,7 +17,7 @@ type MiningStore = {
   regtest: boolean;
   /** True when the enforcer runs. */
   ready: boolean;
-  /** Opens the password dialog that mines one block. */
+  /** Mines one block. */
   requestBlock: () => void;
 };
 
@@ -35,8 +34,8 @@ export function MiningProvider({ children }: { children: ReactNode }) {
   const [miner] = useState(
     () =>
       new RegtestMiner({
-        mine: async (address, blocks, options) => {
-          await mining.generateToAddress({ address, blocks }, options);
+        mine: async (address, blocks) => {
+          await mining.generateToAddress({ address, blocks });
         },
         address: () => receiveAddress(wallet),
         mined: () => void queryClient.invalidateQueries({ queryKey: keys.l1 }),
@@ -44,7 +43,6 @@ export function MiningProvider({ children }: { children: ReactNode }) {
       }),
   );
   const state = useSyncExternalStore(miner.subscribe, miner.snapshot, miner.snapshot);
-  const [asking, setAsking] = useState(false);
   const regtest = kind === 'regtest';
   const ready = regtest && (binaries.data?.find((b) => b.name === 'enforcer')?.connected ?? false);
 
@@ -56,18 +54,8 @@ export function MiningProvider({ children }: { children: ReactNode }) {
   useEffect(() => () => miner.dispose(), [miner]);
 
   return (
-    <StoreContext.Provider value={{ miner, state, regtest, ready, requestBlock: () => setAsking(true) }}>
+    <StoreContext.Provider value={{ miner, state, regtest, ready, requestBlock: () => void miner.mineNow() }}>
       {children}
-      {asking && (
-        <PasswordActionDialog
-          id="mine-block-password"
-          title="Find next block"
-          action="Find next block"
-          failure="Could not mine a block"
-          onRun={(options) => miner.mineOne(options)}
-          onClose={() => setAsking(false)}
-        />
-      )}
     </StoreContext.Provider>
   );
 }

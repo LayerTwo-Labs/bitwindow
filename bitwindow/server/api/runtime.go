@@ -257,7 +257,7 @@ func (s *Server) buildRuntime(ctx context.Context, conf config.Config) (*Runtime
 		return mempool.WatchTransactions(ctx, &mempoolpb.WatchTransactionsRequest{})
 	}, rt.walletEngine.NodeMode())
 
-	guard := localauth.Guard{Dir: s.svcs.BitwindowDir, Sessions: s.sessions, Gate: webGate(s.webWallet, s.sessions)}
+	guard := localauth.Guard{Dir: s.svcs.BitwindowDir, Sessions: s.sessions, Gate: webGate}
 	rpcServer := connect.NewServer(logInterceptor(), recoverInterceptor(), guard.ServerInterceptor(), errorInterceptor())
 	localauthv1connect.RegisterAuthServiceHandler(rpcServer, localauth.AuthService{Sessions: s.sessions})
 

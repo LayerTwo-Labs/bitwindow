@@ -23,7 +23,7 @@ export function ChainMerchants() {
   return (
     <Card className="flex shrink-0 flex-col">
       <div className="flex flex-col gap-0.5 px-4 pt-[14px] pb-3">
-        <h1 className="text-[16px] font-semibold">Chain Merchants</h1>
+        <h1 className="text-[16px] font-semibold max-sm:sr-only">Chain Merchants</h1>
         <p className="text-[13px] text-ink-2">Merchants and services that accept Bitcoin payments</p>
       </div>
       {phone ? (

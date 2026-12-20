@@ -6,10 +6,9 @@ import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { Button, InlineError } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { useClient } from '@/lib/rpc';
 
-/** Asks for the wallet password before the switch to another wallet. */
+/** Confirms the switch to another wallet. */
 export function SwitchWalletDialog({
   from,
   to,
@@ -21,16 +20,14 @@ export function SwitchWalletDialog({
 }) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword('switch-password', true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
-    const passwordOptions = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
-      await wallet.switchWallet({ walletId: to.id }, passwordOptions);
+      await wallet.switchWallet({ walletId: to.id });
       onClose();
       await queryClient.invalidateQueries();
     } catch (err) {
@@ -52,7 +49,6 @@ export function SwitchWalletDialog({
         <span className="truncate">{to.name}</span>
       </div>
       <div className="flex flex-col gap-2">
-        {walletPassword.field}
         <InlineError>{error}</InlineError>
       </div>
       <Button type="submit" busy={busy} className="h-[52px] w-full rounded-full text-[16px]">

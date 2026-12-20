@@ -1,11 +1,10 @@
 import { create } from '@bufbuild/protobuf';
-import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
+import { createRouterTransport } from '@connectrpc/connect';
 import { useQueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DepositForm } from '@/components/sidechain-deposit';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { BitnamesService } from '@/gen/bitnames/v1/bitnames_pb';
 import { BinaryStatusMsgSchema, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
@@ -22,7 +21,7 @@ vi.mock('next/navigation', () => ({
 
 afterEach(cleanup);
 
-type Deposit = { walletId: string; slot: bigint; destination: string; amount: number; fee: number; password: string | null };
+type Deposit = { walletId: string; slot: bigint; destination: string; amount: number; fee: number };
 
 function Balance({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -42,7 +41,7 @@ function renderDeposit({
   wallets = [{ id: 'w1', name: 'Main' }],
 }: {
   connected: boolean;
-  addressCalls: (string | null)[];
+  addressCalls: string[];
   wallets?: { id: string; name: string; watchOnly?: boolean }[];
 }) {
   const deposits: Deposit[] = [];
@@ -54,8 +53,8 @@ function renderDeposit({
     });
     service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
     service(BitnamesService, {
-      getNewAddress: (_req, ctx) => {
-        addressCalls.push(ctx.requestHeader.get(walletPasswordHeader));
+      getNewAddress: () => {
+        addressCalls.push('names1');
         return { address: 'names1' };
       },
     });
@@ -63,12 +62,8 @@ function renderDeposit({
   const bitwindowd = createRouterTransport(({ service }) => {
     service(WalletService, {
       listSidechainDeposits: () => ({ deposits: [] }),
-      createSidechainDeposit: (req, ctx) => {
-        const password = ctx.requestHeader.get(walletPasswordHeader);
-        if (!password) {
-          throw new ConnectError('enter the wallet password', Code.PermissionDenied);
-        }
-        deposits.push({ walletId: req.walletId, slot: req.slot, destination: req.destination, amount: req.amount, fee: req.fee, password });
+      createSidechainDeposit: (req) => {
+        deposits.push({ walletId: req.walletId, slot: req.slot, destination: req.destination, amount: req.amount, fee: req.fee });
         return { txid: 'f'.repeat(64) };
       },
     });
@@ -87,17 +82,16 @@ function renderDeposit({
 async function fill(amount: string) {
   fireEvent.change(screen.getByLabelText(/^Deposit Amount/), { target: { value: amount } });
   await waitFor(() => expect((screen.getByLabelText(/^Fee \(/) as HTMLInputElement).value).not.toBe(''));
-  fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pw' } });
   fireEvent.click(screen.getByRole('button', { name: 'Deposit' }));
 }
 
 describe('DepositForm', () => {
-  it('gets a new address from a running node with the same password', async () => {
-    const addressCalls: (string | null)[] = [];
+  it('gets a new address from a running node', async () => {
+    const addressCalls: string[] = [];
     const deposits = renderDeposit({ connected: true, addressCalls });
     await fill('0.1');
     expect(await screen.findByText('f'.repeat(64))).toBeTruthy();
-    expect(addressCalls).toEqual(['cHc=']);
+    expect(addressCalls).toEqual(['names1']);
     expect(deposits).toEqual([
       {
         walletId: 'w1',
@@ -105,13 +99,12 @@ describe('DepositForm', () => {
         destination: formatDepositAddress('names1', 2),
         amount: 0.1,
         fee: 0.00000748,
-        password: 'cHc=',
       },
     ]);
   });
 
   it('asks for an address when the node does not run', async () => {
-    const addressCalls: (string | null)[] = [];
+    const addressCalls: string[] = [];
     const deposits = renderDeposit({ connected: false, addressCalls });
     expect(await screen.findByText('BitNames is not running. Paste a deposit address.')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Deposit' }) as HTMLButtonElement).disabled).toBe(true);

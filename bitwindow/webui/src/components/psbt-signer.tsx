@@ -9,7 +9,6 @@ import { errorText } from '@/components/l1-overview';
 import { useNotifyTx } from '@/components/notifications';
 import { Button, Card, copyText, DotsMenu, IconButton, InlineError } from '@/components/ui';
 import { cameraScanSupported, UrScanner } from '@/components/ur-scanner';
-import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { downloadFile } from '@/lib/csv';
 import {
@@ -90,7 +89,7 @@ export function PsbtSigner() {
   return (
     <Card className="flex shrink-0 flex-col gap-4 p-4">
       <div className="flex flex-col gap-0.5">
-        <h2 className="text-[16px] font-semibold">PSBT Signer</h2>
+        <h2 className="text-[16px] font-semibold max-sm:sr-only">PSBT Signer</h2>
         <p className="text-[13px] text-ink-2">Paste an unsigned PSBT to sign it with an external (airgap) signer</p>
       </div>
       <InlineError>{shownError}</InlineError>
@@ -208,7 +207,6 @@ export function AirgapDialog({
   const notifyTx = useNotifyTx();
   const [stage, setStage] = useState<'export' | 'import'>('export');
   const [signed, setSigned] = useState('');
-  const [password, setPassword] = useState('');
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -222,12 +220,10 @@ export function AirgapDialog({
     if (busy) {
       return;
     }
-    const options = withWalletPassword(password);
-    setPassword('');
     setBusy(true);
     setBroadcastError(null);
     try {
-      const txid = await broadcastSignedPsbt(wallet, { walletId, unsigned, signed: signedPsbt }, options);
+      const txid = await broadcastSignedPsbt(wallet, { walletId, unsigned, signed: signedPsbt });
       notifyTx('Transaction broadcast', txid);
       onBroadcast(txid);
     } catch (err) {
@@ -359,7 +355,6 @@ export function AirgapDialog({
               className={textArea}
             />
           </div>
-          <WalletPasswordField id="airgap-password" value={password} onChange={setPassword} />
         </div>
       )}
       <InlineError>{exporting ? null : (error ?? broadcastError)}</InlineError>

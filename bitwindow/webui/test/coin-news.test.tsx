@@ -3,7 +3,6 @@ import { createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CoinNewsCard } from '@/components/coin-news';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -19,7 +18,7 @@ afterEach(() => {
 const topics = [{ topic: 'a1a1a1a1', name: 'US Weekly', confirmed: true, retentionDays: 7 }];
 
 function setup() {
-  const broadcasts: { topic: string; headline: string; content: string; header: string | null }[] = [];
+  const broadcasts: { topic: string; headline: string; content: string }[] = [];
   const bitwindowd = createRouterTransport(({ service }) => {
     service(MiscService, {
       listTopics: () => ({ topics }),
@@ -37,13 +36,8 @@ function setup() {
         ],
       }),
       estimateNewsFee: () => ({ feeSats: 2000n, vsize: 100n, feeSatPerVbyte: 20 }),
-      broadcastNews(req, ctx) {
-        broadcasts.push({
-          topic: req.topic,
-          headline: req.headline,
-          content: req.content,
-          header: ctx.requestHeader.get(walletPasswordHeader),
-        });
+      broadcastNews(req) {
+        broadcasts.push({ topic: req.topic, headline: req.headline, content: req.content });
         return { txid: 'cd'.repeat(32) };
       },
     });
@@ -79,7 +73,7 @@ describe('CoinNewsCard', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
-  it('broadcasts the headline and the body with the wallet password', async () => {
+  it('broadcasts the headline and the body', async () => {
     const { broadcasts } = setup();
     await screen.findByText('A story on chain');
     fireEvent.click(screen.getByRole('button', { name: 'Broadcast News' }));
@@ -88,10 +82,9 @@ describe('CoinNewsCard', () => {
     fireEvent.change(within(dialog).getByLabelText('Message (highlighted = headline)'), {
       target: { value: 'Headline\nThe body' },
     });
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'pw' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Broadcast' }));
     await waitFor(() => expect(broadcasts).toHaveLength(1));
-    expect(broadcasts[0]).toEqual({ topic: 'a1a1a1a1', headline: 'Headline', content: 'The body', header: btoa('pw') });
+    expect(broadcasts[0]).toEqual({ topic: 'a1a1a1a1', headline: 'Headline', content: 'The body' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(localStorage.getItem('bitwindow.coinNews.lastBroadcastTopic')).toBe('a1a1a1a1');
   });

@@ -10,8 +10,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 function mineBlock() {
   execFileSync(env('WEBUI_MINE', 'a command that mines one block'));
 }
@@ -145,28 +143,18 @@ test('a new block reaches the explorer and the homepage widgets', async ({ page 
   await expect(panel(page).getByText(`${before + 1}`, { exact: true }).first()).toBeVisible();
 });
 
-test('the censorship watcher stops and starts with the wallet password', async ({ page }) => {
+test('the censorship watcher stops and starts at once', async ({ page }) => {
   await signIn(page);
   await page.goto('/censorship');
   await expect(page.getByRole('heading', { name: 'Transaction Censorship' })).toBeVisible();
   await expect(page.getByText(/^(Watching at height \d+|Not watching)/)).toBeVisible();
   const toggle = page.getByRole('button', { name: /^(Start|Stop) watching$/ }).first();
   const startLabel = (await toggle.textContent()) ?? '';
-  const flip = async (label: string, password: string) => {
-    await page.getByRole('button', { name: label }).first().click();
-    const dialog = page.getByRole('dialog', { name: label });
-    await dialog.getByLabel('Wallet password').fill(password);
-    await dialog.getByRole('button', { name: label }).click();
-    return dialog;
-  };
   const other = startLabel === 'Start watching' ? 'Stop watching' : 'Start watching';
 
-  const wrong = await flip(startLabel, 'wrong password');
-  await expect(wrong.getByText(/wrong wallet password/)).toBeVisible();
-  await wrong.getByRole('button', { name: 'Close' }).click();
-
-  await expect(await flip(startLabel, walletPassword())).toBeHidden();
+  await page.getByRole('button', { name: startLabel }).first().click();
   await expect(page.getByRole('button', { name: other }).first()).toBeVisible();
-  await expect(await flip(other, walletPassword())).toBeHidden();
+  await page.getByRole('button', { name: other }).first().click();
   await expect(page.getByRole('button', { name: startLabel }).first()).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

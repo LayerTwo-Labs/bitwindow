@@ -94,25 +94,24 @@ export async function psbtStep<T>(step: () => Promise<T>, refused: string): Prom
 export class SignedPsbtError extends Error {}
 
 export type PsbtWallet = {
-  combinePsbt: (req: { psbtBase64: string[] }, options: object) => Promise<{ psbtBase64: string }>;
-  finalizePsbt: (req: { psbtBase64: string }, options: object) => Promise<{ rawTxHex: string }>;
-  broadcastTransaction: (req: { walletId: string; txHex: string }, options: object) => Promise<{ txid: string }>;
+  combinePsbt: (req: { psbtBase64: string[] }) => Promise<{ psbtBase64: string }>;
+  finalizePsbt: (req: { psbtBase64: string }) => Promise<{ rawTxHex: string }>;
+  broadcastTransaction: (req: { walletId: string; txHex: string }) => Promise<{ txid: string }>;
 };
 
 /** Combines the signed PSBT with the unsigned one, finalizes it and broadcasts it. Returns the txid. */
 export async function broadcastSignedPsbt(
   wallet: PsbtWallet,
   input: { walletId: string; unsigned: string; signed: string },
-  options: object,
 ): Promise<string> {
   const combined = await psbtStep(
-    () => wallet.combinePsbt({ psbtBase64: [input.unsigned, input.signed] }, options),
+    () => wallet.combinePsbt({ psbtBase64: [input.unsigned, input.signed] }),
     'This PSBT is for another transaction',
   );
   const final = await psbtStep(
-    () => wallet.finalizePsbt({ psbtBase64: combined.psbtBase64 }, options),
+    () => wallet.finalizePsbt({ psbtBase64: combined.psbtBase64 }),
     'The signer did not sign every input',
   );
-  const res = await wallet.broadcastTransaction({ walletId: input.walletId, txHex: final.rawTxHex }, options);
+  const res = await wallet.broadcastTransaction({ walletId: input.walletId, txHex: final.rawTxHex });
   return res.txid;
 }

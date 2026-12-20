@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useId, useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { useConsolidationRuns } from '@/components/consolidation-store';
 import { Dialog } from '@/components/dialog';
 import { CaretDownIcon, CheckIcon, QuestionIcon, SearchIcon, SnowflakeIcon } from '@/components/icons';
@@ -24,7 +24,6 @@ import {
   StatusChip,
   TextInput,
 } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { type UnspentOutput, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { receiveLabels, useAddressBook } from '@/lib/address-book';
@@ -625,7 +624,7 @@ export function UtxoPanel({
   );
 }
 
-/** Asks for the wallet password, then freezes or unfreezes one coin. */
+/** Freezes or unfreezes one coin. */
 export function FreezeDialog({
   utxo,
   reserved = false,
@@ -641,7 +640,6 @@ export function FreezeDialog({
 }) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword('freeze-password', true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(
     reserved ? 'A consolidation holds this coin. Stop it from the Consolidate tab first.' : null,
@@ -649,12 +647,11 @@ export function FreezeDialog({
   const title = freeze ? 'Freeze UTXO' : 'Unfreeze UTXO';
 
   const submit = async () => {
-    const passwordOptions = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
       const current = await wallet.listFrozenCoins({});
-      await wallet.setFrozenCoins({ outpoints: withFrozen(current.frozen, utxoKey(utxo), freeze) }, passwordOptions);
+      await wallet.setFrozenCoins({ outpoints: withFrozen(current.frozen, utxoKey(utxo), freeze) });
       await queryClient.invalidateQueries({ queryKey: keys.frozen });
       onClose();
     } catch (err) {
@@ -671,7 +668,6 @@ export function FreezeDialog({
         <DetailLine label="Amount" value={formatCoin(utxo.amountSats, ticker.symbol)} />
       </DetailGroup>
       <div className="flex flex-col gap-2">
-        {walletPassword.field}
         <InlineError>{error}</InlineError>
       </div>
       <Button type="submit" busy={busy} disabled={reserved} className="w-full">
@@ -681,21 +677,19 @@ export function FreezeDialog({
   );
 }
 
-/** Asks for a new label of a coin and the wallet password, then saves the label. */
+/** Asks for a new label of a coin, then saves the label. */
 export function UtxoLabelDialog({ utxo, label, onClose }: { utxo: UnspentOutput; label: string; onClose: () => void }) {
   const wallet = useBitwindowdClient(WalletService);
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword(useId());
   const [value, setValue] = useState(label);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
-    const options = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
-      await wallet.setUTXOMetadata({ outpoint: utxoKey(utxo), label: value }, options);
+      await wallet.setUTXOMetadata({ outpoint: utxoKey(utxo), label: value });
       await queryClient.invalidateQueries({ queryKey: labelKeys.allCoinLabels });
       onClose();
     } catch (err) {
@@ -720,7 +714,6 @@ export function UtxoLabelDialog({ utxo, label, onClose }: { utxo: UnspentOutput;
         onChange={(e) => setValue(e.target.value)}
         placeholder="e.g., Cold storage, Exchange deposit"
       />
-      {walletPassword.field}
       <InlineError>{error}</InlineError>
       <Button type="submit" busy={busy} className="w-full">
         Save

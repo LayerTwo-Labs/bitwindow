@@ -290,7 +290,7 @@ export function InlineError({ children }: { children: ReactNode }) {
     return null;
   }
   return (
-    <div role="alert" className="text-[13px] break-words text-negative">
+    <div role="alert" className="text-[13px] [overflow-wrap:anywhere] text-negative">
       {children}
     </div>
   );

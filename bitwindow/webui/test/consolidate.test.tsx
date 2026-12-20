@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConsolidatePage } from '@/components/consolidate';
 import { ConsolidationProvider } from '@/components/consolidation-store';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { ConsolidationService, type Run, RunSchema, RunStatus } from '@/gen/consolidation/v1/consolidation_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import {
@@ -44,10 +43,11 @@ const coin = (id: string, sats: bigint) =>
 const coins = [coin('a', 50_000n), coin('b', 60_000n), coin('c', 70_000n), coin('d', 200_000_000n)];
 
 function setup({ watchOnly = false } = {}) {
-  const state = { runs: [] as Run[], history: [] as TransactionEntry[], sends: [] as string[] };
-  const check = (header: string | null) => {
-    if (header !== btoa('pass')) {
-      throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+  const state = { runs: [] as Run[], history: [] as TransactionEntry[], sends: [] as string[], failNext: false };
+  const check = () => {
+    if (state.failNext) {
+      state.failNext = false;
+      throw new ConnectError('wallet is locked', Code.FailedPrecondition);
     }
   };
   const transport = createRouterTransport(({ service }) => {
@@ -60,8 +60,8 @@ function setup({ watchOnly = false } = {}) {
         expect(req.fresh).toBe(true);
         return { address: 'bcrt1qdest' };
       },
-      sendTransaction: (req, ctx) => {
-        check(ctx.requestHeader.get(walletPasswordHeader));
+      sendTransaction: (req) => {
+        check();
         state.sends.push(
           `${Object.entries(req.destinations).join()} rate=${req.feeRateSatPerVbyte} sub=${req.subtractFeeFromAmount} in=${req.requiredInputs.length}`,
         );
@@ -75,13 +75,13 @@ function setup({ watchOnly = false } = {}) {
     });
     service(ConsolidationService, {
       listRuns: () => ({ runs: state.runs }),
-      replaceRuns: (req, ctx) => {
-        check(ctx.requestHeader.get(walletPasswordHeader));
+      replaceRuns: (req) => {
+        check();
         state.runs = req.runs.map((r, i) => create(RunSchema, { ...r, id: `r${i}` }));
         return { ids: state.runs.map((r) => r.id) };
       },
-      saveRun: (req, ctx) => {
-        check(ctx.requestHeader.get(walletPasswordHeader));
+      saveRun: (req) => {
+        check();
         state.runs = state.runs.map((r) => (r.id === req.run?.id ? (req.run as Run) : r));
         return {};
       },
@@ -132,17 +132,16 @@ describe('ConsolidatePage', () => {
     expect(screen.getByText('4 of 4 coins selected')).toBeTruthy();
   });
 
-  it('runs a plan with the wallet password, then unfreezes and clears it', async () => {
+  it('runs a plan after a failure, then unfreezes and clears it', async () => {
     const state = setup();
     await screen.findByText('3 of 4 coins selected');
     await waitFor(() => expect(consolidateButton().hasAttribute('disabled')).toBe(false));
 
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'nope' } });
+    state.failNext = true;
     fireEvent.click(consolidateButton());
-    expect(await screen.findByText('Transaction 1: wrong wallet password')).toBeTruthy();
+    expect(await screen.findByText('Transaction 1: wallet is locked')).toBeTruthy();
     expect(state.sends).toEqual([]);
 
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pass' } });
     fireEvent.click(consolidateButton());
     expect(await screen.findByText('In the mempool')).toBeTruthy();
     expect(state.sends).toEqual(['bcrt1qdest,180000 rate=1 sub=true in=3']);
@@ -161,12 +160,11 @@ describe('ConsolidatePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Unfreeze' }));
     let dialog = screen.getByRole('dialog', { name: 'Unfreeze' });
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'nope' } });
+    state.failNext = true;
     fireEvent.click(within(dialog).getByRole('button', { name: 'Unfreeze' }));
     expect(
-      await within(dialog).findByText('BitWindow could not unfreeze the coins: wrong wallet password'),
+      await within(dialog).findByText('BitWindow could not unfreeze the coins: wallet is locked'),
     ).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'pass' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Unfreeze' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByText('Transaction 1: You unfroze the coins. The transaction may still confirm.')).toBeTruthy();
@@ -175,7 +173,6 @@ describe('ConsolidatePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Runs menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Clear' }));
     dialog = screen.getByRole('dialog', { name: 'Clear' });
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'pass' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Clear' }));
     await waitFor(() => expect(screen.queryByText('Consolidation runs')).toBeNull());
     expect(state.runs).toEqual([]);

@@ -145,14 +145,18 @@ export function l1Connected(binaries: BinaryStatusMsg[] | null): boolean {
   return up('bitcoind') && up('enforcer');
 }
 
-/** The sidechains in the rail: the ones that run or start, and the open one. The rest are the other sidechains. Both by slot. */
+/**
+ * The sidechains in the rail: the ones that run or start, and the open one. The others are the rest whose slot is
+ * active; none while the active slots are unknown. Both by slot.
+ */
 export function railChains(
   binaries: BinaryStatusMsg[] | null,
   open: string,
+  active: ReadonlySet<number> | null,
 ): { yours: BinaryStatusMsg[]; others: BinaryStatusMsg[] } {
   const all = sidechainBinaries(binaries ?? []);
   const yours = all.filter((b) => b.connected || b.initializing || b.running || b.name === open);
-  return { yours, others: all.filter((b) => !yours.includes(b)) };
+  return { yours, others: all.filter((b) => !yours.includes(b) && (active?.has(b.slot) ?? false)) };
 }
 
 /** The path of the page of a sidechain binary. */

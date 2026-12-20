@@ -30,13 +30,13 @@ export function ConsolidationProvider({ children }: { children: ReactNode }) {
     () =>
       new ConsolidationRuns({
         listRuns: async (walletId) => (await bitwindowd.listRuns({ walletId })).runs,
-        replaceRuns: async (walletId, runs, options) => (await bitwindowd.replaceRuns({ walletId, runs }, options)).ids,
-        saveRun: async (run, options) => {
-          await bitwindowd.saveRun({ run }, options);
+        replaceRuns: async (walletId, runs) => (await bitwindowd.replaceRuns({ walletId, runs })).ids,
+        saveRun: async (run) => {
+          await bitwindowd.saveRun({ run });
         },
         newAddress: async (walletId, addressType) =>
           (await wallet.getNewAddress({ walletId, addressType, fresh: true })).address,
-        send: async (input, options) =>
+        send: async (input) =>
           (
             await wallet.sendTransaction(
               {
@@ -46,12 +46,11 @@ export function ConsolidationProvider({ children }: { children: ReactNode }) {
                 subtractFeeFromAmount: true,
                 requiredInputs: input.inputs,
               },
-              options,
             )
           ).txid,
         details: (walletId, txid) => wallet.getTransactionDetails({ walletId, txid }),
-        sendAgain: async (walletId, txid, options) => {
-          await wallet.sendAgain({ walletId, txid }, options);
+        sendAgain: async (walletId, txid) => {
+          await wallet.sendAgain({ walletId, txid });
         },
         coinsChanged: async () => {
           await queryClient.invalidateQueries({ queryKey: keys.frozen });

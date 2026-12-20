@@ -6,7 +6,6 @@ import { Dialog } from '@/components/dialog';
 import { CopyValue, Tabs } from '@/components/explorer-parts';
 import { errorText } from '@/components/l1-overview';
 import { Button, DetailGroup, DetailLine, InlineError } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { formatDateTime } from '@/lib/format';
 import { useClient } from '@/lib/rpc';
@@ -42,7 +41,7 @@ export function DownloadBar({ label, progress }: { label: string; progress: Down
 
 const updateTimeoutMs = 15 * 60 * 1000;
 
-/** Starts, stops, downloads or updates the node of a sidechain with the wallet password. */
+/** Starts, stops, downloads or updates the node of a sidechain. */
 export function NodeDialog({
   binary,
   kind,
@@ -56,12 +55,10 @@ export function NodeDialog({
 }) {
   const orchestrator = useClient(OrchestratorService);
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword('node-password', true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [update, setUpdate] = useState<{
     restart: boolean;
-    options: { headers?: Record<string, string> };
     seen: boolean;
     timedOut: boolean;
   } | null>(null);
@@ -104,7 +101,6 @@ export function NodeDialog({
       return;
     }
     const restart = update.restart;
-    const options = update.options;
     setUpdate(null);
     void queryClient.invalidateQueries({ queryKey: binaryVersionKey(binary.name) });
     if (!restart) {
@@ -112,7 +108,7 @@ export function NodeDialog({
       return;
     }
     orchestrator
-      .startBinary({ name: binary.name }, options)
+      .startBinary({ name: binary.name })
       .then(onClose)
       .catch((err) => {
         setError(`Could not update ${name}: ${errorText(err)}`);
@@ -121,24 +117,23 @@ export function NodeDialog({
   }, [update, finished, orchestrator, queryClient, binary.name, name, onClose]);
 
   const submit = async () => {
-    const options = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
       if (kind === 'stop') {
-        await orchestrator.stopBinary({ name: binary.name }, options);
+        await orchestrator.stopBinary({ name: binary.name });
       } else if (kind === 'start') {
-        await orchestrator.startBinary({ name: binary.name }, options);
+        await orchestrator.startBinary({ name: binary.name });
       } else if (kind === 'download') {
-        await orchestrator.downloadBinary({ name: binary.name }, options);
+        await orchestrator.downloadBinary({ name: binary.name });
       } else {
         const restart = binary.running || binary.connected || binary.windowOpen;
         if (restart) {
-          await orchestrator.stopBinary({ name: binary.name }, options);
+          await orchestrator.stopBinary({ name: binary.name });
         }
         startedAt.current = binary.downloadedTimestampUnix;
-        await orchestrator.downloadBinary({ name: binary.name, force: true }, options);
-        setUpdate({ restart, options, seen: false, timedOut: false });
+        await orchestrator.downloadBinary({ name: binary.name, force: true });
+        setUpdate({ restart, seen: false, timedOut: false });
         return;
       }
       onClose();
@@ -156,15 +151,12 @@ export function NodeDialog({
           dangerous code at any time. Run this sidechain at your own risk.
         </p>
       )}
-      {update ? (
-        progress ? (
+      {update &&
+        (progress ? (
           <DownloadBar label="Updating" progress={progress} />
         ) : (
           <div className="text-[13px] text-ink-2">Updating</div>
-        )
-      ) : (
-        walletPassword.field
-      )}
+        ))}
       <InlineError>{error}</InlineError>
       <Button type="submit" variant={untrusted ? 'danger' : 'primary'} busy={busy} className="w-full">
         {buttons[kind]}

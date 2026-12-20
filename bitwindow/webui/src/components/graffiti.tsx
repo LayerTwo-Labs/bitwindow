@@ -10,7 +10,6 @@ import { errorText } from '@/components/l1-overview';
 import { TextArea, useMoney } from '@/components/news-parts';
 import { useNotifyTx } from '@/components/notifications';
 import { Button, Card, copyText, cx, IconButton, InlineError, TextInput } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { MiscService, type OPReturn } from '@/gen/misc/v1/misc_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
@@ -251,7 +250,6 @@ function DateField({
 function NewGraffitiDialog({ onClose, onSent }: { onClose: () => void; onSent: () => void }) {
   const wallet = useClient(WalletManagerService);
   const conf = useClient(BitcoinConfService);
-  const walletPassword = useWalletPassword('graffiti-password');
   const notifyTx = useNotifyTx();
   const networks = useQuery({ queryKey: graffitiKeys.networks, queryFn: () => conf.listNetworks({}) });
   const [message, setMessage] = useState('');
@@ -271,7 +269,6 @@ function NewGraffitiDialog({ onClose, onSent }: { onClose: () => void; onSent: (
     if (busy || message === '') {
       return;
     }
-    const options = walletPassword.take();
     const sentAt = edits.current;
     setBusy(true);
     setError(null);
@@ -280,7 +277,6 @@ function NewGraffitiDialog({ onClose, onSent }: { onClose: () => void; onSent: (
       const address = (await wallet.getNewAddress({ fresh: true })).address;
       const res = await wallet.sendTransaction(
         { destinations: { [address]: graffitiAmountSats }, opReturnHex: opReturnHex(message), feeRateSatPerVbyte: graffitiFeeRate },
-        options,
       );
       setTxid(res.txid);
       notifyTx('Graffiti broadcast', res.txid, 'success');
@@ -303,7 +299,6 @@ function NewGraffitiDialog({ onClose, onSent }: { onClose: () => void; onSent: (
       onSubmit={() => void broadcast()}
     >
       <TextArea id="graffiti-message" label="Message" value={message} onChange={change} placeholder="Enter a message" rows={4} />
-      {walletPassword.field}
       <InlineError>{error}</InlineError>
       <Button type="submit" busy={busy} disabled={message === ''} className="w-full">
         Broadcast

@@ -11,8 +11,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 async function signIn(page: Page): Promise<string> {
   const token = readFileSync(env('WEBUI_COOKIE', 'the .auth.cookie file of drivechaind'), 'utf8').trim();
   await page.goto('/login');
@@ -80,10 +78,6 @@ test('an external signer signs a PSBT and the wallet broadcasts it', async ({ pa
     await expect(dialog.getByLabel('Or paste signed PSBT (base64)')).toHaveValue(signed);
   }
 
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await dialog.getByRole('button', { name: 'Confirm signed' }).click();
-  await expect(dialog.getByText('Failed to broadcast: wrong wallet password')).toBeVisible();
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: 'Confirm signed' }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 

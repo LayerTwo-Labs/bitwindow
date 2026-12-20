@@ -8,7 +8,6 @@ import { Dialog } from '@/components/dialog';
 import { CaretDownIcon, CheckIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { Button, Card, cx, DetailGroup, DetailLine, DotsMenu, InlineError, Menu, StatusCell } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { RunStatus } from '@/gen/consolidation/v1/consolidation_pb';
 import type { UnspentOutput } from '@/gen/walletmanager/v1/walletmanager_pb';
 import {
@@ -23,7 +22,7 @@ import {
   type SelectionBase,
   transactionCountText,
 } from '@/lib/consolidation';
-import type { CallOptions, ConsolidationRun, ConsolidationRuns } from '@/lib/consolidation-runs';
+import type { ConsolidationRun, ConsolidationRuns } from '@/lib/consolidation-runs';
 import { formatCoin, formatTime, shortId } from '@/lib/format';
 import { type Tone, walletPath } from '@/lib/l1';
 import { usePhone } from '@/lib/phone';
@@ -129,7 +128,6 @@ export function ConsolidatePage() {
   const phone = usePhone();
   const router = useRouter();
   useTransactionEntries(true);
-  const password = useWalletPassword('consolidate-password');
   const ticker = network.ticker;
   const coin = (sats: number) => formatCoin(sats, ticker.symbol);
 
@@ -173,10 +171,9 @@ export function ConsolidatePage() {
       setError(reason ?? 'No wallet is active.');
       return;
     }
-    const options = password.take();
     setError(null);
     try {
-      await store.start(walletId, plan, options);
+      await store.start(walletId, plan);
     } catch (err) {
       setError(errorText(err));
     }
@@ -372,7 +369,6 @@ export function ConsolidatePage() {
         <DetailLine label="Total fee" value={coin(plan.totalFeeSats)} />
         <DetailLine label="You get" value={coin(plan.totalOutputSats)} />
       </DetailGroup>
-      {password.field}
       <Button
         className="w-full"
         busy={store.running}
@@ -522,7 +518,7 @@ function RunsCard({
   );
 }
 
-/** Asks for the wallet password, then unfreezes a run, sends it again, or clears the runs. */
+/** Unfreezes a run, sends it again, or clears the runs. */
 function RunActionDialog({
   store,
   action,
@@ -532,22 +528,20 @@ function RunActionDialog({
   action: RunAction;
   onClose: () => void;
 }) {
-  const password = useWalletPassword('run-action-password', true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = action.run;
 
   const submit = async () => {
-    const options: CallOptions = password.take();
     setBusy(true);
     setError(null);
     let failure: string | null;
     if (action.label === 'Unfreeze' && run) {
-      failure = await store.unfreeze(run, options);
+      failure = await store.unfreeze(run);
     } else if (action.label === 'Send again' && run) {
-      failure = await store.sendAgain(run, options);
+      failure = await store.sendAgain(run);
     } else {
-      failure = await store.clear(options);
+      failure = await store.clear();
     }
     if (failure !== null) {
       setError(failure);
@@ -566,7 +560,6 @@ function RunActionDialog({
         </DetailGroup>
       )}
       <div className="flex flex-col gap-2">
-        {password.field}
         <InlineError>{error}</InlineError>
       </div>
       <Button type="submit" busy={busy} className="w-full">

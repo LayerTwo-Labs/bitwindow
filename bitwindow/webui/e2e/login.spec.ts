@@ -10,14 +10,6 @@ function cookieToken(): string {
   return readFileSync(path, 'utf8').trim();
 }
 
-function walletPassword(): string {
-  const password = process.env.WEBUI_WALLET_PASSWORD;
-  if (!password) {
-    throw new Error('Set WEBUI_WALLET_PASSWORD to the password of the drivechaind wallet');
-  }
-  return password;
-}
-
 type Session = { drivechaind: string; bitwindowd: string; bitwindowdUrl: string };
 
 async function signInBoth(page: Page): Promise<Session> {
@@ -96,7 +88,7 @@ test('the browser keeps only the session token', async ({ page }) => {
   expect(session).not.toBe(cookieToken());
 });
 
-test('a send needs the wallet password', async ({ page }) => {
+test('a send runs with only the session token', async ({ page }) => {
   const session = await signIn(page);
   const { address } = await (await rpc(page, 'walletmanager.v1.WalletManagerService/GetNewAddress', session)).json();
   await page.goto('/send');
@@ -105,27 +97,28 @@ test('a send needs the wallet password', async ({ page }) => {
   const create = page.getByRole('button', { name: 'Create Transaction' });
   await expect(create).toBeEnabled();
   await create.click();
-  await expect(page.getByText('enter the wallet password')).toBeVisible();
-
-  await page.getByLabel('Wallet password').fill('wrong password');
-  await create.click();
-  await expect(page.getByText('wrong wallet password')).toBeVisible();
-  await expect(page.getByLabel('Wallet password')).toHaveValue('');
-
-  await page.getByLabel('Wallet password').fill(walletPassword());
-  await create.click();
   await expect(page.getByText(/^Sent\. TXID/)).toBeVisible();
-  await expect(page.getByLabel('Wallet password')).toHaveValue('');
 });
 
-test('a seed and a raw Core call need the wallet password', async ({ page }) => {
+test('a seed and a raw Core call need only the session token', async ({ page }) => {
   const session = await signIn(page);
-  const res = await rpc(page, 'walletmanager.v1.WalletManagerService/GetWalletSeed', session, {
-    'X-Wallet-Password': Buffer.from('wrong password').toString('base64'),
+  const { activeWalletId } = await (await rpc(page, 'walletmanager.v1.WalletManagerService/ListWallets', session)).json();
+  const seed = await page.request.post('/walletmanager.v1.WalletManagerService/GetWalletSeed', {
+    headers: { Authorization: `Bearer ${session}`, 'Content-Type': 'application/json' },
+    data: { walletId: activeWalletId },
   });
-  expect(res.status()).toBe(403);
+  expect(seed.status(), await seed.text()).toBe(200);
   const core = await rpc(page, 'bitcoin.bitcoind.v1alpha.BitcoinService/GetBlockchainInfo', session);
-  expect(core.status()).toBe(403);
+  expect(core.status()).toBe(200);
+});
+
+test('a call with no token fails', async ({ page }) => {
+  await page.goto('/login');
+  const res = await page.request.post('/walletmanager.v1.WalletManagerService/GetWalletSeed', {
+    headers: { 'Content-Type': 'application/json' },
+    data: {},
+  });
+  expect(res.status()).toBe(401);
 });
 
 const drivechaindCall = 'walletmanager.v1.WalletManagerService/GetWalletStatus';
@@ -172,16 +165,7 @@ test('bitwindowd keeps cusf services from web sessions', async ({ page }) => {
   expect(res.status()).toBe(403);
 });
 
-test('a wallet switch needs the wallet password', async ({ page }) => {
-  const session = await signIn(page);
-  const res = await page.request.post('/walletmanager.v1.WalletManagerService/SwitchWallet', {
-    headers: { Authorization: `Bearer ${session}`, 'Content-Type': 'application/json' },
-    data: { walletId: 'x', dataDir: '/tmp/x\nblocknotify=touch /tmp/x' },
-  });
-  expect(res.status()).toBe(403);
-});
-
-test('the wallet menu switches after the password', async ({ page }) => {
+test('the wallet menu switches after the confirm', async ({ page }) => {
   const session = await signIn(page);
   const listed = await (await rpc(page, 'walletmanager.v1.WalletManagerService/ListWallets', session)).json();
   const wallets: { id: string; name: string }[] = listed.wallets;
@@ -196,17 +180,11 @@ test('the wallet menu switches after the password', async ({ page }) => {
   await page.getByRole('menuitem', { name: other.name, exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Switch wallet' });
   await expect(dialog).toContainText(`BitWindow uses the wallet ${other.name}`);
-  await expect(dialog.getByLabel('Wallet password')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 
   await page.getByRole('button', { name: 'Wallets' }).click();
   await page.getByRole('menuitem', { name: other.name, exact: true }).click();
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await dialog.getByRole('button', { name: 'Switch wallet' }).click();
-  await expect(dialog.getByText('wrong wallet password')).toBeVisible();
-
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: 'Switch wallet' }).click();
   await expect(dialog).toBeHidden();
   const after = await (await rpc(page, 'walletmanager.v1.WalletManagerService/ListWallets', session)).json();
@@ -216,7 +194,6 @@ test('the wallet menu switches after the password', async ({ page }) => {
     headers: {
       Authorization: `Bearer ${session}`,
       'Content-Type': 'application/json',
-      'X-Wallet-Password': Buffer.from(walletPassword()).toString('base64'),
     },
     data: { walletId: active.id },
   });

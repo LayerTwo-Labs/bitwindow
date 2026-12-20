@@ -13,8 +13,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 async function signIn(page: Page) {
   const token = readFileSync(env('WEBUI_COOKIE', 'the .auth.cookie file of drivechaind'), 'utf8').trim();
   await page.goto('/login');
@@ -32,7 +30,7 @@ async function openSection(page: Page, label: string) {
   const nav = page.getByRole('navigation', { name: 'Settings sections' });
   await nav.getByRole('button', { name: label, exact: true }).click();
   if (phone(page)) {
-    await expect(page.getByRole('main').getByRole('button', { name: label, exact: true })).toBeVisible();
+    await expect(page.locator('header').getByText(label, { exact: true })).toBeVisible();
     return;
   }
   await expect(nav.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-current', 'page');
@@ -44,16 +42,14 @@ test('the node mode section shows full mode', async ({ page }) => {
   await expect(page.getByRole('switch', { name: 'Full mode' })).toHaveAttribute('aria-checked', 'true');
 });
 
-test('a network switch needs the wallet password', async ({ page }) => {
+test('a network switch asks to confirm and cancels', async ({ page }) => {
   await signIn(page);
   await openSection(page, 'Network');
   const select = page.getByRole('combobox', { name: 'Network' });
   await expect(select).toHaveValue('regtest');
   await select.selectOption('signet');
   await expect(page.getByText('Switch Bitcoin Network')).toBeVisible();
-  await page.getByLabel('Wallet password').fill('wrong password');
-  await page.getByRole('button', { name: /^Switch to / }).click();
-  await expect(page.getByText('Incorrect password')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Switch to / })).toBeEnabled();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(select).toHaveValue('regtest');
 });
@@ -70,35 +66,28 @@ test('the theme changes and stays after a reload', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'system');
 });
 
-test('a wallet rename needs the wallet password', async ({ page }) => {
+test('a wallet rename saves at once', async ({ page }) => {
   await signIn(page);
   await openSection(page, 'Wallet');
   await page.getByRole('button', { name: 'Edit Regtest Wallet' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit wallet' });
   await dialog.getByLabel('Wallet name').fill('Web Wallet');
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog.getByText('Incorrect password')).toBeVisible();
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Edit Web Wallet' }).click();
   await dialog.getByLabel('Wallet name').fill('Regtest Wallet');
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('button', { name: 'Edit Regtest Wallet' })).toBeVisible();
 });
 
-test('a reset lists the files and needs the wallet password', async ({ page }) => {
+test('a reset lists the files and asks to confirm', async ({ page }) => {
   await signIn(page);
   await openSection(page, 'Reset');
   await page.getByRole('checkbox', { name: 'Log files' }).click();
   await page.getByRole('button', { name: 'Reset Selected' }).click();
   await expect(page.getByText('Confirm Deletion')).toBeVisible();
   await expect(page.getByText(/^The following \d+ items will be deleted:$/)).toBeVisible();
-  await page.getByLabel('Wallet password').fill('wrong password');
-  await page.getByRole('button', { name: /^Delete \d+ items$/ }).click();
-  await expect(page.getByText('Incorrect password')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Delete \d+ items$/ })).toBeEnabled();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('button', { name: 'Reset Selected' })).toBeVisible();
 });
@@ -189,33 +178,24 @@ function testPicture(): Buffer {
   ]);
 }
 
-test('paranoid mode needs the wallet password and goes to the app settings file', async ({ page }) => {
+test('paranoid mode goes to the app settings file', async ({ page }) => {
   await signIn(page);
   await openSection(page, 'Advanced');
   const toggle = page.getByRole('switch', { name: 'Paranoid mode' });
   await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByText(/^Lock chains_config\.json/)).toBeVisible();
   await toggle.click();
-  const dialog = page.getByRole('dialog', { name: 'Paranoid mode' });
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await dialog.getByRole('button', { name: 'Turn on' }).click();
-  await expect(dialog.getByText('Incorrect password')).toBeVisible();
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
-  await dialog.getByRole('button', { name: 'Turn on' }).click();
-  await expect(dialog).toBeHidden();
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
   expect(paranoidOnDisk()).toBe(true);
 
   await page.reload();
   await expect(page.getByRole('switch', { name: 'Paranoid mode' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('switch', { name: 'Paranoid mode' }).click();
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
-  await dialog.getByRole('button', { name: 'Turn off' }).click();
   await expect(page.getByRole('switch', { name: 'Paranoid mode' })).toHaveAttribute('aria-checked', 'false');
   expect(paranoidOnDisk()).toBe(false);
 });
 
-test('a data directory change needs the wallet password and offers the restart', async ({ page }) => {
+test('a data directory change offers the restart', async ({ page }) => {
   await signIn(page);
   await openSection(page, 'Network');
   await expect(page.getByRole('combobox', { name: 'Network' })).toHaveValue('regtest');
@@ -234,28 +214,21 @@ test('a data directory change needs the wallet password and offers the restart',
 
   await page.getByRole('button', { name: 'Change', exact: true }).click();
   await dialog.getByLabel('Data directory', { exact: true }).fill(mkdtempSync(join(tmpdir(), 'bitwindow-datadir-')));
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog.getByText('Incorrect password')).toBeVisible();
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Apply Changes')).toBeVisible();
   await expect(page.getByText(/Bitcoin Core needs to restart for the new data directory/)).toBeVisible();
-  await page.getByLabel('Wallet password').fill('wrong password');
-  await page.getByRole('button', { name: 'Restart Now' }).click();
-  await expect(page.getByText('Incorrect password')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Restart Now' })).toBeEnabled();
   await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page.getByRole('button', { name: 'Data directory actions' }).click();
   await page.getByRole('menuitem', { name: 'Clear' }).click();
   const clear = page.getByRole('dialog', { name: 'Clear data directory' });
-  await clear.getByLabel('Wallet password').fill(walletPassword());
   await clear.getByRole('button', { name: 'Clear' }).click();
   await expect(clear).toBeHidden();
   await expect(path).toBeHidden();
 });
 
-test('a wallet picture is placed, saved and removed with the wallet password', async ({ page }) => {
+test('a wallet picture is placed, saved and removed', async ({ page }) => {
   await signIn(page);
   await openSection(page, 'Wallet');
   const before = pictureFiles();
@@ -267,7 +240,6 @@ test('a wallet picture is placed, saved and removed with the wallet password', a
   await place.getByRole('button', { name: 'Use the picture' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit wallet' });
   await expect(dialog.getByRole('button', { name: 'Remove' })).toBeVisible();
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => pictureFiles().length).toBe(before.length + 1);
@@ -277,7 +249,6 @@ test('a wallet picture is placed, saved and removed with the wallet password', a
   await expect(dialog.locator('[style*="data:image/png"]')).toBeVisible();
   await dialog.getByRole('button', { name: 'Remove' }).click();
   await expect(dialog.locator('[style*="data:image/png"]')).toHaveCount(0);
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => pictureFiles().length).toBe(before.length);

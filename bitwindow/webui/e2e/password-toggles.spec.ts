@@ -90,12 +90,3 @@ test('the encryption dialogs show and hide each password', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();
 });
-
-test('the unlock and wallet password fields have no toggle, as in BitWindow', async ({ page }) => {
-  await signIn(page);
-  await pick(page, 'Lock Wallet');
-  const dialog = page.getByRole('dialog', { name: 'Lock Wallet' });
-  await expect(dialog.getByLabel('Wallet password')).toHaveAttribute('type', 'password');
-  await expect(dialog.getByRole('button', { name: 'Show password' })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Close' }).click();
-});

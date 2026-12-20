@@ -32,3 +32,15 @@ export async function openMenuItem(page: Page, name: string) {
   const main = page.getByRole('main');
   await main.getByRole('link', { name, exact: true }).or(main.getByRole('button', { name, exact: true })).click();
 }
+
+/** Expects that neither the page nor its scroll pane is wider than the screen. */
+export async function noOverflow(page: Page) {
+  const wide = await page.evaluate(() => {
+    const main = document.querySelector('main');
+    return {
+      page: document.documentElement.scrollWidth - window.innerWidth,
+      main: main ? main.scrollWidth - main.clientWidth : 0,
+    };
+  });
+  expect(wide).toEqual({ page: 0, main: 0 });
+}

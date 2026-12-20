@@ -5,7 +5,6 @@ import { MarketDetail } from '@/components/truthcoin-market';
 import { MarketExplorer } from '@/components/truthcoin-markets';
 import { Portfolio } from '@/components/truthcoin-portfolio';
 import { SendVotecoinCard } from '@/components/truthcoin-voting';
-import { encodeWalletPassword, walletPasswordHeader } from '@/components/wallet-password';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { RpcProvider } from '@/lib/rpc';
@@ -38,15 +37,16 @@ const market = {
   ],
 };
 
-const goodPassword = encodeWalletPassword('kitpass');
+let failNext = false;
 
 type Calls = { buys: unknown[]; sells: unknown[]; votecoin: unknown[]; previews: number };
 
 function renderWith(node: React.ReactNode) {
   const calls: Calls = { buys: [], sells: [], votecoin: [], previews: 0 };
-  const guard = (header: string | null) => {
-    if (header !== goodPassword) {
-      throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+  const guard = () => {
+    if (failNext) {
+      failNext = false;
+      throw new ConnectError('wallet is locked', Code.FailedPrecondition);
     }
   };
   const transport = createRouterTransport(({ service }) => {
@@ -79,27 +79,25 @@ function renderWith(node: React.ReactNode) {
           ],
         }),
       }),
-      marketBuyPreview: (req, ctx) => {
+      marketBuyPreview: (req) => {
         calls.previews++;
-        expect(ctx.requestHeader.get(walletPasswordHeader)).toBeNull();
         return { resultJson: JSON.stringify({ cost_sats: Number(req.sharesAmount) * 0.66, trading_fee_sats: 10, new_price: 0.7 }) };
       },
-      marketSellPreview: (_req, ctx) => {
-        expect(ctx.requestHeader.get(walletPasswordHeader)).toBeNull();
+      marketSellPreview: () => {
         return { resultJson: JSON.stringify({ proceeds_sats: 300, trading_fee_sats: 2, net_proceeds_sats: 298, new_price: 0.6 }) };
       },
-      marketBuy: (req, ctx) => {
-        guard(ctx.requestHeader.get(walletPasswordHeader));
+      marketBuy: (req) => {
+        guard();
         calls.buys.push({ outcome: req.outcomeIndex, shares: req.sharesAmount, maxCost: req.maxCost });
         return { resultJson: JSON.stringify({ txid: 'b'.repeat(64) }) };
       },
-      marketSell: (req, ctx) => {
-        guard(ctx.requestHeader.get(walletPasswordHeader));
+      marketSell: (req) => {
+        guard();
         calls.sells.push({ shares: req.sharesAmount, seller: req.sellerAddress, minProceeds: req.minProceeds });
         return { resultJson: JSON.stringify({ txid: 'c'.repeat(64) }) };
       },
-      transferVotecoin: (req, ctx) => {
-        guard(ctx.requestHeader.get(walletPasswordHeader));
+      transferVotecoin: (req) => {
+        guard();
         calls.votecoin.push({ dest: req.dest, units: req.votecoinUnits, sender: req.sender });
         return { txid: 'd'.repeat(64) };
       },
@@ -109,9 +107,9 @@ function renderWith(node: React.ReactNode) {
   return calls;
 }
 
-async function confirm(password: string) {
+async function confirm(fail = false) {
   const dialog = await screen.findByRole('dialog');
-  fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: password } });
+  failNext = fail;
   fireEvent.click(within(dialog).getByRole('button', { name: /^Confirm/ }));
   return dialog;
 }
@@ -139,7 +137,7 @@ describe('MarketExplorer', () => {
 });
 
 describe('MarketDetail', () => {
-  it('quotes a buy with no password, and buys after a wrong then right password', async () => {
+  it('quotes a buy, and buys after a failed try', async () => {
     const calls = renderWith(<MarketDetail marketId="m1" initialOutcome={null} />);
     fireEvent.change(await screen.findByLabelText('Shares to buy'), { target: { value: '1000' } });
     expect(await screen.findByText('660 sats')).toBeTruthy();
@@ -147,11 +145,11 @@ describe('MarketDetail', () => {
     expect(screen.queryByText(/profit after fees/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Buy Yes' }));
 
-    const dialog = await confirm('nope');
-    expect(await within(dialog).findByText('wrong wallet password')).toBeTruthy();
+    const dialog = await confirm(true);
+    expect(await within(dialog).findByText('wallet is locked')).toBeTruthy();
     expect(calls.buys).toEqual([]);
 
-    await confirm('kitpass');
+    await confirm();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.buys).toEqual([{ outcome: 1, shares: 1000, maxCost: 673n }]);
     expect(await screen.findByText('bbbbbbbbbbbbbbbb')).toBeTruthy();
@@ -171,7 +169,7 @@ describe('MarketDetail', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Max' }));
     expect(await screen.findByText('298 sats')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Sell Yes' }));
-    await confirm('kitpass');
+    await confirm();
     await waitFor(() => expect(calls.sells).toEqual([{ shares: 1000n, seller: 'tc1a', minProceeds: 293n }]));
   });
 });
@@ -194,7 +192,7 @@ describe('Portfolio', () => {
 });
 
 describe('SendVotecoinCard', () => {
-  it('sends from the picked holder after the password', async () => {
+  it('sends from the picked holder after the confirm', async () => {
     const calls = renderWith(
       <SendVotecoinCard
         holders={[
@@ -210,7 +208,7 @@ describe('SendVotecoinCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send Votecoin' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('600 Votecoin')).toBeTruthy();
-    await confirm('kitpass');
+    await confirm();
     await waitFor(() => expect(calls.votecoin).toEqual([{ dest: 'tc1dest', units: 400n, sender: 'tc1big' }]));
   });
 });

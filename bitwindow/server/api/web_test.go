@@ -2,14 +2,12 @@ package api
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"connectrpc.com/connect/v2"
@@ -33,8 +31,6 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/sidechain/thunder"
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/sidechain/truthcoin"
 )
-
-const webPassword = "pass"
 
 func TestEveryProcedureHasAClass(t *testing.T) {
 	procs := map[string]bool{}
@@ -60,27 +56,10 @@ func TestEveryProcedureHasAClass(t *testing.T) {
 	require.Greater(t, len(procs), 120)
 	require.Len(t, cookieOnly, len(webCookieServices))
 	for p := range procs {
-		require.True(t, webOpenProcedures[p] || webSensitiveProcedures[p], "%s has no class", p)
-		require.False(t, webOpenProcedures[p] && webSensitiveProcedures[p], "%s is in both classes", p)
+		require.True(t, webProcedures[p], "%s is not in webProcedures", p)
 	}
-	for _, set := range []map[string]bool{webOpenProcedures, webSensitiveProcedures} {
-		for p := range set {
-			require.True(t, procs[p], "%s has a class but no procedure", p)
-		}
-	}
-}
-
-func TestChequeKeysNeedTheWalletPassword(t *testing.T) {
-	require.True(t, webOpenProcedures["/wallet.v1.WalletService/ListChequeStates"])
-	require.True(t, webOpenProcedures["/wallet.v1.WalletService/PreviewSweep"])
-	for _, p := range []string{
-		"/wallet.v1.WalletService/CheckChequeFunding",
-		"/wallet.v1.WalletService/GetCheque",
-		"/wallet.v1.WalletService/GetChequePrivateKey",
-		"/wallet.v1.WalletService/ListCheques",
-		"/wallet.v1.WalletService/SweepCheque",
-	} {
-		require.True(t, webSensitiveProcedures[p], p)
+	for p := range webProcedures {
+		require.True(t, procs[p], "%s is in webProcedures but has no procedure", p)
 	}
 }
 
@@ -92,8 +71,8 @@ var bitwindowdPackages = map[string]struct{}{
 
 func TestBootRefusesAProcedureWithNoClass(t *testing.T) {
 	const procedure = "/misc.v1.MiscService/ListTopics"
-	delete(webOpenProcedures, procedure)
-	t.Cleanup(func() { webOpenProcedures[procedure] = true })
+	delete(webProcedures, procedure)
+	t.Cleanup(func() { webProcedures[procedure] = true })
 	conf := config.Config{Datadir: t.TempDir()}
 	require.NoError(t, conf.Finalize(config.NetworkRegtest))
 	_, err := New(t.Context(), webServices(t, "http://localhost:1", t.TempDir()), conf, nil)
@@ -102,20 +81,10 @@ func TestBootRefusesAProcedureWithNoClass(t *testing.T) {
 
 type fakeWalletManager struct {
 	orchrpc.UnimplementedWalletManagerServiceHandler
-	encrypted atomic.Bool
-	checks    atomic.Int32
 }
 
 func (f *fakeWalletManager) GetWalletStatus(context.Context, *orchpb.GetWalletStatusRequest) (*orchpb.GetWalletStatusResponse, error) {
-	return &orchpb.GetWalletStatusResponse{Encrypted: f.encrypted.Load()}, nil
-}
-
-func (f *fakeWalletManager) CheckWalletPassword(_ context.Context, req *orchpb.CheckWalletPasswordRequest) (*orchpb.CheckWalletPasswordResponse, error) {
-	f.checks.Add(1)
-	if !f.encrypted.Load() {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "wallet is not encrypted")
-	}
-	return &orchpb.CheckWalletPasswordResponse{Correct: req.Password == webPassword}, nil
+	return &orchpb.GetWalletStatusResponse{}, nil
 }
 
 func webServices(t *testing.T, orchestratorAddr, cookieDir string) Services {
@@ -144,15 +113,12 @@ type webKit struct {
 	url        string
 	cookie     string
 	orchOrigin string
-	wallet     *fakeWalletManager
 }
 
 func newWebKit(t *testing.T) webKit {
 	t.Helper()
-	wallet := &fakeWalletManager{}
-	wallet.encrypted.Store(true)
 	server := connect.NewServer()
-	orchrpc.RegisterWalletManagerServiceHandler(server, wallet)
+	orchrpc.RegisterWalletManagerServiceHandler(server, &fakeWalletManager{})
 	mux := http.NewServeMux()
 	connecthttp.Mount(mux, server)
 	orch := httptest.NewServer(mux)
@@ -168,7 +134,7 @@ func newWebKit(t *testing.T) webKit {
 	t.Cleanup(func() { srv.Shutdown(context.WithoutCancel(t.Context())) })
 	web := httptest.NewServer(srv.listenerHandler("127.0.0.1:0"))
 	t.Cleanup(web.Close)
-	return webKit{url: web.URL, cookie: cookie, orchOrigin: orch.URL, wallet: wallet}
+	return webKit{url: web.URL, cookie: cookie, orchOrigin: orch.URL}
 }
 
 type reply struct {
@@ -229,32 +195,27 @@ func (k webKit) login(t *testing.T) string {
 	return body.SessionToken
 }
 
-func password(p string) map[string]string {
-	return map[string]string{localauth.WalletPasswordHeader: base64.StdEncoding.EncodeToString([]byte(p))}
-}
-
 const (
-	openCall      = "/misc.v1.MiscService/ListTopics"
-	sensitiveCall = "/misc.v1.MiscService/CommentNews"
+	readCall  = "/misc.v1.MiscService/ListTopics"
+	writeCall = "/misc.v1.MiscService/CommentNews"
 )
 
 func TestWebSessionGate(t *testing.T) {
 	k := newWebKit(t)
 	session := k.login(t)
 
-	require.Equal(t, http.StatusOK, k.call(t, openCall, session, nil).status)
+	require.Equal(t, http.StatusOK, k.call(t, readCall, session, nil).status)
 
-	r := k.call(t, sensitiveCall, session, nil)
-	require.Equal(t, "permission_denied", r.code)
-	require.Equal(t, "enter the wallet password", r.msg)
-
-	r = k.call(t, sensitiveCall, session, password("wrong"))
-	require.Equal(t, "permission_denied", r.code)
-	require.Equal(t, "wrong wallet password", r.msg)
-
-	r = k.call(t, sensitiveCall, session, password(webPassword))
+	r := k.call(t, writeCall, session, nil)
 	require.NotEqual(t, "permission_denied", r.code, r.msg)
 	require.NotEqual(t, "unauthenticated", r.code, r.msg)
+
+	r = k.call(t, "/bitwindowd.v1.BitwindowdService/UpdateNetwork", session, nil)
+	require.Equal(t, "invalid_argument", r.code, r.msg)
+	require.Equal(t, "network required", r.msg)
+
+	r = k.call(t, writeCall, "", nil)
+	require.Equal(t, "unauthenticated", r.code)
 
 	r = k.call(t, "/cusf.mainchain.v1.ValidatorService/GetChainInfo", session, nil)
 	require.Equal(t, "permission_denied", r.code)
@@ -265,32 +226,17 @@ func TestWebSessionGate(t *testing.T) {
 
 	r = k.call(t, "/localauth.v1.AuthService/Login", session, nil)
 	require.Equal(t, "permission_denied", r.code)
-
-	k.wallet.encrypted.Store(false)
-	r = k.call(t, sensitiveCall, session, password(webPassword))
-	require.Equal(t, "failed_precondition", r.code)
-	require.Equal(t, "set a wallet password in BitWindow to do this from the web UI", r.msg)
-}
-
-func TestBitDriveClasses(t *testing.T) {
-	for _, p := range []string{"ListFiles", "ScanForFiles", "GetBitdriveDir"} {
-		require.True(t, webOpenProcedures["/bitdrive.v1.BitDriveService/"+p], "%s is not open", p)
-	}
-	for _, p := range []string{"StoreFile", "DownloadPendingFiles", "GetFile", "RetrieveContent", "DeleteFile", "WipeData", "OpenBitdriveDir"} {
-		require.True(t, webSensitiveProcedures["/bitdrive.v1.BitDriveService/"+p], "%s is not sensitive", p)
-	}
 }
 
 func TestCookieCallsSkipTheGate(t *testing.T) {
 	k := newWebKit(t)
-	r := k.call(t, sensitiveCall, k.cookie, nil)
+	r := k.call(t, writeCall, k.cookie, nil)
 	require.NotEqual(t, "permission_denied", r.code, r.msg)
 	require.NotEqual(t, "unauthenticated", r.code, r.msg)
-	require.Zero(t, k.wallet.checks.Load())
 
-	r = k.call(t, openCall, "", nil)
+	r = k.call(t, readCall, "", nil)
 	require.Equal(t, "unauthenticated", r.code)
-	r = k.call(t, openCall, strings.Repeat("0", 64), nil)
+	r = k.call(t, readCall, strings.Repeat("0", 64), nil)
 	require.Equal(t, "unauthenticated", r.code)
 }
 
@@ -299,24 +245,14 @@ func TestLogoutEndsTheSession(t *testing.T) {
 	session := k.login(t)
 	other := k.login(t)
 	require.Equal(t, http.StatusOK, k.call(t, "/localauth.v1.AuthService/Logout", session, nil).status)
-	require.Equal(t, "unauthenticated", k.call(t, openCall, session, nil).code)
-	require.Equal(t, http.StatusOK, k.call(t, openCall, other, nil).status)
-}
-
-func TestWrongPasswordsEndTheWebSession(t *testing.T) {
-	k := newWebKit(t)
-	session := k.login(t)
-	for range localauth.PasswordStrikes {
-		require.Equal(t, "permission_denied", k.call(t, sensitiveCall, session, password("wrong")).code)
-	}
-	require.Equal(t, "unauthenticated", k.call(t, openCall, session, nil).code)
-	require.Equal(t, int32(localauth.PasswordStrikes), k.wallet.checks.Load())
+	require.Equal(t, "unauthenticated", k.call(t, readCall, session, nil).code)
+	require.Equal(t, http.StatusOK, k.call(t, readCall, other, nil).status)
 }
 
 func TestCORS(t *testing.T) {
 	k := newWebKit(t)
 	preflight := func(origin string) *http.Response {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodOptions, k.url+openCall, nil)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodOptions, k.url+readCall, nil)
 		require.NoError(t, err)
 		req.Header.Set("Origin", origin)
 		req.Header.Set("Access-Control-Request-Method", http.MethodPost)
@@ -336,7 +272,7 @@ func TestCORS(t *testing.T) {
 		require.Contains(t, resp.Header.Get("Access-Control-Allow-Methods"), "POST")
 	}
 	session := k.login(t)
-	r := k.call(t, openCall, session, map[string]string{"Origin": k.orchOrigin})
+	r := k.call(t, readCall, session, map[string]string{"Origin": k.orchOrigin})
 	require.Equal(t, http.StatusOK, r.status)
 	require.Equal(t, k.orchOrigin, r.header.Get("Access-Control-Allow-Origin"))
 
@@ -345,12 +281,12 @@ func TestCORS(t *testing.T) {
 		resp := preflight(origin)
 		require.Equal(t, http.StatusForbidden, resp.StatusCode, origin)
 		require.Empty(t, resp.Header.Get("Access-Control-Allow-Origin"), origin)
-		r := k.call(t, openCall, session, map[string]string{"Origin": origin})
+		r := k.call(t, readCall, session, map[string]string{"Origin": origin})
 		require.Equal(t, http.StatusForbidden, r.status, origin)
 		require.Empty(t, r.header.Get("Access-Control-Allow-Origin"), origin)
 	}
 
-	r = k.call(t, openCall, session, nil)
+	r = k.call(t, readCall, session, nil)
 	require.Equal(t, http.StatusOK, r.status)
 	require.Empty(t, r.header.Get("Access-Control-Allow-Origin"))
 }
@@ -358,7 +294,7 @@ func TestCORS(t *testing.T) {
 func TestHostCheck(t *testing.T) {
 	k := newWebKit(t)
 	session := k.login(t)
-	require.Equal(t, http.StatusForbidden, k.call(t, openCall, session, map[string]string{"Host": "evil.example"}).status)
-	require.Equal(t, http.StatusOK, k.call(t, openCall, session, map[string]string{"Host": "box.example.ts.net:8443"}).status)
-	require.Equal(t, http.StatusOK, k.call(t, openCall, session, map[string]string{"Host": "localhost"}).status)
+	require.Equal(t, http.StatusForbidden, k.call(t, readCall, session, map[string]string{"Host": "evil.example"}).status)
+	require.Equal(t, http.StatusOK, k.call(t, readCall, session, map[string]string{"Host": "box.example.ts.net:8443"}).status)
+	require.Equal(t, http.StatusOK, k.call(t, readCall, session, map[string]string{"Host": "localhost"}).status)
 }

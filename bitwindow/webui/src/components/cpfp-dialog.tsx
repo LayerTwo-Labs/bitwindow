@@ -6,7 +6,6 @@ import { Dialog } from '@/components/dialog';
 import { CaretDownIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { Button, DetailGroup, DetailLine, InlineError, Menu, StackedDetail, TextInput } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { type PreviewCpfpResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import {
   estimateFailedText,
@@ -35,7 +34,6 @@ export function CpfpDialog({
 }) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword('cpfp-password');
   const unit = `${ticker.subunitSingular}/vB`;
   const [rateText, setRateText] = useState('');
   const [preview, setPreview] = useState<PreviewCpfpResponse | null>(null);
@@ -157,13 +155,11 @@ export function CpfpDialog({
     if (!ready || loading || sending || stale || !preview) {
       return;
     }
-    const passwordOptions = walletPassword.take();
     setSending(true);
     setError(null);
     try {
       const res = await wallet.createCpfp(
         { parentTxid: txid, parentVout: preview.parentVout, targetFeeRate: preview.targetFeeRate },
-        passwordOptions,
       );
       onAccelerated(res.childTxid);
       void queryClient.invalidateQueries({ queryKey: keys.l1 });
@@ -241,7 +237,6 @@ export function CpfpDialog({
   return (
     <Dialog title="Accelerate (CPFP)" onClose={onClose} onSubmit={() => void accelerate()} closable={!sending}>
       {body}
-      {walletPassword.field}
       <Button type="submit" className="w-full" disabled={!ready || loading || sending || stale}>
         {sending ? 'Accelerating...' : 'Accelerate'}
       </Button>

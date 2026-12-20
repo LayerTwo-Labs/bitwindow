@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { Button, Card, CloseButton, InlineError, RowMenu, cx, copyText } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { type WalletMetadata, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { usePhone } from '@/lib/phone';
 import { useBinaries, useNetwork, useWallets } from '@/lib/queries';
@@ -121,7 +120,6 @@ export function Starters() {
         <RevealSeedWarningDialog
           starterName={ask.name}
           action={ask.action}
-          needPassword={loaded === null}
           onLoaded={setLoaded}
           onCancel={() => setAsk(null)}
           onConfirm={async (wallet) => {
@@ -187,14 +185,11 @@ function StarterPanel({
   );
 }
 
-/** Reads the starter wallet from WatchWalletData with the wallet password. */
-async function readStarterWallet(
-  wallet: ReturnType<typeof useClient<typeof WalletManagerService>>,
-  options: { headers?: Record<string, string> },
-): Promise<WalletMetadata> {
+/** Reads the starter wallet from WatchWalletData. */
+async function readStarterWallet(wallet: ReturnType<typeof useClient<typeof WalletManagerService>>): Promise<WalletMetadata> {
   const abort = new AbortController();
   try {
-    for await (const message of wallet.watchWalletData({}, { ...options, signal: abort.signal })) {
+    for await (const message of wallet.watchWalletData({}, { signal: abort.signal })) {
       const found = message.wallets.find((w) => w.isStarter) ?? message.wallets[0];
       if (!found) {
         throw new Error('No wallet');
@@ -211,7 +206,6 @@ async function readStarterWallet(
 function RevealSeedWarningDialog({
   starterName,
   action,
-  needPassword,
   wallet,
   onLoaded,
   onCancel,
@@ -219,14 +213,12 @@ function RevealSeedWarningDialog({
 }: {
   starterName: string;
   action: Action;
-  needPassword: boolean;
   wallet: WalletMetadata | null;
   onLoaded: (wallet: WalletMetadata) => void;
   onCancel: () => void;
   onConfirm: (wallet: WalletMetadata) => Promise<void>;
 }) {
   const client = useClient(WalletManagerService);
-  const walletPassword = useWalletPassword('starter-password');
   const [understood, setUnderstood] = useState(false);
   const [verified, setVerified] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -242,7 +234,7 @@ function RevealSeedWarningDialog({
     try {
       let read = wallet;
       if (read === null) {
-        read = await readStarterWallet(client, walletPassword.take());
+        read = await readStarterWallet(client);
         onLoaded(read);
       }
       await onConfirm(read);
@@ -283,7 +275,6 @@ function RevealSeedWarningDialog({
       </ul>
       {check('starter-understood', understood, setUnderstood, 'I understand that anyone with this seed phrase can steal my funds')}
       {check('starter-verified', verified, setVerified, 'I have verified this is a secure, private environment')}
-      {needPassword && walletPassword.field}
       <InlineError>{error}</InlineError>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancel} disabled={busy}>

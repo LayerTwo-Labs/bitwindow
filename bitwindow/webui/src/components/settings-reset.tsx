@@ -7,7 +7,6 @@ import { errorText } from '@/components/l1-overview';
 import { useSettingsPage } from '@/components/settings';
 import { Checkbox, SettingsGroup, SettingsRow, StepPage } from '@/components/settings-ui';
 import { Button, cx, InlineError } from '@/components/ui';
-import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
 import { DeletionType, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { NodeMode, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { useClient } from '@/lib/rpc';
@@ -23,7 +22,6 @@ import {
   resetStatusText,
   resetTitle,
 } from '@/lib/settings';
-import { isWrongPassword } from '@/lib/wallet-setup';
 
 function ItemMark({ item }: { item: DeleteItem }) {
   if (item.status === 'success') {
@@ -52,7 +50,6 @@ export function ResetConfirmationPage({ choice }: { choice: ResetChoice }) {
     gcTime: 0,
   });
   const [items, setItems] = useState<DeleteItem[] | null>(null);
-  const [password, setPassword] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [sent, setSent] = useState(false);
@@ -60,28 +57,24 @@ export function ResetConfirmationPage({ choice }: { choice: ResetChoice }) {
   const [current, setCurrent] = useState(0);
   const shown = items ?? gathered.data ?? [];
 
-  const finish = async (opts: { headers?: Record<string, string> }) => {
+  const finish = async () => {
     if (choice.settings) {
-      const mode = await wallet.getNodeMode({}, opts);
+      const mode = await wallet.getNodeMode({});
       if (mode.mode === NodeMode.UNSPECIFIED) {
-        const status = await wallet.getWalletStatus({}, opts);
+        const status = await wallet.getWalletStatus({});
         await wallet.setNodeMode(
-          { mode: firstBootMode(mode.lightModeAvailable, status.state !== WalletState.NO_WALLET) },
-          opts,
-        );
+          { mode: firstBootMode(mode.lightModeAvailable, status.state !== WalletState.NO_WALLET) });
       }
     }
     await queryClient.invalidateQueries();
   };
 
   const start = async () => {
-    const opts = withWalletPassword(password);
-    setPassword('');
     setNotice(null);
     const list = (gathered.data ?? []).map((i) => ({ ...i }));
     const byPath = new Map(list.map((i, n) => [i.path, n]));
     setSent(true);
-    const stream = orchestrator.deleteFiles({ items: request }, opts);
+    const stream = orchestrator.deleteFiles({ items: request });
     let started = false;
     try {
       for await (const event of stream) {
@@ -99,7 +92,7 @@ export function ResetConfirmationPage({ choice }: { choice: ResetChoice }) {
     } catch (err) {
       if (!started) {
         setSent(false);
-        setNotice(isWrongPassword(err) ? 'Incorrect password' : errorText(err));
+        setNotice(errorText(err));
         return;
       }
       for (const [n, item] of list.entries()) {
@@ -117,7 +110,7 @@ export function ResetConfirmationPage({ choice }: { choice: ResetChoice }) {
     setItems([...list]);
     setComplete(true);
     try {
-      await finish(opts);
+      await finish();
     } catch (err) {
       setNotice(errorText(err));
     }
@@ -189,7 +182,6 @@ export function ResetConfirmationPage({ choice }: { choice: ResetChoice }) {
             }
           }}
         >
-          <WalletPasswordField id="reset-password" value={password} onChange={setPassword} readOnly={sent} />
         </form>
       )}
       <InlineError>{notice}</InlineError>

@@ -6,7 +6,6 @@ import { type Column, DataTable } from '@/components/data-table';
 import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { Button, FieldLabel, InlineError, TextInput } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import {
   DrivechainService,
   type ListSidechainsResponse_Sidechain,
@@ -184,7 +183,6 @@ export function ProposeDialog({
 }) {
   const drivechain = useBitwindowdClient(DrivechainService);
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword('propose-password');
   const [values, setValues] = useState<Record<Field, string>>({
     slot: '',
     title: '',
@@ -218,7 +216,6 @@ export function ProposeDialog({
     if (Object.values(errors).some((e) => e !== null)) {
       return;
     }
-    const options = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
@@ -231,7 +228,6 @@ export function ProposeDialog({
           hashid1: values.hashid1,
           hashid2: values.hashid2,
         },
-        options,
       );
       await queryClient.invalidateQueries({ queryKey: keys.proposals });
       onProposed(res.message);
@@ -299,7 +295,6 @@ export function ProposeDialog({
           {field('version', 'Version', '0', 'numeric')}
           {field('hashid1', 'Release tarball hash (256 bits)', 'Gitian build tarball hash (Linux x86-64)')}
           {field('hashid2', 'Build commit hash (160 bits)', 'Gitian build commit hash')}
-          {walletPassword.field}
           <InlineError>{error}</InlineError>
           <Button type="submit" busy={busy} className="w-full">
             Propose Sidechain

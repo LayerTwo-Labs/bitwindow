@@ -2,7 +2,6 @@ import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MessageSigner } from '@/components/message-signer';
-import { encodeWalletPassword, walletPasswordHeader } from '@/components/wallet-password';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
@@ -15,11 +14,10 @@ vi.mock('next/navigation', () => ({
 
 afterEach(cleanup);
 
-const password = 'kitpass';
 const address = 'mnLFNzA8i3VBecKpDvDFhm9SMCkaSF6p1r';
 const signature = `H${'A'.repeat(87)}`;
 
-type Call = { method: string; request: Record<string, unknown>; password: string | null };
+type Call = { method: string; request: Record<string, unknown> };
 
 function setup({ activeWalletId = 'w1', hold }: { activeWalletId?: string; hold?: Promise<void> } = {}) {
   const calls: Call[] = [];
@@ -28,11 +26,11 @@ function setup({ activeWalletId = 'w1', hold }: { activeWalletId?: string; hold?
   });
   const bitwindowd = createRouterTransport(({ service }) => {
     service(WalletService, {
-      async signMessage(req, ctx) {
-        calls.push({ method: 'sign', request: { ...req }, password: ctx.requestHeader.get(walletPasswordHeader) });
+      async signMessage(req) {
+        calls.push({ method: 'sign', request: { ...req } });
         await hold;
-        if (ctx.requestHeader.get(walletPasswordHeader) !== encodeWalletPassword(password)) {
-          throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+        if (req.message === 'locked' && calls.filter((c) => c.method === 'sign').length === 1) {
+          throw new ConnectError('wallet is locked', Code.FailedPrecondition);
         }
         if (req.address.startsWith('2')) {
           throw new ConnectError(
@@ -43,7 +41,7 @@ function setup({ activeWalletId = 'w1', hold }: { activeWalletId?: string; hold?
         return { signature, publicKey: '02ab' };
       },
       async verifyMessage(req) {
-        calls.push({ method: 'verify', request: { ...req }, password: null });
+        calls.push({ method: 'verify', request: { ...req } });
         await hold;
         if (req.signature === 'not base64') {
           throw new ConnectError('malformed base64 encoding', Code.InvalidArgument);
@@ -68,12 +66,11 @@ const signOutput = () => screen.getByPlaceholderText('Signature') as HTMLInputEl
 const byId = (id: string) => document.getElementById(id) as HTMLInputElement;
 const field = (label: string, index: number) => screen.getAllByLabelText(label)[index] as HTMLInputElement;
 
-function fillSign(addr: string, message: string, pw = password) {
+function fillSign(addr: string, message: string) {
   fireEvent.change(field('Enter a Drivechain address (e.g. n2wxQmfexkjwEPgdD6iJA7T7RtzkrnHxhFc)', 0), {
     target: { value: addr },
   });
   fireEvent.change(screen.getByPlaceholderText('Message'), { target: { value: message } });
-  fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: pw } });
 }
 
 async function openVerify() {
@@ -100,7 +97,7 @@ describe('MessageSigner sign tab', () => {
     expect(screen.getByText(/You can sign messages\/agreements with your addresses/)).toBeTruthy();
   });
 
-  it('signs with the active wallet, the trimmed address and the password', async () => {
+  it('signs with the active wallet and the trimmed address', async () => {
     const calls = setup();
     await ready();
     fillSign(`  ${address}\n`, 'hello');
@@ -110,10 +107,8 @@ describe('MessageSigner sign tab', () => {
       {
         method: 'sign',
         request: expect.objectContaining({ walletId: 'w1', message: 'hello', address }),
-        password: encodeWalletPassword(password),
       },
     ]);
-    expect((screen.getByLabelText('Wallet password') as HTMLInputElement).value).toBe('');
   });
 
   it('copies the signature', async () => {
@@ -160,13 +155,12 @@ describe('MessageSigner sign tab', () => {
     expect(signOutput().value).toBe('');
   });
 
-  it('shows the server text for a wrong password and signs with the right one', async () => {
+  it('shows the server text for a failed sign and signs on the next try', async () => {
     setup();
     await ready();
-    fillSign(address, 'hello', 'nope');
+    fillSign(address, 'locked');
     fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('wrong wallet password');
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: password } });
+    expect((await screen.findByRole('alert')).textContent).toBe('wallet is locked');
     fireEvent.click(screen.getByRole('button', { name: 'Sign Message' }));
     await waitFor(() => expect(signOutput().value).toBe(signature));
     expect(screen.queryByRole('alert')).toBeNull();
@@ -193,7 +187,7 @@ describe('MessageSigner sign tab', () => {
 });
 
 describe('MessageSigner verify tab', () => {
-  it('verifies a good signature with no password', async () => {
+  it('verifies a good signature', async () => {
     const calls = setup();
     await ready();
     await openVerify();
@@ -205,7 +199,6 @@ describe('MessageSigner verify tab', () => {
       {
         method: 'verify',
         request: expect.objectContaining({ walletId: 'w1', message: 'hello', signature, publicKey: address }),
-        password: null,
       },
     ]);
   });

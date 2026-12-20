@@ -10,8 +10,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 function mineBlock() {
   execFileSync(env('WEBUI_MINE', 'a command that mines one block'));
 }
@@ -38,16 +36,9 @@ async function run(page: Page, line: string) {
   await expect(field).toHaveValue('');
 }
 
-test('the console runs Core commands behind the wallet password', async ({ page }) => {
+test('the console runs Core commands', async ({ page }) => {
   await signIn(page);
   await page.goto('/console');
-  const password = page.getByLabel('Wallet password');
-
-  await password.fill('wrong-password');
-  await run(page, 'getblockchaininfo');
-  await expect(output(page).getByText('Error: wrong wallet password')).toBeVisible();
-
-  await password.fill(walletPassword());
   await run(page, 'getblockchaininfo');
   await expect(output(page).getByText(/"chain": "regtest"/)).toBeVisible();
 
@@ -80,11 +71,6 @@ test('the console runs Core commands behind the wallet password', async ({ page 
 test('each log streams new lines live', async ({ page }) => {
   await signIn(page);
   await page.goto('/logs');
-  await page.getByLabel('Wallet password').fill('wrong-password');
-  await page.getByRole('button', { name: 'Show logs' }).click();
-  await expect(page.getByText('wrong wallet password')).toBeVisible();
-  await page.getByLabel('Wallet password').fill(walletPassword());
-  await page.getByRole('button', { name: 'Show logs' }).click();
 
   const bitwindowFile = page.getByRole('log', { name: 'Bitwindow Logs file' });
   await expect(bitwindowFile.getByText(/\S/).first()).toBeVisible();

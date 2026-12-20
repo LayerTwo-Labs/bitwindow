@@ -11,7 +11,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
 const mine = (blocks = 1) => {
   for (let i = 0; i < blocks; i++) {
     execFileSync(env('WEBUI_MINE', 'a command that mines one block'));
@@ -27,11 +26,8 @@ async function signIn(page: Page): Promise<string> {
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}').drivechaind ?? '');
 }
 
-async function call<T>(page: Page, session: string, path: string, data: object, password?: string): Promise<T> {
+async function call<T>(page: Page, session: string, path: string, data: object): Promise<T> {
   const headers: Record<string, string> = { Authorization: `Bearer ${session}`, 'Content-Type': 'application/json' };
-  if (password) {
-    headers['X-Wallet-Password'] = Buffer.from(password).toString('base64');
-  }
   const res = await page.request.post(`/${path}`, { headers, data });
   expect(res.status(), `${path}: ${await res.text()}`).toBe(200);
   return res.json();
@@ -45,16 +41,7 @@ async function openLounge(page: Page) {
 }
 
 /** Types a wrong password, checks the refusal, then submits the right one. */
-async function withPassword(dialog: Locator, button: string, refusal: RegExp) {
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await dialog.getByRole('button', { name: button }).click();
-  await expect(dialog.getByText(refusal)).toBeVisible();
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
-  await dialog.getByRole('button', { name: button }).click();
-}
-
 async function submit(dialog: Locator, button: string) {
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: button }).click();
 }
 
@@ -122,7 +109,7 @@ test('a 2-of-3 group signs with two wallets and broadcasts', async ({ page }, in
   try {
     await openLounge(page);
     let dialog = await enterKeys(name);
-    await withPassword(dialog, 'Save Multisig Group', /wrong wallet password/);
+    await submit(dialog, 'Save Multisig Group');
     await expect(dialog).toBeHidden({ timeout: 30_000 });
 
     await expect(page.getByRole('table', { name: 'Multisig Groups' }).getByRole('row').filter({ hasText: name })).toBeVisible();
@@ -171,7 +158,7 @@ test('a 2-of-3 group signs with two wallets and broadcasts', async ({ page }, in
 
     await sign(spend('Needs Signatures'));
     dialog = page.getByRole('dialog', { name: 'Sign Transaction Preview' });
-    await withPassword(dialog, 'Sign Transaction', /wrong wallet password/);
+    await submit(dialog, 'Sign Transaction');
     await expect(page.getByText(/Transaction signed successfully \(1\/2 signatures\)/)).toBeVisible({ timeout: 30_000 });
     await expect(spend('Awaiting Signed PSBTs')).toHaveCount(1);
 
@@ -189,7 +176,7 @@ test('a 2-of-3 group signs with two wallets and broadcasts', async ({ page }, in
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ key_owner: 'Initial', is_initial: true, is_signed: false });
     await page.getByRole('button', { name: 'Close' }).first().click();
 
-    await call(page, session, 'walletmanager.v1.WalletManagerService/SwitchWallet', { walletId: others[0].id }, walletPassword());
+    await call(page, session, 'walletmanager.v1.WalletManagerService/SwitchWallet', { walletId: others[0].id });
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Multisig Groups' })).toBeVisible();
     await tool('Transaction tools', 'Import PSBT');
@@ -209,7 +196,7 @@ test('a 2-of-3 group signs with two wallets and broadcasts', async ({ page }, in
 
     await tool('Transaction tools', 'Combine & Broadcast');
     dialog = page.getByRole('dialog', { name: 'Combine & Broadcast' });
-    await withPassword(dialog, 'Combine & Broadcast', /wrong wallet password/);
+    await submit(dialog, 'Combine & Broadcast');
     await expect(dialog).toBeHidden({ timeout: 30_000 });
     await expect(page.getByText(/^Transaction broadcast: [0-9a-f]{64}$/)).toBeVisible();
     mine(6);
@@ -226,7 +213,7 @@ test('a 2-of-3 group signs with two wallets and broadcasts', async ({ page }, in
       '0.1000,0000',
     );
   } finally {
-    await call(page, session, 'walletmanager.v1.WalletManagerService/SwitchWallet', { walletId: first }, walletPassword());
+    await call(page, session, 'walletmanager.v1.WalletManagerService/SwitchWallet', { walletId: first });
   }
 });
 
@@ -255,14 +242,14 @@ test('a group imports from its txid and a key saves to a file', async ({ page },
   await groupTool('Import from TXID');
   let dialog = page.getByRole('dialog', { name: 'Import Multisig from TXID' });
   await dialog.getByLabel('Transaction ID (TXID)').fill(published?.txid ?? '');
-  await withPassword(dialog, 'Import', /wrong wallet password/);
+  await submit(dialog, 'Import');
   await expect(page.getByText(`Successfully imported multisig: ${published?.name}`)).toBeVisible({ timeout: 30_000 });
 
   await groupTool('Get Key');
   dialog = page.getByRole('dialog', { name: 'Get Multisig Key' });
   await expect(dialog.getByLabel('Extended Public Key (xpub)')).toHaveValue(/^tpub/);
   const download = page.waitForEvent('download');
-  await withPassword(dialog, 'Save Key', /wrong wallet password/);
+  await submit(dialog, 'Save Key');
   const saved = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
   expect(saved).toMatchObject({ is_wallet: true });
   expect(saved.xpub).toMatch(/^tpub/);

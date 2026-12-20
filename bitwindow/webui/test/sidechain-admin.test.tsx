@@ -9,7 +9,6 @@ import { SidechainActivity } from '@/components/sidechain-activity';
 import { SidechainWithdrawals } from '@/components/sidechain-withdrawals';
 import { SidechainsPage } from '@/components/sidechains';
 import { Starters } from '@/components/starters';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { WithdrawalAdminPage } from '@/components/withdrawal-admin';
 import { ValidatorService } from '@/gen/cusf/mainchain/v1/validator_pb';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
@@ -34,14 +33,13 @@ afterEach(cleanup);
 
 const consensus = `${'00'.repeat(31)}ff`;
 const m6id = `ff${'00'.repeat(31)}`;
-const right = btoa('pw');
+// The next gated call fails one time.
+let failNext = false;
 
-function checkPassword(header: string | null) {
-  if (header === null) {
-    throw new ConnectError('enter the wallet password', Code.PermissionDenied);
-  }
-  if (header !== right) {
-    throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+function gate() {
+  if (failNext) {
+    failNext = false;
+    throw new ConnectError('wallet is locked', Code.FailedPrecondition);
   }
 }
 
@@ -64,21 +62,16 @@ function renderWith(ui: ReactNode, { drivechaind = createRouterTransport(() => {
   );
 }
 
-async function enterPassword(password: string, button: string) {
-  fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: password } });
-  fireEvent.click(screen.getByRole('button', { name: button }));
-}
-
 describe('ActivationDialog', () => {
-  it('proposes a sidechain only with the right password', async () => {
+  it('proposes a sidechain after a failed try', async () => {
     const proposed: { slot: number; title: string; version: number }[] = [];
     const bitwindowd = createRouterTransport(({ service }) => {
       service(DrivechainService, {
         listSidechainProposals: () => ({
           proposals: [{ slot: 3, title: 'Old', voteCount: 4, proposalAge: 2, proposalHeight: 120, dataHash: 'ab' }],
         }),
-        proposeSidechain: (req, ctx) => {
-          checkPassword(ctx.requestHeader.get(walletPasswordHeader));
+        proposeSidechain: (req) => {
+          gate();
           proposed.push({ slot: req.slot, title: req.title, version: req.version });
           return { message: `Sidechain ${req.slot} proposal saved.` };
         },
@@ -102,11 +95,12 @@ describe('ActivationDialog', () => {
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Photon' } });
     fireEvent.change(screen.getByLabelText('Version'), { target: { value: '2' } });
 
-    await enterPassword('bad', 'Propose Sidechain');
-    expect(await screen.findByText('Failed to propose sidechain: wrong wallet password')).toBeTruthy();
+    failNext = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Propose Sidechain' }));
+    expect(await screen.findByText('Failed to propose sidechain: wallet is locked')).toBeTruthy();
     expect(proposed).toEqual([]);
 
-    await enterPassword('pw', 'Propose Sidechain');
+    fireEvent.click(screen.getByRole('button', { name: 'Propose Sidechain' }));
     expect(await screen.findByText('Sidechain 10 proposal saved.')).toBeTruthy();
     expect(proposed).toEqual([{ slot: 10, title: 'Photon', version: 2 }]);
     expect(screen.queryByRole('button', { name: 'Propose Sidechain' })).toBeNull();
@@ -177,13 +171,13 @@ describe('WithdrawalAdminPage', () => {
             },
           ],
         }),
-        setVotePolicy: (req, ctx) => {
-          checkPassword(ctx.requestHeader.get(walletPasswordHeader));
+        setVotePolicy: (req) => {
+          gate();
           changes.push(`policy ${req.policy}`);
           return {};
         },
-        setBundleUpvote: (req, ctx) => {
-          checkPassword(ctx.requestHeader.get(walletPasswordHeader));
+        setBundleUpvote: (req) => {
+          gate();
           changes.push(`upvote ${req.sidechainSlot} ${req.m6id}`);
           return {};
         },
@@ -193,18 +187,19 @@ describe('WithdrawalAdminPage', () => {
     return changes;
   }
 
-  it('sets the default vote with the right password', async () => {
+  it('sets the default vote at once after a failed try', async () => {
     const changes = renderAdmin();
     const vote = await screen.findByRole('button', { name: 'Default vote' });
     await waitFor(() => expect(vote.textContent).toContain('Upvote bundles from this node'));
+    failNext = true;
     fireEvent.click(vote);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Abstain' }));
+    expect(await screen.findByText('Could not set the default vote: wallet is locked')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
 
-    await enterPassword('bad', 'Set');
-    expect(await screen.findByText('Could not set the default vote: wrong wallet password')).toBeTruthy();
-    await enterPassword('pw', 'Set');
+    fireEvent.click(vote);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Abstain' }));
     await waitFor(() => expect(changes).toEqual([`policy ${VotePolicy.ABSTAIN}`]));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Set' })).toBeNull());
   });
 
   it('upvotes a bundle and shows the vote history', async () => {
@@ -213,12 +208,12 @@ describe('WithdrawalAdminPage', () => {
     expect(row.textContent).toContain('Age: 2 / 10');
     expect(row.textContent).toContain('Blocks left: 8');
 
+    failNext = true;
     fireEvent.click(within(row).getByRole('button', { name: 'Bundle menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Upvote' }));
-    expect(screen.getByText(m6id)).toBeTruthy();
-    await enterPassword('bad', 'Upvote');
-    expect(await screen.findByText('Could not set the upvote: wrong wallet password')).toBeTruthy();
-    await enterPassword('pw', 'Upvote');
+    expect(await screen.findByText('Could not set the upvote: wallet is locked')).toBeTruthy();
+    fireEvent.click(within(row).getByRole('button', { name: 'Bundle menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Upvote' }));
     await waitFor(() => expect(changes).toEqual([`upvote 9 ${consensus}`]));
 
     fireEvent.click(screen.getByRole('button', { name: /Block #306/ }));
@@ -238,16 +233,15 @@ describe('WithdrawalAdminPage', () => {
 });
 
 describe('Starters', () => {
-  it('shows the words only after the warning and the right password', async () => {
-    const reads: (string | null)[] = [];
+  it('shows the words only after the warning', async () => {
+    let reads = 0;
     const drivechaind = createRouterTransport(({ service }) => {
       service(OrchestratorService, { getDatadirNetwork: () => ({ selectedId: 'regtest' }) });
       service(WalletManagerService, {
         listWallets: () => ({ activeWalletId: 'w1', wallets: [{ id: 'w1', name: 'Main', isStarter: true }] }),
-        async *watchWalletData(_req, ctx) {
-          const header = ctx.requestHeader.get(walletPasswordHeader);
-          reads.push(header);
-          checkPassword(header);
+        async *watchWalletData() {
+          reads += 1;
+          gate();
           yield {
             wallets: [
               {
@@ -276,23 +270,23 @@ describe('Starters', () => {
     fireEvent.click(screen.getByLabelText('I have verified this is a secure, private environment'));
     expect(reveal.disabled).toBe(false);
 
-    await enterPassword('bad', 'Reveal Seed Phrase');
-    expect(await screen.findByText('wrong wallet password')).toBeTruthy();
+    failNext = true;
+    fireEvent.click(reveal);
+    expect(await screen.findByText('wallet is locked')).toBeTruthy();
     expect(screen.queryByText('thunder words')).toBeNull();
 
-    await enterPassword('pw', 'Reveal Seed Phrase');
+    fireEvent.click(reveal);
     expect(await within(table).findByText('thunder words')).toBeTruthy();
     expect(within(table).queryByText('master words')).toBeNull();
-    expect(reads).toEqual([btoa('bad'), right]);
+    expect(reads).toBe(2);
 
     fireEvent.click(within(table).getByRole('button', { name: 'Master menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Reveal' }));
     fireEvent.click(screen.getByLabelText('I understand that anyone with this seed phrase can steal my funds'));
     fireEvent.click(screen.getByLabelText('I have verified this is a secure, private environment'));
-    expect(screen.queryByLabelText('Wallet password')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reveal Seed Phrase' }));
     expect(await within(table).findByText('master words')).toBeTruthy();
-    expect(reads).toHaveLength(2);
+    expect(reads).toBe(2);
   });
 });
 

@@ -4,7 +4,6 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { historyAddressText, L1Overview } from '@/components/l1-overview';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { AddressBookEntrySchema, BitwindowdService, Direction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import {
@@ -111,7 +110,7 @@ function ClientRef({ into }: { into: { client: QueryClient | null } }) {
 function setup(notes: { txid: string; note: string }[], notesFail = false) {
   const state = { notes: [...notes], active: 'w1' };
   const query: { client: QueryClient | null } = { client: null };
-  const writes: { txid: string; note: string; walletId: string; header: string | null }[] = [];
+  const writes: { txid: string; note: string; walletId: string }[] = [];
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
       listTransactions: () => ({
@@ -131,11 +130,10 @@ function setup(notes: { txid: string; note: string }[], notesFail = false) {
         }
         return { notes: state.notes };
       },
-      setTransactionNote: (req, ctx) => {
-        const header = ctx.requestHeader.get(walletPasswordHeader);
-        writes.push({ txid: req.txid, note: req.note, walletId: req.walletId, header });
-        if (header !== btoa('pass')) {
-          throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+      setTransactionNote: (req) => {
+        writes.push({ txid: req.txid, note: req.note, walletId: req.walletId });
+        if (writes.length === 1) {
+          throw new ConnectError('bitwindowd is busy', Code.Unavailable);
         }
         state.notes = [...state.notes.filter((n) => n.txid !== req.txid), { txid: req.txid, note: req.note }];
         return {};
@@ -174,7 +172,7 @@ describe('L1Overview notes and labels', () => {
     expect(within(panel).getByText('Shop')).toBeTruthy();
   });
 
-  it('adds a note with the wallet password and edits it', async () => {
+  it('adds a note after a failed save and edits it', async () => {
     const writes = setup([]);
     await waitFor(() => expect(rows()).toHaveLength(2));
     const row = rows().find((r) => r.textContent?.includes('(Shop)')) as HTMLElement;
@@ -183,16 +181,14 @@ describe('L1Overview notes and labels', () => {
     let dialog = screen.getByRole('dialog', { name: 'Add Note' });
     expect(within(dialog).getByText("Set a note and click Save when you're done")).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('Note'), { target: { value: 'Coffee beans' } });
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'nope' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText('Failed to save the note: wrong wallet password')).toBeTruthy();
+    expect(await within(dialog).findByText('Failed to save the note: bitwindowd is busy')).toBeTruthy();
 
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'pass' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(writes.map((w) => [w.txid, w.note, w.walletId, w.header])).toEqual([
-      [txA, 'Coffee beans', 'w1', btoa('nope')],
-      [txA, 'Coffee beans', 'w1', btoa('pass')],
+    expect(writes.map((w) => [w.txid, w.note, w.walletId])).toEqual([
+      [txA, 'Coffee beans', 'w1'],
+      [txA, 'Coffee beans', 'w1'],
     ]);
 
     fireEvent.click(await screen.findByText('Coffee beans'));
@@ -214,7 +210,6 @@ describe('L1Overview notes and labels', () => {
     const dialog = screen.getByRole('dialog', { name: 'Add Note' });
     fireEvent.change(within(dialog).getByLabelText('Note'), { target: { value: 'Coffee beans' } });
     await writes.switchWallet('w2');
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'pass' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0].walletId).toBe('w1');

@@ -3,7 +3,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MnemonicKind, NodeMode, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { WalletBackupPage } from '@/components/wallet-backup';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { RpcProvider } from '@/lib/rpc';
 
 const push = vi.fn();
@@ -16,7 +15,7 @@ const electrum = 'zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo';
 beforeEach(() => push.mockReset());
 afterEach(cleanup);
 
-type Created = { method: string; name: string; mnemonic: string; passphrase: string; header: string | null };
+type Created = { method: string; name: string; mnemonic: string; passphrase: string };
 
 function setup({ mode = NodeMode.FULL, encrypted = false } = {}) {
   const previews: { sourceText: string; wordCount: number }[] = [];
@@ -35,12 +34,12 @@ function setup({ mode = NodeMode.FULL, encrypted = false } = {}) {
       getWalletStatus: () => ({ state: WalletState.UNLOCKED, encrypted }),
       getNodeMode: () => ({ mode }),
       listWallets: () => ({ wallets: [{ id: 'a', name: 'wallet1' }], activeWalletId: 'a' }),
-      generateWallet(req, ctx) {
-        created.push({ method: 'core', name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase, header: ctx.requestHeader.get(walletPasswordHeader) });
+      generateWallet(req) {
+        created.push({ method: 'core', name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase });
         return { walletId: 'b' };
       },
-      createElectrumWallet(req, ctx) {
-        created.push({ method: 'electrum', name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase, header: ctx.requestHeader.get(walletPasswordHeader) });
+      createElectrumWallet(req) {
+        created.push({ method: 'electrum', name: req.name, mnemonic: req.customMnemonic, passphrase: req.passphrase });
         return { walletId: 'b' };
       },
     });
@@ -74,10 +73,9 @@ describe('WalletBackupPage generate', () => {
 
     fireEvent.change(screen.getByLabelText('Word 1'), { target: { value: words.join(' ') } });
     expect(screen.getByText('12 of 12 entered')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pass' } });
     press('Create Wallet');
     await waitFor(() => expect(push).toHaveBeenCalledWith('/'));
-    expect(created).toEqual([{ method: 'core', name: 'wallet2', mnemonic: words.join(' '), passphrase: '', header: btoa('pass') }]);
+    expect(created).toEqual([{ method: 'core', name: 'wallet2', mnemonic: words.join(' '), passphrase: '' }]);
   });
 
   it('mixes the keys the pointer types into the entropy', async () => {
@@ -117,7 +115,6 @@ describe('WalletBackupPage generate', () => {
     press('Skip and create wallet');
     press('Create without backup');
     await waitFor(() => expect(created).toHaveLength(1));
-    expect(screen.queryByLabelText('Wallet password')).toBeNull();
   });
 });
 
@@ -143,7 +140,7 @@ describe('WalletBackupPage import', () => {
     fireEvent.change(screen.getByLabelText('Passphrase'), { target: { value: 'extra' } });
     press('Create Wallet');
     await waitFor(() => expect(push).toHaveBeenCalledWith('/'));
-    expect(created).toEqual([{ method: 'electrum', name: 'wallet2', mnemonic: words.join(' '), passphrase: 'extra', header: null }]);
+    expect(created).toEqual([{ method: 'electrum', name: 'wallet2', mnemonic: words.join(' '), passphrase: 'extra' }]);
   });
 
   it('refuses a paste that does not fit', () => {

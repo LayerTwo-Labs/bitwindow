@@ -9,8 +9,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 async function signIn(page: Page): Promise<string> {
   const token = readFileSync(env('WEBUI_COOKIE', 'the .auth.cookie file of drivechaind'), 'utf8').trim();
   await page.goto('/login');
@@ -42,7 +40,7 @@ async function noOverflow(page: Page) {
   expect(scroll).toBe(0);
 }
 
-test('the Core network read needs no wallet password and holds no secret', async ({ page }) => {
+test('the Core network read holds no secret', async ({ page }) => {
   const session = await signIn(page);
   const res = await post(page, session, conf('GetBitcoinNetworkInfo'));
   expect(res.status()).toBe(200);
@@ -54,7 +52,7 @@ test('the Core network read needs no wallet password and holds no secret', async
   expect(text).not.toMatch(/rpcuser|rpcpassword|rpcauth|datadir|cookie/i);
 
   const full = await post(page, session, conf('GetBitcoinConfig'));
-  expect(full.status()).toBe(403);
+  expect(full.status()).toBe(200);
 });
 
 test('a send links the transaction to the explorer', async ({ page }) => {
@@ -70,7 +68,6 @@ test('a send links the transaction to the explorer', async ({ page }) => {
   await page.goto('/send');
   await page.getByLabel('Address 1').fill(address);
   await page.getByLabel('Amount 1').fill('0.0001');
-  await page.getByLabel('Wallet password').fill(walletPassword());
   const create = page.getByRole('button', { name: 'Create Transaction' });
   await expect(create).toBeEnabled({ timeout: 30_000 });
   await create.click();

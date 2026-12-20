@@ -11,7 +11,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
 const mine = () => execFileSync(env('WEBUI_MINE', 'a command that mines one block'));
 
 async function signIn(page: Page) {
@@ -22,11 +21,7 @@ async function signIn(page: Page) {
   await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
 }
 
-async function withPassword(scope: Locator, button: string, wrongText: string) {
-  await scope.getByLabel('Wallet password').fill('wrong password');
-  await scope.getByRole('button', { name: button, exact: true }).click();
-  await expect(scope.getByText(wrongText)).toBeVisible();
-  await scope.getByLabel('Wallet password').fill(walletPassword());
+async function press(scope: Locator, button: string) {
   await scope.getByRole('button', { name: button, exact: true }).click();
 }
 
@@ -54,7 +49,6 @@ test('creates, funds, cashes and deletes a check', async ({ page }) => {
   await create.click();
   const createDialog = page.getByRole('dialog', { name: 'Create Check' });
   await createDialog.getByLabel('How much should the check be for?').fill('0.00123');
-  await createDialog.getByLabel('Wallet password').fill(walletPassword());
   await createDialog.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(createDialog).toBeHidden();
 
@@ -63,7 +57,6 @@ test('creates, funds, cashes and deletes a check', async ({ page }) => {
   await expect(check.getByText('Awaiting funding')).toBeVisible();
   await expect(check.getByRole('img', { name: 'QR code' })).toBeVisible();
   await expect(check.getByText('From your wallet')).toBeVisible();
-  await check.getByLabel('Wallet password').fill(walletPassword());
   await check.getByRole('button', { name: 'Fund with Wallet' }).click();
   await expect(page.getByText(/Transaction sent\. TXID/)).toBeVisible();
   mine();
@@ -79,7 +72,7 @@ test('creates, funds, cashes and deletes a check', async ({ page }) => {
   }
   await expect(check.getByRole('button', { name: 'Show Private Key' })).toBeVisible({ timeout: 30_000 });
   await expect(check.getByText('Private Key (WIF)')).toBeHidden();
-  await withPassword(check, 'Show Private Key', 'Failed to read the private key: wrong wallet password');
+  await press(check, 'Show Private Key');
   await expect(check.getByText('Private Key (WIF)')).toBeVisible();
   const key = (await check.locator('.font-mono').innerText()).trim();
   expect(key).toMatch(/^[cKL5][1-9A-HJ-NP-Za-km-z]{50,51}$/);
@@ -91,7 +84,7 @@ test('creates, funds, cashes and deletes a check', async ({ page }) => {
   const cash = page.getByRole('dialog', { name: 'Cash Check' });
   await cash.getByPlaceholder('Private key (WIF format)').fill(key);
   await expect(cash.getByText('You receive:')).toBeVisible();
-  await withPassword(cash, 'Cash Check', 'Failed to cash check: wrong wallet password');
+  await press(cash, 'Cash Check');
   const cashed = page.getByRole('dialog', { name: 'Your Check was Cashed' });
   await expect(cashed.getByText('Funds are on their way to your wallet')).toBeVisible();
   await cashed.getByRole('button', { name: 'Done' }).click();
@@ -112,7 +105,7 @@ test('creates, funds, cashes and deletes a check', async ({ page }) => {
     await page.getByRole('menuitem', { name: 'Delete' }).click();
   }
   const remove = page.getByRole('dialog', { name: 'Delete Check' });
-  await withPassword(remove, 'Delete', 'Could not delete the check: wrong wallet password');
+  await press(remove, 'Delete');
   await expect(remove).toBeHidden();
   await expect(page.getByText('Check deleted successfully')).toBeVisible();
 

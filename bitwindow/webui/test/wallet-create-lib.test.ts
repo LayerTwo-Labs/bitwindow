@@ -171,34 +171,34 @@ describe('export', () => {
   });
 });
 
-type Call = { method: string; req: Record<string, unknown>; header: string | null };
+type Call = { method: string; req: Record<string, unknown> };
 
 function fakeWallet(policy: Record<string, unknown> = {}) {
   const calls: Call[] = [];
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
-      validateDescriptor(req, ctx) {
-        calls.push({ method: 'validate', req: { ...req }, header: ctx.requestHeader.get('X-Wallet-Password') });
+      validateDescriptor(req) {
+        calls.push({ method: 'validate', req: { ...req } });
         return policy;
       },
       parseMultisigConfig(req) {
-        calls.push({ method: 'config', req: { ...req }, header: null });
+        calls.push({ method: 'config', req: { ...req } });
         return { m: 2, n: 2, scriptType: '', cosigners: [{ xpub: tpubA }, { xpub: tpubB }] };
       },
-      createMultisigWallet(req, ctx) {
-        calls.push({ method: 'multisig', req: { ...req }, header: ctx.requestHeader.get('X-Wallet-Password') });
+      createMultisigWallet(req) {
+        calls.push({ method: 'multisig', req: { ...req } });
         return { walletId: 'm', receiveDescriptor: 'r', changeDescriptor: 'c' };
       },
-      generateWallet(req, ctx) {
-        calls.push({ method: 'generate', req: { ...req }, header: ctx.requestHeader.get('X-Wallet-Password') });
+      generateWallet(req) {
+        calls.push({ method: 'generate', req: { ...req } });
         return { walletId: 'g' };
       },
       createElectrumWallet(req) {
-        calls.push({ method: 'electrum', req: { ...req }, header: null });
+        calls.push({ method: 'electrum', req: { ...req } });
         return { walletId: 'e' };
       },
-      createWatchOnlyWallet(req, ctx) {
-        calls.push({ method: 'watch', req: { ...req }, header: ctx.requestHeader.get('X-Wallet-Password') });
+      createWatchOnlyWallet(req) {
+        calls.push({ method: 'watch', req: { ...req } });
         return { walletId: 'w' };
       },
     });
@@ -209,7 +209,6 @@ function fakeWallet(policy: Record<string, unknown> = {}) {
 const opts = (provider: 'core' | 'electrum') => ({
   taken: ['wallet1'],
   provider,
-  callOptions: { headers: { 'X-Wallet-Password': 'cGFzcw==' } },
 });
 
 describe('importDescriptor', () => {
@@ -219,7 +218,7 @@ describe('importDescriptor', () => {
     expect(w.calls).toEqual([]);
   });
 
-  it('makes a multisig wallet with the private keys and the password on each call', async () => {
+  it('makes a multisig wallet with the private keys', async () => {
     const w = fakeWallet({
       multisig: true,
       scriptType: 'wsh',
@@ -229,10 +228,7 @@ describe('importDescriptor', () => {
     });
     const made = await importDescriptor(w.client, 'wsh(sortedmulti(2,...))', opts('core'));
     expect(made.name).toBe('wallet2');
-    expect(w.calls.map((c) => [c.method, c.header])).toEqual([
-      ['validate', 'cGFzcw=='],
-      ['multisig', 'cGFzcw=='],
-    ]);
+    expect(w.calls.map((c) => c.method)).toEqual(['validate', 'multisig']);
     const req = w.calls[1].req as { m: number; n: number; walletType: WalletType; cosigners: { xpub: string; xprv: string }[] };
     expect(req).toMatchObject({ m: 2, n: 3, walletType: WalletType.BITCOIN_CORE });
     expect(req.cosigners.map((c) => [c.xpub, c.xprv])).toEqual([

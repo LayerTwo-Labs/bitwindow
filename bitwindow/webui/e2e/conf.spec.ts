@@ -11,8 +11,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 async function signIn(page: Page) {
   const token = readFileSync(env('WEBUI_COOKIE', 'the .auth.cookie file of drivechaind'), 'utf8').trim();
   await page.goto('/login');
@@ -39,11 +37,6 @@ async function openNetworkSettings(page: Page) {
   await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('button', { name: 'Network', exact: true }).click();
 }
 
-async function unlock(page: Page, password = walletPassword()) {
-  await page.getByLabel('Wallet password').fill(password);
-  await page.getByRole('button', { name: 'Continue' }).click();
-}
-
 /** Shows a panel: on a phone through its tab, on a desktop all panels show at once. */
 async function panel(page: Page, tab: 'Changes' | 'Diff' | 'Options') {
   if (phone(page)) {
@@ -59,16 +52,12 @@ function mempoolBytes(): number | null {
   return JSON.parse(execFileSync(bcli, ['getmempoolinfo'], { encoding: 'utf8' })).maxmempool;
 }
 
-test('bitcoin.conf opens from the settings only with the wallet password', async ({ page }) => {
+test('bitcoin.conf opens from the settings', async ({ page }) => {
   await signIn(page);
   await openNetworkSettings(page);
   await page.getByRole('button', { name: 'Edit bitcoin.conf' }).click();
   await expect(page).toHaveURL(/\/settings\/conf\?file=bitcoin$/);
   await expect(page.getByRole('heading', { name: 'Conf File Configurator' })).toBeVisible();
-  await expect(page.getByLabel('Configuration', { exact: true })).toHaveCount(0);
-  await unlock(page, 'wrong password');
-  await expect(page.getByText('Incorrect password')).toBeVisible();
-  await unlock(page);
   await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue(/chain=regtest/);
   await expect(page.getByText('• Saved')).toBeVisible();
   await fits(page);
@@ -93,7 +82,6 @@ test('an applied bitcoin.conf change restarts Bitcoin Core with the new value', 
   test.setTimeout(240_000);
   await signIn(page);
   await page.goto('/settings/conf?file=bitcoin');
-  await unlock(page);
   const before = mempoolBytes();
   await page.getByLabel('Max Mempool Size').fill('250');
   await page.getByRole('button', { name: 'Apply' }).click();
@@ -131,7 +119,6 @@ test('the enforcer conf hides the RPC password and saves a setting', async ({ pa
   await signIn(page);
   await openNetworkSettings(page);
   await page.getByRole('button', { name: 'Edit Enforcer conf' }).click();
-  await unlock(page);
   await expect(page.getByRole('heading', { name: 'Enforcer Conf Configurator' })).toBeVisible();
   await expect(page.getByText(/^bip300301-enforcer /)).toBeVisible();
   await expect(page.getByText(/--node-rpc-pass=(?!\*\*\*\*)/)).toHaveCount(0);
@@ -144,7 +131,6 @@ test('the enforcer conf hides the RPC password and saves a setting', async ({ pa
   await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue(/log-rotation=daily/);
   await fits(page);
   await page.reload();
-  await unlock(page);
   await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue(/log-rotation=daily/);
   await panel(page, 'Options');
   await page.getByLabel('Log Rotation').selectOption('never');
@@ -157,7 +143,6 @@ test('a sidechain conf saves a setting', async ({ page }) => {
   await signIn(page);
   await page.goto('/settings/conf?file=thunder');
   await expect(page.getByRole('heading', { name: /Thunder Conf Configurator/i })).toBeVisible();
-  await unlock(page);
   await expect(page.getByLabel('Configuration', { exact: true })).toHaveValue(/rpc-addr=/);
   await panel(page, 'Options');
   await expect(page.getByText('regtest', { exact: true })).toBeVisible();

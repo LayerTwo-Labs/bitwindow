@@ -173,7 +173,7 @@ func TestMiddlewareSendsAConnectErrorToAConnectCall(t *testing.T) {
 	_, err := localauth.WriteCookie(dir)
 	require.NoError(t, err)
 	refuse := func(context.Context, string, func(string) string) *connectv1.Error {
-		return connectv1.NewError(connectv1.CodePermissionDenied, errors.New("wrong wallet password"))
+		return connectv1.NewError(connectv1.CodePermissionDenied, errors.New("web sessions cannot make this call"))
 	}
 	sessions := localauth.NewSessions(nil)
 	session, _ := newSession(t, sessions)
@@ -188,7 +188,7 @@ func TestMiddlewareSendsAConnectErrorToAConnectCall(t *testing.T) {
 
 	require.Equal(t, http.StatusForbidden, rec.Code)
 	require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
-	require.JSONEq(t, `{"code":"permission_denied","message":"wrong wallet password"}`, rec.Body.String())
+	require.JSONEq(t, `{"code":"permission_denied","message":"web sessions cannot make this call"}`, rec.Body.String())
 }
 
 func TestStaleTokensGetTokenInvalid(t *testing.T) {

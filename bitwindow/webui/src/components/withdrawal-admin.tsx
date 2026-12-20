@@ -4,17 +4,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { ArrowUpIcon, CaretDownIcon, MinusIcon, WarningIcon } from '@/components/icons';
-import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
-import { useSlots } from '@/components/sidechains';
 import { useBundles } from '@/components/sidechain-withdrawals';
-import { Button, Card, InlineError, Menu, RowMenu, StatusDot, copyText, cx } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
+import { Card, InlineError, Menu, RowMenu, StatusDot, copyText, cx } from '@/components/ui';
 import type { WithdrawalBundle } from '@/gen/drivechain/v1/drivechain_pb';
 import { type M4HistoryEntry, M4Service, type VotePolicy } from '@/gen/m4/v1/m4_pb';
 import type { Tone } from '@/lib/l1';
 import { usePhone } from '@/lib/phone';
-import { keys, useNetwork } from '@/lib/queries';
+import { keys, useNetwork, useSlots } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 import { bundleTone, txidOrder, voteLabel, votePolicies } from '@/lib/sidechain-admin';
 import { sidechainsOnNetwork } from '@/lib/sidechains';
@@ -80,7 +77,7 @@ function WithdrawalAdmin() {
   const phone = usePhone();
   const slots = useSlots();
   const votes = useVotes();
-  const [change, setChange] = useState<VoteChange | null>(null);
+  const vote = useVoteChange();
   const picked = params.get('slot');
   const selected = picked !== null && /^\d+$/.test(picked) ? Number(picked) : null;
   const active = [...(slots.data?.values() ?? [])].sort((a, b) => a.slot - b.slot);
@@ -99,7 +96,7 @@ function WithdrawalAdmin() {
             checked: p.value === votes.data?.policy,
             onSelect: () => {
               if (p.value !== votes.data?.policy) {
-                setChange({ kind: 'policy', policy: p.value });
+                void vote.run({ kind: 'policy', policy: p.value });
               }
             },
           }))}
@@ -116,7 +113,7 @@ function WithdrawalAdmin() {
           )}
         />
       </Card>
-      <InlineError>{votes.error ? errorText(votes.error) : null}</InlineError>
+      <InlineError>{votes.error ? errorText(votes.error) : vote.error}</InlineError>
       <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
         <Card className={cx('flex min-h-0 w-full shrink-0 flex-col overflow-hidden md:w-[320px]', phone && 'max-h-[240px]')}>
           <h2 className="px-4 pt-[14px] pb-[10px] text-[16px] font-semibold">Active Sidechains</h2>
@@ -161,12 +158,11 @@ function WithdrawalAdmin() {
             <SlotVotes
               slot={selected}
               upvote={votes.data?.upvotes.find((u) => u.sidechainSlot === selected)?.m6id}
-              onUpvote={(m6id) => setChange({ kind: 'upvote', slot: selected, m6id })}
+              onUpvote={(m6id) => void vote.run({ kind: 'upvote', slot: selected, m6id })}
             />
           )}
         </div>
       </div>
-      {change && <VoteDialog change={change} onClose={() => setChange(null)} />}
     </>
   );
 }
@@ -350,54 +346,27 @@ function voteLook(tone: Tone) {
   return tone === 'success' || tone === 'error' ? voteLooks[tone] : voteLooks.neutral;
 }
 
-/** Sends one vote change with the wallet password. */
-function VoteDialog({ change, onClose }: { change: VoteChange; onClose: () => void }) {
+/** Sends one vote change. */
+function useVoteChange() {
   const m4 = useBitwindowdClient(M4Service);
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword('vote-password', true);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const title =
-    change.kind === 'policy'
-      ? `Default vote: ${votePolicies.find((p) => p.value === change.policy)?.label}`
-      : change.m6id === undefined
-        ? 'Remove the upvote'
-        : 'Upvote';
-  const submit = async () => {
-    const options = walletPassword.take();
-    setBusy(true);
+  const run = async (change: VoteChange) => {
     setError(null);
     try {
       if (change.kind === 'policy') {
-        await m4.setVotePolicy({ policy: change.policy }, options);
+        await m4.setVotePolicy({ policy: change.policy });
       } else {
-        await m4.setBundleUpvote({ sidechainSlot: change.slot, m6id: change.m6id }, options);
+        await m4.setBundleUpvote({ sidechainSlot: change.slot, m6id: change.m6id });
       }
       await queryClient.invalidateQueries({ queryKey: keys.votes });
-      onClose();
     } catch (err) {
       setError(
         change.kind === 'policy'
           ? `Could not set the default vote: ${errorText(err)}`
           : `Could not set the upvote: ${errorText(err)}`,
       );
-      setBusy(false);
     }
   };
-  return (
-    <Dialog
-      title={title}
-      subtitle={change.kind === 'upvote' && change.m6id !== undefined ? txidOrder(change.m6id) : undefined}
-      onClose={onClose}
-      onSubmit={() => void submit()}
-      closable={!busy}
-      className="w-[420px] [&_p]:break-all"
-    >
-      {walletPassword.field}
-      <InlineError>{error}</InlineError>
-      <Button type="submit" busy={busy} className="w-full">
-        {change.kind === 'policy' ? 'Set' : change.m6id === undefined ? 'Remove' : 'Upvote'}
-      </Button>
-    </Dialog>
-  );
+  return { run, error };
 }

@@ -33,7 +33,6 @@ test('a backup downloads, and a restore asks its password and keeps the wallets 
   await signIn(page);
   await openWalletSettings(page);
   await page.getByRole('button', { name: 'Back up' }).click();
-  await page.getByLabel('Wallet password').fill(walletPassword());
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Create Backup' }).click();
   const file = info.outputPath('backup.zip');
@@ -48,7 +47,6 @@ test('a backup downloads, and a restore asks its password and keeps the wallets 
   await noSidewaysScroll(page);
   await page.locator('input[type=file]').setInputFiles(file);
   await expect(page.getByText('backup.zip')).toBeVisible();
-  await page.getByLabel('Wallet password').fill(walletPassword());
   await page.getByRole('button', { name: 'Restore selected backup' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Encrypted wallet backup' });
@@ -71,7 +69,6 @@ test('a damaged backup file fails with no change', async ({ page }) => {
   await openWalletSettings(page);
   await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await page.locator('input[type=file]').setInputFiles({ name: 'broken.zip', mimeType: 'application/zip', buffer: Buffer.from('not a zip') });
-  await page.getByLabel('Wallet password').fill(walletPassword());
   await page.getByRole('button', { name: 'Restore selected backup' }).click();
   await expect(page.getByText(/^Restore failed: /)).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -80,13 +77,11 @@ test('a damaged backup file fails with no change', async ({ page }) => {
   await expect(page.getByText('Restore from backup')).toBeVisible();
 });
 
-test('a wrong wallet password keeps the restore form', async ({ page }) => {
+test('a broken backup file shows why the restore failed', async ({ page }) => {
   await signIn(page);
   await openWalletSettings(page);
   await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await page.locator('input[type=file]').setInputFiles({ name: 'broken.zip', mimeType: 'application/zip', buffer: Buffer.from('not a zip') });
-  await page.getByLabel('Wallet password').fill('wrong password');
   await page.getByRole('button', { name: 'Restore selected backup' }).click();
-  await expect(page.getByText('Incorrect password', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Restore from backup' })).toBeVisible();
+  await expect(page.getByText(/^Restore failed: invalid zip/)).toBeVisible();
 });

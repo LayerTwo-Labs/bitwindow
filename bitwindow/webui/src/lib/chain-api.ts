@@ -1,6 +1,6 @@
 'use client';
 
-import type { CallOptions, Transport } from '@connectrpc/connect';
+import type { Transport } from '@connectrpc/connect';
 import { createClient } from '@connectrpc/connect';
 import { useMemo } from 'react';
 import { BbcService } from '@/gen/bbc/v1/bbc_pb';
@@ -29,12 +29,9 @@ export type WithdrawFee = { kind: 'fixed'; sats: bigint } | { kind: 'rate'; satP
 
 /** The calls the web makes on the node of one sidechain. */
 export type ChainApi = {
-  newAddress: (options: CallOptions) => Promise<string>;
-  withdraw?: (
-    request: { address: string; amountSats: bigint; mainFeeSats: bigint },
-    options: CallOptions,
-  ) => Promise<string>;
-  transfer?: (request: { address: string; amountSats: bigint }, options: CallOptions) => Promise<string>;
+  newAddress: () => Promise<string>;
+  withdraw?: (request: { address: string; amountSats: bigint; mainFeeSats: bigint }) => Promise<string>;
+  transfer?: (request: { address: string; amountSats: bigint }) => Promise<string>;
   withdrawFee: WithdrawFee;
   pendingBundleJson?: () => Promise<string>;
   walletUtxosJson?: () => Promise<string>;
@@ -56,12 +53,11 @@ function thunderFamily(
 ): ChainApi {
   const client = createClient(service as typeof ThunderService, transport);
   const api: ChainApi = {
-    newAddress: async (options) => (await client.getNewAddress({}, options)).address,
-    withdraw: async ({ address, amountSats, mainFeeSats }, options) =>
+    newAddress: async () => (await client.getNewAddress({})).address,
+    withdraw: async ({ address, amountSats, mainFeeSats }) =>
       (
         await client.withdraw(
           { address, amountSats, sideFeeSats, mainFeeSats },
-          options,
         )
       ).txid,
     withdrawFee: fixedSideFee,
@@ -96,10 +92,10 @@ export function buildChainApi(name: string, transport: Transport): ChainApi | nu
     case 'truthcoin': {
       const client = createClient(TruthcoinService, transport);
       return {
-        newAddress: async (options) => (await client.getNewAddress({}, options)).address,
-        withdraw: async ({ address, amountSats, mainFeeSats }, options) =>
-          (await client.withdraw({ address, amountSats, mainFeeSats }, options)).txid,
-        transfer: async ({ address, amountSats }, options) => (await client.transfer({ address, amountSats }, options)).txid,
+        newAddress: async () => (await client.getNewAddress({})).address,
+        withdraw: async ({ address, amountSats, mainFeeSats }) =>
+          (await client.withdraw({ address, amountSats, mainFeeSats })).txid,
+        transfer: async ({ address, amountSats }) => (await client.transfer({ address, amountSats })).txid,
         withdrawFee: { kind: 'rate', satPerByte: 1, reserveSats: 1000n },
         pendingBundleJson: async () => (await client.getPendingWithdrawalBundle({})).bundleJson,
         walletUtxosJson: async () => (await client.getWalletUtxos({})).utxosJson,
@@ -109,9 +105,9 @@ export function buildChainApi(name: string, transport: Transport): ChainApi | nu
     case 'zside': {
       const client = createClient(ZSideService, transport);
       return {
-        newAddress: async (options) => (await client.getNewTransparentAddress({}, options)).address,
-        withdraw: async ({ address, amountSats, mainFeeSats }, options) =>
-          (await client.withdraw({ address, amountSats, sideFeeSats, mainFeeSats }, options)).txid,
+        newAddress: async () => (await client.getNewTransparentAddress({})).address,
+        withdraw: async ({ address, amountSats, mainFeeSats }) =>
+          (await client.withdraw({ address, amountSats, sideFeeSats, mainFeeSats })).txid,
         withdrawFee: fixedSideFee,
         pendingBundleJson: async () => (await client.getPendingWithdrawalBundle({})).bundleJson,
         walletUtxosJson: async () => (await client.getWalletUtxos({})).utxosJson,
@@ -132,7 +128,7 @@ export function buildChainApi(name: string, transport: Transport): ChainApi | nu
     case 'bbc': {
       const client = createClient(BbcService, transport);
       return {
-        newAddress: async (options) => (await client.getNewAddress({}, options)).address,
+        newAddress: async () => (await client.getNewAddress({})).address,
         withdrawFee: fixedSideFee,
       };
     }

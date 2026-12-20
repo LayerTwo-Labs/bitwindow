@@ -3,13 +3,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { CaretLeftIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { Select as FieldSelect } from '@/components/news-parts';
 import { Select, StepPage, Toggle } from '@/components/settings-ui';
 import { Button, Card, cx, InlineError, TextInput } from '@/components/ui';
-import { PasswordStep, withWalletPassword } from '@/components/wallet-password';
 import { BitcoinConfService, type GetBitcoinConfigResponse } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { EnforcerConfService, type GetEnforcerConfigResponse } from '@/gen/orchestrator/v1/enforcer_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -49,13 +48,11 @@ import {
 } from '@/lib/conf';
 import { type BitcoinConfOption, bitcoinConfOptions, type EnforcerConfOption, enforcerConfOptions } from '@/lib/conf-options';
 import { usePhone } from '@/lib/phone';
+import { usePhoneBack } from '@/lib/phone-back';
 import { useBinaries } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
-import { chainPath, chainTitle } from '@/lib/sidechains';
 import { settingsPath } from '@/lib/settings';
-import { isWrongPassword } from '@/lib/wallet-setup';
-
-type CallOptions = { headers?: Record<string, string> };
+import { chainPath, chainTitle } from '@/lib/sidechains';
 
 /** The conf file the "file" search parameter names: "bitcoin", "enforcer" or a sidechain. */
 export function ConfEditorPage() {
@@ -72,37 +69,27 @@ export function ConfEditorPage() {
   return <InlineError>{`${file || 'This file'} has no configurator.`}</InlineError>;
 }
 
-type Opened<R> = { opts: CallOptions; data: R };
+type Opened<R> = { data: R };
 
-/** Reads a conf file only after the wallet password, and keeps the password while the page is open. */
-function useSecretRead<R>(read: (opts: CallOptions) => Promise<R>) {
+/** Reads a conf file when the page opens. */
+function useConfRead<R>(read: () => Promise<R>) {
   const [opened, setOpened] = useState<Opened<R> | null>(null);
-  const [refused, setRefused] = useState<string | null>(null);
-  const open = async (password: string) => {
-    setRefused(null);
-    const opts = withWalletPassword(password);
-    try {
-      setOpened({ opts, data: await read(opts) });
-    } catch (err) {
-      setRefused(isWrongPassword(err) ? 'Incorrect password' : errorText(err));
-    }
-  };
-  const refuse = (message: string) => {
-    setOpened(null);
-    setRefused(message);
-  };
-  return { opened, setOpened, refused, open, refuse };
+  const [error, setError] = useState<string | null>(null);
+  const readRef = useRef(read);
+  useEffect(() => {
+    readRef
+      .current()
+      .then((data) => setOpened({ data }))
+      .catch((err) => setError(errorText(err)));
+  }, []);
+  return { opened, setOpened, error };
 }
 
-/** Runs one call with the kept password. A refused password closes the page back to the password step. */
-async function guarded(run: () => Promise<void>, refuse: (message: string) => void, fail: (message: string) => void) {
+/** Runs one call and gives its error text to fail. */
+async function guarded(run: () => Promise<void>, fail: (message: string) => void) {
   try {
     await run();
   } catch (err) {
-    if (isWrongPassword(err)) {
-      refuse('Incorrect password');
-      return;
-    }
     fail(errorText(err));
   }
 }
@@ -136,17 +123,18 @@ function EditorHeader({
   backLabel: string;
   children: ReactNode;
 }) {
+  usePhoneBack(usePhone(), title, null);
   return (
     <Card className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
       <Link
         href={back}
         aria-label={backLabel}
         title={backLabel}
-        className="-m-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-ink-2 hover:text-ink sm:h-9 sm:w-9"
+        className="-m-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-ink-2 hover:text-ink max-sm:hidden sm:h-9 sm:w-9"
       >
         <CaretLeftIcon size={14} />
       </Link>
-      <h1 className="min-w-0 flex-1 text-[16px] font-semibold sm:text-[18px]">{title}</h1>
+      <h1 className="min-w-0 flex-1 text-[16px] font-semibold max-sm:sr-only sm:text-[18px]">{title}</h1>
       <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">{children}</div>
     </Card>
   );
@@ -342,7 +330,7 @@ function BitcoinOptionInput({
   }
 }
 
-function RestartPage({ reason, opts, onClose, refuse }: { reason: string; opts: CallOptions; onClose: () => void; refuse: (m: string) => void }) {
+function RestartPage({ reason, onClose }: { reason: string; onClose: () => void }) {
   const orchestrator = useClient(OrchestratorService);
   const queryClient = useQueryClient();
   const [state, setState] = useState<'ready' | 'running' | 'done' | 'failed'>('ready');
@@ -354,13 +342,9 @@ function RestartPage({ reason, opts, onClose, refuse }: { reason: string; opts: 
     const began = Date.now();
     setTiming({ start: began, end: null });
     try {
-      await orchestrator.restartL1({}, opts);
+      await orchestrator.restartL1({});
     } catch (err) {
       setTiming({ start: began, end: Date.now() });
-      if (isWrongPassword(err)) {
-        refuse('Incorrect password');
-        return;
-      }
       setError(errorText(err));
       setState('failed');
       return;
@@ -450,14 +434,14 @@ const settingsBack = settingsPath('network');
 
 function BitcoinConfEditor() {
   const conf = useClient(BitcoinConfService);
-  const read = useSecretRead((opts) => conf.getBitcoinConfig({}, opts));
+  const read = useConfRead(() => conf.getBitcoinConfig({}));
   if (!read.opened) {
     return (
       <div className="flex flex-col gap-3">
         <EditorHeader title="Conf File Configurator" back={settingsBack} backLabel="Back to settings">
           {null}
         </EditorHeader>
-        <PasswordStep title="Open bitcoin.conf" id="conf-password" error={read.refused} onOpen={read.open} />
+        <InlineError>{read.error}</InlineError>
       </div>
     );
   }
@@ -465,7 +449,6 @@ function BitcoinConfEditor() {
     <BitcoinEditorBody
       opened={read.opened}
       onReloaded={(data) => read.setOpened((o) => (o ? { ...o, data } : o))}
-      refuse={read.refuse}
     />
   );
 }
@@ -473,15 +456,13 @@ function BitcoinConfEditor() {
 function BitcoinEditorBody({
   opened,
   onReloaded,
-  refuse,
 }: {
   opened: Opened<GetBitcoinConfigResponse>;
   onReloaded: (data: GetBitcoinConfigResponse) => void;
-  refuse: (message: string) => void;
 }) {
   const conf = useClient(BitcoinConfService);
   const queryClient = useQueryClient();
-  const { opts, data } = opened;
+  const { data } = opened;
   const doc = useDoc<BitcoinConf>(parseBitcoinConf(data.configContent), serializeBitcoinConf, sameBitcoinConf);
   const [preset, setPreset] = useState<BitcoinPreset | null>(null);
   const [busy, setBusy] = useState(false);
@@ -502,15 +483,14 @@ function BitcoinEditorBody({
     let ok = false;
     await guarded(
       async () => {
-        await conf.writeBitcoinConfig({ configContent: doc.text }, opts);
-        const fresh = await conf.getBitcoinConfig({}, opts);
+        await conf.writeBitcoinConfig({ configContent: doc.text });
+        const fresh = await conf.getBitcoinConfig({});
         onReloaded(fresh);
         doc.load(parseBitcoinConf(fresh.configContent));
         setPreset(null);
         ok = true;
         await queryClient.invalidateQueries();
       },
-      refuse,
       (m) => setError(`Failed to save configuration: ${m}`),
     );
     setBusy(false);
@@ -525,7 +505,7 @@ function BitcoinEditorBody({
   };
 
   if (restart) {
-    return <RestartPage reason={bitcoinRestartReason} opts={opts} onClose={() => setRestart(false)} refuse={refuse} />;
+    return <RestartPage reason={bitcoinRestartReason} onClose={() => setRestart(false)} />;
   }
 
   const update = (key: string, value: string | null) => {
@@ -602,9 +582,9 @@ type EnforcerOpened = { enforcer: GetEnforcerConfigResponse; esploraUrl: string 
 function EnforcerConfEditor() {
   const enforcer = useClient(EnforcerConfService);
   const bitcoin = useClient(BitcoinConfService);
-  const read = useSecretRead<EnforcerOpened>(async (opts) => {
-    const res = await enforcer.getEnforcerConfig({}, opts);
-    const btc = await bitcoin.getBitcoinConfig({}, opts);
+  const read = useConfRead<EnforcerOpened>(async () => {
+    const res = await enforcer.getEnforcerConfig({});
+    const btc = await bitcoin.getBitcoinConfig({});
     return { enforcer: res, esploraUrl: btc.esploraUrl };
   });
   if (!read.opened) {
@@ -613,7 +593,7 @@ function EnforcerConfEditor() {
         <EditorHeader title="Enforcer Conf Configurator" back={settingsBack} backLabel="Back to settings">
           {null}
         </EditorHeader>
-        <PasswordStep title="Open the enforcer conf" id="conf-password" error={read.refused} onOpen={read.open} />
+        <InlineError>{read.error}</InlineError>
       </div>
     );
   }
@@ -621,7 +601,6 @@ function EnforcerConfEditor() {
     <EnforcerEditorBody
       opened={read.opened}
       onReloaded={(enforcerRes) => read.setOpened((o) => (o ? { ...o, data: { ...o.data, enforcer: enforcerRes } } : o))}
-      refuse={read.refuse}
     />
   );
 }
@@ -674,14 +653,12 @@ function EnforcerOptionInput({
 function EnforcerEditorBody({
   opened,
   onReloaded,
-  refuse,
 }: {
   opened: Opened<EnforcerOpened>;
   onReloaded: (data: GetEnforcerConfigResponse) => void;
-  refuse: (message: string) => void;
 }) {
   const client = useClient(EnforcerConfService);
-  const { opts, data } = opened;
+  const { data } = opened;
   const parse = (t: string) => parseFlatConf(t, true);
   const doc = useDoc<FlatConf>(parse(data.enforcer.configContent), serializeEnforcerConf, sameFlatConf);
   const [preset, setPreset] = useState<EnforcerPreset | null>(null);
@@ -696,14 +673,13 @@ function EnforcerEditorBody({
     let ok = false;
     await guarded(
       async () => {
-        await client.writeEnforcerConfig({ configContent: doc.text }, opts);
-        const fresh = await client.getEnforcerConfig({}, opts);
+        await client.writeEnforcerConfig({ configContent: doc.text });
+        const fresh = await client.getEnforcerConfig({});
         onReloaded(fresh);
         doc.load(parse(fresh.configContent));
         setPreset(null);
         ok = true;
       },
-      refuse,
       (m) => setError(`Failed to save configuration: ${m}`),
     );
     setBusy(false);
@@ -711,7 +687,7 @@ function EnforcerEditorBody({
   };
 
   if (restart) {
-    return <RestartPage reason={enforcerRestartReason} opts={opts} onClose={() => setRestart(false)} refuse={refuse} />;
+    return <RestartPage reason={enforcerRestartReason} onClose={() => setRestart(false)} />;
   }
 
   const editable = enforcerConfOptions.filter((o) => !o.isReadOnly);
@@ -804,7 +780,7 @@ function SidechainConfEditor({ name }: { name: string }) {
   const client = useClient(SidechainConfService);
   const binary = useBinaries().data?.find((b) => b.name === name);
   const appName = binary ? chainTitle(binary) : name;
-  const read = useSecretRead((opts) => client.getSidechainConfig({ sidechainName: name }, opts));
+  const read = useConfRead(() => client.getSidechainConfig({ sidechainName: name }));
   const title = `${appName} Conf Configurator`;
   if (!read.opened) {
     return (
@@ -812,7 +788,7 @@ function SidechainConfEditor({ name }: { name: string }) {
         <EditorHeader title={title} back={chainPath(name)} backLabel={`Back to ${appName}`}>
           {null}
         </EditorHeader>
-        <PasswordStep title={`Open the ${appName} conf`} id="conf-password" error={read.refused} onOpen={read.open} />
+        <InlineError>{read.error}</InlineError>
       </div>
     );
   }
@@ -823,7 +799,6 @@ function SidechainConfEditor({ name }: { name: string }) {
       title={title}
       opened={read.opened}
       onReloaded={(data) => read.setOpened((o) => (o ? { ...o, data } : o))}
-      refuse={read.refuse}
     />
   );
 }
@@ -843,17 +818,15 @@ function SidechainEditorBody({
   title,
   opened,
   onReloaded,
-  refuse,
 }: {
   name: string;
   appName: string;
   title: string;
   opened: Opened<GetSidechainConfigResponse>;
   onReloaded: (data: GetSidechainConfigResponse) => void;
-  refuse: (message: string) => void;
 }) {
   const client = useClient(SidechainConfService);
-  const { opts, data } = opened;
+  const { data } = opened;
   const serialize = (c: FlatConf) => serializeSidechainConf(c, appName);
   const doc = useDoc<FlatConf>(parseFlatConf(data.configContent), serialize, sameFlatConf);
   const [busy, setBusy] = useState(false);
@@ -868,12 +841,11 @@ function SidechainEditorBody({
     setError(null);
     await guarded(
       async () => {
-        await client.writeSidechainConfig({ sidechainName: name, configContent: doc.text }, opts);
-        const fresh = await client.getSidechainConfig({ sidechainName: name }, opts);
+        await client.writeSidechainConfig({ sidechainName: name, configContent: doc.text });
+        const fresh = await client.getSidechainConfig({ sidechainName: name });
         onReloaded(fresh);
         doc.load(parseFlatConf(fresh.configContent));
       },
-      refuse,
       (m) => setError(`Failed to save configuration: ${m}`),
     );
     setBusy(false);

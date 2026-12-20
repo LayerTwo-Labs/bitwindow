@@ -7,7 +7,6 @@ import { Converter } from '@/components/converter';
 import { GraffitiPage } from '@/components/graffiti';
 import { HashCalculator } from '@/components/hash-calculator';
 import { ChainMerchants } from '@/components/merchants';
-import { encodeWalletPassword, walletPasswordHeader } from '@/components/wallet-password';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { type ListOPReturnRequest, MiscService, OPReturnSchema, OPReturnSort } from '@/gen/misc/v1/misc_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
@@ -135,7 +134,6 @@ describe('converter', () => {
 });
 
 describe('graffiti explorer', () => {
-  const good = encodeWalletPassword('secret');
   const row = (id: bigint, message: string) =>
     create(OPReturnSchema, {
       id,
@@ -148,7 +146,7 @@ describe('graffiti explorer', () => {
 
   function setup() {
     const lists: ListOPReturnRequest[] = [];
-    const sends: { opReturnHex: string; destinations: Record<string, bigint>; fee: number; header: string | null }[] = [];
+    const sends: { opReturnHex: string; destinations: Record<string, bigint>; fee: number }[] = [];
     let rows = [row(1n, 'hello world')];
     const tips: string[] = [];
     let wake = () => {};
@@ -182,11 +180,10 @@ describe('graffiti explorer', () => {
       });
       service(WalletManagerService, {
         getNewAddress: () => ({ address: 'bcrt1qown' }),
-        sendTransaction: (req, ctx) => {
-          const header = ctx.requestHeader.get(walletPasswordHeader);
-          sends.push({ opReturnHex: req.opReturnHex, destinations: { ...req.destinations }, fee: req.feeRateSatPerVbyte, header });
-          if (header !== good) {
-            throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+        sendTransaction: (req) => {
+          sends.push({ opReturnHex: req.opReturnHex, destinations: { ...req.destinations }, fee: req.feeRateSatPerVbyte });
+          if (sends.length === 1) {
+            throw new ConnectError('insufficient funds', Code.Internal);
           }
           return { txid: 'f'.repeat(64) };
         },
@@ -230,7 +227,7 @@ describe('graffiti explorer', () => {
     await waitFor(() => expect(fake.lists.at(-1)?.search).toBe(''));
   });
 
-  it('broadcasts graffiti with the wallet password', async () => {
+  it('broadcasts graffiti after a failed try', async () => {
     const fake = setup();
     await screen.findByText('hello world');
     fireEvent.click(screen.getByRole('button', { name: 'New Graffiti' }));
@@ -238,13 +235,11 @@ describe('graffiti explorer', () => {
     const broadcast = within(dialog).getByRole('button', { name: 'Broadcast' }) as HTMLButtonElement;
     expect(broadcast.disabled).toBe(true);
     fireEvent.change(within(dialog).getByLabelText('Message'), { target: { value: 'gm' } });
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'wrong' } });
     fireEvent.click(broadcast);
-    expect(await within(dialog).findByText(/Could not broadcast graffiti: .*wrong wallet password/)).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'secret' } });
+    expect(await within(dialog).findByText(/Could not broadcast graffiti: .*insufficient funds/)).toBeTruthy();
     fireEvent.click(broadcast);
     expect(await within(dialog).findByText('Graffiti broadcast')).toBeTruthy();
-    expect(fake.sends.at(-1)).toEqual({ opReturnHex: '676d', destinations: { bcrt1qown: 10_000n }, fee: 1, header: good });
+    expect(fake.sends.at(-1)).toEqual({ opReturnHex: '676d', destinations: { bcrt1qown: 10_000n }, fee: 1 });
     expect((within(dialog).getByLabelText('Message') as HTMLTextAreaElement).value).toBe('');
     expect(within(dialog).getByRole('link', { name: 'View transaction' }).getAttribute('href')).toBe(
       `https://explorer.signet.drivechain.info/tx/${'f'.repeat(64)}`,

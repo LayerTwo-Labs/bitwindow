@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { isPhone, openTab } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -8,8 +9,6 @@ function env(name: string, hint: string): string {
   }
   return value;
 }
-
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
 
 async function signIn(page: Page): Promise<string> {
   const token = readFileSync(env('WEBUI_COOKIE', 'the .auth.cookie file of drivechaind'), 'utf8').trim();
@@ -24,9 +23,6 @@ type Outpoint = { txid: string; vout?: number };
 
 async function frozenCoins(page: Page, session: string, set?: Outpoint[]): Promise<Outpoint[]> {
   const headers: Record<string, string> = { Authorization: `Bearer ${session}`, 'Content-Type': 'application/json' };
-  if (set) {
-    headers['X-Wallet-Password'] = Buffer.from(walletPassword()).toString('base64');
-  }
   const method = set ? 'SetFrozenCoins' : 'ListFrozenCoins';
   const res = await page.request.post(`/walletmanager.v1.WalletManagerService/${method}`, {
     headers,
@@ -36,10 +32,13 @@ async function frozenCoins(page: Page, session: string, set?: Outpoint[]): Promi
   return set ?? ((await res.json()).frozen ?? []);
 }
 
-test('a coin freezes and unfreezes with the wallet password', async ({ page }) => {
+test('a coin freezes and unfreezes', async ({ page }) => {
   const session = await signIn(page);
   const before = await frozenCoins(page, session);
   try {
+    if (isPhone(page)) {
+      await openTab(page, 'Wallet');
+    }
     await page.getByRole('link', { name: 'UTXOs' }).click();
     const rows = page.getByRole('table').getByRole('row');
     const row = rows.nth(1);
@@ -51,10 +50,6 @@ test('a coin freezes and unfreezes with the wallet password', async ({ page }) =
     await panel.getByRole('button', { name: 'UTXO menu' }).click();
     await page.getByRole('menuitem', { name: 'Freeze UTXO' }).click();
     let dialog = page.getByRole('dialog', { name: 'Freeze UTXO' });
-    await dialog.getByLabel('Wallet password').fill('wrong password');
-    await dialog.getByRole('button', { name: 'Freeze UTXO' }).click();
-    await expect(dialog.getByText('BitWindow could not freeze the coin: wrong wallet password')).toBeVisible();
-    await dialog.getByLabel('Wallet password').fill(walletPassword());
     await dialog.getByRole('button', { name: 'Freeze UTXO' }).click();
     await expect(dialog).toBeHidden();
     await expect(panel).toContainText('Frozen');
@@ -64,7 +59,6 @@ test('a coin freezes and unfreezes with the wallet password', async ({ page }) =
     await panel.getByRole('button', { name: 'UTXO menu' }).click();
     await page.getByRole('menuitem', { name: 'Unfreeze UTXO' }).click();
     dialog = page.getByRole('dialog', { name: 'Unfreeze UTXO' });
-    await dialog.getByLabel('Wallet password').fill(walletPassword());
     await dialog.getByRole('button', { name: 'Unfreeze UTXO' }).click();
     await expect(dialog).toBeHidden();
     await expect(panel).toContainText('Spendable');

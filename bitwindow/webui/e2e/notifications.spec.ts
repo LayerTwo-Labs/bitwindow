@@ -10,7 +10,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
 const mine = () => execFileSync(env('WEBUI_MINE', 'a command that mines one block'));
 
 async function signIn(page: Page): Promise<string> {
@@ -79,7 +78,6 @@ test('a send shows a toast and a bell entry, and the stream adds the server even
   await page.goto('/send');
   await page.getByLabel('Address 1').fill(await newAddress(page, token));
   await page.getByLabel('Amount 1').fill('0.0001');
-  await page.getByLabel('Wallet password').fill(walletPassword());
   const create = page.getByRole('button', { name: 'Create Transaction' });
   await expect(create).toBeEnabled({ timeout: 30_000 });
   await create.click();

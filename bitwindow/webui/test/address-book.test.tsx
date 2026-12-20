@@ -3,7 +3,6 @@ import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AddressBookButton, AddressBookPage, ReceiveLabelDialog, SaveToBookDialog } from '@/components/address-book';
-import { encodeWalletPassword, walletPasswordHeader } from '@/components/wallet-password';
 import {
   type AddressBookEntry,
   AddressBookEntrySchema,
@@ -18,10 +17,9 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-const password = 'kitpass';
 const longLabel = 'A label that is much too long to fit on one line of a phone screen';
 
-type Call = { method: string; request: unknown; password: string | null };
+type Call = { method: string; request: unknown };
 
 function entry(id: number, label: string, address: string, direction = Direction.SEND): AddressBookEntry {
   return create(AddressBookEntrySchema, { id: BigInt(id), label, address, direction });
@@ -31,10 +29,11 @@ function fakeBitwindowd(start: AddressBookEntry[], exported = '') {
   let entries = [...start];
   let nextId = 100;
   const calls: Call[] = [];
-  const gate = (method: string, request: unknown, header: string | null) => {
-    calls.push({ method, request, password: header });
-    if (header !== encodeWalletPassword(password)) {
-      throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+  // Each first try of a write fails, so a test sees the error and then the retry.
+  const gate = (method: string, request: unknown) => {
+    calls.push({ method, request });
+    if (calls.length % 2 === 1) {
+      throw new ConnectError('bitwindowd is busy', Code.Unavailable);
     }
   };
   const transport = createRouterTransport(({ service }) => {
@@ -43,25 +42,25 @@ function fakeBitwindowd(start: AddressBookEntry[], exported = '') {
       async *watchAddressBook(_req, ctx) {
         await new Promise((resolve) => ctx.signal.addEventListener('abort', resolve));
       },
-      createAddressBookEntry(req, ctx) {
-        gate('create', req, ctx.requestHeader.get(walletPasswordHeader));
+      createAddressBookEntry(req) {
+        gate('create', req);
         const saved = entry(nextId++, req.label, req.address, req.direction);
         entries = [...entries.filter((e) => !(e.address === req.address && e.direction === req.direction)), saved];
         return { entry: saved };
       },
-      updateAddressBookEntry(req, ctx) {
-        gate('update', req, ctx.requestHeader.get(walletPasswordHeader));
+      updateAddressBookEntry(req) {
+        gate('update', req);
         entries = entries.map((e) => (e.id === req.id ? entry(Number(e.id), req.label, e.address, e.direction) : e));
         return {};
       },
-      deleteAddressBookEntry(req, ctx) {
-        gate('delete', req, ctx.requestHeader.get(walletPasswordHeader));
+      deleteAddressBookEntry(req) {
+        gate('delete', req);
         entries = entries.filter((e) => e.id !== req.id);
         return {};
       },
       exportLabels: () => ({ jsonl: exported }),
-      importLabels(req, ctx) {
-        gate('import', req, ctx.requestHeader.get(walletPasswordHeader));
+      importLabels(req) {
+        gate('import', req);
         return { importedAddresses: 2n, importedTransactions: 1n, importedOutputs: 0n, skipped: 3n };
       },
     });
@@ -82,16 +81,14 @@ const book = [
   entry(4, 'Savings', 'bcrt1qsavings', Direction.RECEIVE),
 ];
 
-/** Sends the open dialog with a wrong password, then with the right one. */
+/** Sends the open dialog, sees its error, and sends it again. */
 async function submitTwice(
   dialog: HTMLElement,
   button: string,
   closed = () => expect(screen.queryByRole('dialog')).toBeNull(),
 ) {
-  fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'wrong' } });
   fireEvent.click(within(dialog).getByRole('button', { name: button }));
-  expect(await within(dialog).findByText('wrong wallet password')).toBeTruthy();
-  fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: password } });
+  expect(await within(dialog).findByText('bitwindowd is busy')).toBeTruthy();
   fireEvent.click(within(dialog).getByRole('button', { name: button }));
   await waitFor(closed);
 }
@@ -145,7 +142,7 @@ describe('AddressBookPage', () => {
     expect(await screen.findByText('No addresses yet')).toBeTruthy();
   });
 
-  it('adds a send entry with the wallet password', async () => {
+  it('adds a send entry', async () => {
     const calls = renderWith(<AddressBookPage />, book);
     await screen.findByText('Carol');
     fireEvent.click(screen.getByRole('button', { name: 'Add Address' }));
@@ -157,10 +154,7 @@ describe('AddressBookPage', () => {
     expect(create.disabled).toBe(false);
     await submitTwice(dialog, 'Create');
     expect(await screen.findByText('Dave')).toBeTruthy();
-    expect(calls.map((c) => [c.method, c.password])).toEqual([
-      ['create', encodeWalletPassword('wrong')],
-      ['create', encodeWalletPassword(password)],
-    ]);
+    expect(calls.map((c) => c.method)).toEqual(['create', 'create']);
     expect(calls[1].request).toMatchObject({ label: 'Dave', address: 'bcrt1qdave', direction: Direction.SEND });
   });
 
@@ -210,17 +204,15 @@ describe('AddressBookPage', () => {
     expect(writeText).toHaveBeenCalledWith('bcrt1qcarol');
   });
 
-  it('imports a labels file with the wallet password', async () => {
+  it('imports a labels file', async () => {
     const calls = renderWith(<AddressBookPage />, book);
     await screen.findByText('Carol');
     const file = new File(['{"type":"addr","ref":"bcrt1qx","label":"X"}\n'], 'labels.jsonl');
     fireEvent.change(screen.getByLabelText('Labels file'), { target: { files: [file] } });
     const dialog = await screen.findByRole('dialog', { name: 'Import Labels (BIP329)' });
     expect(within(dialog).getByText('labels.jsonl')).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'wrong' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
-    expect(await within(dialog).findByText('Import failed: wrong wallet password')).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: password } });
+    expect(await within(dialog).findByText('Import failed: bitwindowd is busy')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
     expect(await screen.findByText('Imported 3 labels, skipped 3')).toBeTruthy();
     expect(calls[1].request).toMatchObject({ jsonl: '{"type":"addr","ref":"bcrt1qx","label":"X"}\n' });
@@ -321,10 +313,8 @@ describe('SaveToBookDialog', () => {
     expect((within(dialog).getByLabelText('Address') as HTMLInputElement).readOnly).toBe(true);
     expect((within(dialog).getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(within(dialog).getByLabelText('Label'), { target: { value: 'New' } });
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'wrong' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText('Failed to save address: wrong wallet password')).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: password } });
+    expect(await within(dialog).findByText('Failed to save address: bitwindowd is busy')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(calls[1].request).toMatchObject({ label: 'New', address: 'bcrt1qnew', direction: Direction.SEND });

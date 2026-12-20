@@ -23,7 +23,6 @@ import {
   StatusChip,
   TextInput,
 } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { bumpFeeChoices, canAccelerate, signsAlone } from '@/lib/cpfp';
 import {
@@ -327,7 +326,6 @@ function BumpFee({
   const [open, setOpen] = useState(false);
   const [rate, setRate] = useState('');
   const [busy, setBusy] = useState(false);
-  const walletPassword = useWalletPassword('bump-password');
   const [error, setError] = useState<string | null>(null);
   const typed = rate.trim() === '' ? 0n : /^\d+$/.test(rate.trim()) ? BigInt(rate.trim()) : null;
   const preview = useQuery({
@@ -354,11 +352,10 @@ function BumpFee({
     if (!plan || typed === null) {
       return;
     }
-    const passwordOptions = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
-      await wallet.bumpFee({ txid, newFeeRate: typed }, passwordOptions);
+      await wallet.bumpFee({ txid, newFeeRate: typed });
       await queryClient.invalidateQueries({ queryKey: keys.l1 });
     } catch (err) {
       setError(errorText(err));
@@ -395,12 +392,9 @@ function BumpFee({
           Accelerate (CPFP)
         </Button>
       ) : (
-        <>
-          {walletPassword.field}
-          <Button className="w-full" busy={busy} disabled={!plan} onClick={confirm}>
+        <Button className="w-full" busy={busy} disabled={!plan} onClick={confirm}>
             Bump fee
           </Button>
-        </>
       )}
       <InlineError>{error}</InlineError>
     </div>

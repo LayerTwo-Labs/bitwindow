@@ -118,7 +118,6 @@ type Server struct {
 
 	// sessions are the web sessions. They live across network swaps.
 	sessions   *localauth.Sessions
-	webWallet  drivechaindWallet
 	webOrigins webOrigins
 
 	// Per-network runtime — atomically swapped on Recycle.
@@ -182,11 +181,6 @@ func New(
 	targets.add(ctx, "coinshift", coinshiftSvc)
 	go followConnections(ctx, dial.Orchestrator(svcs.OrchestratorAddr, svcs.BitwindowDir), targets)
 
-	walletManager := svcs.OrchestratorClient
-	if walletManager == nil {
-		walletManager = dial.WalletManager(svcs.OrchestratorAddr, svcs.BitwindowDir)
-	}
-
 	srv := &Server{
 		topSwap:       newSwappableHandler(),
 		Enforcer:      validatorSvc,
@@ -205,7 +199,6 @@ func New(
 		conf:          conf,
 		rootCtx:       ctx,
 		sessions:      localauth.NewSessions(time.Now),
-		webWallet:     drivechaindWallet{client: walletManager},
 		webOrigins:    origins,
 	}
 

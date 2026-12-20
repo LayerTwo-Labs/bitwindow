@@ -4,7 +4,6 @@ import { Code, ConnectError, createClient, createRouterTransport } from '@connec
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MultisigLoungePage } from '@/components/multisig-lounge';
-import { encodeWalletPassword, walletPasswordHeader } from '@/components/wallet-password';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
 import {
   MultisigGroupSchema,
@@ -31,7 +30,6 @@ afterEach(cleanup);
 const xA = `tpubA${'a'.repeat(100)}`;
 const xB = `tpubB${'b'.repeat(100)}`;
 const funding = 'f'.repeat(64);
-const good = encodeWalletPassword('secret');
 
 const group = create(MultisigGroupSchema, {
   id: 'abc123',
@@ -65,11 +63,12 @@ const draft = create(MultisigTransactionSchema, {
 
 function fakeDaemons({ missing = false } = {}) {
   const stored = new Map<string, MultisigTransaction>([[draft.id, draft]]);
-  const calls: { method: string; header: string | null }[] = [];
-  const gate = (method: string, header: string | null) => {
-    calls.push({ method, header });
-    if (header !== good) {
-      throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+  const calls: { method: string }[] = [];
+  // The first sign fails one time.
+  const gate = (method: string) => {
+    calls.push({ method });
+    if (method === 'signTransaction' && calls.filter((c) => c.method === method).length === 1) {
+      throw new ConnectError('wallet is locked', Code.FailedPrecondition);
     }
   };
   const transport = createRouterTransport(({ service }) => {
@@ -100,8 +99,8 @@ function fakeDaemons({ missing = false } = {}) {
       getGroupHistory: () => ({
         transactions: [{ txid: funding, amountSats: 100_000_000n, isDeposit: true, confirmations: 3, status: 'broadcasted', time: 1n }],
       }),
-      signTransaction: (req, ctx) => {
-        gate('signTransaction', ctx.requestHeader.get(walletPasswordHeader));
+      signTransaction: (req) => {
+        gate('signTransaction');
         expect(req.psbtBase64).toBe('P0');
         return { psbtBase64: 'P1', addedSignatures: 1, isComplete: false };
       },
@@ -117,8 +116,8 @@ function fakeDaemons({ missing = false } = {}) {
         }
         return tx;
       },
-      saveTransaction: (req, ctx) => {
-        gate('saveTransaction', ctx.requestHeader.get(walletPasswordHeader));
+      saveTransaction: (req) => {
+        gate('saveTransaction');
         if (req.transaction) {
           stored.set(req.transaction.id, req.transaction);
         }
@@ -158,7 +157,7 @@ describe('Multisig Lounge', () => {
     expect(calls).toEqual([]);
   });
 
-  it('signs with the wallet password after a wrong one', async () => {
+  it('signs after a failed try', async () => {
     const { calls, stored } = renderLounge();
     const txs = table('Multisig Transactions');
     const row = (await within(txs).findByText('D1A2B3C4')).closest('[role="row"]') as HTMLElement;
@@ -168,11 +167,9 @@ describe('Multisig Lounge', () => {
     expect(within(dialog).getByText('Ready to sign')).toBeTruthy();
     expect(within(dialog).getByText('Awaiting external signature')).toBeTruthy();
 
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'wrong' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Sign Transaction' }));
-    expect(await within(dialog).findByText(/wrong wallet password/)).toBeTruthy();
+    expect(await within(dialog).findByText(/wallet is locked/)).toBeTruthy();
 
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'secret' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Sign Transaction' }));
     expect(await screen.findByText('Transaction signed successfully (1/2 signatures)')).toBeTruthy();
     expect(calls.map((c) => c.method)).toEqual(['signTransaction', 'signTransaction', 'saveTransaction']);
@@ -207,8 +204,7 @@ describe('Multisig Lounge', () => {
       lounge: createClient(MultisigLoungeService, transport),
       orchestrator: createClient(OrchestratorService, transport),
     };
-    const options = { headers: { [walletPasswordHeader]: good } };
-    await expect(recordPsbt(clients, draft.id, 'PX', [group], options)).rejects.toThrow(
+    await expect(recordPsbt(clients, draft.id, 'PX', [group])).rejects.toThrow(
       'The PSBT spends another transaction than D1A2B3C4',
     );
     expect(stored.get(draft.id)).toBe(draft);

@@ -353,7 +353,7 @@ export function MarketCreate() {
             ...(total === null ? [] : [['You pay', sats(total)] as [string, string]]),
           ]}
           onClose={() => setConfirming(false)}
-          run={async (options) => {
+          run={async () => {
             const response = await client.marketCreate(
               {
                 title: title.trim(),
@@ -364,7 +364,6 @@ export function MarketCreate() {
                 tradingFee: feePercent / 100,
                 maxListingFeeSats: used.length === 0 ? undefined : BigInt(listingFee),
               },
-              options,
             );
             setTxid(response.txid);
             reset();

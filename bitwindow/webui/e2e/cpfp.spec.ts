@@ -10,8 +10,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 async function signIn(page: Page): Promise<string> {
   const token = readFileSync(env('WEBUI_COOKIE', 'the .auth.cookie file of drivechaind'), 'utf8').trim();
   await page.goto('/login');
@@ -55,11 +53,7 @@ test('a payment that waits pays for itself with a child', async ({ page }) => {
   await expect(dialog.getByText(/^4\.0 \S+\/vB$/)).toBeVisible();
 
   const accelerate = dialog.getByRole('button', { name: 'Accelerate', exact: true });
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await accelerate.click();
-  await expect(dialog.getByText('wrong wallet password')).toBeVisible();
 
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await accelerate.click();
   await expect(dialog).toBeHidden();
   const line = page.getByText(/Accelerated! Child txid:/);

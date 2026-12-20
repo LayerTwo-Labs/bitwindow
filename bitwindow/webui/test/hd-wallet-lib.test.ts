@@ -1,6 +1,5 @@
-import { Code, ConnectError } from '@connectrpc/connect';
 import { describe, expect, it } from 'vitest';
-import { chainPath, defaultDerivationPath, displayKey, hiddenKey, isPasswordRefusal, middleCut } from '@/lib/hd-wallet';
+import { chainPath, defaultDerivationPath, displayKey, hiddenKey, middleCut } from '@/lib/hd-wallet';
 
 describe('hd-wallet lib', () => {
   it('takes coin type 0 on mainnet and eCash, else 1', () => {
@@ -21,11 +20,5 @@ describe('hd-wallet lib', () => {
     expect(displayKey('seed', true, false)).toBe('seed');
     expect(displayKey('xpub', false, true)).toBe('xpub');
     expect(displayKey('', true, true)).toBe('');
-  });
-
-  it('treats only a gate refusal as a password refusal', () => {
-    expect(isPasswordRefusal(new ConnectError('wrong wallet password', Code.PermissionDenied))).toBe(true);
-    expect(isPasswordRefusal(new ConnectError('invalid mnemonic', Code.InvalidArgument))).toBe(false);
-    expect(isPasswordRefusal(new ConnectError('set a wallet password', Code.FailedPrecondition))).toBe(false);
   });
 });

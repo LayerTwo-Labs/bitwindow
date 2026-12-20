@@ -10,8 +10,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 /** Mines blocks with a pause after each, so that each sidechain can bid for the next one. */
 async function mineBlocks(page: Page, count: number) {
   for (let i = 0; i < count; i++) {
@@ -76,23 +74,19 @@ test('the slot list shows the active sidechains', async ({ page }) => {
 });
 
 for (const chain of chains) {
-  test(`a deposit to ${chain.name} needs the wallet password`, async ({ page }) => {
+  test(`a deposit to ${chain.name} goes out`, async ({ page }) => {
     await openSidechains(page);
     await slotRow(page, chain.slot).click();
     const form = phone(page) ? page.getByRole('dialog') : page.getByRole('main');
     await form.getByLabel(/^Deposit Amount/).fill('0.01');
     await expect(form.getByLabel(/^Fee \(/)).not.toHaveValue('');
-    await form.getByLabel('Wallet password').fill('wrong password');
-    await form.getByRole('button', { name: 'Deposit', exact: true }).click();
-    await expect(form.getByText(/wrong wallet password/)).toBeVisible();
-    await form.getByLabel('Wallet password').fill(walletPassword());
     await form.getByRole('button', { name: 'Deposit', exact: true }).click();
     await expect(form.getByText('Deposited in txid:')).toBeVisible({ timeout: 30_000 });
     await expect(form.getByLabel(/^An address you own/)).toHaveValue(new RegExp(`^s${chain.slot}_\\w+_[0-9a-f]{6}$`));
     await noOverflow(page);
   });
 
-  test(`a withdraw from ${chain.name} needs the wallet password`, async ({ page }) => {
+  test(`a withdraw from ${chain.name} goes out`, async ({ page }) => {
     test.setTimeout((chain.blocks + chain.matureBlocks + 10) * 8_000);
     await signIn(page);
     await page.goto(`/chain?name=${chain.name}`);
@@ -112,13 +106,9 @@ for (const chain of chains) {
     await panel.getByRole('button', { name: 'Use an address of this wallet' }).click();
     await expect(panel.getByLabel('L1 address')).not.toHaveValue('');
     await panel.getByLabel(/^Amount/).fill('0.002');
-    await panel.getByLabel('Wallet password').fill('wrong password');
-    await panel.getByRole('button', { name: 'Withdraw', exact: true }).click();
-    await expect(panel.getByText(/wrong wallet password/)).toBeVisible();
     for (let i = 0; ; i++) {
       balance = await chainBalance(page, chain.title);
       await panel.getByLabel(/^Amount/).fill('0.002');
-      await panel.getByLabel('Wallet password').fill(walletPassword());
       await panel.getByRole('button', { name: 'Withdraw', exact: true }).click();
       const sent = panel.getByText('Withdrawal sent.');
       const immature = panel.getByText(/not enough funds/);
@@ -177,7 +167,6 @@ test('a download of a sidechain from another publisher shows the risk first', as
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText(/was not developed by Layer Two Labs/)).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Download anyway' })).toBeVisible();
-  await expect(dialog.getByLabel('Wallet password')).toBeVisible();
   await noOverflow(page);
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toHaveCount(0);

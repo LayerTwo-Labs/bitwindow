@@ -8,7 +8,6 @@ import { Dialog } from '@/components/dialog';
 import { BookIcon, CopyIcon, SearchIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { Button, Card, DotsMenu, FieldLabel, InlineError, RowMenu, TextInput, copyText, cx } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { type AddressBookEntry, BitwindowdService, Direction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import {
   addressBookKey,
@@ -24,9 +23,7 @@ import { downloadFile } from '@/lib/csv';
 import { usePhone } from '@/lib/phone';
 import { useBitwindowdClient } from '@/lib/rpc';
 
-type CallOptions = { headers?: Record<string, string> };
-
-/** A form that sends one address book change with the wallet password. */
+/** A form that sends one address book change. */
 function BookDialog({
   title,
   subtitle,
@@ -44,23 +41,21 @@ function BookDialog({
   danger?: boolean;
   disabled?: boolean;
   failed?: string;
-  run: (options: CallOptions) => Promise<void>;
+  run: () => Promise<void>;
   onClose: () => void;
   children?: ReactNode;
 }) {
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword(useId());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
     if (disabled) {
       return;
     }
-    const options = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
-      await run(options);
+      await run();
       await queryClient.invalidateQueries({ queryKey: addressBookKey });
       onClose();
     } catch (err) {
@@ -78,7 +73,6 @@ function BookDialog({
       className="w-[440px]"
     >
       {children}
-      {walletPassword.field}
       <InlineError>{error}</InlineError>
       <Button type="submit" variant={danger ? 'danger' : 'primary'} busy={busy} disabled={disabled} className="w-full">
         {button}
@@ -106,8 +100,8 @@ function CreateEntryDialog({ direction, onClose }: { direction: Direction; onClo
       title={direction === Direction.SEND ? 'New Sending Address' : 'New Receiving Address'}
       button="Create"
       disabled={label === '' || address === ''}
-      run={async (options) => {
-        await bitwindowd.createAddressBookEntry({ label, address: address.trim(), direction }, options);
+      run={async () => {
+        await bitwindowd.createAddressBookEntry({ label, address: address.trim(), direction });
       }}
       onClose={onClose}
     >
@@ -144,8 +138,8 @@ function EditLabelDialog({ entry, onClose }: { entry: AddressBookEntry; onClose:
       title="Edit Label"
       button="Update"
       disabled={label === ''}
-      run={async (options) => {
-        await bitwindowd.updateAddressBookEntry({ id: entry.id, label }, options);
+      run={async () => {
+        await bitwindowd.updateAddressBookEntry({ id: entry.id, label });
       }}
       onClose={onClose}
     >
@@ -171,8 +165,8 @@ function DeleteEntryDialog({ entry, onClose }: { entry: AddressBookEntry; onClos
       title="Delete Address"
       button="Delete"
       danger
-      run={async (options) => {
-        await bitwindowd.deleteAddressBookEntry({ id: entry.id }, options);
+      run={async () => {
+        await bitwindowd.deleteAddressBookEntry({ id: entry.id });
       }}
       onClose={onClose}
     >
@@ -196,8 +190,8 @@ function ImportLabelsDialog({
       title="Import Labels (BIP329)"
       button="Import"
       failed="Import failed"
-      run={async (options) => {
-        onDone(importSummary(await bitwindowd.importLabels({ jsonl: file.text }, options)));
+      run={async () => {
+        onDone(importSummary(await bitwindowd.importLabels({ jsonl: file.text })));
       }}
       onClose={onClose}
     >
@@ -216,8 +210,8 @@ export function SaveToBookDialog({ address, onClose }: { address: string; onClos
       button="Save"
       failed="Failed to save address"
       disabled={label === ''}
-      run={async (options) => {
-        await bitwindowd.createAddressBookEntry({ label, address, direction: Direction.SEND }, options);
+      run={async () => {
+        await bitwindowd.createAddressBookEntry({ label, address, direction: Direction.SEND });
       }}
       onClose={onClose}
     >
@@ -265,7 +259,7 @@ export function missingPaymentCode(entries: AddressBookEntry[], paymentCode: str
     : '';
 }
 
-/** Saves the label of a receive address. A paymentCode gets its book entry with the same wallet password. */
+/** Saves the label of a receive address. A paymentCode gets its own book entry. */
 export function ReceiveLabelDialog({
   address,
   label: current,
@@ -288,15 +282,12 @@ export function ReceiveLabelDialog({
       title={current ? 'Edit Label' : 'Add Label'}
       subtitle={`${current ? 'Update the' : 'Set a'} label and click Save when you're done`}
       button="Save"
-      run={async (options) => {
-        await bitwindowd.createAddressBookEntry({ label, address, direction: Direction.RECEIVE }, options);
+      run={async () => {
+        await bitwindowd.createAddressBookEntry({ label, address, direction: Direction.RECEIVE });
         onSaved?.(label);
         if (paymentCode) {
           try {
-            await bitwindowd.createAddressBookEntry(
-              { label: paymentCodeLabel, address: paymentCode, direction: Direction.RECEIVE },
-              options,
-            );
+            await bitwindowd.createAddressBookEntry({ label: paymentCodeLabel, address: paymentCode, direction: Direction.RECEIVE });
           } catch (err) {
             // A same-seed wallet already holds the payment code.
             if (ConnectError.from(err).code !== Code.FailedPrecondition) {
@@ -531,7 +522,7 @@ export function AddressBookPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <h1 className="text-[20px] font-semibold">Address Book</h1>
+      <h1 className="text-[20px] font-semibold max-sm:sr-only">Address Book</h1>
       <div role="tablist" className="flex shrink-0 self-start rounded-card bg-sunken p-[3px]">
         {tabs.map((t) => (
           <button

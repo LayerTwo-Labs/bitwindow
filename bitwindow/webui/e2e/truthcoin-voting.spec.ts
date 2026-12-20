@@ -23,7 +23,7 @@ async function noOverflow(page: Page) {
   expect(wide).toBeLessThanOrEqual(0);
 }
 
-test('a ballot needs the wallet password and seals', async ({ page }, info) => {
+test('a ballot seals after the confirm', async ({ page }, info) => {
   test.setTimeout(120_000);
   await openTruthcoin(page);
   await page.getByRole('link', { name: 'Voting', exact: true }).click();
@@ -39,10 +39,6 @@ test('a ballot needs the wallet password and seals', async ({ page }, info) => {
   await noOverflow(page);
   await submit.click();
   const dialog = page.getByRole('dialog', { name: 'Submit ballot' });
-  await dialog.getByLabel('Wallet password').fill('not the password');
-  await dialog.getByRole('button', { name: 'Confirm submit' }).click();
-  await expect(dialog.getByText(/wrong wallet password/)).toBeVisible();
-  await dialog.getByLabel('Wallet password').fill(env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet'));
   await dialog.getByRole('button', { name: 'Confirm submit' }).click();
   await expect(page.getByText(/Ballot sealed|already sealed a ballot/).first()).toBeVisible();
 });

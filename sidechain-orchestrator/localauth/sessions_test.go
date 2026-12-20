@@ -74,49 +74,6 @@ func TestSessionEndsAtMaxAge(t *testing.T) {
 	}
 }
 
-func TestSessionEndsAfterFiveStrikes(t *testing.T) {
-	s, _ := newTestSessions()
-	token, _ := s.Login()
-	id, _ := s.Use(token)
-	for i := 1; i < 5; i++ {
-		if !s.ReservePasswordCheck(id, 5) {
-			t.Fatalf("check %d refused", i)
-		}
-		s.PasswordCheckDone(id, false, 5)
-		if !s.Alive(id) {
-			t.Fatalf("session ended after %d strikes", i)
-		}
-	}
-	if !s.ReservePasswordCheck(id, 5) {
-		t.Fatal("check 5 refused")
-	}
-	s.PasswordCheckDone(id, false, 5)
-	if _, ok := s.Use(token); ok {
-		t.Fatal("token is live after 5 strikes")
-	}
-	if s.ReservePasswordCheck(id, 5) {
-		t.Fatal("an ended session got a check")
-	}
-}
-
-func TestPasswordChecksInProgressCountAsStrikes(t *testing.T) {
-	s, _ := newTestSessions()
-	token, _ := s.Login()
-	id, _ := s.Use(token)
-	for i := range 5 {
-		if !s.ReservePasswordCheck(id, 5) {
-			t.Fatalf("check %d refused", i+1)
-		}
-	}
-	if s.ReservePasswordCheck(id, 5) {
-		t.Fatal("a 6th check started while 5 are in progress")
-	}
-	s.PasswordCheckDone(id, true, 5)
-	if !s.ReservePasswordCheck(id, 5) {
-		t.Fatal("a correct password left a strike")
-	}
-}
-
 func TestLogoutEndsTheSession(t *testing.T) {
 	s, _ := newTestSessions()
 	svc := AuthService{Sessions: s}
@@ -188,29 +145,5 @@ func TestGuardChecksSessionCalls(t *testing.T) {
 	}
 	if _, _, cerr := (Guard{Dir: dir, Sessions: s}).check(context.Background(), "/x.v1.S/Open", bearer(token)); cerr.Code() != connect.CodePermissionDenied {
 		t.Fatalf("no gate: %v", cerr)
-	}
-}
-
-func TestSetupMarkIsTakenOneTime(t *testing.T) {
-	s := NewSessions(nil)
-	token, err := s.Login()
-	if err != nil {
-		t.Fatal(err)
-	}
-	id, _ := s.Use(token)
-	if s.TakeSetup(id) {
-		t.Fatal("a new session holds a setup mark")
-	}
-	s.MarkSetup(id)
-	if !s.TakeSetup(id) {
-		t.Fatal("the mark is gone before the first take")
-	}
-	if s.TakeSetup(id) {
-		t.Fatal("the mark is there after the take")
-	}
-	s.MarkSetup(id)
-	s.End(id)
-	if s.TakeSetup(id) {
-		t.Fatal("an ended session holds a mark")
 	}
 }

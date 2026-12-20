@@ -11,7 +11,6 @@ import {
   RemoveEncryptionDialog,
   UnlockWallet,
 } from '@/components/wallet-encryption';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { useBalanceStream } from '@/lib/queries';
 import { RpcProvider } from '@/lib/rpc';
 
@@ -19,25 +18,24 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), push: 
 
 afterEach(cleanup);
 
-type Call = { method: string; body: Record<string, unknown>; header: string | null };
+type Call = { method: string; body: Record<string, unknown> };
 
 function setup(ui: ReactNode, password = 'pass', state = WalletState.UNLOCKED) {
   const calls: Call[] = [];
-  const check = (method: string, body: Record<string, unknown>, header: string | null) => {
-    calls.push({ method, body, header });
-    if (header !== null && header !== btoa(password)) {
-      throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+  const check = (method: string, body: Record<string, unknown>, typed?: string) => {
+    calls.push({ method, body });
+    if (typed !== undefined && typed !== password) {
+      throw new ConnectError('incorrect password', Code.Unauthenticated);
     }
     return {};
   };
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
-      encryptWallet: (req, ctx) => check('encrypt', { password: req.password }, ctx.requestHeader.get(walletPasswordHeader)),
-      changePassword: (req, ctx) =>
-        check('change', { old: req.oldPassword, new: req.newPassword }, ctx.requestHeader.get(walletPasswordHeader)),
-      removeEncryption: (req, ctx) => check('remove', { password: req.password }, ctx.requestHeader.get(walletPasswordHeader)),
-      lockWallet: (_, ctx) => check('lock', {}, ctx.requestHeader.get(walletPasswordHeader)),
-      unlockWallet: (req, ctx) => check('unlock', { password: req.password }, ctx.requestHeader.get(walletPasswordHeader)),
+      encryptWallet: (req) => check('encrypt', { password: req.password }),
+      changePassword: (req) => check('change', { old: req.oldPassword, new: req.newPassword }, req.oldPassword),
+      removeEncryption: (req) => check('remove', { password: req.password }, req.password),
+      lockWallet: () => check('lock', {}),
+      unlockWallet: (req) => check('unlock', { password: req.password }, req.password),
       getWalletStatus: () => ({ state, encrypted: state !== WalletState.NO_WALLET }),
     });
   });
@@ -49,7 +47,7 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('EncryptWalletDialog', () => {
-  it('checks the fields, then encrypts with no header', async () => {
+  it('checks the fields, then encrypts', async () => {
     const onClose = vi.fn();
     const calls = setup(<EncryptWalletDialog onClose={onClose} />);
     expect(screen.getByRole('dialog', { name: 'Encrypt Wallet' }).textContent).toContain(
@@ -64,12 +62,12 @@ describe('EncryptWalletDialog', () => {
     type('Confirm Password', 'new');
     press('Encrypt Wallet');
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(calls).toEqual([{ method: 'encrypt', body: { password: 'new' }, header: null }]);
+    expect(calls).toEqual([{ method: 'encrypt', body: { password: 'new' } }]);
   });
 });
 
 describe('ChangePasswordDialog', () => {
-  it('sends the old password in the header and names a wrong one', async () => {
+  it('sends the old password and names a wrong one', async () => {
     const onClose = vi.fn();
     const calls = setup(<ChangePasswordDialog onClose={onClose} />);
     type('Current Encryption Password', 'pass');
@@ -85,7 +83,7 @@ describe('ChangePasswordDialog', () => {
     type('Current Encryption Password', 'pass');
     press('Change Password');
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(calls.map((c) => c.header)).toEqual([btoa('nope'), btoa('pass')]);
+    expect(calls.map((c) => c.body.old)).toEqual(['nope', 'pass']);
     expect(calls[1].body).toEqual({ old: 'pass', new: 'next' });
   });
 });
@@ -102,19 +100,17 @@ describe('RemoveEncryptionDialog', () => {
     type('Current Password', 'pass');
     press('Remove Encryption');
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(calls[1]).toEqual({ method: 'remove', body: { password: 'pass' }, header: btoa('pass') });
+    expect(calls[1]).toEqual({ method: 'remove', body: { password: 'pass' } });
   });
 });
 
 describe('LockWalletDialog', () => {
-  it('locks with the wallet password', async () => {
+  it('locks the wallet', async () => {
     const onClose = vi.fn();
     const calls = setup(<LockWalletDialog onClose={onClose} />);
-    expect(document.activeElement).toBe(screen.getByLabelText('Wallet password'));
-    type('Wallet password', 'pass');
     press('Lock');
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(calls).toEqual([{ method: 'lock', body: {}, header: btoa('pass') }]);
+    expect(calls).toEqual([{ method: 'lock', body: {} }]);
   });
 });
 
@@ -129,7 +125,7 @@ describe('UnlockWallet', () => {
     type('Password', 'pass');
     press('Decrypt Wallet');
     await waitFor(() => expect(calls).toHaveLength(2));
-    expect(calls[1]).toEqual({ method: 'unlock', body: { password: 'pass' }, header: btoa('pass') });
+    expect(calls[1]).toEqual({ method: 'unlock', body: { password: 'pass' } });
   });
 });
 

@@ -34,6 +34,9 @@ export function Dialog({
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
+    if (!dialog.current?.contains(previous)) {
+      dialog.current?.focus();
+    }
     return () => previous?.focus();
   }, []);
 
@@ -55,7 +58,7 @@ export function Dialog({
     const items = Array.from(dialog.current.querySelectorAll<HTMLElement>(focusable));
     const first = items[0];
     const last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) {
       e.preventDefault();
       last.focus();
     } else if (!e.shiftKey && document.activeElement === last) {
@@ -74,8 +77,9 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={-1}
         className={cx(
-          'm-auto flex max-h-full max-w-[calc(100vw-32px)] flex-col gap-4 overflow-y-auto rounded-card border border-line bg-surface p-[17px]',
+          'm-auto flex max-h-full max-w-[calc(100vw-32px)] flex-col gap-4 overflow-y-auto rounded-card border border-line bg-surface p-[17px] outline-none',
           className ?? 'w-[560px]',
         )}
         onKeyDown={keyDown}

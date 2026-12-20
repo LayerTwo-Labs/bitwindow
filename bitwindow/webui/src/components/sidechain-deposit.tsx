@@ -20,7 +20,6 @@ import {
   cx,
 } from '@/components/ui';
 import { WalletAvatar } from '@/components/settings-wallet';
-import { useWalletPassword } from '@/components/wallet-password';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -60,7 +59,6 @@ export function DepositForm({
   const queryClient = useQueryClient();
   const wallets = useWallets();
   const balance = useBalance();
-  const walletPassword = useWalletPassword(`deposit-password-${slot}`);
   const [address, setAddress] = useState('');
   const [amount, setAmount] = useState('');
   const [followMax, setFollowMax] = useState(false);
@@ -121,14 +119,13 @@ export function DepositForm({
     if (amountSats === null || feeSats === null) {
       return;
     }
-    const passwordOptions = walletPassword.take();
     setBusy(true);
     setError(null);
     setSent(null);
     try {
       let destination = address;
       if (destination === '' && api) {
-        destination = formatDepositAddress(await api.newAddress(passwordOptions), slot);
+        destination = formatDepositAddress(await api.newAddress(), slot);
         setAddress(destination);
       }
       const res = await wallet.createSidechainDeposit(
@@ -139,7 +136,6 @@ export function DepositForm({
           amount: Number(amountSats) / satsPerCoin,
           fee: Number(feeSats) / satsPerCoin,
         },
-        passwordOptions,
       );
       setSent(res.txid);
       notifyTx(`Deposit sent to ${name}`, res.txid);
@@ -287,7 +283,6 @@ export function DepositForm({
         </DetailGroup>
       )}
       <div className="text-[12px] text-ink-2">The sidechain may also deduct a fee from your deposit.</div>
-      {walletPassword.field}
       <Button className="w-full" busy={busy} disabled={!ready} onClick={() => void deposit()}>
         Deposit
       </Button>

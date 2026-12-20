@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { errorText } from '@/components/l1-overview';
 import { QrCode } from '@/components/receive';
 import { AmountBlock, Button, copyText, DetailGroup, DetailLine, FieldLabel, InlineError, MaxButton, SidePanel, TextInput } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import type { ChainApi } from '@/lib/chain-api';
 import { coinInputText, formatCoin, formatSubunits, parseCoin, shortId } from '@/lib/format';
 import { keys } from '@/lib/queries';
@@ -14,16 +13,14 @@ import type { Ticker } from '@/lib/ticker';
 /** Makes a new address of the sidechain wallet, and shows it with its QR code. */
 export function ReceivePanel({ name, title, api, onClose }: { name: string; title: string; api: ChainApi; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword('receive-password', true);
   const [address, setAddress] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const create = async () => {
-    const options = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
-      setAddress(await api.newAddress(options));
+      setAddress(await api.newAddress());
       await queryClient.invalidateQueries({ queryKey: [...keys.chain(name), 'addresses'] });
     } catch (err) {
       setError(errorText(err));
@@ -46,7 +43,6 @@ export function ReceivePanel({ name, title, api, onClose }: { name: string; titl
           </Button>
         </div>
       )}
-      {walletPassword.field}
       <Button className="w-full" busy={busy} onClick={create}>
         {address ? 'New address' : 'Get address'}
       </Button>
@@ -72,7 +68,6 @@ export function SendPanel({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword('send-password');
   const [address, setAddress] = useState('');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
@@ -87,12 +82,11 @@ export function SendPanel({
     if (sats === null || sats <= 0n || !address.trim() || !api.transfer) {
       return;
     }
-    const options = walletPassword.take();
     setBusy(true);
     setError(null);
     setSent(null);
     try {
-      setSent(await api.transfer({ address: address.trim(), amountSats: sats }, options));
+      setSent(await api.transfer({ address: address.trim(), amountSats: sats }));
       setAddress('');
       setAmount('');
       await queryClient.invalidateQueries({ queryKey: keys.chain(name) });
@@ -132,7 +126,6 @@ export function SendPanel({
         <DetailLine label="Network fee" value="Node default" />
         <DetailLine label={`${title} balance`} value={available !== null ? formatCoin(available) : '-'} />
       </DetailGroup>
-      {walletPassword.field}
       <Button className="w-full" busy={busy} disabled={!address.trim() || sats === null || sats <= 0n || tooMuch} onClick={send}>
         Send
       </Button>

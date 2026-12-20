@@ -3,7 +3,6 @@ import { Code, ConnectError, createRouterTransport, type Transport } from '@conn
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Settings } from '@/components/settings';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { BinaryType, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { RestoreWalletBackupStepState, WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -18,10 +17,9 @@ vi.mock('next/navigation', () => ({
 
 afterEach(cleanup);
 
-const walletPassword = 'pass';
 const backupPassword = 'old-pass';
 
-type Call = { method: string; header: string | null; password?: string; filename?: string; backupId?: string };
+type Call = { method: string; password?: string; filename?: string; backupId?: string };
 
 type Options = { encrypted?: boolean; valid?: boolean; encryptedBackup?: boolean };
 
@@ -43,27 +41,17 @@ function setup(o: Options = {}) {
   const calls: Call[] = [];
   const onUnauth = vi.fn();
   const interceptors = [authInterceptor(() => 'token', onUnauth)];
-  const header = (ctx: { requestHeader: Headers }) => ctx.requestHeader.get(walletPasswordHeader);
-  const gate = (ctx: { requestHeader: Headers }) => {
-    if (o.encrypted === false) {
-      throw new ConnectError('set a wallet password in BitWindow to do this from the web UI', Code.FailedPrecondition);
-    }
-    if (header(ctx) !== btoa(walletPassword)) {
-      throw new ConnectError('wrong wallet password', Code.PermissionDenied);
-    }
-  };
   const drivechaind = createRouterTransport(
     ({ service }) => {
       service(WalletManagerService, {
         listWallets: () => ({ wallets: [{ id: 'w1', name: 'Main' }], activeWalletId: 'w1' }),
         getWalletStatus: () => ({ state: WalletState.UNLOCKED, encrypted: o.encrypted ?? true }),
-        listWalletBackups: (_, ctx) => {
-          calls.push({ method: 'listWalletBackups', header: header(ctx) });
+        listWalletBackups: () => {
+          calls.push({ method: 'listWalletBackups' });
           return { backups: localBackups };
         },
-        async *restoreWalletBackupStream(req, ctx) {
-          calls.push({ method: 'restoreWalletBackupStream', header: header(ctx), password: req.password, backupId: req.backupId });
-          gate(ctx);
+        async *restoreWalletBackupStream(req) {
+          calls.push({ method: 'restoreWalletBackupStream', password: req.password, backupId: req.backupId });
           yield {
             steps: [
               { stepId: 'validate', name: 'Validating backup' },
@@ -91,17 +79,15 @@ function setup(o: Options = {}) {
   const bitwindowd = createRouterTransport(
     ({ service }) => {
       service(WalletService, {
-        validateBackup: (req, ctx) => {
-          calls.push({ method: 'validateBackup', header: header(ctx), filename: req.filename });
-          gate(ctx);
+        validateBackup: (req) => {
+          calls.push({ method: 'validateBackup', filename: req.filename });
           if (o.valid === false) {
             return { valid: false, errorMessage: 'open zip: not a valid zip file' };
           }
           return { valid: true, hasWallet: true, encrypted: o.encryptedBackup ?? true };
         },
-        restoreBackup: (req, ctx) => {
-          calls.push({ method: 'restoreBackup', header: header(ctx), password: req.password, filename: req.filename });
-          gate(ctx);
+        restoreBackup: (req) => {
+          calls.push({ method: 'restoreBackup', password: req.password, filename: req.filename });
           if ((o.encryptedBackup ?? true) && req.password !== backupPassword) {
             throw new ConnectError(wrongPasswordMessage, Code.Unauthenticated);
           }
@@ -141,7 +127,6 @@ describe('Restore from backup', () => {
     await openRestore();
     expect(restoreButton().disabled).toBe(true);
     await pickFile(view.container);
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: walletPassword } });
     fireEvent.click(restoreButton());
 
     const dialog = await screen.findByRole('dialog', { name: 'Encrypted wallet backup' });
@@ -157,31 +142,16 @@ describe('Restore from backup', () => {
     expect(await screen.findByText('Restored the backup. Your other wallets stay.')).toBeTruthy();
     expect(screen.getByText('Adding the wallets of the backup')).toBeTruthy();
     expect(of(calls, 'validateBackup')).toEqual([
-      { method: 'validateBackup', header: btoa(walletPassword), filename: 'bitwindow-backup.zip' },
+      { method: 'validateBackup', filename: 'bitwindow-backup.zip' },
     ]);
-    expect(of(calls, 'restoreBackup').map((c) => [c.header, c.password])).toEqual([
-      [btoa(walletPassword), 'nope'],
-      [btoa(walletPassword), backupPassword],
-    ]);
+    expect(of(calls, 'restoreBackup').map((c) => c.password)).toEqual(['nope', backupPassword]);
     expect(onUnauth).not.toHaveBeenCalled();
-  });
-
-  it('goes back to the form after a wrong wallet password, with no restore', async () => {
-    const { calls, view } = setup();
-    await openRestore();
-    await pickFile(view.container);
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'wrong' } });
-    fireEvent.click(restoreButton());
-    expect(await screen.findByText('Incorrect password')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Restore from backup' })).toBeTruthy();
-    expect(of(calls, 'restoreBackup')).toEqual([]);
   });
 
   it('stops at a damaged file', async () => {
     const { calls, view } = setup({ valid: false });
     await openRestore();
     await pickFile(view.container);
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: walletPassword } });
     fireEvent.click(restoreButton());
     expect(await screen.findByText('Restore failed: open zip: not a valid zip file')).toBeTruthy();
     expect(of(calls, 'restoreBackup')).toEqual([]);
@@ -192,7 +162,6 @@ describe('Restore from backup', () => {
     const { calls, view } = setup();
     await openRestore();
     await pickFile(view.container);
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: walletPassword } });
     fireEvent.click(restoreButton());
     const dialog = await screen.findByRole('dialog', { name: 'Encrypted wallet backup' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -204,25 +173,12 @@ describe('Restore from backup', () => {
     const { calls, view } = setup({ encryptedBackup: false });
     await openRestore();
     await pickFile(view.container, 'wallet.json');
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: walletPassword } });
     fireEvent.click(restoreButton());
     expect(await screen.findByText('Restored the backup. Your other wallets stay.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(of(calls, 'restoreBackup')).toEqual([
-      { method: 'restoreBackup', header: btoa(walletPassword), password: '', filename: 'wallet.json' },
+      { method: 'restoreBackup', password: '', filename: 'wallet.json' },
     ]);
-  });
-
-  it('shows the refusal of the web gate on a wallet with no password', async () => {
-    const { calls, view } = setup({ encrypted: false });
-    await openRestore();
-    expect(screen.queryByLabelText('Wallet password')).toBeNull();
-    await pickFile(view.container);
-    fireEvent.click(restoreButton());
-    expect(
-      await screen.findByText('Restore failed: set a wallet password in BitWindow to do this from the web UI'),
-    ).toBeTruthy();
-    expect(of(calls, 'restoreBackup')).toEqual([]);
   });
 
   it('restores a local backup with its password through the stream', async () => {
@@ -237,7 +193,6 @@ describe('Restore from backup', () => {
     expect(broken.textContent).toContain('wallet.json is missing');
     fireEvent.click(local);
     expect(local.getAttribute('aria-pressed')).toBe('true');
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: walletPassword } });
     fireEvent.click(restoreButton());
 
     const dialog = await screen.findByRole('dialog', { name: 'Encrypted wallet backup' });
@@ -252,11 +207,10 @@ describe('Restore from backup', () => {
     expect(await screen.findByText('Wallet restored successfully!')).toBeTruthy();
     expect(screen.getByText('Verifying password')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
-    expect(of(calls, 'restoreWalletBackupStream').map((c) => [c.header, c.password, c.backupId])).toEqual([
-      [btoa(walletPassword), 'nope', 'b1'],
-      [btoa(walletPassword), backupPassword, 'b1'],
+    expect(of(calls, 'restoreWalletBackupStream').map((c) => [c.password, c.backupId])).toEqual([
+      ['nope', 'b1'],
+      [backupPassword, 'b1'],
     ]);
-    expect(of(calls, 'listWalletBackups')[0].header).toBeNull();
     expect(onUnauth).not.toHaveBeenCalled();
   });
 });

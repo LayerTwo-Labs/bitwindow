@@ -10,8 +10,9 @@ import { CaretDownIcon, CheckIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { MnemonicGrid } from '@/components/mnemonic-grid';
 import { Button, Card, FieldLabel, InlineError, Menu, TextInput, copyText, cx } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
-import { useNodeMode, useWalletStatus, useWallets } from '@/lib/queries';
+import { usePhone } from '@/lib/phone';
+import { usePhoneBack } from '@/lib/phone-back';
+import { useNodeMode, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
   bip39WordCounts,
@@ -142,16 +143,14 @@ export function WalletBackupPage({
 }: {
   mode: SeedEntryMode;
   /** Takes the seed instead of a new wallet. It throws to show an error. */
-  onSeed?: (seed: SeedBackup, callOptions: { headers?: Record<string, string> }) => Promise<void>;
+  onSeed?: (seed: SeedBackup) => Promise<void>;
   onBack?: () => void;
 }) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
   const router = useRouter();
-  const status = useWalletStatus();
   const wallets = useWallets();
   const nodeMode = useNodeMode();
-  const walletPassword = useWalletPassword('backup-password');
 
   const [stage, setStage] = useState<Stage>(mode === 'import' ? 'import' : 'entropy');
   const [wordCount, setWordCount] = useState(12);
@@ -281,12 +280,11 @@ export function WalletBackupPage({
   const wrong = firstWrongWord(reentered, words);
 
   const create = async (seed: SeedBackup) => {
-    const callOptions = walletPassword.take();
     setBusy(true);
     setError(null);
     if (onSeed) {
       try {
-        await onSeed(seed, callOptions);
+        await onSeed(seed);
       } catch (err) {
         setError(errorText(err));
       }
@@ -297,7 +295,6 @@ export function WalletBackupPage({
       await createWalletFromSeed(wallet, seed, {
         mode: nodeMode.data?.mode ?? NodeMode.UNSPECIFIED,
         taken: (wallets.data?.wallets ?? []).map((w) => w.name),
-        callOptions,
       });
     } catch (err) {
       setBusy(false);
@@ -321,6 +318,7 @@ export function WalletBackupPage({
     }
     router.push('/');
   };
+  usePhoneBack(usePhone(), null, back);
 
   const ready = stage === 'entropy' ? wordsCurrent : stage === 'reenter' ? entered === 0 || matches : importValid;
   const label =
@@ -360,8 +358,6 @@ export function WalletBackupPage({
     setImported(res.fields);
     setPasteError(res.error);
   };
-
-  const needsPassword = status.data?.encrypted === true && stage !== 'entropy';
 
   let body: ReactNode;
   if (stage === 'entropy') {
@@ -531,7 +527,6 @@ export function WalletBackupPage({
       <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-10">
         <div className="mx-auto flex w-full max-w-[900px] flex-col">
           {body}
-          {needsPassword && <div className="mt-4 w-full sm:w-[300px]">{walletPassword.field}</div>}
           {error && (
             <div className="mt-3">
               <InlineError>{error}</InlineError>
@@ -541,10 +536,10 @@ export function WalletBackupPage({
       </div>
       <div className="shrink-0 border-t border-line px-4 py-3 sm:px-8">
         <div className="mx-auto flex max-w-[900px] items-center justify-between gap-3">
-          <Button variant="secondary" onClick={back}>
+          <Button variant="secondary" className="max-sm:hidden" onClick={back}>
             ← Back
           </Button>
-          <Button busy={busy} disabled={!ready} onClick={next}>
+          <Button className="ml-auto" busy={busy} disabled={!ready} onClick={next}>
             {label}
           </Button>
         </div>

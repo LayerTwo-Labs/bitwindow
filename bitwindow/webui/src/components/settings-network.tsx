@@ -8,7 +8,7 @@ import { useSettingsPage } from '@/components/settings';
 import { DataDirFields } from '@/components/settings-node-mode';
 import { Dialog } from '@/components/dialog';
 import {
-  PasswordConfirmDialog,
+  ConfirmDialog,
   Select,
   SettingsGroup,
   SettingsRow,
@@ -17,7 +17,6 @@ import {
   Toggle,
 } from '@/components/settings-ui';
 import { Button, DotsMenu, FieldLabel, InlineError, TextInput } from '@/components/ui';
-import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { BitcoinConfService, type NetworkOption } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
@@ -41,7 +40,6 @@ import {
   swapSubtitle,
   swapTitle,
 } from '@/lib/settings';
-import { isWrongPassword } from '@/lib/wallet-setup';
 
 const settingsKeys = {
   networks: ['settings', 'networks'],
@@ -65,12 +63,12 @@ function useTiming() {
 }
 
 /** The page that switches the Bitcoin network. bitwindowd swaps bitcoind and reloads its data in place. */
-export function NetworkSwapPage({ from, to }: { from: string; to: NetworkOption }) {
+export function NetworkSwapPage({ from: fromProp, to }: { from: string; to: NetworkOption }) {
+  const [from] = useState(fromProp);
   const page = useSettingsPage();
   const conf = useClient(BitcoinConfService);
   const bitwindowd = useBitwindowdClient(BitwindowdService);
   const queryClient = useQueryClient();
-  const [password, setPassword] = useState('');
   const [dataDir, setDataDir] = useState<string | null>(null);
   const [state, setState] = useState<StepState>('ready');
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +76,6 @@ export function NetworkSwapPage({ from, to }: { from: string; to: NetworkOption 
   const timing = useTiming();
 
   const swap = async () => {
-    const opts = withWalletPassword(password);
     setNotice(null);
     try {
       const info = await conf.getBitcoinNetworkInfo({});
@@ -87,7 +84,7 @@ export function NetworkSwapPage({ from, to }: { from: string; to: NetworkOption 
         return;
       }
       if (dataDir === null) {
-        const plan = await conf.prepareNetworkChange({ network: to.id }, opts);
+        const plan = await conf.prepareNetworkChange({ network: to.id });
         if (plan.noOp) {
           page.close();
           return;
@@ -98,22 +95,19 @@ export function NetworkSwapPage({ from, to }: { from: string; to: NetworkOption 
         }
       }
     } catch (err) {
-      setPassword('');
-      setNotice(isWrongPassword(err) ? 'Incorrect password' : errorText(err));
+      setNotice(errorText(err));
       return;
     }
     setState('running');
     timing.start();
     try {
-      await bitwindowd.updateNetwork({ network: to.network, dataDir: dataDir?.trim() ?? '', networkId: to.id }, opts);
+      await bitwindowd.updateNetwork({ network: to.network, dataDir: dataDir?.trim() ?? '', networkId: to.id });
     } catch (err) {
-      setPassword('');
-      setError(isWrongPassword(err) ? 'Incorrect password' : errorText(err));
+      setError(errorText(err));
       setState('failed');
       return;
     }
     timing.end();
-    setPassword('');
     setState('done');
     await queryClient.invalidateQueries();
   };
@@ -158,7 +152,6 @@ export function NetworkSwapPage({ from, to }: { from: string; to: NetworkOption 
           }}
         >
           {dataDir !== null && <DataDirFields networkName={to.displayName} path={dataDir} onPath={setDataDir} busy={false} />}
-          <WalletPasswordField id="swap-password" value={password} onChange={setPassword} autoFocus />
           <InlineError>{notice}</InlineError>
         </form>
       )}
@@ -166,31 +159,43 @@ export function NetworkSwapPage({ from, to }: { from: string; to: NetworkOption 
   );
 }
 
+/** The network switch page for a catalog network id, such as a link from the More page opens. */
+export function NetworkSwapFromQuery({ to }: { to: string }) {
+  const conf = useClient(BitcoinConfService);
+  const page = useSettingsPage();
+  const networks = useQuery({ queryKey: settingsKeys.networks, queryFn: () => conf.listNetworks({}) });
+  const list = networks.data?.networks ?? [];
+  const from = list.find((n) => n.isCurrent);
+  const target = list.find((n) => n.id === to);
+  if (networks.error) {
+    return <StepPage state="failed" title={swapTitle('failed')} subtitle={errorText(networks.error)} onBack={page.close} buttons={null} />;
+  }
+  if (!networks.data) {
+    return null;
+  }
+  if (!from || !target) {
+    return <StepPage state="failed" title={swapTitle('failed')} subtitle={`Unknown network: ${to}`} onBack={page.close} buttons={null} />;
+  }
+  return <NetworkSwapPage from={from.displayName} to={target} />;
+}
+
 /** Restarts Bitcoin Core and the enforcer, so a new data directory takes effect. */
 export function L1RestartPage({ reason }: { reason: string }) {
   const page = useSettingsPage();
   const orchestrator = useClient(OrchestratorService);
-  const [password, setPassword] = useState('');
   const [state, setState] = useState<StepState>('ready');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const timing = useTiming();
 
   const start = async () => {
-    const opts = withWalletPassword(password);
-    setPassword('');
     setNotice(null);
     setState('running');
     timing.start();
     try {
-      await orchestrator.restartL1({}, opts);
+      await orchestrator.restartL1({});
     } catch (err) {
       timing.end();
-      if (isWrongPassword(err)) {
-        setState('ready');
-        setNotice('Incorrect password');
-        return;
-      }
       setError(errorText(err));
       setState('failed');
       return;
@@ -239,7 +244,6 @@ export function L1RestartPage({ reason }: { reason: string }) {
             void start();
           }}
         >
-          <WalletPasswordField id="restart-password" value={password} onChange={setPassword} autoFocus />
           <InlineError>{notice}</InlineError>
         </form>
       )}
@@ -247,7 +251,7 @@ export function L1RestartPage({ reason }: { reason: string }) {
   );
 }
 
-/** Asks for a new data directory path and the wallet password, then saves the path. */
+/** Asks for a new data directory path, then saves the path. */
 function DataDirDialog({
   network,
   current,
@@ -262,7 +266,6 @@ function DataDirDialog({
   const conf = useClient(BitcoinConfService);
   const queryClient = useQueryClient();
   const [path, setPath] = useState(current);
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
@@ -276,11 +279,10 @@ function DataDirDialog({
     setBusy(true);
     setError(null);
     try {
-      await conf.setBitcoinConfigDataDir({ dataDir: path.trim(), network }, withWalletPassword(password));
+      await conf.setBitcoinConfigDataDir({ dataDir: path.trim(), network });
     } catch (err) {
       setBusy(false);
-      setPassword('');
-      setError(isWrongPassword(err) ? 'Incorrect password' : `Error selecting directory: ${errorText(err)}`);
+      setError(`Error selecting directory: ${errorText(err)}`);
       return;
     }
     await queryClient.invalidateQueries({ queryKey: settingsKeys.dataDir });
@@ -299,7 +301,6 @@ function DataDirDialog({
           onChange={(e) => setPath(e.target.value)}
         />
       </div>
-      <WalletPasswordField id="data-dir-password" value={password} onChange={setPassword} readOnly={busy} />
       <InlineError>{error}</InlineError>
       <Button type="submit" busy={busy} disabled={path.trim() === ''} className="h-[52px] w-full rounded-full text-[16px]">
         Save
@@ -356,12 +357,12 @@ function DataDirRow() {
         />
       )}
       {dialog === 'clear' && (
-        <PasswordConfirmDialog
+        <ConfirmDialog
           title="Clear data directory"
           text="Bitcoin Core goes back to its default data directory."
           action="Clear"
-          onConfirm={async (opts) => {
-            await conf.setBitcoinConfigDataDir({ dataDir: '', network }, opts);
+          onConfirm={async () => {
+            await conf.setBitcoinConfigDataDir({ dataDir: '', network });
             await queryClient.invalidateQueries({ queryKey: settingsKeys.dataDir });
           }}
           onClose={() => setDialog(null)}
@@ -376,7 +377,6 @@ export function SnapshotPage({ source }: { source: string }) {
   const page = useSettingsPage();
   const orchestrator = useClient(OrchestratorService);
   const queryClient = useQueryClient();
-  const [password, setPassword] = useState('');
   const [state, setState] = useState<StepState>('ready');
   const [status, setStatus] = useState('');
   const [percent, setPercent] = useState(0);
@@ -384,12 +384,10 @@ export function SnapshotPage({ source }: { source: string }) {
   const timing = useTiming();
 
   const start = async () => {
-    const opts = withWalletPassword(password);
-    setPassword('');
     setState('running');
     timing.start();
     try {
-      for await (const update of orchestrator.applyUTXOSnapshot(snapshotSource(source), opts)) {
+      for await (const update of orchestrator.applyUTXOSnapshot(snapshotSource(source))) {
         if (update.message !== '') {
           setStatus(update.message);
         }
@@ -398,7 +396,7 @@ export function SnapshotPage({ source }: { source: string }) {
         }
       }
     } catch (err) {
-      setError(isWrongPassword(err) ? 'Incorrect password' : errorText(err));
+      setError(errorText(err));
       setState('failed');
       return;
     }
@@ -444,7 +442,6 @@ export function SnapshotPage({ source }: { source: string }) {
             void start();
           }}
         >
-          <WalletPasswordField id="snapshot-password" value={password} onChange={setPassword} autoFocus />
         </form>
       )}
     </StepPage>
@@ -505,12 +502,12 @@ function CoreVariantRow() {
       }
     >
       {target && (
-        <PasswordConfirmDialog
+        <ConfirmDialog
           title="Switch Bitcoin Core variant?"
           text="Bitcoin Core will be stopped, the new build downloaded if needed, and then restarted."
           action="Switch"
-          onConfirm={async (opts) => {
-            await wallet.setCoreVariant({ id: target }, opts);
+          onConfirm={async () => {
+            await wallet.setCoreVariant({ id: target });
             await queryClient.invalidateQueries({ queryKey: settingsKeys.variants });
           }}
           onClose={() => setTarget(null)}
@@ -572,7 +569,6 @@ function EsploraRow() {
   const queryClient = useQueryClient();
   const server = useQuery({ queryKey: settingsKeys.electrum, queryFn: () => wallet.getElectrumServer({}) });
   const [text, setText] = useState('');
-  const [change, setChange] = useState<'apply' | 'reset' | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const filled = useRef(false);
@@ -582,18 +578,15 @@ function EsploraRow() {
       setText((t) => (t === '' ? (server.data?.url ?? '') : t));
     }
   }, [server.data]);
-  const set = async (url: string, opts: { headers?: Record<string, string> }) => {
+  const set = async (url: string) => {
     try {
-      const res = await wallet.setElectrumServer({ url }, opts);
+      const res = await wallet.setElectrumServer({ url });
       setResult(url === '' ? `Reset to default server (tip height ${res.tipHeight})` : `Connected to ${res.url} (tip height ${res.tipHeight})`);
       if (url === '') {
         setText(res.url);
       }
       setError(null);
     } catch (err) {
-      if (isWrongPassword(err)) {
-        throw err;
-      }
       setResult(null);
       setError(`Could not ${url === '' ? 'reset' : 'switch'} server (kept previous): ${errorText(err)}`);
     }
@@ -619,25 +612,17 @@ function EsploraRow() {
             setError(null);
           }}
         />
-        <Button className="h-10" onClick={() => setChange('apply')}>
+        <Button className="h-10" onClick={() => void set(text.trim())}>
           Apply
         </Button>
         {server.data?.isOverride && (
-          <Button variant="ghost" className="h-10" onClick={() => setChange('reset')}>
+          <Button variant="ghost" className="h-10" onClick={() => void set('')}>
             Reset
           </Button>
         )}
       </div>
       {result && <div className="text-[12px] text-positive">{result}</div>}
       <InlineError>{error ?? (server.error ? errorText(server.error) : null)}</InlineError>
-      {change && (
-        <PasswordConfirmDialog
-          title="Esplora server"
-          action={change === 'apply' ? 'Apply' : 'Reset'}
-          onConfirm={(opts) => set(change === 'apply' ? text.trim() : '', opts)}
-          onClose={() => setChange(null)}
-        />
-      )}
     </SettingsRow>
   );
 }
@@ -647,7 +632,6 @@ function TorRow() {
   const queryClient = useQueryClient();
   const tor = useQuery({ queryKey: settingsKeys.tor, queryFn: () => wallet.getTorConfig({}) });
   const [text, setText] = useState('');
-  const [enable, setEnable] = useState<boolean | null>(null);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const filled = useRef(false);
@@ -657,15 +641,12 @@ function TorRow() {
       setText((t) => (t === '' ? tor.data?.proxy || tor.data?.defaultProxy || '' : t));
     }
   }, [tor.data]);
-  const apply = async (enabled: boolean, opts: { headers?: Record<string, string> }) => {
+  const apply = async (enabled: boolean) => {
     try {
-      const res = await wallet.setTorConfig({ enabled, proxy: text.trim() }, opts);
+      const res = await wallet.setTorConfig({ enabled, proxy: text.trim() });
       setResult(enabled ? `Routing through ${res.proxy} (tip height ${res.tipHeight})` : `Tor routing disabled (tip height ${res.tipHeight})`);
       setError(null);
     } catch (err) {
-      if (isWrongPassword(err)) {
-        throw err;
-      }
       setResult(null);
       setError(`Could not apply Tor config (kept previous): ${errorText(err)}`);
     }
@@ -675,7 +656,7 @@ function TorRow() {
     <SettingsRow
       label="Tor routing"
       description="Hides your IP from the Esplora server and reaches .onion endpoints"
-      trailing={<Toggle label="Tor routing" checked={tor.data?.enabled ?? false} disabled={!tor.data} onChange={setEnable} />}
+      trailing={<Toggle label="Tor routing" checked={tor.data?.enabled ?? false} disabled={!tor.data} onChange={(on) => void apply(on)} />}
     >
       <div className="flex gap-2">
         <TextInput
@@ -688,20 +669,12 @@ function TorRow() {
             setError(null);
           }}
         />
-        <Button className="h-10" onClick={() => setEnable(true)}>
+        <Button className="h-10" onClick={() => void apply(true)}>
           Apply
         </Button>
       </div>
       {result && <div className="text-[12px] text-positive">{result}</div>}
       <InlineError>{error ?? (tor.error ? errorText(tor.error) : null)}</InlineError>
-      {enable !== null && (
-        <PasswordConfirmDialog
-          title="Tor routing"
-          action="Apply"
-          onConfirm={(opts) => apply(enable, opts)}
-          onClose={() => setEnable(null)}
-        />
-      )}
     </SettingsRow>
   );
 }

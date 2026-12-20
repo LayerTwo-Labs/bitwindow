@@ -10,16 +10,12 @@ import {
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { planConsolidation } from '@/lib/consolidation';
 import {
-  type CallOptions,
   type ConsolidationDeps,
   ConsolidationRuns,
   dropLine,
   newestReplacement,
   walletTxs,
 } from '@/lib/consolidation-runs';
-
-const good = { headers: { 'X-Wallet-Password': btoa('pass') } };
-const bad = { headers: { 'X-Wallet-Password': btoa('nope') } };
 
 const coin = (id: string, sats: number) =>
   create(UnspentOutputSchema, {
@@ -48,16 +44,17 @@ function fake(stored: Run[] = []) {
     saveCalls: 0,
     onSend: () => {},
     onSave: () => {},
+    fail: null as string | null,
   };
-  const check = (options: CallOptions) => {
-    if (options.headers?.['X-Wallet-Password'] !== btoa('pass')) {
-      throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+  const check = () => {
+    if (state.fail) {
+      throw new ConnectError(state.fail, Code.Internal);
     }
   };
   const deps: ConsolidationDeps = {
     listRuns: async () => [...db.values()],
-    replaceRuns: async (_walletId, runs, options) => {
-      check(options);
+    replaceRuns: async (_walletId, runs) => {
+      check();
       if ([...db.values()].some((r) => r.coinsFrozen)) {
         throw new ConnectError('a consolidation run still holds frozen coins', Code.FailedPrecondition);
       }
@@ -70,9 +67,9 @@ function fake(stored: Run[] = []) {
       log.push(`replace ${runs.length} frozen=${runs.map((r) => r.coinsFrozen).join(',')}`);
       return ids;
     },
-    saveRun: async (run, options) => {
+    saveRun: async (run) => {
       state.saveCalls++;
-      check(options);
+      check();
       db.set(run.id, run);
       state.onSave();
       log.push(`save ${run.id} ${RunStatus[run.status]} frozen=${run.coinsFrozen}`);
@@ -81,8 +78,8 @@ function fake(stored: Run[] = []) {
       log.push('address');
       return 'bcrt1qdest';
     },
-    send: async (input, options) => {
-      check(options);
+    send: async (input) => {
+      check();
       log.push(`send ${input.inputs.length} ${input.amountSats} to ${input.address}`);
       state.onSend();
       if (state.sendError) {
@@ -95,8 +92,8 @@ function fake(stored: Run[] = []) {
         vsizeVbytes: 200,
         outputs: [{ address: state.payTo ?? 'bcrt1qdest', valueSats: 99_000n, isMine: state.payTo === null }],
       }),
-    sendAgain: async (_walletId, txid, options) => {
-      check(options);
+    sendAgain: async (_walletId, txid) => {
+      check();
       log.push(`sendAgain ${txid}`);
     },
     coinsChanged: async () => {},
@@ -164,7 +161,7 @@ describe('ConsolidationRuns', () => {
     const { runs, db, log } = fake();
     await ready(runs);
     expect(runs.startBlockReason).toBeNull();
-    await runs.start('w1', plan(3), good);
+    await runs.start('w1', plan(3));
 
     expect(log).toEqual([
       'replace 1 frozen=true',
@@ -186,13 +183,14 @@ describe('ConsolidationRuns', () => {
     );
   });
 
-  it('fails every run on a wrong password and sends nothing', async () => {
-    const { runs, log } = fake();
+  it('fails every run when the wallet refuses and sends nothing', async () => {
+    const { runs, log, state } = fake();
     await ready(runs);
-    await runs.start('w1', plan(3), bad);
+    state.fail = 'wallet is locked';
+    await runs.start('w1', plan(3));
     expect(log).toEqual([]);
     expect(runs.runs.map((r) => [r.status, r.error, r.coinsFrozen])).toEqual([
-      [RunStatus.FAILED, 'wrong wallet password', false],
+      [RunStatus.FAILED, 'wallet is locked', false],
     ]);
     expect(runs.startBlockReason).toBeNull();
   });
@@ -201,7 +199,7 @@ describe('ConsolidationRuns', () => {
     const { runs, state } = fake();
     await ready(runs);
     state.sendError = new ConnectError('insufficient fee', Code.Internal);
-    await runs.start('w1', plan(2), good);
+    await runs.start('w1', plan(2));
     const [run] = runs.runs;
     expect(run.status).toBe(RunStatus.FAILED);
     expect(run.coinsFrozen).toBe(true);
@@ -210,27 +208,33 @@ describe('ConsolidationRuns', () => {
     );
     expect(run.canUnfreeze).toBe(true);
 
-    expect(await runs.unfreeze(run, bad)).toBe('BitWindow could not unfreeze the coins: wrong wallet password');
+    state.fail = 'wallet is locked';
+    expect(await runs.unfreeze(run)).toBe('BitWindow could not unfreeze the coins: wallet is locked');
     expect(run.coinsFrozen).toBe(true);
-    expect(await runs.unfreeze(run, good)).toBeNull();
+    state.fail = null;
+    expect(await runs.unfreeze(run)).toBeNull();
     expect(run.coinsFrozen).toBe(false);
     expect(run.error).toBe('insufficient fee');
     expect(runs.canClear).toBe(true);
 
-    expect(await runs.clear(bad)).toBe('BitWindow could not clear the runs: wrong wallet password');
+    state.fail = 'wallet is locked';
+    expect(await runs.clear()).toBe('BitWindow could not clear the runs: wallet is locked');
     expect(runs.runs).toHaveLength(1);
-    expect(await runs.clear(good)).toBeNull();
+    state.fail = null;
+    expect(await runs.clear()).toBeNull();
     expect(runs.runs).toEqual([]);
   });
 
   it('saves a confirmed run before a clear', async () => {
-    const { runs, db } = fake([stored(RunStatus.PENDING, { txid: 'a'.repeat(64), coinsFrozen: true })]);
+    const { runs, db, state } = fake([stored(RunStatus.PENDING, { txid: 'a'.repeat(64), coinsFrozen: true })]);
     await ready(runs);
     runs.setHistory([entry('a'.repeat(64), { blockHeight: 10, confirmations: 1 })]);
     expect(runs.canClear).toBe(true);
-    expect(await runs.clear(bad)).toBe('BitWindow could not save this run: wrong wallet password');
+    state.fail = 'wallet is locked';
+    expect(await runs.clear()).toBe('BitWindow could not save this run: wallet is locked');
     expect(runs.runs).toHaveLength(1);
-    expect(await runs.clear(good)).toBeNull();
+    state.fail = null;
+    expect(await runs.clear()).toBeNull();
     expect(runs.runs).toEqual([]);
     expect(db.size).toBe(0);
   });
@@ -244,17 +248,17 @@ describe('ConsolidationRuns', () => {
         runs.setHistory([entry('t'.repeat(64), { blockHeight: 10, confirmations: 1 })]);
       }
     };
-    await runs.start('w1', plan(2), good);
+    await runs.start('w1', plan(2));
     const [run] = runs.runs;
     expect(run.status).toBe(RunStatus.CONFIRMED);
     expect(run.unsaved).toBe(true);
     expect(db.get('r0')?.status).toBe(RunStatus.PENDING);
-    expect(await runs.clear(good)).toBeNull();
+    expect(await runs.clear()).toBeNull();
     expect(db.size).toBe(0);
   });
 
   it('marks a confirmed run and saves it before the next start', async () => {
-    const { runs, db, log } = fake([stored(RunStatus.PENDING, { txid: 'a'.repeat(64), coinsFrozen: true })]);
+    const { runs, db, log, state } = fake([stored(RunStatus.PENDING, { txid: 'a'.repeat(64), coinsFrozen: true })]);
     await ready(runs);
     runs.setHistory([entry('a'.repeat(64), { blockHeight: 10, confirmations: 1 })]);
     const [run] = runs.runs;
@@ -263,21 +267,24 @@ describe('ConsolidationRuns', () => {
     expect(db.get('r0')?.status).toBe(RunStatus.PENDING);
     expect(runs.startBlockReason).toBeNull();
 
-    await expect(runs.start('w1', plan(2), bad)).rejects.toThrow(
-      'BitWindow could not save this run: wrong wallet password',
+    state.fail = 'wallet is locked';
+    await expect(runs.start('w1', plan(2))).rejects.toThrow(
+      'BitWindow could not save this run: wallet is locked',
     );
     expect(db.get('r0')?.status).toBe(RunStatus.PENDING);
-    await runs.start('w1', plan(2), good);
+    state.fail = null;
+    await runs.start('w1', plan(2));
     expect(log[0]).toBe('save r0 CONFIRMED frozen=false');
     expect(runs.runs[0].status).toBe(RunStatus.PENDING);
   });
 
-  it('stops the saves at the first wrong password', async () => {
+  it('stops the saves at the first failure', async () => {
     const confirmed = (id: string, t: string) => stored(RunStatus.PENDING, { id, txid: t.repeat(64), coinsFrozen: true });
     const { runs, state } = fake([confirmed('r0', 'a'), confirmed('r1', 'b'), confirmed('r2', 'c')]);
     await ready(runs);
     runs.setHistory(['a', 'b', 'c'].map((t) => entry(t.repeat(64), { blockHeight: 10, confirmations: 1 })));
-    await expect(runs.start('w1', plan(2), bad)).rejects.toThrow('wrong wallet password');
+    state.fail = 'wallet is locked';
+    await expect(runs.start('w1', plan(2))).rejects.toThrow('wallet is locked');
     expect(state.saveCalls).toBe(1);
   });
 
@@ -286,7 +293,7 @@ describe('ConsolidationRuns', () => {
     await ready(runs);
     runs.setHistory([entry('a'.repeat(64), { blockHeight: 10, confirmations: 1 })]);
     state.onSave = () => runs.setContext('regtest', 'w2');
-    await expect(runs.start('w1', plan(2), good)).rejects.toThrow('The wallet changed.');
+    await expect(runs.start('w1', plan(2))).rejects.toThrow('The wallet changed.');
     expect(log.filter((l) => l.startsWith('replace') || l.startsWith('send'))).toEqual([]);
   });
 
@@ -314,24 +321,25 @@ describe('ConsolidationRuns', () => {
     expect(run.txid).toBe('b'.repeat(64));
     expect(run.status).toBe(RunStatus.FAILED);
     expect(run.releaseOnSave).toBe(true);
-
-    await runs.start('w1', plan(2), good);
+    await runs.start('w1', plan(2));
     expect(db.has('r0')).toBe(false);
     expect(runs.runs).toHaveLength(1);
   });
 
   it('sends a dropped transaction again', async () => {
     const txid = 'a'.repeat(64);
-    const { runs, log } = fake([stored(RunStatus.PENDING, { txid, coinsFrozen: true })]);
+    const { runs, log, state } = fake([stored(RunStatus.PENDING, { txid, coinsFrozen: true })]);
     await ready(runs);
     runs.setHistory([entry(txid, { notInMempool: true })]);
     const [run] = runs.runs;
     expect(runs.isDropped(run)).toBe(true);
-    expect(await runs.sendAgain(run, bad)).toBe(
-      'BitWindow could not send the transaction again: wrong wallet password',
+    state.fail = 'wallet is locked';
+    expect(await runs.sendAgain(run)).toBe(
+      'BitWindow could not send the transaction again: wallet is locked',
     );
-    expect(run.error).toBe('BitWindow could not send the transaction again: wrong wallet password');
-    expect(await runs.sendAgain(run, good)).toBeNull();
+    expect(run.error).toBe('BitWindow could not send the transaction again: wallet is locked');
+    state.fail = null;
+    expect(await runs.sendAgain(run)).toBeNull();
     expect(run.error).toBeNull();
     expect(log).toEqual([`sendAgain ${txid}`]);
   });
@@ -350,7 +358,7 @@ describe('ConsolidationRuns', () => {
       destinationKind: 'p2wpkh',
     });
     expect(big.transactionCount).toBeGreaterThan(1);
-    await runs.start('w1', big, good);
+    await runs.start('w1', big);
     const [first, ...rest] = runs.runs;
     expect(first.status).toBe(RunStatus.PENDING);
     expect(first.coinsFrozen).toBe(true);

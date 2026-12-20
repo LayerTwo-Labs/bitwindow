@@ -5,8 +5,8 @@ import { Dialog } from '@/components/dialog';
 import { CaretLeftIcon, CheckCircleIcon, CheckIcon, RestartIcon, WarningCircleIcon, WarningIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { Button, cx, InlineError } from '@/components/ui';
-import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
-import { isWrongPassword } from '@/lib/wallet-setup';
+import { usePhone } from '@/lib/phone';
+import { usePhoneBack } from '@/lib/phone-back';
 
 /** A titled panel of settings rows, divided by 1 px lines. */
 export function SettingsGroup({
@@ -243,18 +243,22 @@ export function StepPage({
     ) : (
       <RestartIcon size={28} className="shrink-0 text-accent" />
     );
+  const phone = usePhone();
+  usePhoneBack(phone, '', onBack, backDisabled);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mb-3 shrink-0">
-        <button
-          type="button"
-          onClick={onBack}
-          disabled={backDisabled}
-          className="flex h-9 items-center gap-1 rounded-control px-2 text-[14px] text-ink hover:bg-surface disabled:text-ink-2"
-        >
-          <CaretLeftIcon size={12} /> Back
-        </button>
-      </div>
+      {!phone && (
+        <div className="mb-3 shrink-0">
+          <button
+            type="button"
+            onClick={onBack}
+            disabled={backDisabled}
+            className="flex h-9 items-center gap-1 rounded-control px-2 text-[14px] text-ink hover:bg-surface disabled:text-ink-2"
+          >
+            <CaretLeftIcon size={12} /> Back
+          </button>
+        </div>
+      )}
       <div className="mx-auto flex w-full max-w-[800px] min-h-0 flex-1 flex-col items-center gap-4 overflow-y-auto pb-6">
         <div className="flex items-center gap-3">
           {mark}
@@ -270,11 +274,8 @@ export function StepPage({
   );
 }
 
-/**
- * A dialog that asks the wallet password, then runs one change with it. A wrong password asks again; other
- * errors show under the field.
- */
-export function PasswordConfirmDialog({
+/** A dialog that confirms one change, then runs it. An error shows in the dialog. */
+export function ConfirmDialog({
   title,
   text,
   action,
@@ -286,10 +287,9 @@ export function PasswordConfirmDialog({
   text?: string;
   action: string;
   danger?: boolean;
-  onConfirm: (opts: { headers?: Record<string, string> }) => Promise<void>;
+  onConfirm: () => Promise<void>;
   onClose: () => void;
 }) {
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
@@ -299,11 +299,10 @@ export function PasswordConfirmDialog({
     setBusy(true);
     setError(null);
     try {
-      await onConfirm(withWalletPassword(password));
+      await onConfirm();
     } catch (err) {
       setBusy(false);
-      setPassword('');
-      setError(isWrongPassword(err) ? 'Incorrect password' : errorText(err));
+      setError(errorText(err));
       return;
     }
     setBusy(false);
@@ -312,7 +311,6 @@ export function PasswordConfirmDialog({
   return (
     <Dialog title={title} onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[480px]">
       {text && <p className="text-[13px] text-ink-2">{text}</p>}
-      <WalletPasswordField id="confirm-password" value={password} onChange={setPassword} autoFocus readOnly={busy} />
       <InlineError>{error}</InlineError>
       <Button type="submit" variant={danger ? 'danger' : 'primary'} busy={busy} className="h-[52px] w-full rounded-full text-[16px]">
         {action}

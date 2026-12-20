@@ -10,7 +10,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
 const mine = () => execFileSync(env('WEBUI_MINE', 'a command that mines one block'));
 
 type Session = { drivechaind: string; bitwindowd: string; bitwindowdUrl: string };
@@ -25,20 +24,17 @@ async function signIn(page: Page): Promise<Session> {
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}'));
 }
 
-async function call<T>(page: Page, url: string, token: string, data: object, sensitive: boolean): Promise<T> {
+async function call<T>(page: Page, url: string, token: string, data: object): Promise<T> {
   const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-  if (sensitive) {
-    headers['X-Wallet-Password'] = Buffer.from(walletPassword()).toString('base64');
-  }
   const res = await page.request.post(url, { headers, data });
   expect(res.status(), `${url}: ${await res.text()}`).toBe(200);
   return res.json();
 }
 
-const bitwindowd = <T>(page: Page, s: Session, method: string, data: object = {}, sensitive = false) =>
-  call<T>(page, `${s.bitwindowdUrl}/${method}`, s.bitwindowd, data, sensitive);
-const drivechaind = <T>(page: Page, s: Session, method: string, data: object = {}, sensitive = false) =>
-  call<T>(page, `/walletmanager.v1.WalletManagerService/${method}`, s.drivechaind, data, sensitive);
+const bitwindowd = <T>(page: Page, s: Session, method: string, data: object = {}) =>
+  call<T>(page, `${s.bitwindowdUrl}/${method}`, s.bitwindowd, data);
+const drivechaind = <T>(page: Page, s: Session, method: string, data: object = {}) =>
+  call<T>(page, `/walletmanager.v1.WalletManagerService/${method}`, s.drivechaind, data);
 
 const outpoint = (c: Coin) => `${c.txid}:${c.vout ?? 0}`;
 const shortTxid = (txid: string) => `${txid.slice(0, 4)}…${txid.slice(-4)}`;
@@ -66,7 +62,7 @@ async function coinLabels(page: Page, s: Session): Promise<Record<string, { labe
 
 async function strategy(page: Page, s: Session, set?: string): Promise<string> {
   if (set) {
-    await bitwindowd(page, s, 'wallet.v1.WalletService/SetCoinSelectionStrategy', { strategy: set }, true);
+    await bitwindowd(page, s, 'wallet.v1.WalletService/SetCoinSelectionStrategy', { strategy: set });
     return set;
   }
   return (
@@ -80,11 +76,7 @@ async function coins(page: Page, s: Session): Promise<Coin[]> {
 }
 
 /** Sends the dialog with a wrong password, then with the right one. */
-async function submitWithPassword(dialog: Locator, button: string, wrongText: string, closes = true) {
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await dialog.getByRole('button', { name: button }).click();
-  await expect(dialog.getByText(wrongText)).toBeVisible();
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
+async function submit(dialog: Locator, button: string, closes = true) {
   await dialog.getByRole('button', { name: button }).click();
   if (closes) {
     await expect(dialog).toBeHidden();
@@ -106,7 +98,7 @@ async function noOverflow(page: Page) {
 const panelOf = (page: Page, title: string) =>
   page.locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
-test('a transaction note saves with the wallet password and shows in the list and the panel', async ({
+test('a transaction note saves and shows in the list and the panel', async ({
   page,
 }, info) => {
   const session = await signIn(page);
@@ -125,7 +117,7 @@ test('a transaction note saves with the wallet password and shows in the list an
     const dialog = page.getByRole('dialog', { name: before ? 'Edit Note' : 'Add Note' });
     await dialog.getByLabel('Note', { exact: true }).fill(note);
     await noOverflow(page);
-    await submitWithPassword(dialog, 'Save', 'Failed to save the note: wrong wallet password');
+    await submit(dialog, 'Save');
     await expect(row).toContainText(note.slice(0, 20));
     expect((await notes(page, session)).get(tx)).toBe(note);
 
@@ -138,7 +130,6 @@ test('a transaction note saves with the wallet password and shows in the list an
     const edit = page.getByRole('dialog', { name: 'Edit Note' });
     await expect(edit.getByLabel('Note', { exact: true })).toHaveValue(note);
     await edit.getByLabel('Note', { exact: true }).fill(`${note} 2`);
-    await edit.getByLabel('Wallet password').fill(walletPassword());
     await edit.getByRole('button', { name: 'Save' }).click();
     await expect(edit).toBeHidden();
     await expect(page.getByRole('heading', { name: `${note} 2`, exact: true })).toBeVisible();
@@ -149,7 +140,6 @@ test('a transaction note saves with the wallet password and shows in the list an
       session,
       'bitwindowd.v1.BitwindowdService/SetTransactionNote',
       { txid: tx, note: before },
-      true,
     );
   }
 });
@@ -177,10 +167,9 @@ test('a coin label and a book label show in the UTXO list and the history', asyn
     session,
     'bitwindowd.v1.BitwindowdService/CreateAddressBookEntry',
     { label: bookLabel, address: coin.address, direction: 'DIRECTION_RECEIVE' },
-    true,
   );
   try {
-    await bitwindowd(page, session, 'wallet.v1.WalletService/SetUTXOMetadata', { outpoint: key, label: '' }, true);
+    await bitwindowd(page, session, 'wallet.v1.WalletService/SetUTXOMetadata', { outpoint: key, label: '' });
     await expect(
       page
         .getByRole('row')
@@ -199,7 +188,7 @@ test('a coin label and a book label show in the UTXO list and the history', asyn
     const dialog = page.getByRole('dialog', { name: 'Edit UTXO Label' });
     await expect(dialog.getByLabel('Label', { exact: true })).toHaveValue(bookLabel);
     await dialog.getByLabel('Label', { exact: true }).fill(label);
-    await submitWithPassword(dialog, 'Save', 'BitWindow could not save the label: wrong wallet password');
+    await submit(dialog, 'Save');
     await expect(row.first()).toContainText(label.slice(0, 20));
     expect((await coinLabels(page, session))[key]?.label).toBe(label);
     await noOverflow(page);
@@ -214,13 +203,12 @@ test('a coin label and a book label show in the UTXO list and the history', asyn
       session,
       'bitwindowd.v1.BitwindowdService/DeleteAddressBookEntry',
       { id: entry.entry.id },
-      true,
     );
-    await bitwindowd(page, session, 'wallet.v1.WalletService/SetUTXOMetadata', { outpoint: key, label: before }, true);
+    await bitwindowd(page, session, 'wallet.v1.WalletService/SetUTXOMetadata', { outpoint: key, label: before });
   }
 });
 
-test('the coin selection strategy saves with the wallet password and picks the inputs', async ({ page }) => {
+test('the coin selection strategy saves and picks the inputs', async ({ page }) => {
   mine();
   const session = await signIn(page);
   const before = await strategy(page, session);
@@ -239,13 +227,12 @@ test('the coin selection strategy saves with the wallet password and picks the i
     await dialog.getByRole('button', { name: 'Coin selection' }).click();
     await page.getByRole('menuitem', { name }).click();
     if ((await dialog.getByRole('button', { name: 'Save' }).count()) > 0) {
-      await submitWithPassword(dialog, 'Save', 'wrong wallet password', false);
+      await submit(dialog, 'Save', false);
       await expect(dialog.getByRole('button', { name: 'Save' })).toBeHidden();
     }
     await noOverflow(page);
     await dialog.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
-    await page.getByLabel('Wallet password').fill(walletPassword());
     const createTx = page.getByRole('button', { name: 'Create Transaction' });
     await expect(createTx).toBeEnabled();
     await createTx.click();
@@ -276,7 +263,6 @@ test('a coin that a saved transaction spends shows the name of that transaction'
     session,
     'CreatePsbt',
     { destinations: { [address]: '10000' }, feeRateSatPerVbyte: 1, requiredInputs: [coin] },
-    true,
   );
   const name = `Draft ${info.project.name} ${Date.now()} with a name that is long enough to wrap on a phone`;
   const saved = await bitwindowd<{ draft: { id: string } }>(
@@ -284,7 +270,6 @@ test('a coin that a saved transaction spends shows the name of that transaction'
     session,
     'walletpsbt.v1.WalletPsbtService/SaveDraft',
     { draft: { walletId: wallet, label: name, psbtBase64: psbt.psbtBase64 } },
-    true,
   );
   try {
     await page.getByRole('link', { name: 'UTXOs' }).click();
@@ -302,6 +287,6 @@ test('a coin that a saved transaction spends shows the name of that transaction'
     await expect(panel.getByText(name)).toBeVisible();
     await noOverflow(page);
   } finally {
-    await bitwindowd(page, session, 'walletpsbt.v1.WalletPsbtService/DeleteDraft', { id: saved.draft.id }, true);
+    await bitwindowd(page, session, 'walletpsbt.v1.WalletPsbtService/DeleteDraft', { id: saved.draft.id });
   }
 });

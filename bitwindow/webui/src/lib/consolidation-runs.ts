@@ -8,21 +8,17 @@ import type {
 } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { addressTypeFor, type ConsolidationBatch, type ConsolidationPlan } from '@/lib/consolidation';
 
-/** Call options that carry the wallet password. */
-export type CallOptions = { headers?: Record<string, string> };
-
 /** The calls the runs make. */
 export type ConsolidationDeps = {
   listRuns: (walletId: string) => Promise<Run[]>;
-  replaceRuns: (walletId: string, runs: Run[], options: CallOptions) => Promise<string[]>;
-  saveRun: (run: Run, options: CallOptions) => Promise<void>;
+  replaceRuns: (walletId: string, runs: Run[]) => Promise<string[]>;
+  saveRun: (run: Run) => Promise<void>;
   newAddress: (walletId: string, type: AddressType) => Promise<string>;
   send: (
     input: { walletId: string; address: string; amountSats: bigint; feeRate: number; inputs: UnspentOutput[] },
-    options: CallOptions,
   ) => Promise<string>;
   details: (walletId: string, txid: string) => Promise<GetTransactionDetailsResponse>;
-  sendAgain: (walletId: string, txid: string, options: CallOptions) => Promise<void>;
+  sendAgain: (walletId: string, txid: string) => Promise<void>;
   /** Refreshes the coin and freeze reads. */
   coinsChanged: () => Promise<void>;
   /** Refreshes the wallet history. */
@@ -319,19 +315,19 @@ export class ConsolidationRuns {
   }
 
   /** Stores each run whose newest state bitwindowd does not hold. */
-  private async saveUnsaved(options: CallOptions): Promise<void> {
+  private async saveUnsaved(): Promise<void> {
     for (const run of this.runs.filter((r) => r.unsaved && r.id !== '')) {
-      const saved = run.releaseOnSave ? await this.release(run, options) : await this.saveOrShow(run, options);
+      const saved = run.releaseOnSave ? await this.release(run) : await this.saveOrShow(run);
       if (!saved) {
         return;
       }
     }
   }
 
-  private async release(run: ConsolidationRun, options: CallOptions): Promise<boolean> {
+  private async release(run: ConsolidationRun): Promise<boolean> {
     let saved = true;
     try {
-      await this.save(run, options, false);
+      await this.save(run, false);
       run.releaseOnSave = false;
     } catch (err) {
       saved = false;
@@ -342,13 +338,13 @@ export class ConsolidationRuns {
   }
 
   /** Broadcasts every transaction of the plan. Each run freezes its coins before the send. */
-  async start(walletId: string, plan: ConsolidationPlan, options: CallOptions): Promise<void> {
+  async start(walletId: string, plan: ConsolidationPlan): Promise<void> {
     if (plan.isEmpty) {
       throw new Error('the plan holds no transaction');
     }
     const chain = this.chain;
     const walletGeneration = this.walletGeneration;
-    await this.saveUnsaved(options);
+    await this.saveUnsaved();
     if (this.chain !== chain || this.walletGeneration !== walletGeneration) {
       throw new Error('The wallet changed. Start the consolidation again.');
     }
@@ -371,7 +367,6 @@ export class ConsolidationRuns {
       const ids = await this.deps.replaceRuns(
         walletId,
         active.map((r) => r.toProto(true)),
-        options,
       );
       active.forEach((run, i) => {
         run.id = ids[i];
@@ -397,10 +392,10 @@ export class ConsolidationRuns {
           this.notify();
           continue;
         }
-        await this.send(walletId, active[i], plan.batches[i], options);
+        await this.send(walletId, active[i], plan.batches[i]);
       }
     } finally {
-      await this.releaseUnsentRuns(active, chain, options);
+      await this.releaseUnsentRuns(active, chain);
       if (this.finish(active) && this.chain === chain && this.walletGeneration === walletGeneration) {
         await this.deps.coinsChanged();
         await this.deps.historyChanged();
@@ -417,7 +412,7 @@ export class ConsolidationRuns {
     return true;
   }
 
-  private async releaseUnsentRuns(runs: ConsolidationRun[], chain: string, options: CallOptions): Promise<void> {
+  private async releaseUnsentRuns(runs: ConsolidationRun[], chain: string): Promise<void> {
     for (const run of runs) {
       const unsent = run.status === RunStatus.QUEUED || run.status === RunStatus.STOPPED;
       if (!unsent || !run.coinsFrozen) {
@@ -429,7 +424,7 @@ export class ConsolidationRuns {
         run.unsaved = true;
         continue;
       }
-      await this.stop(run, options);
+      await this.stop(run);
     }
     this.notify();
   }
@@ -441,9 +436,9 @@ export class ConsolidationRuns {
   }
 
   /** Gives the coins of a stuck run back to the wallet. A failed write shows on the run. */
-  async unfreeze(run: ConsolidationRun, options: CallOptions): Promise<string | null> {
+  async unfreeze(run: ConsolidationRun): Promise<string | null> {
     try {
-      await this.save(run, options, false);
+      await this.save(run, false);
     } catch (err) {
       const failure = `${unfreezeFailed}${this.deps.errorText(err)}`;
       run.error = joinError(dropLine(run.error, unfreezeFailed), failure);
@@ -456,12 +451,12 @@ export class ConsolidationRuns {
       run.error = 'You unfroze the coins. The transaction may still confirm.';
     }
     this.notify();
-    await this.saveOrShow(run, options);
+    await this.saveOrShow(run);
     return null;
   }
 
   /** Gives the dropped transaction of the run to the node again. A failure shows on the run. */
-  async sendAgain(run: ConsolidationRun, options: CallOptions): Promise<string | null> {
+  async sendAgain(run: ConsolidationRun): Promise<string | null> {
     const walletId = this.walletId;
     if (walletId === null || run.txid === null) {
       return 'No wallet is active.';
@@ -469,14 +464,14 @@ export class ConsolidationRuns {
     run.error = dropLine(run.error, sendAgainFailed);
     this.notify();
     try {
-      await this.deps.sendAgain(walletId, run.txid, options);
+      await this.deps.sendAgain(walletId, run.txid);
     } catch (err) {
       const failure = `${sendAgainFailed}${this.deps.errorText(err)}`;
       run.error = joinError(run.error, failure);
       this.notify();
       return failure;
     }
-    await this.saveUnsaved(options);
+    await this.saveUnsaved();
     await this.deps.historyChanged();
     return null;
   }
@@ -486,11 +481,11 @@ export class ConsolidationRuns {
     return !this.running && !this.runs.some((r) => r.coinsFrozen);
   }
 
-  async clear(options: CallOptions): Promise<string | null> {
+  async clear(): Promise<string | null> {
     if (!this.canClear) {
       return 'some coins are still frozen. Unfreeze them before you clear these runs.';
     }
-    await this.saveUnsaved(options);
+    await this.saveUnsaved();
     const unsaved = this.runs.find((r) => r.unsaved && r.id !== '');
     if (unsaved) {
       return unsaved.error ?? saveFailed;
@@ -498,7 +493,7 @@ export class ConsolidationRuns {
     const cleared = this.runs;
     try {
       if (this.walletId !== null) {
-        await this.deps.replaceRuns(this.walletId, [], options);
+        await this.deps.replaceRuns(this.walletId, []);
       }
     } catch (err) {
       const failure = `${clearFailed}${this.deps.errorText(err)}`;
@@ -515,7 +510,7 @@ export class ConsolidationRuns {
     return null;
   }
 
-  private async send(walletId: string, run: ConsolidationRun, batch: ConsolidationBatch, options: CallOptions) {
+  private async send(walletId: string, run: ConsolidationRun, batch: ConsolidationBatch) {
     const chain = this.chain;
     const walletGeneration = this.walletGeneration;
     run.status = RunStatus.SENDING;
@@ -525,7 +520,7 @@ export class ConsolidationRuns {
     try {
       address = await this.deps.newAddress(walletId, addressTypeFor(batch.destinationKind));
     } catch (err) {
-      await this.failAndUnfreeze(run, chain, err, options);
+      await this.failAndUnfreeze(run, chain, err);
       return;
     }
     run.address = address;
@@ -538,17 +533,17 @@ export class ConsolidationRuns {
       return;
     }
     if (this.walletGeneration !== walletGeneration) {
-      await this.stop(run, options);
+      await this.stop(run);
       return;
     }
 
     try {
-      await this.save(run, options, false);
+      await this.save(run, false);
     } catch (err) {
       run.status = RunStatus.FAILED;
       run.error = `BitWindow could not release the coins for the send: ${this.deps.errorText(err)}`;
       this.notify();
-      await this.saveOrShow(run, options);
+      await this.saveOrShow(run);
       return;
     }
     if (this.chain !== chain) {
@@ -559,7 +554,7 @@ export class ConsolidationRuns {
       return;
     }
     if (this.walletGeneration !== walletGeneration) {
-      await this.stop(run, options);
+      await this.stop(run);
       return;
     }
 
@@ -573,7 +568,6 @@ export class ConsolidationRuns {
           feeRate: batch.feeRateSatPerVbyte,
           inputs: batch.inputs,
         },
-        options,
       );
       run.txid = sentTxid;
       run.status = RunStatus.PENDING;
@@ -582,12 +576,12 @@ export class ConsolidationRuns {
       run.error = `${this.deps.errorText(err)}\n${nodeMayHoldIt}`;
     }
     this.notify();
-    await this.freezeAgain(run, chain, options);
+    await this.freezeAgain(run, chain);
     if (sentTxid === null) {
       this.syncConfirmations();
     } else if (this.chain === chain) {
       await this.readDetails(walletId, run, sentTxid);
-      await this.saveOrShow(run, options);
+      await this.saveOrShow(run);
     }
   }
 
@@ -614,7 +608,7 @@ export class ConsolidationRuns {
     return true;
   }
 
-  private async freezeAgain(run: ConsolidationRun, chain: string, options: CallOptions): Promise<void> {
+  private async freezeAgain(run: ConsolidationRun, chain: string): Promise<void> {
     if (this.chain !== chain) {
       run.error = joinError(run.error, 'The chain changed before BitWindow could freeze the coins again.');
       run.unsaved = true;
@@ -622,14 +616,14 @@ export class ConsolidationRuns {
       return;
     }
     try {
-      await this.save(run, options, true);
+      await this.save(run, true);
     } catch (err) {
       run.error = joinError(run.error, `BitWindow could not freeze the coins again: ${this.deps.errorText(err)}`);
     }
     this.notify();
   }
 
-  private async failAndUnfreeze(run: ConsolidationRun, chain: string, err: unknown, options: CallOptions) {
+  private async failAndUnfreeze(run: ConsolidationRun, chain: string, err: unknown) {
     run.status = RunStatus.FAILED;
     run.error = this.deps.errorText(err);
     if (this.chain !== chain) {
@@ -639,7 +633,7 @@ export class ConsolidationRuns {
       return;
     }
     try {
-      await this.save(run, options, false);
+      await this.save(run, false);
     } catch (unfreezeError) {
       run.error = `${run.error}\nBitWindow could not unfreeze the coins: ${this.deps.errorText(unfreezeError)}`;
     }
@@ -647,11 +641,11 @@ export class ConsolidationRuns {
   }
 
   /** Stores the run and its freeze marks. It throws on a failed write, and the run keeps its old marks. */
-  private async save(run: ConsolidationRun, options: CallOptions, frozen?: boolean): Promise<void> {
+  private async save(run: ConsolidationRun, frozen?: boolean): Promise<void> {
     const marks = frozen ?? run.coinsFrozen;
     const sent = run.toProto(marks);
     try {
-      await this.deps.saveRun(sent, options);
+      await this.deps.saveRun(sent);
     } catch (err) {
       run.unsaved = true;
       throw err;
@@ -662,11 +656,11 @@ export class ConsolidationRuns {
   }
 
   /** Stores the run. A stopped run gives its coins back. A failure shows on the run. */
-  private async saveOrShow(run: ConsolidationRun, options: CallOptions): Promise<boolean> {
+  private async saveOrShow(run: ConsolidationRun): Promise<boolean> {
     run.error = dropLine(dropLine(run.error, saveFailed), unfreezeFailed);
     let saved = true;
     try {
-      await this.save(run, options, run.status === RunStatus.STOPPED ? false : undefined);
+      await this.save(run, run.status === RunStatus.STOPPED ? false : undefined);
     } catch (err) {
       saved = false;
       run.error = joinError(run.error, `${saveFailed}${this.deps.errorText(err)}`);
@@ -675,10 +669,10 @@ export class ConsolidationRuns {
     return saved;
   }
 
-  private async stop(run: ConsolidationRun, options: CallOptions): Promise<void> {
+  private async stop(run: ConsolidationRun): Promise<void> {
     run.status = RunStatus.STOPPED;
     try {
-      await this.save(run, options, false);
+      await this.save(run, false);
     } catch (err) {
       run.error = joinError(dropLine(run.error, unfreezeFailed), `${unfreezeFailed}${this.deps.errorText(err)}`);
     }

@@ -2,7 +2,6 @@ import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PsbtSigner } from '@/components/psbt-signer';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { bytesToBase64 } from '@/lib/psbt';
@@ -21,7 +20,8 @@ const unsigned = bytesToBase64(unsignedBytes);
 const signed = bytesToBase64(new Uint8Array([0x70, 0x73, 0x62, 0x74, 0xff, 9, 9, 9]));
 const txid = 'e'.repeat(64);
 
-function setup({ refuseCombine = false } = {}) {
+function setup({ refuseCombine = false, failFirst = false } = {}) {
+  let fail = failFirst;
   const calls: string[] = [];
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
@@ -39,9 +39,10 @@ function setup({ refuseCombine = false } = {}) {
           warningMessage: 'Input 0 is not yours',
         };
       },
-      combinePsbt: (req, ctx) => {
-        if (ctx.requestHeader.get(walletPasswordHeader) !== btoa('pass')) {
-          throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+      combinePsbt: (req) => {
+        if (fail) {
+          fail = false;
+          throw new ConnectError('wallet is locked', Code.FailedPrecondition);
         }
         if (refuseCombine) {
           throw new ConnectError('different tx', Code.InvalidArgument);
@@ -78,7 +79,7 @@ describe('PsbtSigner', () => {
   });
 
   it('reviews the PSBT, shows the QR and broadcasts a pasted signed PSBT', async () => {
-    const calls = setup();
+    const calls = setup({ failFirst: true });
     await waitFor(() => expect(calls).toEqual([]));
     fireEvent.change(screen.getByLabelText('base64 PSBT'), {
       target: { value: `${unsigned.slice(0, 4)}\n${unsigned.slice(4)}` },
@@ -97,11 +98,9 @@ describe('PsbtSigner', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm signed' }));
     expect(await within(dialog).findByText('Provide the signed PSBT first')).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('Or paste signed PSBT (base64)'), { target: { value: signed } });
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'nope' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm signed' }));
-    expect(await within(dialog).findByText('Failed to broadcast: wrong wallet password')).toBeTruthy();
+    expect(await within(dialog).findByText('Failed to broadcast: wallet is locked')).toBeTruthy();
 
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'pass' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm signed' }));
     expect(await screen.findByText(txid)).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -118,7 +117,7 @@ describe('PsbtSigner', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Next: import signed' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Signer menu' }));
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Load from file']);
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
 
     const file = new File([unsignedBytes.slice(0, 5), new Uint8Array([9, 9, 9])], 'signed.psbt');
     fireEvent.change(within(dialog).getByLabelText('Signed PSBT file'), { target: { files: [file] } });
@@ -127,7 +126,6 @@ describe('PsbtSigner', () => {
         signed,
       ),
     );
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'pass' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm signed' }));
     expect(await within(dialog).findByText('This PSBT is for another transaction')).toBeTruthy();
 

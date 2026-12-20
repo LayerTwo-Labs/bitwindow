@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openMenuItem } from './shell';
+import { openMenuItem, openTab } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -9,8 +9,6 @@ function env(name: string, hint: string): string {
   }
   return value;
 }
-
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
 
 type Session = { drivechaind: string; bitwindowd: string; bitwindowdUrl: string };
 type Entry = { id: string; label?: string; address: string; direction: string };
@@ -29,15 +27,11 @@ async function bitwindowd<T>(
   session: Session,
   method: string,
   data: object,
-  sensitive = false,
 ): Promise<T> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${session.bitwindowd}`,
     'Content-Type': 'application/json',
   };
-  if (sensitive) {
-    headers['X-Wallet-Password'] = Buffer.from(walletPassword()).toString('base64');
-  }
   const res = await page.request.post(`${session.bitwindowdUrl}/bitwindowd.v1.BitwindowdService/${method}`, {
     headers,
     data,
@@ -52,7 +46,7 @@ async function entries(page: Page, session: Session): Promise<Entry[]> {
 
 async function deleteEntries(page: Page, session: Session, match: (e: Entry) => boolean) {
   for (const e of (await entries(page, session)).filter(match)) {
-    await bitwindowd(page, session, 'DeleteAddressBookEntry', { id: e.id }, true);
+    await bitwindowd(page, session, 'DeleteAddressBookEntry', { id: e.id });
   }
 }
 
@@ -66,11 +60,7 @@ async function receiveAddress(page: Page, session: Session): Promise<string> {
 }
 
 /** Sends the dialog with a wrong password, then with the right one. */
-async function submitWithPassword(dialog: Locator, button: string, wrongText = 'wrong wallet password') {
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await dialog.getByRole('button', { name: button }).click();
-  await expect(dialog.getByText(wrongText)).toBeVisible();
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
+async function submit(dialog: Locator, button: string) {
   await dialog.getByRole('button', { name: button }).click();
   await expect(dialog).toBeHidden();
 }
@@ -105,7 +95,7 @@ test('the address book adds, finds, edits and deletes an entry', async ({ page }
     const create = page.getByRole('dialog', { name: 'New Sending Address' });
     await create.getByLabel('Address', { exact: true }).fill(address);
     await create.getByLabel('Label', { exact: true }).fill(label);
-    await submitWithPassword(create, 'Create');
+    await submit(create, 'Create');
 
     const row = page.getByRole(phone ? 'listitem' : 'row').filter({ hasText: label });
     await expect(row).toBeVisible();
@@ -123,7 +113,7 @@ test('the address book adds, finds, edits and deletes an entry', async ({ page }
     await page.getByRole('menuitem', { name: 'Edit Label' }).click();
     const edit = page.getByRole('dialog', { name: 'Edit Label' });
     await edit.getByLabel('Label', { exact: true }).fill(`${label} 2`);
-    await submitWithPassword(edit, 'Update');
+    await submit(edit, 'Update');
     await expect(page.getByRole(phone ? 'listitem' : 'row').filter({ hasText: `${label} 2` })).toBeVisible();
     expect((await entries(page, session)).find((e) => e.address === address)?.label).toBe(`${label} 2`);
 
@@ -132,7 +122,7 @@ test('the address book adds, finds, edits and deletes an entry', async ({ page }
     const remove = page.getByRole('dialog', { name: 'Delete Address' });
     await expect(remove.getByText(`Are you sure you want to delete "${label} 2"?`)).toBeVisible();
     await noOverflow(page);
-    await submitWithPassword(remove, 'Delete');
+    await submit(remove, 'Delete');
     await expect(row).toHaveCount(0);
     expect((await entries(page, session)).some((e) => e.address === address)).toBe(false);
   } finally {
@@ -146,7 +136,7 @@ test('Send saves an address to the book, picks it and pays it', async ({ page },
   const label = `Pay ${info.project.name} ${Date.now()}`;
   await deleteEntries(page, session, (e) => e.address === address && e.direction === 'DIRECTION_SEND');
   try {
-    await page.getByRole('link', { name: 'Send/Receive' }).click();
+    await openTab(page, 'Wallet');
     await expect(page).toHaveURL(/\/wallet$/);
     await page.getByRole('link', { name: 'Send', exact: true }).click();
     await expect(page).toHaveURL(/\/send$/);
@@ -156,7 +146,7 @@ test('Send saves an address to the book, picks it and pays it', async ({ page },
     const save = page.getByRole('dialog', { name: 'Save to Address Book' });
     await expect(save.getByLabel('Address', { exact: true })).toHaveValue(address);
     await save.getByLabel('Label', { exact: true }).fill(label);
-    await submitWithPassword(save, 'Save', 'Failed to save address: wrong wallet password');
+    await submit(save, 'Save');
     await expect
       .poll(
         async () =>
@@ -175,7 +165,6 @@ test('Send saves an address to the book, picks it and pays it', async ({ page },
     await expect(page.getByLabel('Address 1')).toHaveValue(address);
 
     await page.getByLabel('Amount 1').fill('0.001');
-    await page.getByLabel('Wallet password').fill(walletPassword());
     const createTx = page.getByRole('button', { name: 'Create Transaction' });
     await expect(createTx).toBeEnabled();
     await createTx.click();
@@ -197,7 +186,7 @@ test('Receive gives a wallet address a label in the book', async ({ page }, info
     await page.getByRole('menuitem', { name: /^(Add|Update) Label$/ }).click();
     const dialog = page.getByRole('dialog', { name: /^(Add|Edit) Label$/ });
     await dialog.getByLabel('Label', { exact: true }).fill(label);
-    await submitWithPassword(dialog, 'Save');
+    await submit(dialog, 'Save');
     await expect(row).toContainText(label);
     expect(
       (await entries(page, session)).find((e) => e.address === address && e.direction === 'DIRECTION_RECEIVE')?.label,

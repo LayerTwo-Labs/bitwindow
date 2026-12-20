@@ -16,6 +16,7 @@ import {
   firstBootMode,
   fullModeNeedsDataDir,
   hasResetSelection,
+  networkSwapPath,
   noReset,
   obliterates,
   resetButtonLabel,
@@ -42,6 +43,7 @@ describe('settings sections', () => {
     expect(sectionFromQuery('about')).toBeNull();
     expect(sectionFromQuery(null)).toBeNull();
     expect(settingsPath('soft-forks')).toBe('/settings?section=soft-forks');
+    expect(networkSwapPath('signet')).toBe('/settings?section=network&page=network&to=signet');
   });
 });
 

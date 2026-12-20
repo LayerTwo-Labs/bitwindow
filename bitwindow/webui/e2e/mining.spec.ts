@@ -9,8 +9,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 async function signIn(page: Page): Promise<string> {
   const token = readFileSync(env('WEBUI_COOKIE', 'the .auth.cookie file of drivechaind'), 'utf8').trim();
   await page.goto('/login');
@@ -74,7 +72,7 @@ async function noOverflow(page: Page) {
   expect(scroll).toBe(0);
 }
 
-test('Find next block needs the wallet password and pays the receive address', async ({ page }) => {
+test('Find next block pays the receive address', async ({ page }) => {
   const session = await signIn(page);
   await page.goto('/mining');
   const before = await tipHeight(page, session);
@@ -83,16 +81,7 @@ test('Find next block needs the wallet password and pays the receive address', a
   const find = page.getByRole('main').getByRole('button', { name: 'Find next block' });
   await expect(find).toBeEnabled({ timeout: 30_000 });
   await find.click();
-  const dialog = page.getByRole('dialog', { name: 'Find next block' });
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await dialog.getByRole('button', { name: 'Find next block' }).click();
-  await expect(dialog.getByText('Could not mine a block: wrong wallet password')).toBeVisible();
-  expect(await tipHeight(page, session)).toBe(before);
-
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
-  await dialog.getByRole('button', { name: 'Find next block' }).click();
-  await expect(dialog).toBeHidden({ timeout: 30_000 });
-  await expect(page.getByText('Blocks found').locator('xpath=../..')).toHaveText('Blocks found1');
+  await expect(page.getByText('Blocks found').locator('xpath=../..')).toHaveText('Blocks found1', { timeout: 30_000 });
   await expect.poll(() => tipHeight(page, session)).toBe(before + 1);
   expect(await coinbaseAddresses(page, session, before + 1)).toContain(payout);
   await noOverflow(page);
@@ -104,10 +93,6 @@ test('New Block in the status bar mines one block', async ({ page }) => {
   const button = page.getByRole('contentinfo').getByRole('button', { name: 'New Block' });
   await expect(button).toBeEnabled({ timeout: 30_000 });
   await button.click();
-  const dialog = page.getByRole('dialog', { name: 'Find next block' });
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
-  await dialog.getByRole('button', { name: 'Find next block' }).click();
-  await expect(dialog).toBeHidden({ timeout: 30_000 });
   await expect.poll(() => tipHeight(page, session)).toBe(before + 1);
 });
 
@@ -121,16 +106,6 @@ test('auto-mine finds a block on each tick until it stops', async ({ page }) => 
   await page.getByLabel('Seconds between blocks').press('Enter');
   const box = page.getByRole('checkbox', { name: 'Automatically find a new block every' });
   await box.click();
-
-  const dialog = page.getByRole('dialog', { name: 'Automatically find a new block every 2 seconds' });
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await dialog.getByRole('button', { name: 'Start' }).click();
-  await expect(dialog.getByText('Could not start mining: wrong wallet password')).toBeVisible();
-  await expect(box).not.toBeChecked();
-
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
-  await dialog.getByRole('button', { name: 'Start' }).click();
-  await expect(dialog).toBeHidden();
   await expect(box).toBeChecked();
   const start = await tipHeight(page, session);
   await expect.poll(() => tipHeight(page, session), { timeout: 20_000 }).toBeGreaterThanOrEqual(start + 2);

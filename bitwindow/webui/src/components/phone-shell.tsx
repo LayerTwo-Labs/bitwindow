@@ -16,14 +16,15 @@ import {
   StackIcon,
   WalletIcon,
 } from '@/components/icons';
-import { menuEntries } from '@/components/more';
 import { errorText } from '@/components/l1-overview';
+import { menuEntries } from '@/components/more';
 import { Button, cx } from '@/components/ui';
 import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { peerCountText } from '@/lib/network';
 import { usePeerCount } from '@/lib/network-queries';
+import { usePhoneBackTop } from '@/lib/phone-back';
 import { backPath, chainTabs, otherChainRow, type PhoneTab } from '@/lib/phone-shell';
-import { useDownloadsStream, useNetwork } from '@/lib/queries';
+import { useDownloadsStream, useNetwork, useSlots } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import {
   binaryTypeOf,
@@ -244,7 +245,8 @@ function ChainSheet({
   const network = useNetwork();
   const peers = usePeerCount();
   const downloads = useDownloadsStream();
-  const { yours, others } = railChains(binaries, chain);
+  const slots = useSlots().data;
+  const { yours, others } = railChains(binaries, chain, slots ? new Set(slots.keys()) : null);
   const download = (b: BinaryStatusMsg) => {
     const type = binaryTypeOf(b.name);
     return type === null ? undefined : downloads.get(type);
@@ -319,14 +321,18 @@ export function useHistoryDepth(path: string): RefObject<number> {
 /** The top bar of a phone page that is not a tab: a back button and the page title. */
 export function BackBar({ path, title, depth }: { path: string; title: string; depth: RefObject<number> }) {
   const router = useRouter();
+  const top = usePhoneBackTop();
   return (
     <header className="relative flex h-14 shrink-0 items-center justify-center px-14">
       <button
         type="button"
         aria-label="Back"
-        className="absolute left-3 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-ink"
+        disabled={top?.disabled}
+        className="absolute left-3 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-ink disabled:text-ink-2"
         onClick={() => {
-          if (depth.current > 0) {
+          if (top?.back) {
+            top.back();
+          } else if (depth.current > 0) {
             router.back();
           } else {
             router.replace(backPath(path));
@@ -335,7 +341,7 @@ export function BackBar({ path, title, depth }: { path: string; title: string; d
       >
         <CaretLeftIcon size={18} />
       </button>
-      <span className="truncate text-[16px] font-semibold">{title}</span>
+      <span className="truncate text-[16px] font-semibold">{top?.title ?? title}</span>
     </header>
   );
 }

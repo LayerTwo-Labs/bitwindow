@@ -27,7 +27,6 @@ import {
   copyText,
   cx,
 } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { type Cheque, type PreviewSweepResponse, WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { type PreviewSendResponse, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
@@ -66,7 +65,7 @@ function coinName(ticker: Ticker): string {
   return ticker.symbol === 'BTC' ? 'Bitcoin' : 'eCash';
 }
 
-/** The Checks tab. A check key shows only after the wallet password, and the page forgets it when it closes. */
+/** The Checks tab. The page forgets a shown check key when it closes. */
 export function ChecksPage() {
   const wallets = useWallets();
   const walletId = wallets.data?.activeWalletId;
@@ -505,7 +504,6 @@ function CheckPanel({
 }) {
   const wallet = useBitwindowdClient(WalletService);
   const manager = useClient(WalletManagerService);
-  const walletPassword = useWalletPassword('check-action-password');
   const notifyTx = useNotifyTx();
   const swept = isSwept(check);
   const awaiting = awaitsFunding(check);
@@ -612,11 +610,10 @@ function CheckPanel({
     if (revealing) {
       return;
     }
-    const passwordOptions = walletPassword.take();
     setRevealing(true);
     setKeyError(null);
     try {
-      const res = await run(() => wallet.getChequePrivateKey({ walletId, id: check.id }, passwordOptions));
+      const res = await run(() => wallet.getChequePrivateKey({ walletId, id: check.id }));
       setRevealed(res.privateKeyWif);
     } catch (err) {
       setKeyError(`Failed to read the private key: ${errorText(err)}`);
@@ -636,7 +633,6 @@ function CheckPanel({
       setFundRound((r) => r + 1);
       return;
     }
-    const passwordOptions = walletPassword.take();
     setFunding(true);
     setFundFailure(null);
     try {
@@ -647,7 +643,6 @@ function CheckPanel({
           feeRateSatPerVbyte: fundQuote.rate,
           requiredInputs: fundQuote.preview.inputs,
         },
-        passwordOptions,
       );
       notifyTx('Transaction sent', res.txid);
       onDone(
@@ -672,7 +667,6 @@ function CheckPanel({
       setSweepRound((r) => r + 1);
       return;
     }
-    const passwordOptions = walletPassword.take();
     setSweeping(true);
     setSweepFailure(null);
     try {
@@ -683,7 +677,6 @@ function CheckPanel({
           destinationAddress: sweepQuote.destination,
           feeSatPerVbyte: sweepQuote.preview.feeSatPerVbyte,
         },
-        passwordOptions,
       );
       onDone(`Check swept! TXID: ${res.txid.slice(0, 10)}...`);
     } catch (err) {
@@ -716,7 +709,6 @@ function CheckPanel({
             <DetailLine label="From your wallet" value={coin(fundQuote.amountSats + fundQuote.preview.feeSats)} />
           </DetailGroup>
         )}
-        {fundable && walletPassword.field}
         {fundable && (
           <Button
             variant={partly ? 'secondary' : 'primary'}
@@ -736,7 +728,6 @@ function CheckPanel({
             <DetailLine label="You receive" value={coin(sweepQuote.preview.receiveSats)} />
           </DetailGroup>
         )}
-        {holding && !fundable && walletPassword.field}
         {holding && key === '' && (
           <Button variant={fundable ? 'secondary' : 'primary'} className="w-full" busy={revealing} onClick={reveal}>
             Show Private Key
@@ -825,7 +816,6 @@ function CreateCheckDialog({
   onClose: () => void;
 }) {
   const wallet = useBitwindowdClient(WalletService);
-  const walletPassword = useWalletPassword('create-check-password');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -839,11 +829,10 @@ function CreateCheckDialog({
       setError(parsed.error);
       return;
     }
-    const passwordOptions = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
-      const created = await wallet.createCheque({ walletId, expectedAmountSats: parsed.sats }, passwordOptions);
+      const created = await wallet.createCheque({ walletId, expectedAmountSats: parsed.sats });
       await onCreated(created.id);
     } catch (err) {
       setError(errorText(err));
@@ -875,7 +864,6 @@ function CreateCheckDialog({
           trailing={<span className="text-[13px] text-ink-2">{ticker.symbol}</span>}
         />
       </div>
-      {walletPassword.field}
       <InlineError>{error}</InlineError>
       <Button type="submit" busy={busy} className="w-full">
         Create
@@ -899,7 +887,6 @@ function CashCheckDialog({
 }) {
   const wallet = useBitwindowdClient(WalletService);
   const manager = useClient(WalletManagerService);
-  const walletPassword = useWalletPassword('cash-check-password');
   const [text, setText] = useState('');
   const [quote, setQuote] = useState<SweepQuote | null>(null);
   const [checking, setChecking] = useState(false);
@@ -948,7 +935,6 @@ function CashCheckDialog({
     if (!quote || !canCash || cashing) {
       return;
     }
-    const passwordOptions = walletPassword.take();
     setCashing(true);
     setError(null);
     try {
@@ -959,7 +945,6 @@ function CashCheckDialog({
           destinationAddress: quote.destination,
           feeSatPerVbyte: quote.preview.feeSatPerVbyte,
         },
-        passwordOptions,
       );
       setText('');
       onCashed(res.txid, res.receiveSats);
@@ -1006,7 +991,6 @@ function CashCheckDialog({
           <DetailLine label="You receive:" value={coin(quote.preview.receiveSats)} />
         </DetailGroup>
       )}
-      {walletPassword.field}
       <InlineError>{error}</InlineError>
       <Button type="submit" busy={checking || cashing} disabled={!canCash} className="w-full">
         Cash Check
@@ -1063,7 +1047,6 @@ function DeleteCheckDialog({
   onClose: () => void;
 }) {
   const wallet = useBitwindowdClient(WalletService);
-  const walletPassword = useWalletPassword('delete-check-password', true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1071,11 +1054,10 @@ function DeleteCheckDialog({
     if (busy) {
       return;
     }
-    const passwordOptions = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
-      await wallet.deleteCheque({ walletId, id: check.id }, passwordOptions);
+      await wallet.deleteCheque({ walletId, id: check.id });
       onDeleted();
     } catch (err) {
       setError(`Could not delete the check: ${errorText(err)}`);
@@ -1098,7 +1080,6 @@ function DeleteCheckDialog({
           Make sure you have backed up the private key if funds were sent to this address.
         </div>
       )}
-      {walletPassword.field}
       <InlineError>{error}</InlineError>
       <Button type="submit" variant="danger" busy={busy} className="w-full">
         Delete

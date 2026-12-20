@@ -5,7 +5,6 @@ import { keyExpressionPattern, parseWalletExportJson, pickKeyForScriptType, type
 import { nextWalletName } from '@/lib/wallet-setup';
 
 type Wallet = Client<typeof WalletManagerService>;
-type CallOptions = { headers?: Record<string, string> };
 
 export const maxCosigners = 15;
 
@@ -343,7 +342,7 @@ export function coreImportCommand(created: Pick<CreateMultisigWalletResponse, 'r
 /** A multisig wallet the page made, with what the export dialog shows. */
 export type CreatedMultisig = { name: string; created: CreateMultisigWalletResponse; coldcard: string | null };
 
-type Make = { taken: string[]; provider: Provider; callOptions: CallOptions };
+type Make = { taken: string[]; provider: Provider };
 
 /** Makes an m-of-n multisig wallet over keystores. */
 export async function createMultisig(
@@ -361,7 +360,6 @@ export async function createMultisig(
       cosigners: cosignerInputs(spec.keystores),
       walletType: multisigWalletType(opts.provider, spec.scriptType),
     },
-    opts.callOptions,
   );
   return { name, created, coldcard: coldcardConfig(spec.m, spec.n, spec.scriptType, spec.keystores, name) };
 }
@@ -380,9 +378,9 @@ export async function createSingle(wallet: Wallet, single: SingleSig, opts: Make
   const name = nextWalletName(opts.taken);
   const mnemonic = single.mnemonic ?? '';
   if (mnemonic === '' && opts.provider === 'core') {
-    await wallet.createWatchOnlyWallet({ name, xpubOrDescriptor: single.xpubOrDescriptor ?? '' }, opts.callOptions);
+    await wallet.createWatchOnlyWallet({ name, xpubOrDescriptor: single.xpubOrDescriptor ?? '' });
   } else if (mnemonic === '') {
-    await wallet.createElectrumWallet({ name, xpubOrDescriptor: single.xpubOrDescriptor ?? '', scriptType: single.scriptType }, opts.callOptions);
+    await wallet.createElectrumWallet({ name, xpubOrDescriptor: single.xpubOrDescriptor ?? '', scriptType: single.scriptType });
   } else if (opts.provider === 'core') {
     await wallet.generateWallet(
       {
@@ -392,7 +390,6 @@ export async function createSingle(wallet: Wallet, single: SingleSig, opts: Make
         scriptType: single.scriptType,
         derivationPath: single.derivationPath ?? '',
       },
-      opts.callOptions,
     );
   } else {
     await wallet.createElectrumWallet(
@@ -403,7 +400,6 @@ export async function createSingle(wallet: Wallet, single: SingleSig, opts: Make
         scriptType: single.scriptType,
         derivationPath: single.derivationPath ?? '',
       },
-      opts.callOptions,
     );
   }
   return name;
@@ -432,7 +428,7 @@ export async function importDescriptor(wallet: Wallet, text: string, opts: Make)
   if (err) {
     throw new Error(err);
   }
-  const policy = await wallet.validateDescriptor({ descriptor: text }, opts.callOptions);
+  const policy = await wallet.validateDescriptor({ descriptor: text });
   if (policy.multisig) {
     const multisig = await createMultisig(
       wallet,
@@ -444,9 +440,9 @@ export async function importDescriptor(wallet: Wallet, text: string, opts: Make)
   const name = nextWalletName(opts.taken);
   if (policy.keys.some((k) => k.xprv !== '')) {
     if (opts.provider === 'core') {
-      await wallet.generateWallet({ name, privateDescriptor: policy.descriptor }, opts.callOptions);
+      await wallet.generateWallet({ name, privateDescriptor: policy.descriptor });
     } else {
-      await wallet.createElectrumWallet({ name, privateDescriptor: policy.descriptor }, opts.callOptions);
+      await wallet.createElectrumWallet({ name, privateDescriptor: policy.descriptor });
     }
     return { name, multisig: null };
   }

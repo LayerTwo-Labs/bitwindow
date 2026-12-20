@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ImportKeyDialog } from '@/components/truthcoin-import-key';
 import { Voting } from '@/components/truthcoin-voting';
-import { encodeWalletPassword, walletPasswordHeader } from '@/components/wallet-password';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { RpcProvider } from '@/lib/rpc';
@@ -17,7 +16,7 @@ vi.mock('next/navigation', () => ({
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
-const goodPassword = encodeWalletPassword('kitpass');
+let failNext = false;
 
 const decisions = [
   { decision_id_hex: 'd1', header: 'Will it rain?', decision_type: 'Binary' },
@@ -33,26 +32,26 @@ type Calls = { submits: unknown[]; reveals: unknown[]; imports: unknown[]; refre
 
 function renderVoting(page: 'voting' | 'import' = 'voting') {
   const calls: Calls = { submits: [], reveals: [], imports: [], refreshes: 0, reads: [] };
-  const guard = (header: string | null) => {
-    if (header !== goodPassword) {
-      throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+  const guard = () => {
+    if (failNext) {
+      failNext = false;
+      throw new ConnectError('wallet is locked', Code.FailedPrecondition);
     }
   };
-  const read = (name: string, header: string | null) => {
+  const read = (name: string) => {
     calls.reads.push(name);
-    expect(header).toBeNull();
   };
   const transport = createRouterTransport(({ service }) => {
     service(OrchestratorService, {
-      getBallotAutoReveal: (_req, ctx) => {
-        read('autoReveal', ctx.requestHeader.get(walletPasswordHeader));
+      getBallotAutoReveal: () => {
+        read('autoReveal');
         return { enabled: false };
       },
     });
     service(TruthcoinService, {
       slotStatus: () => ({ statusJson: JSON.stringify({ is_testing_mode: true, blocks_per_period: 26, current_period: 4 }) }),
-      votePeriod: (req, ctx) => {
-        read('period', ctx.requestHeader.get(walletPasswordHeader));
+      votePeriod: (req) => {
+        read('period');
         const p = periods[req.periodId ?? -1];
         return { periodJson: p ? JSON.stringify(p) : '' };
       },
@@ -67,23 +66,23 @@ function renderVoting(page: 'voting' | 'import' = 'voting') {
       slotList: () => ({ slotsJson: '[]' }),
       getWalletAddresses: () => ({ addresses: ['tc1big', 'tc1small'] }),
       voteList: () => ({ votesJson: '[]' }),
-      voteSubmit: (req, ctx) => {
-        guard(ctx.requestHeader.get(walletPasswordHeader));
+      voteSubmit: (req) => {
+        guard();
         calls.submits.push({ votes: JSON.parse(req.votesJson), voter: req.voter });
         return { txid: 'a'.repeat(64) };
       },
-      voteReveal: (req, ctx) => {
-        guard(ctx.requestHeader.get(walletPasswordHeader));
+      voteReveal: (req) => {
+        guard();
         calls.reveals.push({ period: req.votingPeriod, voter: req.voter });
         return { txid: 'b'.repeat(64) };
       },
-      importPrivateKey: (req, ctx) => {
-        guard(ctx.requestHeader.get(walletPasswordHeader));
+      importPrivateKey: (req) => {
+        guard();
         calls.imports.push(req.privateKey);
         return { address: 'tc1imported' };
       },
-      refreshWallet: (_req, ctx) => {
-        guard(ctx.requestHeader.get(walletPasswordHeader));
+      refreshWallet: () => {
+        guard();
         calls.refreshes++;
         return {};
       },
@@ -97,9 +96,9 @@ function renderVoting(page: 'voting' | 'import' = 'voting') {
   return calls;
 }
 
-async function confirm(password: string) {
+async function confirm(fail = false) {
   const dialog = await screen.findByRole('dialog');
-  fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: password } });
+  failNext = fail;
   fireEvent.click(within(dialog).getByRole('button', { name: /^Confirm/ }));
   return dialog;
 }
@@ -115,9 +114,9 @@ describe('Voting', () => {
     expect(submit.disabled).toBe(false);
     fireEvent.click(submit);
 
-    const dialog = await confirm('nope');
-    expect(await within(dialog).findByText('wrong wallet password')).toBeTruthy();
-    await confirm('kitpass');
+    const dialog = await confirm(true);
+    expect(await within(dialog).findByText('wallet is locked')).toBeTruthy();
+    await confirm();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.submits).toEqual([
       {
@@ -148,7 +147,7 @@ describe('Voting', () => {
     expect(await screen.findByText('Reveal your ballot')).toBeTruthy();
     expect(screen.getByText('The reveal window lasts 2 blocks. An unrevealed ballot is lost.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Reveal ballot' }));
-    await confirm('kitpass');
+    await confirm();
     await waitFor(() => expect(calls.reveals).toEqual([{ period: 3, voter: 'tc1big' }]));
     expect(await screen.findByText('Ballot revealed')).toBeTruthy();
     expect(localStorage.getItem('truthcoin-sealed-ballots')).toBe('[]');
@@ -158,18 +157,17 @@ describe('Voting', () => {
     const calls = renderVoting();
     expect(await screen.findByText('Period 3 has closed. If this address sealed a ballot on another device, reveal it now.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Reveal ballot' }));
-    await confirm('kitpass');
+    await confirm();
     await waitFor(() => expect(calls.reveals).toEqual([{ period: 3, voter: 'tc1big' }]));
     expect(await screen.findByText('Ballot revealed')).toBeTruthy();
   });
 
-  it('imports a private key with the password and refreshes the wallet', async () => {
+  it('imports a private key and refreshes the wallet', async () => {
     const calls = renderVoting('import');
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Private key'), { target: { value: 'ab' } });
     expect(within(dialog).getByText('A key is 64 characters long. This one is 2.')).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('Private key'), { target: { value: ` ${'c'.repeat(64)} ` } });
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'kitpass' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Import key' }));
     expect(await screen.findByText('Key imported')).toBeTruthy();
     expect(screen.getByText('tc1imported')).toBeTruthy();

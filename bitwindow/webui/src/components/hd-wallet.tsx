@@ -5,7 +5,6 @@ import { DataTable, type Column } from '@/components/data-table';
 import { CopyIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { Button, Card, DotsMenu, FieldLabel, IconButton, InlineError, TextInput, copyText, cx } from '@/components/ui';
-import { PasswordStep, withWalletPassword } from '@/components/wallet-password';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { formatCoin } from '@/lib/format';
 import {
@@ -14,7 +13,6 @@ import {
   displayKey,
   entriesPerPage,
   type HdEntry,
-  isPasswordRefusal,
   keyPreviewLength,
   keyRows,
   type MasterKeys,
@@ -24,57 +22,14 @@ import {
   toEntries,
   withoutUse,
 } from '@/lib/hd-wallet';
-import { useBalance, useNetwork, useWalletStatus, useWallets } from '@/lib/queries';
+import { useBalance, useNetwork, useWallets } from '@/lib/queries';
 import { usePhone } from '@/lib/phone';
 import { useClient } from '@/lib/rpc';
 
-/** The HD Wallet Explorer. It asks for the wallet password first, and forgets every key when it closes. */
-export function HdWalletPage() {
-  const wallet = useClient(WalletManagerService);
-  const status = useWalletStatus();
-  const [password, setPassword] = useState<string | null>(null);
-  const [refused, setRefused] = useState<string | null>(null);
-  const encrypted = status.data?.encrypted;
-
-  if (status.error) {
-    return <InlineError>{errorText(status.error)}</InlineError>;
-  }
-  if (encrypted === undefined) {
-    return null;
-  }
-  const key = encrypted ? password : '';
-  if (key === null) {
-    return (
-      <PasswordStep
-        title="HD Wallet Explorer"
-        id="hd-password"
-        error={refused}
-        onOpen={async (p) => {
-          setRefused(null);
-          try {
-            await wallet.checkWalletPassword({ password: p }, withWalletPassword(p));
-            setPassword(p);
-          } catch (err) {
-            setRefused(errorText(err));
-          }
-        }}
-      />
-    );
-  }
-  return (
-    <HdExplorer
-      password={key}
-      onRefused={(message) => {
-        setPassword(null);
-        setRefused(message);
-      }}
-    />
-  );
-}
-
 type Shown = { mnemonic: string; path: string };
 
-function HdExplorer({ password, onRefused }: { password: string; onRefused: (message: string) => void }) {
+/** The HD Wallet Explorer. It forgets every key when it closes. */
+export function HdWalletPage() {
   const manager = useClient(WalletManagerService);
   const network = useNetwork();
   const wallets = useWallets();
@@ -107,7 +62,6 @@ function HdExplorer({ password, onRefused }: { password: string; onRefused: (mes
   const exploresWallet = walletId !== null && mnemonic.trim() === walletMnemonic;
   const hasMnemonic = mnemonic.trim() !== '';
   const canDerive = hasMnemonic && path.trim() !== '';
-  const options = withWalletPassword(password);
 
   const inputsAre = (m: string, p: string) => live.current.mnemonic.trim() === m && live.current.path.trim() === p;
 
@@ -130,14 +84,6 @@ function HdExplorer({ password, onRefused }: { password: string; onRefused: (mes
     if (was && !(m.trim() === was.mnemonic && (p ?? defaultPath).trim() === was.path)) {
       dropKeys();
     }
-  };
-
-  const refuse = (err: unknown): boolean => {
-    if (!isPasswordRefusal(err)) {
-      return false;
-    }
-    onRefused(errorText(err));
-    return true;
   };
 
   const clearAll = () => {
@@ -166,7 +112,6 @@ function HdExplorer({ password, onRefused }: { password: string; onRefused: (mes
           startIndex: target * entriesPerPage,
           count: entriesPerPage,
         },
-        options,
       );
       if (id !== run.current || !inputsAre(m, p)) {
         return;
@@ -180,7 +125,7 @@ function HdExplorer({ password, onRefused }: { password: string; onRefused: (mes
         setError(`Couldn't read Used and Balance: ${res.useError}`);
       }
     } catch (err) {
-      if (refuse(err) || id !== run.current) {
+      if (id !== run.current) {
         return;
       }
       setEntries((kept) => withoutUse(kept));
@@ -198,7 +143,7 @@ function HdExplorer({ password, onRefused }: { password: string; onRefused: (mes
     const id = ++run.current;
     const edit = edits.current;
     try {
-      const res = await manager.exploreSeed({ walletId: active, basePath: '', startIndex: 0, count: 0 }, options);
+      const res = await manager.exploreSeed({ walletId: active, basePath: '', startIndex: 0, count: 0 });
       if (id !== run.current || edit !== edits.current || live.current.activeId !== active) {
         return;
       }
@@ -208,9 +153,6 @@ function HdExplorer({ password, onRefused }: { password: string; onRefused: (mes
       setWalletMnemonic(res.mnemonic);
       changeInputs(res.mnemonic, res.basePath);
     } catch (err) {
-      if (refuse(err)) {
-        return;
-      }
       if (id === run.current) {
         setError(`Error loading wallet mnemonic: ${errorText(err)}`);
       }
@@ -221,7 +163,7 @@ function HdExplorer({ password, onRefused }: { password: string; onRefused: (mes
     setError(null);
     const edit = edits.current;
     try {
-      const res = await manager.generateMnemonic({}, options);
+      const res = await manager.generateMnemonic({});
       if (edit !== edits.current) {
         return;
       }
@@ -229,9 +171,7 @@ function HdExplorer({ password, onRefused }: { password: string; onRefused: (mes
       setHidePrivateKeys(true);
       changeInputs(res.mnemonic, typedPath);
     } catch (err) {
-      if (!refuse(err)) {
-        setError(`Error generating random mnemonic: ${errorText(err)}`);
-      }
+      setError(`Error generating random mnemonic: ${errorText(err)}`);
     }
   };
 
@@ -373,7 +313,7 @@ function HdExplorer({ password, onRefused }: { password: string; onRefused: (mes
     return (
       <div className="flex flex-col gap-4">
         <Card className="flex min-w-0 flex-col gap-3 p-4">
-          <h2 className="text-[16px] font-semibold">HD Wallet Explorer</h2>
+          <h2 className="sr-only">HD Wallet Explorer</h2>
           <InlineError>{error}</InlineError>
           <div className="text-[13px]">Mnemonic Seed</div>
           <div className="flex flex-wrap gap-2">

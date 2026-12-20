@@ -115,7 +115,7 @@ function SignedInShell({ children }: { children: ReactNode }) {
             {tab !== null && <PhoneTabBar tab={tab} chain={chainName} binaries={binaries} />}
           </div>
         </div>
-        <StatusBar binaries={binaries} binariesError={binariesError} />
+        <StatusBar path={path} binaries={binaries} binariesError={binariesError} />
       </div>
       <NotificationToasts />
     </MiningProvider>
@@ -225,7 +225,7 @@ function RailDivider() {
 
 function Rail({ chain, chainName, binaries }: { chain: Chain; chainName: string; binaries: BinaryStatusMsg[] | null }) {
   const network = useNetwork();
-  const chains = railChains(binaries, chainName).yours;
+  const chains = railChains(binaries, chainName, null).yours;
   return (
     <nav aria-label="Chains" className="flex w-[60px] shrink-0 flex-col items-center gap-3 border-r border-line py-3">
       <WalletMenu phone={false} />
@@ -472,7 +472,15 @@ function BarPrice() {
   return text === null ? null : <span className="hidden shrink-0 whitespace-nowrap sm:inline">{text}</span>;
 }
 
-function StatusBar({ binaries, binariesError }: { binaries: BinaryStatusMsg[] | null; binariesError: string | null }) {
+function StatusBar({
+  path,
+  binaries,
+  binariesError,
+}: {
+  path: string;
+  binaries: BinaryStatusMsg[] | null;
+  binariesError: string | null;
+}) {
   const network = useNetwork();
   const balance = useBalance();
   const phone = usePhone();
@@ -497,14 +505,18 @@ function StatusBar({ binaries, binariesError }: { binaries: BinaryStatusMsg[] | 
         phone ? 'h-[calc(2rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)]' : 'h-8',
       )}
     >
-      <StatusDot tone={balance.data?.error ? 'error' : 'success'} />
-      <span className="truncate">
-        {balance.data?.error ? 'Balance unavailable' : sats === undefined ? '…' : formatCoin(sats, network.ticker.symbol)}
-      </span>
+      {!(phone && path === walletPath) && (
+        <>
+          <StatusDot tone={balance.data?.error ? 'error' : 'success'} />
+          <span className="truncate">
+            {balance.data?.error ? 'Balance unavailable' : sats === undefined ? '…' : formatCoin(sats, network.ticker.symbol)}
+          </span>
+        </>
+      )}
       <div className="flex-1" />
       <BarPrice />
       <NewBlockButton />
-      <PeerCount />
+      {!(phone && path === networkPath) && <PeerCount />}
       <StatusDot tone={status.tone} />
       <span className="truncate">{status.text}</span>
     </footer>

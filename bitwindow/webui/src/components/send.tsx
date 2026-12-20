@@ -22,7 +22,6 @@ import {
   Menu,
   TextInput,
 } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { sendEntries, useAddressBook } from '@/lib/address-book';
 import { coinInputText, formatCoin, formatSubunits, parseCoin, shortId } from '@/lib/format';
@@ -99,7 +98,6 @@ export function SendPage() {
   const [maxId, setMaxId] = useState<number | null>(null);
   const [target, setTarget] = useState(1);
   const [busy, setBusy] = useState(false);
-  const walletPassword = useWalletPassword('send-password');
   const [sendError, setSendError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const explorer = useExplorer();
@@ -266,7 +264,6 @@ export function SendPage() {
   };
 
   const send = async () => {
-    const passwordOptions = walletPassword.take();
     setBusy(true);
     setSendError(null);
     setSent(null);
@@ -279,7 +276,6 @@ export function SendPage() {
           subtractFeeFromAddress: maxAddress,
           requiredInputs: sendInputs(requiredInputs, preview.data?.inputs),
         },
-        passwordOptions,
       );
       setSent(res.txid);
       notifyTx('Transaction sent', res.txid);
@@ -409,7 +405,6 @@ export function SendPage() {
           {strategy.error && <InlineError>{`Could not read the coin selection strategy: ${errorText(strategy.error)}`}</InlineError>}
           {frozen.error && <InlineError>{`Could not read the frozen coins: ${errorText(frozen.error)}`}</InlineError>}
           {preview.error && <InlineError>{errorText(preview.error)}</InlineError>}
-          {walletPassword.field}
           <Button className="w-full" busy={busy} disabled={!valid || !preview.data || coinsError !== null} onClick={send}>
             Create Transaction
           </Button>

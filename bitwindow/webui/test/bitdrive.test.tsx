@@ -1,10 +1,9 @@
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
-import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
+import { createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BitDrivePage } from '@/components/bitdrive';
-import { encodeWalletPassword, walletPasswordHeader } from '@/components/wallet-password';
 import { type BitDriveFile, BitDriveFileSchema, BitDriveService, type PendingFile } from '@/gen/bitdrive/v1/bitdrive_pb';
 import {
   canStore,
@@ -37,7 +36,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const good = encodeWalletPassword('secret');
 const day = (d: number) => new Date(2026, 11, d, 9, 0);
 
 const file = (id: bigint, name: string, created: Date | null, size = 12n) =>
@@ -51,15 +49,15 @@ const file = (id: bigint, name: string, created: Date | null, size = 12n) =>
     createdAt: created ? timestampFromDate(created) : undefined,
   });
 
-type Stored = { content: Uint8Array; filename: string; mimeType: string; encrypt: boolean; fee: bigint; header: string | null };
+type Stored = { content: Uint8Array; filename: string; mimeType: string; encrypt: boolean; fee: bigint };
 
 type Fake = {
   stored: Stored[];
   files: BitDriveFile[];
   pending: PendingFile[];
   contents: Map<bigint, Uint8Array>;
-  downloads: (string | null)[];
-  gets: (string | null)[];
+  downloads: number;
+  gets: number;
   scans: number;
   tip: (hash: string) => void;
 };
@@ -72,19 +70,14 @@ function renderPage(fake: Partial<Fake> = {}) {
     files: [],
     pending: [],
     contents: new Map(),
-    downloads: [],
-    gets: [],
+    downloads: 0,
+    gets: 0,
     scans: 0,
     tip: (hash) => {
       tips.push(hash);
       wake();
     },
     ...fake,
-  };
-  const check = (header: string | null) => {
-    if (header !== good) {
-      throw new ConnectError('wrong wallet password', Code.PermissionDenied);
-    }
   };
   const transport = createRouterTransport(({ service }) => {
     service(BitDriveService, {
@@ -93,32 +86,25 @@ function renderPage(fake: Partial<Fake> = {}) {
         state.scans += 1;
         return { pendingFiles: state.pending, totalScanned: state.pending.length };
       },
-      storeFile: (req, ctx) => {
-        const header = ctx.requestHeader.get(walletPasswordHeader);
+      storeFile: (req) => {
         state.stored.push({
           content: req.content,
           filename: req.filename,
           mimeType: req.mimeType,
           encrypt: req.encrypt,
           fee: req.feeSatPerVbyte,
-          header,
         });
-        check(header);
         return { txid: 'ab'.repeat(32), fileType: 'txt', encrypted: req.encrypt };
       },
-      downloadPendingFiles: (_req, ctx) => {
-        const header = ctx.requestHeader.get(walletPasswordHeader);
-        state.downloads.push(header);
-        check(header);
+      downloadPendingFiles: () => {
+        state.downloads += 1;
         const count = state.pending.length;
         state.files = [...state.files, ...state.pending.map((p, i) => file(BigInt(100 + i), p.filename, day(17)))];
         state.pending = [];
         return { downloadedCount: count, failedCount: 0 };
       },
-      getFile: (req, ctx) => {
-        const header = ctx.requestHeader.get(walletPasswordHeader);
-        state.gets.push(header);
-        check(header);
+      getFile: (req) => {
+        state.gets += 1;
         return { file: state.files.find((f) => f.id === req.id), content: state.contents.get(req.id) ?? new Uint8Array() };
       },
     });
@@ -207,21 +193,16 @@ describe('bitdrive helpers', () => {
 });
 
 describe('BitDrivePage', () => {
-  it('stores text with the wallet password', async () => {
+  it('stores text', async () => {
     const fake = renderPage();
     expect(screen.getByRole('button', { name: /^Store on / }).hasAttribute('disabled')).toBe(true);
     typeIn('Text to store', 'hello chain');
-    typeIn('Wallet password', 'wrong');
-    press(/^Store on /);
-    expect((await screen.findByRole('alert')).textContent).toBe('Failed to store content: wrong wallet password');
-
-    typeIn('Wallet password', 'secret');
     press(/^Store on /);
     expect((await screen.findByRole('status')).textContent).toContain(`Transaction ID: ${'ab'.repeat(32)}`);
-    expect(fake.stored).toHaveLength(2);
-    const sent = fake.stored[1];
+    expect(fake.stored).toHaveLength(1);
+    const sent = fake.stored[0];
     expect(new TextDecoder().decode(sent.content)).toBe('hello chain');
-    expect([sent.filename, sent.mimeType, sent.encrypt, sent.fee, sent.header]).toEqual(['text.txt', 'text/plain', true, 1n, good]);
+    expect([sent.filename, sent.mimeType, sent.encrypt, sent.fee]).toEqual(['text.txt', 'text/plain', true, 1n]);
     expect((screen.getByLabelText('Text to store') as HTMLTextAreaElement).value).toBe('');
   });
 
@@ -245,7 +226,6 @@ describe('BitDrivePage', () => {
     expect(screen.getByRole('button', { name: /^Store on / }).hasAttribute('disabled')).toBe(true);
     typeIn('Fee rate (sat/vB)', '2');
 
-    typeIn('Wallet password', 'secret');
     press(/^Store on /);
     await screen.findByRole('status');
     const sent = fake.stored[0];
@@ -285,21 +265,16 @@ describe('BitDrivePage', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Download all' }));
     const download = screen.getByRole('dialog', { name: 'Download all' });
     expect(download.textContent).toContain('1 pending file');
-    fireEvent.change(within(download).getByLabelText('Wallet password'), { target: { value: 'secret' } });
     fireEvent.click(within(download).getByRole('button', { name: 'Download all' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(fake.downloads).toEqual([good]);
+    expect(fake.downloads).toBe(1);
     expect(await screen.findByText('3 files downloaded')).toBeTruthy();
 
     fireEvent.click(within(table).getByText('new.txt'));
     const save = screen.getByRole('dialog', { name: 'Save File' });
-    fireEvent.change(within(save).getByLabelText('Wallet password'), { target: { value: 'nope' } });
-    fireEvent.click(within(save).getByRole('button', { name: 'Save File' }));
-    expect((await within(save).findByRole('alert')).textContent).toBe('wrong wallet password');
-    fireEvent.change(within(save).getByLabelText('Wallet password'), { target: { value: 'secret' } });
     fireEvent.click(within(save).getByRole('button', { name: 'Save File' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(fake.gets).toEqual([encodeWalletPassword('nope'), good]);
+    expect(fake.gets).toBe(1);
     expect(click).toHaveBeenCalledTimes(1);
     const blob = created.mock.calls[0][0];
     expect(Array.from(new Uint8Array(await blob.arrayBuffer()))).toEqual([9, 8, 7]);

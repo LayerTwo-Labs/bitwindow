@@ -6,12 +6,10 @@ import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { Badge, Toggle } from '@/components/settings-ui';
 import { Button, Card, DetailLine, FieldLabel, InlineError, StatusCell, TextInput } from '@/components/ui';
-import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
 import { NodeMode, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { remoteEnforcerEditable, type SoftFork, softForkStatus, softForks } from '@/lib/overview';
 import { keys, useBinaries, useNodeMode, useSync } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
-import { isWrongPassword } from '@/lib/wallet-setup';
 
 const remoteEnforcerKey = ['settings', 'remoteEnforcer'];
 
@@ -21,7 +19,6 @@ export function RemoteEnforcerDialog({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const current = useQuery({ queryKey: remoteEnforcerKey, queryFn: () => wallet.getRemoteEnforcer({}) });
   const [url, setUrl] = useState('');
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,14 +29,9 @@ export function RemoteEnforcerDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      await wallet.setRemoteEnforcer({ url: value }, withWalletPassword(password));
+      await wallet.setRemoteEnforcer({ url: value });
     } catch (err) {
       setBusy(false);
-      if (isWrongPassword(err)) {
-        setPassword('');
-        setError('Incorrect password');
-        return;
-      }
       setError(errorText(err));
       return;
     }
@@ -65,7 +57,6 @@ export function RemoteEnforcerDialog({ onClose }: { onClose: () => void }) {
           onChange={(e) => setUrl(e.target.value)}
         />
       </div>
-      <WalletPasswordField id="remote-enforcer-password" value={password} onChange={setPassword} readOnly={busy} />
       <InlineError>{error ?? (current.error ? errorText(current.error) : null)}</InlineError>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" disabled={!current.data?.isOverride || busy} onClick={() => void set('')}>

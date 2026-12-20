@@ -30,6 +30,11 @@ export function settingsPath(section: SettingsSectionId): string {
   return `/settings?section=${section}`;
 }
 
+/** The settings page that switches to the catalog network id. */
+export function networkSwapPath(id: string): string {
+  return `${settingsPath('network')}&page=network&to=${encodeURIComponent(id)}`;
+}
+
 export function nodeModeDescription(remoteEnforcerAvailable: boolean): string {
   return remoteEnforcerAvailable
     ? 'Both modes run local sidechains. Light mode uses a remote enforcer and an Electrum Bitcoin wallet.'

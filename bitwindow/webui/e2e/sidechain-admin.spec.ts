@@ -11,7 +11,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
 const thunderSlot = 9;
 
 async function signIn(page: Page) {
@@ -34,15 +33,11 @@ async function noOverflow(page: Page) {
 }
 
 /** Submits [dialog] with a wrong password, then with the right one. */
-async function wrongThenRight(dialog: Locator, button: string, error: RegExp) {
-  await dialog.getByLabel('Wallet password').fill('not the password');
-  await dialog.getByRole('button', { name: button, exact: true }).click();
-  await expect(dialog.getByText(error)).toBeVisible();
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
+async function press(dialog: Locator, button: string) {
   await dialog.getByRole('button', { name: button, exact: true }).click();
 }
 
-test('a sidechain proposal needs the wallet password and goes into a block', async ({ page }) => {
+test('a sidechain proposal goes into a block', async ({ page }) => {
   test.setTimeout(120_000);
   const slot = 200 + (Date.now() % 50);
   await openSidechains(page);
@@ -56,7 +51,7 @@ test('a sidechain proposal needs the wallet password and goes into a block', asy
   await propose.getByLabel('Title').fill(`E2E ${slot}`);
   await propose.getByLabel('Description').fill('A proposal from the web e2e test');
   await noOverflow(page);
-  await wrongThenRight(propose, 'Propose Sidechain', /Failed to propose sidechain: wrong wallet password/);
+  await press(propose, 'Propose Sidechain');
   await expect(propose).toBeHidden();
   await expect(activation.getByText(`Sidechain ${slot} proposal saved`)).toBeVisible();
 
@@ -104,7 +99,7 @@ test('the M4 Explorer opens from the menu and shows the votes of a block', async
   await noOverflow(page);
 });
 
-test('the default vote needs the wallet password', async ({ page }) => {
+test('the default vote saves', async ({ page }) => {
   await signIn(page);
   await page.goto(`/sidechains/withdrawal-admin?slot=${thunderSlot}`);
   const vote = page.getByRole('button', { name: 'Default vote' });
@@ -117,9 +112,6 @@ test('the default vote needs the wallet password', async ({ page }) => {
   const change = async (to: string) => {
     await vote.click();
     await page.getByRole('menuitem', { name: to }).click();
-    const dialog = page.getByRole('dialog', { name: `Default vote: ${to}` });
-    await wrongThenRight(dialog, 'Set', /Could not set the default vote: wrong wallet password/);
-    await expect(dialog).toBeHidden();
     await expect(vote).toHaveText(to);
   };
   await change(next);
@@ -139,7 +131,7 @@ test('Activity lists the sidechain moves of the wallet', async ({ page }) => {
   await noOverflow(page);
 });
 
-test('a starter shows its words only with the wallet password', async ({ page }) => {
+test('a starter shows its words', async ({ page }) => {
   await openSidechains(page);
   await page.getByRole('tab', { name: 'Starters' }).click();
   const table = page.getByRole('table', { name: 'Starters' });
@@ -153,7 +145,7 @@ test('a starter shows its words only with the wallet password', async ({ page })
   await expect(dialog.getByRole('button', { name: 'Reveal Seed Phrase' })).toBeDisabled();
   await dialog.getByLabel('I understand that anyone with this seed phrase can steal my funds').check();
   await dialog.getByLabel('I have verified this is a secure, private environment').check();
-  await wrongThenRight(dialog, 'Reveal Seed Phrase', /wrong wallet password/);
+  await press(dialog, 'Reveal Seed Phrase');
   await expect(dialog).toBeHidden();
   await expect(thunder).not.toContainText('••••');
   await expect(thunder).toContainText(/^\s*Thunder\s*(\w+\s+){11}\w+/);

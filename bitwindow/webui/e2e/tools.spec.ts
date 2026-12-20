@@ -11,8 +11,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 async function signIn(page: Page) {
   const token = readFileSync(env('WEBUI_COOKIE', 'the .auth.cookie file of drivechaind'), 'utf8').trim();
   await page.goto('/login');
@@ -91,10 +89,6 @@ test('graffiti goes on chain and shows in the explorer', async ({ page }, info) 
   const dialog = page.getByRole('dialog', { name: 'New Graffiti' });
   await expect(dialog.getByRole('button', { name: 'Broadcast' })).toBeDisabled();
   await dialog.getByLabel('Message').fill(message);
-  await dialog.getByLabel('Wallet password').fill(`${walletPassword()}-wrong`);
-  await dialog.getByRole('button', { name: 'Broadcast' }).click();
-  await expect(dialog.getByRole('alert')).toContainText('Could not broadcast graffiti');
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: 'Broadcast' }).click();
   await expect(dialog.getByText('Graffiti broadcast')).toBeVisible({ timeout: 30_000 });
   await expect(dialog.getByLabel('Message')).toHaveValue('');

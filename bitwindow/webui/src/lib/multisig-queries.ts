@@ -29,8 +29,6 @@ import {
 import { keys, useWallets } from '@/lib/queries';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 
-export type CallOptions = { headers?: Record<string, string> };
-
 export type GroupView = {
   group: MultisigGroup;
   balanceSats: bigint;
@@ -135,7 +133,6 @@ export async function recordPsbt(
   transactionId: string,
   psbt: string,
   groups: MultisigGroup[],
-  options: CallOptions,
 ): Promise<Set<string>> {
   const tx = await storedTransaction(clients, transactionId);
   if (!tx) {
@@ -149,7 +146,7 @@ export async function recordPsbt(
     throw new Error(`Group not found: ${tx.groupId}`);
   }
   const [draft, incoming] = await Promise.all(
-    [tx.initialPsbt, psbt].map((p) => coreCall<{ tx: { txid: string } }>(clients, 'decodepsbt', [p], options)),
+    [tx.initialPsbt, psbt].map((p) => coreCall<{ tx: { txid: string } }>(clients, 'decodepsbt', [p])),
   );
   if (draft.tx.txid !== incoming.tx.txid) {
     throw new Error(`The PSBT spends another transaction than ${transactionId}`);
@@ -159,11 +156,10 @@ export async function recordPsbt(
   const recorded = create(MultisigTransactionSchema, { ...tx, keyPsbts: slots });
   await clients.store.saveTransaction(
     { transaction: create(MultisigTransactionSchema, { ...recorded, status: draftStatus(recorded, group) }) },
-    options,
   );
   const updated = storePsbtInGroup(group, transactionId, newlySigned, tx.initialPsbt, psbt);
   if (updated) {
-    await clients.store.saveGroup({ group: updated }, options);
+    await clients.store.saveGroup({ group: updated });
   }
   return signers;
 }
@@ -173,14 +169,13 @@ export async function updateStatus(
   clients: MultisigClients,
   transactionId: string,
   status: TxStatus,
-  options: CallOptions,
   change: { txid?: string; broadcastTime?: Date } = {},
 ): Promise<void> {
   const tx = await storedTransaction(clients, transactionId);
   if (!tx) {
     throw new Error(`Transaction not found: ${transactionId}`);
   }
-  await clients.store.saveTransaction({ transaction: withStatus(tx, status, change) }, options);
+  await clients.store.saveTransaction({ transaction: withStatus(tx, status, change) });
 }
 
 /** Removes the PSBTs of a transaction from the wallet keys of its group. */
@@ -188,12 +183,11 @@ export async function cleanupPsbt(
   clients: MultisigClients,
   transactionId: string,
   groups: MultisigGroup[],
-  options: CallOptions,
 ): Promise<void> {
   for (const group of groups) {
     const updated = cleanupPsbtFromGroup(group, transactionId);
     if (updated) {
-      await clients.store.saveGroup({ group: updated }, options);
+      await clients.store.saveGroup({ group: updated });
     }
   }
 }
@@ -203,9 +197,8 @@ export async function coreCall<T>(
   { orchestrator }: MultisigClients,
   method: string,
   params: unknown[],
-  options: CallOptions,
   wallet = '',
 ): Promise<T> {
-  const res = await orchestrator.coreRawCall({ method, paramsJson: JSON.stringify(params), wallet }, options);
+  const res = await orchestrator.coreRawCall({ method, paramsJson: JSON.stringify(params), wallet });
   return JSON.parse(res.resultJson) as T;
 }

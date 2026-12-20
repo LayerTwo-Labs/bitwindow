@@ -11,7 +11,7 @@ import {
   InfoButton,
   MiningStat,
   MiningStrip,
-  PasswordActionDialog,
+  ActionDialog,
   TitledCard,
   ToggleGroup,
 } from '@/components/mining-parts';
@@ -69,7 +69,6 @@ import {
   targetItems,
   targetKey,
   truncateMiddle,
-  workModeLabel,
   workModes,
 } from '@/lib/mining';
 import {
@@ -84,15 +83,13 @@ import {
 } from '@/lib/mining-queries';
 import { useNetwork } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
-import type { CallOptions } from '@/lib/regtest-miner';
 
 type Action =
   | { kind: 'start' }
   | { kind: 'stop' }
   | { kind: 'target'; key: string; label: string }
   | { kind: 'custom' }
-  | { kind: 'workMode'; miner: ConnectedMiner; mode: WorkMode }
-  | { kind: 'settings' };
+  | { kind: 'workMode'; miner: ConnectedMiner; mode: WorkMode };
 
 type CustomFields = { url: string; worker: string; password: string };
 
@@ -116,7 +113,8 @@ export function StratumMiningTab({ requestedPool }: { requestedPool: string | nu
   const [choice, setChoice] = useState<string | null>(requestedPool ? customKey : null);
   const [fields, setFields] = useState<CustomFields>({ url: requestedPool ?? '', worker: '', password: 'x' });
   const [filled, setFilled] = useState(false);
-  const [action, setAction] = useState<Action | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const saved = s?.target;
@@ -178,40 +176,41 @@ export function StratumMiningTab({ requestedPool }: { requestedPool: string | nu
       setChoice(null);
       return;
     }
-    setAction({ kind: 'target', key: next, label: items.find((i) => i.value === next)?.label ?? next });
+    act({ kind: 'target', key: next, label: items.find((i) => i.value === next)?.label ?? next });
   };
 
-  const run = async (a: Action, options: CallOptions) => {
+  const run = async (a: Action) => {
     switch (a.kind) {
       case 'start':
         if (key === customKey && customChanged()) {
-          await stratum.setTarget({ target: customTarget() }, options);
+          await stratum.setTarget({ target: customTarget() });
         }
-        await stratum.startStratum({ port: s?.settings?.port ?? 0 }, options);
+        await stratum.startStratum({ port: s?.settings?.port ?? 0 });
         break;
       case 'stop':
-        await stratum.stopStratum({}, options);
+        await stratum.stopStratum({});
         break;
       case 'target': {
         const poolId = poolIdOfKey(a.key);
         await stratum.setTarget(
           { target: poolId === null ? { kind: TargetKind.SOLO } : { kind: TargetKind.POOL, poolId } },
-          options,
         );
         setChoice(null);
         break;
       }
       case 'custom':
-        await stratum.setTarget({ target: customTarget() }, options);
+        await stratum.setTarget({ target: customTarget() });
         setChoice(null);
         break;
       case 'workMode':
-        await stratum.setWorkMode({ address: a.miner.address, mode: a.mode }, options);
-        break;
-      case 'settings':
+        await stratum.setWorkMode({ address: a.miner.address, mode: a.mode });
         break;
     }
     await refresh();
+  };
+  const act = (a: Action) => {
+    setActionError(null);
+    run(a).catch((err: unknown) => setActionError(`${actionFailure(a)}: ${errorText(err)}`));
   };
 
   const copy = (label: string, value: string) => {
@@ -228,17 +227,17 @@ export function StratumMiningTab({ requestedPool }: { requestedPool: string | nu
       <MiningStrip
         title="Stratum server"
         subtitle="Mining for ASIC miners on your network"
-        error={serverError}
+        error={actionError ?? serverError}
         stats={s && <StratumStats status={s} solo={solo} />}
         status={<StatusChip tone={running ? 'success' : 'neutral'} label={running ? 'Running' : 'Stopped'} />}
         actions={
           <>
-            <Button disabled={!s} onClick={() => setAction({ kind: running ? 'stop' : 'start' })}>
+            <Button disabled={!s} onClick={() => act({ kind: running ? 'stop' : 'start' })}>
               {running ? 'Stop' : 'Start'}
             </Button>
             <DotsMenu
               label="Mining menu"
-              items={[{ label: 'Mining settings', onSelect: () => setAction({ kind: 'settings' }) }]}
+              items={[{ label: 'Mining settings', onSelect: () => setSettingsOpen(true) }]}
             />
           </>
         }
@@ -272,7 +271,7 @@ export function StratumMiningTab({ requestedPool }: { requestedPool: string | nu
           ) : !connected ? (
             <>
               <CustomFieldsForm fields={fields} onChange={setFields} />
-              <Button onClick={() => setAction({ kind: 'custom' })}>Mine to this pool</Button>
+              <Button onClick={() => act({ kind: 'custom' })}>Mine to this pool</Button>
             </>
           ) : (
             s && (
@@ -310,7 +309,7 @@ export function StratumMiningTab({ requestedPool }: { requestedPool: string | nu
           <TitledCard title="Miners">
             <MinersTable
               miners={s?.miners ?? []}
-              onMode={(miner, mode) => setAction({ kind: 'workMode', miner, mode })}
+              onMode={(miner, mode) => act({ kind: 'workMode', miner, mode })}
             />
           </TitledCard>
           <TitledCard
@@ -339,44 +338,22 @@ export function StratumMiningTab({ requestedPool }: { requestedPool: string | nu
           )}
         </div>
       </div>
-      {action && action.kind !== 'settings' && (
-        <PasswordActionDialog
-          id="stratum-password"
-          {...actionText(action)}
-          onRun={(options) => run(action, options)}
-          onClose={() => setAction(null)}
-        />
-      )}
-      {action?.kind === 'settings' && s && (
-        <MiningSettingsDialog status={s} onSaved={refresh} onClose={() => setAction(null)} />
-      )}
+      {settingsOpen && s && <MiningSettingsDialog status={s} onSaved={refresh} onClose={() => setSettingsOpen(false)} />}
     </>
   );
 }
 
-function actionText(a: Action): { title: string; subtitle?: string; action: string; failure?: string } {
+function actionFailure(a: Action): string {
   switch (a.kind) {
     case 'start':
-      return { title: 'Start', action: 'Start', failure: 'Could not start the stratum server' };
+      return 'Could not start the stratum server';
     case 'stop':
-      return { title: 'Stop', action: 'Stop', failure: 'Could not stop the stratum server' };
+      return 'Could not stop the stratum server';
     case 'target':
-      return { title: 'Mine to', subtitle: a.label, action: 'Save', failure: 'Could not change where the work goes' };
     case 'custom':
-      return {
-        title: 'Mine to this pool',
-        action: 'Mine to this pool',
-        failure: 'Could not change where the work goes',
-      };
+      return 'Could not change where the work goes';
     case 'workMode':
-      return {
-        title: 'Work mode',
-        subtitle: workModeLabel(a.mode),
-        action: 'Save',
-        failure: 'Could not set the work mode',
-      };
-    case 'settings':
-      return { title: 'Mining settings', action: 'Save' };
+      return 'Could not set the work mode';
   }
 }
 
@@ -650,7 +627,7 @@ function PoolBlocksTable({ blocks, empty, unit }: { blocks: PoolBlock[]; empty: 
   );
 }
 
-/** The port, difficulty floor, hasher and keep-mining settings, saved with the wallet password. */
+/** The port, difficulty floor, hasher and keep-mining settings. */
 function MiningSettingsDialog({
   status,
   onSaved,
@@ -688,11 +665,10 @@ function MiningSettingsDialog({
     </div>
   );
   return (
-    <PasswordActionDialog
-      id="settings-password"
+    <ActionDialog
       title="Mining settings"
       action="Save"
-      onRun={async (options) => {
+      onRun={async () => {
         const parsed = parseMiningSettings({ port, threads, minDifficulty });
         if ('error' in parsed) {
           throw new Error(parsed.error);
@@ -705,7 +681,6 @@ function MiningSettingsDialog({
             keepMiningOnClose: keepMining,
             minDifficulty: parsed.minDifficulty,
           },
-          options,
         );
         await onSaved();
       }}
@@ -716,6 +691,6 @@ function MiningSettingsDialog({
       {row('Mine with this computer', cpuMining, setCpuMining)}
       {input('mining-threads', 'CPU threads', threads, setThreads, '4')}
       {row('Keep mining when bitwindow closes', keepMining, setKeepMining)}
-    </PasswordActionDialog>
+    </ActionDialog>
   );
 }

@@ -19,7 +19,6 @@ import {
   StatusDot,
   copyText,
 } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { type FileTimestamp, MiscService } from '@/gen/misc/v1/misc_pb';
 import { usePhone } from '@/lib/phone';
 import { useSync } from '@/lib/queries';
@@ -342,7 +341,6 @@ function CreateTimestampDialog({
   onClose: () => void;
 }) {
   const misc = useBitwindowdClient(MiscService);
-  const walletPassword = useWalletPassword('timestamp-password');
   const [file, setFile] = useState<PickedFile | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -369,11 +367,10 @@ function CreateTimestampDialog({
       setError('Please select a file first');
       return;
     }
-    const passwordOptions = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
-      const created = await misc.timestampFile({ filename: file.name, fileData: file.bytes }, passwordOptions);
+      const created = await misc.timestampFile({ filename: file.name, fileData: file.bytes });
       await onCreated(created.id);
     } catch (err) {
       setError(errorText(err));
@@ -408,7 +405,6 @@ function CreateTimestampDialog({
           onFile={(f) => void pick(f)}
         />
       </div>
-      {walletPassword.field}
       <InlineError>{error}</InlineError>
       <Button type="submit" busy={busy} disabled={!file} className="w-full">
         Timestamp File

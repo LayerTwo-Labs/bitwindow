@@ -316,7 +316,7 @@ export function DrivechainActivityCard({
           );
         })}
       </div>
-      {error && <div className="px-4 pb-3 text-[12px] text-ink-2">{error}</div>}
+      {error && <div className="px-4 pb-3 text-[12px] [overflow-wrap:anywhere] text-ink-2">{error}</div>}
     </Card>
   );
 }

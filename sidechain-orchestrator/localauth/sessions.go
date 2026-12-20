@@ -30,9 +30,6 @@ type session struct {
 	id       string
 	created  time.Time
 	lastUsed time.Time
-	strikes  int
-	checking int
-	setup    bool
 	ctx      context.Context
 	cancel   context.CancelFunc
 	timer    *time.Timer
@@ -108,21 +105,6 @@ func (s *Sessions) UseContext(token string) (string, context.Context, bool) {
 	return sess.id, sess.ctx, true
 }
 
-// Alive reports whether the session with this id is live.
-func (s *Sessions) Alive(id string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	key, sess := s.findLocked(id)
-	if sess == nil {
-		return false
-	}
-	if s.endedLocked(sess, s.now()) {
-		s.endLocked(key, sess)
-		return false
-	}
-	return true
-}
-
 // End ends the session with this id.
 func (s *Sessions) End(id string) {
 	s.mu.Lock()
@@ -130,59 +112,6 @@ func (s *Sessions) End(id string) {
 	if key, sess := s.findLocked(id); sess != nil {
 		s.endLocked(key, sess)
 	}
-}
-
-// ReservePasswordCheck starts a password check. It refuses when the session
-// ended, or when its strikes plus the checks in progress reach limit.
-func (s *Sessions) ReservePasswordCheck(id string, limit int) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, sess := s.findLocked(id)
-	if sess == nil || sess.strikes+sess.checking >= limit {
-		return false
-	}
-	sess.checking++
-	return true
-}
-
-// PasswordCheckDone ends a reserved check. A wrong password is a strike, and
-// the session ends at limit strikes.
-func (s *Sessions) PasswordCheckDone(id string, correct bool, limit int) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	key, sess := s.findLocked(id)
-	if sess == nil {
-		return
-	}
-	sess.checking--
-	if correct {
-		return
-	}
-	sess.strikes++
-	if sess.strikes >= limit {
-		s.endLocked(key, sess)
-	}
-}
-
-// MarkSetup notes that the session created the first wallet.
-func (s *Sessions) MarkSetup(id string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if _, sess := s.findLocked(id); sess != nil {
-		sess.setup = true
-	}
-}
-
-// TakeSetup reports whether the session holds a setup mark, and removes it.
-func (s *Sessions) TakeSetup(id string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, sess := s.findLocked(id)
-	if sess == nil || !sess.setup {
-		return false
-	}
-	sess.setup = false
-	return true
 }
 
 func (s *Sessions) expire(key [sha256.Size]byte) {

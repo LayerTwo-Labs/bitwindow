@@ -11,8 +11,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 function mineBlock() {
   execFileSync(env('WEBUI_MINE', 'a command that mines one block'));
 }
@@ -38,7 +36,6 @@ async function pickFile(page: Page, name: string, content: Buffer) {
 }
 
 async function store(page: Page) {
-  await page.getByLabel('Wallet password').fill(walletPassword());
   await page.getByRole('button', { name: /^Store on / }).click();
   const status = page.getByRole('status').filter({ hasText: 'Transaction ID:' });
   await expect(status).toBeVisible({ timeout: 30_000 });
@@ -53,7 +50,6 @@ async function downloadAll(page: Page, phone: boolean) {
     await page.getByRole('menuitem', { name: 'Download all' }).click();
   }
   const dialog = page.getByRole('dialog', { name: 'Download all' });
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: 'Download all' }).click();
   await expect(dialog).toBeHidden({ timeout: 30_000 });
 }
@@ -61,7 +57,6 @@ async function downloadAll(page: Page, phone: boolean) {
 async function saveFile(page: Page, row: Locator): Promise<Buffer> {
   await row.click();
   const dialog = page.getByRole('dialog', { name: 'Save File' });
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Save File' }).click();
   const path = await (await download).path();
@@ -86,9 +81,6 @@ test('text and a binary file go on chain and come back byte for byte', async ({ 
   await expect(page.getByRole('button', { name: /^Store on / })).toBeDisabled();
 
   await page.getByLabel('Text to store').fill(text);
-  await page.getByLabel('Wallet password').fill(`${walletPassword()}-wrong`);
-  await page.getByRole('button', { name: /^Store on / }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'wrong wallet password' })).toBeVisible();
   const textTxid = await store(page);
   await expect(page.getByLabel('Text to store')).toHaveValue('');
 

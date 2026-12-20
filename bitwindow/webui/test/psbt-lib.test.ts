@@ -210,21 +210,19 @@ describe('broadcastSignedPsbt', () => {
   }
   const input = { walletId: 'w1', unsigned: 'u', signed: 's' };
 
-  it('combines, finalizes and broadcasts with the password', async () => {
+  it('combines, finalizes and broadcasts', async () => {
     const w = wallet();
-    const options = { headers: { 'X-Wallet-Password': 'cA==' } };
-    expect(await broadcastSignedPsbt(w, input, options)).toBe('f'.repeat(64));
+    expect(await broadcastSignedPsbt(w, input)).toBe('f'.repeat(64));
     expect(w.calls).toEqual(['combine u,s', 'finalize combined', 'broadcast w1 beef']);
-    expect(w.combinePsbt).toHaveBeenCalledWith(expect.anything(), options);
   });
 
   it('names a PSBT of another transaction and a missing signature', async () => {
-    await expect(broadcastSignedPsbt(wallet('combine'), input, {})).rejects.toEqual(
+    await expect(broadcastSignedPsbt(wallet('combine'), input)).rejects.toEqual(
       new SignedPsbtError('This PSBT is for another transaction'),
     );
-    await expect(broadcastSignedPsbt(wallet('finalize'), input, {})).rejects.toEqual(
+    await expect(broadcastSignedPsbt(wallet('finalize'), input)).rejects.toEqual(
       new SignedPsbtError('The signer did not sign every input'),
     );
-    await expect(broadcastSignedPsbt(wallet('broadcast'), input, {})).rejects.toBeInstanceOf(ConnectError);
+    await expect(broadcastSignedPsbt(wallet('broadcast'), input)).rejects.toBeInstanceOf(ConnectError);
   });
 });

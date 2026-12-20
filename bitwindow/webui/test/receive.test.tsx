@@ -3,7 +3,6 @@ import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReceivePage } from '@/components/receive';
-import { encodeWalletPassword, walletPasswordHeader } from '@/components/wallet-password';
 import {
   type AddressBookEntry,
   AddressBookEntrySchema,
@@ -29,11 +28,10 @@ afterEach(() => {
   writeText.mockClear();
 });
 
-const password = 'kitpass';
 const mine = 'bcrt1qmine';
 const payCode = 'PM8TJSBiQmNQDwTogMAbyqJe2PE2kQXjtgh88MRTxsrnHC8zpEtJ8j7Aj628oUFk8X6P5rJ7P5qDudE4Hwq9JXSRzGcZJbdJAjM9oVQ1UKU5j2nqWTNQ';
 
-type Call = { method: string; request: { label: string; address: string; direction: Direction }; password: string | null };
+type Call = { method: string; request: { label: string; address: string; direction: Direction } };
 
 function setup(start: AddressBookEntry[] = [], code = payCode, codeInOtherWallet = false) {
   let entries = [...start];
@@ -57,12 +55,8 @@ function setup(start: AddressBookEntry[] = [], code = payCode, codeInOtherWallet
       async *watchAddressBook(_req, ctx) {
         await new Promise((resolve) => ctx.signal.addEventListener('abort', resolve));
       },
-      createAddressBookEntry(req, ctx) {
-        const header = ctx.requestHeader.get(walletPasswordHeader);
-        calls.push({ method: 'create', request: req, password: header });
-        if (header !== encodeWalletPassword(password)) {
-          throw new ConnectError('wrong wallet password', Code.PermissionDenied);
-        }
+      createAddressBookEntry(req) {
+        calls.push({ method: 'create', request: req });
         if (codeInOtherWallet && req.address === code) {
           throw new ConnectError('the address belongs to another wallet', Code.FailedPrecondition);
         }
@@ -129,18 +123,13 @@ describe('ReceivePage request', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit Label' });
     expect((within(dialog).getByLabelText('Label') as HTMLInputElement).value).toBe('Rent');
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'wrong' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    await within(dialog).findByText('wrong wallet password');
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: password } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    expect(calls.slice(1).map((c) => c.request)).toMatchObject([
+    expect(calls.map((c) => c.request)).toMatchObject([
       { label: 'Rent', address: mine, direction: Direction.RECEIVE },
       { label: 'BIP47 Payment Code', address: payCode, direction: Direction.RECEIVE },
     ]);
-    expect(calls.slice(1).every((c) => c.password === encodeWalletPassword(password))).toBe(true);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull());
     expect(field('Label').value).toBe('Rent');
   });
@@ -164,7 +153,6 @@ describe('ReceivePage request', () => {
     type('Label', 'Rent');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const dialog = screen.getByRole('dialog', { name: 'Add Label' });
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: password } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.map((c) => c.request.address)).toEqual([mine]);
@@ -176,7 +164,6 @@ describe('ReceivePage request', () => {
     type('Label', 'Rent');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const dialog = screen.getByRole('dialog', { name: 'Add Label' });
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: password } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.map((c) => c.request.address)).toEqual([mine]);
@@ -189,7 +176,6 @@ describe('ReceivePage request', () => {
     type('Label', 'Rent');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const dialog = screen.getByRole('dialog', { name: 'Add Label' });
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: password } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.map((c) => c.request.address)).toEqual([mine, payCode]);
@@ -203,7 +189,6 @@ describe('ReceivePage request', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const dialog = screen.getByRole('dialog', { name: 'Add Label' });
     fireEvent.change(within(dialog).getByLabelText('Label'), { target: { value: 'December rent' } });
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: password } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(field('Label').value).toBe('December rent');

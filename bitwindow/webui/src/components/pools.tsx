@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { type Column, DataTable } from '@/components/data-table';
 import { errorText } from '@/components/l1-overview';
-import { MiningStat, MiningStrip, PasswordActionDialog, TitledCard, ToggleGroup } from '@/components/mining-parts';
+import { MiningStat, MiningStrip, TitledCard, ToggleGroup } from '@/components/mining-parts';
 import { Button, Card, DetailGroup, DetailLine, SidePanel, StatusChip } from '@/components/ui';
 import type { MiningPool, MiningPoolShare } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { StratumService, TargetKind } from '@/gen/stratum/v1/stratum_pb';
@@ -60,7 +60,7 @@ export function PoolsPage() {
   const catalog = useStratumTargets(mines);
   const canMine = mines && catalog.data !== undefined;
   const [selected, setSelected] = useState<string | null>(null);
-  const [mining, setMining] = useState<{ pool: MiningPool; id: string } | null>(null);
+  const [mineError, setMineError] = useState<string | null>(null);
   const light = nodeMode.data?.mode === NodeMode.LIGHT;
   const data = pools.data;
   const shares = data?.pools ?? [];
@@ -83,7 +83,11 @@ export function PoolsPage() {
       router.push(`/mining?pool=${encodeURIComponent(pool.stratumUrl)}`);
       return;
     }
-    setMining({ pool, id: known.id });
+    setMineError(null);
+    stratum
+      .setTarget({ target: { kind: TargetKind.POOL, poolId: known.id } })
+      .then(() => queryClient.invalidateQueries({ queryKey: miningKeys.stratum }))
+      .catch((err: unknown) => setMineError(`Could not change where the work goes: ${errorText(err)}`));
   };
 
   return (
@@ -91,7 +95,7 @@ export function PoolsPage() {
       <MiningStrip
         title="Pools on the network"
         subtitle={light || !data ? null : poolsSubtitle(data.blockCount, data.registrySource)}
-        error={pools.error ? errorText(pools.error) : null}
+        error={mineError ?? (pools.error ? errorText(pools.error) : null)}
         stats={
           !light &&
           data &&
@@ -156,20 +160,6 @@ export function PoolsPage() {
             />
           )}
         </div>
-      )}
-      {mining && (
-        <PasswordActionDialog
-          id="mine-here-password"
-          title="Mine here"
-          subtitle={mining.pool.name}
-          action="Mine here"
-          failure="Could not change where the work goes"
-          onRun={async (options) => {
-            await stratum.setTarget({ target: { kind: TargetKind.POOL, poolId: mining.id } }, options);
-            await queryClient.invalidateQueries({ queryKey: miningKeys.stratum });
-          }}
-          onClose={() => setMining(null)}
-        />
       )}
     </>
   );

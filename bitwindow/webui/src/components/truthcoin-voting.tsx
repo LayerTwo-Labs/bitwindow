@@ -249,14 +249,13 @@ export function Voting() {
               }
               setAnswers({ periodId: p?.periodId ?? null, values: new Map() });
             }}
-            submit={async (options) =>
+            submit={async () =>
               (
                 await client.voteSubmit(
                   {
                     votesJson: JSON.stringify(decisions.filter((d) => values.has(d.id)).map((d) => ({ decision_id: d.id, vote_value: values.get(d.id) ?? null }))),
                     voter: (holders.data?.length ?? 0) > 1 ? (voterAddress ?? undefined) : undefined,
                   },
-                  options,
                 )
               ).txid
             }
@@ -500,9 +499,9 @@ function RevealCard({
             ['Voter', shortAddress(voter, 8, 4)],
           ]}
           onClose={() => setConfirming(false)}
-          run={async (options) => {
+          run={async () => {
             try {
-              await client.voteReveal({ votingPeriod: period.periodId, voter }, options);
+              await client.voteReveal({ votingPeriod: period.periodId, voter });
               onRevealed();
             } catch (err) {
               if (ConnectError.from(err).code === Code.PermissionDenied) {
@@ -555,7 +554,7 @@ function BallotCard({
   onPick: (address: string) => void;
   onFillInconclusive: () => void;
   onSealed: () => void;
-  submit: (options: { headers?: Record<string, string> }) => Promise<string>;
+  submit: () => Promise<string>;
 }) {
   const queryClient = useQueryClient();
   const orchestrator = useClient(OrchestratorService);
@@ -646,9 +645,9 @@ function BallotCard({
               return [d.question, value === null || value === undefined ? 'Inconclusive' : voteLabel(d, value)] as [string, string];
             })}
           onClose={() => setConfirming(false)}
-          run={async (options) => {
+          run={async () => {
             try {
-              setTxid(await submit(options));
+              setTxid(await submit());
               onSealed();
             } catch (err) {
               if (errorText(err).toLowerCase().includes('already submitted')) {
@@ -667,8 +666,8 @@ function BallotCard({
           action={switching ? 'Turn on' : 'Turn off'}
           rows={[]}
           onClose={() => setSwitching(null)}
-          run={async (options) => {
-            await orchestrator.setBallotAutoReveal({ enabled: switching }, options);
+          run={async () => {
+            await orchestrator.setBallotAutoReveal({ enabled: switching });
             await queryClient.invalidateQueries({ queryKey: truthcoinKey('autoReveal') });
           }}
         />
@@ -805,10 +804,9 @@ export function SendVotecoinCard({ holders }: { holders: VotecoinHolder[] }) {
             ['Vote weight you keep', `${formatCount(total - units)} Votecoin`],
           ]}
           onClose={() => setConfirming(false)}
-          run={async (options) => {
+          run={async () => {
             const response = await client.transferVotecoin(
               { dest: to, votecoinUnits: BigInt(units), sender: holders.length > 1 ? sender.address : undefined },
-              options,
             );
             setTxid(response.txid);
             setDest('');

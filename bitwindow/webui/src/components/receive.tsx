@@ -254,6 +254,7 @@ export function RequestFieldsBlock({
             onChange={(e) => onChange({ label: e.target.value })}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && labelChanged) {
+                e.preventDefault();
                 onSaveLabel();
               }
             }}

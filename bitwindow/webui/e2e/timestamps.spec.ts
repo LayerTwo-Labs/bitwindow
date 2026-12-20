@@ -12,8 +12,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 function mineBlock() {
   execFileSync(env('WEBUI_MINE', 'a command that mines one block'));
 }
@@ -65,11 +63,6 @@ test('a file gets a timestamp, confirms, and verifies', async ({ page }, info) =
   await expect(create.getByText(name)).toBeVisible();
   await expect(create.getByText(`Size: ${(content.length / 1024).toFixed(1)} KB`)).toBeVisible();
 
-  await create.getByLabel('Wallet password').fill(`${walletPassword()}-wrong`);
-  await create.getByRole('button', { name: 'Timestamp File' }).click();
-  await expect(create.getByRole('alert')).toContainText('wrong wallet password');
-
-  await create.getByLabel('Wallet password').fill(walletPassword());
   await create.getByRole('button', { name: 'Timestamp File' }).click();
   await expect(create).toBeHidden();
 
@@ -113,7 +106,6 @@ test('a timestamp from the API shows in the list', async ({ page }) => {
     headers: {
       Authorization: `Bearer ${session.bitwindowd}`,
       'Content-Type': 'application/json',
-      'X-Wallet-Password': Buffer.from(walletPassword()).toString('base64'),
     },
     data: { filename: name, fileData: content.toString('base64') },
   });

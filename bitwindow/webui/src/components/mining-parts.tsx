@@ -5,8 +5,6 @@ import { Dialog } from '@/components/dialog';
 import { QuestionIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { Button, Card, cx, InlineError } from '@/components/ui';
-import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
-import type { CallOptions } from '@/lib/regtest-miner';
 
 /** A "?" button that opens a text about a number. */
 export function InfoButton({ title, message }: { title: string; message: string }) {
@@ -168,9 +166,8 @@ export function ToggleGroup<T extends string | number>({
   );
 }
 
-/** A dialog that runs one sensitive call with the wallet password. A failure stays in the dialog. */
-export function PasswordActionDialog({
-  id,
+/** A dialog that runs one call. A failure stays in the dialog. */
+export function ActionDialog({
   title,
   subtitle,
   action,
@@ -179,26 +176,22 @@ export function PasswordActionDialog({
   onClose,
   children,
 }: {
-  id: string;
   title: string;
   subtitle?: string;
   action: string;
   /** The start of the error text. With none, the error shows alone. */
   failure?: string;
-  onRun: (options: CallOptions, password: string) => Promise<void>;
+  onRun: () => Promise<void>;
   onClose: () => void;
   children?: ReactNode;
 }) {
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
-    const typed = password;
-    setPassword('');
     setBusy(true);
     setError(null);
     try {
-      await onRun(withWalletPassword(typed), typed);
+      await onRun();
       onClose();
     } catch (err) {
       setError(failure ? `${failure}: ${errorText(err)}` : errorText(err));
@@ -215,7 +208,6 @@ export function PasswordActionDialog({
       className="w-[420px]"
     >
       {children}
-      <WalletPasswordField id={id} value={password} onChange={setPassword} autoFocus readOnly={busy} />
       <InlineError>{error}</InlineError>
       <Button type="submit" busy={busy} className="w-full">
         {action}

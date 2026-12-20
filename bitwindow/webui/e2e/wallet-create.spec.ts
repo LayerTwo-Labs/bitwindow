@@ -12,7 +12,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
 const mine = () => execFileSync(env('WEBUI_MINE', 'a command that mines one block'));
 const pay = (address: string) => execFileSync(env('WEBUI_PAY_WALLET', 'a command that pays 0.1 to $1'), [address]);
 
@@ -25,11 +24,8 @@ async function signIn(page: Page): Promise<string> {
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}').drivechaind ?? '');
 }
 
-async function call<T>(page: Page, session: string, method: string, data: object, password?: string): Promise<T> {
+async function call<T>(page: Page, session: string, method: string, data: object): Promise<T> {
   const headers: Record<string, string> = { Authorization: `Bearer ${session}`, 'Content-Type': 'application/json' };
-  if (password) {
-    headers['X-Wallet-Password'] = Buffer.from(password).toString('base64');
-  }
   const res = await page.request.post(`/walletmanager.v1.WalletManagerService/${method}`, { headers, data });
   expect(res.status(), `${method}: ${await res.text()}`).toBe(200);
   return res.json();
@@ -79,11 +75,7 @@ async function pasteSeed(page: Page, mnemonic: string, wrongPassword = false) {
   await page.getByLabel('Word 1', { exact: true }).fill(mnemonic);
   await expect(page.getByText('Valid checksum')).toBeVisible();
   if (wrongPassword) {
-    await page.getByLabel('Wallet password').fill('wrong password');
-    await page.getByRole('button', { name: 'Create Wallet' }).click();
-    await expect(page.getByText(/wrong wallet password/)).toBeVisible();
   }
-  await page.getByLabel('Wallet password').fill(walletPassword());
   await page.getByRole('button', { name: 'Create Wallet' }).click();
   await expect(page.getByRole('heading', { name: 'Set up your wallet' })).toBeVisible();
 }
@@ -98,7 +90,6 @@ test('the wizard makes a 2-of-3 wallet that receives and spends', async ({ page 
     session,
     'DeriveKeystore',
     { mnemonic: seed3, scriptType: 'wsh', multisig: true },
-    walletPassword(),
   );
 
   try {
@@ -125,10 +116,6 @@ test('the wizard makes a 2-of-3 wallet that receives and spends', async ({ page 
     await page.getByRole('button', { name: 'View Descriptor / Open Wallet Settings' }).click();
     await expect(page.getByLabel('Descriptor')).toHaveValue(/^wsh\(sortedmulti\(2,/);
     await noOverflow(page);
-    await page.getByLabel('Wallet password').fill('wrong password');
-    await page.getByRole('button', { name: 'Next' }).click();
-    await expect(page.getByText(/wrong wallet password/)).toBeVisible();
-    await page.getByLabel('Wallet password').fill(walletPassword());
     await page.getByRole('button', { name: 'Next' }).click();
 
     dialog = page.getByRole('dialog', { name: 'Multisig wallet created' });
@@ -148,13 +135,12 @@ test('the wizard makes a 2-of-3 wallet that receives and spends', async ({ page 
     await page.goto('/send');
     await page.getByLabel('Address 1').fill(back);
     await page.getByLabel('Amount 1').fill('0.05');
-    await page.getByLabel('Wallet password').fill(walletPassword());
     await page.getByRole('button', { name: 'Create Transaction' }).click();
     await expect(page.getByText(/^Sent\. TXID/)).toBeVisible({ timeout: 30_000 });
     mine();
     await expect.poll(() => balanceSats(page, session), { timeout: 60_000 }).toBeLessThan(5_000_000);
   } finally {
-    await call(page, session, 'SwitchWallet', { walletId: before }, walletPassword());
+    await call(page, session, 'SwitchWallet', { walletId: before });
   }
 });
 
@@ -167,7 +153,6 @@ test('a public descriptor imports as a watch-only wallet with its balance', asyn
     session,
     'DeriveKeystore',
     { mnemonic: await newMnemonic(page, session), scriptType: 'native-segwit' },
-    walletPassword(),
   );
   const descriptor = withChecksum(`wpkh([${key.fingerprint}/${key.originPath}]${key.xpub}/0/*)`);
   const typo = descriptor.replace(/#(.)/, (_, c: string) => `#${c === 'q' ? 'p' : 'q'}`);
@@ -176,17 +161,12 @@ test('a public descriptor imports as a watch-only wallet with its balance', asyn
     await pick(page, 'Import descriptor');
     const dialog = page.getByRole('dialog', { name: 'Import descriptor' });
     await dialog.getByLabel('Descriptor').fill(typo);
-    await dialog.getByLabel('Wallet password').fill(walletPassword());
     await dialog.getByRole('button', { name: 'Import', exact: true }).click();
     await expect(dialog.getByText('The descriptor checksum is wrong. Check the descriptor for a typo.')).toBeVisible();
     await noOverflow(page);
     await inView(page, dialog.getByRole('button', { name: 'Import file' }));
 
     await dialog.getByLabel('Descriptor').fill(descriptor);
-    await dialog.getByLabel('Wallet password').fill('wrong password');
-    await dialog.getByRole('button', { name: 'Import', exact: true }).click();
-    await expect(dialog.getByText(/wrong wallet password/)).toBeVisible();
-    await dialog.getByLabel('Wallet password').fill(walletPassword());
     await dialog.getByRole('button', { name: 'Import', exact: true }).click();
     await expect(dialog).toBeHidden({ timeout: 30_000 });
 
@@ -199,7 +179,7 @@ test('a public descriptor imports as a watch-only wallet with its balance', asyn
     await expect.poll(() => balanceSats(page, session), { timeout: 60_000 }).toBe(10_000_000);
     await expect(page.getByText('0.1000,0000').first()).toBeVisible({ timeout: 30_000 });
   } finally {
-    await call(page, session, 'SwitchWallet', { walletId: before }, walletPassword());
+    await call(page, session, 'SwitchWallet', { walletId: before });
   }
 });
 

@@ -1,11 +1,14 @@
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MorePage, menuEntries } from '@/components/more';
+import { enforcerHeight, MorePage, menuEntries } from '@/components/more';
 import { pageTitle } from '@/components/phone-shell';
+import { Settings } from '@/components/settings';
 import { Shell } from '@/components/shell';
+import { DrivechainService } from '@/gen/drivechain/v1/drivechain_pb';
+import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import {
   BinaryStatusMsgSchema,
   GetSyncStatusResponseSchema,
@@ -13,8 +16,10 @@ import {
   SidechainType,
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { usePhoneBack } from '@/lib/phone-back';
 import { backPath, chainTabs, otherChainRow, phoneTab } from '@/lib/phone-shell';
 import { RpcProvider } from '@/lib/rpc';
+import { networkSwapPath } from '@/lib/settings';
 import { railChains } from '@/lib/sidechains';
 import { storeSession } from '@/lib/token';
 
@@ -48,6 +53,7 @@ const thunder = create(BinaryStatusMsgSchema, {
 
 const bitnames = create(BinaryStatusMsgSchema, { name: 'bitnames', displayName: 'BitNames', chainLayer: 2, slot: 2 });
 const zside = create(BinaryStatusMsgSchema, { name: 'zside', displayName: 'zSide', chainLayer: 2, slot: 98, initializing: true });
+const photon = create(BinaryStatusMsgSchema, { name: 'photon', displayName: 'Photon', chainLayer: 2, slot: 99 });
 const bitcoind = create(BinaryStatusMsgSchema, { name: 'bitcoind', chainLayer: 1, connected: true });
 const enforcer = create(BinaryStatusMsgSchema, { name: 'enforcer', chainLayer: 1, connected: true });
 
@@ -55,7 +61,7 @@ const transport = createRouterTransport(({ service }) => {
   service(OrchestratorService, {
     getDatadirNetwork: () => ({ selectedId: 'signet', selectedName: 'eCash' }),
     async *watchBinaries() {
-      yield { binaries: [zside, bitcoind, thunder, enforcer, bitnames] };
+      yield { binaries: [zside, bitcoind, thunder, enforcer, bitnames, photon] };
       await new Promise(() => {});
     },
     async *watchSyncStatus() {
@@ -68,6 +74,17 @@ const transport = createRouterTransport(({ service }) => {
       };
       await new Promise(() => {});
     },
+  });
+  service(BitcoinConfService, {
+    listNetworks: () => ({
+      networks: [
+        { id: 'regtest', network: 'regtest', displayName: 'Regtest', isCurrent: true },
+        { id: 'signet', network: 'signet', displayName: 'Signet', isCurrent: false },
+      ],
+    }),
+  });
+  service(DrivechainService, {
+    listSidechains: () => ({ sidechains: [{ slot: 2, title: 'BitNames' }, { slot: 9, title: 'Thunder' }] }),
   });
   service(WalletManagerService, {
     getWalletStatus: () => ({ state: WalletState.UNLOCKED }),
@@ -155,14 +172,17 @@ describe('phone shell lib', () => {
     ]);
   });
 
-  it('splits the sidechains as the rail does, by slot', () => {
+  it('splits the sidechains as the rail does, by slot, with only active slots as the others', () => {
     const names = (bs: { name: string }[]) => bs.map((b) => b.name);
-    const all = [zside, bitcoind, thunder, enforcer, bitnames];
-    expect(names(railChains(all, '').yours)).toEqual(['thunder', 'zside']);
-    expect(names(railChains(all, '').others)).toEqual(['bitnames']);
-    expect(names(railChains(all, 'bitnames').yours)).toEqual(['bitnames', 'thunder', 'zside']);
-    expect(railChains(all, 'bitnames').others).toEqual([]);
-    expect(railChains(null, '')).toEqual({ yours: [], others: [] });
+    const all = [zside, bitcoind, thunder, enforcer, bitnames, photon];
+    const active = new Set([2, 9]);
+    expect(names(railChains(all, '', active).yours)).toEqual(['thunder', 'zside']);
+    expect(names(railChains(all, '', active).others)).toEqual(['bitnames']);
+    expect(names(railChains(all, 'bitnames', active).yours)).toEqual(['bitnames', 'thunder', 'zside']);
+    expect(railChains(all, 'bitnames', active).others).toEqual([]);
+    expect(names(railChains(all, 'photon', active).yours)).toEqual(['thunder', 'zside', 'photon']);
+    expect(railChains(all, '', null).others).toEqual([]);
+    expect(railChains(null, '', active)).toEqual({ yours: [], others: [] });
   });
 
   it('gives each page that is not a tab a title', () => {
@@ -281,8 +301,11 @@ describe('chain sheet actions', () => {
       },
       startBinary: (req) => {
         calls.push(`start ${req.name}`);
-        throw new ConnectError('set a wallet password in BitWindow', Code.PermissionDenied);
+        throw new ConnectError('bitwindowd is busy', Code.Unavailable);
       },
+    });
+    service(DrivechainService, {
+      listSidechains: () => ({ sidechains: [{ slot: 2, title: 'BitNames' }, { slot: 4, title: 'BitAssets' }, { slot: 9, title: 'Thunder' }] }),
     });
     service(WalletManagerService, {
       getWalletStatus: () => ({ state: WalletState.UNLOCKED }),
@@ -299,7 +322,7 @@ describe('chain sheet actions', () => {
     fireEvent.click(await within(sheet).findByRole('button', { name: 'Download BitAssets' }));
     await waitFor(() => expect(calls).toEqual(['download bitassets']));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Start BitNames' }));
-    expect(await within(sheet).findByText(/set a wallet password in BitWindow/)).toBeTruthy();
+    expect(await within(sheet).findByText(/bitwindowd is busy/)).toBeTruthy();
     expect(calls).toEqual(['download bitassets', 'start bitnames']);
     expect(screen.getByRole('dialog', { name: 'Chains' })).toBeTruthy();
     expect(nav.push).not.toHaveBeenCalled();
@@ -312,8 +335,10 @@ describe('phone chain button', () => {
     const button = await screen.findByRole('button', { name: 'Chains' });
     fireEvent.click(button);
     const sheet = screen.getByRole('dialog', { name: 'Chains' });
+    expect(await within(sheet).findByText('BitNames')).toBeTruthy();
     const rows = within(sheet).getAllByRole('link');
     expect(rows.map((r) => r.getAttribute('href'))).toEqual(['/', '/chain?name=thunder', '/chain?name=zside']);
+    expect(within(sheet).queryByText('Photon')).toBeNull();
     expect(await within(sheet).findByText('eCash')).toBeTruthy();
     expect(within(sheet).getByText('Slot 9 · Running')).toBeTruthy();
     expect(within(sheet).getByText('Slot 2 · Not downloaded')).toBeTruthy();
@@ -432,6 +457,28 @@ describe('phone back button', () => {
     expect(nav.replace).not.toHaveBeenCalled();
   });
 
+  it('shows the title of a page part with no back action and goes back in history', async () => {
+    function Editor() {
+      usePhoneBack(true, 'Edit bitcoin.conf', null);
+      return <p>editor</p>;
+    }
+    const page = (child: ReactNode) => (
+      <RpcProvider transport={transport} bitwindowdTransport={transport}>
+        <Shell>{child}</Shell>
+      </RpcProvider>
+    );
+    const view = renderShell('/settings', true);
+    await screen.findByRole('button', { name: 'Back' });
+    nav.path = '/conf';
+    view.rerender(page(<Editor />));
+    const back = await screen.findByRole('button', { name: 'Back' });
+    expect(within(back.parentElement as HTMLElement).getByText('Edit bitcoin.conf')).toBeTruthy();
+    fireEvent.click(back);
+    expect(nav.back).toHaveBeenCalled();
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(nav.replace).not.toHaveBeenCalled();
+  });
+
   it('counts a browser back as one step less', async () => {
     const page = () => (
       <RpcProvider transport={transport} bitwindowdTransport={transport}>
@@ -535,7 +582,8 @@ describe('More page', () => {
     const network = await screen.findByRole('region', { name: 'Network' });
     expect(await within(network).findByText('eCash')).toBeTruthy();
     expect(await within(network).findByText('48213')).toBeTruthy();
-    expect(within(network).getByText('48200 of 48213')).toBeTruthy();
+    expect(within(network).getByText('48200')).toBeTruthy();
+    expect(within(network).queryByText(/of 48213/)).toBeNull();
     expect(await within(network).findByText('Thunder blocks')).toBeTruthy();
     expect(within(network).getByText('9870')).toBeTruthy();
     const rows = ['Wallet', 'Tools', 'BitWindow'].flatMap((g) =>
@@ -558,6 +606,28 @@ describe('More page', () => {
     expect(screen.getByRole('link', { name: 'Address Book' }).getAttribute('href')).toBe('/address-book');
   });
 
+  it('opens the network sheet from the network row and starts the switch from it', async () => {
+    renderShell('/more', true, <MorePage />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Network/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Network' });
+    const current = await within(sheet).findByRole('button', { name: 'Regtest' });
+    expect(current.getAttribute('aria-current')).toBe('true');
+    fireEvent.click(current);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Network' })).toBeNull());
+    expect(nav.push).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Network/ }));
+    fireEvent.click(await within(await screen.findByRole('dialog', { name: 'Network' })).findByRole('button', { name: 'Signet' }));
+    expect(nav.push).toHaveBeenCalledWith(networkSwapPath('signet'));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Network' })).toBeNull());
+  });
+
+  it('shows the enforcer height in blocks only', () => {
+    expect(enforcerHeight(undefined)).toBe('…');
+    expect(enforcerHeight({ blocks: 48200, headers: 48213, error: '' })).toBe('48200');
+    expect(enforcerHeight({ blocks: 0, headers: 0, error: 'not connected' })).toBe('not connected');
+  });
+
   it('stays open while the wallet is locked, so sign out stays in reach', async () => {
     renderShell('/more', true, <MorePage />, lockedTransport);
     expect(await screen.findByRole('button', { name: 'Sign out' })).toBeTruthy();
@@ -570,5 +640,37 @@ describe('More page', () => {
     expect(items).toEqual(menuEntries.filter((e) => !e.external).map((e) => e.label));
     fireEvent.click(screen.getByRole('menuitem', { name: 'HD Wallet Explorer' }));
     expect(nav.push).toHaveBeenCalledWith('/hd-wallet');
+  });
+});
+
+describe('phone status bar', () => {
+  it('shows no balance on the wallet home, where the page shows it', async () => {
+    renderShell('/overview', true);
+    expect(await within(screen.getByRole('contentinfo')).findByText(/Balance unavailable|…|ECX/)).toBeTruthy();
+    cleanup();
+    renderShell('/wallet', true);
+    await screen.findByRole('contentinfo');
+    expect(within(screen.getByRole('contentinfo')).queryByText(/Balance unavailable|ECX/)).toBeNull();
+  });
+});
+
+describe('phone settings section', () => {
+  it('shows one back button and the section name as the only title', async () => {
+    renderShell('/settings', true, <Settings />, transport, 'section=appearance');
+    const header = (await screen.findByRole('button', { name: 'Back' })).parentElement as HTMLElement;
+    expect(await within(header).findByText('Appearance')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Back' })).toHaveLength(1);
+    expect(screen.getAllByText('Appearance')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(nav.replace).toHaveBeenCalledWith('/settings');
+  });
+
+  it('gives the back bar back to the page when the section closes', async () => {
+    const view = renderShell('/settings', true, <Settings />, transport, 'section=appearance');
+    await screen.findByText('Appearance');
+    view.unmount();
+    renderShell('/settings', true, <Settings />, transport);
+    const header = (await screen.findByRole('button', { name: 'Back' })).parentElement as HTMLElement;
+    expect(within(header).queryByText('Appearance')).toBeNull();
   });
 });

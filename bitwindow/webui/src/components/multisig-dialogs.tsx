@@ -7,7 +7,6 @@ import { Dialog } from '@/components/dialog';
 import { CopyValue, monoClass } from '@/components/explorer-parts';
 import { errorText } from '@/components/l1-overview';
 import { Button, cx, DetailGroup, DetailLine, FieldLabel, InlineError, MaxButton, StackedDetail, StatusDot, TextInput } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { MiscService } from '@/gen/misc/v1/misc_pb';
 import {
   AddressInfoSchema,
@@ -54,7 +53,6 @@ import {
   xpubPrefix,
 } from '@/lib/multisig';
 import {
-  type CallOptions,
   cleanupPsbt,
   coreCall,
   type GroupView,
@@ -185,7 +183,6 @@ export function CreateGroupDialog({
   const clients = useMultisigClients();
   const walletId = useWalletId();
   const network = useNetwork();
-  const password = useWalletPassword('create-group-password');
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [mText, setM] = useState('2');
@@ -329,7 +326,6 @@ export function CreateGroupDialog({
       setError('A multisig group with these keys already exists');
       return;
     }
-    const options = password.take();
     setBusy(true);
     setError(null);
     try {
@@ -363,17 +359,17 @@ export function CreateGroupDialog({
         descriptorChange: descriptors.changeDescriptor,
       });
       if (walletId) {
-        await clients.lounge.syncGroup({ group: groupData(group), walletId }, options);
+        await clients.lounge.syncGroup({ group: groupData(group), walletId });
       }
       if (!noBroadcast) {
         try {
-          const published = await clients.lounge.publishGroup({ group: groupData(group), walletId }, options);
+          const published = await clients.lounge.publishGroup({ group: groupData(group), walletId });
           group = create(MultisigGroupSchema, { ...group, txid: published.txid });
         } catch (err) {
           throw new Error(`Failed to broadcast multisig group: ${errorText(err)}`);
         }
       }
-      await clients.store.saveGroup({ group }, options);
+      await clients.store.saveGroup({ group });
       onDone();
       onClose();
     } catch (err) {
@@ -526,7 +522,6 @@ export function CreateGroupDialog({
               ))}
             </>
           )}
-          {keys.length === n && password.field}
         </>
       )}
       <div className="flex items-center justify-between gap-2">
@@ -557,7 +552,6 @@ export function ImportTxidDialog({ onClose, onDone }: { onClose: () => void; onD
   const clients = useMultisigClients();
   const misc = useBitwindowdClient(MiscService);
   const walletId = useWalletId();
-  const password = useWalletPassword('import-txid-password');
   const [txid, setTxid] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -582,7 +576,6 @@ export function ImportTxidDialog({ onClose, onDone }: { onClose: () => void; onD
   };
 
   const submit = async () => {
-    const options = password.take();
     setBusy(true);
     setError(null);
     setStatus(null);
@@ -609,9 +602,9 @@ export function ImportTxidDialog({ onClose, onDone }: { onClose: () => void; onD
         return;
       }
       setStatus('Setting up watch wallet...');
-      await clients.lounge.syncGroup({ group: groupData(group), walletId }, options);
+      await clients.lounge.syncGroup({ group: groupData(group), walletId });
       setStatus('Saving multisig group...');
-      await clients.store.saveGroup({ group }, options);
+      await clients.store.saveGroup({ group });
       onDone(group.name);
       onClose();
     } catch (err) {
@@ -667,7 +660,6 @@ export function ImportTxidDialog({ onClose, onDone }: { onClose: () => void; onD
           {status}
         </div>
       )}
-      {password.field}
       <Button type="submit" busy={busy} disabled={txid.trim() === ''} className="self-start">
         Import
       </Button>
@@ -681,7 +673,6 @@ export function GetKeyDialog({ onClose, onDone }: { onClose: () => void; onDone:
   const clients = useMultisigClients();
   const walletId = useWalletId();
   const network = useNetwork();
-  const password = useWalletPassword('get-key-password');
   const [info, setInfo] = useState<KeyInfo | null>(null);
   const [name, setName] = useState('');
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -713,13 +704,11 @@ export function GetKeyDialog({ onClose, onDone }: { onClose: () => void; onDone:
       setSaveError('Please enter a key name');
       return;
     }
-    const options = password.take();
     setBusy(true);
     setSaveError(null);
     try {
       await clients.store.addSoloKey(
         { key: { xpub: info.xpub, owner, derivationPath: info.path, fingerprint: info.fingerprint, originPath: info.originPath } },
-        options,
       );
       const file = `${owner}.conf`;
       downloadFile(file, keyFileJson({ owner, ...info }), 'application/json');
@@ -775,7 +764,6 @@ export function GetKeyDialog({ onClose, onDone }: { onClose: () => void; onDone:
               }
             </div>
           </div>
-          {password.field}
           <Button type="submit" busy={busy} className="self-start">
             Save Key
           </Button>
@@ -793,10 +781,9 @@ async function fundingAddress(
   clients: MultisigClients,
   group: MultisigGroup,
   walletId: string,
-  options: CallOptions,
 ): Promise<string> {
   const wallet = group.watchWalletName || `multisig_${group.id}`;
-  await clients.lounge.syncGroup({ group: groupData(group), walletId }, options);
+  await clients.lounge.syncGroup({ group: groupData(group), walletId });
   let updated = group;
   if (!group.descriptorReceive) {
     const built = await clients.lounge.buildDescriptors({ group: loungeGroup(group) });
@@ -808,7 +795,7 @@ async function fundingAddress(
     });
   }
   const want = updated.nextReceiveIndex;
-  const listed = await coreCall<{ descriptors: Descriptor[] }>(clients, 'listdescriptors', [], options, wallet);
+  const listed = await coreCall<{ descriptors: Descriptor[] }>(clients, 'listdescriptors', [], wallet);
   const receive = listed.descriptors.find((d) => d.active && !d.internal);
   const coreNext = typeof receive?.next === 'number' ? receive.next : 0;
   if (receive && coreNext < want) {
@@ -817,14 +804,13 @@ async function fundingAddress(
       clients,
       'importdescriptors',
       [[{ desc: receive.desc, active: true, internal: false, range: [0, rangeEnd], next_index: want, timestamp: 'now' }]],
-      options,
       wallet,
     );
     if (!imported[0]?.success) {
       throw new Error(`Could not move the watch wallet cursor to index ${want}`);
     }
   }
-  const address = await coreCall<string>(clients, 'getnewaddress', [], options, wallet);
+  const address = await coreCall<string>(clients, 'getnewaddress', [], wallet);
   if (typeof address !== 'string' || address === '') {
     throw new Error(`Failed to get a funding address from watch wallet ${wallet}`);
   }
@@ -837,7 +823,6 @@ async function fundingAddress(
         nextReceiveIndex: index + 1,
       }),
     },
-    options,
   );
   return address;
 }
@@ -845,14 +830,12 @@ async function fundingAddress(
 export function FundGroupDialog({ groups, coin, onClose }: { groups: GroupView[]; coin: Coin; onClose: () => void }) {
   const clients = useMultisigClients();
   const walletId = useWalletId();
-  const password = useWalletPassword('fund-password');
   const [picked, setPicked] = useState<MultisigGroup | null>(null);
   const [address, setAddress] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const fund = async (group: MultisigGroup) => {
-    const options = password.take();
     setPicked(group);
     setError(null);
     setBusy(true);
@@ -860,7 +843,7 @@ export function FundGroupDialog({ groups, coin, onClose }: { groups: GroupView[]
       if (!walletId) {
         throw new Error('No active wallet');
       }
-      setAddress(await fundingAddress(clients, group, walletId, options));
+      setAddress(await fundingAddress(clients, group, walletId));
     } catch (err) {
       setError(`Failed to generate address: ${errorText(err)}`);
     } finally {
@@ -895,7 +878,6 @@ export function FundGroupDialog({ groups, coin, onClose }: { groups: GroupView[]
       onSubmit={() => {}}
     >
       <InlineError>{error}</InlineError>
-      {password.field}
       {groups.length === 0 ? (
         <Muted>No multisig groups available</Muted>
       ) : (
@@ -981,7 +963,6 @@ function SpendForm({
 }) {
   const clients = useMultisigClients();
   const walletId = useWalletId();
-  const password = useWalletPassword('spend-password');
   const { group } = view;
   const coins = spendableCoins(view.coins, transactions);
   const [destination, setDestination] = useState('');
@@ -1004,7 +985,6 @@ function SpendForm({
     if (!ready || amount === null) {
       return;
     }
-    const options = password.take();
     setBusy(true);
     setError(null);
     try {
@@ -1021,7 +1001,6 @@ function SpendForm({
           subtractFeeFromOutputs: subtractFee,
           heldInputs: heldInputs(stored),
         },
-        options,
       );
       const psbt = res.psbtBase64;
       const tx = create(MultisigTransactionSchema, {
@@ -1038,7 +1017,7 @@ function SpendForm({
         fee: btc(res.feeSats),
         requiredSignatures: group.m,
       });
-      await clients.store.saveTransaction({ transaction: tx }, options);
+      await clients.store.saveTransaction({ transaction: tx });
       onDone();
       onClose();
     } catch (err) {
@@ -1084,7 +1063,6 @@ function SpendForm({
         {amountError && <div className="mt-1 text-[12px] text-negative">{amountError}</div>}
       </div>
       <Muted>The fee comes from change. If you spend the full balance, it comes from the payment.</Muted>
-      {password.field}
       <Button type="submit" busy={busy} disabled={!ready}>
         Create Transaction
       </Button>
@@ -1099,15 +1077,14 @@ async function isGroupChange(
   output: DecodedPsbt['outputs'][number],
   wallet: string,
   change: Set<string>,
-  options: CallOptions,
 ): Promise<boolean> {
-  const info = await coreCall<{ parent_desc?: string }>(clients, 'getaddressinfo', [address], options, wallet);
+  const info = await coreCall<{ parent_desc?: string }>(clients, 'getaddressinfo', [address], wallet);
   if (info.parent_desc) {
     return change.has(info.parent_desc);
   }
   for (const descriptor of change) {
     for (const index of changeIndexes(output)) {
-      const addresses = await coreCall<string[]>(clients, 'deriveaddresses', [descriptor, [index, index]], options);
+      const addresses = await coreCall<string[]>(clients, 'deriveaddresses', [descriptor, [index, index]]);
       if (addresses.includes(address)) {
         return true;
       }
@@ -1128,7 +1105,6 @@ export function ImportPsbtDialog({
   onDone: (text: string) => void;
 }) {
   const clients = useMultisigClients();
-  const password = useWalletPassword('import-psbt-password');
   const [picked, setPicked] = useState<MultisigGroup | null>(null);
   const [file, setFile] = useState<{ name: string; data: PsbtImport } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1148,12 +1124,11 @@ export function ImportPsbtDialog({
       setError('Please select a file and choose a group');
       return;
     }
-    const options = password.take();
     setBusy(true);
     setError(null);
     try {
       const psbt = file.data.psbt.replace(/\s/g, '');
-      const decoded = await coreCall<DecodedPsbt>(clients, 'decodepsbt', [psbt], options);
+      const decoded = await coreCall<DecodedPsbt>(clients, 'decodepsbt', [psbt]);
       if (typeof decoded !== 'object' || decoded === null) {
         throw new Error('Invalid PSBT format');
       }
@@ -1169,18 +1144,18 @@ export function ImportPsbtDialog({
       if (!existing) {
         await signedKeys(clients, psbt, group);
         const wallet = group.watchWalletName || `multisig_${group.id}`;
-        await coreCall(clients, 'loadwallet', [wallet], options).catch((err: unknown) => {
+        await coreCall(clients, 'loadwallet', [wallet]).catch((err: unknown) => {
           if (!errorText(err).includes('already loaded')) {
             throw err;
           }
         });
-        const listed = await coreCall<{ descriptors: Descriptor[] }>(clients, 'listdescriptors', [], options, wallet);
+        const listed = await coreCall<{ descriptors: Descriptor[] }>(clients, 'listdescriptors', [], wallet);
         const change = new Set(listed.descriptors.filter((d) => d.active && d.internal).map((d) => d.desc));
         let amount = 0n;
         const destinations: string[] = [];
         for (const [i, out] of decoded.tx.vout.entries()) {
           const address = out.scriptPubKey?.address;
-          if (address && (await isGroupChange(clients, address, decoded.outputs[i], wallet, change, options))) {
+          if (address && (await isGroupChange(clients, address, decoded.outputs[i], wallet, change))) {
             continue;
           }
           amount += BigInt(Math.round(out.value * 100_000_000));
@@ -1203,7 +1178,6 @@ export function ImportPsbtDialog({
               requiredSignatures: group.m,
             }),
           },
-          options,
         );
       }
       const signers = await recordPsbt(
@@ -1211,7 +1185,6 @@ export function ImportPsbtDialog({
         txId,
         psbt,
         groups.map((g) => g.group),
-        options,
       );
       onDone(`PSBT imported successfully${signers.size === 0 ? ' (unsigned)' : ' (signed)'}`);
       onClose();
@@ -1287,7 +1260,6 @@ export function ImportPsbtDialog({
           {file.data.exportedAt !== null && <Muted>{`Exported: ${file.data.exportedAt}`}</Muted>}
         </Box>
       )}
-      {password.field}
       <Button type="submit" busy={busy} disabled={!file} className="self-end">
         Import
       </Button>
@@ -1312,13 +1284,11 @@ export function SignDialog({
 }) {
   const clients = useMultisigClients();
   const walletId = useWalletId();
-  const password = useWalletPassword('sign-password', true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const unsigned = walletKeys(group).filter((k) => !tx.keyPsbts.some((kp) => kp.keyId === k.xpub && kp.isSigned));
 
   const sign = async () => {
-    const options = password.take();
     setBusy(true);
     setError(null);
     try {
@@ -1334,11 +1304,11 @@ export function SignDialog({
         throw new Error('No active wallet');
       }
       const res = await clients.lounge
-        .signTransaction({ psbtBase64: tx.initialPsbt, group: groupData(group), walletId }, options)
+        .signTransaction({ psbtBase64: tx.initialPsbt, group: groupData(group), walletId })
         .catch((err: unknown) => {
           throw new Error(`Multisig PSBT signing failed: ${errorText(err)}`);
         });
-      await recordPsbt(clients, tx.id, res.psbtBase64, groups, options);
+      await recordPsbt(clients, tx.id, res.psbtBase64, groups);
       const after = await storedTransaction(clients, tx.id);
       const count = after ? signatureCount(after) : 0;
       if (count <= before) {
@@ -1394,7 +1364,6 @@ export function SignDialog({
         })}
       </DetailGroup>
       <div className="flex flex-col gap-2">
-        {password.field}
         <InlineError>{error}</InlineError>
       </div>
       <Button type="submit" busy={busy} disabled={unsigned.length === 0} className="w-full">
@@ -1420,7 +1389,6 @@ export function CombineBroadcastDialog({
   onDone: (txid: string) => void;
 }) {
   const clients = useMultisigClients();
-  const password = useWalletPassword('combine-password');
   const eligible = transactions.filter(
     (t) => t.status === TxStatus.READY_TO_COMBINE || t.status === TxStatus.READY_FOR_BROADCAST,
   );
@@ -1434,7 +1402,6 @@ export function CombineBroadcastDialog({
     if (!selected) {
       return;
     }
-    const options = password.take();
     setBusy(true);
     setError(null);
     try {
@@ -1449,9 +1416,9 @@ export function CombineBroadcastDialog({
       if (signatureCount(selected) < group.m) {
         throw new Error(`Insufficient signatures: ${signatureCount(selected)}/${group.m} required`);
       }
-      const res = await clients.lounge.combineAndBroadcast({ psbts: signed, group: groupData(group) }, options);
-      await updateStatus(clients, selected.id, TxStatus.BROADCASTED, options, { txid: res.txid, broadcastTime: new Date() });
-      await cleanupPsbt(clients, selected.id, groups, options);
+      const res = await clients.lounge.combineAndBroadcast({ psbts: signed, group: groupData(group) });
+      await updateStatus(clients, selected.id, TxStatus.BROADCASTED, { txid: res.txid, broadcastTime: new Date() });
+      await cleanupPsbt(clients, selected.id, groups);
       onDone(res.txid);
       onClose();
     } catch (err) {
@@ -1524,7 +1491,6 @@ export function CombineBroadcastDialog({
             </>
           )}
           {selected && details(selected)}
-          {password.field}
           <Button type="submit" busy={busy} className="self-start">
             {selected?.status === TxStatus.READY_TO_COMBINE ? 'Combine & Broadcast' : 'Broadcast'}
           </Button>
@@ -1546,16 +1512,14 @@ export function VoidDraftDialog({
   onDone: () => void;
 }) {
   const clients = useMultisigClients();
-  const password = useWalletPassword('void-password', true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
-    const options = password.take();
     setBusy(true);
     setError(null);
     try {
-      await updateStatus(clients, tx.id, TxStatus.VOIDED, options);
+      await updateStatus(clients, tx.id, TxStatus.VOIDED);
       onDone();
       onClose();
     } catch (err) {
@@ -1572,7 +1536,6 @@ export function VoidDraftDialog({
         <DetailLine label="Amount" value={coin(sats(tx.amount))} />
       </DetailGroup>
       <div className="flex flex-col gap-2">
-        {password.field}
         <InlineError>{error}</InlineError>
       </div>
       <Button type="submit" variant="danger" busy={busy} className="w-full">

@@ -13,8 +13,6 @@ function env(name: string, hint: string): string {
 // A UTXO of one coin or more pays for every hop of the tests.
 const wholeCoins = /(^|\D)[1-9]\d*\.\d{4},\d{4}/;
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 type Denial = {
   id?: string;
   numHops?: number;
@@ -79,7 +77,7 @@ async function fillDenial(dialog: Locator, fields: { hops: string; minutes: stri
   await dialog.getByLabel('Days').fill(fields.days);
 }
 
-test('a denial cancels with the wallet password', async ({ page }) => {
+test('a denial cancels', async ({ page }) => {
   await signIn(page);
   await openDeniability(page);
   const before = runningOutputs(await denialUtxos(page));
@@ -107,10 +105,6 @@ test('a denial cancels with the wallet password', async ({ page }) => {
   }
   const dialog = page.getByRole('dialog', { name: 'Start Automatic Denial' });
   await fillDenial(dialog, { hops: '3', minutes: '0', days: '1' });
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await dialog.getByRole('button', { name: 'Start' }).click();
-  await expect(dialog.getByText('Failed: wrong wallet password')).toBeVisible();
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: 'Start' }).click();
   await expect(dialog).toBeHidden();
   const { id, output } = await newDenial(page, before);
@@ -133,10 +127,6 @@ test('a denial cancels with the wallet password', async ({ page }) => {
     await page.getByRole('menuitem', { name: 'Cancel' }).click();
   }
   const cancel = page.getByRole('dialog', { name: 'Cancel Denial' });
-  await cancel.getByLabel('Wallet password').fill('wrong password');
-  await cancel.getByRole('button', { name: 'Cancel Denial' }).click();
-  await expect(cancel.getByText('BitWindow could not cancel the denial: wrong wallet password')).toBeVisible();
-  await cancel.getByLabel('Wallet password').fill(walletPassword());
   await cancel.getByRole('button', { name: 'Cancel Denial' }).click();
   await expect(cancel).toBeHidden();
 
@@ -167,7 +157,6 @@ test('a denial runs each hop and shows the hop transactions', async ({ page }) =
   await page.getByRole('menuitem', { name: 'Deny' }).click();
   const dialog = page.getByRole('dialog', { name: 'Start Automatic Denial' });
   await fillDenial(dialog, { hops: '2', minutes: '1', days: '0' });
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: 'Start' }).click();
   await expect(dialog).toBeHidden();
   const { id } = await newDenial(page, before);

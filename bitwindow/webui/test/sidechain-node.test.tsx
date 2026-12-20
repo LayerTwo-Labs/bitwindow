@@ -1,10 +1,9 @@
 import { create } from '@bufbuild/protobuf';
-import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
+import { createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NodeDialog, NodeSettingsDialog } from '@/components/sidechain-node';
 import { nodeMenu } from '@/components/sidechains';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { BinaryStatusMsgSchema, BinaryType, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { RpcProvider } from '@/lib/rpc';
 import type { DownloadProgress } from '@/lib/sidechains';
@@ -20,15 +19,11 @@ afterEach(cleanup);
 const binary = (fields: Parameters<typeof create<typeof BinaryStatusMsgSchema>>[1]) =>
   create(BinaryStatusMsgSchema, { name: 'thunder', displayName: 'Thunder', chainLayer: 2, slot: 9, port: 6009, ...fields });
 
-type Call = { method: string; name: string; force?: boolean; password: string | null };
+type Call = { method: string; name: string; force?: boolean };
 
 function orchestrator(calls: Call[]) {
-  const record = (method: string) => (req: { name: string; force?: boolean }, ctx: { requestHeader: Headers }) => {
-    const password = ctx.requestHeader.get(walletPasswordHeader);
-    if (!password) {
-      throw new ConnectError('enter the wallet password', Code.PermissionDenied);
-    }
-    calls.push({ method, name: req.name, ...(req.force ? { force: true } : {}), password });
+  const record = (method: string) => (req: { name: string; force?: boolean }) => {
+    calls.push({ method, name: req.name, ...(req.force ? { force: true } : {}) });
     return {};
   };
   return createRouterTransport(({ service }) => {
@@ -83,11 +78,8 @@ describe('NodeDialog', () => {
     expect(screen.getByText('Download Sidepot?')).toBeTruthy();
     expect(screen.getByText(/has not been audited for security issues/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Download anyway' }));
-    expect(await screen.findByText('enter the wallet password')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pw' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Download anyway' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(calls).toEqual([{ method: 'download', name: 'sidepot', password: 'cHc=' }]);
+    expect(calls).toEqual([{ method: 'download', name: 'sidepot' }]);
   });
 
   it('downloads a Layer Two Labs chain with no warning', () => {
@@ -111,7 +103,6 @@ describe('NodeDialog', () => {
       </RpcProvider>
     );
     const { rerender } = render(view(new Map()));
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pw' } });
     fireEvent.click(screen.getByRole('button', { name: 'Update' }));
     await waitFor(() => expect(calls.map((c) => c.method)).toEqual(['stop', 'download']));
     expect(calls[1]).toMatchObject({ force: true });
@@ -125,7 +116,6 @@ describe('NodeDialog', () => {
     rerender(view(new Map()));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(calls.map((c) => c.method)).toEqual(['stop', 'download', 'start']);
-    expect(calls.every((c) => c.password === 'cHc=')).toBe(true);
   });
 
   it('restarts a node that starts up, after a download that shows no progress', async () => {
@@ -143,7 +133,6 @@ describe('NodeDialog', () => {
           />
         </RpcProvider>,
       );
-      fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pw' } });
       fireEvent.click(screen.getByRole('button', { name: 'Update' }));
       await waitFor(() => expect(calls.map((c) => c.method)).toEqual(['stop', 'download']));
       expect(onClose).not.toHaveBeenCalled();

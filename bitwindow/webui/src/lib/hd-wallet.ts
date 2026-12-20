@@ -1,4 +1,3 @@
-import { Code, ConnectError } from '@connectrpc/connect';
 import type { ExploreSeedResponse, ExploredKey } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { shortId } from '@/lib/format';
 import { coinType } from '@/lib/multisig';
@@ -77,7 +76,3 @@ export function displayKey(value: string, secret: boolean, hideSecrets: boolean)
   return secret && hideSecrets && value !== '' ? hiddenKey + hiddenKey : value;
 }
 
-/** True when the web gate refused the wallet password. */
-export function isPasswordRefusal(err: unknown): boolean {
-  return ConnectError.from(err).code === Code.PermissionDenied;
-}

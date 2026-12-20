@@ -11,7 +11,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
 const testMnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 
 async function signIn(page: Page): Promise<string> {
@@ -28,7 +27,6 @@ async function core<T>(page: Page, session: string, method: string, params: unkn
     headers: {
       Authorization: `Bearer ${session}`,
       'Content-Type': 'application/json',
-      'X-Wallet-Password': Buffer.from(walletPassword()).toString('base64'),
     },
     data: { method, paramsJson: JSON.stringify(params) },
   });
@@ -81,11 +79,6 @@ test('the HD wallet explorer derives the keys that Core derives', async ({ page 
   await openMenuItem(page, 'HD Wallet Explorer');
   await expect(page).toHaveURL(/\/hd-wallet$/);
 
-  await page.getByLabel('Wallet password').fill('wrong password');
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByText('wrong wallet password')).toBeVisible();
-  await page.getByLabel('Wallet password').fill(walletPassword());
-  await page.getByRole('button', { name: 'Continue' }).click();
   await expect(table(page)).toBeVisible();
   await expect(page.getByLabel('Derivation Path')).toHaveValue("m/84'/1'/0'/0");
 
@@ -136,14 +129,13 @@ test('the HD wallet explorer derives the keys that Core derives', async ({ page 
     await openTab(page, 'Overview');
   }
   await expect(page).not.toHaveURL(/hd-wallet/);
-  await noSecretsStored(page, [walletMnemonic, testMnemonic, walletXprv, testXprv, wif, walletPassword()]);
+  await noSecretsStored(page, [walletMnemonic, testMnemonic, walletXprv, testXprv, wif]);
   if (phone) {
     await page.goForward();
   } else {
     await page.goBack();
   }
-  await expect(page.getByLabel('Wallet password')).toBeVisible();
-  await expect(table(page)).toHaveCount(0);
+  await expect(page.getByLabel('Mnemonic Seed', { exact: true })).toHaveValue('');
   await noSecretsStored(page, [walletMnemonic, testMnemonic, walletXprv, testXprv, wif]);
 });
 
@@ -152,8 +144,6 @@ test('the explorer shows the use of a wallet key after a payment', async ({ page
   test.setTimeout(120_000);
   await signIn(page);
   await page.goto('/hd-wallet');
-  await page.getByLabel('Wallet password').fill(walletPassword());
-  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Mnemonic Seed menu' }).click();
   await page.getByRole('menuitem', { name: 'Use Wallet' }).click();
   await expect(page.getByLabel('Mnemonic Seed', { exact: true })).not.toHaveValue('');

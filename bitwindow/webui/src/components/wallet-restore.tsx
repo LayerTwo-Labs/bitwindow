@@ -9,10 +9,10 @@ import { useMoney } from '@/components/news-parts';
 import { useSettingsPage } from '@/components/settings';
 import { StepPage, StepRow } from '@/components/settings-ui';
 import { Button, FieldLabel, InlineError, TextInput, cx } from '@/components/ui';
-import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { type WalletBackup, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { useWalletStatus } from '@/lib/queries';
+import { usePhone } from '@/lib/phone';
+import { usePhoneBack } from '@/lib/phone-back';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import {
   applyStatus,
@@ -31,13 +31,10 @@ import {
   type RestoreProgress,
   wrongBackupPassword,
 } from '@/lib/wallet-restore';
-import { isWrongPassword } from '@/lib/wallet-setup';
 
 type PickedBackup = { name: string; bytes: Uint8Array };
 
 type PasswordAsk = { name: string; error: string | null; answer: (password: string | null) => void };
-
-type CallOptions = { headers?: Record<string, string> };
 
 /** Asks for the password of an encrypted backup. */
 function BackupPasswordDialog({ ask }: { ask: PasswordAsk }) {
@@ -55,7 +52,7 @@ function BackupPasswordDialog({ ask }: { ask: PasswordAsk }) {
         <TextInput
           id="backup-password"
           type="password"
-          placeholder="Enter wallet password"
+          placeholder="Enter backup password"
           autoFocus
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -165,16 +162,15 @@ function FilePick({ file, onFile }: { file: PickedBackup | null; onFile: (file: 
   );
 }
 
-/** Restores a local backup, or adds the wallets of a backup file. The web gate needs an encrypted wallet for both. */
+/** Restores a local backup, or adds the wallets of a backup file. */
 export function RestorePage() {
   const page = useSettingsPage();
+  usePhoneBack(usePhone(), '', page.close);
   const bitwindowd = useBitwindowdClient(WalletService);
   const manager = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const status = useWalletStatus();
   const [file, setFile] = useState<PickedBackup | null>(null);
   const [selected, setSelected] = useState<WalletBackup | null>(null);
-  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [done, setDone] = useState(false);
@@ -207,7 +203,7 @@ export function RestorePage() {
     setRestoring(false);
   };
 
-  const restoreFile = async (picked: PickedBackup, options: CallOptions) => {
+  const restoreFile = async (picked: PickedBackup) => {
     let p = plannedSteps(['Validating backup file', 'Adding the wallets of the backup', 'Restore complete'], Date.now());
     const show = (next: RestoreProgress) => {
       p = next;
@@ -215,7 +211,7 @@ export function RestorePage() {
     };
     show(nextStep(p, Date.now()));
     try {
-      const validation = await bitwindowd.validateBackup({ backupData: picked.bytes, filename: picked.name }, options);
+      const validation = await bitwindowd.validateBackup({ backupData: picked.bytes, filename: picked.name });
       if (!validation.valid) {
         throw new Error(validation.errorMessage || 'Invalid backup file');
       }
@@ -238,7 +234,6 @@ export function RestorePage() {
         try {
           await bitwindowd.restoreBackup(
             { backupData: picked.bytes, filename: picked.name, password: backupPassword },
-            options,
           );
           break;
         } catch (err) {
@@ -251,16 +246,12 @@ export function RestorePage() {
       show(endStep(nextStep(p, Date.now()), Date.now()));
       await finish(true);
     } catch (err) {
-      if (isWrongPassword(err)) {
-        backToOptions('Incorrect password');
-        return;
-      }
       show(failStep(p, Date.now()));
       setError(errorText(err));
     }
   };
 
-  const restoreLocal = async (backup: WalletBackup, options: CallOptions, passwordError: string | null = null) => {
+  const restoreLocal = async (backup: WalletBackup, passwordError: string | null = null) => {
     let backupPassword = '';
     if (backup.encrypted) {
       const answer = await askPassword(backupLabel(backup), passwordError);
@@ -275,7 +266,7 @@ export function RestorePage() {
     let p = emptyProgress;
     let complete = false;
     try {
-      for await (const msg of manager.restoreWalletBackupStream({ backupId: backup.backupId, password: backupPassword }, options)) {
+      for await (const msg of manager.restoreWalletBackupStream({ backupId: backup.backupId, password: backupPassword })) {
         if (msg.steps.length > 0) {
           p = backendPlan(msg.steps, Date.now());
           setProgress(p);
@@ -294,11 +285,7 @@ export function RestorePage() {
       if (backup.encrypted && isWrongBackupPassword(err)) {
         setProgress(emptyProgress);
         setError(null);
-        await restoreLocal(backup, options, wrongBackupPassword);
-        return;
-      }
-      if (isWrongPassword(err)) {
-        backToOptions('Incorrect password');
+        await restoreLocal(backup, wrongBackupPassword);
         return;
       }
       setError(errorText(err));
@@ -310,18 +297,16 @@ export function RestorePage() {
   };
 
   const start = () => {
-    const options = withWalletPassword(password);
-    setPassword('');
     setError(null);
     setDone(false);
     setAdded(false);
     if (selected) {
-      void restoreLocal(selected, options);
+      void restoreLocal(selected);
       return;
     }
     if (file) {
       setRestoring(true);
-      void restoreFile(file, options);
+      void restoreFile(file);
     }
   };
 
@@ -382,7 +367,6 @@ export function RestorePage() {
     );
   }
 
-  const encrypted = status.data?.encrypted === true;
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto">
       <form
@@ -421,13 +405,12 @@ export function RestorePage() {
           <div className="text-[13px] font-semibold">Select backup file:</div>
           <FilePick file={file} onFile={(f) => void pick(f)} />
         </div>
-        {encrypted && <WalletPasswordField id="restore-password" value={password} onChange={setPassword} />}
         <InlineError>{error}</InlineError>
         <div className="flex justify-between gap-2">
-          <Button variant="secondary" onClick={page.close}>
+          <Button variant="secondary" className="max-sm:hidden" onClick={page.close}>
             ← Back
           </Button>
-          <Button type="submit" disabled={file === null && selected === null}>
+          <Button type="submit" className="ml-auto" disabled={file === null && selected === null}>
             Restore selected backup
           </Button>
         </div>

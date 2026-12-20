@@ -5,7 +5,6 @@ import { type ReactNode, useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { CaretLeftIcon } from '@/components/icons';
 import { Button, Card, cx, DetailGroup, DetailLine, DotsMenu, InlineError } from '@/components/ui';
-import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
 import { errorText } from '@/components/l1-overview';
 import { marketInitials } from '@/lib/truthcoin';
 
@@ -136,10 +135,7 @@ export function StatusPill({ label, tone }: { label: string; tone: 'success' | '
   );
 }
 
-/**
- * Asks before a call leaves the wallet, with the wallet password.
- * run gets the call options. A failed call shows its error and keeps the dialog open.
- */
+/** Asks before a call leaves the wallet. A failed call shows its error and keeps the dialog open. */
 export function ConfirmDialog({
   title,
   action,
@@ -151,20 +147,17 @@ export function ConfirmDialog({
   title: string;
   action: string;
   rows: [string, string][];
-  run: (options: { headers?: Record<string, string> }) => Promise<void>;
+  run: () => Promise<void>;
   onClose: () => void;
   children?: ReactNode;
 }) {
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async () => {
-    const options = withWalletPassword(password);
-    setPassword('');
     setBusy(true);
     setError(null);
     try {
-      await run(options);
+      await run();
       onClose();
     } catch (err) {
       setError(errorText(err));
@@ -189,7 +182,6 @@ export function ConfirmDialog({
           ))}
         </DetailGroup>
       )}
-      <WalletPasswordField id="truthcoin-confirm-password" value={password} onChange={setPassword} autoFocus readOnly={busy} />
       <InlineError>{error}</InlineError>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose} disabled={busy}>

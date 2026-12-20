@@ -2,7 +2,6 @@ import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Channels } from '@/components/truthcoin-channels';
-import { encodeWalletPassword, walletPasswordHeader } from '@/components/wallet-password';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { TruthcoinService } from '@/gen/truthcoin/v1/truthcoin_pb';
 import { RpcProvider } from '@/lib/rpc';
@@ -51,13 +50,14 @@ const channels = {
   pending_opens: [],
 };
 
-const goodPassword = encodeWalletPassword('kitpass');
+let failNext = false;
 
 function renderChannels() {
   const calls = { propose: [] as unknown[], sign: [] as unknown[], store: [] as unknown[], reads: 0 };
-  const guard = (header: string | null) => {
-    if (header !== goodPassword) {
-      throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+  const guard = () => {
+    if (failNext) {
+      failNext = false;
+      throw new ConnectError('wallet is locked', Code.FailedPrecondition);
     }
   };
   const transport = createRouterTransport(({ service }) => {
@@ -66,9 +66,8 @@ function renderChannels() {
       getDatadirNetwork: () => ({ selectedId: 'regtest' }),
     });
     service(TruthcoinService, {
-      channelListMine: (_req, ctx) => {
+      channelListMine: () => {
         calls.reads++;
-        expect(ctx.requestHeader.get(walletPasswordHeader)).toBeNull();
         return { resultJson: JSON.stringify(channels) };
       },
       marketList: () => ({
@@ -76,18 +75,18 @@ function renderChannels() {
       }),
       marketGet: () => ({ marketJson: JSON.stringify(market) }),
       getWalletAddresses: () => ({ addresses: ['tc1a'] }),
-      channelPropose: (req, ctx) => {
-        guard(ctx.requestHeader.get(walletPasswordHeader));
+      channelPropose: (req) => {
+        guard();
         calls.propose.push(JSON.parse(req.tradeJson));
         return { resultJson: JSON.stringify({ update: state(4, { sats: 994, shares: [0, 20] }), lock_in: state(5, { sats: 994, shares: [0, 20] }) }) };
       },
-      channelSign: (req, ctx) => {
-        guard(ctx.requestHeader.get(walletPasswordHeader));
+      channelSign: (req) => {
+        guard();
         calls.sign.push(JSON.parse(req.stateJson));
         return { signedJson: JSON.stringify({ state: JSON.parse(req.stateJson), authorization: 'sig' }) };
       },
-      channelStore: (req, ctx) => {
-        guard(ctx.requestHeader.get(walletPasswordHeader));
+      channelStore: (req) => {
+        guard();
         calls.store.push(JSON.parse(req.signedStateJson));
         return { guilty: false };
       },
@@ -101,9 +100,9 @@ function renderChannels() {
   return calls;
 }
 
-async function confirm(password: string) {
+async function confirm(fail = false) {
   const dialog = await screen.findByRole('dialog');
-  fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: password } });
+  failNext = fail;
   fireEvent.click(within(dialog).getByRole('button', { name: /^Confirm/ }));
   return dialog;
 }
@@ -124,21 +123,21 @@ describe('Channels', () => {
     expect(calls.reads).toBeGreaterThan(0);
   });
 
-  it('proposes a trade after the password and shows the outbox', async () => {
+  it('proposes a trade after the confirm and shows the outbox', async () => {
     const calls = renderChannels();
     await fillTrade();
-    await confirm('kitpass');
+    await confirm();
     expect(await screen.findByText('Trade offer ready. Send it, then paste their answer below.')).toBeTruthy();
     expect(calls.propose).toEqual([{ outcome_index: 0, shares: 10, sats: 6, fee_payer: 'tc1a' }]);
     expect(calls.sign).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Copy message' })).toBeTruthy();
   });
 
-  it('keeps the dialog open after a wrong password', async () => {
+  it('keeps the dialog open after a failed call', async () => {
     const calls = renderChannels();
     await fillTrade();
-    const dialog = await confirm('nope');
-    expect(await within(dialog).findByText('wrong wallet password')).toBeTruthy();
+    const dialog = await confirm(true);
+    expect(await within(dialog).findByText('wallet is locked')).toBeTruthy();
     expect(screen.getByRole('dialog')).toBe(dialog);
     expect(calls.propose).toHaveLength(0);
   });
@@ -151,7 +150,7 @@ describe('Channels', () => {
     fireEvent.change(screen.getByLabelText('Message from the other party'), { target: { value: JSON.stringify(offer) } });
     expect(await screen.findByText('They offer a trade')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Accept the trade' }));
-    await confirm('kitpass');
+    await confirm();
     expect(await screen.findByText('Trade accepted. Send this back, then paste their last message.')).toBeTruthy();
     await waitFor(() => expect(calls.sign).toHaveLength(2));
     expect(calls.store).toHaveLength(1);

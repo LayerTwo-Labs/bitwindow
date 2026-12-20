@@ -7,7 +7,6 @@ import { BlockExplorer } from '@/components/block-explorer';
 import { CensorshipPage } from '@/components/censorship';
 import { LatestBlocksCard, LatestTransactionsCard } from '@/components/latest-chain';
 import { MempoolCard } from '@/components/mempool-card';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { BitcoinService } from '@/gen/bitcoin/bitcoind/v1alpha/bitcoin_pb';
 import { BitwindowdService, type Block, BlockSchema, MempoolTransactionSchema } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { MempoolService } from '@/gen/mempool/v1/mempool_pb';
@@ -266,7 +265,7 @@ describe('Latest cards', () => {
 
 describe('CensorshipPage', () => {
   const now = new Date();
-  const watch = (state: { enabled: boolean; headers: (string | null)[]; password: string }) => ({
+  const watch = (state: { enabled: boolean; sets: number }) => ({
     getMempoolWatchStatus: () => ({ enabled: state.enabled, running: state.enabled, tipHeight: 10, pendingCount: 2n }),
     listBlockStats: () => ({
       blocks: [5, 6, 7, 8, 9, 10].map((height) => ({ height, totalFeeSats: 1_000_000n, minFeeRate: 1 })),
@@ -292,11 +291,10 @@ describe('CensorshipPage', () => {
         }),
       ],
     }),
-    setMempoolWatch: (req: { enabled: boolean }, ctx: { requestHeader: Headers }) => {
-      const header = ctx.requestHeader.get(walletPasswordHeader);
-      state.headers.push(header);
-      if (header !== btoa(state.password)) {
-        throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+    setMempoolWatch: (req: { enabled: boolean }) => {
+      state.sets += 1;
+      if (state.sets === 1) {
+        throw new ConnectError('bitwindowd is busy', Code.Unavailable);
       }
       state.enabled = req.enabled;
       return {};
@@ -305,7 +303,7 @@ describe('CensorshipPage', () => {
   });
 
   it('ranks the mempool by score and raises the alarm', async () => {
-    const state = { enabled: true, headers: [], password: 'pw' };
+    const state = { enabled: true, sets: 0 };
     renderWith(<CensorshipPage />, watch(state));
     expect(await screen.findByText('Watching at height 10 · 2 in the mempool')).toBeTruthy();
     expect(screen.getByText('Censorship alarm: 1 pending transaction scores above 100')).toBeTruthy();
@@ -314,19 +312,15 @@ describe('CensorshipPage', () => {
     expect(rows[0].textContent).toContain('245.0');
   });
 
-  it('starts the watcher with the wallet password', async () => {
-    const state = { enabled: false, headers: [] as (string | null)[], password: 'pw' };
+  it('starts the watcher at once and shows a failed start', async () => {
+    const state = { enabled: false, sets: 0 };
     renderWith(<CensorshipPage />, watch(state));
     expect(await screen.findByText('Not watching')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Start watching' }));
-    const dialog = screen.getByRole('dialog', { name: 'Start watching' });
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'nope' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Start watching' }));
-    expect(await within(dialog).findByText('Could not start the watcher: wrong wallet password')).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'pw' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Start watching' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(state.headers).toEqual([btoa('nope'), btoa('pw')]);
+    expect(await screen.findByText('Could not start the watcher: bitwindowd is busy')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Start watching' }));
+    await waitFor(() => expect(state.sets).toBe(2));
     expect(await screen.findByText('Watching at height 10 · 2 in the mempool')).toBeTruthy();
   });
 });

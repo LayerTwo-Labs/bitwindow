@@ -6,7 +6,6 @@ import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { FeeQuoteText, useFeeQuote, useMoney } from '@/components/news-parts';
 import { Button, copyText, cx, DotsMenu, FieldLabel, InlineError, RowMenu, TextInput } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { type EstimateNewsFeeResponse, MiscService, NewsAction, type Topic } from '@/gen/misc/v1/misc_pb';
 import {
   defaultTopics,
@@ -317,7 +316,6 @@ function SubscribeTab({ listed, onChain, estimate, onChanged, setNotice }: TabPr
   const misc = useBitwindowdClient(MiscService);
   const news = useNews();
   const phone = usePhone();
-  const walletPassword = useWalletPassword('subscribe-password');
   const [url, setUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -360,7 +358,6 @@ function SubscribeTab({ listed, onChain, estimate, onChanged, setNotice }: TabPr
       }
       const response = await misc.createTopic(
         { topic: line.topic, name: line.name, retentionDays: line.retentionDays },
-        walletPassword.take(),
       );
       await onChanged();
       setNotice(`Subscribed to "${line.name}"! txid: ${response.txid.slice(0, 8)}...`);
@@ -422,7 +419,6 @@ function SubscribeTab({ listed, onChain, estimate, onChanged, setNotice }: TabPr
       <div className="text-[12px] whitespace-pre-wrap text-ink-2">
         {'URL format: {days}{identifier}Name\nExample: 7{a1a1a1a1}US Weekly means a topic named "US Weekly" with identifier a1a1a1a1 and 7 day retention'}
       </div>
-      {quoteKey && walletPassword.field}
       <Button busy={busy} disabled={!canAdd} className="w-full" onClick={add}>
         Add
       </Button>
@@ -433,7 +429,6 @@ function SubscribeTab({ listed, onChain, estimate, onChanged, setNotice }: TabPr
 function CreateTopicTab({ listed, onChain, estimate, onChanged, setNotice }: TabProps) {
   const misc = useBitwindowdClient(MiscService);
   const news = useNews();
-  const walletPassword = useWalletPassword('create-topic-password');
   const [name, setName] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [days, setDays] = useState('7');
@@ -465,7 +460,7 @@ function CreateTopicTab({ listed, onChain, estimate, onChanged, setNotice }: Tab
     setBusy(true);
     setError(null);
     try {
-      const response = await misc.createTopic({ topic: identifier, name, retentionDays: retention }, walletPassword.take());
+      const response = await misc.createTopic({ topic: identifier, name, retentionDays: retention });
       await onChanged();
       setNotice(`Topic created! txid: ${response.txid.slice(0, 8)}...`);
       setIdentifier('');
@@ -492,7 +487,6 @@ function CreateTopicTab({ listed, onChain, estimate, onChanged, setNotice }: Tab
         <FieldLabel htmlFor="topic-days">Retention Days (0 = infinite, max 255)</FieldLabel>
         <TextInput id="topic-days" inputMode="numeric" value={days} onChange={edit(setDays)} placeholder="7" />
       </div>
-      {walletPassword.field}
       <Button busy={busy} disabled={!canCreate} className="w-full" onClick={create}>
         Create Topic
       </Button>
@@ -523,7 +517,6 @@ function CreateTopicTab({ listed, onChain, estimate, onChanged, setNotice }: Tab
 /** Lists the new topics of an import with the fee of each, and asks before the app creates them. */
 function ConfirmNewTopics({ confirm }: { confirm: Confirm }) {
   const { subunits } = useMoney();
-  const walletPassword = useWalletPassword('import-password', true);
   const { topics, plan, done } = confirm;
   const count = topics.length === 1 ? '1 topic' : `${topics.length} topics`;
   const fees = topics.map((t) => t.estimate?.feeSats ?? null);
@@ -537,7 +530,7 @@ function ConfirmNewTopics({ confirm }: { confirm: Confirm }) {
       subtitle="These topics are not on the chain. Each one costs a fee."
       className="w-[520px]"
       onClose={() => done(null)}
-      onSubmit={() => done(walletPassword.take())}
+      onSubmit={() => done({})}
     >
       <div className="flex flex-col gap-3 text-[13px]">
         {topics.map(({ line, estimate, error }) =>
@@ -557,7 +550,6 @@ function ConfirmNewTopics({ confirm }: { confirm: Confirm }) {
         ))}
         <div className="text-[12px] text-ink-2">{[total, listedText].filter(Boolean).join(' ')}</div>
       </div>
-      {walletPassword.field}
       <div className="flex justify-end gap-1.5">
         <Button variant="ghost" onClick={() => done(null)}>
           Cancel

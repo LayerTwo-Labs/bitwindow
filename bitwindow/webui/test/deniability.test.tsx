@@ -4,7 +4,6 @@ import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DeniabilityPage } from '@/components/deniability';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { BitwindowdService, DenialInfoSchema, ExecutedDenialSchema } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
@@ -41,13 +40,18 @@ const active: Info = {
   executions: [create(ExecutedDenialSchema, { toTxid: hop })],
 };
 
-function setup(coins: Coin[], password = 'pass', failOnce: string | null = null) {
+// The next guarded call fails one time.
+let failNext = false;
+
+function setup(coins: Coin[], failOnce: string | null = null) {
   let failing = failOnce;
-  const calls: { method: string; req: unknown; header: string | null }[] = [];
-  const guard = (method: string, req: unknown, header: string | null) => {
-    calls.push({ method, req, header });
-    if (header !== btoa(password)) {
-      throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+  failNext = false;
+  const calls: { method: string; req: unknown }[] = [];
+  const guard = (method: string, req: unknown) => {
+    calls.push({ method, req });
+    if (failNext) {
+      failNext = false;
+      throw new ConnectError('wallet is locked', Code.FailedPrecondition);
     }
     return {};
   };
@@ -78,17 +82,17 @@ function setup(coins: Coin[], password = 'pass', failOnce: string | null = null)
       }),
     });
     service(BitwindowdService, {
-      createDenial: (req, ctx) => {
+      createDenial: (req) => {
         if (req.txid === failing) {
           failing = null;
-          calls.push({ method: 'createDenial', req, header: null });
+          calls.push({ method: 'createDenial', req });
           throw new ConnectError('utxo busy', Code.Unavailable);
         }
-        return guard('createDenial', req, ctx.requestHeader.get(walletPasswordHeader));
+        return guard('createDenial', req);
       },
-      cancelDenial: (req, ctx) => guard('cancelDenial', req, ctx.requestHeader.get(walletPasswordHeader)),
-      pauseDenial: (req, ctx) => guard('pauseDenial', req, ctx.requestHeader.get(walletPasswordHeader)),
-      resumeDenial: (req, ctx) => guard('resumeDenial', req, ctx.requestHeader.get(walletPasswordHeader)),
+      cancelDenial: (req) => guard('cancelDenial', req),
+      pauseDenial: (req) => guard('pauseDenial', req),
+      resumeDenial: (req) => guard('resumeDenial', req),
     });
   });
   render(
@@ -140,7 +144,7 @@ describe('DeniabilityPage', () => {
     expect(rows()[0].textContent).toContain('1/3');
   });
 
-  it('starts a denial on one UTXO after a wrong password', async () => {
+  it('starts a denial on one UTXO after a failure', async () => {
     const calls = setup(coins);
     await waitFor(() => expect(rows()).toHaveLength(3));
     fireEvent.click(within(rows()[0]).getByRole('button', { name: 'Row menu' }));
@@ -156,17 +160,15 @@ describe('DeniabilityPage', () => {
 
     fill(dialog, 'Hops', '2');
     fill(dialog, 'Minutes', '1');
-    fill(dialog, 'Wallet password', 'nope');
+    failNext = true;
     fireEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
-    expect(await within(dialog).findByText('Failed: wrong wallet password')).toBeTruthy();
+    expect(await within(dialog).findByText('Failed: wallet is locked')).toBeTruthy();
 
-    fill(dialog, 'Wallet password', 'pass');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.at(-1)).toMatchObject({
       method: 'createDenial',
       req: { txid: txA, vout: 0, numHops: 2, delaySeconds: 60, targetUtxoSizes: [] },
-      header: btoa('pass'),
     });
   });
 
@@ -186,7 +188,6 @@ describe('DeniabilityPage', () => {
 
     fireEvent.click(within(dialog).getByRole('button', { name: '+ Add target size' }));
     fill(dialog, 'Target size 1', '0.00000100');
-    fill(dialog, 'Wallet password', 'pass');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Start' }));
     expect(await within(dialog).findByText('Enter a target size of 0.0000,0546 ECX or more.')).toBeTruthy();
 
@@ -210,21 +211,18 @@ describe('DeniabilityPage', () => {
     expect(
       within(dialog).getByText('Starting deniability on 1 of 2 UTXOs. The others are too small for 3 hops.'),
     ).toBeTruthy();
-    fill(dialog, 'Wallet password', 'pass');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Deny All' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.map((c) => (c.req as { txid: string }).txid)).toEqual([txA]);
   });
 
   it('skips the started UTXOs when a failed batch runs again', async () => {
-    const calls = setup([...coins, { txid: txC, vout: 3, sats: 2_000_000n }], 'pass', txC);
+    const calls = setup([...coins, { txid: txC, vout: 3, sats: 2_000_000n }], txC);
     await waitFor(() => expect(rows()).toHaveLength(4));
     fireEvent.click(screen.getByRole('button', { name: 'Deny All' }));
     const dialog = screen.getByRole('dialog', { name: 'Deny All UTXOs' });
-    fill(dialog, 'Wallet password', 'pass');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Deny All' }));
     expect(await within(dialog).findByText(`Failed on UTXO ${txC}:3: utxo busy`)).toBeTruthy();
-    fill(dialog, 'Wallet password', 'pass');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Deny All' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.map((c) => (c.req as { txid: string }).txid)).toEqual([txA, txC, txC]);
@@ -246,19 +244,17 @@ describe('DeniabilityPage', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Denial menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel' }));
     let dialog = screen.getByRole('dialog', { name: 'Cancel Denial' });
-    fill(dialog, 'Wallet password', 'nope');
+    failNext = true;
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel Denial' }));
     expect(
-      await within(dialog).findByText('BitWindow could not cancel the denial: wrong wallet password'),
+      await within(dialog).findByText('BitWindow could not cancel the denial: wallet is locked'),
     ).toBeTruthy();
-    fill(dialog, 'Wallet password', 'pass');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel Denial' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.at(-1)).toMatchObject({ method: 'cancelDenial', req: { id: 4n } });
 
     fireEvent.click(within(panel).getByRole('button', { name: 'Pause' }));
     dialog = screen.getByRole('dialog', { name: 'Pause Denial' });
-    fill(dialog, 'Wallet password', 'pass');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Pause Denial' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.at(-1)).toMatchObject({ method: 'pauseDenial', req: { id: 4n } });
@@ -267,7 +263,6 @@ describe('DeniabilityPage', () => {
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['Resume', 'Cancel', 'Show Details']);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Resume' }));
     dialog = screen.getByRole('dialog', { name: 'Resume Denial' });
-    fill(dialog, 'Wallet password', 'pass');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Resume Denial' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.at(-1)).toMatchObject({ method: 'resumeDenial', req: { id: 5n } });
@@ -286,7 +281,6 @@ describe('DeniabilityPage', () => {
 
     fireEvent.click(within(items[1]).getByRole('button', { name: 'Cancel' }));
     const dialog = screen.getByRole('dialog', { name: 'Cancel Denial' });
-    fill(dialog, 'Wallet password', 'pass');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel Denial' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls.at(-1)).toMatchObject({ method: 'cancelDenial', req: { id: 4n } });

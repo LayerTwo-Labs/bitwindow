@@ -2,13 +2,12 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { FileButton } from '@/components/multisig-dialogs';
 import { Button, FieldLabel, InlineError, cx } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
-import { useNodeMode, useWalletStatus, useWallets } from '@/lib/queries';
+import { useNodeMode, useWallets } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 import { defaultProvider, descriptorInputError, importDescriptor, importMultisigConfig } from '@/lib/wallet-create';
 
@@ -19,24 +18,19 @@ export const descriptorArea =
 export function ImportDescriptorDialog({ initial = '', onClose }: { initial?: string; onClose: () => void }) {
   const wallet = useClient(WalletManagerService);
   const queryClient = useQueryClient();
-  const status = useWalletStatus();
   const wallets = useWallets();
   const nodeMode = useNodeMode();
-  const walletPassword = useWalletPassword('import-descriptor-password');
   const [descriptor, setDescriptor] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const needsPassword = status.data?.state !== WalletState.NO_WALLET;
 
   const run = async (make: (opts: Parameters<typeof importDescriptor>[2]) => Promise<unknown>) => {
-    const callOptions = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
       await make({
         taken: (wallets.data?.wallets ?? []).map((w) => w.name),
         provider: defaultProvider(nodeMode.data?.mode),
-        callOptions,
       });
     } catch (err) {
       setBusy(false);
@@ -91,9 +85,8 @@ export function ImportDescriptorDialog({ initial = '', onClose }: { initial?: st
           className={cx(descriptorArea, 'min-h-[84px]')}
         />
       </div>
-      {needsPassword && walletPassword.field}
       <InlineError>{error}</InlineError>
-      <Button type="submit" busy={busy} disabled={descriptor.trim() === ''} className="w-full">
+      <Button type="submit" busy={busy} disabled={descriptor.trim() === '' || !wallets.data} className="w-full">
         Import
       </Button>
     </Dialog>

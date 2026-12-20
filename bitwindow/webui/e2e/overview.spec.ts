@@ -11,8 +11,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 /** Mines one block on the kit chain. */
 function mineBlock() {
   execFileSync(env('WEBUI_MINE', 'a command that mines one block'));
@@ -102,7 +100,7 @@ test('the top nav and the menu are in the order of BitWindow', async ({ page }) 
   if (isPhone(page)) {
     await openTab(page, 'More');
     const rows = await page.getByRole('main').locator('section a, section button').allTextContents();
-    expect([...rows].sort()).toEqual([...menuOrder, 'Telegram'].sort());
+    expect(rows.filter((r) => !r.startsWith('Network')).sort()).toEqual([...menuOrder, 'Telegram'].sort());
     return;
   }
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -110,7 +108,7 @@ test('the top nav and the menu are in the order of BitWindow', async ({ page }) 
   expect(await page.getByRole('menuitem').allTextContents()).toEqual(menuOrder);
 });
 
-test('a story and a comment need the wallet password', async ({ page }) => {
+test('a story and a comment go out', async ({ page }) => {
   test.setTimeout(90_000);
   await openOverview(page);
   const headline = `Web story ${Date.now()}`;
@@ -119,15 +117,7 @@ test('a story and a comment need the wallet password', async ({ page }) => {
   await expect(dialog.getByLabel('Topic')).not.toHaveValue('');
   await dialog.getByLabel('Message (highlighted = headline)').fill(`${headline}\nThe body of the story.`);
   await expect(dialog.getByText(/^Network fee: ≈ /)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Broadcast', exact: true }).click();
-  await expect(dialog.getByText('enter the wallet password')).toBeVisible();
 
-  await dialog.getByLabel('Wallet password').fill('wrong password');
-  await dialog.getByRole('button', { name: 'Broadcast', exact: true }).click();
-  await expect(dialog.getByText('wrong wallet password')).toBeVisible();
-  await expect(dialog.getByLabel('Wallet password')).toHaveValue('');
-
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: 'Broadcast', exact: true }).click();
   await expect(dialog).toBeHidden();
   mineBlock();
@@ -140,10 +130,9 @@ test('a story and a comment need the wallet password', async ({ page }) => {
   await expect(storyDialog.getByText('Comments (0)')).toBeVisible();
   await expect(storyDialog.getByLabel('Comment')).toBeVisible({ timeout: 30_000 });
   await storyDialog.getByLabel('Comment').fill('A web comment');
-  await storyDialog.getByLabel('Wallet password').fill(walletPassword());
   await storyDialog.getByRole('button', { name: 'Comment', exact: true }).click();
   await expect(storyDialog.getByText('Comments (1)')).toBeVisible({ timeout: 30_000 });
-  await expect(storyDialog.getByLabel('Comment')).toHaveValue('');
+  await expect(storyDialog.getByLabel('Comment')).toHaveValue('', { timeout: 30_000 });
   await expect(storyDialog.getByText('A web comment')).toBeVisible();
 });
 

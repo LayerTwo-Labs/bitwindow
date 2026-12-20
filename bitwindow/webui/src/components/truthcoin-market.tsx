@@ -654,7 +654,7 @@ function BuyFields({ market, outcome }: { market: Market; outcome: Outcome | nul
             [`Payout if ${outcome.label} wins`, sats(preview.shares)],
           ]}
           onClose={() => setConfirming(false)}
-          run={async (options) => {
+          run={async () => {
             const response = await client.marketBuy(
               {
                 marketId: market.marketId,
@@ -662,7 +662,6 @@ function BuyFields({ market, outcome }: { market: Market; outcome: Outcome | nul
                 sharesAmount: preview.shares,
                 maxCost: BigInt(buyLimitSats(preview.totalCostSats)),
               },
-              options,
             );
             setTxid(txidOf(response.resultJson));
             setText('');
@@ -762,7 +761,7 @@ function SellFields({ market, outcome, addresses }: { market: Market; outcome: O
             ['Miner fee', `from ${sats(tradeMinerFeeSats)}`],
           ]}
           onClose={() => setConfirming(false)}
-          run={async (options) => {
+          run={async () => {
             const response = await client.marketSell(
               {
                 marketId: market.marketId,
@@ -771,7 +770,6 @@ function SellFields({ market, outcome, addresses }: { market: Market; outcome: O
                 sellerAddress,
                 minProceeds: BigInt(sellFloorSats(preview.netProceedsSats)),
               },
-              options,
             );
             setTxid(txidOf(response.resultJson));
             setText('');
@@ -800,8 +798,8 @@ function AddLiquidityDialog({ market, onClose }: { market: Market; onClose: () =
           ['Liquidity now', formatCoin(market.liquiditySats)],
         ]}
         onClose={onClose}
-        run={async (options) => {
-          await client.marketAmplifyBeta({ marketId: market.marketId, amountSats: BigInt(amount) }, options);
+        run={async () => {
+          await client.marketAmplifyBeta({ marketId: market.marketId, amountSats: BigInt(amount) });
           await queryClient.invalidateQueries({ queryKey: truthcoinKey() });
         }}
       />

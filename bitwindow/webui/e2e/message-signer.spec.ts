@@ -11,8 +11,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
-
 function coreCli(...args: string[]): string {
   const cli = env('WEBUI_BCLI', 'a bitcoin-cli command for the kit node');
   const wallet = env('WEBUI_BCLI_WALLET', 'a Core wallet with private keys, such as miner');
@@ -67,12 +65,8 @@ test('the web signs a message that Core checks, and checks a message that Core s
   const sign = page.getByRole('heading', { name: 'Sign Message' }).locator('xpath=../..');
   await sign.getByLabel(addressLabel).fill(address);
   await sign.getByPlaceholder('Message').fill(message);
-  await sign.getByLabel('Wallet password').fill(`${walletPassword()}-wrong`);
-  await sign.getByRole('button', { name: 'Sign Message' }).click();
-  await expect(sign.getByRole('alert')).toHaveText('wrong wallet password');
   await expect(sign.getByLabel('Signature', { exact: true })).toHaveValue('');
 
-  await sign.getByLabel('Wallet password').fill(walletPassword());
   await sign.getByRole('button', { name: 'Sign Message' }).click();
   await expect(sign.getByLabel('Signature', { exact: true })).not.toHaveValue('');
   await expect(sign.getByRole('alert')).toHaveCount(0);
@@ -86,7 +80,6 @@ test('the web signs a message that Core checks, and checks a message that Core s
   const foreign = coreCli('getnewaddress', '', 'p2sh-segwit');
   await sign.getByLabel(addressLabel).fill(foreign);
   await expect(sign.getByLabel('Signature', { exact: true })).toHaveValue('');
-  await sign.getByLabel('Wallet password').fill(walletPassword());
   await sign.getByRole('button', { name: 'Sign Message' }).click();
   await expect(sign.getByRole('alert')).toHaveText(`the wallet holds no key for address ${foreign}`);
 

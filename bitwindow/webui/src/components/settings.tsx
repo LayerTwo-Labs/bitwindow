@@ -2,10 +2,10 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createContext, type ReactNode, useContext, useState } from 'react';
-import { CaretLeftIcon, CaretRightIcon } from '@/components/icons';
+import { CaretRightIcon } from '@/components/icons';
 import { SettingsAdvanced } from '@/components/settings-advanced';
 import { SettingsAppearance } from '@/components/settings-appearance';
-import { SettingsNetwork } from '@/components/settings-network';
+import { NetworkSwapFromQuery, SettingsNetwork } from '@/components/settings-network';
 import { SettingsNodeMode } from '@/components/settings-node-mode';
 import { SettingsReset } from '@/components/settings-reset';
 import { SettingsSoftForks } from '@/components/settings-soft-forks';
@@ -13,6 +13,7 @@ import { SettingsWallet } from '@/components/settings-wallet';
 import { cx } from '@/components/ui';
 import { RestorePage } from '@/components/wallet-restore';
 import { usePhone } from '@/lib/phone';
+import { usePhoneBack } from '@/lib/phone-back';
 import {
   type SettingsSectionId,
   sectionFromQuery,
@@ -60,10 +61,17 @@ export function Settings() {
   const params = useSearchParams();
   const fromQuery = sectionFromQuery(params.get('section'));
   const selected = fromQuery ?? 'node-mode';
-  const [page, setPage] = useState<ReactNode>(() => (params.get('page') === 'restore' ? <RestorePage /> : null));
-  const control: PageControl = { open: setPage, close: () => setPage(null) };
+  const swapTo = params.get('page') === 'network' ? params.get('to') : null;
+  const [page, setPage] = useState<ReactNode>(() =>
+    params.get('page') === 'restore' ? <RestorePage /> : swapTo ? <NetworkSwapFromQuery to={swapTo} /> : null,
+  );
+  const control: PageControl = {
+    open: setPage,
+    close: swapTo ? () => router.back() : () => setPage(null),
+  };
   const label = settingsSections.find((s) => s.id === selected)?.label ?? '';
   const select = (id: SettingsSectionId) => router.replace(settingsPath(id));
+  usePhoneBack(phone && !page && fromQuery !== null, label, () => router.replace('/settings'));
 
   let content: ReactNode;
   if (page) {
@@ -72,7 +80,7 @@ export function Settings() {
     content = (
       <div className="flex flex-col gap-3 overflow-y-auto">
         <div className="flex flex-col gap-1">
-          <h1 className="text-[18px] font-semibold">Settings</h1>
+          <h1 className="sr-only">Settings</h1>
           <p className="text-[13px] text-ink-2">{settingsSubtitle}</p>
         </div>
         <nav aria-label="Settings sections" className="flex flex-col divide-y divide-line rounded-card border border-line bg-surface">
@@ -92,18 +100,8 @@ export function Settings() {
     );
   } else if (phone) {
     content = (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <button
-          type="button"
-          onClick={() => router.replace('/settings')}
-          className="flex h-11 shrink-0 items-center gap-2 text-left text-[15px] font-semibold"
-        >
-          <CaretLeftIcon size={14} />
-          {label}
-        </button>
-        <div className="min-h-0 flex-1 overflow-y-auto pb-8">
-          <SectionBody id={selected} />
-        </div>
+      <div className="min-h-0 flex-1 overflow-y-auto pb-8">
+        <SectionBody id={selected} />
       </div>
     );
   } else {

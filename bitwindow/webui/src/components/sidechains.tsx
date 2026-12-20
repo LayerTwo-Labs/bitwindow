@@ -14,13 +14,13 @@ import { SidechainWithdrawals } from '@/components/sidechain-withdrawals';
 import { Starters } from '@/components/starters';
 import { TransactionDialog } from '@/components/transaction-dialog';
 import { Button, Card, DetailGroup, DetailLine, InlineError, RowMenu, StatusCell, StatusDot, copyText, cx } from '@/components/ui';
-import { DrivechainService, type ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
+import type { ListSidechainsResponse_Sidechain } from '@/gen/drivechain/v1/drivechain_pb';
 import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { confPath, hasSidechainConf } from '@/lib/conf';
 import { formatCoin } from '@/lib/format';
 import { usePhone } from '@/lib/phone';
-import { keys, useBinaries, useDownloadsStream, useNetwork, useSync } from '@/lib/queries';
-import { useBitwindowdClient, useClient } from '@/lib/rpc';
+import { keys, useBinaries, useDownloadsStream, useNetwork, useSlots, useSync } from '@/lib/queries';
+import { useClient } from '@/lib/rpc';
 import {
   binaryTypeOf,
   chainPath,
@@ -35,21 +35,6 @@ import {
 import { logsPath } from '@/lib/logs';
 
 const slotCount = 256;
-
-/** The active sidechains by slot. */
-export function useSlots() {
-  const drivechain = useBitwindowdClient(DrivechainService);
-  return useQuery({
-    queryKey: keys.slots,
-    queryFn: async () => {
-      const out = new Map<number, ListSidechainsResponse_Sidechain>();
-      for (const s of (await drivechain.listSidechains({})).sidechains) {
-        out.set(s.slot, s);
-      }
-      return out;
-    },
-  });
-}
 
 function useNodeStatus() {
   const binaries = useBinaries();

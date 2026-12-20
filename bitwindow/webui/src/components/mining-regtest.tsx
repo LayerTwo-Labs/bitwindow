@@ -1,21 +1,17 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { MiningStat, MiningStrip, PasswordActionDialog } from '@/components/mining-parts';
+import { MiningStat, MiningStrip } from '@/components/mining-parts';
 import { useMiningStore } from '@/components/mining-store';
 import { Button, Card, InlineError, TextInput } from '@/components/ui';
-import { WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { parseInterval } from '@/lib/mining';
-import { useClient } from '@/lib/rpc';
 
 const intervalPauseMs = 800;
 
 /** Regtest mining: the user is the only miner. */
 export function RegtestMiningTab() {
   const { miner, state, ready, requestBlock } = useMiningStore();
-  const wallet = useClient(WalletManagerService);
   const [interval, setIntervalText] = useState(`${state.intervalSeconds}`);
-  const [asking, setAsking] = useState(false);
   const pause = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -70,7 +66,7 @@ export function RegtestMiningTab() {
               onChange={(e) => {
                 apply(interval);
                 if (e.target.checked) {
-                  setAsking(true);
+                  miner.startAutoMine();
                 } else {
                   miner.stopAutoMine();
                 }
@@ -102,19 +98,6 @@ export function RegtestMiningTab() {
         {!ready && <p className="text-[12px] text-ink-2">Waiting for the enforcer</p>}
         <InlineError>{state.error}</InlineError>
       </Card>
-      {asking && (
-        <PasswordActionDialog
-          id="auto-mine-password"
-          title={`Automatically find a new block every ${state.intervalSeconds} seconds`}
-          action="Start"
-          failure="Could not start mining"
-          onRun={async (options, password) => {
-            await wallet.checkWalletPassword({ password }, options);
-            miner.startAutoMine(options);
-          }}
-          onClose={() => setAsking(false)}
-        />
-      )}
     </>
   );
 }

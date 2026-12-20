@@ -4,10 +4,8 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Tabs } from '@/components/explorer-parts';
-import { errorText } from '@/components/l1-overview';
 import { Select } from '@/components/news-parts';
-import { Button, Card, cx, InlineError } from '@/components/ui';
-import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
+import { Card, cx, InlineError } from '@/components/ui';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import {
   addFileLines,
@@ -24,7 +22,7 @@ import {
   processTail,
   stripLogTimestamp,
 } from '@/lib/logs';
-import { useBinaries, useWalletStatus } from '@/lib/queries';
+import { useBinaries } from '@/lib/queries';
 import { useClient } from '@/lib/rpc';
 
 const fileTail = maxLogLines;
@@ -40,27 +38,18 @@ const ansiClass: Record<string, string> = {
   cyan: 'text-[#00BCD4]',
 };
 
-/** True when the gate refused the call for its wallet password. */
-function refusedByGate(err: ConnectError): boolean {
-  return err.code === Code.PermissionDenied || err.code === Code.FailedPrecondition;
-}
-
 type StreamState = { error: string | null; missing: boolean };
 
-/**
- * Reads a log stream while the component lives and opens it again after an error or an end.
- * It stops at a gate refusal, so a wrong password is not sent again.
- */
+/** Reads a log stream while the component lives and opens it again after an error or an end. */
 function useLogStream<T>(
   open: (signal: AbortSignal) => AsyncIterable<T>,
   onOpen: () => void,
   onMessage: (message: T) => void,
-  onRefused: (message: string) => void,
 ): StreamState {
   const [state, setState] = useState<StreamState>({ error: null, missing: false });
-  const refs = useRef({ open, onOpen, onMessage, onRefused });
+  const refs = useRef({ open, onOpen, onMessage });
   useEffect(() => {
-    refs.current = { open, onOpen, onMessage, onRefused };
+    refs.current = { open, onOpen, onMessage };
   });
   useEffect(() => {
     const abort = new AbortController();
@@ -80,10 +69,6 @@ function useLogStream<T>(
           }
           const connectErr = ConnectError.from(err);
           if (connectErr.code === Code.Unauthenticated) {
-            return;
-          }
-          if (refusedByGate(connectErr)) {
-            refs.current.onRefused(connectErr.rawMessage);
             return;
           }
           setState(
@@ -173,15 +158,7 @@ function LogCard({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function FileLogs({
-  target,
-  password,
-  onRefused,
-}: {
-  target: LogTarget;
-  password: string;
-  onRefused: (message: string) => void;
-}) {
+function FileLogs({ target }: { target: LogTarget }) {
   const orchestrator = useClient(OrchestratorService);
   const [lines, setLines] = useState<string[]>([]);
   const fresh = useRef(true);
@@ -190,7 +167,7 @@ function FileLogs({
   );
   const state = useLogStream(
     (signal) =>
-      orchestrator.streamLogFile({ name: target.name, tail: fileTail }, { signal, ...withWalletPassword(password) }),
+      orchestrator.streamLogFile({ name: target.name, tail: fileTail }, { signal }),
     () => {
       fresh.current = true;
     },
@@ -198,7 +175,6 @@ function FileLogs({
       push([{ lines: msg.lines, shrank: msg.shrank || fresh.current }]);
       fresh.current = false;
     },
-    onRefused,
   );
   const rows = useMemo(() => lines.map(parseFileLine), [lines]);
   const now = new Date();
@@ -233,17 +209,13 @@ function FileLogs({
 
 function ProcessStream({
   name,
-  password,
   onBatch,
   onFresh,
-  onRefused,
   onError,
 }: {
   name: string;
-  password: string;
   onBatch: (lines: ProcessLine[]) => void;
   onFresh: () => void;
-  onRefused: (message: string) => void;
   onError: (name: string, error: string | null) => void;
 }) {
   const orchestrator = useClient(OrchestratorService);
@@ -257,7 +229,7 @@ function ProcessStream({
           runId: cursor.current?.runId ?? '',
           afterSequence: cursor.current?.sequence ?? BigInt(0),
         },
-        { signal, ...withWalletPassword(password) },
+        { signal },
       ),
     () => {
       if (cursor.current === null) {
@@ -275,23 +247,12 @@ function ProcessStream({
         },
       ]);
     },
-    onRefused,
   );
   useEffect(() => onError(name, state.error), [name, state.error, onError]);
   return null;
 }
 
-function ProcessLogs({
-  target,
-  names,
-  password,
-  onRefused,
-}: {
-  target: LogTarget;
-  names: string[];
-  password: string;
-  onRefused: (message: string) => void;
-}) {
+function ProcessLogs({ target, names }: { target: LogTarget; names: string[] }) {
   const [lines, setLines] = useState<ProcessLine[]>([]);
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const push = useFrameBatch<ProcessLine>((batch) => setLines((kept) => addProcessLines(kept, batch)));
@@ -306,12 +267,10 @@ function ProcessLogs({
     <LogCard title={target.title}>
       {names.map((name) => (
         <ProcessStream
-          key={`${name}/${password}`}
+          key={name}
           name={name}
-          password={password}
           onBatch={push}
           onFresh={() => setLines((kept) => kept.filter((l) => !l.key.startsWith(`${name}/`)))}
-          onRefused={onRefused}
           onError={onError}
         />
       ))}
@@ -340,37 +299,11 @@ function ProcessLogs({
   );
 }
 
-/** The wallet password step that opens the log streams. */
-function LogsPassword({ error, onOpen }: { error: string | null; onOpen: (password: string) => void }) {
-  const [password, setPassword] = useState('');
-  return (
-    <Card className="flex flex-col gap-3 p-4 sm:w-[340px]">
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onOpen(password);
-        }}
-      >
-        <WalletPasswordField id="logs-password" value={password} onChange={setPassword} autoFocus />
-        <InlineError>{error}</InlineError>
-        <Button type="submit" disabled={password === ''}>
-          Show logs
-        </Button>
-      </form>
-    </Card>
-  );
-}
-
 /** The file log and the process output of one binary, picked by the "name" search parameter. */
 export function LogsPage() {
   const router = useRouter();
   const name = useSearchParams().get('name') ?? bitwindowLog;
   const binaries = useBinaries().data ?? [];
-  const status = useWalletStatus();
-  const encrypted = status.data?.encrypted;
-  const [password, setPassword] = useState<string | null>(null);
-  const [refused, setRefused] = useState<string | null>(null);
   const targets = logTargets(binaries);
   const target = targets.find((t) => t.name === name) ?? { name, title: `${name} Logs` };
   const processNames =
@@ -379,11 +312,6 @@ export function LogsPage() {
           .filter((b) => b.name !== 'drivechaind' && b.name !== bitwindowLog && (b.running || b.connected || b.initializing))
           .map((b) => b.name)
       : [name];
-  const key = encrypted === false ? '' : password;
-  const onRefused = (message: string) => {
-    setPassword(null);
-    setRefused(message);
-  };
 
   const picker = (
     <Select
@@ -395,34 +323,6 @@ export function LogsPage() {
     />
   );
 
-  if (status.error) {
-    return <InlineError>{errorText(status.error)}</InlineError>;
-  }
-  if (encrypted === undefined) {
-    return null;
-  }
-  if (key === null) {
-    return (
-      <div className="flex flex-col gap-3">
-        {picker}
-        <LogsPassword
-          error={refused}
-          onOpen={(p) => {
-            setRefused(null);
-            setPassword(p);
-          }}
-        />
-      </div>
-    );
-  }
-  if (refused !== null && encrypted === false) {
-    return (
-      <div className="flex flex-col gap-3">
-        {picker}
-        <InlineError>{refused}</InlineError>
-      </div>
-    );
-  }
   return (
     <Tabs
       className="flex-1"
@@ -430,12 +330,12 @@ export function LogsPage() {
       tabs={[
         {
           label: 'File Logs',
-          content: <FileLogs key={`${target.name}/${key}`} target={target} password={key} onRefused={onRefused} />,
+          content: <FileLogs key={target.name} target={target} />,
         },
         {
           label: 'Process Output',
           content: (
-            <ProcessLogs key={`${target.name}/${key}`} target={target} names={processNames} password={key} onRefused={onRefused} />
+            <ProcessLogs key={target.name} target={target} names={processNames} />
           ),
         },
       ]}

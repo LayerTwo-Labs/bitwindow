@@ -6,7 +6,6 @@ import { Dialog } from '@/components/dialog';
 import { errorText } from '@/components/l1-overview';
 import { FeeQuoteText, Select, useFeeQuote, useMoney } from '@/components/news-parts';
 import { Button, DotsMenu, InlineError, TextInput } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { MiscService, NewsAction } from '@/gen/misc/v1/misc_pb';
 import { parseCoin } from '@/lib/format';
 import { headlineEnd, storyBody, storyKinds, topicItemLabel, webLink } from '@/lib/news';
@@ -74,7 +73,6 @@ export function BroadcastNewsDialog({
   const queryClient = useQueryClient();
   const news = useNews();
   const { ticker } = useMoney();
-  const walletPassword = useWalletPassword('broadcast-password');
   const [topicId, setTopicId] = useState<string | null>(firstTopic);
   const [lastUsed] = useState(() => (firstTopic === null ? (localStorage.getItem(lastTopicKey) ?? '') : null));
   const [message, setMessage] = useState('');
@@ -137,7 +135,6 @@ export function BroadcastNewsDialog({
           nsfw,
           feeSats: feeSats ?? 0n,
         },
-        walletPassword.take(),
       );
       localStorage.setItem(lastTopicKey, topic.topic);
       notifications.add({ title: 'News broadcast', content: headline, kind: 'success' });
@@ -208,7 +205,6 @@ export function BroadcastNewsDialog({
             trailing={<span className="text-[12px] text-ink-2">{ticker.symbol}</span>}
           />
         </div>
-        {walletPassword.field}
         {broadcastError || inputError ? (
           <InlineError>{broadcastError ?? inputError}</InlineError>
         ) : (

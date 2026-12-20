@@ -6,7 +6,6 @@ import { SendPage } from '@/components/send';
 import { AddressBookEntrySchema, BitwindowdService, Direction } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { BitcoinConfService } from '@/gen/orchestrator/v1/bitcoin_conf_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { CoinSelectionStrategy, WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { CoinOrder, UnspentOutputSchema, WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { RpcProvider } from '@/lib/rpc';
@@ -21,7 +20,7 @@ vi.mock('next/navigation', () => ({
 
 afterEach(cleanup);
 
-type Calls = { orders: CoinOrder[]; sends: string[][]; strategies: { strategy: CoinSelectionStrategy; header: string | null }[] };
+type Calls = { orders: CoinOrder[]; sends: string[][]; strategies: CoinSelectionStrategy[] };
 
 function renderSend(
   utxos: () => { utxos: ReturnType<typeof coin>[] },
@@ -64,11 +63,10 @@ function renderSend(
     });
     service(WalletService, {
       getCoinSelectionStrategy: () => ({ strategy: stored }),
-      setCoinSelectionStrategy: (req, ctx) => {
-        const header = ctx.requestHeader.get(walletPasswordHeader);
-        calls.strategies.push({ strategy: req.strategy, header });
-        if (header !== btoa('pass')) {
-          throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+      setCoinSelectionStrategy: (req) => {
+        calls.strategies.push(req.strategy);
+        if (calls.strategies.length === 1) {
+          throw new ConnectError('bitwindowd is busy', Code.Unavailable);
         }
         stored = req.strategy;
         return {};
@@ -154,7 +152,7 @@ describe('SendPage coin selection', () => {
     fireEvent.change(screen.getByLabelText('Amount 1'), { target: { value: '0.1' } });
   };
 
-  it('saves a strategy with the wallet password and sends the coins of its preview', async () => {
+  it('saves a strategy after a failed try and sends the coins of its preview', async () => {
     const calls: Calls = { orders: [], sends: [], strategies: [] };
     renderSend(() => ({ utxos: [coin(3), coin(5, 20_000_000n)] }), [], calls);
     fireEvent.click(screen.getByRole('button', { name: 'Summary menu' }));
@@ -168,22 +166,16 @@ describe('SendPage coin selection', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Coin selection' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Smallest First' }));
     expect(within(dialog).getByText('Cleans up small UTXOs over time')).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'nope' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    expect(await within(dialog).findByText('wrong wallet password')).toBeTruthy();
+    expect(await within(dialog).findByText('bitwindowd is busy')).toBeTruthy();
 
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'pass' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull());
-    expect(calls.strategies.map((c) => [c.strategy, c.header])).toEqual([
-      [CoinSelectionStrategy.SMALLEST_FIRST, btoa('nope')],
-      [CoinSelectionStrategy.SMALLEST_FIRST, btoa('pass')],
-    ]);
+    expect(calls.strategies).toEqual([CoinSelectionStrategy.SMALLEST_FIRST, CoinSelectionStrategy.SMALLEST_FIRST]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(await screen.findByText('Smallest First')).toBeTruthy();
     await waitFor(() => expect(calls.orders.at(-1)).toBe(CoinOrder.SMALLEST_FIRST));
 
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pass' } });
     await waitFor(() => expect((screen.getByRole('button', { name: 'Create Transaction' }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Create Transaction' }));
     await waitFor(() => expect(calls.sends).toEqual([[`${txid}:5`]]));

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MnemonicKind, NodeMode, WalletManagerService, WalletState, WalletType } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { CreateWalletPage } from '@/components/create-wallet';
 import { ImportDescriptorDialog } from '@/components/import-descriptor-dialog';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { withChecksum } from '@/lib/descriptor';
 import { RpcProvider } from '@/lib/rpc';
 import { tpubA, tpubB, tpubC } from './descriptor-keys';
@@ -17,12 +16,12 @@ afterEach(cleanup);
 
 const words = 'abandon ability able about above absent absorb abstract absurd abuse access accident';
 
-type Call = { method: string; req: Record<string, unknown>; header: string | null };
+type Call = { method: string; req: Record<string, unknown> };
 
 function setup({ walletState = WalletState.UNLOCKED } = {}) {
   const calls: Call[] = [];
-  const record = (method: string) => (req: object, ctx: { requestHeader: Headers }) => {
-    calls.push({ method, req: { ...req }, header: ctx.requestHeader.get(walletPasswordHeader) });
+  const record = (method: string) => (req: object) => {
+    calls.push({ method, req: { ...req } });
   };
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
@@ -35,20 +34,20 @@ function setup({ walletState = WalletState.UNLOCKED } = {}) {
       }),
       validateDerivationPath: (req) => ({ normalized: req.path, scriptType: '' }),
       validateMnemonic: () => ({ kind: MnemonicKind.BIP39 }),
-      deriveKeystore(req, ctx) {
-        record('derive')(req, ctx);
+      deriveKeystore(req) {
+        record('derive')(req);
         return { xpub: tpubC, fingerprint: 'cccccccc', originPath: req.derivationPath.slice(2) };
       },
-      validateDescriptor(req, ctx) {
-        record('validate')(req, ctx);
+      validateDescriptor(req) {
+        record('validate')(req);
         return { multisig: false, scriptType: 'wpkh', m: 1, n: 1, keys: [{ xpub: tpubA }], descriptor: req.descriptor };
       },
-      createWatchOnlyWallet(req, ctx) {
-        record('watch')(req, ctx);
+      createWatchOnlyWallet(req) {
+        record('watch')(req);
         return { walletId: 'w' };
       },
-      createMultisigWallet(req, ctx) {
-        record('multisig')(req, ctx);
+      createMultisigWallet(req) {
+        record('multisig')(req);
         return { walletId: 'm', receiveDescriptor: 'wsh(receive)', changeDescriptor: 'wsh(change)', rescanFrom: 0n };
       },
     });
@@ -59,7 +58,7 @@ function setup({ walletState = WalletState.UNLOCKED } = {}) {
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('ImportDescriptorDialog', () => {
-  it('stops a wrong checksum before any call', () => {
+  it('stops a wrong checksum before any call', async () => {
     const { calls, transport } = setup();
     const onClose = vi.fn();
     render(
@@ -68,13 +67,14 @@ describe('ImportDescriptorDialog', () => {
       </RpcProvider>,
     );
     fireEvent.change(screen.getByLabelText('Descriptor'), { target: { value: `wpkh(${tpubA}/0/*)#aaaaaaaa` } });
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled).toBe(false));
     press('Import');
     expect(screen.getByRole('alert').textContent).toMatch(/checksum is wrong/);
     expect(calls).toEqual([]);
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('watches a descriptor and sends the wallet password with each call', async () => {
+  it('validates and watches a descriptor', async () => {
     const { calls, transport } = setup();
     const onClose = vi.fn();
     render(
@@ -84,27 +84,11 @@ describe('ImportDescriptorDialog', () => {
     );
     const descriptor = withChecksum(`wpkh(${tpubA}/0/*)`);
     fireEvent.change(screen.getByLabelText('Descriptor'), { target: { value: descriptor } });
-    await waitFor(() => expect(screen.getByLabelText('Wallet password')).toBeTruthy());
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pass' } });
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled).toBe(false));
     press('Import');
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(calls.map((c) => [c.method, c.header])).toEqual([
-      ['validate', btoa('pass')],
-      ['watch', btoa('pass')],
-    ]);
+    expect(calls.map((c) => c.method)).toEqual(['validate', 'watch']);
     expect(calls[1].req).toMatchObject({ name: 'wallet2', xpubOrDescriptor: descriptor });
-  });
-
-  it('asks no password while there is no wallet', async () => {
-    const { transport } = setup({ walletState: WalletState.NO_WALLET });
-    render(
-      <RpcProvider transport={transport}>
-        <ImportDescriptorDialog onClose={vi.fn()} />
-      </RpcProvider>,
-    );
-    await screen.findByLabelText('Descriptor');
-    await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByLabelText('Wallet password')).toBeNull();
   });
 });
 
@@ -128,12 +112,10 @@ describe('CreateWalletPage', () => {
     press('Paste seed phrase');
     fireEvent.change(screen.getByLabelText('Word 1'), { target: { value: words } });
     await screen.findByText('Valid checksum');
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pass' } });
     press('Create Wallet');
     await screen.findByText('Key 1 Details');
     expect(screen.getByText('On disk (can sign)')).toBeTruthy();
     expect(calls.find((c) => c.method === 'derive')).toMatchObject({
-      header: btoa('pass'),
       req: { mnemonic: words, scriptType: 'wsh', multisig: true, account: 0, derivationPath: "m/48'/1'/0'/2'" },
     });
 
@@ -149,11 +131,9 @@ describe('CreateWalletPage', () => {
     }
     expect(screen.getByText('Watch-only')).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'pass' } });
     press('Next');
     await screen.findByRole('dialog', { name: 'Multisig wallet created' });
     const create = calls.find((c) => c.method === 'multisig');
-    expect(create?.header).toBe(btoa('pass'));
     expect(create?.req).toMatchObject({ name: 'wallet2', m: 2, n: 3, scriptType: 'wsh', walletType: WalletType.BITCOIN_CORE });
     expect((create?.req.cosigners as { xpub: string; mnemonic: string }[]).map((c) => [c.xpub, c.mnemonic])).toEqual([
       [tpubC, words],

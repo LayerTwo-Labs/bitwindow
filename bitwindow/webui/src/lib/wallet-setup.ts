@@ -1,5 +1,6 @@
 import { Code, ConnectError, type Client } from '@connectrpc/connect';
 import { NodeMode, type WalletManagerService } from '@/gen/walletmanager/v1/walletmanager_pb';
+import { wrongPasswordMessage } from '@/lib/transport';
 
 export const bip39WordCounts = [12, 15, 18, 21, 24];
 
@@ -98,10 +99,10 @@ export function firstWrongWord(fields: string[], words: string[]): number | null
   return i < 0 ? null : i + 1;
 }
 
-/** True when drivechaind refused the wallet password. */
+/** True when the wallet refused the password in the request. */
 export function isWrongPassword(err: unknown): boolean {
   const e = ConnectError.from(err);
-  return e.code === Code.PermissionDenied && e.rawMessage === 'wrong wallet password';
+  return e.code === Code.Unauthenticated && e.rawMessage === wrongPasswordMessage;
 }
 
 /**
@@ -111,13 +112,13 @@ export function isWrongPassword(err: unknown): boolean {
 export async function createWalletFromSeed(
   wallet: Client<typeof WalletManagerService>,
   seed: SeedBackup,
-  opts: { mode: NodeMode; taken: string[]; callOptions: { headers?: Record<string, string> } },
+  opts: { mode: NodeMode; taken: string[] },
 ): Promise<void> {
   const name = nextWalletName(opts.taken);
   const req = { name, customMnemonic: seed.mnemonic, passphrase: seed.passphrase, scriptType: 'native-segwit' };
   if (opts.mode === NodeMode.LIGHT) {
-    await wallet.createElectrumWallet(req, opts.callOptions);
+    await wallet.createElectrumWallet(req);
     return;
   }
-  await wallet.generateWallet(req, opts.callOptions);
+  await wallet.generateWallet(req);
 }

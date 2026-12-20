@@ -22,7 +22,6 @@ import {
   StatusDot,
   TextInput,
 } from '@/components/ui';
-import { useWalletPassword } from '@/components/wallet-password';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import {
   coinsWithoutDenial,
@@ -434,7 +433,6 @@ export function DenialDialog({
 }) {
   const bitwindowd = useBitwindowdClient(BitwindowdService);
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword('denial-password');
   const [fields, setFields] = useState<DenialFields>(normalDefaults);
   const [sizeTexts, setSizeTexts] = useState<string[]>([]);
   const [processing, setProcessing] = useState(false);
@@ -469,7 +467,6 @@ export function DenialDialog({
       setError(blocked);
       return;
     }
-    const options = walletPassword.take();
     const targetUtxoSizes = spreadTargetSizes(sizes, hops) ?? [];
     setProcessing(true);
     setProcessed(started.size);
@@ -480,7 +477,6 @@ export function DenialDialog({
       try {
         await bitwindowd.createDenial(
           { txid: coin.txid, vout: coin.vout, numHops: hops, delaySeconds: delay, targetUtxoSizes },
-          options,
         );
         setStarted((done) => new Set(done).add(coin.output));
         setProcessed((n) => n + 1);
@@ -605,7 +601,6 @@ export function DenialDialog({
         </div>
       </div>
       <div className="flex flex-col gap-2">
-        {walletPassword.field}
         <InlineError>{error}</InlineError>
       </div>
       <Button type="submit" disabled={processing} className="w-full">
@@ -621,7 +616,7 @@ const actionVerb: Record<Exclude<DenialAction, 'deny'>, string> = {
   cancel: 'cancel',
 };
 
-/** Asks for the wallet password, then pauses, resumes or cancels a denial. */
+/** Pauses, resumes or cancels a denial. */
 export function DenialActionDialog({
   action,
   coin,
@@ -635,23 +630,21 @@ export function DenialActionDialog({
 }) {
   const bitwindowd = useBitwindowdClient(BitwindowdService);
   const queryClient = useQueryClient();
-  const walletPassword = useWalletPassword('denial-action-password', true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const title = `${denialActionLabel[action]} Denial`;
   const id = coin.denial?.id ?? 0n;
 
   const submit = async () => {
-    const options = walletPassword.take();
     setBusy(true);
     setError(null);
     try {
       if (action === 'pause') {
-        await bitwindowd.pauseDenial({ id }, options);
+        await bitwindowd.pauseDenial({ id });
       } else if (action === 'resume') {
-        await bitwindowd.resumeDenial({ id }, options);
+        await bitwindowd.resumeDenial({ id });
       } else {
-        await bitwindowd.cancelDenial({ id }, options);
+        await bitwindowd.cancelDenial({ id });
       }
       await queryClient.invalidateQueries({ queryKey: keys.l1 });
       onClose();
@@ -671,7 +664,6 @@ export function DenialActionDialog({
         <DetailLine label="Amount" value={formatCoin(coin.valueSats, ticker.symbol)} />
       </DetailGroup>
       <div className="flex flex-col gap-2">
-        {walletPassword.field}
         <InlineError>{error}</InlineError>
       </div>
       <Button type="submit" busy={busy} className="w-full">

@@ -6,7 +6,6 @@ import { Dialog } from '@/components/dialog';
 import { WarningAlert } from '@/components/explorer-parts';
 import { errorText } from '@/components/l1-overview';
 import { Button, copyText, DetailGroup, DetailLine, FieldLabel, InlineError, TextInput } from '@/components/ui';
-import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
 import { truthcoinKey, useTruthcoin } from '@/lib/truthcoin-queries';
 
 const keyPattern = /^[0-9a-fA-F]{64}$/;
@@ -31,7 +30,6 @@ export function ImportKeyDialog({ onClose }: { onClose: () => void }) {
   const client = useTruthcoin();
   const queryClient = useQueryClient();
   const [key, setKey] = useState('');
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [address, setAddress] = useState<string | null>(null);
@@ -40,16 +38,14 @@ export function ImportKeyDialog({ onClose }: { onClose: () => void }) {
     if (!valid) {
       return;
     }
-    const options = withWalletPassword(password);
-    setPassword('');
     setBusy(true);
     setError(null);
     try {
-      const imported = (await client.importPrivateKey({ privateKey: key.trim() }, options)).address;
+      const imported = (await client.importPrivateKey({ privateKey: key.trim() })).address;
       setKey('');
       setAddress(imported);
       try {
-        await client.refreshWallet({}, options);
+        await client.refreshWallet({});
       } catch (err) {
         setError(`Failed to refresh the wallet: ${errorText(err)}`);
       }
@@ -107,7 +103,6 @@ export function ImportKeyDialog({ onClose }: { onClose: () => void }) {
       </div>
       <InlineError>{privateKeyProblem(key)}</InlineError>
       <WarningAlert>Your seed phrase does not back up this key. Keep the key itself safe. A wallet restored from the seed alone loses this address.</WarningAlert>
-      <WalletPasswordField id="truthcoin-import-password" value={password} onChange={setPassword} readOnly={busy} />
       <InlineError>{error}</InlineError>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose} disabled={busy}>

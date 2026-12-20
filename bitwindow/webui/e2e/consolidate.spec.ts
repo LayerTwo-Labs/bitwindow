@@ -10,7 +10,6 @@ function env(name: string, hint: string): string {
   return value;
 }
 
-const walletPassword = () => env('WEBUI_WALLET_PASSWORD', 'the password of the drivechaind wallet');
 const mine = () => execFileSync(env('WEBUI_MINE', 'a command that mines one block'));
 
 async function signIn(page: Page): Promise<string> {
@@ -50,10 +49,6 @@ test('small coins merge into one coin', async ({ page }, info) => {
   const fee = sats((await plan.getByText('Total fee').locator('xpath=following-sibling::*[1]').textContent()) ?? '');
   expect(fee).toBeGreaterThan(0);
 
-  await plan.getByLabel('Wallet password').fill('wrong password');
-  await start.click();
-  await expect(page.getByText(/wrong wallet password$/).first()).toBeVisible();
-  await plan.getByLabel('Wallet password').fill(walletPassword());
   await start.click();
   const runs = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Consolidation runs' }) });
   await expect(runs.getByText(/In the mempool$/)).toHaveCount(1, { timeout: 60_000 });
@@ -87,7 +82,6 @@ test('small coins merge into one coin', async ({ page }, info) => {
     await page.getByRole('menuitem', { name: 'Clear' }).click();
   }
   const dialog = page.getByRole('dialog', { name: 'Clear' });
-  await dialog.getByLabel('Wallet password').fill(walletPassword());
   await dialog.getByRole('button', { name: 'Clear' }).click();
   await expect(runs).toBeHidden();
 });

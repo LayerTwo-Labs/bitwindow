@@ -263,7 +263,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 
 	// guard checks every endpoint below, so all endpoints are authed uniformly.
 	sessions := localauth.NewSessions(time.Now)
-	guard := localauth.Guard{Dir: authDir, Sessions: sessions, Gate: webGate(walletSvc, sessions)}
+	guard := localauth.Guard{Dir: authDir, Sessions: sessions, Gate: webGate}
 	authIC := guard.Interceptor()
 
 	// Adopt orphaned processes from previous session
@@ -287,7 +287,7 @@ func Run(ctx context.Context, cfg Config) (err error) {
 	// Set up gRPC/ConnectRPC server
 	handler := api.NewHandler(orch)
 	mux := http.NewServeMux()
-	rpcServer := connect.NewServer(guard.ServerInterceptor(), webSetupMark(walletSvc, sessions))
+	rpcServer := connect.NewServer(guard.ServerInterceptor())
 	// Behind a proxy every peer is loopback, so these local probes go only on
 	// a loopback listener that answers no other Host name.
 	localProbes := isLoopbackAddr(listenAddr) && len(cfg.AllowedHosts) == 0

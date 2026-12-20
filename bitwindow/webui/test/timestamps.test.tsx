@@ -4,7 +4,6 @@ import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TimestampsPage } from '@/components/timestamps';
-import { encodeWalletPassword, walletPasswordHeader } from '@/components/wallet-password';
 import { type FileTimestamp, FileTimestampSchema, MiscService } from '@/gen/misc/v1/misc_pb';
 import { formatTime } from '@/lib/format';
 import { RpcProvider } from '@/lib/rpc';
@@ -33,7 +32,6 @@ afterEach(() => {
   nav.replace.mockClear();
 });
 
-const good = encodeWalletPassword('secret');
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 const blockTime = new Date(2026, 11, 18, 9, 5);
 
@@ -46,18 +44,17 @@ const stamp = (fields: MessageInitShape<typeof FileTimestampSchema>) =>
     ...fields,
   });
 
-type Fake = { stamped: { filename: string; data: Uint8Array; header: string | null }[]; list: FileTimestamp[] };
+type Fake = { stamped: { filename: string; data: Uint8Array }[]; list: FileTimestamp[] };
 
 function renderPage(list: FileTimestamp[] = []) {
   const fake: Fake = { stamped: [], list };
   const transport = createRouterTransport(({ service }) => {
     service(MiscService, {
       listTimestamps: () => ({ timestamps: fake.list }),
-      timestampFile: (req, ctx) => {
-        const header = ctx.requestHeader.get(walletPasswordHeader);
-        fake.stamped.push({ filename: req.filename, data: req.fileData, header });
-        if (header !== good) {
-          throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+      timestampFile: (req) => {
+        fake.stamped.push({ filename: req.filename, data: req.fileData });
+        if (fake.stamped.length === 1) {
+          throw new ConnectError('insufficient funds', Code.Internal);
         }
         const id = BigInt(fake.list.length + 1);
         fake.list = [...fake.list, stamp({ id, filename: req.filename, fileHash: hex(sha256(req.fileData)) })];
@@ -175,7 +172,7 @@ describe('TimestampsPage', () => {
     expect(screen.getByText('Confirmations')).toBeTruthy();
   });
 
-  it('timestamps a file with the wallet password and selects it', async () => {
+  it('timestamps a file after a failed try and selects it', async () => {
     const fake = renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Timestamp Your First File' }));
     const dialog = screen.getByRole('dialog', { name: 'Timestamp a File' });
@@ -190,15 +187,13 @@ describe('TimestampsPage', () => {
     expect(within(dialog).getByText('Size: 0.0 KB')).toBeTruthy();
     expect(within(dialog).queryByRole('alert')).toBeNull();
 
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'nope' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Timestamp File' }));
-    expect((await within(dialog).findByRole('alert')).textContent).toBe('wrong wallet password');
+    expect((await within(dialog).findByRole('alert')).textContent).toBe('insufficient funds');
 
-    fireEvent.change(within(dialog).getByLabelText('Wallet password'), { target: { value: 'secret' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Timestamp File' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    expect(fake.stamped.map((s) => s.header)).toEqual([encodeWalletPassword('nope'), good]);
+    expect(fake.stamped).toHaveLength(2);
     expect(new TextDecoder().decode(fake.stamped[1].data)).toBe('hello from api\n');
     expect(fake.stamped[1].filename).toBe('api.txt');
     expect(screen.getByRole('heading', { name: 'Timestamp Details' })).toBeTruthy();

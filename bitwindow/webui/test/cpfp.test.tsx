@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CpfpDialog } from '@/components/cpfp-dialog';
 import { L1Overview } from '@/components/l1-overview';
-import { walletPasswordHeader } from '@/components/wallet-password';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
 import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import {
@@ -123,7 +122,7 @@ function setupDialog({
   estimate = 7.2,
 }: { preview?: (req: PreviewCpfpRequest) => ReturnType<typeof plan>; estimate?: number } = {}) {
   const previews: bigint[] = [];
-  const creates: { vout: number; rate: bigint; header: string | null }[] = [];
+  const creates: { vout: number; rate: bigint }[] = [];
   const transport = createRouterTransport(({ service }) => {
     service(WalletManagerService, {
       previewCpfp(req) {
@@ -132,11 +131,10 @@ function setupDialog({
         return preview(req);
       },
       estimateFee: () => ({ satPerVbyte: estimate }),
-      createCpfp(req, ctx) {
-        const header = ctx.requestHeader.get(walletPasswordHeader);
-        creates.push({ vout: req.parentVout, rate: req.targetFeeRate, header });
-        if (header !== btoa('pass')) {
-          throw new ConnectError('wrong wallet password', Code.PermissionDenied);
+      createCpfp(req) {
+        creates.push({ vout: req.parentVout, rate: req.targetFeeRate });
+        if (creates.length === 1) {
+          throw new ConnectError('insufficient funds', Code.Internal);
         }
         return { childTxid: child };
       },
@@ -221,21 +219,18 @@ describe('CpfpDialog', () => {
     expect(button().disabled).toBe(true);
   });
 
-  it('sends the password with the child and reports the child txid', async () => {
+  it('shows a failed child, then reports the child txid', async () => {
     const { dialog, creates, onAccelerated, button } = setupDialog();
     await within(dialog).findByText('Child fee');
-    const password = screen.getByLabelText('Wallet password');
-    fireEvent.change(password, { target: { value: 'nope' } });
     fireEvent.click(button());
-    expect(await within(dialog).findByText('wrong wallet password')).toBeTruthy();
+    expect(await within(dialog).findByText('insufficient funds')).toBeTruthy();
     expect(onAccelerated).not.toHaveBeenCalled();
 
-    fireEvent.change(password, { target: { value: 'pass' } });
     fireEvent.click(button());
     await waitFor(() => expect(onAccelerated).toHaveBeenCalledWith(child));
     expect(creates).toEqual([
-      { vout: 1, rate: 2n, header: btoa('nope') },
-      { vout: 1, rate: 2n, header: btoa('pass') },
+      { vout: 1, rate: 2n },
+      { vout: 1, rate: 2n },
     ]);
   });
 });
@@ -307,7 +302,6 @@ describe('L1Overview CPFP', () => {
     fireEvent.click(await screen.findByText('Sent'));
     fireEvent.click(await screen.findByRole('button', { name: 'Bump fee' }));
     expect(await screen.findByText('The wallet cannot sign every input. We suggest CPFP instead.')).toBeTruthy();
-    expect(screen.queryByLabelText('Wallet password')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Accelerate (CPFP)' }));
     expect(screen.getByRole('dialog', { name: 'Accelerate (CPFP)' })).toBeTruthy();
   });

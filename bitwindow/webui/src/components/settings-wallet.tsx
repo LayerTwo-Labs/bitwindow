@@ -16,16 +16,16 @@ import {
   LockWalletDialog,
   RemoveEncryptionDialog,
 } from '@/components/wallet-encryption';
-import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
 import { PlacePictureDialog, useWalletPicture } from '@/components/wallet-picture';
 import { RestorePage } from '@/components/wallet-restore';
 import { WalletService } from '@/gen/wallet/v1/wallet_pb';
 import { WalletManagerService, type WalletMetadata, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { keys, useWalletStatus, useWallets } from '@/lib/queries';
+import { usePhone } from '@/lib/phone';
+import { usePhoneBack } from '@/lib/phone-back';
 import { useBitwindowdClient, useClient } from '@/lib/rpc';
 import { deleteBlockedReason, deleteWalletSubtitle, walletAvatarBackground } from '@/lib/settings';
 import { picturePathOf } from '@/lib/wallet-picture';
-import { isWrongPassword } from '@/lib/wallet-setup';
 
 function AvatarCircle({ gradientJson, picture, size }: { gradientJson: string; picture: string | null; size: number }) {
   const background = picture ? null : walletAvatarBackground(gradientJson, size);
@@ -47,7 +47,7 @@ export function WalletAvatar({ wallet, size }: { wallet: WalletMetadata; size: n
   return <AvatarCircle gradientJson={wallet.gradientJson} picture={useWalletPicture(wallet)} size={size} />;
 }
 
-/** Asks for the wallet password, then deletes the wallet. Delete stays off until the balance shows. */
+/** Deletes the wallet. Delete stays off until the balance shows. */
 function DeleteWalletDialog({ wallet, onClose, onDeleted }: { wallet: WalletMetadata; onClose: () => void; onDeleted: () => void }) {
   const manager = useClient(WalletManagerService);
   const { coin } = useMoney();
@@ -59,7 +59,6 @@ function DeleteWalletDialog({ wallet, onClose, onDeleted }: { wallet: WalletMeta
       return b.confirmedSats + b.unconfirmedSats + b.immatureSats;
     },
   });
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   let subtitle = '';
@@ -72,11 +71,10 @@ function DeleteWalletDialog({ wallet, onClose, onDeleted }: { wallet: WalletMeta
     setBusy(true);
     setError(null);
     try {
-      await manager.deleteWallet({ walletId: wallet.id }, withWalletPassword(password));
+      await manager.deleteWallet({ walletId: wallet.id });
     } catch (err) {
       setBusy(false);
-      setPassword('');
-      setError(isWrongPassword(err) ? 'Incorrect password' : `Could not delete ${wallet.name}: ${errorText(err)}`);
+      setError(`Could not delete ${wallet.name}: ${errorText(err)}`);
       return;
     }
     await queryClient.invalidateQueries();
@@ -85,7 +83,6 @@ function DeleteWalletDialog({ wallet, onClose, onDeleted }: { wallet: WalletMeta
   return (
     <Dialog title={`Delete ${wallet.name}?`} onClose={onClose} onSubmit={() => void submit()} closable={!busy} className="w-[440px]">
       <p className="text-[13px] text-ink-2">{subtitle}</p>
-      <WalletPasswordField id="delete-wallet-password" value={password} onChange={setPassword} readOnly={busy} />
       <InlineError>{error}</InlineError>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose} disabled={busy}>
@@ -108,7 +105,6 @@ function EditWalletDialog({ wallet, wallets, onClose }: { wallet: WalletMetadata
   const saved = useWalletPicture(wallet);
   const fileInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(wallet.name);
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -134,12 +130,10 @@ function EditWalletDialog({ wallet, wallets, onClose }: { wallet: WalletMetadata
           picturePng: picture?.png,
           removePicture: picture === null && removePicture,
         },
-        withWalletPassword(password),
       );
     } catch (err) {
       setBusy(false);
-      setPassword('');
-      setError(isWrongPassword(err) ? 'Incorrect password' : `Could not save ${wallet.name}: ${errorText(err)}`);
+      setError(`Could not save ${wallet.name}: ${errorText(err)}`);
       return;
     }
     await queryClient.invalidateQueries({ queryKey: keys.wallets });
@@ -215,7 +209,6 @@ function EditWalletDialog({ wallet, wallets, onClose }: { wallet: WalletMetadata
           onChange={(e) => setName(e.target.value)}
         />
       </div>
-      <WalletPasswordField id="edit-wallet-password" value={password} onChange={setPassword} readOnly={busy} />
       <InlineError>{error}</InlineError>
       <div className="h-px bg-line" />
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -246,8 +239,8 @@ function backupFileName(now: Date): string {
 /** Makes a ZIP of all wallet files and multisig data, and downloads it. */
 export function BackupPage() {
   const page = useSettingsPage();
+  usePhoneBack(usePhone(), '', page.close);
   const wallet = useBitwindowdClient(WalletService);
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -256,11 +249,10 @@ export function BackupPage() {
     setError(null);
     let data: Uint8Array;
     try {
-      data = (await wallet.createBackup({}, withWalletPassword(password))).backupData;
+      data = (await wallet.createBackup({})).backupData;
     } catch (err) {
       setBusy(false);
-      setPassword('');
-      setError(isWrongPassword(err) ? 'Incorrect password' : `Backup failed: ${errorText(err)}`);
+      setError(`Backup failed: ${errorText(err)}`);
       return;
     }
     const name = backupFileName(new Date());
@@ -271,7 +263,6 @@ export function BackupPage() {
     link.click();
     URL.revokeObjectURL(url);
     setBusy(false);
-    setPassword('');
     setSaved(name);
   };
   if (saved) {
@@ -311,13 +302,12 @@ export function BackupPage() {
             <li>Transaction history and notes</li>
           </ul>
         </div>
-        <WalletPasswordField id="backup-password" value={password} onChange={setPassword} readOnly={busy} />
         <InlineError>{error}</InlineError>
         <div className="flex justify-between gap-2">
-          <Button variant="secondary" onClick={page.close} disabled={busy}>
+          <Button variant="secondary" className="max-sm:hidden" onClick={page.close} disabled={busy}>
             ← Back
           </Button>
-          <Button type="submit" busy={busy}>
+          <Button type="submit" className="ml-auto" busy={busy}>
             Create Backup
           </Button>
         </div>
