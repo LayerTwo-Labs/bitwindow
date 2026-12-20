@@ -160,33 +160,29 @@ func TestUpdateBeforeStart(t *testing.T) {
 	published := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	stale := ReleaseCheck{Remote: published, Local: published.Add(-24 * time.Hour)}
 	current := ReleaseCheck{Remote: published, Local: published.Add(time.Hour)}
-	sidechain := BinaryConfig{Name: "bitnames", ChainLayer: 2}
-	enforcer := BinaryConfig{Name: "enforcer", ChainLayer: 1}
 
 	tests := []struct {
 		name    string
-		cfg     BinaryConfig
 		running bool
 		check   ReleaseCheck
 		checked bool
 		want    bool
 	}{
-		{"a stopped sidechain with a newer build", sidechain, false, stale, true, true},
-		{"a running sidechain keeps its build", sidechain, true, stale, true, false},
-		{"the build on disk is current", sidechain, false, current, true, false},
-		{"no release check yet", sidechain, false, ReleaseCheck{}, false, false},
-		{"a layer-1 binary", enforcer, false, stale, true, false},
+		{"a stopped binary with a newer build", false, stale, true, true},
+		{"a running binary keeps its build", true, stale, true, false},
+		{"the build on disk is current", false, current, true, false},
+		{"no release check yet", false, ReleaseCheck{}, false, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, updateBeforeStart(tt.cfg, tt.running, tt.check, tt.checked))
+			assert.Equal(t, tt.want, updateBeforeStart(tt.running, tt.check, tt.checked))
 		})
 	}
 }
 
 // An old build refuses the flags the launch path gives it, so a start installs
 // the newest build first.
-func TestUpdateStaleSidechain_DownloadsTheNewBuildBeforeTheStart(t *testing.T) {
+func TestUpdateStaleBinary_DownloadsTheNewBuildBeforeTheStart(t *testing.T) {
 	published := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	var gets atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -216,7 +212,7 @@ func TestUpdateStaleSidechain_DownloadsTheNewBuildBeforeTheStart(t *testing.T) {
 
 	start := func() []StartupProgress {
 		ch := make(chan StartupProgress, 64)
-		require.NoError(t, o.updateStaleSidechain(context.Background(), cfg, StartOpts{ForceBackend: true}, ch))
+		require.NoError(t, o.updateStaleBinary(context.Background(), cfg, DownloadOptions{ForceBackend: true}, ch))
 		close(ch)
 		var got []StartupProgress
 		for p := range ch {
