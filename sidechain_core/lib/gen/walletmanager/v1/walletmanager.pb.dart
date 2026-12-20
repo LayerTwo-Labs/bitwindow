@@ -6037,6 +6037,235 @@ class GetNewAddressResponse extends $pb.GeneratedMessage {
   void clearDerivationPath() => $_clearField(3);
 }
 
+class GetFaucetRequest extends $pb.GeneratedMessage {
+  factory GetFaucetRequest() => GetFaucetRequest._();
+
+  GetFaucetRequest._();
+
+  factory GetFaucetRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetFaucetRequest()..mergeFromBuffer(data, registry);
+  factory GetFaucetRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetFaucetRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetFaucetRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetFaucetRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetFaucetRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetFaucetRequest copyWith(void Function(GetFaucetRequest) updates) =>
+      super.copyWith((message) => updates(message as GetFaucetRequest)) as GetFaucetRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetFaucetRequest() / GetFaucetRequest.new instead')
+  static GetFaucetRequest create() => GetFaucetRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetFaucetRequest._();
+  @$core.override
+  GetFaucetRequest createEmptyInstance() => GetFaucetRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetFaucetRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetFaucetRequest>(GetFaucetRequest.$_createMessage);
+  static GetFaucetRequest? _defaultInstance;
+}
+
+class GetFaucetResponse extends $pb.GeneratedMessage {
+  factory GetFaucetResponse({
+    $core.bool? available,
+    $core.double? amountBtc,
+  }) {
+    final result = GetFaucetResponse._();
+    if (available != null) result.available = available;
+    if (amountBtc != null) result.amountBtc = amountBtc;
+    return result;
+  }
+
+  GetFaucetResponse._();
+
+  factory GetFaucetResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetFaucetResponse()..mergeFromBuffer(data, registry);
+  factory GetFaucetResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetFaucetResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetFaucetResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: GetFaucetResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'available')
+    ..aD(2, _omitFieldNames ? '' : 'amountBtc')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetFaucetResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetFaucetResponse copyWith(void Function(GetFaucetResponse) updates) =>
+      super.copyWith((message) => updates(message as GetFaucetResponse)) as GetFaucetResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetFaucetResponse() / GetFaucetResponse.new instead')
+  static GetFaucetResponse create() => GetFaucetResponse._();
+  static $pb.GeneratedMessage $_createMessage() => GetFaucetResponse._();
+  @$core.override
+  GetFaucetResponse createEmptyInstance() => GetFaucetResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetFaucetResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetFaucetResponse>(GetFaucetResponse.$_createMessage);
+  static GetFaucetResponse? _defaultInstance;
+
+  /// False when the catalog publishes no faucet for the running network.
+  @$pb.TagNumber(1)
+  $core.bool get available => $_getBF(0);
+  @$pb.TagNumber(1)
+  set available($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAvailable() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAvailable() => $_clearField(1);
+
+  /// Coins that one claim asks for, in BTC.
+  @$pb.TagNumber(2)
+  $core.double get amountBtc => $_getN(1);
+  @$pb.TagNumber(2)
+  set amountBtc($core.double value) => $_setDouble(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAmountBtc() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAmountBtc() => $_clearField(2);
+}
+
+class ClaimFaucetRequest extends $pb.GeneratedMessage {
+  factory ClaimFaucetRequest({
+    $core.String? destination,
+    $core.double? amountBtc,
+  }) {
+    final result = ClaimFaucetRequest._();
+    if (destination != null) result.destination = destination;
+    if (amountBtc != null) result.amountBtc = amountBtc;
+    return result;
+  }
+
+  ClaimFaucetRequest._();
+
+  factory ClaimFaucetRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ClaimFaucetRequest()..mergeFromBuffer(data, registry);
+  factory ClaimFaucetRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ClaimFaucetRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ClaimFaucetRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: ClaimFaucetRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'destination')
+    ..aD(2, _omitFieldNames ? '' : 'amountBtc')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ClaimFaucetRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ClaimFaucetRequest copyWith(void Function(ClaimFaucetRequest) updates) =>
+      super.copyWith((message) => updates(message as ClaimFaucetRequest)) as ClaimFaucetRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ClaimFaucetRequest() / ClaimFaucetRequest.new instead')
+  static ClaimFaucetRequest create() => ClaimFaucetRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ClaimFaucetRequest._();
+  @$core.override
+  ClaimFaucetRequest createEmptyInstance() => ClaimFaucetRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ClaimFaucetRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ClaimFaucetRequest>(ClaimFaucetRequest.$_createMessage);
+  static ClaimFaucetRequest? _defaultInstance;
+
+  /// Address that receives the coins. Empty uses the current receive address of
+  /// the active wallet.
+  @$pb.TagNumber(1)
+  $core.String get destination => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set destination($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDestination() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDestination() => $_clearField(1);
+
+  /// Coins to ask for, in BTC. Not more than the catalog cap.
+  @$pb.TagNumber(2)
+  $core.double get amountBtc => $_getN(1);
+  @$pb.TagNumber(2)
+  set amountBtc($core.double value) => $_setDouble(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAmountBtc() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAmountBtc() => $_clearField(2);
+}
+
+class ClaimFaucetResponse extends $pb.GeneratedMessage {
+  factory ClaimFaucetResponse({
+    $core.String? txid,
+  }) {
+    final result = ClaimFaucetResponse._();
+    if (txid != null) result.txid = txid;
+    return result;
+  }
+
+  ClaimFaucetResponse._();
+
+  factory ClaimFaucetResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ClaimFaucetResponse()..mergeFromBuffer(data, registry);
+  factory ClaimFaucetResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ClaimFaucetResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ClaimFaucetResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'walletmanager.v1'),
+      createEmptyInstance: ClaimFaucetResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'txid')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ClaimFaucetResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ClaimFaucetResponse copyWith(void Function(ClaimFaucetResponse) updates) =>
+      super.copyWith((message) => updates(message as ClaimFaucetResponse)) as ClaimFaucetResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ClaimFaucetResponse() / ClaimFaucetResponse.new instead')
+  static ClaimFaucetResponse create() => ClaimFaucetResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ClaimFaucetResponse._();
+  @$core.override
+  ClaimFaucetResponse createEmptyInstance() => ClaimFaucetResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ClaimFaucetResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ClaimFaucetResponse>(ClaimFaucetResponse.$_createMessage);
+  static ClaimFaucetResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get txid => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set txid($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTxid() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTxid() => $_clearField(1);
+}
+
 class SendTransactionRequest extends $pb.GeneratedMessage {
   factory SendTransactionRequest({
     $core.String? walletId,
@@ -16272,6 +16501,16 @@ class WalletManagerServiceApi {
       _client.invoke<EstimateFeeResponse>(ctx, 'WalletManagerService', 'EstimateFee', request, EstimateFeeResponse());
   $async.Future<GetNewAddressResponse> getNewAddress($pb.ClientContext? ctx, GetNewAddressRequest request) => _client
       .invoke<GetNewAddressResponse>(ctx, 'WalletManagerService', 'GetNewAddress', request, GetNewAddressResponse());
+
+  /// GetFaucet reports the coin faucet that the network catalog publishes for the
+  /// running network.
+  $async.Future<GetFaucetResponse> getFaucet($pb.ClientContext? ctx, GetFaucetRequest request) =>
+      _client.invoke<GetFaucetResponse>(ctx, 'WalletManagerService', 'GetFaucet', request, GetFaucetResponse());
+
+  /// ClaimFaucet asks the network faucet to send coins to the wallet, and returns
+  /// the txid of the faucet payment.
+  $async.Future<ClaimFaucetResponse> claimFaucet($pb.ClientContext? ctx, ClaimFaucetRequest request) =>
+      _client.invoke<ClaimFaucetResponse>(ctx, 'WalletManagerService', 'ClaimFaucet', request, ClaimFaucetResponse());
   $async.Future<SendTransactionResponse> sendTransaction($pb.ClientContext? ctx, SendTransactionRequest request) =>
       _client.invoke<SendTransactionResponse>(
           ctx, 'WalletManagerService', 'SendTransaction', request, SendTransactionResponse());

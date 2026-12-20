@@ -136,6 +136,12 @@ const (
 	// WalletManagerServiceGetNewAddressProcedure is the procedure name of the WalletManagerService's
 	// GetNewAddress RPC.
 	WalletManagerServiceGetNewAddressProcedure = "/walletmanager.v1.WalletManagerService/GetNewAddress"
+	// WalletManagerServiceGetFaucetProcedure is the procedure name of the WalletManagerService's
+	// GetFaucet RPC.
+	WalletManagerServiceGetFaucetProcedure = "/walletmanager.v1.WalletManagerService/GetFaucet"
+	// WalletManagerServiceClaimFaucetProcedure is the procedure name of the WalletManagerService's
+	// ClaimFaucet RPC.
+	WalletManagerServiceClaimFaucetProcedure = "/walletmanager.v1.WalletManagerService/ClaimFaucet"
 	// WalletManagerServiceSendTransactionProcedure is the procedure name of the WalletManagerService's
 	// SendTransaction RPC.
 	WalletManagerServiceSendTransactionProcedure = "/walletmanager.v1.WalletManagerService/SendTransaction"
@@ -549,6 +555,20 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("GetNewAddress"),
 			Procedure:  WalletManagerServiceGetNewAddressProcedure,
+		}
+	})
+	walletManagerServiceGetFaucetSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("GetFaucet"),
+			Procedure:  WalletManagerServiceGetFaucetProcedure,
+		}
+	})
+	walletManagerServiceClaimFaucetSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_walletmanager_v1_walletmanager_proto.Services().ByName("WalletManagerService").Methods().ByName("ClaimFaucet"),
+			Procedure:  WalletManagerServiceClaimFaucetProcedure,
 		}
 	})
 	walletManagerServiceSendTransactionSpec = sync.OnceValue(func() connect.Spec {
@@ -973,6 +993,12 @@ type WalletManagerServiceClient interface {
 	RescanWallet(context.Context, *v1.RescanWalletRequest) (*v1.RescanWalletResponse, error)
 	EstimateFee(context.Context, *v1.EstimateFeeRequest) (*v1.EstimateFeeResponse, error)
 	GetNewAddress(context.Context, *v1.GetNewAddressRequest) (*v1.GetNewAddressResponse, error)
+	// GetFaucet reports the coin faucet that the network catalog publishes for the
+	// running network.
+	GetFaucet(context.Context, *v1.GetFaucetRequest) (*v1.GetFaucetResponse, error)
+	// ClaimFaucet asks the network faucet to send coins to the wallet, and returns
+	// the txid of the faucet payment.
+	ClaimFaucet(context.Context, *v1.ClaimFaucetRequest) (*v1.ClaimFaucetResponse, error)
 	SendTransaction(context.Context, *v1.SendTransactionRequest) (*v1.SendTransactionResponse, error)
 	// PreviewSend builds a send at a fee rate or a fixed fee, with the same coin
 	// selection as SendTransaction, and reports its coins, outputs, fee and size.
@@ -1214,6 +1240,12 @@ type WalletManagerServiceHandler interface {
 	RescanWallet(context.Context, *v1.RescanWalletRequest) (*v1.RescanWalletResponse, error)
 	EstimateFee(context.Context, *v1.EstimateFeeRequest) (*v1.EstimateFeeResponse, error)
 	GetNewAddress(context.Context, *v1.GetNewAddressRequest) (*v1.GetNewAddressResponse, error)
+	// GetFaucet reports the coin faucet that the network catalog publishes for the
+	// running network.
+	GetFaucet(context.Context, *v1.GetFaucetRequest) (*v1.GetFaucetResponse, error)
+	// ClaimFaucet asks the network faucet to send coins to the wallet, and returns
+	// the txid of the faucet payment.
+	ClaimFaucet(context.Context, *v1.ClaimFaucetRequest) (*v1.ClaimFaucetResponse, error)
 	SendTransaction(context.Context, *v1.SendTransactionRequest) (*v1.SendTransactionResponse, error)
 	// PreviewSend builds a send at a fee rate or a fixed fee, with the same coin
 	// selection as SendTransaction, and reports its coins, outputs, fee and size.
@@ -1364,6 +1396,8 @@ func RegisterWalletManagerServiceHandler(server *connect.Server, svc WalletManag
 		connect.Method{Spec: walletManagerServiceRescanWalletSpec(), Handler: adapter.rescanWallet},
 		connect.Method{Spec: walletManagerServiceEstimateFeeSpec(), Handler: adapter.estimateFee},
 		connect.Method{Spec: walletManagerServiceGetNewAddressSpec(), Handler: adapter.getNewAddress},
+		connect.Method{Spec: walletManagerServiceGetFaucetSpec(), Handler: adapter.getFaucet},
+		connect.Method{Spec: walletManagerServiceClaimFaucetSpec(), Handler: adapter.claimFaucet},
 		connect.Method{Spec: walletManagerServiceSendTransactionSpec(), Handler: adapter.sendTransaction},
 		connect.Method{Spec: walletManagerServicePreviewSendSpec(), Handler: adapter.previewSend},
 		connect.Method{Spec: walletManagerServiceSetFrozenCoinsSpec(), Handler: adapter.setFrozenCoins},
@@ -1615,6 +1649,14 @@ func (UnimplementedWalletManagerServiceHandler) EstimateFee(context.Context, *v1
 
 func (UnimplementedWalletManagerServiceHandler) GetNewAddress(context.Context, *v1.GetNewAddressRequest) (*v1.GetNewAddressResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.GetNewAddress is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) GetFaucet(context.Context, *v1.GetFaucetRequest) (*v1.GetFaucetResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.GetFaucet is not implemented")
+}
+
+func (UnimplementedWalletManagerServiceHandler) ClaimFaucet(context.Context, *v1.ClaimFaucetRequest) (*v1.ClaimFaucetResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "walletmanager.v1.WalletManagerService.ClaimFaucet is not implemented")
 }
 
 func (UnimplementedWalletManagerServiceHandler) SendTransaction(context.Context, *v1.SendTransactionRequest) (*v1.SendTransactionResponse, error) {
@@ -2116,6 +2158,22 @@ func (c *walletManagerServiceClient) EstimateFee(ctx context.Context, req *v1.Es
 func (c *walletManagerServiceClient) GetNewAddress(ctx context.Context, req *v1.GetNewAddressRequest) (*v1.GetNewAddressResponse, error) {
 	var res v1.GetNewAddressResponse
 	if err := c.client.CallUnary(ctx, walletManagerServiceGetNewAddressSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) GetFaucet(ctx context.Context, req *v1.GetFaucetRequest) (*v1.GetFaucetResponse, error) {
+	var res v1.GetFaucetResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceGetFaucetSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *walletManagerServiceClient) ClaimFaucet(ctx context.Context, req *v1.ClaimFaucetRequest) (*v1.ClaimFaucetResponse, error) {
+	var res v1.ClaimFaucetResponse
+	if err := c.client.CallUnary(ctx, walletManagerServiceClaimFaucetSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2965,6 +3023,30 @@ func (h walletManagerServiceHandler) getNewAddress(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.GetNewAddress(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) getFaucet(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetFaucetRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetFaucet(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h walletManagerServiceHandler) claimFaucet(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ClaimFaucetRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ClaimFaucet(ctx, &req)
 	if err != nil {
 		return err
 	}

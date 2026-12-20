@@ -664,6 +664,44 @@ extension type WalletManagerServiceClient(connect.Transport _transport) {
     );
   }
 
+  /// GetFaucet reports the coin faucet that the network catalog publishes for the
+  /// running network.
+  Future<walletmanagerv1walletmanager.GetFaucetResponse> getFaucet(
+    walletmanagerv1walletmanager.GetFaucetRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.getFaucet,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// ClaimFaucet asks the network faucet to send coins to the wallet, and returns
+  /// the txid of the faucet payment.
+  Future<walletmanagerv1walletmanager.ClaimFaucetResponse> claimFaucet(
+    walletmanagerv1walletmanager.ClaimFaucetRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.WalletManagerService.claimFaucet,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   Future<walletmanagerv1walletmanager.SendTransactionResponse> sendTransaction(
     walletmanagerv1walletmanager.SendTransactionRequest input, {
     connect.Headers? headers,

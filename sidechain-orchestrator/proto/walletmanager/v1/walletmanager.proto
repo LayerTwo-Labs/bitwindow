@@ -71,6 +71,12 @@ service WalletManagerService {
   rpc RescanWallet(RescanWalletRequest) returns (RescanWalletResponse);
   rpc EstimateFee(EstimateFeeRequest) returns (EstimateFeeResponse);
   rpc GetNewAddress(GetNewAddressRequest) returns (GetNewAddressResponse);
+  // GetFaucet reports the coin faucet that the network catalog publishes for the
+  // running network.
+  rpc GetFaucet(GetFaucetRequest) returns (GetFaucetResponse);
+  // ClaimFaucet asks the network faucet to send coins to the wallet, and returns
+  // the txid of the faucet payment.
+  rpc ClaimFaucet(ClaimFaucetRequest) returns (ClaimFaucetResponse);
   rpc SendTransaction(SendTransactionRequest) returns (SendTransactionResponse);
   // PreviewSend builds a send at a fee rate or a fixed fee, with the same coin
   // selection as SendTransaction, and reports its coins, outputs, fee and size.
@@ -837,6 +843,27 @@ message GetNewAddressResponse {
   string address = 1;
   int32 index = 2;
   string derivation_path = 3;
+}
+
+message GetFaucetRequest {}
+
+message GetFaucetResponse {
+  // False when the catalog publishes no faucet for the running network.
+  bool available = 1;
+  // Coins that one claim asks for, in BTC.
+  double amount_btc = 2;
+}
+
+message ClaimFaucetRequest {
+  // Address that receives the coins. Empty uses the current receive address of
+  // the active wallet.
+  string destination = 1;
+  // Coins to ask for, in BTC. Not more than the catalog cap.
+  double amount_btc = 2 [(buf.validate.field).double.gt = 0];
+}
+
+message ClaimFaucetResponse {
+  string txid = 1;
 }
 
 message SendTransactionRequest {

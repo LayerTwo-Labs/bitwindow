@@ -296,6 +296,24 @@ abstract final class WalletManagerService {
     walletmanagerv1walletmanager.GetNewAddressResponse.new,
   );
 
+  /// GetFaucet reports the coin faucet that the network catalog publishes for the
+  /// running network.
+  static const getFaucet = connect.Spec(
+    '/$name/GetFaucet',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.GetFaucetRequest.new,
+    walletmanagerv1walletmanager.GetFaucetResponse.new,
+  );
+
+  /// ClaimFaucet asks the network faucet to send coins to the wallet, and returns
+  /// the txid of the faucet payment.
+  static const claimFaucet = connect.Spec(
+    '/$name/ClaimFaucet',
+    connect.StreamType.unary,
+    walletmanagerv1walletmanager.ClaimFaucetRequest.new,
+    walletmanagerv1walletmanager.ClaimFaucetResponse.new,
+  );
+
   static const sendTransaction = connect.Spec(
     '/$name/SendTransaction',
     connect.StreamType.unary,

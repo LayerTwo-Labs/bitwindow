@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { CpfpDialog } from '@/components/cpfp-dialog';
+import { GetCoinsButton, useGetCoins } from '@/components/faucet';
 import { TransactionNoteDialog } from '@/components/transaction-note';
 import { type TxRow, TxTable } from '@/components/tx-table';
 import {
@@ -161,6 +162,7 @@ function L1Strip({ txs, txsError, ticker }: { txs?: L1Tx[]; txsError: string | n
     queryFn: () => wallet.getSidechainDepositTotals({ sinceUnix: since }),
   });
   const [now] = useState(() => new Date());
+  const coins = useGetCoins();
 
   const b = balance.data?.balance;
   const balanceError = balance.data?.error;
@@ -203,7 +205,13 @@ function L1Strip({ txs, txsError, ticker }: { txs?: L1Tx[]; txsError: string | n
         <Link href="/receive" className="inline-flex h-9 w-[104px] items-center justify-center rounded-control bg-sunken text-[14px] font-semibold hover:bg-sunken/90">
           Receive
         </Link>
+        <GetCoinsButton coins={coins} />
       </div>
+      {coins.error && (
+        <div className="-mt-2 basis-full">
+          <InlineError>{coins.error}</InlineError>
+        </div>
+      )}
     </Card>
   );
 }
