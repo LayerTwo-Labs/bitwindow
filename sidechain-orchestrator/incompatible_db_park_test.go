@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -285,7 +286,120 @@ func TestRefusesOldDBParksCoinShiftOnlyOnRegtest(t *testing.T) {
 		assert.False(t, refusesOldDB(BinaryConfig{Name: "coinshift"}, network, coinshift), network)
 		assert.True(t, refusesOldDB(BinaryConfig{Name: "truthcoin"}, network, coinshift), network)
 	}
-	assert.False(t, refusesOldDB(BinaryConfig{Name: "thunder"}, "regtest", coinshift))
+	for _, name := range []string{"thunder", "bitnames", "bitassets", "photon"} {
+		assert.True(t, refusesOldDB(BinaryConfig{Name: name}, "signet", coinshift), name)
+	}
+	assert.False(t, refusesOldDB(BinaryConfig{Name: "zside"}, "regtest", coinshift))
+}
+
+// fakeThunder refuses an old wallet the way Thunder 0.19.4 does: anyhow
+// prints the cause on its own line, and the path names the datadir in lower case.
+const fakeThunder = `#!/bin/sh
+TICK=$(printf '\140')
+if [ -f "$TC_DATADIR/wallet.mdb/old" ]; then
+  printf 'Error: wallet error\n\nCaused by:\n    Incompatible DB version (0.18.1). Please clear the DB (%s%s/wallet.mdb%s) and re-sync\n' "$TICK" "$TC_REPORTED_DIR" "$TICK" >&2
+  exit 1
+fi
+mkdir -p "$TC_DATADIR/wallet.mdb"
+touch "$TC_DATADIR/up"
+exec sleep 30
+`
+
+func TestStartTargetOnlyParksTheOldThunderWallet(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake node is a shell script")
+	}
+	setTestHome(t)
+	dataDir := t.TempDir()
+	o := New(dataDir, "signet", t.TempDir(), AllDefaults(), testLogger(t))
+	t.Cleanup(func() {
+		o.StopAllMonitors()
+		_ = o.process.StopAll(context.Background(), true)
+		o.process.WaitForExit("thunder", 5*time.Second)
+	})
+
+	binDir := BinDir(dataDir)
+	require.NoError(t, os.MkdirAll(binDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(binDir, "thunder"), []byte(fakeThunder), 0o755))
+
+	dc, ok := config.DirConfigByName("thunder")
+	require.True(t, ok)
+	datadir := dc.DatadirNetwork(config.Network(o.CurrentNetwork()), "")
+	wallet := filepath.Join(datadir, "wallet.mdb")
+	require.NoError(t, os.MkdirAll(wallet, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(wallet, "old"), []byte("0.18.1"), 0o644))
+
+	reported := datadir
+	if lower := filepath.Join(filepath.Dir(datadir), strings.ToLower(filepath.Base(datadir))); lower != datadir {
+		if _, err := os.Stat(lower); err == nil {
+			reported = lower
+		}
+	}
+
+	cfg := BinaryConfig{Name: "thunder", DisplayName: "Thunder", BinaryName: "thunder"}
+	o.getOrCreateMonitor(cfg.Name, fileChecker{path: filepath.Join(datadir, "up")}, nil)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	prefetched := make(chan error)
+	close(prefetched)
+	ch := make(chan StartupProgress, 32)
+	o.startTargetOnly(ctx, cfg, StartOpts{TargetEnv: map[string]string{"TC_DATADIR": datadir, "TC_REPORTED_DIR": reported}}, ch, prefetched)
+	close(ch)
+
+	var last StartupProgress
+	for p := range ch {
+		require.NoError(t, p.Error)
+		last = p
+	}
+	assert.True(t, last.Done)
+	assert.True(t, o.process.IsRunning(cfg.Name))
+	assert.Equal(t, "0.18.1", readState(t, filepath.Join(reported, "wallet.mdb.network-version-0.18.1", "old")))
+	assert.NoFileExists(t, filepath.Join(wallet, "old"))
+}
+
+// The monitor drops its error on a stop, so the status reads the crash off the run.
+func TestStatusShowsTheLastCrashLine(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake node is a shell script")
+	}
+	setTestHome(t)
+	dataDir := t.TempDir()
+	o := New(dataDir, "mainnet", t.TempDir(), AllDefaults(), testLogger(t))
+	t.Cleanup(func() {
+		o.StopAllMonitors()
+		_ = o.process.StopAll(context.Background(), true)
+		o.process.WaitForExit("coinshift", 5*time.Second)
+	})
+
+	wallet, bootErr := startCoinShiftOnOldWalletIn(t, o)
+	require.Error(t, bootErr)
+	assert.FileExists(t, filepath.Join(wallet, "old"))
+
+	want := fmt.Sprintf("Error: Incompatible DB version (0.19.0). Please clear the DB (`%s`) and re-sync", wallet)
+	assert.Contains(t, o.Status("coinshift").ConnectionError, want)
+
+	o.monitor("coinshift").MarkStopped()
+	assert.Equal(t, want, o.Status("coinshift").ConnectionError)
+}
+
+func TestCrashLineIsEmptyAfterAStop(t *testing.T) {
+	pm, dir := newTestProcessManager(t)
+	symlinkSystemBinary(t, dir, "sleep")
+	cfg := BinaryConfig{Name: "sleep", BinaryName: "sleep"}
+	_, err := pm.StartWithOptions(context.Background(), cfg, []string{"30"}, nil, ProcessStartOptions{ExitWatched: true})
+	require.NoError(t, err)
+	proc := pm.Get("sleep")
+	require.NoError(t, pm.Stop(context.Background(), "sleep", true))
+	require.True(t, pm.WaitForExit("sleep", 5*time.Second))
+	assert.NotZero(t, proc.ExitCode())
+	assert.Empty(t, proc.CrashLine())
+}
+
+func TestLastLine(t *testing.T) {
+	assert.Equal(t, "Incompatible DB version (0.18.1)", lastLine("Error: wallet error\n\nCaused by:\n    Incompatible DB version (0.18.1)\n"))
+	assert.Equal(t, "exit status 1", lastLine("exit status 1"))
+	assert.Empty(t, lastLine(""))
 }
 
 // startCoinShiftOnOldWallet starts a fake CoinShift that refuses its old
@@ -299,8 +413,13 @@ func startCoinShiftOnOldWallet(t *testing.T, network string) (string, error) {
 		_ = o.process.StopAll(context.Background(), true)
 		o.process.WaitForExit("coinshift", 5*time.Second)
 	})
+	return startCoinShiftOnOldWalletIn(t, o)
+}
 
-	binDir := BinDir(dataDir)
+// startCoinShiftOnOldWalletIn starts a fake CoinShift in o that refuses its
+// old wallet, and returns the wallet path and the boot error.
+func startCoinShiftOnOldWalletIn(t *testing.T, o *Orchestrator) (string, error) {
+	binDir := BinDir(o.DataDir)
 	require.NoError(t, os.MkdirAll(binDir, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(binDir, "coinshift"), []byte(fakeTruthcoin), 0o755))
 

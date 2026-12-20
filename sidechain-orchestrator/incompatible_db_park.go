@@ -11,12 +11,12 @@ import (
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 )
 
-// incompatibleDBRefusal is the startup error truthcoin-dc gives for a
-// database that an older release wrote. It names the version and the path.
+// incompatibleDBRefusal is the startup error the thunder based sidechains give
+// for a database that an older release wrote. It names the version and the path.
 var incompatibleDBRefusal = regexp.MustCompile("Incompatible DB version \\(([^)]+)\\)\\. Please clear the DB \\(`([^`]+)`\\) and re-sync")
 
 // parksIncompatibleDB names the daemons whose refused database the orchestrator parks.
-var parksIncompatibleDB = map[string]bool{"truthcoin": true}
+var parksIncompatibleDB = map[string]bool{"thunder": true, "bitnames": true, "bitassets": true, "photon": true, "truthcoin": true}
 
 // parksIncompatibleDBOnRegtest names the daemons whose refused database the
 // orchestrator parks only on regtest, where a wallet holds no real coins.

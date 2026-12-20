@@ -932,6 +932,13 @@ func (o *Orchestrator) status(name string, opts DownloadOptions, dialPort bool) 
 	}
 	o.monitorsMu.Unlock()
 
+	// The monitor drops its error on a stop, so the run keeps the crash.
+	if status.ConnectionError == "" && !status.Running {
+		if run := o.process.LatestRun(name); run != nil {
+			status.ConnectionError = run.CrashLine()
+		}
+	}
+
 	return status
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -126,20 +127,21 @@ func (o *Orchestrator) sameBlocksDir(cat netcatalog.Catalog, id string, running 
 }
 
 // sameDir reports whether two paths name one directory. A user can point two
-// datadir groups at one place through a link, and the names then differ.
+// datadir groups at one place through a link, and a sidechain can name its
+// datadir in another case on a case-insensitive disk.
 func sameDir(a, b string) bool {
 	if a == b {
 		return true
 	}
-	resolvedA, err := filepath.EvalSymlinks(a)
+	infoA, err := os.Stat(a)
 	if err != nil {
 		return false
 	}
-	resolvedB, err := filepath.EvalSymlinks(b)
+	infoB, err := os.Stat(b)
 	if err != nil {
 		return false
 	}
-	return resolvedA == resolvedB
+	return os.SameFile(infoA, infoB)
 }
 
 // datadirRootFor names the data directory of a network. Each datadir group
