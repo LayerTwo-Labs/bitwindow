@@ -674,3 +674,56 @@ func TestSetupCallsAreSensitive(t *testing.T) {
 		}
 	}
 }
+
+func TestTruthcoinVotingAndChannelClasses(t *testing.T) {
+	sessions := localauth.NewSessions(nil)
+	token, _ := sessions.Login()
+	id, _ := sessions.Use(token)
+	ctx := localauth.WithSession(context.Background(), id)
+	gate := webGate(fakeWallet{encrypted: true, password: "pass"}, sessions)
+	password := func(p string) func(string) string {
+		return http.Header{localauth.WalletPasswordHeader: {base64.StdEncoding.EncodeToString([]byte(p))}}.Get
+	}
+	open := []string{
+		"/truthcoin.v1.TruthcoinService/VoterAddresses",
+		"/truthcoin.v1.TruthcoinService/ListOpenPeriods",
+		"/truthcoin.v1.TruthcoinService/ChannelListMine",
+		"/truthcoin.v1.TruthcoinService/CalculateInitialLiquidity",
+		"/truthcoin.v1.TruthcoinService/SlotList",
+		"/truthcoin.v1.TruthcoinService/VoteList",
+		"/truthcoin.v1.TruthcoinService/VotePeriod",
+		"/orchestrator.v1.OrchestratorService/GetBallotAutoReveal",
+	}
+	for _, p := range open {
+		if err := gate(ctx, p, http.Header{}.Get); err != nil {
+			t.Errorf("%s needs a password: %v", p, err)
+		}
+	}
+	sensitive := []string{
+		"/truthcoin.v1.TruthcoinService/MarketCreate",
+		"/truthcoin.v1.TruthcoinService/VoteSubmit",
+		"/truthcoin.v1.TruthcoinService/VoteReveal",
+		"/truthcoin.v1.TruthcoinService/ImportPrivateKey",
+		"/truthcoin.v1.TruthcoinService/RefreshWallet",
+		"/truthcoin.v1.TruthcoinService/TransferVotecoin",
+		"/truthcoin.v1.TruthcoinService/ChannelOpen",
+		"/truthcoin.v1.TruthcoinService/ChannelSignActor",
+		"/truthcoin.v1.TruthcoinService/ChannelSendOpen",
+		"/truthcoin.v1.TruthcoinService/ChannelForget",
+		"/truthcoin.v1.TruthcoinService/ChannelExport",
+		"/truthcoin.v1.TruthcoinService/ChannelImport",
+		"/truthcoin.v1.TruthcoinService/ChannelPropose",
+		"/truthcoin.v1.TruthcoinService/ChannelSign",
+		"/truthcoin.v1.TruthcoinService/ChannelStore",
+		"/truthcoin.v1.TruthcoinService/ChannelClose",
+		"/orchestrator.v1.OrchestratorService/SetBallotAutoReveal",
+	}
+	for _, p := range sensitive {
+		if err := gate(ctx, p, http.Header{}.Get); err == nil || err.Code() != connect.CodePermissionDenied {
+			t.Errorf("%s without a password: got %v, want permission denied", p, err)
+		}
+		if err := gate(ctx, p, password("pass")); err != nil {
+			t.Errorf("%s with the password: %v", p, err)
+		}
+	}
+}

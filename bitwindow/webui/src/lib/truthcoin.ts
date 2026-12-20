@@ -30,12 +30,12 @@ export function stateTone(state: MarketState): Tone {
   return state === 'trading' ? 'success' : state === 'ossified' ? 'neutral' : 'error';
 }
 
-type Json = Record<string, unknown>;
+export type Json = Record<string, unknown>;
 
-const num = (value: unknown, fallback = 0): number => (typeof value === 'number' ? value : fallback);
-const str = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
-const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const obj = (value: unknown): Json => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {});
+export const num = (value: unknown, fallback = 0): number => (typeof value === 'number' ? value : fallback);
+export const str = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
+export const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+export const obj = (value: unknown): Json => (value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {});
 
 /** A market of market_list. The list carries no price. */
 export type MarketSummary = {
@@ -639,6 +639,32 @@ export function parseSlotStatus(json: string): SlotStatus {
   };
 }
 
+/** A decision as the node writes it in a period or a slot. */
+export type Decision = {
+  id: string;
+  question: string;
+  kind: 'binary' | 'scaled' | 'category';
+  /** The option labels of a category decision. */
+  options: string[];
+  scaleMin: number | null;
+  scaleMax: number | null;
+};
+
+export function parseDecision(raw: unknown, id: string): Decision {
+  const d = obj(raw);
+  const type = obj(d.decision_type);
+  const scaled = type.Scaled === undefined ? null : obj(type.Scaled);
+  const category = type.Category === undefined ? null : obj(type.Category);
+  return {
+    id,
+    question: str(d.header),
+    kind: scaled ? 'scaled' : category ? 'category' : 'binary',
+    options: category ? list(category.options).map(str) : [],
+    scaleMin: scaled && typeof scaled.min === 'number' ? scaled.min : null,
+    scaleMax: scaled && typeof scaled.max === 'number' ? scaled.max : null,
+  };
+}
+
 export type PeriodSummary = {
   periodId: number;
   status: string;
@@ -646,6 +672,9 @@ export type PeriodSummary = {
   totalVoters: number;
   activeVoters: number;
   participationRate: number;
+  decisions: Decision[];
+  /** The consensus value of each decision, once the period resolved. */
+  consensus: Map<string, number> | null;
 };
 
 export function parsePeriod(json: string): PeriodSummary | null {
@@ -661,6 +690,10 @@ export function parsePeriod(json: string): PeriodSummary | null {
     totalVoters: num(stats.total_voters),
     activeVoters: num(stats.active_voters),
     participationRate: num(stats.participation_rate),
+    decisions: list(p.decisions).map((d) => parseDecision(d, str(obj(d).decision_id_hex))),
+    consensus: p.consensus
+      ? new Map(Object.entries(obj(obj(p.consensus).outcomes)).flatMap(([id, value]) => (typeof value === 'number' ? [[id, value]] : [])))
+      : null,
   };
 }
 
@@ -692,13 +725,123 @@ export function closesInText(period: PeriodSummary, testing: boolean, tipHeight:
   return `closes in ${minutes + 1}m`;
 }
 
-export type TruthcoinTab = 'overview' | 'markets' | 'portfolio' | 'voting';
+export type SlotState = 'available' | 'claimed' | 'voting' | 'resolved';
 
+export const slotStateNames: Record<SlotState, string> = {
+  available: 'Available',
+  claimed: 'Claimed',
+  voting: 'Voting',
+  resolved: 'Resolved',
+};
+
+function parseSlotState(text: unknown): SlotState {
+  const lower = str(text).toLowerCase();
+  if (lower === 'claimed') {
+    return 'claimed';
+  }
+  if (lower === 'voting' || lower === 'revealing') {
+    return 'voting';
+  }
+  if (lower === 'ossified' || lower === 'resolved') {
+    return 'resolved';
+  }
+  return 'available';
+}
+
+/** A decision slot of slot_list. makerHash is the hex pubkey hash of the address that claimed it. */
+export type Slot = { id: string; periodIndex: number; state: SlotState; decision: Decision | null; makerHash: string };
+
+export function parseSlots(json: string): Slot[] {
+  return (json ? list(JSON.parse(json)) : []).map(obj).map((raw) => {
+    const id = str(raw.decision_id_hex);
+    const decision = raw.decision ? obj(raw.decision) : null;
+    return {
+      id,
+      periodIndex: num(raw.period_index),
+      state: raw.state === undefined || raw.state === null ? 'available' : parseSlotState(raw.state),
+      decision: decision ? parseDecision(decision, id) : null,
+      makerHash: decision ? str(decision.market_maker_pubkey_hash).toLowerCase() : '',
+    };
+  });
+}
+
+/** "Question (binary)". */
+export function slotLabel(slot: Slot): string {
+  return slot.decision ? `${slot.decision.question} (${slot.decision.kind})` : slotStateNames[slot.state];
+}
+
+/** A vote of vote_list. */
+export type VoteRecord = { decisionId: string; value: number; periodId: number };
+
+export function parseVotes(json: string): VoteRecord[] {
+  return (json ? list(JSON.parse(json)) : [])
+    .map(obj)
+    .map((v) => ({ decisionId: str(v.decision_id), value: num(v.vote_value), periodId: num(v.period_id) }));
+}
+
+/** The answer that a vote value stands for: an option label, Yes or No, or the number. */
+export function voteLabel(decision: Decision | undefined, value: number): string {
+  if (decision?.kind === 'category' && Number.isInteger(value) && value >= 0 && value < decision.options.length) {
+    return decision.options[value];
+  }
+  if (decision?.kind === 'binary' && (value === 0 || value === 1)) {
+    return value === 1 ? 'Yes' : 'No';
+  }
+  return `${value}`;
+}
+
+const base58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+
+/** The hex pubkey hash of a Truthcoin address, as slot_list writes it for a decision maker. Null when the text is no address. */
+export function addressPubkeyHashHex(address: string): string | null {
+  let value = 0n;
+  for (const char of address) {
+    const digit = base58.indexOf(char);
+    if (digit < 0) {
+      return null;
+    }
+    value = value * 58n + BigInt(digit);
+  }
+  const hex = value.toString(16).padStart(40, '0');
+  return hex.length === 40 ? hex : null;
+}
+
+/** How long the reveal of a closed period lasts. Only a test node knows it in blocks. */
+export function revealWindowText(slot: SlotStatus | undefined): string {
+  if (!slot?.isTestingMode || slot.blocksPerPeriod <= 0) {
+    return 'The reveal window is short.';
+  }
+  const blocks = Math.max(Math.floor(slot.blocksPerPeriod / 13), 1);
+  return `The reveal window lasts ${blocks} block${blocks === 1 ? '' : 's'}.`;
+}
+
+const sealedKey = 'truthcoin-sealed-ballots';
+
+/** The ballots that this browser sealed and has yet to reveal, as "period:address". */
+export function readSealedBallots(): Set<string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(sealedKey) ?? '[]');
+    return new Set(Array.isArray(raw) ? raw.filter((b): b is string => typeof b === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function writeSealedBallots(ballots: Set<string>): void {
+  localStorage.setItem(sealedKey, JSON.stringify([...ballots]));
+}
+
+export const ballotKey = (period: number, address: string) => `${period}:${address}`;
+
+export type TruthcoinTab = 'overview' | 'markets' | 'portfolio' | 'voting' | 'channels' | 'create';
+
+/** The tabs of the top bar. Create market opens from the Markets tab. */
 export const truthcoinTabs: { tab: TruthcoinTab; label: string }[] = [
   { tab: 'overview', label: 'Overview' },
   { tab: 'markets', label: 'Markets' },
   { tab: 'portfolio', label: 'Portfolio' },
   { tab: 'voting', label: 'Voting' },
+  { tab: 'channels', label: 'Channels' },
 ];
 
 /** The path of a Truthcoin tab, or of one market with the outcome the trade panel selects. */
@@ -717,5 +860,9 @@ export function truthcoinPath(tab: TruthcoinTab, market?: { id: string; outcome?
 }
 
 export function parseTruthcoinTab(text: string | null): TruthcoinTab {
-  return truthcoinTabs.find((t) => t.tab === text)?.tab ?? 'overview';
+  return text === 'create' ? 'create' : (truthcoinTabs.find((t) => t.tab === text)?.tab ?? 'overview');
 }
+
+/** The top bar tab that shows as active for a page. */
+export const truthcoinNavTab = (tab: TruthcoinTab): TruthcoinTab => (tab === 'create' ? 'markets' : tab);
+

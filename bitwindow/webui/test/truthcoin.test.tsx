@@ -130,6 +130,12 @@ describe('MarketExplorer', () => {
     fireEvent.change(screen.getByLabelText('Search markets'), { target: { value: 'snow' } });
     expect(await screen.findByText('No market matches the filter')).toBeTruthy();
   });
+
+  it('opens the market form', async () => {
+    renderWith(<MarketExplorer />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Create market' }));
+    expect(push).toHaveBeenCalledWith('/chain?name=truthcoin&tab=create');
+  });
 });
 
 describe('MarketDetail', () => {
@@ -177,6 +183,13 @@ describe('Portfolio', () => {
     expect(screen.getAllByText('650 sats').length).toBeGreaterThan(0);
     expect(screen.getAllByText('1 000 sats').length).toBeGreaterThan(0);
     expect(await screen.findByText('Will it rain?')).toBeTruthy();
+  });
+
+  it('opens the key import from the menu', async () => {
+    renderWith(<Portfolio />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Portfolio menu' }));
+    fireEvent.click(await screen.findByText('Import private key'));
+    expect(await screen.findByRole('dialog', { name: 'Import private key' })).toBeTruthy();
   });
 });
 

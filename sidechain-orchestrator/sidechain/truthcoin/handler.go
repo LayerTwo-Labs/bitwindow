@@ -266,6 +266,14 @@ func (h *Handler) RefreshWallet(ctx context.Context, req *pb.RefreshWalletReques
 	return &pb.RefreshWalletResponse{}, nil
 }
 
+func (h *Handler) ImportPrivateKey(ctx context.Context, req *pb.ImportPrivateKeyRequest) (*pb.ImportPrivateKeyResponse, error) {
+	var address string
+	if err := h.proxy.Client.Call(ctx, "import_private_key", []any{req.PrivateKey}, &address); err != nil {
+		return nil, err
+	}
+	return &pb.ImportPrivateKeyResponse{Address: address}, nil
+}
+
 func (h *Handler) GetTransaction(ctx context.Context, req *pb.GetTransactionRequest) (*pb.GetTransactionResponse, error) {
 	raw, err := h.proxy.Client.CallRaw(ctx, "get_transaction", []any{req.Txid})
 	if err != nil {
@@ -355,6 +363,14 @@ func (h *Handler) MarketCreate(ctx context.Context, req *pb.MarketCreateRequest)
 		return nil, err
 	}
 	return &pb.MarketCreateResponse{Txid: result.Txid}, nil
+}
+
+func (h *Handler) ListOpenPeriods(ctx context.Context, req *pb.ListOpenPeriodsRequest) (*pb.ListOpenPeriodsResponse, error) {
+	raw, err := h.proxy.Client.CallRaw(ctx, "list_open_periods_with_pricing", nil)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.ListOpenPeriodsResponse{PeriodsJson: string(raw)}, nil
 }
 
 func (h *Handler) MarketList(ctx context.Context, req *pb.MarketListRequest) (*pb.MarketListResponse, error) {
@@ -606,7 +622,7 @@ func (h *Handler) VoteSubmit(ctx context.Context, req *pb.VoteSubmitRequest) (*p
 		}
 	}
 	var txid string
-	params := []any{votes, req.FeeRate}
+	params := []any{votes, req.FeeRate, req.Voter}
 	if err := h.proxy.Client.Call(ctx, "vote_submit", params, &txid); err != nil {
 		return nil, err
 	}
@@ -632,6 +648,15 @@ func (h *Handler) VotePeriod(ctx context.Context, req *pb.VotePeriodRequest) (*p
 		return nil, err
 	}
 	return &pb.VotePeriodResponse{PeriodJson: optionalJSON(raw)}, nil
+}
+
+func (h *Handler) VoteReveal(ctx context.Context, req *pb.VoteRevealRequest) (*pb.VoteRevealResponse, error) {
+	var txid string
+	params := []any{req.VotingPeriod, req.FeeRate, req.Voter}
+	if err := h.proxy.Client.Call(ctx, "vote_reveal", params, &txid); err != nil {
+		return nil, err
+	}
+	return &pb.VoteRevealResponse{Txid: txid}, nil
 }
 
 // --- Votecoin ---

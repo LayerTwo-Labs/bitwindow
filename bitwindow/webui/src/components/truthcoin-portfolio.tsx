@@ -2,8 +2,10 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { type Column, DataTable } from '@/components/data-table';
 import { errorText } from '@/components/l1-overview';
+import { ImportKeyDialog } from '@/components/truthcoin-import-key';
 import { ListMessage, PageHead } from '@/components/truthcoin-parts';
 import { Card, InlineError, StatusCell } from '@/components/ui';
 import { formatCoin, formatSubunits, shortAddress } from '@/lib/format';
@@ -17,6 +19,7 @@ const positionId = (h: AddressPosition) => `${h.address}-${h.position.marketId}-
 export function Portfolio() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [importing, setImporting] = useState(false);
   const addresses = useWalletAddresses();
   const positions = usePositions(addresses.data);
   const markets = useMarkets();
@@ -100,6 +103,7 @@ export function Portfolio() {
         menu={[
           { label: 'Refresh', onSelect: refresh },
           { label: 'Markets', onSelect: () => router.push(truthcoinPath('markets')) },
+          { label: 'Import private key', onSelect: () => setImporting(true) },
         ]}
       />
       <div className="flex min-h-0 flex-col gap-3 lg:flex-row">
@@ -121,6 +125,7 @@ export function Portfolio() {
           />
         </Card>
       </div>
+      {importing && <ImportKeyDialog onClose={() => setImporting(false)} />}
     </>
   );
 }

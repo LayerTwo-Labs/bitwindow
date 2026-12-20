@@ -264,7 +264,7 @@ describe('voting', () => {
   });
 
   it('counts blocks on a test node and time on any other node', () => {
-    const period = { periodId: 1, status: 'Active', endTime: 110, totalVoters: 0, activeVoters: 0, participationRate: 0 };
+    const period = { periodId: 1, status: 'Active', endTime: 110, totalVoters: 0, activeVoters: 0, participationRate: 0, decisions: [], consensus: null };
     expect(closesInText(period, true, 109, 0)).toBe('closes in 1 block');
     expect(closesInText(period, true, 120, 0)).toBe('voting has closed');
     expect(closesInText({ ...period, endTime: 3 * 3600 }, false, null, 0)).toBe('closes in 3h 0m');

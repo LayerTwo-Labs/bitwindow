@@ -17,8 +17,10 @@ import {
   parsePriceHistory,
   parseSellQuote,
   parseSlotStatus,
+  parseSlots,
   parseVoter,
   parseVoterAddresses,
+  parseVotes,
 } from '@/lib/truthcoin';
 
 /** The query key of a Truthcoin read. A new Truthcoin block refreshes every one. */
@@ -217,5 +219,48 @@ export function usePeriod(periodId: number | undefined) {
     queryKey: truthcoinKey('period', periodId ?? -1),
     enabled: periodId !== undefined,
     queryFn: async () => parsePeriod((await client.votePeriod({ periodId })).periodJson),
+  });
+}
+
+/** Every decision slot the node lists. */
+export function useSlots() {
+  const client = useTruthcoin();
+  return useQuery({
+    queryKey: truthcoinKey('slots'),
+    queryFn: async () => parseSlots((await client.slotList({})).slotsJson),
+  });
+}
+
+/** The votes of one voter, with the period of each vote. */
+export function useVotesOf(voter: string | undefined) {
+  const client = useTruthcoin();
+  return useQuery({
+    queryKey: truthcoinKey('votes', voter ?? ''),
+    enabled: !!voter,
+    queryFn: async () => {
+      const votes = parseVotes((await client.voteList({ voter })).votesJson);
+      const ids = [...new Set(votes.map((v) => v.periodId))];
+      const periods = await Promise.all(ids.map(async (periodId) => parsePeriod((await client.votePeriod({ periodId })).periodJson)));
+      return { votes, periods: new Map(ids.map((id, i) => [id, periods[i]])) };
+    },
+  });
+}
+
+/** True when the votes of the voter in the period are on chain. */
+export function useRevealed(voter: string | undefined, periodId: number | undefined, enabled: boolean) {
+  const client = useTruthcoin();
+  return useQuery({
+    queryKey: truthcoinKey('revealed', voter ?? '', periodId ?? -1),
+    enabled: enabled && !!voter && periodId !== undefined,
+    queryFn: async () => parseVotes((await client.voteList({ voter, periodId })).votesJson).length > 0,
+  });
+}
+
+/** The auto reveal switch of the backend. */
+export function useAutoReveal() {
+  const orchestrator = useClient(OrchestratorService);
+  return useQuery({
+    queryKey: truthcoinKey('autoReveal'),
+    queryFn: async () => (await orchestrator.getBallotAutoReveal({})).enabled,
   });
 }

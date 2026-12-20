@@ -95,6 +95,9 @@ service TruthcoinService {
   // Get owned UTXOs (unconfirmed).
   rpc MyUnconfirmedUtxos(MyUnconfirmedUtxosRequest) returns (MyUnconfirmedUtxosResponse);
 
+  // Import a raw private key into the wallet.
+  rpc ImportPrivateKey(ImportPrivateKeyRequest) returns (ImportPrivateKeyResponse);
+
   // --- Prediction Markets ---
 
   // Calculate initial liquidity required for market creation.
@@ -102,6 +105,9 @@ service TruthcoinService {
 
   // Create a new prediction market.
   rpc MarketCreate(MarketCreateRequest) returns (MarketCreateResponse);
+
+  // Open voting periods with the price of the next decision claim in each.
+  rpc ListOpenPeriods(ListOpenPeriodsRequest) returns (ListOpenPeriodsResponse);
 
   // List all markets.
   rpc MarketList(MarketListRequest) returns (MarketListResponse);
@@ -170,6 +176,9 @@ service TruthcoinService {
   // Get voting period information.
   rpc VotePeriod(VotePeriodRequest) returns (VotePeriodResponse);
 
+  // Reveal the sealed ballot of a closed period.
+  rpc VoteReveal(VoteRevealRequest) returns (VoteRevealResponse);
+
   // --- Votecoin ---
 
   // Transfer votecoins.
@@ -180,6 +189,41 @@ service TruthcoinService {
 
   // Transfer votecoin (alternative method).
   rpc TransferVotecoin(TransferVotecoinRequest) returns (TransferVotecoinResponse);
+
+  // --- Channels ---
+
+  // Channels of this wallet, and the openings that wait for a signature.
+  rpc ChannelListMine(ChannelListMineRequest) returns (ChannelListMineResponse);
+
+  // Build, and send when it can, the opening of a channel funded by this wallet.
+  rpc ChannelOpen(ChannelOpenRequest) returns (ChannelOpenResponse);
+
+  // Sign the opening of another wallet as the party that puts shares in.
+  rpc ChannelSignActor(ChannelSignActorRequest) returns (ChannelSignActorResponse);
+
+  // Sign and send an opening that this wallet built.
+  rpc ChannelSendOpen(ChannelSendOpenRequest) returns (ChannelSendOpenResponse);
+
+  // Drop an opening that never went on chain.
+  rpc ChannelForget(ChannelForgetRequest) returns (ChannelForgetResponse);
+
+  // Every channel record of this wallet, as a backup.
+  rpc ChannelExport(ChannelExportRequest) returns (ChannelExportResponse);
+
+  // Restore channel records from a backup.
+  rpc ChannelImport(ChannelImportRequest) returns (ChannelImportResponse);
+
+  // Build the unsigned update and lock-in of a trade.
+  rpc ChannelPropose(ChannelProposeRequest) returns (ChannelProposeResponse);
+
+  // Sign a channel state as a wallet party.
+  rpc ChannelSign(ChannelSignRequest) returns (ChannelSignResponse);
+
+  // Check and keep a state that the other party signed.
+  rpc ChannelStore(ChannelStoreRequest) returns (ChannelStoreResponse);
+
+  // Post a state of a channel, or pay the channel out.
+  rpc ChannelClose(ChannelCloseRequest) returns (ChannelCloseResponse);
 
   // --- Crypto utilities ---
 
@@ -727,6 +771,8 @@ message VoteSubmitRequest {
   string votes_json = 1;
   // Miner fee rate in sat/byte. The node default applies when unset.
   optional int64 fee_rate = 3;
+  // Wallet address that votes. The node picks the one Votecoin address when unset.
+  optional string voter = 4;
 }
 
 message VoteSubmitResponse {
@@ -877,4 +923,176 @@ message VerifySignatureRequest {
 
 message VerifySignatureResponse {
   bool valid = 1;
+}
+
+// ImportPrivateKey
+
+message ImportPrivateKeyRequest {
+  // 32-byte key as 64 hex characters.
+  string private_key = 1;
+}
+
+message ImportPrivateKeyResponse {
+  string address = 1;
+}
+
+// ListOpenPeriods
+
+message ListOpenPeriodsRequest {}
+
+message ListOpenPeriodsResponse {
+  // JSON array of period_index, cheapest_available_slot_sats, cheapest_available_tier and slots_available_by_tier.
+  string periods_json = 1;
+}
+
+// VoteReveal
+
+message VoteRevealRequest {
+  uint32 voting_period = 1;
+  // Wallet address that voted. The node picks the one Votecoin address when unset.
+  optional string voter = 2;
+  // Miner fee rate in sat/byte. The node default applies when unset.
+  optional int64 fee_rate = 3;
+}
+
+message VoteRevealResponse {
+  string txid = 1;
+}
+
+// ChannelListMine
+
+message ChannelListMineRequest {}
+
+message ChannelListMineResponse {
+  // JSON object with channels and pending_opens.
+  string result_json = 1;
+}
+
+// ChannelOpen
+
+message ChannelOpenRequest {
+  string market_id = 1;
+  // The two parties, this wallet first.
+  repeated string parties = 2;
+  // JSON array of the opening balance of each party: sats and shares.
+  string opening_json = 3;
+  // Blocks a close by one party waits.
+  uint32 window = 4;
+  // Miner fee rate in sat/byte. The node default applies when unset.
+  optional int64 fee_rate = 5;
+}
+
+message ChannelOpenResponse {
+  // JSON object with channel_id, transaction, and txid when the node sent it.
+  string result_json = 1;
+}
+
+// ChannelSignActor
+
+message ChannelSignActorRequest {
+  // JSON of the opening transaction.
+  string transaction_json = 1;
+  string party = 2;
+  // JSON of the balance the party puts in.
+  string balance_json = 3;
+}
+
+message ChannelSignActorResponse {
+  // JSON object with verifying_key and signature.
+  string proof_json = 1;
+}
+
+// ChannelSendOpen
+
+message ChannelSendOpenRequest {
+  string channel_id = 1;
+  // JSON of the proof from ChannelSignActor.
+  string proof_json = 2;
+}
+
+message ChannelSendOpenResponse {
+  string txid = 1;
+}
+
+// ChannelForget
+
+message ChannelForgetRequest {
+  string channel_id = 1;
+}
+
+message ChannelForgetResponse {}
+
+// ChannelExport
+
+message ChannelExportRequest {}
+
+message ChannelExportResponse {
+  // JSON array of channel records.
+  string records_json = 1;
+}
+
+// ChannelImport
+
+message ChannelImportRequest {
+  // JSON array of channel records from ChannelExport.
+  string records_json = 1;
+}
+
+message ChannelImportResponse {
+  int64 imported = 1;
+}
+
+// ChannelPropose
+
+message ChannelProposeRequest {
+  string channel_id = 1;
+  string party = 2;
+  // JSON of the trade: outcome_index, shares, sats and fee_payer.
+  string trade_json = 3;
+}
+
+message ChannelProposeResponse {
+  // JSON object with the unsigned update and lock_in.
+  string result_json = 1;
+}
+
+// ChannelSign
+
+message ChannelSignRequest {
+  // JSON of the channel state.
+  string state_json = 1;
+  string signer = 2;
+}
+
+message ChannelSignResponse {
+  // JSON object with state and authorization.
+  string signed_json = 1;
+}
+
+// ChannelStore
+
+message ChannelStoreRequest {
+  // JSON of a state with the authorization of the other party.
+  string signed_state_json = 1;
+}
+
+message ChannelStoreResponse {
+  // True when the wallet now holds proof that the other party cheated.
+  bool guilty = 1;
+}
+
+// ChannelClose
+
+message ChannelCloseRequest {
+  string channel_id = 1;
+  string closer = 2;
+  // JSON of a signed state to post. Unset with accept pays out the post of the other party.
+  optional string state_json = 3;
+  bool accept = 4;
+  // Miner fee rate in sat/byte. The node default applies when unset.
+  optional int64 fee_rate = 5;
+}
+
+message ChannelCloseResponse {
+  string txid = 1;
 }

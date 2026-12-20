@@ -123,6 +123,7 @@ describe('phone shell lib', () => {
     expect(phoneTab('/chain')).toBe('overview');
     expect(phoneTab('/chain', 'markets')).toBe('markets');
     expect(phoneTab('/chain', 'voting')).toBe('voting');
+    expect(phoneTab('/chain', 'create')).toBe('markets');
     expect(phoneTab('/chain', 'nonsense')).toBe('overview');
     expect(phoneTab('/settings')).toBeNull();
   });
@@ -149,6 +150,7 @@ describe('phone shell lib', () => {
       ['Markets', '/chain?name=truthcoin&tab=markets'],
       ['Portfolio', '/chain?name=truthcoin&tab=portfolio'],
       ['Voting', '/chain?name=truthcoin&tab=voting'],
+      ['Channels', '/chain?name=truthcoin&tab=channels'],
       ['More', '/more'],
     ]);
   });

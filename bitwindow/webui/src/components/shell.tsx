@@ -47,7 +47,7 @@ import {
 import { useSignOut } from '@/lib/rpc';
 import { chainPath, chainTitle, l1Connected, railChains, sidechainsOnNetwork } from '@/lib/sidechains';
 import { timestampsPath } from '@/lib/timestamps';
-import { parseTruthcoinTab, truthcoinPath, truthcoinTabs } from '@/lib/truthcoin';
+import { parseTruthcoinTab, truthcoinNavTab, truthcoinPath, truthcoinTabs } from '@/lib/truthcoin';
 import { hasSession, subscribeSession } from '@/lib/token';
 
 const l1Binaries = ['bitcoind', 'enforcer'];
@@ -408,7 +408,7 @@ function TopNav({ chain, chainName, chainTab, path }: { chain: Chain; chainName:
           { label: 'Console', href: '/console', active: path === '/console' },
         ]
       : chain === 'chain' && chainName === 'truthcoin'
-        ? truthcoinTabs.map((t) => ({ label: t.label, href: truthcoinPath(t.tab), active: parseTruthcoinTab(chainTab) === t.tab }))
+        ? truthcoinTabs.map((t) => ({ label: t.label, href: truthcoinPath(t.tab), active: truthcoinNavTab(parseTruthcoinTab(chainTab)) === t.tab }))
         : chain === 'chain'
           ? [{ label: 'Overview', href: chainPath(chainName), active: true }]
           : chain === 'settings'

@@ -159,7 +159,7 @@ func TestVotingHandlersCallNodeMethods(t *testing.T) {
 				return resp.Txid, nil
 			},
 			wantMethod: "vote_submit",
-			wantParams: `[[{"decision_id":"002a0001","vote_value":1.0},{"decision_id":"002a0002","vote_value":null}],null]`,
+			wantParams: `[[{"decision_id":"002a0001","vote_value":1.0},{"decision_id":"002a0002","vote_value":null}],null,null]`,
 			wantResult: `votetx`,
 		},
 		{

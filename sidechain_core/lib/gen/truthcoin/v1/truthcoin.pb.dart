@@ -5539,10 +5539,12 @@ class VoteSubmitRequest extends $pb.GeneratedMessage {
   factory VoteSubmitRequest({
     $core.String? votesJson,
     $fixnum.Int64? feeRate,
+    $core.String? voter,
   }) {
     final result = VoteSubmitRequest._();
     if (votesJson != null) result.votesJson = votesJson;
     if (feeRate != null) result.feeRate = feeRate;
+    if (voter != null) result.voter = voter;
     return result;
   }
 
@@ -5560,6 +5562,7 @@ class VoteSubmitRequest extends $pb.GeneratedMessage {
       createEmptyInstance: VoteSubmitRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'votesJson')
     ..aInt64(3, _omitFieldNames ? '' : 'feeRate')
+    ..aOS(4, _omitFieldNames ? '' : 'voter')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5600,6 +5603,16 @@ class VoteSubmitRequest extends $pb.GeneratedMessage {
   $core.bool hasFeeRate() => $_has(1);
   @$pb.TagNumber(3)
   void clearFeeRate() => $_clearField(3);
+
+  /// Wallet address that votes. The node picks the one Votecoin address when unset.
+  @$pb.TagNumber(4)
+  $core.String get voter => $_getSZ(2);
+  @$pb.TagNumber(4)
+  set voter($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(4)
+  $core.bool hasVoter() => $_has(2);
+  @$pb.TagNumber(4)
+  void clearVoter() => $_clearField(4);
 }
 
 class VoteSubmitResponse extends $pb.GeneratedMessage {
@@ -7129,6 +7142,1664 @@ class VerifySignatureResponse extends $pb.GeneratedMessage {
   void clearValid() => $_clearField(1);
 }
 
+class ImportPrivateKeyRequest extends $pb.GeneratedMessage {
+  factory ImportPrivateKeyRequest({
+    $core.String? privateKey,
+  }) {
+    final result = ImportPrivateKeyRequest._();
+    if (privateKey != null) result.privateKey = privateKey;
+    return result;
+  }
+
+  ImportPrivateKeyRequest._();
+
+  factory ImportPrivateKeyRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ImportPrivateKeyRequest()..mergeFromBuffer(data, registry);
+  factory ImportPrivateKeyRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ImportPrivateKeyRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ImportPrivateKeyRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ImportPrivateKeyRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'privateKey')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ImportPrivateKeyRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ImportPrivateKeyRequest copyWith(void Function(ImportPrivateKeyRequest) updates) =>
+      super.copyWith((message) => updates(message as ImportPrivateKeyRequest)) as ImportPrivateKeyRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ImportPrivateKeyRequest() / ImportPrivateKeyRequest.new instead')
+  static ImportPrivateKeyRequest create() => ImportPrivateKeyRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ImportPrivateKeyRequest._();
+  @$core.override
+  ImportPrivateKeyRequest createEmptyInstance() => ImportPrivateKeyRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ImportPrivateKeyRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ImportPrivateKeyRequest>(ImportPrivateKeyRequest.$_createMessage);
+  static ImportPrivateKeyRequest? _defaultInstance;
+
+  /// 32-byte key as 64 hex characters.
+  @$pb.TagNumber(1)
+  $core.String get privateKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set privateKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPrivateKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPrivateKey() => $_clearField(1);
+}
+
+class ImportPrivateKeyResponse extends $pb.GeneratedMessage {
+  factory ImportPrivateKeyResponse({
+    $core.String? address,
+  }) {
+    final result = ImportPrivateKeyResponse._();
+    if (address != null) result.address = address;
+    return result;
+  }
+
+  ImportPrivateKeyResponse._();
+
+  factory ImportPrivateKeyResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ImportPrivateKeyResponse()..mergeFromBuffer(data, registry);
+  factory ImportPrivateKeyResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ImportPrivateKeyResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ImportPrivateKeyResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ImportPrivateKeyResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'address')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ImportPrivateKeyResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ImportPrivateKeyResponse copyWith(void Function(ImportPrivateKeyResponse) updates) =>
+      super.copyWith((message) => updates(message as ImportPrivateKeyResponse)) as ImportPrivateKeyResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ImportPrivateKeyResponse() / ImportPrivateKeyResponse.new instead')
+  static ImportPrivateKeyResponse create() => ImportPrivateKeyResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ImportPrivateKeyResponse._();
+  @$core.override
+  ImportPrivateKeyResponse createEmptyInstance() => ImportPrivateKeyResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ImportPrivateKeyResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ImportPrivateKeyResponse>(ImportPrivateKeyResponse.$_createMessage);
+  static ImportPrivateKeyResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get address => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set address($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAddress() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAddress() => $_clearField(1);
+}
+
+class ListOpenPeriodsRequest extends $pb.GeneratedMessage {
+  factory ListOpenPeriodsRequest() => ListOpenPeriodsRequest._();
+
+  ListOpenPeriodsRequest._();
+
+  factory ListOpenPeriodsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListOpenPeriodsRequest()..mergeFromBuffer(data, registry);
+  factory ListOpenPeriodsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListOpenPeriodsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListOpenPeriodsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ListOpenPeriodsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListOpenPeriodsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListOpenPeriodsRequest copyWith(void Function(ListOpenPeriodsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListOpenPeriodsRequest)) as ListOpenPeriodsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListOpenPeriodsRequest() / ListOpenPeriodsRequest.new instead')
+  static ListOpenPeriodsRequest create() => ListOpenPeriodsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListOpenPeriodsRequest._();
+  @$core.override
+  ListOpenPeriodsRequest createEmptyInstance() => ListOpenPeriodsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListOpenPeriodsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListOpenPeriodsRequest>(ListOpenPeriodsRequest.$_createMessage);
+  static ListOpenPeriodsRequest? _defaultInstance;
+}
+
+class ListOpenPeriodsResponse extends $pb.GeneratedMessage {
+  factory ListOpenPeriodsResponse({
+    $core.String? periodsJson,
+  }) {
+    final result = ListOpenPeriodsResponse._();
+    if (periodsJson != null) result.periodsJson = periodsJson;
+    return result;
+  }
+
+  ListOpenPeriodsResponse._();
+
+  factory ListOpenPeriodsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListOpenPeriodsResponse()..mergeFromBuffer(data, registry);
+  factory ListOpenPeriodsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListOpenPeriodsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ListOpenPeriodsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ListOpenPeriodsResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'periodsJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListOpenPeriodsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListOpenPeriodsResponse copyWith(void Function(ListOpenPeriodsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListOpenPeriodsResponse)) as ListOpenPeriodsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListOpenPeriodsResponse() / ListOpenPeriodsResponse.new instead')
+  static ListOpenPeriodsResponse create() => ListOpenPeriodsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListOpenPeriodsResponse._();
+  @$core.override
+  ListOpenPeriodsResponse createEmptyInstance() => ListOpenPeriodsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListOpenPeriodsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListOpenPeriodsResponse>(ListOpenPeriodsResponse.$_createMessage);
+  static ListOpenPeriodsResponse? _defaultInstance;
+
+  /// JSON array of period_index, cheapest_available_slot_sats, cheapest_available_tier and slots_available_by_tier.
+  @$pb.TagNumber(1)
+  $core.String get periodsJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set periodsJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPeriodsJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPeriodsJson() => $_clearField(1);
+}
+
+class VoteRevealRequest extends $pb.GeneratedMessage {
+  factory VoteRevealRequest({
+    $core.int? votingPeriod,
+    $core.String? voter,
+    $fixnum.Int64? feeRate,
+  }) {
+    final result = VoteRevealRequest._();
+    if (votingPeriod != null) result.votingPeriod = votingPeriod;
+    if (voter != null) result.voter = voter;
+    if (feeRate != null) result.feeRate = feeRate;
+    return result;
+  }
+
+  VoteRevealRequest._();
+
+  factory VoteRevealRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VoteRevealRequest()..mergeFromBuffer(data, registry);
+  factory VoteRevealRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VoteRevealRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'VoteRevealRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: VoteRevealRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'votingPeriod', fieldType: $pb.PbFieldType.OU3)
+    ..aOS(2, _omitFieldNames ? '' : 'voter')
+    ..aInt64(3, _omitFieldNames ? '' : 'feeRate')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VoteRevealRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VoteRevealRequest copyWith(void Function(VoteRevealRequest) updates) =>
+      super.copyWith((message) => updates(message as VoteRevealRequest)) as VoteRevealRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use VoteRevealRequest() / VoteRevealRequest.new instead')
+  static VoteRevealRequest create() => VoteRevealRequest._();
+  static $pb.GeneratedMessage $_createMessage() => VoteRevealRequest._();
+  @$core.override
+  VoteRevealRequest createEmptyInstance() => VoteRevealRequest._();
+  @$core.pragma('dart2js:noInline')
+  static VoteRevealRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<VoteRevealRequest>(VoteRevealRequest.$_createMessage);
+  static VoteRevealRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get votingPeriod => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set votingPeriod($core.int value) => $_setUnsignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasVotingPeriod() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearVotingPeriod() => $_clearField(1);
+
+  /// Wallet address that voted. The node picks the one Votecoin address when unset.
+  @$pb.TagNumber(2)
+  $core.String get voter => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set voter($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasVoter() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearVoter() => $_clearField(2);
+
+  /// Miner fee rate in sat/byte. The node default applies when unset.
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get feeRate => $_getI64(2);
+  @$pb.TagNumber(3)
+  set feeRate($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFeeRate() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFeeRate() => $_clearField(3);
+}
+
+class VoteRevealResponse extends $pb.GeneratedMessage {
+  factory VoteRevealResponse({
+    $core.String? txid,
+  }) {
+    final result = VoteRevealResponse._();
+    if (txid != null) result.txid = txid;
+    return result;
+  }
+
+  VoteRevealResponse._();
+
+  factory VoteRevealResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VoteRevealResponse()..mergeFromBuffer(data, registry);
+  factory VoteRevealResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VoteRevealResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'VoteRevealResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: VoteRevealResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'txid')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VoteRevealResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VoteRevealResponse copyWith(void Function(VoteRevealResponse) updates) =>
+      super.copyWith((message) => updates(message as VoteRevealResponse)) as VoteRevealResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use VoteRevealResponse() / VoteRevealResponse.new instead')
+  static VoteRevealResponse create() => VoteRevealResponse._();
+  static $pb.GeneratedMessage $_createMessage() => VoteRevealResponse._();
+  @$core.override
+  VoteRevealResponse createEmptyInstance() => VoteRevealResponse._();
+  @$core.pragma('dart2js:noInline')
+  static VoteRevealResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<VoteRevealResponse>(VoteRevealResponse.$_createMessage);
+  static VoteRevealResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get txid => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set txid($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTxid() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTxid() => $_clearField(1);
+}
+
+class ChannelListMineRequest extends $pb.GeneratedMessage {
+  factory ChannelListMineRequest() => ChannelListMineRequest._();
+
+  ChannelListMineRequest._();
+
+  factory ChannelListMineRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelListMineRequest()..mergeFromBuffer(data, registry);
+  factory ChannelListMineRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelListMineRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelListMineRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelListMineRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelListMineRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelListMineRequest copyWith(void Function(ChannelListMineRequest) updates) =>
+      super.copyWith((message) => updates(message as ChannelListMineRequest)) as ChannelListMineRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelListMineRequest() / ChannelListMineRequest.new instead')
+  static ChannelListMineRequest create() => ChannelListMineRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelListMineRequest._();
+  @$core.override
+  ChannelListMineRequest createEmptyInstance() => ChannelListMineRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelListMineRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelListMineRequest>(ChannelListMineRequest.$_createMessage);
+  static ChannelListMineRequest? _defaultInstance;
+}
+
+class ChannelListMineResponse extends $pb.GeneratedMessage {
+  factory ChannelListMineResponse({
+    $core.String? resultJson,
+  }) {
+    final result = ChannelListMineResponse._();
+    if (resultJson != null) result.resultJson = resultJson;
+    return result;
+  }
+
+  ChannelListMineResponse._();
+
+  factory ChannelListMineResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelListMineResponse()..mergeFromBuffer(data, registry);
+  factory ChannelListMineResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelListMineResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelListMineResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelListMineResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'resultJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelListMineResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelListMineResponse copyWith(void Function(ChannelListMineResponse) updates) =>
+      super.copyWith((message) => updates(message as ChannelListMineResponse)) as ChannelListMineResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelListMineResponse() / ChannelListMineResponse.new instead')
+  static ChannelListMineResponse create() => ChannelListMineResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelListMineResponse._();
+  @$core.override
+  ChannelListMineResponse createEmptyInstance() => ChannelListMineResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelListMineResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelListMineResponse>(ChannelListMineResponse.$_createMessage);
+  static ChannelListMineResponse? _defaultInstance;
+
+  /// JSON object with channels and pending_opens.
+  @$pb.TagNumber(1)
+  $core.String get resultJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set resultJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResultJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResultJson() => $_clearField(1);
+}
+
+class ChannelOpenRequest extends $pb.GeneratedMessage {
+  factory ChannelOpenRequest({
+    $core.String? marketId,
+    $core.Iterable<$core.String>? parties,
+    $core.String? openingJson,
+    $core.int? window,
+    $fixnum.Int64? feeRate,
+  }) {
+    final result = ChannelOpenRequest._();
+    if (marketId != null) result.marketId = marketId;
+    if (parties != null) result.parties.addAll(parties);
+    if (openingJson != null) result.openingJson = openingJson;
+    if (window != null) result.window = window;
+    if (feeRate != null) result.feeRate = feeRate;
+    return result;
+  }
+
+  ChannelOpenRequest._();
+
+  factory ChannelOpenRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelOpenRequest()..mergeFromBuffer(data, registry);
+  factory ChannelOpenRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelOpenRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelOpenRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelOpenRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'marketId')
+    ..pPS(2, _omitFieldNames ? '' : 'parties')
+    ..aOS(3, _omitFieldNames ? '' : 'openingJson')
+    ..aI(4, _omitFieldNames ? '' : 'window', fieldType: $pb.PbFieldType.OU3)
+    ..aInt64(5, _omitFieldNames ? '' : 'feeRate')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelOpenRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelOpenRequest copyWith(void Function(ChannelOpenRequest) updates) =>
+      super.copyWith((message) => updates(message as ChannelOpenRequest)) as ChannelOpenRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelOpenRequest() / ChannelOpenRequest.new instead')
+  static ChannelOpenRequest create() => ChannelOpenRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelOpenRequest._();
+  @$core.override
+  ChannelOpenRequest createEmptyInstance() => ChannelOpenRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelOpenRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ChannelOpenRequest>(ChannelOpenRequest.$_createMessage);
+  static ChannelOpenRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get marketId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set marketId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMarketId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMarketId() => $_clearField(1);
+
+  /// The two parties, this wallet first.
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get parties => $_getList(1);
+
+  /// JSON array of the opening balance of each party: sats and shares.
+  @$pb.TagNumber(3)
+  $core.String get openingJson => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set openingJson($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasOpeningJson() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearOpeningJson() => $_clearField(3);
+
+  /// Blocks a close by one party waits.
+  @$pb.TagNumber(4)
+  $core.int get window => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set window($core.int value) => $_setUnsignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasWindow() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearWindow() => $_clearField(4);
+
+  /// Miner fee rate in sat/byte. The node default applies when unset.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get feeRate => $_getI64(4);
+  @$pb.TagNumber(5)
+  set feeRate($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasFeeRate() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearFeeRate() => $_clearField(5);
+}
+
+class ChannelOpenResponse extends $pb.GeneratedMessage {
+  factory ChannelOpenResponse({
+    $core.String? resultJson,
+  }) {
+    final result = ChannelOpenResponse._();
+    if (resultJson != null) result.resultJson = resultJson;
+    return result;
+  }
+
+  ChannelOpenResponse._();
+
+  factory ChannelOpenResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelOpenResponse()..mergeFromBuffer(data, registry);
+  factory ChannelOpenResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelOpenResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelOpenResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelOpenResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'resultJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelOpenResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelOpenResponse copyWith(void Function(ChannelOpenResponse) updates) =>
+      super.copyWith((message) => updates(message as ChannelOpenResponse)) as ChannelOpenResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelOpenResponse() / ChannelOpenResponse.new instead')
+  static ChannelOpenResponse create() => ChannelOpenResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelOpenResponse._();
+  @$core.override
+  ChannelOpenResponse createEmptyInstance() => ChannelOpenResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelOpenResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ChannelOpenResponse>(ChannelOpenResponse.$_createMessage);
+  static ChannelOpenResponse? _defaultInstance;
+
+  /// JSON object with channel_id, transaction, and txid when the node sent it.
+  @$pb.TagNumber(1)
+  $core.String get resultJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set resultJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResultJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResultJson() => $_clearField(1);
+}
+
+class ChannelSignActorRequest extends $pb.GeneratedMessage {
+  factory ChannelSignActorRequest({
+    $core.String? transactionJson,
+    $core.String? party,
+    $core.String? balanceJson,
+  }) {
+    final result = ChannelSignActorRequest._();
+    if (transactionJson != null) result.transactionJson = transactionJson;
+    if (party != null) result.party = party;
+    if (balanceJson != null) result.balanceJson = balanceJson;
+    return result;
+  }
+
+  ChannelSignActorRequest._();
+
+  factory ChannelSignActorRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelSignActorRequest()..mergeFromBuffer(data, registry);
+  factory ChannelSignActorRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelSignActorRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelSignActorRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelSignActorRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'transactionJson')
+    ..aOS(2, _omitFieldNames ? '' : 'party')
+    ..aOS(3, _omitFieldNames ? '' : 'balanceJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelSignActorRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelSignActorRequest copyWith(void Function(ChannelSignActorRequest) updates) =>
+      super.copyWith((message) => updates(message as ChannelSignActorRequest)) as ChannelSignActorRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelSignActorRequest() / ChannelSignActorRequest.new instead')
+  static ChannelSignActorRequest create() => ChannelSignActorRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelSignActorRequest._();
+  @$core.override
+  ChannelSignActorRequest createEmptyInstance() => ChannelSignActorRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelSignActorRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelSignActorRequest>(ChannelSignActorRequest.$_createMessage);
+  static ChannelSignActorRequest? _defaultInstance;
+
+  /// JSON of the opening transaction.
+  @$pb.TagNumber(1)
+  $core.String get transactionJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set transactionJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTransactionJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTransactionJson() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get party => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set party($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasParty() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearParty() => $_clearField(2);
+
+  /// JSON of the balance the party puts in.
+  @$pb.TagNumber(3)
+  $core.String get balanceJson => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set balanceJson($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasBalanceJson() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearBalanceJson() => $_clearField(3);
+}
+
+class ChannelSignActorResponse extends $pb.GeneratedMessage {
+  factory ChannelSignActorResponse({
+    $core.String? proofJson,
+  }) {
+    final result = ChannelSignActorResponse._();
+    if (proofJson != null) result.proofJson = proofJson;
+    return result;
+  }
+
+  ChannelSignActorResponse._();
+
+  factory ChannelSignActorResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelSignActorResponse()..mergeFromBuffer(data, registry);
+  factory ChannelSignActorResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelSignActorResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelSignActorResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelSignActorResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'proofJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelSignActorResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelSignActorResponse copyWith(void Function(ChannelSignActorResponse) updates) =>
+      super.copyWith((message) => updates(message as ChannelSignActorResponse)) as ChannelSignActorResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelSignActorResponse() / ChannelSignActorResponse.new instead')
+  static ChannelSignActorResponse create() => ChannelSignActorResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelSignActorResponse._();
+  @$core.override
+  ChannelSignActorResponse createEmptyInstance() => ChannelSignActorResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelSignActorResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelSignActorResponse>(ChannelSignActorResponse.$_createMessage);
+  static ChannelSignActorResponse? _defaultInstance;
+
+  /// JSON object with verifying_key and signature.
+  @$pb.TagNumber(1)
+  $core.String get proofJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set proofJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProofJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProofJson() => $_clearField(1);
+}
+
+class ChannelSendOpenRequest extends $pb.GeneratedMessage {
+  factory ChannelSendOpenRequest({
+    $core.String? channelId,
+    $core.String? proofJson,
+  }) {
+    final result = ChannelSendOpenRequest._();
+    if (channelId != null) result.channelId = channelId;
+    if (proofJson != null) result.proofJson = proofJson;
+    return result;
+  }
+
+  ChannelSendOpenRequest._();
+
+  factory ChannelSendOpenRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelSendOpenRequest()..mergeFromBuffer(data, registry);
+  factory ChannelSendOpenRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelSendOpenRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelSendOpenRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelSendOpenRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'channelId')
+    ..aOS(2, _omitFieldNames ? '' : 'proofJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelSendOpenRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelSendOpenRequest copyWith(void Function(ChannelSendOpenRequest) updates) =>
+      super.copyWith((message) => updates(message as ChannelSendOpenRequest)) as ChannelSendOpenRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelSendOpenRequest() / ChannelSendOpenRequest.new instead')
+  static ChannelSendOpenRequest create() => ChannelSendOpenRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelSendOpenRequest._();
+  @$core.override
+  ChannelSendOpenRequest createEmptyInstance() => ChannelSendOpenRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelSendOpenRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelSendOpenRequest>(ChannelSendOpenRequest.$_createMessage);
+  static ChannelSendOpenRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get channelId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set channelId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasChannelId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearChannelId() => $_clearField(1);
+
+  /// JSON of the proof from ChannelSignActor.
+  @$pb.TagNumber(2)
+  $core.String get proofJson => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set proofJson($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasProofJson() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearProofJson() => $_clearField(2);
+}
+
+class ChannelSendOpenResponse extends $pb.GeneratedMessage {
+  factory ChannelSendOpenResponse({
+    $core.String? txid,
+  }) {
+    final result = ChannelSendOpenResponse._();
+    if (txid != null) result.txid = txid;
+    return result;
+  }
+
+  ChannelSendOpenResponse._();
+
+  factory ChannelSendOpenResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelSendOpenResponse()..mergeFromBuffer(data, registry);
+  factory ChannelSendOpenResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelSendOpenResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelSendOpenResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelSendOpenResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'txid')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelSendOpenResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelSendOpenResponse copyWith(void Function(ChannelSendOpenResponse) updates) =>
+      super.copyWith((message) => updates(message as ChannelSendOpenResponse)) as ChannelSendOpenResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelSendOpenResponse() / ChannelSendOpenResponse.new instead')
+  static ChannelSendOpenResponse create() => ChannelSendOpenResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelSendOpenResponse._();
+  @$core.override
+  ChannelSendOpenResponse createEmptyInstance() => ChannelSendOpenResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelSendOpenResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelSendOpenResponse>(ChannelSendOpenResponse.$_createMessage);
+  static ChannelSendOpenResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get txid => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set txid($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTxid() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTxid() => $_clearField(1);
+}
+
+class ChannelForgetRequest extends $pb.GeneratedMessage {
+  factory ChannelForgetRequest({
+    $core.String? channelId,
+  }) {
+    final result = ChannelForgetRequest._();
+    if (channelId != null) result.channelId = channelId;
+    return result;
+  }
+
+  ChannelForgetRequest._();
+
+  factory ChannelForgetRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelForgetRequest()..mergeFromBuffer(data, registry);
+  factory ChannelForgetRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelForgetRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelForgetRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelForgetRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'channelId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelForgetRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelForgetRequest copyWith(void Function(ChannelForgetRequest) updates) =>
+      super.copyWith((message) => updates(message as ChannelForgetRequest)) as ChannelForgetRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelForgetRequest() / ChannelForgetRequest.new instead')
+  static ChannelForgetRequest create() => ChannelForgetRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelForgetRequest._();
+  @$core.override
+  ChannelForgetRequest createEmptyInstance() => ChannelForgetRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelForgetRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelForgetRequest>(ChannelForgetRequest.$_createMessage);
+  static ChannelForgetRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get channelId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set channelId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasChannelId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearChannelId() => $_clearField(1);
+}
+
+class ChannelForgetResponse extends $pb.GeneratedMessage {
+  factory ChannelForgetResponse() => ChannelForgetResponse._();
+
+  ChannelForgetResponse._();
+
+  factory ChannelForgetResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelForgetResponse()..mergeFromBuffer(data, registry);
+  factory ChannelForgetResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelForgetResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelForgetResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelForgetResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelForgetResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelForgetResponse copyWith(void Function(ChannelForgetResponse) updates) =>
+      super.copyWith((message) => updates(message as ChannelForgetResponse)) as ChannelForgetResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelForgetResponse() / ChannelForgetResponse.new instead')
+  static ChannelForgetResponse create() => ChannelForgetResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelForgetResponse._();
+  @$core.override
+  ChannelForgetResponse createEmptyInstance() => ChannelForgetResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelForgetResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelForgetResponse>(ChannelForgetResponse.$_createMessage);
+  static ChannelForgetResponse? _defaultInstance;
+}
+
+class ChannelExportRequest extends $pb.GeneratedMessage {
+  factory ChannelExportRequest() => ChannelExportRequest._();
+
+  ChannelExportRequest._();
+
+  factory ChannelExportRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelExportRequest()..mergeFromBuffer(data, registry);
+  factory ChannelExportRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelExportRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelExportRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelExportRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelExportRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelExportRequest copyWith(void Function(ChannelExportRequest) updates) =>
+      super.copyWith((message) => updates(message as ChannelExportRequest)) as ChannelExportRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelExportRequest() / ChannelExportRequest.new instead')
+  static ChannelExportRequest create() => ChannelExportRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelExportRequest._();
+  @$core.override
+  ChannelExportRequest createEmptyInstance() => ChannelExportRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelExportRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelExportRequest>(ChannelExportRequest.$_createMessage);
+  static ChannelExportRequest? _defaultInstance;
+}
+
+class ChannelExportResponse extends $pb.GeneratedMessage {
+  factory ChannelExportResponse({
+    $core.String? recordsJson,
+  }) {
+    final result = ChannelExportResponse._();
+    if (recordsJson != null) result.recordsJson = recordsJson;
+    return result;
+  }
+
+  ChannelExportResponse._();
+
+  factory ChannelExportResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelExportResponse()..mergeFromBuffer(data, registry);
+  factory ChannelExportResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelExportResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelExportResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelExportResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'recordsJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelExportResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelExportResponse copyWith(void Function(ChannelExportResponse) updates) =>
+      super.copyWith((message) => updates(message as ChannelExportResponse)) as ChannelExportResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelExportResponse() / ChannelExportResponse.new instead')
+  static ChannelExportResponse create() => ChannelExportResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelExportResponse._();
+  @$core.override
+  ChannelExportResponse createEmptyInstance() => ChannelExportResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelExportResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelExportResponse>(ChannelExportResponse.$_createMessage);
+  static ChannelExportResponse? _defaultInstance;
+
+  /// JSON array of channel records.
+  @$pb.TagNumber(1)
+  $core.String get recordsJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set recordsJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRecordsJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRecordsJson() => $_clearField(1);
+}
+
+class ChannelImportRequest extends $pb.GeneratedMessage {
+  factory ChannelImportRequest({
+    $core.String? recordsJson,
+  }) {
+    final result = ChannelImportRequest._();
+    if (recordsJson != null) result.recordsJson = recordsJson;
+    return result;
+  }
+
+  ChannelImportRequest._();
+
+  factory ChannelImportRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelImportRequest()..mergeFromBuffer(data, registry);
+  factory ChannelImportRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelImportRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelImportRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelImportRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'recordsJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelImportRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelImportRequest copyWith(void Function(ChannelImportRequest) updates) =>
+      super.copyWith((message) => updates(message as ChannelImportRequest)) as ChannelImportRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelImportRequest() / ChannelImportRequest.new instead')
+  static ChannelImportRequest create() => ChannelImportRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelImportRequest._();
+  @$core.override
+  ChannelImportRequest createEmptyInstance() => ChannelImportRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelImportRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelImportRequest>(ChannelImportRequest.$_createMessage);
+  static ChannelImportRequest? _defaultInstance;
+
+  /// JSON array of channel records from ChannelExport.
+  @$pb.TagNumber(1)
+  $core.String get recordsJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set recordsJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRecordsJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRecordsJson() => $_clearField(1);
+}
+
+class ChannelImportResponse extends $pb.GeneratedMessage {
+  factory ChannelImportResponse({
+    $fixnum.Int64? imported,
+  }) {
+    final result = ChannelImportResponse._();
+    if (imported != null) result.imported = imported;
+    return result;
+  }
+
+  ChannelImportResponse._();
+
+  factory ChannelImportResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelImportResponse()..mergeFromBuffer(data, registry);
+  factory ChannelImportResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelImportResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelImportResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelImportResponse.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'imported')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelImportResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelImportResponse copyWith(void Function(ChannelImportResponse) updates) =>
+      super.copyWith((message) => updates(message as ChannelImportResponse)) as ChannelImportResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelImportResponse() / ChannelImportResponse.new instead')
+  static ChannelImportResponse create() => ChannelImportResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelImportResponse._();
+  @$core.override
+  ChannelImportResponse createEmptyInstance() => ChannelImportResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelImportResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelImportResponse>(ChannelImportResponse.$_createMessage);
+  static ChannelImportResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get imported => $_getI64(0);
+  @$pb.TagNumber(1)
+  set imported($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasImported() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearImported() => $_clearField(1);
+}
+
+class ChannelProposeRequest extends $pb.GeneratedMessage {
+  factory ChannelProposeRequest({
+    $core.String? channelId,
+    $core.String? party,
+    $core.String? tradeJson,
+  }) {
+    final result = ChannelProposeRequest._();
+    if (channelId != null) result.channelId = channelId;
+    if (party != null) result.party = party;
+    if (tradeJson != null) result.tradeJson = tradeJson;
+    return result;
+  }
+
+  ChannelProposeRequest._();
+
+  factory ChannelProposeRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelProposeRequest()..mergeFromBuffer(data, registry);
+  factory ChannelProposeRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelProposeRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelProposeRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelProposeRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'channelId')
+    ..aOS(2, _omitFieldNames ? '' : 'party')
+    ..aOS(3, _omitFieldNames ? '' : 'tradeJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelProposeRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelProposeRequest copyWith(void Function(ChannelProposeRequest) updates) =>
+      super.copyWith((message) => updates(message as ChannelProposeRequest)) as ChannelProposeRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelProposeRequest() / ChannelProposeRequest.new instead')
+  static ChannelProposeRequest create() => ChannelProposeRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelProposeRequest._();
+  @$core.override
+  ChannelProposeRequest createEmptyInstance() => ChannelProposeRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelProposeRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelProposeRequest>(ChannelProposeRequest.$_createMessage);
+  static ChannelProposeRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get channelId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set channelId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasChannelId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearChannelId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get party => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set party($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasParty() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearParty() => $_clearField(2);
+
+  /// JSON of the trade: outcome_index, shares, sats and fee_payer.
+  @$pb.TagNumber(3)
+  $core.String get tradeJson => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set tradeJson($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTradeJson() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTradeJson() => $_clearField(3);
+}
+
+class ChannelProposeResponse extends $pb.GeneratedMessage {
+  factory ChannelProposeResponse({
+    $core.String? resultJson,
+  }) {
+    final result = ChannelProposeResponse._();
+    if (resultJson != null) result.resultJson = resultJson;
+    return result;
+  }
+
+  ChannelProposeResponse._();
+
+  factory ChannelProposeResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelProposeResponse()..mergeFromBuffer(data, registry);
+  factory ChannelProposeResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelProposeResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelProposeResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelProposeResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'resultJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelProposeResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelProposeResponse copyWith(void Function(ChannelProposeResponse) updates) =>
+      super.copyWith((message) => updates(message as ChannelProposeResponse)) as ChannelProposeResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelProposeResponse() / ChannelProposeResponse.new instead')
+  static ChannelProposeResponse create() => ChannelProposeResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelProposeResponse._();
+  @$core.override
+  ChannelProposeResponse createEmptyInstance() => ChannelProposeResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelProposeResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelProposeResponse>(ChannelProposeResponse.$_createMessage);
+  static ChannelProposeResponse? _defaultInstance;
+
+  /// JSON object with the unsigned update and lock_in.
+  @$pb.TagNumber(1)
+  $core.String get resultJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set resultJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResultJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResultJson() => $_clearField(1);
+}
+
+class ChannelSignRequest extends $pb.GeneratedMessage {
+  factory ChannelSignRequest({
+    $core.String? stateJson,
+    $core.String? signer,
+  }) {
+    final result = ChannelSignRequest._();
+    if (stateJson != null) result.stateJson = stateJson;
+    if (signer != null) result.signer = signer;
+    return result;
+  }
+
+  ChannelSignRequest._();
+
+  factory ChannelSignRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelSignRequest()..mergeFromBuffer(data, registry);
+  factory ChannelSignRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelSignRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelSignRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelSignRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'stateJson')
+    ..aOS(2, _omitFieldNames ? '' : 'signer')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelSignRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelSignRequest copyWith(void Function(ChannelSignRequest) updates) =>
+      super.copyWith((message) => updates(message as ChannelSignRequest)) as ChannelSignRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelSignRequest() / ChannelSignRequest.new instead')
+  static ChannelSignRequest create() => ChannelSignRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelSignRequest._();
+  @$core.override
+  ChannelSignRequest createEmptyInstance() => ChannelSignRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelSignRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ChannelSignRequest>(ChannelSignRequest.$_createMessage);
+  static ChannelSignRequest? _defaultInstance;
+
+  /// JSON of the channel state.
+  @$pb.TagNumber(1)
+  $core.String get stateJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set stateJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStateJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStateJson() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get signer => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set signer($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSigner() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSigner() => $_clearField(2);
+}
+
+class ChannelSignResponse extends $pb.GeneratedMessage {
+  factory ChannelSignResponse({
+    $core.String? signedJson,
+  }) {
+    final result = ChannelSignResponse._();
+    if (signedJson != null) result.signedJson = signedJson;
+    return result;
+  }
+
+  ChannelSignResponse._();
+
+  factory ChannelSignResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelSignResponse()..mergeFromBuffer(data, registry);
+  factory ChannelSignResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelSignResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelSignResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelSignResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'signedJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelSignResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelSignResponse copyWith(void Function(ChannelSignResponse) updates) =>
+      super.copyWith((message) => updates(message as ChannelSignResponse)) as ChannelSignResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelSignResponse() / ChannelSignResponse.new instead')
+  static ChannelSignResponse create() => ChannelSignResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelSignResponse._();
+  @$core.override
+  ChannelSignResponse createEmptyInstance() => ChannelSignResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelSignResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ChannelSignResponse>(ChannelSignResponse.$_createMessage);
+  static ChannelSignResponse? _defaultInstance;
+
+  /// JSON object with state and authorization.
+  @$pb.TagNumber(1)
+  $core.String get signedJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set signedJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSignedJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSignedJson() => $_clearField(1);
+}
+
+class ChannelStoreRequest extends $pb.GeneratedMessage {
+  factory ChannelStoreRequest({
+    $core.String? signedStateJson,
+  }) {
+    final result = ChannelStoreRequest._();
+    if (signedStateJson != null) result.signedStateJson = signedStateJson;
+    return result;
+  }
+
+  ChannelStoreRequest._();
+
+  factory ChannelStoreRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelStoreRequest()..mergeFromBuffer(data, registry);
+  factory ChannelStoreRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelStoreRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelStoreRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelStoreRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'signedStateJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelStoreRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelStoreRequest copyWith(void Function(ChannelStoreRequest) updates) =>
+      super.copyWith((message) => updates(message as ChannelStoreRequest)) as ChannelStoreRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelStoreRequest() / ChannelStoreRequest.new instead')
+  static ChannelStoreRequest create() => ChannelStoreRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelStoreRequest._();
+  @$core.override
+  ChannelStoreRequest createEmptyInstance() => ChannelStoreRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelStoreRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ChannelStoreRequest>(ChannelStoreRequest.$_createMessage);
+  static ChannelStoreRequest? _defaultInstance;
+
+  /// JSON of a state with the authorization of the other party.
+  @$pb.TagNumber(1)
+  $core.String get signedStateJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set signedStateJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSignedStateJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSignedStateJson() => $_clearField(1);
+}
+
+class ChannelStoreResponse extends $pb.GeneratedMessage {
+  factory ChannelStoreResponse({
+    $core.bool? guilty,
+  }) {
+    final result = ChannelStoreResponse._();
+    if (guilty != null) result.guilty = guilty;
+    return result;
+  }
+
+  ChannelStoreResponse._();
+
+  factory ChannelStoreResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelStoreResponse()..mergeFromBuffer(data, registry);
+  factory ChannelStoreResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelStoreResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelStoreResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelStoreResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'guilty')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelStoreResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelStoreResponse copyWith(void Function(ChannelStoreResponse) updates) =>
+      super.copyWith((message) => updates(message as ChannelStoreResponse)) as ChannelStoreResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelStoreResponse() / ChannelStoreResponse.new instead')
+  static ChannelStoreResponse create() => ChannelStoreResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelStoreResponse._();
+  @$core.override
+  ChannelStoreResponse createEmptyInstance() => ChannelStoreResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelStoreResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelStoreResponse>(ChannelStoreResponse.$_createMessage);
+  static ChannelStoreResponse? _defaultInstance;
+
+  /// True when the wallet now holds proof that the other party cheated.
+  @$pb.TagNumber(1)
+  $core.bool get guilty => $_getBF(0);
+  @$pb.TagNumber(1)
+  set guilty($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGuilty() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGuilty() => $_clearField(1);
+}
+
+class ChannelCloseRequest extends $pb.GeneratedMessage {
+  factory ChannelCloseRequest({
+    $core.String? channelId,
+    $core.String? closer,
+    $core.String? stateJson,
+    $core.bool? accept,
+    $fixnum.Int64? feeRate,
+  }) {
+    final result = ChannelCloseRequest._();
+    if (channelId != null) result.channelId = channelId;
+    if (closer != null) result.closer = closer;
+    if (stateJson != null) result.stateJson = stateJson;
+    if (accept != null) result.accept = accept;
+    if (feeRate != null) result.feeRate = feeRate;
+    return result;
+  }
+
+  ChannelCloseRequest._();
+
+  factory ChannelCloseRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelCloseRequest()..mergeFromBuffer(data, registry);
+  factory ChannelCloseRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelCloseRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelCloseRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelCloseRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'channelId')
+    ..aOS(2, _omitFieldNames ? '' : 'closer')
+    ..aOS(3, _omitFieldNames ? '' : 'stateJson')
+    ..aOB(4, _omitFieldNames ? '' : 'accept')
+    ..aInt64(5, _omitFieldNames ? '' : 'feeRate')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelCloseRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelCloseRequest copyWith(void Function(ChannelCloseRequest) updates) =>
+      super.copyWith((message) => updates(message as ChannelCloseRequest)) as ChannelCloseRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelCloseRequest() / ChannelCloseRequest.new instead')
+  static ChannelCloseRequest create() => ChannelCloseRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelCloseRequest._();
+  @$core.override
+  ChannelCloseRequest createEmptyInstance() => ChannelCloseRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelCloseRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ChannelCloseRequest>(ChannelCloseRequest.$_createMessage);
+  static ChannelCloseRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get channelId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set channelId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasChannelId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearChannelId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get closer => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set closer($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCloser() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCloser() => $_clearField(2);
+
+  /// JSON of a signed state to post. Unset with accept pays out the post of the other party.
+  @$pb.TagNumber(3)
+  $core.String get stateJson => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set stateJson($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasStateJson() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearStateJson() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get accept => $_getBF(3);
+  @$pb.TagNumber(4)
+  set accept($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAccept() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAccept() => $_clearField(4);
+
+  /// Miner fee rate in sat/byte. The node default applies when unset.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get feeRate => $_getI64(4);
+  @$pb.TagNumber(5)
+  set feeRate($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasFeeRate() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearFeeRate() => $_clearField(5);
+}
+
+class ChannelCloseResponse extends $pb.GeneratedMessage {
+  factory ChannelCloseResponse({
+    $core.String? txid,
+  }) {
+    final result = ChannelCloseResponse._();
+    if (txid != null) result.txid = txid;
+    return result;
+  }
+
+  ChannelCloseResponse._();
+
+  factory ChannelCloseResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelCloseResponse()..mergeFromBuffer(data, registry);
+  factory ChannelCloseResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChannelCloseResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'ChannelCloseResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: ChannelCloseResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'txid')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelCloseResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChannelCloseResponse copyWith(void Function(ChannelCloseResponse) updates) =>
+      super.copyWith((message) => updates(message as ChannelCloseResponse)) as ChannelCloseResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChannelCloseResponse() / ChannelCloseResponse.new instead')
+  static ChannelCloseResponse create() => ChannelCloseResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ChannelCloseResponse._();
+  @$core.override
+  ChannelCloseResponse createEmptyInstance() => ChannelCloseResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ChannelCloseResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ChannelCloseResponse>(ChannelCloseResponse.$_createMessage);
+  static ChannelCloseResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get txid => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set txid($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTxid() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTxid() => $_clearField(1);
+}
+
 class TruthcoinServiceApi {
   final $pb.RpcClient _client;
 
@@ -7276,6 +8947,11 @@ class TruthcoinServiceApi {
       _client.invoke<MyUnconfirmedUtxosResponse>(
           ctx, 'TruthcoinService', 'MyUnconfirmedUtxos', request, MyUnconfirmedUtxosResponse());
 
+  /// Import a raw private key into the wallet.
+  $async.Future<ImportPrivateKeyResponse> importPrivateKey($pb.ClientContext? ctx, ImportPrivateKeyRequest request) =>
+      _client.invoke<ImportPrivateKeyResponse>(
+          ctx, 'TruthcoinService', 'ImportPrivateKey', request, ImportPrivateKeyResponse());
+
   /// Calculate initial liquidity required for market creation.
   $async.Future<CalculateInitialLiquidityResponse> calculateInitialLiquidity(
           $pb.ClientContext? ctx, CalculateInitialLiquidityRequest request) =>
@@ -7285,6 +8961,11 @@ class TruthcoinServiceApi {
   /// Create a new prediction market.
   $async.Future<MarketCreateResponse> marketCreate($pb.ClientContext? ctx, MarketCreateRequest request) =>
       _client.invoke<MarketCreateResponse>(ctx, 'TruthcoinService', 'MarketCreate', request, MarketCreateResponse());
+
+  /// Open voting periods with the price of the next decision claim in each.
+  $async.Future<ListOpenPeriodsResponse> listOpenPeriods($pb.ClientContext? ctx, ListOpenPeriodsRequest request) =>
+      _client.invoke<ListOpenPeriodsResponse>(
+          ctx, 'TruthcoinService', 'ListOpenPeriods', request, ListOpenPeriodsResponse());
 
   /// List all markets.
   $async.Future<MarketListResponse> marketList($pb.ClientContext? ctx, MarketListRequest request) =>
@@ -7381,6 +9062,10 @@ class TruthcoinServiceApi {
   $async.Future<VotePeriodResponse> votePeriod($pb.ClientContext? ctx, VotePeriodRequest request) =>
       _client.invoke<VotePeriodResponse>(ctx, 'TruthcoinService', 'VotePeriod', request, VotePeriodResponse());
 
+  /// Reveal the sealed ballot of a closed period.
+  $async.Future<VoteRevealResponse> voteReveal($pb.ClientContext? ctx, VoteRevealRequest request) =>
+      _client.invoke<VoteRevealResponse>(ctx, 'TruthcoinService', 'VoteReveal', request, VoteRevealResponse());
+
   /// Transfer votecoins.
   $async.Future<VotecoinTransferResponse> votecoinTransfer($pb.ClientContext? ctx, VotecoinTransferRequest request) =>
       _client.invoke<VotecoinTransferResponse>(
@@ -7395,6 +9080,53 @@ class TruthcoinServiceApi {
   $async.Future<TransferVotecoinResponse> transferVotecoin($pb.ClientContext? ctx, TransferVotecoinRequest request) =>
       _client.invoke<TransferVotecoinResponse>(
           ctx, 'TruthcoinService', 'TransferVotecoin', request, TransferVotecoinResponse());
+
+  /// Channels of this wallet, and the openings that wait for a signature.
+  $async.Future<ChannelListMineResponse> channelListMine($pb.ClientContext? ctx, ChannelListMineRequest request) =>
+      _client.invoke<ChannelListMineResponse>(
+          ctx, 'TruthcoinService', 'ChannelListMine', request, ChannelListMineResponse());
+
+  /// Build, and send when it can, the opening of a channel funded by this wallet.
+  $async.Future<ChannelOpenResponse> channelOpen($pb.ClientContext? ctx, ChannelOpenRequest request) =>
+      _client.invoke<ChannelOpenResponse>(ctx, 'TruthcoinService', 'ChannelOpen', request, ChannelOpenResponse());
+
+  /// Sign the opening of another wallet as the party that puts shares in.
+  $async.Future<ChannelSignActorResponse> channelSignActor($pb.ClientContext? ctx, ChannelSignActorRequest request) =>
+      _client.invoke<ChannelSignActorResponse>(
+          ctx, 'TruthcoinService', 'ChannelSignActor', request, ChannelSignActorResponse());
+
+  /// Sign and send an opening that this wallet built.
+  $async.Future<ChannelSendOpenResponse> channelSendOpen($pb.ClientContext? ctx, ChannelSendOpenRequest request) =>
+      _client.invoke<ChannelSendOpenResponse>(
+          ctx, 'TruthcoinService', 'ChannelSendOpen', request, ChannelSendOpenResponse());
+
+  /// Drop an opening that never went on chain.
+  $async.Future<ChannelForgetResponse> channelForget($pb.ClientContext? ctx, ChannelForgetRequest request) =>
+      _client.invoke<ChannelForgetResponse>(ctx, 'TruthcoinService', 'ChannelForget', request, ChannelForgetResponse());
+
+  /// Every channel record of this wallet, as a backup.
+  $async.Future<ChannelExportResponse> channelExport($pb.ClientContext? ctx, ChannelExportRequest request) =>
+      _client.invoke<ChannelExportResponse>(ctx, 'TruthcoinService', 'ChannelExport', request, ChannelExportResponse());
+
+  /// Restore channel records from a backup.
+  $async.Future<ChannelImportResponse> channelImport($pb.ClientContext? ctx, ChannelImportRequest request) =>
+      _client.invoke<ChannelImportResponse>(ctx, 'TruthcoinService', 'ChannelImport', request, ChannelImportResponse());
+
+  /// Build the unsigned update and lock-in of a trade.
+  $async.Future<ChannelProposeResponse> channelPropose($pb.ClientContext? ctx, ChannelProposeRequest request) => _client
+      .invoke<ChannelProposeResponse>(ctx, 'TruthcoinService', 'ChannelPropose', request, ChannelProposeResponse());
+
+  /// Sign a channel state as a wallet party.
+  $async.Future<ChannelSignResponse> channelSign($pb.ClientContext? ctx, ChannelSignRequest request) =>
+      _client.invoke<ChannelSignResponse>(ctx, 'TruthcoinService', 'ChannelSign', request, ChannelSignResponse());
+
+  /// Check and keep a state that the other party signed.
+  $async.Future<ChannelStoreResponse> channelStore($pb.ClientContext? ctx, ChannelStoreRequest request) =>
+      _client.invoke<ChannelStoreResponse>(ctx, 'TruthcoinService', 'ChannelStore', request, ChannelStoreResponse());
+
+  /// Post a state of a channel, or pay the channel out.
+  $async.Future<ChannelCloseResponse> channelClose($pb.ClientContext? ctx, ChannelCloseRequest request) =>
+      _client.invoke<ChannelCloseResponse>(ctx, 'TruthcoinService', 'ChannelClose', request, ChannelCloseResponse());
 
   /// Get a new encryption key.
   $async.Future<GetNewEncryptionKeyResponse> getNewEncryptionKey(

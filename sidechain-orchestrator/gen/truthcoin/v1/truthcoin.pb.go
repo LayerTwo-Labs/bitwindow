@@ -4588,7 +4588,9 @@ type VoteSubmitRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	VotesJson string                 `protobuf:"bytes,1,opt,name=votes_json,json=votesJson,proto3" json:"votes_json,omitempty"`
 	// Miner fee rate in sat/byte. The node default applies when unset.
-	FeeRate       *int64 `protobuf:"varint,3,opt,name=fee_rate,json=feeRate,proto3,oneof" json:"fee_rate,omitempty"`
+	FeeRate *int64 `protobuf:"varint,3,opt,name=fee_rate,json=feeRate,proto3,oneof" json:"fee_rate,omitempty"`
+	// Wallet address that votes. The node picks the one Votecoin address when unset.
+	Voter         *string `protobuf:"bytes,4,opt,name=voter,proto3,oneof" json:"voter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4635,6 +4637,13 @@ func (x *VoteSubmitRequest) GetFeeRate() int64 {
 		return *x.FeeRate
 	}
 	return 0
+}
+
+func (x *VoteSubmitRequest) GetVoter() string {
+	if x != nil && x.Voter != nil {
+		return *x.Voter
+	}
+	return ""
 }
 
 type VoteSubmitResponse struct {
@@ -5863,6 +5872,1358 @@ func (x *VerifySignatureResponse) GetValid() bool {
 	return false
 }
 
+type ImportPrivateKeyRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 32-byte key as 64 hex characters.
+	PrivateKey    string `protobuf:"bytes,1,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImportPrivateKeyRequest) Reset() {
+	*x = ImportPrivateKeyRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[126]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportPrivateKeyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportPrivateKeyRequest) ProtoMessage() {}
+
+func (x *ImportPrivateKeyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[126]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportPrivateKeyRequest.ProtoReflect.Descriptor instead.
+func (*ImportPrivateKeyRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{126}
+}
+
+func (x *ImportPrivateKeyRequest) GetPrivateKey() string {
+	if x != nil {
+		return x.PrivateKey
+	}
+	return ""
+}
+
+type ImportPrivateKeyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Address       string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ImportPrivateKeyResponse) Reset() {
+	*x = ImportPrivateKeyResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[127]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportPrivateKeyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportPrivateKeyResponse) ProtoMessage() {}
+
+func (x *ImportPrivateKeyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[127]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ImportPrivateKeyResponse.ProtoReflect.Descriptor instead.
+func (*ImportPrivateKeyResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{127}
+}
+
+func (x *ImportPrivateKeyResponse) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+type ListOpenPeriodsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOpenPeriodsRequest) Reset() {
+	*x = ListOpenPeriodsRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[128]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOpenPeriodsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOpenPeriodsRequest) ProtoMessage() {}
+
+func (x *ListOpenPeriodsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[128]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOpenPeriodsRequest.ProtoReflect.Descriptor instead.
+func (*ListOpenPeriodsRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{128}
+}
+
+type ListOpenPeriodsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JSON array of period_index, cheapest_available_slot_sats, cheapest_available_tier and slots_available_by_tier.
+	PeriodsJson   string `protobuf:"bytes,1,opt,name=periods_json,json=periodsJson,proto3" json:"periods_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOpenPeriodsResponse) Reset() {
+	*x = ListOpenPeriodsResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[129]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOpenPeriodsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOpenPeriodsResponse) ProtoMessage() {}
+
+func (x *ListOpenPeriodsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[129]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOpenPeriodsResponse.ProtoReflect.Descriptor instead.
+func (*ListOpenPeriodsResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{129}
+}
+
+func (x *ListOpenPeriodsResponse) GetPeriodsJson() string {
+	if x != nil {
+		return x.PeriodsJson
+	}
+	return ""
+}
+
+type VoteRevealRequest struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	VotingPeriod uint32                 `protobuf:"varint,1,opt,name=voting_period,json=votingPeriod,proto3" json:"voting_period,omitempty"`
+	// Wallet address that voted. The node picks the one Votecoin address when unset.
+	Voter *string `protobuf:"bytes,2,opt,name=voter,proto3,oneof" json:"voter,omitempty"`
+	// Miner fee rate in sat/byte. The node default applies when unset.
+	FeeRate       *int64 `protobuf:"varint,3,opt,name=fee_rate,json=feeRate,proto3,oneof" json:"fee_rate,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoteRevealRequest) Reset() {
+	*x = VoteRevealRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[130]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoteRevealRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoteRevealRequest) ProtoMessage() {}
+
+func (x *VoteRevealRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[130]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoteRevealRequest.ProtoReflect.Descriptor instead.
+func (*VoteRevealRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{130}
+}
+
+func (x *VoteRevealRequest) GetVotingPeriod() uint32 {
+	if x != nil {
+		return x.VotingPeriod
+	}
+	return 0
+}
+
+func (x *VoteRevealRequest) GetVoter() string {
+	if x != nil && x.Voter != nil {
+		return *x.Voter
+	}
+	return ""
+}
+
+func (x *VoteRevealRequest) GetFeeRate() int64 {
+	if x != nil && x.FeeRate != nil {
+		return *x.FeeRate
+	}
+	return 0
+}
+
+type VoteRevealResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Txid          string                 `protobuf:"bytes,1,opt,name=txid,proto3" json:"txid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoteRevealResponse) Reset() {
+	*x = VoteRevealResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[131]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoteRevealResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoteRevealResponse) ProtoMessage() {}
+
+func (x *VoteRevealResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[131]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoteRevealResponse.ProtoReflect.Descriptor instead.
+func (*VoteRevealResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{131}
+}
+
+func (x *VoteRevealResponse) GetTxid() string {
+	if x != nil {
+		return x.Txid
+	}
+	return ""
+}
+
+type ChannelListMineRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelListMineRequest) Reset() {
+	*x = ChannelListMineRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[132]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelListMineRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelListMineRequest) ProtoMessage() {}
+
+func (x *ChannelListMineRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[132]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelListMineRequest.ProtoReflect.Descriptor instead.
+func (*ChannelListMineRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{132}
+}
+
+type ChannelListMineResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JSON object with channels and pending_opens.
+	ResultJson    string `protobuf:"bytes,1,opt,name=result_json,json=resultJson,proto3" json:"result_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelListMineResponse) Reset() {
+	*x = ChannelListMineResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[133]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelListMineResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelListMineResponse) ProtoMessage() {}
+
+func (x *ChannelListMineResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[133]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelListMineResponse.ProtoReflect.Descriptor instead.
+func (*ChannelListMineResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{133}
+}
+
+func (x *ChannelListMineResponse) GetResultJson() string {
+	if x != nil {
+		return x.ResultJson
+	}
+	return ""
+}
+
+type ChannelOpenRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	MarketId string                 `protobuf:"bytes,1,opt,name=market_id,json=marketId,proto3" json:"market_id,omitempty"`
+	// The two parties, this wallet first.
+	Parties []string `protobuf:"bytes,2,rep,name=parties,proto3" json:"parties,omitempty"`
+	// JSON array of the opening balance of each party: sats and shares.
+	OpeningJson string `protobuf:"bytes,3,opt,name=opening_json,json=openingJson,proto3" json:"opening_json,omitempty"`
+	// Blocks a close by one party waits.
+	Window uint32 `protobuf:"varint,4,opt,name=window,proto3" json:"window,omitempty"`
+	// Miner fee rate in sat/byte. The node default applies when unset.
+	FeeRate       *int64 `protobuf:"varint,5,opt,name=fee_rate,json=feeRate,proto3,oneof" json:"fee_rate,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelOpenRequest) Reset() {
+	*x = ChannelOpenRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[134]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelOpenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelOpenRequest) ProtoMessage() {}
+
+func (x *ChannelOpenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[134]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelOpenRequest.ProtoReflect.Descriptor instead.
+func (*ChannelOpenRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{134}
+}
+
+func (x *ChannelOpenRequest) GetMarketId() string {
+	if x != nil {
+		return x.MarketId
+	}
+	return ""
+}
+
+func (x *ChannelOpenRequest) GetParties() []string {
+	if x != nil {
+		return x.Parties
+	}
+	return nil
+}
+
+func (x *ChannelOpenRequest) GetOpeningJson() string {
+	if x != nil {
+		return x.OpeningJson
+	}
+	return ""
+}
+
+func (x *ChannelOpenRequest) GetWindow() uint32 {
+	if x != nil {
+		return x.Window
+	}
+	return 0
+}
+
+func (x *ChannelOpenRequest) GetFeeRate() int64 {
+	if x != nil && x.FeeRate != nil {
+		return *x.FeeRate
+	}
+	return 0
+}
+
+type ChannelOpenResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JSON object with channel_id, transaction, and txid when the node sent it.
+	ResultJson    string `protobuf:"bytes,1,opt,name=result_json,json=resultJson,proto3" json:"result_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelOpenResponse) Reset() {
+	*x = ChannelOpenResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[135]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelOpenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelOpenResponse) ProtoMessage() {}
+
+func (x *ChannelOpenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[135]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelOpenResponse.ProtoReflect.Descriptor instead.
+func (*ChannelOpenResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{135}
+}
+
+func (x *ChannelOpenResponse) GetResultJson() string {
+	if x != nil {
+		return x.ResultJson
+	}
+	return ""
+}
+
+type ChannelSignActorRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JSON of the opening transaction.
+	TransactionJson string `protobuf:"bytes,1,opt,name=transaction_json,json=transactionJson,proto3" json:"transaction_json,omitempty"`
+	Party           string `protobuf:"bytes,2,opt,name=party,proto3" json:"party,omitempty"`
+	// JSON of the balance the party puts in.
+	BalanceJson   string `protobuf:"bytes,3,opt,name=balance_json,json=balanceJson,proto3" json:"balance_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelSignActorRequest) Reset() {
+	*x = ChannelSignActorRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[136]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelSignActorRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelSignActorRequest) ProtoMessage() {}
+
+func (x *ChannelSignActorRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[136]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelSignActorRequest.ProtoReflect.Descriptor instead.
+func (*ChannelSignActorRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{136}
+}
+
+func (x *ChannelSignActorRequest) GetTransactionJson() string {
+	if x != nil {
+		return x.TransactionJson
+	}
+	return ""
+}
+
+func (x *ChannelSignActorRequest) GetParty() string {
+	if x != nil {
+		return x.Party
+	}
+	return ""
+}
+
+func (x *ChannelSignActorRequest) GetBalanceJson() string {
+	if x != nil {
+		return x.BalanceJson
+	}
+	return ""
+}
+
+type ChannelSignActorResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JSON object with verifying_key and signature.
+	ProofJson     string `protobuf:"bytes,1,opt,name=proof_json,json=proofJson,proto3" json:"proof_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelSignActorResponse) Reset() {
+	*x = ChannelSignActorResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[137]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelSignActorResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelSignActorResponse) ProtoMessage() {}
+
+func (x *ChannelSignActorResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[137]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelSignActorResponse.ProtoReflect.Descriptor instead.
+func (*ChannelSignActorResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{137}
+}
+
+func (x *ChannelSignActorResponse) GetProofJson() string {
+	if x != nil {
+		return x.ProofJson
+	}
+	return ""
+}
+
+type ChannelSendOpenRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId string                 `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	// JSON of the proof from ChannelSignActor.
+	ProofJson     string `protobuf:"bytes,2,opt,name=proof_json,json=proofJson,proto3" json:"proof_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelSendOpenRequest) Reset() {
+	*x = ChannelSendOpenRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[138]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelSendOpenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelSendOpenRequest) ProtoMessage() {}
+
+func (x *ChannelSendOpenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[138]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelSendOpenRequest.ProtoReflect.Descriptor instead.
+func (*ChannelSendOpenRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{138}
+}
+
+func (x *ChannelSendOpenRequest) GetChannelId() string {
+	if x != nil {
+		return x.ChannelId
+	}
+	return ""
+}
+
+func (x *ChannelSendOpenRequest) GetProofJson() string {
+	if x != nil {
+		return x.ProofJson
+	}
+	return ""
+}
+
+type ChannelSendOpenResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Txid          string                 `protobuf:"bytes,1,opt,name=txid,proto3" json:"txid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelSendOpenResponse) Reset() {
+	*x = ChannelSendOpenResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[139]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelSendOpenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelSendOpenResponse) ProtoMessage() {}
+
+func (x *ChannelSendOpenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[139]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelSendOpenResponse.ProtoReflect.Descriptor instead.
+func (*ChannelSendOpenResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{139}
+}
+
+func (x *ChannelSendOpenResponse) GetTxid() string {
+	if x != nil {
+		return x.Txid
+	}
+	return ""
+}
+
+type ChannelForgetRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId     string                 `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelForgetRequest) Reset() {
+	*x = ChannelForgetRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[140]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelForgetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelForgetRequest) ProtoMessage() {}
+
+func (x *ChannelForgetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[140]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelForgetRequest.ProtoReflect.Descriptor instead.
+func (*ChannelForgetRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{140}
+}
+
+func (x *ChannelForgetRequest) GetChannelId() string {
+	if x != nil {
+		return x.ChannelId
+	}
+	return ""
+}
+
+type ChannelForgetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelForgetResponse) Reset() {
+	*x = ChannelForgetResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[141]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelForgetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelForgetResponse) ProtoMessage() {}
+
+func (x *ChannelForgetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[141]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelForgetResponse.ProtoReflect.Descriptor instead.
+func (*ChannelForgetResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{141}
+}
+
+type ChannelExportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelExportRequest) Reset() {
+	*x = ChannelExportRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[142]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelExportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelExportRequest) ProtoMessage() {}
+
+func (x *ChannelExportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[142]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelExportRequest.ProtoReflect.Descriptor instead.
+func (*ChannelExportRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{142}
+}
+
+type ChannelExportResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JSON array of channel records.
+	RecordsJson   string `protobuf:"bytes,1,opt,name=records_json,json=recordsJson,proto3" json:"records_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelExportResponse) Reset() {
+	*x = ChannelExportResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[143]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelExportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelExportResponse) ProtoMessage() {}
+
+func (x *ChannelExportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[143]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelExportResponse.ProtoReflect.Descriptor instead.
+func (*ChannelExportResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{143}
+}
+
+func (x *ChannelExportResponse) GetRecordsJson() string {
+	if x != nil {
+		return x.RecordsJson
+	}
+	return ""
+}
+
+type ChannelImportRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JSON array of channel records from ChannelExport.
+	RecordsJson   string `protobuf:"bytes,1,opt,name=records_json,json=recordsJson,proto3" json:"records_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelImportRequest) Reset() {
+	*x = ChannelImportRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[144]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelImportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelImportRequest) ProtoMessage() {}
+
+func (x *ChannelImportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[144]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelImportRequest.ProtoReflect.Descriptor instead.
+func (*ChannelImportRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{144}
+}
+
+func (x *ChannelImportRequest) GetRecordsJson() string {
+	if x != nil {
+		return x.RecordsJson
+	}
+	return ""
+}
+
+type ChannelImportResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Imported      int64                  `protobuf:"varint,1,opt,name=imported,proto3" json:"imported,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelImportResponse) Reset() {
+	*x = ChannelImportResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[145]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelImportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelImportResponse) ProtoMessage() {}
+
+func (x *ChannelImportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[145]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelImportResponse.ProtoReflect.Descriptor instead.
+func (*ChannelImportResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{145}
+}
+
+func (x *ChannelImportResponse) GetImported() int64 {
+	if x != nil {
+		return x.Imported
+	}
+	return 0
+}
+
+type ChannelProposeRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId string                 `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	Party     string                 `protobuf:"bytes,2,opt,name=party,proto3" json:"party,omitempty"`
+	// JSON of the trade: outcome_index, shares, sats and fee_payer.
+	TradeJson     string `protobuf:"bytes,3,opt,name=trade_json,json=tradeJson,proto3" json:"trade_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelProposeRequest) Reset() {
+	*x = ChannelProposeRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[146]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelProposeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelProposeRequest) ProtoMessage() {}
+
+func (x *ChannelProposeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[146]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelProposeRequest.ProtoReflect.Descriptor instead.
+func (*ChannelProposeRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{146}
+}
+
+func (x *ChannelProposeRequest) GetChannelId() string {
+	if x != nil {
+		return x.ChannelId
+	}
+	return ""
+}
+
+func (x *ChannelProposeRequest) GetParty() string {
+	if x != nil {
+		return x.Party
+	}
+	return ""
+}
+
+func (x *ChannelProposeRequest) GetTradeJson() string {
+	if x != nil {
+		return x.TradeJson
+	}
+	return ""
+}
+
+type ChannelProposeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JSON object with the unsigned update and lock_in.
+	ResultJson    string `protobuf:"bytes,1,opt,name=result_json,json=resultJson,proto3" json:"result_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelProposeResponse) Reset() {
+	*x = ChannelProposeResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[147]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelProposeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelProposeResponse) ProtoMessage() {}
+
+func (x *ChannelProposeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[147]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelProposeResponse.ProtoReflect.Descriptor instead.
+func (*ChannelProposeResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{147}
+}
+
+func (x *ChannelProposeResponse) GetResultJson() string {
+	if x != nil {
+		return x.ResultJson
+	}
+	return ""
+}
+
+type ChannelSignRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JSON of the channel state.
+	StateJson     string `protobuf:"bytes,1,opt,name=state_json,json=stateJson,proto3" json:"state_json,omitempty"`
+	Signer        string `protobuf:"bytes,2,opt,name=signer,proto3" json:"signer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelSignRequest) Reset() {
+	*x = ChannelSignRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[148]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelSignRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelSignRequest) ProtoMessage() {}
+
+func (x *ChannelSignRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[148]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelSignRequest.ProtoReflect.Descriptor instead.
+func (*ChannelSignRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{148}
+}
+
+func (x *ChannelSignRequest) GetStateJson() string {
+	if x != nil {
+		return x.StateJson
+	}
+	return ""
+}
+
+func (x *ChannelSignRequest) GetSigner() string {
+	if x != nil {
+		return x.Signer
+	}
+	return ""
+}
+
+type ChannelSignResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JSON object with state and authorization.
+	SignedJson    string `protobuf:"bytes,1,opt,name=signed_json,json=signedJson,proto3" json:"signed_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelSignResponse) Reset() {
+	*x = ChannelSignResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[149]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelSignResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelSignResponse) ProtoMessage() {}
+
+func (x *ChannelSignResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[149]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelSignResponse.ProtoReflect.Descriptor instead.
+func (*ChannelSignResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{149}
+}
+
+func (x *ChannelSignResponse) GetSignedJson() string {
+	if x != nil {
+		return x.SignedJson
+	}
+	return ""
+}
+
+type ChannelStoreRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JSON of a state with the authorization of the other party.
+	SignedStateJson string `protobuf:"bytes,1,opt,name=signed_state_json,json=signedStateJson,proto3" json:"signed_state_json,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ChannelStoreRequest) Reset() {
+	*x = ChannelStoreRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[150]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelStoreRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelStoreRequest) ProtoMessage() {}
+
+func (x *ChannelStoreRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[150]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelStoreRequest.ProtoReflect.Descriptor instead.
+func (*ChannelStoreRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{150}
+}
+
+func (x *ChannelStoreRequest) GetSignedStateJson() string {
+	if x != nil {
+		return x.SignedStateJson
+	}
+	return ""
+}
+
+type ChannelStoreResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True when the wallet now holds proof that the other party cheated.
+	Guilty        bool `protobuf:"varint,1,opt,name=guilty,proto3" json:"guilty,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelStoreResponse) Reset() {
+	*x = ChannelStoreResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[151]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelStoreResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelStoreResponse) ProtoMessage() {}
+
+func (x *ChannelStoreResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[151]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelStoreResponse.ProtoReflect.Descriptor instead.
+func (*ChannelStoreResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{151}
+}
+
+func (x *ChannelStoreResponse) GetGuilty() bool {
+	if x != nil {
+		return x.Guilty
+	}
+	return false
+}
+
+type ChannelCloseRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ChannelId string                 `protobuf:"bytes,1,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	Closer    string                 `protobuf:"bytes,2,opt,name=closer,proto3" json:"closer,omitempty"`
+	// JSON of a signed state to post. Unset with accept pays out the post of the other party.
+	StateJson *string `protobuf:"bytes,3,opt,name=state_json,json=stateJson,proto3,oneof" json:"state_json,omitempty"`
+	Accept    bool    `protobuf:"varint,4,opt,name=accept,proto3" json:"accept,omitempty"`
+	// Miner fee rate in sat/byte. The node default applies when unset.
+	FeeRate       *int64 `protobuf:"varint,5,opt,name=fee_rate,json=feeRate,proto3,oneof" json:"fee_rate,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelCloseRequest) Reset() {
+	*x = ChannelCloseRequest{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[152]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelCloseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelCloseRequest) ProtoMessage() {}
+
+func (x *ChannelCloseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[152]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelCloseRequest.ProtoReflect.Descriptor instead.
+func (*ChannelCloseRequest) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{152}
+}
+
+func (x *ChannelCloseRequest) GetChannelId() string {
+	if x != nil {
+		return x.ChannelId
+	}
+	return ""
+}
+
+func (x *ChannelCloseRequest) GetCloser() string {
+	if x != nil {
+		return x.Closer
+	}
+	return ""
+}
+
+func (x *ChannelCloseRequest) GetStateJson() string {
+	if x != nil && x.StateJson != nil {
+		return *x.StateJson
+	}
+	return ""
+}
+
+func (x *ChannelCloseRequest) GetAccept() bool {
+	if x != nil {
+		return x.Accept
+	}
+	return false
+}
+
+func (x *ChannelCloseRequest) GetFeeRate() int64 {
+	if x != nil && x.FeeRate != nil {
+		return *x.FeeRate
+	}
+	return 0
+}
+
+type ChannelCloseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Txid          string                 `protobuf:"bytes,1,opt,name=txid,proto3" json:"txid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelCloseResponse) Reset() {
+	*x = ChannelCloseResponse{}
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[153]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelCloseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelCloseResponse) ProtoMessage() {}
+
+func (x *ChannelCloseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_truthcoin_v1_truthcoin_proto_msgTypes[153]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelCloseResponse.ProtoReflect.Descriptor instead.
+func (*ChannelCloseResponse) Descriptor() ([]byte, []int) {
+	return file_truthcoin_v1_truthcoin_proto_rawDescGZIP(), []int{153}
+}
+
+func (x *ChannelCloseResponse) GetTxid() string {
+	if x != nil {
+		return x.Txid
+	}
+	return ""
+}
+
 var File_truthcoin_v1_truthcoin_proto protoreflect.FileDescriptor
 
 const file_truthcoin_v1_truthcoin_proto_rawDesc = "" +
@@ -6153,12 +7514,14 @@ const file_truthcoin_v1_truthcoin_proto_rawDesc = "" +
 	"\x11VoteVotersRequest\"5\n" +
 	"\x12VoteVotersResponse\x12\x1f\n" +
 	"\vvoters_json\x18\x01 \x01(\tR\n" +
-	"votersJson\"e\n" +
+	"votersJson\"\x8a\x01\n" +
 	"\x11VoteSubmitRequest\x12\x1d\n" +
 	"\n" +
 	"votes_json\x18\x01 \x01(\tR\tvotesJson\x12\x1e\n" +
-	"\bfee_rate\x18\x03 \x01(\x03H\x00R\afeeRate\x88\x01\x01B\v\n" +
-	"\t_fee_rateJ\x04\b\x02\x10\x03\"(\n" +
+	"\bfee_rate\x18\x03 \x01(\x03H\x00R\afeeRate\x88\x01\x01\x12\x19\n" +
+	"\x05voter\x18\x04 \x01(\tH\x01R\x05voter\x88\x01\x01B\v\n" +
+	"\t_fee_rateB\b\n" +
+	"\x06_voterJ\x04\b\x02\x10\x03\"(\n" +
 	"\x12VoteSubmitResponse\x12\x12\n" +
 	"\x04txid\x18\x01 \x01(\tR\x04txid\"\x9c\x01\n" +
 	"\x0fVoteListRequest\x12\x19\n" +
@@ -6241,7 +7604,94 @@ const file_truthcoin_v1_truthcoin_proto_rawDesc = "" +
 	"\rverifying_key\x18\x03 \x01(\tR\fverifyingKey\x12\x10\n" +
 	"\x03dst\x18\x04 \x01(\tR\x03dst\"/\n" +
 	"\x17VerifySignatureResponse\x12\x14\n" +
-	"\x05valid\x18\x01 \x01(\bR\x05valid2\xde-\n" +
+	"\x05valid\x18\x01 \x01(\bR\x05valid\":\n" +
+	"\x17ImportPrivateKeyRequest\x12\x1f\n" +
+	"\vprivate_key\x18\x01 \x01(\tR\n" +
+	"privateKey\"4\n" +
+	"\x18ImportPrivateKeyResponse\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\"\x18\n" +
+	"\x16ListOpenPeriodsRequest\"<\n" +
+	"\x17ListOpenPeriodsResponse\x12!\n" +
+	"\fperiods_json\x18\x01 \x01(\tR\vperiodsJson\"\x8a\x01\n" +
+	"\x11VoteRevealRequest\x12#\n" +
+	"\rvoting_period\x18\x01 \x01(\rR\fvotingPeriod\x12\x19\n" +
+	"\x05voter\x18\x02 \x01(\tH\x00R\x05voter\x88\x01\x01\x12\x1e\n" +
+	"\bfee_rate\x18\x03 \x01(\x03H\x01R\afeeRate\x88\x01\x01B\b\n" +
+	"\x06_voterB\v\n" +
+	"\t_fee_rate\"(\n" +
+	"\x12VoteRevealResponse\x12\x12\n" +
+	"\x04txid\x18\x01 \x01(\tR\x04txid\"\x18\n" +
+	"\x16ChannelListMineRequest\":\n" +
+	"\x17ChannelListMineResponse\x12\x1f\n" +
+	"\vresult_json\x18\x01 \x01(\tR\n" +
+	"resultJson\"\xb3\x01\n" +
+	"\x12ChannelOpenRequest\x12\x1b\n" +
+	"\tmarket_id\x18\x01 \x01(\tR\bmarketId\x12\x18\n" +
+	"\aparties\x18\x02 \x03(\tR\aparties\x12!\n" +
+	"\fopening_json\x18\x03 \x01(\tR\vopeningJson\x12\x16\n" +
+	"\x06window\x18\x04 \x01(\rR\x06window\x12\x1e\n" +
+	"\bfee_rate\x18\x05 \x01(\x03H\x00R\afeeRate\x88\x01\x01B\v\n" +
+	"\t_fee_rate\"6\n" +
+	"\x13ChannelOpenResponse\x12\x1f\n" +
+	"\vresult_json\x18\x01 \x01(\tR\n" +
+	"resultJson\"}\n" +
+	"\x17ChannelSignActorRequest\x12)\n" +
+	"\x10transaction_json\x18\x01 \x01(\tR\x0ftransactionJson\x12\x14\n" +
+	"\x05party\x18\x02 \x01(\tR\x05party\x12!\n" +
+	"\fbalance_json\x18\x03 \x01(\tR\vbalanceJson\"9\n" +
+	"\x18ChannelSignActorResponse\x12\x1d\n" +
+	"\n" +
+	"proof_json\x18\x01 \x01(\tR\tproofJson\"V\n" +
+	"\x16ChannelSendOpenRequest\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\tR\tchannelId\x12\x1d\n" +
+	"\n" +
+	"proof_json\x18\x02 \x01(\tR\tproofJson\"-\n" +
+	"\x17ChannelSendOpenResponse\x12\x12\n" +
+	"\x04txid\x18\x01 \x01(\tR\x04txid\"5\n" +
+	"\x14ChannelForgetRequest\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\tR\tchannelId\"\x17\n" +
+	"\x15ChannelForgetResponse\"\x16\n" +
+	"\x14ChannelExportRequest\":\n" +
+	"\x15ChannelExportResponse\x12!\n" +
+	"\frecords_json\x18\x01 \x01(\tR\vrecordsJson\"9\n" +
+	"\x14ChannelImportRequest\x12!\n" +
+	"\frecords_json\x18\x01 \x01(\tR\vrecordsJson\"3\n" +
+	"\x15ChannelImportResponse\x12\x1a\n" +
+	"\bimported\x18\x01 \x01(\x03R\bimported\"k\n" +
+	"\x15ChannelProposeRequest\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\tR\tchannelId\x12\x14\n" +
+	"\x05party\x18\x02 \x01(\tR\x05party\x12\x1d\n" +
+	"\n" +
+	"trade_json\x18\x03 \x01(\tR\ttradeJson\"9\n" +
+	"\x16ChannelProposeResponse\x12\x1f\n" +
+	"\vresult_json\x18\x01 \x01(\tR\n" +
+	"resultJson\"K\n" +
+	"\x12ChannelSignRequest\x12\x1d\n" +
+	"\n" +
+	"state_json\x18\x01 \x01(\tR\tstateJson\x12\x16\n" +
+	"\x06signer\x18\x02 \x01(\tR\x06signer\"6\n" +
+	"\x13ChannelSignResponse\x12\x1f\n" +
+	"\vsigned_json\x18\x01 \x01(\tR\n" +
+	"signedJson\"A\n" +
+	"\x13ChannelStoreRequest\x12*\n" +
+	"\x11signed_state_json\x18\x01 \x01(\tR\x0fsignedStateJson\".\n" +
+	"\x14ChannelStoreResponse\x12\x16\n" +
+	"\x06guilty\x18\x01 \x01(\bR\x06guilty\"\xc4\x01\n" +
+	"\x13ChannelCloseRequest\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x01 \x01(\tR\tchannelId\x12\x16\n" +
+	"\x06closer\x18\x02 \x01(\tR\x06closer\x12\"\n" +
+	"\n" +
+	"state_json\x18\x03 \x01(\tH\x00R\tstateJson\x88\x01\x01\x12\x16\n" +
+	"\x06accept\x18\x04 \x01(\bR\x06accept\x12\x1e\n" +
+	"\bfee_rate\x18\x05 \x01(\x03H\x01R\afeeRate\x88\x01\x01B\r\n" +
+	"\v_state_jsonB\v\n" +
+	"\t_fee_rate\"*\n" +
+	"\x14ChannelCloseResponse\x12\x12\n" +
+	"\x04txid\x18\x01 \x01(\tR\x04txid2\xd67\n" +
 	"\x10TruthcoinService\x12O\n" +
 	"\n" +
 	"GetBalance\x12\x1f.truthcoin.v1.GetBalanceRequest\x1a .truthcoin.v1.GetBalanceResponse\x12X\n" +
@@ -6273,9 +7723,11 @@ const file_truthcoin_v1_truthcoin_proto_rawDesc = "" +
 	"\x12GetTransactionInfo\x12'.truthcoin.v1.GetTransactionInfoRequest\x1a(.truthcoin.v1.GetTransactionInfoResponse\x12g\n" +
 	"\x12GetWalletAddresses\x12'.truthcoin.v1.GetWalletAddressesRequest\x1a(.truthcoin.v1.GetWalletAddressesResponse\x12F\n" +
 	"\aMyUtxos\x12\x1c.truthcoin.v1.MyUtxosRequest\x1a\x1d.truthcoin.v1.MyUtxosResponse\x12g\n" +
-	"\x12MyUnconfirmedUtxos\x12'.truthcoin.v1.MyUnconfirmedUtxosRequest\x1a(.truthcoin.v1.MyUnconfirmedUtxosResponse\x12|\n" +
+	"\x12MyUnconfirmedUtxos\x12'.truthcoin.v1.MyUnconfirmedUtxosRequest\x1a(.truthcoin.v1.MyUnconfirmedUtxosResponse\x12a\n" +
+	"\x10ImportPrivateKey\x12%.truthcoin.v1.ImportPrivateKeyRequest\x1a&.truthcoin.v1.ImportPrivateKeyResponse\x12|\n" +
 	"\x19CalculateInitialLiquidity\x12..truthcoin.v1.CalculateInitialLiquidityRequest\x1a/.truthcoin.v1.CalculateInitialLiquidityResponse\x12U\n" +
-	"\fMarketCreate\x12!.truthcoin.v1.MarketCreateRequest\x1a\".truthcoin.v1.MarketCreateResponse\x12O\n" +
+	"\fMarketCreate\x12!.truthcoin.v1.MarketCreateRequest\x1a\".truthcoin.v1.MarketCreateResponse\x12^\n" +
+	"\x0fListOpenPeriods\x12$.truthcoin.v1.ListOpenPeriodsRequest\x1a%.truthcoin.v1.ListOpenPeriodsResponse\x12O\n" +
 	"\n" +
 	"MarketList\x12\x1f.truthcoin.v1.MarketListRequest\x1a .truthcoin.v1.MarketListResponse\x12L\n" +
 	"\tMarketGet\x12\x1e.truthcoin.v1.MarketGetRequest\x1a\x1f.truthcoin.v1.MarketGetResponse\x12L\n" +
@@ -6302,10 +7754,23 @@ const file_truthcoin_v1_truthcoin_proto_rawDesc = "" +
 	"VoteSubmit\x12\x1f.truthcoin.v1.VoteSubmitRequest\x1a .truthcoin.v1.VoteSubmitResponse\x12I\n" +
 	"\bVoteList\x12\x1d.truthcoin.v1.VoteListRequest\x1a\x1e.truthcoin.v1.VoteListResponse\x12O\n" +
 	"\n" +
-	"VotePeriod\x12\x1f.truthcoin.v1.VotePeriodRequest\x1a .truthcoin.v1.VotePeriodResponse\x12a\n" +
+	"VotePeriod\x12\x1f.truthcoin.v1.VotePeriodRequest\x1a .truthcoin.v1.VotePeriodResponse\x12O\n" +
+	"\n" +
+	"VoteReveal\x12\x1f.truthcoin.v1.VoteRevealRequest\x1a .truthcoin.v1.VoteRevealResponse\x12a\n" +
 	"\x10VotecoinTransfer\x12%.truthcoin.v1.VotecoinTransferRequest\x1a&.truthcoin.v1.VotecoinTransferResponse\x12^\n" +
 	"\x0fVotecoinBalance\x12$.truthcoin.v1.VotecoinBalanceRequest\x1a%.truthcoin.v1.VotecoinBalanceResponse\x12a\n" +
-	"\x10TransferVotecoin\x12%.truthcoin.v1.TransferVotecoinRequest\x1a&.truthcoin.v1.TransferVotecoinResponse\x12j\n" +
+	"\x10TransferVotecoin\x12%.truthcoin.v1.TransferVotecoinRequest\x1a&.truthcoin.v1.TransferVotecoinResponse\x12^\n" +
+	"\x0fChannelListMine\x12$.truthcoin.v1.ChannelListMineRequest\x1a%.truthcoin.v1.ChannelListMineResponse\x12R\n" +
+	"\vChannelOpen\x12 .truthcoin.v1.ChannelOpenRequest\x1a!.truthcoin.v1.ChannelOpenResponse\x12a\n" +
+	"\x10ChannelSignActor\x12%.truthcoin.v1.ChannelSignActorRequest\x1a&.truthcoin.v1.ChannelSignActorResponse\x12^\n" +
+	"\x0fChannelSendOpen\x12$.truthcoin.v1.ChannelSendOpenRequest\x1a%.truthcoin.v1.ChannelSendOpenResponse\x12X\n" +
+	"\rChannelForget\x12\".truthcoin.v1.ChannelForgetRequest\x1a#.truthcoin.v1.ChannelForgetResponse\x12X\n" +
+	"\rChannelExport\x12\".truthcoin.v1.ChannelExportRequest\x1a#.truthcoin.v1.ChannelExportResponse\x12X\n" +
+	"\rChannelImport\x12\".truthcoin.v1.ChannelImportRequest\x1a#.truthcoin.v1.ChannelImportResponse\x12[\n" +
+	"\x0eChannelPropose\x12#.truthcoin.v1.ChannelProposeRequest\x1a$.truthcoin.v1.ChannelProposeResponse\x12R\n" +
+	"\vChannelSign\x12 .truthcoin.v1.ChannelSignRequest\x1a!.truthcoin.v1.ChannelSignResponse\x12U\n" +
+	"\fChannelStore\x12!.truthcoin.v1.ChannelStoreRequest\x1a\".truthcoin.v1.ChannelStoreResponse\x12U\n" +
+	"\fChannelClose\x12!.truthcoin.v1.ChannelCloseRequest\x1a\".truthcoin.v1.ChannelCloseResponse\x12j\n" +
 	"\x13GetNewEncryptionKey\x12(.truthcoin.v1.GetNewEncryptionKeyRequest\x1a).truthcoin.v1.GetNewEncryptionKeyResponse\x12g\n" +
 	"\x12GetNewVerifyingKey\x12'.truthcoin.v1.GetNewVerifyingKeyRequest\x1a(.truthcoin.v1.GetNewVerifyingKeyResponse\x12O\n" +
 	"\n" +
@@ -6329,7 +7794,7 @@ func file_truthcoin_v1_truthcoin_proto_rawDescGZIP() []byte {
 	return file_truthcoin_v1_truthcoin_proto_rawDescData
 }
 
-var file_truthcoin_v1_truthcoin_proto_msgTypes = make([]protoimpl.MessageInfo, 126)
+var file_truthcoin_v1_truthcoin_proto_msgTypes = make([]protoimpl.MessageInfo, 154)
 var file_truthcoin_v1_truthcoin_proto_goTypes = []any{
 	(*GetBalanceRequest)(nil),                             // 0: truthcoin.v1.GetBalanceRequest
 	(*GetBalanceResponse)(nil),                            // 1: truthcoin.v1.GetBalanceResponse
@@ -6457,6 +7922,34 @@ var file_truthcoin_v1_truthcoin_proto_goTypes = []any{
 	(*SignArbitraryMsgAsAddrResponse)(nil),                // 123: truthcoin.v1.SignArbitraryMsgAsAddrResponse
 	(*VerifySignatureRequest)(nil),                        // 124: truthcoin.v1.VerifySignatureRequest
 	(*VerifySignatureResponse)(nil),                       // 125: truthcoin.v1.VerifySignatureResponse
+	(*ImportPrivateKeyRequest)(nil),                       // 126: truthcoin.v1.ImportPrivateKeyRequest
+	(*ImportPrivateKeyResponse)(nil),                      // 127: truthcoin.v1.ImportPrivateKeyResponse
+	(*ListOpenPeriodsRequest)(nil),                        // 128: truthcoin.v1.ListOpenPeriodsRequest
+	(*ListOpenPeriodsResponse)(nil),                       // 129: truthcoin.v1.ListOpenPeriodsResponse
+	(*VoteRevealRequest)(nil),                             // 130: truthcoin.v1.VoteRevealRequest
+	(*VoteRevealResponse)(nil),                            // 131: truthcoin.v1.VoteRevealResponse
+	(*ChannelListMineRequest)(nil),                        // 132: truthcoin.v1.ChannelListMineRequest
+	(*ChannelListMineResponse)(nil),                       // 133: truthcoin.v1.ChannelListMineResponse
+	(*ChannelOpenRequest)(nil),                            // 134: truthcoin.v1.ChannelOpenRequest
+	(*ChannelOpenResponse)(nil),                           // 135: truthcoin.v1.ChannelOpenResponse
+	(*ChannelSignActorRequest)(nil),                       // 136: truthcoin.v1.ChannelSignActorRequest
+	(*ChannelSignActorResponse)(nil),                      // 137: truthcoin.v1.ChannelSignActorResponse
+	(*ChannelSendOpenRequest)(nil),                        // 138: truthcoin.v1.ChannelSendOpenRequest
+	(*ChannelSendOpenResponse)(nil),                       // 139: truthcoin.v1.ChannelSendOpenResponse
+	(*ChannelForgetRequest)(nil),                          // 140: truthcoin.v1.ChannelForgetRequest
+	(*ChannelForgetResponse)(nil),                         // 141: truthcoin.v1.ChannelForgetResponse
+	(*ChannelExportRequest)(nil),                          // 142: truthcoin.v1.ChannelExportRequest
+	(*ChannelExportResponse)(nil),                         // 143: truthcoin.v1.ChannelExportResponse
+	(*ChannelImportRequest)(nil),                          // 144: truthcoin.v1.ChannelImportRequest
+	(*ChannelImportResponse)(nil),                         // 145: truthcoin.v1.ChannelImportResponse
+	(*ChannelProposeRequest)(nil),                         // 146: truthcoin.v1.ChannelProposeRequest
+	(*ChannelProposeResponse)(nil),                        // 147: truthcoin.v1.ChannelProposeResponse
+	(*ChannelSignRequest)(nil),                            // 148: truthcoin.v1.ChannelSignRequest
+	(*ChannelSignResponse)(nil),                           // 149: truthcoin.v1.ChannelSignResponse
+	(*ChannelStoreRequest)(nil),                           // 150: truthcoin.v1.ChannelStoreRequest
+	(*ChannelStoreResponse)(nil),                          // 151: truthcoin.v1.ChannelStoreResponse
+	(*ChannelCloseRequest)(nil),                           // 152: truthcoin.v1.ChannelCloseRequest
+	(*ChannelCloseResponse)(nil),                          // 153: truthcoin.v1.ChannelCloseResponse
 }
 var file_truthcoin_v1_truthcoin_proto_depIdxs = []int32{
 	0,   // 0: truthcoin.v1.TruthcoinService.GetBalance:input_type -> truthcoin.v1.GetBalanceRequest
@@ -6489,104 +7982,132 @@ var file_truthcoin_v1_truthcoin_proto_depIdxs = []int32{
 	54,  // 27: truthcoin.v1.TruthcoinService.GetWalletAddresses:input_type -> truthcoin.v1.GetWalletAddressesRequest
 	56,  // 28: truthcoin.v1.TruthcoinService.MyUtxos:input_type -> truthcoin.v1.MyUtxosRequest
 	58,  // 29: truthcoin.v1.TruthcoinService.MyUnconfirmedUtxos:input_type -> truthcoin.v1.MyUnconfirmedUtxosRequest
-	60,  // 30: truthcoin.v1.TruthcoinService.CalculateInitialLiquidity:input_type -> truthcoin.v1.CalculateInitialLiquidityRequest
-	62,  // 31: truthcoin.v1.TruthcoinService.MarketCreate:input_type -> truthcoin.v1.MarketCreateRequest
-	64,  // 32: truthcoin.v1.TruthcoinService.MarketList:input_type -> truthcoin.v1.MarketListRequest
-	66,  // 33: truthcoin.v1.TruthcoinService.MarketGet:input_type -> truthcoin.v1.MarketGetRequest
-	68,  // 34: truthcoin.v1.TruthcoinService.MarketBuy:input_type -> truthcoin.v1.MarketBuyRequest
-	70,  // 35: truthcoin.v1.TruthcoinService.MarketSell:input_type -> truthcoin.v1.MarketSellRequest
-	72,  // 36: truthcoin.v1.TruthcoinService.MarketBuyPreview:input_type -> truthcoin.v1.MarketBuyPreviewRequest
-	74,  // 37: truthcoin.v1.TruthcoinService.MarketSellPreview:input_type -> truthcoin.v1.MarketSellPreviewRequest
-	76,  // 38: truthcoin.v1.TruthcoinService.MarketPriceHistory:input_type -> truthcoin.v1.MarketPriceHistoryRequest
-	78,  // 39: truthcoin.v1.TruthcoinService.MarketPositions:input_type -> truthcoin.v1.MarketPositionsRequest
-	80,  // 40: truthcoin.v1.TruthcoinService.MarketAmplifyBeta:input_type -> truthcoin.v1.MarketAmplifyBetaRequest
-	82,  // 41: truthcoin.v1.TruthcoinService.SlotStatus:input_type -> truthcoin.v1.SlotStatusRequest
-	84,  // 42: truthcoin.v1.TruthcoinService.SlotList:input_type -> truthcoin.v1.SlotListRequest
-	86,  // 43: truthcoin.v1.TruthcoinService.SlotGet:input_type -> truthcoin.v1.SlotGetRequest
-	88,  // 44: truthcoin.v1.TruthcoinService.SlotClaim:input_type -> truthcoin.v1.SlotClaimRequest
-	90,  // 45: truthcoin.v1.TruthcoinService.SlotClaimCategory:input_type -> truthcoin.v1.SlotClaimCategoryRequest
-	92,  // 46: truthcoin.v1.TruthcoinService.GetVoterAddress:input_type -> truthcoin.v1.GetVoterAddressRequest
-	94,  // 47: truthcoin.v1.TruthcoinService.VoteVoter:input_type -> truthcoin.v1.VoteVoterRequest
-	96,  // 48: truthcoin.v1.TruthcoinService.VoterAddresses:input_type -> truthcoin.v1.VoterAddressesRequest
-	98,  // 49: truthcoin.v1.TruthcoinService.VoteVoters:input_type -> truthcoin.v1.VoteVotersRequest
-	100, // 50: truthcoin.v1.TruthcoinService.VoteSubmit:input_type -> truthcoin.v1.VoteSubmitRequest
-	102, // 51: truthcoin.v1.TruthcoinService.VoteList:input_type -> truthcoin.v1.VoteListRequest
-	104, // 52: truthcoin.v1.TruthcoinService.VotePeriod:input_type -> truthcoin.v1.VotePeriodRequest
-	106, // 53: truthcoin.v1.TruthcoinService.VotecoinTransfer:input_type -> truthcoin.v1.VotecoinTransferRequest
-	108, // 54: truthcoin.v1.TruthcoinService.VotecoinBalance:input_type -> truthcoin.v1.VotecoinBalanceRequest
-	110, // 55: truthcoin.v1.TruthcoinService.TransferVotecoin:input_type -> truthcoin.v1.TransferVotecoinRequest
-	112, // 56: truthcoin.v1.TruthcoinService.GetNewEncryptionKey:input_type -> truthcoin.v1.GetNewEncryptionKeyRequest
-	114, // 57: truthcoin.v1.TruthcoinService.GetNewVerifyingKey:input_type -> truthcoin.v1.GetNewVerifyingKeyRequest
-	116, // 58: truthcoin.v1.TruthcoinService.EncryptMsg:input_type -> truthcoin.v1.EncryptMsgRequest
-	118, // 59: truthcoin.v1.TruthcoinService.DecryptMsg:input_type -> truthcoin.v1.DecryptMsgRequest
-	120, // 60: truthcoin.v1.TruthcoinService.SignArbitraryMsg:input_type -> truthcoin.v1.SignArbitraryMsgRequest
-	122, // 61: truthcoin.v1.TruthcoinService.SignArbitraryMsgAsAddr:input_type -> truthcoin.v1.SignArbitraryMsgAsAddrRequest
-	124, // 62: truthcoin.v1.TruthcoinService.VerifySignature:input_type -> truthcoin.v1.VerifySignatureRequest
-	1,   // 63: truthcoin.v1.TruthcoinService.GetBalance:output_type -> truthcoin.v1.GetBalanceResponse
-	3,   // 64: truthcoin.v1.TruthcoinService.GetBlockCount:output_type -> truthcoin.v1.GetBlockCountResponse
-	5,   // 65: truthcoin.v1.TruthcoinService.Stop:output_type -> truthcoin.v1.StopResponse
-	7,   // 66: truthcoin.v1.TruthcoinService.GetNewAddress:output_type -> truthcoin.v1.GetNewAddressResponse
-	9,   // 67: truthcoin.v1.TruthcoinService.Withdraw:output_type -> truthcoin.v1.WithdrawResponse
-	11,  // 68: truthcoin.v1.TruthcoinService.Transfer:output_type -> truthcoin.v1.TransferResponse
-	13,  // 69: truthcoin.v1.TruthcoinService.GetSidechainWealth:output_type -> truthcoin.v1.GetSidechainWealthResponse
-	15,  // 70: truthcoin.v1.TruthcoinService.CreateDeposit:output_type -> truthcoin.v1.CreateDepositResponse
-	17,  // 71: truthcoin.v1.TruthcoinService.GetPendingWithdrawalBundle:output_type -> truthcoin.v1.GetPendingWithdrawalBundleResponse
-	19,  // 72: truthcoin.v1.TruthcoinService.ConnectPeer:output_type -> truthcoin.v1.ConnectPeerResponse
-	21,  // 73: truthcoin.v1.TruthcoinService.ListPeers:output_type -> truthcoin.v1.ListPeersResponse
-	23,  // 74: truthcoin.v1.TruthcoinService.Mine:output_type -> truthcoin.v1.MineResponse
-	25,  // 75: truthcoin.v1.TruthcoinService.GetBlock:output_type -> truthcoin.v1.GetBlockResponse
-	27,  // 76: truthcoin.v1.TruthcoinService.GetBestMainchainBlockHash:output_type -> truthcoin.v1.GetBestMainchainBlockHashResponse
-	29,  // 77: truthcoin.v1.TruthcoinService.GetBestSidechainBlockHash:output_type -> truthcoin.v1.GetBestSidechainBlockHashResponse
-	31,  // 78: truthcoin.v1.TruthcoinService.GetBmmInclusions:output_type -> truthcoin.v1.GetBmmInclusionsResponse
-	33,  // 79: truthcoin.v1.TruthcoinService.GetWalletUtxos:output_type -> truthcoin.v1.GetWalletUtxosResponse
-	35,  // 80: truthcoin.v1.TruthcoinService.GetWalletStxos:output_type -> truthcoin.v1.GetWalletStxosResponse
-	37,  // 81: truthcoin.v1.TruthcoinService.ListUtxos:output_type -> truthcoin.v1.ListUtxosResponse
-	39,  // 82: truthcoin.v1.TruthcoinService.RemoveFromMempool:output_type -> truthcoin.v1.RemoveFromMempoolResponse
-	41,  // 83: truthcoin.v1.TruthcoinService.GetLatestFailedWithdrawalBundleHeight:output_type -> truthcoin.v1.GetLatestFailedWithdrawalBundleHeightResponse
-	43,  // 84: truthcoin.v1.TruthcoinService.GenerateMnemonic:output_type -> truthcoin.v1.GenerateMnemonicResponse
-	45,  // 85: truthcoin.v1.TruthcoinService.SetSeedFromMnemonic:output_type -> truthcoin.v1.SetSeedFromMnemonicResponse
-	47,  // 86: truthcoin.v1.TruthcoinService.CallRaw:output_type -> truthcoin.v1.CallRawResponse
-	49,  // 87: truthcoin.v1.TruthcoinService.RefreshWallet:output_type -> truthcoin.v1.RefreshWalletResponse
-	51,  // 88: truthcoin.v1.TruthcoinService.GetTransaction:output_type -> truthcoin.v1.GetTransactionResponse
-	53,  // 89: truthcoin.v1.TruthcoinService.GetTransactionInfo:output_type -> truthcoin.v1.GetTransactionInfoResponse
-	55,  // 90: truthcoin.v1.TruthcoinService.GetWalletAddresses:output_type -> truthcoin.v1.GetWalletAddressesResponse
-	57,  // 91: truthcoin.v1.TruthcoinService.MyUtxos:output_type -> truthcoin.v1.MyUtxosResponse
-	59,  // 92: truthcoin.v1.TruthcoinService.MyUnconfirmedUtxos:output_type -> truthcoin.v1.MyUnconfirmedUtxosResponse
-	61,  // 93: truthcoin.v1.TruthcoinService.CalculateInitialLiquidity:output_type -> truthcoin.v1.CalculateInitialLiquidityResponse
-	63,  // 94: truthcoin.v1.TruthcoinService.MarketCreate:output_type -> truthcoin.v1.MarketCreateResponse
-	65,  // 95: truthcoin.v1.TruthcoinService.MarketList:output_type -> truthcoin.v1.MarketListResponse
-	67,  // 96: truthcoin.v1.TruthcoinService.MarketGet:output_type -> truthcoin.v1.MarketGetResponse
-	69,  // 97: truthcoin.v1.TruthcoinService.MarketBuy:output_type -> truthcoin.v1.MarketBuyResponse
-	71,  // 98: truthcoin.v1.TruthcoinService.MarketSell:output_type -> truthcoin.v1.MarketSellResponse
-	73,  // 99: truthcoin.v1.TruthcoinService.MarketBuyPreview:output_type -> truthcoin.v1.MarketBuyPreviewResponse
-	75,  // 100: truthcoin.v1.TruthcoinService.MarketSellPreview:output_type -> truthcoin.v1.MarketSellPreviewResponse
-	77,  // 101: truthcoin.v1.TruthcoinService.MarketPriceHistory:output_type -> truthcoin.v1.MarketPriceHistoryResponse
-	79,  // 102: truthcoin.v1.TruthcoinService.MarketPositions:output_type -> truthcoin.v1.MarketPositionsResponse
-	81,  // 103: truthcoin.v1.TruthcoinService.MarketAmplifyBeta:output_type -> truthcoin.v1.MarketAmplifyBetaResponse
-	83,  // 104: truthcoin.v1.TruthcoinService.SlotStatus:output_type -> truthcoin.v1.SlotStatusResponse
-	85,  // 105: truthcoin.v1.TruthcoinService.SlotList:output_type -> truthcoin.v1.SlotListResponse
-	87,  // 106: truthcoin.v1.TruthcoinService.SlotGet:output_type -> truthcoin.v1.SlotGetResponse
-	89,  // 107: truthcoin.v1.TruthcoinService.SlotClaim:output_type -> truthcoin.v1.SlotClaimResponse
-	91,  // 108: truthcoin.v1.TruthcoinService.SlotClaimCategory:output_type -> truthcoin.v1.SlotClaimCategoryResponse
-	93,  // 109: truthcoin.v1.TruthcoinService.GetVoterAddress:output_type -> truthcoin.v1.GetVoterAddressResponse
-	95,  // 110: truthcoin.v1.TruthcoinService.VoteVoter:output_type -> truthcoin.v1.VoteVoterResponse
-	97,  // 111: truthcoin.v1.TruthcoinService.VoterAddresses:output_type -> truthcoin.v1.VoterAddressesResponse
-	99,  // 112: truthcoin.v1.TruthcoinService.VoteVoters:output_type -> truthcoin.v1.VoteVotersResponse
-	101, // 113: truthcoin.v1.TruthcoinService.VoteSubmit:output_type -> truthcoin.v1.VoteSubmitResponse
-	103, // 114: truthcoin.v1.TruthcoinService.VoteList:output_type -> truthcoin.v1.VoteListResponse
-	105, // 115: truthcoin.v1.TruthcoinService.VotePeriod:output_type -> truthcoin.v1.VotePeriodResponse
-	107, // 116: truthcoin.v1.TruthcoinService.VotecoinTransfer:output_type -> truthcoin.v1.VotecoinTransferResponse
-	109, // 117: truthcoin.v1.TruthcoinService.VotecoinBalance:output_type -> truthcoin.v1.VotecoinBalanceResponse
-	111, // 118: truthcoin.v1.TruthcoinService.TransferVotecoin:output_type -> truthcoin.v1.TransferVotecoinResponse
-	113, // 119: truthcoin.v1.TruthcoinService.GetNewEncryptionKey:output_type -> truthcoin.v1.GetNewEncryptionKeyResponse
-	115, // 120: truthcoin.v1.TruthcoinService.GetNewVerifyingKey:output_type -> truthcoin.v1.GetNewVerifyingKeyResponse
-	117, // 121: truthcoin.v1.TruthcoinService.EncryptMsg:output_type -> truthcoin.v1.EncryptMsgResponse
-	119, // 122: truthcoin.v1.TruthcoinService.DecryptMsg:output_type -> truthcoin.v1.DecryptMsgResponse
-	121, // 123: truthcoin.v1.TruthcoinService.SignArbitraryMsg:output_type -> truthcoin.v1.SignArbitraryMsgResponse
-	123, // 124: truthcoin.v1.TruthcoinService.SignArbitraryMsgAsAddr:output_type -> truthcoin.v1.SignArbitraryMsgAsAddrResponse
-	125, // 125: truthcoin.v1.TruthcoinService.VerifySignature:output_type -> truthcoin.v1.VerifySignatureResponse
-	63,  // [63:126] is the sub-list for method output_type
-	0,   // [0:63] is the sub-list for method input_type
+	126, // 30: truthcoin.v1.TruthcoinService.ImportPrivateKey:input_type -> truthcoin.v1.ImportPrivateKeyRequest
+	60,  // 31: truthcoin.v1.TruthcoinService.CalculateInitialLiquidity:input_type -> truthcoin.v1.CalculateInitialLiquidityRequest
+	62,  // 32: truthcoin.v1.TruthcoinService.MarketCreate:input_type -> truthcoin.v1.MarketCreateRequest
+	128, // 33: truthcoin.v1.TruthcoinService.ListOpenPeriods:input_type -> truthcoin.v1.ListOpenPeriodsRequest
+	64,  // 34: truthcoin.v1.TruthcoinService.MarketList:input_type -> truthcoin.v1.MarketListRequest
+	66,  // 35: truthcoin.v1.TruthcoinService.MarketGet:input_type -> truthcoin.v1.MarketGetRequest
+	68,  // 36: truthcoin.v1.TruthcoinService.MarketBuy:input_type -> truthcoin.v1.MarketBuyRequest
+	70,  // 37: truthcoin.v1.TruthcoinService.MarketSell:input_type -> truthcoin.v1.MarketSellRequest
+	72,  // 38: truthcoin.v1.TruthcoinService.MarketBuyPreview:input_type -> truthcoin.v1.MarketBuyPreviewRequest
+	74,  // 39: truthcoin.v1.TruthcoinService.MarketSellPreview:input_type -> truthcoin.v1.MarketSellPreviewRequest
+	76,  // 40: truthcoin.v1.TruthcoinService.MarketPriceHistory:input_type -> truthcoin.v1.MarketPriceHistoryRequest
+	78,  // 41: truthcoin.v1.TruthcoinService.MarketPositions:input_type -> truthcoin.v1.MarketPositionsRequest
+	80,  // 42: truthcoin.v1.TruthcoinService.MarketAmplifyBeta:input_type -> truthcoin.v1.MarketAmplifyBetaRequest
+	82,  // 43: truthcoin.v1.TruthcoinService.SlotStatus:input_type -> truthcoin.v1.SlotStatusRequest
+	84,  // 44: truthcoin.v1.TruthcoinService.SlotList:input_type -> truthcoin.v1.SlotListRequest
+	86,  // 45: truthcoin.v1.TruthcoinService.SlotGet:input_type -> truthcoin.v1.SlotGetRequest
+	88,  // 46: truthcoin.v1.TruthcoinService.SlotClaim:input_type -> truthcoin.v1.SlotClaimRequest
+	90,  // 47: truthcoin.v1.TruthcoinService.SlotClaimCategory:input_type -> truthcoin.v1.SlotClaimCategoryRequest
+	92,  // 48: truthcoin.v1.TruthcoinService.GetVoterAddress:input_type -> truthcoin.v1.GetVoterAddressRequest
+	94,  // 49: truthcoin.v1.TruthcoinService.VoteVoter:input_type -> truthcoin.v1.VoteVoterRequest
+	96,  // 50: truthcoin.v1.TruthcoinService.VoterAddresses:input_type -> truthcoin.v1.VoterAddressesRequest
+	98,  // 51: truthcoin.v1.TruthcoinService.VoteVoters:input_type -> truthcoin.v1.VoteVotersRequest
+	100, // 52: truthcoin.v1.TruthcoinService.VoteSubmit:input_type -> truthcoin.v1.VoteSubmitRequest
+	102, // 53: truthcoin.v1.TruthcoinService.VoteList:input_type -> truthcoin.v1.VoteListRequest
+	104, // 54: truthcoin.v1.TruthcoinService.VotePeriod:input_type -> truthcoin.v1.VotePeriodRequest
+	130, // 55: truthcoin.v1.TruthcoinService.VoteReveal:input_type -> truthcoin.v1.VoteRevealRequest
+	106, // 56: truthcoin.v1.TruthcoinService.VotecoinTransfer:input_type -> truthcoin.v1.VotecoinTransferRequest
+	108, // 57: truthcoin.v1.TruthcoinService.VotecoinBalance:input_type -> truthcoin.v1.VotecoinBalanceRequest
+	110, // 58: truthcoin.v1.TruthcoinService.TransferVotecoin:input_type -> truthcoin.v1.TransferVotecoinRequest
+	132, // 59: truthcoin.v1.TruthcoinService.ChannelListMine:input_type -> truthcoin.v1.ChannelListMineRequest
+	134, // 60: truthcoin.v1.TruthcoinService.ChannelOpen:input_type -> truthcoin.v1.ChannelOpenRequest
+	136, // 61: truthcoin.v1.TruthcoinService.ChannelSignActor:input_type -> truthcoin.v1.ChannelSignActorRequest
+	138, // 62: truthcoin.v1.TruthcoinService.ChannelSendOpen:input_type -> truthcoin.v1.ChannelSendOpenRequest
+	140, // 63: truthcoin.v1.TruthcoinService.ChannelForget:input_type -> truthcoin.v1.ChannelForgetRequest
+	142, // 64: truthcoin.v1.TruthcoinService.ChannelExport:input_type -> truthcoin.v1.ChannelExportRequest
+	144, // 65: truthcoin.v1.TruthcoinService.ChannelImport:input_type -> truthcoin.v1.ChannelImportRequest
+	146, // 66: truthcoin.v1.TruthcoinService.ChannelPropose:input_type -> truthcoin.v1.ChannelProposeRequest
+	148, // 67: truthcoin.v1.TruthcoinService.ChannelSign:input_type -> truthcoin.v1.ChannelSignRequest
+	150, // 68: truthcoin.v1.TruthcoinService.ChannelStore:input_type -> truthcoin.v1.ChannelStoreRequest
+	152, // 69: truthcoin.v1.TruthcoinService.ChannelClose:input_type -> truthcoin.v1.ChannelCloseRequest
+	112, // 70: truthcoin.v1.TruthcoinService.GetNewEncryptionKey:input_type -> truthcoin.v1.GetNewEncryptionKeyRequest
+	114, // 71: truthcoin.v1.TruthcoinService.GetNewVerifyingKey:input_type -> truthcoin.v1.GetNewVerifyingKeyRequest
+	116, // 72: truthcoin.v1.TruthcoinService.EncryptMsg:input_type -> truthcoin.v1.EncryptMsgRequest
+	118, // 73: truthcoin.v1.TruthcoinService.DecryptMsg:input_type -> truthcoin.v1.DecryptMsgRequest
+	120, // 74: truthcoin.v1.TruthcoinService.SignArbitraryMsg:input_type -> truthcoin.v1.SignArbitraryMsgRequest
+	122, // 75: truthcoin.v1.TruthcoinService.SignArbitraryMsgAsAddr:input_type -> truthcoin.v1.SignArbitraryMsgAsAddrRequest
+	124, // 76: truthcoin.v1.TruthcoinService.VerifySignature:input_type -> truthcoin.v1.VerifySignatureRequest
+	1,   // 77: truthcoin.v1.TruthcoinService.GetBalance:output_type -> truthcoin.v1.GetBalanceResponse
+	3,   // 78: truthcoin.v1.TruthcoinService.GetBlockCount:output_type -> truthcoin.v1.GetBlockCountResponse
+	5,   // 79: truthcoin.v1.TruthcoinService.Stop:output_type -> truthcoin.v1.StopResponse
+	7,   // 80: truthcoin.v1.TruthcoinService.GetNewAddress:output_type -> truthcoin.v1.GetNewAddressResponse
+	9,   // 81: truthcoin.v1.TruthcoinService.Withdraw:output_type -> truthcoin.v1.WithdrawResponse
+	11,  // 82: truthcoin.v1.TruthcoinService.Transfer:output_type -> truthcoin.v1.TransferResponse
+	13,  // 83: truthcoin.v1.TruthcoinService.GetSidechainWealth:output_type -> truthcoin.v1.GetSidechainWealthResponse
+	15,  // 84: truthcoin.v1.TruthcoinService.CreateDeposit:output_type -> truthcoin.v1.CreateDepositResponse
+	17,  // 85: truthcoin.v1.TruthcoinService.GetPendingWithdrawalBundle:output_type -> truthcoin.v1.GetPendingWithdrawalBundleResponse
+	19,  // 86: truthcoin.v1.TruthcoinService.ConnectPeer:output_type -> truthcoin.v1.ConnectPeerResponse
+	21,  // 87: truthcoin.v1.TruthcoinService.ListPeers:output_type -> truthcoin.v1.ListPeersResponse
+	23,  // 88: truthcoin.v1.TruthcoinService.Mine:output_type -> truthcoin.v1.MineResponse
+	25,  // 89: truthcoin.v1.TruthcoinService.GetBlock:output_type -> truthcoin.v1.GetBlockResponse
+	27,  // 90: truthcoin.v1.TruthcoinService.GetBestMainchainBlockHash:output_type -> truthcoin.v1.GetBestMainchainBlockHashResponse
+	29,  // 91: truthcoin.v1.TruthcoinService.GetBestSidechainBlockHash:output_type -> truthcoin.v1.GetBestSidechainBlockHashResponse
+	31,  // 92: truthcoin.v1.TruthcoinService.GetBmmInclusions:output_type -> truthcoin.v1.GetBmmInclusionsResponse
+	33,  // 93: truthcoin.v1.TruthcoinService.GetWalletUtxos:output_type -> truthcoin.v1.GetWalletUtxosResponse
+	35,  // 94: truthcoin.v1.TruthcoinService.GetWalletStxos:output_type -> truthcoin.v1.GetWalletStxosResponse
+	37,  // 95: truthcoin.v1.TruthcoinService.ListUtxos:output_type -> truthcoin.v1.ListUtxosResponse
+	39,  // 96: truthcoin.v1.TruthcoinService.RemoveFromMempool:output_type -> truthcoin.v1.RemoveFromMempoolResponse
+	41,  // 97: truthcoin.v1.TruthcoinService.GetLatestFailedWithdrawalBundleHeight:output_type -> truthcoin.v1.GetLatestFailedWithdrawalBundleHeightResponse
+	43,  // 98: truthcoin.v1.TruthcoinService.GenerateMnemonic:output_type -> truthcoin.v1.GenerateMnemonicResponse
+	45,  // 99: truthcoin.v1.TruthcoinService.SetSeedFromMnemonic:output_type -> truthcoin.v1.SetSeedFromMnemonicResponse
+	47,  // 100: truthcoin.v1.TruthcoinService.CallRaw:output_type -> truthcoin.v1.CallRawResponse
+	49,  // 101: truthcoin.v1.TruthcoinService.RefreshWallet:output_type -> truthcoin.v1.RefreshWalletResponse
+	51,  // 102: truthcoin.v1.TruthcoinService.GetTransaction:output_type -> truthcoin.v1.GetTransactionResponse
+	53,  // 103: truthcoin.v1.TruthcoinService.GetTransactionInfo:output_type -> truthcoin.v1.GetTransactionInfoResponse
+	55,  // 104: truthcoin.v1.TruthcoinService.GetWalletAddresses:output_type -> truthcoin.v1.GetWalletAddressesResponse
+	57,  // 105: truthcoin.v1.TruthcoinService.MyUtxos:output_type -> truthcoin.v1.MyUtxosResponse
+	59,  // 106: truthcoin.v1.TruthcoinService.MyUnconfirmedUtxos:output_type -> truthcoin.v1.MyUnconfirmedUtxosResponse
+	127, // 107: truthcoin.v1.TruthcoinService.ImportPrivateKey:output_type -> truthcoin.v1.ImportPrivateKeyResponse
+	61,  // 108: truthcoin.v1.TruthcoinService.CalculateInitialLiquidity:output_type -> truthcoin.v1.CalculateInitialLiquidityResponse
+	63,  // 109: truthcoin.v1.TruthcoinService.MarketCreate:output_type -> truthcoin.v1.MarketCreateResponse
+	129, // 110: truthcoin.v1.TruthcoinService.ListOpenPeriods:output_type -> truthcoin.v1.ListOpenPeriodsResponse
+	65,  // 111: truthcoin.v1.TruthcoinService.MarketList:output_type -> truthcoin.v1.MarketListResponse
+	67,  // 112: truthcoin.v1.TruthcoinService.MarketGet:output_type -> truthcoin.v1.MarketGetResponse
+	69,  // 113: truthcoin.v1.TruthcoinService.MarketBuy:output_type -> truthcoin.v1.MarketBuyResponse
+	71,  // 114: truthcoin.v1.TruthcoinService.MarketSell:output_type -> truthcoin.v1.MarketSellResponse
+	73,  // 115: truthcoin.v1.TruthcoinService.MarketBuyPreview:output_type -> truthcoin.v1.MarketBuyPreviewResponse
+	75,  // 116: truthcoin.v1.TruthcoinService.MarketSellPreview:output_type -> truthcoin.v1.MarketSellPreviewResponse
+	77,  // 117: truthcoin.v1.TruthcoinService.MarketPriceHistory:output_type -> truthcoin.v1.MarketPriceHistoryResponse
+	79,  // 118: truthcoin.v1.TruthcoinService.MarketPositions:output_type -> truthcoin.v1.MarketPositionsResponse
+	81,  // 119: truthcoin.v1.TruthcoinService.MarketAmplifyBeta:output_type -> truthcoin.v1.MarketAmplifyBetaResponse
+	83,  // 120: truthcoin.v1.TruthcoinService.SlotStatus:output_type -> truthcoin.v1.SlotStatusResponse
+	85,  // 121: truthcoin.v1.TruthcoinService.SlotList:output_type -> truthcoin.v1.SlotListResponse
+	87,  // 122: truthcoin.v1.TruthcoinService.SlotGet:output_type -> truthcoin.v1.SlotGetResponse
+	89,  // 123: truthcoin.v1.TruthcoinService.SlotClaim:output_type -> truthcoin.v1.SlotClaimResponse
+	91,  // 124: truthcoin.v1.TruthcoinService.SlotClaimCategory:output_type -> truthcoin.v1.SlotClaimCategoryResponse
+	93,  // 125: truthcoin.v1.TruthcoinService.GetVoterAddress:output_type -> truthcoin.v1.GetVoterAddressResponse
+	95,  // 126: truthcoin.v1.TruthcoinService.VoteVoter:output_type -> truthcoin.v1.VoteVoterResponse
+	97,  // 127: truthcoin.v1.TruthcoinService.VoterAddresses:output_type -> truthcoin.v1.VoterAddressesResponse
+	99,  // 128: truthcoin.v1.TruthcoinService.VoteVoters:output_type -> truthcoin.v1.VoteVotersResponse
+	101, // 129: truthcoin.v1.TruthcoinService.VoteSubmit:output_type -> truthcoin.v1.VoteSubmitResponse
+	103, // 130: truthcoin.v1.TruthcoinService.VoteList:output_type -> truthcoin.v1.VoteListResponse
+	105, // 131: truthcoin.v1.TruthcoinService.VotePeriod:output_type -> truthcoin.v1.VotePeriodResponse
+	131, // 132: truthcoin.v1.TruthcoinService.VoteReveal:output_type -> truthcoin.v1.VoteRevealResponse
+	107, // 133: truthcoin.v1.TruthcoinService.VotecoinTransfer:output_type -> truthcoin.v1.VotecoinTransferResponse
+	109, // 134: truthcoin.v1.TruthcoinService.VotecoinBalance:output_type -> truthcoin.v1.VotecoinBalanceResponse
+	111, // 135: truthcoin.v1.TruthcoinService.TransferVotecoin:output_type -> truthcoin.v1.TransferVotecoinResponse
+	133, // 136: truthcoin.v1.TruthcoinService.ChannelListMine:output_type -> truthcoin.v1.ChannelListMineResponse
+	135, // 137: truthcoin.v1.TruthcoinService.ChannelOpen:output_type -> truthcoin.v1.ChannelOpenResponse
+	137, // 138: truthcoin.v1.TruthcoinService.ChannelSignActor:output_type -> truthcoin.v1.ChannelSignActorResponse
+	139, // 139: truthcoin.v1.TruthcoinService.ChannelSendOpen:output_type -> truthcoin.v1.ChannelSendOpenResponse
+	141, // 140: truthcoin.v1.TruthcoinService.ChannelForget:output_type -> truthcoin.v1.ChannelForgetResponse
+	143, // 141: truthcoin.v1.TruthcoinService.ChannelExport:output_type -> truthcoin.v1.ChannelExportResponse
+	145, // 142: truthcoin.v1.TruthcoinService.ChannelImport:output_type -> truthcoin.v1.ChannelImportResponse
+	147, // 143: truthcoin.v1.TruthcoinService.ChannelPropose:output_type -> truthcoin.v1.ChannelProposeResponse
+	149, // 144: truthcoin.v1.TruthcoinService.ChannelSign:output_type -> truthcoin.v1.ChannelSignResponse
+	151, // 145: truthcoin.v1.TruthcoinService.ChannelStore:output_type -> truthcoin.v1.ChannelStoreResponse
+	153, // 146: truthcoin.v1.TruthcoinService.ChannelClose:output_type -> truthcoin.v1.ChannelCloseResponse
+	113, // 147: truthcoin.v1.TruthcoinService.GetNewEncryptionKey:output_type -> truthcoin.v1.GetNewEncryptionKeyResponse
+	115, // 148: truthcoin.v1.TruthcoinService.GetNewVerifyingKey:output_type -> truthcoin.v1.GetNewVerifyingKeyResponse
+	117, // 149: truthcoin.v1.TruthcoinService.EncryptMsg:output_type -> truthcoin.v1.EncryptMsgResponse
+	119, // 150: truthcoin.v1.TruthcoinService.DecryptMsg:output_type -> truthcoin.v1.DecryptMsgResponse
+	121, // 151: truthcoin.v1.TruthcoinService.SignArbitraryMsg:output_type -> truthcoin.v1.SignArbitraryMsgResponse
+	123, // 152: truthcoin.v1.TruthcoinService.SignArbitraryMsgAsAddr:output_type -> truthcoin.v1.SignArbitraryMsgAsAddrResponse
+	125, // 153: truthcoin.v1.TruthcoinService.VerifySignature:output_type -> truthcoin.v1.VerifySignatureResponse
+	77,  // [77:154] is the sub-list for method output_type
+	0,   // [0:77] is the sub-list for method input_type
 	0,   // [0:0] is the sub-list for extension type_name
 	0,   // [0:0] is the sub-list for extension extendee
 	0,   // [0:0] is the sub-list for field type_name
@@ -6612,13 +8133,16 @@ func file_truthcoin_v1_truthcoin_proto_init() {
 	file_truthcoin_v1_truthcoin_proto_msgTypes[104].OneofWrappers = []any{}
 	file_truthcoin_v1_truthcoin_proto_msgTypes[106].OneofWrappers = []any{}
 	file_truthcoin_v1_truthcoin_proto_msgTypes[110].OneofWrappers = []any{}
+	file_truthcoin_v1_truthcoin_proto_msgTypes[130].OneofWrappers = []any{}
+	file_truthcoin_v1_truthcoin_proto_msgTypes[134].OneofWrappers = []any{}
+	file_truthcoin_v1_truthcoin_proto_msgTypes[152].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_truthcoin_v1_truthcoin_proto_rawDesc), len(file_truthcoin_v1_truthcoin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   126,
+			NumMessages:   154,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -250,6 +250,14 @@ abstract final class TruthcoinService {
     truthcoinv1truthcoin.MyUnconfirmedUtxosResponse.new,
   );
 
+  /// Import a raw private key into the wallet.
+  static const importPrivateKey = connect.Spec(
+    '/$name/ImportPrivateKey',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.ImportPrivateKeyRequest.new,
+    truthcoinv1truthcoin.ImportPrivateKeyResponse.new,
+  );
+
   /// Calculate initial liquidity required for market creation.
   static const calculateInitialLiquidity = connect.Spec(
     '/$name/CalculateInitialLiquidity',
@@ -264,6 +272,14 @@ abstract final class TruthcoinService {
     connect.StreamType.unary,
     truthcoinv1truthcoin.MarketCreateRequest.new,
     truthcoinv1truthcoin.MarketCreateResponse.new,
+  );
+
+  /// Open voting periods with the price of the next decision claim in each.
+  static const listOpenPeriods = connect.Spec(
+    '/$name/ListOpenPeriods',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.ListOpenPeriodsRequest.new,
+    truthcoinv1truthcoin.ListOpenPeriodsResponse.new,
   );
 
   /// List all markets.
@@ -434,6 +450,14 @@ abstract final class TruthcoinService {
     truthcoinv1truthcoin.VotePeriodResponse.new,
   );
 
+  /// Reveal the sealed ballot of a closed period.
+  static const voteReveal = connect.Spec(
+    '/$name/VoteReveal',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.VoteRevealRequest.new,
+    truthcoinv1truthcoin.VoteRevealResponse.new,
+  );
+
   /// Transfer votecoins.
   static const votecoinTransfer = connect.Spec(
     '/$name/VotecoinTransfer',
@@ -456,6 +480,94 @@ abstract final class TruthcoinService {
     connect.StreamType.unary,
     truthcoinv1truthcoin.TransferVotecoinRequest.new,
     truthcoinv1truthcoin.TransferVotecoinResponse.new,
+  );
+
+  /// Channels of this wallet, and the openings that wait for a signature.
+  static const channelListMine = connect.Spec(
+    '/$name/ChannelListMine',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.ChannelListMineRequest.new,
+    truthcoinv1truthcoin.ChannelListMineResponse.new,
+  );
+
+  /// Build, and send when it can, the opening of a channel funded by this wallet.
+  static const channelOpen = connect.Spec(
+    '/$name/ChannelOpen',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.ChannelOpenRequest.new,
+    truthcoinv1truthcoin.ChannelOpenResponse.new,
+  );
+
+  /// Sign the opening of another wallet as the party that puts shares in.
+  static const channelSignActor = connect.Spec(
+    '/$name/ChannelSignActor',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.ChannelSignActorRequest.new,
+    truthcoinv1truthcoin.ChannelSignActorResponse.new,
+  );
+
+  /// Sign and send an opening that this wallet built.
+  static const channelSendOpen = connect.Spec(
+    '/$name/ChannelSendOpen',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.ChannelSendOpenRequest.new,
+    truthcoinv1truthcoin.ChannelSendOpenResponse.new,
+  );
+
+  /// Drop an opening that never went on chain.
+  static const channelForget = connect.Spec(
+    '/$name/ChannelForget',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.ChannelForgetRequest.new,
+    truthcoinv1truthcoin.ChannelForgetResponse.new,
+  );
+
+  /// Every channel record of this wallet, as a backup.
+  static const channelExport = connect.Spec(
+    '/$name/ChannelExport',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.ChannelExportRequest.new,
+    truthcoinv1truthcoin.ChannelExportResponse.new,
+  );
+
+  /// Restore channel records from a backup.
+  static const channelImport = connect.Spec(
+    '/$name/ChannelImport',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.ChannelImportRequest.new,
+    truthcoinv1truthcoin.ChannelImportResponse.new,
+  );
+
+  /// Build the unsigned update and lock-in of a trade.
+  static const channelPropose = connect.Spec(
+    '/$name/ChannelPropose',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.ChannelProposeRequest.new,
+    truthcoinv1truthcoin.ChannelProposeResponse.new,
+  );
+
+  /// Sign a channel state as a wallet party.
+  static const channelSign = connect.Spec(
+    '/$name/ChannelSign',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.ChannelSignRequest.new,
+    truthcoinv1truthcoin.ChannelSignResponse.new,
+  );
+
+  /// Check and keep a state that the other party signed.
+  static const channelStore = connect.Spec(
+    '/$name/ChannelStore',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.ChannelStoreRequest.new,
+    truthcoinv1truthcoin.ChannelStoreResponse.new,
+  );
+
+  /// Post a state of a channel, or pay the channel out.
+  static const channelClose = connect.Spec(
+    '/$name/ChannelClose',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.ChannelCloseRequest.new,
+    truthcoinv1truthcoin.ChannelCloseResponse.new,
   );
 
   /// Get a new encryption key.

@@ -7,6 +7,8 @@ import { BookIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
 import { DepositForm } from '@/components/sidechain-deposit';
+import { Channels } from '@/components/truthcoin-channels';
+import { MarketCreate } from '@/components/truthcoin-create';
 import { MarketDetail } from '@/components/truthcoin-market';
 import { MarketExplorer } from '@/components/truthcoin-markets';
 import { Portfolio } from '@/components/truthcoin-portfolio';
@@ -102,8 +104,14 @@ export function ChainPage() {
     if (tab === 'portfolio') {
       return <Portfolio />;
     }
+    if (tab === 'create') {
+      return <MarketCreate />;
+    }
     if (tab === 'voting') {
       return <Voting />;
+    }
+    if (tab === 'channels') {
+      return <Channels />;
     }
   }
   return <ChainOverview key={name} name={name} />;

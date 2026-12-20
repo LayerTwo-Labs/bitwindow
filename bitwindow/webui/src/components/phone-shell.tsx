@@ -6,11 +6,13 @@ import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useStat
 import { BottomSheet } from '@/components/bottom-sheet';
 import { ChainIcon, L1Icon } from '@/components/chain-icon';
 import {
+  ArrowsLeftRightIcon,
   CaretLeftIcon,
   CaretUpDownIcon,
   CheckIcon,
   DotsIcon,
   HouseIcon,
+  PlusIcon,
   StackIcon,
   WalletIcon,
 } from '@/components/icons';
@@ -41,6 +43,8 @@ const tabIcons: Record<PhoneTab, typeof HouseIcon> = {
   markets: StackIcon,
   portfolio: WalletIcon,
   voting: CheckIcon,
+  channels: ArrowsLeftRightIcon,
+  create: PlusIcon,
 };
 
 const pageTitles: Record<string, string> = {

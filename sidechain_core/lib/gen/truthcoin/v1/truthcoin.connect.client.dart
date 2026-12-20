@@ -548,6 +548,24 @@ extension type TruthcoinServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// Import a raw private key into the wallet.
+  Future<truthcoinv1truthcoin.ImportPrivateKeyResponse> importPrivateKey(
+    truthcoinv1truthcoin.ImportPrivateKeyRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.importPrivateKey,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Calculate initial liquidity required for market creation.
   Future<truthcoinv1truthcoin.CalculateInitialLiquidityResponse> calculateInitialLiquidity(
     truthcoinv1truthcoin.CalculateInitialLiquidityRequest input, {
@@ -576,6 +594,24 @@ extension type TruthcoinServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.TruthcoinService.marketCreate,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Open voting periods with the price of the next decision claim in each.
+  Future<truthcoinv1truthcoin.ListOpenPeriodsResponse> listOpenPeriods(
+    truthcoinv1truthcoin.ListOpenPeriodsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.listOpenPeriods,
       input,
       signal: signal,
       headers: headers,
@@ -962,6 +998,24 @@ extension type TruthcoinServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// Reveal the sealed ballot of a closed period.
+  Future<truthcoinv1truthcoin.VoteRevealResponse> voteReveal(
+    truthcoinv1truthcoin.VoteRevealRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.voteReveal,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Transfer votecoins.
   Future<truthcoinv1truthcoin.VotecoinTransferResponse> votecoinTransfer(
     truthcoinv1truthcoin.VotecoinTransferRequest input, {
@@ -1008,6 +1062,204 @@ extension type TruthcoinServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.TruthcoinService.transferVotecoin,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Channels of this wallet, and the openings that wait for a signature.
+  Future<truthcoinv1truthcoin.ChannelListMineResponse> channelListMine(
+    truthcoinv1truthcoin.ChannelListMineRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.channelListMine,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Build, and send when it can, the opening of a channel funded by this wallet.
+  Future<truthcoinv1truthcoin.ChannelOpenResponse> channelOpen(
+    truthcoinv1truthcoin.ChannelOpenRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.channelOpen,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Sign the opening of another wallet as the party that puts shares in.
+  Future<truthcoinv1truthcoin.ChannelSignActorResponse> channelSignActor(
+    truthcoinv1truthcoin.ChannelSignActorRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.channelSignActor,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Sign and send an opening that this wallet built.
+  Future<truthcoinv1truthcoin.ChannelSendOpenResponse> channelSendOpen(
+    truthcoinv1truthcoin.ChannelSendOpenRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.channelSendOpen,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Drop an opening that never went on chain.
+  Future<truthcoinv1truthcoin.ChannelForgetResponse> channelForget(
+    truthcoinv1truthcoin.ChannelForgetRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.channelForget,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Every channel record of this wallet, as a backup.
+  Future<truthcoinv1truthcoin.ChannelExportResponse> channelExport(
+    truthcoinv1truthcoin.ChannelExportRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.channelExport,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Restore channel records from a backup.
+  Future<truthcoinv1truthcoin.ChannelImportResponse> channelImport(
+    truthcoinv1truthcoin.ChannelImportRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.channelImport,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Build the unsigned update and lock-in of a trade.
+  Future<truthcoinv1truthcoin.ChannelProposeResponse> channelPropose(
+    truthcoinv1truthcoin.ChannelProposeRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.channelPropose,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Sign a channel state as a wallet party.
+  Future<truthcoinv1truthcoin.ChannelSignResponse> channelSign(
+    truthcoinv1truthcoin.ChannelSignRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.channelSign,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Check and keep a state that the other party signed.
+  Future<truthcoinv1truthcoin.ChannelStoreResponse> channelStore(
+    truthcoinv1truthcoin.ChannelStoreRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.channelStore,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Post a state of a channel, or pay the channel out.
+  Future<truthcoinv1truthcoin.ChannelCloseResponse> channelClose(
+    truthcoinv1truthcoin.ChannelCloseRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.channelClose,
       input,
       signal: signal,
       headers: headers,

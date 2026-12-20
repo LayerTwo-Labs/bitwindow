@@ -62,7 +62,7 @@ test('a phone shows the Truthcoin tabs in the tab bar', async ({ page, isMobile 
   await signIn(page);
   await page.goto('/chain?name=truthcoin');
   const tabs = page.getByRole('navigation', { name: 'Tabs' });
-  await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Markets', 'Portfolio', 'Voting', 'More']);
+  await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Markets', 'Portfolio', 'Voting', 'Channels', 'More']);
   await tabs.getByRole('link', { name: 'Voting', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Oracle voting', exact: true })).toBeVisible();
   await expect(tabs.getByRole('link', { name: 'Voting', exact: true })).toHaveAttribute('aria-current', 'page');

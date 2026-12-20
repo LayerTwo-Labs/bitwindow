@@ -85,6 +85,7 @@ export function MarketExplorer() {
   const traded = all.reduce((sum, m) => sum + m.volumeSats, 0);
   const open = (id: string, outcome?: number) => router.push(truthcoinPath('markets', { id, outcome }));
   const refresh = () => void queryClient.invalidateQueries({ queryKey: truthcoinKey() });
+  const create = () => router.push(truthcoinPath('create'));
   const clear = () => setFilter({ state: null, tag: null, search: '' });
   const onSort = (by: MarketSort) => setSort({ by, ascending: by === 'title' });
   const listView = view === 'list' && !phone;
@@ -111,7 +112,7 @@ export function MarketExplorer() {
     body = hasFilter ? (
       <ListMessage message="No market matches the filter" action="Clear filters" onAction={clear} />
     ) : (
-      <ListMessage message="No market yet" />
+      <ListMessage message="No market yet" action="Create market" onAction={create} />
     );
   } else if (listView) {
     body = (
@@ -152,9 +153,14 @@ export function MarketExplorer() {
     <>
       {phone ? (
         <div className="flex shrink-0 flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-[22px] leading-7 font-semibold">Prediction markets</h1>
-            <p className="text-[12px] text-ink-2">{`${all.length} markets · ${live} live · ${formatCoin(traded)} traded`}</p>
+          <div className="flex items-start gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <h1 className="text-[22px] leading-7 font-semibold">Prediction markets</h1>
+              <p className="text-[12px] text-ink-2">{`${all.length} markets · ${live} live · ${formatCoin(traded)} traded`}</p>
+            </div>
+            <Button variant="secondary" onClick={create}>
+              Create market
+            </Button>
           </div>
           <div className="flex gap-2">
             {search}
@@ -177,7 +183,12 @@ export function MarketExplorer() {
               <HeadNumber label="Live" value={`${live}`} />
               <HeadNumber label="Traded" value={formatVolume(traded)} />
             </div>
-            <div className="ml-auto flex">{search}</div>
+            <div className="ml-auto flex gap-2">
+              {search}
+              <Button variant="secondary" onClick={create}>
+                Create market
+              </Button>
+            </div>
           </Card>
           <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
             <Segments<MarketState | 'all'>
