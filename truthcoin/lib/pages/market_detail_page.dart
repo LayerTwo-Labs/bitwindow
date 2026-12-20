@@ -657,6 +657,15 @@ class _TradePanel extends StatelessWidget {
     );
   }
 
+  String get _afterTradeLabel => market.scale == null ? 'Chance after trade' : 'Expected after trade';
+
+  /// A share price as a chance, or as the scale value it stands for in a scaled market.
+  String _price(double price) {
+    final coordinate = model.selectedOutcome?.coordinates.firstOrNull;
+    final value = coordinate == null ? null : market.scale?.scaleValueAt(coordinate, price);
+    return value == null ? formatChance(price) : formatScaleValue(value);
+  }
+
   List<Widget> _buyFields(BuildContext context, FormatterProvider formatter) {
     final preview = model.preview;
     final outcome = model.selectedOutcome;
@@ -691,10 +700,10 @@ class _TradePanel extends StatelessWidget {
       if (preview != null) ...[
         _SummaryBox(
           rows: [
-            ('Average price', formatChance(preview.shares == 0 ? 0 : preview.costSats / preview.shares)),
+            ('Average price', _price(preview.shares == 0 ? 0 : preview.costSats / preview.shares)),
             ('Trading fee', formatter.formatSats(preview.feeSats)),
             ('Total cost', formatter.formatSats(preview.totalCostSats)),
-            ('Chance after trade', formatChance(preview.postTradePrice)),
+            (_afterTradeLabel, _price(preview.postTradePrice)),
           ],
         ),
         _Payout(
@@ -793,7 +802,7 @@ class _TradePanel extends StatelessWidget {
           rows: [
             ('Trading fee', formatter.formatSats(preview.tradingFeeSats)),
             ('You receive', formatter.formatSats(preview.netProceedsSats)),
-            ('Chance after trade', formatChance(preview.newPrice)),
+            (_afterTradeLabel, _price(preview.newPrice)),
           ],
         ),
       SizedBox(
@@ -1141,10 +1150,7 @@ class _PriceCardState extends State<_PriceCard> {
           );
     final other = outcomes.length == 2 ? outcomes.firstWhere((outcome) => outcome != lead) : null;
     final seriesKey = '${widget.market.marketId}:${lead.index}';
-    final dimensions = widget.market.dimensions;
-    final scale = dimensions.length == 1 && dimensions.first.kind == MarketDimensionKind.scaled
-        ? dimensions.first
-        : null;
+    final scale = widget.market.scale;
 
     return SailCard(
       child: ListenableBuilder(

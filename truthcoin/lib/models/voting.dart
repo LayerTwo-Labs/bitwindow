@@ -646,6 +646,9 @@ class MarketDimension {
     final min = scaleMin, max = scaleMax;
     return min == null || max == null ? null : min + upperPrice * (max - min);
   }
+
+  /// The value on the scale that [price] of the share at [coordinate] stands for.
+  double? scaleValueAt(int coordinate, double price) => scaleValue(coordinate == 1 ? price : 1 - price);
 }
 
 /// A scale value without needless decimals: 42, 3.5.
@@ -752,6 +755,10 @@ class MarketData {
   MarketState get marketState => MarketState.fromString(state);
   bool get isTrading => marketState == MarketState.trading;
   bool get isResolved => marketState == MarketState.ossified;
+
+  /// The only decision of the market, when it asks for a number.
+  MarketDimension? get scale =>
+      dimensions.length == 1 && dimensions.first.kind == MarketDimensionKind.scaled ? dimensions.first : null;
   String get tradingFeePercent => '${(tradingFee * 100).toStringAsFixed(2)}%';
   String get shortId => marketId.length > 8 ? marketId.substring(0, 8) : marketId;
 }

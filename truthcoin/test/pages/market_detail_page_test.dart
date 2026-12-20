@@ -190,6 +190,58 @@ void main() {
       expect(find.text('Expected 40'), findsNothing);
     });
 
+    testWidgets('a scaled market shows the trade prices on its scale', (tester) async {
+      mockRpc.marketGetResponse = {
+        ...TestData.sampleMarketDetail,
+        'dimensions': [
+          {
+            'decision_id': 'd1',
+            'name': 'S&P 500',
+            'kind': {'type': 'scaled', 'min': 4000, 'max': 8000},
+          },
+        ],
+        'outcomes': [
+          {
+            'index': 0,
+            'name': 'Lower',
+            'probability': 0.2,
+            'coordinates': [0],
+          },
+          {
+            'index': 1,
+            'name': 'Higher',
+            'probability': 0.8,
+            'coordinates': [1],
+          },
+        ],
+      };
+      mockRpc.marketBuyResponse = {'cost_sats': 86, 'new_price': 0.89};
+      addTearDown(() {
+        mockRpc.marketGetResponse = TestData.sampleMarketDetail;
+        mockRpc.marketBuyResponse = TestData.sampleMarketBuyDryRun;
+      });
+
+      await tester.pumpSailPage(const MarketDetailPage(marketId: 'market_001', initialOutcomeIndex: 1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('+100'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('7440'), findsOneWidget);
+      expect(find.text('Expected after trade'), findsOneWidget);
+      expect(find.text('7560'), findsOneWidget);
+      expect(find.text('Chance after trade'), findsNothing);
+    });
+
+    testWidgets('a binary market shows the trade prices as a chance', (tester) async {
+      await tester.pumpSailPage(const MarketDetailPage(marketId: 'market_001', initialOutcomeIndex: 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('+100'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chance after trade'), findsOneWidget);
+      expect(find.text('Expected after trade'), findsNothing);
+    });
+
     testWidgets('handles market not found', (WidgetTester tester) async {
       mockRpc.marketGetResponse = null;
 
