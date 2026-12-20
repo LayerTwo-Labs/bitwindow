@@ -656,6 +656,60 @@ extension type TruthcoinServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// Price a buy of shares. The node changes nothing.
+  Future<truthcoinv1truthcoin.MarketBuyPreviewResponse> marketBuyPreview(
+    truthcoinv1truthcoin.MarketBuyPreviewRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.marketBuyPreview,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Price a sale of shares. The node changes nothing.
+  Future<truthcoinv1truthcoin.MarketSellPreviewResponse> marketSellPreview(
+    truthcoinv1truthcoin.MarketSellPreviewRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.marketSellPreview,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Outcome prices of a market after each block that changed them, oldest first.
+  Future<truthcoinv1truthcoin.MarketPriceHistoryResponse> marketPriceHistory(
+    truthcoinv1truthcoin.MarketPriceHistoryRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.marketPriceHistory,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Get positions in a market.
   Future<truthcoinv1truthcoin.MarketPositionsResponse> marketPositions(
     truthcoinv1truthcoin.MarketPositionsRequest input, {
@@ -810,6 +864,24 @@ extension type TruthcoinServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.TruthcoinService.voteVoter,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Wallet addresses that hold Votecoin.
+  Future<truthcoinv1truthcoin.VoterAddressesResponse> voterAddresses(
+    truthcoinv1truthcoin.VoterAddressesRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.TruthcoinService.voterAddresses,
       input,
       signal: signal,
       headers: headers,

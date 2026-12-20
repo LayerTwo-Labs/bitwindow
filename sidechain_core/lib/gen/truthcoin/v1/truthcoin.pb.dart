@@ -3880,6 +3880,393 @@ class MarketSellResponse extends $pb.GeneratedMessage {
   void clearResultJson() => $_clearField(1);
 }
 
+class MarketBuyPreviewRequest extends $pb.GeneratedMessage {
+  factory MarketBuyPreviewRequest({
+    $core.String? marketId,
+    $core.int? outcomeIndex,
+    $fixnum.Int64? sharesAmount,
+  }) {
+    final result = MarketBuyPreviewRequest._();
+    if (marketId != null) result.marketId = marketId;
+    if (outcomeIndex != null) result.outcomeIndex = outcomeIndex;
+    if (sharesAmount != null) result.sharesAmount = sharesAmount;
+    return result;
+  }
+
+  MarketBuyPreviewRequest._();
+
+  factory MarketBuyPreviewRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarketBuyPreviewRequest()..mergeFromBuffer(data, registry);
+  factory MarketBuyPreviewRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarketBuyPreviewRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'MarketBuyPreviewRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: MarketBuyPreviewRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'marketId')
+    ..aI(2, _omitFieldNames ? '' : 'outcomeIndex')
+    ..aInt64(3, _omitFieldNames ? '' : 'sharesAmount')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarketBuyPreviewRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarketBuyPreviewRequest copyWith(void Function(MarketBuyPreviewRequest) updates) =>
+      super.copyWith((message) => updates(message as MarketBuyPreviewRequest)) as MarketBuyPreviewRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MarketBuyPreviewRequest() / MarketBuyPreviewRequest.new instead')
+  static MarketBuyPreviewRequest create() => MarketBuyPreviewRequest._();
+  static $pb.GeneratedMessage $_createMessage() => MarketBuyPreviewRequest._();
+  @$core.override
+  MarketBuyPreviewRequest createEmptyInstance() => MarketBuyPreviewRequest._();
+  @$core.pragma('dart2js:noInline')
+  static MarketBuyPreviewRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarketBuyPreviewRequest>(MarketBuyPreviewRequest.$_createMessage);
+  static MarketBuyPreviewRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get marketId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set marketId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMarketId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMarketId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get outcomeIndex => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set outcomeIndex($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOutcomeIndex() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOutcomeIndex() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get sharesAmount => $_getI64(2);
+  @$pb.TagNumber(3)
+  set sharesAmount($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSharesAmount() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSharesAmount() => $_clearField(3);
+}
+
+class MarketBuyPreviewResponse extends $pb.GeneratedMessage {
+  factory MarketBuyPreviewResponse({
+    $core.String? resultJson,
+  }) {
+    final result = MarketBuyPreviewResponse._();
+    if (resultJson != null) result.resultJson = resultJson;
+    return result;
+  }
+
+  MarketBuyPreviewResponse._();
+
+  factory MarketBuyPreviewResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarketBuyPreviewResponse()..mergeFromBuffer(data, registry);
+  factory MarketBuyPreviewResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarketBuyPreviewResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'MarketBuyPreviewResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: MarketBuyPreviewResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'resultJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarketBuyPreviewResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarketBuyPreviewResponse copyWith(void Function(MarketBuyPreviewResponse) updates) =>
+      super.copyWith((message) => updates(message as MarketBuyPreviewResponse)) as MarketBuyPreviewResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MarketBuyPreviewResponse() / MarketBuyPreviewResponse.new instead')
+  static MarketBuyPreviewResponse create() => MarketBuyPreviewResponse._();
+  static $pb.GeneratedMessage $_createMessage() => MarketBuyPreviewResponse._();
+  @$core.override
+  MarketBuyPreviewResponse createEmptyInstance() => MarketBuyPreviewResponse._();
+  @$core.pragma('dart2js:noInline')
+  static MarketBuyPreviewResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarketBuyPreviewResponse>(MarketBuyPreviewResponse.$_createMessage);
+  static MarketBuyPreviewResponse? _defaultInstance;
+
+  /// JSON of the node quote: cost_sats with the trading fee in it, trading_fee_sats and new_price.
+  @$pb.TagNumber(1)
+  $core.String get resultJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set resultJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResultJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResultJson() => $_clearField(1);
+}
+
+class MarketSellPreviewRequest extends $pb.GeneratedMessage {
+  factory MarketSellPreviewRequest({
+    $core.String? marketId,
+    $core.int? outcomeIndex,
+    $fixnum.Int64? sharesAmount,
+    $core.String? sellerAddress,
+  }) {
+    final result = MarketSellPreviewRequest._();
+    if (marketId != null) result.marketId = marketId;
+    if (outcomeIndex != null) result.outcomeIndex = outcomeIndex;
+    if (sharesAmount != null) result.sharesAmount = sharesAmount;
+    if (sellerAddress != null) result.sellerAddress = sellerAddress;
+    return result;
+  }
+
+  MarketSellPreviewRequest._();
+
+  factory MarketSellPreviewRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarketSellPreviewRequest()..mergeFromBuffer(data, registry);
+  factory MarketSellPreviewRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarketSellPreviewRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'MarketSellPreviewRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: MarketSellPreviewRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'marketId')
+    ..aI(2, _omitFieldNames ? '' : 'outcomeIndex')
+    ..aInt64(3, _omitFieldNames ? '' : 'sharesAmount')
+    ..aOS(4, _omitFieldNames ? '' : 'sellerAddress')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarketSellPreviewRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarketSellPreviewRequest copyWith(void Function(MarketSellPreviewRequest) updates) =>
+      super.copyWith((message) => updates(message as MarketSellPreviewRequest)) as MarketSellPreviewRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MarketSellPreviewRequest() / MarketSellPreviewRequest.new instead')
+  static MarketSellPreviewRequest create() => MarketSellPreviewRequest._();
+  static $pb.GeneratedMessage $_createMessage() => MarketSellPreviewRequest._();
+  @$core.override
+  MarketSellPreviewRequest createEmptyInstance() => MarketSellPreviewRequest._();
+  @$core.pragma('dart2js:noInline')
+  static MarketSellPreviewRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarketSellPreviewRequest>(MarketSellPreviewRequest.$_createMessage);
+  static MarketSellPreviewRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get marketId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set marketId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMarketId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMarketId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get outcomeIndex => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set outcomeIndex($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOutcomeIndex() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOutcomeIndex() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get sharesAmount => $_getI64(2);
+  @$pb.TagNumber(3)
+  set sharesAmount($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSharesAmount() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSharesAmount() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get sellerAddress => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set sellerAddress($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSellerAddress() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSellerAddress() => $_clearField(4);
+}
+
+class MarketSellPreviewResponse extends $pb.GeneratedMessage {
+  factory MarketSellPreviewResponse({
+    $core.String? resultJson,
+  }) {
+    final result = MarketSellPreviewResponse._();
+    if (resultJson != null) result.resultJson = resultJson;
+    return result;
+  }
+
+  MarketSellPreviewResponse._();
+
+  factory MarketSellPreviewResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarketSellPreviewResponse()..mergeFromBuffer(data, registry);
+  factory MarketSellPreviewResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarketSellPreviewResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'MarketSellPreviewResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: MarketSellPreviewResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'resultJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarketSellPreviewResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarketSellPreviewResponse copyWith(void Function(MarketSellPreviewResponse) updates) =>
+      super.copyWith((message) => updates(message as MarketSellPreviewResponse)) as MarketSellPreviewResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MarketSellPreviewResponse() / MarketSellPreviewResponse.new instead')
+  static MarketSellPreviewResponse create() => MarketSellPreviewResponse._();
+  static $pb.GeneratedMessage $_createMessage() => MarketSellPreviewResponse._();
+  @$core.override
+  MarketSellPreviewResponse createEmptyInstance() => MarketSellPreviewResponse._();
+  @$core.pragma('dart2js:noInline')
+  static MarketSellPreviewResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarketSellPreviewResponse>(MarketSellPreviewResponse.$_createMessage);
+  static MarketSellPreviewResponse? _defaultInstance;
+
+  /// JSON of the node quote: proceeds_sats, trading_fee_sats, net_proceeds_sats and new_price.
+  @$pb.TagNumber(1)
+  $core.String get resultJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set resultJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResultJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResultJson() => $_clearField(1);
+}
+
+class MarketPriceHistoryRequest extends $pb.GeneratedMessage {
+  factory MarketPriceHistoryRequest({
+    $core.String? marketId,
+  }) {
+    final result = MarketPriceHistoryRequest._();
+    if (marketId != null) result.marketId = marketId;
+    return result;
+  }
+
+  MarketPriceHistoryRequest._();
+
+  factory MarketPriceHistoryRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarketPriceHistoryRequest()..mergeFromBuffer(data, registry);
+  factory MarketPriceHistoryRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarketPriceHistoryRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'MarketPriceHistoryRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: MarketPriceHistoryRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'marketId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarketPriceHistoryRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarketPriceHistoryRequest copyWith(void Function(MarketPriceHistoryRequest) updates) =>
+      super.copyWith((message) => updates(message as MarketPriceHistoryRequest)) as MarketPriceHistoryRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MarketPriceHistoryRequest() / MarketPriceHistoryRequest.new instead')
+  static MarketPriceHistoryRequest create() => MarketPriceHistoryRequest._();
+  static $pb.GeneratedMessage $_createMessage() => MarketPriceHistoryRequest._();
+  @$core.override
+  MarketPriceHistoryRequest createEmptyInstance() => MarketPriceHistoryRequest._();
+  @$core.pragma('dart2js:noInline')
+  static MarketPriceHistoryRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarketPriceHistoryRequest>(MarketPriceHistoryRequest.$_createMessage);
+  static MarketPriceHistoryRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get marketId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set marketId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMarketId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMarketId() => $_clearField(1);
+}
+
+class MarketPriceHistoryResponse extends $pb.GeneratedMessage {
+  factory MarketPriceHistoryResponse({
+    $core.String? pointsJson,
+  }) {
+    final result = MarketPriceHistoryResponse._();
+    if (pointsJson != null) result.pointsJson = pointsJson;
+    return result;
+  }
+
+  MarketPriceHistoryResponse._();
+
+  factory MarketPriceHistoryResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarketPriceHistoryResponse()..mergeFromBuffer(data, registry);
+  factory MarketPriceHistoryResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MarketPriceHistoryResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'MarketPriceHistoryResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: MarketPriceHistoryResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'pointsJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarketPriceHistoryResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MarketPriceHistoryResponse copyWith(void Function(MarketPriceHistoryResponse) updates) =>
+      super.copyWith((message) => updates(message as MarketPriceHistoryResponse)) as MarketPriceHistoryResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MarketPriceHistoryResponse() / MarketPriceHistoryResponse.new instead')
+  static MarketPriceHistoryResponse create() => MarketPriceHistoryResponse._();
+  static $pb.GeneratedMessage $_createMessage() => MarketPriceHistoryResponse._();
+  @$core.override
+  MarketPriceHistoryResponse createEmptyInstance() => MarketPriceHistoryResponse._();
+  @$core.pragma('dart2js:noInline')
+  static MarketPriceHistoryResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MarketPriceHistoryResponse>(MarketPriceHistoryResponse.$_createMessage);
+  static MarketPriceHistoryResponse? _defaultInstance;
+
+  /// JSON array of points with height, block_hash, timestamp and prices.
+  @$pb.TagNumber(1)
+  $core.String get pointsJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set pointsJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPointsJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPointsJson() => $_clearField(1);
+}
+
 class MarketPositionsRequest extends $pb.GeneratedMessage {
   factory MarketPositionsRequest({
     $core.String? address,
@@ -4963,6 +5350,99 @@ class VoteVoterResponse extends $pb.GeneratedMessage {
   void clearVoterJson() => $_clearField(1);
 }
 
+class VoterAddressesRequest extends $pb.GeneratedMessage {
+  factory VoterAddressesRequest() => VoterAddressesRequest._();
+
+  VoterAddressesRequest._();
+
+  factory VoterAddressesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VoterAddressesRequest()..mergeFromBuffer(data, registry);
+  factory VoterAddressesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VoterAddressesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'VoterAddressesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: VoterAddressesRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VoterAddressesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VoterAddressesRequest copyWith(void Function(VoterAddressesRequest) updates) =>
+      super.copyWith((message) => updates(message as VoterAddressesRequest)) as VoterAddressesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use VoterAddressesRequest() / VoterAddressesRequest.new instead')
+  static VoterAddressesRequest create() => VoterAddressesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => VoterAddressesRequest._();
+  @$core.override
+  VoterAddressesRequest createEmptyInstance() => VoterAddressesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static VoterAddressesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<VoterAddressesRequest>(VoterAddressesRequest.$_createMessage);
+  static VoterAddressesRequest? _defaultInstance;
+}
+
+class VoterAddressesResponse extends $pb.GeneratedMessage {
+  factory VoterAddressesResponse({
+    $core.String? votersJson,
+  }) {
+    final result = VoterAddressesResponse._();
+    if (votersJson != null) result.votersJson = votersJson;
+    return result;
+  }
+
+  VoterAddressesResponse._();
+
+  factory VoterAddressesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VoterAddressesResponse()..mergeFromBuffer(data, registry);
+  factory VoterAddressesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      VoterAddressesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'VoterAddressesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'truthcoin.v1'),
+      createEmptyInstance: VoterAddressesResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'votersJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VoterAddressesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  VoterAddressesResponse copyWith(void Function(VoterAddressesResponse) updates) =>
+      super.copyWith((message) => updates(message as VoterAddressesResponse)) as VoterAddressesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use VoterAddressesResponse() / VoterAddressesResponse.new instead')
+  static VoterAddressesResponse create() => VoterAddressesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => VoterAddressesResponse._();
+  @$core.override
+  VoterAddressesResponse createEmptyInstance() => VoterAddressesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static VoterAddressesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<VoterAddressesResponse>(VoterAddressesResponse.$_createMessage);
+  static VoterAddressesResponse? _defaultInstance;
+
+  /// JSON array of address, votecoin_balance, total_votes and is_active.
+  @$pb.TagNumber(1)
+  $core.String get votersJson => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set votersJson($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasVotersJson() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearVotersJson() => $_clearField(1);
+}
+
 class VoteVotersRequest extends $pb.GeneratedMessage {
   factory VoteVotersRequest() => VoteVotersRequest._();
 
@@ -5676,12 +6156,14 @@ class TransferVotecoinRequest extends $pb.GeneratedMessage {
     $core.String? memo,
     $fixnum.Int64? votecoinUnits,
     $fixnum.Int64? feeRate,
+    $core.String? sender,
   }) {
     final result = TransferVotecoinRequest._();
     if (dest != null) result.dest = dest;
     if (memo != null) result.memo = memo;
     if (votecoinUnits != null) result.votecoinUnits = votecoinUnits;
     if (feeRate != null) result.feeRate = feeRate;
+    if (sender != null) result.sender = sender;
     return result;
   }
 
@@ -5701,6 +6183,7 @@ class TransferVotecoinRequest extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'memo')
     ..aInt64(6, _omitFieldNames ? '' : 'votecoinUnits')
     ..aInt64(7, _omitFieldNames ? '' : 'feeRate')
+    ..aOS(8, _omitFieldNames ? '' : 'sender')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5760,6 +6243,16 @@ class TransferVotecoinRequest extends $pb.GeneratedMessage {
   $core.bool hasFeeRate() => $_has(3);
   @$pb.TagNumber(7)
   void clearFeeRate() => $_clearField(7);
+
+  /// Wallet address that sends. The node picks the one Votecoin address when unset.
+  @$pb.TagNumber(8)
+  $core.String get sender => $_getSZ(4);
+  @$pb.TagNumber(8)
+  set sender($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSender() => $_has(4);
+  @$pb.TagNumber(8)
+  void clearSender() => $_clearField(8);
 }
 
 class TransferVotecoinResponse extends $pb.GeneratedMessage {
@@ -6809,6 +7302,23 @@ class TruthcoinServiceApi {
   $async.Future<MarketSellResponse> marketSell($pb.ClientContext? ctx, MarketSellRequest request) =>
       _client.invoke<MarketSellResponse>(ctx, 'TruthcoinService', 'MarketSell', request, MarketSellResponse());
 
+  /// Price a buy of shares. The node changes nothing.
+  $async.Future<MarketBuyPreviewResponse> marketBuyPreview($pb.ClientContext? ctx, MarketBuyPreviewRequest request) =>
+      _client.invoke<MarketBuyPreviewResponse>(
+          ctx, 'TruthcoinService', 'MarketBuyPreview', request, MarketBuyPreviewResponse());
+
+  /// Price a sale of shares. The node changes nothing.
+  $async.Future<MarketSellPreviewResponse> marketSellPreview(
+          $pb.ClientContext? ctx, MarketSellPreviewRequest request) =>
+      _client.invoke<MarketSellPreviewResponse>(
+          ctx, 'TruthcoinService', 'MarketSellPreview', request, MarketSellPreviewResponse());
+
+  /// Outcome prices of a market after each block that changed them, oldest first.
+  $async.Future<MarketPriceHistoryResponse> marketPriceHistory(
+          $pb.ClientContext? ctx, MarketPriceHistoryRequest request) =>
+      _client.invoke<MarketPriceHistoryResponse>(
+          ctx, 'TruthcoinService', 'MarketPriceHistory', request, MarketPriceHistoryResponse());
+
   /// Get positions in a market.
   $async.Future<MarketPositionsResponse> marketPositions($pb.ClientContext? ctx, MarketPositionsRequest request) =>
       _client.invoke<MarketPositionsResponse>(
@@ -6850,6 +7360,10 @@ class TruthcoinServiceApi {
   /// Get voter info.
   $async.Future<VoteVoterResponse> voteVoter($pb.ClientContext? ctx, VoteVoterRequest request) =>
       _client.invoke<VoteVoterResponse>(ctx, 'TruthcoinService', 'VoteVoter', request, VoteVoterResponse());
+
+  /// Wallet addresses that hold Votecoin.
+  $async.Future<VoterAddressesResponse> voterAddresses($pb.ClientContext? ctx, VoterAddressesRequest request) => _client
+      .invoke<VoterAddressesResponse>(ctx, 'TruthcoinService', 'VoterAddresses', request, VoterAddressesResponse());
 
   /// List all voters.
   $async.Future<VoteVotersResponse> voteVoters($pb.ClientContext? ctx, VoteVotersRequest request) =>

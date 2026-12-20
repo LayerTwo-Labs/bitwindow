@@ -1,6 +1,7 @@
 import { chainPath } from '@/lib/sidechains';
+import { parseTruthcoinTab, type TruthcoinTab, truthcoinPath, truthcoinTabs } from '@/lib/truthcoin';
 
-export type PhoneTab = 'overview' | 'wallet' | 'sidechains' | 'more';
+export type PhoneTab = 'wallet' | 'sidechains' | 'more' | TruthcoinTab;
 
 export const morePath = '/more';
 
@@ -20,6 +21,9 @@ export function chainTabs(chain: string): PhoneTabLink[] {
   if (chain === '') {
     return l1Tabs;
   }
+  if (chain === 'truthcoin') {
+    return [...truthcoinTabs.map((t) => ({ id: t.tab, label: t.label, href: truthcoinPath(t.tab) })), moreTab];
+  }
   return [{ id: 'overview', label: 'Overview', href: chainPath(chain) }, moreTab];
 }
 
@@ -38,9 +42,12 @@ const walletTabPaths = [
   '/console',
 ];
 
-/** The phone tab of a tab page, or null for a page that is not a tab. */
-export function phoneTab(path: string): PhoneTab | null {
-  if (path === '/overview' || path === '/chain') {
+/** The phone tab of a tab page, or null for a page that is not a tab. chainTab is the tab query of a chain page. */
+export function phoneTab(path: string, chainTab: string | null = null): PhoneTab | null {
+  if (path === '/chain') {
+    return parseTruthcoinTab(chainTab);
+  }
+  if (path === '/overview') {
     return 'overview';
   }
   if (path === '/sidechains') {

@@ -5,7 +5,12 @@ import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { BookIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
+import { ReceivePanel, SendPanel } from '@/components/chain-transfer';
 import { DepositForm } from '@/components/sidechain-deposit';
+import { MarketDetail } from '@/components/truthcoin-market';
+import { MarketExplorer } from '@/components/truthcoin-markets';
+import { Portfolio } from '@/components/truthcoin-portfolio';
+import { Voting } from '@/components/truthcoin-voting';
 import { TxTable, type TxRow } from '@/components/tx-table';
 import {
   AmountBlock,
@@ -44,8 +49,9 @@ import { keys, useBinaries, useNetwork, useSync, useWallets } from '@/lib/querie
 import { useClient } from '@/lib/rpc';
 import { binaryTypeOf, chainTitle, parsePendingBundle, sidechainName, withdrawMainFeeSats } from '@/lib/sidechains';
 import type { Ticker } from '@/lib/ticker';
+import { parseTruthcoinTab } from '@/lib/truthcoin';
 
-type Panel = { kind: 'deposit' } | { kind: 'withdraw' } | { kind: 'tx'; txid: string } | null;
+type Panel = { kind: 'deposit' } | { kind: 'withdraw' } | { kind: 'send' } | { kind: 'receive' } | { kind: 'tx'; txid: string } | null;
 
 type ChainRow = TxRow & { kind: 'deposit' | 'withdrawal' | 'in' | 'out'; confirmations: number | null; feeSats: bigint };
 
@@ -79,9 +85,27 @@ function useChain(name: string, api: ChainApi | null, walletId: string, slot: nu
   return { balance, overview, bundle, txs, deposits };
 }
 
-/** The page of the sidechain that the "name" search parameter names. */
+/** The page of the sidechain that the "name" search parameter names. Truthcoin has more tabs. */
 export function ChainPage() {
-  const name = useSearchParams().get('name') ?? '';
+  const params = useSearchParams();
+  const name = params.get('name') ?? '';
+  if (name === 'truthcoin') {
+    const tab = parseTruthcoinTab(params.get('tab'));
+    const market = params.get('market');
+    const outcome = params.get('outcome');
+    if (tab === 'markets' && market) {
+      return <MarketDetail key={market} marketId={market} initialOutcome={outcome !== null && /^\d+$/.test(outcome) ? Number(outcome) : null} />;
+    }
+    if (tab === 'markets') {
+      return <MarketExplorer />;
+    }
+    if (tab === 'portfolio') {
+      return <Portfolio />;
+    }
+    if (tab === 'voting') {
+      return <Voting />;
+    }
+  }
   return <ChainOverview key={name} name={name} />;
 }
 
@@ -193,6 +217,7 @@ export function ChainOverview({ name }: { name: string }) {
     .filter((d) => !d.droppedAt && new Date(d.createdAt).getTime() >= since)
     .reduce((sum, d) => sum + d.amountSats, 0n);
   const confirmed = data.balance.data?.confirmedSats ?? null;
+  const actionWidth = api?.transfer ? 'sm:w-[104px]' : 'w-[104px]';
   const loadError = data.balance.error ?? (binaries.data && !binary ? new Error(`${name} is not a sidechain of this node.`) : null);
 
   return (
@@ -227,14 +252,24 @@ export function ChainOverview({ name }: { name: string }) {
             loading={data.txs.isPending && api !== null}
           />
         </div>
-        <div className="flex shrink-0 gap-2">
-          <Button className="w-[104px]" disabled={slot === null} onClick={() => setPanel({ kind: 'deposit' })}>
+        <div className={api?.transfer ? 'grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:shrink-0' : 'flex shrink-0 gap-2'}>
+          <Button className={actionWidth} disabled={slot === null} onClick={() => setPanel({ kind: 'deposit' })}>
             Deposit
           </Button>
           {api?.withdraw && (
-            <Button variant="secondary" className="w-[104px]" onClick={() => setPanel({ kind: 'withdraw' })}>
+            <Button variant="secondary" className={actionWidth} onClick={() => setPanel({ kind: 'withdraw' })}>
               Withdraw
             </Button>
+          )}
+          {api?.transfer && (
+            <>
+              <Button variant="secondary" className="sm:w-[104px]" onClick={() => setPanel({ kind: 'send' })}>
+                Send
+              </Button>
+              <Button variant="secondary" className="sm:w-[104px]" onClick={() => setPanel({ kind: 'receive' })}>
+                Receive
+              </Button>
+            </>
           )}
         </div>
       </Card>
@@ -265,6 +300,10 @@ export function ChainOverview({ name }: { name: string }) {
             onClose={() => setPanel(null)}
           />
         )}
+        {panel?.kind === 'send' && api?.transfer && (
+          <SendPanel name={name} title={title} api={api} available={confirmed} ticker={ticker} onClose={() => setPanel(null)} />
+        )}
+        {panel?.kind === 'receive' && api && <ReceivePanel name={name} title={title} api={api} onClose={() => setPanel(null)} />}
         {selected && <ChainTxPanel row={selected} ticker={ticker} onClose={() => setPanel(null)} />}
       </div>
     </>

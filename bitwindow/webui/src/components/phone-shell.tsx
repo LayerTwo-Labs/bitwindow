@@ -28,6 +28,9 @@ const tabIcons: Record<PhoneTab, typeof HouseIcon> = {
   wallet: WalletIcon,
   sidechains: StackIcon,
   more: DotsIcon,
+  markets: StackIcon,
+  portfolio: WalletIcon,
+  voting: CheckIcon,
 };
 
 const pageTitles: Record<string, string> = {

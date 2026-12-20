@@ -70,6 +70,12 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
   $async.Future<$0.MarketGetResponse> marketGet($pb.ServerContext ctx, $0.MarketGetRequest request);
   $async.Future<$0.MarketBuyResponse> marketBuy($pb.ServerContext ctx, $0.MarketBuyRequest request);
   $async.Future<$0.MarketSellResponse> marketSell($pb.ServerContext ctx, $0.MarketSellRequest request);
+  $async.Future<$0.MarketBuyPreviewResponse> marketBuyPreview(
+      $pb.ServerContext ctx, $0.MarketBuyPreviewRequest request);
+  $async.Future<$0.MarketSellPreviewResponse> marketSellPreview(
+      $pb.ServerContext ctx, $0.MarketSellPreviewRequest request);
+  $async.Future<$0.MarketPriceHistoryResponse> marketPriceHistory(
+      $pb.ServerContext ctx, $0.MarketPriceHistoryRequest request);
   $async.Future<$0.MarketPositionsResponse> marketPositions($pb.ServerContext ctx, $0.MarketPositionsRequest request);
   $async.Future<$0.MarketAmplifyBetaResponse> marketAmplifyBeta(
       $pb.ServerContext ctx, $0.MarketAmplifyBetaRequest request);
@@ -81,6 +87,7 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $0.SlotClaimCategoryRequest request);
   $async.Future<$0.GetVoterAddressResponse> getVoterAddress($pb.ServerContext ctx, $0.GetVoterAddressRequest request);
   $async.Future<$0.VoteVoterResponse> voteVoter($pb.ServerContext ctx, $0.VoteVoterRequest request);
+  $async.Future<$0.VoterAddressesResponse> voterAddresses($pb.ServerContext ctx, $0.VoterAddressesRequest request);
   $async.Future<$0.VoteVotersResponse> voteVoters($pb.ServerContext ctx, $0.VoteVotersRequest request);
   $async.Future<$0.VoteSubmitResponse> voteSubmit($pb.ServerContext ctx, $0.VoteSubmitRequest request);
   $async.Future<$0.VoteListResponse> voteList($pb.ServerContext ctx, $0.VoteListRequest request);
@@ -176,6 +183,12 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return $0.MarketBuyRequest();
       case 'MarketSell':
         return $0.MarketSellRequest();
+      case 'MarketBuyPreview':
+        return $0.MarketBuyPreviewRequest();
+      case 'MarketSellPreview':
+        return $0.MarketSellPreviewRequest();
+      case 'MarketPriceHistory':
+        return $0.MarketPriceHistoryRequest();
       case 'MarketPositions':
         return $0.MarketPositionsRequest();
       case 'MarketAmplifyBeta':
@@ -194,6 +207,8 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return $0.GetVoterAddressRequest();
       case 'VoteVoter':
         return $0.VoteVoterRequest();
+      case 'VoterAddresses':
+        return $0.VoterAddressesRequest();
       case 'VoteVoters':
         return $0.VoteVotersRequest();
       case 'VoteSubmit':
@@ -302,6 +317,12 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return marketBuy(ctx, request as $0.MarketBuyRequest);
       case 'MarketSell':
         return marketSell(ctx, request as $0.MarketSellRequest);
+      case 'MarketBuyPreview':
+        return marketBuyPreview(ctx, request as $0.MarketBuyPreviewRequest);
+      case 'MarketSellPreview':
+        return marketSellPreview(ctx, request as $0.MarketSellPreviewRequest);
+      case 'MarketPriceHistory':
+        return marketPriceHistory(ctx, request as $0.MarketPriceHistoryRequest);
       case 'MarketPositions':
         return marketPositions(ctx, request as $0.MarketPositionsRequest);
       case 'MarketAmplifyBeta':
@@ -320,6 +341,8 @@ abstract class TruthcoinServiceBase extends $pb.GeneratedService {
         return getVoterAddress(ctx, request as $0.GetVoterAddressRequest);
       case 'VoteVoter':
         return voteVoter(ctx, request as $0.VoteVoterRequest);
+      case 'VoterAddresses':
+        return voterAddresses(ctx, request as $0.VoterAddressesRequest);
       case 'VoteVoters':
         return voteVoters(ctx, request as $0.VoteVotersRequest);
       case 'VoteSubmit':

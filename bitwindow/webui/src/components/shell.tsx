@@ -47,6 +47,7 @@ import {
 import { useSignOut } from '@/lib/rpc';
 import { chainPath, chainTitle, l1Connected, railChains, sidechainsOnNetwork } from '@/lib/sidechains';
 import { timestampsPath } from '@/lib/timestamps';
+import { parseTruthcoinTab, truthcoinPath, truthcoinTabs } from '@/lib/truthcoin';
 import { hasSession, subscribeSession } from '@/lib/token';
 
 const l1Binaries = ['bitcoind', 'enforcer'];
@@ -97,7 +98,7 @@ function SignedInShell({ children }: { children: ReactNode }) {
       <WalletGate path={path}>{children}</WalletGate>
     </ConsolidationProvider>
   );
-  const tab = phone ? phoneTab(path) : null;
+  const tab = phone ? phoneTab(path, params.get('tab')) : null;
   const chainBinary = binaries?.find((b) => b.name === chainName);
   const title = path === '/chain' ? (chainBinary ? chainTitle(chainBinary) : chainName) : pageTitle(path);
   return (
@@ -108,9 +109,9 @@ function SignedInShell({ children }: { children: ReactNode }) {
           <div className="flex min-w-0 flex-1 flex-col">
             {phone && (tab === null ? <BackBar path={path} title={title} depth={depth} /> : <PhoneTop tab={tab} />)}
             {phone ? (
-              tab === 'wallet' && <TopNav chain="l1" chainName="" path={path} />
+              tab === 'wallet' && <TopNav chain="l1" chainName="" chainTab={null} path={path} />
             ) : (
-              <TopNav chain={chain} chainName={chainName} path={path} />
+              <TopNav chain={chain} chainName={chainName} chainTab={params.get('tab')} path={path} />
             )}
             <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3">{content}</main>
             {tab !== null && <PhoneTabBar tab={tab} chain={chainName} binaries={binaries} />}
@@ -380,7 +381,7 @@ function NetworkMenu({ phone }: { phone: boolean }) {
   );
 }
 
-function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; path: string }) {
+function TopNav({ chain, chainName, chainTab, path }: { chain: Chain; chainName: string; chainTab: string | null; path: string }) {
   const signOut = useSignOut();
   const router = useRouter();
   const network = useNetwork();
@@ -406,11 +407,13 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
           { label: 'Logs', href: '/logs', active: path === '/logs' },
           { label: 'Console', href: '/console', active: path === '/console' },
         ]
-      : chain === 'chain'
-        ? [{ label: 'Overview', href: chainPath(chainName), active: true }]
-        : chain === 'settings'
-          ? [{ label: 'Settings', href: '/settings', active: true }]
-          : [{ label: 'Overview', href: '/overview', active: true }];
+      : chain === 'chain' && chainName === 'truthcoin'
+        ? truthcoinTabs.map((t) => ({ label: t.label, href: truthcoinPath(t.tab), active: parseTruthcoinTab(chainTab) === t.tab }))
+        : chain === 'chain'
+          ? [{ label: 'Overview', href: chainPath(chainName), active: true }]
+          : chain === 'settings'
+            ? [{ label: 'Settings', href: '/settings', active: true }]
+            : [{ label: 'Overview', href: '/overview', active: true }];
   return (
     <header className="flex h-10 shrink-0 items-center gap-[30px] border-b border-line pr-4 pl-[17px]">
       <div className="flex h-full min-w-0 items-center gap-[30px] overflow-x-auto [scrollbar-width:none]">

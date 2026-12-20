@@ -298,6 +298,30 @@ abstract final class TruthcoinService {
     truthcoinv1truthcoin.MarketSellResponse.new,
   );
 
+  /// Price a buy of shares. The node changes nothing.
+  static const marketBuyPreview = connect.Spec(
+    '/$name/MarketBuyPreview',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.MarketBuyPreviewRequest.new,
+    truthcoinv1truthcoin.MarketBuyPreviewResponse.new,
+  );
+
+  /// Price a sale of shares. The node changes nothing.
+  static const marketSellPreview = connect.Spec(
+    '/$name/MarketSellPreview',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.MarketSellPreviewRequest.new,
+    truthcoinv1truthcoin.MarketSellPreviewResponse.new,
+  );
+
+  /// Outcome prices of a market after each block that changed them, oldest first.
+  static const marketPriceHistory = connect.Spec(
+    '/$name/MarketPriceHistory',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.MarketPriceHistoryRequest.new,
+    truthcoinv1truthcoin.MarketPriceHistoryResponse.new,
+  );
+
   /// Get positions in a market.
   static const marketPositions = connect.Spec(
     '/$name/MarketPositions',
@@ -368,6 +392,14 @@ abstract final class TruthcoinService {
     connect.StreamType.unary,
     truthcoinv1truthcoin.VoteVoterRequest.new,
     truthcoinv1truthcoin.VoteVoterResponse.new,
+  );
+
+  /// Wallet addresses that hold Votecoin.
+  static const voterAddresses = connect.Spec(
+    '/$name/VoterAddresses',
+    connect.StreamType.unary,
+    truthcoinv1truthcoin.VoterAddressesRequest.new,
+    truthcoinv1truthcoin.VoterAddressesResponse.new,
   );
 
   /// List all voters.

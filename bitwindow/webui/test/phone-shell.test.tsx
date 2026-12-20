@@ -121,6 +121,9 @@ describe('phone shell lib', () => {
     expect(phoneTab('/address-book')).toBeNull();
     expect(phoneTab('/sidechains/withdrawal-admin')).toBeNull();
     expect(phoneTab('/chain')).toBe('overview');
+    expect(phoneTab('/chain', 'markets')).toBe('markets');
+    expect(phoneTab('/chain', 'voting')).toBe('voting');
+    expect(phoneTab('/chain', 'nonsense')).toBe('overview');
     expect(phoneTab('/settings')).toBeNull();
   });
 
@@ -139,6 +142,13 @@ describe('phone shell lib', () => {
     ]);
     expect(chainTabs('thunder').map((t) => [t.label, t.href])).toEqual([
       ['Overview', '/chain?name=thunder'],
+      ['More', '/more'],
+    ]);
+    expect(chainTabs('truthcoin').map((t) => [t.label, t.href])).toEqual([
+      ['Overview', '/chain?name=truthcoin'],
+      ['Markets', '/chain?name=truthcoin&tab=markets'],
+      ['Portfolio', '/chain?name=truthcoin&tab=portfolio'],
+      ['Voting', '/chain?name=truthcoin&tab=voting'],
       ['More', '/more'],
     ]);
   });

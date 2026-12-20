@@ -34,6 +34,7 @@ export type ChainApi = {
     request: { address: string; amountSats: bigint; mainFeeSats: bigint },
     options: CallOptions,
   ) => Promise<string>;
+  transfer?: (request: { address: string; amountSats: bigint }, options: CallOptions) => Promise<string>;
   withdrawFee: WithdrawFee;
   pendingBundleJson?: () => Promise<string>;
   walletUtxosJson?: () => Promise<string>;
@@ -98,6 +99,7 @@ export function buildChainApi(name: string, transport: Transport): ChainApi | nu
         newAddress: async (options) => (await client.getNewAddress({}, options)).address,
         withdraw: async ({ address, amountSats, mainFeeSats }, options) =>
           (await client.withdraw({ address, amountSats, mainFeeSats }, options)).txid,
+        transfer: async ({ address, amountSats }, options) => (await client.transfer({ address, amountSats }, options)).txid,
         withdrawFee: { kind: 'rate', satPerByte: 1, reserveSats: 1000n },
         pendingBundleJson: async () => (await client.getPendingWithdrawalBundle({})).bundleJson,
         walletUtxosJson: async () => (await client.getWalletUtxos({})).utxosJson,

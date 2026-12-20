@@ -121,6 +121,15 @@ const (
 	// TruthcoinServiceMarketSellProcedure is the procedure name of the TruthcoinService's MarketSell
 	// RPC.
 	TruthcoinServiceMarketSellProcedure = "/truthcoin.v1.TruthcoinService/MarketSell"
+	// TruthcoinServiceMarketBuyPreviewProcedure is the procedure name of the TruthcoinService's
+	// MarketBuyPreview RPC.
+	TruthcoinServiceMarketBuyPreviewProcedure = "/truthcoin.v1.TruthcoinService/MarketBuyPreview"
+	// TruthcoinServiceMarketSellPreviewProcedure is the procedure name of the TruthcoinService's
+	// MarketSellPreview RPC.
+	TruthcoinServiceMarketSellPreviewProcedure = "/truthcoin.v1.TruthcoinService/MarketSellPreview"
+	// TruthcoinServiceMarketPriceHistoryProcedure is the procedure name of the TruthcoinService's
+	// MarketPriceHistory RPC.
+	TruthcoinServiceMarketPriceHistoryProcedure = "/truthcoin.v1.TruthcoinService/MarketPriceHistory"
 	// TruthcoinServiceMarketPositionsProcedure is the procedure name of the TruthcoinService's
 	// MarketPositions RPC.
 	TruthcoinServiceMarketPositionsProcedure = "/truthcoin.v1.TruthcoinService/MarketPositions"
@@ -144,6 +153,9 @@ const (
 	TruthcoinServiceGetVoterAddressProcedure = "/truthcoin.v1.TruthcoinService/GetVoterAddress"
 	// TruthcoinServiceVoteVoterProcedure is the procedure name of the TruthcoinService's VoteVoter RPC.
 	TruthcoinServiceVoteVoterProcedure = "/truthcoin.v1.TruthcoinService/VoteVoter"
+	// TruthcoinServiceVoterAddressesProcedure is the procedure name of the TruthcoinService's
+	// VoterAddresses RPC.
+	TruthcoinServiceVoterAddressesProcedure = "/truthcoin.v1.TruthcoinService/VoterAddresses"
 	// TruthcoinServiceVoteVotersProcedure is the procedure name of the TruthcoinService's VoteVoters
 	// RPC.
 	TruthcoinServiceVoteVotersProcedure = "/truthcoin.v1.TruthcoinService/VoteVoters"
@@ -440,6 +452,27 @@ var (
 			Procedure:  TruthcoinServiceMarketSellProcedure,
 		}
 	})
+	truthcoinServiceMarketBuyPreviewSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("MarketBuyPreview"),
+			Procedure:  TruthcoinServiceMarketBuyPreviewProcedure,
+		}
+	})
+	truthcoinServiceMarketSellPreviewSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("MarketSellPreview"),
+			Procedure:  TruthcoinServiceMarketSellPreviewProcedure,
+		}
+	})
+	truthcoinServiceMarketPriceHistorySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("MarketPriceHistory"),
+			Procedure:  TruthcoinServiceMarketPriceHistoryProcedure,
+		}
+	})
 	truthcoinServiceMarketPositionsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -501,6 +534,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("VoteVoter"),
 			Procedure:  TruthcoinServiceVoteVoterProcedure,
+		}
+	})
+	truthcoinServiceVoterAddressesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_truthcoin_v1_truthcoin_proto.Services().ByName("TruthcoinService").Methods().ByName("VoterAddresses"),
+			Procedure:  TruthcoinServiceVoterAddressesProcedure,
 		}
 	})
 	truthcoinServiceVoteVotersSpec = sync.OnceValue(func() connect.Spec {
@@ -677,6 +717,12 @@ type TruthcoinServiceClient interface {
 	MarketBuy(context.Context, *v1.MarketBuyRequest) (*v1.MarketBuyResponse, error)
 	// Sell shares in a market.
 	MarketSell(context.Context, *v1.MarketSellRequest) (*v1.MarketSellResponse, error)
+	// Price a buy of shares. The node changes nothing.
+	MarketBuyPreview(context.Context, *v1.MarketBuyPreviewRequest) (*v1.MarketBuyPreviewResponse, error)
+	// Price a sale of shares. The node changes nothing.
+	MarketSellPreview(context.Context, *v1.MarketSellPreviewRequest) (*v1.MarketSellPreviewResponse, error)
+	// Outcome prices of a market after each block that changed them, oldest first.
+	MarketPriceHistory(context.Context, *v1.MarketPriceHistoryRequest) (*v1.MarketPriceHistoryResponse, error)
 	// Get positions in a market.
 	MarketPositions(context.Context, *v1.MarketPositionsRequest) (*v1.MarketPositionsResponse, error)
 	// Add liquidity to a market that a wallet address created.
@@ -695,6 +741,8 @@ type TruthcoinServiceClient interface {
 	GetVoterAddress(context.Context, *v1.GetVoterAddressRequest) (*v1.GetVoterAddressResponse, error)
 	// Get voter info.
 	VoteVoter(context.Context, *v1.VoteVoterRequest) (*v1.VoteVoterResponse, error)
+	// Wallet addresses that hold Votecoin.
+	VoterAddresses(context.Context, *v1.VoterAddressesRequest) (*v1.VoterAddressesResponse, error)
 	// List all voters.
 	VoteVoters(context.Context, *v1.VoteVotersRequest) (*v1.VoteVotersResponse, error)
 	// Submit votes (batch).
@@ -805,6 +853,12 @@ type TruthcoinServiceHandler interface {
 	MarketBuy(context.Context, *v1.MarketBuyRequest) (*v1.MarketBuyResponse, error)
 	// Sell shares in a market.
 	MarketSell(context.Context, *v1.MarketSellRequest) (*v1.MarketSellResponse, error)
+	// Price a buy of shares. The node changes nothing.
+	MarketBuyPreview(context.Context, *v1.MarketBuyPreviewRequest) (*v1.MarketBuyPreviewResponse, error)
+	// Price a sale of shares. The node changes nothing.
+	MarketSellPreview(context.Context, *v1.MarketSellPreviewRequest) (*v1.MarketSellPreviewResponse, error)
+	// Outcome prices of a market after each block that changed them, oldest first.
+	MarketPriceHistory(context.Context, *v1.MarketPriceHistoryRequest) (*v1.MarketPriceHistoryResponse, error)
 	// Get positions in a market.
 	MarketPositions(context.Context, *v1.MarketPositionsRequest) (*v1.MarketPositionsResponse, error)
 	// Add liquidity to a market that a wallet address created.
@@ -823,6 +877,8 @@ type TruthcoinServiceHandler interface {
 	GetVoterAddress(context.Context, *v1.GetVoterAddressRequest) (*v1.GetVoterAddressResponse, error)
 	// Get voter info.
 	VoteVoter(context.Context, *v1.VoteVoterRequest) (*v1.VoteVoterResponse, error)
+	// Wallet addresses that hold Votecoin.
+	VoterAddresses(context.Context, *v1.VoterAddressesRequest) (*v1.VoterAddressesResponse, error)
 	// List all voters.
 	VoteVoters(context.Context, *v1.VoteVotersRequest) (*v1.VoteVotersResponse, error)
 	// Submit votes (batch).
@@ -894,6 +950,9 @@ func RegisterTruthcoinServiceHandler(server *connect.Server, svc TruthcoinServic
 		connect.Method{Spec: truthcoinServiceMarketGetSpec(), Handler: adapter.marketGet},
 		connect.Method{Spec: truthcoinServiceMarketBuySpec(), Handler: adapter.marketBuy},
 		connect.Method{Spec: truthcoinServiceMarketSellSpec(), Handler: adapter.marketSell},
+		connect.Method{Spec: truthcoinServiceMarketBuyPreviewSpec(), Handler: adapter.marketBuyPreview},
+		connect.Method{Spec: truthcoinServiceMarketSellPreviewSpec(), Handler: adapter.marketSellPreview},
+		connect.Method{Spec: truthcoinServiceMarketPriceHistorySpec(), Handler: adapter.marketPriceHistory},
 		connect.Method{Spec: truthcoinServiceMarketPositionsSpec(), Handler: adapter.marketPositions},
 		connect.Method{Spec: truthcoinServiceMarketAmplifyBetaSpec(), Handler: adapter.marketAmplifyBeta},
 		connect.Method{Spec: truthcoinServiceSlotStatusSpec(), Handler: adapter.slotStatus},
@@ -903,6 +962,7 @@ func RegisterTruthcoinServiceHandler(server *connect.Server, svc TruthcoinServic
 		connect.Method{Spec: truthcoinServiceSlotClaimCategorySpec(), Handler: adapter.slotClaimCategory},
 		connect.Method{Spec: truthcoinServiceGetVoterAddressSpec(), Handler: adapter.getVoterAddress},
 		connect.Method{Spec: truthcoinServiceVoteVoterSpec(), Handler: adapter.voteVoter},
+		connect.Method{Spec: truthcoinServiceVoterAddressesSpec(), Handler: adapter.voterAddresses},
 		connect.Method{Spec: truthcoinServiceVoteVotersSpec(), Handler: adapter.voteVoters},
 		connect.Method{Spec: truthcoinServiceVoteSubmitSpec(), Handler: adapter.voteSubmit},
 		connect.Method{Spec: truthcoinServiceVoteListSpec(), Handler: adapter.voteList},
@@ -1067,6 +1127,18 @@ func (UnimplementedTruthcoinServiceHandler) MarketSell(context.Context, *v1.Mark
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.MarketSell is not implemented")
 }
 
+func (UnimplementedTruthcoinServiceHandler) MarketBuyPreview(context.Context, *v1.MarketBuyPreviewRequest) (*v1.MarketBuyPreviewResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.MarketBuyPreview is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) MarketSellPreview(context.Context, *v1.MarketSellPreviewRequest) (*v1.MarketSellPreviewResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.MarketSellPreview is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) MarketPriceHistory(context.Context, *v1.MarketPriceHistoryRequest) (*v1.MarketPriceHistoryResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.MarketPriceHistory is not implemented")
+}
+
 func (UnimplementedTruthcoinServiceHandler) MarketPositions(context.Context, *v1.MarketPositionsRequest) (*v1.MarketPositionsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.MarketPositions is not implemented")
 }
@@ -1101,6 +1173,10 @@ func (UnimplementedTruthcoinServiceHandler) GetVoterAddress(context.Context, *v1
 
 func (UnimplementedTruthcoinServiceHandler) VoteVoter(context.Context, *v1.VoteVoterRequest) (*v1.VoteVoterResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.VoteVoter is not implemented")
+}
+
+func (UnimplementedTruthcoinServiceHandler) VoterAddresses(context.Context, *v1.VoterAddressesRequest) (*v1.VoterAddressesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "truthcoin.v1.TruthcoinService.VoterAddresses is not implemented")
 }
 
 func (UnimplementedTruthcoinServiceHandler) VoteVoters(context.Context, *v1.VoteVotersRequest) (*v1.VoteVotersResponse, error) {
@@ -1451,6 +1527,30 @@ func (c *truthcoinServiceClient) MarketSell(ctx context.Context, req *v1.MarketS
 	return &res, nil
 }
 
+func (c *truthcoinServiceClient) MarketBuyPreview(ctx context.Context, req *v1.MarketBuyPreviewRequest) (*v1.MarketBuyPreviewResponse, error) {
+	var res v1.MarketBuyPreviewResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceMarketBuyPreviewSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) MarketSellPreview(ctx context.Context, req *v1.MarketSellPreviewRequest) (*v1.MarketSellPreviewResponse, error) {
+	var res v1.MarketSellPreviewResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceMarketSellPreviewSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) MarketPriceHistory(ctx context.Context, req *v1.MarketPriceHistoryRequest) (*v1.MarketPriceHistoryResponse, error) {
+	var res v1.MarketPriceHistoryResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceMarketPriceHistorySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *truthcoinServiceClient) MarketPositions(ctx context.Context, req *v1.MarketPositionsRequest) (*v1.MarketPositionsResponse, error) {
 	var res v1.MarketPositionsResponse
 	if err := c.client.CallUnary(ctx, truthcoinServiceMarketPositionsSpec(), req, &res); err != nil {
@@ -1518,6 +1618,14 @@ func (c *truthcoinServiceClient) GetVoterAddress(ctx context.Context, req *v1.Ge
 func (c *truthcoinServiceClient) VoteVoter(ctx context.Context, req *v1.VoteVoterRequest) (*v1.VoteVoterResponse, error) {
 	var res v1.VoteVoterResponse
 	if err := c.client.CallUnary(ctx, truthcoinServiceVoteVoterSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *truthcoinServiceClient) VoterAddresses(ctx context.Context, req *v1.VoterAddressesRequest) (*v1.VoterAddressesResponse, error) {
+	var res v1.VoterAddressesResponse
+	if err := c.client.CallUnary(ctx, truthcoinServiceVoterAddressesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2069,6 +2177,42 @@ func (h truthcoinServiceHandler) marketSell(ctx context.Context, _ connect.Spec,
 	return stream.Send(res)
 }
 
+func (h truthcoinServiceHandler) marketBuyPreview(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.MarketBuyPreviewRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.MarketBuyPreview(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) marketSellPreview(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.MarketSellPreviewRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.MarketSellPreview(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) marketPriceHistory(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.MarketPriceHistoryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.MarketPriceHistory(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h truthcoinServiceHandler) marketPositions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.MarketPositionsRequest
 	if err := stream.Receive(&req); err != nil {
@@ -2171,6 +2315,18 @@ func (h truthcoinServiceHandler) voteVoter(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.VoteVoter(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h truthcoinServiceHandler) voterAddresses(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.VoterAddressesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.VoterAddresses(ctx, &req)
 	if err != nil {
 		return err
 	}

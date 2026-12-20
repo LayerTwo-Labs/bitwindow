@@ -636,6 +636,35 @@ func TestMultisigLoungeClasses(t *testing.T) {
 	}
 }
 
+func TestTruthcoinMarketClasses(t *testing.T) {
+	sessions := localauth.NewSessions(nil)
+	token, _ := sessions.Login()
+	id, _ := sessions.Use(token)
+	ctx := localauth.WithSession(context.Background(), id)
+	gate := webGate(fakeWallet{encrypted: true, password: "pass"}, sessions)
+	password := func(p string) func(string) string {
+		return http.Header{localauth.WalletPasswordHeader: {base64.StdEncoding.EncodeToString([]byte(p))}}.Get
+	}
+	for _, m := range []string{
+		"MarketList", "MarketGet", "MarketBuyPreview", "MarketSellPreview", "MarketPriceHistory", "MarketPositions",
+		"GetWalletAddresses", "GetVoterAddress", "VoteVoter", "VotecoinBalance", "VoterAddresses",
+	} {
+		p := "/truthcoin.v1.TruthcoinService/" + m
+		if err := gate(ctx, p, http.Header{}.Get); err != nil {
+			t.Errorf("%s needs a password: %v", p, err)
+		}
+	}
+	for _, m := range []string{"MarketBuy", "MarketSell", "MarketAmplifyBeta", "TransferVotecoin", "Transfer", "GetNewAddress"} {
+		p := "/truthcoin.v1.TruthcoinService/" + m
+		if err := gate(ctx, p, http.Header{}.Get); err == nil || err.Code() != connect.CodePermissionDenied {
+			t.Errorf("%s without a password: got %v, want permission denied", p, err)
+		}
+		if err := gate(ctx, p, password("pass")); err != nil {
+			t.Errorf("%s with the password: %v", p, err)
+		}
+	}
+}
+
 func TestSetupCallsAreSensitive(t *testing.T) {
 	for _, set := range []map[string]bool{webSetupProcedures, webSetupReads} {
 		for p := range set {

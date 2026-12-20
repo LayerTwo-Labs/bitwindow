@@ -115,6 +115,15 @@ service TruthcoinService {
   // Sell shares in a market.
   rpc MarketSell(MarketSellRequest) returns (MarketSellResponse);
 
+  // Price a buy of shares. The node changes nothing.
+  rpc MarketBuyPreview(MarketBuyPreviewRequest) returns (MarketBuyPreviewResponse);
+
+  // Price a sale of shares. The node changes nothing.
+  rpc MarketSellPreview(MarketSellPreviewRequest) returns (MarketSellPreviewResponse);
+
+  // Outcome prices of a market after each block that changed them, oldest first.
+  rpc MarketPriceHistory(MarketPriceHistoryRequest) returns (MarketPriceHistoryResponse);
+
   // Get positions in a market.
   rpc MarketPositions(MarketPositionsRequest) returns (MarketPositionsResponse);
 
@@ -145,6 +154,9 @@ service TruthcoinService {
 
   // Get voter info.
   rpc VoteVoter(VoteVoterRequest) returns (VoteVoterResponse);
+
+  // Wallet addresses that hold Votecoin.
+  rpc VoterAddresses(VoterAddressesRequest) returns (VoterAddressesResponse);
 
   // List all voters.
   rpc VoteVoters(VoteVotersRequest) returns (VoteVotersResponse);
@@ -547,6 +559,44 @@ message MarketSellResponse {
   string result_json = 1;
 }
 
+// MarketBuyPreview
+
+message MarketBuyPreviewRequest {
+  string market_id = 1;
+  int32 outcome_index = 2;
+  int64 shares_amount = 3;
+}
+
+message MarketBuyPreviewResponse {
+  // JSON of the node quote: cost_sats with the trading fee in it, trading_fee_sats and new_price.
+  string result_json = 1;
+}
+
+// MarketSellPreview
+
+message MarketSellPreviewRequest {
+  string market_id = 1;
+  int32 outcome_index = 2;
+  int64 shares_amount = 3;
+  string seller_address = 4;
+}
+
+message MarketSellPreviewResponse {
+  // JSON of the node quote: proceeds_sats, trading_fee_sats, net_proceeds_sats and new_price.
+  string result_json = 1;
+}
+
+// MarketPriceHistory
+
+message MarketPriceHistoryRequest {
+  string market_id = 1;
+}
+
+message MarketPriceHistoryResponse {
+  // JSON array of points with height, block_hash, timestamp and prices.
+  string points_json = 1;
+}
+
 // MarketPositions
 
 message MarketPositionsRequest {
@@ -653,6 +703,15 @@ message VoteVoterResponse {
   string voter_json = 1;
 }
 
+// VoterAddresses
+
+message VoterAddressesRequest {}
+
+message VoterAddressesResponse {
+  // JSON array of address, votecoin_balance, total_votes and is_active.
+  string voters_json = 1;
+}
+
 // VoteVoters
 
 message VoteVotersRequest {}
@@ -736,6 +795,8 @@ message TransferVotecoinRequest {
   int64 votecoin_units = 6;
   // Miner fee rate in sat/byte. The node default applies when unset.
   optional int64 fee_rate = 7;
+  // Wallet address that sends. The node picks the one Votecoin address when unset.
+  optional string sender = 8;
 }
 
 message TransferVotecoinResponse {
