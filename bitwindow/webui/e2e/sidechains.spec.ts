@@ -27,7 +27,7 @@ async function signIn(page: Page) {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
 }
 
 async function openSidechains(page: Page) {

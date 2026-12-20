@@ -241,7 +241,7 @@ describe('DeniabilityPage', () => {
     expect(within(panel).getAllByText('Ongoing (1/3 hops)')).toHaveLength(2);
     expect(within(panel).getByText('Completed Hops').nextSibling?.textContent).toBe('1');
     fireEvent.click(within(panel).getByTitle(hop));
-    expect(push).toHaveBeenCalledWith(`/?tx=${hop}`);
+    expect(push).toHaveBeenCalledWith(`/wallet?tx=${hop}`);
 
     fireEvent.click(within(panel).getByRole('button', { name: 'Denial menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel' }));

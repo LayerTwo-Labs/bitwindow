@@ -21,7 +21,7 @@ async function signIn(page: Page): Promise<string> {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}').drivechaind ?? '');
 }
 
@@ -128,7 +128,7 @@ test('a new block reaches the explorer and the homepage widgets', async ({ page 
       }),
     ),
   );
-  await page.goto('/overview');
+  await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Mempool' })).toBeVisible();
   await expect(page.getByText('Fee Estimates')).toBeVisible();
   const latest = page.getByRole('table', { name: 'Latest Blocks' });
@@ -139,7 +139,7 @@ test('a new block reaches the explorer and the homepage widgets', async ({ page 
   mineBlock();
   await expect(page.getByText(`# Blocks: ${before + 1}`)).toBeVisible({ timeout: 30_000 });
 
-  await page.goto('/overview');
+  await page.goto('/');
   await latest.getByRole('row').nth(1).click();
   await expect(page).toHaveURL(/\/explorer\?block=[0-9a-f]{64}$/);
   await expect(panel(page).getByText(`${before + 1}`, { exact: true }).first()).toBeVisible();

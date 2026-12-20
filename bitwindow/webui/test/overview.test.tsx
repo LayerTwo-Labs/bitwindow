@@ -11,7 +11,7 @@ import { OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { RpcProvider } from '@/lib/rpc';
 
 const push = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }), usePathname: () => '/overview' }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: vi.fn() }), usePathname: () => '/' }));
 vi.mock('@/components/transaction-dialog', () => ({
   TransactionDialog: ({ txid, blockHash }: { txid: string; blockHash: string }) => <div role="dialog">{`tx ${txid} in ${blockHash}`}</div>,
 }));

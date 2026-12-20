@@ -18,7 +18,7 @@ async function signIn(page: Page): Promise<string> {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}').drivechaind);
 }
 
@@ -121,7 +121,7 @@ test('the history stays over a reload, and Dismiss and Clear all remove it', asy
     ),
   );
   await page.reload();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   await openPanel(page);
   const first = panel(page).getByRole('listitem').filter({ hasText: 'E2E first' });
   await expect(first).toContainText('2m ago');
@@ -131,7 +131,7 @@ test('the history stays over a reload, and Dismiss and Clear all remove it', asy
   await panel(page).getByRole('button', { name: 'Clear all' }).click();
   await expect(panel(page).getByText('No notifications')).toBeVisible();
   await page.reload();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   await openPanel(page);
   await expect(panel(page).getByText('No notifications')).toBeVisible();
 });

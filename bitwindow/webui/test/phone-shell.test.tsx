@@ -111,8 +111,8 @@ afterEach(() => {
 
 describe('phone shell lib', () => {
   it('maps a path to its phone tab', () => {
-    expect(phoneTab('/overview')).toBe('overview');
-    expect(phoneTab('/')).toBe('wallet');
+    expect(phoneTab('/')).toBe('overview');
+    expect(phoneTab('/wallet')).toBe('wallet');
     expect(phoneTab('/send')).toBe('wallet');
     expect(phoneTab('/checks')).toBe('wallet');
     expect(phoneTab('/console')).toBe('wallet');
@@ -128,15 +128,15 @@ describe('phone shell lib', () => {
   });
 
   it('sends the back button to the tab of the page', () => {
-    expect(backPath('/wallet/create')).toBe('/');
+    expect(backPath('/wallet/create')).toBe('/wallet');
     expect(backPath('/address-book')).toBe('/more');
     expect(backPath('/settings/conf')).toBe('/more');
   });
 
   it('maps a chain to its tabs', () => {
     expect(chainTabs('').map((t) => [t.label, t.href])).toEqual([
-      ['Overview', '/overview'],
-      ['Wallet', '/'],
+      ['Overview', '/'],
+      ['Wallet', '/wallet'],
       ['Sidechains', '/sidechains'],
       ['More', '/more'],
     ]);
@@ -173,8 +173,8 @@ describe('phone shell lib', () => {
 
 describe('phone tab bar', () => {
   it.each([
-    ['/overview', 'Overview'],
-    ['/', 'Wallet'],
+    ['/', 'Overview'],
+    ['/wallet', 'Wallet'],
     ['/utxos', 'Wallet'],
     ['/sidechains', 'Sidechains'],
     ['/more', 'More'],
@@ -196,13 +196,13 @@ describe('phone tab bar', () => {
     expect(screen.getByRole('button', { name: 'Wallets' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Network' })).toBeTruthy();
     cleanup();
-    renderShell('/overview', true);
+    renderShell('/', true);
     await screen.findByRole('navigation', { name: 'Tabs' });
     expect(screen.queryByRole('link', { name: 'Send/Receive' })).toBeNull();
   });
 
   it('is hidden on desktop, where the rail and the gear menu stay', async () => {
-    renderShell('/overview', false);
+    renderShell('/', false);
     await screen.findByRole('navigation', { name: 'Chains' });
     expect(tabBar()).toBeNull();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
@@ -290,7 +290,7 @@ describe('chain sheet actions', () => {
 
   it('downloads and starts a sidechain from its row, with the error in the row and the sheet open', async () => {
     calls.length = 0;
-    renderShell('/overview', true, <p>page</p>, actionTransport);
+    renderShell('/', true, <p>page</p>, actionTransport);
     fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
     const sheet = screen.getByRole('dialog', { name: 'Chains' });
     expect(within(sheet).queryByRole('link', { name: /BitNames|BitAssets/ })).toBeNull();
@@ -306,7 +306,7 @@ describe('chain sheet actions', () => {
 
 describe('phone chain button', () => {
   it('opens a sheet with L1 first, then your sidechains, then the others', async () => {
-    renderShell('/overview', true);
+    renderShell('/', true);
     const button = await screen.findByRole('button', { name: 'Chains' });
     fireEvent.click(button);
     const sheet = screen.getByRole('dialog', { name: 'Chains' });
@@ -326,7 +326,7 @@ describe('phone chain button', () => {
   });
 
   it('shows the chain logo and a caret with no status dot, and the network as an icon button', async () => {
-    renderShell('/overview', true);
+    renderShell('/', true);
     const button = await screen.findByRole('button', { name: 'Chains' });
     expect(button.querySelectorAll('svg')).toHaveLength(2);
     expect(button.querySelector('.bg-positive')).toBeNull();
@@ -334,7 +334,7 @@ describe('phone chain button', () => {
   });
 
   it('closes the sheet on a row tap and on the grabber', async () => {
-    renderShell('/overview', true);
+    renderShell('/', true);
     fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: /Thunder/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -344,7 +344,7 @@ describe('phone chain button', () => {
   });
 
   it('closes the sheet on a drag down past half its height, and not on a drag in a scrolled list', async () => {
-    renderShell('/overview', true);
+    renderShell('/', true);
     fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
     const sheet = screen.getByRole('dialog');
     Object.defineProperty(sheet, 'offsetHeight', { value: 400 });
@@ -400,7 +400,7 @@ describe('phone chain button', () => {
   });
 
   it('is not on desktop', async () => {
-    renderShell('/overview', false);
+    renderShell('/', false);
     await screen.findByRole('navigation', { name: 'Chains' });
     expect(screen.queryByRole('button', { name: 'Chains' })).toBeNull();
   });
@@ -462,11 +462,11 @@ describe('phone back button', () => {
         </Shell>
       </RpcProvider>
     );
-    const view = renderShell('/overview', true);
+    const view = renderShell('/', true);
     await screen.findByRole('navigation', { name: 'Tabs' });
     for (const [path, pop] of [
       ['/settings', false],
-      ['/overview', true],
+      ['/', true],
       ['/settings', true],
     ] as const) {
       if (pop) {
@@ -562,7 +562,7 @@ describe('More page', () => {
   });
 
   it('shares its list with the gear menu, less the external link', async () => {
-    renderShell('/overview', false);
+    renderShell('/', false);
     fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
     const items = screen.getAllByRole('menuitem').map((i) => i.textContent);
     expect(items).toEqual(menuEntries.filter((e) => !e.external).map((e) => e.label));

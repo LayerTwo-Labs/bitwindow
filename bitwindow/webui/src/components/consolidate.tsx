@@ -25,7 +25,7 @@ import {
 } from '@/lib/consolidation';
 import type { CallOptions, ConsolidationRun, ConsolidationRuns } from '@/lib/consolidation-runs';
 import { formatCoin, formatTime, shortId } from '@/lib/format';
-import type { Tone } from '@/lib/l1';
+import { type Tone, walletPath } from '@/lib/l1';
 import { usePhone } from '@/lib/phone';
 import { useFrozenCoins, useNetwork, useUtxos, useWallets } from '@/lib/queries';
 import { coinHolds, holdOf, isHeld, utxoKey, utxoTime } from '@/lib/utxos';
@@ -395,7 +395,7 @@ export function ConsolidatePage() {
       store={store}
       phone={phone}
       coin={coin}
-      onShow={(txid) => router.push(`/?tx=${txid}`)}
+      onShow={(txid) => router.push(`${walletPath}?tx=${txid}`)}
       onAction={setAction}
     />
   );

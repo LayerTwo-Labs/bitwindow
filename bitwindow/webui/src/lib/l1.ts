@@ -1,6 +1,8 @@
 import { confirmationsText } from '@/lib/format';
 import type { TransactionEntry } from '@/gen/walletmanager/v1/walletmanager_pb';
 
+export const walletPath = '/wallet';
+
 export type Tone = 'success' | 'warning' | 'info' | 'error' | 'neutral';
 
 export type L1Tx = {

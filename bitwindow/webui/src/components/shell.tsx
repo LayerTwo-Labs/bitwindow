@@ -7,7 +7,7 @@ import { ConsolidationProvider } from '@/components/consolidation-store';
 import { NewBlockButton } from '@/components/mining-regtest';
 import { MiningProvider } from '@/components/mining-store';
 import { ChainIcon, L1Icon } from '@/components/chain-icon';
-import { CaretDownIcon, GearIcon, HouseIcon, SignalIcon, TelegramIcon, WalletIcon } from '@/components/icons';
+import { CaretDownIcon, GearIcon, SignalIcon, TelegramIcon, WalletIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { networkPath, PeerCount } from '@/components/network';
 import { NotificationBell, NotificationToasts, useNotificationStream } from '@/components/notifications';
@@ -30,6 +30,7 @@ import { WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
 import { checksPath } from '@/lib/checks';
 import { explorerPath } from '@/lib/explorer';
 import { formatCoin } from '@/lib/format';
+import { walletPath } from '@/lib/l1';
 import { useMiningKind } from '@/lib/mining-queries';
 import { usePrice } from '@/lib/overview-queries';
 import { barPrice } from '@/lib/price';
@@ -52,12 +53,9 @@ import { hasSession, subscribeSession } from '@/lib/token';
 
 const l1Binaries = ['bitcoind', 'enforcer'];
 
-type Chain = 'overview' | 'l1' | 'chain' | 'settings';
+type Chain = 'l1' | 'chain' | 'settings';
 
 function chainOf(path: string): Chain {
-  if (path.startsWith('/overview')) {
-    return 'overview';
-  }
   if (path.startsWith('/settings')) {
     return 'settings';
   }
@@ -232,10 +230,6 @@ function Rail({ chain, chainName, binaries }: { chain: Chain; chainName: string;
     <nav aria-label="Chains" className="flex w-[60px] shrink-0 flex-col items-center gap-3 border-r border-line py-3">
       <WalletMenu phone={false} />
       <RailDivider />
-      <RailButton label="Overview" href="/overview" selected={chain === 'overview'}>
-        <HouseIcon size={18} />
-      </RailButton>
-      <RailDivider />
       <RailButton label="L1" href="/" selected={chain === 'l1'} dot={l1Connected(binaries)}>
         <L1Icon symbol={network.ticker.symbol} />
       </RailButton>
@@ -390,11 +384,11 @@ function TopNav({ chain, chainName, chainTab, path }: { chain: Chain; chainName:
   const tabs =
     chain === 'l1'
       ? [
-          { label: 'Overview', href: '/', active: path === '/' },
+          ...(phone ? [] : [{ label: 'Overview', href: '/', active: path === '/' }]),
           {
             label: 'Send/Receive',
-            href: '/send',
-            active: ['/send', '/receive', checksPath, timestampsPath].includes(path),
+            href: walletPath,
+            active: [walletPath, '/send', '/receive', checksPath, timestampsPath].includes(path),
           },
           { label: 'UTXOs', href: '/utxos', active: path === '/utxos' },
           ...(sidechainsOnNetwork(network.id)
@@ -411,9 +405,7 @@ function TopNav({ chain, chainName, chainTab, path }: { chain: Chain; chainName:
         ? truthcoinTabs.map((t) => ({ label: t.label, href: truthcoinPath(t.tab), active: parseTruthcoinTab(chainTab) === t.tab }))
         : chain === 'chain'
           ? [{ label: 'Overview', href: chainPath(chainName), active: true }]
-          : chain === 'settings'
-            ? [{ label: 'Settings', href: '/settings', active: true }]
-            : [{ label: 'Overview', href: '/overview', active: true }];
+          : [{ label: 'Settings', href: '/settings', active: true }];
   return (
     <header className="flex h-10 shrink-0 items-center gap-[30px] border-b border-line pr-4 pl-[17px]">
       <div className="flex h-full min-w-0 items-center gap-[30px] overflow-x-auto [scrollbar-width:none]">

@@ -20,7 +20,7 @@ async function signIn(page: Page): Promise<Session> {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}'));
 }
 
@@ -147,6 +147,8 @@ test('Send saves an address to the book, picks it and pays it', async ({ page },
   await deleteEntries(page, session, (e) => e.address === address && e.direction === 'DIRECTION_SEND');
   try {
     await page.getByRole('link', { name: 'Send/Receive' }).click();
+    await expect(page).toHaveURL(/\/wallet$/);
+    await page.getByRole('link', { name: 'Send', exact: true }).click();
     await expect(page).toHaveURL(/\/send$/);
     await page.getByLabel('Address 1').fill(address);
     await page.getByRole('button', { name: 'Address book' }).click();

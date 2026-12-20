@@ -316,7 +316,7 @@ describe('UtxosPage', () => {
       'Send This UTXO',
     ]);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Show Transaction' }));
-    expect(push).toHaveBeenCalledWith(`/?tx=${txB}`);
+    expect(push).toHaveBeenCalledWith(`/wallet?tx=${txB}`);
   });
 });
 

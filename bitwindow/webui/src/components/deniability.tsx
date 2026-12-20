@@ -56,6 +56,7 @@ import {
 } from '@/lib/deniability';
 import { useDenialCoins } from '@/lib/deniability-queries';
 import { formatCoin, formatDateTime, formatTime, shortId } from '@/lib/format';
+import { walletPath } from '@/lib/l1';
 import { usePhone } from '@/lib/phone';
 import { keys, useNetwork } from '@/lib/queries';
 import { useBitwindowdClient } from '@/lib/rpc';
@@ -379,7 +380,7 @@ function DenialPanel({
               key={txid}
               type="button"
               title={txid}
-              onClick={() => router.push(`/?tx=${txid}`)}
+              onClick={() => router.push(`${walletPath}?tx=${txid}`)}
               className="text-left text-[13px] text-ink-2 underline hover:text-ink"
             >
               {shortId(txid, 8)}

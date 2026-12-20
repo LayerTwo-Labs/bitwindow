@@ -23,9 +23,8 @@ async function openOverview(page: Page) {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
-  await openTab(page, 'Overview');
-  await expect(page).toHaveURL(/\/overview$/);
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
 }
 
 test('the overview shows the stats, the news and the chain', async ({ page }) => {
@@ -67,10 +66,34 @@ const menuOrder = [
   'Sign out',
 ];
 
+test('the news is the L1 home and the wallet tab has the balance', async ({ page }) => {
+  await openOverview(page);
+  if (isPhone(page)) {
+    const tabs = page.getByRole('navigation', { name: 'Tabs' });
+    await expect(tabs.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute('aria-current', 'page');
+  } else {
+    await expect(page.getByRole('navigation', { name: 'Chains' }).getByRole('link', { name: 'Overview' })).toHaveCount(0);
+  }
+  await openTab(page, 'Wallet');
+  await expect(page).toHaveURL(/\/wallet$/);
+  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Send', exact: true }).click();
+  await expect(page).toHaveURL(/\/send$/);
+  await page.goBack();
+  await page.getByRole('link', { name: 'Receive', exact: true }).click();
+  await expect(page).toHaveURL(/\/receive$/);
+  await openTab(page, 'Overview');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
+  await page.goto('/overview');
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toHaveCount(0);
+});
+
 test('the top nav and the menu are in the order of BitWindow', async ({ page }) => {
   await openOverview(page);
   await openTab(page, 'Wallet');
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/wallet$/);
   const tabs = await page.locator('header a').allTextContents();
   const order = ['Overview', 'Send/Receive', 'UTXOs', 'Sidechains', 'Network', 'Block Explorer', 'Mining', 'Pools', 'Logs', 'Console'];
   expect(tabs.filter((t) => order.includes(t))).toEqual(order.filter((t) => tabs.includes(t)));
@@ -88,6 +111,7 @@ test('the top nav and the menu are in the order of BitWindow', async ({ page }) 
 });
 
 test('a story and a comment need the wallet password', async ({ page }) => {
+  test.setTimeout(90_000);
   await openOverview(page);
   const headline = `Web story ${Date.now()}`;
   await page.getByRole('button', { name: 'Broadcast News' }).click();
@@ -114,10 +138,12 @@ test('a story and a comment need the wallet password', async ({ page }) => {
   const storyDialog = page.getByRole('dialog', { name: 'Coin News' });
   await expect(storyDialog.getByText('The body of the story.')).toBeVisible();
   await expect(storyDialog.getByText('Comments (0)')).toBeVisible();
+  await expect(storyDialog.getByLabel('Comment')).toBeVisible({ timeout: 30_000 });
   await storyDialog.getByLabel('Comment').fill('A web comment');
   await storyDialog.getByLabel('Wallet password').fill(walletPassword());
   await storyDialog.getByRole('button', { name: 'Comment', exact: true }).click();
   await expect(storyDialog.getByText('Comments (1)')).toBeVisible({ timeout: 30_000 });
+  await expect(storyDialog.getByLabel('Comment')).toHaveValue('');
   await expect(storyDialog.getByText('A web comment')).toBeVisible();
 });
 

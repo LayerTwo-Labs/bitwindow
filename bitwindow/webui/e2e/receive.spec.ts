@@ -21,7 +21,7 @@ async function signIn(page: Page): Promise<Session> {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}'));
 }
 
@@ -122,7 +122,7 @@ test('a payment request saves its label and the BIP47 entry, and the paid row sh
     await expect(
       page.getByRole('row').filter({ has: page.locator(`[title="${address}"]`) }),
     ).toContainText(label);
-    await page.goto('/');
+    await page.goto('/wallet');
     await expect(page.getByText(label).first()).toBeVisible();
   } finally {
     await deleteEntries(page, session, (e) => e.direction === 'DIRECTION_RECEIVE' && e.address === address);

@@ -15,7 +15,7 @@ async function signIn(page: Page) {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
 }
 
 const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Tabs' });
@@ -33,21 +33,23 @@ test('a phone shows the tab bar on the tab pages and a back button on the other 
   test.skip(!isPhone(page), 'phone layout');
   await signIn(page);
   await expect(page.getByRole('navigation', { name: 'Chains' })).toHaveCount(0);
-  await expectActive(page, 'Wallet');
-  await expect(page.getByRole('link', { name: 'Send/Receive' })).toBeVisible();
+  await expectActive(page, 'Overview');
+  await expect(page.getByRole('link', { name: 'Send/Receive' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Wallets' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Network' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Settings' })).toHaveCount(0);
+  await noOverflow(page);
+
+  await tabBar(page).getByRole('link', { name: 'Wallet' }).click();
+  await expect(page).toHaveURL(/\/wallet$/);
+  await expectActive(page, 'Wallet');
+  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Overview' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Send/Receive' })).toBeVisible();
 
   await page.getByRole('link', { name: 'UTXOs' }).click();
   await expect(page).toHaveURL(/\/utxos$/);
   await expectActive(page, 'Wallet');
-
-  await tabBar(page).getByRole('link', { name: 'Overview' }).click();
-  await expect(page).toHaveURL(/\/overview$/);
-  await expectActive(page, 'Overview');
-  await expect(page.getByRole('link', { name: 'Send/Receive' })).toHaveCount(0);
-  await noOverflow(page);
 
   await tabBar(page).getByRole('link', { name: 'Sidechains' }).click();
   await expect(page).toHaveURL(/\/sidechains$/);

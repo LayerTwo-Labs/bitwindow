@@ -71,7 +71,7 @@ test('drivechaind refuses a wrong token', async ({ page }) => {
   expect(await page.evaluate(() => sessionStorage.length + localStorage.length)).toBe(0);
 });
 
-test('the cookie token signs in and shows the balance', async ({ page }) => {
+test('the cookie token signs in to the news and the wallet shows the balance', async ({ page }) => {
   const token = cookieToken();
   const console: string[] = [];
   page.on('console', (msg) => console.push(msg.text()));
@@ -79,6 +79,9 @@ test('the cookie token signs in and shows the balance', async ({ page }) => {
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
+  await page.getByRole('link', { name: 'Send/Receive' }).click();
+  await expect(page).toHaveURL(/\/wallet$/);
   await expect(page.getByText('Balance', { exact: true })).toBeVisible();
   await expect(page.getByText(/^\d+\.\d{4},\d{4} (ECX|BTC)$/).first()).toBeVisible();
   expect(await page.content()).not.toContain(token);

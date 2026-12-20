@@ -17,7 +17,7 @@ async function signIn(page: Page): Promise<string> {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}').drivechaind ?? '');
 }
 
@@ -44,7 +44,7 @@ async function createAndSwitchBack(page: Page, session: string, before: string) 
   await page.getByLabel('Wallet password').fill(walletPassword());
   await page.getByRole('button', { name: 'Create Wallet' }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   expect(await activeWallet(page, session)).not.toBe(before);
   await call(page, session, 'SwitchWallet', { walletId: before }, walletPassword());
 }
@@ -79,7 +79,7 @@ test('the wallet password changes, locks and unlocks the wallet', async ({ page 
     await expect(page.getByText('Incorrect password. Please try again.')).toBeVisible();
     await page.getByLabel('Password', { exact: true }).fill(current);
     await page.getByRole('button', { name: 'Decrypt Wallet' }).click();
-    await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
     locked = false;
   } finally {
     if (locked) {

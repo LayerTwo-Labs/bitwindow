@@ -1,4 +1,5 @@
 import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { walletPath } from '@/lib/l1';
 import { chainPath, type DownloadProgress, nodeStatus, progressPercent } from '@/lib/sidechains';
 import { parseTruthcoinTab, type TruthcoinTab, truthcoinPath, truthcoinTabs } from '@/lib/truthcoin';
 
@@ -11,8 +12,8 @@ export type PhoneTabLink = { id: PhoneTab; label: string; href: string };
 const moreTab: PhoneTabLink = { id: 'more', label: 'More', href: morePath };
 
 const l1Tabs: PhoneTabLink[] = [
-  { id: 'overview', label: 'Overview', href: '/overview' },
-  { id: 'wallet', label: 'Wallet', href: '/' },
+  { id: 'overview', label: 'Overview', href: '/' },
+  { id: 'wallet', label: 'Wallet', href: walletPath },
   { id: 'sidechains', label: 'Sidechains', href: '/sidechains' },
   moreTab,
 ];
@@ -29,7 +30,7 @@ export function chainTabs(chain: string): PhoneTabLink[] {
 }
 
 const walletTabPaths = [
-  '/',
+  walletPath,
   '/send',
   '/receive',
   '/checks',
@@ -48,7 +49,7 @@ export function phoneTab(path: string, chainTab: string | null = null): PhoneTab
   if (path === '/chain') {
     return parseTruthcoinTab(chainTab);
   }
-  if (path === '/overview') {
+  if (path === '/') {
     return 'overview';
   }
   if (path === '/sidechains') {
@@ -62,8 +63,8 @@ export function phoneTab(path: string, chainTab: string | null = null): PhoneTab
 
 /** The tab page that the back button of a page that is not a tab opens when no history entry is before it. */
 export function backPath(path: string): string {
-  if (path.startsWith('/wallet/')) {
-    return '/';
+  if (path.startsWith(`${walletPath}/`)) {
+    return walletPath;
   }
   return morePath;
 }

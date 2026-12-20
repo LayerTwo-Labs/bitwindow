@@ -29,7 +29,7 @@ async function signIn(page: Page) {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
 }
 
 async function openDeniability(page: Page) {
@@ -187,5 +187,5 @@ test('a denial runs each hop and shows the hop transactions', async ({ page }) =
   await expect(hops).toHaveCount(2);
   const txid = (await hops.first().getAttribute('title')) ?? '';
   await hops.first().click();
-  await expect(page).toHaveURL(new RegExp(`/\\?tx=${txid}$`));
+  await expect(page).toHaveURL(new RegExp(`/wallet\\?tx=${txid}$`));
 });

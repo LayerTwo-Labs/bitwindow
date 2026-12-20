@@ -21,7 +21,7 @@ async function signIn(page: Page): Promise<Session> {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}'));
 }
 
@@ -110,6 +110,7 @@ test('a transaction note saves with the wallet password and shows in the list an
   page,
 }, info) => {
   const session = await signIn(page);
+  await page.goto('/wallet');
   const tx = (await drivechaind<{ transactions: { txid: string }[] }>(page, session, 'ListTransactions', { count: 1 }))
     .transactions[0].txid;
   const before = (await notes(page, session)).get(tx) ?? '';
@@ -155,6 +156,7 @@ test('a transaction note saves with the wallet password and shows in the list an
 
 test('a coin label and a book label show in the UTXO list and the history', async ({ page }, info) => {
   const session = await signIn(page);
+  await page.goto('/wallet');
   const entries = (
     await drivechaind<{ transactions: { txid: string; category: string }[] }>(page, session, 'ListTransactions', {
       count: 1000,

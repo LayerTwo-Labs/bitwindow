@@ -17,7 +17,7 @@ async function signIn(page: Page): Promise<string> {
   await page.goto('/login');
   await page.getByLabel('Login token').fill(token);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Coin News' })).toBeVisible();
   return page.evaluate(() => JSON.parse(sessionStorage.getItem('bitwindow.session') ?? '{}').drivechaind ?? '');
 }
 
@@ -38,6 +38,7 @@ function payWallet(address: string): string {
 
 test('a payment that waits pays for itself with a child', async ({ page }) => {
   const session = await signIn(page);
+  await page.goto('/wallet');
   const { address } = await call<{ address: string }>(page, session, 'GetNewAddress', {});
   const parent = payWallet(address);
 

@@ -40,7 +40,7 @@ import {
   shortAddress,
   shortId,
 } from '@/lib/format';
-import { inPeriod, type Period, periods } from '@/lib/l1';
+import { inPeriod, type Period, periods, walletPath } from '@/lib/l1';
 import { coinLabel, labelKeys, lockingDraftName, useCoinLabels, useDrafts } from '@/lib/labels';
 import { usePhone } from '@/lib/phone';
 import { keys, useFrozenCoins, useNetwork, useUtxos } from '@/lib/queries';
@@ -127,7 +127,7 @@ export function UtxosPage() {
       router.push(`/send?coins=${free.join(',')}`);
     }
   };
-  const showTransaction = (txid: string) => router.push(`/?tx=${txid}`);
+  const showTransaction = (txid: string) => router.push(`${walletPath}?tx=${txid}`);
   const coinMenu = (utxo: UnspentOutput): MenuItem[] => [
     { label: freezeLabel(utxoKey(utxo)), onSelect: () => setFreezing(utxo) },
     ...(coinLabels.isSuccess && book.isSuccess ? [{ label: 'Edit Label', onSelect: () => setLabeling(utxo) }] : []),

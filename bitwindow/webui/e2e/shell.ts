@@ -4,10 +4,13 @@ export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 64
 
 type Tab = 'Overview' | 'Wallet' | 'Sidechains' | 'More';
 
-/** Opens a phone tab, or on desktop the rail button of Overview or L1. */
+/** Opens a phone tab, or on desktop the L1 rail button and, for Wallet, the Send/Receive tab. */
 export async function openTab(page: Page, tab: Tab) {
   if (!isPhone(page)) {
-    await page.getByRole('navigation', { name: 'Chains' }).getByRole('link', { name: tab === 'Wallet' ? 'L1' : tab }).click();
+    await page.getByRole('navigation', { name: 'Chains' }).getByRole('link', { name: 'L1' }).click();
+    if (tab === 'Wallet') {
+      await page.getByRole('link', { name: 'Send/Receive' }).click();
+    }
     return;
   }
   const tabs = page.getByRole('navigation', { name: 'Tabs' });

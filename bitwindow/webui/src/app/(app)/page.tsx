@@ -1,10 +1,5 @@
-import { Suspense } from 'react';
-import { L1Overview } from '@/components/l1-overview';
+import { Overview } from '@/components/homepage';
 
-export default function OverviewPage() {
-  return (
-    <Suspense>
-      <L1Overview />
-    </Suspense>
-  );
+export default function HomePage() {
+  return <Overview />;
 }

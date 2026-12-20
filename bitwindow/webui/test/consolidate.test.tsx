@@ -156,7 +156,7 @@ describe('ConsolidatePage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Run menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Show' }));
-    expect(push).toHaveBeenCalledWith(`/?tx=${sentTxid}`);
+    expect(push).toHaveBeenCalledWith(`/wallet?tx=${sentTxid}`);
 
     fireEvent.click(screen.getByRole('button', { name: 'Run menu' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Unfreeze' }));
