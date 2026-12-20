@@ -2,8 +2,8 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
+import { BottomSheet } from '@/components/bottom-sheet';
 import { ChainIcon, L1Icon } from '@/components/chain-icon';
 import {
   CaretLeftIcon,
@@ -15,13 +15,23 @@ import {
   WalletIcon,
 } from '@/components/icons';
 import { menuEntries } from '@/components/more';
-import { cx } from '@/components/ui';
-import type { BinaryStatusMsg } from '@/gen/orchestrator/v1/orchestrator_pb';
+import { errorText } from '@/components/l1-overview';
+import { Button, cx } from '@/components/ui';
+import { type BinaryStatusMsg, OrchestratorService } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { peerCountText } from '@/lib/network';
 import { usePeerCount } from '@/lib/network-queries';
-import { backPath, chainTabs, type PhoneTab } from '@/lib/phone-shell';
-import { useNetwork } from '@/lib/queries';
-import { chainPath, chainTitle, l1Connected, nodeStatus, railChains } from '@/lib/sidechains';
+import { backPath, chainTabs, otherChainRow, type PhoneTab } from '@/lib/phone-shell';
+import { useDownloadsStream, useNetwork } from '@/lib/queries';
+import { useClient } from '@/lib/rpc';
+import {
+  binaryTypeOf,
+  chainPath,
+  chainTitle,
+  type DownloadProgress,
+  l1Connected,
+  nodeStatus,
+  railChains,
+} from '@/lib/sidechains';
 
 const tabIcons: Record<PhoneTab, typeof HouseIcon> = {
   overview: HouseIcon,
@@ -110,32 +120,21 @@ function ChainButton({ chain, onClick }: { chain: string; onClick: () => void })
   );
 }
 
-function ChainRow({
-  href,
+function ChainRowBody({
   icon,
   name,
   detail,
-  up,
-  open,
+  error,
   muted,
-  onClose,
 }: {
-  href: string;
   icon: ReactNode;
   name: string;
   detail: string;
-  up: boolean;
-  open: boolean;
+  error?: string | null;
   muted?: boolean;
-  onClose: () => void;
 }) {
   return (
-    <Link
-      href={href}
-      aria-current={open ? 'page' : undefined}
-      className={cx('flex min-h-[56px] shrink-0 items-center gap-3 rounded-card px-3 py-2', open && 'bg-chip')}
-      onClick={onClose}
-    >
+    <>
       <span
         className={cx(
           'flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-surface',
@@ -147,10 +146,81 @@ function ChainRow({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className={cx('truncate text-[15px] font-semibold', muted ? 'text-ink-2' : 'text-ink')}>{name}</span>
         <span className="truncate text-[12px] text-ink-2">{detail}</span>
+        {error && <span className="line-clamp-2 text-[12px] text-negative">{error}</span>}
       </span>
+    </>
+  );
+}
+
+const chainRowClass = 'flex min-h-[56px] shrink-0 items-center gap-3 rounded-card px-3 py-2';
+
+function ChainRow({
+  href,
+  icon,
+  name,
+  detail,
+  up,
+  open,
+  onClose,
+}: {
+  href: string;
+  icon: ReactNode;
+  name: string;
+  detail: string;
+  up: boolean;
+  open: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-current={open ? 'page' : undefined}
+      className={cx(chainRowClass, open && 'bg-chip')}
+      onClick={onClose}
+    >
+      <ChainRowBody icon={icon} name={name} detail={detail} />
       {up && <UpDot />}
       {open && <CheckIcon size={16} className="shrink-0 text-ink" />}
     </Link>
+  );
+}
+
+function OtherChainRow({ binary, download }: { binary: BinaryStatusMsg; download?: DownloadProgress }) {
+  const orchestrator = useClient(OrchestratorService);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { detail, action } = otherChainRow(binary, download);
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (action === 'download') {
+        await orchestrator.downloadBinary({ name: binary.name });
+      } else {
+        await orchestrator.startBinary({ name: binary.name });
+      }
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const name = chainTitle(binary);
+  return (
+    <div className={chainRowClass}>
+      <ChainRowBody icon={<ChainIcon name={binary.name} size={18} />} name={name} detail={detail} error={error} muted />
+      {action && (
+        <Button
+          variant="secondary"
+          className="h-8 shrink-0 px-3"
+          busy={busy}
+          aria-label={`${action === 'download' ? 'Download' : 'Start'} ${name}`}
+          onClick={() => void run()}
+        >
+          {action === 'download' ? 'Download' : 'Start'}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -167,63 +237,18 @@ function ChainSheet({
   binaries: BinaryStatusMsg[] | null;
   onClose: () => void;
 }) {
-  const titleId = useId();
-  const sheet = useRef<HTMLDivElement>(null);
   const network = useNetwork();
   const peers = usePeerCount();
+  const downloads = useDownloadsStream();
   const { yours, others } = railChains(binaries, chain);
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    sheet.current?.focus();
-    const keyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', keyDown);
-    return () => {
-      document.removeEventListener('keydown', keyDown);
-      previous?.focus();
-    };
-  }, [onClose]);
-  const sidechainRow = (b: BinaryStatusMsg, installed: boolean) => (
-    <ChainRow
-      key={b.name}
-      href={installed ? chainPath(b.name) : '/sidechains'}
-      icon={<ChainIcon name={b.name} size={18} />}
-      name={chainTitle(b)}
-      detail={`Slot ${b.slot} · ${nodeStatus(b).label}`}
-      up={b.connected}
-      open={b.name === chain}
-      muted={!installed}
-      onClose={onClose}
-    />
-  );
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex flex-col justify-end bg-scrim/30"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div
-        ref={sheet}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className="flex max-h-[85vh] flex-col rounded-t-[24px] border border-b-0 border-line bg-surface pb-[calc(16px+env(safe-area-inset-bottom))] outline-none"
-      >
-        <button
-          type="button"
-          aria-label="Close"
-          className="flex h-6 shrink-0 items-center justify-center"
-          onClick={onClose}
-        >
-          <span className="h-1 w-9 rounded-full bg-line" />
-        </button>
-        <h2 id={titleId} className="shrink-0 px-4 pb-2 text-[18px] font-semibold">
-          Chains
-        </h2>
-        <div className="flex min-h-0 flex-col overflow-y-auto px-2">
+  const download = (b: BinaryStatusMsg) => {
+    const type = binaryTypeOf(b.name);
+    return type === null ? undefined : downloads.get(type);
+  };
+  return (
+    <BottomSheet title="Chains" onClose={onClose}>
+      {(close) => (
+        <>
           <ChainRow
             href="/"
             icon={<L1Icon symbol={network.ticker.symbol} size={20} />}
@@ -231,16 +256,28 @@ function ChainSheet({
             detail={peers === null ? 'L1' : `L1 · ${peerCountText(peers)}`}
             up={l1Connected(binaries)}
             open={chain === ''}
-            onClose={onClose}
+            onClose={close}
           />
           {yours.length > 0 && <ChainHeading>Your sidechains</ChainHeading>}
-          {yours.map((b) => sidechainRow(b, true))}
+          {yours.map((b) => (
+            <ChainRow
+              key={b.name}
+              href={chainPath(b.name)}
+              icon={<ChainIcon name={b.name} size={18} />}
+              name={chainTitle(b)}
+              detail={`Slot ${b.slot} · ${nodeStatus(b, undefined, download(b)).label}`}
+              up={b.connected}
+              open={b.name === chain}
+              onClose={close}
+            />
+          ))}
           {others.length > 0 && <ChainHeading>Other sidechains</ChainHeading>}
-          {others.map((b) => sidechainRow(b, false))}
-        </div>
-      </div>
-    </div>,
-    document.body,
+          {others.map((b) => (
+            <OtherChainRow key={b.name} binary={b} download={download(b)} />
+          ))}
+        </>
+      )}
+    </BottomSheet>
   );
 }
 

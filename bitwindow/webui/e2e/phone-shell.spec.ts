@@ -142,6 +142,142 @@ test('a phone opens a chain from the chain sheet', async ({ page }) => {
   await expect(tabBar(page).getByRole('link')).toHaveText(['Overview', 'Wallet', 'Sidechains', 'More']);
 });
 
+async function openSheet(page: Page) {
+  await page.getByRole('button', { name: 'Chains' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Chains' });
+  await expect(sheet).toBeVisible();
+  await expect
+    .poll(() => sheet.evaluate((el) => getComputedStyle(el).transform))
+    .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
+  return sheet;
+}
+
+async function mouseDrag(page: Page, from: { x: number; y: number }, dy: number, steps: number, holdMs = 0) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= steps; i++) {
+    await page.mouse.move(from.x, from.y + (dy * i) / steps);
+    await page.waitForTimeout(16);
+  }
+  if (holdMs) {
+    await page.waitForTimeout(holdMs);
+  }
+  await page.mouse.up();
+}
+
+test('a phone chain sheet follows a drag down and closes past half its height or on a flick', async ({ page }) => {
+  test.skip(!isPhone(page), 'phone layout');
+  await signIn(page);
+  let sheet = await openSheet(page);
+  const box = await sheet.boundingBox();
+  const grab = { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + 12 };
+
+  await mouseDrag(page, grab, 40, 5, 300);
+  await page.waitForTimeout(400);
+  await expect(sheet).toBeVisible();
+  expect((await sheet.boundingBox())?.y).toBeCloseTo(box?.y ?? 0, 0);
+
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  await page.mouse.move(grab.x, grab.y + 120, { steps: 6 });
+  const moved = await sheet.boundingBox();
+  expect((moved?.y ?? 0) - (box?.y ?? 0)).toBeGreaterThan(100);
+  await page.waitForTimeout(300);
+  await page.mouse.move(grab.x, grab.y + (box?.height ?? 0) * 0.6, { steps: 10 });
+  await page.waitForTimeout(300);
+  await page.mouse.up();
+  await expect(sheet).toHaveCount(0);
+
+  sheet = await openSheet(page);
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down();
+  expect(box?.height ?? 0).toBeGreaterThan(300);
+  await page.mouse.move(grab.x, grab.y + 140, { steps: 3 });
+  await page.mouse.up();
+  await expect(sheet).toHaveCount(0);
+
+  await tabBar(page).getByRole('link', { name: 'More', exact: true }).click();
+  await expectActive(page, 'More');
+  sheet = await openSheet(page);
+  const row = sheet.getByRole('link').first();
+  const rowBox = await row.boundingBox();
+  await mouseDrag(page, { x: grab.x, y: (rowBox?.y ?? 0) + 20 }, 40, 5, 300);
+  await expect(sheet).toBeVisible();
+  await expect(page).toHaveURL(/\/more$/);
+
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+});
+
+test('a phone chain sheet closes on a touch swipe down, with no page scroll', async ({ page, browserName }) => {
+  test.skip(!isPhone(page) || browserName !== 'chromium', 'touch input through CDP');
+  await signIn(page);
+  const cdp = await page.context().newCDPSession(page);
+  const swipe = async (x: number, y: number, dy: number, steps: number) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= steps; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (dy * i) / steps }] });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const sheet = await openSheet(page);
+  const box = await sheet.boundingBox();
+  const x = (box?.x ?? 0) + (box?.width ?? 0) / 2;
+  const scrollY = await page.getByRole('main').evaluate((m) => m.scrollTop);
+
+  await swipe(x, (box?.y ?? 0) + 12, 30, 10);
+  await page.waitForTimeout(400);
+  await expect(sheet).toBeVisible();
+  expect((await sheet.boundingBox())?.y).toBeCloseTo(box?.y ?? 0, 0);
+
+  const button = await sheet.getByRole('button', { name: /^(Download|Start) / }).first().boundingBox();
+  if (button) {
+    await swipe(button.x + button.width / 2, button.y + button.height / 2, (box?.height ?? 0) * 0.7, 20);
+    await page.waitForTimeout(400);
+    await expect(sheet).toBeVisible();
+    expect((await sheet.boundingBox())?.y).toBeCloseTo(box?.y ?? 0, 0);
+  }
+
+  await swipe(x, (box?.y ?? 0) + 80, (box?.height ?? 0) * 0.7, 20);
+  await expect(sheet).toHaveCount(0);
+  expect(await page.getByRole('main').evaluate((m) => m.scrollTop)).toBe(scrollY);
+});
+
+test('a phone chain sheet downloads and starts a sidechain from its row', async ({ page }) => {
+  test.skip(!isPhone(page), 'phone layout');
+  const calls: string[] = [];
+  for (const method of ['DownloadBinary', 'StartBinary']) {
+    await page.route(`**/orchestrator.v1.OrchestratorService/${method}`, async (route) => {
+      calls.push(method);
+      await route.fulfill({ status: 200, contentType: 'application/proto', body: '' });
+    });
+  }
+  await signIn(page);
+  const sheet = await openSheet(page);
+  const others = sheet.getByRole('heading', { name: 'Other sidechains' });
+  await expect(others, 'the kit has sidechains that do not run').toBeVisible();
+
+  const download = sheet.getByRole('button', { name: /^Download / }).first();
+  await expect(download, 'a sidechain in the kit is not downloaded').toBeVisible();
+  await download.click();
+  await expect.poll(() => calls).toEqual(['DownloadBinary']);
+
+  const start = sheet.getByRole('button', { name: /^Start / }).first();
+  await expect(start, 'a sidechain in the kit is downloaded and stopped').toBeVisible();
+  await start.click();
+  await expect.poll(() => calls).toEqual(['DownloadBinary', 'StartBinary']);
+  await expect(sheet).toBeVisible();
+  expect(await sheet.getByRole('link', { name: /Not (downloaded|running)/ }).count()).toBe(0);
+
+  const running = sheet.getByRole('link').filter({ hasText: /Slot \d+ · Running/ }).first();
+  await expect(running, 'a sidechain runs in the kit').toBeVisible();
+  const href = (await running.getAttribute('href')) ?? '';
+  await running.click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${href.replace('?', '\\?')}$`));
+});
+
 test('a desktop keeps the rail, the top tabs and the gear menu', async ({ page }) => {
   test.skip(isPhone(page), 'desktop layout');
   await signIn(page);

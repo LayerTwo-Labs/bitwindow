@@ -1,6 +1,6 @@
 import { create } from '@bufbuild/protobuf';
-import { createRouterTransport } from '@connectrpc/connect';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MorePage, menuEntries } from '@/components/more';
@@ -13,7 +13,7 @@ import {
   SidechainType,
 } from '@/gen/orchestrator/v1/orchestrator_pb';
 import { WalletManagerService, WalletState } from '@/gen/walletmanager/v1/walletmanager_pb';
-import { backPath, chainTabs, phoneTab } from '@/lib/phone-shell';
+import { backPath, chainTabs, otherChainRow, phoneTab } from '@/lib/phone-shell';
 import { RpcProvider } from '@/lib/rpc';
 import { railChains } from '@/lib/sidechains';
 import { storeSession } from '@/lib/token';
@@ -217,6 +217,93 @@ describe('phone tab bar', () => {
   });
 });
 
+describe('chain sheet row', () => {
+  const chain = (fields: {
+    downloadable?: boolean;
+    downloaded?: boolean;
+    initializing?: boolean;
+    running?: boolean;
+    connected?: boolean;
+  }) =>
+    create(BinaryStatusMsgSchema, { name: 'bitnames', chainLayer: 2, slot: 2, ...fields });
+
+  it('offers a download for a binary that is not downloaded', () => {
+    expect(otherChainRow(chain({ downloadable: true }))).toEqual({ detail: 'Slot 2 · Not downloaded', action: 'download' });
+    expect(otherChainRow(chain({}))).toEqual({ detail: 'Slot 2 · Not downloaded', action: null });
+  });
+
+  it('shows the live progress and no button while it downloads', () => {
+    expect(otherChainRow(chain({ downloadable: true }), { mbDownloaded: 42, mbTotal: 100 })).toEqual({
+      detail: 'Slot 2 · Downloading 42 %',
+      action: null,
+    });
+  });
+
+  it('offers a start for a downloaded binary that does not run', () => {
+    expect(otherChainRow(chain({ downloaded: true }))).toEqual({ detail: 'Slot 2 · Not running', action: 'start' });
+    expect(otherChainRow(chain({ downloaded: true, initializing: true })).action).toBeNull();
+  });
+
+  it('offers no button for a running binary', () => {
+    expect(otherChainRow(chain({ downloaded: true, running: true })).action).toBeNull();
+    expect(otherChainRow(chain({ downloaded: true, connected: true })).action).toBeNull();
+  });
+});
+
+describe('chain sheet actions', () => {
+  const calls: string[] = [];
+  const stopped = create(BinaryStatusMsgSchema, {
+    name: 'bitnames',
+    displayName: 'BitNames',
+    chainLayer: 2,
+    slot: 2,
+    downloaded: true,
+  });
+  const missing = create(BinaryStatusMsgSchema, {
+    name: 'bitassets',
+    displayName: 'BitAssets',
+    chainLayer: 2,
+    slot: 4,
+    downloadable: true,
+  });
+  const actionTransport = createRouterTransport(({ service }) => {
+    service(OrchestratorService, {
+      getDatadirNetwork: () => ({ selectedId: 'signet', selectedName: 'eCash' }),
+      async *watchBinaries() {
+        yield { binaries: [bitcoind, enforcer, thunder, stopped, missing] };
+        await new Promise(() => {});
+      },
+      downloadBinary: (req) => {
+        calls.push(`download ${req.name}`);
+        return {};
+      },
+      startBinary: (req) => {
+        calls.push(`start ${req.name}`);
+        throw new ConnectError('set a wallet password in BitWindow', Code.PermissionDenied);
+      },
+    });
+    service(WalletManagerService, {
+      getWalletStatus: () => ({ state: WalletState.UNLOCKED }),
+      listWallets: () => ({ wallets: [{ id: 'w1', name: 'wallet1' }], activeWalletId: 'w1' }),
+    });
+  });
+
+  it('downloads and starts a sidechain from its row, with the error in the row and the sheet open', async () => {
+    calls.length = 0;
+    renderShell('/overview', true, <p>page</p>, actionTransport);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
+    const sheet = screen.getByRole('dialog', { name: 'Chains' });
+    expect(within(sheet).queryByRole('link', { name: /BitNames|BitAssets/ })).toBeNull();
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Download BitAssets' }));
+    await waitFor(() => expect(calls).toEqual(['download bitassets']));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Start BitNames' }));
+    expect(await within(sheet).findByText(/set a wallet password in BitWindow/)).toBeTruthy();
+    expect(calls).toEqual(['download bitassets', 'start bitnames']);
+    expect(screen.getByRole('dialog', { name: 'Chains' })).toBeTruthy();
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+});
+
 describe('phone chain button', () => {
   it('opens a sheet with L1 first, then your sidechains, then the others', async () => {
     renderShell('/overview', true);
@@ -224,7 +311,7 @@ describe('phone chain button', () => {
     fireEvent.click(button);
     const sheet = screen.getByRole('dialog', { name: 'Chains' });
     const rows = within(sheet).getAllByRole('link');
-    expect(rows.map((r) => r.getAttribute('href'))).toEqual(['/', '/chain?name=thunder', '/chain?name=zside', '/sidechains']);
+    expect(rows.map((r) => r.getAttribute('href'))).toEqual(['/', '/chain?name=thunder', '/chain?name=zside']);
     expect(await within(sheet).findByText('eCash')).toBeTruthy();
     expect(within(sheet).getByText('Slot 9 · Running')).toBeTruthy();
     expect(within(sheet).getByText('Slot 2 · Not downloaded')).toBeTruthy();
@@ -235,7 +322,7 @@ describe('phone chain button', () => {
     ]);
     expect(rows[0].getAttribute('aria-current')).toBe('page');
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: 'Chains' })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chains' })).toBeNull());
   });
 
   it('shows the chain logo and a caret with no status dot, and the network as an icon button', async () => {
@@ -250,10 +337,55 @@ describe('phone chain button', () => {
     renderShell('/overview', true);
     fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('link', { name: /Thunder/ }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Chains' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('closes the sheet on a drag down past half its height, and not on a drag in a scrolled list', async () => {
+    renderShell('/overview', true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Chains' }));
+    const sheet = screen.getByRole('dialog');
+    Object.defineProperty(sheet, 'offsetHeight', { value: 400 });
+    sheet.setPointerCapture = () => {};
+    const row = within(sheet).getByRole('link', { name: /Thunder/ });
+    const list = row.parentElement as HTMLElement;
+
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const at = (ms: number) => {
+      now += ms;
+    };
+    Object.defineProperty(list, 'scrollTop', { value: 50, configurable: true });
+    fireEvent.pointerDown(row, { pointerType: 'mouse', button: 0, clientY: 300 });
+    fireEvent.pointerMove(row, { pointerType: 'mouse', buttons: 1, clientY: 600 });
+    fireEvent.pointerUp(row, { pointerType: 'mouse', clientY: 600 });
+    expect(sheet.style.transform).toBe('translateY(0px)');
+
+    Object.defineProperty(list, 'scrollTop', { value: 0, configurable: true });
+    const grabber = within(sheet).getByRole('button', { name: 'Close' });
+    fireEvent.pointerDown(grabber, { pointerType: 'mouse', button: 0, clientY: 300 });
+    at(400);
+    fireEvent.pointerMove(grabber, { pointerType: 'mouse', buttons: 1, clientY: 340 });
+    expect(sheet.style.transform).toBe('translateY(40px)');
+    at(50);
+    fireEvent.pointerUp(grabber, { pointerType: 'mouse', clientY: 340 });
+    expect(screen.getByRole('dialog').style.transform).toBe('translateY(0px)');
+
+    fireEvent.pointerDown(grabber, { pointerType: 'mouse', button: 0, clientY: 300 });
+    fireEvent.pointerMove(grabber, { pointerType: 'mouse', buttons: 1, clientY: 250 });
+    fireEvent.pointerMove(grabber, { pointerType: 'mouse', buttons: 0, clientY: 450 });
+    fireEvent.pointerMove(grabber, { pointerType: 'mouse', buttons: 0, clientY: 500 });
+    expect(sheet.style.transform).toBe('translateY(0px)');
+
+    at(400);
+    fireEvent.pointerDown(grabber, { pointerType: 'mouse', button: 0, clientY: 300 });
+    at(400);
+    fireEvent.pointerMove(grabber, { pointerType: 'mouse', buttons: 1, clientY: 520 });
+    at(50);
+    fireEvent.pointerUp(grabber, { pointerType: 'mouse', clientY: 520 });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('shows the tabs of the open sidechain, with that chain marked in the sheet', async () => {
