@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openTab } from './shell';
+import { isPhone, openTab, txRow } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -109,17 +109,16 @@ test('a transaction note saves and shows in the list and the panel', async ({
   const before = (await notes(page, session)).get(tx) ?? '';
   const note = `Note ${info.project.name} ${Date.now()} with more words than a phone row can show in one line`;
   try {
-    const row = page
-      .getByRole('row')
-      .filter({ hasText: shortTxid(tx) })
-      .first();
+    const row = await txRow(page, tx);
     await row.getByRole('button', { name: 'Transaction menu' }).click();
     await page.getByRole('menuitem', { name: before ? 'Update Note' : 'Add Note' }).click();
     const dialog = page.getByRole('dialog', { name: before ? 'Edit Note' : 'Add Note' });
     await dialog.getByLabel('Note', { exact: true }).fill(note);
     await noOverflow(page);
     await submit(dialog, 'Save');
-    await expect(row).toContainText(note.slice(0, 20));
+    if (!isPhone(page)) {
+      await expect(row).toContainText(note.slice(0, 20));
+    }
     expect((await notes(page, session)).get(tx)).toBe(note);
 
     await row.click();
@@ -171,12 +170,16 @@ test('a coin label and a book label show in the UTXO list and the history', asyn
   );
   try {
     await bitwindowd(page, session, 'wallet.v1.WalletService/SetUTXOMetadata', { outpoint: key, label: '' });
-    await expect(
-      page
-        .getByRole('row')
-        .filter({ hasText: `(${bookLabel})` })
-        .first(),
-    ).toBeVisible();
+    if (isPhone(page)) {
+      await expect(await txRow(page, bookLabel)).toBeVisible();
+    } else {
+      await expect(
+        page
+          .getByRole('row')
+          .filter({ hasText: `(${bookLabel})` })
+          .first(),
+      ).toBeVisible();
+    }
 
     await page.getByRole('link', { name: 'UTXOs' }).click();
     const row = page

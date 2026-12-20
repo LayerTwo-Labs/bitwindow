@@ -327,10 +327,10 @@ describe('L1Overview on a phone', () => {
     );
     try {
       setupOverview([incoming()]);
-      await screen.findByText('Received');
+      await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(2));
       const search = screen.getByPlaceholderText('Search txid, address, note') as HTMLInputElement;
       fireEvent.change(search, { target: { value: 'aaaa' } });
-      fireEvent.click(screen.getByText('Received'));
+      fireEvent.click(screen.getAllByRole('row')[1]);
       await screen.findByText('Details');
       expect(search.closest('.hidden')).not.toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Close' }));

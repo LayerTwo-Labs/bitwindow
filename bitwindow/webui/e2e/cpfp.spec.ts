@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { txRow } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -40,7 +41,7 @@ test('a payment that waits pays for itself with a child', async ({ page }) => {
   const { address } = await call<{ address: string }>(page, session, 'GetNewAddress', {});
   const parent = payWallet(address);
 
-  const row = page.getByRole('row').filter({ hasText: `${parent.slice(0, 4)}…${parent.slice(-4)}` });
+  const row = await txRow(page, parent);
   await expect(row).toBeVisible({ timeout: 15_000 });
   await row.click();
   await page.getByRole('button', { name: 'Accelerate (CPFP)' }).click();

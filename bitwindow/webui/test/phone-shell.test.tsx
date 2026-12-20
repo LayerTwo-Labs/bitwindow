@@ -582,8 +582,8 @@ describe('More page', () => {
     const network = await screen.findByRole('region', { name: 'Network' });
     expect(await within(network).findByText('eCash')).toBeTruthy();
     expect(await within(network).findByText('48213')).toBeTruthy();
-    expect(within(network).getByText('48200')).toBeTruthy();
-    expect(within(network).queryByText(/of 48213/)).toBeNull();
+    expect(within(network).getByText('13 blocks behind')).toBeTruthy();
+    expect(within(network).getAllByText(/48213/)).toHaveLength(1);
     expect(await within(network).findByText('Thunder blocks')).toBeTruthy();
     expect(within(network).getByText('9870')).toBeTruthy();
     const rows = ['Wallet', 'Tools', 'BitWindow'].flatMap((g) =>
@@ -622,10 +622,15 @@ describe('More page', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Network' })).toBeNull());
   });
 
-  it('shows the enforcer height in blocks only', () => {
-    expect(enforcerHeight(undefined)).toBe('…');
-    expect(enforcerHeight({ blocks: 48200, headers: 48213, error: '' })).toBe('48200');
-    expect(enforcerHeight({ blocks: 0, headers: 0, error: 'not connected' })).toBe('not connected');
+  it('shows the enforcer height as a difference to the L1 blocks', () => {
+    const l1 = { blocks: 4083, headers: 4083, error: '' };
+    expect(enforcerHeight(undefined, l1)).toBe('…');
+    expect(enforcerHeight({ blocks: 4083, headers: 4083, error: '' }, l1)).toBe('Synced');
+    expect(enforcerHeight({ blocks: 4082, headers: 4083, error: '' }, l1)).toBe('1 block behind');
+    expect(enforcerHeight({ blocks: 4017, headers: 4083, error: '' }, l1)).toBe('66 blocks behind');
+    expect(enforcerHeight({ blocks: 4017, headers: 4083, error: '' }, undefined)).toBe('4017');
+    expect(enforcerHeight({ blocks: 4017, headers: 4083, error: '' }, { ...l1, error: 'no core' })).toBe('4017');
+    expect(enforcerHeight({ blocks: 0, headers: 0, error: 'not connected' }, l1)).toBe('not connected');
   });
 
   it('stays open while the wallet is locked, so sign out stays in reach', async () => {

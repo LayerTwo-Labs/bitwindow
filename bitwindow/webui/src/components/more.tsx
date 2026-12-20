@@ -64,12 +64,22 @@ function height(s?: Sync): string {
   return s.headers > s.blocks ? `${s.blocks} of ${s.headers}` : `${s.blocks}`;
 }
 
-/** The enforcer height. Its headers are the L1 blocks, which the L1 row shows. */
-export function enforcerHeight(s?: Sync): string {
+/** The enforcer height as a difference to the L1 blocks, so the L1 height shows one time. */
+export function enforcerHeight(s?: Sync, l1?: Sync): string {
   if (!s) {
     return '…';
   }
-  return s.error ? s.error : `${s.blocks}`;
+  if (s.error) {
+    return s.error;
+  }
+  if (!l1 || l1.error) {
+    return `${s.blocks}`;
+  }
+  const behind = l1.blocks - s.blocks;
+  if (behind <= 0) {
+    return 'Synced';
+  }
+  return `${behind} ${behind === 1 ? 'block' : 'blocks'} behind`;
 }
 
 /** The network name and the block heights of L1, the enforcer and each running sidechain. */
@@ -80,7 +90,7 @@ export function useNetworkFacts(): { label: string; value: string }[] {
   return [
     { label: 'Network', value: network.name || '…' },
     { label: 'L1 blocks', value: height(status?.mainchain) },
-    { label: 'Enforcer blocks', value: enforcerHeight(status?.enforcer) },
+    { label: 'Enforcer blocks', value: enforcerHeight(status?.enforcer, status?.mainchain) },
     ...running.map((b) => {
       const s = status?.sidechains.find((c) => sidechainName(c.type) === b.name)?.sync;
       return { label: `${chainTitle(b)} blocks`, value: s ? (s.error ? s.error : `${s.blocks}`) : '…' };

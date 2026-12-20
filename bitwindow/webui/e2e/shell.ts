@@ -44,3 +44,9 @@ export async function noOverflow(page: Page) {
   });
   expect(wide).toEqual({ page: 0, main: 0 });
 }
+
+/** The wallet history row of txid. The phone row shows no txid, so the search picks the row. */
+export async function txRow(page: Page, txid: string) {
+  await page.getByLabel('Search transactions').fill(txid);
+  return page.getByRole('table').getByRole('row').nth(1);
+}

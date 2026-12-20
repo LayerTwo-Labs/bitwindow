@@ -6,6 +6,7 @@ import { Button, Card, InlineError, Menu, RowMenu, StatusCell, copyText, cx } fr
 import { downloadCsv, toCsv } from '@/lib/csv';
 import { formatClock, formatDay, formatSignedCoin, shortId } from '@/lib/format';
 import { inPeriod, periods, type Period, type Tone } from '@/lib/l1';
+import { usePhone } from '@/lib/phone';
 
 export type TxRow = {
   txid: string;
@@ -25,7 +26,10 @@ export type TxRow = {
   menu?: { label: string; onSelect: () => void }[];
 };
 
-const columns = 'grid grid-cols-[minmax(160px,1fr)_156px_166px_110px_114px_30px] items-center';
+const desktopColumns = 'grid grid-cols-[minmax(160px,1fr)_156px_166px_110px_114px_30px] items-center';
+
+/** The phone keeps the date, the status and the amount, as the Flutter phone table does. */
+const phoneColumns = 'grid grid-cols-[88px_minmax(0,1fr)_112px_30px] items-center';
 
 export function TxTable({
   rows,
@@ -50,6 +54,8 @@ export function TxTable({
   const [search, setSearch] = useState('');
   const [period, setPeriod] = useState<Period>('all');
   const [now] = useState(() => new Date());
+  const phone = usePhone();
+  const columns = phone ? phoneColumns : desktopColumns;
 
   const shown = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -121,29 +127,27 @@ export function TxTable({
           row.txid === selected ? 'bg-sunken' : 'hover:bg-canvas focus-visible:bg-canvas',
         )}
       >
-        <div className="flex min-w-0 flex-col pr-3">
-          <span className="truncate text-[13px] font-semibold">{row.title}</span>
-          <span className="truncate text-[12px] text-ink-2">{shortId(row.txid)}</span>
-        </div>
+        {!phone && (
+          <div className="flex min-w-0 flex-col pr-3">
+            <span className="truncate text-[13px] font-semibold">{row.title}</span>
+            <span className="truncate text-[12px] text-ink-2">{shortId(row.txid)}</span>
+          </div>
+        )}
+        {phone && <TxDate time={row.time} />}
         <StatusCell tone={row.tone} label={row.status} detail={row.statusDetail} />
-        <div className="truncate pr-3 text-[13px]" title={row.address}>
-          {row.addressText}
-        </div>
-        <div className="flex flex-col">
-          {row.time ? (
-            <>
-              <span className="text-[13px]">{formatDay(row.time)}</span>
-              <span className="text-[12px] text-ink-2">{formatClock(row.time)}</span>
-            </>
-          ) : (
-            <span className="text-[13px] text-ink-2">-</span>
-          )}
-        </div>
-        <div className="flex flex-col items-end">
-          <span className={cx('text-[13px] font-semibold', row.netSats > 0n && 'text-positive')}>
+        {!phone && (
+          <>
+            <div className="truncate pr-3 text-[13px]" title={row.address}>
+              {row.addressText}
+            </div>
+            <TxDate time={row.time} />
+          </>
+        )}
+        <div className="flex min-w-0 flex-col items-end">
+          <span className={cx('text-right text-[13px] font-semibold [overflow-wrap:anywhere]', row.netSats > 0n && 'text-positive')}>
             {formatSignedCoin(row.netSats)}
           </span>
-          <span className="text-[12px] text-ink-2">{unit}</span>
+          {!phone && <span className="text-[12px] text-ink-2">{unit}</span>}
         </div>
         <RowMenu
           label="Transaction menu"
@@ -195,15 +199,39 @@ export function TxTable({
           role="row"
           className={cx(columns, 'sticky top-0 z-10 mx-2 h-[30px] shrink-0 border-b border-sunken bg-surface px-[10px] text-[12px] text-ink-2')}
         >
-          <span>Transaction</span>
-          <span>Status</span>
-          <span>Address</span>
-          <span>Date</span>
+          {phone ? (
+            <>
+              <span>Date</span>
+              <span>Status</span>
+            </>
+          ) : (
+            <>
+              <span>Transaction</span>
+              <span>Status</span>
+              <span>Address</span>
+              <span>Date</span>
+            </>
+          )}
           <span className="text-right">Amount</span>
           <span />
         </div>
         {body}
       </div>
     </Card>
+  );
+}
+
+function TxDate({ time }: { time: Date | null }) {
+  return (
+    <div className="flex flex-col">
+      {time ? (
+        <>
+          <span className="text-[13px]">{formatDay(time)}</span>
+          <span className="text-[12px] text-ink-2">{formatClock(time)}</span>
+        </>
+      ) : (
+        <span className="text-[13px] text-ink-2">-</span>
+      )}
+    </div>
   );
 }

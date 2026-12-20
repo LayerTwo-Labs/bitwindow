@@ -317,3 +317,40 @@ test('a desktop keeps the rail, the top tabs and the gear menu', async ({ page }
   await expect(page.getByRole('button', { name: 'Back' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
 });
+
+test('a phone fits the wallet transactions table in its card', async ({ page }) => {
+  test.skip(!isPhone(page), 'phone layout');
+  await signIn(page);
+  await tabBar(page).getByRole('link', { name: 'Wallet', exact: true }).click();
+  const table = page.getByRole('table');
+  const header = table.getByRole('row').first();
+  await expect(header).toHaveText(/^DateStatusAmount$/);
+  await expect(table.getByRole('row').nth(1)).toBeVisible();
+  const fit = await table.evaluate((t) => {
+    const box = t.getBoundingClientRect();
+    const cells = [...t.querySelectorAll('[role=row] > *')].map((c) => c.getBoundingClientRect());
+    return {
+      scroll: t.scrollWidth - t.clientWidth,
+      outside: cells.filter((c) => c.width > 0 && (c.left < box.left || c.right > box.right)).length,
+    };
+  });
+  expect(fit).toEqual({ scroll: 0, outside: 0 });
+  await noOverflow(page);
+});
+
+test('a phone shows the L1 height one time on the More page', async ({ page }) => {
+  test.skip(!isPhone(page), 'phone layout');
+  await signIn(page);
+  await tabBar(page).getByRole('link', { name: 'More', exact: true }).click();
+  const network = page.getByRole('region', { name: 'Network' });
+  const value = (label: string) =>
+    network
+      .locator('div')
+      .filter({ hasText: new RegExp(`^${label}`) })
+      .locator('span');
+  await expect(value('L1 blocks')).toHaveText(/^\d+/);
+  const l1 = (await value('L1 blocks').textContent()) ?? '';
+  await expect(value('Enforcer blocks')).toHaveText(/^(Synced|\d+ blocks? behind)$/);
+  await expect(network.getByText(l1.split(' ')[0], { exact: true })).toHaveCount(1);
+  await noOverflow(page);
+});

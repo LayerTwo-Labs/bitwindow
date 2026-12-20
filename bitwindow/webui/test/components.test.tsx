@@ -88,6 +88,28 @@ describe('TxTable', () => {
     expect(onSelect).toHaveBeenCalledWith('bbbb2222');
   });
 
+  it('shows only the date, the status and the amount on a phone', () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(<TxTable rows={rows} unit="ECX" loading={false} error={null} selected={null} onSelect={() => {}} csvName="x.csv" />);
+      const header = screen.getAllByRole('row')[0];
+      expect([...header.children].map((c) => c.textContent)).toEqual(['Date', 'Status', 'Amount', '']);
+      expect(screen.queryByText('bcrt1qfirst')).toBeNull();
+      expect(screen.queryByText('Sent')).toBeNull();
+      expect(screen.queryByText('ECX')).toBeNull();
+      expect(screen.getByText('+0.0007,0000')).toBeTruthy();
+      expect(screen.getByText('Unconfirmed')).toBeTruthy();
+    } finally {
+      window.matchMedia = matchMedia;
+    }
+  });
+
   it('shows the error inline', () => {
     render(<TxTable rows={[]} unit="ECX" loading={false} error="Could not load" selected={null} onSelect={() => {}} csvName="x.csv" />);
     expect(screen.getByText('Could not load')).toBeTruthy();
