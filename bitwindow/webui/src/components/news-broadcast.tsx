@@ -10,6 +10,7 @@ import { useWalletPassword } from '@/components/wallet-password';
 import { MiscService, NewsAction } from '@/gen/misc/v1/misc_pb';
 import { parseCoin } from '@/lib/format';
 import { headlineEnd, storyBody, storyKinds, topicItemLabel, webLink } from '@/lib/news';
+import { notifications } from '@/lib/notifications';
 import { overviewKeys, useNews } from '@/lib/overview-queries';
 import { useBitwindowdClient } from '@/lib/rpc';
 
@@ -139,6 +140,7 @@ export function BroadcastNewsDialog({
         walletPassword.take(),
       );
       localStorage.setItem(lastTopicKey, topic.topic);
+      notifications.add({ title: 'News broadcast', content: headline, kind: 'success' });
       void queryClient.invalidateQueries({ queryKey: overviewKeys.news });
       onClose();
     } catch (err) {

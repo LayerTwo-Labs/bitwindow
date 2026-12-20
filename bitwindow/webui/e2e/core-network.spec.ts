@@ -74,7 +74,7 @@ test('a send links the transaction to the explorer', async ({ page }) => {
   const create = page.getByRole('button', { name: 'Create Transaction' });
   await expect(create).toBeEnabled({ timeout: 30_000 });
   await create.click();
-  const link = page.getByRole('link', { name: 'View transaction' });
+  const link = page.getByRole('main').getByRole('link', { name: 'View transaction' });
   await expect(link).toBeVisible({ timeout: 30_000 });
   expect(await link.getAttribute('href')).toMatch(/^https:\/\/[a-z0-9.-]+\/tx\/[0-9a-f]{64}$/);
   expect(await link.getAttribute('target')).toBe('_blank');

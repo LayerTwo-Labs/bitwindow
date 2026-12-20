@@ -8,6 +8,7 @@ import { AddressBookButton, SaveToBookDialog } from '@/components/address-book';
 import { PayFromDialog } from '@/components/pay-from';
 import { CaretDownIcon, CheckIcon, CloseIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
+import { useNotifyTx } from '@/components/notifications';
 import {
   AmountBlock,
   Button,
@@ -102,6 +103,7 @@ export function SendPage() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const explorer = useExplorer();
+  const notifyTx = useNotifyTx();
   const [saveAddress, setSaveAddress] = useState<string | null>(null);
   const book = useAddressBook();
   const bookEntries = sendEntries(book.data ?? []);
@@ -280,6 +282,7 @@ export function SendPage() {
         passwordOptions,
       );
       setSent(res.txid);
+      notifyTx('Transaction sent', res.txid);
       clear();
       await queryClient.invalidateQueries({ queryKey: keys.l1 });
     } catch (err) {

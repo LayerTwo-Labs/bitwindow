@@ -8,6 +8,7 @@ import { Dialog } from '@/components/dialog';
 import { CalendarIcon, CheckCircleIcon, CopyIcon, SearchIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
 import { TextArea, useMoney } from '@/components/news-parts';
+import { useNotifyTx } from '@/components/notifications';
 import { Button, Card, copyText, cx, IconButton, InlineError, TextInput } from '@/components/ui';
 import { useWalletPassword } from '@/components/wallet-password';
 import { BitwindowdService } from '@/gen/bitwindowd/v1/bitwindowd_pb';
@@ -251,6 +252,7 @@ function NewGraffitiDialog({ onClose, onSent }: { onClose: () => void; onSent: (
   const wallet = useClient(WalletManagerService);
   const conf = useClient(BitcoinConfService);
   const walletPassword = useWalletPassword('graffiti-password');
+  const notifyTx = useNotifyTx();
   const networks = useQuery({ queryKey: graffitiKeys.networks, queryFn: () => conf.listNetworks({}) });
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -281,6 +283,7 @@ function NewGraffitiDialog({ onClose, onSent }: { onClose: () => void; onSent: (
         options,
       );
       setTxid(res.txid);
+      notifyTx('Graffiti broadcast', res.txid, 'success');
       onSent();
       if (edits.current === sentAt) {
         setMessage('');

@@ -6,6 +6,7 @@ import { encode } from 'uqr';
 import { Dialog } from '@/components/dialog';
 import { CaretLeftIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
+import { useNotifyTx } from '@/components/notifications';
 import { Button, Card, copyText, DotsMenu, IconButton, InlineError } from '@/components/ui';
 import { cameraScanSupported, UrScanner } from '@/components/ur-scanner';
 import { WalletPasswordField, withWalletPassword } from '@/components/wallet-password';
@@ -204,6 +205,7 @@ export function AirgapDialog({
   onBroadcast: (txid: string) => void;
 }) {
   const wallet = useClient(WalletManagerService);
+  const notifyTx = useNotifyTx();
   const [stage, setStage] = useState<'export' | 'import'>('export');
   const [signed, setSigned] = useState('');
   const [password, setPassword] = useState('');
@@ -226,6 +228,7 @@ export function AirgapDialog({
     setBroadcastError(null);
     try {
       const txid = await broadcastSignedPsbt(wallet, { walletId, unsigned, signed: signedPsbt }, options);
+      notifyTx('Transaction broadcast', txid);
       onBroadcast(txid);
     } catch (err) {
       setBroadcastError(err instanceof SignedPsbtError ? err.message : `Failed to broadcast: ${errorText(err)}`);

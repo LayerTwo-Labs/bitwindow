@@ -11,6 +11,7 @@ import { BitcoinIcon, ECashIcon, GearIcon, HouseIcon, SignalIcon, TelegramIcon, 
 import { debugPath } from '@/components/debug-window';
 import { errorText } from '@/components/l1-overview';
 import { networkPath, PeerCount } from '@/components/network';
+import { NotificationBell, NotificationToasts, useNotificationStream } from '@/components/notifications';
 import { createWalletPath } from '@/components/create-wallet';
 import { ImportDescriptorDialog } from '@/components/import-descriptor-dialog';
 import { generateWalletPath, NoWalletCard, pasteSeedPath } from '@/components/no-wallet';
@@ -95,6 +96,7 @@ function SignedInShell({ children }: { children: ReactNode }) {
   useBalanceStream();
   useSyncStream();
   const { binaries, error: binariesError } = useBinariesStream();
+  useNotificationStream();
   return (
     <MiningProvider>
       <div className="flex h-screen flex-col overflow-hidden bg-canvas">
@@ -111,6 +113,7 @@ function SignedInShell({ children }: { children: ReactNode }) {
         </div>
         <StatusBar binaries={binaries} binariesError={binariesError} />
       </div>
+      <NotificationToasts />
     </MiningProvider>
   );
 }
@@ -416,16 +419,19 @@ function TopNav({ chain, chainName, path }: { chain: Chain; chainName: string; p
         )}
       />
       <div className="flex-1" />
-      <a
-        href={telegramUrl}
-        aria-label="Telegram"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="-m-2 flex shrink-0 items-center gap-2 p-2 text-[14px] text-ink-2 hover:text-ink"
-      >
-        <TelegramIcon size={16} />
-        <span className="hidden sm:inline">Telegram</span>
-      </a>
+      <div className="flex shrink-0 items-center gap-5">
+        <a
+          href={telegramUrl}
+          aria-label="Telegram"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="-m-2 flex shrink-0 items-center gap-2 p-2 text-[14px] text-ink-2 hover:text-ink"
+        >
+          <TelegramIcon size={16} />
+          <span className="hidden sm:inline">Telegram</span>
+        </a>
+        <NotificationBell />
+      </div>
     </header>
   );
 }

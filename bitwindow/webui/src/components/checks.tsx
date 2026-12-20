@@ -7,6 +7,7 @@ import { DataTable, type Column } from '@/components/data-table';
 import { Dialog } from '@/components/dialog';
 import { CopyIcon, TrashIcon, WarningCircleIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
+import { useNotifyTx } from '@/components/notifications';
 import { QrCode } from '@/components/receive';
 import { SendReceiveTabs } from '@/components/send';
 import {
@@ -505,6 +506,7 @@ function CheckPanel({
   const wallet = useBitwindowdClient(WalletService);
   const manager = useClient(WalletManagerService);
   const walletPassword = useWalletPassword('check-action-password');
+  const notifyTx = useNotifyTx();
   const swept = isSwept(check);
   const awaiting = awaitsFunding(check);
   const partly = isPartlyFunded(check);
@@ -647,6 +649,7 @@ function CheckPanel({
         },
         passwordOptions,
       );
+      notifyTx('Transaction sent', res.txid);
       onDone(
         <>
           Transaction sent. TXID <span className="font-semibold text-ink">{shortId(res.txid, 8)}</span>

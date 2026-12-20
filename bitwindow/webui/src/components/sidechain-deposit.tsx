@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Dialog } from '@/components/dialog';
 import { CaretDownIcon, QuestionIcon } from '@/components/icons';
 import { errorText } from '@/components/l1-overview';
+import { useNotifyTx } from '@/components/notifications';
 import { feeTargetLabel, feeTargets, formatRate, useFeeRate } from '@/components/send';
 import {
   Button,
@@ -68,6 +69,7 @@ export function DepositForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
+  const notifyTx = useNotifyTx();
   const fee = useFeeRate(target);
   const manager = useClient(WalletManagerService);
   const [pickedWallet, setPickedWallet] = useState<string | null>(null);
@@ -140,6 +142,7 @@ export function DepositForm({
         passwordOptions,
       );
       setSent(res.txid);
+      notifyTx(`Deposit sent to ${name}`, res.txid);
       setFollowMax(false);
       setAmount('');
       await queryClient.invalidateQueries({ queryKey: keys.l1 });

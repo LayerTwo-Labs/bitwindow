@@ -296,17 +296,21 @@ export function InlineError({ children }: { children: ReactNode }) {
   );
 }
 
-/** A small menu under a trigger. It closes on a pick, an outside click or Escape. */
-export function Menu({
+/** A panel under a trigger. It closes on an outside click or Escape. */
+export function Popover({
   trigger,
-  items,
+  children,
   align = 'right',
   className,
+  panelClassName,
+  role,
 }: {
-  trigger: (open: () => void) => ReactNode;
-  items: { label: string; onSelect: () => void; checked?: boolean }[];
+  trigger: (toggle: () => void) => ReactNode;
+  children: (close: () => void) => ReactNode;
   align?: 'left' | 'right';
   className?: string;
+  panelClassName?: string;
+  role?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -332,30 +336,58 @@ export function Menu({
       {trigger(() => setOpen(!open))}
       {open && (
         <div
-          role="menu"
+          role={role}
           className={cx(
-            'absolute top-full z-30 mt-1 max-h-[calc(100dvh-5rem)] min-w-[160px] overflow-y-auto rounded-card border border-line bg-surface py-1 shadow-[0_4px_16px_rgba(0,0,0,0.08)]',
+            'absolute top-full z-30 mt-1 rounded-card border border-line bg-surface shadow-[0_4px_16px_rgba(0,0,0,0.08)]',
             align === 'right' ? 'right-0' : 'left-0',
+            panelClassName,
           )}
         >
-          {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              className="flex w-full items-center justify-between gap-4 px-3 py-[7px] text-left text-[13px] whitespace-nowrap hover:bg-canvas"
-              onClick={() => {
-                setOpen(false);
-                item.onSelect();
-              }}
-            >
-              {item.label}
-              {item.checked && <span className="h-[6px] w-[6px] rounded-full bg-accent" />}
-            </button>
-          ))}
+          {children(() => setOpen(false))}
         </div>
       )}
     </div>
+  );
+}
+
+/** A small menu under a trigger. It closes on a pick, an outside click or Escape. */
+export function Menu({
+  trigger,
+  items,
+  align = 'right',
+  className,
+}: {
+  trigger: (open: () => void) => ReactNode;
+  items: { label: string; onSelect: () => void; checked?: boolean }[];
+  align?: 'left' | 'right';
+  className?: string;
+}) {
+  return (
+    <Popover
+      trigger={trigger}
+      align={align}
+      className={className}
+      role="menu"
+      panelClassName="max-h-[calc(100dvh-5rem)] min-w-[160px] overflow-y-auto py-1"
+    >
+      {(close) =>
+        items.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            role="menuitem"
+            className="flex w-full items-center justify-between gap-4 px-3 py-[7px] text-left text-[13px] whitespace-nowrap hover:bg-canvas"
+            onClick={() => {
+              close();
+              item.onSelect();
+            }}
+          >
+            {item.label}
+            {item.checked && <span className="h-[6px] w-[6px] rounded-full bg-accent" />}
+          </button>
+        ))
+      }
+    </Popover>
   );
 }
 
