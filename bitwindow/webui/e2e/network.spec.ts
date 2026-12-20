@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { openMenuItem } from './shell';
+import { openMenuItem, openTab } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -37,6 +37,7 @@ async function openDebugWindow(page: Page) {
 
 test('Network shows the node statistics and the bandwidth graph', async ({ page }) => {
   await signIn(page);
+  await openTab(page, 'Wallet');
   await page.getByRole('link', { name: 'Network', exact: true }).click();
   await expect(page).toHaveURL(/\/network$/);
   const main = page.getByRole('main');

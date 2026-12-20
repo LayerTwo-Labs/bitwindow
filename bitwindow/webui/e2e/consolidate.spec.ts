@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
+import { openTab } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -40,6 +41,7 @@ test('small coins merge into one coin', async ({ page }, info) => {
   ]);
   mine();
 
+  await openTab(page, 'Wallet');
   await page.getByRole('link', { name: 'UTXOs' }).click();
   await page.getByRole('button', { name: 'Consolidate Small UTXOs' }).click();
   await expect(page).toHaveURL(/\/consolidate$/);

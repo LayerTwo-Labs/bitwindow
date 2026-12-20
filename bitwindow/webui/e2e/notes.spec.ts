@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { openTab } from './shell';
 
 function env(name: string, hint: string): string {
   const value = process.env[name];
@@ -272,6 +273,7 @@ test('a coin that a saved transaction spends shows the name of that transaction'
     { draft: { walletId: wallet, label: name, psbtBase64: psbt.psbtBase64 } },
   );
   try {
+    await openTab(page, 'Wallet');
     await page.getByRole('link', { name: 'UTXOs' }).click();
     const row = page
       .getByRole('table')
