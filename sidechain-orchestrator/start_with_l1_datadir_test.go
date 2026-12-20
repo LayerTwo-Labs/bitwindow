@@ -14,7 +14,7 @@ import (
 // backend refuses rather than trusting every frontend to ask first.
 func TestStartWithL1RefusesUntilTheNetworkHasADatadir(t *testing.T) {
 	o := planFixture(t, "ecash")
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	require.True(t, o.PlanNetworkChange(NetworkChangeRequest{}).MustSelectDatadir)
 
 	_, err := o.StartWithL1(context.Background(), "enforcer", StartOpts{})
@@ -24,7 +24,7 @@ func TestStartWithL1RefusesUntilTheNetworkHasADatadir(t *testing.T) {
 // With a directory chosen the gate is silent, and the boot runs as before.
 func TestStartWithL1RunsOnceTheDatadirExists(t *testing.T) {
 	o := planFixture(t, "ecash")
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	require.NoError(t, o.BitcoinConf.UpdateDataDir(t.TempDir(), config.NetworkECash))
 	require.False(t, o.PlanNetworkChange(NetworkChangeRequest{}).MustSelectDatadir)
 

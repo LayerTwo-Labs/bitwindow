@@ -84,7 +84,7 @@ func TestDepositReadsTheEnforcerInBothModes(t *testing.T) {
 					remote := entry
 					remote.Services.Enforcer = netcatalog.Endpoints{{URL: server.URL}}
 					config.SetECashEndpoints(remote)
-					require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, mode))
+					require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, config.Network(orch.CurrentNetwork()), mode))
 					t.Cleanup(func() { require.NoError(t, orch.SetNodeMode(context.Background(), orchestrator.NodeModeFull)) })
 					require.Equal(t, mode, orch.NodeMode())
 
@@ -119,7 +119,7 @@ func TestExplorerReadsLocalSidechainsInLightMode(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			cfg := orchestrator.BinaryConfig{Name: name, Host: host, Port: port}
 			orch := orchestrator.New(t.TempDir(), string(config.NetworkECash), t.TempDir(), []orchestrator.BinaryConfig{cfg}, zerolog.New(io.Discard))
-			require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, orchestrator.NodeModeLight))
+			require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, config.Network(orch.CurrentNetwork()), orchestrator.NodeModeLight))
 			require.Equal(t, orchestrator.NodeModeLight, orch.NodeMode())
 
 			source, err := NewExplorerHandler(orch).sourceFor(name)

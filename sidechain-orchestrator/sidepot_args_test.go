@@ -26,7 +26,7 @@ func sidepotOrchestrator(t *testing.T, mode NodeMode) *Orchestrator {
 	t.Cleanup(func() { config.SetECashEndpoints(previous) })
 	o.setNetwork("ecash")
 	o.BitcoinConf.Network = config.NetworkECash
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, mode))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), mode))
 	return o
 }
 
@@ -90,7 +90,7 @@ func TestSidepotModeChangeRebuildsTheBlockSource(t *testing.T) {
 	require.NoError(t, err)
 	full := sidepotArgs(t, o, nil)
 
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeLight))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeLight))
 	kept, err := o.dropModeArgs(cfg, full)
 	require.NoError(t, err)
 	light := sidepotArgs(t, o, kept)
@@ -98,7 +98,7 @@ func TestSidepotModeChangeRebuildsTheBlockSource(t *testing.T) {
 	require.Contains(t, light, "--l1-rpc-url=http://unused.invalid")
 	require.False(t, hasCLIFlag(light, "--l1-rpc-cookie"))
 
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	kept, err = o.dropModeArgs(cfg, light)
 	require.NoError(t, err)
 	require.ElementsMatch(t, full, sidepotArgs(t, o, kept))

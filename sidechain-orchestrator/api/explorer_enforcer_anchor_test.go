@@ -85,7 +85,7 @@ func lightExplorer(t *testing.T, chain *headerChain) *ExplorerHandler {
 	remote := entry
 	remote.Services.Enforcer = netcatalog.Endpoints{{URL: server.URL}}
 	config.SetECashEndpoints(remote)
-	require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, orchestrator.NodeModeLight))
+	require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, config.Network(orch.CurrentNetwork()), orchestrator.NodeModeLight))
 	t.Cleanup(func() { require.NoError(t, orch.SetNodeMode(context.Background(), orchestrator.NodeModeFull)) })
 	return NewExplorerHandler(orch)
 }

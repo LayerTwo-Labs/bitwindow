@@ -2,9 +2,12 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
@@ -44,27 +47,103 @@ func nodeModePath(bitwindowDir string) string {
 	return filepath.Join(bitwindowDir, nodeModeFileName)
 }
 
-// ReadNodeMode returns the mode the user picked, or NodeModeUnset.
-func ReadNodeMode(bitwindowDir string) NodeMode {
+// parseNodeModes reads the stored mode of each network. A file from before
+// modes per network holds one word, which is the mode of every network.
+func parseNodeModes(body string) map[config.Network]NodeMode {
+	modes := make(map[config.Network]NodeMode)
+	body = strings.TrimSpace(body)
+	if !strings.Contains(body, "=") {
+		if mode := ParseNodeMode(body); mode != NodeModeUnset {
+			for _, network := range config.AllNetworks() {
+				modes[network] = mode
+			}
+		}
+		return modes
+	}
+	for _, line := range strings.Split(body, "\n") {
+		network, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		if mode := ParseNodeMode(value); mode != NodeModeUnset {
+			modes[config.Network(strings.TrimSpace(network))] = mode
+		}
+	}
+	return modes
+}
+
+func readNodeModes(bitwindowDir string) (map[config.Network]NodeMode, error) {
 	body, err := os.ReadFile(nodeModePath(bitwindowDir))
+	if errors.Is(err, os.ErrNotExist) {
+		return map[config.Network]NodeMode{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read node mode: %w", err)
+	}
+	return parseNodeModes(string(body)), nil
+}
+
+// ReadNodeMode returns the mode the user picked for network, or NodeModeUnset.
+func ReadNodeMode(bitwindowDir string, network config.Network) NodeMode {
+	modes, err := readNodeModes(bitwindowDir)
 	if err != nil {
 		return NodeModeUnset
 	}
-	return ParseNodeMode(string(body))
+	return modes[network]
 }
 
-// WriteNodeMode records the user's choice.
-func WriteNodeMode(bitwindowDir string, mode NodeMode) error {
+// WriteNodeMode records the user's choice for network. The other networks keep theirs.
+func WriteNodeMode(bitwindowDir string, network config.Network, mode NodeMode) error {
 	if mode != NodeModeFull && mode != NodeModeLight {
 		return fmt.Errorf("node mode %q is neither full nor light", mode)
+	}
+	modes, err := readNodeModes(bitwindowDir)
+	if err != nil {
+		return err
+	}
+	modes[network] = mode
+	lines := make([]string, 0, len(modes))
+	for _, n := range slices.Sorted(maps.Keys(modes)) {
+		lines = append(lines, fmt.Sprintf("%s=%s", n, modes[n]))
 	}
 	if err := os.MkdirAll(bitwindowDir, 0o755); err != nil {
 		return fmt.Errorf("create %s: %w", bitwindowDir, err)
 	}
-	if err := os.WriteFile(nodeModePath(bitwindowDir), []byte(mode), 0o644); err != nil {
+	if err := os.WriteFile(nodeModePath(bitwindowDir), []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
 		return fmt.Errorf("write node mode: %w", err)
 	}
 	return nil
+}
+
+// nodeModeOf returns the mode network runs. A network with no pick yet takes
+// the pick of the network the node runs now.
+func (o *Orchestrator) nodeModeOf(network config.Network) NodeMode {
+	modes, err := readNodeModes(o.BitwindowDir)
+	if err != nil {
+		return NodeModeForNetwork(NodeModeUnset, network)
+	}
+	mode, ok := modes[network]
+	if !ok {
+		mode = modes[config.Network(o.CurrentNetwork())]
+	}
+	return NodeModeForNetwork(mode, network)
+}
+
+// carryNodeModeTo gives network the pick of the current network when it has none,
+// so a swap boots the mode its plan read.
+func (o *Orchestrator) carryNodeModeTo(network config.Network) error {
+	modes, err := readNodeModes(o.BitwindowDir)
+	if err != nil {
+		return err
+	}
+	if _, ok := modes[network]; ok {
+		return nil
+	}
+	mode, ok := modes[config.Network(o.CurrentNetwork())]
+	if !ok {
+		return nil
+	}
+	return WriteNodeMode(o.BitwindowDir, network, mode)
 }
 
 // NodeModeForNetwork resolves the mode a network can actually run. A network
@@ -92,7 +171,8 @@ func fullModeBuildErr(platform string) error {
 // NodeMode is the mode this install runs, already narrowed to what the current
 // network can serve.
 func (o *Orchestrator) NodeMode() NodeMode {
-	return NodeModeForNetwork(ReadNodeMode(o.BitwindowDir), config.Network(o.CurrentNetwork()))
+	network := config.Network(o.CurrentNetwork())
+	return NodeModeForNetwork(ReadNodeMode(o.BitwindowDir, network), network)
 }
 
 // SetNodeMode changes the Bitcoin services and restarts active sidechain daemons.
@@ -108,7 +188,7 @@ func (o *Orchestrator) SetNodeMode(ctx context.Context, mode NodeMode) error {
 	o.swapNetworkMu.Lock()
 	defer o.swapNetworkMu.Unlock()
 	if o.NodeMode() == mode {
-		return WriteNodeMode(o.BitwindowDir, mode)
+		return WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), mode)
 	}
 	if mode == NodeModeLight && !config.SupportsLightMode(config.Network(o.CurrentNetwork())) {
 		return fmt.Errorf("%s does not support light mode", o.CurrentNetwork())
@@ -176,7 +256,7 @@ func (o *Orchestrator) SetNodeMode(ctx context.Context, mode NodeMode) error {
 	if err := o.closeRemoteEnforcer(); err != nil {
 		return err
 	}
-	if err := WriteNodeMode(o.BitwindowDir, mode); err != nil {
+	if err := WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), mode); err != nil {
 		return err
 	}
 	o.syncConnMu.Lock()

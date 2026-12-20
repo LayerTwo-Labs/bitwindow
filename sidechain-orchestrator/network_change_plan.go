@@ -68,7 +68,7 @@ func (o *Orchestrator) PlanNetworkChange(req NetworkChangeRequest) NetworkChange
 	// With no mode picked, nothing is about to start Core, so only an explicit
 	// network change is heading for a local node. Treating that as Core is what
 	// made a fresh boot demand a Bitcoin datadir before wallet creation.
-	mode := NodeModeForNetwork(ReadNodeMode(o.BitwindowDir), target)
+	mode := o.nodeModeOf(target)
 	needsLocalBackends := mode == NodeModeFull
 	if mode == NodeModeUnset && req.Network != "" {
 		// An explicit swap is a move onto that network's local node, so it

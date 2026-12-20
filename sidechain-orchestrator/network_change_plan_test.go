@@ -49,7 +49,7 @@ func TestPlanNetworkChangeDatadirFollowsNodeMode(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			o := planFixture(t, "signet")
-			require.NoError(t, WriteNodeMode(o.BitwindowDir, tc.mode))
+			require.NoError(t, WriteNodeMode(o.BitwindowDir, config.NetworkFromString(tc.network), tc.mode))
 			if tc.datadir != "" {
 				require.NoError(t, o.BitcoinConf.UpdateDataDir(t.TempDir(), config.NetworkFromString(tc.network)))
 			}
@@ -67,12 +67,44 @@ func TestPlanNetworkChangeDatadirFollowsNodeMode(t *testing.T) {
 // has to have somewhere to put the chain.
 func TestPlanNetworkChangeWithoutWalletStillGuardsAnExplicitSwap(t *testing.T) {
 	o := planFixture(t, "signet")
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.NetworkECash, NodeModeFull))
 
 	plan := o.PlanNetworkChange(NetworkChangeRequest{Network: "ecash"})
 
 	require.True(t, plan.MustSelectDatadir)
 	require.True(t, plan.NeedsLocalBackends)
+}
+
+// A swap boots the mode the target network holds, not the one it leaves.
+func TestPlanNetworkChangeTakesTheModeOfTheTarget(t *testing.T) {
+	o := planFixture(t, "signet")
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.NetworkSignet, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.NetworkECash, NodeModeLight))
+
+	plan := o.PlanNetworkChange(NetworkChangeRequest{Network: "ecash"})
+	require.False(t, plan.NeedsLocalBackends)
+	require.False(t, plan.MustSelectDatadir)
+
+	plan = o.PlanNetworkChange(NetworkChangeRequest{Network: "signet"})
+	require.True(t, plan.NeedsLocalBackends)
+}
+
+// A network with no pick yet takes the pick of the network the node runs, and
+// the swap keeps it there.
+func TestPlanNetworkChangeCarriesTheModeToANewNetwork(t *testing.T) {
+	o := planFixture(t, "signet")
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.NetworkSignet, NodeModeLight))
+
+	plan := o.PlanNetworkChange(NetworkChangeRequest{Network: "mainnet"})
+	require.False(t, plan.NeedsLocalBackends)
+	require.False(t, plan.MustSelectDatadir)
+
+	require.NoError(t, o.carryNodeModeTo(config.NetworkMainnet))
+	require.Equal(t, NodeModeLight, ReadNodeMode(o.BitwindowDir, config.NetworkMainnet))
+
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.NetworkECash, NodeModeFull))
+	require.NoError(t, o.carryNodeModeTo(config.NetworkECash))
+	require.Equal(t, NodeModeFull, ReadNodeMode(o.BitwindowDir, config.NetworkECash), "a pick stays")
 }
 
 // Staying put must not be reported as a change, or the frontend tears down
@@ -103,7 +135,7 @@ func TestPlanNetworkChangeLightModeNeedsChainSource(t *testing.T) {
 	} {
 		t.Run(tc.network+" "+string(tc.mode), func(t *testing.T) {
 			o := planFixture(t, "signet")
-			require.NoError(t, WriteNodeMode(o.BitwindowDir, tc.mode))
+			require.NoError(t, WriteNodeMode(o.BitwindowDir, config.NetworkFromString(tc.network), tc.mode))
 
 			plan := o.PlanNetworkChange(NetworkChangeRequest{Network: tc.network})
 
@@ -119,7 +151,7 @@ func TestPlanNetworkChangeLightModeNeedsChainSource(t *testing.T) {
 // Do not "fix" this by making the planner refuse the swap.
 func TestPlanNetworkChangeAllowsElectrumWalletWithoutChainSource(t *testing.T) {
 	o := planFixture(t, "signet")
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	require.Empty(t, config.WalletChainSourceURLsForNetwork("regtest"))
 
 	plan := o.PlanNetworkChange(NetworkChangeRequest{Network: "regtest"})

@@ -86,7 +86,7 @@ func TestMainchainRPCNamesTheLocalCore(t *testing.T) {
 
 func TestMainchainRPCRefusesLightMode(t *testing.T) {
 	o := newTestOrchestrator(t)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeLight))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeLight))
 	_, _, err := bootHost{orch: o}.MainchainRPC()
 	require.ErrorContains(t, err, "local mainchain node")
 	_, err = bootHost{orch: o}.MainchainReader(context.Background())

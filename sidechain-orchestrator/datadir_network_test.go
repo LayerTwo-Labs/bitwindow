@@ -18,7 +18,9 @@ import (
 func fullModeInstall(t *testing.T) *Orchestrator {
 	t.Helper()
 	o := parkInstall(t)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	for _, network := range config.AllNetworks() {
+		require.NoError(t, WriteNodeMode(o.BitwindowDir, network, NodeModeFull))
+	}
 	return o
 }
 
@@ -268,7 +270,7 @@ func TestReadDatadirNetworkKeepsQuietInLightMode(t *testing.T) {
 	o.Catalog = cat
 	writeBlockFile(t, o.BitcoinConf.DataDir(), bitcoin.NetworkMagic)
 
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeLight))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeLight))
 	out, err := o.ReadDatadirNetwork(context.Background())
 	require.NoError(t, err)
 	require.False(t, out.Mismatch, "no node reads these blocks")
@@ -284,7 +286,7 @@ func TestReadDatadirNetworkKeepsQuietInLightMode(t *testing.T) {
 	require.False(t, out.Mismatch)
 
 	// Full mode reads them, so the warning stands there.
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	out, err = o.ReadDatadirNetwork(context.Background())
 	require.NoError(t, err)
 	require.True(t, out.Mismatch)

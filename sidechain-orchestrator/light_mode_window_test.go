@@ -3,6 +3,8 @@ package orchestrator
 import (
 	"os"
 	"testing"
+
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 )
 
 func thunderConfig(t *testing.T, o *Orchestrator) BinaryConfig {
@@ -127,7 +129,7 @@ func TestStatusReportsNoWindowForAnL1Binary(t *testing.T) {
 // must not stop it from opening a chain window.
 func TestLightModeNeedsNoDataDirectory(t *testing.T) {
 	o := newTestOrchestrator(t)
-	if err := WriteNodeMode(o.BitwindowDir, NodeModeLight); err != nil {
+	if err := WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeLight); err != nil {
 		t.Fatalf("write node mode: %v", err)
 	}
 

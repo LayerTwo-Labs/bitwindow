@@ -3014,6 +3014,9 @@ func (o *Orchestrator) SwapNetwork(ctx context.Context, n config.Network) error 
 	if plan.NoChainSource {
 		return fmt.Errorf("%s has no chain source for an electrum wallet: switch to a wallet with a local node first", n)
 	}
+	if err := o.carryNodeModeTo(n); err != nil {
+		return err
+	}
 
 	bitcoindWasRunning := o.process.IsRunning("bitcoind")
 	enforcerWasRunning := o.process.IsRunning("enforcer")
@@ -3090,7 +3093,7 @@ type pendingNetworkSwap struct {
 //
 // Call it with swapNetworkMu held.
 func (o *Orchestrator) owedRestartL1() bool {
-	if o.process.IsRunning("bitcoind") || o.process.IsRunning("enforcer") {
+	if o.process.IsRunning("bitcoind") || o.process.IsRunning("enforcer") || o.bridgesRemoteEnforcer() {
 		return true
 	}
 	return o.pendingSwap != nil && o.pendingSwap.restartL1

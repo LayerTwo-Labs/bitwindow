@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 )
 
 func adoptModeTestDaemon(t *testing.T, o *Orchestrator, cfg BinaryConfig, env map[string]string) (BinaryConfig, *ManagedProcess, map[string]string) {
@@ -52,7 +54,7 @@ func TestNodeModeKeepsExternalSidechain(t *testing.T) {
 	server := remoteValidatorServer(t, 42, nil)
 	o := remoteTestOrchestrator(t, server.URL)
 	ownThisInstall(t, o)
-	require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+	require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 	cfg, env, _ := installRemoteTestDaemon(t, o)
 	cfg, child, childEnv := adoptModeTestDaemon(t, o, cfg, env)
 	saveRemoteTestEnv(t, o, cfg, childEnv)
@@ -77,7 +79,7 @@ func TestNodeModeRejectsExternalStopsBeforeAnyStop(t *testing.T) {
 			server := remoteValidatorServer(t, 42, nil)
 			o := remoteTestOrchestrator(t, server.URL)
 			ownThisInstall(t, o)
-			require.NoError(t, WriteNodeMode(o.BitwindowDir, test.from))
+			require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), test.from))
 			require.NoError(t, o.SetDatadirForCurrentNetwork(t.TempDir()))
 			cfg, env, _ := installRemoteTestDaemon(t, o)
 			if test.name != cfg.Name {
@@ -119,7 +121,7 @@ func TestNodeModeLightStopsOwnedOrphans(t *testing.T) {
 			server := remoteValidatorServer(t, 42, nil)
 			o := remoteTestOrchestrator(t, server.URL)
 			ownThisInstall(t, o)
-			require.NoError(t, WriteNodeMode(o.BitwindowDir, NodeModeFull))
+			require.NoError(t, WriteNodeMode(o.BitwindowDir, config.Network(o.CurrentNetwork()), NodeModeFull))
 			_, env, _ := installRemoteTestDaemon(t, o)
 			cfg, child, childEnv := adoptModeTestDaemon(t, o, o.Configs()[name], env)
 			require.NoError(t, o.pidManager.WritePidFile(cfg.BinaryName, child.Pid))

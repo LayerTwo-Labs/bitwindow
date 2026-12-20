@@ -39,7 +39,7 @@ func depositHarness(t *testing.T, slots ...uint32) (*WalletHandler, *bip47TestCh
 	host, port := hostPort(t, server)
 	cfg := orchestrator.BinaryConfig{Name: "enforcer", Host: host, Port: port}
 	orch := orchestrator.New(t.TempDir(), string(config.NetworkECash), t.TempDir(), []orchestrator.BinaryConfig{cfg}, zerolog.New(io.Discard))
-	require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, orchestrator.NodeModeFull))
+	require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, config.Network(orch.CurrentNetwork()), orchestrator.NodeModeFull))
 
 	log := zerolog.New(io.Discard)
 	svc := wallet.NewService(t.TempDir(), log)

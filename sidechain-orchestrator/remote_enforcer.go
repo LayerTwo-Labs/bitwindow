@@ -111,6 +111,13 @@ func (o *Orchestrator) applyRemoteEnforcerURL(network config.Network) error {
 	return err
 }
 
+// bridgesRemoteEnforcer reports whether light mode serves a remote enforcer now.
+func (o *Orchestrator) bridgesRemoteEnforcer() bool {
+	o.remoteEnforcerMu.Lock()
+	defer o.remoteEnforcerMu.Unlock()
+	return o.remoteEnforcer != nil
+}
+
 func (o *Orchestrator) closeRemoteEnforcer() error {
 	o.remoteEnforcerMu.Lock()
 	defer o.remoteEnforcerMu.Unlock()

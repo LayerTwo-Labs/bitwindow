@@ -103,7 +103,7 @@ func TestThunderBalanceTracksMempoolSpendAndReceipt(t *testing.T) {
 							host, port := hostPort(t, node)
 							cfg := orchestrator.BinaryConfig{Name: "thunder", DisplayName: "Thunder", Host: host, Port: port}
 							orch := orchestrator.New(t.TempDir(), string(config.NetworkECash), t.TempDir(), []orchestrator.BinaryConfig{cfg}, zerolog.New(io.Discard))
-							require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, mode))
+							require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, config.Network(orch.CurrentNetwork()), mode))
 							require.Equal(t, mode, orch.NodeMode())
 							handler := NewHandler(orch)
 							handler.SetSidechainBalance("thunder", sidechain.NewJSONRPCProxy(host, port).GetBalance)

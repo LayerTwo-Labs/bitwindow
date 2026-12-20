@@ -50,7 +50,7 @@ func (h *WalletHandler) GetNodeMode(
 		return nil, connect.Errorf(connect.CodeFailedPrecondition, "orchestrator not wired")
 	}
 	network := h.currentNetwork()
-	mode := orchestrator.NodeModeForNetwork(orchestrator.ReadNodeMode(h.orch.BitwindowDir), network)
+	mode := orchestrator.NodeModeForNetwork(orchestrator.ReadNodeMode(h.orch.BitwindowDir, network), network)
 	return &pb.GetNodeModeResponse{
 		Mode:                    nodeModeToProto(mode),
 		LightModeAvailable:      config.SupportsLightMode(network),

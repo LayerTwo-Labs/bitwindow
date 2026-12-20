@@ -19,7 +19,7 @@ func TestBitcoinLightModeWithOrWithoutRemoteEnforcer(t *testing.T) {
 	for network, remoteEnforcer := range map[config.Network]bool{config.NetworkMainnet: false, config.NetworkSignet: true} {
 		t.Run(string(network), func(t *testing.T) {
 			orch := orchestrator.New(t.TempDir(), string(network), t.TempDir(), nil, zerolog.New(io.Discard))
-			require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, orchestrator.NodeModeLight))
+			require.NoError(t, orchestrator.WriteNodeMode(orch.BitwindowDir, config.Network(orch.CurrentNetwork()), orchestrator.NodeModeLight))
 			handler := &WalletHandler{orch: orch}
 
 			response, err := handler.GetNodeMode(context.Background(), &pb.GetNodeModeRequest{})
