@@ -133,6 +133,21 @@ func (mr *MockWalletManagerServiceClientMockRecorder) CheckWalletPassword(arg0, 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckWalletPassword", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).CheckWalletPassword), arg0, arg1)
 }
 
+// ClaimFaucet mocks base method.
+func (m *MockWalletManagerServiceClient) ClaimFaucet(arg0 context.Context, arg1 *walletmanagerv1.ClaimFaucetRequest) (*walletmanagerv1.ClaimFaucetResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ClaimFaucet", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.ClaimFaucetResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ClaimFaucet indicates an expected call of ClaimFaucet.
+func (mr *MockWalletManagerServiceClientMockRecorder) ClaimFaucet(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimFaucet", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).ClaimFaucet), arg0, arg1)
+}
+
 // CloseDevice mocks base method.
 func (m *MockWalletManagerServiceClient) CloseDevice(arg0 context.Context, arg1 *walletmanagerv1.CloseDeviceRequest) (*walletmanagerv1.CloseDeviceResponse, error) {
 	m.ctrl.T.Helper()
@@ -551,6 +566,21 @@ func (m *MockWalletManagerServiceClient) GetElectrumServer(arg0 context.Context,
 func (mr *MockWalletManagerServiceClientMockRecorder) GetElectrumServer(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetElectrumServer", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetElectrumServer), arg0, arg1)
+}
+
+// GetFaucet mocks base method.
+func (m *MockWalletManagerServiceClient) GetFaucet(arg0 context.Context, arg1 *walletmanagerv1.GetFaucetRequest) (*walletmanagerv1.GetFaucetResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetFaucet", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetFaucetResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetFaucet indicates an expected call of GetFaucet.
+func (mr *MockWalletManagerServiceClientMockRecorder) GetFaucet(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetFaucet", reflect.TypeOf((*MockWalletManagerServiceClient)(nil).GetFaucet), arg0, arg1)
 }
 
 // GetHardwareXpub mocks base method.
@@ -1477,6 +1507,21 @@ func (mr *MockWalletManagerServiceHandlerMockRecorder) CheckWalletPassword(arg0,
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CheckWalletPassword", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).CheckWalletPassword), arg0, arg1)
 }
 
+// ClaimFaucet mocks base method.
+func (m *MockWalletManagerServiceHandler) ClaimFaucet(arg0 context.Context, arg1 *walletmanagerv1.ClaimFaucetRequest) (*walletmanagerv1.ClaimFaucetResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ClaimFaucet", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.ClaimFaucetResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ClaimFaucet indicates an expected call of ClaimFaucet.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) ClaimFaucet(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ClaimFaucet", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).ClaimFaucet), arg0, arg1)
+}
+
 // CloseDevice mocks base method.
 func (m *MockWalletManagerServiceHandler) CloseDevice(arg0 context.Context, arg1 *walletmanagerv1.CloseDeviceRequest) (*walletmanagerv1.CloseDeviceResponse, error) {
 	m.ctrl.T.Helper()
@@ -1895,6 +1940,21 @@ func (m *MockWalletManagerServiceHandler) GetElectrumServer(arg0 context.Context
 func (mr *MockWalletManagerServiceHandlerMockRecorder) GetElectrumServer(arg0, arg1 any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetElectrumServer", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetElectrumServer), arg0, arg1)
+}
+
+// GetFaucet mocks base method.
+func (m *MockWalletManagerServiceHandler) GetFaucet(arg0 context.Context, arg1 *walletmanagerv1.GetFaucetRequest) (*walletmanagerv1.GetFaucetResponse, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetFaucet", arg0, arg1)
+	ret0, _ := ret[0].(*walletmanagerv1.GetFaucetResponse)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetFaucet indicates an expected call of GetFaucet.
+func (mr *MockWalletManagerServiceHandlerMockRecorder) GetFaucet(arg0, arg1 any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetFaucet", reflect.TypeOf((*MockWalletManagerServiceHandler)(nil).GetFaucet), arg0, arg1)
 }
 
 // GetHardwareXpub mocks base method.

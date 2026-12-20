@@ -81,6 +81,8 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
   $async.Future<$3.RescanWalletResponse> rescanWallet($pb.ServerContext ctx, $3.RescanWalletRequest request);
   $async.Future<$3.EstimateFeeResponse> estimateFee($pb.ServerContext ctx, $3.EstimateFeeRequest request);
   $async.Future<$3.GetNewAddressResponse> getNewAddress($pb.ServerContext ctx, $3.GetNewAddressRequest request);
+  $async.Future<$3.GetFaucetResponse> getFaucet($pb.ServerContext ctx, $3.GetFaucetRequest request);
+  $async.Future<$3.ClaimFaucetResponse> claimFaucet($pb.ServerContext ctx, $3.ClaimFaucetRequest request);
   $async.Future<$3.SendTransactionResponse> sendTransaction($pb.ServerContext ctx, $3.SendTransactionRequest request);
   $async.Future<$3.PreviewSendResponse> previewSend($pb.ServerContext ctx, $3.PreviewSendRequest request);
   $async.Future<$1.Empty> setFrozenCoins($pb.ServerContext ctx, $3.SetFrozenCoinsRequest request);
@@ -230,6 +232,10 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return $3.EstimateFeeRequest();
       case 'GetNewAddress':
         return $3.GetNewAddressRequest();
+      case 'GetFaucet':
+        return $3.GetFaucetRequest();
+      case 'ClaimFaucet':
+        return $3.ClaimFaucetRequest();
       case 'SendTransaction':
         return $3.SendTransactionRequest();
       case 'PreviewSend':
@@ -414,6 +420,10 @@ abstract class WalletManagerServiceBase extends $pb.GeneratedService {
         return estimateFee(ctx, request as $3.EstimateFeeRequest);
       case 'GetNewAddress':
         return getNewAddress(ctx, request as $3.GetNewAddressRequest);
+      case 'GetFaucet':
+        return getFaucet(ctx, request as $3.GetFaucetRequest);
+      case 'ClaimFaucet':
+        return claimFaucet(ctx, request as $3.ClaimFaucetRequest);
       case 'SendTransaction':
         return sendTransaction(ctx, request as $3.SendTransactionRequest);
       case 'PreviewSend':
