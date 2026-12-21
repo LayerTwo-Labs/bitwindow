@@ -29,6 +29,9 @@ abstract class CoinShiftRPC extends ThunderRPC {
   /// The tip of the BTC header chain.
   Future<BtcHeaderInfo> getBtcHeaderTip();
 
+  /// Which BTC header chain this node tracks (test or real) and its source's tip.
+  Future<BtcChainInfo> getBtcChainInfo();
+
   /// Best-chain BTC headers from [startHeight], ascending.
   Future<List<BtcHeaderInfo>> listBtcHeaders(int startHeight, int maxCount);
 
@@ -305,6 +308,10 @@ class CoinShiftLive extends CoinShiftRPC {
   @override
   Future<BtcHeaderInfo> getBtcHeaderTip() async =>
       BtcHeaderInfo.fromJson(await callRAW('btc_header_tip', []) as Map<String, dynamic>);
+
+  @override
+  Future<BtcChainInfo> getBtcChainInfo() async =>
+      BtcChainInfo.fromJson(await callRAW('btc_chain_info', []) as Map<String, dynamic>);
 
   @override
   Future<List<BtcHeaderInfo>> listBtcHeaders(int startHeight, int maxCount) async {

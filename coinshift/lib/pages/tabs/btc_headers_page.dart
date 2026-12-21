@@ -8,7 +8,8 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-/// The guest-chain headers CoinShift holds; for now the newest 100 BTC best-chain headers.
+/// The guest-chain headers CoinShift holds, the newest 100 BTC best-chain headers, under a line that says which
+/// BTC chain they are: test headers from the local regtest guest, or real Bitcoin mainnet headers.
 @RoutePage()
 class BtcHeadersPage extends StatelessWidget {
   const BtcHeadersPage({super.key});
@@ -25,6 +26,7 @@ class BtcHeadersPage extends StatelessWidget {
           }
           final tip = model.tip;
           final rows = model.headers;
+          final chain = model.chain;
           return SailCard(
             title: 'BTC',
             subtitle: tip != null
@@ -35,6 +37,15 @@ class BtcHeadersPage extends StatelessWidget {
             child: SailColumn(
               spacing: SailStyleValues.padding12,
               children: [
+                if (chain != null)
+                  SailColumn(
+                    key: const ValueKey('btc_chain_mode'),
+                    spacing: SailStyleValues.padding04,
+                    children: [
+                      SailText.primary13(chain.modeLine, bold: true),
+                      SailText.secondary13(chain.syncLine),
+                    ],
+                  ),
                 // a failed refresh shows even over cached headers, which may be stale
                 if (model.failure != null) SailText.secondary13(model.failure!),
                 Expanded(
@@ -87,6 +98,11 @@ class BtcHeadersViewModel extends BaseViewModel {
 
   BtcHeaderInfo? tip;
 
+  /// The mode and the source's tip; read on every [chainEvery]th refresh, since a real-mode source is a public API.
+  BtcChainInfo? chain;
+  static const chainEvery = 6;
+  int _refreshes = 0;
+
   /// Newest first.
   List<BtcHeaderInfo> headers = [];
   String? failure;
@@ -103,6 +119,14 @@ class BtcHeadersViewModel extends BaseViewModel {
       final rows = await _rpc.listBtcHeaders(max(0, newTip.height - (shown - 1)), shown);
       tip = newTip;
       headers = rows.reversed.toList();
+      if (chain == null || _refreshes % chainEvery == 0) {
+        try {
+          chain = await _rpc.getBtcChainInfo();
+        } catch (_) {
+          // an older node has no btc_chain_info: the headers still show
+        }
+      }
+      _refreshes++;
       failure = null;
     } catch (e) {
       failure = 'Could not read the BTC headers: $e';
