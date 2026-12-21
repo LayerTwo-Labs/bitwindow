@@ -102,3 +102,66 @@ func TestBtcGuestControlIsRefusedDuringARegtestReset(t *testing.T) {
 	o.regtestResetting.Store(true)
 	require.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(o.RefuseWhileRegtestReset()))
 }
+
+func coinShiftBTCSettings(t *testing.T, o *Orchestrator, s CoinShiftBTCSettings) {
+	t.Helper()
+	o.Settings = &SettingsStore{bitwindowDir: o.BitwindowDir, current: defaultOrchestratorSettings()}
+	o.Settings.current.CoinShiftBTC = map[string]CoinShiftBTCSettings{string(config.NetworkRegtest): s}
+}
+
+func TestCoinShiftDefaultsToTestHeaders(t *testing.T) {
+	o := guestOrchestrator(t, config.NetworkRegtest)
+	require.Equal(t, BTCHeadersTest, o.CoinShiftBTCHeaders())
+	var opts StartOpts
+	prepareArgs(t, o, BinaryConfig{Name: "coinshift", ChainLayer: 2}, &opts)
+	require.Contains(t, opts.TargetArgs, "--btc-headers=test")
+}
+
+func TestCoinShiftRealHeadersNeedNoGuest(t *testing.T) {
+	for name, setup := range map[string]func(t *testing.T, o *Orchestrator){
+		"setting": func(t *testing.T, o *Orchestrator) {
+			coinShiftBTCSettings(t, o, CoinShiftBTCSettings{Headers: BTCHeadersReal})
+		},
+		"env": func(t *testing.T, o *Orchestrator) { t.Setenv(CoinShiftBTCHeadersEnv, BTCHeadersReal) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := guestOrchestrator(t, config.NetworkRegtest)
+			setup(t, o)
+			require.Equal(t, BTCHeadersReal, o.CoinShiftBTCHeaders())
+			require.Nil(t, o.BtcGuest())
+			require.Nil(t, regtestBtcGuest(o))
+			var opts StartOpts
+			prepareArgs(t, o, BinaryConfig{Name: "coinshift", ChainLayer: 2}, &opts)
+			require.Contains(t, opts.TargetArgs, "--btc-headers=real")
+			for _, arg := range opts.TargetArgs {
+				require.NotContains(t, arg, "btc-rpc")
+				require.NotContains(t, arg, "btc-esplora")
+			}
+		})
+	}
+}
+
+func TestCoinShiftRealHeadersSources(t *testing.T) {
+	o := guestOrchestrator(t, config.NetworkRegtest)
+	coinShiftBTCSettings(t, o, CoinShiftBTCSettings{Headers: BTCHeadersReal, EsploraURL: "https://blockstream.info/api"})
+	require.Equal(t, []string{"--btc-headers=real", "--btc-esplora-url=https://blockstream.info/api"}, o.coinShiftBTCArgs())
+	coinShiftBTCSettings(t, o, CoinShiftBTCSettings{
+		Headers: BTCHeadersReal, EsploraURL: "https://blockstream.info/api",
+		RPCURL: "http://127.0.0.1:8332", RPCCookie: "/btc/.cookie",
+	})
+	require.Equal(t, []string{"--btc-headers=real", "--btc-rpc-url=http://127.0.0.1:8332", "--btc-rpc-cookie=/btc/.cookie"}, o.coinShiftBTCArgs())
+	// the env wins over the setting
+	t.Setenv(CoinShiftBTCHeadersEnv, BTCHeadersTest)
+	require.Equal(t, BTCHeadersTest, o.CoinShiftBTCHeaders())
+	require.NotNil(t, o.BtcGuest())
+}
+
+func TestCoinShiftBTCSettingsRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	s := defaultOrchestratorSettings()
+	s.CoinShiftBTC = map[string]CoinShiftBTCSettings{"regtest": {Headers: BTCHeadersReal}}
+	require.NoError(t, SaveSettings(dir, s))
+	loaded, err := LoadSettings(dir)
+	require.NoError(t, err)
+	require.Equal(t, BTCHeadersReal, loaded.CoinShiftBTC["regtest"].Headers)
+}

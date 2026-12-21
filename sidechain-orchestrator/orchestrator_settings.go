@@ -55,6 +55,24 @@ type OrchestratorSettings struct {
 	// BallotAutoReveal reveals each sealed truthcoin ballot of the wallet once
 	// its period reveals. Default true.
 	BallotAutoReveal bool `json:"ballot_auto_reveal"`
+	// CoinShiftBTC is how CoinShift follows BTC, by network name ("regtest").
+	CoinShiftBTC map[string]CoinShiftBTCSettings `json:"coinshift_btc,omitempty"`
+}
+
+// CoinShiftBTCSettings is how CoinShift follows BTC on one network
+// (notes/coinshift-btc-header-modes.md). A CoinShift data dir keeps the mode
+// of its first start: switching needs a regtest reset.
+type CoinShiftBTCSettings struct {
+	// Headers is "test" (fabricated headers from a local regtest BTC guest,
+	// the default) or "real" (Bitcoin mainnet headers from a checkpoint).
+	Headers string `json:"headers,omitempty"`
+	// EsploraURL is the Esplora API of the real mode. Empty is CoinShift's
+	// default, mempool.space.
+	EsploraURL string `json:"esplora_url,omitempty"`
+	// RPCURL and RPCCookie point the real mode at your own Bitcoin Core
+	// mainnet node instead (it needs -txindex to build payment proofs).
+	RPCURL    string `json:"rpc_url,omitempty"`
+	RPCCookie string `json:"rpc_cookie,omitempty"`
 }
 
 // StratumSettings is the work target of the Stratum server.
