@@ -96,7 +96,7 @@ class _SellHeader extends StatelessWidget {
             SailText.primary13('Locked in swaps ${b == null ? '—' : swapAmount(b.lockedInSwapsSats)} ECX'),
             SailText.primary13('BTC received ${btc == null ? '—' : swapAmount(btc.receivedSats)} BTC'),
             if (btc != null) SailText.secondary13('pending ${swapAmount(btc.pendingSats)} BTC'),
-            SailText.secondary13('BTC tip ${model.btcTip ?? '—'}'),
+            SailText.secondary13(swapBtcTipLine(model.btcTip, tag: model.btcTag)),
           ],
         ),
         if (model.failure != null) SailText.secondary13(model.failure!, color: theme.colors.error),
@@ -474,6 +474,9 @@ class SellEcxViewModel extends BaseViewModel {
 
   SwapParams? params;
   int? btcTip;
+
+  /// `test` or `mainnet`: the BTC header mode, read once.
+  String? btcTag;
   CoinShiftWalletBalance? balance;
 
   /// Our offers.
@@ -544,6 +547,7 @@ class SellEcxViewModel extends BaseViewModel {
       } catch (_) {
         btcTip = null;
       }
+      btcTag ??= await readBtcTag(_rpc);
       balance = await _rpc.getWalletBalance();
       offers = (await _rpc.listSwapOffers()).where((o) => o.mine).toList();
       final res = await _rpc.listSwapReservations();

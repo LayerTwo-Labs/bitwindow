@@ -64,4 +64,56 @@ void main() {
     });
     expect((sent.txid, sent.count, sent.firstHeight, sent.lastHeight), ('tx', 6, 11, 16));
   });
+
+  group('BtcChainInfo', () {
+    test('test mode names the local guest', () {
+      final info = BtcChainInfo.fromJson({
+        'mode': 'test',
+        'guest_network': 'regtest',
+        'anchor_height': 0,
+        'anchor_hash': '0f9188f1',
+        'tip_height': 110,
+        'source_kind': 'core',
+        'source_host': '127.0.0.1:19843',
+        'source_tip': 110,
+        'source_error': null,
+      });
+      expect(info.isReal, isFalse);
+      expect(info.tag, 'test');
+      expect(info.modeLine, 'Test headers: local regtest BTC guest (not real Bitcoin)');
+      expect(info.syncLine, 'CoinShift tip 110 / source tip 110');
+    });
+
+    test('real mode names the source and the checkpoint, and says when it syncs', () {
+      final info = BtcChainInfo.fromJson({
+        'mode': 'real',
+        'guest_network': 'bitcoin',
+        'anchor_height': 979776,
+        'anchor_hash': '00000000000000000000c067',
+        'tip_height': 979776,
+        'source_kind': 'esplora',
+        'source_host': 'mempool.space',
+        'source_tip': 981045,
+      });
+      expect(info.tag, 'mainnet');
+      expect(info.syncing, isTrue);
+      expect(
+        info.modeLine,
+        'Real Bitcoin mainnet headers from the Esplora API at mempool.space, checkpoint 979776',
+      );
+      expect(info.syncLine, 'CoinShift tip 979776 / source tip 981045 (syncing)');
+    });
+
+    test('an unreachable source says why', () {
+      final info = BtcChainInfo.fromJson({
+        'mode': 'real',
+        'tip_height': 979800,
+        'source_kind': 'core',
+        'source_host': '127.0.0.1:8332',
+        'source_error': 'connection refused',
+      });
+      expect(info.modeLine, contains('the Bitcoin Core node at 127.0.0.1:8332'));
+      expect(info.syncLine, 'CoinShift tip 979800; source unreachable: connection refused');
+    });
+  });
 }

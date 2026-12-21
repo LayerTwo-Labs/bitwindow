@@ -67,7 +67,7 @@ class _OffersCard extends StatelessWidget {
         spacing: SailStyleValues.padding08,
         mainAxisSize: MainAxisSize.min,
         children: [
-          SailText.secondary12('BTC tip ${tip ?? '—'}${guest == null ? '' : ' (guest $guest)'}'),
+          SailText.secondary12(swapBtcTipLine(tip, tag: model.btcTag, guest: guest)),
           SailSegments(
             labels: const ['All', 'Not mine'],
             activeIndex: filters.indexOf(model.filter),
@@ -179,6 +179,9 @@ class BuyEcxViewModel extends BaseViewModel {
 
   /// The tip of the BTC guest node, when one runs.
   int? guestTip;
+
+  /// `test` or `mainnet`: the BTC header mode, read once.
+  String? btcTag;
   CoinShiftWalletBalance? balance;
   List<SwapOffer> allOffers = [];
 
@@ -239,6 +242,7 @@ class BuyEcxViewModel extends BaseViewModel {
         btcTip = null;
       }
       guestTip = await _readGuestTip();
+      btcTag ??= await readBtcTag(_rpc);
       balance = await _rpc.getWalletBalance();
       allOffers = await _rpc.listSwapOffers();
       final res = await _rpc.listSwapReservations();

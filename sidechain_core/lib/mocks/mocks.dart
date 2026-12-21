@@ -1614,6 +1614,23 @@ class MockCoinShiftRPC extends MockThunderRPC implements CoinShiftRPC {
   Future<List<BtcHeaderInfo>> listBtcHeaders(int startHeight, int maxCount) async =>
       btcHeaders.where((h) => h.height >= startHeight).take(maxCount).toList();
 
+  /// What getBtcChainInfo serves; null means test headers from a guest at the mock's tip.
+  BtcChainInfo? btcChainInfo;
+
+  @override
+  Future<BtcChainInfo> getBtcChainInfo() async =>
+      btcChainInfo ??
+      BtcChainInfo(
+        mode: 'test',
+        guestNetwork: 'regtest',
+        anchorHeight: 0,
+        anchorHash: btcHeaders.isEmpty ? '' : btcHeaders.first.hash,
+        tipHeight: btcHeaders.isEmpty ? 0 : btcHeaders.last.height,
+        sourceKind: 'core',
+        sourceHost: '127.0.0.1:19843',
+        sourceTip: btcHeaders.isEmpty ? 0 : btcHeaders.last.height,
+      );
+
   /// How often relayBtcHeaders was called.
   int relayCalls = 0;
 

@@ -80,6 +80,21 @@ void main() {
     expect(check(SwapOfferState.expired).blockers, ['the offer has expired']);
   });
 
+  testWidgets('tags the BTC tip mainnet when CoinShift follows real Bitcoin headers', (tester) async {
+    final rpc = await _setUp();
+    rpc.btcChainInfo = const BtcChainInfo(
+      mode: 'real',
+      guestNetwork: 'bitcoin',
+      anchorHeight: 979776,
+      anchorHash: '00000000000000000000c067ef208d790c0c7412a13491415298d39117cb8324',
+      tipHeight: 110,
+    );
+    await _pump(tester);
+
+    // (the fixture's guest still answers; a real-mode orchestrator runs none)
+    expect(find.textContaining('BTC tip 110 (mainnet'), findsOneWidget);
+  });
+
   testWidgets('lists the order book, filters out my offers and shows both BTC tips', (tester) async {
     await _setUp(guest: 111);
     await _pump(tester);
@@ -93,7 +108,7 @@ void main() {
     expect(find.text('01010101…:0'), findsOneWidget);
     expect(find.text('02020202…:0 (mine)'), findsOneWidget);
     expect(find.text('1.0%'), findsNWidgets(3));
-    expect(find.text('BTC tip 110 (guest 111)'), findsOneWidget);
+    expect(find.text('BTC tip 110 (test, guest 111)'), findsOneWidget);
     expect(find.text('0.500000'), findsNWidgets(3));
 
     await tester.tap(find.text('Not mine'));

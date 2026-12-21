@@ -58,4 +58,34 @@ void main() {
   test('a header time is local yyyy-MM-dd HH:mm:ss', () {
     expect(formatHeaderTime(0), matches(RegExp(r'^19(69|70)-\d\d-\d\d \d\d:\d\d:\d\d$')));
   });
+
+  testWidgets('says it shows test headers from the local guest', (tester) async {
+    await tester.pumpSailPage(const BtcHeadersPage());
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.text('Test headers: local regtest BTC guest (not real Bitcoin)'), findsOneWidget);
+    expect(find.text('CoinShift tip 12 / source tip 12'), findsOneWidget);
+  });
+
+  testWidgets('says it shows real Bitcoin mainnet headers, and from where', (tester) async {
+    (GetIt.I.get<CoinShiftRPC>() as MockCoinShiftRPC).btcChainInfo = const BtcChainInfo(
+      mode: 'real',
+      guestNetwork: 'bitcoin',
+      anchorHeight: 979776,
+      anchorHash: '00000000000000000000c067ef208d790c0c7412a13491415298d39117cb8324',
+      tipHeight: 979790,
+      sourceKind: 'esplora',
+      sourceHost: 'mempool.space',
+      sourceTip: 979800,
+    );
+    await tester.pumpSailPage(const BtcHeadersPage());
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(
+      find.text('Real Bitcoin mainnet headers from the Esplora API at mempool.space, checkpoint 979776'),
+      findsOneWidget,
+    );
+    expect(find.text('CoinShift tip 979790 / source tip 979800 (syncing)'), findsOneWidget);
+    expect(find.textContaining('Test headers'), findsNothing);
+  });
 }

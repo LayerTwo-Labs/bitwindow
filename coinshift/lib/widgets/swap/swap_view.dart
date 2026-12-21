@@ -45,6 +45,22 @@ String swapBond(int bondSats, double percent) => '${percent.toStringAsFixed(1)}%
 String swapBondPercent(int bondSats, double percent) =>
     bondSats > 0 && percent < 0.05 ? '<0.1%' : '${percent.toStringAsFixed(1)}%';
 
+/// "BTC tip 12 (test, guest 13)": the tip in CoinShift, which BTC chain it is (`test` or `mainnet`), and the
+/// guest's own tip when a guest runs.
+String swapBtcTipLine(int? tip, {String? tag, int? guest}) {
+  final notes = [?tag, if (guest != null) 'guest $guest'];
+  return 'BTC tip ${tip ?? '—'}${notes.isEmpty ? '' : ' (${notes.join(', ')})'}';
+}
+
+/// The tag of the BTC header mode (`test` or `mainnet`), or null when the node cannot say.
+Future<String?> readBtcTag(CoinShiftRPC rpc) async {
+  try {
+    return (await rpc.getBtcChainInfo()).tag;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// A BTC height and the blocks left until it.
 String swapHeightLeft(int height, int? tip) => tip == null ? '$height' : '$height (${max(0, height - tip)} left)';
 
