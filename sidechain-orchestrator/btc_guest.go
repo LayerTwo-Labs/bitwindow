@@ -2,10 +2,47 @@ package orchestrator
 
 import (
 	"context"
+	"os"
 	"time"
 
 	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/btcguest"
+	"github.com/LayerTwo-Labs/sidesail/sidechain-orchestrator/config"
 )
+
+const (
+	// CoinShiftBTCHeadersEnv overrides the headers of the coinshift_btc
+	// setting on the current network: "test" or "real".
+	CoinShiftBTCHeadersEnv = "ORCHESTRATOR_COINSHIFT_BTC_HEADERS"
+	// BTCHeadersTest is CoinShift's BTC header mode with a local regtest BTC guest.
+	BTCHeadersTest = "test"
+	// BTCHeadersReal is CoinShift's BTC header mode on Bitcoin mainnet headers.
+	BTCHeadersReal = "real"
+)
+
+// coinShiftBTC is the coinshift_btc setting of the current network.
+func (o *Orchestrator) coinShiftBTC() CoinShiftBTCSettings {
+	if o.Settings == nil {
+		return CoinShiftBTCSettings{}
+	}
+	return o.Settings.Get().CoinShiftBTC[o.CurrentNetwork()]
+}
+
+// CoinShiftBTCHeaders is CoinShift's BTC header mode on the current network:
+// BTCHeadersTest or BTCHeadersReal, or "" when CoinShift gets no BTC flags
+// (not regtest, or not the local CoinShift build that understands them).
+func (o *Orchestrator) CoinShiftBTCHeaders() string {
+	if config.Network(o.CurrentNetwork()) != config.NetworkRegtest || os.Getenv(btcguest.CoinShiftBinEnv) == "" {
+		return ""
+	}
+	mode := o.coinShiftBTC().Headers
+	if env := os.Getenv(CoinShiftBTCHeadersEnv); env != "" {
+		mode = env
+	}
+	if mode == BTCHeadersReal {
+		return BTCHeadersReal
+	}
+	return BTCHeadersTest
+}
 
 // btcGuestCtl is what a regtest reset does to the BTC guest.
 type btcGuestCtl interface {
@@ -18,8 +55,12 @@ type btcGuestCtl interface {
 // RefuseWhileRegtestReset returns FAILED_PRECONDITION while a regtest reset runs.
 func (o *Orchestrator) RefuseWhileRegtestReset() error { return o.refuseWhileRegtestReset() }
 
-// BtcGuest returns the BTC guest of the current network, or nil when it has none.
+// BtcGuest returns the BTC guest of the current network, or nil when it has
+// none. Real BTC headers need no guest.
 func (o *Orchestrator) BtcGuest() *btcguest.Guest {
+	if o.CoinShiftBTCHeaders() == BTCHeadersReal {
+		return nil
+	}
 	o.btcGuestMu.Lock()
 	defer o.btcGuestMu.Unlock()
 	if network := o.CurrentNetwork(); !o.btcGuestBuilt || network != o.btcGuestNetwork {
@@ -69,16 +110,36 @@ func (o *Orchestrator) stopBtcGuest(ctx context.Context) {
 	o.log.Info().Msg("stopped the BTC guest")
 }
 
-// appendBtcGuestArgs points CoinShift at the guest, unless the command line already does.
+// coinShiftBTCArgs are CoinShift's BTC flags on the current network.
+func (o *Orchestrator) coinShiftBTCArgs() []string {
+	switch o.CoinShiftBTCHeaders() {
+	case BTCHeadersReal:
+		args := []string{"--btc-headers=" + BTCHeadersReal}
+		s := o.coinShiftBTC()
+		switch {
+		case s.RPCURL != "" && s.RPCCookie != "":
+			args = append(args, "--btc-rpc-url="+s.RPCURL, "--btc-rpc-cookie="+s.RPCCookie)
+		case s.EsploraURL != "":
+			args = append(args, "--btc-esplora-url="+s.EsploraURL)
+		}
+		return args
+	case BTCHeadersTest:
+		g := o.BtcGuest()
+		if g == nil {
+			return nil
+		}
+		return []string{"--btc-headers=" + BTCHeadersTest, "--btc-rpc-url=" + g.RPCURL(), "--btc-rpc-cookie=" + g.CookieFile()}
+	}
+	return nil
+}
+
+// appendBtcGuestArgs points CoinShift at its BTC header mode and source (the
+// guest in test mode), unless the command line already does.
 func (o *Orchestrator) appendBtcGuestArgs(cfg BinaryConfig, opts *StartOpts) {
 	if cfg.Name != "coinshift" || o.opensSidechainWindow(cfg, *opts) {
 		return
 	}
-	g := o.BtcGuest()
-	if g == nil {
-		return
-	}
-	for _, arg := range []string{"--btc-rpc-url=" + g.RPCURL(), "--btc-rpc-cookie=" + g.CookieFile()} {
+	for _, arg := range o.coinShiftBTCArgs() {
 		if !hasCLIFlag(opts.TargetArgs, arg) {
 			opts.TargetArgs = append(opts.TargetArgs, arg)
 		}

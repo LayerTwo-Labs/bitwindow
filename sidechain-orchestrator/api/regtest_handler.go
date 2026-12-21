@@ -32,7 +32,8 @@ func (h *Handler) btcGuest() (*btcguest.Guest, error) {
 	g := h.orch.BtcGuest()
 	if g == nil {
 		return nil, connect.Errorf(connect.CodeFailedPrecondition,
-			"no BTC guest: it runs on regtest with %s and %s set", btcguest.BinEnv, btcguest.CoinShiftBinEnv)
+			"no BTC guest: it runs on regtest with %s and %s set, unless CoinShift follows real BTC headers",
+			btcguest.BinEnv, btcguest.CoinShiftBinEnv)
 	}
 	if !h.orch.OwnsInstall() {
 		return nil, connect.Errorf(connect.CodeFailedPrecondition, "another BitWindow owns this install")
