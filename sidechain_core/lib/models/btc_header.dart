@@ -61,6 +61,75 @@ class BtcHeaderInfo {
   String get arrivedDisplay => arrivedL2Height < 0 ? '—' : '$arrivedL2Height';
 }
 
+/// Which BTC header chain CoinShift tracks (btc_chain_info): fabricated test headers from a local
+/// regtest BTC guest, or real Bitcoin mainnet headers from a checkpoint.
+class BtcChainInfo {
+  /// `test` or `real`.
+  final String mode;
+
+  /// `regtest` or `bitcoin`.
+  final String guestNetwork;
+  final int anchorHeight;
+  final String anchorHash;
+  final int tipHeight;
+
+  /// `core` or `esplora`; null with no source.
+  final String? sourceKind;
+  final String? sourceHost;
+  final int? sourceTip;
+  final String? sourceError;
+
+  const BtcChainInfo({
+    required this.mode,
+    required this.guestNetwork,
+    required this.anchorHeight,
+    required this.anchorHash,
+    required this.tipHeight,
+    this.sourceKind,
+    this.sourceHost,
+    this.sourceTip,
+    this.sourceError,
+  });
+
+  factory BtcChainInfo.fromJson(Map<String, dynamic> json) => BtcChainInfo(
+    mode: json['mode'] as String? ?? 'test',
+    guestNetwork: json['guest_network'] as String? ?? '',
+    anchorHeight: (json['anchor_height'] as num?)?.toInt() ?? 0,
+    anchorHash: json['anchor_hash'] as String? ?? '',
+    tipHeight: (json['tip_height'] as num?)?.toInt() ?? 0,
+    sourceKind: json['source_kind'] as String?,
+    sourceHost: json['source_host'] as String?,
+    sourceTip: (json['source_tip'] as num?)?.toInt(),
+    sourceError: json['source_error'] as String?,
+  );
+
+  bool get isReal => mode == 'real';
+
+  /// The tag after a BTC height: `mainnet` or `test`.
+  String get tag => isReal ? 'mainnet' : 'test';
+
+  /// Whether CoinShift is still behind its source.
+  bool get syncing => sourceTip != null && tipHeight < sourceTip!;
+
+  /// One line naming the mode and where the headers come from.
+  String get modeLine {
+    if (!isReal) return 'Test headers: local regtest BTC guest (not real Bitcoin)';
+    final source = switch (sourceKind) {
+      'esplora' => 'the Esplora API at ${sourceHost ?? '?'}',
+      'core' => 'the Bitcoin Core node at ${sourceHost ?? '?'}',
+      _ => 'no source',
+    };
+    return 'Real Bitcoin mainnet headers from $source, checkpoint $anchorHeight';
+  }
+
+  /// CoinShift's tip against its source's tip.
+  String get syncLine {
+    if (sourceError != null) return 'CoinShift tip $tipHeight; source unreachable: $sourceError';
+    if (sourceTip == null) return 'CoinShift tip $tipHeight; no BTC source configured';
+    return 'CoinShift tip $tipHeight / source tip $sourceTip${syncing ? ' (syncing)' : ''}';
+  }
+}
+
 /// What relay_btc_headers did.
 class RelayBtcHeadersResult {
   final String? txid;
