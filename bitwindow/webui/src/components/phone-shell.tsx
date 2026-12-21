@@ -202,7 +202,7 @@ function OtherChainRow({ binary, download }: { binary: BinaryStatusMsg; download
       if (action === 'download') {
         await orchestrator.downloadBinary({ name: binary.name });
       } else {
-        await orchestrator.startBinary({ name: binary.name });
+        await orchestrator.startBinary({ name: binary.name, forceBackend: binary.chainLayer === 2 });
       }
     } catch (err) {
       setError(errorText(err));

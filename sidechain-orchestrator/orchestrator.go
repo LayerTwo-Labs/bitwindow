@@ -675,8 +675,19 @@ func (o *Orchestrator) Download(ctx context.Context, name string, force bool, op
 	return o.download.DownloadWithOptions(ctx, config, o.CurrentNetwork(), force, opts)
 }
 
+// StartBinaryOptions tweaks Start behaviour per-call.
+type StartBinaryOptions struct {
+	// ForceBackend starts the bare node of a layer-2 chain, not its app window.
+	ForceBackend bool
+}
+
 // Start starts a binary with the given args and env.
-func (o *Orchestrator) Start(ctx context.Context, name string, args []string, env map[string]string) (int, error) {
+func (o *Orchestrator) Start(ctx context.Context, name string, args []string, env map[string]string, options ...StartBinaryOptions) (int, error) {
+	var startOpts StartBinaryOptions
+	if len(options) > 0 {
+		startOpts = options[0]
+	}
+	backendOnly := o.BackendOnly() || startOpts.ForceBackend
 	config, err := o.getConfig(name)
 	if err != nil {
 		return 0, err
@@ -689,7 +700,7 @@ func (o *Orchestrator) Start(ctx context.Context, name string, args []string, en
 	}
 	// A layer-2 binary starts its frontend, which then asks for the backend slot
 	// under this same name, so the frontend takes the GUI slot instead.
-	if config.ChainLayer == 2 && !o.BackendOnly() && o.process.SidechainVariant != nil {
+	if config.ChainLayer == 2 && !backendOnly && o.process.SidechainVariant != nil {
 		if sv, ok := o.process.SidechainVariant(config); ok {
 			guiName := sidechainGUIProcessName(config.Name)
 			return o.process.StartWithOptions(ctx, config, args, env, ProcessStartOptions{
@@ -700,7 +711,7 @@ func (o *Orchestrator) Start(ctx context.Context, name string, args []string, en
 			})
 		}
 	}
-	if !o.BackendOnly() {
+	if !backendOnly {
 		if _, err := o.alignSidechainState(config); err != nil {
 			return 0, err
 		}

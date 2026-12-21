@@ -416,6 +416,8 @@ message StartBinaryRequest {
   string name = 1;
   repeated string extra_args = 2;
   map<string, string> env = 3;
+  // Starts the bare node of a layer-2 chain, not its app window.
+  bool force_backend = 4;
 }
 
 message StartBinaryResponse {

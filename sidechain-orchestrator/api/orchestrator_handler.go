@@ -143,7 +143,7 @@ func (h *Handler) DownloadBinary(ctx context.Context, req *pb.DownloadBinaryRequ
 }
 
 func (h *Handler) StartBinary(ctx context.Context, req *pb.StartBinaryRequest) (*pb.StartBinaryResponse, error) {
-	pid, err := h.orch.Start(ctx, req.Name, req.ExtraArgs, req.Env)
+	pid, err := h.orch.Start(ctx, req.Name, req.ExtraArgs, req.Env, orchestrator.StartBinaryOptions{ForceBackend: req.ForceBackend})
 	if err != nil {
 		return nil, err
 	}

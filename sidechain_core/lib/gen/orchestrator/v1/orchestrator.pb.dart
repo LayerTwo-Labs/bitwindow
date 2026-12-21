@@ -1841,11 +1841,13 @@ class StartBinaryRequest extends $pb.GeneratedMessage {
     $core.String? name,
     $core.Iterable<$core.String>? extraArgs,
     $core.Iterable<$core.MapEntry<$core.String, $core.String>>? env,
+    $core.bool? forceBackend,
   }) {
     final result = StartBinaryRequest._();
     if (name != null) result.name = name;
     if (extraArgs != null) result.extraArgs.addAll(extraArgs);
     if (env != null) result.env.addEntries(env);
+    if (forceBackend != null) result.forceBackend = forceBackend;
     return result;
   }
 
@@ -1868,6 +1870,7 @@ class StartBinaryRequest extends $pb.GeneratedMessage {
         keyFieldType: $pb.PbFieldType.OS,
         valueFieldType: $pb.PbFieldType.OS,
         packageName: const $pb.PackageName('orchestrator.v1'))
+    ..aOB(4, _omitFieldNames ? '' : 'forceBackend')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1904,6 +1907,16 @@ class StartBinaryRequest extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(3)
   $pb.PbMap<$core.String, $core.String> get env => $_getMap(2);
+
+  /// Starts the bare node of a layer-2 chain, not its app window.
+  @$pb.TagNumber(4)
+  $core.bool get forceBackend => $_getBF(3);
+  @$pb.TagNumber(4)
+  set forceBackend($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasForceBackend() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearForceBackend() => $_clearField(4);
 }
 
 class StartBinaryResponse extends $pb.GeneratedMessage {

@@ -536,6 +536,7 @@ const StartBinaryRequest$json = {
     {'1': 'name', '3': 1, '4': 1, '5': 9, '10': 'name'},
     {'1': 'extra_args', '3': 2, '4': 3, '5': 9, '10': 'extraArgs'},
     {'1': 'env', '3': 3, '4': 3, '5': 11, '6': '.orchestrator.v1.StartBinaryRequest.EnvEntry', '10': 'env'},
+    {'1': 'force_backend', '3': 4, '4': 1, '5': 8, '10': 'forceBackend'},
   ],
   '3': [StartBinaryRequest_EnvEntry$json],
 };
@@ -554,8 +555,9 @@ const StartBinaryRequest_EnvEntry$json = {
 final $typed_data.Uint8List startBinaryRequestDescriptor =
     $convert.base64Decode('ChJTdGFydEJpbmFyeVJlcXVlc3QSEgoEbmFtZRgBIAEoCVIEbmFtZRIdCgpleHRyYV9hcmdzGA'
         'IgAygJUglleHRyYUFyZ3MSPgoDZW52GAMgAygLMiwub3JjaGVzdHJhdG9yLnYxLlN0YXJ0Qmlu'
-        'YXJ5UmVxdWVzdC5FbnZFbnRyeVIDZW52GjYKCEVudkVudHJ5EhAKA2tleRgBIAEoCVIDa2V5Eh'
-        'QKBXZhbHVlGAIgASgJUgV2YWx1ZToCOAE=');
+        'YXJ5UmVxdWVzdC5FbnZFbnRyeVIDZW52EiMKDWZvcmNlX2JhY2tlbmQYBCABKAhSDGZvcmNlQm'
+        'Fja2VuZBo2CghFbnZFbnRyeRIQCgNrZXkYASABKAlSA2tleRIUCgV2YWx1ZRgCIAEoCVIFdmFs'
+        'dWU6AjgB');
 
 @$core.Deprecated('Use startBinaryResponseDescriptor instead')
 const StartBinaryResponse$json = {

@@ -108,13 +108,13 @@ export function NodeDialog({
       return;
     }
     orchestrator
-      .startBinary({ name: binary.name })
+      .startBinary({ name: binary.name, forceBackend: binary.chainLayer === 2 })
       .then(onClose)
       .catch((err) => {
         setError(`Could not update ${name}: ${errorText(err)}`);
         setBusy(false);
       });
-  }, [update, finished, orchestrator, queryClient, binary.name, name, onClose]);
+  }, [update, finished, orchestrator, queryClient, binary.name, binary.chainLayer, name, onClose]);
 
   const submit = async () => {
     setBusy(true);
@@ -123,7 +123,7 @@ export function NodeDialog({
       if (kind === 'stop') {
         await orchestrator.stopBinary({ name: binary.name });
       } else if (kind === 'start') {
-        await orchestrator.startBinary({ name: binary.name });
+        await orchestrator.startBinary({ name: binary.name, forceBackend: binary.chainLayer === 2 });
       } else if (kind === 'download') {
         await orchestrator.downloadBinary({ name: binary.name });
       } else {

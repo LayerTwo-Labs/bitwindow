@@ -19,11 +19,16 @@ afterEach(cleanup);
 const binary = (fields: Parameters<typeof create<typeof BinaryStatusMsgSchema>>[1]) =>
   create(BinaryStatusMsgSchema, { name: 'thunder', displayName: 'Thunder', chainLayer: 2, slot: 9, port: 6009, ...fields });
 
-type Call = { method: string; name: string; force?: boolean };
+type Call = { method: string; name: string; force?: boolean; forceBackend?: boolean };
 
 function orchestrator(calls: Call[]) {
-  const record = (method: string) => (req: { name: string; force?: boolean }) => {
-    calls.push({ method, name: req.name, ...(req.force ? { force: true } : {}) });
+  const record = (method: string) => (req: { name: string; force?: boolean; forceBackend?: boolean }) => {
+    calls.push({
+      method,
+      name: req.name,
+      ...(req.force ? { force: true } : {}),
+      ...(req.forceBackend ? { forceBackend: true } : {}),
+    });
     return {};
   };
   return createRouterTransport(({ service }) => {
@@ -82,6 +87,17 @@ describe('NodeDialog', () => {
     expect(calls).toEqual([{ method: 'download', name: 'sidepot' }]);
   });
 
+  it('starts the bare node of a sidechain, not its app window', async () => {
+    const calls: Call[] = [];
+    render(
+      <RpcProvider transport={orchestrator(calls)}>
+        <NodeDialog binary={binary({ downloaded: true })} kind="start" downloads={new Map()} onClose={() => {}} />
+      </RpcProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(calls).toEqual([{ method: 'start', name: 'thunder', forceBackend: true }]));
+  });
+
   it('downloads a Layer Two Labs chain with no warning', () => {
     render(
       <RpcProvider transport={orchestrator([])}>
@@ -116,6 +132,7 @@ describe('NodeDialog', () => {
     rerender(view(new Map()));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(calls.map((c) => c.method)).toEqual(['stop', 'download', 'start']);
+    expect(calls[2]).toMatchObject({ forceBackend: true });
   });
 
   it('restarts a node that starts up, after a download that shows no progress', async () => {
