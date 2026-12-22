@@ -35,6 +35,9 @@ class OpenPeriod {
   String get label => 'Period $periodIndex · $cheapestSats sats · $slotsLeft slots';
 }
 
+/// Most outcomes the node takes in one market.
+const maxOutcomes = 256;
+
 const _defaultMin = '0';
 const _defaultMax = '1';
 const _defaultIncrement = '1';

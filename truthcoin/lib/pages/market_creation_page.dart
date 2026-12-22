@@ -191,6 +191,7 @@ class _DecisionsCard extends StatelessWidget {
             variant: ButtonVariant.outline,
             large: true,
             hint: model.isLoadingSlots ? 'Decisions load' : 'Add Existing Decision',
+            enabled: model.canAddDecision,
             items: [
               for (final slot in model.addableSlots)
                 SailDropdownItem<String>(
@@ -217,6 +218,7 @@ class _DecisionsCard extends StatelessWidget {
               number: index + 1,
               draft: draft,
             ),
+          if (model.outcomeError != null) SailInlineError(model.outcomeError!),
           SailRow(
             mainAxisSize: MainAxisSize.max,
             mainAxisAlignment: MainAxisAlignment.start,
@@ -226,6 +228,7 @@ class _DecisionsCard extends StatelessWidget {
                 label: 'Add New Decision',
                 icon: SailSVGAsset.plus,
                 variant: ButtonVariant.outline,
+                disabled: !model.canAddDecision,
                 onPressed: () async => model.addNewDecision(),
               ),
             ],
@@ -947,7 +950,14 @@ class MarketCreationViewModel extends BaseViewModel {
     return count;
   }
 
+  String? get outcomeError =>
+      outcomeCount > maxOutcomes ? 'A market holds at most $maxOutcomes outcomes. This one has $outcomeCount.' : null;
+
+  /// One more decision at least doubles the outcomes.
+  bool get canAddDecision => outcomeCount * 2 <= maxOutcomes;
+
   bool get canCreate {
+    if (outcomeError != null) return false;
     if (titleController.text.trim().isEmpty) return false;
     if (descriptionController.text.trim().isEmpty) return false;
     if (!hasDimensions) return false;

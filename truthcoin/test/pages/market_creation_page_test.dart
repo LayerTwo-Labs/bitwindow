@@ -4,6 +4,7 @@ import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/mocks/mocks.dart';
+import 'package:truthcoin/models/market_creation.dart';
 import 'package:truthcoin/pages/market_creation_page.dart';
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/providers/price_history_provider.dart';
@@ -307,6 +308,51 @@ void main() {
       expect(model.canCreate, true);
 
       model.dispose();
+    });
+
+    test('a market holds at most 256 outcomes', () async {
+      final model = await readyModel();
+      model.newDecisions.first.header.text = 'Decision 1';
+      for (var i = 2; i <= 8; i++) {
+        expect(model.canAddDecision, true);
+        model.addNewDecision();
+        model.newDecisions.last.header.text = 'Decision $i';
+      }
+
+      expect(model.outcomeCount, 256);
+      expect(model.outcomeError, null);
+      expect(model.canAddDecision, false);
+      expect(model.canCreate, true);
+
+      final category = model.newDecisions.last..type = NewDecisionType.category;
+      for (final (i, label) in ['Red', 'Green', 'Blue'].indexed) {
+        if (i == category.optionLabels.length) model.addOptionLabel(category);
+        category.optionLabels[i].text = label;
+      }
+
+      expect(model.outcomeError, 'A market holds at most 256 outcomes. This one has 384.');
+      expect(model.canCreate, false);
+
+      model.dispose();
+    });
+
+    testWidgets('Add New Decision is off at 256 outcomes', (tester) async {
+      await tester.pumpSailPage(const MarketCreationPage());
+      await tester.pumpAndSettle();
+
+      final add = find.byWidgetPredicate((w) => w is SailButton && w.label == 'Add New Decision');
+      for (var i = 0; i < 8; i++) {
+        if (i > 0) {
+          await tester.ensureVisible(add);
+          await tester.tap(add);
+          await tester.pumpAndSettle();
+        }
+        final header = find.widgetWithText(SailTextField, 'Decision-specific question').last;
+        await tester.ensureVisible(header);
+        await tester.enterText(header, 'Decision ${i + 1}');
+        await tester.pumpAndSettle();
+        expect(tester.widget<SailButton>(add).disabled, i == 7);
+      }
     });
 
     test('two decisions give the dimensions-json of the CLI example', () async {
