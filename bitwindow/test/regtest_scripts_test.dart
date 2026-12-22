@@ -224,6 +224,26 @@ class _Chain implements RegtestScriptsBackend {
     return const RelayBtcHeadersResult(count: 0, sourceTipHeight: 3233670, sourceTipHash: '');
   }
 
+  /// XMR relays left that relay 100 headers; then the monerod is in sync.
+  int xmrRelays = 2;
+
+  @override
+  Future<RelayBtcHeadersResult> relayXmrHeaders() async {
+    calls.add('relay-xmr');
+    final round = 2 - xmrRelays;
+    if (xmrRelays-- > 0) {
+      return RelayBtcHeadersResult(
+        txid: 'xtx$round',
+        count: 100,
+        firstHeight: 3832544 + 100 * round,
+        lastHeight: 3832643 + 100 * round,
+        sourceTipHeight: 3832743,
+        sourceTipHash: '',
+      );
+    }
+    return const RelayBtcHeadersResult(count: 0, sourceTipHeight: 3832743, sourceTipHash: '');
+  }
+
   @override
   Future<BtcTip> btcHeaderTip() async => btcTip;
 
@@ -1101,7 +1121,7 @@ void main() {
     );
   });
 
-  test('Activate CoinShift with no BTC guest relays the real BTC and LTC headers', () async {
+  test('Activate CoinShift with no BTC guest relays the real BTC, LTC and XMR headers', () async {
     final chain = _Chain()..guestConfigured = false;
     final (scripts, _) = _setup(chain);
 
@@ -1109,10 +1129,20 @@ void main() {
 
     expect(scripts.status[RegtestScript.activateCoinShift], ScriptStatus.done, reason: _log(scripts).join('\n'));
     expect(chain.calls.where((c) => c.startsWith('guest')), isEmpty);
-    expect(chain.calls, containsAllInOrder(['relay', 'relay-ltc']));
+    expect(chain.calls, containsAllInOrder(['relay', 'relay-ltc', 'relay-xmr']));
     expect(_log(scripts), contains('No BTC guest: CoinShift follows real headers'));
     expect(_log(scripts), contains('Relayed 6 LTC headers (3233665–3233670) in ltx'));
     expect(_log(scripts), contains('CoinShift follows LTC block 3233670'));
+    // XMR catches up 100 headers an ECX block
+    expect(
+      _log(scripts),
+      containsAllInOrder([
+        'Relayed 100 XMR headers (3832544–3832643) in xtx0',
+        'Relayed 100 XMR headers (3832644–3832743) in xtx1',
+        'CoinShift follows XMR block 3832743',
+      ]),
+    );
+    expect(chain.calls.where((c) => c == 'relay-xmr'), hasLength(2));
   });
 
   _Chain followingChain({int guest = 10}) {
