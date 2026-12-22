@@ -54,6 +54,18 @@ abstract class CoinShiftRPC extends ThunderRPC {
   /// relays them, in one transaction.
   Future<RelayBtcHeadersResult> relayLtcHeaders({int? maxHeaders, int? feeSats});
 
+  /// The tip of the XMR header chain.
+  Future<XmrHeaderInfo> getXmrHeaderTip();
+
+  /// CoinShift's XMR header chain (real Monero headers from a checkpoint) and its monerod's tip.
+  Future<BtcChainInfo> getXmrChainInfo();
+
+  /// Best-chain XMR headers from [startHeight], ascending.
+  Future<List<XmrHeaderInfo>> listXmrHeaders(int startHeight, int maxCount);
+
+  /// Relays new real XMR headers from the node's monerod (at most 100) in one transaction.
+  Future<RelayBtcHeadersResult> relayXmrHeaders({int? maxHeaders, int? feeSats});
+
   /// The wallet balance with its swap parts.
   Future<CoinShiftWalletBalance> getWalletBalance();
 
@@ -360,6 +372,26 @@ class CoinShiftLive extends CoinShiftRPC {
   Future<RelayBtcHeadersResult> relayLtcHeaders({int? maxHeaders, int? feeSats}) async =>
       RelayBtcHeadersResult.fromJson(
         await callRAW('relay_ltc_headers', [maxHeaders, feeSats]) as Map<String, dynamic>,
+      );
+
+  @override
+  Future<XmrHeaderInfo> getXmrHeaderTip() async =>
+      XmrHeaderInfo.fromJson(await callRAW('xmr_header_tip', []) as Map<String, dynamic>);
+
+  @override
+  Future<BtcChainInfo> getXmrChainInfo() async =>
+      BtcChainInfo.fromJson(await callRAW('xmr_chain_info', []) as Map<String, dynamic>);
+
+  @override
+  Future<List<XmrHeaderInfo>> listXmrHeaders(int startHeight, int maxCount) async {
+    final rows = await callRAW('xmr_headers', [startHeight, maxCount]) as List<dynamic>? ?? [];
+    return [for (final row in rows) XmrHeaderInfo.fromJson(row as Map<String, dynamic>)];
+  }
+
+  @override
+  Future<RelayBtcHeadersResult> relayXmrHeaders({int? maxHeaders, int? feeSats}) async =>
+      RelayBtcHeadersResult.fromJson(
+        await callRAW('relay_xmr_headers', [maxHeaders, feeSats]) as Map<String, dynamic>,
       );
 
   Future<Map<String, dynamic>> _object(String method, List<Object?> params) async =>

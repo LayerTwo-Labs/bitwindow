@@ -113,11 +113,13 @@ class BtcChainInfo {
 
   bool get isLtc => chain == 'ltc';
 
+  bool get isXmr => chain == 'xmr';
+
   /// Test LTC headers have no source: CoinShift forges them when asked.
   bool get isForged => sourceKind == 'forge';
 
-  /// `BTC` or `LTC`.
-  String get symbol => isLtc ? 'LTC' : 'BTC';
+  /// `BTC`, `LTC` or `XMR`.
+  String get symbol => chain.toUpperCase();
 
   /// The tag after a BTC height: `mainnet` or `test`.
   String get tag => isReal ? 'mainnet' : 'test';
@@ -132,10 +134,11 @@ class BtcChainInfo {
           ? 'Test headers: forged by CoinShift under Litecoin regtest rules (not real Litecoin)'
           : 'Test headers: local regtest BTC guest (not real Bitcoin)';
     }
-    final coin = isLtc ? 'Litecoin' : 'Bitcoin';
+    final coin = isXmr ? 'Monero' : (isLtc ? 'Litecoin' : 'Bitcoin');
     final source = switch (sourceKind) {
       'esplora' => 'the Esplora API at ${sourceHost ?? '?'}',
       'core' => 'the $coin Core node at ${sourceHost ?? '?'}',
+      'monerod' => 'the monerod at ${sourceHost ?? '?'}',
       _ => 'no source',
     };
     return 'Real $coin mainnet headers from $source, checkpoint $anchorHeight';
@@ -150,7 +153,72 @@ class BtcChainInfo {
   }
 }
 
-/// What relay_btc_headers or relay_ltc_headers did.
+/// One Monero header CoinShift holds (xmr_header_tip, xmr_headers): its hashing blob's fields, and the difficulty
+/// CoinShift computed for it.
+class XmrHeaderInfo {
+  final int height;
+  final String id;
+  final String prevId;
+  final int majorVersion;
+  final int minorVersion;
+  final int timestamp;
+  final int nonce;
+  final int txCount;
+
+  /// Decimal; null for the checkpoint's oldest header.
+  final String? difficulty;
+  final String cumulativeDifficulty;
+
+  /// The L2 block that added the header, -1 for the checkpoint.
+  final int arrivedL2Height;
+  final bool inBestChain;
+  final String raw;
+
+  const XmrHeaderInfo({
+    required this.height,
+    required this.id,
+    this.prevId = '',
+    this.majorVersion = 16,
+    this.minorVersion = 16,
+    required this.timestamp,
+    this.nonce = 0,
+    this.txCount = 1,
+    this.difficulty,
+    this.cumulativeDifficulty = '0',
+    this.arrivedL2Height = -1,
+    this.inBestChain = true,
+    this.raw = '',
+  });
+
+  factory XmrHeaderInfo.fromJson(Map<String, dynamic> json) => XmrHeaderInfo(
+    height: (json['height'] as num).toInt(),
+    id: json['id'] as String,
+    prevId: json['prev_id'] as String? ?? '',
+    majorVersion: (json['major_version'] as num?)?.toInt() ?? 0,
+    minorVersion: (json['minor_version'] as num?)?.toInt() ?? 0,
+    timestamp: (json['timestamp'] as num?)?.toInt() ?? 0,
+    nonce: (json['nonce'] as num?)?.toInt() ?? 0,
+    txCount: (json['tx_count'] as num?)?.toInt() ?? 0,
+    difficulty: json['difficulty'] as String?,
+    cumulativeDifficulty: json['cumulative_difficulty'] as String? ?? '0',
+    arrivedL2Height: (json['arrived_l2_height'] as num?)?.toInt() ?? -1,
+    inBestChain: json['in_best_chain'] as bool? ?? false,
+    raw: json['raw'] as String? ?? '',
+  );
+
+  /// First and last 3 bytes, like the BTC and LTC hashes.
+  String get shortId => id.length <= 12 ? id : '${id.substring(0, 6)}...${id.substring(id.length - 6)}';
+
+  /// The difficulty with thousands separators, or a dash.
+  String get difficultyDisplay => difficulty == null ? '—' : groupDigits(difficulty!);
+
+  String get arrivedDisplay => arrivedL2Height < 0 ? '—' : '$arrivedL2Height';
+}
+
+/// [digits] with a comma every three digits.
+String groupDigits(String digits) => digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+
+/// What relay_btc_headers, relay_ltc_headers or relay_xmr_headers did.
 class RelayBtcHeadersResult {
   final String? txid;
   final String? pendingTxid;
@@ -179,7 +247,7 @@ class RelayBtcHeadersResult {
     firstHeight: (json['first_height'] as num?)?.toInt(),
     lastHeight: (json['last_height'] as num?)?.toInt(),
     sourceTipHeight: (json['source_tip_height'] as num?)?.toInt() ?? 0,
-    sourceTipHash: json['source_tip_hash'] as String? ?? '',
+    sourceTipHash: json['source_tip_hash'] as String? ?? json['source_tip_id'] as String? ?? '',
     note: json['note'] as String?,
   );
 }

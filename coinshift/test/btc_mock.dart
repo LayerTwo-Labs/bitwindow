@@ -48,3 +48,22 @@ MockCoinShiftRPC withLtcHeaders(MockCoinShiftRPC rpc, int anchor, int tip) {
         ),
     ];
 }
+
+/// Gives [rpc] an XMR header chain from [anchor] to [tip], one header per height, 2 minutes apart.
+MockCoinShiftRPC withXmrHeaders(MockCoinShiftRPC rpc, int anchor, int tip) {
+  String id(int h) => h == tip ? 'e229401c${'0' * 50}be01aa' : h.toRadixString(16).padLeft(64, 'd');
+  return rpc
+    ..xmrHeaders = [
+      for (var h = anchor; h <= tip; h++)
+        XmrHeaderInfo(
+          height: h,
+          id: id(h),
+          prevId: h == anchor ? '0' * 64 : id(h - 1),
+          timestamp: 1797827169 + 120 * (h - anchor),
+          txCount: 47,
+          difficulty: h == anchor ? null : '781799018475',
+          cumulativeDifficulty: '745555820111611716',
+          arrivedL2Height: h == anchor ? -1 : 9,
+        ),
+    ];
+}
