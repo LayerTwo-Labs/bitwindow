@@ -2189,15 +2189,16 @@ func (o *Orchestrator) startEnforcerWhenReady(ctx context.Context, opts StartOpt
 		}
 		return err
 	}
+	network := config.NetworkFromString(o.CurrentNetwork())
 	proc, err := start(ctx)
 	switch {
-	case enforcerRefusedDB(proc):
+	case enforcerRefusedDB(proc, network):
 		err = startAgain(ctx)
 	case err == nil:
 		// A slow computer gives the refusal after the early exit window.
 		go func() {
 			<-proc.ExitCh()
-			if !enforcerRefusedDB(proc) {
+			if !enforcerRefusedDB(proc, network) {
 				return
 			}
 			if err := startAgain(context.WithoutCancel(ctx)); err != nil && !errors.Is(err, ErrAlreadyRunning) {

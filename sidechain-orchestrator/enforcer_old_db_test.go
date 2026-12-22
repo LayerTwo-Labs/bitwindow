@@ -20,9 +20,9 @@ const fakeEnforcer = `#!/bin/sh
 echo run >> "$HOME_DIR/runs"
 [ -f "$HOME_DIR/slow" ] && sleep 1
 if [ -f "$HOME_DIR/$CHAIN/validator/old" ] || [ -f "$HOME_DIR/always" ]; then
-  cat >&2 <<'EOF'
-Error:   × validator database at ` + "`/Users/u/Library/Application Support/" + `
-  │ bip300301_enforcer/ecash/mainnet/validator/bitcoin.mdb` + "`" + ` is
+  cat >&2 <<EOF
+Error:   × validator database at '/Users/u/Library/Application Support/
+  │ bip300301_enforcer/$CHAIN/validator/bitcoin.mdb' is
   │ incompatible; delete it and re-sync from scratch
 
 EOF
@@ -129,9 +129,30 @@ func TestStartEnforcerWhenReadyRebuildsOneTime(t *testing.T) {
 	require.Never(t, func() bool { return r.runs() != "run\nrun\n" }, time.Second, 50*time.Millisecond)
 }
 
-func TestEnforcerOldDBRefusalMatchesOnlyTheRefusal(t *testing.T) {
-	assert.Regexp(t, enforcerOldDBRefusal, "Error:   × validator database at `/Users/u/Library/Application Support/\n  │ bip300301_enforcer/ecash/mainnet/validator/bitcoin.mdb` is incompatible;\n  │ delete it and re-sync from scratch")
-	assert.Regexp(t, enforcerOldDBRefusal, "Error:   × validator database at `/home/u/v/bitcoin.mdb` is incompatible; delete it and re-sync from scratch")
-	assert.NotRegexp(t, enforcerOldDBRefusal, "Error: failed to connect to the ZMQ socket")
-	assert.NotRegexp(t, enforcerOldDBRefusal, "Error: Bitcoin Core version is incompatible")
+// A refusal on one network must not delete the database of the next one.
+func TestStartKeepsTheDatabaseOfAnotherNetwork(t *testing.T) {
+	r := newFakeEnforcerRun(t)
+	require.NoError(t, os.WriteFile(filepath.Join(r.root, "always"), nil, 0o644))
+	if err := r.start(t); err != nil {
+		require.ErrorContains(t, err, "validator database at")
+	}
+	require.Eventually(t, func() bool {
+		return r.runs() == "run\nrun\n" && !r.o.process.IsRunning("enforcer")
+	}, 15*time.Second, 20*time.Millisecond)
+
+	other := filepath.Join(r.root, config.EnforcerChainDir(config.NetworkECash), "validator")
+	require.NoError(t, os.MkdirAll(other, 0o755))
+	r.o.setNetwork(string(config.NetworkECash))
+	require.NoError(t, r.o.wipeRefusedEnforcerDB())
+	assert.DirExists(t, other)
+}
+
+func TestRefusesEnforcerDB(t *testing.T) {
+	wrapped := filepath.FromSlash("Error:   × validator database at `/Users/u/Library/Application Support/\n  │ bip300301_enforcer/ecash/mainnet/validator/bitcoin.mdb` is incompatible;\n  │ delete it and re-sync from scratch")
+	split := filepath.FromSlash("Error:   × validator database at `/home/u/bip300301_enforcer/ecash/mainnet/validator/\n  │ bitcoin.mdb` is\n  │ incompatible; delete it and re-sync from scratch")
+	assert.True(t, refusesEnforcerDB(wrapped, config.NetworkECash))
+	assert.True(t, refusesEnforcerDB(split, config.NetworkECash))
+	assert.False(t, refusesEnforcerDB(wrapped, config.NetworkMainnet))
+	assert.False(t, refusesEnforcerDB(wrapped, config.NetworkSignet))
+	assert.False(t, refusesEnforcerDB("Error: Bitcoin Core version is incompatible", config.NetworkECash))
 }
