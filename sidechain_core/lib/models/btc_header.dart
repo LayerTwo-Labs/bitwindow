@@ -1,4 +1,4 @@
-/// One BTC header of the CoinShift BTC header chain.
+/// One header of a CoinShift guest header chain (BTC or LTC; both have the 80-byte Bitcoin layout).
 class BtcHeaderInfo {
   final int height;
   final String hash;
@@ -61,25 +61,29 @@ class BtcHeaderInfo {
   String get arrivedDisplay => arrivedL2Height < 0 ? '—' : '$arrivedL2Height';
 }
 
-/// Which BTC header chain CoinShift tracks (btc_chain_info): fabricated test headers from a local
-/// regtest BTC guest, or real Bitcoin mainnet headers from a checkpoint.
+/// Which BTC or LTC header chain CoinShift tracks (btc_chain_info, ltc_chain_info): fabricated test headers (from a
+/// local regtest BTC guest, or forged by CoinShift for LTC), or real mainnet headers from a checkpoint.
 class BtcChainInfo {
+  /// `btc` or `ltc`.
+  final String chain;
+
   /// `test` or `real`.
   final String mode;
 
-  /// `regtest` or `bitcoin`.
+  /// `regtest`, `bitcoin` or `litecoin`.
   final String guestNetwork;
   final int anchorHeight;
   final String anchorHash;
   final int tipHeight;
 
-  /// `core` or `esplora`; null with no source.
+  /// `core`, `esplora` or `forge` (test LTC); null with no source.
   final String? sourceKind;
   final String? sourceHost;
   final int? sourceTip;
   final String? sourceError;
 
   const BtcChainInfo({
+    this.chain = 'btc',
     required this.mode,
     required this.guestNetwork,
     required this.anchorHeight,
@@ -92,6 +96,7 @@ class BtcChainInfo {
   });
 
   factory BtcChainInfo.fromJson(Map<String, dynamic> json) => BtcChainInfo(
+    chain: json['chain'] as String? ?? 'btc',
     mode: json['mode'] as String? ?? 'test',
     guestNetwork: json['guest_network'] as String? ?? '',
     anchorHeight: (json['anchor_height'] as num?)?.toInt() ?? 0,
@@ -105,6 +110,14 @@ class BtcChainInfo {
 
   bool get isReal => mode == 'real';
 
+  bool get isLtc => chain == 'ltc';
+
+  /// Test LTC headers have no source: CoinShift forges them when asked.
+  bool get isForged => sourceKind == 'forge';
+
+  /// `BTC` or `LTC`.
+  String get symbol => isLtc ? 'LTC' : 'BTC';
+
   /// The tag after a BTC height: `mainnet` or `test`.
   String get tag => isReal ? 'mainnet' : 'test';
 
@@ -113,24 +126,30 @@ class BtcChainInfo {
 
   /// One line naming the mode and where the headers come from.
   String get modeLine {
-    if (!isReal) return 'Test headers: local regtest BTC guest (not real Bitcoin)';
+    if (!isReal) {
+      return isLtc
+          ? 'Test headers: forged by CoinShift under Litecoin regtest rules (not real Litecoin)'
+          : 'Test headers: local regtest BTC guest (not real Bitcoin)';
+    }
+    final coin = isLtc ? 'Litecoin' : 'Bitcoin';
     final source = switch (sourceKind) {
       'esplora' => 'the Esplora API at ${sourceHost ?? '?'}',
-      'core' => 'the Bitcoin Core node at ${sourceHost ?? '?'}',
+      'core' => 'the $coin Core node at ${sourceHost ?? '?'}',
       _ => 'no source',
     };
-    return 'Real Bitcoin mainnet headers from $source, checkpoint $anchorHeight';
+    return 'Real $coin mainnet headers from $source, checkpoint $anchorHeight';
   }
 
   /// CoinShift's tip against its source's tip.
   String get syncLine {
+    if (isForged) return 'CoinShift tip $tipHeight; new test headers are forged when you relay';
     if (sourceError != null) return 'CoinShift tip $tipHeight; source unreachable: $sourceError';
-    if (sourceTip == null) return 'CoinShift tip $tipHeight; no BTC source configured';
+    if (sourceTip == null) return 'CoinShift tip $tipHeight; no $symbol source configured';
     return 'CoinShift tip $tipHeight / source tip $sourceTip${syncing ? ' (syncing)' : ''}';
   }
 }
 
-/// What relay_btc_headers did.
+/// What relay_btc_headers or relay_ltc_headers did.
 class RelayBtcHeadersResult {
   final String? txid;
   final String? pendingTxid;

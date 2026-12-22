@@ -41,6 +41,19 @@ abstract class CoinShiftRPC extends ThunderRPC {
   /// Submits raw 80-byte headers in one transaction and returns its txid.
   Future<String> submitBtcHeaders(List<String> headersHex, {int? feeSats});
 
+  /// The tip of the LTC header chain.
+  Future<BtcHeaderInfo> getLtcHeaderTip();
+
+  /// Which LTC header chain this node tracks (test or real) and its source's tip.
+  Future<BtcChainInfo> getLtcChainInfo();
+
+  /// Best-chain LTC headers from [startHeight], ascending.
+  Future<List<BtcHeaderInfo>> listLtcHeaders(int startHeight, int maxCount);
+
+  /// Relays new real LTC headers from the node's source, or in test mode forges [maxHeaders] (default 6) and
+  /// relays them, in one transaction.
+  Future<RelayBtcHeadersResult> relayLtcHeaders({int? maxHeaders, int? feeSats});
+
   /// The wallet balance with its swap parts.
   Future<CoinShiftWalletBalance> getWalletBalance();
 
@@ -328,6 +341,26 @@ class CoinShiftLive extends CoinShiftRPC {
   @override
   Future<String> submitBtcHeaders(List<String> headersHex, {int? feeSats}) async =>
       await callRAW('submit_btc_headers', [headersHex, feeSats]) as String;
+
+  @override
+  Future<BtcHeaderInfo> getLtcHeaderTip() async =>
+      BtcHeaderInfo.fromJson(await callRAW('ltc_header_tip', []) as Map<String, dynamic>);
+
+  @override
+  Future<BtcChainInfo> getLtcChainInfo() async =>
+      BtcChainInfo.fromJson(await callRAW('ltc_chain_info', []) as Map<String, dynamic>);
+
+  @override
+  Future<List<BtcHeaderInfo>> listLtcHeaders(int startHeight, int maxCount) async {
+    final rows = await callRAW('ltc_headers', [startHeight, maxCount]) as List<dynamic>? ?? [];
+    return [for (final row in rows) BtcHeaderInfo.fromJson(row as Map<String, dynamic>)];
+  }
+
+  @override
+  Future<RelayBtcHeadersResult> relayLtcHeaders({int? maxHeaders, int? feeSats}) async =>
+      RelayBtcHeadersResult.fromJson(
+        await callRAW('relay_ltc_headers', [maxHeaders, feeSats]) as Map<String, dynamic>,
+      );
 
   Future<Map<String, dynamic>> _object(String method, List<Object?> params) async =>
       await callRAW(method, params) as Map<String, dynamic>;
