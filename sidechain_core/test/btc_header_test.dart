@@ -23,7 +23,7 @@ void main() {
     expect(h.height, 10);
     expect(h.version, 1129531185);
     expect(h.inBestChain, isTrue);
-    expect(h.shortHash, '7b6e41ce…');
+    expect(h.shortHash, '7b6e41...d02c3d');
     expect(h.chainworkDisplay, '0x16');
     expect(h.bitsDisplay, '0x207fffff');
     expect(h.arrivedDisplay, '3');
