@@ -8,6 +8,7 @@ import 'package:truthcoin/pages/market_creation_page.dart';
 import 'package:truthcoin/providers/market_provider.dart';
 import 'package:truthcoin/providers/price_history_provider.dart';
 import 'package:truthcoin/providers/voting_provider.dart';
+import 'package:truthcoin/widgets/option_label_fields.dart';
 
 import '../fixtures/test_data.dart';
 
@@ -236,6 +237,37 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Option labels'), findsOneWidget);
       expect(find.text('Min'), findsNothing);
+    });
+
+    testWidgets('a category card takes one label per input, commas too', (tester) async {
+      await tester.pumpSailPage(const MarketCreationPage());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Category'));
+      await tester.pumpAndSettle();
+
+      final inputs = find.descendant(of: find.byType(OptionLabelFields), matching: find.byType(EditableText));
+      expect(inputs, findsNWidgets(2));
+      expect(find.byKey(const ValueKey('remove_option_1')), findsNothing);
+
+      final add = find.byWidgetPredicate((w) => w is SailButton && w.label == 'Add option');
+      await tester.ensureVisible(add);
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.enterText(inputs.at(0), 'Paris, Texas');
+      await tester.enterText(inputs.at(1), 'Amadeus');
+      await tester.enterText(inputs.at(2), 'Stop Making Sense');
+      await tester.pumpAndSettle();
+      expect(find.text('3'), findsWidgets);
+
+      final remove = find.byKey(const ValueKey('remove_option_2'));
+      await tester.ensureVisible(remove);
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+
+      expect(inputs, findsNWidgets(2));
+      expect(find.text('Paris, Texas'), findsOneWidget);
+      expect(find.text('Amadeus'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
   });
 

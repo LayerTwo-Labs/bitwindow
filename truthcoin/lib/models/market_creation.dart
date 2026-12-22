@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
+import 'package:truthcoin/widgets/option_label_fields.dart';
 
 /// One open period from list_open_periods_with_pricing.
 class OpenPeriod {
@@ -59,12 +60,11 @@ class NewDecisionDraft {
   final min = TextEditingController(text: _defaultMin);
   final max = TextEditingController(text: _defaultMax);
   final increment = TextEditingController(text: _defaultIncrement);
-  final optionLabels = TextEditingController();
+  final optionLabels = [TextEditingController(), TextEditingController()];
 
   NewDecisionDraft({this.periodIndex});
 
-  List<String> get categoryLabels =>
-      optionLabels.text.split(',').map((label) => label.trim()).where((label) => label.isNotEmpty).toList();
+  List<String> get categoryLabels => optionLabelsOf(optionLabels);
 
   /// A card the author did not touch adds no dimension to the market.
   /// Only the fields of the picked type count, as the card shows only those.
@@ -76,7 +76,7 @@ class NewDecisionDraft {
           min.text.trim() == _defaultMin &&
               max.text.trim() == _defaultMax &&
               increment.text.trim() == _defaultIncrement,
-        NewDecisionType.category => optionLabels.text.trim().isEmpty,
+        NewDecisionType.category => categoryLabels.isEmpty,
       };
 
   /// Number of outcomes the decision gives the market.
@@ -137,7 +137,9 @@ class NewDecisionDraft {
     min.dispose();
     max.dispose();
     increment.dispose();
-    optionLabels.dispose();
+    for (final label in optionLabels) {
+      label.dispose();
+    }
   }
 }
 

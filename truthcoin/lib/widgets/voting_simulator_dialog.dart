@@ -8,6 +8,7 @@ import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/simulation.dart';
 import 'package:truthcoin/providers/simulator_provider.dart';
+import 'package:truthcoin/widgets/option_label_fields.dart';
 import 'package:truthcoin/widgets/v2_parts.dart';
 
 const double _nameWidth = 130;
@@ -811,7 +812,10 @@ class _DecisionDialogState extends State<_DecisionDialog> {
   late final min = TextEditingController(text: _number(old?.min ?? 0));
   late final max = TextEditingController(text: _number(old?.kind == SimDecisionKind.scaled ? old!.max : 100));
   late final increment = TextEditingController(text: _number(old?.increment ?? 1));
-  late final options = TextEditingController(text: old?.options.join(', ') ?? '');
+  late final options = [
+    for (final label in old?.options ?? const <String>[]) TextEditingController(text: label),
+    for (var i = old?.options.length ?? 0; i < 2; i++) TextEditingController(),
+  ];
   String? error;
 
   void _save() {
@@ -828,10 +832,7 @@ class _DecisionDialogState extends State<_DecisionDialog> {
         }
         return Navigator.of(context).pop(SimDecision.scaled(text, min: low, max: high, increment: step));
       case SimDecisionKind.category:
-        final labels = [
-          for (final label in options.text.split(','))
-            if (label.trim().isNotEmpty) label.trim(),
-        ];
+        final labels = optionLabelsOf(options);
         if (labels.length < 2) return setState(() => error = 'A categorical decision needs at least 2 options');
         return Navigator.of(context).pop(SimDecision.category(text, labels));
     }
@@ -886,7 +887,14 @@ class _DecisionDialogState extends State<_DecisionDialog> {
                     ),
                 ],
               ),
-              SailTextField(controller: options, label: 'Options', hintText: 'Red, Green, Blue'),
+              OptionLabelFields(
+                controllers: options,
+                onAdd: () => setState(() => options.add(TextEditingController())),
+                onRemove: (label) {
+                  setState(() => options.remove(label));
+                  WidgetsBinding.instance.addPostFrameCallback((_) => label.dispose());
+                },
+              ),
             ],
           ),
         ],
@@ -896,7 +904,7 @@ class _DecisionDialogState extends State<_DecisionDialog> {
 
   @override
   void dispose() {
-    for (final controller in [question, min, max, increment, options]) {
+    for (final controller in [question, min, max, increment, ...options]) {
       controller.dispose();
     }
     super.dispose();

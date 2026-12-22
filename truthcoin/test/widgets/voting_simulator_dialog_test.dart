@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:truthcoin/models/simulation.dart';
+import 'package:truthcoin/widgets/option_label_fields.dart';
 import 'package:truthcoin/widgets/voting_simulator_dialog.dart';
 import 'package:truthcoin/providers/simulator_provider.dart';
 
@@ -60,6 +61,23 @@ void main() {
     expect(sim.scenario.votes[0][0], 0.5);
     await click();
     expect(sim.scenario.votes[0][0], isNull);
+  });
+
+  testWidgets('a categorical decision keeps a comma in an option', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Add decision'));
+    // The button spins while the dialog is open, so the page never settles.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Categorical'));
+    await tester.pump();
+
+    final inputs = find.descendant(of: find.byType(OptionLabelFields), matching: find.byType(EditableText));
+    await tester.enterText(inputs.at(0), 'Paris, Texas');
+    await tester.enterText(inputs.at(1), 'Amadeus');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(sim.scenario.decisions.last.options, ['Paris, Texas', 'Amadeus']);
   });
 
   testWidgets('Add voter adds a row without votes', (tester) async {
