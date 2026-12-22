@@ -283,7 +283,7 @@ type Orchestrator struct {
 	remoteEnforcer      *enforcerproxy.Remote
 	remoteNetwork       config.Network
 	remoteUpstream      string
-	// refusedRuns holds, per sidechain, the run whose seed refusal is handled.
+	// refusedRuns holds, per binary, the run whose refusal is handled.
 	refusedRuns sync.Map
 	// coreSidechainWallets holds, per Core derived sidechain, a coreSidechainWallet.
 	coreSidechainWallets sync.Map
@@ -2171,16 +2171,45 @@ func (o *Orchestrator) startEnforcerWhenReady(ctx context.Context, opts StartOpt
 	o.log.Info().Strs("argv", redactArgs(opts.EnforcerArgs)).Msg("starting enforcer with final argv")
 
 	o.bootStep("enforcer", "on disk")
-	if _, err := o.process.StartWithOptions(ctx, enforcerCfg, opts.EnforcerArgs, enforcerEnv(), ProcessStartOptions{ExitWatched: true}); errors.Is(err, ErrAlreadyRunning) {
-		return nil
-	} else if err != nil {
-		enforcerMon.SetInitializing(false)
-		return fmt.Errorf("start enforcer: %w", err)
+	start := func(ctx context.Context) (*ManagedProcess, error) {
+		if _, err := o.process.StartWithOptions(ctx, enforcerCfg, opts.EnforcerArgs, enforcerEnv(), ProcessStartOptions{ExitWatched: true}); err != nil {
+			return nil, err
+		}
+		o.bootStep("enforcer", "spawned")
+		proc := o.process.LatestRun("enforcer")
+		o.stampFirstLogLine("enforcer", proc)
+		return proc, o.awaitStart(ctx, enforcerMon, proc)
 	}
-	o.bootStep("enforcer", "spawned")
-	proc := o.process.LatestRun("enforcer")
-	o.stampFirstLogLine("enforcer", proc)
-	if err := o.awaitStart(ctx, enforcerMon, proc); err != nil {
+	// The start after a refused database deletes it in BeforeStart.
+	startAgain := func(ctx context.Context) error {
+		enforcerMon.SetInitializing(true)
+		_, err := start(ctx)
+		if err == nil {
+			enforcerMon.ClearCrashError()
+		}
+		return err
+	}
+	proc, err := start(ctx)
+	switch {
+	case enforcerRefusedDB(proc):
+		err = startAgain(ctx)
+	case err == nil:
+		// A slow computer gives the refusal after the early exit window.
+		go func() {
+			<-proc.ExitCh()
+			if !enforcerRefusedDB(proc) {
+				return
+			}
+			if err := startAgain(context.WithoutCancel(ctx)); err != nil && !errors.Is(err, ErrAlreadyRunning) {
+				enforcerMon.SetInitializing(false)
+				enforcerMon.SetConnectionError(fmt.Sprintf("start enforcer: %v", err))
+			}
+		}()
+	}
+	if errors.Is(err, ErrAlreadyRunning) {
+		return nil
+	}
+	if err != nil {
 		enforcerMon.SetInitializing(false)
 		return fmt.Errorf("start enforcer: %w", err)
 	}

@@ -248,6 +248,9 @@ func pathExists(path string) (bool, error) {
 }
 
 func (o *Orchestrator) beforeStart(_ context.Context, cfg BinaryConfig) error {
+	if cfg.Name == "enforcer" {
+		return o.wipeRefusedEnforcerDB()
+	}
 	return o.parkRefusedWallet(cfg)
 }
 
