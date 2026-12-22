@@ -8,6 +8,13 @@ import 'package:sidechain_core/mocks/mocks.dart';
 import 'btc_mock.dart';
 import 'test_utils.dart';
 
+/// Taps the sub-tab [label] and lets its view model load.
+Future<void> openTab(WidgetTester tester, String label) async {
+  await tester.tap(find.text(label).first);
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.pump(const Duration(milliseconds: 50));
+}
+
 void main() {
   setUp(() async {
     await GetIt.I.reset();
@@ -17,6 +24,7 @@ void main() {
   testWidgets('shows the BTC headers newest first with six columns and a summary', (tester) async {
     await tester.pumpSailPage(const BtcHeadersPage());
     await tester.pump(const Duration(milliseconds: 50));
+    await openTab(tester, 'BTC');
 
     for (final column in ['Height', 'Hash', 'Time', 'Bits', 'Work', 'L2 Block']) {
       expect(find.text(column), findsOneWidget);
@@ -31,7 +39,7 @@ void main() {
         .where((v) => RegExp(r'^\d+$').hasMatch(v))
         .toList();
     expect(heights.first, '12');
-    expect(find.text('7b6e41ce…'), findsOneWidget);
+    expect(find.text('7b6e41...000000'), findsOneWidget);
     expect(find.text('0x2'), findsOneWidget);
     expect(find.text('—'), findsOneWidget);
     expect(find.text('0x207fffff'), findsNWidgets(13));
@@ -40,6 +48,7 @@ void main() {
   testWidgets('a failed refresh shows its error over the cached headers', (tester) async {
     await tester.pumpSailPage(const BtcHeadersPage());
     await tester.pump(const Duration(milliseconds: 50));
+    await openTab(tester, 'BTC');
     (GetIt.I.get<CoinShiftRPC>() as MockCoinShiftRPC).btcHeaders = [];
     await tester.pump(const Duration(seconds: 6));
 
@@ -63,6 +72,7 @@ void main() {
   testWidgets('says it shows test headers from the local guest', (tester) async {
     await tester.pumpSailPage(const BtcHeadersPage());
     await tester.pump(const Duration(milliseconds: 50));
+    await openTab(tester, 'BTC');
 
     expect(find.text('Test headers: local regtest BTC guest (not real Bitcoin)'), findsOneWidget);
     expect(find.text('CoinShift tip 12 / source tip 12'), findsOneWidget);
@@ -81,6 +91,7 @@ void main() {
     );
     await tester.pumpSailPage(const BtcHeadersPage());
     await tester.pump(const Duration(milliseconds: 50));
+    await openTab(tester, 'BTC');
 
     expect(
       find.text('Real Bitcoin mainnet headers from the Esplora API at mempool.space, checkpoint 979776'),
@@ -98,19 +109,47 @@ void main() {
     Future<void> openLtc(WidgetTester tester) async {
       await tester.pumpSailPage(const BtcHeadersPage());
       await tester.pump(const Duration(milliseconds: 50));
-      await tester.tap(find.text('LTC').first);
-      await tester.pump(const Duration(milliseconds: 50));
-      // the LTC view model loads on the next frame
-      await tester.pump(const Duration(milliseconds: 50));
+      await openTab(tester, 'LTC');
     }
 
-    testWidgets('the Headers tab has a BTC and an LTC sub-tab, BTC first', (tester) async {
+    testWidgets('the Headers tab opens on an Overview of both chains, then BTC and LTC', (tester) async {
       await tester.pumpSailPage(const BtcHeadersPage());
       await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.text('LTC'), findsOneWidget);
-      expect(find.textContaining('Tip 12'), findsOneWidget);
+      for (final column in ['Chain', 'Mode', 'Headers', 'Size', 'Tip', 'Tip Time', 'Source Tip', 'Status']) {
+        expect(find.text(column), findsOneWidget);
+      }
+      // BTC: heights 0..12 from a guest at 12; LTC: 0..4, forged
+      expect(find.text('13'), findsOneWidget);
+      expect(find.text('1.0 KB'), findsOneWidget);
+      expect(find.text('Up to date'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+      expect(find.text('400 B'), findsOneWidget);
+      expect(find.text('Test headers, forged on relay'), findsOneWidget);
       expect(find.byKey(const ValueKey('ltc_relay')), findsNothing);
+    });
+
+    test('the overview counts from the checkpoint and says how far behind a chain is', () {
+      final now = DateTime.fromMillisecondsSinceEpoch(1797830016 * 1000 + 90 * 60 * 1000);
+      final summary = GuestChainSummary(
+        GuestChain.ltc,
+        tip: rpc().ltcHeaders.last,
+        info: const BtcChainInfo(
+          chain: 'ltc',
+          mode: 'real',
+          guestNetwork: 'litecoin',
+          anchorHeight: 3233664,
+          anchorHash: '',
+          tipHeight: 3233680,
+          sourceKind: 'esplora',
+          sourceTip: 3233700,
+        ),
+        now: now,
+      );
+      expect(summary.status, '20 blocks behind');
+      expect(formatBytes(3233680 * 80), '246.7 MB');
+      expect(formatBytes(17 * 80), '1.3 KB');
     });
 
     testWidgets('Modern keeps the single BTC page', (tester) async {

@@ -8,7 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-/// The guest-chain headers CoinShift holds, in two sub-tabs (Classic only): BTC and LTC. Each shows its newest 100 best-chain headers
+/// The guest-chain headers CoinShift holds, in sub-tabs (Classic only): an Overview, then BTC and LTC. Each shows its newest 100 best-chain headers
 /// under a line that says which chain they are: test headers (from the local regtest BTC guest, or forged by CoinShift
 /// for LTC), or real mainnet headers.
 @RoutePage()
@@ -23,6 +23,7 @@ class BtcHeadersPage extends StatelessWidget {
     return QtPage(
       child: InlineTabBar(
         tabs: [
+          const SingleTabItem(label: 'Overview', child: GuestHeadersOverview()),
           for (final chain in GuestChain.values)
             SingleTabItem(
               label: chain.symbol,
@@ -122,6 +123,146 @@ class GuestHeadersView extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// Every guest chain at a glance: headers held, their size, the tip and how far behind its source.
+class GuestHeadersOverview extends StatelessWidget {
+  const GuestHeadersOverview({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ViewModelBuilder<HeadersOverviewViewModel>.reactive(
+      viewModelBuilder: () => HeadersOverviewViewModel(),
+      builder: (context, model, _) {
+        final rows = model.chains;
+        return SailCard(
+          title: 'Overview',
+          subtitle: 'The guest-chain headers CoinShift holds',
+          child: SailTable(
+            getRowId: (index) => rows[index].chain.name,
+            headerBuilder: (context) => const [
+              SailTableHeaderCell(name: 'Chain'),
+              SailTableHeaderCell(name: 'Mode'),
+              SailTableHeaderCell(name: 'Headers'),
+              SailTableHeaderCell(name: 'Size'),
+              SailTableHeaderCell(name: 'Tip'),
+              SailTableHeaderCell(name: 'Tip Time'),
+              SailTableHeaderCell(name: 'Source Tip'),
+              SailTableHeaderCell(name: 'Status'),
+            ],
+            rowBuilder: (context, index, selected) {
+              final r = rows[index];
+              return [
+                SailTableCell(value: r.chain.symbol),
+                SailTableCell(value: r.info?.mode ?? '—'),
+                SailTableCell(value: r.count?.toString() ?? '—', monospace: true),
+                SailTableCell(value: r.count == null ? '—' : formatBytes(r.count! * headerBytes)),
+                SailTableCell(value: r.tip?.height.toString() ?? '—', monospace: true),
+                SailTableCell(value: r.tip == null ? '—' : '${formatHeaderTime(r.tip!.time)} (${r.age})'),
+                SailTableCell(value: r.info?.sourceTip?.toString() ?? '—', monospace: true),
+                SailTableCell(value: r.status),
+              ];
+            },
+            rowCount: rows.length,
+            emptyPlaceholder: 'Loading the guest chains',
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Bytes of one header.
+const headerBytes = 80;
+
+/// [bytes] as B, KB or MB.
+String formatBytes(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+}
+
+/// One chain's row in the overview.
+class GuestChainSummary {
+  final GuestChain chain;
+  final BtcHeaderInfo? tip;
+  final BtcChainInfo? info;
+  final String? failure;
+  final DateTime now;
+
+  const GuestChainSummary(this.chain, {this.tip, this.info, this.failure, required this.now});
+
+  /// Headers held, the checkpoint included.
+  int? get count => tip == null || info == null ? null : tip!.height - info!.anchorHeight + 1;
+
+  /// How long ago the tip was mined.
+  String get age {
+    final seconds = now.difference(DateTime.fromMillisecondsSinceEpoch(tip!.time * 1000)).inSeconds;
+    if (seconds < 120) return '${max(seconds, 0)} s ago';
+    if (seconds < 7200) return '${seconds ~/ 60} min ago';
+    if (seconds < 172800) return '${seconds ~/ 3600} h ago';
+    return '${seconds ~/ 86400} days ago';
+  }
+
+  String get status {
+    if (failure != null) return failure!;
+    final info = this.info;
+    if (info == null) return 'Loading';
+    if (info.sourceError != null) return 'Source unreachable';
+    if (info.isForged) return 'Test headers, forged on relay';
+    final sourceTip = info.sourceTip;
+    if (sourceTip == null) return 'No source';
+    final behind = sourceTip - info.tipHeight;
+    if (behind <= 0) return 'Up to date';
+    return '$behind ${behind == 1 ? 'block' : 'blocks'} behind';
+  }
+}
+
+class HeadersOverviewViewModel extends BaseViewModel {
+  CoinShiftRPC get _rpc => GetIt.I.get<CoinShiftRPC>();
+
+  final Map<GuestChain, BtcHeaderInfo> _tips = {};
+  final Map<GuestChain, BtcChainInfo> _infos = {};
+  final Map<GuestChain, String> _failures = {};
+  int _refreshes = 0;
+  Timer? _timer;
+
+  HeadersOverviewViewModel({Duration pollInterval = const Duration(seconds: 5)}) {
+    unawaited(refresh());
+    _timer = Timer.periodic(pollInterval, (_) => unawaited(refresh()));
+  }
+
+  List<GuestChainSummary> get chains {
+    final now = DateTime.now();
+    return [
+      for (final chain in GuestChain.values)
+        GuestChainSummary(chain, tip: _tips[chain], info: _infos[chain], failure: _failures[chain], now: now),
+    ];
+  }
+
+  Future<void> refresh() async {
+    for (final chain in GuestChain.values) {
+      final ltc = chain == GuestChain.ltc;
+      try {
+        _tips[chain] = ltc ? await _rpc.getLtcHeaderTip() : await _rpc.getBtcHeaderTip();
+        // the source tip comes from a public API: read it on every [GuestHeadersViewModel.chainEvery]th refresh
+        if (!_infos.containsKey(chain) || _refreshes % GuestHeadersViewModel.chainEvery == 0) {
+          _infos[chain] = ltc ? await _rpc.getLtcChainInfo() : await _rpc.getBtcChainInfo();
+        }
+        _failures.remove(chain);
+      } catch (e) {
+        _failures[chain] = 'Could not read the ${chain.symbol} headers: $e';
+      }
+    }
+    _refreshes++;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
   }
 }
 
