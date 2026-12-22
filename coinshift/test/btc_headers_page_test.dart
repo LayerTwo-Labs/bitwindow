@@ -1,4 +1,5 @@
 import 'package:coinshift/pages/tabs/btc_headers_page.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -47,7 +48,7 @@ void main() {
   });
 
   test('the view model lists 13 headers newest first', () async {
-    final model = BtcHeadersViewModel(pollInterval: const Duration(hours: 1));
+    final model = GuestHeadersViewModel(pollInterval: const Duration(hours: 1));
     await model.refresh();
     expect(model.headers, hasLength(13));
     expect(model.headers.first.height, 12);
@@ -87,5 +88,112 @@ void main() {
     );
     expect(find.text('CoinShift tip 979790 / source tip 979800 (syncing)'), findsOneWidget);
     expect(find.textContaining('Test headers'), findsNothing);
+  });
+
+  group('LTC', () {
+    MockCoinShiftRPC rpc() => GetIt.I.get<CoinShiftRPC>() as MockCoinShiftRPC;
+
+    setUp(() => withLtcHeaders(rpc(), 0, 4));
+
+    Future<void> openLtc(WidgetTester tester) async {
+      await tester.pumpSailPage(const BtcHeadersPage());
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('LTC').first);
+      await tester.pump(const Duration(milliseconds: 50));
+      // the LTC view model loads on the next frame
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('the Headers tab has a BTC and an LTC sub-tab, BTC first', (tester) async {
+      await tester.pumpSailPage(const BtcHeadersPage());
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('LTC'), findsOneWidget);
+      expect(find.textContaining('Tip 12'), findsOneWidget);
+      expect(find.byKey(const ValueKey('ltc_relay')), findsNothing);
+    });
+
+    testWidgets('Modern keeps the single BTC page', (tester) async {
+      await tester.pumpSailPage(
+        SailTheme(
+          data: SailThemeData.lightTheme(
+            SailColorScheme.orange,
+            true,
+            SailFontValues.inter,
+            SailThemeStyle.bitwindowV2,
+          ),
+          child: const BtcHeadersPage(),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('LTC'), findsNothing);
+      expect(find.textContaining('Tip 12'), findsOneWidget);
+    });
+
+    testWidgets('the LTC sub-tab shows forged test headers and forges more', (tester) async {
+      await openLtc(tester);
+
+      expect(
+        find.text('Test headers: forged by CoinShift under Litecoin regtest rules (not real Litecoin)'),
+        findsOneWidget,
+      );
+      expect(find.text('CoinShift tip 4; new test headers are forged when you relay'), findsOneWidget);
+      expect(find.textContaining('Tip 4  c0ffee00'), findsOneWidget);
+      expect(find.textContaining('Tip 12'), findsNothing);
+      expect(find.text('0x207fffff'), findsNWidgets(5));
+
+      rpc().ltcRelayResult = RelayBtcHeadersResult(
+        txid: 'ab' * 32,
+        count: 6,
+        firstHeight: 5,
+        lastHeight: 10,
+        sourceTipHeight: 10,
+        sourceTipHash: '',
+      );
+      await tester.tap(find.text('Forge 6 LTC headers'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(rpc().ltcRelayCalls, [6]);
+      expect(find.text('Forged LTC headers 5..10 in ${'ab' * 32}; the next ECX block adds them'), findsOneWidget);
+    });
+
+    testWidgets('the LTC sub-tab says it shows real Litecoin headers, and from where', (tester) async {
+      withLtcHeaders(rpc(), 3233664, 3233680);
+      rpc().ltcChainInfo = const BtcChainInfo(
+        chain: 'ltc',
+        mode: 'real',
+        guestNetwork: 'litecoin',
+        anchorHeight: 3233664,
+        anchorHash: '53479967696e78e6a4dfb0945746c12bf918399cd2e7f6b894f5912dc0ee3256',
+        tipHeight: 3233680,
+        sourceKind: 'esplora',
+        sourceHost: 'litecoinspace.org',
+        sourceTip: 3233700,
+      );
+      await openLtc(tester);
+
+      expect(
+        find.text('Real Litecoin mainnet headers from the Esplora API at litecoinspace.org, checkpoint 3233664'),
+        findsOneWidget,
+      );
+      expect(find.text('CoinShift tip 3233680 / source tip 3233700 (syncing)'), findsOneWidget);
+
+      await tester.tap(find.text('Relay LTC headers'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(rpc().ltcRelayCalls, [null]);
+      expect(find.text('No new LTC headers to relay'), findsOneWidget);
+    });
+
+    test('the LTC view model lists the LTC headers newest first', () async {
+      final model = GuestHeadersViewModel(chain: GuestChain.ltc, pollInterval: const Duration(hours: 1));
+      await model.refresh();
+      expect(model.headers.map((h) => h.height), [4, 3, 2, 1, 0]);
+      expect(model.chainInfo?.isLtc, isTrue);
+      model.dispose();
+    });
   });
 }

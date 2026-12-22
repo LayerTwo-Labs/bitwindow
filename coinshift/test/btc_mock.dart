@@ -24,3 +24,27 @@ MockCoinShiftRPC btcChainRPC(int tip) {
         ),
     ];
 }
+
+/// Gives [rpc] an LTC header chain from [anchor] to [tip], one header per height.
+MockCoinShiftRPC withLtcHeaders(MockCoinShiftRPC rpc, int anchor, int tip) {
+  String hash(int h) => h == tip ? 'c0ffee00${'0' * 56}' : h.toRadixString(16).padLeft(64, 'b');
+  return rpc
+    ..ltcHeaders = [
+      for (var h = anchor; h <= tip; h++)
+        BtcHeaderInfo(
+          height: h,
+          hash: hash(h),
+          prevHash: h == anchor ? '0' * 64 : hash(h - 1),
+          version: 0x43534c31,
+          merkleRoot: '',
+          time: 1796969658 + h,
+          bits: '207fffff',
+          nonce: 0,
+          chainwork: (2 * (h - anchor + 1)).toRadixString(16).padLeft(64, '0'),
+          medianTimePast: 1796969658,
+          arrivedL2Height: h == anchor ? -1 : h,
+          inBestChain: true,
+          raw: '',
+        ),
+    ];
+}

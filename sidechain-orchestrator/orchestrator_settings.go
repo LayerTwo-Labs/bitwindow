@@ -57,6 +57,22 @@ type OrchestratorSettings struct {
 	BallotAutoReveal bool `json:"ballot_auto_reveal"`
 	// CoinShiftBTC is how CoinShift follows BTC, by network name ("regtest").
 	CoinShiftBTC map[string]CoinShiftBTCSettings `json:"coinshift_btc,omitempty"`
+	// CoinShiftLTC is how CoinShift follows LTC, by network name ("regtest").
+	CoinShiftLTC map[string]CoinShiftLTCSettings `json:"coinshift_ltc,omitempty"`
+}
+
+// CoinShiftLTCSettings is how CoinShift follows LTC on one network
+// (notes/coinshift-ltc-headers.md). Switching the mode needs a regtest reset.
+type CoinShiftLTCSettings struct {
+	// Headers is "test" (headers CoinShift forges, the default) or "real"
+	// (Litecoin mainnet headers from a checkpoint).
+	Headers string `json:"headers,omitempty"`
+	// EsploraURL is the Esplora API of the real mode. Empty is CoinShift's
+	// default, litecoinspace.org.
+	EsploraURL string `json:"esplora_url,omitempty"`
+	// RPCURL and RPCCookie point the real mode at your own litecoind.
+	RPCURL    string `json:"rpc_url,omitempty"`
+	RPCCookie string `json:"rpc_cookie,omitempty"`
 }
 
 // CoinShiftBTCSettings is how CoinShift follows BTC on one network
