@@ -93,7 +93,7 @@ enum RegtestScript {
   activateCoinShift(
     'Activate CoinShift',
     'Propose and activate CoinShift (slot 15), deposit 0.21 ECX, withdraw 0.18 ECX back, '
-        'then start the BTC guest chain and relay its headers to CoinShift.',
+        'then relay the real BTC and LTC headers to CoinShift (or the BTC guest\'s, in test mode).',
     RegtestTab.coinshift,
   ),
   btcGuestMine(
@@ -244,6 +244,7 @@ abstract class RegtestScriptsBackend {
   /// Replaces the last [depth] guest blocks with [blocks] new ones; [oldTip] is the replaced tip.
   Future<({BtcGuest guest, String oldTip})> reorgBtcGuest(int depth, int blocks);
   Future<RelayBtcHeadersResult> relayBtcHeaders();
+  Future<RelayBtcHeadersResult> relayLtcHeaders();
   Future<BtcTip> btcHeaderTip();
 
   Future<SwapTxResult> createSwapOffer({required int escrowSats, required int btcSats, required int minConfs});
@@ -550,9 +551,41 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
     _check();
     await _withdraw(chain, withdrawSats);
 
+    _check();
     if (follow) {
-      _check();
       await _followGuest(chain);
+    } else if (chain == RegtestChain.coinshift) {
+      await _followRealHeaders(chain);
+    }
+  }
+
+  /// Relays the live BTC and LTC headers and BMMs them in; a source that fails is logged, not fatal.
+  Future<void> _followRealHeaders(RegtestChain chain) async {
+    // A fresh ECX block, so the new headers are not ahead of the ECX clock.
+    await _mine(1);
+    for (final (symbol, relay) in [('BTC', _api.relayBtcHeaders), ('LTC', _api.relayLtcHeaders)]) {
+      for (var i = 0; i < relayMaxBmms; i++) {
+        _check();
+        final RelayBtcHeadersResult r;
+        try {
+          r = await relay();
+        } catch (e) {
+          _log('Could not relay $symbol headers: $e', error: true);
+          break;
+        }
+        if (r.txid == null && r.pendingTxid == null) {
+          _log(r.note ?? '${chain.title} follows $symbol block ${r.sourceTipHeight}');
+          break;
+        }
+        if (r.txid != null) {
+          _log('Relayed ${r.count} $symbol headers (${r.firstHeight}–${r.lastHeight}) in ${r.txid}');
+        }
+        await _bmm(chain);
+        if (r.lastHeight == r.sourceTipHeight) {
+          _log('${chain.title} follows $symbol block ${r.lastHeight}');
+          break;
+        }
+      }
     }
   }
 
@@ -777,7 +810,7 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
   /// Starts the BTC guest and tops it up to [guestInitialBlocks]; false when this install runs none.
   Future<bool> _startGuest() async {
     if (!(await _api.btcGuest()).configured) {
-      _log('BTC guest not configured; skipping the BTC header chain');
+      _log('No BTC guest: CoinShift follows real headers');
       return false;
     }
     _log('Starting the BTC guest chain');
@@ -1304,6 +1337,9 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
 
   @override
   Future<RelayBtcHeadersResult> relayBtcHeaders() => GetIt.I.get<CoinShiftRPC>().relayBtcHeaders();
+
+  @override
+  Future<RelayBtcHeadersResult> relayLtcHeaders() => GetIt.I.get<CoinShiftRPC>().relayLtcHeaders();
 
   @override
   Future<BtcTip> btcHeaderTip() async {

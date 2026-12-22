@@ -38,10 +38,10 @@ func (o *Orchestrator) CoinShiftBTCHeaders() string {
 	if env := os.Getenv(CoinShiftBTCHeadersEnv); env != "" {
 		mode = env
 	}
-	if mode == BTCHeadersReal {
-		return BTCHeadersReal
+	if mode == BTCHeadersTest {
+		return BTCHeadersTest
 	}
-	return BTCHeadersTest
+	return BTCHeadersReal
 }
 
 // btcGuestCtl is what a regtest reset does to the BTC guest.
@@ -155,10 +155,10 @@ func (o *Orchestrator) CoinShiftLTCHeaders() string {
 	if env := os.Getenv(CoinShiftLTCHeadersEnv); env != "" {
 		mode = env
 	}
-	if mode == BTCHeadersReal {
-		return BTCHeadersReal
+	if mode == BTCHeadersTest {
+		return BTCHeadersTest
 	}
-	return BTCHeadersTest
+	return BTCHeadersReal
 }
 
 // coinShiftLTCArgs are CoinShift's LTC flags on the current network.

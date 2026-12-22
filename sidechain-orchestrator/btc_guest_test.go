@@ -19,6 +19,7 @@ func guestOrchestrator(t *testing.T, network config.Network) *Orchestrator {
 	t.Setenv(instance.PortOffsetEnv, "1000")
 	t.Setenv(btcguest.BinEnv, "/opt/bitcoin/bitcoind")
 	t.Setenv(btcguest.CoinShiftBinEnv, "/opt/coinshift/coinshift_app")
+	t.Setenv(CoinShiftBTCHeadersEnv, BTCHeadersTest)
 	confs := map[string]*config.SidechainConfManager{}
 	for _, name := range []string{"coinshift", "thunder"} {
 		spec, ok := config.KnownSidechainSpecs[name]
@@ -109,17 +110,21 @@ func coinShiftBTCSettings(t *testing.T, o *Orchestrator, s CoinShiftBTCSettings)
 	o.Settings.current.CoinShiftBTC = map[string]CoinShiftBTCSettings{string(config.NetworkRegtest): s}
 }
 
-func TestCoinShiftDefaultsToTestHeaders(t *testing.T) {
+func TestCoinShiftDefaultsToRealHeaders(t *testing.T) {
 	o := guestOrchestrator(t, config.NetworkRegtest)
-	require.Equal(t, BTCHeadersTest, o.CoinShiftBTCHeaders())
+	t.Setenv(CoinShiftBTCHeadersEnv, "")
+	require.Equal(t, BTCHeadersReal, o.CoinShiftBTCHeaders())
+	require.Nil(t, o.BtcGuest())
 	var opts StartOpts
 	prepareArgs(t, o, BinaryConfig{Name: "coinshift", ChainLayer: 2}, &opts)
-	require.Contains(t, opts.TargetArgs, "--btc-headers=test")
+	require.Contains(t, opts.TargetArgs, "--btc-headers=real")
+	require.Contains(t, opts.TargetArgs, "--ltc-headers=real")
 }
 
 func TestCoinShiftRealHeadersNeedNoGuest(t *testing.T) {
 	for name, setup := range map[string]func(t *testing.T, o *Orchestrator){
 		"setting": func(t *testing.T, o *Orchestrator) {
+			t.Setenv(CoinShiftBTCHeadersEnv, "")
 			coinShiftBTCSettings(t, o, CoinShiftBTCSettings{Headers: BTCHeadersReal})
 		},
 		"env": func(t *testing.T, o *Orchestrator) { t.Setenv(CoinShiftBTCHeadersEnv, BTCHeadersReal) },
@@ -143,6 +148,7 @@ func TestCoinShiftRealHeadersNeedNoGuest(t *testing.T) {
 
 func TestCoinShiftRealHeadersSources(t *testing.T) {
 	o := guestOrchestrator(t, config.NetworkRegtest)
+	t.Setenv(CoinShiftBTCHeadersEnv, "")
 	coinShiftBTCSettings(t, o, CoinShiftBTCSettings{Headers: BTCHeadersReal, EsploraURL: "https://blockstream.info/api"})
 	require.Equal(t, []string{"--btc-headers=real", "--btc-esplora-url=https://blockstream.info/api"}, o.coinShiftBTCArgs())
 	coinShiftBTCSettings(t, o, CoinShiftBTCSettings{
@@ -174,13 +180,15 @@ func coinShiftLTCSettings(t *testing.T, o *Orchestrator, s CoinShiftLTCSettings)
 	o.Settings.current.CoinShiftLTC = map[string]CoinShiftLTCSettings{string(config.NetworkRegtest): s}
 }
 
-func TestCoinShiftDefaultsToTestLTCHeaders(t *testing.T) {
+func TestCoinShiftLTCHeadersAreTheirOwnMode(t *testing.T) {
 	o := guestOrchestrator(t, config.NetworkRegtest)
-	require.Equal(t, BTCHeadersTest, o.CoinShiftLTCHeaders())
+	require.Equal(t, BTCHeadersReal, o.CoinShiftLTCHeaders())
 	var opts StartOpts
 	prepareArgs(t, o, BinaryConfig{Name: "coinshift", ChainLayer: 2}, &opts)
-	require.Contains(t, opts.TargetArgs, "--ltc-headers=test")
+	require.Contains(t, opts.TargetArgs, "--ltc-headers=real")
 	require.Contains(t, opts.TargetArgs, "--btc-headers=test")
+	coinShiftLTCSettings(t, o, CoinShiftLTCSettings{Headers: BTCHeadersTest})
+	require.Equal(t, []string{"--ltc-headers=test"}, o.coinShiftLTCArgs())
 }
 
 func TestCoinShiftRealLTCHeadersSources(t *testing.T) {

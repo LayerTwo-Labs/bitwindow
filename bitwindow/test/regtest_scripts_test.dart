@@ -205,6 +205,25 @@ class _Chain implements RegtestScriptsBackend {
     );
   }
 
+  /// LTC relays left that relay 6 headers; then the LTC source is in sync.
+  int ltcRelays = 1;
+
+  @override
+  Future<RelayBtcHeadersResult> relayLtcHeaders() async {
+    calls.add('relay-ltc');
+    if (ltcRelays-- > 0) {
+      return const RelayBtcHeadersResult(
+        txid: 'ltx',
+        count: 6,
+        firstHeight: 3233665,
+        lastHeight: 3233670,
+        sourceTipHeight: 3233670,
+        sourceTipHash: '',
+      );
+    }
+    return const RelayBtcHeadersResult(count: 0, sourceTipHeight: 3233670, sourceTipHash: '');
+  }
+
   @override
   Future<BtcTip> btcHeaderTip() async => btcTip;
 
@@ -1024,15 +1043,18 @@ void main() {
     );
   });
 
-  test('Activate CoinShift with no BTC guest skips the header chain and still succeeds', () async {
+  test('Activate CoinShift with no BTC guest relays the real BTC and LTC headers', () async {
     final chain = _Chain()..guestConfigured = false;
     final (scripts, _) = _setup(chain);
 
     await scripts.run(RegtestScript.activateCoinShift);
 
     expect(scripts.status[RegtestScript.activateCoinShift], ScriptStatus.done, reason: _log(scripts).join('\n'));
-    expect(chain.calls.where((c) => c.startsWith('guest') || c == 'relay'), isEmpty);
-    expect(_log(scripts), contains('BTC guest not configured; skipping the BTC header chain'));
+    expect(chain.calls.where((c) => c.startsWith('guest')), isEmpty);
+    expect(chain.calls, containsAllInOrder(['relay', 'relay-ltc']));
+    expect(_log(scripts), contains('No BTC guest: CoinShift follows real headers'));
+    expect(_log(scripts), contains('Relayed 6 LTC headers (3233665–3233670) in ltx'));
+    expect(_log(scripts), contains('CoinShift follows LTC block 3233670'));
   });
 
   _Chain followingChain({int guest = 10}) {

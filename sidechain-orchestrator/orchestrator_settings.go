@@ -64,8 +64,8 @@ type OrchestratorSettings struct {
 // CoinShiftLTCSettings is how CoinShift follows LTC on one network
 // (notes/coinshift-ltc-headers.md). Switching the mode needs a regtest reset.
 type CoinShiftLTCSettings struct {
-	// Headers is "test" (headers CoinShift forges, the default) or "real"
-	// (Litecoin mainnet headers from a checkpoint).
+	// Headers is "real" (Litecoin mainnet headers from a checkpoint, the
+	// default) or "test" (headers CoinShift forges).
 	Headers string `json:"headers,omitempty"`
 	// EsploraURL is the Esplora API of the real mode. Empty is CoinShift's
 	// default, litecoinspace.org.
@@ -79,8 +79,8 @@ type CoinShiftLTCSettings struct {
 // (notes/coinshift-btc-header-modes.md). A CoinShift data dir keeps the mode
 // of its first start: switching needs a regtest reset.
 type CoinShiftBTCSettings struct {
-	// Headers is "test" (fabricated headers from a local regtest BTC guest,
-	// the default) or "real" (Bitcoin mainnet headers from a checkpoint).
+	// Headers is "real" (Bitcoin mainnet headers from a checkpoint, the
+	// default) or "test" (fabricated headers from a local regtest BTC guest).
 	Headers string `json:"headers,omitempty"`
 	// EsploraURL is the Esplora API of the real mode. Empty is CoinShift's
 	// default, mempool.space.
