@@ -242,6 +242,17 @@ void main() {
       expect(find.text('Expected after trade'), findsNothing);
     });
 
+    testWidgets('the Rules card shows a long description in full', (tester) async {
+      final rules = List.filled(40, 'The market resolves on the closing price.').join(' ');
+      mockRpc.marketGetResponse = {...TestData.sampleMarketDetail, 'description': rules};
+      addTearDown(() => mockRpc.marketGetResponse = TestData.sampleMarketDetail);
+
+      await tester.pumpSailPage(const MarketDetailPage(marketId: 'market_001'));
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(find.text(rules)).height, greaterThan(40));
+    });
+
     testWidgets('handles market not found', (WidgetTester tester) async {
       mockRpc.marketGetResponse = null;
 

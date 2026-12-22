@@ -527,7 +527,10 @@ class _RulesCard extends StatelessWidget {
       child: SailColumn(
         spacing: SailStyleValues.padding12,
         children: [
-          SailText.primary13(market.description.isEmpty ? 'The creator gave no rules.' : market.description),
+          SailText.primary13(
+            market.description.isEmpty ? 'The creator gave no rules.' : market.description,
+            overflow: TextOverflow.clip,
+          ),
           if (market.resolution != null)
             SailAlert(
               variant: SailAlertVariant.info,
