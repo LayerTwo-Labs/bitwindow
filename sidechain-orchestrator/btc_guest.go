@@ -133,13 +133,60 @@ func (o *Orchestrator) coinShiftBTCArgs() []string {
 	return nil
 }
 
-// appendBtcGuestArgs points CoinShift at its BTC header mode and source (the
-// guest in test mode), unless the command line already does.
+// CoinShiftLTCHeadersEnv overrides the headers of the coinshift_ltc setting
+// on the current network: "test" or "real".
+const CoinShiftLTCHeadersEnv = "ORCHESTRATOR_COINSHIFT_LTC_HEADERS"
+
+// coinShiftLTC is the coinshift_ltc setting of the current network.
+func (o *Orchestrator) coinShiftLTC() CoinShiftLTCSettings {
+	if o.Settings == nil {
+		return CoinShiftLTCSettings{}
+	}
+	return o.Settings.Get().CoinShiftLTC[o.CurrentNetwork()]
+}
+
+// CoinShiftLTCHeaders is CoinShift's LTC header mode on the current network,
+// or "" when CoinShift gets no LTC flags.
+func (o *Orchestrator) CoinShiftLTCHeaders() string {
+	if config.Network(o.CurrentNetwork()) != config.NetworkRegtest || os.Getenv(btcguest.CoinShiftBinEnv) == "" {
+		return ""
+	}
+	mode := o.coinShiftLTC().Headers
+	if env := os.Getenv(CoinShiftLTCHeadersEnv); env != "" {
+		mode = env
+	}
+	if mode == BTCHeadersReal {
+		return BTCHeadersReal
+	}
+	return BTCHeadersTest
+}
+
+// coinShiftLTCArgs are CoinShift's LTC flags on the current network.
+func (o *Orchestrator) coinShiftLTCArgs() []string {
+	switch o.CoinShiftLTCHeaders() {
+	case BTCHeadersReal:
+		args := []string{"--ltc-headers=" + BTCHeadersReal}
+		s := o.coinShiftLTC()
+		switch {
+		case s.RPCURL != "" && s.RPCCookie != "":
+			args = append(args, "--ltc-rpc-url="+s.RPCURL, "--ltc-rpc-cookie="+s.RPCCookie)
+		case s.EsploraURL != "":
+			args = append(args, "--ltc-esplora-url="+s.EsploraURL)
+		}
+		return args
+	case BTCHeadersTest:
+		return []string{"--ltc-headers=" + BTCHeadersTest}
+	}
+	return nil
+}
+
+// appendBtcGuestArgs points CoinShift at its BTC and LTC header modes and
+// sources (the BTC guest in test mode), unless the command line already does.
 func (o *Orchestrator) appendBtcGuestArgs(cfg BinaryConfig, opts *StartOpts) {
 	if cfg.Name != "coinshift" || o.opensSidechainWindow(cfg, *opts) {
 		return
 	}
-	for _, arg := range o.coinShiftBTCArgs() {
+	for _, arg := range append(o.coinShiftBTCArgs(), o.coinShiftLTCArgs()...) {
 		if !hasCLIFlag(opts.TargetArgs, arg) {
 			opts.TargetArgs = append(opts.TargetArgs, arg)
 		}

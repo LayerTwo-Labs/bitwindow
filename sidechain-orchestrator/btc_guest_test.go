@@ -165,3 +165,61 @@ func TestCoinShiftBTCSettingsRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, BTCHeadersReal, loaded.CoinShiftBTC["regtest"].Headers)
 }
+
+func coinShiftLTCSettings(t *testing.T, o *Orchestrator, s CoinShiftLTCSettings) {
+	t.Helper()
+	if o.Settings == nil {
+		o.Settings = &SettingsStore{bitwindowDir: o.BitwindowDir, current: defaultOrchestratorSettings()}
+	}
+	o.Settings.current.CoinShiftLTC = map[string]CoinShiftLTCSettings{string(config.NetworkRegtest): s}
+}
+
+func TestCoinShiftDefaultsToTestLTCHeaders(t *testing.T) {
+	o := guestOrchestrator(t, config.NetworkRegtest)
+	require.Equal(t, BTCHeadersTest, o.CoinShiftLTCHeaders())
+	var opts StartOpts
+	prepareArgs(t, o, BinaryConfig{Name: "coinshift", ChainLayer: 2}, &opts)
+	require.Contains(t, opts.TargetArgs, "--ltc-headers=test")
+	require.Contains(t, opts.TargetArgs, "--btc-headers=test")
+}
+
+func TestCoinShiftRealLTCHeadersSources(t *testing.T) {
+	o := guestOrchestrator(t, config.NetworkRegtest)
+	coinShiftLTCSettings(t, o, CoinShiftLTCSettings{Headers: BTCHeadersReal})
+	require.Equal(t, []string{"--ltc-headers=real"}, o.coinShiftLTCArgs())
+	// real LTC leaves BTC in test mode, with its guest
+	require.Equal(t, BTCHeadersTest, o.CoinShiftBTCHeaders())
+	require.NotNil(t, o.BtcGuest())
+	coinShiftLTCSettings(t, o, CoinShiftLTCSettings{Headers: BTCHeadersReal, EsploraURL: "https://litecoinspace.org/api"})
+	require.Equal(t, []string{"--ltc-headers=real", "--ltc-esplora-url=https://litecoinspace.org/api"}, o.coinShiftLTCArgs())
+	coinShiftLTCSettings(t, o, CoinShiftLTCSettings{
+		Headers: BTCHeadersReal, RPCURL: "http://127.0.0.1:9332", RPCCookie: "/ltc/.cookie",
+	})
+	require.Equal(t, []string{"--ltc-headers=real", "--ltc-rpc-url=http://127.0.0.1:9332", "--ltc-rpc-cookie=/ltc/.cookie"}, o.coinShiftLTCArgs())
+	// the env wins over the setting
+	t.Setenv(CoinShiftLTCHeadersEnv, BTCHeadersTest)
+	require.Equal(t, []string{"--ltc-headers=test"}, o.coinShiftLTCArgs())
+}
+
+func TestNoLTCFlagsOffRegtestOrWithoutTheLocalBuild(t *testing.T) {
+	o := guestOrchestrator(t, config.NetworkSignet)
+	require.Empty(t, o.coinShiftLTCArgs())
+	o = guestOrchestrator(t, config.NetworkRegtest)
+	t.Setenv(btcguest.CoinShiftBinEnv, "")
+	require.Empty(t, o.coinShiftLTCArgs())
+	var opts StartOpts
+	prepareArgs(t, o, BinaryConfig{Name: "thunder", ChainLayer: 2}, &opts)
+	for _, arg := range opts.TargetArgs {
+		require.NotContains(t, arg, "ltc-")
+	}
+}
+
+func TestCoinShiftLTCSettingsRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	s := defaultOrchestratorSettings()
+	s.CoinShiftLTC = map[string]CoinShiftLTCSettings{"regtest": {Headers: BTCHeadersReal}}
+	require.NoError(t, SaveSettings(dir, s))
+	loaded, err := LoadSettings(dir)
+	require.NoError(t, err)
+	require.Equal(t, BTCHeadersReal, loaded.CoinShiftLTC["regtest"].Headers)
+}

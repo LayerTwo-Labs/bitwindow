@@ -115,5 +115,40 @@ void main() {
       expect(info.modeLine, contains('the Bitcoin Core node at 127.0.0.1:8332'));
       expect(info.syncLine, 'CoinShift tip 979800; source unreachable: connection refused');
     });
+
+    test('test LTC headers are forged by CoinShift', () {
+      final info = BtcChainInfo.fromJson({
+        'chain': 'ltc',
+        'mode': 'test',
+        'guest_network': 'regtest',
+        'tip_height': 7,
+        'source_kind': 'forge',
+      });
+      expect(info.isLtc, isTrue);
+      expect(info.symbol, 'LTC');
+      expect(info.modeLine, 'Test headers: forged by CoinShift under Litecoin regtest rules (not real Litecoin)');
+      expect(info.syncLine, 'CoinShift tip 7; new test headers are forged when you relay');
+    });
+
+    test('real LTC names Litecoin, its source and the checkpoint', () {
+      final info = BtcChainInfo.fromJson({
+        'chain': 'ltc',
+        'mode': 'real',
+        'guest_network': 'litecoin',
+        'anchor_height': 3233664,
+        'tip_height': 3233664,
+        'source_kind': 'core',
+        'source_host': '127.0.0.1:9332',
+      });
+      expect(
+        info.modeLine,
+        'Real Litecoin mainnet headers from the Litecoin Core node at 127.0.0.1:9332, checkpoint 3233664',
+      );
+      expect(info.syncLine, 'CoinShift tip 3233664; no LTC source configured');
+    });
+
+    test('a node without the chain field is BTC', () {
+      expect(BtcChainInfo.fromJson({'mode': 'test'}).chain, 'btc');
+    });
   });
 }

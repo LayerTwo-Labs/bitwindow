@@ -1649,6 +1649,51 @@ class MockCoinShiftRPC extends MockThunderRPC implements CoinShiftRPC {
   @override
   Future<String> submitBtcHeaders(List<String> headersHex, {int? feeSats}) async => 'mock_txid_btc_headers';
 
+  /// The LTC headers the mock serves, ascending from its anchor.
+  List<BtcHeaderInfo> ltcHeaders = [];
+
+  @override
+  Future<BtcHeaderInfo> getLtcHeaderTip() async {
+    if (ltcHeaders.isEmpty) {
+      throw Exception('no LTC headers');
+    }
+    return ltcHeaders.last;
+  }
+
+  @override
+  Future<List<BtcHeaderInfo>> listLtcHeaders(int startHeight, int maxCount) async =>
+      ltcHeaders.where((h) => h.height >= startHeight).take(maxCount).toList();
+
+  /// What getLtcChainInfo serves; null means forged test headers at the mock's LTC tip.
+  BtcChainInfo? ltcChainInfo;
+
+  @override
+  Future<BtcChainInfo> getLtcChainInfo() async =>
+      ltcChainInfo ??
+      BtcChainInfo(
+        chain: 'ltc',
+        mode: 'test',
+        guestNetwork: 'regtest',
+        anchorHeight: ltcHeaders.isEmpty ? 0 : ltcHeaders.first.height,
+        anchorHash: ltcHeaders.isEmpty ? '' : ltcHeaders.first.hash,
+        tipHeight: ltcHeaders.isEmpty ? 0 : ltcHeaders.last.height,
+        sourceKind: 'forge',
+      );
+
+  /// The arguments of each relayLtcHeaders call.
+  List<int?> ltcRelayCalls = [];
+
+  /// What relayLtcHeaders answers; null relays nothing.
+  RelayBtcHeadersResult? ltcRelayResult;
+
+  @override
+  Future<RelayBtcHeadersResult> relayLtcHeaders({int? maxHeaders, int? feeSats}) async {
+    ltcRelayCalls.add(maxHeaders);
+    final tip = ltcHeaders.isEmpty ? null : ltcHeaders.last;
+    return ltcRelayResult ??
+        RelayBtcHeadersResult(count: 0, sourceTipHeight: tip?.height ?? 0, sourceTipHash: tip?.hash ?? '');
+  }
+
   CoinShiftWalletBalance walletBalance = const CoinShiftWalletBalance();
   SwapParams swapParams = SwapParams.regtest;
   List<SwapOffer> swapOffers = [];
