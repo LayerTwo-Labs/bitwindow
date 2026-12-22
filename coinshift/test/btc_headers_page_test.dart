@@ -104,7 +104,10 @@ void main() {
   group('LTC', () {
     MockCoinShiftRPC rpc() => GetIt.I.get<CoinShiftRPC>() as MockCoinShiftRPC;
 
-    setUp(() => withLtcHeaders(rpc(), 0, 4));
+    setUp(() {
+      withLtcHeaders(rpc(), 0, 4);
+      withXmrHeaders(rpc(), 3832543, 3832545);
+    });
 
     Future<void> openLtc(WidgetTester tester) async {
       await tester.pumpSailPage(const BtcHeadersPage());
@@ -112,7 +115,7 @@ void main() {
       await openTab(tester, 'LTC');
     }
 
-    testWidgets('the Headers tab opens on an Overview of both chains, then BTC and LTC', (tester) async {
+    testWidgets('the Headers tab opens on an Overview of every chain, then BTC, LTC and XMR', (tester) async {
       await tester.pumpSailPage(const BtcHeadersPage());
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 50));
@@ -123,10 +126,15 @@ void main() {
       // BTC: heights 0..12 from a guest at 12; LTC: 0..4, forged
       expect(find.text('13'), findsOneWidget);
       expect(find.text('1.0 KB'), findsOneWidget);
-      expect(find.text('Up to date'), findsOneWidget);
       expect(find.text('5'), findsOneWidget);
       expect(find.text('400 B'), findsOneWidget);
       expect(find.text('Test headers, forged on relay'), findsOneWidget);
+      // XMR: the checkpoint 3832543 and 2 more, 76 bytes each, in sync with its monerod
+      expect(find.text('XMR'), findsNWidgets(2));
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('228 B'), findsOneWidget);
+      expect(find.text('3832545'), findsNWidgets(2));
+      expect(find.text('Up to date'), findsNWidgets(2));
       expect(find.byKey(const ValueKey('ltc_relay')), findsNothing);
     });
 
@@ -134,7 +142,8 @@ void main() {
       final now = DateTime.fromMillisecondsSinceEpoch(1797830016 * 1000 + 90 * 60 * 1000);
       final summary = GuestChainSummary(
         GuestChain.ltc,
-        tip: rpc().ltcHeaders.last,
+        tipHeight: 3233680,
+        tipTime: 1797830016,
         info: const BtcChainInfo(
           chain: 'ltc',
           mode: 'real',
@@ -148,6 +157,8 @@ void main() {
         now: now,
       );
       expect(summary.status, '20 blocks behind');
+      expect(summary.count, 17);
+      expect(summary.age, '90 min ago');
       expect(formatBytes(3233680 * 80), '246.7 MB');
       expect(formatBytes(17 * 80), '1.3 KB');
     });
@@ -233,6 +244,77 @@ void main() {
       expect(model.headers.map((h) => h.height), [4, 3, 2, 1, 0]);
       expect(model.chainInfo?.isLtc, isTrue);
       model.dispose();
+    });
+  });
+
+  group('XMR', () {
+    MockCoinShiftRPC rpc() => GetIt.I.get<CoinShiftRPC>() as MockCoinShiftRPC;
+
+    setUp(() => withXmrHeaders(rpc(), 3832543, 3832553));
+
+    testWidgets('the XMR sub-tab shows real Monero headers and relays more', (tester) async {
+      rpc().xmrChainInfo = const BtcChainInfo(
+        chain: 'xmr',
+        mode: 'real',
+        guestNetwork: 'monero',
+        anchorHeight: 3832543,
+        anchorHash: '43ad72b5d2a30574e58b72c1d39d677bdecfde8aa2231ab615998dd29d7ebe2d',
+        tipHeight: 3832553,
+        sourceKind: 'monerod',
+        sourceHost: 'xmr-node.cakewallet.com:18081',
+        sourceTip: 3832600,
+      );
+      await tester.pumpSailPage(const BtcHeadersPage());
+      await tester.pump(const Duration(milliseconds: 50));
+      await openTab(tester, 'XMR');
+
+      expect(
+        find.text('Real Monero mainnet headers from the monerod at xmr-node.cakewallet.com:18081, checkpoint 3832543'),
+        findsOneWidget,
+      );
+      expect(find.text('CoinShift tip 3832553 / source tip 3832600 (syncing)'), findsOneWidget);
+      expect(find.textContaining('Tip 3832553  e229401c'), findsOneWidget);
+      expect(find.textContaining('cumulative difficulty 745,555,820,111,611,716'), findsOneWidget);
+      for (final column in ['Height', 'Id', 'Time', 'Difficulty', 'Txs', 'L2 Block']) {
+        expect(find.text(column), findsOneWidget);
+      }
+      expect(find.text('e22940...be01aa'), findsOneWidget);
+      expect(find.text('781,799,018,475'), findsNWidgets(10));
+
+      rpc().xmrRelayResult = RelayBtcHeadersResult(
+        txid: 'cd' * 32,
+        count: 47,
+        firstHeight: 3832554,
+        lastHeight: 3832600,
+        sourceTipHeight: 3832600,
+        sourceTipHash: '',
+      );
+      await tester.tap(find.text('Relay XMR headers'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(rpc().xmrRelayCalls, [null]);
+      expect(
+        find.text('Relayed XMR headers 3832554..3832600 in ${'cd' * 32}; the next ECX block adds them'),
+        findsOneWidget,
+      );
+    });
+
+    test('the XMR view model lists the XMR headers newest first', () async {
+      final model = XmrHeadersViewModel(pollInterval: const Duration(hours: 1));
+      await model.refresh();
+      expect(model.headers.first.height, 3832553);
+      expect(model.headers.last.height, 3832543);
+      expect(model.headers.last.difficultyDisplay, '—');
+      expect(model.chainInfo?.isXmr, isTrue);
+      model.dispose();
+    });
+
+    test('a relay result names the XMR source tip by its id', () {
+      final r = RelayBtcHeadersResult.fromJson({'count': 0, 'source_tip_height': 7, 'source_tip_id': 'ab' * 32});
+      expect(r.sourceTipHash, 'ab' * 32);
+      expect(groupDigits('1234567'), '1,234,567');
+      expect(groupDigits('999'), '999');
     });
   });
 }

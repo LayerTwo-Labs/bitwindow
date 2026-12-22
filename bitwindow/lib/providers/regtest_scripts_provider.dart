@@ -93,7 +93,7 @@ enum RegtestScript {
   activateCoinShift(
     'Activate CoinShift',
     'Propose and activate CoinShift (slot 15), deposit 0.21 ECX, withdraw 0.18 ECX back, '
-        'then relay the real BTC and LTC headers to CoinShift (or the BTC guest\'s, in test mode).',
+        'then relay the real BTC, LTC and XMR headers to CoinShift (or the BTC guest\'s, in test mode).',
     RegtestTab.coinshift,
   ),
   btcGuestMine(
@@ -245,6 +245,7 @@ abstract class RegtestScriptsBackend {
   Future<({BtcGuest guest, String oldTip})> reorgBtcGuest(int depth, int blocks);
   Future<RelayBtcHeadersResult> relayBtcHeaders();
   Future<RelayBtcHeadersResult> relayLtcHeaders();
+  Future<RelayBtcHeadersResult> relayXmrHeaders();
   Future<BtcTip> btcHeaderTip();
 
   Future<SwapTxResult> createSwapOffer({required int escrowSats, required int btcSats, required int minConfs});
@@ -307,6 +308,9 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
   static const guestReorgDepth = 2;
   static const guestReorgBlocks = 3;
   static const relayMaxBmms = 3;
+
+  /// XMR takes at most 100 headers an ECX block, and its checkpoint is ~2 days (1500 blocks) behind at a fresh start.
+  static const xmrRelayMaxBmms = 30;
   static const swapEscrowSats = 100000;
   static const swapBtcSats = 50000;
   static const swapMinConfs = 3;
@@ -559,12 +563,16 @@ class RegtestScriptsProvider extends ChangeNotifier implements NetworkScoped {
     }
   }
 
-  /// Relays the live BTC and LTC headers and BMMs them in; a source that fails is logged, not fatal.
+  /// Relays the live BTC, LTC and XMR headers and BMMs them in; a source that fails is logged, not fatal.
   Future<void> _followRealHeaders(RegtestChain chain) async {
     // A fresh ECX block, so the new headers are not ahead of the ECX clock.
     await _mine(1);
-    for (final (symbol, relay) in [('BTC', _api.relayBtcHeaders), ('LTC', _api.relayLtcHeaders)]) {
-      for (var i = 0; i < relayMaxBmms; i++) {
+    for (final (symbol, relay, rounds) in [
+      ('BTC', _api.relayBtcHeaders, relayMaxBmms),
+      ('LTC', _api.relayLtcHeaders, relayMaxBmms),
+      ('XMR', _api.relayXmrHeaders, xmrRelayMaxBmms),
+    ]) {
+      for (var i = 0; i < rounds; i++) {
         _check();
         final RelayBtcHeadersResult r;
         try {
@@ -1340,6 +1348,9 @@ class LiveRegtestScriptsBackend implements RegtestScriptsBackend {
 
   @override
   Future<RelayBtcHeadersResult> relayLtcHeaders() => GetIt.I.get<CoinShiftRPC>().relayLtcHeaders();
+
+  @override
+  Future<RelayBtcHeadersResult> relayXmrHeaders() => GetIt.I.get<CoinShiftRPC>().relayXmrHeaders();
 
   @override
   Future<BtcTip> btcHeaderTip() async {

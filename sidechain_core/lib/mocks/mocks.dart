@@ -1689,6 +1689,53 @@ class MockCoinShiftRPC extends MockThunderRPC implements CoinShiftRPC {
         RelayBtcHeadersResult(count: 0, sourceTipHeight: tip?.height ?? 0, sourceTipHash: tip?.hash ?? '');
   }
 
+  /// The XMR headers the mock serves, ascending from its checkpoint.
+  List<XmrHeaderInfo> xmrHeaders = [];
+
+  @override
+  Future<XmrHeaderInfo> getXmrHeaderTip() async {
+    if (xmrHeaders.isEmpty) {
+      throw Exception('no XMR headers');
+    }
+    return xmrHeaders.last;
+  }
+
+  @override
+  Future<List<XmrHeaderInfo>> listXmrHeaders(int startHeight, int maxCount) async =>
+      xmrHeaders.where((h) => h.height >= startHeight).take(maxCount).toList();
+
+  /// What getXmrChainInfo serves; null means real headers in sync with a monerod.
+  BtcChainInfo? xmrChainInfo;
+
+  @override
+  Future<BtcChainInfo> getXmrChainInfo() async =>
+      xmrChainInfo ??
+      BtcChainInfo(
+        chain: 'xmr',
+        mode: 'real',
+        guestNetwork: 'monero',
+        anchorHeight: xmrHeaders.isEmpty ? 0 : xmrHeaders.first.height,
+        anchorHash: xmrHeaders.isEmpty ? '' : xmrHeaders.first.id,
+        tipHeight: xmrHeaders.isEmpty ? 0 : xmrHeaders.last.height,
+        sourceKind: 'monerod',
+        sourceHost: 'xmr-node.cakewallet.com:18081',
+        sourceTip: xmrHeaders.isEmpty ? 0 : xmrHeaders.last.height,
+      );
+
+  /// The arguments of each relayXmrHeaders call.
+  List<int?> xmrRelayCalls = [];
+
+  /// What relayXmrHeaders answers; null relays nothing.
+  RelayBtcHeadersResult? xmrRelayResult;
+
+  @override
+  Future<RelayBtcHeadersResult> relayXmrHeaders({int? maxHeaders, int? feeSats}) async {
+    xmrRelayCalls.add(maxHeaders);
+    final tip = xmrHeaders.isEmpty ? null : xmrHeaders.last;
+    return xmrRelayResult ??
+        RelayBtcHeadersResult(count: 0, sourceTipHeight: tip?.height ?? 0, sourceTipHash: tip?.id ?? '');
+  }
+
   CoinShiftWalletBalance walletBalance = const CoinShiftWalletBalance();
   SwapParams swapParams = SwapParams.regtest;
   List<SwapOffer> swapOffers = [];
