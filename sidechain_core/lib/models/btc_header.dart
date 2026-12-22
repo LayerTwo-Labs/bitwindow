@@ -48,7 +48,8 @@ class BtcHeaderInfo {
     raw: json['raw'] as String? ?? '',
   );
 
-  String get shortHash => hash.length <= 8 ? hash : '${hash.substring(0, 8)}…';
+  /// First and last 3 bytes: the leading bytes of a PoW hash are zeros.
+  String get shortHash => hash.length <= 12 ? hash : '${hash.substring(0, 6)}...${hash.substring(hash.length - 6)}';
 
   /// The chainwork as 0x-hex without leading zeros.
   String get chainworkDisplay {
