@@ -432,6 +432,8 @@ class _RootPageState extends State<RootPage> with WidgetsBindingObserver, Window
   @override
   Widget build(BuildContext context) {
     final app = SailApp.of(context);
+    // Rebuild on a style change: the style sets the router's tab order.
+    SailTheme.of(context);
 
     // Reuse menu list identity across rebuilds. PlatformMenuBar on macOS
     // pushes the menus to the native NSMenu on every fresh list — that close
