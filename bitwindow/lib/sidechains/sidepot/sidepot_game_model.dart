@@ -6,16 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
 
-/// The title of the page while the node gives no game.
-String sidepotWaitTitle(String? error) =>
-    error == null ? 'Waiting for the Sidepot node' : 'The Sidepot node is not answering';
-
-/// What to do while the node gives no game.
-String sidepotWaitText(String? error) => error == null
-    ? 'The first start takes about 15 minutes while it reads the eCash headers.'
-    : 'Stop Sidepot and start it again. If Stop does nothing, close BitWindow, end sidepot-node in the '
-          'task manager, and open BitWindow again.';
-
 const _coin = 100000000;
 
 /// An amount of sats in ECX, with no zeros at the end.

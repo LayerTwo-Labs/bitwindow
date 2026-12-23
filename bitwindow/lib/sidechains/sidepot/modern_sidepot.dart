@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bitwindow/sidechains/sidepot/sidepot_fee.dart';
 import 'package:bitwindow/sidechains/sidepot/sidepot_game_model.dart';
 import 'package:bitwindow/sidechains/sidepot/sidepot_pending.dart';
+import 'package:bitwindow/sidechains/sidepot/sidepot_wait.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
 
@@ -18,14 +19,14 @@ class SidepotGameView extends StatelessWidget {
       ModernColumns.show(context, id: 'sidepot $id', phonePage: true, ofWallet: true, (context, close) => panel(close));
 
   Widget _waiting() {
-    final error = model.readError;
+    final wait = sidepotWait(model.readError);
     return ModernCard(
-      title: sidepotWaitTitle(error),
+      title: wait.title,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Text(sidepotWaitText(error)),
-          if (error != null) ModernCardError(error),
+          _Text(wait.body),
+          if (wait.detail case final detail?) ModernCardError(detail),
         ],
       ),
     );
