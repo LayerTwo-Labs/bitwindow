@@ -99,6 +99,14 @@ void main() {
     );
     expect(find.text('CoinShift tip 979790 / source tip 979800 (syncing)'), findsOneWidget);
     expect(find.textContaining('Test headers'), findsNothing);
+
+    // the BTC sub-tab relays too, like LTC and XMR
+    await tester.tap(find.text('Relay BTC headers'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect((GetIt.I.get<CoinShiftRPC>() as MockCoinShiftRPC).relayCalls, 1);
+    expect(find.text('No new BTC headers to relay'), findsOneWidget);
   });
 
   group('LTC', () {

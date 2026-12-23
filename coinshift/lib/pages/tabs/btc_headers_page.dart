@@ -52,7 +52,7 @@ enum GuestChain {
   final int headerBytes;
 }
 
-/// One chain's headers: its mode, its sync state and the newest headers; LTC adds a relay button.
+/// One chain's headers: its mode, its sync state, the newest headers and a relay button.
 class GuestHeadersView extends StatelessWidget {
   final GuestChain chain;
 
@@ -74,10 +74,12 @@ class GuestHeadersView extends StatelessWidget {
               : model.failure == null
               ? 'Loading the $symbol headers'
               : null,
-          widgetHeaderEnd: chain == GuestChain.ltc && info != null
+          widgetHeaderEnd: info != null
               ? SailButton(
-                  key: const ValueKey('ltc_relay'),
-                  label: info.isForged ? 'Forge ${GuestHeadersViewModel.forgeCount} LTC headers' : 'Relay LTC headers',
+                  key: ValueKey('${chain.name}_relay'),
+                  label: info.isForged
+                      ? 'Forge ${GuestHeadersViewModel.forgeCount} $symbol headers'
+                      : 'Relay $symbol headers',
                   loadingLabel: info.isForged ? 'Forging' : 'Relaying',
                   variant: ButtonVariant.outline,
                   onPressed: model.relay,
@@ -349,20 +351,24 @@ class GuestHeadersViewModel extends BaseViewModel {
     notifyListeners();
   }
 
-  /// Relays LTC headers: forges [forgeCount] in test mode, or relays the source's new real ones.
+  /// Relays the source's new headers: real ones, or the BTC guest's; LTC in test mode forges [forgeCount].
   Future<void> relay() async {
+    final symbol = chain.symbol;
     try {
       final forged = chainInfo?.isForged ?? false;
-      final r = await _rpc.relayLtcHeaders(maxHeaders: forged ? forgeCount : null);
+      final r = chain == GuestChain.ltc
+          ? await _rpc.relayLtcHeaders(maxHeaders: forged ? forgeCount : null)
+          : await _rpc.relayBtcHeaders();
       relayNote = switch (r) {
         RelayBtcHeadersResult(txid: final txid?) =>
-          '${forged ? 'Forged' : 'Relayed'} LTC headers ${r.firstHeight}..${r.lastHeight} in $txid; the next ECX block adds them',
-        RelayBtcHeadersResult(pendingTxid: final txid?) => 'Your LTC header tx $txid is still waiting for an ECX block',
+          '${forged ? 'Forged' : 'Relayed'} $symbol headers ${r.firstHeight}..${r.lastHeight} in $txid; the next ECX block adds them',
+        RelayBtcHeadersResult(pendingTxid: final txid?) =>
+          'Your $symbol header tx $txid is still waiting for an ECX block',
         RelayBtcHeadersResult(note: final note?) => note,
-        _ => 'No new LTC headers to relay',
+        _ => 'No new $symbol headers to relay',
       };
     } catch (e) {
-      relayNote = 'Could not relay LTC headers: $e';
+      relayNote = 'Could not relay $symbol headers: $e';
     }
     notifyListeners();
     await refresh();
