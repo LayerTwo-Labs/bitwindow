@@ -2,6 +2,7 @@ import 'package:bitwindow/sidechains/sidepot/modern_sidepot.dart';
 import 'package:bitwindow/sidechains/sidepot/sidepot_fee.dart';
 import 'package:bitwindow/sidechains/sidepot/sidepot_game_model.dart';
 import 'package:bitwindow/sidechains/sidepot/sidepot_pending.dart';
+import 'package:bitwindow/sidechains/sidepot/sidepot_wait.dart';
 import 'package:flutter/widgets.dart';
 import 'package:sail_ui/sail_ui.dart';
 
@@ -51,17 +52,15 @@ class _SidepotGamePageState extends State<SidepotGamePage> {
     final finalBalance = model.finalBalance;
 
     if (game == null) {
-      final error = model.readError;
+      final wait = sidepotWait(model.readError);
       return QtPage(
         child: SailCard(
-          title: sidepotWaitTitle(error),
+          title: wait.title,
           child: SailColumn(
             spacing: SailStyleValues.padding08,
             children: [
-              SailText.secondary13(
-                sidepotWaitText(error),
-              ),
-              if (error != null) SailText.secondary12(error),
+              SailText.secondary13(wait.body),
+              if (wait.detail case final detail?) SailText.secondary12(detail),
             ],
           ),
         ),
