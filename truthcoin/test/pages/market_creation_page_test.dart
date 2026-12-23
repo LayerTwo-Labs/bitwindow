@@ -336,11 +336,12 @@ void main() {
       model.dispose();
     });
 
-    testWidgets('Add New Decision is off at 256 outcomes', (tester) async {
+    testWidgets('both decision controls are off at 256 outcomes', (tester) async {
       await tester.pumpSailPage(const MarketCreationPage());
       await tester.pumpAndSettle();
 
       final add = find.byWidgetPredicate((w) => w is SailButton && w.label == 'Add New Decision');
+      final pick = find.byWidgetPredicate((w) => w is SailButton && w.label == 'Add Existing Decision');
       for (var i = 0; i < 8; i++) {
         if (i > 0) {
           await tester.ensureVisible(add);
@@ -352,6 +353,7 @@ void main() {
         await tester.enterText(header, 'Decision ${i + 1}');
         await tester.pumpAndSettle();
         expect(tester.widget<SailButton>(add).disabled, i == 7);
+        expect(tester.widget<SailButton>(pick).disabled, i == 7);
       }
     });
 

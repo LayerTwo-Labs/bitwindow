@@ -8,6 +8,8 @@ class SailDropdownButton<T> extends StatefulWidget {
   final String? hint;
   final Widget? icon;
   final bool large;
+
+  /// False dims the button and keeps the menu closed.
   final bool enabled;
   final bool openOnHover;
   final List<Widget>? menuChildren;
@@ -124,14 +126,16 @@ class _SailDropdownButtonState<T> extends State<SailDropdownButton<T>> {
       button = SailButton(
         label: buttonLabel,
         variant: widget.variant!,
+        disabled: !widget.enabled,
         onPressed: () async => toggleMenu(),
         trailingIcon: _open ? SailSVGAsset.chevronUp : SailSVGAsset.chevronDown,
       );
     } else {
-      button = MouseRegion(
-        cursor: SystemMouseCursors.click,
+      button = Opacity(
+        opacity: widget.enabled ? 1.0 : 0.5,
         child: InkWell(
-          onTap: () async => toggleMenu(),
+          mouseCursor: widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.forbidden,
+          onTap: widget.enabled ? toggleMenu : null,
           child: DecoratedBox(
             decoration: BoxDecoration(
               border: Border.all(
@@ -216,7 +220,7 @@ class _SailDropdownButtonState<T> extends State<SailDropdownButton<T>> {
       ],
     );
 
-    if (widget.openOnHover) {
+    if (widget.openOnHover && widget.enabled) {
       return MouseRegion(
         onEnter: (_) => setState(() {
           _isInButton = true;
