@@ -12,11 +12,20 @@ const CallTimeout = 30 * time.Second
 // offline. It stays under one mainchain block: one goroutine drives every chain.
 const ConnectBlockTimeout = 3 * time.Minute
 
+// RelayHeadersTimeout bounds CoinShift's relay_btc_headers, relay_ltc_headers
+// and relay_xmr_headers. Each fetches up to 1000 headers (100 for XMR, a block
+// each) from a public API inside the call: 1000 BTC headers from mempool.space
+// take about 30 s, past CallTimeout.
+const RelayHeadersTimeout = 5 * time.Minute
+
 // MethodTimeout returns the deadline one JSON-RPC method gets. Every sidechain
 // transport reads this, so no chain gets a deadline of its own.
 func MethodTimeout(method string) time.Duration {
-	if method == "connect_block" {
+	switch method {
+	case "connect_block":
 		return ConnectBlockTimeout
+	case "relay_btc_headers", "relay_ltc_headers", "relay_xmr_headers":
+		return RelayHeadersTimeout
 	}
 	return CallTimeout
 }
