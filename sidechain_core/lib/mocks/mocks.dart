@@ -1640,14 +1640,14 @@ class MockCoinShiftRPC extends MockThunderRPC implements CoinShiftRPC {
   int relayCalls = 0;
 
   @override
-  Future<RelayBtcHeadersResult> relayBtcHeaders({int? maxHeaders, int? feeSats}) async {
+  Future<RelayBtcHeadersResult> relayBtcHeaders({int? maxHeaders}) async {
     relayCalls++;
     final tip = btcHeaders.isEmpty ? null : btcHeaders.last;
     return RelayBtcHeadersResult(count: 0, sourceTipHeight: tip?.height ?? 0, sourceTipHash: tip?.hash ?? '');
   }
 
   @override
-  Future<String> submitBtcHeaders(List<String> headersHex, {int? feeSats}) async => 'mock_txid_btc_headers';
+  Future<String> submitBtcHeaders(List<String> headersHex) async => 'mock_txid_btc_headers';
 
   /// The LTC headers the mock serves, ascending from its anchor.
   List<BtcHeaderInfo> ltcHeaders = [];
@@ -1687,7 +1687,7 @@ class MockCoinShiftRPC extends MockThunderRPC implements CoinShiftRPC {
   RelayBtcHeadersResult? ltcRelayResult;
 
   @override
-  Future<RelayBtcHeadersResult> relayLtcHeaders({int? maxHeaders, int? feeSats}) async {
+  Future<RelayBtcHeadersResult> relayLtcHeaders({int? maxHeaders}) async {
     ltcRelayCalls.add(maxHeaders);
     final tip = ltcHeaders.isEmpty ? null : ltcHeaders.last;
     return ltcRelayResult ??
@@ -1734,7 +1734,7 @@ class MockCoinShiftRPC extends MockThunderRPC implements CoinShiftRPC {
   RelayBtcHeadersResult? xmrRelayResult;
 
   @override
-  Future<RelayBtcHeadersResult> relayXmrHeaders({int? maxHeaders, int? feeSats}) async {
+  Future<RelayBtcHeadersResult> relayXmrHeaders({int? maxHeaders}) async {
     xmrRelayCalls.add(maxHeaders);
     final tip = xmrHeaders.isEmpty ? null : xmrHeaders.last;
     return xmrRelayResult ??
