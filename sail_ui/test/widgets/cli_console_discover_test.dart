@@ -120,6 +120,14 @@ void main() {
     expect(results, {'bitnames-cli': bitnames.path});
   });
 
+  test('discoverCLIs finds the CLI that ships in the Sidepot archive', () async {
+    final cli = await seed('sidepot-node-cli${Platform.isWindows ? '.exe' : ''}');
+
+    final results = await CLIConsole.discoverCLIs(sidechain: BinaryType.BINARY_TYPE_SIDEPOT);
+
+    expect(results, {'sidepot-node-cli': cli.path});
+  });
+
   test('clisFor gives every CLI outside a sidechain app', () {
     expect(CLIConsole.clisFor(null), containsAll(['bitcoin-cli', 'thunder-cli', 'bitnames-cli']));
     expect(CLIConsole.clisFor(BinaryType.BINARY_TYPE_THUNDER), ['thunder-cli']);

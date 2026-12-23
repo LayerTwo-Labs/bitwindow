@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bitwindow/sidechains/sidepot/sidepot_fee.dart';
 import 'package:bitwindow/sidechains/sidepot/sidepot_pending.dart';
+import 'package:bitwindow/sidechains/sidepot/sidepot_wait.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
 import 'package:sail_ui/sail_ui.dart';
@@ -420,20 +421,15 @@ class _SidepotGamePageState extends State<SidepotGamePage> {
     final finalBalance = _int(_account, 'balance_sats');
 
     if (game == null) {
-      final error = _readError;
+      final wait = sidepotWait(_readError);
       return QtPage(
         child: SailCard(
-          title: error == null ? 'Waiting for the Sidepot node' : 'The Sidepot node is not answering',
+          title: wait.title,
           child: SailColumn(
             spacing: SailStyleValues.padding08,
             children: [
-              SailText.secondary13(
-                error == null
-                    ? 'The first start takes about 15 minutes while it reads the eCash headers.'
-                    : 'Stop Sidepot and start it again. If Stop does nothing, close BitWindow, end sidepot-node in the '
-                          'task manager, and open BitWindow again.',
-              ),
-              if (error != null) SailText.secondary12(error),
+              SailText.secondary13(wait.body),
+              if (wait.detail case final detail?) SailText.secondary12(detail),
             ],
           ),
         ),

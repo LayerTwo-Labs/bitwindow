@@ -43,6 +43,14 @@ void main() {
     ]);
   });
 
+  test('sidepot-node-cli reaches the node on its offset port', () {
+    expect(CLIConsole.wrapArgs('sidepot-node-cli', ['game-state']), [
+      '--rpc-url',
+      'http://127.0.0.1:${6088 + portOffset()}',
+      'game-state',
+    ]);
+  });
+
   test('other CLIs keep their args', () {
     expect(CLIConsole.wrapArgs('bitnames-cli', ['balance']), ['balance']);
   });

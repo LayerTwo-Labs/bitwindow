@@ -64,6 +64,7 @@ class CLIConsole {
     BinaryType.BINARY_TYPE_BITASSETS: 'bitassets-cli',
     BinaryType.BINARY_TYPE_COINSHIFT: 'coinshift-cli',
     BinaryType.BINARY_TYPE_ZSIDE: 'thunder-orchard-cli',
+    BinaryType.BINARY_TYPE_SIDEPOT: 'sidepot-node-cli',
     BinaryType.BINARY_TYPE_DRIVECHAIND: 'drivechain-cli',
   };
 
@@ -95,6 +96,7 @@ class CLIConsole {
     'bitassets-cli': 'bitassets',
     'coinshift-cli': 'coinshift',
     'thunder-orchard-cli': 'zside',
+    'sidepot-node-cli': 'sidepot',
     'drivechain-cli': 'drivechaind',
   };
 
@@ -400,7 +402,7 @@ class CLIConsole {
   }
 
   /// The argv for [cli]. bitcoin-cli gets the conf, datadir and RPC port of the node the app runs;
-  /// thunder-cli and coinshift-cli get the RPC url of their node.
+  /// thunder-cli, coinshift-cli and sidepot-node-cli get the RPC url of their node.
   @visibleForTesting
   static List<String> wrapArgs(String cli, List<String> args) {
     switch (cli) {
@@ -416,6 +418,8 @@ class CLIConsole {
         return _withRpcUrl(Thunder().port, args);
       case 'coinshift-cli':
         return _withRpcUrl(CoinShift().port, args);
+      case 'sidepot-node-cli':
+        return _withRpcUrl(Sidepot().port, args);
       default:
         return args;
     }

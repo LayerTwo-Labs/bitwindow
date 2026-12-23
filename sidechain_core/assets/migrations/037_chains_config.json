@@ -1,0 +1,70 @@
+{
+  "version": 37,
+  "migration": "patch",
+  "binaries": {
+    "sidepot": {
+      "type": "sidechain",
+      "slot": 88,
+      "name": "Sidepot",
+      "version": "0.2.4",
+      "description": "Sidepot game sidechain",
+      "repo_url": "https://github.com/Coinelius/sidepot-node",
+      "port": 6088,
+      "chain_layer": 2,
+      "color": "green",
+      "health_check": {
+        "type": "tcp"
+      },
+      "dependencies": [
+        "bitcoind",
+        "enforcer"
+      ],
+      "startup_log_patterns": [],
+      "directories": {
+        "binary": {
+          "default": {
+            "linux": "sidepot",
+            "macos": "sidepot",
+            "windows": "sidepot"
+          }
+        },
+        "flutter_frontend": {
+          "linux": "",
+          "macos": "",
+          "windows": ""
+        }
+      },
+      "download": {
+        "binary": "sidepot-node",
+        "files": {
+          "default": {
+            "base_url": "https://github.com/Coinelius/sidepot-node/releases/download/sidepot-v0.2.4/",
+            "linux-x86_64": "sidepot-node-v0.2.4-x86_64-unknown-linux-gnu.zip",
+            "macos-x86_64": "sidepot-node-v0.2.3-x86_64-apple-darwin.zip",
+            "macos-arm64": "sidepot-node-v0.2.4-aarch64-apple-darwin.zip",
+            "windows-x86_64": "sidepot-node-v0.2.4-x86_64-pc-windows-gnu.zip"
+          }
+        }
+      },
+      "artifact_pins": {
+        "linux-x86_64": {
+          "archive_sha256": "3828945bd78e9b06777b97c8066c833634f600bb84f5284183113230f30d6acf",
+          "executable_sha256": "5528a6111bfe06e0af5f3afd998cd6a3aa5c3554298d1088f41f3df8b080b95d"
+        },
+        "macos-x86_64": {
+          "archive_sha256": "e883328296b8f15b01a4a3a3ac789ca89380af5a576f7afcc864f3078e837e80",
+          "executable_sha256": "345d8c428ec3485591eaa294927ef41d98b5b947395f35f3a925e8ce777e9d21"
+        },
+        "macos-arm64": {
+          "archive_sha256": "18ef5094687ca4ca9aaa2c3f6c6624d95b67bd3415f2089b71d35fe8b12e06df",
+          "executable_sha256": "d48a74614b7d9aabfe71cf4810ec7a1e69d8cbe017a2603aa986832b7ee4ccec"
+        },
+        "windows-x86_64": {
+          "archive_sha256": "c9231b5ab0132d8322de8c0beaa9d7dfd859f3574fb44e1ede0318d4709ef0cd",
+          "executable_sha256": "54cc7d505f5f5ac0a779472bdb545b6848612c8874f284a0a27bfcf81adcd803"
+        }
+      },
+      "hashes": {}
+    }
+  }
+}
