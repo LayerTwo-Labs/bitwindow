@@ -35,11 +35,11 @@ abstract class CoinShiftRPC extends ThunderRPC {
   /// Best-chain BTC headers from [startHeight], ascending.
   Future<List<BtcHeaderInfo>> listBtcHeaders(int startHeight, int maxCount);
 
-  /// Relays the new headers of the BTC guest in one transaction.
-  Future<RelayBtcHeadersResult> relayBtcHeaders({int? maxHeaders, int? feeSats});
+  /// Relays the source's new BTC headers in one bare transaction: no inputs, no outputs, no fee.
+  Future<RelayBtcHeadersResult> relayBtcHeaders({int? maxHeaders});
 
-  /// Submits raw 80-byte headers in one transaction and returns its txid.
-  Future<String> submitBtcHeaders(List<String> headersHex, {int? feeSats});
+  /// Submits raw 80-byte headers in one bare transaction (no fee) and returns its txid.
+  Future<String> submitBtcHeaders(List<String> headersHex);
 
   /// The tip of the LTC header chain.
   Future<BtcHeaderInfo> getLtcHeaderTip();
@@ -52,7 +52,7 @@ abstract class CoinShiftRPC extends ThunderRPC {
 
   /// Relays new real LTC headers from the node's source, or in test mode forges [maxHeaders] (default 6) and
   /// relays them, in one transaction.
-  Future<RelayBtcHeadersResult> relayLtcHeaders({int? maxHeaders, int? feeSats});
+  Future<RelayBtcHeadersResult> relayLtcHeaders({int? maxHeaders});
 
   /// The tip of the XMR header chain.
   Future<XmrHeaderInfo> getXmrHeaderTip();
@@ -64,7 +64,7 @@ abstract class CoinShiftRPC extends ThunderRPC {
   Future<List<XmrHeaderInfo>> listXmrHeaders(int startHeight, int maxCount);
 
   /// Relays new real XMR headers from the node's monerod (at most 100) in one transaction.
-  Future<RelayBtcHeadersResult> relayXmrHeaders({int? maxHeaders, int? feeSats});
+  Future<RelayBtcHeadersResult> relayXmrHeaders({int? maxHeaders});
 
   /// The wallet balance with its swap parts.
   Future<CoinShiftWalletBalance> getWalletBalance();
@@ -345,14 +345,13 @@ class CoinShiftLive extends CoinShiftRPC {
   }
 
   @override
-  Future<RelayBtcHeadersResult> relayBtcHeaders({int? maxHeaders, int? feeSats}) async =>
-      RelayBtcHeadersResult.fromJson(
-        await callRAW('relay_btc_headers', [maxHeaders, feeSats]) as Map<String, dynamic>,
-      );
+  Future<RelayBtcHeadersResult> relayBtcHeaders({int? maxHeaders}) async => RelayBtcHeadersResult.fromJson(
+    await callRAW('relay_btc_headers', [maxHeaders]) as Map<String, dynamic>,
+  );
 
   @override
-  Future<String> submitBtcHeaders(List<String> headersHex, {int? feeSats}) async =>
-      await callRAW('submit_btc_headers', [headersHex, feeSats]) as String;
+  Future<String> submitBtcHeaders(List<String> headersHex) async =>
+      await callRAW('submit_btc_headers', [headersHex]) as String;
 
   @override
   Future<BtcHeaderInfo> getLtcHeaderTip() async =>
@@ -369,10 +368,9 @@ class CoinShiftLive extends CoinShiftRPC {
   }
 
   @override
-  Future<RelayBtcHeadersResult> relayLtcHeaders({int? maxHeaders, int? feeSats}) async =>
-      RelayBtcHeadersResult.fromJson(
-        await callRAW('relay_ltc_headers', [maxHeaders, feeSats]) as Map<String, dynamic>,
-      );
+  Future<RelayBtcHeadersResult> relayLtcHeaders({int? maxHeaders}) async => RelayBtcHeadersResult.fromJson(
+    await callRAW('relay_ltc_headers', [maxHeaders]) as Map<String, dynamic>,
+  );
 
   @override
   Future<XmrHeaderInfo> getXmrHeaderTip() async =>
@@ -389,10 +387,9 @@ class CoinShiftLive extends CoinShiftRPC {
   }
 
   @override
-  Future<RelayBtcHeadersResult> relayXmrHeaders({int? maxHeaders, int? feeSats}) async =>
-      RelayBtcHeadersResult.fromJson(
-        await callRAW('relay_xmr_headers', [maxHeaders, feeSats]) as Map<String, dynamic>,
-      );
+  Future<RelayBtcHeadersResult> relayXmrHeaders({int? maxHeaders}) async => RelayBtcHeadersResult.fromJson(
+    await callRAW('relay_xmr_headers', [maxHeaders]) as Map<String, dynamic>,
+  );
 
   Future<Map<String, dynamic>> _object(String method, List<Object?> params) async =>
       await callRAW(method, params) as Map<String, dynamic>;

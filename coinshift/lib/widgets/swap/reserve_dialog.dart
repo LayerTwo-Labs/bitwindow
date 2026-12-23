@@ -34,7 +34,6 @@ class ReserveCheck {
 
   /// BTC blocks CoinShift is behind the guest.
   int get lag => guest == null || tip == null ? 0 : max(0, guest! - tip!);
-  bool get lowAfterReserve => availableSats - bondSats - feeSats < swapRelayReserveSats;
 
   /// Why Reserve is off; empty when it is on.
   List<String> get blockers => [
@@ -141,7 +140,6 @@ class _ReserveDialogBodyState extends State<ReserveDialogBody> {
                 onChanged: (v) => setState(() => _acceptDust = v),
               ),
             ],
-            if (c.lowAfterReserve) SailText.secondary13(swapRelayReserveWarning, color: theme.colors.orange),
             if (c.lag > 0)
               SailRow(
                 spacing: SailStyleValues.padding08,

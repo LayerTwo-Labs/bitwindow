@@ -5,15 +5,10 @@ import 'package:sail_ui/sail_ui.dart';
 /// The default fee of a swap tx.
 const swapFeeSats = 1000;
 
-/// Free ECX the automatic header relay needs after a Reserve.
-const swapRelayReserveSats = 2000;
-
-const swapZeroBondWarning = 'With no bond, anyone can lock this offer until timeout for free';
+const swapZeroBondWarning = 'with no bond, anyone can lock this offer until timeout for free';
 const swapDustText =
-    'Standard BTC nodes do not relay a payment this small; you may be unable to pay and then lose the bond';
-const swapRelayReserveWarning =
-    'Keep some free ECX: the automatic BTC header relay for your payment pays its fee from it';
-const swapAddressInUseText = 'Next address already reserved by someone else: modify to move on';
+    'standard BTC nodes do not relay a payment this small; you may be unable to pay and then lose the bond';
+const swapAddressInUseText = 'next address already reserved by someone else: Modify to move on';
 const swapOneOutputText =
     'one BTC output per reservation; never subtract the fee from the amount; pay from a normal wallet, not a large '
     'exchange batch';
