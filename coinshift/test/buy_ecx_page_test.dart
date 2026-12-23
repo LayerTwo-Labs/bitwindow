@@ -186,7 +186,8 @@ void main() {
     await _openReserve(tester, swapId(1));
     expect(_button(tester, 'Confirm Reserve').disabled, isTrue);
     expect(find.textContaining('not enough free ECX'), findsOneWidget);
-    expect(find.text(swapRelayReserveWarning), findsOneWidget);
+    // header relays are free: no ECX needs to stay back for them
+    expect(find.textContaining('header relay'), findsNothing);
   });
 
   testWidgets('a new offer needs Rush, which shows its warning', (tester) async {
