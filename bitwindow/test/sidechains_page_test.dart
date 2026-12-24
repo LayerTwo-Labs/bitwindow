@@ -190,7 +190,10 @@ class _History extends WithdrawalHistoryProvider {
   final Map<String, int> votes;
   final int threshold;
 
-  _History(this.votes, this.threshold, {String? failure}) {
+  @override
+  final List<String> attacks;
+
+  _History(this.votes, this.threshold, {String? failure, this.attacks = const []}) {
     error = failure;
   }
 
@@ -923,7 +926,14 @@ void main() {
     }
 
     List<String> cells(WidgetTester tester, WithdrawalBundle bundle) {
-      final rowY = tester.getCenter(find.textContaining(txidOrder(bundle.m6id).substring(0, 16))).dy;
+      final rowY = tester
+          .getCenter(
+            find.descendant(
+              of: find.byKey(const ValueKey('sidechain_withdrawals')),
+              matching: find.textContaining(txidOrder(bundle.m6id).substring(0, 16)),
+            ),
+          )
+          .dy;
       final texts = [
         for (final e
             in find
@@ -947,6 +957,24 @@ void main() {
       double y(WithdrawalBundle b) => tester.getTopLeft(find.textContaining(txidOrder(b.m6id).substring(0, 16))).dy;
       expect(y(pending), lessThan(y(failed)));
       expect(y(failed), lessThan(y(paid)), reason: 'decided bundles go newest first');
+    });
+
+    testWidgets('a pending bundle the chain did not build shows in red as an attack', (tester) async {
+      withdrawalHistoryFor = (slot) => _History({_hash('a1'): 7000}, 13150, attacks: [txidOrder(_hash('a1'))]);
+      await pumpWithdrawals(tester);
+
+      expect(find.byKey(const ValueKey('bundle_attack_card')), findsOneWidget);
+      expect(cells(tester, pending)[1], 'ATTACK: not built by Thunder');
+      final table = find.byKey(const ValueKey('sidechain_withdrawals'));
+      final red = SailTheme.of(tester.element(table)).colors.error;
+      final hashCell = tester.widget<SailTableCell>(
+        find.descendant(
+          of: table,
+          matching: find.byWidgetPredicate((w) => w is SailTableCell && w.copyValue == txidOrder(_hash('a1'))),
+        ),
+      );
+      expect(hashCell.textColor, red);
+      expect(cells(tester, paid)[1], 'Paid out', reason: 'a decided bundle is history, not an attack');
     });
 
     testWidgets('ACK Withdrawals opens the withdrawal admin at the slot', (tester) async {

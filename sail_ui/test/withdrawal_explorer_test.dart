@@ -29,10 +29,27 @@ final _m6tx = [
   '00000000',
 ].join();
 
+/// The M6IDs in txid order, as the chain's node and the status bar name them.
+const _pendingTxid = '33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc33cc';
+const _newerTxid = '44dd44dd44dd44dd44dd44dd44dd44dd44dd44dd44dd44dd44dd44dd44dd44dd';
+const _paidTxid = '11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa11aa';
+
 class _History extends WithdrawalHistoryProvider {
   final Map<String, int> votes;
 
-  _History({this.votes = const {_pending: 1506, _newer: 0}});
+  @override
+  String? current;
+
+  final List<String> attackIds;
+
+  _History({
+    this.votes = const {_pending: 1506, _newer: 0},
+    this.current = _pendingTxid,
+    this.attackIds = const [],
+    pb.GetWithdrawalsResponse? own,
+  }) {
+    this.own = own ?? pb.GetWithdrawalsResponse();
+  }
 
   @override
   List<BundleRecord> bundles = [
@@ -46,7 +63,10 @@ class _History extends WithdrawalHistoryProvider {
   bool get loaded => true;
 
   @override
-  int? votesOf(String m6id) => votes[m6id];
+  int? votesOf(String m6id) => votes[m6id] ?? votes[otherOrder(m6id)];
+
+  @override
+  List<String> get attacks => attackIds;
 
   @override
   int get voteThreshold => 6048;
@@ -57,6 +77,7 @@ class _History extends WithdrawalHistoryProvider {
 
 class _Rpc extends MockThunderRPC {
   bool paidOut = false;
+  bool noHistory = false;
 
   @override
   Future<dynamic> callRAW(String method, [dynamic params]) async {
@@ -93,6 +114,41 @@ class _Rpc extends MockThunderRPC {
         },
         'status': 'Submitted',
       },
+      'list_withdrawal_bundles' when noHistory => throw Exception('Method not found: list_withdrawal_bundles'),
+      'list_withdrawal_bundles' => [
+        {
+          'm6id': _paidTxid,
+          'bundle': {
+            'spend_utxos': [
+              [
+                {'Regular': {}},
+                spend('mine', 'bc1qpaid', 20000, 700),
+              ],
+              [
+                {'Regular': {}},
+                spend('theirs', 'bc1qtoo', 5000, 300),
+              ],
+            ],
+          },
+          'height_created': 700,
+          'status': 'Confirmed',
+          'status_height': 720,
+        },
+        {
+          'm6id': _pendingTxid,
+          'bundle': {
+            'spend_utxos': [
+              [
+                {'Regular': {}},
+                spend('mine', 'bc1qvoted', 20000, 700),
+              ],
+            ],
+          },
+          'height_created': 790,
+          'status': 'Submitted',
+          'status_height': 795,
+        },
+      ],
       'get_wallet_addresses' => ['mine'],
       _ => null,
     };
@@ -118,6 +174,7 @@ class _Explorer extends Fake implements OrchestratorExplorerRPC {
         bundle: pb.WithdrawalBundle(
           present: true,
           m6id: txidOrder(m6id),
+          heightCreated: 790,
           totalValueSats: Int64(20000),
           totalMainFeesSats: Int64(700),
           totalWeight: 424,
@@ -208,12 +265,8 @@ Future<void> _pump(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Finder _button(String label) => find.byWidgetPredicate((w) => w is SailButton && w.label == label);
-
 Finder _stat(String label, String value) =>
     find.byWidgetPredicate((w) => w is SailStat && w.label == label && w.value == value);
-
-Finder _inList(Finder finder) => find.descendant(of: find.byType(BundleList), matching: finder);
 
 void main() {
   setUpAll(() async {
@@ -249,38 +302,46 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Bundle Explorer lists the bundles, with no history button and no follow checkbox', (tester) async {
+  Future<void> pumpBar(WidgetTester tester, Widget bar) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => SailTheme(
+          data: SailThemeData.lightTheme(
+            SailColorScheme.orange,
+            true,
+            SailFontValues.inter,
+            SailThemeStyle.bitwindowV2,
+          ),
+          child: child!,
+        ),
+        home: Scaffold(body: bar),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  void useHistory(_History history) {
+    GetIt.I.unregister<WithdrawalHistoryProvider>();
+    GetIt.I.registerSingleton<WithdrawalHistoryProvider>(history);
+  }
+
+  testWidgets('Bundle Explorer shows the chain\'s own bundle, and no list of mainchain candidates', (tester) async {
     await _pump(tester);
 
     expect(find.text('Bundle Explorer'), findsOneWidget);
     expect(find.text('Next Bundle'), findsOneWidget);
-    expect(find.text('Bundles'), findsOneWidget);
-    expect(find.text('Filter bundles by hash'), findsOneWidget);
-    for (final column in ['Bundle hash', 'Mainchain block #', 'Withdrawals', 'Amount', 'Status']) {
-      expect(_inList(find.text(column)), findsOneWidget);
-    }
-    expect(find.byType(SailCheckbox), findsNothing);
-    expect(_button('Bundle History'), findsNothing);
-  });
-
-  testWidgets('the explorer shows the leading bundle first, not the newest', (tester) async {
-    await _pump(tester);
-
-    expect(_stat('Height created', '974500'), findsOneWidget);
-    expect(_stat('Mainchain status', '1506 / 6048 votes'), findsOneWidget);
-    expect(find.text('Leading bundle'), findsOneWidget);
-    expect(find.text(txidOrder(_pending)), findsOneWidget);
-    final star = _inList(find.byTooltip('Leading bundle'));
-    expect(star, findsOneWidget);
-    final hash = _inList(find.text(shortenId(txidOrder(_pending))));
-    expect(tester.getCenter(star).dx, lessThan(tester.getTopLeft(hash).dx), reason: 'the star shows before the hash');
-    expect(tester.getCenter(star).dy, closeTo(tester.getCenter(hash).dy, 1));
-    expect(
-      tester.getTopLeft(find.text('Leading bundle')).dy,
-      lessThan(tester.getTopLeft(find.text('Bundles')).dy),
-    );
+    expect(find.text('Current bundle'), findsOneWidget);
+    expect(find.text(_pendingTxid), findsOneWidget);
+    expect(_stat('Height created', '790'), findsOneWidget, reason: 'the sidechain height, from the node');
+    expect(_stat('Mainchain status', '1506 / 6048 ACK(s)'), findsOneWidget);
     expect(find.text('bc1qvoted'), findsOneWidget);
     expect(find.text('424 wBytes'), findsOneWidget);
+    expect(explorer.asked, contains(_pending), reason: 'the node is asked in the enforcer byte order');
+    expect(find.text('Enter a withdrawal bundle hash and press enter'), findsOneWidget);
+    for (final gone in ['Bundles', 'Leading bundle', 'Filter bundles by hash', _newerTxid]) {
+      expect(find.text(gone), findsNothing, reason: gone);
+    }
+    expect(find.byKey(const ValueKey('bundle_attack_card')), findsNothing);
   });
 
   testWidgets('the withdrawals of a bundle start at the left edge of each column', (tester) async {
@@ -296,62 +357,69 @@ void main() {
     expect([...headers.map((h) => h.alignment), ...cells.map((c) => c.alignment)], everyElement(Alignment.centerLeft));
   });
 
-  testWidgets('the explorer shows the newest bundle while no bundle has a vote', (tester) async {
-    GetIt.I.unregister<WithdrawalHistoryProvider>();
-    GetIt.I.registerSingleton<WithdrawalHistoryProvider>(_History(votes: const {}));
+  testWidgets('a chain with no bundle shows none, whatever the mainchain votes on', (tester) async {
+    useHistory(_History(current: null));
     await _pump(tester);
 
-    expect(_stat('Height created', '974600'), findsOneWidget);
-    expect(_inList(find.byTooltip('Leading bundle')), findsNothing);
+    expect(find.text('No bundle'), findsOneWidget);
+    expect(find.text('None yet. Waiting for withdrawals.'), findsOneWidget);
+    expect(find.text(_pendingTxid), findsNothing);
+    expect(find.text(_newerTxid), findsNothing);
+  });
+
+  testWidgets('the bundle the node builds shows before the mainchain sees it', (tester) async {
+    final own = pb.GetWithdrawalsResponse(
+      bundle: pb.WithdrawalBundle(
+        present: true,
+        m6id: 'ee' * 32,
+        heightCreated: 812,
+        totalValueSats: Int64(30000),
+        withdrawals: [pb.Withdrawal(mainAddress: 'bc1qmine', valueSats: Int64(30000))],
+      ),
+    );
+    useHistory(_History(current: 'ee' * 32, own: own, votes: const {}));
+    await _pump(tester);
+
+    expect(_stat('Height created', '812'), findsOneWidget);
+    expect(_stat('Mainchain status', 'Pending Proposal'), findsOneWidget);
+    expect(find.text('bc1qmine'), findsOneWidget);
+    expect(explorer.asked.whereType<String>(), isEmpty, reason: 'the node already gave its own bundle');
+  });
+
+  testWidgets('an attack shows in red with its hash and ACKs, and a click shows it', (tester) async {
+    useHistory(_History(attackIds: const [_newerTxid], votes: const {_pending: 1506, _newer: 40}));
+    await _pump(tester);
+
+    final card = find.byKey(const ValueKey('bundle_attack_card'));
+    expect(card, findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text(attackWarning)), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('40 / 6048 ACKs')), findsOneWidget);
+    expect(
+      tester.getTopLeft(card).dy,
+      lessThan(tester.getTopLeft(find.text('Current bundle')).dy),
+      reason: 'the attack shows first',
+    );
+
+    await tester.tap(find.descendant(of: card, matching: find.text(_newerTxid)));
+    await tester.pumpAndSettle();
     expect(find.text('Selected bundle'), findsOneWidget);
+    expect(_stat('Mainchain status', '40 / 6048 ACK(s)'), findsOneWidget);
   });
 
-  testWidgets('the list shows each bundle with its status, newest first', (tester) async {
+  testWidgets('a hash entered shows that bundle, and an empty field the chain\'s own again', (tester) async {
     await _pump(tester);
 
-    expect(_inList(find.text('Paid out')), findsOneWidget);
-    expect(_inList(find.text('Failed')), findsOneWidget);
-    expect(_inList(find.text('0 / 6048 votes')), findsOneWidget);
-    double top(String m6id) => tester.getTopLeft(_inList(find.text(shortenId(txidOrder(m6id))))).dy;
-    expect(top(_newer), lessThan(top(_pending)));
-    expect(top(_pending), lessThan(top(_failed)));
-    expect(top(_failed), lessThan(top(_paid)));
-  });
-
-  // The amount of a bundle with no M6 transaction showed only after a reader opened that bundle.
-  testWidgets('the list shows each amount before a reader opens the bundle', (tester) async {
-    await _pump(tester);
-
-    expect(explorer.asked, containsAll([_failed, _pending, _newer]));
-    expect(_inList(find.text('—')), findsNothing);
-  });
-
-  testWidgets('a click on a row shows that bundle', (tester) async {
-    await _pump(tester);
-
-    await tester.ensureVisible(_inList(find.text('974100')));
+    await tester.enterText(find.byType(TextField), _paidTxid);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    await tester.tap(_inList(find.text('974100')));
-    await tester.pumpAndSettle();
-
-    expect(_stat('Height created', '974100'), findsOneWidget);
-    expect(_stat('Withdrawals', '2'), findsOneWidget);
+    expect(find.text('Selected bundle'), findsOneWidget);
+    expect(_stat('Withdrawals', '2'), findsOneWidget, reason: 'read from the M6 transaction');
     expect(_stat('Mainchain status', 'Paid out'), findsOneWidget);
-    expect(find.text('Selected bundle'), findsOneWidget);
-  });
 
-  testWidgets('the hash field filters the list', (tester) async {
-    await _pump(tester);
-
-    await tester.enterText(find.byType(TextField), 'bb22');
+    await tester.enterText(find.byType(TextField), '');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-
-    expect(_inList(find.text(shortenId(txidOrder(_failed)))), findsOneWidget);
-    expect(_inList(find.text(shortenId(txidOrder(_paid)))), findsNothing);
-
-    await tester.enterText(find.byType(TextField), 'ffff');
-    await tester.pumpAndSettle();
-    expect(find.text('No bundle has this hash'), findsOneWidget);
+    expect(find.text('Current bundle'), findsOneWidget);
   });
 
   testWidgets('a bundle the bottom bar reveals shows in the explorer', (tester) async {
@@ -360,7 +428,8 @@ void main() {
     GetIt.I.get<WithdrawalHistoryProvider>().reveal(_failed);
     await tester.pumpAndSettle();
 
-    expect(_stat('Height created', '974300'), findsOneWidget);
+    expect(find.text('Selected bundle'), findsOneWidget);
+    expect(_stat('Mainchain status', 'Failed'), findsOneWidget);
   });
 
   testWidgets('a bundle the node cannot read names the reason', (tester) async {
@@ -368,60 +437,109 @@ void main() {
     await _pump(tester);
 
     expect(find.textContaining('thunder did not build it'), findsWidgets);
-    expect(_stat('Height created', '974500'), findsOneWidget);
+    expect(find.text(_pendingTxid), findsOneWidget);
   });
 
-  testWidgets('the bottom bar shows the leading bundle, and a click opens the explorer on it', (tester) async {
+  testWidgets('the bottom bar shows the chain\'s own bundle, and a click opens the explorer on it', (tester) async {
     var opened = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        builder: (context, child) => SailTheme(
-          data: SailThemeData.lightTheme(
-            SailColorScheme.orange,
-            true,
-            SailFontValues.inter,
-            SailThemeStyle.bitwindowV2,
-          ),
-          child: child!,
-        ),
-        home: Scaffold(body: LeadingBundleStatus(onOpen: () => opened = true)),
-      ),
-    );
-    await tester.pumpAndSettle();
+    await pumpBar(tester, ChainBundleStatus(onOpen: () => opened = true));
 
-    final label = 'Leading bundle ${shortenId(txidOrder(_pending))}: 1506 / 6048 votes';
+    final label = 'Bundle: ${shortenId(_pendingTxid)}';
     expect(find.text(label), findsOneWidget);
+    expect(find.byKey(const ValueKey('bundle_attack_alert')), findsNothing);
     await tester.tap(find.text(label));
     expect(opened, isTrue);
-    expect(GetIt.I.get<WithdrawalHistoryProvider>().takeRevealed(), _pending);
+    expect(GetIt.I.get<WithdrawalHistoryProvider>().takeRevealed(), _pendingTxid);
   });
 
   testWidgets('the bottom bar shows the history it gets, also when GetIt holds none', (tester) async {
     GetIt.I.unregister<WithdrawalHistoryProvider>();
     final history = _History();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: LeadingBundleStatus(history: history, onOpen: () {}),
-        ),
-      ),
-    );
+    await pumpBar(tester, ChainBundleStatus(history: history, onOpen: () {}));
 
-    final label = 'Leading bundle ${shortenId(txidOrder(_pending))}: 1506 / 6048 votes';
-    await tester.tap(find.text(label));
-    expect(history.takeRevealed(), _pending);
+    await tester.tap(find.text('Bundle: ${shortenId(_pendingTxid)}'));
+    expect(history.takeRevealed(), _pendingTxid);
   });
 
-  testWidgets('the bottom bar shows no bundle while no bundle has a vote', (tester) async {
-    GetIt.I.unregister<WithdrawalHistoryProvider>();
-    GetIt.I.registerSingleton<WithdrawalHistoryProvider>(_History(votes: const {}));
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: LeadingBundleStatus(onOpen: () {})),
-      ),
-    );
+  testWidgets('the bottom bar never names a mainchain bundle the chain does not hold', (tester) async {
+    useHistory(_History(current: null));
+    await pumpBar(tester, ChainBundleStatus(onOpen: () {}));
+    expect(find.text('Bundle: None yet. Waiting for withdrawals.'), findsOneWidget);
 
-    expect(find.textContaining('Leading bundle'), findsNothing);
+    useHistory(_History(current: null)..own = null);
+    await pumpBar(tester, ChainBundleStatus(onOpen: () {}));
+    expect(find.textContaining('Bundle'), findsNothing, reason: 'nothing before the node answers');
+  });
+
+  testWidgets('the bottom bar glows red while the mainchain votes on an attack', (tester) async {
+    var opened = false;
+    useHistory(_History(attackIds: const [_newerTxid]));
+    await pumpBar(tester, ChainBundleStatus(onOpen: () => opened = true));
+
+    final alert = find.byKey(const ValueKey('bundle_attack_alert'));
+    expect(alert, findsOneWidget);
+    expect(find.text("ATTACK: bundle ${_newerTxid.substring(0, 16)}… is not this chain's"), findsOneWidget);
+    expect(find.text('Bundle: ${shortenId(_pendingTxid)}'), findsOneWidget, reason: 'the real bundle still shows');
+    await tester.tap(alert);
+    expect(opened, isTrue);
+  });
+
+  Future<void> openHistory(WidgetTester tester) async {
+    await tester.tap(find.text('Bundle History'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Bundle History lists the bundles the chain built, from its own node', (tester) async {
+    await _pump(tester);
+    await openHistory(tester);
+
+    final table = find.byKey(const ValueKey('bundle_history'));
+    expect(find.text('Sidechain Withdrawal History'), findsOneWidget);
+    expect(find.text('Double click to show on Withdrawal Bundle explorer'), findsOneWidget);
+    expect(
+      [
+        for (final h in tester.widgetList<SailTableHeaderCell>(
+          find.descendant(of: table, matching: find.byType(SailTableHeaderCell)),
+        ))
+          h.name,
+      ],
+      ['Sidechain block #', 'Hash', 'Amount', 'Status'],
+    );
+    for (final text in ['700', _paidTxid, 'Spent', '790', _pendingTxid, 'Submitted']) {
+      expect(
+        find.descendant(of: table, matching: find.text(text)),
+        findsOneWidget,
+        reason: text,
+      );
+    }
+    expect(
+      find.descendant(of: table, matching: find.text(_newerTxid)),
+      findsNothing,
+      reason: 'not built by the chain',
+    );
+  });
+
+  testWidgets('a double click in Bundle History shows that bundle in the explorer', (tester) async {
+    await _pump(tester);
+    await openHistory(tester);
+
+    final row = find.descendant(of: find.byKey(const ValueKey('bundle_history')), matching: find.text(_paidTxid));
+    await tester.tap(row);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sidechain Withdrawal History'), findsNothing);
+    expect(find.text('Selected bundle'), findsOneWidget);
+    expect(_stat('Mainchain status', 'Paid out'), findsOneWidget);
+  });
+
+  testWidgets('a node with no bundle list says so in Bundle History', (tester) async {
+    rpc.noHistory = true;
+    await _pump(tester);
+    await openHistory(tester);
+
+    expect(find.textContaining('list_withdrawal_bundles'), findsWidgets);
   });
 
   testWidgets('Next Bundle lists the candidate withdrawals by mainchain fee', (tester) async {

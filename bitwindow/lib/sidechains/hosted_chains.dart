@@ -70,7 +70,13 @@ class SidechainSession {
       GetIt.I.findAll<Object>(onlyInScope: scope, instantiateLazySingletons: true);
       final transactions = SidechainTransactionsProvider(rpc: rpc);
       final balance = _balanceOf(rpc);
-      final withdrawals = WithdrawalHistoryProvider(slot: () => module.chain.slot);
+      final withdrawals = WithdrawalHistoryProvider(
+        slot: () => module.chain.slot,
+        node: BundleNode(
+          own: () => GetIt.I.get<OrchestratorRPC>().explorer.getWithdrawals(module.chain.registryKey),
+          lookup: (m6id) => rpc.callRAW('get_withdrawal_bundle', [m6id]),
+        ),
+      );
       unawaited(withdrawals.fetch());
       return SidechainSession._(
         _watch(module, navigator, transactions, balance, withdrawals, chainEvents: chainEvents),

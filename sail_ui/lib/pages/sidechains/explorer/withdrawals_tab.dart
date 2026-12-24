@@ -1,7 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
-import 'package:sail_ui/pages/sidechains/explorer/explorer_parts.dart';
 import 'package:sail_ui/sail_ui.dart';
 import 'package:sidechain_core/gen/explorer/v1/explorer.pb.dart' as pb;
 
@@ -103,32 +104,26 @@ class _BundleExplorer extends StatefulWidget {
 }
 
 class _BundleExplorerState extends State<_BundleExplorer> {
-  final TextEditingController _filter = TextEditingController();
+  final TextEditingController _hash = TextEditingController();
 
   @override
   void dispose() {
-    _filter.dispose();
+    _hash.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final model = widget.model;
-    final shown = model.shown;
-
-    final filter = SailTextField(
-      controller: _filter,
-      hintText: 'Filter bundles by hash',
-      onChanged: model.setFilter,
-    );
-
-    final contents = shown == null ? null : model.contentsOf(shown.m6id);
-    final contentsError = shown == null ? null : model.contentsErrorOf(shown.m6id);
+    final history = model.history;
+    final id = model.shownId;
+    final contents = id == null ? null : model.contentsOf(id);
+    final contentsError = id == null ? null : model.contentsErrorOf(id);
     final table = _WithdrawalTable(
       title: 'Withdrawals bundled',
       error: contentsError,
       rows: contents?.withdrawals ?? const [],
-      emptyPlaceholder: shown == null
+      emptyPlaceholder: id == null
           ? _absent(model)
           : contents == null && contentsError == null
           ? 'Reading the withdrawals'
@@ -138,22 +133,44 @@ class _BundleExplorerState extends State<_BundleExplorer> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (history.attacks.isNotEmpty) ...[
+          BundleAttackCard(history: history, onSelect: model.select),
+          const SizedBox(height: SailStyleValues.padding12),
+        ],
         _BundleFigures(
-          title: shown == null
+          title: id == null
               ? 'No bundle'
-              : shown.m6id == model.history.leading?.m6id
-              ? 'Leading bundle'
+              : model.selected == null
+              ? 'Current bundle'
               : 'Selected bundle',
-          bundle: shown,
+          m6id: id,
+          record: model.shownRecord,
           contents: contents,
-          status: shown == null ? '—' : _statusText(shown, model.history),
+          status: id == null ? '—' : _statusText(id, model.shownRecord, history),
         ),
         const SizedBox(height: SailStyleValues.padding12),
-        filter,
-        const SizedBox(height: SailStyleValues.padding12),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 400),
-          child: BundleList(model: model),
+        Row(
+          children: [
+            Expanded(
+              child: SailTextField(
+                controller: _hash,
+                hintText: 'Enter a withdrawal bundle hash and press enter',
+                onSubmitted: (value) => value.trim().isEmpty ? model.showCurrent() : model.select(value.trim()),
+              ),
+            ),
+            const SizedBox(width: SailStyleValues.padding08),
+            SailButton(
+              label: 'Bundle History',
+              variant: ButtonVariant.secondary,
+              skipLoading: true,
+              onPressed: () async {
+                await showThemedDialog<void>(
+                  context: context,
+                  builder: (_) => BundleHistoryDialog(read: model.readOwnHistory, onShow: model.select),
+                );
+              },
+            ),
+          ],
         ),
         const SizedBox(height: SailStyleValues.padding12),
         SizedBox(height: 400, child: table),
@@ -162,99 +179,165 @@ class _BundleExplorerState extends State<_BundleExplorer> {
   }
 
   String _absent(WithdrawalsModel model) {
-    final history = model.history;
-    if (history.error != null) {
-      return history.error!;
-    }
-    if (!history.loaded) {
-      return 'Reading the bundle history';
+    if (model.history.own == null) {
+      return 'Reading the bundle from the node';
     }
     return 'None yet. Waiting for withdrawals.';
   }
 }
 
-/// Every bundle the mainchain saw for this sidechain, newest first. A click on a row shows that bundle.
-class BundleList extends StatelessWidget {
-  final WithdrawalsModel model;
+/// The withdrawal bundles the chain built, as the Qt Sidechain Withdrawal History window lists them.
+class BundleHistoryDialog extends StatefulWidget {
+  /// Reads the bundles from the chain's own node.
+  final Future<List<OwnBundleRecord>> Function() read;
 
-  const BundleList({super.key, required this.model});
+  /// Shows one bundle in Bundle Explorer.
+  final void Function(String m6id) onShow;
+
+  const BundleHistoryDialog({super.key, required this.read, required this.onShow});
+
+  @override
+  State<BundleHistoryDialog> createState() => _BundleHistoryDialogState();
+}
+
+class _BundleHistoryDialogState extends State<BundleHistoryDialog> {
+  static const _interval = Duration(seconds: 5);
+
+  List<OwnBundleRecord>? _bundles;
+  String? _error;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_read());
+    _timer = Timer.periodic(_interval, (_) => _read());
+  }
+
+  Future<void> _read() async {
+    try {
+      final bundles = await widget.read();
+      if (mounted) {
+        setState(() {
+          _bundles = bundles;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e.toString());
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final history = model.history;
-    final rows = model.listed;
-    final leading = history.leading?.m6id;
-    final theme = SailTheme.of(context);
-    return SailCard(
-      title: 'Bundles',
-      subtitle: SailStyleValues.phoneLayout(context) ? null : 'Newest first. The leading bundle shows first.',
-      error: history.error,
-      bottomPadding: false,
-      child: SailTable(
-        shrinkWrap: true,
-        getRowId: (index) => rows[index].m6id,
-        selectedRowId: model.shown?.m6id,
-        headerBuilder: (context) => const [
-          SailTableHeaderCell(name: 'Bundle hash'),
-          SailTableHeaderCell(name: 'Mainchain block #', alignment: Alignment.centerRight),
-          SailTableHeaderCell(name: 'Withdrawals', alignment: Alignment.centerRight),
-          SailTableHeaderCell(name: 'Amount', alignment: Alignment.centerRight),
-          SailTableHeaderCell(name: 'Status'),
-        ],
-        rowBuilder: (context, index, selected) {
-          final row = rows[index];
-          final hash = txidOrder(row.m6id);
-          final payout = _readPayout(row, model.contentsOf(row.m6id));
-          final status = _statusText(row, history);
-          final isLeading = row.m6id == leading;
-          return [
-            SailTableCell(
-              value: shortenId(hash),
-              copyValue: hash,
-              monospace: true,
-              leadingWidth: _starWidth,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: _starWidth,
-                    child: isLeading
-                        ? Align(
-                            alignment: Alignment.centerLeft,
-                            child: Tooltip(
-                              message: 'Leading bundle',
-                              child: SailSVG.fromAsset(
-                                SailSVGAsset.star,
-                                width: 14,
-                                height: 14,
-                                color: theme.colors.primary,
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-                  Flexible(child: SailText.primary13(shortenId(hash), monospace: true, overflow: null)),
-                ],
+    final rows = _bundles ?? const <OwnBundleRecord>[];
+    return SailDialog(
+      title: 'Sidechain Withdrawal History',
+      subtitle: 'Double click to show on Withdrawal Bundle explorer',
+      error: _error,
+      withCloseButton: true,
+      maxWidth: 1100,
+      maxHeight: 600,
+      child: SizedBox(
+        height: 420,
+        child: SailTable(
+          key: const ValueKey('bundle_history'),
+          getRowId: (index) => rows[index].m6id,
+          headerBuilder: (context) => const [
+            SailTableHeaderCell(name: 'Sidechain block #', alignment: Alignment.centerRight),
+            SailTableHeaderCell(name: 'Hash'),
+            SailTableHeaderCell(name: 'Amount', alignment: Alignment.centerRight),
+            SailTableHeaderCell(name: 'Status'),
+          ],
+          rowBuilder: (context, index, selected) {
+            final row = rows[index];
+            return [
+              SailTableCell(value: '${row.heightCreated}', alignment: Alignment.centerRight),
+              SailTableCell(value: row.m6id, monospace: true),
+              SailTableCell(value: explorerAmount(context, row.totalSats), alignment: Alignment.centerRight),
+              SailTableCell(value: ownBundleStatusLabel(row.status)),
+            ];
+          },
+          rowCount: rows.length,
+          onDoubleTap: (id) {
+            widget.onShow(id);
+            Navigator.of(context).pop();
+          },
+          emptyPlaceholder: _bundles == null && _error == null ? 'Reading the bundles' : 'No withdrawal bundles yet',
+        ),
+      ),
+    );
+  }
+}
+
+/// The bundles the mainchain votes on that this chain's own node did not build, in bright red.
+class BundleAttackCard extends StatelessWidget {
+  final WithdrawalHistoryProvider history;
+
+  /// Shows one bundle in Bundle Explorer.
+  final void Function(String m6id) onSelect;
+
+  const BundleAttackCard({super.key, required this.history, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    final red = SailTheme.of(context).colors.error;
+    final attacks = history.attacks;
+    return Container(
+      key: const ValueKey('bundle_attack_card'),
+      padding: const EdgeInsets.all(SailStyleValues.padding12),
+      decoration: BoxDecoration(
+        color: red,
+        border: Border.all(color: Colors.white, width: 2),
+        borderRadius: BorderRadius.circular(4),
+        boxShadow: [BoxShadow(color: red.withValues(alpha: 0.8), blurRadius: 14, spreadRadius: 2)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SailText.primary15(
+            attacks.length == 1
+                ? 'Attack: a withdrawal bundle this chain did not build'
+                : 'Attack: ${attacks.length} withdrawal bundles this chain did not build',
+            bold: true,
+            color: Colors.white,
+          ),
+          const SizedBox(height: SailStyleValues.padding08),
+          SailText.primary13(attackWarning, color: Colors.white),
+          const SizedBox(height: SailStyleValues.padding08),
+          for (final id in attacks)
+            InkWell(
+              onTap: () => onSelect(id),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Expanded(child: SailText.primary13(id, monospace: true, color: Colors.white, bold: true)),
+                    SailText.primary13(
+                      '${bundleVotes(history.votesOf(id), history.voteThreshold)} ACKs',
+                      color: Colors.white,
+                      bold: true,
+                    ),
+                    SailButton(
+                      variant: ButtonVariant.icon,
+                      icon: SailSVGAsset.iconCopy,
+                      textColor: Colors.white,
+                      skipLoading: true,
+                      onPressed: () => Clipboard.setData(ClipboardData(text: id)),
+                    ),
+                  ],
+                ),
               ),
             ),
-            SailTableCell(value: '${row.height}', alignment: Alignment.centerRight),
-            SailTableCell(value: payout.count, alignment: Alignment.centerRight),
-            SailTableCell(value: payout.total(context), alignment: Alignment.centerRight),
-            SailTableCell(
-              value: status,
-              hugContent: true,
-              leadingWidth: 13,
-              child: ExplorerStatus(label: status, tone: _tone(row.status)),
-            ),
-          ];
-        },
-        rowCount: rows.length,
-        onRowTap: model.select,
-        emptyPlaceholder: !history.loaded
-            ? 'Reading the bundle history'
-            : history.bundles.isEmpty
-            ? 'No withdrawal bundles yet'
-            : 'No bundle has this hash',
+        ],
       ),
     );
   }
@@ -262,30 +345,36 @@ class BundleList extends StatelessWidget {
 
 /// The facts of one bundle, as the Qt wallet shows them above its withdrawals.
 class _BundleFigures extends StatelessWidget {
-  final BundleRecord? bundle;
+  final String? m6id;
+  final BundleRecord? record;
   final pb.WithdrawalBundle? contents;
   final String status;
   final String title;
 
-  const _BundleFigures({required this.title, required this.bundle, required this.contents, required this.status});
+  const _BundleFigures({
+    required this.title,
+    required this.m6id,
+    required this.record,
+    required this.contents,
+    required this.status,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final bundle = this.bundle;
     final contents = this.contents;
     final known = contents != null && contents.present;
-    final payout = bundle == null ? null : _readPayout(bundle, contents);
+    final payout = m6id == null ? null : _readPayout(record, contents);
     String figure(String Function() read) => known ? read() : '—';
     return SailCard(
       title: title,
-      subtitle: bundle == null ? null : txidOrder(bundle.m6id),
+      subtitle: m6id,
       child: Padding(
         padding: const EdgeInsets.only(top: SailStyleValues.padding08),
         child: Wrap(
           spacing: 40,
           runSpacing: SailStyleValues.padding12,
           children: [
-            SailStat(label: 'Height created', value: bundle == null ? '—' : '${bundle.height}'),
+            SailStat(label: 'Height created', value: figure(() => '${contents!.heightCreated}')),
             SailStat(label: 'Withdrawals', value: payout?.count ?? '—'),
             SailStat(label: 'Mainchain status', value: status),
             SailStat(
@@ -425,9 +514,9 @@ class _PayoutText {
   const _PayoutText(this.count, this.total);
 }
 
-/// Reads the payout from the mainchain transaction, or from [contents] while the bundle has none.
-_PayoutText _readPayout(BundleRecord bundle, [pb.WithdrawalBundle? contents]) {
-  if (bundle.transactionHex.isEmpty) {
+/// Reads the payout from the M6 transaction, or from [contents] while the mainchain paid none.
+_PayoutText _readPayout(BundleRecord? record, [pb.WithdrawalBundle? contents]) {
+  if (record == null || record.transactionHex.isEmpty) {
     if (contents == null || !contents.present) {
       return _PayoutText('—', (_) => '—');
     }
@@ -437,20 +526,23 @@ _PayoutText _readPayout(BundleRecord bundle, [pb.WithdrawalBundle? contents]) {
     );
   }
   try {
-    final payout = bundlePayout(bundle.transactionHex);
+    final payout = bundlePayout(record.transactionHex);
     return _PayoutText('${payout.count}', (context) => explorerAmount(context, payout.totalSats));
   } on FormatException catch (e) {
     return _PayoutText('Cannot read: ${e.message}', (_) => 'Cannot read');
   }
 }
 
-/// The status of [bundle], with its votes while the mainchain votes on it.
-String _statusText(BundleRecord bundle, WithdrawalHistoryProvider history) {
-  final votes = history.votesOf(bundle.m6id);
-  if (bundle.status == BundleStatus.pending && votes != null) {
-    return '${bundleVotes(votes, history.voteThreshold)} votes';
+/// The mainchain status of the bundle [m6id], as the Qt wallet words it.
+String _statusText(String m6id, BundleRecord? record, WithdrawalHistoryProvider history) {
+  final votes = history.votesOf(m6id);
+  if (votes != null) {
+    return '${bundleVotes(votes, history.voteThreshold)} ACK(s)';
   }
-  return bundleStatusLabel(bundle.status);
+  if (record != null) {
+    return bundleStatusLabel(record.status);
+  }
+  return sameM6id(m6id, history.current ?? '') ? 'Pending Proposal' : '—';
 }
 
 String bundleStatusLabel(BundleStatus status) => switch (status) {
@@ -459,15 +551,15 @@ String bundleStatusLabel(BundleStatus status) => switch (status) {
   BundleStatus.failed => 'Failed',
 };
 
-/// The leading bundle and its votes, for the bottom bar. Shows nothing while no bundle has a vote.
-class LeadingBundleStatus extends StatelessWidget {
+/// The chain's own bundle and any attack on it, for the bottom bar of a sidechain app.
+class ChainBundleStatus extends StatelessWidget {
   /// Opens Withdrawal Explorer.
   final VoidCallback onOpen;
 
   /// The bundle history to show. Null reads the one in GetIt.
   final WithdrawalHistoryProvider? history;
 
-  const LeadingBundleStatus({super.key, required this.onOpen, this.history});
+  const ChainBundleStatus({super.key, required this.onOpen, this.history});
 
   @override
   Widget build(BuildContext context) {
@@ -475,21 +567,76 @@ class LeadingBundleStatus extends StatelessWidget {
     return ListenableBuilder(
       listenable: history,
       builder: (context, _) {
-        final leading = history.leading;
-        if (leading == null) {
+        final current = history.current;
+        final text = bundleBanner(own: history.own, current: current, blockCount: null);
+        final votes = current == null ? null : history.votesOf(current);
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BundleAttackAlert(history: history, onOpen: onOpen),
+            if (text != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding08),
+                child: InkWell(
+                  onTap: () {
+                    if (current != null) {
+                      history.reveal(current);
+                    }
+                    onOpen();
+                  },
+                  child: Tooltip(
+                    message: [
+                      if (votes != null) '${bundleVotes(votes, history.voteThreshold)} votes',
+                      'Open Withdrawal Explorer',
+                    ].join('\n'),
+                    child: SailText.secondary12(current == null ? text : 'Bundle: ${shortenId(current)}'),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// A bright red alert while the mainchain votes on a bundle the chain's own node did not build.
+class BundleAttackAlert extends StatelessWidget {
+  final WithdrawalHistoryProvider history;
+
+  /// Opens Withdrawal Explorer.
+  final VoidCallback onOpen;
+
+  const BundleAttackAlert({super.key, required this.history, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: history,
+      builder: (context, _) {
+        final attacks = history.attacks;
+        final text = attackBanner(attacks);
+        if (text == null) {
           return const SizedBox.shrink();
         }
-        final votes = bundleVotes(history.votesOf(leading.m6id), history.voteThreshold);
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding08),
-          child: InkWell(
-            onTap: () {
-              history.reveal(leading.m6id);
-              onOpen();
-            },
-            child: Tooltip(
-              message: 'Open Withdrawal Explorer',
-              child: SailText.secondary12('Leading bundle ${shortenId(txidOrder(leading.m6id))}: $votes votes'),
+        final red = SailTheme.of(context).colors.error;
+        return InkWell(
+          key: const ValueKey('bundle_attack_alert'),
+          onTap: onOpen,
+          child: Tooltip(
+            message: [
+              for (final id in attacks) '$id: ${bundleVotes(history.votesOf(id), history.voteThreshold)} ACKs',
+              attackWarning,
+              'Open Withdrawal Explorer',
+            ].join('\n'),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: SailStyleValues.padding08, vertical: 2),
+              decoration: BoxDecoration(
+                color: red,
+                borderRadius: BorderRadius.circular(3),
+                boxShadow: [BoxShadow(color: red.withValues(alpha: 0.7), blurRadius: 8, spreadRadius: 1)],
+              ),
+              child: SailText.primary12(text, bold: true, color: Colors.white),
             ),
           ),
         );
@@ -498,11 +645,6 @@ class LeadingBundleStatus extends StatelessWidget {
   }
 }
 
-/// The space before each bundle hash, where the star of the leading bundle shows.
-const _starWidth = 20.0;
-
-SailStatusTone _tone(BundleStatus status) => switch (status) {
-  BundleStatus.pending => SailStatusTone.warning,
-  BundleStatus.paidOut => SailStatusTone.success,
-  BundleStatus.failed => SailStatusTone.error,
-};
+/// What a reader must know of a bundle the chain did not build.
+const attackWarning =
+    "This chain's own node did not build this bundle. It is an attack on the sidechain's coins. Do not ACK it.";

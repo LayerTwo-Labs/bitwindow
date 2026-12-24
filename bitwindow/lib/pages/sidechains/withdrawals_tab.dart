@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bitwindow/providers/sidechain_provider.dart';
+import 'package:bitwindow/sidechains/hosted_chains.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get_it/get_it.dart';
@@ -11,17 +12,15 @@ final ValueNotifier<String?> highlightedWithdrawal = ValueNotifier<String?>(null
 
 final Map<int, WithdrawalHistoryProvider> _histories = {};
 
-/// The vote reader of a slot, kept so a later visit reads only the new blocks.
+/// The bundle reader of a slot: the one of its running chain node, else one of the mainchain alone.
 @visibleForTesting
-WithdrawalHistoryProvider Function(int slot) withdrawalHistoryFor = (slot) =>
-    _histories.putIfAbsent(slot, () => WithdrawalHistoryProvider(slot: () => slot));
-
-/// True when [a] and [b] name the same bundle, in either byte order.
-bool sameWithdrawalHash(String a, String b) {
-  final x = a.toLowerCase();
-  final y = b.toLowerCase();
-  return x == y || (x.length == 64 && txidOrder(x) == y);
-}
+WithdrawalHistoryProvider Function(int slot) withdrawalHistoryFor = (slot) {
+  final hosted = GetIt.I.isRegistered<HostedChains>() ? GetIt.I.get<HostedChains>() : null;
+  final module = hosted?.modules.where((m) => m.chain.slot == slot).firstOrNull;
+  final session = module == null ? null : hosted!.session(module);
+  return session?.withdrawals ??
+      _histories.putIfAbsent(slot, () => WithdrawalHistoryProvider(slot: () => slot, node: BundleNode.none));
+};
 
 /// The withdrawal bundles of one sidechain slot, with their ACKs.
 class SidechainWithdrawalsTab extends StatefulWidget {
@@ -38,7 +37,7 @@ class SidechainWithdrawalsTab extends StatefulWidget {
 }
 
 class _SidechainWithdrawalsTabState extends State<SidechainWithdrawalsTab> {
-  late final WithdrawalHistoryProvider history = withdrawalHistoryFor(widget.slot);
+  WithdrawalHistoryProvider get history => withdrawalHistoryFor(widget.slot);
 
   int? _votes(String m6id) =>
       history.error != null ? null : history.votesOf(m6id) ?? history.votesOf(txidOrder(m6id.toLowerCase()));
@@ -48,6 +47,7 @@ class _SidechainWithdrawalsTabState extends State<SidechainWithdrawalsTab> {
     return ListenableBuilder(
       listenable: Listenable.merge([
         GetIt.I<SidechainProvider>(),
+        if (GetIt.I.isRegistered<HostedChains>()) GetIt.I<HostedChains>(),
         GetIt.I<FormatterProvider>(),
         history,
         highlightedWithdrawal,
@@ -63,12 +63,21 @@ class _SidechainWithdrawalsTabState extends State<SidechainWithdrawalsTab> {
         final highlight = highlightedWithdrawal.value;
         final selected = highlight == null
             ? null
-            : rows.where((r) => sameWithdrawalHash(r.bundle.m6id, highlight)).firstOrNull?.bundle.m6id;
+            : rows.where((r) => sameM6id(r.bundle.m6id, highlight)).firstOrNull?.bundle.m6id;
         WithdrawalRow? rowOf(String id) => rows.where((r) => r.bundle.m6id == id).firstOrNull;
 
+        final red = SailTheme.of(context).colors.error;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (history.attacks.isNotEmpty) ...[
+              BundleAttackCard(
+                history: history,
+                onSelect: (id) => highlightedWithdrawal.value =
+                    rows.where((r) => sameM6id(r.bundle.m6id, id)).firstOrNull?.bundle.m6id ?? id,
+              ),
+              const SailSpacing(SailStyleValues.padding08),
+            ],
             Row(
               children: [
                 SailText.secondary12('Double-click for details'),
@@ -111,15 +120,21 @@ class _SidechainWithdrawalsTabState extends State<SidechainWithdrawalsTab> {
                 rowBuilder: (context, index, selected) {
                   final row = rows[index];
                   final hash = txidOrder(row.bundle.m6id);
+                  final attack = row.bundle.status == 'pending' && history.isAttack(row.bundle.m6id);
+                  final color = attack ? red : null;
                   return [
-                    SailTableCell(value: '${hash.substring(0, hash.length < 16 ? hash.length : 16)}…', copyValue: hash),
-                    SailTableCell(value: row.status),
-                    SailTableCell(value: row.age),
-                    SailTableCell(value: row.maxAge),
-                    SailTableCell(value: row.acks),
-                    SailTableCell(value: row.approved),
-                    SailTableCell(value: row.paidOut),
-                    SailTableCell(value: '${row.bundle.blockHeight}'),
+                    SailTableCell(
+                      value: '${hash.substring(0, hash.length < 16 ? hash.length : 16)}…',
+                      copyValue: hash,
+                      textColor: color,
+                    ),
+                    SailTableCell(value: attack ? 'ATTACK: not built by ${widget.name}' : row.status, textColor: color),
+                    SailTableCell(value: row.age, textColor: color),
+                    SailTableCell(value: row.maxAge, textColor: color),
+                    SailTableCell(value: row.acks, textColor: color),
+                    SailTableCell(value: row.approved, textColor: color),
+                    SailTableCell(value: row.paidOut, textColor: color),
+                    SailTableCell(value: '${row.bundle.blockHeight}', textColor: color),
                   ];
                 },
                 onDoubleTap: (id) {
